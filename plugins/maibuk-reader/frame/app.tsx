@@ -11,16 +11,10 @@
    The Frame is bundled as one classic script, so this file takes Preact's
    automatic runtime and nothing else. */
 
-import {
-  type ComponentChildren,
-  type RefObject,
-  createContext,
-  createPortal,
-  options,
-  render,
-} from "preact";
+import { type ComponentChildren, createContext, createPortal, options, render } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, IconButton } from "./kit";
+import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
   Shelf,
@@ -69,6 +63,19 @@ export interface ChromeLabels {
   continuousScroll: string;
   fullScreen: string;
   exitFullScreen: string;
+  readingToolbar: string;
+  readingControls: string;
+  readingStatus: string;
+  moreOptions: string;
+  scrubber: string;
+  previousChapter: string;
+  nextChapter: string;
+  statusBar: string;
+  statusPage: string;
+  statusPercent: string;
+  scrubberPage: string;
+  withChapter: string;
+  titleDetail: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -81,8 +88,8 @@ export interface ChromeLabels {
 
 /** The toolbar state `entry.ts` computes from the open Document. */
 export interface ToolbarState {
-  previousDisabled: boolean;
-  nextDisabled: boolean;
+  /** A PDF is open: Continuous scroll applies. */
+  pdf: boolean;
   fitWidthPressed: boolean;
   fitPagePressed: boolean;
   layoutPressed: boolean;
@@ -90,6 +97,28 @@ export interface ToolbarState {
   fullscreen: boolean;
   /** A reflowable Document turns the zoom buttons into font-size steps. */
   flowing: boolean;
+}
+
+/** How far through the Document the author is: a page, or a percent when Flowing. */
+export type ReadingProgress =
+  | { kind: "page"; page: number; count: number }
+  | { kind: "percent"; percent: number };
+
+/** The reading chrome's state (#950): bars, status bar, scrubber, and chapter. */
+export interface ReadingState {
+  title: string;
+  author: string;
+  /** Where each chapter starts, as a fraction of the Document. */
+  chapters: { title: string; fraction: number }[];
+  /** The chapter shown, or null before the first or without an outline. */
+  chapter: string | null;
+  progress: ReadingProgress | null;
+  /** The status bar setting: global, remembered by the Worker. */
+  statusBar: boolean;
+  /** The top and bottom bars are shown. */
+  bars: boolean;
+  previousChapter: boolean;
+  nextChapter: boolean;
 }
 
 /** The message area's state: the Missing and error surfaces share it. */
@@ -122,6 +151,7 @@ export interface ChromeState {
   labels: ChromeLabels;
   toolbar: ToolbarState;
   pageIndicator: string;
+  reading: ReadingState;
   zoomLevel: string;
   message: MessageState;
   password: PasswordState;
@@ -167,6 +197,12 @@ export interface ChromeActions {
   toggleFullscreen(): void;
   previousPage(): void;
   nextPage(): void;
+  toggleBars(): void;
+  /** Moves to a scrubber value: a page number, or a percent when Flowing. */
+  seek(value: number): void;
+  previousChapter(): void;
+  nextChapter(): void;
+  toggleStatusBar(): void;
   submitPassword(value: string): void;
   shelfCommand(id: FrameShelfCommandId, documentId?: string): void;
   shelfSelect(documentId: string): void;
@@ -187,6 +223,7 @@ export interface FrameBridge {
   setLabels(labels: ChromeLabels): void;
   setToolbar(toolbar: ToolbarState): void;
   setPageIndicator(text: string): void;
+  setReading(reading: ReadingState): void;
   setZoomLevel(text: string): void;
   setMessage(message: MessageState): void;
   setPassword(password: PasswordState): void;
@@ -258,96 +295,6 @@ export function FrameRoot({ children }: { children?: ComponentChildren }) {
     >
       {children}
     </div>
-  );
-}
-
-/** The toolbar: Back, Contents, Find, paging, zoom, fit, layout, full screen. */
-function Toolbar(props: {
-  contentsToggleRef: RefObject<HTMLButtonElement | null>;
-  findToggleRef: RefObject<HTMLButtonElement | null>;
-}) {
-  const { state, actions } = useChrome();
-  const { labels, toolbar } = state;
-  const zoomOutLabel = toolbar.flowing ? labels.decreaseFontSize : labels.zoomOut;
-  const zoomInLabel = toolbar.flowing ? labels.increaseFontSize : labels.zoomIn;
-  const fullscreenLabel = toolbar.fullscreen ? labels.exitFullScreen : labels.fullScreen;
-  return (
-    // The Shelf draws its own header; the reading toolbar stays mounted so its
-    // elements keep their ids, but hidden while the Shelf is the view.
-    <header hidden={state.view === "shelf"}>
-      <div class="group">
-        <IconButton id="back" label={labels.back} icon="back" onClick={actions.back} />
-        <IconButton
-          id="contents-toggle"
-          label={labels.contents}
-          icon="contents"
-          aria-expanded={state.surfaces.contentsOpen}
-          buttonRef={props.contentsToggleRef}
-          onClick={actions.toggleContents}
-        />
-        <IconButton
-          id="find-toggle"
-          label={labels.find}
-          icon="search"
-          buttonRef={props.findToggleRef}
-          onClick={actions.openFind}
-        />
-      </div>
-      <div class="group pager">
-        <IconButton
-          id="page-previous"
-          label={labels.previousPage}
-          icon="back"
-          disabled={toolbar.previousDisabled}
-          onClick={actions.previousPage}
-        />
-        <span id="page-indicator" aria-live="polite">
-          {state.pageIndicator}
-        </span>
-        <IconButton
-          id="page-next"
-          label={labels.nextPage}
-          icon="fwd"
-          disabled={toolbar.nextDisabled}
-          onClick={actions.nextPage}
-        />
-      </div>
-      <div class="group zoom">
-        <IconButton id="zoom-out" label={zoomOutLabel} icon="minus" onClick={actions.zoomOut} />
-        <span id="zoom-level">{state.zoomLevel}</span>
-        <IconButton id="zoom-in" label={zoomInLabel} icon="plus" onClick={actions.zoomIn} />
-        <span class="divider" aria-hidden="true" />
-        <IconButton
-          id="fit-width"
-          label={labels.fitWidth}
-          icon="fitWidth"
-          aria-pressed={toolbar.fitWidthPressed}
-          onClick={actions.fitWidth}
-        />
-        <IconButton
-          id="fit-page"
-          label={labels.fitPage}
-          icon="fitPage"
-          aria-pressed={toolbar.fitPagePressed}
-          onClick={actions.fitPage}
-        />
-        <IconButton
-          id="layout-toggle"
-          label={labels.continuousScroll}
-          icon="continuous"
-          aria-pressed={toolbar.layoutPressed}
-          onClick={actions.toggleContinuous}
-        />
-        <IconButton
-          id="fullscreen-toggle"
-          label={fullscreenLabel}
-          icon={toolbar.fullscreen ? "fullscreenExit" : "fullscreen"}
-          aria-pressed={toolbar.fullscreen}
-          hidden={!toolbar.fullscreenAvailable}
-          onClick={actions.toggleFullscreen}
-        />
-      </div>
-    </header>
   );
 }
 
@@ -476,6 +423,14 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   // A layout effect, not an effect: Preact 11 defers effects through a timer,
   // and a focus return that lands late steals focus from a surface the author
   // just opened (the legacy wiring focused the button synchronously).
+  // Until #953 brings the Reading Theme setting, a Document's chrome draws in
+  // the Light Reading Theme; the Shelf keeps Maibuk's Light or Dark.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (chrome.view === "document") root.dataset.readingTheme = "light";
+    else delete root.dataset.readingTheme;
+  }, [chrome.view]);
+
   const focusRequest = chrome.surfaces.focus;
   useLayoutEffect(() => {
     if (!focusRequest) return;
@@ -493,6 +448,7 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   // The message and password prompt live in `#viewer`, beside the stage the
   // legacy wiring draws; portals keep them in that same place and order.
   const viewer = document.getElementById("viewer");
+  const statusRoot = document.getElementById("status-root");
   const shelf =
     chrome.view === "shelf" && chrome.shelfLabels !== null ? (
       <Shelf
@@ -524,8 +480,18 @@ function App({ appearance, subscribe, bridge }: AppProps) {
     <AppearanceContext.Provider value={current}>
       <ChromeContext.Provider value={{ state: chrome, actions: bridge.actions }}>
         <FrameRoot>
-          <Toolbar contentsToggleRef={contentsToggleRef} findToggleRef={findToggleRef} />
+          <ReadingBars
+            state={chrome}
+            actions={bridge.actions}
+            contentsToggleRef={contentsToggleRef}
+            findToggleRef={findToggleRef}
+          />
+          {/* Page turns are announced here, whether or not the status bar shows. */}
+          <span id="page-indicator" class="kit-visually-hidden" aria-live="polite">
+            {chrome.view === "document" ? chrome.pageIndicator : ""}
+          </span>
         </FrameRoot>
+        {statusRoot ? createPortal(<StatusBar state={chrome} />, statusRoot) : null}
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
         {contentsRoot ? createPortal(<ContentsPanel />, contentsRoot) : null}
         {shelf !== null && shelfRoot ? createPortal(shelf, shelfRoot) : null}

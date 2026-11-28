@@ -113,6 +113,33 @@
         "contexts": ["document", "reader"]
       },
       {
+        "id": "toggleReadingBars",
+        "label": "Show or hide reading bars",
+        "contexts": ["document", "reader"],
+        "defaults": [["m"]]
+      },
+      {
+        "id": "toggleFullScreen",
+        "label": "Full screen",
+        "contexts": ["document", "reader"],
+        "defaults": [["f"]]
+      },
+      {
+        "id": "previousChapter",
+        "label": "Previous chapter",
+        "contexts": ["document", "reader"]
+      },
+      {
+        "id": "nextChapter",
+        "label": "Next chapter",
+        "contexts": ["document", "reader"]
+      },
+      {
+        "id": "toggleStatusBar",
+        "label": "Status bar",
+        "contexts": ["document", "reader"]
+      },
+      {
         "id": "backToShelf",
         "label": "Back to Shelf",
         "contexts": ["document", "reader"]

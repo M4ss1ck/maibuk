@@ -11,7 +11,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent } from "@testing-library/react";
+import { fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "./locales/runtime/en.json";
@@ -395,6 +395,26 @@ function el(id: string): HTMLElement {
   return element;
 }
 
+/** Shows the reading bars (#950) if they are hidden, the way M does. */
+async function showBars(user: ReturnType<typeof userEvent.setup>) {
+  if (!document.querySelector('.reading-bar--top[data-shown="true"]')) await user.keyboard("m");
+}
+
+/** Opens More reading options from the shown bars. */
+async function openReadingMenu(user: ReturnType<typeof userEvent.setup>) {
+  await showBars(user);
+  await user.click(el("reading-more"));
+}
+
+/** The zoom level the reading menu's Zoom in row shows; leaves the menu closed. */
+async function zoomShown(user: ReturnType<typeof userEvent.setup>): Promise<string> {
+  await openReadingMenu(user);
+  const row = within(document.body).getByRole("menuitem", { name: new RegExp(LABELS.zoomIn) });
+  const text = row.textContent ?? "";
+  await user.keyboard("{Escape}");
+  return text;
+}
+
 let frame: Frame | null = null;
 
 beforeEach(() => {
@@ -466,10 +486,11 @@ describe("Page view", () => {
     frame = loadFrame(stub);
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
-    const zoom = el("zoom-level");
-    const before = zoom.textContent;
-    await userEvent.setup().keyboard("=");
-    await vi.waitFor(() => expect(zoom.textContent).not.toBe(before));
+    const user = userEvent.setup();
+    const before = await zoomShown(user);
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.keyboard("=");
+    await vi.waitFor(async () => expect(await zoomShown(user)).not.toBe(before));
   });
 });
 
@@ -535,7 +556,7 @@ describe("leaving", () => {
 });
 
 describe("search", () => {
-  it("closes the search bar on Escape before it leaves the Document", async () => {
+  it("closes the search bar on Escape, and a further Escape never leaves the Document", async () => {
     const stub = createPdfStub();
     frame = loadFrame(stub);
     frame.open();
@@ -551,9 +572,7 @@ describe("search", () => {
     expect(frame.port.messages.some((message) => message.kind === "back")).toBe(false);
 
     await user.keyboard("{Escape}");
-    await vi.waitFor(() =>
-      expect(frame?.port.messages.some((message) => message.kind === "back")).toBe(true)
-    );
+    expect(frame.port.messages.some((message) => message.kind === "back")).toBe(false);
   });
 
   it("finds text and jumps to the matching page", async () => {
@@ -890,8 +909,12 @@ describe("labels", () => {
     frame.port.deliver({ kind: "language", language: "es", labels: LABELS_ES });
     // Zoom, fit, and full screen are named from the live view state rather
     // than once at boot, so the port must recompute them in Spanish too.
-    expect(el("zoom-out").getAttribute("aria-label")).toBe(LABELS_ES.zoomOut);
-    expect(el("fit-page").getAttribute("aria-label")).toBe(LABELS_ES.fitPage);
+    const user = userEvent.setup();
+    await openReadingMenu(user);
+    const body = within(document.body);
+    expect(body.getByRole("menu", { name: LABELS_ES.moreOptions })).toBeTruthy();
+    expect(body.getByRole("menuitem", { name: LABELS_ES.zoomOut })).toBeTruthy();
+    expect(body.getByRole("menuitemcheckbox", { name: LABELS_ES.fitPage })).toBeTruthy();
     expect(el("fullscreen-toggle").getAttribute("aria-label")).toBe(LABELS_ES.fullScreen);
   });
 
@@ -950,32 +973,39 @@ describe("toolbar and paging", () => {
   const slotCanvas = (index: number) =>
     document.querySelector<HTMLCanvasElement>(`.pdf-page[data-page="${index}"] canvas`);
 
-  it("names every toolbar button for screen readers, drawing the shared kit, with no text", () => {
+  it("names every reading bar button for screen readers, drawing the shared kit, with no text", async () => {
     frame = loadFrame(createPdfStub());
-    for (const button of Array.from(document.querySelectorAll("header button"))) {
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+    await showBars(userEvent.setup());
+    const buttons = Array.from(document.querySelectorAll(".reading-bar button"));
+    expect(buttons.length).toBeGreaterThan(5);
+    for (const button of buttons) {
       expect(button.getAttribute("aria-label"), button.id).toBeTruthy();
       expect(button.classList.contains("kit-icon-button__button"), button.id).toBe(true);
       expect(button.textContent?.trim(), button.id).toBe("");
     }
-    expect(el("page-next").getAttribute("aria-label")).toBe(LABELS.nextPage);
-    expect(el("layout-toggle").getAttribute("aria-label")).toBe(LABELS.continuousScroll);
   });
 
-  it("turns pages with the page buttons, and the first page's Previous does nothing", async () => {
+  it("turns pages by tapping the page's edges, and the first page's Previous does nothing", async () => {
     frame = loadFrame(createPdfStub());
     frame.open();
     const indicator = el("page-indicator");
     await vi.waitFor(() => expect(indicator.textContent).toBe("1 of 12"));
+    vi.spyOn(el("viewer"), "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 800 })
+    );
     const user = userEvent.setup();
-    expect((el("page-previous") as HTMLButtonElement).disabled).toBe(true);
-    await user.click(el("page-previous"));
+    const tap = (clientX: number) =>
+      user.pointer([{ keys: "[TouchA]", target: el("viewer"), coords: { clientX, clientY: 400 } }]);
+    await tap(10);
     expect(indicator.textContent).toBe("1 of 12");
-    await user.click(el("page-next"));
+    await tap(390);
     await vi.waitFor(() => expect(indicator.textContent).toBe("2 of 12"));
-    expect((el("page-previous") as HTMLButtonElement).disabled).toBe(false);
-    el("page-next").focus();
-    await user.keyboard("{Enter}");
+    await tap(390);
     await vi.waitFor(() => expect(indicator.textContent).toBe("3 of 12"));
+    await tap(10);
+    await vi.waitFor(() => expect(indicator.textContent).toBe("2 of 12"));
   });
 
   it("keeps a drawn page in the document while another page shows, so going back is never blank", async () => {
@@ -984,11 +1014,11 @@ describe("toolbar and paging", () => {
     await vi.waitFor(() => expect(slotCanvas(0)).not.toBeNull());
     const first = slotCanvas(0);
     const user = userEvent.setup();
-    await user.click(el("page-next"));
+    await user.keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 12"));
     expect(first?.isConnected).toBe(true);
     expect(first?.closest(".pdf-page")?.hasAttribute("hidden")).toBe(true);
-    await user.click(el("page-previous"));
+    await user.keyboard("{ArrowLeft}");
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     expect(slotCanvas(0)).toBe(first);
     expect(first?.closest(".pdf-page")?.hasAttribute("hidden")).toBe(false);
@@ -1030,9 +1060,10 @@ describe("toolbar and paging", () => {
     wheel({ deltaY: -100 });
     await vi.waitFor(() => expect(indicator.textContent).toBe("1 of 12"));
     now += 1000;
-    const zoom = el("zoom-level").textContent;
+    const user = userEvent.setup();
+    const zoom = await zoomShown(user);
     expect(wheel({ deltaY: -100, ctrlKey: true }).defaultPrevented).toBe(true);
-    await vi.waitFor(() => expect(el("zoom-level").textContent).not.toBe(zoom));
+    await vi.waitFor(async () => expect(await zoomShown(user)).not.toBe(zoom));
     expect(indicator.textContent).toBe("1 of 12");
   });
 
@@ -1042,9 +1073,13 @@ describe("toolbar and paging", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     const shown = () => document.querySelectorAll(".pdf-page:not([hidden])").length;
     expect(shown()).toBe(1);
-    await userEvent.setup().click(el("layout-toggle"));
+    const user = userEvent.setup();
+    await openReadingMenu(user);
+    const continuous = () =>
+      within(document.body).getByRole("menuitemcheckbox", { name: LABELS.continuousScroll });
+    await user.click(continuous());
     await vi.waitFor(() => expect(shown()).toBe(12));
-    expect(el("layout-toggle").getAttribute("aria-pressed")).toBe("true");
+    expect(continuous().getAttribute("aria-checked")).toBe("true");
     expect(frame.port.messages).toContainEqual(
       expect.objectContaining({
         kind: "settings",
@@ -1057,7 +1092,7 @@ describe("toolbar and paging", () => {
     frame.port.deliver({ kind: "command", id: "toggleContinuousScroll" });
     await vi.waitFor(() => expect(shown()).toBe(1));
     expect(el("page-indicator").textContent).toBe("12 of 12");
-    expect(el("layout-toggle").getAttribute("aria-pressed")).toBe("false");
+    expect(continuous().getAttribute("aria-checked")).toBe("false");
   });
 
   it("opens in Continuous scroll when the settings say so", async () => {
@@ -1074,10 +1109,10 @@ describe("toolbar and paging", () => {
     frame = loadFrame(createPdfStub());
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
-    const toggle = el("fullscreen-toggle");
-    expect(toggle.hidden).toBe(false);
-    expect(toggle.getAttribute("aria-label")).toBe(LABELS.fullScreen);
     const user = userEvent.setup();
+    await showBars(user);
+    const toggle = el("fullscreen-toggle");
+    expect(toggle.getAttribute("aria-label")).toBe(LABELS.fullScreen);
     await user.click(toggle);
     expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: true }, "*");
     // Nothing changes until the host answers.
@@ -1092,13 +1127,279 @@ describe("toolbar and paging", () => {
     answer(true);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(toggle.getAttribute("aria-label")).toBe(LABELS.exitFullScreen);
-    // Escape leaves full screen, not the Document.
+    // Escape hides the bars first, then leaves full screen, never the Document.
+    await user.keyboard("{Escape}");
+    expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: true }, "*");
     await user.keyboard("{Escape}");
     expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: false }, "*");
     expect(frame.port.messages.some((message) => message.kind === "back")).toBe(false);
     answer(false);
     await user.keyboard("f");
     expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: true }, "*");
+  });
+});
+
+describe("reading chrome (#950)", () => {
+  const OUTLINE = [
+    { title: "Chapter I", dest: [0] },
+    { title: "Chapter II", dest: [3] },
+    { title: "Chapter III", dest: [6] },
+  ];
+  // `loadFrame` replaces the body, so queries go through the live one.
+  const page = () => within(document.body);
+  const toolbar = () => page().queryByRole("banner", { name: LABELS.readingToolbar });
+  const controls = () => page().queryByRole("region", { name: LABELS.readingControls });
+  const status = () => page().queryByRole("status", { name: LABELS.readingStatus });
+
+  async function openWithChapters(options: Record<string, unknown> = {}) {
+    frame = loadFrame(createPdfStub({ outline: OUTLINE }));
+    frame.open(options);
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+    await vi.waitFor(() => expect(status()?.textContent).toContain("Chapter I"));
+  }
+
+  function setWidth(width: number) {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  afterEach(() => setWidth(1024));
+
+  it("opens a Document with only the page and the status bar", async () => {
+    await openWithChapters();
+    expect(toolbar()).toBeNull();
+    expect(controls()).toBeNull();
+    const bar = status();
+    expect(bar).not.toBeNull();
+    expect(bar?.textContent).toContain("Chapter I");
+    expect(bar?.textContent).toContain("p. 1 of 12");
+
+    // With the bars hidden the page itself takes focus, named for the chapter.
+    // (jsdom ignores `inert`, so Tab may stop on hidden bar buttons first here.)
+    const main = page().getByRole("main", { name: "Dune, Chapter I" });
+    const tabber = userEvent.setup();
+    for (let step = 0; step < 20 && document.activeElement !== main; step += 1) await tabber.tab();
+    expect(document.activeElement).toBe(main);
+  });
+
+  it("toggles the bars by a center tap, Enter on the page, and M", async () => {
+    await openWithChapters();
+    vi.spyOn(el("viewer"), "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 800 })
+    );
+    const user = userEvent.setup();
+    const tap = (clientX: number, clientY: number) =>
+      user.pointer([{ keys: "[TouchA]", target: el("viewer"), coords: { clientX, clientY } }]);
+    await tap(200, 400);
+    expect(toolbar()).not.toBeNull();
+    expect(controls()).not.toBeNull();
+    await tap(200, 400);
+    expect(toolbar()).toBeNull();
+    // The top band and the side columns are not the center cell.
+    await tap(200, 40);
+    expect(toolbar()).toBeNull();
+    await tap(390, 400);
+    expect(toolbar()).toBeNull();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 12"));
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.keyboard("{Enter}");
+    expect(toolbar()).not.toBeNull();
+    await user.keyboard("{Enter}");
+    expect(toolbar()).toBeNull();
+    await user.keyboard("m");
+    expect(toolbar()).not.toBeNull();
+    await user.keyboard("M");
+    expect(toolbar()).toBeNull();
+
+    frame?.port.deliver({ kind: "command", id: "toggleReadingBars" });
+    expect(toolbar()).not.toBeNull();
+  });
+
+  it("closes the top layer on Escape, then hides the bars, and never leaves the Document", async () => {
+    await openWithChapters();
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    await user.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.contents })
+    );
+    await vi.waitFor(() =>
+      expect(page().getByRole("treeitem", { name: "Chapter I" })).toBeTruthy()
+    );
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(page().queryByRole("treeitem", { name: "Chapter I" })).toBeNull()
+    );
+    expect(toolbar()).not.toBeNull();
+
+    await user.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
+    );
+    expect(page().getByRole("menu", { name: LABELS.moreOptions })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(page().queryByRole("menu", { name: LABELS.moreOptions })).toBeNull();
+    expect(toolbar()).not.toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(toolbar()).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(toolbar()).toBeNull();
+    expect(status()).not.toBeNull();
+    expect(frame?.port.messages.some((message) => message.kind === "back")).toBe(false);
+  });
+
+  it("draws chapter ticks on the scrubber and moves the Reading Position by keys and by dragging", async () => {
+    await openWithChapters();
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    const region = controls() as HTMLElement;
+    const ticks = Array.from(region.querySelectorAll<HTMLElement>(".reading-scrubber__tick"));
+    expect(ticks.map((tick) => tick.style.left)).toEqual(["0%", "25%", "50%"]);
+
+    const slider = within(region).getByRole("slider", { name: LABELS.scrubber });
+    expect(slider.getAttribute("aria-valuetext")).toBe("Page 1 of 12, Chapter I");
+    slider.focus();
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 12"));
+    await user.keyboard("{End}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("12 of 12"));
+    expect(slider.getAttribute("aria-valuetext")).toBe("Page 12 of 12, Chapter III");
+    await user.keyboard("{Home}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+
+    fireEvent.input(slider, { target: { value: "5" } });
+    expect(within(region).getByText("p. 5 of 12")).toBeTruthy();
+    fireEvent.change(slider, { target: { value: "5" } });
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("5 of 12"));
+    expect(within(region).getByText("Chapter II")).toBeTruthy();
+
+    await user.click(within(region).getByRole("button", { name: LABELS.nextChapter }));
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("7 of 12"));
+    await user.click(within(region).getByRole("button", { name: LABELS.previousChapter }));
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("4 of 12"));
+    frame?.port.deliver({ kind: "command", id: "previousChapter" });
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+  });
+
+  it("shows the bars when a mouse nears the top or bottom edge on Wide, never on Narrow", async () => {
+    await openWithChapters();
+    const user = userEvent.setup();
+    const height = window.innerHeight;
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: 30 } });
+    expect(toolbar()).not.toBeNull();
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
+    expect(toolbar()).toBeNull();
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height - 20 } });
+    expect(controls()).not.toBeNull();
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
+    expect(controls()).toBeNull();
+
+    // A mouse that leaves the Frame from the edge takes its bars with it.
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: 10 } });
+    expect(toolbar()).not.toBeNull();
+    fireEvent.mouseLeave(document.documentElement);
+    expect(toolbar()).toBeNull();
+
+    setWidth(390);
+    await user.pointer({ target: el("viewer"), coords: { clientX: 200, clientY: 30 } });
+    expect(toolbar()).toBeNull();
+  });
+
+  it("switches the status bar off from the reading menu and remembers it", async () => {
+    await openWithChapters();
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    await user.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
+    );
+    const item = page().getByRole("menuitemcheckbox", { name: LABELS.statusBar });
+    expect(item.getAttribute("aria-checked")).toBe("true");
+    await user.click(item);
+    expect(status()).toBeNull();
+    const saved = frame?.port.messages.filter((message) => message.kind === "settings").at(-1);
+    expect(saved).toMatchObject({ settings: { statusBar: false } });
+
+    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    frame = loadFrame(createPdfStub({ outline: OUTLINE }));
+    frame.open({
+      settings: { fontSize: 100, lineWidth: "medium", pdfFit: "width", statusBar: false },
+    });
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+    expect(status()).toBeNull();
+
+    // The keyboard switches it back on: End reaches the last row, Enter checks it.
+    const again = userEvent.setup();
+    await again.keyboard("m");
+    await again.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
+    );
+    await again.keyboard("{End}");
+    expect(document.activeElement).toBe(
+      page().getByRole("menuitemcheckbox", { name: LABELS.statusBar })
+    );
+    await again.keyboard("{Enter}");
+    await vi.waitFor(() => expect(status()).not.toBeNull());
+  });
+
+  it("zooms, fits, and switches Continuous scroll from the reading menu", async () => {
+    await openWithChapters();
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    const more = () =>
+      user.click(
+        within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
+      );
+    await more();
+    await user.click(page().getByRole("menuitemcheckbox", { name: LABELS.continuousScroll }));
+    await vi.waitFor(() =>
+      expect(
+        frame?.port.messages.filter((message) => message.kind === "settings").at(-1)
+      ).toMatchObject({ settings: { pdfLayout: "continuous" } })
+    );
+    // A checkbox row keeps the menu open, so the next row is right there.
+    await user.click(page().getByRole("menuitemcheckbox", { name: LABELS.fitPage }));
+    expect(
+      page().getByRole("menuitemcheckbox", { name: LABELS.fitPage }).getAttribute("aria-checked")
+    ).toBe("true");
+  });
+
+  it("asks the host for full screen from the bars, and labels the button from the host's answer", async () => {
+    const post = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+    await openWithChapters();
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    await user.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.fullScreen })
+    );
+    expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: true }, "*");
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { kind: "frame-fullscreen-state", on: true },
+        source: window,
+      })
+    );
+    expect(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.exitFullScreen })
+    ).toBeTruthy();
+    frame?.port.deliver({ kind: "command", id: "toggleFullScreen" });
+    expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: false }, "*");
+  });
+
+  it("draws the Narrow bars as the phone artboard does: Full screen in the bottom bar", async () => {
+    setWidth(390);
+    await openWithChapters();
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    const top = within(toolbar() as HTMLElement);
+    expect(top.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      LABELS.back,
+      LABELS.contents,
+      LABELS.find,
+      LABELS.moreOptions,
+    ]);
+    expect(
+      within(controls() as HTMLElement).getByRole("button", { name: LABELS.fullScreen })
+    ).toBeTruthy();
   });
 });
 
@@ -1119,10 +1420,10 @@ describe("a page shown again", () => {
       frame.open();
       await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
       const user = userEvent.setup();
-      await user.click(el("page-next"));
+      await user.keyboard("{ArrowRight}");
       await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 12"));
       drawImage.mockClear();
-      await user.click(el("page-previous"));
+      await user.keyboard("{ArrowLeft}");
       await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
       await vi.waitFor(() => expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0));
     } finally {

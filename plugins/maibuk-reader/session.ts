@@ -290,6 +290,19 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     continuousScroll: translate(language, "viewer.continuousScroll"),
     fullScreen: translate(language, "viewer.fullScreen"),
     exitFullScreen: translate(language, "viewer.exitFullScreen"),
+    readingToolbar: translate(language, "viewer.readingToolbar"),
+    readingControls: translate(language, "viewer.readingControls"),
+    readingStatus: translate(language, "viewer.readingStatus"),
+    moreOptions: translate(language, "viewer.moreOptions"),
+    scrubber: translate(language, "viewer.scrubber"),
+    previousChapter: translate(language, "viewer.previousChapter"),
+    nextChapter: translate(language, "viewer.nextChapter"),
+    statusBar: translate(language, "viewer.statusBar"),
+    statusPage: translate(language, "viewer.statusPage"),
+    statusPercent: translate(language, "viewer.statusPercent"),
+    scrubberPage: translate(language, "viewer.scrubberPage"),
+    withChapter: translate(language, "viewer.withChapter"),
+    titleDetail: translate(language, "viewer.titleDetail"),
   };
 }
 

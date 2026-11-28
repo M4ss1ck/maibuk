@@ -41,13 +41,14 @@ import {
 import { createArchive, DocumentError, FB2_MAX_BYTES } from "./archive";
 import { createComic } from "./comic";
 import { createCovers } from "./covers";
-import { createContents, documentOutline } from "./contents";
+import { type ChapterStart, createContents, documentOutline } from "./contents";
 import { createFind } from "./find";
 import { createFlow, textNodes, type FlowAnchor } from "./flow";
 import { hooks, positionDebounceMs } from "./hooks";
 import { createMeta } from "./meta";
 import { createPdf, importPdfjs, MAX_CACHED_PAGES } from "./pdf";
-import { createPosition } from "./position";
+import { createPosition, flowFraction } from "./position";
+import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 import { clearFilters, defaultShelfView } from "./shelf-options";
 import { fill } from "./shelf-query";
 import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protocol";
@@ -103,6 +104,19 @@ const STRINGS: Record<string, Record<string, string>> = {
     continuousScroll: "Continuous scroll",
     fullScreen: "Full screen",
     exitFullScreen: "Exit full screen",
+    readingToolbar: "Reading toolbar",
+    readingControls: "Reading controls",
+    readingStatus: "Reading status",
+    moreOptions: "More reading options",
+    scrubber: "Position in Document",
+    previousChapter: "Previous chapter",
+    nextChapter: "Next chapter",
+    statusBar: "Status bar",
+    statusPage: "p. {{page}} of {{count}}",
+    statusPercent: "{{percent}}%",
+    scrubberPage: "Page {{page}} of {{count}}",
+    withChapter: "{{position}}, {{chapter}}",
+    titleDetail: "{{author}} · {{chapter}}",
   },
   es: {
     back: "Volver al estante",
@@ -144,6 +158,19 @@ const STRINGS: Record<string, Record<string, string>> = {
     continuousScroll: "Desplazamiento continuo",
     fullScreen: "Pantalla completa",
     exitFullScreen: "Salir de pantalla completa",
+    readingToolbar: "Barra de lectura",
+    readingControls: "Controles de lectura",
+    readingStatus: "Estado de lectura",
+    moreOptions: "Más opciones de lectura",
+    scrubber: "Posición en el documento",
+    previousChapter: "Capítulo anterior",
+    nextChapter: "Capítulo siguiente",
+    statusBar: "Barra de estado",
+    statusPage: "p. {{page}} de {{count}}",
+    statusPercent: "{{percent}}%",
+    scrubberPage: "Página {{page}} de {{count}}",
+    withChapter: "{{position}}, {{chapter}}",
+    titleDetail: "{{author}} · {{chapter}}",
   },
 };
 
@@ -290,6 +317,7 @@ let settings: ReaderSettings = {
   lineWidth: "medium",
   pdfFit: "width",
   pdfLayout: "single",
+  statusBar: true,
 };
 let position: ReadingPosition | null = null;
 let fileSize = 0;
@@ -341,6 +369,11 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "increaseFontSize",
   "decreaseFontSize",
   "toggleContinuousScroll",
+  "toggleReadingBars",
+  "toggleFullScreen",
+  "previousChapter",
+  "nextChapter",
+  "toggleStatusBar",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
@@ -351,8 +384,7 @@ let chrome: ChromeState = {
   view: "document",
   labels: labelsFromStrings(),
   toolbar: {
-    previousDisabled: true,
-    nextDisabled: true,
+    pdf: false,
     fitWidthPressed: true,
     fitPagePressed: false,
     layoutPressed: false,
@@ -361,6 +393,17 @@ let chrome: ChromeState = {
     flowing: false,
   },
   pageIndicator: "",
+  reading: {
+    title: "",
+    author: "",
+    chapters: [],
+    chapter: null,
+    progress: null,
+    statusBar: true,
+    bars: false,
+    previousChapter: false,
+    nextChapter: false,
+  },
   zoomLevel: "100%",
   message: { hidden: true, text: "", error: false },
   password: { visible: false, wrong: false },
@@ -448,6 +491,9 @@ const bridge: FrameBridge = {
   setPageIndicator(pageIndicator) {
     publishChrome({ ...chrome, pageIndicator });
   },
+  setReading(reading) {
+    publishChrome({ ...chrome, reading });
+  },
   setZoomLevel(zoomLevel) {
     publishChrome({ ...chrome, zoomLevel });
   },
@@ -472,6 +518,11 @@ const bridge: FrameBridge = {
     toggleFullscreen: () => toggleFullscreen(),
     previousPage: () => previousPage(),
     nextPage: () => nextPage(),
+    toggleBars: () => setBars(!barsShown),
+    seek: (value) => seek(value),
+    previousChapter: () => goToChapter(-1),
+    nextChapter: () => goToChapter(1),
+    toggleStatusBar: () => toggleStatusBar(),
     submitPassword: (value) => onPasswordSubmit(value),
     shelfCommand: (id, documentId) => {
       if (id === "openDocument" && documentId !== undefined) {
@@ -594,7 +645,10 @@ const pdf = createPdf({
   showZoom: (percent) => {
     bridge.setZoomLevel(t("zoomLevel", { percent }));
   },
-  showOutline: (outline) => contents.show(outline),
+  showOutline: (outline) => {
+    contents.show(outline);
+    void refreshChapters();
+  },
   setPageLabels: (labels) => {
     pageLabels = labels;
   },
@@ -635,6 +689,19 @@ function labelsFromStrings(): ChromeLabels {
     continuousScroll: t("continuousScroll"),
     fullScreen: t("fullScreen"),
     exitFullScreen: t("exitFullScreen"),
+    readingToolbar: t("readingToolbar"),
+    readingControls: t("readingControls"),
+    readingStatus: t("readingStatus"),
+    moreOptions: t("moreOptions"),
+    scrubber: t("scrubber"),
+    previousChapter: t("previousChapter"),
+    nextChapter: t("nextChapter"),
+    statusBar: t("statusBar"),
+    statusPage: t("statusPage"),
+    statusPercent: t("statusPercent"),
+    scrubberPage: t("scrubberPage"),
+    withChapter: t("withChapter"),
+    titleDetail: t("titleDetail"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -668,35 +735,14 @@ function subscribeAppearance(listener: (next: Appearance) => void): () => void {
   return () => appearanceListeners.delete(listener);
 }
 
-/** Whether the shown page is the first and the last one. */
-function pageBounds() {
-  const doc = pdf.document();
-  if (doc) return { first: pageIndex <= 0, last: pageIndex >= doc.numPages - 1 };
-  const flow = flowEngine.state();
-  if (mode === "flow" && flow && currentDocument) {
-    return {
-      first: flow.index <= 0 && flow.pageIndex <= 0,
-      last: flow.index >= currentDocument.sections.length - 1 && flow.pageIndex >= flow.pages - 1,
-    };
-  }
-  if (mode === "comic")
-    return { first: pageIndex <= 0, last: pageIndex >= comic.files().length - 1 };
-  if (currentDocument) {
-    return { first: pageIndex <= 0, last: pageIndex >= currentDocument.sections.length - 1 };
-  }
-  return { first: true, last: true };
-}
-
 /** Brings the toolbar in line with the open Document and where the author is. */
 function updateControls() {
   const open = hasDocument();
   const doc = pdf.document();
-  const bounds = pageBounds();
   const flowing = mode === "flow" && !doc;
   document.body.dataset.mode = doc ? "pdf" : open ? mode : "";
   bridge.setToolbar({
-    previousDisabled: !open || bounds.first,
-    nextDisabled: !open || bounds.last,
+    pdf: Boolean(doc),
     fitWidthPressed: zoomSetting === "width",
     fitPagePressed: zoomSetting === "page",
     layoutPressed: pdf.isContinuous(),
@@ -781,6 +827,12 @@ async function handleOpen(message: FrameOpenMessage) {
   bridge.setShelfRemoval(null);
   bridge.setMenuDocumentId(null);
   resetDocument();
+  chapterStarts = [];
+  chaptersToken += 1;
+  barsShown = false;
+  barsByHover = false;
+  document.body.dataset.bars = "hidden";
+  publishReading();
   if (view === "shelf") {
     // The Shelf owns the surface; the reading stage, viewer, message area, and
     // password prompt stay hidden, so no "No Document open" shows.
@@ -953,6 +1005,7 @@ async function openDocument(
 
     if (destroyed || !currentDocument) return;
     contents.show(documentOutline(currentDocument.toc));
+    void refreshChapters();
     stage.hidden = false;
     hideMessage();
     bridge.setPassword({ visible: false, wrong: false });
@@ -1043,6 +1096,7 @@ function nowMs(): number {
 /** Updates the page indicator for the Document now shown. */
 function updateIndicator() {
   updateControls();
+  publishReading();
   const doc = pdf.document();
   if (doc) {
     const number = pageIndex + 1;
@@ -1391,6 +1445,21 @@ function runCommand(id: string) {
     case "toggleContinuousScroll":
       pdf.toggleContinuous();
       return;
+    case "toggleReadingBars":
+      setBars(!barsShown);
+      return;
+    case "toggleFullScreen":
+      toggleFullscreen();
+      return;
+    case "previousChapter":
+      goToChapter(-1);
+      return;
+    case "nextChapter":
+      goToChapter(1);
+      return;
+    case "toggleStatusBar":
+      toggleStatusBar();
+      return;
     case "backToShelf":
       leave();
       return;
@@ -1422,12 +1491,11 @@ function onKeyDown(event: KeyboardEvent) {
   }
   // The Shelf's grid and its layers own every other key, Escape included.
   if (chrome.view === "shelf") return;
+  // Escape closes the top layer only (the kit's menus and sheets take it
+  // first, in the capture phase), then hides the bars, then leaves full
+  // screen. It never leaves the Document (#950).
   if (event.key === "Escape") {
     event.preventDefault();
-    if (fullscreen) {
-      toggleFullscreen();
-      return;
-    }
     if (searchBar && !searchBar.hidden) {
       find.close(true);
       return;
@@ -1436,10 +1504,21 @@ function onKeyDown(event: KeyboardEvent) {
       contents.toggle(false);
       return;
     }
-    leave();
+    if (barsShown) {
+      setBars(false);
+      return;
+    }
+    if (fullscreen) toggleFullscreen();
     return;
   }
   const target = event.target;
+  const modified = event.ctrlKey || event.metaKey || event.altKey;
+  // Enter on the page shows or hides the bars; on a control it stays the control's.
+  if (event.key === "Enter" && !modified && hasDocument() && isOnPage(target)) {
+    event.preventDefault();
+    setBars(!barsShown);
+    return;
+  }
   if (target instanceof HTMLElement) {
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
       return;
@@ -1486,9 +1565,16 @@ function onKeyDown(event: KeyboardEvent) {
       return;
     case "f":
     case "F":
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (modified) return;
       event.preventDefault();
       toggleFullscreen();
+      return;
+    case "m":
+    case "M":
+      if (modified) return;
+      if (target instanceof Element && target.closest('[role="menu"]')) return;
+      event.preventDefault();
+      setBars(!barsShown);
       return;
     default:
       return;
@@ -1509,13 +1595,13 @@ function onPointerUp(event: PointerEvent) {
   if (!pointerStart) return;
   const start = pointerStart;
   pointerStart = null;
-  // A mouse drags to select text and pages with the toolbar, the keys, or
-  // the wheel; the edge taps and swipes are for touch.
-  if (event.pointerType === "mouse") return;
   if (!hasDocument()) return;
+  const mouse = event.pointerType === "mouse";
   const deltaX = event.clientX - start.x;
   const deltaY = event.clientY - start.y;
-  if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
+  // A mouse drags to select text and pages with the keys or the wheel; the
+  // edge taps and swipes are for touch.
+  if (!mouse && Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
     if (deltaX < 0) nextPage();
     else previousPage();
     return;
@@ -1524,13 +1610,190 @@ function onPointerUp(event: PointerEvent) {
   const rect = viewer.getBoundingClientRect();
   if (rect.width <= 0) return;
   const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  // The Tap Zone Layout's 3x3 grid: thin bands top and bottom, and the center
+  // cell toggles the bars.
+  const band = Math.min(TAP_BAND, rect.height / 4);
+  const center = x >= rect.width * 0.2 && x <= rect.width * 0.8;
+  const middle = y >= band && y <= rect.height - band;
+  if (mouse) {
+    const selection = document.getSelection();
+    if (center && middle && (!selection || selection.isCollapsed)) setBars(!barsShown);
+    return;
+  }
   if (x < rect.width * 0.2) previousPage();
   else if (x > rect.width * 0.8) nextPage();
+  else if (middle) setBars(!barsShown);
+}
+
+/* Reading chrome (#950) ------------------------------------------------- */
+
+/** The tap bands' height at the page's top and bottom. */
+const TAP_BAND = 96;
+/** How near the top or bottom edge a mouse on Wide shows the bars. */
+const HOVER_EDGE = 64;
+
+let barsShown = false;
+/** The bars came up for a hovering mouse, so leaving the edge hides them. */
+let barsByHover = false;
+let chapterStarts: ChapterStart[] = [];
+let chaptersToken = 0;
+
+/** Whether a key's target is the page itself, not a control or a field. */
+function isOnPage(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return true;
+  if (target === document.body || target === document.documentElement) return true;
+  return (
+    target.closest("#viewer") !== null && target.closest("button, a, input, textarea") === null
+  );
+}
+
+/** Shows or hides the top and bottom bars. */
+function setBars(shown: boolean, byHover = false) {
+  if (!hasDocument() && shown) return;
+  barsByHover = shown && byHover;
+  if (barsShown === shown) return;
+  barsShown = shown;
+  document.body.dataset.bars = shown ? "shown" : "hidden";
+  // Focus never stays in a bar that goes inert.
+  const active = document.activeElement;
+  if (!shown && active instanceof HTMLElement && active.closest(".reading-bar")) active.blur();
+  publishReading();
+}
+
+/** On Wide, a mouse near the top or bottom edge shows the bars. */
+function onPointerMove(event: PointerEvent) {
+  if (event.pointerType !== "mouse" || chrome.view === "shelf" || !hasDocument()) return;
+  if (window.innerWidth < WIDE_MIN_WIDTH) return;
+  const near = event.clientY <= HOVER_EDGE || event.clientY >= window.innerHeight - HOVER_EDGE;
+  if (near) {
+    if (!barsShown) setBars(true, true);
+    return;
+  }
+  if (!barsShown || !barsByHover) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest(".reading-bar, .kit-popover, .kit-sheet")) return;
+  const active = document.activeElement;
+  if (active instanceof Element && active.closest(".reading-bar")) return;
+  if (document.querySelector('[role="menu"]')) return;
+  setBars(false);
+}
+
+/** A mouse that leaves the Frame takes bars it brought up by hovering with it. */
+function onMouseLeave() {
+  if (!barsShown || !barsByHover) return;
+  const active = document.activeElement;
+  if (active instanceof Element && active.closest(".reading-bar")) return;
+  if (document.querySelector('[role="menu"]')) return;
+  setBars(false);
+}
+
+/** Where the author is: the page or section index, the count, and the progress. */
+function readingPosition() {
+  const doc = pdf.document();
+  if (doc) {
+    const count = doc.numPages;
+    return {
+      index: pageIndex,
+      count,
+      progress: { kind: "page" as const, page: pageIndex + 1, count },
+    };
+  }
+  const flow = flowEngine.state();
+  if (mode === "flow" && flow && currentDocument) {
+    const count = currentDocument.sections.length;
+    const percent = Math.round(flowFraction(flow, count) * 100);
+    return { index: flow.index, count, progress: { kind: "percent" as const, percent } };
+  }
+  const count = mode === "comic" ? comic.files().length : currentDocument?.sections.length;
+  if (!count) return null;
+  return {
+    index: pageIndex,
+    count,
+    progress: { kind: "page" as const, page: pageIndex + 1, count },
+  };
+}
+
+/** Hands the app the status bar, bars, scrubber, and chapter state. */
+function publishReading() {
+  const at = hasDocument() ? readingPosition() : null;
+  const index = at ? at.index : -1;
+  const current = chapterStarts.filter((start) => start.index <= index).at(-1) ?? null;
+  // The page is a focusable landmark named for the Document and its chapter,
+  // so the keyboard reaches it while the bars are hidden.
+  const name = entry ? entry.title : "";
+  viewer?.setAttribute(
+    "aria-label",
+    current ? fill(t("withChapter"), { position: name, chapter: current.title }) : name
+  );
+  bridge.setReading({
+    title: entry ? entry.title : "",
+    author: entry ? entry.author : "",
+    chapters:
+      at && at.count > 0
+        ? chapterStarts.map((start) => ({ title: start.title, fraction: start.index / at.count }))
+        : [],
+    chapter: current ? current.title : null,
+    progress: at ? at.progress : null,
+    statusBar: settings.statusBar !== false,
+    bars: barsShown && hasDocument(),
+    previousChapter: chapterStarts.some((start) => start.index < index),
+    nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
+  });
+}
+
+/** Re-reads where the chapters start once an outline shows. */
+async function refreshChapters() {
+  const token = ++chaptersToken;
+  const starts = await contents.chapters();
+  // A later open or outline owns the chapters now.
+  if (token !== chaptersToken) return;
+  chapterStarts = starts;
+  publishReading();
+}
+
+/** Moves to the chapter before (-1) or after (1) the one shown. */
+function goToChapter(direction: -1 | 1) {
+  const at = readingPosition();
+  if (!at) return;
+  const target =
+    direction < 0
+      ? chapterStarts.filter((start) => start.index < at.index).at(-1)
+      : chapterStarts.find((start) => start.index > at.index);
+  if (!target) return;
+  if (mode === "flow" && !pdf.isOpen()) void goToFlowSection(target.index);
+  else goToPage(target.index);
+}
+
+/** Moves to the scrubber's value: a page number, or a percent of a Flowing Document. */
+async function seek(value: number) {
+  const at = readingPosition();
+  if (!at) return;
+  if (at.progress.kind === "page") {
+    goToPage(clamp(Math.round(value) - 1, 0, at.count - 1));
+    return;
+  }
+  const exact = (clamp(value, 0, 100) / 100) * at.count;
+  const index = clamp(Math.floor(exact), 0, at.count - 1);
+  await goToFlowSection(index);
+  const flow = flowEngine.state();
+  if (flow && flow.pages > 1) {
+    flowEngine.applyFlowPage(clamp(Math.floor((exact - index) * flow.pages), 0, flow.pages - 1));
+  }
+}
+
+/** Switches the status bar on or off and remembers it for every Document. */
+function toggleStatusBar() {
+  settings = { ...settings, statusBar: settings.statusBar === false };
+  post({ kind: "settings", settings });
+  publishReading();
+  onResize();
 }
 
 /* Leaving --------------------------------------------------------------- */
 function leave() {
   if (destroyed) return;
+  setBars(false);
   positionEngine.flush();
   destroyDocument();
   post({ kind: "back" });
@@ -1573,6 +1836,8 @@ function cleanup() {
   window.removeEventListener("resize", onResize);
   viewer.removeEventListener("pointerdown", onPointerDown);
   viewer.removeEventListener("pointerup", onPointerUp);
+  document.removeEventListener("pointermove", onPointerMove);
+  document.documentElement.removeEventListener("mouseleave", onMouseLeave);
   viewer.removeEventListener("wheel", onWheel);
   viewer.removeEventListener("scroll", onViewerScroll);
   window.removeEventListener("message", onHostMessage);
@@ -1588,6 +1853,8 @@ window.addEventListener("pagehide", onPageHide);
 window.addEventListener("resize", onResize);
 viewer.addEventListener("pointerdown", onPointerDown);
 viewer.addEventListener("pointerup", onPointerUp);
+document.addEventListener("pointermove", onPointerMove);
+document.documentElement.addEventListener("mouseleave", onMouseLeave);
 viewer.addEventListener("wheel", onWheel, { passive: false });
 viewer.addEventListener("scroll", onViewerScroll, { passive: true });
 window.addEventListener("message", onHostMessage);

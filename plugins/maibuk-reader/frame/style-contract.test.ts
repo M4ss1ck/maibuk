@@ -122,7 +122,7 @@ describe("Frame shells", () => {
   }) => {
     const body = html.indexOf('<div id="body">');
     const shelfRoot = html.indexOf('<div id="shelf-root"></div>');
-    const viewer = html.indexOf('<main id="viewer">');
+    const viewer = html.indexOf('<main id="viewer" tabindex="0">');
     expect(body, name).toBeGreaterThan(-1);
     expect(shelfRoot, name).toBeGreaterThan(body);
     expect(viewer, name).toBeGreaterThan(shelfRoot);

@@ -1,5 +1,6 @@
 package com.massick.maibuk
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,8 @@ import com.jakewharton.processphoenix.ProcessPhoenix
 import androidx.activity.enableEdgeToEdge
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
@@ -28,6 +31,7 @@ class MainActivity : TauriActivity() {
 
   // Each running Plugin's last activity as the page reports it, for the death record (#926).
   private val pluginActivity = PluginActivity()
+  private val systemBars = SystemBars(this)
   private var webView: WebView? = null
 
   override fun onWebViewCreate(webView: WebView) {
@@ -37,6 +41,7 @@ class MainActivity : TauriActivity() {
     // Added before wry loads the page, so the page sees it from the start.
     webView.addJavascriptInterface(notificationTaps, "MaibukNotificationTaps")
     webView.addJavascriptInterface(pluginActivity, "MaibukPluginActivity")
+    webView.addJavascriptInterface(systemBars, "MaibukSystemBars")
     val deathRecords = getSharedPreferences(DEATH_RECORD_PREFS, MODE_PRIVATE)
     webView.addJavascriptInterface(
       DeathRecordBridge(
@@ -105,6 +110,12 @@ class MainActivity : TauriActivity() {
     )
   }
 
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    // Older Android brings the bars back when a dialog or the shade takes focus.
+    if (hasFocus) systemBars.reapply()
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     if (notificationTaps.record(intent)) {
@@ -126,8 +137,11 @@ class MainActivity : TauriActivity() {
     // double-handling them.
     val contentRoot = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(contentRoot) { view, windowInsets ->
+      // Hidden system bars leave no padding: Android 8 to 10 still report
+      // their insets while a Frame fills the screen (#950).
+      val bars = if (systemBars.isHidden) 0 else WindowInsetsCompat.Type.systemBars()
       val types =
-        WindowInsetsCompat.Type.systemBars() or
+        bars or
           WindowInsetsCompat.Type.displayCutout() or
           WindowInsetsCompat.Type.ime()
       val insets = windowInsets.getInsets(types)
@@ -158,5 +172,42 @@ class NotificationTaps {
     val id = tapped
     tapped = -1
     return id
+  }
+}
+
+/**
+ * Hides or shows the status and navigation bars while a Frame fills the screen
+ * (#950). The WebView never does it for the Fullscreen API: wry cancels
+ * `onShowCustomView`. A swipe from the edge shows them for a moment.
+ */
+class SystemBars(private val activity: Activity) {
+  @Volatile private var hidden = false
+
+  /** Whether a Frame asked for the bars hidden; the content root pads for them otherwise. */
+  val isHidden: Boolean
+    get() = hidden
+
+  @JavascriptInterface
+  fun setHidden(hidden: Boolean) {
+    this.hidden = hidden
+    activity.runOnUiThread { apply(hidden) }
+  }
+
+  /** Hides the bars again while full screen holds, after focus comes back. */
+  fun reapply() {
+    if (hidden) apply(true)
+  }
+
+  private fun apply(hidden: Boolean) {
+    val window = activity.window
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    if (hidden) {
+      controller.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      controller.hide(WindowInsetsCompat.Type.systemBars())
+    } else {
+      controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+    ViewCompat.requestApplyInsets(activity.findViewById(android.R.id.content))
   }
 }
