@@ -12,6 +12,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- vendored plain JavaScript, no type declarations
@@ -782,7 +783,7 @@ describe("Document markup", () => {
 });
 
 describe("Escape order", () => {
-  it("closes search, then Contents, then leaves for the Shelf", async () => {
+  it("closes search, then Contents, then hides the bars, and never leaves the Document", async () => {
     frame = loadFrame("flowing.epub");
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
@@ -793,16 +794,18 @@ describe("Escape order", () => {
     expect(el("search-bar").hidden).toBe(true);
     expect(frame.port.messages.some((message) => message.kind === "back")).toBe(false);
 
-    await user.click(el("contents-toggle"));
+    await user.keyboard("m");
+    const toolbar = () => within(document.body).queryByRole("banner", { name: "Reading toolbar" });
+    await user.click(within(toolbar() as HTMLElement).getByRole("button", { name: "Contents" }));
     expect(el("contents").hidden).toBe(false);
     await user.keyboard("{Escape}");
     expect(el("contents").hidden).toBe(true);
-    expect(frame.port.messages.some((message) => message.kind === "back")).toBe(false);
+    expect(toolbar()).not.toBeNull();
 
     await user.keyboard("{Escape}");
-    await vi.waitFor(() =>
-      expect(frame?.port.messages.some((message) => message.kind === "back")).toBe(true)
-    );
+    expect(toolbar()).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(frame.port.messages.some((message) => message.kind === "back")).toBe(false);
   });
 
   it("never lets an appearance redraw flip a surface the author just opened", async () => {
@@ -1071,9 +1074,9 @@ describe("the Shelf", () => {
     frame = loadFrame("flowing.epub");
     frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
-    // The toolbar is hidden on the Shelf, but mounted: its node is the proof
+    // The page indicator stays mounted on the Shelf: its node is the proof
     // that Back never remounts the app.
-    const backButton = el("back");
+    const indicator = el("page-indicator");
 
     const user = userEvent.setup();
     await tabToGrid(user);
@@ -1090,13 +1093,15 @@ describe("the Shelf", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
     expect(frame.shadowText()).toContain("The spice must flow");
 
-    await user.keyboard("{Escape}");
+    // Escape never leaves a Document (#950); Back to Shelf in the bars does.
+    await user.keyboard("m");
+    await user.click(el("back"));
     await vi.waitFor(() => expect(posted("back")).toHaveLength(1));
 
     frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
     await vi.waitFor(() => expect(document.activeElement).toBe(shelfCell("Dune")));
-    expect(el("back")).toBe(backButton);
+    expect(el("page-indicator")).toBe(indicator);
     expect(posted("back")).toHaveLength(1);
   });
 

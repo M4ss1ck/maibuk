@@ -32,6 +32,12 @@ export interface FoliateOutlineEntry {
   items?: unknown;
 }
 
+/** Where one chapter starts: its title and its page or section index. */
+export interface ChapterStart {
+  title: string;
+  index: number;
+}
+
 /** One entry of a flattened outline, in draw order. */
 export interface FlatOutlineEntry {
   item: OutlineItem;
@@ -78,6 +84,12 @@ export interface FrameContents {
   toggle(open?: boolean): void;
   /** Clears the outline and the drawn tree, as opening another Document does. */
   reset(): void;
+  /**
+   * Where each chapter starts (#950): the outline's top level, or the children
+   * of a lone top-level entry, resolved to a page (Page view) or a section
+   * (Flowing view) index and sorted. Entries that resolve nowhere are dropped.
+   */
+  chapters(): Promise<ChapterStart[]>;
 }
 
 /**
@@ -298,6 +310,30 @@ export function createContents(deps: FrameContentsDeps): FrameContents {
     element.focus();
   }
 
+  async function resolveIndex(item: OutlineItem): Promise<number | null> {
+    if (deps.pdf()) return resolveDestination(item.dest);
+    const doc = deps.document();
+    if (!doc || typeof doc.resolveHref !== "function") return null;
+    try {
+      const target = doc.resolveHref(String(item.dest));
+      return target && typeof target.index === "number" && target.index >= 0 ? target.index : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function chapters(): Promise<ChapterStart[]> {
+    if (!outline || outline.length === 0) return [];
+    const lone = outline.length === 1 ? outline[0].items : undefined;
+    const top = lone && lone.length > 1 ? lone : outline;
+    const starts: ChapterStart[] = [];
+    for (const item of top) {
+      const index = await resolveIndex(item);
+      if (index !== null) starts.push({ title: item.title, index });
+    }
+    return starts.sort((a, b) => a.index - b.index);
+  }
+
   async function resolveDestination(dest: unknown): Promise<number | null> {
     const pdf = deps.pdf();
     if (!pdf) return null;
@@ -320,5 +356,5 @@ export function createContents(deps: FrameContentsDeps): FrameContents {
     return null;
   }
 
-  return { show, toggle, reset };
+  return { show, toggle, reset, chapters };
 }

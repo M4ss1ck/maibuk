@@ -3343,7 +3343,7 @@ export const ROWS: MatrixRow[] = [
     id: "reader-open-reopen",
     area: "plugins",
     workflow:
-      "Reader, the Built-in Plugin that opens the author's own files (#653): enable it, open its Shelf from the sidebar, and pick a file with the keyboard — the empty Shelf's “Import files” button, which adds the file to the Shelf in the background (Enter on its row opens it), or the “Open file…” Command from the palette, which opens it directly — so a File Grant hands the Frame the Document without a copy in the Library. The Shelf is the reader page's own Frame, and a Document opens inside that same Frame: the host URL stays /plugin/maibuk-reader/reader. The Page view pages with the arrow keys and with the Next page, Previous page, First page, and Last page Commands; Find in Document, Toggle contents, Zoom in, Zoom out, Fit width, Fit page, and Continuous scroll run from the palette on the reader page; Escape (or the Back to Shelf Command) returns to the Shelf inside the same Frame, which draws “p. 4 of 12” on the row; a reload at /reader and reopening the row lands on page 4 again. A reflowable EPUB in the Flowing view pages forward twice, and reopening it from its row returns to the same spot; asserts: the Frame's page indicator, the Reading Position on the Shelf row, the visible EPUB text, the search box and Contents tree, and the URL that never leaves /reader; persists: yes (the Shelf and Reading Position in Plugin storage, the File Grant in the browser's handle store)",
+      "Reader, the Built-in Plugin that opens the author's own files (#653): enable it, open its Shelf from the sidebar, and pick a file with the keyboard — the empty Shelf's “Import files” button, which adds the file to the Shelf in the background (Enter on its row opens it), or the “Open file…” Command from the palette, which opens it directly — so a File Grant hands the Frame the Document without a copy in the Library. The Shelf is the reader page's own Frame, and a Document opens inside that same Frame: the host URL stays /plugin/maibuk-reader/reader. The Page view pages with the arrow keys and with the Next page, Previous page, First page, and Last page Commands; Find in Document, Toggle contents, Zoom in, Zoom out, Fit width, Fit page, and Continuous scroll run from the palette on the reader page; the reading bars' Back to Shelf (or the Back to Shelf Command) returns to the Shelf inside the same Frame, which draws “p. 4 of 12” on the row; a reload at /reader and reopening the row lands on page 4 again. A reflowable EPUB in the Flowing view pages forward twice, and reopening it from its row returns to the same spot; asserts: the Frame's page indicator, the Reading Position on the Shelf row, the visible EPUB text, the search box and Contents tree, and the URL that never leaves /reader; persists: yes (the Shelf and Reading Position in Plugin storage, the File Grant in the browser's handle store)",
     edges: [
       "PDF: page forward to page 4, back to the Shelf, reload, and reopen at page 4",
       "Flowing EPUB: page forward twice, back to the Shelf, and reopen at the same spot",
@@ -3366,6 +3366,27 @@ export const ROWS: MatrixRow[] = [
       "plugin.maibuk-reader.toggleContinuousScroll",
     ],
     routes: ["/", "/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
+    id: "reader-reading-bars",
+    area: "plugins",
+    workflow:
+      "Reader's reading view gives the page the whole Frame (#950): a Document opens with only the page and the one-line status bar (chapter, “p. 1 of 12”). M, Enter on the page, or the Show or hide reading bars Command brings up the top bar (Back to Shelf, title, Contents, Find in Document, Full screen, More reading options) and the bottom bar (Previous chapter, the scrubber with chapter ticks, Next chapter); Escape hides them and never leaves the Document. The scrubber moves the Reading Position by Home, End, and the arrow keys; the Next chapter and Previous chapter Commands jump between the outline's chapters (hover reveal on Wide and dragging the scrubber are pointer paths, proven in plugins/maibuk-reader/frame.test.ts). The Status bar Command and the More reading options menu's Status bar row switch it off for every Document, remembered across a reload. F fills the screen over Maibuk's sidebar and Escape leaves full screen; asserts: the status bar, the bars' landmarks, the page indicator, the full-screen wrapper's box, and the URL that never leaves /reader; persists: yes (the status bar setting in Plugin storage)",
+    edges: [
+      "PDF: bars by M and Enter; Escape hides them and stays; scrubber and chapter Commands move the page; status bar off survives a reload; F covers the sidebar and Escape leaves full screen",
+    ],
+    terms: ["Reading Position"],
+    shortcuts: [
+      "plugin.maibuk-reader.toggleReadingBars",
+      "plugin.maibuk-reader.nextChapter",
+      "plugin.maibuk-reader.previousChapter",
+      "plugin.maibuk-reader.toggleStatusBar",
+      "plugin.maibuk-reader.toggleFullScreen",
+    ],
+    routes: ["/plugin/:pluginId/:pageId"],
     fixture: "empty",
     tags: ["sandbox"],
     status: "accepted",

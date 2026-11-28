@@ -222,9 +222,45 @@ async function openFromShelf(page: Page, title: string = "twelve-pages"): Promis
 /** Tabs from the host into the Frame, so the reading keys reach it. */
 async function focusDocument(page: Page): Promise<FrameLocator> {
   const frame = pageFrame(page);
-  await expect(pageIndicator(page)).toBeVisible({ timeout: 30_000 });
+  // The page indicator is a visually hidden live region (#950); text means a page drew.
+  await expect(pageIndicator(page)).not.toBeEmpty({ timeout: 30_000 });
   await tabTo(page, frameElement(page), { max: 60 });
   return frame;
+}
+
+/** The reading view's top bar (#950), shown by M, Enter, or a center tap. */
+const readingToolbar = (page: Page) =>
+  pageFrame(page).getByRole("banner", { name: "Reading toolbar" });
+
+/** Leaves the open Document for the Shelf with the top bar's Back to Shelf: Escape never does (#950). */
+async function backToShelf(page: Page): Promise<void> {
+  await focusDocument(page);
+  await page.keyboard.press("m");
+  await tabToEither(page, readingToolbar(page).getByRole("button", { name: "Back to Shelf" }));
+  await page.keyboard.press("Enter");
+}
+
+/** Opens More reading options from the bars; Escape twice closes it and the bars. */
+async function openReadingMenu(page: Page): Promise<Locator> {
+  await focusDocument(page);
+  await page.keyboard.press("m");
+  await tabToEither(
+    page,
+    readingToolbar(page).getByRole("button", { name: "More reading options" })
+  );
+  await page.keyboard.press("Enter");
+  const menu = pageFrame(page).getByRole("menu", { name: "More reading options" });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** The zoom level the reading menu's Zoom in row shows. */
+async function zoomReadout(page: Page): Promise<string> {
+  const menu = await openReadingMenu(page);
+  const text = (await menu.getByRole("menuitem", { name: /Zoom in/ }).textContent()) ?? "";
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  return text;
 }
 
 /** Pages forward `count` times inside the Frame. */
@@ -351,10 +387,9 @@ test.describe("Reader", () => {
 
     // The zoom Commands are keyboard-reachable through the palette even
     // though Reader ships them unbound; the Frame's own zoom readout moves.
-    const zoom = frame.locator("#zoom-level");
-    const before = await zoom.textContent();
+    const before = await zoomReadout(page);
     await runHostCommand(page, "Zoom in");
-    await expect(zoom).not.toHaveText(before ?? "");
+    await expect.poll(() => zoomReadout(page)).not.toBe(before);
     await runHostCommand(page, "Zoom out");
     await runHostCommand(page, "Fit width");
     await runHostCommand(page, "Fit page");
@@ -381,14 +416,21 @@ test.describe("Reader", () => {
     await runHostCommand(page, "First page");
     await expect(pageIndicator(page)).toContainText("1 of 12");
 
-    // Continuous scroll stacks every page; the Command and the toolbar toggle agree.
-    const layout = frame.locator("#layout-toggle");
+    // Continuous scroll stacks every page; the Command and the reading menu agree.
+    const layout = async () =>
+      (await openReadingMenu(page))
+        .getByRole("menuitemcheckbox", { name: "Continuous scroll" })
+        .getAttribute("aria-checked");
     await runHostCommand(page, "Continuous scroll");
-    await expect(layout).toHaveAttribute("aria-pressed", "true");
+    expect(await layout()).toBe("true");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
     await expect(frame.locator(".pdf-page:not([hidden])")).toHaveCount(12);
     await capture(page, "reader-continuous-view");
     await runHostCommand(page, "Continuous scroll");
-    await expect(layout).toHaveAttribute("aria-pressed", "false");
+    expect(await layout()).toBe("false");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
     await expect(frame.locator(".pdf-page:not([hidden])")).toHaveCount(1);
   });
 
@@ -419,8 +461,8 @@ test.describe("Reader", () => {
     await expect(visible).toBeVisible();
     await capture(page, "reader-flowing-view");
 
-    // Escape returns to the Shelf inside the same Frame, still on /reader.
-    await page.keyboard.press("Escape");
+    // Back to Shelf returns to the Shelf inside the same Frame, still on /reader.
+    await backToShelf(page);
     await expect(page).toHaveURL(/\/plugin\/maibuk-reader\/reader$/);
     await expect(shelfHeading(page)).toBeVisible();
 
@@ -453,6 +495,106 @@ test.describe("Reader", () => {
     await capture(page, "reader-search");
   });
 
+  test("show and hide the reading bars, scrub the Document, switch the status bar off, and fill the screen @wf:reader-reading-bars @sc:plugin.maibuk-reader.toggleReadingBars @sc:plugin.maibuk-reader.nextChapter @sc:plugin.maibuk-reader.previousChapter @sc:plugin.maibuk-reader.toggleStatusBar @sc:plugin.maibuk-reader.toggleFullScreen @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await importAndOpen(page);
+    const frame = await focusDocument(page);
+
+    // A Document opens with nothing but the page and the status bar.
+    const status = frame.getByRole("status", { name: "Reading status" });
+    await expect(status).toContainText("p. 1 of 12");
+    await expect(readingToolbar(page)).toBeHidden();
+    await capture(page, "reader-reading-no-chrome");
+
+    // M and Enter show the bars; Escape hides them and never leaves.
+    const controls = frame.getByRole("region", { name: "Reading controls" });
+    await page.keyboard.press("m");
+    await expect(readingToolbar(page)).toBeVisible();
+    await expect(controls).toBeVisible();
+    await capture(page, "reader-reading-menu");
+    await page.keyboard.press("Escape");
+    await expect(readingToolbar(page)).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/plugin\/maibuk-reader\/reader$/);
+    await expect(pageIndicator(page)).toContainText("(1 of 12)");
+    await page.keyboard.press("Enter");
+    await expect(controls).toBeVisible();
+
+    // The scrubber moves the Reading Position by keys and by a pointer.
+    const slider = controls.getByRole("slider", { name: "Position in Document" });
+    await tabToEither(page, slider);
+    await page.keyboard.press("End");
+    await expect(pageIndicator(page)).toContainText("(12 of 12)");
+    await page.keyboard.press("Home");
+    await expect(pageIndicator(page)).toContainText("(1 of 12)");
+    await page.keyboard.press("ArrowRight");
+    await expect(pageIndicator(page)).toContainText("(2 of 12)");
+    await page.keyboard.press("Home");
+
+    // The chapter Commands jump between the outline's chapters.
+    await runHostCommand(page, "Next chapter");
+    await expect(pageIndicator(page)).not.toContainText("(1 of 12)");
+    const chapterTwo = await pageIndicator(page).textContent();
+    await runHostCommand(page, "Next chapter");
+    await expect(pageIndicator(page)).not.toHaveText(chapterTwo ?? "");
+    await runHostCommand(page, "Previous chapter");
+    await expect(pageIndicator(page)).toHaveText(chapterTwo ?? "");
+
+    // Hover reveal and dragging the scrubber are pointer paths: the Frame tests
+    // cover them (plugins/maibuk-reader/frame.test.ts), as the keyboard contract asks.
+    await focusDocument(page);
+    if (await readingToolbar(page).isVisible()) await page.keyboard.press("Escape");
+    await expect(readingToolbar(page)).toBeHidden();
+
+    // The status bar switches off for every Document and stays off after a reload.
+    await runHostCommand(page, "Status bar");
+    await expect(status).toBeHidden();
+    await page.reload();
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 60_000 });
+    await openFromShelf(page);
+    await focusDocument(page);
+    await expect(status).toBeHidden();
+    const menu = await openReadingMenu(page);
+    // Status bar is the menu's last row.
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitemcheckbox", { name: "Status bar" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(status).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+
+    // Full screen covers Maibuk's sidebar; Escape with the bars hidden leaves it.
+    await focusDocument(page);
+    await page.keyboard.press("f");
+    await expect(pageFrameWrapper(page)).toHaveAttribute("data-fullscreen", "true");
+    const viewport = page.viewportSize();
+    const filled = await pageFrameWrapper(page).boundingBox();
+    expect(filled?.x).toBe(0);
+    // Firefox takes the browser's own full screen, wider than the viewport.
+    expect(filled?.width ?? 0).toBeGreaterThanOrEqual(viewport?.width ?? Number.POSITIVE_INFINITY);
+    // In full screen, Escape still closes the top layer first: the bars hide,
+    // the screen stays filled, and the next Escape leaves full screen.
+    await page.keyboard.press("m");
+    await expect(readingToolbar(page)).toBeVisible();
+    await capture(page, "reader-reading-full-screen");
+    await page.keyboard.press("Escape");
+    if (test.info().project.name === "firefox") {
+      // Firefox keeps Escape for leaving its own full screen; a page cannot
+      // claim it. The Document stays open.
+      await expect(pageFrameWrapper(page)).not.toHaveAttribute("data-fullscreen", "true");
+    } else {
+      await expect(readingToolbar(page)).toBeHidden();
+      await expect(pageFrameWrapper(page)).toHaveAttribute("data-fullscreen", "true");
+      await page.keyboard.press("Escape");
+      await expect(pageFrameWrapper(page)).not.toHaveAttribute("data-fullscreen", "true");
+    }
+    await expect(pageIndicator(page)).not.toBeEmpty();
+    await expect(primaryNav(page)).toBeVisible();
+  });
+
   test("a Missing Document shows its state, and Locate again keeps the Reading Position @wf:reader-missing-locate @sc:plugin.maibuk-reader.openFile @sc:plugin.maibuk-reader.locateDocument @sandbox", async ({
     page,
   }) => {
@@ -462,7 +604,7 @@ test.describe("Reader", () => {
     await focusDocument(page);
     await pageForward(page, 3);
     await expect(pageIndicator(page)).toContainText("4 of 12");
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "twelve-pages")).toContainText("p. 4 of 12");
 
     // The device can no longer read the file: the next mount marks the row.
@@ -504,8 +646,7 @@ test.describe("Reader", () => {
     // Reopening lands on page 4, and Back returns focus to the row that opened it.
     await openFromShelf(page);
     await expect(pageIndicator(page)).toContainText("4 of 12", { timeout: 30_000 });
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(page).toHaveURL(/\/plugin\/maibuk-reader\/reader$/);
     await expect(shelfRow(page, "twelve-pages")).toBeFocused();
   });
@@ -516,8 +657,7 @@ test.describe("Reader", () => {
     await page.goto("/");
     await openReader(page);
     await importAndOpen(page);
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "twelve-pages")).toBeVisible();
 
     // Shift+F10 opens the row's Document menu; Remove from Shelf… asks first,
@@ -549,8 +689,7 @@ test.describe("Reader", () => {
     // The palette's "Remove from Shelf…" Command removes the selected row the
     // same way, so a re-picked file goes through the confirmation again.
     await importAndOpen(page);
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "twelve-pages")).toBeVisible();
     await tabTo(page, shelfRow(page, "twelve-pages"), { max: 60 });
     await runHostCommand(page, "Remove from Shelf…");
@@ -574,15 +713,13 @@ test.describe("Reader", () => {
     // Two Documents on the Shelf: the PDF from the empty state, then the EPUB
     // from the toolbar's Import.
     await importAndOpen(page);
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "twelve-pages")).toBeVisible();
     await chooseNextFile(page, EPUB);
     // Import reads the EPUB's own title, so the row says "Dune" from the start (#949).
     await importFromToolbar(page, "Dune");
     await openFromShelf(page, "Dune");
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "Dune")).toBeVisible();
     await expect(frame.getByText("2 Documents", { exact: true })).toBeVisible();
     // Opened once, so neither Document is new any more.
@@ -694,15 +831,13 @@ test.describe("Reader", () => {
     await page.goto("/");
     await openReader(page);
     await importAndOpen(page);
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "twelve-pages")).toBeVisible();
     await chooseNextFile(page, EPUB);
     // Import reads the EPUB's own title, so the row says "Dune" from the start (#949).
     await importFromToolbar(page, "Dune");
     await openFromShelf(page, "Dune");
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    await backToShelf(page);
     await expect(shelfRow(page, "Dune")).toBeVisible();
     const rail = frame.getByRole("complementary", { name: "Collections" });
     await expect(rail).toBeVisible();
@@ -798,10 +933,9 @@ test.describe("Reader", () => {
     await expect(pageIndicator(page)).toContainText("of 12", { timeout: 30_000 });
     await capture(page, "reader-drop-pdf");
 
-    // Escape leaves the Document for the Shelf inside the same Frame, which
-    // lists both Documents.
-    await focusDocument(page);
-    await page.keyboard.press("Escape");
+    // Back to Shelf leaves the Document for the Shelf inside the same Frame,
+    // which lists both Documents.
+    await backToShelf(page);
     await expect(page).toHaveURL(/\/plugin\/maibuk-reader\/reader$/);
     await expect(shelfRow(page, "Dune")).toBeVisible();
     await expect(shelfRow(page, "twelve-pages")).toBeVisible();
@@ -821,8 +955,13 @@ test.describe("Reader", () => {
     // Touch opens a row through its More menu's Open.
     await pageFrame(page).getByRole("button", { name: "More for twelve-pages" }).tap();
     await documentMenu(page).getByRole("menuitem", { name: "Open", exact: true }).tap();
-    await expect(pageIndicator(page)).toBeVisible({ timeout: 30_000 });
-    await pageFrame(page).getByRole("button", { name: "Back to Shelf" }).tap();
+    await expect(pageIndicator(page)).not.toBeEmpty({ timeout: 30_000 });
+    await capture(page, "reader-reading-no-chrome-phone");
+    // A tap in the page's center brings up the bars (#950); Back to Shelf is in the top bar.
+    await pageFrame(page).locator("#viewer").tap();
+    await expect(readingToolbar(page)).toBeVisible();
+    await capture(page, "reader-reading-menu-phone");
+    await readingToolbar(page).getByRole("button", { name: "Back to Shelf" }).tap();
     await expect(shelfRow(page, "twelve-pages")).toBeVisible();
     await capture(page, "reader-shelf-phone");
 

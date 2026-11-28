@@ -62,6 +62,11 @@ export const FIT_PAGE = "fitPage";
 export const INCREASE_FONT_SIZE = "increaseFontSize";
 export const DECREASE_FONT_SIZE = "decreaseFontSize";
 export const TOGGLE_CONTINUOUS_SCROLL = "toggleContinuousScroll";
+export const TOGGLE_READING_BARS = "toggleReadingBars";
+export const TOGGLE_FULL_SCREEN = "toggleFullScreen";
+export const PREVIOUS_CHAPTER = "previousChapter";
+export const NEXT_CHAPTER = "nextChapter";
+export const TOGGLE_STATUS_BAR = "toggleStatusBar";
 export const BACK_TO_SHELF = "backToShelf";
 export const REMOVE_FROM_SHELF = "removeFromShelf";
 export const LOCATE_DOCUMENT = "locateDocument";
@@ -87,6 +92,11 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   INCREASE_FONT_SIZE,
   DECREASE_FONT_SIZE,
   TOGGLE_CONTINUOUS_SCROLL,
+  TOGGLE_READING_BARS,
+  TOGGLE_FULL_SCREEN,
+  PREVIOUS_CHAPTER,
+  NEXT_CHAPTER,
+  TOGGLE_STATUS_BAR,
   BACK_TO_SHELF,
   REMOVE_FROM_SHELF,
   LOCATE_DOCUMENT,

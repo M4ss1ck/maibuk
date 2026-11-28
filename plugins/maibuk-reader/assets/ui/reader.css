@@ -27,60 +27,215 @@ body {
   overflow: hidden;
 }
 
-header {
+/* Reading chrome (#950). The page takes the whole Frame; the bars overlay it
+   and slide 8 px and fade in, with no motion in E-ink Mode or reduced motion.
+   Hidden bars stay mounted (inert) so they animate both ways. They draw in
+   the Reading Theme's page, ink, and meta colors (--chrome-*). */
+#app-root {
+  position: relative;
+  z-index: var(--z-bars);
+}
+
+.reading-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: var(--z-bars);
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  font-family: var(--type-ui);
+  transition:
+    var(--motion-bars),
+    visibility 0s linear var(--motion-duration-bars);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.reading-bar[data-shown="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    var(--motion-bars),
+    visibility 0s;
+}
+
+.reading-bar--top {
+  top: 0;
+  height: 56px;
   display: flex;
   align-items: center;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--chrome-border);
+  box-shadow: var(--shadow-bar-top);
+  transform: translateY(calc(-1 * var(--motion-bar-distance)));
+}
+
+.reading-bar--top.reading-bar--wide {
+  padding: 0 12px;
+  gap: 4px;
+}
+
+.reading-bar--bottom {
+  bottom: 0;
+  padding: 0 4px 8px;
+  border-top: 1px solid var(--chrome-border);
+  box-shadow: var(--shadow-bar-bottom);
+  transform: translateY(var(--motion-bar-distance));
+}
+
+.reading-bar__title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.reading-bar--wide .reading-bar__title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 8px;
+}
+
+.reading-bar__name,
+.reading-bar__detail {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reading-bar__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.reading-bar__detail {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--chrome-meta);
+}
+
+.reading-bar--wide .reading-bar__name {
+  flex: none;
+  font-size: var(--type-heading-size, 16px);
+}
+
+.reading-bar--wide .reading-bar__detail {
+  font-size: 13px;
+}
+
+.reading-bar__scrub {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reading-bar__meta {
+  display: flex;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  padding: 0.375rem 0.5rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--card);
+  gap: 16px;
+  padding: 0 12px 2px;
+  font-size: var(--type-status-size);
+  line-height: var(--type-status-line);
+  font-weight: var(--type-status-weight);
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-meta);
 }
 
-.group {
+.reading-bar__meta > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reading-bar__controls {
+  height: 56px;
   display: flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: 8px;
+  padding: 0 8px;
 }
 
-.divider {
+.reading-bar__spacer {
+  flex: 1;
+}
+
+.reading-scrubber {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.reading-scrubber__ticks {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 14px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.reading-scrubber__tick {
+  position: absolute;
+  top: 4px;
   width: 1px;
-  height: 1.25rem;
-  margin: 0 0.25rem;
-  background: var(--border);
+  height: 8px;
+  background: var(--chrome-meta);
+  opacity: 0.7;
 }
 
-/* The PDF-only controls; a Flowing view sizes its text instead. */
-body[data-mode="flow"] #fit-width,
-body[data-mode="flow"] #fit-page,
-body[data-mode="flow"] .zoom .divider,
-body:not([data-mode="pdf"]) #layout-toggle {
-  display: none;
+.reading-scrubber__tick--first {
+  top: 2px;
+  height: 12px;
 }
 
-/* The kit wraps each icon button for its tooltip; hide that wrapper too,
-   so a hidden control leaves no gap in the group. */
-body[data-mode="flow"] .zoom > .kit-icon-button:has(#fit-width),
-body[data-mode="flow"] .zoom > .kit-icon-button:has(#fit-page),
-body:not([data-mode="pdf"]) .zoom > .kit-icon-button:has(#layout-toggle) {
-  display: none;
+.reading-scrubber__input {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--chrome-fg);
 }
 
-#page-indicator {
-  min-width: 6.5rem;
-  text-align: center;
-  font-size: 0.875rem;
+/* The status bar: one line, never wrapping, under the page. */
+.reading-status {
+  flex: none;
+  height: 28px;
+  padding: 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: var(--chrome-bg);
+  color: var(--chrome-meta);
+  font-family: var(--type-ui);
+  font-size: var(--type-status-size);
+  font-weight: var(--type-status-weight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  position: relative;
+  z-index: var(--z-status);
 }
 
-#zoom-level {
-  min-width: 3rem;
-  text-align: center;
-  font-size: 0.875rem;
+.reading-status__chapter {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-#page-indicator,
-#zoom-level,
+[data-eink="true"] .reading-status {
+  border-top: 1px solid var(--chrome-fg);
+  color: var(--chrome-fg);
+}
+
+[data-eink="true"] .reading-bar__detail,
+[data-eink="true"] .reading-bar__meta {
+  color: var(--chrome-fg);
+}
+
 #search-status {
   font-variant-numeric: tabular-nums;
   color: var(--mfg);
@@ -95,6 +250,11 @@ body:not([data-mode="pdf"]) .zoom > .kit-icon-button:has(#layout-toggle) {
 }
 
 #search-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-panel);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -127,6 +287,15 @@ body:not([data-mode="pdf"]) .zoom > .kit-icon-button:has(#layout-toggle) {
   padding: 0.75rem;
   border-right: 1px solid var(--border);
   background: var(--card);
+}
+
+/* The search bar and the Contents panel open below a shown top bar. */
+body[data-bars="shown"] #search-bar {
+  top: 56px;
+}
+
+body[data-bars="shown"] #contents {
+  padding-top: calc(56px + 0.75rem);
 }
 
 #contents h2 {
@@ -165,6 +334,11 @@ body:not([data-mode="pdf"]) .zoom > .kit-icon-button:has(#layout-toggle) {
   justify-content: center;
   padding: 1rem;
   background: var(--muted);
+}
+
+#viewer:focus-visible {
+  outline: 2px solid var(--chrome-fg);
+  outline-offset: -2px;
 }
 
 #stage {

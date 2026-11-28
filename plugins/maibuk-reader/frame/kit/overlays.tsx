@@ -578,8 +578,16 @@ export function Menu({
 
   usePosition(layerRef, anchorRef, open && !inline);
 
+  // Preact 11 defers effects through a timer, so this first-row focus can land
+  // after the author already moved with a key; it never undoes that move (End,
+  // then Enter, ran the first row, #950).
+  const keyed = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      keyed.current = false;
+      return;
+    }
+    if (keyed.current) return;
     const index = firstEnabled(itemsRef.current);
     activeRef.current = index;
     setActive(index);
@@ -587,6 +595,7 @@ export function Menu({
   }, [open]);
 
   const moveTo = (index: number) => {
+    keyed.current = true;
     activeRef.current = index;
     setActive(index);
     itemRefs.current[index]?.focus();

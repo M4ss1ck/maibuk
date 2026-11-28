@@ -115,6 +115,8 @@ export interface ReaderSettings {
   lineWidth: string;
   pdfFit: "width" | "page";
   pdfLayout: "single" | "continuous";
+  /** Whether the status bar sits under the page; absent means shown. */
+  statusBar?: boolean;
 }
 
 /** The pdf.js resources the Worker hands the Frame when a PDF opens. */
@@ -176,6 +178,19 @@ export interface FrameLabels {
   continuousScroll: string;
   fullScreen: string;
   exitFullScreen: string;
+  readingToolbar: string;
+  readingControls: string;
+  readingStatus: string;
+  moreOptions: string;
+  scrubber: string;
+  previousChapter: string;
+  nextChapter: string;
+  statusBar: string;
+  statusPage: string;
+  statusPercent: string;
+  scrubberPage: string;
+  withChapter: string;
+  titleDetail: string;
 }
 
 /** The localized Shelf strings the Frame shows. */

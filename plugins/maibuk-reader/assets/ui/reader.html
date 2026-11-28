@@ -10,8 +10,8 @@
     <link rel="stylesheet" href="shelf.css" />
   </head>
   <body data-view="document">
-    <!-- The Preact app (#942) draws the toolbar; reader.js mounts into this
-         root. The search bar, Contents panel, Shelf, message area, and password
+    <!-- The Preact app (#942) draws the reading bars; reader.js mounts into
+         this root. The search bar, Contents panel, Shelf, message area, and password
          prompt are portals the same app draws into their own roots. -->
     <div id="app-root"></div>
 
@@ -26,7 +26,7 @@
            surface. -->
       <div id="shelf-root"></div>
 
-      <main id="viewer">
+      <main id="viewer" tabindex="0">
         <div id="stage" hidden>
           <canvas id="page"></canvas>
           <div id="text-layer" class="textLayer"></div>
@@ -35,6 +35,9 @@
              beside the stage, so they keep their place in the viewer. -->
       </main>
     </div>
+
+    <!-- The Preact app (#950) draws the status bar into this root, under the page. -->
+    <div id="status-root"></div>
 
     <script src="sanitizer.js"></script>
     <script src="reader.js"></script>

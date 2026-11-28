@@ -330,6 +330,8 @@ export interface ReaderSettings {
   pdfFit: "width" | "page";
   /** One PDF page at a time, or every page stacked in Continuous scroll. */
   pdfLayout: "single" | "continuous";
+  /** Whether the one-line status bar sits under the page (#950); global only. */
+  statusBar: boolean;
 }
 
 /** The settings a fresh Plugin uses. */
@@ -338,6 +340,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   lineWidth: "medium",
   pdfFit: "width",
   pdfLayout: "single",
+  statusBar: true,
 };
 
 /** The bounds and step of the font size. */
@@ -372,6 +375,7 @@ export function clampSettings(value: unknown): ReaderSettings {
     lineWidth: oneOf(record.lineWidth, ["narrow", "medium", "wide"], "medium"),
     pdfFit: oneOf(record.pdfFit, ["width", "page"], "width"),
     pdfLayout: oneOf(record.pdfLayout, ["single", "continuous"], "single"),
+    statusBar: record.statusBar !== false,
   };
 }
 

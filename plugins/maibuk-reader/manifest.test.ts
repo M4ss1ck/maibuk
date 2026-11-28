@@ -91,6 +91,11 @@ describe("Reader manifest", () => {
       "increaseFontSize",
       "decreaseFontSize",
       "toggleContinuousScroll",
+      "toggleReadingBars",
+      "toggleFullScreen",
+      "previousChapter",
+      "nextChapter",
+      "toggleStatusBar",
       "backToShelf",
       "removeFromShelf",
       "locateDocument",
@@ -120,6 +125,11 @@ describe("Reader manifest", () => {
       "increaseFontSize",
       "decreaseFontSize",
       "toggleContinuousScroll",
+      "toggleReadingBars",
+      "toggleFullScreen",
+      "previousChapter",
+      "nextChapter",
+      "toggleStatusBar",
       "backToShelf",
     ]) {
       // The Shelf lives on the reader page and opens Documents in its Frame, so
@@ -130,6 +140,13 @@ describe("Reader manifest", () => {
         "reader",
       ]);
     }
+    // The spec sheet's default Shortcuts for the reading chrome (#950).
+    expect(commands.find((command) => command.id === "toggleReadingBars")?.defaults).toEqual([
+      ["m"],
+    ]);
+    expect(commands.find((command) => command.id === "toggleFullScreen")?.defaults).toEqual([
+      ["f"],
+    ]);
     for (const id of ["removeFromShelf", "locateDocument", "cancelImport", "viewImportReport"]) {
       expect(commands.find((command) => command.id === id)?.contexts, id).toEqual(["reader"]);
     }

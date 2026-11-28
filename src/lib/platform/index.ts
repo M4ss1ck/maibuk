@@ -21,6 +21,7 @@ import type { DownloadedFiles } from "@/lib/verified-download";
 
 import { IS_WEB } from "@/lib/platform/target";
 import { IS_WINDOWS } from "@/lib/platform/windows";
+import { setSystemBarsHidden } from "@/lib/platform/system-bars";
 
 export { IS_WEB, IS_WINDOWS };
 export const IS_TAURI = !IS_WEB;
@@ -124,9 +125,11 @@ export async function setWindowAlwaysOnTop(enabled: boolean): Promise<void> {
 }
 
 // Fills the screen with the app window (a Frame's full screen request on
-// desktop, where the sandboxed Frame cannot use the Fullscreen API). No-op on web.
+// desktop, where the sandboxed Frame cannot use the Fullscreen API). On Android
+// it hides the system bars instead (#950). No-op on web.
 export async function setWindowFullscreen(enabled: boolean): Promise<void> {
   if (!isDesktopRuntime()) {
+    setSystemBarsHidden(enabled);
     return;
   }
   const { getCurrentWindow } = await import("@tauri-apps/api/window");

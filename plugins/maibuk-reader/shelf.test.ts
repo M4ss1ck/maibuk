@@ -314,7 +314,15 @@ describe("clampSettings()", () => {
       lineWidth: "medium",
       pdfFit: "width",
       pdfLayout: "single",
+      statusBar: true,
     });
+  });
+
+  it("keeps the status bar shown unless it was switched off (#950)", () => {
+    expect(clampSettings({ statusBar: false }).statusBar).toBe(false);
+    expect(clampSettings({ statusBar: true }).statusBar).toBe(true);
+    expect(clampSettings({ statusBar: "no" }).statusBar).toBe(true);
+    expect(clampSettings({}).statusBar).toBe(true);
   });
 
   it("clamps the font size to 60..200 in steps of 10", () => {

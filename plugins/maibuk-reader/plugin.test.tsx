@@ -105,6 +105,11 @@ describe("Reader Commands", () => {
     "removeFromShelf",
     "locateDocument",
     "viewImportReport",
+    "toggleReadingBars",
+    "toggleFullScreen",
+    "previousChapter",
+    "nextChapter",
+    "toggleStatusBar",
   ])("forwards %s to the mounted Shelf Frame", async (id) => {
     const { host, port } = hostFor();
     try {

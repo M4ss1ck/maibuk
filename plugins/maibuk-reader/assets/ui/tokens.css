@@ -105,6 +105,9 @@
   /* Paper depth; E-ink and reduced motion drop it. */
   --shadow-stage: 0 1px 6px rgba(0, 0, 0, 0.18);
   --shadow-page: 0 1px 6px rgba(0, 0, 0, 0.18);
+  /* The reading bars' lift off the page (#950). */
+  --shadow-bar-top: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-bar-bottom: 0 -4px 16px rgba(0, 0, 0, 0.08);
 
   /* Generated covers: the artboard's eight tone pairs, the pending cover's
      muted surface, the spine shade, and its two-part shadow. E-ink and
@@ -213,6 +216,8 @@
   --motion-cover: none;
   --shadow-stage: none;
   --shadow-page: none;
+  --shadow-bar-top: none;
+  --shadow-bar-bottom: none;
   --cover-shadow: none;
   --cover-spine: none;
   --cover-pending-border: var(--reading-ink, var(--maibuk-color-foreground));
