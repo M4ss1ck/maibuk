@@ -156,6 +156,11 @@
         "contexts": ["document", "reader"]
       },
       {
+        "id": "customStyle",
+        "label": "Custom Style…",
+        "contexts": ["document", "reader"]
+      },
+      {
         "id": "importFont",
         "label": "Import font file…",
         "contexts": ["document", "reader"]

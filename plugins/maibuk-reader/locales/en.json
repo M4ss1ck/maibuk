@@ -27,6 +27,7 @@
   "commands.chooseTapZoneLayout.label": "Tap Zone Layout…",
   "commands.textSettings.label": "Text settings",
   "commands.chooseFont.label": "Font…",
+  "commands.customStyle.label": "Custom Style…",
   "commands.importFont.label": "Import font file…",
   "commands.backToShelf.label": "Back to Shelf",
   "commands.removeFromShelf.label": "Remove from Shelf…",

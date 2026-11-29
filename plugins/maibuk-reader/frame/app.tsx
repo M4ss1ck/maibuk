@@ -17,7 +17,8 @@ import { Button, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
-import type { FrameFont, TextSettings as TextSettingsValue } from "./types";
+import { CustomStyle } from "./custom-style";
+import type { CustomStyleResult, FrameFont, TextSettings as TextSettingsValue } from "./types";
 import { TapZonePicker, type TapZoneLayout } from "./tap-zones";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
@@ -148,6 +149,29 @@ export interface ChromeLabels {
   textSpacingSpaced: string;
   publisherStyles: string;
   publisherStylesNote: string;
+  customStyle: string;
+  customStyleRow: string;
+  customStyleNone: string;
+  customStyleRule: string;
+  customStyleRules: string;
+  customStyleClose: string;
+  customStyleSnippets: string;
+  customStyleSnippetIndents: string;
+  customStyleSnippetLeft: string;
+  customStyleSnippetDropCaps: string;
+  customStyleSnippetFonts: string;
+  customStyleSnippetLineHeight: string;
+  customStyleFileAll: string;
+  customStyleFileDocument: string;
+  customStyleLine: string;
+  customStyleLines: string;
+  customStyleRemoved: string;
+  customStyleRemovedMany: string;
+  customStyleOnLine: string;
+  customStyleOnLines: string;
+  customStyleNetwork: string;
+  customStyleOrder: string;
+  customStyleRevert: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -205,6 +229,10 @@ export interface ReadingState {
   text: TextSettingsValue;
   /** The font picker shows over the text settings sheet (#955). */
   fontPicker: boolean;
+  /** The Custom Style editor is open (#956). */
+  customStyle: boolean;
+  /** The sanitizer's result for the Custom Style in the scope shown. */
+  customStyleReport: CustomStyleResult;
   /** The imported fonts the picker lists. */
   fonts: FrameFont[];
   /** An import running, failed, or neither. */
@@ -314,6 +342,10 @@ export interface ChromeActions {
   removeFont(id: string): void;
   setTextScope(scope: TextScope): void;
   resetTextOverride(): void;
+  openCustomStyle(): void;
+  closeCustomStyle(): void;
+  setCustomStyle(css: string): void;
+  revertCustomStyle(): void;
   submitPassword(value: string): void;
   shelfCommand(id: FrameShelfCommandId, documentId?: string): void;
   shelfSelect(documentId: string): void;
@@ -626,6 +658,20 @@ function App({ appearance, subscribe, bridge }: AppProps) {
             onImport: bridge.actions.importFont,
             onRemove: bridge.actions.removeFont,
           }}
+          customStyleRules={chrome.reading.customStyleReport.rules}
+          onCustomStyle={bridge.actions.openCustomStyle}
+        />
+        <CustomStyle
+          open={chrome.view === "document" && chrome.reading.customStyle}
+          title={chrome.reading.title}
+          scope={chrome.reading.textScope}
+          css={chrome.reading.text.customStyle}
+          report={chrome.reading.customStyleReport}
+          labels={chrome.labels}
+          onChange={bridge.actions.setCustomStyle}
+          onScope={bridge.actions.setTextScope}
+          onRevert={bridge.actions.revertCustomStyle}
+          onClose={bridge.actions.closeCustomStyle}
         />
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
         {contentsRoot ? createPortal(<ContentsPanel />, contentsRoot) : null}

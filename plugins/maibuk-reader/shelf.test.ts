@@ -12,6 +12,7 @@ import {
   FINGERPRINT_WINDOW,
   SHELF_VIEW_KEY,
   clampSettings,
+  CUSTOM_STYLE_MAX,
   effectiveSettings,
   parseImportedFonts,
   parseTextOverride,
@@ -321,6 +322,7 @@ describe("clampSettings()", () => {
       paragraphSpacing: "publisher",
       publisherStyles: true,
       font: "publisher",
+      customStyle: "",
       lineWidth: "medium",
       pdfFit: "width",
       pdfLayout: "single",
@@ -386,6 +388,16 @@ describe("clampSettings()", () => {
       lineHeight: 1.6,
       readingTheme: "sepia",
     });
+  });
+
+  it("keeps Custom Style as text, capped, in the defaults and an override (#956)", () => {
+    expect(clampSettings({}).customStyle).toBe("");
+    expect(clampSettings({ customStyle: 4 }).customStyle).toBe("");
+    expect(clampSettings({ customStyle: "p { margin: 0 }" }).customStyle).toBe("p { margin: 0 }");
+    expect(
+      clampSettings({ customStyle: "a".repeat(CUSTOM_STYLE_MAX + 5) }).customStyle
+    ).toHaveLength(CUSTOM_STYLE_MAX);
+    expect(parseTextOverride({ customStyle: "p {}" })?.customStyle).toBe("p {}");
   });
 
   it("keeps a known Reading Theme and falls back to Light (#953)", () => {

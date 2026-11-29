@@ -234,6 +234,29 @@ export interface FrameLabels {
   textSpacingSpaced: string;
   publisherStyles: string;
   publisherStylesNote: string;
+  customStyle: string;
+  customStyleRow: string;
+  customStyleNone: string;
+  customStyleRule: string;
+  customStyleRules: string;
+  customStyleClose: string;
+  customStyleSnippets: string;
+  customStyleSnippetIndents: string;
+  customStyleSnippetLeft: string;
+  customStyleSnippetDropCaps: string;
+  customStyleSnippetFonts: string;
+  customStyleSnippetLineHeight: string;
+  customStyleFileAll: string;
+  customStyleFileDocument: string;
+  customStyleLine: string;
+  customStyleLines: string;
+  customStyleRemoved: string;
+  customStyleRemovedMany: string;
+  customStyleOnLine: string;
+  customStyleOnLines: string;
+  customStyleNetwork: string;
+  customStyleOrder: string;
+  customStyleRevert: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
@@ -491,6 +514,7 @@ export interface FrameFoliate {
 /** The reading Commands the Frame handles while it is mounted. */
 export type FrameCommandId =
   | "chooseFont"
+  | "customStyle"
   | "importFont"
   | "searchShelf"
   | "showShelfOptions"

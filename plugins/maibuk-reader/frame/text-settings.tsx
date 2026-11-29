@@ -40,6 +40,7 @@ export function textSettingsOf(settings: Partial<ReaderSettings>): TextSettingsV
       : "publisher",
     publisherStyles: settings.publisherStyles !== false,
     font: typeof settings.font === "string" ? settings.font : "publisher",
+    customStyle: typeof settings.customStyle === "string" ? settings.customStyle : "",
   };
 }
 
@@ -63,6 +64,9 @@ interface TextSettingsProps {
   onReset: () => void;
   onClose: () => void;
   fonts: FontPickerState;
+  /** How many rules the Custom Style in this scope holds (#956). */
+  customStyleRules: number;
+  onCustomStyle: () => void;
 }
 
 /** One labelled on/off row, its note under the label. */
@@ -162,6 +166,13 @@ export function TextSettings(props: TextSettingsProps) {
   const scopeLabel = props.scope === "document" ? labels.textScopeDocument : labels.textScopeAll;
   const shownFont = fonts.fallback ? null : fontName(text.font, fonts.list, labels);
   const base = mode === "narrow" ? 19 : 20;
+  const rules = props.customStyleRules;
+  const rulesText =
+    rules === 0
+      ? labels.customStyleNone
+      : fill(rules === 1 ? labels.customStyleRule : labels.customStyleRules, {
+          count: String(rules),
+        });
   const px = (value: number) => fill(labels.textPixels, { value: String(value) });
   const size = Math.round((base * text.fontSize) / 100);
   const stepSize = (delta: number) => {
@@ -312,6 +323,18 @@ export function TextSettings(props: TextSettingsProps) {
               checked={text.publisherStyles}
               onChange={(publisherStyles) => onChange({ publisherStyles })}
             />
+            <div class="text-settings__row">
+              <span class="text-settings__key">{labels.customStyle}</span>
+              <button
+                type="button"
+                class="text-settings__link"
+                aria-label={fill(labels.customStyleRow, { rules: rulesText })}
+                onClick={props.onCustomStyle}
+              >
+                <span>{rulesText}</span>
+                <Icon name="fwd" />
+              </button>
+            </div>
           </>
         ) : null}
       </div>

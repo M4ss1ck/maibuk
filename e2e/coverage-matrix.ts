@@ -3407,6 +3407,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-custom-style",
+    area: "plugins",
+    workflow:
+      "Reader's Custom Style editor (#956) takes the author's own CSS for a reflowable Document. The Custom Style… Command opens it; the author types a rule by keyboard and the page draws it over the text settings' own line height; a network url() typed after it is struck through and the report names its line; Esc leaves the editor for Done, a second Esc closes it, and the rule is still there on reopening. The sanitizer's removals, the cascade order against Publisher Styles and the text settings, each snippet, Tab and Shift+Tab, Revert, and the This Document scope are proven in plugins/maibuk-reader/sanitizer.test.ts, frame-books.test.ts, frame/highlight.test.ts, and session.test.ts; asserts: the editor text, the report, the drawn paragraph's line height; persists: yes (Custom Style in the text settings in Plugin storage)",
+    edges: ["EPUB: a network url() removed and reported; the rule wins over the text settings"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.customStyle"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-fonts",
     area: "plugins",
     workflow:

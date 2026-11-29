@@ -351,6 +351,8 @@ export interface TextSettings {
   publisherStyles: boolean;
   /** The font the page reads in (#955): a {@link ReaderFont}. */
   font: ReaderFont;
+  /** The author's Custom Style (#956): their own CSS, at most {@link CUSTOM_STYLE_MAX} characters. */
+  customStyle: string;
 }
 
 /** The fonts Reader bundles in its package (#955). */
@@ -429,7 +431,11 @@ export const TEXT_SETTING_KEYS: readonly (keyof TextSettings)[] = [
   "paragraphSpacing",
   "publisherStyles",
   "font",
+  "customStyle",
 ];
+
+/** The longest Custom Style kept, in characters (#956). */
+export const CUSTOM_STYLE_MAX = 100_000;
 
 /** How Reader draws a Flowing view and fits a PDF page. */
 export interface ReaderSettings extends TextSettings {
@@ -455,6 +461,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   paragraphSpacing: "publisher",
   publisherStyles: true,
   font: "publisher",
+  customStyle: "",
   lineWidth: "medium",
   pdfFit: "width",
   pdfLayout: "single",
@@ -514,6 +521,8 @@ export function clampTextSettings(value: unknown): TextSettings {
     ),
     publisherStyles: record.publisherStyles !== false,
     font: toReaderFont(record.font),
+    customStyle:
+      typeof record.customStyle === "string" ? record.customStyle.slice(0, CUSTOM_STYLE_MAX) : "",
   };
 }
 

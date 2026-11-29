@@ -70,6 +70,7 @@ export const TOGGLE_STATUS_BAR = "toggleStatusBar";
 export const CHOOSE_TAP_ZONE_LAYOUT = "chooseTapZoneLayout";
 export const TEXT_SETTINGS = "textSettings";
 export const CHOOSE_FONT = "chooseFont";
+export const CUSTOM_STYLE = "customStyle";
 export const IMPORT_FONT = "importFont";
 export const BACK_TO_SHELF = "backToShelf";
 export const REMOVE_FROM_SHELF = "removeFromShelf";
@@ -104,6 +105,7 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   CHOOSE_TAP_ZONE_LAYOUT,
   TEXT_SETTINGS,
   CHOOSE_FONT,
+  CUSTOM_STYLE,
   IMPORT_FONT,
   BACK_TO_SHELF,
   REMOVE_FROM_SHELF,

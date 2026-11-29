@@ -491,6 +491,52 @@ describe("text settings overrides (#954)", () => {
   });
 });
 
+describe("Custom Style scopes (#956)", () => {
+  const dune = shelfEntry({ id: "doc-1", grant: "grant-1", format: "epub" });
+  const emma = shelfEntry({ id: "doc-2", grant: "grant-2", format: "epub" });
+
+  it("stores All Documents' Custom Style in the defaults and This Document's in its override", async () => {
+    const storage = new Map<string, unknown>([[SHELF_KEY, [dune, emma]]]);
+    const first = setup({ entry: dune, storage });
+    try {
+      await opened(first);
+      first.send({
+        kind: "settings",
+        settings: { ...DEFAULT_READER_SETTINGS, customStyle: "p { text-indent: 0; }" },
+      });
+      first.send({
+        kind: "text-override",
+        documentId: "doc-1",
+        override: { ...DEFAULT_READER_SETTINGS, customStyle: "p { text-align: left; }" },
+      });
+      await vi.waitFor(() =>
+        expect(storage.get(textOverrideKey("doc-1"))).toMatchObject({
+          customStyle: "p { text-align: left; }",
+        })
+      );
+      expect(storage.get(SETTINGS_KEY)).toMatchObject({ customStyle: "p { text-indent: 0; }" });
+    } finally {
+      await first.stop();
+    }
+    const second = setup({ entry: emma, storage });
+    try {
+      const open = await opened(second);
+      // Emma has no override, so it reads in the global Custom Style.
+      expect(open.textOverride).toBeNull();
+      expect(open.settings).toMatchObject({ customStyle: "p { text-indent: 0; }" });
+    } finally {
+      await second.stop();
+    }
+    const again = setup({ entry: dune, storage });
+    try {
+      const open = await opened(again);
+      expect(open.textOverride).toMatchObject({ customStyle: "p { text-align: left; }" });
+    } finally {
+      await again.stop();
+    }
+  });
+});
+
 describe("imported fonts (#955)", () => {
   const dune = shelfEntry({ id: "doc-1", grant: "grant-1", format: "epub" });
 

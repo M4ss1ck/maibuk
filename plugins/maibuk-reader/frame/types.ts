@@ -130,6 +130,8 @@ export interface ReaderSettings {
   publisherStyles?: boolean;
   /** The font the page reads in (#955). */
   font?: string;
+  /** The author's Custom Style (#956). */
+  customStyle?: string;
 }
 
 /** How a paragraph is aligned (#954). */
@@ -149,6 +151,8 @@ export interface TextSettings {
   publisherStyles: boolean;
   /** Publisher, a bundled font, a system font, or `user:<id>` (#955). */
   font: string;
+  /** The author's own CSS, drawn after Publisher Styles and the text settings (#956). */
+  customStyle: string;
 }
 
 /** An imported font as the Frame lists it (#955). */
@@ -299,6 +303,29 @@ export interface FrameLabels {
   textSpacingSpaced: string;
   publisherStyles: string;
   publisherStylesNote: string;
+  customStyle: string;
+  customStyleRow: string;
+  customStyleNone: string;
+  customStyleRule: string;
+  customStyleRules: string;
+  customStyleClose: string;
+  customStyleSnippets: string;
+  customStyleSnippetIndents: string;
+  customStyleSnippetLeft: string;
+  customStyleSnippetDropCaps: string;
+  customStyleSnippetFonts: string;
+  customStyleSnippetLineHeight: string;
+  customStyleFileAll: string;
+  customStyleFileDocument: string;
+  customStyleLine: string;
+  customStyleLines: string;
+  customStyleRemoved: string;
+  customStyleRemovedMany: string;
+  customStyleOnLine: string;
+  customStyleOnLines: string;
+  customStyleNetwork: string;
+  customStyleOrder: string;
+  customStyleRevert: string;
 }
 
 /** The localized Shelf strings the Frame shows. */
@@ -536,3 +563,19 @@ export type FrameShelfCommandId =
   | "importFolder"
   | "cancelImport"
   | "dismissImport";
+
+/** One load the sanitizer removed from Custom Style (#956), by its place in the source. */
+export interface CustomStyleRemoval {
+  /** 1-based line the removed text starts on. */
+  line: number;
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Custom Style after the sanitizer (#956). */
+export interface CustomStyleResult {
+  css: string;
+  rules: number;
+  removed: CustomStyleRemoval[];
+}

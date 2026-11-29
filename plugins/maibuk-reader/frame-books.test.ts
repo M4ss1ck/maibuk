@@ -2237,6 +2237,134 @@ describe("text settings and per-Document overrides (#954)", () => {
   });
 });
 
+describe("Custom Style (#956)", () => {
+  const WIDE = { fontSize: 100, lineWidth: "wide", pdfFit: "width" as const };
+  const editor = () => within(document.body).getByRole("dialog", { name: LABELS.customStyle });
+  const shadow = () => (el("stage").firstElementChild as HTMLElement).shadowRoot as ShadowRoot;
+  const styles = () => Array.from(shadow().querySelectorAll("style"));
+  const custom = () => shadow().querySelector("style[data-custom-style]")?.textContent ?? "";
+  const posted = (kind: string) =>
+    frame?.port.messages.filter((message) => message.kind === kind) ?? [];
+  const field = () => within(editor()).getByRole("textbox") as HTMLTextAreaElement;
+
+  async function openEditor(settings: Record<string, unknown> = WIDE) {
+    frame = loadFrame("flowing.epub", { settings: settings as OpenOptions["settings"] });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    frame.port.deliver({ kind: "command", id: "customStyle" });
+    await vi.waitFor(() => expect(editor()).not.toBeNull());
+    return userEvent.setup();
+  }
+
+  it("draws after Publisher Styles and the text settings, so the same property wins", async () => {
+    await openEditor({ ...WIDE, alignment: "justify", customStyle: "p { text-align: center; }" });
+    const all = styles();
+    const reader = all[0].textContent ?? "";
+    // The text settings set the property with !important...
+    expect(reader).toContain("text-align: justify !important");
+    // ...and Custom Style sets it again, important inside a cascade layer, which
+    // beats every unlayered important rule, the text settings' and the book's.
+    expect(custom()).toMatch(/^@layer reader-custom-style \{/);
+    expect(custom()).toContain("p { text-align: center !important; }");
+    // Drawn before the book's own sheet, so its layer is declared first: the
+    // strongest place for important declarations, even against a book's layers.
+    const book = all.findIndex((style) => style.textContent?.includes("font-family: serif"));
+    expect(all.findIndex((style) => style.hasAttribute("data-custom-style"))).toBeLessThan(book);
+  });
+
+  it("is written by keyboard: typing, Tab indents, Esc leaves for Done, Esc closes", async () => {
+    frame = loadFrame("flowing.epub", { settings: WIDE as OpenOptions["settings"] });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    frame.port.deliver({ kind: "command", id: "textSettings" });
+    const user = userEvent.setup();
+    const row = await within(document.body).findByRole("button", {
+      name: LABELS.customStyleRow.replace("{{rules}}", LABELS.customStyleNone),
+    });
+    row.focus();
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(editor()).not.toBeNull());
+
+    field().focus();
+    await user.keyboard("p {{{Enter}text-indent: 0;");
+    // Enter after a brace indents the next line; Shift+Tab outdents it, Tab
+    // inserts two spaces, and focus stays in the editor throughout.
+    expect(field().value).toBe("p {\n  text-indent: 0;");
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(field().value).toBe("p {\ntext-indent: 0;");
+    await user.keyboard("{Tab}{Enter}}");
+    expect(field().value).toBe("p {\ntext-indent: 0;  \n}");
+    expect(document.activeElement).toBe(field());
+
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(
+      within(editor()).getByRole("button", { name: LABELS.done })
+    );
+    expect(field().value).toBe("p {\ntext-indent: 0;  \n}");
+    await vi.waitFor(() => expect(custom()).toContain("text-indent: 0 !important"));
+    expect(posted("settings").at(-1)).toMatchObject({
+      settings: { customStyle: "p {\ntext-indent: 0;  \n}" },
+    });
+    // The keys stayed in the editor: the page never turned.
+    expect(el("page-indicator").textContent).toBe("1 of 3 in this section");
+
+    await user.keyboard("{Escape}");
+    expect(within(document.body).queryByRole("dialog", { name: LABELS.customStyle })).toBeNull();
+  });
+
+  it("removes a network url() and reports it with its line", async () => {
+    const user = await openEditor();
+    field().focus();
+    await user.keyboard(
+      "p {{ color: red; }{Enter}body {{ background: url(https://example.net/bg.png); }"
+    );
+    const report = await within(editor()).findByRole("status");
+    await vi.waitFor(() =>
+      expect(report.textContent).toBe(
+        `${LABELS.customStyleRemoved.replace("{{count}}", "1")} ${LABELS.customStyleOnLine.replace("{{lines}}", "2")} ${LABELS.customStyleNetwork}`
+      )
+    );
+    await vi.waitFor(() => expect(custom()).toContain("color: red !important"));
+    expect(custom()).not.toContain("example.net");
+  });
+
+  it("inserts each snippet's CSS", async () => {
+    const user = await openEditor();
+    await user.click(
+      within(editor()).getByRole("button", { name: LABELS.customStyleSnippetIndents })
+    );
+    expect(field().value).toBe("p {\n  text-indent: 0;\n}\n");
+    await user.click(within(editor()).getByRole("button", { name: LABELS.customStyleSnippetLeft }));
+    expect(field().value).toBe(
+      "p {\n  text-indent: 0;\n}\n\np, li, blockquote {\n  text-align: left;\n}\n"
+    );
+    await vi.waitFor(() => expect(custom()).toContain("text-align: left !important"));
+  });
+
+  it("stores This Document's Custom Style in its override and Revert restores it", async () => {
+    const user = await openEditor({ ...WIDE, customStyle: "p { margin: 0; }" });
+    const scope = within(editor()).getByRole("radiogroup", { name: LABELS.textScope });
+    await user.click(within(scope).getByRole("radio", { name: LABELS.textScopeDocument }));
+    expect(within(editor()).queryByText(LABELS.customStyleFileAll)).toBeNull();
+    expect(within(editor()).getByText(/^Custom Style for /)).not.toBeNull();
+    field().focus();
+    await user.keyboard("{Control>}{End}{/Control}{Enter}a {{ color: blue; }");
+    await vi.waitFor(() =>
+      expect(posted("text-override").at(-1)).toMatchObject({
+        documentId: "doc-1",
+        override: { customStyle: "p { margin: 0; }\na { color: blue; }" },
+      })
+    );
+    // The defaults kept theirs.
+    expect(posted("settings").some((m) => JSON.stringify(m).includes("color: blue"))).toBe(false);
+    await user.click(within(editor()).getByRole("button", { name: LABELS.customStyleRevert }));
+    expect(field().value).toBe("p { margin: 0; }");
+    expect(posted("text-override").at(-1)).toMatchObject({
+      override: { customStyle: "p { margin: 0; }" },
+    });
+  });
+});
+
 describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
   const WIDE = { fontSize: 100, lineWidth: "wide", pdfFit: "width" as const };
   const GARAMOND = {

@@ -99,6 +99,7 @@ describe("Reader manifest", () => {
       "chooseTapZoneLayout",
       "textSettings",
       "chooseFont",
+      "customStyle",
       "importFont",
       "backToShelf",
       "removeFromShelf",
@@ -137,6 +138,7 @@ describe("Reader manifest", () => {
       "chooseTapZoneLayout",
       "textSettings",
       "chooseFont",
+      "customStyle",
       "importFont",
       "backToShelf",
     ]) {
