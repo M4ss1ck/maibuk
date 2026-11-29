@@ -1928,7 +1928,15 @@ body[data-bars="shown"] #contents.side-panel {
   border: 3px solid var(--fg);
 }
 
-/* Highlights list (#961), as drawn in "Highlights list". */
+/* Highlights list (#961), as drawn in "Highlights list". The panel is drawn
+   in Maibuk Light or Dark, so its chips and buttons take the panel's tokens,
+   not the Reading Theme's page: a pressed chip's text is the card. */
+.highlights {
+  --chrome-bg: var(--card);
+  --chrome-meta: var(--mfg);
+  --chrome-border: var(--border);
+}
+
 .highlights__filters {
   min-width: 0;
   margin: 0;
@@ -2045,10 +2053,14 @@ body[data-bars="shown"] #contents.side-panel {
   background: var(--card);
 }
 
+/* The drawn row is 390 px wide; in the 340 px panel each label keeps one
+   line by sizing to its content with a tighter inset. */
 .highlights__actions .kit-button {
-  flex: 1;
+  flex: 1 1 auto;
   height: 44px;
-  gap: 8px;
+  gap: 6px;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 
 .highlights__actions svg {
