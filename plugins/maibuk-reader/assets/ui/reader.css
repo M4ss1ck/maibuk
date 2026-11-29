@@ -406,6 +406,14 @@ body[data-mode="flow"] #stage {
   color: var(--pfg);
 }
 
+/* A PDF's Highlights (#960) sit in pdf.js's text layer, whose text is
+   transparent over the drawn page: the note dot takes the ink color and stays
+   in the line instead of being placed like the layer's own spans. */
+.textLayer .reader-hl-dot {
+  position: static;
+  background: var(--fg) !important;
+}
+
 #message {
   margin: 2rem auto;
   max-width: 34rem;

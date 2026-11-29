@@ -170,6 +170,8 @@ export interface FramePdfDeps {
   revealPdfMatch(): void;
   /** Paints one drawn page's search marks. */
   paintPdfMatches(container: HTMLElement, index: number): void;
+  /** Paints one drawn page's Highlights into its text layer (#960). */
+  paintHighlights(container: HTMLElement, index: number): void;
   /** Schedules a debounced Reading Position report. */
   schedulePosition(): void;
   /** Shows a zoom percentage in the toolbar. */
@@ -630,6 +632,8 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
     // A zoom, a resize, or a layout switch rebuilt the slots meanwhile: this
     // drawing belongs to a view that is gone.
     if (deps.destroyed() || generation !== deps.generation()) return rendered;
+    // Highlights first, so Find's marks wrap the text inside them.
+    deps.paintHighlights(textLayer, index);
     deps.paintPdfMatches(textLayer, index);
     placeRendered(rendered);
     pageCache.set(index, rendered);

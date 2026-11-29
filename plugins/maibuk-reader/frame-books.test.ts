@@ -2867,6 +2867,19 @@ describe("Highlights and the selection menu (#959)", () => {
     expect(stored()).toBeNull();
   });
 
+  it("a CBZ offers no selection menu and stores no Highlight (#960)", async () => {
+    frame = loadFrame("pages.cbz", { format: "cbz", hooks });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 8"));
+    pick = document.createRange();
+    pick.selectNodeContents(el("stage"));
+    const user = userEvent.setup();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(menu()).toBeNull();
+    frame.port.deliver({ kind: "command", id: "highlightSelection" });
+    expect(stored()).toBeNull();
+  });
+
   it("a long-press's context menu on touch opens the selection menu instead of the browser's", async () => {
     await openBook();
     select("Arrakis");

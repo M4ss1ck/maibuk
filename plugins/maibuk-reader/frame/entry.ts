@@ -1027,6 +1027,7 @@ const pdf = createPdf({
   updateFindStatus: () => find.updateStatus(),
   revealPdfMatch: () => find.revealPdfMatch(),
   paintPdfMatches: (container, index) => find.paintPdfMatches(container, index),
+  paintHighlights: (container, index) => paintPdfHighlights(container, index),
   schedulePosition: () => positionEngine.schedule(),
   showZoom: (percent) => {
     bridge.setZoomLevel(t("zoomLevel", { percent }));
@@ -2655,6 +2656,7 @@ type ComposedRanges = (...args: unknown[]) => StaticRange[];
  * Chromium's older ShadowRoot.getSelection).
  */
 function selectionInPage(): Range | null {
+  if (pdf.isOpen()) return pdfSelection();
   const flow = flowEngine.state();
   if (!flow || mode !== "flow") return null;
   if (hooks && typeof hooks.selectionRange === "function") return hooks.selectionRange();
@@ -2698,9 +2700,12 @@ function selectionInPage(): Range | null {
  */
 function currentFindRange(): Range | null {
   const flow = flowEngine.state();
-  if (!flow || mode !== "flow") return null;
-  const hit = flow.shadow.querySelector(".reader-search-hit.is-current");
-  if (!hit || !flow.content.contains(hit)) return null;
+  const hit = pdf.isOpen()
+    ? document.querySelector(".pdf-page:not([hidden]) .textLayer .reader-search-hit.is-current")
+    : flow && mode === "flow"
+      ? flow.shadow.querySelector(".reader-search-hit.is-current")
+      : null;
+  if (!hit || (!pdf.isOpen() && !flow?.content.contains(hit))) return null;
   const range = document.createRange();
   range.selectNodeContents(hit);
   return range;
@@ -2723,10 +2728,39 @@ function readSelection(): Stretch | null {
   return null;
 }
 
+/**
+ * The page a PDF selection is on and that page's text layer (#960). A
+ * Highlight in a PDF is anchored by the page index and the character offsets
+ * into the text layer's text, which pdf.js lays out the same at any scale.
+ */
+function pdfPageOf(node: Node): { index: number; layer: HTMLElement } | null {
+  const element = node instanceof Element ? node : node.parentElement;
+  const layer = element?.closest<HTMLElement>(".textLayer");
+  const slot = layer?.closest<HTMLElement>(".pdf-page");
+  if (!layer || !slot) return null;
+  return { index: Number(slot.dataset.page), layer };
+}
+
+/** The page's selection when it lies in one PDF page's text layer, or null. */
+function pdfSelection(): Range | null {
+  const range =
+    hooks && typeof hooks.selectionRange === "function"
+      ? hooks.selectionRange()
+      : (() => {
+          const selection = document.getSelection();
+          return selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+        })();
+  if (!range || range.collapsed) return null;
+  const page = pdfPageOf(range.startContainer);
+  return page && page.layer.contains(range.endContainer) ? range : null;
+}
+
 function stretchOf(range: Range): Stretch | null {
   const flow = flowEngine.state();
-  if (!flow) return null;
-  const at = offsetsOf(flow.content, range);
+  const page = pdf.isOpen() ? pdfPageOf(range.startContainer) : null;
+  const root = page ? page.layer : flow && mode === "flow" ? flow.content : null;
+  if (!root) return null;
+  const at = offsetsOf(root, range);
   const raw = range.toString();
   const text = raw.replace(/\s+/g, " ").trim();
   if (!at || text === "") return null;
@@ -2736,7 +2770,7 @@ function stretchOf(range: Range): Stretch | null {
       ? range.getBoundingClientRect()
       : { top: 0, bottom: 0, left: 0, right: 0 };
   return {
-    section: flow.index,
+    section: page ? page.index : (flow?.index ?? 0),
     ...at,
     text,
     raw,
@@ -2787,9 +2821,18 @@ function takeSelection(): Stretch | null {
 }
 
 function repaintHighlights() {
+  if (pdf.isOpen()) {
+    for (const [index, rendered] of pdf.pages()) paintPdfHighlights(rendered.textLayer, index);
+    return;
+  }
   const flow = flowEngine.state();
   if (!flow || mode !== "flow") return;
   paintHighlights(flow.content, highlights ?? [], flow.index, appearance.eink);
+}
+
+/** Draws one PDF page's Highlights into its text layer (#960). */
+function paintPdfHighlights(layer: HTMLElement, index: number) {
+  paintHighlights(layer, highlights ?? [], index, appearance.eink);
 }
 
 function storeHighlights(next: Highlight[]) {
