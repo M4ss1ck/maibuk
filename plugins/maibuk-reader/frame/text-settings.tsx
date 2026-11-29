@@ -1,12 +1,15 @@
 /** @jsxImportSource preact */
 /* The text settings sheet (#954): how reflowable text reads, for All Documents
    or for This Document. A Narrow Frame draws a Sheet, a Wide one a Dialog. The
-   Reading Theme row is global whatever the scope (#953); the Font row shows the
-   Publisher font until the font picker (#955) arrives. `entry.ts` owns the
-   settings and the Document's override. */
+   Reading Theme row is global whatever the scope (#953); the Font row opens the
+   font picker (#955) as the sheet's second page. `entry.ts` owns the settings
+   and the Document's override. */
 
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChromeLabels } from "./app";
-import { Button, Dialog, Segmented, Sheet } from "./kit";
+import { FontPicker, type FontPickerState } from "./font-picker";
+import { fontName } from "./fonts";
+import { Button, Dialog, Icon, Segmented, Sheet } from "./kit";
 import { ReadingThemeControl, type ReadingTheme } from "./reading-theme";
 import { fill } from "./shelf-query";
 import type {
@@ -36,6 +39,7 @@ export function textSettingsOf(settings: Partial<ReaderSettings>): TextSettingsV
       ? (settings.paragraphSpacing as ParagraphSpacing)
       : "publisher",
     publisherStyles: settings.publisherStyles !== false,
+    font: typeof settings.font === "string" ? settings.font : "publisher",
   };
 }
 
@@ -58,6 +62,7 @@ interface TextSettingsProps {
   onScope: (scope: TextScope) => void;
   onReset: () => void;
   onClose: () => void;
+  fonts: FontPickerState;
 }
 
 /** One labelled on/off row, its note under the label. */
@@ -144,8 +149,18 @@ function RangeRow(props: {
 /** The text settings sheet, drawn in Maibuk Light or Dark. */
 export function TextSettings(props: TextSettingsProps) {
   const { mode } = useLayoutMode();
+  const fontRow = useRef<HTMLButtonElement>(null);
+  const picker = props.open && props.fonts.picker;
+  const wasPicker = useRef(picker);
+  // Back from the font picker returns focus to the Font row that opened it.
+  useLayoutEffect(() => {
+    if (wasPicker.current && !picker) fontRow.current?.focus();
+    wasPicker.current = picker;
+  }, [picker]);
   if (!props.open) return null;
-  const { labels, text, onChange } = props;
+  const { labels, text, onChange, fonts } = props;
+  const scopeLabel = props.scope === "document" ? labels.textScopeDocument : labels.textScopeAll;
+  const shownFont = fonts.fallback ? null : fontName(text.font, fonts.list, labels);
   const base = mode === "narrow" ? 19 : 20;
   const px = (value: number) => fill(labels.textPixels, { value: String(value) });
   const size = Math.round((base * text.fontSize) / 100);
@@ -193,9 +208,21 @@ export function TextSettings(props: TextSettingsProps) {
           <>
             <div class="text-settings__row">
               <span class="text-settings__key">{labels.textFont}</span>
-              <span class="text-settings__value text-settings__value--text">
-                {labels.textPublisher}
-              </span>
+              <button
+                type="button"
+                class="text-settings__link"
+                ref={fontRow}
+                aria-label={fill(labels.fontRow, { font: shownFont ?? labels.textPublisher })}
+                onClick={() => fonts.onPicker(true)}
+              >
+                <span>{shownFont ?? labels.textPublisher}</span>
+                <Icon name="fwd" />
+              </button>
+              {fonts.fallback ? (
+                <p class="text-settings__font-fallback" role="status">
+                  {labels.fontFallback}
+                </p>
+              ) : null}
             </div>
             <div class="text-settings__row">
               <span class="text-settings__key" id="text-size">
@@ -290,29 +317,49 @@ export function TextSettings(props: TextSettingsProps) {
       </div>
     </>
   );
+  // The font picker is the sheet's second page: one layer, its body swapped,
+  // so Esc and Back return to the sheet and focus never leaves the layer.
+  const page = picker ? (
+    <FontPicker
+      fonts={fonts}
+      font={text.font}
+      scopeLabel={scopeLabel}
+      title={props.title}
+      heading={mode === "narrow"}
+      labels={labels}
+      onPick={(font) => onChange({ font })}
+    />
+  ) : (
+    body
+  );
+  const close = picker ? () => fonts.onPicker(false) : props.onClose;
+  const title = picker ? labels.textFont : labels.textSettings;
   return mode === "narrow" ? (
     <Sheet
       open
-      onClose={props.onClose}
-      title={labels.textSettings}
-      doneLabel={labels.done}
+      onClose={close}
+      title={title}
+      titleHidden={picker}
+      doneLabel={picker ? undefined : labels.done}
       class="text-settings"
     >
-      {body}
+      {page}
     </Sheet>
   ) : (
     <Dialog
       open
-      onClose={props.onClose}
-      title={labels.textSettings}
+      onClose={close}
+      title={title}
       class="text-settings"
       actions={
-        <Button variant="primary" onClick={props.onClose}>
-          {labels.done}
-        </Button>
+        picker ? undefined : (
+          <Button variant="primary" onClick={props.onClose}>
+            {labels.done}
+          </Button>
+        )
       }
     >
-      {body}
+      {page}
     </Dialog>
   );
 }

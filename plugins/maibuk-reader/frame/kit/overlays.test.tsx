@@ -346,6 +346,19 @@ describe("Dialog", () => {
     expect(sheetCss).toMatch(/\.kit-dialog\s*\{[^}]*max-width:\s*640px/);
   });
 
+  it("opens with focus on the control its body marks data-autofocus", async () => {
+    setWidth(1024);
+    await mount(
+      <Dialog open onClose={() => {}} title="Font">
+        <button type="button">Back</button>
+        <button type="button" data-autofocus="">
+          Literata
+        </button>
+      </Dialog>
+    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Literata" }));
+  });
+
   it("focuses the first control and traps Tab and Shift+Tab", async () => {
     setWidth(1024);
     const user = userEvent.setup({ delay: null });

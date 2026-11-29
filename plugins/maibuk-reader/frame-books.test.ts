@@ -2236,3 +2236,185 @@ describe("text settings and per-Document overrides (#954)", () => {
     expect(within(sheet()).queryByRole("switch")).toBeNull();
   });
 });
+
+describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
+  const WIDE = { fontSize: 100, lineWidth: "wide", pdfFit: "width" as const };
+  const GARAMOND = {
+    id: "f1",
+    name: "EB Garamond",
+    fileName: "EBGaramond-Regular.otf",
+    size: 421888,
+  };
+  const textSheet = () => within(document.body).getByRole("dialog", { name: LABELS.textSettings });
+  const picker = () => within(document.body).getByRole("dialog", { name: LABELS.textFont });
+  const css = () => {
+    const host = el("stage").firstElementChild as HTMLElement;
+    return Array.from((host.shadowRoot as ShadowRoot).querySelectorAll("style"))
+      .map((style) => style.textContent)
+      .join("\n");
+  };
+  const posted = (kind: string) =>
+    frame?.port.messages.filter((message) => message.kind === kind) ?? [];
+
+  async function tabTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
+    for (let step = 0; step < 40 && document.activeElement !== target; step += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(target);
+  }
+
+  /** Opens a Flowing Document with `extra` fields on the open message, and its text settings. */
+  async function openSheet(settings: Record<string, unknown> = WIDE, extra: object = {}) {
+    frame = loadFrame("flowing.epub", { settings: settings as OpenOptions["settings"] });
+    const deliver = frame.port.deliver.bind(frame.port);
+    frame.port.deliver = (message: Record<string, unknown>) =>
+      deliver(message.kind === "open" ? { ...message, ...extra } : message);
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    frame.port.deliver({ kind: "command", id: "textSettings" });
+    await vi.waitFor(() => expect(textSheet()).not.toBeNull());
+    return userEvent.setup();
+  }
+
+  /** Answers the Frame's last `font-read`, with bytes or as gone. */
+  function answerFontRead(bytes: boolean) {
+    const read = posted("font-read").at(-1) as { id: number; fontId: string };
+    frame?.port.deliver(
+      bytes
+        ? { kind: "font-data", id: read.id, buffer: new ArrayBuffer(16) }
+        : { kind: "font-error", id: read.id }
+    );
+    return read;
+  }
+
+  it("picks a bundled font by keyboard, draws the page in it, and keeps it for All Documents", async () => {
+    const user = await openSheet();
+    await tabTo(
+      user,
+      within(textSheet()).getByRole("button", {
+        name: "Font, Publisher",
+      })
+    );
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    const view = within(picker());
+    // The picked font's radio takes focus, so the arrows move the choice.
+    expect(document.activeElement).toBe(
+      view.getByRole("radio", { name: new RegExp(LABELS.fontPublisher) })
+    );
+    await user.keyboard("{ArrowDown}");
+    await vi.waitFor(() =>
+      expect(css()).toContain('font-family: "Literata", Georgia, serif !important')
+    );
+    expect(view.getByRole("radio", { name: /Literata/ })).toHaveProperty("checked", true);
+    expect(posted("settings").at(-1)).toMatchObject({ settings: { font: "literata" } });
+    expect(posted("text-override")).toEqual([]);
+    // The arrows stayed with the picker: the page never turned.
+    expect(el("page-indicator").textContent).toBe("1 of 3 in this section");
+
+    // Esc closes the picker only, back to the sheet with focus on the Font row.
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(textSheet()).not.toBeNull());
+    expect(document.activeElement).toBe(
+      within(textSheet()).getByRole("button", { name: "Font, Literata" })
+    );
+  });
+
+  it("draws the system serif and sans, and the Publisher font again", async () => {
+    const user = await openSheet();
+    frame?.port.deliver({ kind: "command", id: "chooseFont" });
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    await user.click(
+      within(picker()).getByRole("radio", { name: new RegExp(LABELS.fontSystemSans) })
+    );
+    await vi.waitFor(() => expect(css()).toContain("font-family: sans-serif !important"));
+    await user.click(
+      within(picker()).getByRole("radio", { name: new RegExp(LABELS.fontSystemSerif) })
+    );
+    await vi.waitFor(() => expect(css()).toContain("font-family: serif !important"));
+    await user.click(
+      within(picker()).getByRole("radio", { name: new RegExp(LABELS.fontPublisher) })
+    );
+    await vi.waitFor(() =>
+      expect(css()).not.toContain("!important; }\n.reader-flow, .reader-flow * { font-family")
+    );
+    expect(css()).not.toMatch(/font-family: [^;]+ !important/);
+  });
+
+  it("keeps a font for This Document alone in its override", async () => {
+    const user = await openSheet(WIDE, { textOverride: { fontSize: 100 } });
+    frame?.port.deliver({ kind: "command", id: "chooseFont" });
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    expect(within(picker()).getByText(LABELS.textScopeDocument)).not.toBeNull();
+    await user.click(within(picker()).getByRole("radio", { name: /OpenDyslexic/ }));
+    await vi.waitFor(() =>
+      expect(css()).toContain('font-family: "OpenDyslexic", sans-serif !important')
+    );
+    expect(posted("text-override").at(-1)).toMatchObject({ override: { font: "opendyslexic" } });
+    expect(
+      posted("settings").filter(
+        (m) => (m as { settings: { font?: string } }).settings.font === "opendyslexic"
+      )
+    ).toEqual([]);
+  });
+
+  it("imports a font through the Worker and reads in it once its bytes arrive", async () => {
+    const user = await openSheet();
+    frame?.port.deliver({ kind: "command", id: "chooseFont" });
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    await user.click(within(picker()).getByRole("button", { name: LABELS.fontImport }));
+    expect(posted("font-import")).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(within(picker()).getByRole("button", { name: LABELS.fontImporting })).toHaveProperty(
+        "disabled",
+        true
+      )
+    );
+
+    frame?.port.deliver({ kind: "fonts", fonts: [GARAMOND], imported: "f1" });
+    await vi.waitFor(() => expect(posted("font-read")).toHaveLength(1));
+    expect(answerFontRead(true).fontId).toBe("f1");
+    await vi.waitFor(() =>
+      expect(css()).toContain('font-family: "maibuk-user-f1", serif !important')
+    );
+    const view = within(picker());
+    expect(view.getByRole("radio", { name: /EB Garamond/ })).toHaveProperty("checked", true);
+    expect(view.getByText("EBGaramond-Regular.otf · 412 KB")).not.toBeNull();
+    expect(posted("settings").at(-1)).toMatchObject({ settings: { font: "user:f1" } });
+
+    await user.click(view.getByRole("button", { name: "Remove EB Garamond" }));
+    expect(posted("font-remove").at(-1)).toMatchObject({ fontId: "f1" });
+  });
+
+  it("says so when the picked file is not a font", async () => {
+    const user = await openSheet();
+    frame?.port.deliver({ kind: "command", id: "chooseFont" });
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    await user.click(within(picker()).getByRole("button", { name: LABELS.fontImport }));
+    frame?.port.deliver({ kind: "fonts", fonts: [], error: "unreadable" });
+    await vi.waitFor(() =>
+      expect(within(picker()).getByRole("alert").textContent).toBe(LABELS.fontImportError)
+    );
+  });
+
+  it("opens a Document whose font file is gone in the Publisher font, with the fallback note", async () => {
+    await openSheet({ ...WIDE, font: "user:f1" }, { fonts: [GARAMOND] });
+    await vi.waitFor(() => expect(posted("font-read")).toHaveLength(1));
+    answerFontRead(false);
+    await vi.waitFor(() =>
+      expect(within(textSheet()).getByText(LABELS.fontFallback)).not.toBeNull()
+    );
+    expect(css()).not.toContain("maibuk-user-f1");
+    expect(
+      within(textSheet()).getByRole("button", {
+        name: "Font, Publisher",
+      })
+    ).not.toBeNull();
+    // The Document keeps its choice, so the font returns if its file does.
+    expect(
+      posted("settings").filter(
+        (m) => (m as { settings: { font?: string } }).settings.font === "publisher"
+      )
+    ).toEqual([]);
+  });
+});

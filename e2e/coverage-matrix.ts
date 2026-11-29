@@ -3407,6 +3407,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-fonts",
+    area: "plugins",
+    workflow:
+      "Reader's font picker (#955) sets the font a reflowable page reads in: the Publisher font, a bundled font (Literata, Atkinson Hyperlegible, OpenDyslexic, JetBrains Mono), the system serif or sans, or a font the author imports. The Font… Command opens it on the picked font, the arrows pick Literata, and Esc returns to Text settings on the Font row; Import font file… picks a WOFF2 and reads in it. Each source's effect on the drawn page, the This Document scope, the remove button, and the Publisher fallback for a font whose file is gone are proven in plugins/maibuk-reader/frame-books.test.ts; the File Grant with no font bytes in Plugin storage in fonts.test.ts and session.test.ts; asserts: the checked radio, the Font row's name, the imported font's file line; persists: yes (the font in the text settings, the imported font's File Grant in Plugin storage)",
+    edges: ["EPUB: a bundled pick by keyboard, then an imported WOFF2"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.chooseFont", "plugin.maibuk-reader.importFont"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-reading-themes",
     area: "plugins",
     workflow:

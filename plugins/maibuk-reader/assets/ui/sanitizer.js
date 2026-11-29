@@ -315,9 +315,10 @@
    * @param {{ fontSize: number, lineWidth: string, lineHeight?: number,
    *   alignment?: string, hyphenation?: boolean, paragraphSpacing?: string }} settings
    * @param {number} [base]
+   * @param {string | null} [family] the font-family picked over the Publisher font (#955)
    * @returns {string}
    */
-  function readingCss(settings, base) {
+  function readingCss(settings, base, family) {
     const scale = Math.max(0.6, Math.min(2, (settings.fontSize || 100) / 100));
     const width = LINE_WIDTHS[settings.lineWidth] || LINE_WIDTHS.medium;
     const text = "var(--reading-ink, var(--maibuk-color-foreground, #1a1a1a))";
@@ -346,6 +347,7 @@
         `.reader-flow p, .reader-flow li, .reader-flow blockquote, .reader-flow div { text-align: ${settings.alignment} !important; }`
       );
     }
+    if (family) rules.push(`${all} { font-family: ${family} !important; }`);
     if (settings.paragraphSpacing === "none") {
       rules.push(".reader-flow p { margin-block: 0 !important; }");
     } else if (settings.paragraphSpacing === "spaced") {

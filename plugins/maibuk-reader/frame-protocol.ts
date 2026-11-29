@@ -196,6 +196,29 @@ export interface FrameLabels {
   textScopeReset: string;
   textFont: string;
   textPublisher: string;
+  fontRow: string;
+  fontBack: string;
+  fontBundled: string;
+  fontSystem: string;
+  fontYours: string;
+  fontPublisher: string;
+  fontPublisherNote: string;
+  fontPublisherNamed: string;
+  fontLiterataNote: string;
+  fontAtkinsonNote: string;
+  fontDyslexicNote: string;
+  fontMonoNote: string;
+  fontSystemSerif: string;
+  fontSystemSerifNote: string;
+  fontSystemSans: string;
+  fontSystemSansNote: string;
+  fontFile: string;
+  fontRemove: string;
+  fontImport: string;
+  fontImportNote: string;
+  fontImporting: string;
+  fontImportError: string;
+  fontFallback: string;
   textSize: string;
   textSizeSmaller: string;
   textSizeLarger: string;
@@ -467,6 +490,8 @@ export interface FrameFoliate {
 
 /** The reading Commands the Frame handles while it is mounted. */
 export type FrameCommandId =
+  | "chooseFont"
+  | "importFont"
   | "searchShelf"
   | "showShelfOptions"
   | "clearShelfFilters"
@@ -521,6 +546,8 @@ export interface FrameOpenMessage {
   settings: ReaderSettings;
   /** The open Document's text settings override (#954); absent or null follows `settings`. */
   textOverride?: TextSettings | null;
+  /** The imported fonts the font picker lists (#955). */
+  fonts?: FrameFont[];
   /** The file's size in bytes; the Frame never reads the whole file. */
   size: number;
   labels: FrameLabels;
@@ -652,7 +679,41 @@ export interface FrameCoverJobMessage {
   pdfPort?: MessagePort;
 }
 
+/** An imported font as the Frame lists it (#955); its File Grant stays in the Worker. */
+export interface FrameFont {
+  id: string;
+  name: string;
+  fileName: string;
+  size: number;
+}
+
+/** The imported fonts after an import or a removal (#955). */
+export interface FrameFontsMessage {
+  kind: "fonts";
+  fonts: FrameFont[];
+  /** The font just imported, which the picker selects. */
+  imported?: string;
+  /** Set when the picked file was not a font Reader can read. */
+  error?: "unreadable";
+}
+
+/** Answers one `font-read` with the font file's bytes. */
+export interface FrameFontDataMessage {
+  kind: "font-data";
+  id: number;
+  buffer: ArrayBuffer;
+}
+
+/** Refuses one `font-read`: the font, its file, or its File Grant is gone. */
+export interface FrameFontErrorMessage {
+  kind: "font-error";
+  id: number;
+}
+
 export type WorkerToFrameMessage =
+  | FrameFontsMessage
+  | FrameFontDataMessage
+  | FrameFontErrorMessage
   | FrameOpenMessage
   | FrameBytesMessage
   | FrameReadErrorMessage
@@ -820,7 +881,28 @@ export type FrameShelfImportMessage =
     }
   | { kind: "shelf-import"; action: "collect"; collect: boolean };
 
+/** Asks the Worker to pick a font file and keep its File Grant (#955). */
+export interface FrameFontImportMessage {
+  kind: "font-import";
+}
+
+/** Forgets one imported font and releases its File Grant (#955). */
+export interface FrameFontRemoveMessage {
+  kind: "font-remove";
+  fontId: string;
+}
+
+/** Asks for one imported font's bytes (#955). */
+export interface FrameFontReadMessage {
+  kind: "font-read";
+  id: number;
+  fontId: string;
+}
+
 export type FrameToWorkerMessage =
+  | FrameFontImportMessage
+  | FrameFontRemoveMessage
+  | FrameFontReadMessage
   | FrameReadyMessage
   | FrameReadMessage
   | FramePositionMessage

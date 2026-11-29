@@ -81,7 +81,10 @@ function focusFirst(root: HTMLElement): void {
   // host still holds the keyboard. Take the Frame's focus first, so the
   // control below really becomes the focused one.
   if (!document.hasFocus()) window.focus();
-  const first = focusable(root)[0];
+  // A layer's body may name the control that opens with focus, such as the
+  // font picker's picked font; otherwise the first control takes it.
+  const items = focusable(root);
+  const first = items.find((item) => item.hasAttribute("data-autofocus")) ?? items[0];
   if (first) first.focus();
   else root.focus();
 }

@@ -912,3 +912,189 @@ body[data-mode="flow"] #stage {
 [data-eink="true"] .text-settings__switch {
   border: 1px solid var(--fg);
 }
+
+/* The Font row and the font picker (#955), as FontPicker.dc.html draws them. */
+.text-settings__link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mfg);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.text-settings__font-fallback {
+  flex-basis: 100%;
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mfg);
+}
+
+.font-picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.font-picker__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.font-picker__title {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.font-picker__scope {
+  padding-right: 16px;
+  font-size: 13px;
+  color: var(--mfg);
+}
+
+.font-picker__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.font-picker__list {
+  flex: 1;
+  overflow: auto;
+}
+
+.font-picker__label {
+  margin: 0;
+  padding: 18px 20px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mfg);
+}
+
+.font-picker__option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 6px 20px;
+  cursor: pointer;
+}
+
+.font-picker__option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.font-picker__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.font-picker__name {
+  display: block;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.font-picker__note {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mfg);
+}
+
+.font-picker__user {
+  display: flex;
+  align-items: center;
+}
+
+.font-picker__user .font-picker__option {
+  padding-right: 0;
+}
+
+.font-picker__user .font-picker__icon {
+  margin-right: 8px;
+}
+
+.font-picker__import {
+  padding: 8px 20px 4px;
+}
+
+.font-picker__import-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.font-picker__hint,
+.font-picker__error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--mfg);
+}
+
+.font-picker__error {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.font-picker__fallback {
+  display: flex;
+  gap: 10px;
+  margin: 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.font-picker__fallback > :first-child {
+  flex: none;
+  margin-top: 1px;
+  color: var(--mfg);
+}
+
+[data-eink="true"] .font-picker__import-button,
+[data-eink="true"] .font-picker__fallback {
+  border-color: var(--fg);
+}

@@ -63,8 +63,10 @@ import type {
   PagePosition,
   ReaderSettings,
   ReadingPosition,
+  FrameFont,
   TextSettings,
 } from "./types";
+import { fontFamilyFor, registerUserFont, userFontId } from "./fonts";
 import { type TextScope, textSettingsOf } from "./text-settings";
 
 const STRINGS: Record<string, Record<string, string>> = {
@@ -151,6 +153,30 @@ const STRINGS: Record<string, Record<string, string>> = {
     textScopeReset: "Reset to All Documents",
     textFont: "Font",
     textPublisher: "Publisher",
+    fontRow: "Font, {{font}}",
+    fontBack: "Back to Text settings",
+    fontBundled: "Bundled",
+    fontSystem: "System",
+    fontYours: "Your fonts",
+    fontPublisher: "Publisher font",
+    fontPublisherNote: "The font the book sets",
+    fontPublisherNamed: "The font the book sets · {{font}} in {{title}}",
+    fontLiterataNote: "Serif made for long reading",
+    fontAtkinsonNote: "Sans with letters that never look alike",
+    fontDyslexicNote: "Weighted letters for dyslexic readers",
+    fontMonoNote: "Monospace",
+    fontSystemSerif: "System serif",
+    fontSystemSerifNote: "This device's serif font",
+    fontSystemSans: "System sans",
+    fontSystemSansNote: "This device's sans-serif font",
+    fontFile: "{{file}} · {{size}} KB",
+    fontRemove: "Remove {{font}}",
+    fontImport: "Import font file…",
+    fontImportNote: "TTF, OTF or WOFF2. Kept on this device, not in Backups.",
+    fontImporting: "Importing font…",
+    fontImportError: "This file is not a font Reader can read.",
+    fontFallback:
+      "If a Document is set to a font that is no longer on this device, it opens in the Publisher font.",
     textSize: "Size",
     textSizeSmaller: "Smaller text",
     textSizeLarger: "Larger text",
@@ -251,6 +277,31 @@ const STRINGS: Record<string, Record<string, string>> = {
     textScopeReset: "Volver a Todos los Documentos",
     textFont: "Fuente",
     textPublisher: "Editorial",
+    fontRow: "Fuente, {{font}}",
+    fontBack: "Volver a Ajustes de texto",
+    fontBundled: "Incluidas",
+    fontSystem: "Sistema",
+    fontYours: "Tus fuentes",
+    fontPublisher: "Fuente de la editorial",
+    fontPublisherNote: "La fuente que fija el libro",
+    fontPublisherNamed: "La fuente que fija el libro · {{font}} en {{title}}",
+    fontLiterataNote: "Con serifa, hecha para leer largo rato",
+    fontAtkinsonNote: "Sin serifa, con letras que nunca se parecen",
+    fontDyslexicNote: "Letras con peso para lectores con dislexia",
+    fontMonoNote: "Monoespaciada",
+    fontSystemSerif: "Serifa del sistema",
+    fontSystemSerifNote: "La fuente con serifa de este dispositivo",
+    fontSystemSans: "Sin serifa del sistema",
+    fontSystemSansNote: "La fuente sin serifa de este dispositivo",
+    fontFile: "{{file}} · {{size}} KB",
+    fontRemove: "Quitar {{font}}",
+    fontImport: "Importar archivo de fuente…",
+    fontImportNote:
+      "TTF, OTF o WOFF2. Se guarda en este dispositivo, no en las Copias de seguridad.",
+    fontImporting: "Importando fuente…",
+    fontImportError: "Este archivo no es una fuente que Reader pueda leer.",
+    fontFallback:
+      "Si un Documento usa una fuente que ya no está en este dispositivo, se abre con la fuente de la editorial.",
     textSize: "Tamaño",
     textSizeSmaller: "Texto más pequeño",
     textSizeLarger: "Texto más grande",
@@ -418,6 +469,14 @@ let settings: ReaderSettings = {
    the defaults, and which of the two the text settings sheet edits. */
 let textOverride: TextSettings | null = null;
 let textScope: TextScope = "all";
+/* The imported fonts (#955): the list, which have registered, which are gone
+   (file or File Grant lost), and which are being read. */
+let importedFonts: FrameFont[] = [];
+const loadedFonts = new Set<string>();
+const goneFonts = new Set<string>();
+const readingFonts = new Set<string>();
+let fontPicker = false;
+let fontImport: "idle" | "running" | "error" = "idle";
 let position: ReadingPosition | null = null;
 let fileSize = 0;
 
@@ -475,6 +534,8 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "toggleStatusBar",
   "chooseTapZoneLayout",
   "textSettings",
+  "chooseFont",
+  "importFont",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
@@ -509,6 +570,11 @@ let chrome: ChromeState = {
     reflowable: false,
     textScope: "all",
     text: textSettingsOf({}),
+    fontPicker: false,
+    fonts: [],
+    fontImport: "idle",
+    fontFallback: false,
+    publisherFont: null,
     bars: false,
     previousChapter: false,
     nextChapter: false,
@@ -639,6 +705,9 @@ const bridge: FrameBridge = {
     openTextSettings: () => setTextSettings(true),
     closeTextSettings: () => setTextSettings(false),
     setTextSetting: (patch) => setTextSetting(patch),
+    setFontPicker: (open) => setFontPicker(open),
+    importFont: () => importFont(),
+    removeFont: (id) => post({ kind: "font-remove", fontId: id }),
     setTextScope: (scope) => setTextScope(scope),
     resetTextOverride: () => resetTextOverride(),
     submitPassword: (value) => onPasswordSubmit(value),
@@ -847,6 +916,29 @@ function labelsFromStrings(): ChromeLabels {
     textScopeReset: t("textScopeReset"),
     textFont: t("textFont"),
     textPublisher: t("textPublisher"),
+    fontRow: t("fontRow"),
+    fontBack: t("fontBack"),
+    fontBundled: t("fontBundled"),
+    fontSystem: t("fontSystem"),
+    fontYours: t("fontYours"),
+    fontPublisher: t("fontPublisher"),
+    fontPublisherNote: t("fontPublisherNote"),
+    fontPublisherNamed: t("fontPublisherNamed"),
+    fontLiterataNote: t("fontLiterataNote"),
+    fontAtkinsonNote: t("fontAtkinsonNote"),
+    fontDyslexicNote: t("fontDyslexicNote"),
+    fontMonoNote: t("fontMonoNote"),
+    fontSystemSerif: t("fontSystemSerif"),
+    fontSystemSerifNote: t("fontSystemSerifNote"),
+    fontSystemSans: t("fontSystemSans"),
+    fontSystemSansNote: t("fontSystemSansNote"),
+    fontFile: t("fontFile"),
+    fontRemove: t("fontRemove"),
+    fontImport: t("fontImport"),
+    fontImportNote: t("fontImportNote"),
+    fontImporting: t("fontImporting"),
+    fontImportError: t("fontImportError"),
+    fontFallback: t("fontFallback"),
     textSize: t("textSize"),
     textSizeSmaller: t("textSizeSmaller"),
     textSizeLarger: t("textSizeLarger"),
@@ -987,6 +1079,11 @@ async function handleOpen(message: FrameOpenMessage) {
   settings = message.settings || settings;
   textOverride = message.textOverride ? textSettingsOf(message.textOverride) : null;
   textScope = textOverride ? "document" : "all";
+  importedFonts = Array.isArray(message.fonts) ? message.fonts : [];
+  goneFonts.clear();
+  fontPicker = false;
+  fontImport = "idle";
+  ensureFont();
   fileSize = typeof message.size === "number" ? message.size : 0;
   providedLabels = message.labels || null;
   language = typeof message.language === "string" ? message.language : language;
@@ -1071,6 +1168,7 @@ const flowEngine = createFlow({
   foliate: () => foliate,
   format: () => documentFormat,
   settings: () => readingSettings(),
+  fontFamily: () => fontFamilyFor(pageFont()),
   saveSettings: (next) => storeSettings(next),
   sanitizer,
   purify: () => purify,
@@ -1640,6 +1738,14 @@ function runCommand(id: string) {
     case "textSettings":
       setTextSettings(true);
       return;
+    case "chooseFont":
+      setFontPicker(true);
+      return;
+    case "importFont":
+      if (!hasDocument()) return;
+      setFontPicker(true);
+      importFont();
+      return;
     case "backToShelf":
       leave();
       return;
@@ -1930,6 +2036,11 @@ function publishReading() {
     reflowable: mode === "flow",
     textScope,
     text: textSettingsOf(textScope === "document" ? readingSettings() : settings),
+    fontPicker: fontPicker && textSettings && hasDocument(),
+    fonts: importedFonts,
+    fontImport,
+    fontFallback: fontFallback(),
+    publisherFont: fontPicker ? publisherFontName() : null,
     bars: barsShown && hasDocument(),
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
@@ -2004,7 +2115,76 @@ function setTapZones(layout: TapZoneLayout) {
 function setTextSettings(open: boolean) {
   if (open && !hasDocument()) return;
   textSettings = open;
+  if (!open) fontPicker = false;
   publishReading();
+}
+
+/* Fonts (#955) ------------------------------------------------------------ */
+
+/** Opens the font picker over the text settings sheet, or goes back to the sheet. */
+function setFontPicker(open: boolean) {
+  if (open && !hasDocument()) return;
+  if (open) textSettings = true;
+  fontPicker = open;
+  publishReading();
+}
+
+/** Asks the Worker to pick a font file; its answer arrives as `fonts`. */
+function importFont() {
+  fontImport = "running";
+  post({ kind: "font-import" });
+  publishReading();
+}
+
+/**
+ * The font the page draws in: the one picked, or Publisher while an imported
+ * font's bytes are on their way and once its file is gone.
+ */
+function pageFont(): string {
+  const font = readingSettings().font ?? "publisher";
+  const id = userFontId(font);
+  if (id === null) return font;
+  return loadedFonts.has(id) && importedFonts.some((item) => item.id === id) ? font : "publisher";
+}
+
+/** Whether the Document is set to an imported font no longer on this device. */
+function fontFallback(): boolean {
+  const id = userFontId(readingSettings().font ?? "publisher");
+  return id !== null && (goneFonts.has(id) || !importedFonts.some((item) => item.id === id));
+}
+
+/** Reads and registers the picked imported font, then repaginates in it. */
+function ensureFont() {
+  const id = userFontId(readingSettings().font ?? "publisher");
+  if (id === null || loadedFonts.has(id) || goneFonts.has(id) || readingFonts.has(id)) return;
+  if (!importedFonts.some((item) => item.id === id)) return;
+  readingFonts.add(id);
+  void protocol.readFont(id).then(async (buffer) => {
+    const ok = buffer !== null && (await registerUserFont(id, buffer));
+    readingFonts.delete(id);
+    (ok ? loadedFonts : goneFonts).add(id);
+    if (ok) relayoutText();
+    publishReading();
+  });
+}
+
+/**
+ * The family the book sets, for the Publisher row's note, when its own styles
+ * name it; null when the book sets none or no reflowable page shows.
+ */
+function publisherFontName(): string | null {
+  const content = mode === "flow" ? flowEngine.state()?.content : null;
+  if (!content || pageFont() !== "publisher") return null;
+  const paragraph = content.querySelector("p") ?? content;
+  const first = getComputedStyle(paragraph).fontFamily.split(",")[0] ?? "";
+  const family = first.trim().replace(/^["']|["']$/g, "");
+  const generic = ["serif", "sans-serif", "monospace", "system-ui", "cursive", "fantasy"];
+  if (!family || generic.includes(family.toLowerCase())) return null;
+  const root = content.getRootNode();
+  const css = Array.from((root as ParentNode).querySelectorAll?.("style") ?? [])
+    .map((style) => style.textContent ?? "")
+    .join("\n");
+  return css.includes(family) || paragraph.getAttribute("style")?.includes(family) ? family : null;
 }
 
 /** Switches the Reading Theme and remembers it for every Document. */
@@ -2044,6 +2224,11 @@ function relayoutText() {
 
 /** Changes one text setting in the scope the sheet edits, then repaginates. */
 function setTextSetting(patch: Partial<TextSettings>) {
+  textSettingFor(patch);
+  ensureFont();
+}
+
+function textSettingFor(patch: Partial<TextSettings>) {
   if (textScope === "document" && entry) {
     textOverride = { ...textSettingsOf(readingSettings()), ...patch };
     post({ kind: "text-override", documentId: entry.id, override: textOverride });
@@ -2075,6 +2260,7 @@ function resetTextOverride() {
   textOverride = null;
   textScope = "all";
   post({ kind: "text-override", documentId: entry.id, override: null });
+  ensureFont();
   relayoutText();
   publishReading();
 }
@@ -2085,6 +2271,7 @@ function leave() {
   setBars(false);
   tapZonePicker = false;
   textSettings = false;
+  fontPicker = false;
   positionEngine.flush();
   destroyDocument();
   post({ kind: "back" });
@@ -2214,6 +2401,16 @@ protocol.onRemoveCounts = (message) => {
     stats: message.stats,
   });
 };
+protocol.onFonts = (message) => {
+  importedFonts = message.fonts;
+  fontImport = message.error ? "error" : "idle";
+  if (message.imported && hasDocument()) setTextSetting({ font: `user:${message.imported}` });
+  else {
+    relayoutText();
+    publishReading();
+  }
+};
+
 protocol.onCoverJob = (job) => {
   void covers.run(job);
 };

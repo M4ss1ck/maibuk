@@ -17,7 +17,7 @@ import { Button, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
-import type { TextSettings as TextSettingsValue } from "./types";
+import type { FrameFont, TextSettings as TextSettingsValue } from "./types";
 import { TapZonePicker, type TapZoneLayout } from "./tap-zones";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
@@ -110,6 +110,29 @@ export interface ChromeLabels {
   textScopeReset: string;
   textFont: string;
   textPublisher: string;
+  fontRow: string;
+  fontBack: string;
+  fontBundled: string;
+  fontSystem: string;
+  fontYours: string;
+  fontPublisher: string;
+  fontPublisherNote: string;
+  fontPublisherNamed: string;
+  fontLiterataNote: string;
+  fontAtkinsonNote: string;
+  fontDyslexicNote: string;
+  fontMonoNote: string;
+  fontSystemSerif: string;
+  fontSystemSerifNote: string;
+  fontSystemSans: string;
+  fontSystemSansNote: string;
+  fontFile: string;
+  fontRemove: string;
+  fontImport: string;
+  fontImportNote: string;
+  fontImporting: string;
+  fontImportError: string;
+  fontFallback: string;
   textSize: string;
   textSizeSmaller: string;
   textSizeLarger: string;
@@ -180,6 +203,16 @@ export interface ReadingState {
   textScope: TextScope;
   /** The text settings in that scope. */
   text: TextSettingsValue;
+  /** The font picker shows over the text settings sheet (#955). */
+  fontPicker: boolean;
+  /** The imported fonts the picker lists. */
+  fonts: FrameFont[];
+  /** An import running, failed, or neither. */
+  fontImport: "idle" | "running" | "error";
+  /** The Document is set to an imported font that is gone, so it reads in Publisher. */
+  fontFallback: boolean;
+  /** The family the book's styles set, when they name one. */
+  publisherFont: string | null;
   /** The top and bottom bars are shown. */
   bars: boolean;
   previousChapter: boolean;
@@ -275,6 +308,10 @@ export interface ChromeActions {
   openTextSettings(): void;
   closeTextSettings(): void;
   setTextSetting(patch: Partial<TextSettingsValue>): void;
+  /** Opens the font picker, or goes back to the text settings sheet (#955). */
+  setFontPicker(open: boolean): void;
+  importFont(): void;
+  removeFont(id: string): void;
   setTextScope(scope: TextScope): void;
   resetTextOverride(): void;
   submitPassword(value: string): void;
@@ -579,6 +616,16 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           onScope={bridge.actions.setTextScope}
           onReset={bridge.actions.resetTextOverride}
           onClose={bridge.actions.closeTextSettings}
+          fonts={{
+            picker: chrome.reading.fontPicker,
+            list: chrome.reading.fonts,
+            importState: chrome.reading.fontImport,
+            fallback: chrome.reading.fontFallback,
+            publisher: chrome.reading.publisherFont,
+            onPicker: bridge.actions.setFontPicker,
+            onImport: bridge.actions.importFont,
+            onRemove: bridge.actions.removeFont,
+          }}
         />
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
         {contentsRoot ? createPortal(<ContentsPanel />, contentsRoot) : null}

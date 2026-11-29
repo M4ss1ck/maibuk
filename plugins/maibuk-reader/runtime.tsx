@@ -69,6 +69,8 @@ export const NEXT_CHAPTER = "nextChapter";
 export const TOGGLE_STATUS_BAR = "toggleStatusBar";
 export const CHOOSE_TAP_ZONE_LAYOUT = "chooseTapZoneLayout";
 export const TEXT_SETTINGS = "textSettings";
+export const CHOOSE_FONT = "chooseFont";
+export const IMPORT_FONT = "importFont";
 export const BACK_TO_SHELF = "backToShelf";
 export const REMOVE_FROM_SHELF = "removeFromShelf";
 export const LOCATE_DOCUMENT = "locateDocument";
@@ -101,6 +103,8 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   TOGGLE_STATUS_BAR,
   CHOOSE_TAP_ZONE_LAYOUT,
   TEXT_SETTINGS,
+  CHOOSE_FONT,
+  IMPORT_FONT,
   BACK_TO_SHELF,
   REMOVE_FROM_SHELF,
   LOCATE_DOCUMENT,

@@ -26,6 +26,8 @@
   "commands.toggleStatusBar.label": "Barra de estado",
   "commands.chooseTapZoneLayout.label": "Zonas táctiles…",
   "commands.textSettings.label": "Ajustes de texto",
+  "commands.chooseFont.label": "Fuente…",
+  "commands.importFont.label": "Importar archivo de fuente…",
   "commands.backToShelf.label": "Volver al estante",
   "commands.removeFromShelf.label": "Quitar del estante…",
   "commands.locateDocument.label": "Localizar",
