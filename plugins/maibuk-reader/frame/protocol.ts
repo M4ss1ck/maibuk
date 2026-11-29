@@ -51,6 +51,8 @@ export interface FrameOpenMessage {
   shelfView?: ShelfViewSettings;
   language: string;
   appearance: Appearance;
+  /** The open Document's reading speed (#963), fractions per millisecond, or null. */
+  speed?: number | null;
   pdf?: FramePdf;
   pdfPort?: MessagePort;
   foliate?: FrameFoliate;
@@ -201,7 +203,8 @@ export type WorkerToFrameMessage =
   | FrameRemoveCountsMessage
   | FrameShelfResultMessage
   | FrameImportMessage
-  | FrameCoverJobMessage;
+  | FrameCoverJobMessage
+  | { kind: "reading-speed"; documentId: string; speed: number | null };
 
 /** Runs one Shelf Command; `documentId` names the row it acts on. */
 export interface FrameShelfCommandMessage {
@@ -349,6 +352,8 @@ export interface FrameProtocol {
   onCoverJob?: (job: FrameCoverJobMessage) => void;
   /** Handles `fonts`; the font picker redraws its imported fonts (#955). */
   onFonts?: (message: FrameFontsMessage) => void;
+  /** Handles `reading-speed`; the status bar redraws its time left (#963). */
+  onReadingSpeed?: (documentId: string, speed: number | null) => void;
 }
 
 /** Whether one port message names a message the Frame handles. */
@@ -546,6 +551,14 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
         return;
       case "fonts":
         if (Array.isArray(data.fonts)) client.onFonts?.(data);
+        return;
+      case "reading-speed":
+        if (typeof data.documentId === "string") {
+          client.onReadingSpeed?.(
+            data.documentId,
+            typeof data.speed === "number" ? data.speed : null
+          );
+        }
         return;
       case "font-data":
         settleFont(data.id, data.buffer);

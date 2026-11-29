@@ -274,6 +274,8 @@ export interface FrameLabels {
   statusBar: string;
   statusPage: string;
   statusPercent: string;
+  statusChapterLeft: string;
+  statusBookLeft: string;
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;

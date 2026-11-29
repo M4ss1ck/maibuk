@@ -1428,6 +1428,78 @@ describe("reading chrome (#950)", () => {
   });
 });
 
+describe("Reading Sessions and time left (#963)", () => {
+  const OUTLINE = [
+    { title: "Chapter I", dest: [0] },
+    { title: "Chapter II", dest: [3] },
+    { title: "Chapter III", dest: [6] },
+  ];
+  const MIN = 60_000;
+  const port = () => (frame as Frame).port;
+  // A quarter of the twelve pages, one chapter, in nine minutes.
+  const SPEED = 0.25 / (9 * MIN);
+  const status = () => within(document.body).queryByRole("status", { name: LABELS.readingStatus });
+
+  async function openAt(options: Record<string, unknown> = {}) {
+    frame = loadFrame(createPdfStub({ outline: OUTLINE }));
+    frame.open(options);
+    await vi.waitFor(() => expect(status()?.textContent).toContain("p. "));
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows time left in the chapter from the author's own speed", async () => {
+    await openAt({ speed: SPEED });
+    await vi.waitFor(() =>
+      expect(status()?.textContent).toContain("p. 1 of 12 · 9 min left in chapter")
+    );
+    // Reading Stats learn a faster speed; the estimate follows.
+    port().deliver({ kind: "reading-speed", documentId: "doc-1", speed: SPEED * 2 });
+    await vi.waitFor(() => expect(status()?.textContent).toContain("5 min left in chapter"));
+    // Another Document's speed changes nothing here.
+    port().deliver({ kind: "reading-speed", documentId: "doc-2", speed: SPEED / 10 });
+    await Promise.resolve();
+    expect(status()?.textContent).toContain("5 min left in chapter");
+  });
+
+  it("counts to the end of the book in the last chapter", async () => {
+    await openAt({ speed: SPEED, position: { kind: "page", page: 6, zoom: "width" } });
+    await vi.waitFor(() =>
+      expect(status()?.textContent).toContain("p. 7 of 12 · 18 min left in book")
+    );
+  });
+
+  it("shows no estimate until Reading Stats know a speed", async () => {
+    await openAt();
+    expect(status()?.textContent).toContain("p. 1 of 12");
+    expect(status()?.textContent).not.toContain("left");
+  });
+
+  it("tells the Worker when Reader stops and starts being the part in use", async () => {
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    await openAt();
+    const activity = () => port().messages.filter((m) => m.kind === "activity");
+    await vi.waitFor(() => expect(activity().at(-1)).toEqual({ kind: "activity", active: true }));
+    // Focus moves to a Chapter beside the Frame.
+    focused.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    await vi.waitFor(() => expect(activity().at(-1)).toEqual({ kind: "activity", active: false }));
+    focused.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(activity().at(-1)).toEqual({ kind: "activity", active: true }));
+  });
+
+  it("reports input to the Worker, a few seconds apart at most", async () => {
+    await openAt();
+    const inputs = () => port().messages.filter((m) => m.kind === "reading-input").length;
+    const before = inputs();
+    const user = userEvent.setup();
+    await user.keyboard("{Shift}");
+    await user.keyboard("{Shift}");
+    expect(inputs()).toBe(before + 1);
+  });
+});
+
 describe("Tap Zone Layouts (#951)", () => {
   const page = () => within(document.body);
   const toolbar = () => page().queryByRole("banner", { name: LABELS.readingToolbar });

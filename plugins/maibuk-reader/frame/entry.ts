@@ -30,6 +30,7 @@
  This is the TypeScript source; `scripts/build-plugin.ts` bundles it to the
  classic script `assets/ui/reader.js`, which the Frame's HTML loads. */
 
+import { timeLeft, watchReadingActivity } from "./reading-time";
 import {
   mountApp,
   unmountApp,
@@ -130,6 +131,8 @@ const STRINGS: Record<string, Record<string, string>> = {
     statusBar: "Status bar",
     statusPage: "p. {{page}} of {{count}}",
     statusPercent: "{{percent}}%",
+    statusChapterLeft: "{{minutes}} min left in chapter",
+    statusBookLeft: "{{minutes}} min left in book",
     scrubberPage: "Page {{page}} of {{count}}",
     withChapter: "{{position}}, {{chapter}}",
     titleDetail: "{{author}} · {{chapter}}",
@@ -345,6 +348,8 @@ const STRINGS: Record<string, Record<string, string>> = {
     statusBar: "Barra de estado",
     statusPage: "p. {{page}} de {{count}}",
     statusPercent: "{{percent}}%",
+    statusChapterLeft: "{{minutes}} min restantes del capítulo",
+    statusBookLeft: "{{minutes}} min restantes del libro",
     scrubberPage: "Página {{page}} de {{count}}",
     withChapter: "{{position}}, {{chapter}}",
     titleDetail: "{{author}} · {{chapter}}",
@@ -527,6 +532,10 @@ function el(id: string): any {
 const hostWindow = window as Window & { maibuk?: { port?: MessagePort } };
 const port = hostWindow.maibuk && hostWindow.maibuk.port;
 const protocol = createFrameProtocol(port);
+/** The open Document's reading speed from Reading Stats (#963), or null. */
+let readingSpeed: number | null = null;
+/** Tells the Worker whether Reader is in use, for Reading Sessions (#963). */
+const readingActivity = port ? watchReadingActivity((message) => protocol.post(message)) : null;
 const { post, requestBytes, requestZipList, requestZipEntry } = protocol;
 const archive = createArchive({ requestZipList, requestZipEntry });
 /* The Document's title, author, page count, and cover, posted once per open. */
@@ -766,6 +775,7 @@ let chrome: ChromeState = {
     chapters: [],
     chapter: null,
     progress: null,
+    timeLeft: null,
     statusBar: true,
     tapZones: "sides",
     tapZonePicker: false,
@@ -1149,6 +1159,8 @@ function labelsFromStrings(): ChromeLabels {
     statusBar: t("statusBar"),
     statusPage: t("statusPage"),
     statusPercent: t("statusPercent"),
+    statusChapterLeft: t("statusChapterLeft"),
+    statusBookLeft: t("statusBookLeft"),
     scrubberPage: t("scrubberPage"),
     withChapter: t("withChapter"),
     titleDetail: t("titleDetail"),
@@ -1434,6 +1446,8 @@ async function handleOpen(message: FrameOpenMessage) {
   covers.cancel();
   entry = message.entry || null;
   position = message.position || null;
+  readingSpeed = typeof message.speed === "number" ? message.speed : null;
+  readingActivity?.report();
   settings = message.settings || settings;
   textOverride = message.textOverride ? textSettingsOf(message.textOverride) : null;
   bookmarks =
@@ -2447,20 +2461,23 @@ function readingPosition() {
     return {
       index: pageIndex,
       count,
+      fraction: pageIndex / count,
       progress: { kind: "page" as const, page: pageIndex + 1, count },
     };
   }
   const flow = flowEngine.state();
   if (mode === "flow" && flow && currentDocument) {
     const count = currentDocument.sections.length;
-    const percent = Math.round(flowFraction(flow, count) * 100);
-    return { index: flow.index, count, progress: { kind: "percent" as const, percent } };
+    const fraction = flowFraction(flow, count);
+    const percent = Math.round(fraction * 100);
+    return { index: flow.index, count, fraction, progress: { kind: "percent" as const, percent } };
   }
   const count = mode === "comic" ? comic.files().length : currentDocument?.sections.length;
   if (!count) return null;
   return {
     index: pageIndex,
     count,
+    fraction: pageIndex / count,
     progress: { kind: "page" as const, page: pageIndex + 1, count },
   };
 }
@@ -2471,6 +2488,10 @@ function publishReading() {
   const at = hasDocument() ? readingPosition() : null;
   const index = at ? at.index : -1;
   const current = chapterStarts.filter((start) => start.index <= index).at(-1) ?? null;
+  const chapters =
+    at && at.count > 0
+      ? chapterStarts.map((start) => ({ title: start.title, fraction: start.index / at.count }))
+      : [];
   // The page is a focusable landmark named for the Document and its chapter,
   // so the keyboard reaches it while the bars are hidden.
   const name = entry ? entry.title : "";
@@ -2481,12 +2502,10 @@ function publishReading() {
   bridge.setReading({
     title: entry ? entry.title : "",
     author: entry ? entry.author : "",
-    chapters:
-      at && at.count > 0
-        ? chapterStarts.map((start) => ({ title: start.title, fraction: start.index / at.count }))
-        : [],
+    chapters,
     chapter: current ? current.title : null,
     progress: at ? at.progress : null,
+    timeLeft: at && at.count > 0 ? timeLeft(readingSpeed, at.fraction, chapters) : null,
     statusBar: settings.statusBar !== false,
     tapZones: toTapZoneLayout(settings.tapZones),
     tapZonePicker: tapZonePicker && hasDocument(),
@@ -3374,6 +3393,7 @@ function onResize() {
 }
 
 function cleanup() {
+  readingActivity?.dispose();
   covers.cancel();
   destroyed = true;
   protocol.close();
@@ -3487,6 +3507,11 @@ protocol.onFonts = (message) => {
   }
 };
 
+protocol.onReadingSpeed = (documentId, speed) => {
+  if (entry === null || entry.id !== documentId) return;
+  readingSpeed = speed;
+  publishReading();
+};
 protocol.onCoverJob = (job) => {
   void covers.run(job);
 };

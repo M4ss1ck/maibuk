@@ -88,6 +88,12 @@ import {
   type ShelfViewSettings,
 } from "./shelf";
 import { format, type ReaderKey, translate } from "./i18n";
+import {
+  READING_STATS_KEY,
+  createReadingClock,
+  documentSpeed,
+  readReadingStats,
+} from "./reading-stats";
 
 /** The SDK surface a session needs: the File Grant, Plugin storage, and the host's appearance. */
 export type SessionClient = Pick<
@@ -383,6 +389,8 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     statusBar: translate(language, "viewer.statusBar"),
     statusPage: translate(language, "viewer.statusPage"),
     statusPercent: translate(language, "viewer.statusPercent"),
+    statusChapterLeft: translate(language, "viewer.statusChapterLeft"),
+    statusBookLeft: translate(language, "viewer.statusBookLeft"),
     scrubberPage: translate(language, "viewer.scrubberPage"),
     withChapter: translate(language, "viewer.withChapter"),
     titleDetail: translate(language, "viewer.titleDetail"),
@@ -635,6 +643,14 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   /** The Import status this Frame last drew, so a status change always draws at once. */
   let drawnImportStatus: ImportState["status"] | null = null;
   let unsubscribeImport: (() => void) | null = null;
+  /** Counts Reading Sessions into Reading Stats (#963). */
+  const readingClock = createReadingClock({
+    load: () => client.storage.get({ key: READING_STATS_KEY }),
+    save: async (stats) => {
+      await client.storage.set({ key: READING_STATS_KEY, value: stats });
+    },
+    onSpeed: (documentId, speed) => post({ kind: "reading-speed", documentId, speed }),
+  });
 
   function post(message: unknown, transfer?: Transferable[]): void {
     if (disposed) return;
@@ -680,6 +696,17 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   }
 
   /** The appearance Maibuk draws with now; the light scheme when the host refuses. */
+  async function storedSpeed(documentId: string): Promise<number | null> {
+    try {
+      return documentSpeed(
+        readReadingStats(await client.storage.get({ key: READING_STATS_KEY })),
+        documentId
+      );
+    } catch {
+      return null;
+    }
+  }
+
   async function currentAppearance(): Promise<Appearance> {
     try {
       const value = await client.appearance.get({});
@@ -708,6 +735,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
 
   /** Stops what the open Document holds, ready for another Document or the Shelf. */
   function releaseDocument(): void {
+    void readingClock.close();
     openGeneration += 1;
     metaApplied = false;
     opened = false;
@@ -962,6 +990,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     if (disposed || generation !== openGeneration) return;
     const importedFonts = shelfView ? [] : await fonts.list();
     if (disposed || generation !== openGeneration) return;
+    const speed = shelfView || entry === null ? null : await storedSpeed(entry.id);
+    if (disposed || generation !== openGeneration) return;
     const currentEntry = shelfView ? null : entry;
     let shelf: FrameShelfState;
     let savedView: ShelfViewSettings | null = null;
@@ -993,7 +1023,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       ...(savedView === null ? {} : { shelfView: savedView }),
       language,
       appearance,
+      speed,
     };
+    if (currentEntry !== null) readingClock.open(currentEntry.id, currentEntry.progress);
     if (shelfView) {
       post(message);
       if (importer?.state != null) drawImport();
@@ -1578,8 +1610,15 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       case "position": {
         const current = entry;
         pendingPosition = pendingPosition.then(() => savePosition(message, current));
+        readingClock.turn(message.progress);
         return;
       }
+      case "activity":
+        readingClock.setActive(message.active === true);
+        return;
+      case "reading-input":
+        readingClock.input();
+        return;
       case "meta":
         void applyMeta(message);
         return;
@@ -1621,6 +1660,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    void readingClock.close();
     deps.onDispose?.();
     unsubscribeImport?.();
     unsubscribeImport = null;

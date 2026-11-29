@@ -205,6 +205,10 @@ export interface FrameLabels {
   statusBar: string;
   statusPage: string;
   statusPercent: string;
+  /** The time left in the chapter (#963). */
+  statusChapterLeft: string;
+  /** The time left in the book, with no chapter ahead (#963). */
+  statusBookLeft: string;
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;
@@ -707,6 +711,11 @@ export interface FrameOpenMessage {
   language: string;
   /** The appearance Maibuk draws with right now. */
   appearance: Appearance;
+  /**
+   * The open Document's reading speed from Reading Stats (#963), as the
+   * fraction of it read per millisecond; null until enough time is counted.
+   */
+  speed?: number | null;
   pdf?: FramePdf;
   pdfPort?: MessagePort;
   /** The parsers and sanitizer a non-PDF Document needs. */
@@ -882,9 +891,32 @@ export type WorkerToFrameMessage =
   | FrameRemoveCountsMessage
   | FrameShelfResultMessage
   | FrameImportMessage
-  | FrameCoverJobMessage;
+  | FrameCoverJobMessage
+  | FrameReadingSpeedMessage;
+
+/** A Document's reading speed after Reading Stats changed (#963). */
+export interface FrameReadingSpeedMessage {
+  kind: "reading-speed";
+  documentId: string;
+  /** The fraction of the Document read per millisecond, or null. */
+  speed: number | null;
+}
 
 /* Frame -> Worker */
+
+/**
+ * Whether Reader is the part of Maibuk in use (#963): its Frame holds focus
+ * and shows. A Reading Session counts only while it is.
+ */
+export interface FrameActivityMessage {
+  kind: "activity";
+  active: boolean;
+}
+
+/** The author gave input in the Frame (#963), sent at most every few seconds. */
+export interface FrameReadingInputMessage {
+  kind: "reading-input";
+}
 
 /** The Frame finished loading and is ready for `open`. */
 export interface FrameReadyMessage {
@@ -1114,6 +1146,8 @@ export type FrameToWorkerMessage =
   | FrameReadyMessage
   | FrameReadMessage
   | FramePositionMessage
+  | FrameActivityMessage
+  | FrameReadingInputMessage
   | FrameMetaMessage
   | FrameCoverMessage
   | FrameBackMessage
