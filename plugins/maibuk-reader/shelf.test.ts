@@ -13,6 +13,7 @@ import {
   SHELF_VIEW_KEY,
   clampSettings,
   effectiveSettings,
+  parseImportedFonts,
   parseTextOverride,
   clampShelfView,
   collectionName,
@@ -319,6 +320,7 @@ describe("clampSettings()", () => {
       hyphenation: true,
       paragraphSpacing: "publisher",
       publisherStyles: true,
+      font: "publisher",
       lineWidth: "medium",
       pdfFit: "width",
       pdfLayout: "single",
@@ -353,6 +355,24 @@ describe("clampSettings()", () => {
       lineHeight: 1.6,
       margins: 24,
     });
+  });
+
+  it("keeps a known or imported font and falls back to Publisher on anything else (#955)", () => {
+    expect(clampSettings({}).font).toBe("publisher");
+    expect(clampSettings({ font: "literata" }).font).toBe("literata");
+    expect(clampSettings({ font: "system-sans" }).font).toBe("system-sans");
+    expect(clampSettings({ font: "user:abc-1" }).font).toBe("user:abc-1");
+    expect(clampSettings({ font: "user:" }).font).toBe("publisher");
+    expect(clampSettings({ font: "comic-sans" }).font).toBe("publisher");
+    expect(clampSettings({ font: 3 }).font).toBe("publisher");
+  });
+
+  it("reads imported fonts back and drops malformed rows (#955)", () => {
+    const good = { id: "f1", name: "EB Garamond", fileName: "EBGaramond.otf", size: 9, grant: "g" };
+    expect(parseImportedFonts(null)).toEqual([]);
+    expect(parseImportedFonts([good, { ...good, id: "" }, { ...good, size: "9" }, 4])).toEqual([
+      good,
+    ]);
   });
 
   it("lays a Document's override over the defaults, or follows them without one (#954)", () => {

@@ -349,6 +349,74 @@ export interface TextSettings {
   paragraphSpacing: ParagraphSpacing;
   /** Whether the Document's own styles and fonts are drawn. */
   publisherStyles: boolean;
+  /** The font the page reads in (#955): a {@link ReaderFont}. */
+  font: ReaderFont;
+}
+
+/** The fonts Reader bundles in its package (#955). */
+export const BUNDLED_FONTS = [
+  "literata",
+  "atkinson-hyperlegible",
+  "opendyslexic",
+  "jetbrains-mono",
+] as const;
+
+/**
+ * Where the page's font comes from (#955): the Document's own (Publisher), a
+ * bundled font, the device's serif or sans, or an imported font as
+ * `user:<id>`, the id of its {@link ImportedFont}.
+ */
+export type ReaderFont =
+  | "publisher"
+  | (typeof BUNDLED_FONTS)[number]
+  | "system-serif"
+  | "system-sans"
+  | `user:${string}`;
+
+/** `value` as a {@link ReaderFont}, or Publisher when it is anything else. */
+export function toReaderFont(value: unknown): ReaderFont {
+  if (typeof value !== "string") return "publisher";
+  if (/^user:[A-Za-z0-9_-]{1,64}$/.test(value)) return value as ReaderFont;
+  const known: readonly string[] = ["publisher", ...BUNDLED_FONTS, "system-serif", "system-sans"];
+  return known.includes(value) ? (value as ReaderFont) : "publisher";
+}
+
+/** The key the imported fonts' File Grants live under (#955). */
+export const FONTS_KEY = "fonts";
+
+/**
+ * A font the author imported (#955): Reader keeps the File Grant, never the
+ * bytes, so the font stays on this device and out of Backups.
+ */
+export interface ImportedFont {
+  id: string;
+  /** The family name the font file declares, or one made from its file name. */
+  name: string;
+  fileName: string;
+  size: number;
+  grant: string;
+}
+
+/** The imported fonts read back from storage, with every malformed row dropped. */
+export function parseImportedFonts(value: unknown): ImportedFont[] {
+  if (!Array.isArray(value)) return [];
+  const fonts: ImportedFont[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const { id, name, fileName, size, grant } = item;
+    if (
+      typeof id !== "string" ||
+      toReaderFont(`user:${id}`) === "publisher" ||
+      typeof name !== "string" ||
+      typeof fileName !== "string" ||
+      typeof grant !== "string" ||
+      typeof size !== "number" ||
+      !Number.isFinite(size)
+    )
+      continue;
+    fonts.push({ id, name, fileName, size, grant });
+  }
+  return fonts;
 }
 
 /** The fields of {@link TextSettings}, in sheet order. */
@@ -360,6 +428,7 @@ export const TEXT_SETTING_KEYS: readonly (keyof TextSettings)[] = [
   "hyphenation",
   "paragraphSpacing",
   "publisherStyles",
+  "font",
 ];
 
 /** How Reader draws a Flowing view and fits a PDF page. */
@@ -385,6 +454,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   hyphenation: true,
   paragraphSpacing: "publisher",
   publisherStyles: true,
+  font: "publisher",
   lineWidth: "medium",
   pdfFit: "width",
   pdfLayout: "single",
@@ -443,6 +513,7 @@ export function clampTextSettings(value: unknown): TextSettings {
       d.paragraphSpacing
     ),
     publisherStyles: record.publisherStyles !== false,
+    font: toReaderFont(record.font),
   };
 }
 

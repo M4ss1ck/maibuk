@@ -113,3 +113,34 @@ export function metaEpub(title: string, author: string, text = "Reader test"): U
     ),
   });
 }
+
+/**
+ * A minimal TrueType file (#955): the sfnt header and one `name` table naming
+ * `family` (name 1, Windows UTF-16BE). Enough for Reader to recognise the file
+ * as a font and read its family; it draws no glyphs.
+ */
+export function fontBytes(family: string): Uint8Array {
+  const text = new Uint8Array(family.length * 2);
+  for (let i = 0; i < family.length; i += 1) {
+    text[i * 2] = family.charCodeAt(i) >> 8;
+    text[i * 2 + 1] = family.charCodeAt(i) & 0xff;
+  }
+  const nameOffset = 12 + 16;
+  const nameTable = 6 + 12;
+  const out = new Uint8Array(nameOffset + nameTable + text.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, 0x00010000);
+  view.setUint16(4, 1);
+  view.setUint32(12, 0x6e616d65);
+  view.setUint32(20, nameOffset);
+  view.setUint32(24, nameTable + text.length);
+  view.setUint16(nameOffset + 2, 1);
+  view.setUint16(nameOffset + 4, nameTable);
+  view.setUint16(nameOffset + 6, 3);
+  view.setUint16(nameOffset + 8, 1);
+  view.setUint16(nameOffset + 10, 0x409);
+  view.setUint16(nameOffset + 12, 1);
+  view.setUint16(nameOffset + 14, text.length);
+  out.set(text, nameOffset + nameTable);
+  return out;
+}
