@@ -53,6 +53,21 @@ export interface SectionPosition {
 export type ReadingPosition = PagePosition | CfiPosition | SectionPosition;
 
 /**
+ * A spot the author marked on purpose (#958), stored with its format's own
+ * locator. `where` and `text` are what the Bookmarks list shows for it.
+ */
+export interface Bookmark {
+  id: string;
+  position: ReadingPosition;
+  /** When the author made it, in milliseconds since the epoch. */
+  createdAt: number;
+  /** The chapter and page, such as "Chapter I · p. 3". */
+  where: string;
+  /** The page's first words, or "" when the page has no text. */
+  text: string;
+}
+
+/**
  * The appearance Maibuk draws with: the resolved color scheme and whether
  * E-ink Mode is applied, exactly what `appearance.get` serves.
  */
@@ -271,6 +286,23 @@ export interface FrameLabels {
   codeViewShownCaption: string;
   codeViewFileLabel: string;
   codeViewShownLabel: string;
+  bookmarkAdd: string;
+  bookmarkRemove: string;
+  bookmarkTitle: string;
+  sidePanel: string;
+  sidePanelToggle: string;
+  bookmarks: string;
+  bookmarksCountOne: string;
+  bookmarksCountOther: string;
+  bookmarksEmpty: string;
+  bookmarksError: string;
+  bookmarksHint: string;
+  bookmarkRemoveNamed: string;
+  bookmarkHere: string;
+  bookmarkToday: string;
+  bookmarkYesterday: string;
+  bookmarkPage: string;
+  bookmarkPercent: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
@@ -529,6 +561,8 @@ export interface FrameFoliate {
 export type FrameCommandId =
   | "chooseFont"
   | "codeView"
+  | "toggleBookmark"
+  | "showBookmarks"
   | "customStyle"
   | "importFont"
   | "searchShelf"
@@ -583,6 +617,8 @@ export interface FrameOpenMessage {
   entry: FrameEntry | null;
   position: ReadingPosition | null;
   settings: ReaderSettings;
+  /** The open Document's Bookmarks (#958); null when storage could not be read. */
+  bookmarks?: Bookmark[] | null;
   /** The open Document's text settings override (#954); absent or null follows `settings`. */
   textOverride?: TextSettings | null;
   /** The imported fonts the font picker lists (#955). */
@@ -860,6 +896,13 @@ export interface FrameSettingsMessage {
   settings: ReaderSettings;
 }
 
+/** Stores one Document's Bookmarks, newest first (#958). */
+export interface FrameBookmarksMessage {
+  kind: "bookmarks";
+  documentId: string;
+  bookmarks: Bookmark[];
+}
+
 /** Sets or (with null) clears one Document's text settings override (#954). */
 export interface FrameTextOverrideMessage {
   kind: "text-override";
@@ -961,6 +1004,7 @@ export type FrameToWorkerMessage =
   | FrameZipEntryRequest
   | FrameSettingsMessage
   | FrameTextOverrideMessage
+  | FrameBookmarksMessage
   | FrameShelfCommandMessage
   | FrameShelfSelectMessage
   | FrameShelfRemoveMessage
