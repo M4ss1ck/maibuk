@@ -28,6 +28,7 @@ import {
   SelectionMenu,
   type SelectionMenuState,
 } from "./highlight-ui";
+import { LookUp, type LookUpState } from "./look-up";
 import { useLayoutMode } from "./use-layout-mode";
 import type {
   Bookmark,
@@ -240,7 +241,17 @@ export interface ChromeLabels {
   colorPink: string;
   colorPurple: string;
   selectionNote: string;
+  selectionLookUp: string;
   selectionCopy: string;
+  lookUpTitle: string;
+  lookUpClose: string;
+  lookUpFromDocument: string;
+  lookUpFromApp: string;
+  lookUpLoading: string;
+  lookUpNotFound: string;
+  lookUpAttribution: string;
+  lookUpWiktionary: string;
+  lookUpCopy: string;
   selectionFind: string;
   highlightTitle: string;
   highlightColor: string;
@@ -335,6 +346,8 @@ export interface ReadingState {
   selectionMenu: SelectionMenuState | null;
   /** The Highlight note editor, or null (#959). */
   highlightEditor: HighlightEditorState | null;
+  /** The Look up popover over the selected word, or null (#962). */
+  lookUp: LookUpState | null;
   previousChapter: boolean;
   nextChapter: boolean;
 }
@@ -444,6 +457,10 @@ export interface ChromeActions {
   noteSelection(): void;
   copySelection(): void;
   findSelection(): void;
+  lookUpSelection(): void;
+  closeLookUp(): void;
+  openLookUpPage(): void;
+  copyLookUpWord(): void;
   closeSelectionMenu(): void;
   saveHighlight(color: HighlightColor, note: string): void;
   deleteHighlight(): void;
@@ -874,9 +891,18 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           labels={chrome.labels}
           onHighlight={bridge.actions.highlightSelection}
           onNote={bridge.actions.noteSelection}
+          onLookUp={bridge.actions.lookUpSelection}
           onCopy={bridge.actions.copySelection}
           onFind={bridge.actions.findSelection}
           onClose={bridge.actions.closeSelectionMenu}
+        />
+        <LookUp
+          state={chrome.view === "document" ? chrome.reading.lookUp : null}
+          labels={chrome.labels}
+          appLanguage={chrome.language}
+          onClose={bridge.actions.closeLookUp}
+          onOpenPage={bridge.actions.openLookUpPage}
+          onCopy={bridge.actions.copyLookUpWord}
         />
         <HighlightEditor
           state={chrome.view === "document" ? chrome.reading.highlightEditor : null}

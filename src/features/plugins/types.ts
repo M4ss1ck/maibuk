@@ -841,6 +841,11 @@ export interface TestHostOptions {
    */
   pdfFonts?: readonly TestPdfFont[];
   /**
+   * The definitions `lookup.word` answers, keyed by word (#962); a word not
+   * listed is not found. Each call is recorded in `lookups`.
+   */
+  definitions?: Readonly<Record<string, string>>;
+  /**
    * Makes `library.books.checkpoint` reject with `internal-error` carrying
    * this message (#591): proves a Plugin refuses its write when no Checkpoint
    * could be taken, without touching any other Library row.
@@ -1019,6 +1024,10 @@ export interface TestHost {
   navigations: TestNavigation[];
   /** Every `navigation.openPage` the Plugin asked for, in order. */
   pageNavigations: TestPageNavigation[];
+  /** Every `lookup.word` call, in order (#962). */
+  lookups: { word: string; language: string }[];
+  /** Every Wiktionary page `lookup.openPage` opened, in order (#962). */
+  lookupPages: string[];
   /** Every `navigation.return` the Plugin asked for, in order. */
   returns: TestReturn[];
   /** Every Checkpoint the Plugin took, in order; a null one is not recorded. */

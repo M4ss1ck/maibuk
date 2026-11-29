@@ -1,1 +1,6 @@
-export { lookupWord, wiktionaryOrigin, wiktionaryPageUrl } from "@/lib/dictionary/wiktionary";
+export {
+  clearWordLookupCache,
+  lookupWord,
+  wiktionaryOrigin,
+  wiktionaryPageUrl,
+} from "@/lib/dictionary/wiktionary";

@@ -35,6 +35,7 @@
   "commands.exportHighlights.label": "Export Highlights as Markdown",
   "commands.highlightSelection.label": "Highlight selection",
   "commands.noteSelection.label": "Add note to selection",
+  "commands.lookUpSelection.label": "Look up selection",
   "commands.customStyle.label": "Custom Style…",
   "commands.importFont.label": "Import font file…",
   "commands.backToShelf.label": "Back to Shelf",

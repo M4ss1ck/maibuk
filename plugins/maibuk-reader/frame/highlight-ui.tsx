@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 /* The selection menu and the Highlight note editor (#959). The menu floats
    over the selected text in the Reading Theme's colors: a row of color
-   swatches, then Note, Copy, and Find in Document. The note editor quotes the
+   swatches, then Note, Look up, Copy, and Find in Document. The note editor quotes the
    Highlight and edits its color and note; Narrow draws it as a sheet, Wide as
    a dialog. `entry.ts` owns the selection, the Highlights, and their storage. */
 
@@ -49,6 +49,7 @@ interface SelectionMenuProps {
   labels: ChromeLabels;
   onHighlight: (color: HighlightColor) => void;
   onNote: () => void;
+  onLookUp: () => void;
   onCopy: () => void;
   onFind: () => void;
   onClose: () => void;
@@ -124,6 +125,10 @@ export function SelectionMenu(props: SelectionMenuProps) {
         <button type="button" class="selection-menu__action" onClick={props.onNote}>
           <Icon name="note" />
           {labels.selectionNote}
+        </button>
+        <button type="button" class="selection-menu__action" onClick={props.onLookUp}>
+          <Icon name="lookup" />
+          {labels.selectionLookUp}
         </button>
         <button type="button" class="selection-menu__action" onClick={props.onCopy}>
           <Icon name="copy" />

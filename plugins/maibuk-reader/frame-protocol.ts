@@ -349,7 +349,17 @@ export interface FrameLabels {
   colorPink: string;
   colorPurple: string;
   selectionNote: string;
+  selectionLookUp: string;
   selectionCopy: string;
+  lookUpTitle: string;
+  lookUpClose: string;
+  lookUpFromDocument: string;
+  lookUpFromApp: string;
+  lookUpLoading: string;
+  lookUpNotFound: string;
+  lookUpAttribution: string;
+  lookUpWiktionary: string;
+  lookUpCopy: string;
   selectionFind: string;
   highlightTitle: string;
   highlightColor: string;
@@ -622,6 +632,7 @@ export type FrameCommandId =
   | "exportHighlights"
   | "highlightSelection"
   | "noteSelection"
+  | "lookUpSelection"
   | "customStyle"
   | "importFont"
   | "searchShelf"
@@ -833,6 +844,13 @@ export interface FrameFontsMessage {
   error?: "unreadable";
 }
 
+/** Answers one `lookup` (#962): the sanitized definition, null when none was found. */
+export interface FrameLookUpResultMessage {
+  kind: "lookup-result";
+  id: number;
+  definition: string | null;
+}
+
 /** Answers one `font-read` with the font file's bytes. */
 export interface FrameFontDataMessage {
   kind: "font-data";
@@ -847,6 +865,7 @@ export interface FrameFontErrorMessage {
 }
 
 export type WorkerToFrameMessage =
+  | FrameLookUpResultMessage
   | FrameFontsMessage
   | FrameFontDataMessage
   | FrameFontErrorMessage
@@ -1063,6 +1082,21 @@ export interface FrameFontReadMessage {
   fontId: string;
 }
 
+/** Looks a word up through the host's Word Lookup (#962); answered by `lookup-result`. */
+export interface FrameLookUpMessage {
+  kind: "lookup";
+  id: number;
+  word: string;
+  language: string;
+}
+
+/** Opens a word's Wiktionary page in the system browser (#962). */
+export interface FrameLookUpPageMessage {
+  kind: "lookup-page";
+  word: string;
+  language: string;
+}
+
 /** Puts text the author copied from Code view on the clipboard (#957). */
 export interface FrameCopyTextMessage {
   kind: "copy-text";
@@ -1070,6 +1104,8 @@ export interface FrameCopyTextMessage {
 }
 
 export type FrameToWorkerMessage =
+  | FrameLookUpMessage
+  | FrameLookUpPageMessage
   | FrameCopyTextMessage
   | FrameHighlightsExportMessage
   | FrameFontImportMessage

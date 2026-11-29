@@ -2808,7 +2808,12 @@ describe("Highlights and the selection menu (#959)", () => {
       await user.keyboard("{ArrowRight}");
       expect(document.activeElement).toBe(swatch(name));
     }
-    for (const name of [LABELS.selectionNote, LABELS.selectionCopy, LABELS.selectionFind]) {
+    for (const name of [
+      LABELS.selectionNote,
+      LABELS.selectionLookUp,
+      LABELS.selectionCopy,
+      LABELS.selectionFind,
+    ]) {
       await user.keyboard("{ArrowRight}");
       expect(document.activeElement).toBe(inMenu(name));
     }
@@ -2865,6 +2870,119 @@ describe("Highlights and the selection menu (#959)", () => {
     await user.keyboard("{Escape}");
     expect(menu()).toBeNull();
     expect(stored()).toBeNull();
+  });
+
+  describe("Look up (#962)", () => {
+    const lookUp = () => within(document.body).queryByRole("dialog", { name: LABELS.lookUpTitle });
+    /** Answers the Frame's last `lookup` the way the Worker relays `lookup.word`. */
+    function answer(definition: string | null) {
+      const request = posted("lookup").at(-1) as { id: number };
+      frame?.port.deliver({ kind: "lookup-result", id: request.id, definition });
+    }
+
+    it("looks the word up in the Document's language and shows the sanitized definition", async () => {
+      const user = await openBook();
+      select("Arrakis");
+      await user.keyboard("{Shift>}{F10}{/Shift}");
+      await user.click(inMenu(LABELS.selectionLookUp));
+      expect(menu()).toBeNull();
+      expect(posted("lookup").at(-1)).toMatchObject({ word: "Arrakis", language: "en" });
+      const dialog = await vi.waitFor(() =>
+        within(document.body).getByRole("dialog", { name: LABELS.lookUpTitle })
+      );
+      expect(within(dialog).getByRole("status").textContent).toBe(LABELS.lookUpLoading);
+      answer(
+        '<ol><li onclick="alert(1)">A desert planet.</li></ol><script>window.ran = true</script>'
+      );
+      await vi.waitFor(() => expect(dialog.textContent).toContain("A desert planet."));
+      expect(dialog.querySelector("script, [onclick]")).toBeNull();
+      expect(dialog.textContent).toContain(
+        fill(LABELS.lookUpFromDocument, { language: "English" })
+      );
+      expect(dialog.textContent).toContain(LABELS.lookUpAttribution);
+    });
+
+    it("falls back to the app language when the Document names none", async () => {
+      pick = null;
+      const noLanguage = {
+        ...foliate,
+        makeFB2: async (...args: unknown[]) => {
+          const book = await (foliate.makeFB2 as (...a: unknown[]) => Promise<any>)(...args);
+          book.metadata = { ...book.metadata, language: undefined };
+          return book;
+        },
+      };
+      frame = loadFrame("story.fb2", {
+        format: "fb2",
+        language: "es",
+        hooks: { ...hooks, importFoliate: async () => noLanguage },
+      });
+      frame.open();
+      const user = userEvent.setup();
+      await vi.waitFor(() => expect(shadow().querySelector(".reader-flow")).not.toBeNull());
+      const content = shadow().querySelector(".reader-flow") as HTMLElement;
+      const text = textNodes(content)[0] as Text;
+      pick = document.createRange();
+      pick.setStart(text, 0);
+      pick.setEnd(text, Math.min(4, text.data.length));
+      await user.keyboard("{Shift>}{F10}{/Shift}");
+      await user.click(
+        within(
+          within(document.body).getByRole("toolbar", { name: LABELS_ES.selectionMenu })
+        ).getByRole("button", { name: LABELS_ES.selectionLookUp })
+      );
+      expect(posted("lookup").at(-1)).toMatchObject({ language: "es" });
+      const dialog = await vi.waitFor(() =>
+        within(document.body).getByRole("dialog", { name: LABELS_ES.lookUpTitle })
+      );
+      expect(dialog.textContent).toContain(fill(LABELS_ES.lookUpFromApp, { language: "Español" }));
+    });
+
+    it("says No definition found, and View on Wiktionary and Copy word go through the Worker", async () => {
+      const user = await openBook();
+      select("Arrakis");
+      frame?.port.deliver({ kind: "command", id: "lookUpSelection" });
+      const dialog = await vi.waitFor(() =>
+        within(document.body).getByRole("dialog", { name: LABELS.lookUpTitle })
+      );
+      answer(null);
+      await vi.waitFor(() =>
+        expect(within(dialog).getByRole("status").textContent).toBe(LABELS.lookUpNotFound)
+      );
+      expect(LABELS.lookUpNotFound).toBe("No definition found");
+      expect(LABELS.lookUpWiktionary).toBe("View on Wiktionary");
+      const link = within(dialog).getByRole("link", { name: LABELS.lookUpWiktionary });
+      expect(link.getAttribute("href")).toBe("https://en.wiktionary.org/wiki/Arrakis");
+      await user.click(link);
+      expect(posted("lookup-page").at(-1)).toMatchObject({ word: "Arrakis", language: "en" });
+      await user.click(within(dialog).getByRole("button", { name: LABELS.lookUpCopy }));
+      expect(posted("copy-text").at(-1)).toMatchObject({ text: "Arrakis" });
+    });
+
+    it("opens from the menu by keyboard; Escape closes it and returns focus", async () => {
+      const user = await openBook();
+      // Keyboard only: Find puts the match under the menu, as Shift+F10 in Find does.
+      await user.keyboard("{Control>}f{/Control}");
+      await user.type(el("search-input"), "Arrakis");
+      await user.keyboard("{Enter}");
+      await vi.waitFor(() => expect(el("search-status").textContent).toMatch(/^1 of/));
+      const before = document.activeElement;
+      expect(before).toBe(el("search-input"));
+      await user.keyboard("{Shift>}{F10}{/Shift}");
+      await vi.waitFor(() => expect(document.activeElement).toBe(swatch(LABELS.colorYellow)));
+      await user.keyboard("{End}{ArrowLeft}{ArrowLeft}");
+      expect(document.activeElement).toBe(inMenu(LABELS.selectionLookUp));
+      await user.keyboard("{Enter}");
+      const dialog = await vi.waitFor(() =>
+        within(document.body).getByRole("dialog", { name: LABELS.lookUpTitle })
+      );
+      await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      await user.keyboard("{Escape}");
+      expect(lookUp()).toBeNull();
+      expect(document.activeElement).toBe(before);
+      // Escape closed the top layer only: Find is still open.
+      expect(el("search-bar").hidden).toBe(false);
+    });
   });
 
   it("a CBZ offers no selection menu and stores no Highlight (#960)", async () => {

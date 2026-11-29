@@ -47,6 +47,7 @@ const UNGATED = new Set([
   "storage",
   "navigation",
   "language",
+  "lookup",
   "appearance",
   "fonts",
   "permissions",

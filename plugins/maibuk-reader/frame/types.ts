@@ -408,7 +408,17 @@ export interface FrameLabels {
   colorPink: string;
   colorPurple: string;
   selectionNote: string;
+  selectionLookUp: string;
   selectionCopy: string;
+  lookUpTitle: string;
+  lookUpClose: string;
+  lookUpFromDocument: string;
+  lookUpFromApp: string;
+  lookUpLoading: string;
+  lookUpNotFound: string;
+  lookUpAttribution: string;
+  lookUpWiktionary: string;
+  lookUpCopy: string;
   selectionFind: string;
   highlightTitle: string;
   highlightColor: string;

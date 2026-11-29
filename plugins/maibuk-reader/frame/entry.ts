@@ -58,6 +58,7 @@ import { samePlace } from "./bookmarks";
 import { highlightAt, offsetsOf, paintHighlights, rangeAt } from "./highlights";
 import { groupHighlights, highlightsHtml, highlightsMarkdown } from "./highlights-export";
 import type { HighlightEditorState, SelectionMenuState } from "./highlight-ui";
+import { cleanDefinition, type LookUpState, lookUpLanguage } from "./look-up";
 import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protocol";
 import type {
   Appearance,
@@ -276,6 +277,16 @@ const STRINGS: Record<string, Record<string, string>> = {
     colorPurple: "Purple",
     selectionNote: "Note",
     selectionCopy: "Copy",
+    selectionLookUp: "Look up",
+    lookUpTitle: "Word lookup",
+    lookUpClose: "Close Word lookup",
+    lookUpFromDocument: "{{language}} · from the Document's language",
+    lookUpFromApp: "{{language}} · from the app language",
+    lookUpLoading: "Loading…",
+    lookUpNotFound: "No definition found",
+    lookUpAttribution: "Definitions from Wiktionary, CC BY-SA.",
+    lookUpWiktionary: "View on Wiktionary",
+    lookUpCopy: "Copy word",
     selectionFind: "Find in Document",
     highlightTitle: "Highlight",
     highlightColor: "Color",
@@ -484,6 +495,16 @@ const STRINGS: Record<string, Record<string, string>> = {
     colorPurple: "Morado",
     selectionNote: "Nota",
     selectionCopy: "Copiar",
+    selectionLookUp: "Buscar palabra",
+    lookUpTitle: "Buscar palabra",
+    lookUpClose: "Cerrar Buscar palabra",
+    lookUpFromDocument: "{{language}} · del idioma del documento",
+    lookUpFromApp: "{{language}} · del idioma de la app",
+    lookUpLoading: "Cargando…",
+    lookUpNotFound: "No se encontró definición",
+    lookUpAttribution: "Definiciones de Wiktionary, CC BY-SA.",
+    lookUpWiktionary: "Ver en Wiktionary",
+    lookUpCopy: "Copiar palabra",
     selectionFind: "Buscar en el documento",
     highlightTitle: "Subrayado",
     highlightColor: "Color",
@@ -701,6 +722,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "exportHighlights",
   "highlightSelection",
   "noteSelection",
+  "lookUpSelection",
   "zoomIn",
   "zoomOut",
   "fitWidth",
@@ -769,6 +791,7 @@ let chrome: ChromeState = {
     sidePanel: "contents",
     selectionMenu: null,
     highlightEditor: null,
+    lookUp: null,
     previousChapter: false,
     nextChapter: false,
   },
@@ -922,6 +945,18 @@ const bridge: FrameBridge = {
     copySelection: () => {
       const stretch = takeSelection();
       if (stretch) post({ kind: "copy-text", text: stretch.raw });
+    },
+    lookUpSelection: () => lookUpSelection(),
+    closeLookUp: () => {
+      lookUp = null;
+      lookUpGeneration += 1;
+      publishReading();
+    },
+    openLookUpPage: () => {
+      if (lookUp) post({ kind: "lookup-page", word: lookUp.word, language: lookUp.language });
+    },
+    copyLookUpWord: () => {
+      if (lookUp) post({ kind: "copy-text", text: lookUp.word });
     },
     findSelection: () => {
       const stretch = takeSelection();
@@ -1259,6 +1294,16 @@ function labelsFromStrings(): ChromeLabels {
     colorPurple: t("colorPurple"),
     selectionNote: t("selectionNote"),
     selectionCopy: t("selectionCopy"),
+    selectionLookUp: t("selectionLookUp"),
+    lookUpTitle: t("lookUpTitle"),
+    lookUpClose: t("lookUpClose"),
+    lookUpFromDocument: t("lookUpFromDocument"),
+    lookUpFromApp: t("lookUpFromApp"),
+    lookUpLoading: t("lookUpLoading"),
+    lookUpNotFound: t("lookUpNotFound"),
+    lookUpAttribution: t("lookUpAttribution"),
+    lookUpWiktionary: t("lookUpWiktionary"),
+    lookUpCopy: t("lookUpCopy"),
     selectionFind: t("selectionFind"),
     highlightTitle: t("highlightTitle"),
     highlightColor: t("highlightColor"),
@@ -1403,6 +1448,7 @@ async function handleOpen(message: FrameOpenMessage) {
   selected = null;
   selectionMenu = null;
   highlightEditor = null;
+  lookUp = null;
   textScope = textOverride ? "document" : "all";
   importedFonts = Array.isArray(message.fonts) ? message.fonts : [];
   goneFonts.clear();
@@ -2032,6 +2078,9 @@ function runCommand(id: string) {
     case "noteSelection":
       noteSelection();
       return;
+    case "lookUpSelection":
+      lookUpSelection();
+      return;
     case "toggleContents":
       showSidePanel("contents");
       return;
@@ -2467,6 +2516,7 @@ function publishReading() {
     sidePanel,
     selectionMenu,
     highlightEditor,
+    lookUp,
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
   });
@@ -2689,6 +2739,9 @@ let highlights: Highlight[] | null = [];
 let selected: Stretch | null = null;
 let selectionMenu: SelectionMenuState | null = null;
 let highlightEditor: HighlightEditorState | null = null;
+let lookUp: LookUpState | null = null;
+/** Counts lookups, so an answer for a word the author moved on from is dropped. */
+let lookUpGeneration = 0;
 
 interface Stretch {
   section: number;
@@ -2930,6 +2983,40 @@ function noteSelection() {
   highlightEditor = existing
     ? { highlight: existing, draft: false }
     : { highlight: newHighlight(stretch, "yellow"), draft: true };
+  publishReading();
+}
+
+/** The language a lookup uses: the Document's own (EPUB, FB2, MOBI, or PDF metadata), else the app language. */
+async function documentLanguage(): Promise<unknown> {
+  const pdfDocument = pdf.document();
+  if (pdfDocument) {
+    try {
+      const metadata = (await pdfDocument.getMetadata()) as {
+        info?: { Language?: unknown };
+      } | null;
+      return metadata?.info?.Language;
+    } catch {
+      return undefined;
+    }
+  }
+  return currentDocument?.metadata?.language;
+}
+
+/** Looks the selected word up (story 94): the popover opens loading, then shows what the host found. */
+async function lookUpSelection() {
+  const stretch = takeSelection();
+  if (!stretch) return;
+  const word = stretch.text.trim().slice(0, 200);
+  if (word === "") return;
+  const generation = ++lookUpGeneration;
+  const { language: tag, source } = lookUpLanguage(await documentLanguage(), language);
+  if (generation !== lookUpGeneration) return;
+  lookUp = { word, language: tag, source, status: "loading", definition: null, ...stretch.rect };
+  publishReading();
+  const definition = await protocol.lookUp(word, tag);
+  if (generation !== lookUpGeneration || !lookUp) return;
+  const clean = definition === null ? "" : cleanDefinition(definition, purify).trim();
+  lookUp = { ...lookUp, status: clean === "" ? "missing" : "found", definition: clean || null };
   publishReading();
 }
 

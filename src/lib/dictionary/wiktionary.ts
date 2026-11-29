@@ -17,10 +17,43 @@ export function wiktionaryPageUrl(word: string, language: WritingLanguage): stri
  * stripped (the app controls presentation) and every link is rewritten to
  * point at the external Wiktionary page.
  */
-export async function lookupWord(word: string, language: WritingLanguage): Promise<string | null> {
+export function lookupWord(word: string, language: WritingLanguage): Promise<string | null> {
   const normalized = word.trim();
-  if (!normalized) return null;
+  if (!normalized) return Promise.resolve(null);
+  // Word Lookup matches on the language alone, so `es-MX` and `es` share an entry.
+  const key = `${baseLanguage(language) ?? "en"}\u0000${normalized}`;
+  const cached = lookupCache.get(key);
+  if (cached) return cached;
+  const pending = fetchDefinition(normalized, language);
+  remember(key, pending);
+  // A failed request is not an answer: the next lookup tries again.
+  pending.catch(() => {
+    if (lookupCache.get(key) === pending) lookupCache.delete(key);
+  });
+  return pending;
+}
 
+/** Most recent lookups, oldest first; the editor and `lookup.word` share it. */
+const lookupCache = new Map<string, Promise<string | null>>();
+const LOOKUP_CACHE_SIZE = 100;
+
+function remember(key: string, pending: Promise<string | null>) {
+  lookupCache.set(key, pending);
+  if (lookupCache.size > LOOKUP_CACHE_SIZE) {
+    const oldest = lookupCache.keys().next().value;
+    if (oldest !== undefined) lookupCache.delete(oldest);
+  }
+}
+
+/** Forgets every cached lookup (tests). */
+export function clearWordLookupCache() {
+  lookupCache.clear();
+}
+
+async function fetchDefinition(
+  normalized: string,
+  language: WritingLanguage
+): Promise<string | null> {
   const html = await fetchParsedHtml(normalized, language);
   if (!html) return null;
 

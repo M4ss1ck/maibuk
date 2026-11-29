@@ -163,6 +163,13 @@ export interface FrameFontsMessage {
   error?: "unreadable";
 }
 
+/** Answers one `lookup` (#962): the sanitized definition, null when none was found. */
+export interface FrameLookUpResultMessage {
+  kind: "lookup-result";
+  id: number;
+  definition: string | null;
+}
+
 /** Answers one `font-read` with the font file's bytes. */
 export interface FrameFontDataMessage {
   kind: "font-data";
@@ -177,6 +184,7 @@ export interface FrameFontErrorMessage {
 }
 
 export type WorkerToFrameMessage =
+  | FrameLookUpResultMessage
   | FrameFontsMessage
   | FrameFontDataMessage
   | FrameFontErrorMessage
@@ -303,6 +311,8 @@ export interface FrameProtocol {
   requestBytes(offset: number, length: number, documentId?: string): Promise<Uint8Array>;
   /** One imported font's bytes, or null when its file or File Grant is gone (#955). */
   readFont(fontId: string): Promise<ArrayBuffer | null>;
+  /** A word's sanitized definition through the host's Word Lookup, null when none (#962). */
+  lookUp(word: string, language: string): Promise<string | null>;
   /** Lists the archive the Document (or the cover job's `documentId`) is packed in. */
   requestZipList(documentId?: string): Promise<{ entries: FrameZipEntry[] }>;
   /** Reads one archive entry as the Worker stored it. */
@@ -455,6 +465,16 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
   /* One imported font's bytes per request (#955); null when the font is gone. */
   const pendingFonts = new Map<number, (buffer: ArrayBuffer | null) => void>();
   let nextFontId = 1;
+  const pendingLookUps = new Map<number, (definition: string | null) => void>();
+  let nextLookUpId = 1;
+
+  function lookUp(word: string, language: string): Promise<string | null> {
+    const id = nextLookUpId++;
+    return new Promise((resolve) => {
+      pendingLookUps.set(id, resolve);
+      post({ kind: "lookup", id, word, language });
+    });
+  }
 
   function readFont(fontId: string): Promise<ArrayBuffer | null> {
     const id = nextFontId++;
@@ -533,6 +553,13 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
       case "font-error":
         settleFont(data.id, null);
         return;
+      case "lookup-result": {
+        const resolve = pendingLookUps.get(data.id);
+        if (!resolve) return;
+        pendingLookUps.delete(data.id);
+        resolve(typeof data.definition === "string" ? data.definition : null);
+        return;
+      }
       default:
         return;
     }
@@ -541,6 +568,7 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
   const client: FrameProtocol = {
     post,
     readFont,
+    lookUp,
     requestBytes,
     requestZipList,
     requestZipEntry,

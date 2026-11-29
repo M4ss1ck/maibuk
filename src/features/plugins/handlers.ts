@@ -10,7 +10,9 @@
  * Library namespace; `navigation.openEntity` opens an entity through the app
  * shell;
  * `navigation.openPage` opens a Plugin page;
- * `language.get` reads the app language; `appearance.get` reads the resolved
+ * `language.get` reads the app language; `lookup.word` looks a word up through
+ * Word Lookup and its cache, and `lookup.openPage` opens the word's Wiktionary
+ * page; `appearance.get` reads the resolved
  * color scheme and the applied E-ink Mode; `fonts.*` lists and reads the PDF
  * Fonts installed on this device; `endpoint.address` reads this Plugin's
  * Plugin Endpoint address; `permissions.granted` lists the calling Plugin's own
@@ -85,7 +87,8 @@ import { createPluginSystemNotifications } from "@/features/plugins/system-notif
 import { setToolbarPressed } from "@/features/plugins/toolbar-pressed";
 import type { PluginApiHandlers, PluginManifest } from "@/features/plugins/types";
 import { claimVolumeKeys, releaseVolumeKeys } from "@/features/plugins/volume-keys";
-import { getClipboard, getPluginFetch, getSystemNotifications } from "@/lib/platform";
+import { lookupWord, wiktionaryPageUrl } from "@/lib/dictionary";
+import { getClipboard, getPluginFetch, getSystemNotifications, openExternal } from "@/lib/platform";
 import type { ClipboardAdapter } from "@/lib/platform/types";
 import { PluginApiError } from "@/plugin-sdk/protocol";
 
@@ -285,6 +288,14 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       openPluginPage(pluginId ?? context.pluginId, pageId, context.pluginId),
     "navigation.return": (_params, { pluginId }) => returnFromPluginPage(pluginId),
     "language.get": async () => ({ language: currentPluginLanguage() }),
+    "lookup.word": async ({ word, language }) => ({
+      definition: await lookupWord(word, language),
+      url: wiktionaryPageUrl(word.trim(), language),
+    }),
+    "lookup.openPage": async ({ word, language }) => {
+      await openExternal(wiktionaryPageUrl(word.trim(), language));
+      return null;
+    },
     "appearance.get": () => currentPluginAppearance(),
     "fonts.list": () => listPluginPdfFonts(),
     "fonts.read": ({ id }) => readPluginPdfFont(id),

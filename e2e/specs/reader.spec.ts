@@ -754,6 +754,51 @@ test.describe("Reader", () => {
     await expect(frame.locator(".reader-hl-dot")).toHaveCount(1);
   });
 
+  test("look up a word from the selection menu by keyboard @wf:reader-look-up @sc:plugin.maibuk-reader.lookUpSelection @sandbox", async ({
+    page,
+  }) => {
+    // The host's Word Lookup fetches Wiktionary; the Frame never does.
+    await page.route("https://en.wiktionary.org/**", (route) =>
+      route.fulfill({
+        json: {
+          parse: {
+            text: '<div class="mw-parser-output"><ol><li>A desert planet.</li></ol></div>',
+          },
+        },
+      })
+    );
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFile(page, EPUB);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.getByRole("heading", { name: "One" })).toBeVisible({ timeout: 30_000 });
+
+    await page.keyboard.press("Control+f");
+    const search = frame.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    await page.keyboard.type("Arrakis");
+    await page.keyboard.press("Enter");
+    await expect(frame.locator("#search-status")).toHaveText(/^1 of/);
+    await page.keyboard.press("Shift+F10");
+    const menu = frame.getByRole("toolbar", { name: "Selection" });
+    await expect(menu.getByRole("button", { name: "Highlight yellow" })).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(menu.getByRole("button", { name: "Look up" })).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    const lookUp = frame.getByRole("dialog", { name: "Word lookup" });
+    await expect(lookUp.getByText("A desert planet.")).toBeVisible();
+    await expect(lookUp.getByText("English · from the Document's language")).toBeVisible();
+    await expect(lookUp.getByRole("link", { name: "View on Wiktionary" })).toBeVisible();
+    await capture(page, "reader-look-up");
+    await page.keyboard.press("Escape");
+    await expect(lookUp).toBeHidden();
+    await expect(search).toBeFocused();
+  });
+
   test("list Highlights by Shift+H, send them to a Note, and export them as Markdown @wf:reader-highlights-list @sc:plugin.maibuk-reader.showHighlights @sc:plugin.maibuk-reader.sendHighlightsToNote @sc:plugin.maibuk-reader.exportHighlights @sandbox", async ({
     page,
   }) => {

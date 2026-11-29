@@ -17,13 +17,14 @@ import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/featu
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
 /** The Plugin API's own semver, separate from Maibuk's release number. */
-export const PLUGIN_API_VERSION = "0.1.19";
+export const PLUGIN_API_VERSION = "0.1.20";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
   "editor",
   "navigation",
   "language",
+  "lookup",
   "appearance",
   "fonts",
   "endpoint",
@@ -584,6 +585,30 @@ export const PLUGIN_API_TABLE = [
     output: z.strictObject({ language: z.string() }),
     permission: null,
     effect: "read",
+  }),
+  defineApiRow({
+    id: "lookup.word",
+    description:
+      "Looks up a word's definition with Word Lookup, the editor's dictionary: Wiktionary for the language's base language (es-MX looks up es), English when the tag names none. The host fetches and caches it, so no Plugin Permission is required. definition is sanitized HTML, null when the dictionary has no entry; url is the word's Wiktionary page either way.",
+    input: z.strictObject({
+      word: z.string().min(1).max(200),
+      language: z.string().min(1).max(64).describe("A language tag, such as pt-BR."),
+    }),
+    output: z.strictObject({ definition: z.string().nullable(), url: z.string() }),
+    permission: null,
+    effect: "read",
+  }),
+  defineApiRow({
+    id: "lookup.openPage",
+    description:
+      "Opens a word's Wiktionary page, the url lookup.word answers, in the system browser, as the editor's View on Wiktionary does. It opens only that page, so no Plugin Permission is required.",
+    input: z.strictObject({
+      word: z.string().min(1).max(200),
+      language: z.string().min(1).max(64).describe("A language tag, such as pt-BR."),
+    }),
+    output: z.null(),
+    permission: null,
+    effect: "write",
   }),
   defineApiRow({
     id: "appearance.get",
