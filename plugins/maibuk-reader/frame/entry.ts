@@ -192,6 +192,29 @@ const STRINGS: Record<string, Record<string, string>> = {
     textSpacingSpaced: "Spaced",
     publisherStyles: "Publisher Styles",
     publisherStylesNote: "Off reads the book in your settings alone",
+    customStyle: "Custom Style",
+    customStyleRow: "Custom Style, {{rules}}",
+    customStyleNone: "None",
+    customStyleRule: "{{count}} rule",
+    customStyleRules: "{{count}} rules",
+    customStyleClose: "Close Custom Style",
+    customStyleSnippets: "Snippets",
+    customStyleSnippetIndents: "No first-line indents",
+    customStyleSnippetLeft: "Left-align text",
+    customStyleSnippetDropCaps: "Remove drop caps",
+    customStyleSnippetFonts: "Ignore publisher fonts",
+    customStyleSnippetLineHeight: "Normal line height",
+    customStyleFileAll: "Custom Style for All Documents",
+    customStyleFileDocument: "Custom Style for {{title}}",
+    customStyleLine: "CSS · {{count}} line",
+    customStyleLines: "CSS · {{count}} lines",
+    customStyleRemoved: "{{count}} url() removed",
+    customStyleRemovedMany: "{{count}} url() removed",
+    customStyleOnLine: "on line {{lines}}.",
+    customStyleOnLines: "on lines {{lines}}.",
+    customStyleNetwork: "Custom Style cannot load anything from the network.",
+    customStyleOrder: "Applied after Publisher Styles and your text settings, so these rules win.",
+    customStyleRevert: "Revert",
   },
   es: {
     back: "Volver al estante",
@@ -317,6 +340,30 @@ const STRINGS: Record<string, Record<string, string>> = {
     textSpacingSpaced: "Amplio",
     publisherStyles: "Estilos de la editorial",
     publisherStylesNote: "Desactivado, el libro se lee solo con tus ajustes",
+    customStyle: "Estilo personalizado",
+    customStyleRow: "Estilo personalizado, {{rules}}",
+    customStyleNone: "Ninguno",
+    customStyleRule: "{{count}} regla",
+    customStyleRules: "{{count}} reglas",
+    customStyleClose: "Cerrar Estilo personalizado",
+    customStyleSnippets: "Fragmentos",
+    customStyleSnippetIndents: "Sin sangría de primera línea",
+    customStyleSnippetLeft: "Alinear el texto a la izquierda",
+    customStyleSnippetDropCaps: "Quitar las letras capitulares",
+    customStyleSnippetFonts: "Ignorar las fuentes de la editorial",
+    customStyleSnippetLineHeight: "Interlineado normal",
+    customStyleFileAll: "Estilo personalizado para todos los Documentos",
+    customStyleFileDocument: "Estilo personalizado para {{title}}",
+    customStyleLine: "CSS · {{count}} línea",
+    customStyleLines: "CSS · {{count}} líneas",
+    customStyleRemoved: "{{count}} url() eliminada",
+    customStyleRemovedMany: "{{count}} url() eliminadas",
+    customStyleOnLine: "en la línea {{lines}}.",
+    customStyleOnLines: "en las líneas {{lines}}.",
+    customStyleNetwork: "El Estilo personalizado no puede cargar nada de la red.",
+    customStyleOrder:
+      "Se aplica después de los Estilos de la editorial y tus ajustes de texto, así que estas reglas ganan.",
+    customStyleRevert: "Revertir",
   },
 };
 
@@ -536,6 +583,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "textSettings",
   "chooseFont",
   "importFont",
+  "customStyle",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
@@ -571,6 +619,8 @@ let chrome: ChromeState = {
     textScope: "all",
     text: textSettingsOf({}),
     fontPicker: false,
+    customStyle: false,
+    customStyleReport: { css: "", rules: 0, removed: [] },
     fonts: [],
     fontImport: "idle",
     fontFallback: false,
@@ -710,6 +760,13 @@ const bridge: FrameBridge = {
     removeFont: (id) => post({ kind: "font-remove", fontId: id }),
     setTextScope: (scope) => setTextScope(scope),
     resetTextOverride: () => resetTextOverride(),
+    openCustomStyle: () => setCustomStyleOpen(true),
+    closeCustomStyle: () => setCustomStyleOpen(false),
+    setCustomStyle: (css) => setCustomStyle(css),
+    revertCustomStyle: () => {
+      setCustomStyle(customStyleOpened);
+      flushCustomStyle();
+    },
     submitPassword: (value) => onPasswordSubmit(value),
     shelfCommand: (id, documentId) => {
       if (id === "openDocument" && documentId !== undefined) {
@@ -954,6 +1011,29 @@ function labelsFromStrings(): ChromeLabels {
     textSpacingSpaced: t("textSpacingSpaced"),
     publisherStyles: t("publisherStyles"),
     publisherStylesNote: t("publisherStylesNote"),
+    customStyle: t("customStyle"),
+    customStyleRow: t("customStyleRow"),
+    customStyleNone: t("customStyleNone"),
+    customStyleRule: t("customStyleRule"),
+    customStyleRules: t("customStyleRules"),
+    customStyleClose: t("customStyleClose"),
+    customStyleSnippets: t("customStyleSnippets"),
+    customStyleSnippetIndents: t("customStyleSnippetIndents"),
+    customStyleSnippetLeft: t("customStyleSnippetLeft"),
+    customStyleSnippetDropCaps: t("customStyleSnippetDropCaps"),
+    customStyleSnippetFonts: t("customStyleSnippetFonts"),
+    customStyleSnippetLineHeight: t("customStyleSnippetLineHeight"),
+    customStyleFileAll: t("customStyleFileAll"),
+    customStyleFileDocument: t("customStyleFileDocument"),
+    customStyleLine: t("customStyleLine"),
+    customStyleLines: t("customStyleLines"),
+    customStyleRemoved: t("customStyleRemoved"),
+    customStyleRemovedMany: t("customStyleRemovedMany"),
+    customStyleOnLine: t("customStyleOnLine"),
+    customStyleOnLines: t("customStyleOnLines"),
+    customStyleNetwork: t("customStyleNetwork"),
+    customStyleOrder: t("customStyleOrder"),
+    customStyleRevert: t("customStyleRevert"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -1741,6 +1821,9 @@ function runCommand(id: string) {
     case "chooseFont":
       setFontPicker(true);
       return;
+    case "customStyle":
+      setCustomStyleOpen(true);
+      return;
     case "importFont":
       if (!hasDocument()) return;
       setFontPicker(true);
@@ -2035,8 +2118,14 @@ function publishReading() {
     textSettings: textSettings && hasDocument(),
     reflowable: mode === "flow",
     textScope,
-    text: textSettingsOf(textScope === "document" ? readingSettings() : settings),
+    text: textSettingsOf(scopeSettings()),
     fontPicker: fontPicker && textSettings && hasDocument(),
+    customStyle: customStyleOpen && hasDocument(),
+    customStyleReport:
+      // A PDF-only Frame never loads the sanitizer.
+      (customStyleOpen || textSettings) && sanitizer
+        ? sanitizer.customStyle(textSettingsOf(scopeSettings()).customStyle)
+        : { css: "", rules: 0, removed: [] },
     fonts: importedFonts,
     fontImport,
     fontFallback: fontFallback(),
@@ -2246,12 +2335,63 @@ function textSettingFor(patch: Partial<TextSettings>) {
  * with an override keeps reading in it.
  */
 function setTextScope(scope: TextScope) {
+  flushCustomStyle();
   if (scope === "document" && !textOverride && entry) {
     textOverride = textSettingsOf(settings);
     post({ kind: "text-override", documentId: entry.id, override: textOverride });
   }
   textScope = scope;
+  customStyleOpened = textSettingsOf(scopeSettings()).customStyle;
   publishReading();
+}
+
+/* Custom Style (#956) ------------------------------------------------------ */
+
+let customStyleOpen = false;
+/** The Custom Style when the editor opened or changed scope, which Revert restores. */
+let customStyleOpened = "";
+/** Typing is drawn at once, stored and re-paginated once it pauses. */
+let customStyleTimer: ReturnType<typeof setTimeout> | undefined;
+let customStylePending = false;
+const CUSTOM_STYLE_PAUSE_MS = 300;
+
+/** The settings in the scope the text settings and Custom Style edit. */
+function scopeSettings(): ReaderSettings {
+  return textScope === "document" ? readingSettings() : settings;
+}
+
+/** Opens the Custom Style editor in place of the text settings sheet, or closes it. */
+function setCustomStyleOpen(open: boolean) {
+  if (open && (!hasDocument() || mode !== "flow")) return;
+  if (open) {
+    textSettings = false;
+    fontPicker = false;
+    customStyleOpened = textSettingsOf(scopeSettings()).customStyle;
+  } else flushCustomStyle();
+  customStyleOpen = open;
+  publishReading();
+}
+
+/** Changes the Custom Style in the scope edited; the store and the page follow the pause. */
+function setCustomStyle(css: string) {
+  if (textScope === "document" && entry) {
+    textOverride = { ...textSettingsOf(readingSettings()), customStyle: css };
+  } else settings = { ...settings, customStyle: css };
+  customStylePending = true;
+  clearTimeout(customStyleTimer);
+  customStyleTimer = setTimeout(flushCustomStyle, CUSTOM_STYLE_PAUSE_MS);
+  publishReading();
+}
+
+/** Stores a changed Custom Style and draws the page in it. */
+function flushCustomStyle() {
+  clearTimeout(customStyleTimer);
+  if (!customStylePending) return;
+  customStylePending = false;
+  if (textScope === "document" && entry && textOverride) {
+    post({ kind: "text-override", documentId: entry.id, override: textOverride });
+  } else post({ kind: "settings", settings });
+  relayoutText();
 }
 
 /** Drops the Document's override, so it follows the defaults again. */
@@ -2272,6 +2412,8 @@ function leave() {
   tapZonePicker = false;
   textSettings = false;
   fontPicker = false;
+  flushCustomStyle();
+  customStyleOpen = false;
   positionEngine.flush();
   destroyDocument();
   post({ kind: "back" });

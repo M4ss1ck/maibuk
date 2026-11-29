@@ -303,6 +303,29 @@ export interface FrameLabels {
   textSpacingSpaced: string;
   publisherStyles: string;
   publisherStylesNote: string;
+  customStyle: string;
+  customStyleRow: string;
+  customStyleNone: string;
+  customStyleRule: string;
+  customStyleRules: string;
+  customStyleClose: string;
+  customStyleSnippets: string;
+  customStyleSnippetIndents: string;
+  customStyleSnippetLeft: string;
+  customStyleSnippetDropCaps: string;
+  customStyleSnippetFonts: string;
+  customStyleSnippetLineHeight: string;
+  customStyleFileAll: string;
+  customStyleFileDocument: string;
+  customStyleLine: string;
+  customStyleLines: string;
+  customStyleRemoved: string;
+  customStyleRemovedMany: string;
+  customStyleOnLine: string;
+  customStyleOnLines: string;
+  customStyleNetwork: string;
+  customStyleOrder: string;
+  customStyleRevert: string;
 }
 
 /** The localized Shelf strings the Frame shows. */
@@ -540,3 +563,19 @@ export type FrameShelfCommandId =
   | "importFolder"
   | "cancelImport"
   | "dismissImport";
+
+/** One load the sanitizer removed from Custom Style (#956), by its place in the source. */
+export interface CustomStyleRemoval {
+  /** 1-based line the removed text starts on. */
+  line: number;
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Custom Style after the sanitizer (#956). */
+export interface CustomStyleResult {
+  css: string;
+  rules: number;
+  removed: CustomStyleRemoval[];
+}

@@ -29,4 +29,6 @@ export {
   type PopoverProps,
   Sheet,
   type SheetProps,
+  useLayer,
+  useOverlayId,
 } from "./overlays";

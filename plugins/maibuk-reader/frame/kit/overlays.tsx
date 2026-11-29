@@ -171,7 +171,7 @@ interface LayerHandle {
  * it must paint above that modal and its scrim, so only this instance is marked
  * nested. A plain non-modal layer stays below the sheet-and-dialog layer.
  */
-function useLayer({
+export function useLayer({
   active,
   onEscape,
   modal,
@@ -209,7 +209,7 @@ function useLayer({
 /** A stable id for a layer's accessible name. */
 let overlayId = 0;
 
-function useOverlayId(): string {
+export function useOverlayId(): string {
   const id = useRef<string | null>(null);
   if (id.current === null) {
     overlayId += 1;

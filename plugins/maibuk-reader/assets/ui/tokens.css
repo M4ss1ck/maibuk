@@ -111,6 +111,14 @@
   /* Sheet and dialog scrim, on Maibuk's scheme. */
   --scrim: rgba(28, 25, 23, 0.45);
 
+  /* CodeBlock syntax colors (#956), Custom Style and Code view. */
+  --code-comment: #6b6b6b;
+  --code-selector: #7c3aed;
+  --code-property: #0e7490;
+  --code-value: #b45309;
+  --code-punctuation: #57534e;
+  --code-removed: #b91c1c;
+
   /* Paper depth; E-ink and reduced motion drop it. */
   --shadow-stage: 0 1px 6px rgba(0, 0, 0, 0.18);
   --shadow-page: 0 1px 6px rgba(0, 0, 0, 0.18);
@@ -228,6 +236,22 @@
 
 [data-color-scheme="dark"] {
   --scrim: rgba(0, 0, 0, 0.6);
+  --code-comment: #a8a29e;
+  --code-selector: #c4b5fd;
+  --code-property: #67e8f9;
+  --code-value: #fcd34d;
+  --code-punctuation: #d6d3d1;
+  --code-removed: #fca5a5;
+}
+
+/* E-ink draws code in ink alone; a removal keeps its strike-through. */
+[data-eink="true"] {
+  --code-comment: var(--fg);
+  --code-selector: var(--fg);
+  --code-property: var(--fg);
+  --code-value: var(--fg);
+  --code-punctuation: var(--fg);
+  --code-removed: var(--fg);
 }
 
 /* E-ink Mode and reduced motion resolve every duration to zero, remove the

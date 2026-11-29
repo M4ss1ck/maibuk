@@ -308,8 +308,12 @@ describe("customStyle (#956)", () => {
       "/* a: b; */\nbody p { text-indent: 0; color: red !important }\n@media (min-width: 1px) { html { margin: 0 } }\n@font-face { font-family: X; src: local(X); }\n@keyframes k { from { opacity: 0 } }"
     );
     expect(result.css.startsWith("@layer reader-custom-style {")).toBe(true);
-    expect(result.css).toContain(".reader-flow p { text-indent: 0 !important; color: red !important }");
-    expect(result.css).toContain("@media (min-width: 1px) { .reader-flow { margin: 0 !important } }");
+    expect(result.css).toContain(
+      ".reader-flow p { text-indent: 0 !important; color: red !important }"
+    );
+    expect(result.css).toContain(
+      "@media (min-width: 1px) { .reader-flow { margin: 0 !important } }"
+    );
     expect(result.css).toContain("@font-face { font-family: X; src: local(X); }");
     expect(result.css).toContain("from { opacity: 0 }");
     expect(result.css).toContain("/* a: b; */");

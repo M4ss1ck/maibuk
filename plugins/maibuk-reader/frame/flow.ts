@@ -14,7 +14,7 @@
  */
 
 import { hooks } from "./hooks";
-import type { FrameZoom, ReaderSettings, ReadingPosition } from "./types";
+import type { CustomStyleResult, FrameZoom, ReaderSettings, ReadingPosition } from "./types";
 import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 
 /** The gutter between a Flowing section's columns, in pixels. */
@@ -65,6 +65,8 @@ export interface FlowSanitizer {
   ): Promise<void>;
   /** With `base` (px), a reflowable section's text settings apply too (#954). */
   readingCss(settings: ReaderSettings, base?: number, family?: string | null): string;
+  /** The author's Custom Style made safe (#956): its CSS, rule count, and what was removed. */
+  customStyle(source: string): CustomStyleResult;
   LINE_WIDTHS: Record<string, string>;
 }
 
@@ -305,6 +307,15 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
         "\n.reader-flow { max-width: none; width: 100%; height: 100%; margin: 0; }";
     }
     shadow.append(style);
+    // Custom Style (#956) goes before the book's styles: its cascade layer is
+    // then declared first, the strongest place for important declarations.
+    const custom = fixed ? "" : deps.sanitizer.customStyle(settings.customStyle ?? "").css;
+    if (custom) {
+      const element = document.createElement("style");
+      element.dataset.customStyle = "";
+      element.textContent = custom;
+      shadow.append(element);
+    }
     // Publisher Styles off (#954) drops the book's styles and fonts, so the
     // page reads in Reader's text settings alone. A fixed layout keeps them.
     const publisher = fixed || settings.publisherStyles !== false;
