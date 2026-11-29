@@ -774,7 +774,10 @@ test.describe("Reader", () => {
     await expect(panel.getByText("1 Highlight · 0 with notes")).toBeVisible();
     await capture(page, "reader-highlights-list");
 
-    await panel.getByRole("button", { name: "Send to Note" }).click();
+    await pressUntilFocused(page, "Tab", panel.getByRole("button", { name: "Send to Note" }), {
+      max: 20,
+    });
+    await page.keyboard.press("Enter");
     await expect(
       page.getByRole("status").filter({ hasText: "Highlights sent to a new Note." })
     ).toBeVisible();
@@ -786,7 +789,7 @@ test.describe("Reader", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      panel.getByRole("button", { name: "Export Markdown" }).click(),
+      page.keyboard.press("Tab").then(() => page.keyboard.press("Enter")),
     ]);
     const [again] = await Promise.all([
       page.waitForEvent("download"),
