@@ -1867,3 +1867,142 @@ describe("Bookmarks in a PDF (#958)", () => {
     );
   });
 });
+
+describe("Highlights in a PDF with a text layer (#960)", () => {
+  /** The range the test selected, handed to the Frame through its test hook. */
+  let pick: Range | null = null;
+  const hooks = { selectionRange: () => pick?.cloneRange() ?? null };
+  const shownLayer = () =>
+    el("stage").querySelector(".pdf-page:not([hidden]) .textLayer") as HTMLElement;
+  const menu = () => within(document.body).queryByRole("toolbar", { name: LABELS.selectionMenu });
+  const swatch = (color: string) =>
+    within(menu() as HTMLElement).getByRole("button", {
+      name: fill(LABELS.highlightWith, { color: color.toLocaleLowerCase() }),
+    });
+  const stored = () =>
+    (frame?.port.messages.filter((message) => message.kind === "highlights").at(-1)?.highlights ??
+      null) as Record<string, unknown>[] | null;
+  const marked = (root: ParentNode = el("stage")) =>
+    Array.from(root.querySelectorAll(".reader-hl"))
+      .map((mark) => mark.textContent)
+      .join("");
+  const SAVED = {
+    id: "h1",
+    section: 0,
+    start: 4,
+    end: 9,
+    color: "green",
+    note: "",
+    text: "spice",
+    where: "p. 1",
+    createdAt: 1,
+  };
+
+  function select(needle: string) {
+    const layer = shownLayer();
+    const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      const at = node.data.indexOf(needle);
+      if (at === -1) continue;
+      pick = document.createRange();
+      pick.setStart(node, at);
+      pick.setEnd(node, at + needle.length);
+      return;
+    }
+    throw new Error(`no "${needle}" on the page`);
+  }
+
+  async function openPdf(options: Record<string, unknown> = {}, text = "the spice must flow") {
+    pick = null;
+    frame = loadFrame(createPdfStub({ pages: 4, text: () => text }), 4096, hooks);
+    frame.open(options);
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 4"));
+    await vi.waitFor(() => expect(shownLayer()?.textContent).toBe(text));
+    return userEvent.setup();
+  }
+
+  it("highlights a selection from the menu, then notes and deletes it from a tap", async () => {
+    const user = await openPdf();
+    select("spice");
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(swatch(LABELS.colorYellow)));
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(stored()).toEqual([
+        expect.objectContaining({ section: 0, start: 4, end: 9, color: "yellow", text: "spice" }),
+      ])
+    );
+    expect(menu()).toBeNull();
+    expect(marked(shownLayer())).toBe("spice");
+
+    pick = null;
+    const mark = shownLayer().querySelector(".reader-hl") as HTMLElement;
+    await user.click(mark);
+    const dialog = await vi.waitFor(() =>
+      within(document.body).getByRole("dialog", { name: LABELS.highlightTitle })
+    );
+    await user.type(within(dialog).getByLabelText(LABELS.highlightNote), "Melange.");
+    await user.click(within(dialog).getByRole("button", { name: LABELS.highlightSave }));
+    await vi.waitFor(() =>
+      expect(stored()).toEqual([expect.objectContaining({ note: "Melange." })])
+    );
+    expect(shownLayer().querySelector(".reader-hl-dot")).not.toBeNull();
+
+    await user.click(shownLayer().querySelector(".reader-hl") as HTMLElement);
+    const again = await vi.waitFor(() =>
+      within(document.body).getByRole("dialog", { name: LABELS.highlightTitle })
+    );
+    await user.click(within(again).getByRole("button", { name: LABELS.highlightDelete }));
+    await vi.waitFor(() => expect(stored()).toEqual([]));
+    expect(marked()).toBe("");
+  });
+
+  it("highlights Find's current match by keyboard alone", async () => {
+    const user = await openPdf();
+    await user.keyboard("{Control>}f{/Control}");
+    await user.type(el("search-input"), "must");
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(el("search-status").textContent).toBe("1 of 4"));
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(swatch(LABELS.colorYellow)));
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(stored()).toEqual([expect.objectContaining({ section: 0, start: 10, end: 14 })])
+    );
+  });
+
+  it("redraws a saved Highlight after a zoom, a fit change, and Continuous scroll", async () => {
+    const user = await openPdf({ highlights: [SAVED] });
+    await vi.waitFor(() => expect(marked(shownLayer())).toBe("spice"));
+    // pdf.js sizes the layer's text from the scale, so the marks sit on the drawn glyphs.
+    const scaleOf = () => Number(shownLayer().style.getPropertyValue("--total-scale-factor"));
+    expect(scaleOf()).toBeGreaterThan(0);
+    const before = scaleOf();
+    await user.keyboard("=");
+    await vi.waitFor(() => expect(scaleOf()).toBeGreaterThan(before));
+    expect(marked(shownLayer())).toBe("spice");
+    frame?.port.deliver({ kind: "command", id: "toggleContinuousScroll" });
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll(".pdf-page:not([hidden])").length).toBe(4)
+    );
+    // Only the first page carries it, at the same words.
+    await vi.waitFor(() => expect(marked()).toBe("spice"));
+    expect(marked(el("stage").querySelector('.pdf-page[data-page="0"]') as HTMLElement)).toBe(
+      "spice"
+    );
+    await openReadingMenu(user);
+    await user.click(within(document.body).getByRole("menuitemcheckbox", { name: LABELS.fitPage }));
+    await vi.waitFor(() => expect(marked()).toBe("spice"));
+  });
+
+  it("offers no selection menu on a scanned PDF, which has no text layer", async () => {
+    const user = await openPdf({}, "");
+    pick = document.createRange();
+    pick.selectNodeContents(shownLayer());
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(menu()).toBeNull();
+    frame?.port.deliver({ kind: "command", id: "highlightSelection" });
+    expect(stored()).toBeNull();
+  });
+});

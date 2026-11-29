@@ -170,6 +170,8 @@ export interface FramePdfDeps {
   revealPdfMatch(): void;
   /** Paints one drawn page's search marks. */
   paintPdfMatches(container: HTMLElement, index: number): void;
+  /** Paints one drawn page's Highlights into its text layer (#960). */
+  paintHighlights(container: HTMLElement, index: number): void;
   /** Schedules a debounced Reading Position report. */
   schedulePosition(): void;
   /** Shows a zoom percentage in the toolbar. */
@@ -603,6 +605,13 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
     textLayer.className = "textLayer";
     textLayer.style.width = `${base.width * scale}px`;
     textLayer.style.height = `${base.height * scale}px`;
+    // pdf.js sizes and places each text span from the scale its viewer sets on
+    // a `.pdfViewer .page`; Reader draws no such page, so the layer carries it.
+    // Without it the text, and the Highlights painted on it, sit off the glyphs.
+    textLayer.style.setProperty("--scale-factor", String(scale));
+    textLayer.style.setProperty("--total-scale-factor", String(scale));
+    textLayer.style.setProperty("--scale-round-x", "1px");
+    textLayer.style.setProperty("--scale-round-y", "1px");
     try {
       const textContent = await page.getTextContent();
       if (pdfjs && pdfjs.TextLayer) {
@@ -630,6 +639,8 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
     // A zoom, a resize, or a layout switch rebuilt the slots meanwhile: this
     // drawing belongs to a view that is gone.
     if (deps.destroyed() || generation !== deps.generation()) return rendered;
+    // Highlights first, so Find's marks wrap the text inside them.
+    deps.paintHighlights(textLayer, index);
     deps.paintPdfMatches(textLayer, index);
     placeRendered(rendered);
     pageCache.set(index, rendered);
