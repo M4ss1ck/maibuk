@@ -54,6 +54,7 @@ function FontOption(props: {
         name="reader-font"
         value={props.value}
         checked={props.checked}
+        data-autofocus={props.checked ? "" : undefined}
         onChange={() => props.onPick(props.value)}
       />
       <span class="font-picker__text">
