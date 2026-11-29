@@ -2694,6 +2694,31 @@ describe("Bookmarks in reflowable and comic Documents (#958)", () => {
     expect(stored()).toEqual([]);
   });
 
+  it("leaves no focus step running after the Frame is torn down mid-open", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"],
+    });
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "B", shiftKey: true, bubbles: true })
+    );
+    expect(el("bookmarks-panel")).not.toBeNull();
+    for (const cleanup of frame.cleanups) cleanup();
+    frame.cleanups.length = 0;
+    // A late retry would run after the test environment is gone (#958 CI).
+    const frames = vi.spyOn(window, "requestAnimationFrame");
+    try {
+      vi.advanceTimersByTime(1000);
+      expect(frames).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      frames.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("bookmarks a CBZ page by its page index and jumps to it from the list", async () => {
     frame = loadFrame("pages.cbz", { format: "cbz" });
     frame.open();

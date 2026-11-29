@@ -2606,8 +2606,10 @@ function showSidePanel(tab: SidePanelTab) {
   if (!open) contents.toggle(true);
   // The app draws the tab on a later render; focus follows it there, trying
   // for a few frames until the tab's rows or the tab itself are drawn.
+  cancelSidePanelFocus();
   let tries = 0;
   const land = () => {
+    sidePanelFocus = 0;
     const tabButton = el(`side-tab-${tab}`) as HTMLElement | null;
     const ready = tabButton?.getAttribute("aria-selected") === "true";
     const first = !ready
@@ -2616,9 +2618,18 @@ function showSidePanel(tab: SidePanelTab) {
         ? contentsTree?.querySelector<HTMLElement>('[role="treeitem"]')
         : contentsPanel?.querySelector<HTMLElement>(".bookmark__jump");
     if (ready) (first ?? tabButton)?.focus();
-    else if (++tries < 10) window.requestAnimationFrame(land);
+    else if (++tries < 10) sidePanelFocus = -window.requestAnimationFrame(land);
   };
-  window.setTimeout(land, 0);
+  sidePanelFocus = window.setTimeout(land, 0);
+}
+
+/** The pending focus step: a timer id, or a frame id negated; 0 when none. */
+let sidePanelFocus = 0;
+
+function cancelSidePanelFocus() {
+  if (sidePanelFocus > 0) window.clearTimeout(sidePanelFocus);
+  else if (sidePanelFocus < 0) window.cancelAnimationFrame(-sidePanelFocus);
+  sidePanelFocus = 0;
 }
 
 let codeViewOpen = false;
@@ -2773,6 +2784,7 @@ function cleanup() {
   positionEngine.stop();
   surfacesObserver?.disconnect();
   clearTimeout(resizeTimer);
+  cancelSidePanelFocus();
   document.removeEventListener("keydown", onKeyDown);
   window.removeEventListener("pagehide", onPageHide);
   window.removeEventListener("resize", onResize);
