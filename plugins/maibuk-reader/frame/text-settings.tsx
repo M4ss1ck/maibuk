@@ -5,7 +5,7 @@
    font picker (#955) as the sheet's second page. `entry.ts` owns the settings
    and the Document's override. */
 
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChromeLabels } from "./app";
 import { FontPicker, type FontPickerState } from "./font-picker";
 import { fontName } from "./fonts";
@@ -153,7 +153,7 @@ export function TextSettings(props: TextSettingsProps) {
   const picker = props.open && props.fonts.picker;
   const wasPicker = useRef(picker);
   // Back from the font picker returns focus to the Font row that opened it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (wasPicker.current && !picker) fontRow.current?.focus();
     wasPicker.current = picker;
   }, [picker]);
@@ -161,29 +161,6 @@ export function TextSettings(props: TextSettingsProps) {
   const { labels, text, onChange, fonts } = props;
   const scopeLabel = props.scope === "document" ? labels.textScopeDocument : labels.textScopeAll;
   const shownFont = fonts.fallback ? null : fontName(text.font, fonts.list, labels);
-  if (picker) {
-    const body = (
-      <FontPicker
-        fonts={fonts}
-        font={text.font}
-        scopeLabel={scopeLabel}
-        title={props.title}
-        heading={mode === "narrow"}
-        labels={labels}
-        onPick={(font) => onChange({ font })}
-      />
-    );
-    const back = () => fonts.onPicker(false);
-    return mode === "narrow" ? (
-      <Sheet open onClose={back} title={labels.textFont} titleHidden class="text-settings">
-        {body}
-      </Sheet>
-    ) : (
-      <Dialog open onClose={back} title={labels.textFont} class="text-settings">
-        {body}
-      </Dialog>
-    );
-  }
   const base = mode === "narrow" ? 19 : 20;
   const px = (value: number) => fill(labels.textPixels, { value: String(value) });
   const size = Math.round((base * text.fontSize) / 100);
@@ -340,29 +317,49 @@ export function TextSettings(props: TextSettingsProps) {
       </div>
     </>
   );
+  // The font picker is the sheet's second page: one layer, its body swapped,
+  // so Esc and Back return to the sheet and focus never leaves the layer.
+  const page = picker ? (
+    <FontPicker
+      fonts={fonts}
+      font={text.font}
+      scopeLabel={scopeLabel}
+      title={props.title}
+      heading={mode === "narrow"}
+      labels={labels}
+      onPick={(font) => onChange({ font })}
+    />
+  ) : (
+    body
+  );
+  const close = picker ? () => fonts.onPicker(false) : props.onClose;
+  const title = picker ? labels.textFont : labels.textSettings;
   return mode === "narrow" ? (
     <Sheet
       open
-      onClose={props.onClose}
-      title={labels.textSettings}
-      doneLabel={labels.done}
+      onClose={close}
+      title={title}
+      titleHidden={picker}
+      doneLabel={picker ? undefined : labels.done}
       class="text-settings"
     >
-      {body}
+      {page}
     </Sheet>
   ) : (
     <Dialog
       open
-      onClose={props.onClose}
-      title={labels.textSettings}
+      onClose={close}
+      title={title}
       class="text-settings"
       actions={
-        <Button variant="primary" onClick={props.onClose}>
-          {labels.done}
-        </Button>
+        picker ? undefined : (
+          <Button variant="primary" onClick={props.onClose}>
+            {labels.done}
+          </Button>
+        )
       }
     >
-      {body}
+      {page}
     </Dialog>
   );
 }

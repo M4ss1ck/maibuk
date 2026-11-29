@@ -5,6 +5,8 @@
  * bytes, in Plugin storage; a gone file fails the read the Frame falls back on.
  */
 
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createPluginClient } from "@/plugin-sdk";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { describe, expect, it } from "vitest";
@@ -94,5 +96,29 @@ describe("familyFromFileName()", () => {
   it("names a WOFF2 font after its file", () => {
     expect(familyFromFileName("EBGaramond-Regular.woff2")).toBe("EB Garamond");
     expect(familyFromFileName("my_font.otf")).toBe("my font");
+  });
+});
+
+describe("bundled fonts (#955)", () => {
+  const ui = join(__dirname, "assets/ui");
+  const css = readFileSync(join(ui, "fonts.css"), "utf8");
+
+  it("load from the Plugin package: reader.html links fonts.css, whose every url() is a packaged file", () => {
+    expect(readFileSync(join(ui, "reader.html"), "utf8")).toContain('href="fonts.css"');
+    const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]);
+    expect(urls).toHaveLength(16);
+    for (const url of urls) {
+      // Relative, so the host shim serves it as a blob: URL with no network request.
+      expect(url).toMatch(/^fonts\/[a-z-]+-latin-(400|700)-(normal|italic)\.woff2$/);
+      expect(existsSync(join(ui, url))).toBe(true);
+    }
+  });
+
+  it("ships each font's license beside its files", () => {
+    for (const family of ["Literata", "Atkinson Hyperlegible", "OpenDyslexic", "JetBrains Mono"]) {
+      expect(css).toContain(`font-family: "${family}"`);
+      const license = join(ui, "fonts", `${family.replace(/ /g, "")}-OFL.txt`);
+      expect(readFileSync(license, "utf8")).toContain("SIL Open Font License");
+    }
   });
 });

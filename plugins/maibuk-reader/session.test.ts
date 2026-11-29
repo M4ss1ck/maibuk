@@ -44,6 +44,7 @@ import {
 import {
   deflatedArchive,
   epubBytes,
+  fontBytes,
   inflateRaw,
   pdfBytes,
   readerManifest,
@@ -484,6 +485,70 @@ describe("text settings overrides (#954)", () => {
       expect(open.textOverride).toMatchObject({ fontSize: 150 });
       harness.send({ kind: "text-override", documentId: "doc-1", override: null });
       await vi.waitFor(() => expect(storage.has(textOverrideKey("doc-1"))).toBe(false));
+    } finally {
+      await harness.stop();
+    }
+  });
+});
+
+describe("imported fonts (#955)", () => {
+  const dune = shelfEntry({ id: "doc-1", grant: "grant-1", format: "epub" });
+
+  it("imports a font for the Frame, hands over its bytes, and says when its file is gone", async () => {
+    const storage = new Map<string, unknown>([[SHELF_KEY, [dune]]]);
+    const harness = setup({ entry: dune, storage });
+    try {
+      const open = await opened(harness);
+      expect(open.fonts).toEqual([]);
+      const bytes = fontBytes("EB Garamond");
+      harness.host.files.queuePick({ name: "EBGaramond-Regular.ttf", bytes });
+      harness.send({ kind: "font-import" });
+      await vi.waitFor(() =>
+        expect(harness.messages.find((m) => m.kind === "fonts")).toMatchObject({
+          fonts: [{ name: "EB Garamond", fileName: "EBGaramond-Regular.ttf", size: bytes.length }],
+        })
+      );
+      const listed = harness.messages.find((m) => m.kind === "fonts") as {
+        fonts: { id: string }[];
+        imported: string;
+      };
+      expect(listed.imported).toBe(listed.fonts[0].id);
+      expect(JSON.stringify(listed)).not.toContain("grant");
+
+      harness.send({ kind: "font-read", id: 7, fontId: listed.imported });
+      await vi.waitFor(() =>
+        expect(harness.messages.find((m) => m.kind === "font-data")).toMatchObject({ id: 7 })
+      );
+      const data = harness.messages.find((m) => m.kind === "font-data") as { buffer: ArrayBuffer };
+      expect(new Uint8Array(data.buffer)).toEqual(bytes);
+
+      const [grant] = await harness.host.files.grants();
+      harness.host.files.setMissing(grant.grant);
+      harness.send({ kind: "font-read", id: 8, fontId: listed.imported });
+      await vi.waitFor(() =>
+        expect(harness.messages.find((m) => m.kind === "font-error")).toEqual({
+          kind: "font-error",
+          id: 8,
+        })
+      );
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  it("answers a cancelled pick with the unchanged list, so the picker stops waiting", async () => {
+    const storage = new Map<string, unknown>([[SHELF_KEY, [dune]]]);
+    const harness = setup({ entry: dune, storage });
+    try {
+      await opened(harness);
+      harness.host.files.queuePick(null);
+      harness.send({ kind: "font-import" });
+      await vi.waitFor(() =>
+        expect(harness.messages.find((m) => m.kind === "fonts")).toEqual({
+          kind: "fonts",
+          fonts: [],
+        })
+      );
     } finally {
       await harness.stop();
     }

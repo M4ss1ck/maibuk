@@ -2178,7 +2178,8 @@ function publisherFontName(): string | null {
   const paragraph = content.querySelector("p") ?? content;
   const first = getComputedStyle(paragraph).fontFamily.split(",")[0] ?? "";
   const family = first.trim().replace(/^["']|["']$/g, "");
-  if (!family) return null;
+  const generic = ["serif", "sans-serif", "monospace", "system-ui", "cursive", "fantasy"];
+  if (!family || generic.includes(family.toLowerCase())) return null;
   const root = content.getRootNode();
   const css = Array.from((root as ParentNode).querySelectorAll?.("style") ?? [])
     .map((style) => style.textContent ?? "")
