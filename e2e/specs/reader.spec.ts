@@ -665,6 +665,7 @@ test.describe("Reader", () => {
     // Esc goes back to Text settings, whose Font row names the pick.
     await page.keyboard.press("Escape");
     await expect(sheet().getByRole("button", { name: "Font, Literata" })).toBeFocused();
+    await capture(page, "reader-font-row");
     await page.keyboard.press("Escape");
     await expect(sheet()).toBeHidden();
 
