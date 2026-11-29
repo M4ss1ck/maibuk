@@ -103,6 +103,7 @@ export function SelectionMenu(props: SelectionMenuProps) {
       onKeyDown={onKeyDown}
       onPointerDown={(event) => event.stopPropagation()}
     >
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a border and legend the artboard does not have. */}
       <div class="selection-menu__colors" role="group" aria-label={labels.highlightGroup}>
         {HIGHLIGHT_COLORS.map((color) => (
           <button
@@ -193,10 +194,7 @@ export function HighlightEditor(props: HighlightEditorProps) {
       ) : highlight.where !== "" ? (
         <p class="highlight-editor__where">{highlight.where}</p>
       ) : null}
-      <blockquote
-        class="highlight-editor__quote"
-        style={{ background: highlightFill(color) }}
-      >
+      <blockquote class="highlight-editor__quote" style={{ background: highlightFill(color) }}>
         {highlight.text}
       </blockquote>
       <p id={`hl-color-${id}`} class="highlight-editor__label">
@@ -209,6 +207,7 @@ export function HighlightEditor(props: HighlightEditorProps) {
         onKeyDown={onRadioKey}
       >
         {HIGHLIGHT_COLORS.map((choice, index) => (
+          // biome-ignore lint/a11y/useSemanticElements: a Frame owns its roving radio group (ADR 0021), as Sort by does.
           <button
             key={choice}
             ref={(element) => {

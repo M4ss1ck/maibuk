@@ -2676,8 +2676,9 @@ function selectionInPage(): Range | null {
     }
   }
   if (!found || !flow.content.contains(found.startContainer)) {
-    const inner = (flow.shadow as ShadowRoot & { getSelection?: () => Selection | null })
-      .getSelection?.();
+    const inner = (
+      flow.shadow as ShadowRoot & { getSelection?: () => Selection | null }
+    ).getSelection?.();
     found = inner && inner.rangeCount > 0 ? inner.getRangeAt(0) : selection.getRangeAt(0);
   }
   if (!found || found.collapsed) return null;
@@ -2700,7 +2701,11 @@ function readSelection(): Stretch | null {
   const raw = range.toString();
   const text = raw.replace(/\s+/g, " ").trim();
   if (!at || text === "") return null;
-  const box = range.getBoundingClientRect();
+  // jsdom draws no layout and gives a Range no box.
+  const box =
+    typeof range.getBoundingClientRect === "function"
+      ? range.getBoundingClientRect()
+      : { top: 0, bottom: 0, left: 0, right: 0 };
   return {
     section: flow.index,
     ...at,

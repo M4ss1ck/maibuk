@@ -318,6 +318,8 @@ interface OpenOptions {
   position?: unknown;
   /** The Bookmarks the open carries (#958). */
   bookmarks?: unknown;
+  /** The Highlights the open carries (#959). */
+  highlights?: unknown;
   settings?: {
     fontSize: number;
     lineWidth: string;
@@ -451,6 +453,7 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
         kind: "open",
         position: openOptions.position ?? options.position ?? null,
         bookmarks: openOptions.bookmarks ?? options.bookmarks ?? [],
+        highlights: openOptions.highlights ?? options.highlights ?? [],
         settings: openOptions.settings ??
           options.settings ?? { fontSize: 100, lineWidth: "medium", pdfFit: "width" },
         size: bytes.length,
@@ -2735,5 +2738,200 @@ describe("Bookmarks in reflowable and comic Documents (#958)", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]));
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("8 of 8"));
+  });
+});
+
+describe("Highlights and the selection menu (#959)", () => {
+  type Stored = {
+    id: string;
+    section: number;
+    start: number;
+    end: number;
+    color: string;
+    note: string;
+    text: string;
+  };
+  /** The range the test selected; jsdom keeps no selection inside a shadow root. */
+  let pick: Range | null = null;
+  const hooks = { selectionRange: () => pick?.cloneRange() ?? null };
+  const shadow = () =>
+    (document.getElementById("stage")?.firstElementChild as HTMLElement).shadowRoot as ShadowRoot;
+  const stored = () => (posted("highlights").at(-1)?.highlights ?? null) as Stored[] | null;
+  const marks = () => Array.from(shadow().querySelectorAll<HTMLElement>(".reader-hl"));
+  const marked = () =>
+    marks()
+      .map((mark) => mark.textContent)
+      .join("");
+  const menu = () => within(document.body).queryByRole("toolbar", { name: LABELS.selectionMenu });
+  const button = (name: string) => within(document.body).getByRole("button", { name });
+  const inMenu = (name: string) => within(menu() as HTMLElement).getByRole("button", { name });
+  const swatch = (color: string) =>
+    inMenu(fill(LABELS.highlightWith, { color: color.toLocaleLowerCase() }));
+
+  function select(needle: string) {
+    const content = shadow().querySelector(".reader-flow") as HTMLElement;
+    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      const at = node.data.indexOf(needle);
+      if (at === -1) continue;
+      pick = document.createRange();
+      pick.setStart(node, at);
+      pick.setEnd(node, at + needle.length);
+      return;
+    }
+    throw new Error(`no "${needle}" on the page`);
+  }
+
+  async function openBook(options: OpenOptions = {}) {
+    pick = null;
+    frame = loadFrame("flowing.epub", { ...options, hooks });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    return userEvent.setup();
+  }
+
+  async function highlightByKeyboard(user: ReturnType<typeof userEvent.setup>, needle: string) {
+    select(needle);
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(swatch(LABELS.colorYellow)));
+  }
+
+  it("Shift+F10 opens the menu on a selection; every item is reachable and a swatch highlights", async () => {
+    const user = await openBook();
+    await highlightByKeyboard(user, "spice must flow");
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(inMenu(LABELS.selectionFind));
+    await user.keyboard("{Home}{ArrowRight}");
+    expect(document.activeElement).toBe(swatch(LABELS.colorGreen));
+    for (const name of [LABELS.colorBlue, LABELS.colorPink, LABELS.colorPurple]) {
+      await user.keyboard("{ArrowRight}");
+      expect(document.activeElement).toBe(swatch(name));
+    }
+    for (const name of [LABELS.selectionNote, LABELS.selectionCopy, LABELS.selectionFind]) {
+      await user.keyboard("{ArrowRight}");
+      expect(document.activeElement).toBe(inMenu(name));
+    }
+    await user.keyboard("{Home}{ArrowRight}");
+    pick = null;
+    await user.keyboard("{Enter}");
+    expect(stored()).toMatchObject([
+      { section: 0, color: "green", note: "", text: "spice must flow" },
+    ]);
+    expect(menu()).toBeNull();
+    await vi.waitFor(() => expect(marked()).toBe("spice must flow"));
+  });
+
+  it("Escape closes the menu and stores nothing", async () => {
+    const user = await openBook();
+    await highlightByKeyboard(user, "spice");
+    pick = null;
+    await user.keyboard("{Escape}");
+    expect(menu()).toBeNull();
+    expect(stored()).toBeNull();
+  });
+
+  it("a long-press's context menu on touch opens the selection menu instead of the browser's", async () => {
+    await openBook();
+    select("Arrakis");
+    const press = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    el("viewer").dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(menu()).not.toBeNull());
+  });
+
+  it("redraws a Highlight at the same words after a font size change and on reopening", async () => {
+    const user = await openBook();
+    await highlightByKeyboard(user, "must flow across");
+    pick = null;
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(marked()).toBe("must flow across"));
+    frame?.port.deliver({ kind: "command", id: "increaseFontSize" });
+    await vi.waitFor(() => expect(posted("settings").length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(marked()).toBe("must flow across"));
+    const saved = stored();
+    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    await openBook({ highlights: saved });
+    await vi.waitFor(() => expect(marked()).toBe("must flow across"));
+    expect(shadow().textContent).toContain("The spice must flow across Arrakis.");
+  });
+
+  it("Copy and Find in Document act on the selected text", async () => {
+    const user = await openBook();
+    select("spice must");
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await user.click(inMenu(LABELS.selectionCopy));
+    expect(posted("copy-text").at(-1)).toMatchObject({ text: "spice must" });
+    expect(menu()).toBeNull();
+    select("Arrakis");
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await user.click(inMenu(LABELS.selectionFind));
+    expect(el("search-bar").hidden).toBe(false);
+    expect((el("search-input") as HTMLInputElement).value).toBe("Arrakis");
+  });
+
+  it("Note adds a Highlight with a note and its dot; a tap on it edits the color, then deletes it", async () => {
+    const user = await openBook();
+    select("spice must flow");
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    pick = null;
+    await user.click(inMenu(LABELS.selectionNote));
+    const dialog = await vi.waitFor(() =>
+      within(document.body).getByRole("dialog", { name: LABELS.highlightTitle })
+    );
+    expect(dialog.querySelector("blockquote")?.textContent).toBe("spice must flow");
+    await user.type(within(dialog).getByLabelText(LABELS.highlightNote), "Plain dress.");
+    await user.click(within(dialog).getByRole("button", { name: LABELS.highlightSave }));
+    expect(stored()).toMatchObject([
+      { color: "yellow", note: "Plain dress.", text: "spice must flow" },
+    ]);
+    await vi.waitFor(() => expect(shadow().querySelectorAll(".reader-hl-dot")).toHaveLength(1));
+    expect(marks().at(-1)?.nextElementSibling?.classList.contains("reader-hl-dot")).toBe(true);
+
+    await user.click(marks()[0]);
+    const edit = await vi.waitFor(() =>
+      within(document.body).getByRole("dialog", { name: LABELS.highlightTitle })
+    );
+    const yellow = within(edit).getByRole("radio", { name: LABELS.colorYellow });
+    expect(yellow.getAttribute("aria-checked")).toBe("true");
+    yellow.focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(document.activeElement).toBe(
+      within(edit).getByRole("radio", { name: LABELS.colorBlue })
+    );
+    await user.click(within(edit).getByRole("button", { name: LABELS.highlightSave }));
+    expect(stored()).toMatchObject([{ color: "blue", note: "Plain dress." }]);
+    await vi.waitFor(() => expect(marks()[0].dataset.color).toBe("blue"));
+
+    await user.click(marks()[0]);
+    await user.click(await vi.waitFor(() => button(LABELS.highlightDelete)));
+    expect(stored()).toEqual([]);
+    await vi.waitFor(() => expect(marks()).toHaveLength(0));
+    expect(shadow().querySelector(".reader-hl-dot")).toBeNull();
+  });
+
+  it("draws the E-ink underline over the fill in E-ink Mode", async () => {
+    await openBook({
+      highlights: [
+        {
+          id: "h",
+          section: 0,
+          start: 4,
+          end: 9,
+          color: "pink",
+          note: "",
+          text: "",
+          where: "",
+          createdAt: 1,
+        },
+      ],
+    });
+    frame?.port.deliver({ kind: "appearance", appearance: { colorScheme: "light", eink: true } });
+    await vi.waitFor(() =>
+      expect(marks()[0]?.getAttribute("style")).toContain(
+        "text-decoration:underline var(--highlight-underline-pink)"
+      )
+    );
+    expect(marks()[0].getAttribute("style")).toContain("background-color:var(--highlight-pink)");
   });
 });
