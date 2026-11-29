@@ -2546,3 +2546,106 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     ).toEqual([]);
   });
 });
+
+describe("Code view (#957)", () => {
+  const panel = () => within(document.body).getByRole("dialog", { name: LABELS.codeView });
+  const code = () => within(panel()).getByRole("textbox");
+  const version = (label: string) => within(panel()).getByRole("radio", { name: label });
+
+  async function openWithShortcut() {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}{Shift>}U{/Shift}{/Control}");
+    await vi.waitFor(() => expect(code().textContent).toContain("<?xml"));
+    return user;
+  }
+
+  it("opens by Ctrl+Shift+U on the section as in file, and As displayed shows the sanitized output", async () => {
+    const user = await openWithShortcut();
+    expect(within(panel()).getByText("OEBPS/chapter1.xhtml")).not.toBeNull();
+    expect(code().textContent).toContain(
+      '<link rel="stylesheet" type="text/css" href="style.css"/>'
+    );
+    expect(code().textContent).toContain("https://example.com/tracker.png");
+
+    await user.click(version(LABELS.codeViewShown));
+    await vi.waitFor(() => expect(code().textContent).not.toContain("<?xml"));
+    expect(code().textContent).toContain("The spice must flow across Arrakis.");
+    expect(code().textContent).not.toContain("https://example.com/tracker.png");
+    expect(within(panel()).getByText(LABELS.codeViewShownCaption)).not.toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(within(document.body).queryByRole("dialog", { name: LABELS.codeView })).toBeNull();
+  });
+
+  it("shows the styles by keyboard: the file's sheet, then the drawn copy without the network", async () => {
+    const user = await openWithShortcut();
+    await user.click(within(panel()).getByRole("tab", { name: LABELS.codeViewMarkup }));
+    await user.keyboard("{ArrowRight}");
+    expect(within(panel()).getByRole("tab", { selected: true }).textContent).toBe(
+      LABELS.codeViewStyles
+    );
+    expect(code().textContent).toContain("/* OEBPS/style.css */");
+    expect(code().textContent).toContain('@import url("https://example.com/evil.css");');
+
+    await user.click(version(LABELS.codeViewShown));
+    expect(code().textContent).toContain("font-family: serif");
+    expect(code().textContent).not.toContain("example.com");
+  });
+
+  it("is read-only: typing changes nothing and nothing is written", async () => {
+    const user = await openWithShortcut();
+    const before = code().textContent;
+    const settings = posted("settings").length;
+    code().focus();
+    await user.keyboard("abc{Enter}{Backspace}");
+    expect(code().textContent).toBe(before);
+    expect(posted("settings").length).toBe(settings);
+  });
+
+  it("Copy hands the shown version to the Worker's clipboard", async () => {
+    const user = await openWithShortcut();
+    await user.click(within(panel()).getByRole("button", { name: LABELS.codeViewCopy }));
+    const copied = posted("copy-text").at(-1) as { text: string };
+    expect(copied.text.startsWith("<?xml")).toBe(true);
+    expect(copied.text).toContain("https://example.com/tracker.png");
+
+    await user.click(version(LABELS.codeViewShown));
+    await user.click(within(panel()).getByRole("button", { name: LABELS.codeViewCopy }));
+    expect((posted("copy-text").at(-1) as { text: string }).text).not.toContain("tracker.png");
+  });
+
+  it("follows the section on screen as pages turn", async () => {
+    await openWithShortcut();
+    for (let page = 0; page < 3; page += 1)
+      frame?.port.deliver({ kind: "command", id: "nextPage" });
+    await vi.waitFor(() => expect(code().textContent).toContain("<h1>Two</h1>"));
+    expect(code().textContent).toContain("<script>");
+    expect(within(panel()).getByText("OEBPS/chapter2.xhtml")).not.toBeNull();
+  });
+
+  it("opens from More reading options", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    await user.click(el("reading-more"));
+    await user.click(menuRow(LABELS.codeView));
+    await vi.waitFor(() => expect(code().textContent).toContain("<?xml"));
+  });
+
+  it("is not offered on a comic: the shortcut does nothing and the menu has no row", async () => {
+    frame = loadFrame("pages.cbz", { format: "cbz" });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 8"));
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}{Shift>}U{/Shift}{/Control}");
+    expect(within(document.body).queryByRole("dialog", { name: LABELS.codeView })).toBeNull();
+    await user.keyboard("m");
+    await user.click(el("reading-more"));
+    expect(menuRows()).not.toContain(LABELS.codeView);
+  });
+});

@@ -14,7 +14,13 @@
  */
 
 import { hooks } from "./hooks";
-import type { CustomStyleResult, FrameZoom, ReaderSettings, ReadingPosition } from "./types";
+import type {
+  CodeViewSource,
+  CustomStyleResult,
+  FrameZoom,
+  ReaderSettings,
+  ReadingPosition,
+} from "./types";
 import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 
 /** The gutter between a Flowing section's columns, in pixels. */
@@ -55,6 +61,7 @@ export interface FlowFoliate {
 /** The sanitizer `sanitizer.js` defines before the Frame's script runs. */
 export interface FlowSanitizer {
   sanitizeDocument(doc: Document, purify: unknown): void;
+  resolvePath(base: string, reference: string): string | null;
   rewriteDocument(
     doc: Document,
     options: {
@@ -190,6 +197,8 @@ export interface FrameFlow {
   stepFontSize(delta: number): void;
   /** Draws the current Page view, a pre-paginated EPUB section. */
   renderFixedPage(): Promise<void>;
+  /** The section on screen for Code view (#957), or null with none drawn. */
+  codeSource(): Promise<CodeViewSource | null>;
   /** Drops the loaded section, as closing a Document does. */
   reset(): void;
 }
@@ -321,7 +330,10 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     const publisher = fixed || settings.publisherStyles !== false;
     if (publisher) {
       for (const element of Array.from(doc.querySelectorAll("style")) as HTMLElement[]) {
-        shadow.append(element.cloneNode(true));
+        const clone = element.cloneNode(true) as HTMLElement;
+        // Code view (#957) reads the book's styles back by this mark.
+        clone.dataset.publisher = "";
+        shadow.append(clone);
       }
     }
 
@@ -657,6 +669,52 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     flow = null;
   }
 
+  /**
+   * The section on screen as the file has it and as Reader draws it (#957).
+   * "As in file" reads the archive's own bytes again, so it is never the
+   * sanitized copy; "As displayed" reads back what the shadow root holds.
+   */
+  async function codeSource(): Promise<CodeViewSource | null> {
+    const current = flow;
+    const section = current ? deps.document()?.sections?.[current.index] : undefined;
+    if (!current || !section) return null;
+    const path = typeof section.id === "string" ? section.id : "";
+    const original = await section.createDocument();
+    const raw = path ? await deps.archive.text(path) : null;
+    const sheets: string[] = [];
+    let stylesPath = "";
+    for (const element of Array.from(
+      original.querySelectorAll('link[rel~="stylesheet"], style')
+    ) as Element[]) {
+      if (element.localName === "style") {
+        sheets.push((element.textContent ?? "").trim());
+        continue;
+      }
+      const href = element.getAttribute("href");
+      const target = href === null ? null : deps.sanitizer.resolvePath(path, href);
+      const css = target === null ? null : await deps.archive.text(target);
+      if (target === null || css === null) continue;
+      if (!stylesPath) stylesPath = target;
+      sheets.push(`/* ${target} */\n${css.trim()}`);
+    }
+    // The page's copy carries Find's hit marks; Code view shows it without them.
+    const shown = current.content.cloneNode(true) as HTMLElement;
+    for (const hit of Array.from(shown.querySelectorAll(".reader-search-hit")))
+      hit.replaceWith(...Array.from(hit.childNodes));
+    const published = Array.from(
+      current.shadow.querySelectorAll("style[data-publisher]"),
+      (element) => (element.textContent ?? "").trim()
+    );
+    return {
+      markupPath: path,
+      stylesPath: stylesPath || path,
+      markupFile: (raw ?? new XMLSerializer().serializeToString(original)).trim(),
+      markupShown: shown.outerHTML,
+      stylesFile: sheets.filter(Boolean).join("\n\n"),
+      stylesShown: published.filter(Boolean).join("\n\n"),
+    };
+  }
+
   return {
     state: () => flow,
     loadFlowSection,
@@ -673,5 +731,6 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     stepFontSize,
     renderFixedPage,
     reset,
+    codeSource,
   };
 }

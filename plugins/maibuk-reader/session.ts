@@ -398,6 +398,20 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     customStyleNetwork: translate(language, "viewer.customStyleNetwork"),
     customStyleOrder: translate(language, "viewer.customStyleOrder"),
     customStyleRevert: translate(language, "viewer.customStyleRevert"),
+    codeView: translate(language, "viewer.codeView"),
+    codeViewClose: translate(language, "viewer.codeViewClose"),
+    codeViewReadOnly: translate(language, "viewer.codeViewReadOnly"),
+    codeViewVersion: translate(language, "viewer.codeViewVersion"),
+    codeViewFile: translate(language, "viewer.codeViewFile"),
+    codeViewShown: translate(language, "viewer.codeViewShown"),
+    codeViewCopy: translate(language, "viewer.codeViewCopy"),
+    codeViewSource: translate(language, "viewer.codeViewSource"),
+    codeViewMarkup: translate(language, "viewer.codeViewMarkup"),
+    codeViewStyles: translate(language, "viewer.codeViewStyles"),
+    codeViewFileCaption: translate(language, "viewer.codeViewFileCaption"),
+    codeViewShownCaption: translate(language, "viewer.codeViewShownCaption"),
+    codeViewFileLabel: translate(language, "viewer.codeViewFileLabel"),
+    codeViewShownLabel: translate(language, "viewer.codeViewShownLabel"),
   };
 }
 

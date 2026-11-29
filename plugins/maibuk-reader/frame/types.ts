@@ -326,6 +326,20 @@ export interface FrameLabels {
   customStyleNetwork: string;
   customStyleOrder: string;
   customStyleRevert: string;
+  codeView: string;
+  codeViewClose: string;
+  codeViewReadOnly: string;
+  codeViewVersion: string;
+  codeViewFile: string;
+  codeViewShown: string;
+  codeViewCopy: string;
+  codeViewSource: string;
+  codeViewMarkup: string;
+  codeViewStyles: string;
+  codeViewFileCaption: string;
+  codeViewShownCaption: string;
+  codeViewFileLabel: string;
+  codeViewShownLabel: string;
 }
 
 /** The localized Shelf strings the Frame shows. */
@@ -571,6 +585,21 @@ export interface CustomStyleRemoval {
   start: number;
   end: number;
   text: string;
+}
+
+/**
+ * The section on screen for Code view (#957): its markup and styles as the
+ * file has them and as Reader draws them after the sanitizer.
+ */
+export interface CodeViewSource {
+  /** The section's path in the archive, or "" when the format has none. */
+  markupPath: string;
+  /** The first style sheet's path, or the section's when it has none. */
+  stylesPath: string;
+  markupFile: string;
+  markupShown: string;
+  stylesFile: string;
+  stylesShown: string;
 }
 
 /** Custom Style after the sanitizer (#956). */

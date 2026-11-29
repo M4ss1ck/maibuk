@@ -18,7 +18,13 @@ import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
 import { CustomStyle } from "./custom-style";
-import type { CustomStyleResult, FrameFont, TextSettings as TextSettingsValue } from "./types";
+import { CodeView } from "./code-view";
+import type {
+  CodeViewSource,
+  CustomStyleResult,
+  FrameFont,
+  TextSettings as TextSettingsValue,
+} from "./types";
 import { TapZonePicker, type TapZoneLayout } from "./tap-zones";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
@@ -172,6 +178,20 @@ export interface ChromeLabels {
   customStyleNetwork: string;
   customStyleOrder: string;
   customStyleRevert: string;
+  codeView: string;
+  codeViewClose: string;
+  codeViewReadOnly: string;
+  codeViewVersion: string;
+  codeViewFile: string;
+  codeViewShown: string;
+  codeViewCopy: string;
+  codeViewSource: string;
+  codeViewMarkup: string;
+  codeViewStyles: string;
+  codeViewFileCaption: string;
+  codeViewShownCaption: string;
+  codeViewFileLabel: string;
+  codeViewShownLabel: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -229,6 +249,10 @@ export interface ReadingState {
   text: TextSettingsValue;
   /** The font picker shows over the text settings sheet (#955). */
   fontPicker: boolean;
+  /** Code view is open (#957). */
+  codeView: boolean;
+  /** The section on screen Code view shows, or null while it reads. */
+  codeViewSource: CodeViewSource | null;
   /** The Custom Style editor is open (#956). */
   customStyle: boolean;
   /** The sanitizer's result for the Custom Style in the scope shown. */
@@ -343,6 +367,10 @@ export interface ChromeActions {
   setTextScope(scope: TextScope): void;
   resetTextOverride(): void;
   openCustomStyle(): void;
+  openCodeView(): void;
+  closeCodeView(): void;
+  /** Puts text on the clipboard through the Worker (#957). */
+  copyText(text: string): void;
   closeCustomStyle(): void;
   setCustomStyle(css: string): void;
   revertCustomStyle(): void;
@@ -660,6 +688,13 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           }}
           customStyleRules={chrome.reading.customStyleReport.rules}
           onCustomStyle={bridge.actions.openCustomStyle}
+        />
+        <CodeView
+          open={chrome.view === "document" && chrome.reading.codeView}
+          source={chrome.reading.codeViewSource}
+          labels={chrome.labels}
+          onCopy={bridge.actions.copyText}
+          onClose={bridge.actions.closeCodeView}
         />
         <CustomStyle
           open={chrome.view === "document" && chrome.reading.customStyle}
