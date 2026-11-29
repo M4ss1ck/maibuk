@@ -17,8 +17,8 @@ const MANIFEST: PluginManifest = {
   ...PLUGIN_MANIFEST,
   contributes: {
     commands: [
-      { id: "next", title: "Next" },
-      { id: "previous", title: "Previous" },
+      { id: "next", label: "Next", contexts: ["reading"] },
+      { id: "previous", label: "Previous", contexts: ["reading"] },
     ],
   },
 };
@@ -38,13 +38,13 @@ const claim = async (up: string, down: string) =>
 const release = async () => handlers["keys.releaseVolume"]?.({}, { pluginId: MANIFEST.id });
 
 let bridge: { setClaimed: ReturnType<typeof vi.fn> };
-let run: ReturnType<typeof vi.fn>;
+let run: ReturnType<typeof vi.fn<(localId: string) => void>>;
 let leave: () => void;
 
 beforeEach(() => {
   bridge = { setClaimed: vi.fn() };
   (window as { MaibukVolumeKeys?: unknown }).MaibukVolumeKeys = bridge;
-  run = vi.fn();
+  run = vi.fn<(localId: string) => void>();
   leave = showPluginPage({ pluginId: MANIFEST.id, pageId: "reading", run });
 });
 

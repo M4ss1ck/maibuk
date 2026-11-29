@@ -55,6 +55,9 @@ import type { PluginManifest } from "@/features/plugins/types";
 // 0.1.18 adds the multiple option on files.pick, so a Plugin lets the author
 // pick several files in one dialog and gets one File Grant per file in a
 // grants list (#948), additive: a ^0.1.17 Plugin keeps loading.
+// 0.1.19 adds keys.claimVolume and keys.releaseVolume, so a Plugin page on
+// screen turns volume up and down into its own Commands on Android (#952),
+// additive: a ^0.1.18 Plugin keeps loading.
 
 function manifestWith(apiVersion: string): PluginManifest {
   const result = validateManifestValue({
@@ -78,8 +81,16 @@ function manifestWith(apiVersion: string): PluginManifest {
 const APP = "0.12.0";
 
 describe("Plugin API patch compatibility (ADR 0029)", () => {
-  it("the host reports Plugin API 0.1.18", () => {
-    expect(PLUGIN_API_VERSION).toBe("0.1.18");
+  it("the host reports Plugin API 0.1.19", () => {
+    expect(PLUGIN_API_VERSION).toBe("0.1.19");
+  });
+
+  it("a ^0.1.18 Plugin still loads against the 0.1.19 host", () => {
+    const verdict = checkPluginCompatibility(manifestWith("^0.1.18"), {
+      apiVersion: "0.1.19",
+      appVersion: APP,
+    });
+    expect(verdict.verdict).toBe("ok");
   });
 
   it("a ^0.1.17 Plugin still loads against the 0.1.18 host", () => {

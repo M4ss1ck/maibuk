@@ -620,3 +620,30 @@ describe("Reader Shelf view memory", () => {
     }
   });
 });
+
+describe("Reader volume keys (#952)", () => {
+  it("claims the volume keys while a Document is open and releases them on going back to the Shelf", async () => {
+    const bytes = epubBytes();
+    const entry = await seededEntry(bytes);
+    const { host, port } = hostFor({
+      files: [{ name: "Dune.epub", bytes }],
+      storage: new Map<string, unknown>([[SHELF_KEY, [entry]]]),
+    });
+    try {
+      const frame = port.frame("frame-1", SHELF_FRAME_SRC);
+      frame.start();
+      frame.postMessage({ kind: "ready" });
+      expect(host.volumeKeys()).toBeNull();
+
+      frame.postMessage({ kind: "shelf-command", id: "openDocument", documentId: entry.id });
+      await waitFor(() =>
+        expect(host.volumeKeys()).toEqual({ up: "previousPage", down: "nextPage" })
+      );
+
+      frame.postMessage({ kind: "back" });
+      await waitFor(() => expect(host.volumeKeys()).toBeNull());
+    } finally {
+      await host.stop();
+    }
+  });
+});

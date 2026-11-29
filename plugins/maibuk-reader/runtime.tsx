@@ -242,6 +242,7 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
       shelfInFrame,
       openEntry: (entry) => openReaderEntry(client, library, runtime, entry),
       onViewChange: (view) => {
+        holdVolumeKeys(client, view);
         // Back to the in-Frame Shelf means no Document is open, so a later
         // mount must not restore the one just left.
         if (view === "shelf") {
@@ -256,6 +257,7 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
     });
     runtime.sessions.set(frame.id, session);
     session.start();
+    holdVolumeKeys(client, !shelfInFrame && runtime.currentEntry !== null ? "document" : "shelf");
     // A Shelf Frame shows the Shelf, never the Document storage says was open.
     if (!shelfInFrame && runtime.currentEntry === null)
       void restoreCurrentDocument(runtime, library);
@@ -497,4 +499,17 @@ async function runReaderCommand(
     broadcastCommand(runtime, id);
   }
   return null;
+}
+
+/**
+ * Volume keys turn pages while a Document is open (#952): volume down is the
+ * next page, volume up the previous one. The host ends the claim when the page
+ * leaves the screen; the Shelf gives the keys back to the volume.
+ */
+function holdVolumeKeys(client: PluginClient, view: "shelf" | "document"): void {
+  const call =
+    view === "document"
+      ? client.keys.claimVolume({ up: PREVIOUS_PAGE, down: NEXT_PAGE })
+      : client.keys.releaseVolume({});
+  void call.catch(() => {});
 }
