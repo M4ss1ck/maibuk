@@ -2189,9 +2189,14 @@ function onKeyDown(event: KeyboardEvent) {
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
       return;
     }
-    // B, Shift+B, and T work from the page and from the side panel (#958).
+    // B, Shift+B, Shift+H, and T work from the page and from the side panel (#958, #961).
     if (!modified && hasDocument() && !target.closest('[role="dialog"]')) {
       const key = event.key.toLowerCase();
+      if (key === "h" && event.shiftKey) {
+        event.preventDefault();
+        showSidePanel("highlights");
+        return;
+      }
       if (key === "b" || key === "t") {
         event.preventDefault();
         if (key === "t") showSidePanel("contents");
