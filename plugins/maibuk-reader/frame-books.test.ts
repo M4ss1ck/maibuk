@@ -2835,6 +2835,29 @@ describe("Highlights and the selection menu (#959)", () => {
     await vi.waitFor(() => expect(marked()).toBe("must flow"));
   });
 
+  it("drops below the selection rather than cover the Find bar", async () => {
+    const user = await openBook();
+    await user.keyboard("{Control>}f{/Control}");
+    await user.type(el("search-input"), "must flow");
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(el("search-status").textContent).toBe("1 of 1"));
+    // jsdom lays nothing out: the match sits 150 px down, the Find bar ends at
+    // 80 px, so the 112 px menu fits above the match only by covering the bar.
+    const box = (top: number, bottom: number) =>
+      ({ top, bottom, left: 300, right: 420, width: 120, height: bottom - top }) as DOMRect;
+    const ranges = vi
+      .spyOn(Range.prototype, "getBoundingClientRect")
+      .mockReturnValue(box(150, 170));
+    el("search-bar").getBoundingClientRect = () => box(0, 80);
+    try {
+      await user.keyboard("{Shift>}{F10}{/Shift}");
+      await vi.waitFor(() => expect(menu()).not.toBeNull());
+      expect((menu() as HTMLElement).style.top).toBe("180px");
+    } finally {
+      ranges.mockRestore();
+    }
+  });
+
   it("Escape closes the menu and stores nothing", async () => {
     const user = await openBook();
     await highlightByKeyboard(user, "spice");

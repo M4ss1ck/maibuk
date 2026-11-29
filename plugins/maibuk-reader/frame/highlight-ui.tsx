@@ -22,6 +22,8 @@ export interface SelectionMenuState {
   right: number;
   /** Opened from the keyboard: focus moves onto the first swatch. */
   keyboard: boolean;
+  /** The highest the menu may reach: below the Find bar or the top bar when shown. */
+  ceiling: number;
 }
 
 /** The Highlight the note editor shows; `draft` has not been stored yet. */
@@ -62,8 +64,8 @@ export function SelectionMenu(props: SelectionMenuProps) {
     focusFirstControl: state?.keyboard ?? false,
   });
   if (state === null) return null;
-  // Above the selection, as drawn, or below it when the top edge is too near.
-  const above = state.top - MENU_HEIGHT - GAP >= 8;
+  // Above the selection, as drawn, or below it when the top edge or a bar is too near.
+  const above = state.top - MENU_HEIGHT - GAP >= state.ceiling;
   const top = above ? state.top - MENU_HEIGHT - GAP : state.bottom + GAP;
   const width = window.innerWidth;
   const style =

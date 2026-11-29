@@ -2744,13 +2744,24 @@ function stretchOf(range: Range): Stretch | null {
   };
 }
 
+/** The lowest edge of the Find bar and the top bar, when shown, so the menu never covers them. */
+function menuCeiling(): number {
+  let ceiling = 8;
+  for (const bar of [searchBar, document.querySelector(".reading-bar--top")]) {
+    if (!(bar instanceof HTMLElement) || bar.hidden || bar.dataset.shown === "false") continue;
+    const box = bar.getBoundingClientRect();
+    if (box.height > 0) ceiling = Math.max(ceiling, box.bottom + 8);
+  }
+  return ceiling;
+}
+
 /** Shows the selection menu over the selected text; false when nothing is selected. */
 function openSelectionMenu(keyboard: boolean): boolean {
   if (!hasDocument() || highlightEditor) return false;
   const stretch = readSelection();
   if (!stretch) return false;
   selected = stretch;
-  selectionMenu = { ...stretch.rect, keyboard };
+  selectionMenu = { ...stretch.rect, keyboard, ceiling: menuCeiling() };
   publishReading();
   return true;
 }
