@@ -3410,8 +3410,8 @@ export const ROWS: MatrixRow[] = [
     id: "reader-bookmarks",
     area: "plugins",
     workflow:
-      "Reader's Bookmarks (#958): on a reflowable Document the author presses B to bookmark the page, which presses the top bar's Bookmark button; Shift+B opens the side panel on the Bookmarks tab, and Enter on the row jumps back to the spot after paging away. Removing a row, the empty and error states, T for Contents, PDF and CBZ locators, and the Remove from Shelf count are proven in plugins/maibuk-reader/frame.test.ts, frame-books.test.ts, and session.test.ts; asserts: the pressed button, the row, the page indicator; persists: the Bookmarks list in Plugin storage",
-    edges: ["EPUB: the Bookmark is stored by CFI and lands on the same page after paging away"],
+      "Reader's Bookmarks (#958): on a PDF the author presses B to bookmark the page, which presses the top bar's Bookmark button; Shift+B opens the side panel on the Bookmarks tab, and Enter on the row jumps back to the spot after paging away. Removing a row, the empty and error states, T for Contents, the EPUB CFI and CBZ page locators, and the Remove from Shelf count are proven in plugins/maibuk-reader/frame.test.ts, frame-books.test.ts, and session.test.ts; asserts: the pressed button, the row, the page indicator; persists: the Bookmarks list in Plugin storage",
+    edges: ["PDF: the Bookmark on page 3 lands on page 3 again after Home"],
     terms: [],
     shortcuts: ["plugin.maibuk-reader.toggleBookmark", "plugin.maibuk-reader.showBookmarks"],
     routes: ["/plugin/:pluginId/:pageId"],

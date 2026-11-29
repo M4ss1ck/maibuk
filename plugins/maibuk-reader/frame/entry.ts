@@ -2604,14 +2604,21 @@ function showSidePanel(tab: SidePanelTab) {
   sidePanel = tab;
   publishReading();
   if (!open) contents.toggle(true);
-  // The app draws the tab on its next render; focus follows it there.
-  window.setTimeout(() => {
-    const first =
-      tab === "contents"
+  // The app draws the tab on a later render; focus follows it there, trying
+  // for a few frames until the tab's rows or the tab itself are drawn.
+  let tries = 0;
+  const land = () => {
+    const tabButton = el(`side-tab-${tab}`) as HTMLElement | null;
+    const ready = tabButton?.getAttribute("aria-selected") === "true";
+    const first = !ready
+      ? null
+      : tab === "contents"
         ? contentsTree?.querySelector<HTMLElement>('[role="treeitem"]')
         : contentsPanel?.querySelector<HTMLElement>(".bookmark__jump");
-    (first ?? el(`side-tab-${tab}`))?.focus();
-  }, 0);
+    if (ready) (first ?? tabButton)?.focus();
+    else if (++tries < 10) window.requestAnimationFrame(land);
+  };
+  window.setTimeout(land, 0);
 }
 
 let codeViewOpen = false;

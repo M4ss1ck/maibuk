@@ -684,34 +684,29 @@ test.describe("Reader", () => {
   }) => {
     await page.goto("/");
     await openReader(page);
-    await chooseNextFiles(page, [EPUB]);
-    await runHostCommand(page, "Import files…");
-    await expect(shelfRow(page, "Dune")).toBeVisible({ timeout: 30_000 });
-    await tabTo(page, pageFrame(page).locator('[role="gridcell"][tabindex="0"]'), { max: 60 });
-    await page.keyboard.press("Enter");
+    await importAndOpen(page);
     const frame = await focusDocument(page);
-    const indicator = frame.locator("#page-indicator");
-    await expect(indicator).toHaveText(/^1 of /);
+    await expect(pageIndicator(page)).toContainText("(1 of 12)");
 
-    await page.keyboard.press("ArrowRight");
-    await expect(indicator).toHaveText(/^2 of /);
+    await pageForward(page, 2);
+    await expect(pageIndicator(page)).toContainText("(3 of 12)");
     await page.keyboard.press("b");
     await page.keyboard.press("m");
     await expect(frame.getByRole("button", { name: "Remove Bookmark" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
-    await page.keyboard.press("m");
+    await page.keyboard.press("Escape");
 
     await page.keyboard.press("Home");
-    await expect(indicator).toHaveText(/^1 of /);
+    await expect(pageIndicator(page)).toContainText("(1 of 12)");
     await page.keyboard.press("Shift+B");
     const panel = frame.getByRole("tabpanel", { name: "Bookmarks" });
     await expect(panel.getByText("1 Bookmark · newest first")).toBeVisible();
     await capture(page, "reader-bookmarks");
     await page.keyboard.press("Enter");
-    await expect(indicator).toHaveText(/^2 of /);
-    await expect(panel.getByRole("button", { current: "location" })).toBeVisible();
+    await expect(pageIndicator(page)).toContainText("(3 of 12)");
+    await expect(panel.locator('.bookmark__jump[aria-current="location"]')).toBeVisible();
   });
 
   test("open Code view by Ctrl+Shift+U and switch versions by keyboard @wf:reader-code-view @sc:plugin.maibuk-reader.codeView @sandbox", async ({
