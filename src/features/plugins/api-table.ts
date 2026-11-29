@@ -17,7 +17,7 @@ import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/featu
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
 /** The Plugin API's own semver, separate from Maibuk's release number. */
-export const PLUGIN_API_VERSION = "0.1.18";
+export const PLUGIN_API_VERSION = "0.1.19";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -35,6 +35,7 @@ export const PLUGIN_API_NAMESPACES = [
   "storage",
   "toolbar",
   "files",
+  "keys",
 ] as const;
 
 /** Names held for a later effort; every call into one refuses with `not-implemented`. */
@@ -786,6 +787,27 @@ export const PLUGIN_API_TABLE = [
       button: z.string().min(1).max(64),
       pressed: z.boolean(),
     }),
+    output: ok,
+    permission: null,
+    effect: "write",
+  }),
+  defineApiRow({
+    id: "keys.claimVolume",
+    description:
+      "Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen.",
+    input: z.strictObject({
+      up: z.string().min(1).max(64).describe("A Command this Plugin's manifest declares."),
+      down: z.string().min(1).max(64).describe("A Command this Plugin's manifest declares."),
+    }),
+    output: z.strictObject({ claimed: z.boolean() }),
+    permission: null,
+    effect: "write",
+  }),
+  defineApiRow({
+    id: "keys.releaseVolume",
+    description:
+      "Ends this Plugin's volume-key claim, if it holds one, so the volume keys change the volume again.",
+    input: none,
     output: ok,
     permission: null,
     effect: "write",

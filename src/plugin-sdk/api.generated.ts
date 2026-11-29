@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.18";
+export const PLUGIN_API_VERSION = "0.1.19";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -51,6 +51,8 @@ export const PLUGIN_API_METHODS = [
   "notifications.systemStatus",
   "notifications.requestSystemPermission",
   "toolbar.setPressed",
+  "keys.claimVolume",
+  "keys.releaseVolume",
   "storage.get",
   "storage.set",
   "storage.delete",
@@ -738,6 +740,23 @@ export interface PluginApiMethods {
     };
     output: null;
   };
+  /** Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. */
+  "keys.claimVolume": {
+    input: {
+      /** A Command this Plugin's manifest declares. */
+      up: string;
+      /** A Command this Plugin's manifest declares. */
+      down: string;
+    };
+    output: {
+      claimed: boolean;
+    };
+  };
+  /** Ends this Plugin's volume-key claim, if it holds one, so the volume keys change the volume again. */
+  "keys.releaseVolume": {
+    input: Record<string, never>;
+    output: null;
+  };
   /** Reads a JSON value from this Plugin's storage, or null when the key is unset. */
   "storage.get": {
     input: {
@@ -1066,6 +1085,12 @@ export interface PluginApi {
   toolbar: {
     /** Sets whether one of this Plugin's Toggle Buttons shows as on. Only a toolbar button the manifest declares with toggle: true. */
     setPressed(params: PluginApiMethods["toolbar.setPressed"]["input"]): Promise<PluginApiMethods["toolbar.setPressed"]["output"]>;
+  };
+  keys: {
+    /** Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. */
+    claimVolume(params: PluginApiMethods["keys.claimVolume"]["input"]): Promise<PluginApiMethods["keys.claimVolume"]["output"]>;
+    /** Ends this Plugin's volume-key claim, if it holds one, so the volume keys change the volume again. */
+    releaseVolume(params?: PluginApiMethods["keys.releaseVolume"]["input"]): Promise<PluginApiMethods["keys.releaseVolume"]["output"]>;
   };
   storage: {
     /** Reads a JSON value from this Plugin's storage, or null when the key is unset. */
