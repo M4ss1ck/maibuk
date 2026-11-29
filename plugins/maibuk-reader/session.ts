@@ -82,7 +82,7 @@ import {
 import { translate } from "./i18n";
 
 /** The SDK surface a session needs: the File Grant, Plugin storage, and the host's appearance. */
-export type SessionClient = Pick<PluginClient, "files" | "storage" | "appearance">;
+export type SessionClient = Pick<PluginClient, "files" | "storage" | "appearance" | "clipboard">;
 
 /** The appearance the Frame draws with when the host serves none. */
 const DEFAULT_APPEARANCE: Appearance = { colorScheme: "light", eink: false };
@@ -960,6 +960,15 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     }
   }
 
+  /** Copies Code view's text (#957); a refused write leaves the clipboard as it was. */
+  async function copyText(text: string): Promise<void> {
+    try {
+      await client.clipboard.writeText({ text });
+    } catch {
+      // The clipboard permission was refused or the host has none.
+    }
+  }
+
   async function removeFont(fontId: string): Promise<void> {
     try {
       const kept = await fonts.remove(fontId);
@@ -1278,6 +1287,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "font-import":
         void importFont();
+        return;
+      case "copy-text":
+        if (typeof message.text === "string") void copyText(message.text);
         return;
       case "font-remove":
         if (typeof message.fontId === "string") void removeFont(message.fontId);

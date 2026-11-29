@@ -14,7 +14,7 @@
   "frameEntry": { "source": "frame/entry.ts", "bundle": "assets/ui/reader.js" },
   "defaultLanguage": "en",
   "permissions": {
-    "required": ["files:pick"],
+    "required": ["files:pick", "clipboard"],
     "optional": []
   },
   "contributes": {
@@ -154,6 +154,12 @@
         "id": "chooseFont",
         "label": "Font…",
         "contexts": ["document", "reader"]
+      },
+      {
+        "id": "codeView",
+        "label": "Code view",
+        "contexts": ["document", "reader"],
+        "defaults": [["Mod+Shift+u"]]
       },
       {
         "id": "customStyle",

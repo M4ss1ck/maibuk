@@ -584,6 +584,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "chooseFont",
   "importFont",
   "customStyle",
+  "codeView",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
