@@ -43,6 +43,7 @@ import { expect, test } from "../support/test";
 const PDF = "twelve-pages.pdf";
 const EPUB = "flowing.epub";
 const FB2 = "story.fb2";
+const FONT = "Literata-Italic.woff2";
 
 /** The fixtures Reader opens: a twelve-page PDF and a reflowable EPUB. */
 const FIXTURES = [
@@ -53,6 +54,12 @@ const FIXTURES = [
     type: "application/epub+zip",
   },
   { name: FB2, path: "plugins/maibuk-reader/fixtures/story.fb2", type: "application/xml" },
+  // A real WOFF2 for the font import (#955): one of Reader's bundled Literata files.
+  {
+    name: FONT,
+    path: "plugins/maibuk-reader/assets/ui/fonts/literata-latin-400-italic.woff2",
+    type: "font/woff2",
+  },
 ];
 
 /** A committed Reader fixture, by file name. */
@@ -633,6 +640,42 @@ test.describe("Reader", () => {
     );
     await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
+  });
+
+  test("pick a bundled font and import one from the font picker @wf:reader-fonts @sc:plugin.maibuk-reader.chooseFont @sc:plugin.maibuk-reader.importFont @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFile(page, EPUB);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.getByRole("heading", { name: "One" })).toBeVisible({ timeout: 30_000 });
+    const picker = () => frame.getByRole("dialog", { name: "Font" });
+    const sheet = () => frame.getByRole("dialog", { name: "Text settings" });
+
+    // Font… opens the picker on the Publisher font; the arrows pick Literata.
+    await runHostCommand(page, "Font…");
+    await expect(picker()).toBeVisible();
+    await expect(picker().getByRole("radio", { name: /Publisher font/ })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(picker().getByRole("radio", { name: /Literata/ })).toBeChecked();
+    await capture(page, "reader-font-picker");
+
+    // Esc goes back to Text settings, whose Font row names the pick.
+    await page.keyboard.press("Escape");
+    await expect(sheet().getByRole("button", { name: "Font, Literata" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(sheet()).toBeHidden();
+
+    // Import font file… picks a WOFF2, lists it under Your fonts, and reads in it.
+    await chooseNextFile(page, FONT);
+    await runHostCommand(page, "Import font file…");
+    await expect(picker().getByRole("radio", { name: /Literata Italic/ })).toBeChecked({
+      timeout: 30_000,
+    });
+    await expect(picker().getByText(/Literata-Italic\.woff2 · \d+ KB/)).toBeVisible();
+    await capture(page, "reader-font-imported");
   });
 
   test("change text settings for All Documents and for This Document by keyboard @wf:reader-text-settings @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
