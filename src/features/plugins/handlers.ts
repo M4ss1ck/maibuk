@@ -88,12 +88,7 @@ import { setToolbarPressed } from "@/features/plugins/toolbar-pressed";
 import type { PluginApiHandlers, PluginManifest } from "@/features/plugins/types";
 import { claimVolumeKeys, releaseVolumeKeys } from "@/features/plugins/volume-keys";
 import { lookupWord, wiktionaryPageUrl } from "@/lib/dictionary";
-import {
-  getClipboard,
-  getPluginFetch,
-  getSystemNotifications,
-  openExternal,
-} from "@/lib/platform";
+import { getClipboard, getPluginFetch, getSystemNotifications, openExternal } from "@/lib/platform";
 import type { ClipboardAdapter } from "@/lib/platform/types";
 import { PluginApiError } from "@/plugin-sdk/protocol";
 

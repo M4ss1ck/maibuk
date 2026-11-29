@@ -154,10 +154,16 @@ function setup(
     importer?: Importer | "real";
     importThrottleMs?: number;
     coverJobTimeoutMs?: number;
+    /** The definitions the host's `lookup.word` answers, by word (#962). */
+    definitions?: Record<string, string>;
   } = {}
 ): Harness {
   const storage = options.storage ?? new Map<string, unknown>();
-  const host = createTestHost({ manifest: readerManifest(), storage });
+  const host = createTestHost({
+    manifest: readerManifest(),
+    storage,
+    definitions: options.definitions,
+  });
   const client = createPluginClient(host.port);
   const library = createShelfService(client);
   const channel = new MessageChannel();
@@ -1590,6 +1596,48 @@ describe("Code view copy (#957)", () => {
       await opened(harness);
       harness.send({ kind: "copy-text", text: "<p>Spice</p>" });
       await vi.waitFor(() => expect(harness.host.clipboard).toBe("<p>Spice</p>"));
+    } finally {
+      await harness.stop();
+    }
+  });
+});
+
+describe("Look up (#962)", () => {
+  it("answers the Frame's lookup through the host's lookup.word, null when not found", async () => {
+    const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });
+    const harness = setup({ entry, definitions: { coquetry: "<ol><li>Flirting.</li></ol>" } });
+    try {
+      await opened(harness);
+      harness.send({ kind: "lookup", id: 7, word: "coquetry", language: "en-GB" });
+      await vi.waitFor(() =>
+        expect(harness.messages).toContainEqual({
+          kind: "lookup-result",
+          id: 7,
+          definition: "<ol><li>Flirting.</li></ol>",
+        })
+      );
+      harness.send({ kind: "lookup", id: 8, word: "qwzx", language: "en" });
+      await vi.waitFor(() =>
+        expect(harness.messages).toContainEqual({ kind: "lookup-result", id: 8, definition: null })
+      );
+      expect(harness.host.lookups).toEqual([
+        { word: "coquetry", language: "en-GB" },
+        { word: "qwzx", language: "en" },
+      ]);
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  it("opens View on Wiktionary through the host's lookup.openPage", async () => {
+    const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });
+    const harness = setup({ entry });
+    try {
+      await opened(harness);
+      harness.send({ kind: "lookup-page", word: "casa", language: "es-MX" });
+      await vi.waitFor(() =>
+        expect(harness.host.lookupPages).toEqual(["https://es.wiktionary.org/wiki/casa"])
+      );
     } finally {
       await harness.stop();
     }

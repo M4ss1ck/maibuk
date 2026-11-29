@@ -78,6 +78,7 @@ export const SEND_HIGHLIGHTS_TO_NOTE = "sendHighlightsToNote";
 export const EXPORT_HIGHLIGHTS = "exportHighlights";
 export const HIGHLIGHT_SELECTION = "highlightSelection";
 export const NOTE_SELECTION = "noteSelection";
+export const LOOK_UP_SELECTION = "lookUpSelection";
 export const CUSTOM_STYLE = "customStyle";
 export const IMPORT_FONT = "importFont";
 export const BACK_TO_SHELF = "backToShelf";
@@ -105,6 +106,7 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   EXPORT_HIGHLIGHTS,
   HIGHLIGHT_SELECTION,
   NOTE_SELECTION,
+  LOOK_UP_SELECTION,
   ZOOM_IN,
   ZOOM_OUT,
   FIT_WIDTH,

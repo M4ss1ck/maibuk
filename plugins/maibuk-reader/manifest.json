@@ -117,6 +117,11 @@
         "contexts": ["document", "reader"]
       },
       {
+        "id": "lookUpSelection",
+        "label": "Look up selection",
+        "contexts": ["document", "reader"]
+      },
+      {
         "id": "zoomIn",
         "label": "Zoom in",
         "contexts": ["document", "reader"]

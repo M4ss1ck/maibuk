@@ -35,6 +35,7 @@
   "commands.exportHighlights.label": "Exportar subrayados como Markdown",
   "commands.highlightSelection.label": "Subrayar la selección",
   "commands.noteSelection.label": "Añadir nota a la selección",
+  "commands.lookUpSelection.label": "Buscar la palabra seleccionada",
   "commands.customStyle.label": "Estilo personalizado…",
   "commands.importFont.label": "Importar archivo de fuente…",
   "commands.backToShelf.label": "Volver al estante",

@@ -92,7 +92,7 @@ import { format, type ReaderKey, translate } from "./i18n";
 /** The SDK surface a session needs: the File Grant, Plugin storage, and the host's appearance. */
 export type SessionClient = Pick<
   PluginClient,
-  "files" | "storage" | "appearance" | "clipboard" | "library" | "notifications"
+  "files" | "storage" | "appearance" | "clipboard" | "library" | "notifications" | "lookup"
 >;
 
 /** The appearance the Frame draws with when the host serves none. */
@@ -527,7 +527,17 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     colorPink: translate(language, "viewer.colorPink"),
     colorPurple: translate(language, "viewer.colorPurple"),
     selectionNote: translate(language, "viewer.selectionNote"),
+    selectionLookUp: translate(language, "viewer.selectionLookUp"),
     selectionCopy: translate(language, "viewer.selectionCopy"),
+    lookUpTitle: translate(language, "viewer.lookUpTitle"),
+    lookUpClose: translate(language, "viewer.lookUpClose"),
+    lookUpFromDocument: translate(language, "viewer.lookUpFromDocument"),
+    lookUpFromApp: translate(language, "viewer.lookUpFromApp"),
+    lookUpLoading: translate(language, "viewer.lookUpLoading"),
+    lookUpNotFound: translate(language, "viewer.lookUpNotFound"),
+    lookUpAttribution: translate(language, "viewer.lookUpAttribution"),
+    lookUpWiktionary: translate(language, "viewer.lookUpWiktionary"),
+    lookUpCopy: translate(language, "viewer.lookUpCopy"),
     selectionFind: translate(language, "viewer.selectionFind"),
     highlightTitle: translate(language, "viewer.highlightTitle"),
     highlightColor: translate(language, "viewer.highlightColor"),
@@ -1190,6 +1200,17 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     }
   }
 
+  /** Answers one `lookup` through the host's Word Lookup; a failure reads as not found, as in the editor. */
+  async function answerLookUp(id: number, word: string, language: string): Promise<void> {
+    let definition: string | null = null;
+    try {
+      ({ definition } = await client.lookup.word({ word, language }));
+    } catch {
+      // Offline, refused, or the dictionary failed: "No definition found".
+    }
+    if (!disposed) post({ kind: "lookup-result", id, definition });
+  }
+
   async function answerFontRead(id: number, fontId: string): Promise<void> {
     try {
       const buffer = await fonts.read(fontId);
@@ -1530,6 +1551,20 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "highlights-export":
         void exportHighlights(message);
+        return;
+      case "lookup":
+        if (typeof message.word === "string" && typeof message.language === "string") {
+          void answerLookUp(message.id, message.word, message.language);
+        }
+        return;
+      case "lookup-page":
+        if (typeof message.word === "string" && typeof message.language === "string") {
+          void client.lookup
+            .openPage({ word: message.word, language: message.language })
+            .catch(() => {
+              // The host could not open the browser; the popover stays as it was.
+            });
+        }
         return;
       case "copy-text":
         if (typeof message.text === "string") void copyText(message.text);
