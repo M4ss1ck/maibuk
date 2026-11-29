@@ -399,8 +399,17 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     const generation = deps.beginGeneration();
     deps.archive.revoke();
     const geometry = flowGeometry();
-    const rendered = await renderSection(section);
-    if (deps.destroyed() || generation !== deps.generation()) return;
+    const stale = () => deps.destroyed() || generation !== deps.generation();
+    let rendered: Awaited<ReturnType<typeof renderSection>>;
+    try {
+      rendered = await renderSection(section);
+    } catch (error) {
+      // Closing the Document aborts its reads; a load nobody waits for any
+      // more ends quietly instead of as an unhandled rejection.
+      if (stale()) return;
+      throw error;
+    }
+    if (stale()) return;
 
     const columns = document.createElement("div");
     columns.className = "reader-columns";

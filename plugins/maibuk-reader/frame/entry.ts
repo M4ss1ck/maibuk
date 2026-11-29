@@ -2692,11 +2692,40 @@ function selectionInPage(): Range | null {
   return range;
 }
 
-/** The selected stretch of the section on screen, or null when nothing is selected there. */
-function readSelection(): Stretch | null {
+/**
+ * Find's current match, as a Range: the keyboard's way to select text (#959).
+ * Ctrl+F, the words, Enter, then Shift+F10 opens the selection menu over it.
+ */
+function currentFindRange(): Range | null {
   const flow = flowEngine.state();
-  const range = selectionInPage();
-  if (!flow || !range) return null;
+  if (!flow || mode !== "flow") return null;
+  const hit = flow.shadow.querySelector(".reader-search-hit.is-current");
+  if (!hit || !flow.content.contains(hit)) return null;
+  const range = document.createRange();
+  range.selectNodeContents(hit);
+  return range;
+}
+
+/**
+ * The selected stretch of the section on screen, or null when nothing is
+ * selected there. While focus is in Find's field, its current match comes
+ * first; otherwise the page's selection does, and the match backs it up.
+ */
+function readSelection(): Stretch | null {
+  const inFind = searchBar !== null && searchBar.contains(document.activeElement);
+  const ranges = inFind
+    ? [currentFindRange(), selectionInPage()]
+    : [selectionInPage(), currentFindRange()];
+  for (const range of ranges) {
+    const stretch = range ? stretchOf(range) : null;
+    if (stretch) return stretch;
+  }
+  return null;
+}
+
+function stretchOf(range: Range): Stretch | null {
+  const flow = flowEngine.state();
+  if (!flow) return null;
   const at = offsetsOf(flow.content, range);
   const raw = range.toString();
   const text = raw.replace(/\s+/g, " ").trim();

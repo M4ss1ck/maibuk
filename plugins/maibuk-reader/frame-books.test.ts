@@ -2822,6 +2822,19 @@ describe("Highlights and the selection menu (#959)", () => {
     await vi.waitFor(() => expect(marked()).toBe("spice must flow"));
   });
 
+  it("with no selection, Shift+F10 in Find acts on the current match: a keyboard-only selection", async () => {
+    const user = await openBook();
+    await user.keyboard("{Control>}f{/Control}");
+    await user.type(el("search-input"), "must flow");
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(el("search-status").textContent).toBe("1 of 1"));
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(swatch(LABELS.colorYellow)));
+    await user.keyboard("{Enter}");
+    expect(stored()).toMatchObject([{ section: 0, color: "yellow", text: "must flow" }]);
+    await vi.waitFor(() => expect(marked()).toBe("must flow"));
+  });
+
   it("Escape closes the menu and stores nothing", async () => {
     const user = await openBook();
     await highlightByKeyboard(user, "spice");
