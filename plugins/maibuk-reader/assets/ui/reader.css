@@ -1723,3 +1723,199 @@ body[data-bars="shown"] #contents.side-panel {
   opacity: 0.85;
   pointer-events: none;
 }
+
+/* The selection menu (#959): over the selected text in the Reading Theme's
+   colors, a row of color swatches above Note, Copy, and Find in Document. */
+.selection-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+  box-sizing: border-box;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  border: 1px solid var(--chrome-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-selection-menu);
+  font-family: var(--type-ui);
+}
+
+.selection-menu__colors {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.selection-menu__swatch {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--chrome-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.selection-menu__actions {
+  display: flex;
+  padding: 2px 4px;
+}
+
+.selection-menu__action {
+  flex: 1;
+  height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.selection-menu__action svg {
+  width: 20px;
+  height: 20px;
+}
+
+.selection-menu__swatch:focus-visible,
+.selection-menu__action:focus-visible {
+  outline: 2px solid var(--chrome-fg);
+  outline-offset: 2px;
+}
+
+.selection-menu__arrow {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  transform: rotate(45deg);
+  background: var(--chrome-bg);
+  border-right: 1px solid var(--chrome-border);
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.selection-menu--below .selection-menu__arrow {
+  top: -7px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+
+[data-eink="true"] .selection-menu {
+  border-color: var(--chrome-fg);
+}
+
+/* The Highlight note editor (#959): a sheet on Narrow, a dialog on Wide. */
+.highlight-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 8px;
+}
+
+.highlight-editor__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.highlight-editor__where {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--mfg);
+}
+
+.highlight-editor__head .highlight-editor__where {
+  margin: 0;
+}
+
+.highlight-editor__quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: Literata, Georgia, serif;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--fg);
+}
+
+.highlight-editor__label {
+  display: block;
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mfg);
+}
+
+.highlight-editor__colors {
+  display: flex;
+  gap: 14px;
+}
+
+.highlight-editor__swatch {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* The check sits on a light swatch in either Maibuk theme. */
+  color: var(--swatch-ink);
+  cursor: pointer;
+}
+
+.highlight-editor__swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--fg);
+}
+
+.highlight-editor__swatch svg {
+  width: 18px;
+  height: 18px;
+}
+
+.highlight-editor__note {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  resize: none;
+}
+
+.highlight-editor__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.highlight-editor__actions .kit-button {
+  height: 44px;
+}
+
+.highlight-editor__spacer {
+  flex: 1;
+}
+
+[data-eink="true"] .highlight-editor__swatch[aria-checked="true"] {
+  box-shadow: none;
+  border: 3px solid var(--fg);
+}

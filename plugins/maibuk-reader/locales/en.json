@@ -30,6 +30,8 @@
   "commands.codeView.label": "Code view",
   "commands.toggleBookmark.label": "Add or remove Bookmark",
   "commands.showBookmarks.label": "Bookmarks",
+  "commands.highlightSelection.label": "Highlight selection",
+  "commands.noteSelection.label": "Add note to selection",
   "commands.customStyle.label": "Custom Style…",
   "commands.importFont.label": "Import font file…",
   "commands.backToShelf.label": "Back to Shelf",

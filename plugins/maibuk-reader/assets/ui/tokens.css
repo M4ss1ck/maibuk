@@ -53,6 +53,13 @@
   --highlight-underline-pink: 3px double;
   --highlight-underline-purple: 2px wavy;
 
+  /* The selection menu's and note editor's color swatches (#959). */
+  --highlight-swatch-yellow: rgba(250, 204, 21, 0.85);
+  --highlight-swatch-green: rgba(74, 222, 128, 0.8);
+  --highlight-swatch-blue: rgba(96, 165, 250, 0.85);
+  --highlight-swatch-pink: rgba(244, 114, 182, 0.8);
+  --highlight-swatch-purple: rgba(167, 139, 250, 0.85);
+
   /* Type scale. Reading text uses the user's serif; chrome uses their sans. */
   --type-ui: Inter, var(--maibuk-font-sans, system-ui, sans-serif);
   --type-reading: Literata, var(--maibuk-font-serif, Georgia, serif);
@@ -121,6 +128,7 @@
 
   /* Paper depth; E-ink and reduced motion drop it. */
   --shadow-stage: 0 1px 6px rgba(0, 0, 0, 0.18);
+  --shadow-selection-menu: 0 8px 28px rgba(0, 0, 0, 0.22);
   --shadow-page: 0 1px 6px rgba(0, 0, 0, 0.18);
   /* The reading bars' lift off the page (#950). */
   --shadow-bar-top: 0 4px 16px rgba(0, 0, 0, 0.08);
@@ -270,6 +278,7 @@
   --motion-page: none;
   --motion-cover: none;
   --shadow-stage: none;
+  --shadow-selection-menu: none;
   --shadow-page: none;
   --shadow-bar-top: none;
   --shadow-bar-bottom: none;

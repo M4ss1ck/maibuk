@@ -20,6 +20,12 @@ import { type TextScope, TextSettings } from "./text-settings";
 import { CustomStyle } from "./custom-style";
 import { CodeView } from "./code-view";
 import { BookmarksPanel } from "./bookmarks";
+import {
+  HighlightEditor,
+  type HighlightEditorState,
+  SelectionMenu,
+  type SelectionMenuState,
+} from "./highlight-ui";
 import { useLayoutMode } from "./use-layout-mode";
 import type {
   Bookmark,
@@ -39,6 +45,7 @@ import {
 } from "./shelf";
 import type {
   Appearance,
+  HighlightColor,
   FrameShelfCommandId,
   FrameImportState,
   FrameShelfLabels,
@@ -212,6 +219,23 @@ export interface ChromeLabels {
   bookmarkYesterday: string;
   bookmarkPage: string;
   bookmarkPercent: string;
+  selectionMenu: string;
+  highlightGroup: string;
+  highlightWith: string;
+  colorYellow: string;
+  colorGreen: string;
+  colorBlue: string;
+  colorPink: string;
+  colorPurple: string;
+  selectionNote: string;
+  selectionCopy: string;
+  selectionFind: string;
+  highlightTitle: string;
+  highlightColor: string;
+  highlightNote: string;
+  highlightDelete: string;
+  highlightCancel: string;
+  highlightSave: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -293,6 +317,10 @@ export interface ReadingState {
   bookmarkHere: string | null;
   /** The side panel's tab. */
   sidePanel: SidePanelTab;
+  /** The selection menu over the selected text, or null (#959). */
+  selectionMenu: SelectionMenuState | null;
+  /** The Highlight note editor, or null (#959). */
+  highlightEditor: HighlightEditorState | null;
   previousChapter: boolean;
   nextChapter: boolean;
 }
@@ -398,6 +426,14 @@ export interface ChromeActions {
   openCustomStyle(): void;
   openCodeView(): void;
   closeCodeView(): void;
+  highlightSelection(color: HighlightColor): void;
+  noteSelection(): void;
+  copySelection(): void;
+  findSelection(): void;
+  closeSelectionMenu(): void;
+  saveHighlight(color: HighlightColor, note: string): void;
+  deleteHighlight(): void;
+  closeHighlightEditor(): void;
   /** Adds a Bookmark at the spot on screen, or removes the one there (#958). */
   toggleBookmark(): void;
   jumpToBookmark(id: string): void;
@@ -799,6 +835,22 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           }}
           customStyleRules={chrome.reading.customStyleReport.rules}
           onCustomStyle={bridge.actions.openCustomStyle}
+        />
+        <SelectionMenu
+          state={chrome.view === "document" ? chrome.reading.selectionMenu : null}
+          labels={chrome.labels}
+          onHighlight={bridge.actions.highlightSelection}
+          onNote={bridge.actions.noteSelection}
+          onCopy={bridge.actions.copySelection}
+          onFind={bridge.actions.findSelection}
+          onClose={bridge.actions.closeSelectionMenu}
+        />
+        <HighlightEditor
+          state={chrome.view === "document" ? chrome.reading.highlightEditor : null}
+          labels={chrome.labels}
+          onSave={bridge.actions.saveHighlight}
+          onDelete={bridge.actions.deleteHighlight}
+          onClose={bridge.actions.closeHighlightEditor}
         />
         <CodeView
           open={chrome.view === "document" && chrome.reading.codeView}

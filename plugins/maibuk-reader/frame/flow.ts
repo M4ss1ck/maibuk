@@ -13,6 +13,7 @@
  * import only Frame-local modules.
  */
 
+import { unpaintHighlights } from "./highlights";
 import { hooks } from "./hooks";
 import type {
   CodeViewSource,
@@ -398,8 +399,17 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     const generation = deps.beginGeneration();
     deps.archive.revoke();
     const geometry = flowGeometry();
-    const rendered = await renderSection(section);
-    if (deps.destroyed() || generation !== deps.generation()) return;
+    const stale = () => deps.destroyed() || generation !== deps.generation();
+    let rendered: Awaited<ReturnType<typeof renderSection>>;
+    try {
+      rendered = await renderSection(section);
+    } catch (error) {
+      // Closing the Document aborts its reads; a load nobody waits for any
+      // more ends quietly instead of as an unhandled rejection.
+      if (stale()) return;
+      throw error;
+    }
+    if (stale()) return;
 
     const columns = document.createElement("div");
     columns.className = "reader-columns";
@@ -697,10 +707,12 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
       if (!stylesPath) stylesPath = target;
       sheets.push(`/* ${target} */\n${css.trim()}`);
     }
-    // The page's copy carries Find's hit marks; Code view shows it without them.
+    // The page's copy carries Find's hit marks and the Highlights (#959);
+    // Code view shows it without them.
     const shown = current.content.cloneNode(true) as HTMLElement;
     for (const hit of Array.from(shown.querySelectorAll(".reader-search-hit")))
       hit.replaceWith(...Array.from(hit.childNodes));
+    unpaintHighlights(shown);
     const published = Array.from(
       current.shadow.querySelectorAll("style[data-publisher]"),
       (element) => (element.textContent ?? "").trim()

@@ -3420,6 +3420,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-highlights",
+    area: "plugins",
+    workflow:
+      "Reader's Highlights (#959): on the EPUB the author finds a phrase with Ctrl+F, which makes Find's current match the keyboard's selection, and presses Shift+F10, which opens the selection menu with focus on the first swatch; Enter paints a yellow Highlight. The palette's Add note to selection opens the note editor on it; the typed note saves and the Highlight gains its note dot. Recolor, delete, the touch long-press and tap paths, the draft note from a bare selection, anchoring across text settings, and the Remove from Shelf count are proven in plugins/maibuk-reader/frame/highlights.test.ts, frame-books.test.ts, and session.test.ts; asserts: the menu, the mark, the editor, the note dot; persists: the Highlights list in Plugin storage",
+    edges: ["EPUB: the note saved from the editor shows as a dot on its Highlight"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.highlightSelection", "plugin.maibuk-reader.noteSelection"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-code-view",
     area: "plugins",
     workflow:

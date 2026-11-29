@@ -73,6 +73,8 @@ export const CHOOSE_FONT = "chooseFont";
 export const CODE_VIEW = "codeView";
 export const TOGGLE_BOOKMARK = "toggleBookmark";
 export const SHOW_BOOKMARKS = "showBookmarks";
+export const HIGHLIGHT_SELECTION = "highlightSelection";
+export const NOTE_SELECTION = "noteSelection";
 export const CUSTOM_STYLE = "customStyle";
 export const IMPORT_FONT = "importFont";
 export const BACK_TO_SHELF = "backToShelf";
@@ -95,6 +97,8 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   TOGGLE_CONTENTS,
   TOGGLE_BOOKMARK,
   SHOW_BOOKMARKS,
+  HIGHLIGHT_SELECTION,
+  NOTE_SELECTION,
   ZOOM_IN,
   ZOOM_OUT,
   FIT_WIDTH,

@@ -55,10 +55,14 @@ import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 import { clearFilters, defaultShelfView } from "./shelf-options";
 import { fill } from "./shelf-query";
 import { samePlace } from "./bookmarks";
+import { highlightAt, offsetsOf, paintHighlights } from "./highlights";
+import type { HighlightEditorState, SelectionMenuState } from "./highlight-ui";
 import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protocol";
 import type {
   Appearance,
   Bookmark,
+  Highlight,
+  HighlightColor,
   FrameEntry,
   CodeViewSource,
   FrameFoliate,
@@ -251,6 +255,23 @@ const STRINGS: Record<string, Record<string, string>> = {
     bookmarkYesterday: "Yesterday",
     bookmarkPage: "p. {{page}}",
     bookmarkPercent: "{{percent}}%",
+    selectionMenu: "Selection",
+    highlightGroup: "Highlight",
+    highlightWith: "Highlight {{color}}",
+    colorYellow: "Yellow",
+    colorGreen: "Green",
+    colorBlue: "Blue",
+    colorPink: "Pink",
+    colorPurple: "Purple",
+    selectionNote: "Note",
+    selectionCopy: "Copy",
+    selectionFind: "Find in Document",
+    highlightTitle: "Highlight",
+    highlightColor: "Color",
+    highlightNote: "Note",
+    highlightDelete: "Delete highlight",
+    highlightCancel: "Cancel",
+    highlightSave: "Save",
   },
   es: {
     back: "Volver al estante",
@@ -432,6 +453,23 @@ const STRINGS: Record<string, Record<string, string>> = {
     bookmarkYesterday: "Ayer",
     bookmarkPage: "p. {{page}}",
     bookmarkPercent: "{{percent}} %",
+    selectionMenu: "Selección",
+    highlightGroup: "Subrayar",
+    highlightWith: "Subrayar en {{color}}",
+    colorYellow: "Amarillo",
+    colorGreen: "Verde",
+    colorBlue: "Azul",
+    colorPink: "Rosa",
+    colorPurple: "Morado",
+    selectionNote: "Nota",
+    selectionCopy: "Copiar",
+    selectionFind: "Buscar en el documento",
+    highlightTitle: "Subrayado",
+    highlightColor: "Color",
+    highlightNote: "Nota",
+    highlightDelete: "Eliminar subrayado",
+    highlightCancel: "Cancelar",
+    highlightSave: "Guardar",
   },
 };
 
@@ -637,6 +675,8 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "toggleContents",
   "toggleBookmark",
   "showBookmarks",
+  "highlightSelection",
+  "noteSelection",
   "zoomIn",
   "zoomOut",
   "fitWidth",
@@ -702,6 +742,8 @@ let chrome: ChromeState = {
     bookmarks: [],
     bookmarkHere: null,
     sidePanel: "contents",
+    selectionMenu: null,
+    highlightEditor: null,
     previousChapter: false,
     nextChapter: false,
   },
@@ -847,6 +889,23 @@ const bridge: FrameBridge = {
       publishReading();
     },
     copyText: (text) => post({ kind: "copy-text", text }),
+    highlightSelection: (color) => highlightSelection(color),
+    noteSelection: () => noteSelection(),
+    copySelection: () => {
+      const stretch = takeSelection();
+      if (stretch) post({ kind: "copy-text", text: stretch.raw });
+    },
+    findSelection: () => {
+      const stretch = takeSelection();
+      if (stretch) find.open(stretch.text);
+    },
+    closeSelectionMenu: () => closeSelectionMenu(),
+    saveHighlight: (color, note) => saveHighlight(color, note),
+    deleteHighlight: () => deleteHighlight(),
+    closeHighlightEditor: () => {
+      highlightEditor = null;
+      publishReading();
+    },
     closeCustomStyle: () => setCustomStyleOpen(false),
     setCustomStyle: (css) => setCustomStyle(css),
     revertCustomStyle: () => {
@@ -1151,6 +1210,23 @@ function labelsFromStrings(): ChromeLabels {
     bookmarkYesterday: t("bookmarkYesterday"),
     bookmarkPage: t("bookmarkPage"),
     bookmarkPercent: t("bookmarkPercent"),
+    selectionMenu: t("selectionMenu"),
+    highlightGroup: t("highlightGroup"),
+    highlightWith: t("highlightWith"),
+    colorYellow: t("colorYellow"),
+    colorGreen: t("colorGreen"),
+    colorBlue: t("colorBlue"),
+    colorPink: t("colorPink"),
+    colorPurple: t("colorPurple"),
+    selectionNote: t("selectionNote"),
+    selectionCopy: t("selectionCopy"),
+    selectionFind: t("selectionFind"),
+    highlightTitle: t("highlightTitle"),
+    highlightColor: t("highlightColor"),
+    highlightNote: t("highlightNote"),
+    highlightDelete: t("highlightDelete"),
+    highlightCancel: t("highlightCancel"),
+    highlightSave: t("highlightSave"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -1177,6 +1253,7 @@ function applyAppearance(next: Appearance) {
   appearance = next;
   applyReadingTheme();
   for (const listener of appearanceListeners) listener(next);
+  repaintHighlights();
   if (hasDocument()) publishReading();
 }
 
@@ -1278,6 +1355,15 @@ async function handleOpen(message: FrameOpenMessage) {
   bookmarks =
     message.bookmarks === null ? null : Array.isArray(message.bookmarks) ? message.bookmarks : [];
   sidePanel = "contents";
+  highlights =
+    message.highlights === null
+      ? null
+      : Array.isArray(message.highlights)
+        ? message.highlights
+        : [];
+  selected = null;
+  selectionMenu = null;
+  highlightEditor = null;
   textScope = textOverride ? "document" : "all";
   importedFonts = Array.isArray(message.fonts) ? message.fonts : [];
   goneFonts.clear();
@@ -1385,7 +1471,10 @@ const flowEngine = createFlow({
   },
   updateIndicator,
   updateFindStatus: () => find.updateStatus(),
-  highlightFlow: () => find.highlightFlow(),
+  highlightFlow: () => {
+    repaintHighlights();
+    find.highlightFlow();
+  },
   schedulePosition: () => positionEngine.schedule(),
   showZoom: (percent) => {
     bridge.setZoomLevel(t("zoomLevel", { percent }));
@@ -1567,6 +1656,11 @@ function nowMs(): number {
 
 /** Updates the page indicator for the Document now shown. */
 function updateIndicator() {
+  // A page turn leaves the selection menu over text no longer there.
+  if (selectionMenu) {
+    selectionMenu = null;
+    selected = null;
+  }
   updateControls();
   publishReading();
   const doc = pdf.document();
@@ -1893,6 +1987,12 @@ function runCommand(id: string) {
     case "findInDocument":
       find.open();
       return;
+    case "highlightSelection":
+      highlightSelection("yellow");
+      return;
+    case "noteSelection":
+      noteSelection();
+      return;
     case "toggleContents":
       showSidePanel("contents");
       return;
@@ -2001,6 +2101,14 @@ function onKeyDown(event: KeyboardEvent) {
   }
   // The Shelf's grid and its layers own every other key, Escape included.
   if (chrome.view === "shelf") return;
+  // Shift+F10 or the Menu key opens the selection menu over selected text (#959).
+  if (
+    (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) &&
+    openSelectionMenu(true)
+  ) {
+    event.preventDefault();
+    return;
+  }
   // Escape closes the top layer only (the kit's menus and sheets take it
   // first, in the capture phase), then hides the bars, then leaves full
   // screen. It never leaves the Document (#950).
@@ -2112,6 +2220,7 @@ function onPointerDown(event: PointerEvent) {
   if (chrome.view === "shelf") return;
   if (event.button !== undefined && event.button !== 0) return;
   pointerStart = { x: event.clientX, y: event.clientY };
+  if (selectionMenu) closeSelectionMenu();
 }
 
 function onPointerUp(event: PointerEvent) {
@@ -2120,6 +2229,19 @@ function onPointerUp(event: PointerEvent) {
   const start = pointerStart;
   pointerStart = null;
   if (!hasDocument()) return;
+  // A drag or a long-press that selected text opens the selection menu, and a
+  // tap on a Highlight opens its note (#959); neither turns the page.
+  if (openSelectionMenu(false)) return;
+  const mark = event
+    .composedPath()
+    .find(
+      (node): node is HTMLElement =>
+        node instanceof Element && node.matches(".reader-hl, .reader-hl-dot")
+    );
+  if (mark && Math.abs(event.clientX - start.x) <= 10 && Math.abs(event.clientY - start.y) <= 10) {
+    openHighlightEditor(mark.dataset.highlight ?? "");
+    return;
+  }
   const mouse = event.pointerType === "mouse";
   const layout = toTapZoneLayout(settings.tapZones);
   const deltaX = event.clientX - start.x;
@@ -2289,6 +2411,8 @@ function publishReading() {
     bookmarks,
     bookmarkHere: bookmarkHere(),
     sidePanel,
+    selectionMenu,
+    highlightEditor,
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
   });
@@ -2504,6 +2628,253 @@ function setTextScope(scope: TextScope) {
 }
 
 /* Custom Style (#956) ------------------------------------------------------ */
+
+/* Highlights (#959) ----------------------------------------------------- */
+let highlights: Highlight[] | null = [];
+/** The selected stretch the selection menu acts on, read when it opened. */
+let selected: Stretch | null = null;
+let selectionMenu: SelectionMenuState | null = null;
+let highlightEditor: HighlightEditorState | null = null;
+
+interface Stretch {
+  section: number;
+  start: number;
+  end: number;
+  /** The text with its white space collapsed, as a Highlight quotes it. */
+  text: string;
+  /** The text as selected, for Copy. */
+  raw: string;
+  rect: { top: number; bottom: number; left: number; right: number };
+}
+
+type ComposedRanges = (...args: unknown[]) => StaticRange[];
+
+/**
+ * The selection inside the Flowing view's shadow root, or null. A document's
+ * selection reaches into a shadow root only through getComposedRanges (or
+ * Chromium's older ShadowRoot.getSelection).
+ */
+function selectionInPage(): Range | null {
+  const flow = flowEngine.state();
+  if (!flow || mode !== "flow") return null;
+  if (hooks && typeof hooks.selectionRange === "function") return hooks.selectionRange();
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  let found: AbstractRange | null = null;
+  const composed = (selection as Selection & { getComposedRanges?: ComposedRanges })
+    .getComposedRanges;
+  if (typeof composed === "function") {
+    try {
+      found = composed.call(selection, { shadowRoots: [flow.shadow] })[0] ?? null;
+    } catch {
+      // Safari 17 takes the shadow roots as arguments.
+      try {
+        found = composed.call(selection, flow.shadow)[0] ?? null;
+      } catch {
+        found = null;
+      }
+    }
+  }
+  if (!found || !flow.content.contains(found.startContainer)) {
+    const inner = (
+      flow.shadow as ShadowRoot & { getSelection?: () => Selection | null }
+    ).getSelection?.();
+    found = inner && inner.rangeCount > 0 ? inner.getRangeAt(0) : selection.getRangeAt(0);
+  }
+  if (!found || found.collapsed) return null;
+  const range = document.createRange();
+  try {
+    range.setStart(found.startContainer, found.startOffset);
+    range.setEnd(found.endContainer, found.endOffset);
+  } catch {
+    return null;
+  }
+  return range;
+}
+
+/**
+ * Find's current match, as a Range: the keyboard's way to select text (#959).
+ * Ctrl+F, the words, Enter, then Shift+F10 opens the selection menu over it.
+ */
+function currentFindRange(): Range | null {
+  const flow = flowEngine.state();
+  if (!flow || mode !== "flow") return null;
+  const hit = flow.shadow.querySelector(".reader-search-hit.is-current");
+  if (!hit || !flow.content.contains(hit)) return null;
+  const range = document.createRange();
+  range.selectNodeContents(hit);
+  return range;
+}
+
+/**
+ * The selected stretch of the section on screen, or null when nothing is
+ * selected there. While focus is in Find's field, its current match comes
+ * first; otherwise the page's selection does, and the match backs it up.
+ */
+function readSelection(): Stretch | null {
+  const inFind = searchBar !== null && searchBar.contains(document.activeElement);
+  const ranges = inFind
+    ? [currentFindRange(), selectionInPage()]
+    : [selectionInPage(), currentFindRange()];
+  for (const range of ranges) {
+    const stretch = range ? stretchOf(range) : null;
+    if (stretch) return stretch;
+  }
+  return null;
+}
+
+function stretchOf(range: Range): Stretch | null {
+  const flow = flowEngine.state();
+  if (!flow) return null;
+  const at = offsetsOf(flow.content, range);
+  const raw = range.toString();
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!at || text === "") return null;
+  // jsdom draws no layout and gives a Range no box.
+  const box =
+    typeof range.getBoundingClientRect === "function"
+      ? range.getBoundingClientRect()
+      : { top: 0, bottom: 0, left: 0, right: 0 };
+  return {
+    section: flow.index,
+    ...at,
+    text,
+    raw,
+    rect: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
+  };
+}
+
+/** The lowest edge of the Find bar and the top bar, when shown, so the menu never covers them. */
+function menuCeiling(): number {
+  let ceiling = 8;
+  for (const bar of [searchBar, document.querySelector(".reading-bar--top")]) {
+    if (!(bar instanceof HTMLElement) || bar.hidden || bar.dataset.shown === "false") continue;
+    const box = bar.getBoundingClientRect();
+    if (box.height > 0) ceiling = Math.max(ceiling, box.bottom + 8);
+  }
+  return ceiling;
+}
+
+/** Shows the selection menu over the selected text; false when nothing is selected. */
+function openSelectionMenu(keyboard: boolean): boolean {
+  if (!hasDocument() || highlightEditor) return false;
+  const stretch = readSelection();
+  if (!stretch) return false;
+  selected = stretch;
+  selectionMenu = { ...stretch.rect, keyboard, ceiling: menuCeiling() };
+  publishReading();
+  return true;
+}
+
+function closeSelectionMenu() {
+  selectionMenu = null;
+  selected = null;
+  publishReading();
+}
+
+/**
+ * The stretch an action works on: the one the menu opened over, or else the
+ * live selection, as a Command run from the palette finds it. The menu
+ * closes and the selection clears, so the new Highlight shows.
+ */
+function takeSelection(): Stretch | null {
+  const stretch = selected ?? readSelection();
+  selected = null;
+  selectionMenu = null;
+  document.getSelection()?.removeAllRanges();
+  publishReading();
+  return stretch;
+}
+
+function repaintHighlights() {
+  const flow = flowEngine.state();
+  if (!flow || mode !== "flow") return;
+  paintHighlights(flow.content, highlights ?? [], flow.index, appearance.eink);
+}
+
+function storeHighlights(next: Highlight[]) {
+  highlights = next.sort((a, b) => a.section - b.section || a.start - b.start);
+  if (entry) post({ kind: "highlights", documentId: entry.id, highlights });
+  repaintHighlights();
+  publishReading();
+}
+
+function newHighlight(stretch: Stretch, color: HighlightColor): Highlight {
+  const createdAt = Date.now();
+  return {
+    id: `${createdAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    section: stretch.section,
+    start: stretch.start,
+    end: stretch.end,
+    color,
+    note: "",
+    text: stretch.text.slice(0, 2000),
+    where: bookmarkWhere(),
+    createdAt,
+  };
+}
+
+/** Highlights the selection; over an existing Highlight, recolors that one. */
+function highlightSelection(color: HighlightColor) {
+  const stretch = takeSelection();
+  if (!stretch || highlights === null) return;
+  const existing = highlightAt(highlights, stretch.section, stretch.start, stretch.end);
+  storeHighlights(
+    existing
+      ? highlights.map((highlight) => (highlight === existing ? { ...existing, color } : highlight))
+      : [...highlights, newHighlight(stretch, color)]
+  );
+}
+
+/** Opens the note editor on the Highlight under the selection, or on a new one. */
+function noteSelection() {
+  const stretch = takeSelection();
+  if (!stretch || highlights === null) return;
+  const existing = highlightAt(highlights, stretch.section, stretch.start, stretch.end);
+  highlightEditor = existing
+    ? { highlight: existing, draft: false }
+    : { highlight: newHighlight(stretch, "yellow"), draft: true };
+  publishReading();
+}
+
+function openHighlightEditor(id: string) {
+  const highlight = highlights?.find((candidate) => candidate.id === id);
+  if (!highlight) return;
+  highlightEditor = { highlight, draft: false };
+  publishReading();
+}
+
+function saveHighlight(color: HighlightColor, note: string) {
+  const editing = highlightEditor;
+  highlightEditor = null;
+  if (!editing || highlights === null) return publishReading();
+  const saved = { ...editing.highlight, color, note: note.trim() === "" ? "" : note };
+  storeHighlights(
+    editing.draft
+      ? [...highlights, saved]
+      : highlights.map((highlight) => (highlight.id === saved.id ? saved : highlight))
+  );
+}
+
+function deleteHighlight() {
+  const editing = highlightEditor;
+  highlightEditor = null;
+  if (!editing || editing.draft || highlights === null) return publishReading();
+  storeHighlights(highlights.filter((highlight) => highlight.id !== editing.highlight.id));
+}
+
+/** Shift released after a keyboard selection opens the menu on it, focus inside. */
+function onKeyUp(event: KeyboardEvent) {
+  if (event.key !== "Shift" || selectionMenu || chrome.view !== "document") return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest?.("input, textarea, [role='dialog'], [role='toolbar']")) return;
+  openSelectionMenu(true);
+}
+
+/** A long-press on touch selects a word; the selection menu replaces the browser's own. */
+function onContextMenu(event: Event) {
+  if (openSelectionMenu(false)) event.preventDefault();
+}
 
 /* Code view (#957): the section on screen, read-only, as the file has it and
    as Reader draws it. It follows the section as the author turns pages. */
@@ -2786,6 +3157,8 @@ function cleanup() {
   clearTimeout(resizeTimer);
   cancelSidePanelFocus();
   document.removeEventListener("keydown", onKeyDown);
+  document.removeEventListener("keyup", onKeyUp);
+  viewer.removeEventListener("contextmenu", onContextMenu);
   window.removeEventListener("pagehide", onPageHide);
   window.removeEventListener("resize", onResize);
   viewer.removeEventListener("pointerdown", onPointerDown);
@@ -2803,6 +3176,8 @@ function cleanup() {
 setLabels();
 
 document.addEventListener("keydown", onKeyDown);
+document.addEventListener("keyup", onKeyUp);
+viewer.addEventListener("contextmenu", onContextMenu);
 window.addEventListener("pagehide", onPageHide);
 window.addEventListener("resize", onResize);
 viewer.addEventListener("pointerdown", onPointerDown);

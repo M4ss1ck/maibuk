@@ -30,6 +30,8 @@
   "commands.codeView.label": "Vista de código",
   "commands.toggleBookmark.label": "Añadir o quitar marcador",
   "commands.showBookmarks.label": "Marcadores",
+  "commands.highlightSelection.label": "Subrayar la selección",
+  "commands.noteSelection.label": "Añadir nota a la selección",
   "commands.customStyle.label": "Estilo personalizado…",
   "commands.importFont.label": "Importar archivo de fuente…",
   "commands.backToShelf.label": "Volver al estante",

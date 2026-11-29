@@ -709,6 +709,44 @@ test.describe("Reader", () => {
     await expect(panel.locator('.bookmark__jump[aria-current="location"]')).toBeVisible();
   });
 
+  test("select by Find, highlight by Shift+F10, and add a note by Command @wf:reader-highlights @sc:plugin.maibuk-reader.highlightSelection @sc:plugin.maibuk-reader.noteSelection @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFile(page, EPUB);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.getByRole("heading", { name: "One" })).toBeVisible({ timeout: 30_000 });
+
+    // Find's current match is the keyboard's selection: Shift+F10 opens the
+    // menu over it with focus on the first swatch, and Enter paints it.
+    await page.keyboard.press("Control+f");
+    await expect(frame.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.type("spice must flow");
+    await page.keyboard.press("Enter");
+    await expect(frame.locator("#search-status")).toHaveText("1 of 1");
+    await page.keyboard.press("Shift+F10");
+    const menu = frame.getByRole("toolbar", { name: "Selection" });
+    await expect(menu.getByRole("button", { name: "Highlight yellow" })).toBeFocused();
+    await capture(page, "reader-selection-menu");
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeHidden();
+    await expect(frame.locator("mark.reader-hl")).toHaveText(["spice must flow"]);
+
+    // The palette's Add note to selection opens the note editor on that Highlight.
+    await runHostCommand(page, "Add note to selection");
+    const editor = frame.getByRole("dialog", { name: "Highlight" });
+    const note = editor.getByRole("textbox", { name: "Note" });
+    await tabTo(page, note);
+    await page.keyboard.type("Water is life.");
+    await capture(page, "reader-highlight-note");
+    await tabTo(page, editor.getByRole("button", { name: "Save" }));
+    await page.keyboard.press("Enter");
+    await expect(editor).toBeHidden();
+    await expect(frame.locator(".reader-hl-dot")).toHaveCount(1);
+  });
+
   test("open Code view by Ctrl+Shift+U and switch versions by keyboard @wf:reader-code-view @sc:plugin.maibuk-reader.codeView @sandbox", async ({
     page,
   }) => {
