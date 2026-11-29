@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { lookupWord, wiktionaryOrigin, wiktionaryPageUrl } from "@/lib/dictionary";
+import {
+  clearWordLookupCache,
+  lookupWord,
+  wiktionaryOrigin,
+  wiktionaryPageUrl,
+} from "@/lib/dictionary";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  clearWordLookupCache();
 });
 
 describe("wiktionaryOrigin()", () => {

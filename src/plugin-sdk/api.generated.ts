@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.19";
+export const PLUGIN_API_VERSION = "0.1.20";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -34,6 +34,7 @@ export const PLUGIN_API_METHODS = [
   "navigation.openPage",
   "navigation.return",
   "language.get",
+  "lookup.word",
   "appearance.get",
   "fonts.list",
   "fonts.read",
@@ -597,6 +598,18 @@ export interface PluginApiMethods {
       language: string;
     };
   };
+  /** Looks up a word's definition with Word Lookup, the editor's dictionary: Wiktionary for the language's base language (es-MX looks up es), English when the tag names none. The host fetches and caches it, so no Plugin Permission is required. definition is sanitized HTML, null when the dictionary has no entry; url is the word's Wiktionary page either way. */
+  "lookup.word": {
+    input: {
+      word: string;
+      /** A language tag, such as pt-BR. */
+      language: string;
+    };
+    output: {
+      definition: string | null;
+      url: string;
+    };
+  };
   /** Reads the appearance Maibuk draws with: the resolved color scheme and whether E-ink Mode is applied. No permission is required. */
   "appearance.get": {
     input: Record<string, never>;
@@ -1033,6 +1046,10 @@ export interface PluginApi {
   language: {
     /** Reads the language Maibuk runs in. No permission is required. */
     get(params?: PluginApiMethods["language.get"]["input"]): Promise<PluginApiMethods["language.get"]["output"]>;
+  };
+  lookup: {
+    /** Looks up a word's definition with Word Lookup, the editor's dictionary: Wiktionary for the language's base language (es-MX looks up es), English when the tag names none. The host fetches and caches it, so no Plugin Permission is required. definition is sanitized HTML, null when the dictionary has no entry; url is the word's Wiktionary page either way. */
+    word(params: PluginApiMethods["lookup.word"]["input"]): Promise<PluginApiMethods["lookup.word"]["output"]>;
   };
   appearance: {
     /** Reads the appearance Maibuk draws with: the resolved color scheme and whether E-ink Mode is applied. No permission is required. */

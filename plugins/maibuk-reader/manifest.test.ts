@@ -25,12 +25,12 @@ describe("Reader manifest", () => {
     expect(parsed.platforms).toEqual(["desktop", "web", "android"]);
     expect(parsed.lifecycle).toBe("on-demand");
     expect(parsed.customUi).toBe(true);
-    expect(parsed.apiVersion).toBe("^0.1.19");
+    expect(parsed.apiVersion).toBe("^0.1.20");
   });
 
   it("declares the Documents Canvas Reference source and the API version it needs", () => {
     const parsed = manifest();
-    expect(parsed.apiVersion).toBe("^0.1.19");
+    expect(parsed.apiVersion).toBe("^0.1.20");
     expect(parsed.contributes?.canvasReferenceSources).toEqual([
       { id: "documents", label: "Documents", icon: "book-open-text", preview: "portrait" },
     ]);
