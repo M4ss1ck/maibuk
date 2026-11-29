@@ -491,6 +491,85 @@ describe("text settings overrides (#954)", () => {
   });
 });
 
+describe("Bookmarks (#958)", () => {
+  const dune = shelfEntry({ id: "doc-1", grant: "grant-1", title: "Dune", format: "epub" });
+  const mark = (id: string, createdAt: number) => ({
+    id,
+    position: { kind: "cfi", cfi: `epubcfi(/6/4!/4/${id})` },
+    createdAt,
+    where: "Chapter I · 3%",
+    text: "A beginning is the time",
+  });
+
+  it("opens with the stored Bookmarks newest first, dropping malformed ones", async () => {
+    const storage = new Map<string, unknown>([
+      [SHELF_KEY, [dune]],
+      [bookmarksKey("doc-1"), [mark("old", 1), { id: "broken" }, "junk", mark("new", 2)]],
+    ]);
+    const harness = setup({ entry: dune, storage });
+    try {
+      const open = await opened(harness);
+      expect((open.bookmarks as { id: string }[]).map((bookmark) => bookmark.id)).toEqual([
+        "new",
+        "old",
+      ]);
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  it("opens with null Bookmarks when storage refuses the read", async () => {
+    // The host's store throws on the Bookmarks key, as a refused read does.
+    const storage = new (class extends Map<string, unknown> {
+      override get(key: string) {
+        if (key === bookmarksKey("doc-1")) throw new Error("refused");
+        return super.get(key);
+      }
+    })([[SHELF_KEY, [dune]]]);
+    const harness = setup({ entry: dune, storage });
+    try {
+      expect((await opened(harness)).bookmarks).toBeNull();
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  it("stores what the Frame sends, then counts and deletes them on Remove from Shelf", async () => {
+    const storage = new Map<string, unknown>([[SHELF_KEY, [dune]]]);
+    const reading = setup({ entry: dune, storage });
+    try {
+      await opened(reading);
+      reading.send({ kind: "bookmarks", documentId: "doc-1", bookmarks: [mark("a", 1)] });
+      reading.send({
+        kind: "bookmarks",
+        documentId: "doc-1",
+        bookmarks: [mark("b", 2), mark("a", 1), mark("c", 3)],
+      });
+      await vi.waitFor(() =>
+        expect(
+          (storage.get(bookmarksKey("doc-1")) as { id: string }[] | undefined)?.map((b) => b.id)
+        ).toEqual(["c", "b", "a"])
+      );
+    } finally {
+      await reading.stop();
+    }
+    const shelf = setup({ view: "shelf", storage });
+    try {
+      await opened(shelf);
+      await messageOf(shelf, "shelf");
+      shelf.send({ kind: "shelf-command", id: "removeFromShelf", documentId: "doc-1" });
+      expect((await messageOf(shelf, "remove-counts")).body).toBe(
+        "Its 3 Bookmarks and 0 Highlights are deleted too."
+      );
+      shelf.send({ kind: "shelf-remove", documentId: "doc-1" });
+      await vi.waitFor(() => expect(storage.get(SHELF_KEY)).toEqual([]));
+      expect(storage.has(bookmarksKey("doc-1"))).toBe(false);
+    } finally {
+      await shelf.stop();
+    }
+  });
+});
+
 describe("Custom Style scopes (#956)", () => {
   const dune = shelfEntry({ id: "doc-1", grant: "grant-1", format: "epub" });
   const emma = shelfEntry({ id: "doc-2", grant: "grant-2", format: "epub" });

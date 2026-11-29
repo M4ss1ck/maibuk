@@ -13,13 +13,16 @@
 
 import { type ComponentChildren, createContext, createPortal, options, render } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Button, IconButton } from "./kit";
+import { Button, Icon, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
 import { CustomStyle } from "./custom-style";
 import { CodeView } from "./code-view";
+import { BookmarksPanel } from "./bookmarks";
+import { useLayoutMode } from "./use-layout-mode";
 import type {
+  Bookmark,
   CodeViewSource,
   CustomStyleResult,
   FrameFont,
@@ -192,6 +195,23 @@ export interface ChromeLabels {
   codeViewShownCaption: string;
   codeViewFileLabel: string;
   codeViewShownLabel: string;
+  bookmarkAdd: string;
+  bookmarkRemove: string;
+  bookmarkTitle: string;
+  sidePanel: string;
+  sidePanelToggle: string;
+  bookmarks: string;
+  bookmarksCountOne: string;
+  bookmarksCountOther: string;
+  bookmarksEmpty: string;
+  bookmarksError: string;
+  bookmarksHint: string;
+  bookmarkRemoveNamed: string;
+  bookmarkHere: string;
+  bookmarkToday: string;
+  bookmarkYesterday: string;
+  bookmarkPage: string;
+  bookmarkPercent: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -267,9 +287,18 @@ export interface ReadingState {
   publisherFont: string | null;
   /** The top and bottom bars are shown. */
   bars: boolean;
+  /** The open Document's Bookmarks, newest first; null when they could not be read (#958). */
+  bookmarks: Bookmark[] | null;
+  /** The Bookmark at the spot on screen, or null. */
+  bookmarkHere: string | null;
+  /** The side panel's tab. */
+  sidePanel: SidePanelTab;
   previousChapter: boolean;
   nextChapter: boolean;
 }
+
+/** A tab of the reading side panel (#958). */
+export type SidePanelTab = "contents" | "bookmarks";
 
 /** The message area's state: the Missing and error surfaces share it. */
 export interface MessageState {
@@ -369,6 +398,12 @@ export interface ChromeActions {
   openCustomStyle(): void;
   openCodeView(): void;
   closeCodeView(): void;
+  /** Adds a Bookmark at the spot on screen, or removes the one there (#958). */
+  toggleBookmark(): void;
+  jumpToBookmark(id: string): void;
+  removeBookmark(id: string): void;
+  /** Shows a side panel tab; the panel stays open. */
+  setSidePanel(tab: SidePanelTab): void;
   /** Puts text on the clipboard through the Worker (#957). */
   copyText(text: string): void;
   closeCustomStyle(): void;
@@ -489,13 +524,83 @@ function SearchBar() {
   );
 }
 
-/** The Contents panel: its title and the tree the Contents engine draws into. */
-function ContentsPanel() {
-  const { state } = useChrome();
+/** The side panel's tabs, in drawn order. */
+const SIDE_TABS: readonly SidePanelTab[] = ["contents", "bookmarks"];
+
+/**
+ * The side panel (#958): Contents and Bookmarks tabs over the tree the
+ * Contents engine draws into and the Bookmarks list. Narrow, it is a sheet
+ * with a title row and Done.
+ */
+function SidePanel() {
+  const { state, actions } = useChrome();
+  const { labels, reading } = state;
+  const wide = useLayoutMode().mode === "wide";
+  const tab = reading.sidePanel;
+  const tabRefs = useRef<Partial<Record<SidePanelTab, HTMLButtonElement | null>>>({});
+  const names: Record<SidePanelTab, string> = {
+    contents: labels.contents,
+    bookmarks: labels.bookmarks,
+  };
+  const onTabKey = (event: KeyboardEvent) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = SIDE_TABS[(SIDE_TABS.indexOf(tab) + step + SIDE_TABS.length) % SIDE_TABS.length];
+    actions.setSidePanel(next);
+    tabRefs.current[next]?.focus();
+  };
   return (
-    <aside id="contents" hidden={!state.surfaces.contentsOpen} aria-labelledby="contents-title">
-      <h2 id="contents-title">{state.labels.contents}</h2>
-      <div id="contents-tree" role="tree" />
+    <aside
+      id="contents"
+      class={wide ? "side-panel" : "side-panel side-panel--sheet"}
+      hidden={!state.surfaces.contentsOpen}
+      aria-label={wide ? labels.sidePanelToggle : labels.contents}
+    >
+      {wide ? null : (
+        <div class="side-panel__head">
+          <span aria-hidden="true" class="side-panel__grab" />
+          <h2 class="side-panel__title">{labels.sidePanelToggle}</h2>
+          <Button onClick={actions.toggleContents}>{labels.done}</Button>
+        </div>
+      )}
+      <div role="tablist" aria-label={labels.sidePanel} class="side-panel__tabs">
+        {SIDE_TABS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`side-tab-${id}`}
+            class="side-panel__tab"
+            aria-selected={tab === id}
+            aria-controls={id === "contents" ? "contents-tree" : "bookmarks-panel"}
+            tabIndex={tab === id ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current[id] = node;
+            }}
+            onClick={() => actions.setSidePanel(id)}
+            onKeyDown={onTabKey}
+          >
+            {names[id]}
+          </button>
+        ))}
+      </div>
+      <div
+        id="contents-tree"
+        role="tree"
+        aria-labelledby="side-tab-contents"
+        hidden={tab !== "contents"}
+      />
+      {tab === "bookmarks" ? (
+        <BookmarksPanel
+          bookmarks={reading.bookmarks}
+          here={reading.bookmarkHere}
+          labels={labels}
+          language={state.language}
+          onJump={actions.jumpToBookmark}
+          onRemove={actions.removeBookmark}
+        />
+      ) : null}
     </aside>
   );
 }
@@ -655,6 +760,12 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           </span>
         </FrameRoot>
         {statusRoot ? createPortal(<StatusBar state={chrome} />, statusRoot) : null}
+        {chrome.view === "document" && chrome.reading.bookmarkHere !== null ? (
+          // The ribbon the artboard draws at the page's top edge while a Bookmark is here.
+          <span class="page-bookmark" aria-hidden="true">
+            <Icon name="bookmark" />
+          </span>
+        ) : null}
         <TapZonePicker
           open={chrome.view === "document" && chrome.reading.tapZonePicker}
           layout={chrome.reading.tapZones}
@@ -709,7 +820,7 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           onClose={bridge.actions.closeCustomStyle}
         />
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
-        {contentsRoot ? createPortal(<ContentsPanel />, contentsRoot) : null}
+        {contentsRoot ? createPortal(<SidePanel />, contentsRoot) : null}
         {shelf !== null && shelfRoot ? createPortal(shelf, shelfRoot) : null}
         {viewer ? createPortal(<MessageArea />, viewer) : null}
         {viewer ? createPortal(<PasswordPrompt />, viewer) : null}

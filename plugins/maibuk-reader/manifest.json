@@ -75,7 +75,20 @@
       {
         "id": "toggleContents",
         "label": "Toggle contents",
-        "contexts": ["document", "reader"]
+        "contexts": ["document", "reader"],
+        "defaults": [["t"]]
+      },
+      {
+        "id": "toggleBookmark",
+        "label": "Add or remove Bookmark",
+        "contexts": ["document", "reader"],
+        "defaults": [["b"]]
+      },
+      {
+        "id": "showBookmarks",
+        "label": "Bookmarks",
+        "contexts": ["document", "reader"],
+        "defaults": [["Shift+b"]]
       },
       {
         "id": "zoomIn",

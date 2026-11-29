@@ -35,6 +35,21 @@ export interface SectionPosition {
 export type ReadingPosition = PagePosition | CfiPosition | SectionPosition;
 
 /**
+ * A spot the author marked on purpose (#958), stored with its format's own
+ * locator. `where` and `text` are what the Bookmarks list shows for it.
+ */
+export interface Bookmark {
+  id: string;
+  position: ReadingPosition;
+  /** When the author made it, in milliseconds since the epoch. */
+  createdAt: number;
+  /** The chapter and page, such as "Chapter I · p. 3". */
+  where: string;
+  /** The page's first words, or "" when the page has no text. */
+  text: string;
+}
+
+/**
  * The appearance Maibuk draws with: the resolved color scheme and whether
  * E-ink Mode is applied, exactly as the host serves them.
  */
@@ -340,6 +355,23 @@ export interface FrameLabels {
   codeViewShownCaption: string;
   codeViewFileLabel: string;
   codeViewShownLabel: string;
+  bookmarkAdd: string;
+  bookmarkRemove: string;
+  bookmarkTitle: string;
+  sidePanel: string;
+  sidePanelToggle: string;
+  bookmarks: string;
+  bookmarksCountOne: string;
+  bookmarksCountOther: string;
+  bookmarksEmpty: string;
+  bookmarksError: string;
+  bookmarksHint: string;
+  bookmarkRemoveNamed: string;
+  bookmarkHere: string;
+  bookmarkToday: string;
+  bookmarkYesterday: string;
+  bookmarkPage: string;
+  bookmarkPercent: string;
 }
 
 /** The localized Shelf strings the Frame shows. */

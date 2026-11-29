@@ -217,8 +217,9 @@ export function ReadingBars({
   const contents = (
     <IconButton
       id="contents-toggle"
-      label={labels.contents}
+      label={wide ? labels.sidePanelToggle : labels.contents}
       icon="contents"
+      aria-controls="contents"
       aria-expanded={state.surfaces.contentsOpen}
       buttonRef={contentsToggleRef}
       onClick={actions.toggleContents}
@@ -293,6 +294,15 @@ export function ReadingBars({
           icon="search"
           buttonRef={findToggleRef}
           onClick={actions.openFind}
+        />
+        <IconButton
+          id="bookmark-toggle"
+          label={reading.bookmarkHere === null ? labels.bookmarkAdd : labels.bookmarkRemove}
+          title={labels.bookmarkTitle}
+          icon="bookmark"
+          aria-pressed={reading.bookmarkHere !== null}
+          disabled={reading.bookmarks === null}
+          onClick={actions.toggleBookmark}
         />
         {wide ? fullscreen : null}
         <IconButton

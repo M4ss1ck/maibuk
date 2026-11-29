@@ -37,6 +37,7 @@ import {
   type ChromeLabels,
   type ChromeState,
   type FrameBridge,
+  type SidePanelTab,
 } from "./app";
 import { createArchive, DocumentError, FB2_MAX_BYTES } from "./archive";
 import { createComic } from "./comic";
@@ -53,9 +54,11 @@ import { type TapZoneLayout, tapZoneAction, toTapZoneLayout } from "./tap-zones"
 import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 import { clearFilters, defaultShelfView } from "./shelf-options";
 import { fill } from "./shelf-query";
+import { samePlace } from "./bookmarks";
 import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protocol";
 import type {
   Appearance,
+  Bookmark,
   FrameEntry,
   CodeViewSource,
   FrameFoliate,
@@ -231,6 +234,23 @@ const STRINGS: Record<string, Record<string, string>> = {
       "What Reader draws after cleaning the section: scripts removed, styles scoped to the page.",
     codeViewFileLabel: "{{source}}, as in file",
     codeViewShownLabel: "{{source}}, as displayed",
+    bookmarkAdd: "Add Bookmark",
+    bookmarkRemove: "Remove Bookmark",
+    bookmarkTitle: "Bookmark (B)",
+    sidePanel: "Side panel",
+    sidePanelToggle: "Contents and Bookmarks",
+    bookmarks: "Bookmarks",
+    bookmarksCountOne: "{{count}} Bookmark · newest first",
+    bookmarksCountOther: "{{count}} Bookmarks · newest first",
+    bookmarksEmpty: "No Bookmarks yet. Press B to add one.",
+    bookmarksError: "Bookmarks could not be loaded.",
+    bookmarksHint: "Press B to add or remove a Bookmark on this page.",
+    bookmarkRemoveNamed: "Remove Bookmark, {{where}}",
+    bookmarkHere: "{{where}} · here",
+    bookmarkToday: "Today",
+    bookmarkYesterday: "Yesterday",
+    bookmarkPage: "p. {{page}}",
+    bookmarkPercent: "{{percent}}%",
   },
   es: {
     back: "Volver al estante",
@@ -395,6 +415,23 @@ const STRINGS: Record<string, Record<string, string>> = {
       "Lo que Reader dibuja tras limpiar la sección: sin scripts y con los estilos limitados a la página.",
     codeViewFileLabel: "{{source}}, como en el archivo",
     codeViewShownLabel: "{{source}}, como se muestra",
+    bookmarkAdd: "Añadir marcador",
+    bookmarkRemove: "Quitar marcador",
+    bookmarkTitle: "Marcador (B)",
+    sidePanel: "Panel lateral",
+    sidePanelToggle: "Contenido y marcadores",
+    bookmarks: "Marcadores",
+    bookmarksCountOne: "{{count}} marcador · el más reciente primero",
+    bookmarksCountOther: "{{count}} marcadores · los más recientes primero",
+    bookmarksEmpty: "Aún no hay marcadores. Pulsa B para añadir uno.",
+    bookmarksError: "No se pudieron cargar los marcadores.",
+    bookmarksHint: "Pulsa B para añadir o quitar un marcador en esta página.",
+    bookmarkRemoveNamed: "Quitar marcador, {{where}}",
+    bookmarkHere: "{{where}} · aquí",
+    bookmarkToday: "Hoy",
+    bookmarkYesterday: "Ayer",
+    bookmarkPage: "p. {{page}}",
+    bookmarkPercent: "{{percent}} %",
   },
 };
 
@@ -598,6 +635,8 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "lastPage",
   "findInDocument",
   "toggleContents",
+  "toggleBookmark",
+  "showBookmarks",
   "zoomIn",
   "zoomOut",
   "fitWidth",
@@ -660,6 +699,9 @@ let chrome: ChromeState = {
     fontFallback: false,
     publisherFont: null,
     bars: false,
+    bookmarks: [],
+    bookmarkHere: null,
+    sidePanel: "contents",
     previousChapter: false,
     nextChapter: false,
   },
@@ -767,7 +809,7 @@ const bridge: FrameBridge = {
   },
   actions: {
     back: () => leave(),
-    toggleContents: () => contents.toggle(undefined),
+    toggleContents: () => showSidePanel("contents"),
     openFind: () => find.open(),
     zoomIn: () => zoomBy(1.1),
     zoomOut: () => zoomBy(1 / 1.1),
@@ -797,6 +839,13 @@ const bridge: FrameBridge = {
     openCustomStyle: () => setCustomStyleOpen(true),
     openCodeView: () => setCodeViewOpen(true),
     closeCodeView: () => setCodeViewOpen(false),
+    toggleBookmark: () => toggleBookmark(),
+    jumpToBookmark: (id) => jumpToBookmark(id),
+    removeBookmark: (id) => removeBookmark(id),
+    setSidePanel: (tab) => {
+      sidePanel = tab;
+      publishReading();
+    },
     copyText: (text) => post({ kind: "copy-text", text }),
     closeCustomStyle: () => setCustomStyleOpen(false),
     setCustomStyle: (css) => setCustomStyle(css),
@@ -1085,6 +1134,23 @@ function labelsFromStrings(): ChromeLabels {
     codeViewShownCaption: t("codeViewShownCaption"),
     codeViewFileLabel: t("codeViewFileLabel"),
     codeViewShownLabel: t("codeViewShownLabel"),
+    bookmarkAdd: t("bookmarkAdd"),
+    bookmarkRemove: t("bookmarkRemove"),
+    bookmarkTitle: t("bookmarkTitle"),
+    sidePanel: t("sidePanel"),
+    sidePanelToggle: t("sidePanelToggle"),
+    bookmarks: t("bookmarks"),
+    bookmarksCountOne: t("bookmarksCountOne"),
+    bookmarksCountOther: t("bookmarksCountOther"),
+    bookmarksEmpty: t("bookmarksEmpty"),
+    bookmarksError: t("bookmarksError"),
+    bookmarksHint: t("bookmarksHint"),
+    bookmarkRemoveNamed: t("bookmarkRemoveNamed"),
+    bookmarkHere: t("bookmarkHere"),
+    bookmarkToday: t("bookmarkToday"),
+    bookmarkYesterday: t("bookmarkYesterday"),
+    bookmarkPage: t("bookmarkPage"),
+    bookmarkPercent: t("bookmarkPercent"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -1209,6 +1275,9 @@ async function handleOpen(message: FrameOpenMessage) {
   position = message.position || null;
   settings = message.settings || settings;
   textOverride = message.textOverride ? textSettingsOf(message.textOverride) : null;
+  bookmarks =
+    message.bookmarks === null ? null : Array.isArray(message.bookmarks) ? message.bookmarks : [];
+  sidePanel = "contents";
   textScope = textOverride ? "document" : "all";
   importedFonts = Array.isArray(message.fonts) ? message.fonts : [];
   goneFonts.clear();
@@ -1825,7 +1894,13 @@ function runCommand(id: string) {
       find.open();
       return;
     case "toggleContents":
-      contents.toggle();
+      showSidePanel("contents");
+      return;
+    case "toggleBookmark":
+      toggleBookmark();
+      return;
+    case "showBookmarks":
+      showSidePanel("bookmarks");
       return;
     case "zoomIn":
       zoomBy(1.1);
@@ -1957,6 +2032,17 @@ function onKeyDown(event: KeyboardEvent) {
   if (target instanceof HTMLElement) {
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
       return;
+    }
+    // B, Shift+B, and T work from the page and from the side panel (#958).
+    if (!modified && hasDocument() && !target.closest('[role="dialog"]')) {
+      const key = event.key.toLowerCase();
+      if (key === "b" || key === "t") {
+        event.preventDefault();
+        if (key === "t") showSidePanel("contents");
+        else if (event.shiftKey) showSidePanel("bookmarks");
+        else toggleBookmark();
+        return;
+      }
     }
     if (contentsPanel && contentsPanel.contains(target)) return;
     // A control in an open sheet or dialog keeps its own keys: Space toggles a
@@ -2200,6 +2286,9 @@ function publishReading() {
     fontFallback: fontFallback(),
     publisherFont: fontPicker ? publisherFontName() : null,
     bars: barsShown && hasDocument(),
+    bookmarks,
+    bookmarkHere: bookmarkHere(),
+    sidePanel,
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
   });
@@ -2418,6 +2507,131 @@ function setTextScope(scope: TextScope) {
 
 /* Code view (#957): the section on screen, read-only, as the file has it and
    as Reader draws it. It follows the section as the author turns pages. */
+/* Bookmarks (#958) ------------------------------------------------------ */
+let bookmarks: Bookmark[] | null = [];
+let sidePanel: SidePanelTab = "contents";
+
+/** The id of the Bookmark at the spot on screen, or null. */
+function bookmarkHere(): string | null {
+  if (!hasDocument() || bookmarks === null) return null;
+  const here = positionEngine.message().position;
+  return bookmarks.find((bookmark) => samePlace(bookmark.position, here))?.id ?? null;
+}
+
+/** The chapter and page or percent a new Bookmark is listed under. */
+function bookmarkWhere(): string {
+  const at = readingPosition();
+  const index = at ? at.index : -1;
+  const chapter = chapterStarts.filter((start) => start.index <= index).at(-1)?.title ?? "";
+  const progress = at?.progress;
+  const spot = !progress
+    ? ""
+    : progress.kind === "page"
+      ? fill(t("bookmarkPage"), { page: progress.page })
+      : fill(t("bookmarkPercent"), { percent: progress.percent });
+  return [chapter, spot].filter((part) => part !== "").join(" · ");
+}
+
+/** The first words on the page; "" for a page with no text (a PDF or a CBZ page). */
+function bookmarkText(): string {
+  if (mode !== "flow") return "";
+  const range = flowEngine.rangeForFlowPage();
+  if (!range) return "";
+  const body = range.startContainer.ownerDocument?.body;
+  if (!body) return "";
+  const rest = range.cloneRange();
+  rest.setEnd(body, body.childNodes.length);
+  return rest.toString().replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
+function storeBookmarks(next: Bookmark[]) {
+  bookmarks = next;
+  if (entry) post({ kind: "bookmarks", documentId: entry.id, bookmarks: next });
+  publishReading();
+}
+
+function toggleBookmark() {
+  if (!hasDocument() || bookmarks === null) return;
+  const here = bookmarkHere();
+  if (here !== null) {
+    storeBookmarks(bookmarks.filter((bookmark) => bookmark.id !== here));
+    return;
+  }
+  const createdAt = Date.now();
+  const bookmark: Bookmark = {
+    id: `${createdAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    position: positionEngine.message().position,
+    createdAt,
+    where: bookmarkWhere(),
+    text: bookmarkText(),
+  };
+  storeBookmarks([bookmark, ...bookmarks]);
+}
+
+function removeBookmark(id: string) {
+  if (bookmarks === null) return;
+  storeBookmarks(bookmarks.filter((bookmark) => bookmark.id !== id));
+}
+
+/** Goes to a Bookmark's spot; Narrow, the sheet closes so the page shows. */
+function jumpToBookmark(id: string) {
+  const bookmark = bookmarks?.find((candidate) => candidate.id === id);
+  if (!bookmark || !hasDocument()) return;
+  const target = bookmark.position;
+  if (target.kind === "page") {
+    goToPage(target.page);
+  } else if (mode === "flow") {
+    const start = flowEngine.flowStart(target);
+    void loadFlowSection(start.index, start.page, start.anchor).then(() => {
+      positionEngine.schedule();
+      publishReading();
+    });
+  }
+  publishReading();
+  if (window.innerWidth < 600) contents.toggle(false);
+}
+
+/**
+ * T and Shift+B: opens the side panel on a tab, or closes it when that tab
+ * already shows. Focus lands on the tab's first row, or on the tab itself.
+ */
+function showSidePanel(tab: SidePanelTab) {
+  const open = Boolean(contentsPanel && !contentsPanel.hidden);
+  if (open && sidePanel === tab) {
+    contents.toggle(false);
+    return;
+  }
+  sidePanel = tab;
+  publishReading();
+  if (!open) contents.toggle(true);
+  // The app draws the tab on a later render; focus follows it there, trying
+  // for a few frames until the tab's rows or the tab itself are drawn.
+  cancelSidePanelFocus();
+  let tries = 0;
+  const land = () => {
+    sidePanelFocus = 0;
+    const tabButton = el(`side-tab-${tab}`) as HTMLElement | null;
+    const ready = tabButton?.getAttribute("aria-selected") === "true";
+    const first = !ready
+      ? null
+      : tab === "contents"
+        ? contentsTree?.querySelector<HTMLElement>('[role="treeitem"]')
+        : contentsPanel?.querySelector<HTMLElement>(".bookmark__jump");
+    if (ready) (first ?? tabButton)?.focus();
+    else if (++tries < 10) sidePanelFocus = -window.requestAnimationFrame(land);
+  };
+  sidePanelFocus = window.setTimeout(land, 0);
+}
+
+/** The pending focus step: a timer id, or a frame id negated; 0 when none. */
+let sidePanelFocus = 0;
+
+function cancelSidePanelFocus() {
+  if (sidePanelFocus > 0) window.clearTimeout(sidePanelFocus);
+  else if (sidePanelFocus < 0) window.cancelAnimationFrame(-sidePanelFocus);
+  sidePanelFocus = 0;
+}
+
 let codeViewOpen = false;
 let codeViewSource: CodeViewSource | null = null;
 /** The Flowing state Code view last read, so a new section reads again. */
@@ -2570,6 +2784,7 @@ function cleanup() {
   positionEngine.stop();
   surfacesObserver?.disconnect();
   clearTimeout(resizeTimer);
+  cancelSidePanelFocus();
   document.removeEventListener("keydown", onKeyDown);
   window.removeEventListener("pagehide", onPageHide);
   window.removeEventListener("resize", onResize);

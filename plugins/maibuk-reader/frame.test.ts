@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
+import { fill } from "./frame/shelf-query";
 
 const HTML = readFileSync(join(__dirname, "assets/ui/reader.html"), "utf8");
 const SCRIPT = readFileSync(join(__dirname, "assets/ui/reader.js"), "utf8");
@@ -1226,7 +1227,7 @@ describe("reading chrome (#950)", () => {
     const user = userEvent.setup();
     await user.keyboard("m");
     await user.click(
-      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.contents })
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.sidePanelToggle })
     );
     await vi.waitFor(() =>
       expect(page().getByRole("treeitem", { name: "Chapter I" })).toBeTruthy()
@@ -1400,6 +1401,7 @@ describe("reading chrome (#950)", () => {
       LABELS.back,
       LABELS.contents,
       LABELS.find,
+      LABELS.bookmarkAdd,
       LABELS.moreOptions,
     ]);
     expect(
@@ -1742,5 +1744,126 @@ describe("Reading Themes and E-ink reading (#953)", () => {
     await openWith("sepia");
     frame?.open({ view: "shelf", entry: null, shelf: { status: "ready", entries: [] } });
     await vi.waitFor(() => expect(root().dataset.readingTheme).toBeUndefined());
+  });
+});
+
+describe("Bookmarks in a PDF (#958)", () => {
+  const stored = () =>
+    (frame?.port.messages.filter((message) => message.kind === "bookmarks").at(-1)?.bookmarks ??
+      null) as { id: string; position: unknown; where: string; text: string }[] | null;
+  const toggle = () => el("bookmark-toggle") as HTMLButtonElement;
+  const rows = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>("#bookmarks-panel .bookmark__jump"));
+
+  async function openPdf(options: Record<string, unknown> = {}) {
+    frame = loadFrame(createPdfStub({ outline: [{ title: "Chapter One", dest: [0] }] }));
+    frame.open(options);
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+    return userEvent.setup();
+  }
+
+  it("B adds a Bookmark at the page, stored with the page locator, and B again removes it", async () => {
+    const user = await openPdf();
+    expect(toggle().getAttribute("aria-label")).toBe(LABELS.bookmarkAdd);
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("3 of 12"));
+    await user.keyboard("b");
+    expect(stored()).toHaveLength(1);
+    expect(stored()?.[0]).toMatchObject({ position: { kind: "page", page: 2 }, text: "" });
+    expect(stored()?.[0].where).toContain("p. 3");
+    await vi.waitFor(() => expect(toggle().getAttribute("aria-pressed")).toBe("true"));
+    expect(toggle().getAttribute("aria-label")).toBe(LABELS.bookmarkRemove);
+
+    await user.keyboard("b");
+    expect(stored()).toEqual([]);
+    await vi.waitFor(() => expect(toggle().getAttribute("aria-pressed")).toBe("false"));
+  });
+
+  it("Shift+B lists the Bookmarks; a row jumps to its page and its button removes it", async () => {
+    const user = await openPdf({
+      bookmarks: [
+        {
+          id: "b1",
+          position: { kind: "page", page: 6, zoom: "width" },
+          createdAt: Date.now(),
+          where: "p. 7",
+          text: "",
+        },
+        {
+          id: "b2",
+          position: { kind: "page", page: 0, zoom: "width" },
+          createdAt: 1,
+          where: "p. 1",
+          text: "",
+        },
+      ],
+    });
+    await user.keyboard("{Shift>}B{/Shift}");
+    expect(el("contents").hidden).toBe(false);
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    expect(
+      within(document.body)
+        .getByRole("tab", { name: LABELS.bookmarks })
+        .getAttribute("aria-selected")
+    ).toBe("true");
+    expect(
+      within(document.body).getByText(fill(LABELS.bookmarksCountOther, { count: 2 }))
+    ).not.toBeNull();
+    expect(within(document.body).getByText(LABELS.bookmarkToday)).not.toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]));
+    // The page on screen is b2's: its row says "here".
+    expect(rows()[1].textContent).toContain(fill(LABELS.bookmarkHere, { where: "p. 1" }));
+
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("7 of 12"));
+
+    await user.click(
+      within(document.body).getByRole("button", {
+        name: fill(LABELS.bookmarkRemoveNamed, { where: "p. 7" }),
+      })
+    );
+    expect(stored()?.map((bookmark) => bookmark.id)).toEqual(["b2"]);
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    await user.click(
+      within(document.body).getByRole("button", {
+        name: fill(LABELS.bookmarkRemoveNamed, { where: "p. 1" }),
+      })
+    );
+    await vi.waitFor(() =>
+      expect(within(document.body).getByText(LABELS.bookmarksEmpty)).not.toBeNull()
+    );
+  });
+
+  it("T shows Contents, Shift+B switches to Bookmarks, and the same key again closes the panel", async () => {
+    const user = await openPdf();
+    await user.keyboard("t");
+    expect(el("contents").hidden).toBe(false);
+    await vi.waitFor(() =>
+      expect(
+        within(document.body)
+          .getByRole("tab", { name: LABELS.contents })
+          .getAttribute("aria-selected")
+      ).toBe("true")
+    );
+    await user.keyboard("{Shift>}B{/Shift}");
+    await vi.waitFor(() =>
+      expect(within(document.body).getByText(LABELS.bookmarksEmpty)).not.toBeNull()
+    );
+    expect(el("contents").hidden).toBe(false);
+    await user.keyboard("{Shift>}B{/Shift}");
+    expect(el("contents").hidden).toBe(true);
+    await user.keyboard("t");
+    await user.keyboard("t");
+    expect(el("contents").hidden).toBe(true);
+  });
+
+  it("says the Bookmarks could not be loaded, and B adds none, when the Worker sends null", async () => {
+    const user = await openPdf({ bookmarks: null });
+    await user.keyboard("b");
+    expect(stored()).toBeNull();
+    await user.keyboard("{Shift>}B{/Shift}");
+    await vi.waitFor(() =>
+      expect(within(document.body).getByRole("alert").textContent).toBe(LABELS.bookmarksError)
+    );
   });
 });

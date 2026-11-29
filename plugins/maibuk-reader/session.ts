@@ -48,6 +48,8 @@ import {
   type FrameReadMessage,
   type FrameSettingsMessage,
   type FrameTextOverrideMessage,
+  type FrameBookmarksMessage,
+  type Bookmark,
   type FrameShelfCollectionMessage,
   type FrameShelfImportMessage,
   type FrameShelfCommandMessage,
@@ -70,6 +72,7 @@ import {
   clampSettings,
   IMPORT_COLLECT_KEY,
   positionKey,
+  bookmarksKey,
   SUPPORTED_EXTENSIONS,
   withProgress,
   type Collection,
@@ -219,6 +222,32 @@ function frameEntry(entry: ShelfEntry): FrameEntry {
 }
 
 /** The Reading Position the Frame should resume at, from whatever storage held. */
+/**
+ * The Bookmarks a stored value holds, newest first (#958): a malformed entry
+ * is dropped, never the whole list.
+ */
+export function readBookmarks(value: unknown, settings: ReaderSettings): Bookmark[] {
+  if (!Array.isArray(value)) return [];
+  const bookmarks: Bookmark[] = [];
+  for (const item of value) {
+    if (typeof item !== "object" || item === null) continue;
+    const record = item as Record<string, unknown>;
+    const position = readPosition(record.position, settings);
+    if (typeof record.id !== "string" || record.id === "" || position === null) continue;
+    bookmarks.push({
+      id: record.id,
+      position,
+      createdAt:
+        typeof record.createdAt === "number" && Number.isFinite(record.createdAt)
+          ? record.createdAt
+          : 0,
+      where: typeof record.where === "string" ? record.where.slice(0, 200) : "",
+      text: typeof record.text === "string" ? record.text.slice(0, 400) : "",
+    });
+  }
+  return bookmarks.sort((a, b) => b.createdAt - a.createdAt);
+}
+
 export function readPosition(value: unknown, settings: ReaderSettings): ReadingPosition | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
@@ -412,6 +441,23 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     codeViewShownCaption: translate(language, "viewer.codeViewShownCaption"),
     codeViewFileLabel: translate(language, "viewer.codeViewFileLabel"),
     codeViewShownLabel: translate(language, "viewer.codeViewShownLabel"),
+    bookmarkAdd: translate(language, "viewer.bookmarkAdd"),
+    bookmarkRemove: translate(language, "viewer.bookmarkRemove"),
+    bookmarkTitle: translate(language, "viewer.bookmarkTitle"),
+    sidePanel: translate(language, "viewer.sidePanel"),
+    sidePanelToggle: translate(language, "viewer.sidePanelToggle"),
+    bookmarks: translate(language, "viewer.bookmarks"),
+    bookmarksCountOne: translate(language, "viewer.bookmarksCountOne"),
+    bookmarksCountOther: translate(language, "viewer.bookmarksCountOther"),
+    bookmarksEmpty: translate(language, "viewer.bookmarksEmpty"),
+    bookmarksError: translate(language, "viewer.bookmarksError"),
+    bookmarksHint: translate(language, "viewer.bookmarksHint"),
+    bookmarkRemoveNamed: translate(language, "viewer.bookmarkRemoveNamed"),
+    bookmarkHere: translate(language, "viewer.bookmarkHere"),
+    bookmarkToday: translate(language, "viewer.bookmarkToday"),
+    bookmarkYesterday: translate(language, "viewer.bookmarkYesterday"),
+    bookmarkPage: translate(language, "viewer.bookmarkPage"),
+    bookmarkPercent: translate(language, "viewer.bookmarkPercent"),
   };
 }
 
@@ -489,6 +535,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
    * `back` awaits the tail so the Shelf draws the Position it just left.
    */
   let pendingPosition: Promise<void> = Promise.resolve();
+  // Each Bookmarks write carries the whole list; queued, a slow write never lands after a newer one.
+  let pendingBookmarks: Promise<void> = Promise.resolve();
   /** Stores the Shelf's view as the Frame reports it; at most one write runs at a time. */
   const writeShelfView = coalescedShelfViewWriter((settings) => library.saveShelfView(settings));
   const importer = deps.importer ?? null;
@@ -518,6 +566,16 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     if (entry === null) return null;
     try {
       return readPosition(await client.storage.get({ key: positionKey(entry.id) }), settings);
+    } catch {
+      return null;
+    }
+  }
+
+  /** The open Document's Bookmarks; null when storage refuses the read. */
+  async function storedBookmarks(settings: ReaderSettings): Promise<Bookmark[] | null> {
+    if (entry === null) return [];
+    try {
+      return readBookmarks(await client.storage.get({ key: bookmarksKey(entry.id) }), settings);
     } catch {
       return null;
     }
@@ -797,6 +855,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const position = await storedPosition(settings);
     if (disposed || generation !== openGeneration) return;
     const shelfView = view === "shelf";
+    const bookmarks = shelfView ? [] : await storedBookmarks(settings);
+    if (disposed || generation !== openGeneration) return;
     const textOverride =
       shelfView || entry === null ? null : await library.loadTextOverride(entry.id);
     if (disposed || generation !== openGeneration) return;
@@ -823,6 +883,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       position: currentEntry === null ? null : position,
       settings,
       textOverride,
+      bookmarks: currentEntry === null ? [] : bookmarks,
       fonts: importedFonts.map(frameFont),
       size: currentEntry === null ? 0 : sizeFromFingerprint(currentEntry.fingerprint),
       labels: frameLabels(language, deps.returnLabel()),
@@ -998,6 +1059,16 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       post({ kind: "font-data", id, buffer }, [buffer]);
     } catch {
       post({ kind: "font-error", id });
+    }
+  }
+
+  async function saveBookmarks(message: FrameBookmarksMessage): Promise<void> {
+    if (typeof message.documentId !== "string" || message.documentId === "") return;
+    const bookmarks = readBookmarks(message.bookmarks, await loadSettings());
+    try {
+      await client.storage.set({ key: bookmarksKey(message.documentId), value: bookmarks });
+    } catch {
+      // A refused write must not stop the author reading.
     }
   }
 
@@ -1301,6 +1372,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "font-import":
         void importFont();
+        return;
+      case "bookmarks":
+        pendingBookmarks = pendingBookmarks.then(() => saveBookmarks(message));
         return;
       case "copy-text":
         if (typeof message.text === "string") void copyText(message.text);

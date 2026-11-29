@@ -28,6 +28,8 @@
   "commands.textSettings.label": "Text settings",
   "commands.chooseFont.label": "Font…",
   "commands.codeView.label": "Code view",
+  "commands.toggleBookmark.label": "Add or remove Bookmark",
+  "commands.showBookmarks.label": "Bookmarks",
   "commands.customStyle.label": "Custom Style…",
   "commands.importFont.label": "Import font file…",
   "commands.backToShelf.label": "Back to Shelf",

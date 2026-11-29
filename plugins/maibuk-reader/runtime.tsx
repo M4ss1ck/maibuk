@@ -71,6 +71,8 @@ export const CHOOSE_TAP_ZONE_LAYOUT = "chooseTapZoneLayout";
 export const TEXT_SETTINGS = "textSettings";
 export const CHOOSE_FONT = "chooseFont";
 export const CODE_VIEW = "codeView";
+export const TOGGLE_BOOKMARK = "toggleBookmark";
+export const SHOW_BOOKMARKS = "showBookmarks";
 export const CUSTOM_STYLE = "customStyle";
 export const IMPORT_FONT = "importFont";
 export const BACK_TO_SHELF = "backToShelf";
@@ -91,6 +93,8 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   LAST_PAGE,
   FIND_IN_DOCUMENT,
   TOGGLE_CONTENTS,
+  TOGGLE_BOOKMARK,
+  SHOW_BOOKMARKS,
   ZOOM_IN,
   ZOOM_OUT,
   FIT_WIDTH,
