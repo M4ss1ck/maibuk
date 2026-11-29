@@ -205,6 +205,10 @@ export interface FrameLabels {
   statusBar: string;
   statusPage: string;
   statusPercent: string;
+  /** The time left in the chapter (#963). */
+  statusChapterLeft: string;
+  /** The time left in the book, with no chapter ahead (#963). */
+  statusBookLeft: string;
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;

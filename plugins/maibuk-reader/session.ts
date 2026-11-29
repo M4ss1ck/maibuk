@@ -389,6 +389,8 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     statusBar: translate(language, "viewer.statusBar"),
     statusPage: translate(language, "viewer.statusPage"),
     statusPercent: translate(language, "viewer.statusPercent"),
+    statusChapterLeft: translate(language, "viewer.statusChapterLeft"),
+    statusBookLeft: translate(language, "viewer.statusBookLeft"),
     scrubberPage: translate(language, "viewer.scrubberPage"),
     withChapter: translate(language, "viewer.withChapter"),
     titleDetail: translate(language, "viewer.titleDetail"),

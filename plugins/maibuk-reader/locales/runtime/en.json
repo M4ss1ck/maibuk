@@ -146,6 +146,8 @@
   "viewer.statusBar": "Status bar",
   "viewer.statusPage": "p. {{page}} of {{count}}",
   "viewer.statusPercent": "{{percent}}%",
+  "viewer.statusChapterLeft": "{{minutes}} min left in chapter",
+  "viewer.statusBookLeft": "{{minutes}} min left in book",
   "viewer.scrubberPage": "Page {{page}} of {{count}}",
   "viewer.withChapter": "{{position}}, {{chapter}}",
   "viewer.titleDetail": "{{author}} · {{chapter}}",

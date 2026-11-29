@@ -15,6 +15,7 @@ import { type ComponentChildren, createContext, createPortal, options, render } 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, Icon, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
+import type { TimeLeft } from "./reading-time";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
 import { CustomStyle } from "./custom-style";
@@ -97,6 +98,8 @@ export interface ChromeLabels {
   statusBar: string;
   statusPage: string;
   statusPercent: string;
+  statusChapterLeft: string;
+  statusBookLeft: string;
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;
@@ -296,6 +299,8 @@ export interface ReadingState {
   /** The chapter shown, or null before the first or without an outline. */
   chapter: string | null;
   progress: ReadingProgress | null;
+  /** The time left from the author's own speed (#963), or null until Reading Stats know it. */
+  timeLeft: TimeLeft | null;
   /** The status bar setting: global, remembered by the Worker. */
   statusBar: boolean;
   /** The Tap Zone Layout setting (#951): global, remembered by the Worker. */

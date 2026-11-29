@@ -44,7 +44,17 @@ export function StatusBar({ state }: { state: ChromeState }) {
     // The hidden page indicator announces page turns; this line stays quiet.
     <div class="reading-status" role="status" aria-live="off" aria-label={labels.readingStatus}>
       <span class="reading-status__chapter">{reading.chapter ?? reading.title}</span>
-      <span class="reading-status__progress">{progressText(labels, reading.progress)}</span>
+      <span class="reading-status__progress">
+        {progressText(labels, reading.progress)}
+        {reading.timeLeft
+          ? ` · ${fill(
+              reading.timeLeft.scope === "chapter"
+                ? labels.statusChapterLeft
+                : labels.statusBookLeft,
+              { minutes: reading.timeLeft.minutes }
+            )}`
+          : ""}
+      </span>
     </div>
   );
 }
