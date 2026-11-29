@@ -1608,6 +1608,8 @@ body[data-bars="shown"] #contents.side-panel {
 .bookmarks {
   flex: 1;
   min-height: 0;
+  color: var(--fg);
+  --chrome-fg: var(--fg);
   display: flex;
   flex-direction: column;
 }
