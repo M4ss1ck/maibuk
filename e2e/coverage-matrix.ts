@@ -3463,6 +3463,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-look-up",
+    area: "plugins",
+    workflow:
+      "Reader's Look up (#962): on the EPUB the author finds a word with Ctrl+F, presses Shift+F10, moves to Look up with the arrow keys, and presses Enter. The Look up popover shows Word Lookup's definition, fetched by the host's lookup.word with no Plugin Permission, in the Document's language; Esc closes it and focus returns to Find. The app-language fallback, No definition found, View on Wiktionary through lookup.openPage, Copy word, and the cache shared with the editor are proven in plugins/maibuk-reader/frame-books.test.ts, session.test.ts, and src/test/unit/features/plugins/lookup.test.ts; asserts: the popover's word, language, and definition, the returned focus; persists: no",
+    edges: ["EPUB: the definition comes from the host's Word Lookup, not the Frame's network"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.lookUpSelection"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-code-view",
     area: "plugins",
     workflow:
