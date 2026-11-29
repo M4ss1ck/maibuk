@@ -35,6 +35,7 @@ export const PLUGIN_API_METHODS = [
   "navigation.return",
   "language.get",
   "lookup.word",
+  "lookup.openPage",
   "appearance.get",
   "fonts.list",
   "fonts.read",
@@ -610,6 +611,15 @@ export interface PluginApiMethods {
       url: string;
     };
   };
+  /** Opens a word's Wiktionary page, the url lookup.word answers, in the system browser, as the editor's View on Wiktionary does. It opens only that page, so no Plugin Permission is required. */
+  "lookup.openPage": {
+    input: {
+      word: string;
+      /** A language tag, such as pt-BR. */
+      language: string;
+    };
+    output: null;
+  };
   /** Reads the appearance Maibuk draws with: the resolved color scheme and whether E-ink Mode is applied. No permission is required. */
   "appearance.get": {
     input: Record<string, never>;
@@ -1050,6 +1060,8 @@ export interface PluginApi {
   lookup: {
     /** Looks up a word's definition with Word Lookup, the editor's dictionary: Wiktionary for the language's base language (es-MX looks up es), English when the tag names none. The host fetches and caches it, so no Plugin Permission is required. definition is sanitized HTML, null when the dictionary has no entry; url is the word's Wiktionary page either way. */
     word(params: PluginApiMethods["lookup.word"]["input"]): Promise<PluginApiMethods["lookup.word"]["output"]>;
+    /** Opens a word's Wiktionary page, the url lookup.word answers, in the system browser, as the editor's View on Wiktionary does. It opens only that page, so no Plugin Permission is required. */
+    openPage(params: PluginApiMethods["lookup.openPage"]["input"]): Promise<PluginApiMethods["lookup.openPage"]["output"]>;
   };
   appearance: {
     /** Reads the appearance Maibuk draws with: the resolved color scheme and whether E-ink Mode is applied. No permission is required. */

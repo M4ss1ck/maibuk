@@ -331,6 +331,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
   const secrets = options.secrets ?? new Map<string, string>();
   const pdfFonts = options.pdfFonts ?? [];
   const lookups: { word: string; language: string }[] = [];
+  const lookupPages: string[] = [];
   const testFetch = options.fetch;
   let clipboard = options.clipboard ?? "";
   // The pressed state of each Toggle Button the Plugin set, by its local id.
@@ -861,6 +862,10 @@ export function createTestHost(options: TestHostOptions): TestHost {
         url: wiktionaryPageUrl(word, language),
       };
     },
+    "lookup.openPage": ({ word, language }) => {
+      lookupPages.push(wiktionaryPageUrl(word, language));
+      return null;
+    },
     "appearance.get": () => appearance,
     // The PDF Fonts the test declared as installed (#751): `fonts.read` gives
     // back the byte array the test seeded, and an id it did not seed is refused
@@ -1211,6 +1216,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
     navigations,
     pageNavigations,
     lookups,
+    lookupPages,
     returns,
     locale: options.locale ?? null,
     startReason,

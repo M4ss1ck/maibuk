@@ -599,6 +599,18 @@ export const PLUGIN_API_TABLE = [
     effect: "read",
   }),
   defineApiRow({
+    id: "lookup.openPage",
+    description:
+      "Opens a word's Wiktionary page, the url lookup.word answers, in the system browser, as the editor's View on Wiktionary does. It opens only that page, so no Plugin Permission is required.",
+    input: z.strictObject({
+      word: z.string().min(1).max(200),
+      language: z.string().min(1).max(64).describe("A language tag, such as pt-BR."),
+    }),
+    output: z.null(),
+    permission: null,
+    effect: "write",
+  }),
+  defineApiRow({
     id: "appearance.get",
     description:
       "Reads the appearance Maibuk draws with: the resolved color scheme and whether E-ink Mode is applied. No permission is required.",

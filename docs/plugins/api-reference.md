@@ -1009,6 +1009,29 @@ Output:
 }
 ```
 
+### `lookup.openPage`
+
+Opens a word's Wiktionary page, the url lookup.word answers, in the system browser, as the editor's View on Wiktionary does. It opens only that page, so no Plugin Permission is required.
+
+- Plugin Permission: none (rate-limited instead)
+- Effect: write
+
+Input:
+
+```ts
+{
+  word: string;
+  /** A language tag, such as pt-BR. */
+  language: string;
+}
+```
+
+Output:
+
+```ts
+null
+```
+
 ## appearance
 
 ### `appearance.get`

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+const openExternal = vi.hoisted(() => vi.fn(async (_url: string) => {}));
+vi.mock("@/lib/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/platform")>()),
+  openExternal,
+}));
+
 import { createPluginBroker } from "@/features/plugins/broker";
 import { createPluginHandlers } from "@/features/plugins/handlers";
 import { PLUGIN_API_TABLE } from "@/features/plugins/api-table";
@@ -32,7 +38,8 @@ function stubWiktionary(text: string | null) {
 function plugin() {
   const channel = new MessageChannel();
   channels.push(channel);
-  const handler = createPluginHandlers(PLUGIN_MANIFEST)["lookup.word"];
+  const handlers = createPluginHandlers(PLUGIN_MANIFEST);
+  const handler = handlers["lookup.word"];
   if (!handler) throw new Error("lookup.word is not wired");
   createPluginBroker({
     pluginId: "fixture",
@@ -41,15 +48,22 @@ function plugin() {
     granted: () => new Set(),
     now: () => 0,
     onStop: vi.fn(),
-    handlers: { "lookup.word": handler },
+    handlers: { "lookup.word": handler, "lookup.openPage": handlers["lookup.openPage"] },
   });
   return createPluginClient(channel.port2);
 }
 
 describe("lookup.word", () => {
   it("needs no Plugin Permission, network included", () => {
-    const row = PLUGIN_API_TABLE.find((entry) => entry.id === "lookup.word");
-    expect(row?.permission).toBeNull();
+    for (const id of ["lookup.word", "lookup.openPage"]) {
+      expect(PLUGIN_API_TABLE.find((entry) => entry.id === id)?.permission, id).toBeNull();
+    }
+  });
+
+  it("lookup.openPage opens only the word's Wiktionary page in the system browser", async () => {
+    const client = plugin();
+    await expect(client.lookup.openPage({ word: " casa ", language: "es-MX" })).resolves.toBeNull();
+    expect(openExternal).toHaveBeenCalledWith("https://es.wiktionary.org/wiki/casa");
   });
 
   it("returns the sanitized definition and the word's Wiktionary page", async () => {

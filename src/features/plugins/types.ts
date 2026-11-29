@@ -1026,6 +1026,8 @@ export interface TestHost {
   pageNavigations: TestPageNavigation[];
   /** Every `lookup.word` call, in order (#962). */
   lookups: { word: string; language: string }[];
+  /** Every Wiktionary page `lookup.openPage` opened, in order (#962). */
+  lookupPages: string[];
   /** Every `navigation.return` the Plugin asked for, in order. */
   returns: TestReturn[];
   /** Every Checkpoint the Plugin took, in order; a null one is not recorded. */
