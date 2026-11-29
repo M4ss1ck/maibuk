@@ -130,6 +130,8 @@ export interface ReaderSettings {
   publisherStyles?: boolean;
   /** The font the page reads in (#955). */
   font?: string;
+  /** The author's Custom Style (#956). */
+  customStyle?: string;
 }
 
 /** How a paragraph is aligned (#954). */
@@ -149,6 +151,8 @@ export interface TextSettings {
   publisherStyles: boolean;
   /** Publisher, a bundled font, a system font, or `user:<id>` (#955). */
   font: string;
+  /** The author's own CSS, drawn after Publisher Styles and the text settings (#956). */
+  customStyle: string;
 }
 
 /** An imported font as the Frame lists it (#955). */

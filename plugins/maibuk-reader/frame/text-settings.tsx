@@ -40,6 +40,7 @@ export function textSettingsOf(settings: Partial<ReaderSettings>): TextSettingsV
       : "publisher",
     publisherStyles: settings.publisherStyles !== false,
     font: typeof settings.font === "string" ? settings.font : "publisher",
+    customStyle: typeof settings.customStyle === "string" ? settings.customStyle : "",
   };
 }
 
