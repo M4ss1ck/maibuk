@@ -140,6 +140,11 @@
         "contexts": ["document", "reader"]
       },
       {
+        "id": "chooseTapZoneLayout",
+        "label": "Tap Zone Layout…",
+        "contexts": ["document", "reader"]
+      },
+      {
         "id": "backToShelf",
         "label": "Back to Shelf",
         "contexts": ["document", "reader"]

@@ -448,3 +448,180 @@ body[data-mode="flow"] #stage {
   margin: 0;
   color: var(--danger);
 }
+
+/* Tap Zone Layout (#951): the preview over the real page and the picker. The
+   preview sits under the picker's layer, whose scrim is clear so the page
+   stays readable behind it. */
+.tap-zone-preview {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-dialog) - 1);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 96px 1fr 96px;
+  pointer-events: none;
+}
+
+.tap-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 1px dashed var(--tap-zone-edge);
+  color: var(--reading-ink);
+  font-family: var(--type-ui);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tap-zone svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tap-zone--back {
+  background: var(--tap-zone-back);
+}
+
+.tap-zone--forward {
+  background: var(--tap-zone-forward);
+}
+
+.tap-zone--menu {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--tap-zone-menu) 0 6px,
+    var(--tap-zone-menu-alt) 6px 12px
+  );
+}
+
+.tap-zone-picker .kit-scrim {
+  background: transparent;
+}
+
+.tap-zone-picker__hint {
+  margin: 0 0 var(--space-3);
+  color: var(--mfg);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+}
+
+.tap-zone-picker__layouts {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tap-zone-picker__layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 62px;
+  padding: var(--space-2) 0 6px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tap-zone-picker__layout[aria-checked="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.tap-zone-picker__name {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+}
+
+.tap-zone-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 9px 1fr 9px;
+  width: 44px;
+  height: 78px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--reading-page);
+}
+
+.tap-zone-mini--back {
+  background: var(--tap-swatch-back);
+}
+
+.tap-zone-mini--forward {
+  background: var(--tap-swatch-forward);
+}
+
+.tap-zone-mini--menu {
+  background: var(--tap-swatch-menu);
+}
+
+.tap-zone-picker__legend {
+  display: flex;
+  gap: var(--space-4);
+  padding-top: 14px;
+  color: var(--mfg);
+  font-size: 12px;
+}
+
+.tap-zone-picker__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tap-zone-picker__key::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.tap-zone-picker__key--back::before {
+  background: var(--tap-swatch-back);
+}
+
+.tap-zone-picker__key--forward::before {
+  background: var(--tap-swatch-forward);
+}
+
+.tap-zone-picker__key--menu::before {
+  background: var(--tap-swatch-menu);
+}
+
+.tap-zone-picker__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: 13px;
+}
+
+.tap-zone-picker__notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tap-zone-picker__notes svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+[data-eink="true"] .tap-zone-picker__layout[aria-checked="true"] {
+  box-shadow: none;
+  border-color: var(--fg);
+  border-width: 3px;
+}

@@ -117,6 +117,8 @@ export interface ReaderSettings {
   pdfLayout: "single" | "continuous";
   /** Whether the status bar sits under the page; absent means shown. */
   statusBar?: boolean;
+  /** The Tap Zone Layout (#951); absent means Sides. */
+  tapZones?: "sides" | "updown" | "right" | "left" | "off";
 }
 
 /** The pdf.js resources the Worker hands the Frame when a PDF opens. */
@@ -191,6 +193,20 @@ export interface FrameLabels {
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;
+  tapZoneLayout: string;
+  tapZoneHint: string;
+  tapZonePreview: string;
+  tapZoneSides: string;
+  tapZoneUpDown: string;
+  tapZoneRight: string;
+  tapZoneLeft: string;
+  tapZoneOff: string;
+  tapZoneBack: string;
+  tapZoneForward: string;
+  tapZoneMenu: string;
+  tapZoneSwipes: string;
+  tapZoneOffNote: string;
+  done: string;
 }
 
 /** The localized Shelf strings the Frame shows. */

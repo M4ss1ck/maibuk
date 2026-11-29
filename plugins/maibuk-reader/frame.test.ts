@@ -1403,6 +1403,164 @@ describe("reading chrome (#950)", () => {
   });
 });
 
+describe("Tap Zone Layouts (#951)", () => {
+  const page = () => within(document.body);
+  const toolbar = () => page().queryByRole("banner", { name: LABELS.readingToolbar });
+  const indicator = () => el("page-indicator").textContent;
+  const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" };
+
+  async function openAt(tapZones: string | undefined, height = 800) {
+    // A second open in one test first tears down the Frame before it.
+    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    frame = loadFrame(createPdfStub());
+    frame.open({ settings: { ...SETTINGS, tapZones } });
+    await vi.waitFor(() => expect(indicator()).toBe("1 of 12"));
+    vi.spyOn(el("viewer"), "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 300, height })
+    );
+  }
+
+  function setWidth(width: number) {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  afterEach(() => setWidth(1024));
+
+  const tap = (user: ReturnType<typeof userEvent.setup>, clientX: number, clientY: number) =>
+    user.pointer([{ keys: "[TouchA]", target: el("viewer"), coords: { clientX, clientY } }]);
+
+  const swipe = (user: ReturnType<typeof userEvent.setup>, from: number, to: number) =>
+    user.pointer([
+      { keys: "[TouchA>]", target: el("viewer"), coords: { clientX: from, clientY: 400 } },
+      { pointerName: "TouchA", target: el("viewer"), coords: { clientX: to, clientY: 400 } },
+      { keys: "[/TouchA]", target: el("viewer"), coords: { clientX: to, clientY: 400 } },
+    ]);
+
+  /** What a tap did: the page moved back or forward, or the bars came up. */
+  async function tapResult(user: ReturnType<typeof userEvent.setup>, x: number, y: number) {
+    const before = Number(indicator()?.split(" ")[0]);
+    await tap(user, x, y);
+    if (toolbar() !== null) {
+      await user.keyboard("{Escape}");
+      return "M";
+    }
+    const after = Number(indicator()?.split(" ")[0]);
+    return after > before ? "F" : after < before ? "B" : "-";
+  }
+
+  const PRESETS: Array<[string | undefined, string]> = [
+    [undefined, "BBF BMF BFF"],
+    ["sides", "BBF BMF BFF"],
+    ["updown", "BBB BMF FFF"],
+    ["right", "FFB FMB FFF"],
+    ["left", "BFF BMF FFF"],
+    ["off", "--- -M- ---"],
+  ];
+
+  it.each(PRESETS)("sends each of the nine cells' action in %s", async (layout, expected) => {
+    await openAt(layout);
+    const user = userEvent.setup();
+    // Start mid-Document so a Back tap has somewhere to go.
+    for (let step = 0; step < 5; step += 1) await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(indicator()).toBe("6 of 12"));
+    const rows = [];
+    for (const y of [40, 400, 760]) {
+      let row = "";
+      for (const x of [50, 150, 250]) row += await tapResult(user, x, y);
+      rows.push(row);
+    }
+    expect(rows.join(" ")).toBe(expected);
+  });
+
+  it.each([400, 800, 1600])("keeps the bands 96 px on a %i px page", async (height) => {
+    await openAt("sides", height);
+    const user = userEvent.setup();
+    for (let step = 0; step < 5; step += 1) await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(indicator()).toBe("6 of 12"));
+    // The middle column: Back in the top band, the menu in the middle row,
+    // Forward in the bottom band.
+    expect(await tapResult(user, 150, 95)).toBe("B");
+    expect(await tapResult(user, 150, 97)).toBe("M");
+    expect(await tapResult(user, 150, height - 97)).toBe("M");
+    expect(await tapResult(user, 150, height - 95)).toBe("F");
+  });
+
+  it("turns pages by swiping, and Off turns none while the center still opens the menu", async () => {
+    await openAt("sides");
+    const user = userEvent.setup();
+    await swipe(user, 250, 50);
+    await vi.waitFor(() => expect(indicator()).toBe("2 of 12"));
+    await swipe(user, 50, 250);
+    await vi.waitFor(() => expect(indicator()).toBe("1 of 12"));
+
+    await openAt("off");
+    const off = userEvent.setup();
+    await swipe(off, 250, 50);
+    await tap(off, 280, 400);
+    await tap(off, 280, 780);
+    expect(indicator()).toBe("1 of 12");
+    await tap(off, 150, 400);
+    expect(toolbar()).not.toBeNull();
+  });
+
+  it("picks a layout by keyboard over the preview, remembers it, and opens from its Command", async () => {
+    await openAt(undefined);
+    const user = userEvent.setup();
+    await tap(user, 150, 400);
+    setWidth(390);
+    await user.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
+    );
+    await user.click(page().getByRole("menuitem", { name: new RegExp(LABELS.tapZoneLayout) }));
+    const sheet = page().getByRole("dialog", { name: LABELS.tapZoneLayout });
+    const group = within(sheet).getByRole("radiogroup", { name: LABELS.tapZoneLayout });
+    const sides = within(group).getByRole("radio", { name: LABELS.tapZoneSides });
+    expect(sides.getAttribute("aria-checked")).toBe("true");
+    const preview = page().getByRole("img", { name: LABELS.tapZonePreview });
+    expect(preview.textContent).toBe(
+      [LABELS.tapZoneBack, LABELS.tapZoneBack, LABELS.tapZoneForward]
+        .concat([LABELS.tapZoneBack, LABELS.tapZoneMenu, LABELS.tapZoneForward])
+        .concat([LABELS.tapZoneBack, LABELS.tapZoneForward, LABELS.tapZoneForward])
+        .join("")
+    );
+    expect(sheet.textContent).toContain(LABELS.tapZoneSwipes);
+
+    sides.focus();
+    await user.keyboard("{ArrowRight}");
+    const updown = within(group).getByRole("radio", { name: LABELS.tapZoneUpDown });
+    expect(document.activeElement).toBe(updown);
+    expect(updown.getAttribute("aria-checked")).toBe("true");
+    expect(page().getByRole("img", { name: LABELS.tapZonePreview }).textContent).toContain(
+      LABELS.tapZoneBack.repeat(4)
+    );
+    await user.keyboard("{End}");
+    expect(
+      within(group).getByRole("radio", { name: LABELS.tapZoneOff }).getAttribute("aria-checked")
+    ).toBe("true");
+    expect(page().getByRole("dialog").textContent).toContain(LABELS.tapZoneOffNote);
+    await user.keyboard("{Home}{ArrowRight}");
+    const saved = frame?.port.messages.filter((message) => message.kind === "settings").at(-1);
+    expect(saved).toMatchObject({ settings: { tapZones: "updown" } });
+
+    await user.keyboard("{Escape}");
+    expect(page().queryByRole("dialog")).toBeNull();
+    expect(page().queryByRole("img", { name: LABELS.tapZonePreview })).toBeNull();
+
+    // The choice is remembered: the next open taps by it, and the Command
+    // brings the picker back with it checked, here as a Wide Dialog.
+    await openAt("updown");
+    setWidth(1024);
+    frame?.port.deliver({ kind: "command", id: "chooseTapZoneLayout" });
+    const dialog = page().getByRole("dialog", { name: LABELS.tapZoneLayout });
+    expect(
+      within(dialog).getByRole("radio", { name: LABELS.tapZoneUpDown }).getAttribute("aria-checked")
+    ).toBe("true");
+    await user.click(within(dialog).getByRole("button", { name: LABELS.done }));
+    expect(page().queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("a page shown again", () => {
   it("paints its saved bitmap back, since WebKit can drop a hidden canvas's pixels", async () => {
     const bitmap = { close: vi.fn() };

@@ -303,6 +303,20 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     scrubberPage: translate(language, "viewer.scrubberPage"),
     withChapter: translate(language, "viewer.withChapter"),
     titleDetail: translate(language, "viewer.titleDetail"),
+    tapZoneLayout: translate(language, "viewer.tapZoneLayout"),
+    tapZoneHint: translate(language, "viewer.tapZoneHint"),
+    tapZonePreview: translate(language, "viewer.tapZonePreview"),
+    tapZoneSides: translate(language, "viewer.tapZoneSides"),
+    tapZoneUpDown: translate(language, "viewer.tapZoneUpDown"),
+    tapZoneRight: translate(language, "viewer.tapZoneRight"),
+    tapZoneLeft: translate(language, "viewer.tapZoneLeft"),
+    tapZoneOff: translate(language, "viewer.tapZoneOff"),
+    tapZoneBack: translate(language, "viewer.tapZoneBack"),
+    tapZoneForward: translate(language, "viewer.tapZoneForward"),
+    tapZoneMenu: translate(language, "viewer.tapZoneMenu"),
+    tapZoneSwipes: translate(language, "viewer.tapZoneSwipes"),
+    tapZoneOffNote: translate(language, "viewer.tapZoneOffNote"),
+    done: translate(language, "viewer.done"),
   };
 }
 
