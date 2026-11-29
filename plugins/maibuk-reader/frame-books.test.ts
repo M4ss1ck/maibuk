@@ -2255,8 +2255,6 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
   };
   const posted = (kind: string) =>
     frame?.port.messages.filter((message) => message.kind === kind) ?? [];
-  const fill = (template: string, values: Record<string, string>) =>
-    template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? "");
 
   async function tabTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
     for (let step = 0; step < 40 && document.activeElement !== target; step += 1) {
@@ -2294,7 +2292,7 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     await tabTo(
       user,
       within(textSheet()).getByRole("button", {
-        name: fill(LABELS.fontRow, { font: LABELS.textPublisher }),
+        name: "Font, Publisher",
       })
     );
     await user.keyboard("{Enter}");
@@ -2318,7 +2316,7 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     await user.keyboard("{Escape}");
     await vi.waitFor(() => expect(textSheet()).not.toBeNull());
     expect(document.activeElement).toBe(
-      within(textSheet()).getByRole("button", { name: fill(LABELS.fontRow, { font: "Literata" }) })
+      within(textSheet()).getByRole("button", { name: "Font, Literata" })
     );
   });
 
@@ -2381,14 +2379,10 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     );
     const view = within(picker());
     expect(view.getByRole("radio", { name: /EB Garamond/ })).toHaveProperty("checked", true);
-    expect(
-      view.getByText(fill(LABELS.fontFile, { file: "EBGaramond-Regular.otf", size: "412" }))
-    ).not.toBeNull();
+    expect(view.getByText("EBGaramond-Regular.otf · 412 KB")).not.toBeNull();
     expect(posted("settings").at(-1)).toMatchObject({ settings: { font: "user:f1" } });
 
-    await user.click(
-      view.getByRole("button", { name: fill(LABELS.fontRemove, { font: "EB Garamond" }) })
-    );
+    await user.click(view.getByRole("button", { name: "Remove EB Garamond" }));
     expect(posted("font-remove").at(-1)).toMatchObject({ fontId: "f1" });
   });
 
@@ -2413,7 +2407,7 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     expect(css()).not.toContain("maibuk-user-f1");
     expect(
       within(textSheet()).getByRole("button", {
-        name: fill(LABELS.fontRow, { font: LABELS.textPublisher }),
+        name: "Font, Publisher",
       })
     ).not.toBeNull();
     // The Document keeps its choice, so the font returns if its file does.
