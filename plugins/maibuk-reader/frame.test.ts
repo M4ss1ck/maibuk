@@ -721,12 +721,14 @@ describe("contents", () => {
 });
 
 describe("find focus", () => {
-  it("returns focus to the Find toggle when Escape closes the bar", async () => {
+  it("returns focus to the Find toggle when Escape closes the bar over the shown bars", async () => {
     frame = loadFrame(createPdfStub());
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
 
     const user = userEvent.setup();
+    await user.keyboard("m");
+    await vi.waitFor(() => expect(el("find-toggle").closest("[inert]")).toBeNull());
     await user.keyboard("{Control>}f{/Control}");
     expect(el("search-bar").hidden).toBe(false);
     expect(document.activeElement).toBe(el("search-input"));
@@ -734,6 +736,22 @@ describe("find focus", () => {
     await user.keyboard("{Escape}");
     expect(el("search-bar").hidden).toBe(true);
     await vi.waitFor(() => expect(document.activeElement).toBe(el("find-toggle")));
+  });
+
+  it("puts focus on the page when Escape closes the bar while the bars are hidden, so reading keys work (#961)", async () => {
+    frame = loadFrame(createPdfStub());
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}f{/Control}");
+    expect(el("find-toggle").closest("[inert]")).not.toBeNull();
+    await user.keyboard("{Escape}");
+    expect(el("search-bar").hidden).toBe(true);
+    // The inert toolbar's toggle cannot take focus; the page does.
+    await vi.waitFor(() => expect(document.activeElement).toBe(el("viewer")));
+    await user.keyboard("{Shift>}H{/Shift}");
+    await vi.waitFor(() => expect(el("contents").hidden).toBe(false));
   });
 });
 
@@ -2004,5 +2022,112 @@ describe("Highlights in a PDF with a text layer (#960)", () => {
     expect(menu()).toBeNull();
     frame?.port.deliver({ kind: "command", id: "highlightSelection" });
     expect(stored()).toBeNull();
+  });
+
+  describe("the Highlights list (#961)", () => {
+    const NOTED = {
+      ...SAVED,
+      id: "h2",
+      section: 2,
+      start: 0,
+      end: 3,
+      color: "pink",
+      text: "the",
+      note: "Opening.",
+      where: "p. 3",
+    };
+    const panel = () => el("highlights-panel") as HTMLElement;
+    const jumps = () =>
+      Array.from(panel().querySelectorAll<HTMLButtonElement>(".highlights__jump"));
+    const exports = () =>
+      frame?.port.messages.filter((message) => message.kind === "highlights-export") ?? [];
+
+    it("Shift+H lists every Highlight with its note in Document order, and Shift+H again closes", async () => {
+      const user = await openPdf({ highlights: [NOTED, SAVED] });
+      await user.keyboard("{Shift>}H{/Shift}");
+      expect(el("contents").hidden).toBe(false);
+      await vi.waitFor(() => expect(jumps()).toHaveLength(2));
+      expect(
+        within(document.body)
+          .getByRole("tab", { name: LABELS.highlights })
+          .getAttribute("aria-selected")
+      ).toBe("true");
+      expect(jumps().map((row) => row.textContent)).toEqual(["spicep. 1", "theOpening.p. 3"]);
+      expect(
+        within(panel()).getByText(fill(LABELS.highlightsCountOther, { count: 2, notes: 1 }))
+      ).not.toBeNull();
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() => expect(el("contents").hidden).toBe(true));
+    });
+
+    it("says how to add one when the Document has none", async () => {
+      const user = await openPdf();
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() =>
+        expect(within(panel()).getByText(LABELS.highlightsEmpty)).not.toBeNull()
+      );
+      expect(
+        within(panel()).queryByRole("button", { name: LABELS.highlightsSendToNote })
+      ).toBeNull();
+    });
+
+    it("filters by color", async () => {
+      const user = await openPdf({ highlights: [NOTED, SAVED] });
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() => expect(jumps()).toHaveLength(2));
+      await user.click(within(panel()).getByRole("button", { name: LABELS.colorPink }));
+      expect(jumps().map((row) => row.textContent)).toEqual(["theOpening.p. 3"]);
+      await user.click(within(panel()).getByRole("button", { name: LABELS.colorBlue }));
+      expect(
+        within(panel()).getByText(fill(LABELS.highlightsNoMatch, { color: LABELS.colorBlue }))
+      ).not.toBeNull();
+      await user.click(within(panel()).getByRole("button", { name: LABELS.highlightsAll }));
+      expect(jumps()).toHaveLength(2);
+    });
+
+    it("a row jumps to its page and opens the note editor, which edits and deletes it", async () => {
+      const user = await openPdf({ highlights: [NOTED, SAVED] });
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() => expect(jumps()).toHaveLength(2));
+      await user.click(jumps()[1]);
+      await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("3 of 4"));
+      const dialog = await vi.waitFor(() =>
+        within(document.body).getByRole("dialog", { name: LABELS.highlightTitle })
+      );
+      const note = within(dialog).getByLabelText(LABELS.highlightNote);
+      await user.clear(note);
+      await user.type(note, "Changed.");
+      await user.click(within(dialog).getByRole("button", { name: LABELS.highlightSave }));
+      await vi.waitFor(() =>
+        expect(stored()).toEqual([
+          expect.objectContaining({ id: "h1" }),
+          expect.objectContaining({ id: "h2", note: "Changed." }),
+        ])
+      );
+
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() => expect(jumps()).toHaveLength(2));
+      await user.click(jumps()[0]);
+      const again = await vi.waitFor(() =>
+        within(document.body).getByRole("dialog", { name: LABELS.highlightTitle })
+      );
+      await user.click(within(again).getByRole("button", { name: LABELS.highlightDelete }));
+      await vi.waitFor(() => expect(stored()).toEqual([expect.objectContaining({ id: "h2" })]));
+    });
+
+    it("Send to Note and Export Markdown hand the Worker the Highlights in the drawn format", async () => {
+      const user = await openPdf({ highlights: [NOTED, SAVED] });
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() => expect(jumps()).toHaveLength(2));
+      await user.click(within(panel()).getByRole("button", { name: LABELS.highlightsSendToNote }));
+      await user.click(within(panel()).getByRole("button", { name: LABELS.highlightsExport }));
+      expect(exports().map((message) => message.target)).toEqual(["note", "markdown"]);
+      const [sent] = exports();
+      expect(sent.markdown).toContain("> spice");
+      expect(sent.markdown).toMatch(/> the\n\nOpening\.\n$/);
+      expect(sent.html).toContain("<blockquote><p>the</p></blockquote><p>Opening.</p>");
+      frame?.port.deliver({ kind: "command", id: "exportHighlights" });
+      expect(exports()).toHaveLength(3);
+    });
   });
 });

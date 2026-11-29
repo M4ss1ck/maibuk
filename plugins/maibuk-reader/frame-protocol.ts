@@ -328,6 +328,16 @@ export interface FrameLabels {
   bookmarkHere: string;
   bookmarkToday: string;
   bookmarkYesterday: string;
+  highlights: string;
+  highlightsFilter: string;
+  highlightsAll: string;
+  highlightsCountOne: string;
+  highlightsCountOther: string;
+  highlightsEmpty: string;
+  highlightsError: string;
+  highlightsNoMatch: string;
+  highlightsSendToNote: string;
+  highlightsExport: string;
   bookmarkPage: string;
   bookmarkPercent: string;
   selectionMenu: string;
@@ -607,6 +617,9 @@ export type FrameCommandId =
   | "codeView"
   | "toggleBookmark"
   | "showBookmarks"
+  | "showHighlights"
+  | "sendHighlightsToNote"
+  | "exportHighlights"
   | "highlightSelection"
   | "noteSelection"
   | "customStyle"
@@ -951,6 +964,20 @@ export interface FrameHighlightsMessage {
   highlights: Highlight[];
 }
 
+/**
+ * Sends the open Document's Highlights out of Reader (#961): to a new Note
+ * through `library:write`, or to a Markdown file through `files:save`. The
+ * Frame writes both forms, since only it knows the chapter titles.
+ */
+export interface FrameHighlightsExportMessage {
+  kind: "highlights-export";
+  documentId: string;
+  target: "note" | "markdown";
+  title: string;
+  markdown: string;
+  html: string;
+}
+
 /** Stores one Document's Bookmarks, newest first (#958). */
 export interface FrameBookmarksMessage {
   kind: "bookmarks";
@@ -1044,6 +1071,7 @@ export interface FrameCopyTextMessage {
 
 export type FrameToWorkerMessage =
   | FrameCopyTextMessage
+  | FrameHighlightsExportMessage
   | FrameFontImportMessage
   | FrameFontRemoveMessage
   | FrameFontReadMessage

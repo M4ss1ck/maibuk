@@ -37,6 +37,7 @@ import {
 } from "../support/file-picker";
 import { leaveFrame, pressUntilFocused, tabTo, tabToEither } from "../support/keyboard";
 import { paletteDialog, selectPaletteCommand } from "../support/palette";
+import { forceDownloadSaves } from "../support/save-picker";
 import { REPO_ROOT } from "../support/seed/seeds";
 import { expect, test } from "../support/test";
 
@@ -340,9 +341,15 @@ async function expectGridCard(page: Page, title: string, width: number): Promise
 
 test.use({
   plugins: ["maibuk-reader"],
-  // A seeded Built-in approval starts disabled; Reader needs to be enabled, and
-  // its one required Plugin Permission pre-granted, to reach its Shelf.
-  pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick"] }],
+  // A seeded Built-in approval starts disabled; Reader needs to be enabled. Its
+  // grants are what first sight pre-grants (`approveBuiltInCopy`): every
+  // declared Plugin Permission, required and optional (#961).
+  pluginApprovals: [
+    {
+      pluginId: "maibuk-reader",
+      granted: ["files:pick", "clipboard", "library:write", "files:save"],
+    },
+  ],
   builtInPlugins: [{ id: "maibuk-reader" }],
 });
 
@@ -745,6 +752,63 @@ test.describe("Reader", () => {
     await page.keyboard.press("Enter");
     await expect(editor).toBeHidden();
     await expect(frame.locator(".reader-hl-dot")).toHaveCount(1);
+  });
+
+  test("list Highlights by Shift+H, send them to a Note, and export them as Markdown @wf:reader-highlights-list @sc:plugin.maibuk-reader.showHighlights @sc:plugin.maibuk-reader.sendHighlightsToNote @sc:plugin.maibuk-reader.exportHighlights @sandbox", async ({
+    page,
+  }) => {
+    await forceDownloadSaves(page);
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFile(page, PDF);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.locator("#page-indicator")).toHaveText(/1 of 12/, { timeout: 30_000 });
+    await expect(frame.locator(".pdf-page:not([hidden]) .textLayer")).toContainText("1");
+
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    await expect(frame.locator("#search-status")).toHaveText(/^1 of /);
+    await page.keyboard.press("Shift+F10");
+    const menu = frame.getByRole("toolbar", { name: "Selection" });
+    await expect(menu.getByRole("button", { name: "Highlight yellow" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(frame.locator(".textLayer mark.reader-hl")).toHaveText(["1"]);
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.press("Shift+H");
+    const panel = frame.getByRole("tabpanel", { name: "Highlights" });
+    await expect(panel.getByText("1 Highlight · 0 with notes")).toBeVisible();
+    await capture(page, "reader-highlights-list");
+
+    await pressUntilFocused(page, "Tab", panel.getByRole("button", { name: "Send to Note" }), {
+      max: 20,
+    });
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Highlights sent to a new Note." })
+    ).toBeVisible();
+    // The same Commands run from the palette.
+    await runHostCommand(page, "Send Highlights to Note");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Highlights sent to a new Note." })
+    ).toBeVisible();
+
+    // No save picker here: the web File Saver hands the file to a download.
+    await tabTo(page, panel.getByRole("button", { name: "Export Markdown" }), { max: 60 });
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.keyboard.press("Enter"),
+    ]);
+    const [again] = await Promise.all([
+      page.waitForEvent("download"),
+      runHostCommand(page, "Export Highlights as Markdown"),
+    ]);
+    expect(readFileSync(await again.path(), "utf8")).toContain("> 1");
+    const markdown = readFileSync(await download.path(), "utf8");
+    expect(markdown).toMatch(/^# .+\n/);
+    expect(markdown).toContain("> 1");
   });
 
   test("highlight a PDF page's text by Find and Shift+F10, keep it across zoom and Continuous scroll, and delete it @wf:reader-pdf-highlights @sc:plugin.maibuk-reader.noteSelection @sandbox", async ({

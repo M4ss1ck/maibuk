@@ -15,7 +15,7 @@
   "defaultLanguage": "en",
   "permissions": {
     "required": ["files:pick", "clipboard"],
-    "optional": []
+    "optional": ["library:write", "files:save"]
   },
   "contributes": {
     "commands": [
@@ -89,6 +89,22 @@
         "label": "Bookmarks",
         "contexts": ["document", "reader"],
         "defaults": [["Shift+b"]]
+      },
+      {
+        "id": "showHighlights",
+        "label": "Highlights",
+        "contexts": ["document", "reader"],
+        "defaults": [["Shift+h"]]
+      },
+      {
+        "id": "sendHighlightsToNote",
+        "label": "Send Highlights to Note",
+        "contexts": ["document", "reader"]
+      },
+      {
+        "id": "exportHighlights",
+        "label": "Export Highlights as Markdown",
+        "contexts": ["document", "reader"]
       },
       {
         "id": "highlightSelection",

@@ -55,7 +55,8 @@ import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 import { clearFilters, defaultShelfView } from "./shelf-options";
 import { fill } from "./shelf-query";
 import { samePlace } from "./bookmarks";
-import { highlightAt, offsetsOf, paintHighlights } from "./highlights";
+import { highlightAt, offsetsOf, paintHighlights, rangeAt } from "./highlights";
+import { groupHighlights, highlightsHtml, highlightsMarkdown } from "./highlights-export";
 import type { HighlightEditorState, SelectionMenuState } from "./highlight-ui";
 import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protocol";
 import type {
@@ -253,6 +254,16 @@ const STRINGS: Record<string, Record<string, string>> = {
     bookmarkHere: "{{where}} · here",
     bookmarkToday: "Today",
     bookmarkYesterday: "Yesterday",
+    highlights: "Highlights",
+    highlightsFilter: "Filter by color",
+    highlightsAll: "All",
+    highlightsCountOne: "{{count}} Highlight · {{notes}} with notes",
+    highlightsCountOther: "{{count}} Highlights · {{notes}} with notes",
+    highlightsEmpty: "No Highlights yet. Select text, then choose a color in the menu.",
+    highlightsError: "Highlights could not be loaded.",
+    highlightsNoMatch: "No Highlights in {{color}}.",
+    highlightsSendToNote: "Send to Note",
+    highlightsExport: "Export Markdown",
     bookmarkPage: "p. {{page}}",
     bookmarkPercent: "{{percent}}%",
     selectionMenu: "Selection",
@@ -451,6 +462,16 @@ const STRINGS: Record<string, Record<string, string>> = {
     bookmarkHere: "{{where}} · aquí",
     bookmarkToday: "Hoy",
     bookmarkYesterday: "Ayer",
+    highlights: "Subrayados",
+    highlightsFilter: "Filtrar por color",
+    highlightsAll: "Todos",
+    highlightsCountOne: "{{count}} subrayado · {{notes}} con notas",
+    highlightsCountOther: "{{count}} subrayados · {{notes}} con notas",
+    highlightsEmpty: "Aún no hay subrayados. Selecciona texto y elige un color en el menú.",
+    highlightsError: "No se pudieron cargar los subrayados.",
+    highlightsNoMatch: "No hay subrayados en {{color}}.",
+    highlightsSendToNote: "Enviar a una nota",
+    highlightsExport: "Exportar Markdown",
     bookmarkPage: "p. {{page}}",
     bookmarkPercent: "{{percent}} %",
     selectionMenu: "Selección",
@@ -675,6 +696,9 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "toggleContents",
   "toggleBookmark",
   "showBookmarks",
+  "showHighlights",
+  "sendHighlightsToNote",
+  "exportHighlights",
   "highlightSelection",
   "noteSelection",
   "zoomIn",
@@ -741,6 +765,7 @@ let chrome: ChromeState = {
     bars: false,
     bookmarks: [],
     bookmarkHere: null,
+    highlightGroups: [],
     sidePanel: "contents",
     selectionMenu: null,
     highlightEditor: null,
@@ -884,6 +909,9 @@ const bridge: FrameBridge = {
     toggleBookmark: () => toggleBookmark(),
     jumpToBookmark: (id) => jumpToBookmark(id),
     removeBookmark: (id) => removeBookmark(id),
+    openHighlight: (id) => openHighlight(id),
+    sendHighlightsToNote: () => sendHighlights("note"),
+    exportHighlights: () => sendHighlights("markdown"),
     setSidePanel: (tab) => {
       sidePanel = tab;
       publishReading();
@@ -1209,6 +1237,16 @@ function labelsFromStrings(): ChromeLabels {
     bookmarkHere: t("bookmarkHere"),
     bookmarkToday: t("bookmarkToday"),
     bookmarkYesterday: t("bookmarkYesterday"),
+    highlights: t("highlights"),
+    highlightsFilter: t("highlightsFilter"),
+    highlightsAll: t("highlightsAll"),
+    highlightsCountOne: t("highlightsCountOne"),
+    highlightsCountOther: t("highlightsCountOther"),
+    highlightsEmpty: t("highlightsEmpty"),
+    highlightsError: t("highlightsError"),
+    highlightsNoMatch: t("highlightsNoMatch"),
+    highlightsSendToNote: t("highlightsSendToNote"),
+    highlightsExport: t("highlightsExport"),
     bookmarkPage: t("bookmarkPage"),
     bookmarkPercent: t("bookmarkPercent"),
     selectionMenu: t("selectionMenu"),
@@ -2003,6 +2041,15 @@ function runCommand(id: string) {
     case "showBookmarks":
       showSidePanel("bookmarks");
       return;
+    case "showHighlights":
+      showSidePanel("highlights");
+      return;
+    case "sendHighlightsToNote":
+      sendHighlights("note");
+      return;
+    case "exportHighlights":
+      sendHighlights("markdown");
+      return;
     case "zoomIn":
       zoomBy(1.1);
       return;
@@ -2142,9 +2189,14 @@ function onKeyDown(event: KeyboardEvent) {
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
       return;
     }
-    // B, Shift+B, and T work from the page and from the side panel (#958).
+    // B, Shift+B, Shift+H, and T work from the page and from the side panel (#958, #961).
     if (!modified && hasDocument() && !target.closest('[role="dialog"]')) {
       const key = event.key.toLowerCase();
+      if (key === "h" && event.shiftKey) {
+        event.preventDefault();
+        showSidePanel("highlights");
+        return;
+      }
       if (key === "b" || key === "t") {
         event.preventDefault();
         if (key === "t") showSidePanel("contents");
@@ -2411,6 +2463,7 @@ function publishReading() {
     bars: barsShown && hasDocument(),
     bookmarks,
     bookmarkHere: bookmarkHere(),
+    highlightGroups: highlights === null ? null : groupHighlights(highlights, chapterOf),
     sidePanel,
     selectionMenu,
     highlightEditor,
@@ -2897,6 +2950,48 @@ function saveHighlight(color: HighlightColor, note: string) {
       ? [...highlights, saved]
       : highlights.map((highlight) => (highlight.id === saved.id ? saved : highlight))
   );
+}
+
+/** The chapter a section is in, as the Contents name it; "" before the first. */
+function chapterOf(section: number): string {
+  return chapterStarts.filter((start) => start.index <= section).at(-1)?.title ?? "";
+}
+
+/**
+ * Goes to a Highlight from the list and opens its note editor, where the
+ * author edits or deletes it (#961). Narrow, the sheet closes so the page shows.
+ */
+function openHighlight(id: string) {
+  const highlight = highlights?.find((candidate) => candidate.id === id);
+  if (!highlight || !hasDocument()) return;
+  if (pdf.isOpen()) {
+    goToPage(highlight.section);
+  } else if (mode === "flow") {
+    void loadFlowSection(highlight.section, undefined, (doc) =>
+      rangeAt(doc.body, highlight.start)
+    ).then(() => {
+      positionEngine.schedule();
+      publishReading();
+    });
+  } else {
+    goToPage(highlight.section);
+  }
+  if (window.innerWidth < 600) contents.toggle(false);
+  openHighlightEditor(id);
+}
+
+/** Hands the Worker the Document's Highlights for a Note or a Markdown file (#961). */
+function sendHighlights(target: "note" | "markdown") {
+  if (!entry || !highlights || highlights.length === 0) return;
+  const groups = groupHighlights(highlights, chapterOf);
+  post({
+    kind: "highlights-export",
+    documentId: entry.id,
+    target,
+    title: entry.title,
+    markdown: highlightsMarkdown(entry.title, entry.author, groups),
+    html: highlightsHtml(entry.title, entry.author, groups),
+  });
 }
 
 function deleteHighlight() {

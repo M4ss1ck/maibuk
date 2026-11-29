@@ -36,10 +36,10 @@ describe("Reader manifest", () => {
     ]);
   });
 
-  it("asks only for File Grants, never Library or editor access", () => {
+  it("requires only File Grants; Library writes and saves stay optional (#961)", () => {
     const parsed = manifest();
     expect(parsed.permissions.required).toEqual(["files:pick", "clipboard"]);
-    expect(parsed.permissions.optional).toEqual([]);
+    expect(parsed.permissions.optional).toEqual(["library:write", "files:save"]);
   });
 
   it("opens the Shelf Frame from a navigating Command behind a sidebar entry", () => {
@@ -86,6 +86,9 @@ describe("Reader manifest", () => {
       "toggleContents",
       "toggleBookmark",
       "showBookmarks",
+      "showHighlights",
+      "sendHighlightsToNote",
+      "exportHighlights",
       "highlightSelection",
       "noteSelection",
       "zoomIn",
@@ -130,6 +133,9 @@ describe("Reader manifest", () => {
       "toggleContents",
       "toggleBookmark",
       "showBookmarks",
+      "showHighlights",
+      "sendHighlightsToNote",
+      "exportHighlights",
       "highlightSelection",
       "noteSelection",
       "zoomIn",

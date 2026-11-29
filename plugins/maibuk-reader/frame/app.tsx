@@ -20,6 +20,8 @@ import { type TextScope, TextSettings } from "./text-settings";
 import { CustomStyle } from "./custom-style";
 import { CodeView } from "./code-view";
 import { BookmarksPanel } from "./bookmarks";
+import type { HighlightGroup } from "./highlights-export";
+import { HighlightsPanel } from "./highlights-list";
 import {
   HighlightEditor,
   type HighlightEditorState,
@@ -217,6 +219,16 @@ export interface ChromeLabels {
   bookmarkHere: string;
   bookmarkToday: string;
   bookmarkYesterday: string;
+  highlights: string;
+  highlightsFilter: string;
+  highlightsAll: string;
+  highlightsCountOne: string;
+  highlightsCountOther: string;
+  highlightsEmpty: string;
+  highlightsError: string;
+  highlightsNoMatch: string;
+  highlightsSendToNote: string;
+  highlightsExport: string;
   bookmarkPage: string;
   bookmarkPercent: string;
   selectionMenu: string;
@@ -315,6 +327,8 @@ export interface ReadingState {
   bookmarks: Bookmark[] | null;
   /** The Bookmark at the spot on screen, or null. */
   bookmarkHere: string | null;
+  /** The open Document's Highlights by chapter; null when they could not be read (#961). */
+  highlightGroups: HighlightGroup[] | null;
   /** The side panel's tab. */
   sidePanel: SidePanelTab;
   /** The selection menu over the selected text, or null (#959). */
@@ -326,7 +340,7 @@ export interface ReadingState {
 }
 
 /** A tab of the reading side panel (#958). */
-export type SidePanelTab = "contents" | "bookmarks";
+export type SidePanelTab = "contents" | "bookmarks" | "highlights";
 
 /** The message area's state: the Missing and error surfaces share it. */
 export interface MessageState {
@@ -438,6 +452,10 @@ export interface ChromeActions {
   toggleBookmark(): void;
   jumpToBookmark(id: string): void;
   removeBookmark(id: string): void;
+  /** Goes to a Highlight and opens its note editor (#961). */
+  openHighlight(id: string): void;
+  sendHighlightsToNote(): void;
+  exportHighlights(): void;
   /** Shows a side panel tab; the panel stays open. */
   setSidePanel(tab: SidePanelTab): void;
   /** Puts text on the clipboard through the Worker (#957). */
@@ -561,7 +579,7 @@ function SearchBar() {
 }
 
 /** The side panel's tabs, in drawn order. */
-const SIDE_TABS: readonly SidePanelTab[] = ["contents", "bookmarks"];
+const SIDE_TABS: readonly SidePanelTab[] = ["contents", "bookmarks", "highlights"];
 
 /**
  * The side panel (#958): Contents and Bookmarks tabs over the tree the
@@ -577,6 +595,7 @@ function SidePanel() {
   const names: Record<SidePanelTab, string> = {
     contents: labels.contents,
     bookmarks: labels.bookmarks,
+    highlights: labels.highlights,
   };
   const onTabKey = (event: KeyboardEvent) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -609,7 +628,7 @@ function SidePanel() {
             id={`side-tab-${id}`}
             class="side-panel__tab"
             aria-selected={tab === id}
-            aria-controls={id === "contents" ? "contents-tree" : "bookmarks-panel"}
+            aria-controls={id === "contents" ? "contents-tree" : `${id}-panel`}
             tabIndex={tab === id ? 0 : -1}
             ref={(node) => {
               tabRefs.current[id] = node;
@@ -635,6 +654,15 @@ function SidePanel() {
           language={state.language}
           onJump={actions.jumpToBookmark}
           onRemove={actions.removeBookmark}
+        />
+      ) : null}
+      {tab === "highlights" ? (
+        <HighlightsPanel
+          groups={reading.highlightGroups}
+          labels={labels}
+          onOpen={actions.openHighlight}
+          onSendToNote={actions.sendHighlightsToNote}
+          onExport={actions.exportHighlights}
         />
       ) : null}
     </aside>
@@ -738,8 +766,13 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   const focusRequest = chrome.surfaces.focus;
   useLayoutEffect(() => {
     if (!focusRequest) return;
-    if (focusRequest.target === "contents") contentsToggleRef.current?.focus();
-    else findToggleRef.current?.focus();
+    const toggle =
+      focusRequest.target === "contents" ? contentsToggleRef.current : findToggleRef.current;
+    // With the bars hidden their toolbar is inert and its toggle cannot take
+    // focus; the page takes it, or focus stays on the closed surface's hidden
+    // field and every reading key is lost (#961).
+    if (toggle && !toggle.closest("[inert]")) toggle.focus();
+    else document.getElementById("viewer")?.focus();
   }, [focusRequest]);
 
   // The surfaces live where the legacy markup held them: the bar between the

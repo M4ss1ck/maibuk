@@ -3420,6 +3420,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-highlights-list",
+    area: "plugins",
+    workflow:
+      "Reader's Highlights list (#961): on the twelve-page PDF the author highlights page 1's number by Find and Shift+F10, then Shift+H opens the side panel on the Highlights tab with the count. Send to Note creates a Note through library:write and the host toast says so; Export Markdown saves the drawn Markdown through files:save as a download. The filters, the jump to the note editor, edit, delete, the empty state, the denied permission, and the golden Markdown are proven in plugins/maibuk-reader/frame.test.ts, session-highlights.test.ts, and frame/highlights-export.test.ts; asserts: the count, the toast, the file's heading and quote; persists: a new Note and the saved file",
+    edges: ["PDF: the exported file quotes the Highlight under the Document title"],
+    terms: [],
+    shortcuts: [
+      "plugin.maibuk-reader.showHighlights",
+      "plugin.maibuk-reader.sendHighlightsToNote",
+      "plugin.maibuk-reader.exportHighlights",
+    ],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-pdf-highlights",
     area: "plugins",
     workflow:

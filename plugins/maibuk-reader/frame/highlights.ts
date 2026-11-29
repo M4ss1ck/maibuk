@@ -54,6 +54,20 @@ export function offsetsOf(root: Node, range: Range): { start: number; end: numbe
   return end > start ? { start, end } : null;
 }
 
+/** A collapsed Range at character `offset` of `root`'s text, or null past its end. */
+export function rangeAt(root: Node, offset: number): Range | null {
+  let base = 0;
+  for (const node of allText(root)) {
+    if (offset <= base + node.data.length) {
+      const range = (root.ownerDocument ?? document).createRange();
+      range.setStart(node, offset - base);
+      return range;
+    }
+    base += node.data.length;
+  }
+  return null;
+}
+
 /** Every text node under `root`, in tree order. */
 function allText(root: Node): Text[] {
   const nodes: Text[] = [];
