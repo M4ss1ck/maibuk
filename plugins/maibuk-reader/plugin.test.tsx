@@ -7,7 +7,7 @@
  */
 
 import { waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { PLUGIN_FRAME_MESSAGE, createPluginClient, type PluginMessagePort } from "@/plugin-sdk";
 import {
@@ -623,6 +623,14 @@ describe("Reader Shelf view memory", () => {
 
 describe("Reader volume keys (#952)", () => {
   it("claims the volume keys while a Document is open and releases them on going back to the Shelf", async () => {
+    // Opening a Document starts the pdf.js Worker, which jsdom lacks.
+    vi.stubGlobal(
+      "Worker",
+      class {
+        postMessage() {}
+        terminate() {}
+      }
+    );
     const bytes = epubBytes();
     const entry = await seededEntry(bytes);
     const { host, port } = hostFor({
@@ -644,6 +652,7 @@ describe("Reader volume keys (#952)", () => {
       await waitFor(() => expect(host.volumeKeys()).toBeNull());
     } finally {
       await host.stop();
+      vi.unstubAllGlobals();
     }
   });
 });
