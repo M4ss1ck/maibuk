@@ -3392,6 +3392,21 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-text-settings",
+    area: "plugins",
+    workflow:
+      "Reader's Text settings sheet changes how reflowable text reads, for All Documents or for This Document (#954). The Text settings Command opens it; Larger text raises the default size, the scope switch's arrow keys give the open Document its own copy, and Alignment's End key justifies that Document only. Another Document keeps following the defaults, the override survives a reload, and Reset to All Documents drops it. Each control's effect on the drawn page (size, line height, margins, alignment, hyphenation, paragraph spacing, Publisher Styles), the Reading Position across a change, and the Worker's storage of one Document's override are proven in plugins/maibuk-reader/frame-books.test.ts and session.test.ts; asserts: the sheet's size readout, the checked radios, the scope note; persists: yes (the defaults and one Document's override in Plugin storage)",
+    edges: [
+      "EPUB and FB2: a default change reaches both; a This Document override stays on the EPUB; Reset after a reload",
+    ],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.textSettings"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-reading-themes",
     area: "plugins",
     workflow:
