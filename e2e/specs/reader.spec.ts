@@ -37,6 +37,7 @@ import {
 } from "../support/file-picker";
 import { leaveFrame, pressUntilFocused, tabTo, tabToEither } from "../support/keyboard";
 import { paletteDialog, selectPaletteCommand } from "../support/palette";
+import { forceDownloadSaves } from "../support/save-picker";
 import { REPO_ROOT } from "../support/seed/seeds";
 import { expect, test } from "../support/test";
 
@@ -340,9 +341,15 @@ async function expectGridCard(page: Page, title: string, width: number): Promise
 
 test.use({
   plugins: ["maibuk-reader"],
-  // A seeded Built-in approval starts disabled; Reader needs to be enabled, and
-  // its one required Plugin Permission pre-granted, to reach its Shelf.
-  pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick"] }],
+  // A seeded Built-in approval starts disabled; Reader needs to be enabled. Its
+  // grants are what first sight pre-grants (`approveBuiltInCopy`): every
+  // declared Plugin Permission, required and optional (#961).
+  pluginApprovals: [
+    {
+      pluginId: "maibuk-reader",
+      granted: ["files:pick", "clipboard", "library:write", "files:save"],
+    },
+  ],
   builtInPlugins: [{ id: "maibuk-reader" }],
 });
 
@@ -750,6 +757,7 @@ test.describe("Reader", () => {
   test("list Highlights by Shift+H, send them to a Note, and export them as Markdown @wf:reader-highlights-list @sc:plugin.maibuk-reader.showHighlights @sc:plugin.maibuk-reader.sendHighlightsToNote @sc:plugin.maibuk-reader.exportHighlights @sandbox", async ({
     page,
   }) => {
+    await forceDownloadSaves(page);
     await page.goto("/");
     await openReader(page);
     await chooseNextFile(page, PDF);
@@ -787,9 +795,11 @@ test.describe("Reader", () => {
       page.getByRole("status").filter({ hasText: "Highlights sent to a new Note." })
     ).toBeVisible();
 
+    // No save picker here: the web File Saver hands the file to a download.
+    await tabTo(page, panel.getByRole("button", { name: "Export Markdown" }), { max: 60 });
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.keyboard.press("Tab").then(() => page.keyboard.press("Enter")),
+      page.keyboard.press("Enter"),
     ]);
     const [again] = await Promise.all([
       page.waitForEvent("download"),
