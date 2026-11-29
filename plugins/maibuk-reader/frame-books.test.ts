@@ -29,6 +29,7 @@ import { deflatedArchive } from "./test-support";
 import { ZipError, openZip } from "./zip";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
+import { fill } from "./frame/shelf-query";
 
 const HERE = __dirname;
 const HTML = readFileSync(join(HERE, "assets/ui/reader.html"), "utf8");
@@ -315,6 +316,8 @@ async function savedCfi(bytes: Uint8Array, entry: string, needle: string): Promi
 interface OpenOptions {
   format?: string;
   position?: unknown;
+  /** The Bookmarks the open carries (#958). */
+  bookmarks?: unknown;
   settings?: {
     fontSize: number;
     lineWidth: string;
@@ -447,6 +450,7 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
       const shared = {
         kind: "open",
         position: openOptions.position ?? options.position ?? null,
+        bookmarks: openOptions.bookmarks ?? options.bookmarks ?? [],
         settings: openOptions.settings ??
           options.settings ?? { fontSize: 100, lineWidth: "medium", pdfFit: "width" },
         size: bytes.length,
@@ -801,7 +805,9 @@ describe("Escape order", () => {
 
     await user.keyboard("m");
     const toolbar = () => within(document.body).queryByRole("banner", { name: "Reading toolbar" });
-    await user.click(within(toolbar() as HTMLElement).getByRole("button", { name: "Contents" }));
+    await user.click(
+      within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.sidePanelToggle })
+    );
     expect(el("contents").hidden).toBe(false);
     await user.keyboard("{Escape}");
     expect(el("contents").hidden).toBe(true);
@@ -2647,5 +2653,62 @@ describe("Code view (#957)", () => {
     await user.keyboard("m");
     await user.click(el("reading-more"));
     expect(menuRows()).not.toContain(LABELS.codeView);
+  });
+});
+
+describe("Bookmarks in reflowable and comic Documents (#958)", () => {
+  const stored = () =>
+    (posted("bookmarks").at(-1)?.bookmarks ?? null) as
+      | { id: string; position: Record<string, unknown>; where: string; text: string }[]
+      | null;
+  const rows = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>("#bookmarks-panel .bookmark__jump"));
+
+  it("bookmarks a Flowing page by its CFI with its first words, and jumps back to it", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    const user = userEvent.setup();
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 3 in this section"));
+    await user.keyboard("b");
+    const mark = stored()?.[0];
+    expect(mark?.position.kind).toBe("cfi");
+    expect(mark?.where).toMatch(/%$/);
+    expect(mark?.text).not.toBe("");
+
+    await user.keyboard("{Home}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    await user.keyboard("{Shift>}B{/Shift}");
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()[0].textContent).toContain(mark?.text.slice(0, 20) ?? "");
+    await user.click(rows()[0]);
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 3 in this section"));
+    await vi.waitFor(() => expect(rows()[0].getAttribute("aria-current")).toBe("location"));
+
+    await user.click(
+      within(document.body).getByRole("button", {
+        name: fill(LABELS.bookmarkRemoveNamed, { where: mark?.where ?? "" }),
+      })
+    );
+    expect(stored()).toEqual([]);
+  });
+
+  it("bookmarks a CBZ page by its page index and jumps to it from the list", async () => {
+    frame = loadFrame("pages.cbz", { format: "cbz" });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 8"));
+    const user = userEvent.setup();
+    await user.keyboard("{End}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("8 of 8"));
+    await user.keyboard("b");
+    expect(stored()?.[0]).toMatchObject({ position: { kind: "page", page: 7 }, text: "" });
+    expect(stored()?.[0].where).toContain("p. 8");
+    await user.keyboard("{Home}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 8"));
+    await user.keyboard("{Shift>}B{/Shift}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]));
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("8 of 8"));
   });
 });

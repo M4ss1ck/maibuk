@@ -509,7 +509,10 @@ describe("Bookmarks (#958)", () => {
     const harness = setup({ entry: dune, storage });
     try {
       const open = await opened(harness);
-      expect(open.bookmarks.map((bookmark: { id: string }) => bookmark.id)).toEqual(["new", "old"]);
+      expect((open.bookmarks as { id: string }[]).map((bookmark) => bookmark.id)).toEqual([
+        "new",
+        "old",
+      ]);
     } finally {
       await harness.stop();
     }

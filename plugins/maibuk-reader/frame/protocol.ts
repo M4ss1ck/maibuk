@@ -11,6 +11,7 @@
 
 import type {
   Appearance,
+  Bookmark,
   FrameEntry,
   FrameFont,
   FrameFoliate,
@@ -34,6 +35,8 @@ export interface FrameOpenMessage {
   entry: FrameEntry | null;
   position: ReadingPosition | null;
   settings: ReaderSettings;
+  /** The Document's Bookmarks (#958); null when the Worker could not read them. */
+  bookmarks?: Bookmark[] | null;
   /** The Document's text settings override (#954); absent or null follows `settings`. */
   textOverride?: TextSettings | null;
   /** The imported fonts the font picker lists (#955). */

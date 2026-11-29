@@ -679,6 +679,41 @@ test.describe("Reader", () => {
     await capture(page, "reader-font-imported");
   });
 
+  test("add a Bookmark by B and jump back to it from the list @wf:reader-bookmarks @sc:plugin.maibuk-reader.toggleBookmark @sc:plugin.maibuk-reader.showBookmarks @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFiles(page, [EPUB]);
+    await runHostCommand(page, "Import files…");
+    await expect(shelfRow(page, "Dune")).toBeVisible({ timeout: 30_000 });
+    await tabTo(page, pageFrame(page).locator('[role="gridcell"][tabindex="0"]'), { max: 60 });
+    await page.keyboard.press("Enter");
+    const frame = await focusDocument(page);
+    const indicator = frame.locator("#page-indicator");
+    await expect(indicator).toHaveText(/^1 of /);
+
+    await page.keyboard.press("ArrowRight");
+    await expect(indicator).toHaveText(/^2 of /);
+    await page.keyboard.press("b");
+    await page.keyboard.press("m");
+    await expect(frame.getByRole("button", { name: "Remove Bookmark" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await page.keyboard.press("m");
+
+    await page.keyboard.press("Home");
+    await expect(indicator).toHaveText(/^1 of /);
+    await page.keyboard.press("Shift+B");
+    const panel = frame.getByRole("tabpanel", { name: "Bookmarks" });
+    await expect(panel.getByText("1 Bookmark · newest first")).toBeVisible();
+    await capture(page, "reader-bookmarks");
+    await page.keyboard.press("Enter");
+    await expect(indicator).toHaveText(/^2 of /);
+    await expect(panel.getByRole("button", { current: "location" })).toBeVisible();
+  });
+
   test("open Code view by Ctrl+Shift+U and switch versions by keyboard @wf:reader-code-view @sc:plugin.maibuk-reader.codeView @sandbox", async ({
     page,
   }) => {
