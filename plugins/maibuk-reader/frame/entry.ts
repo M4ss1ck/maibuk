@@ -63,7 +63,9 @@ import type {
   PagePosition,
   ReaderSettings,
   ReadingPosition,
+  TextSettings,
 } from "./types";
+import { type TextScope, textSettingsOf } from "./text-settings";
 
 const STRINGS: Record<string, Record<string, string>> = {
   en: {
@@ -141,6 +143,29 @@ const STRINGS: Record<string, Record<string, string>> = {
     readingThemeName: "{{theme}} Reading Theme",
     readingThemeScope: "Same for every Document",
     textSettings: "Text settings",
+    textScope: "Apply to",
+    textScopeAll: "All Documents",
+    textScopeDocument: "This Document",
+    textScopeAllNote: "Every Document without its own settings follows these.",
+    textScopeDocumentNote: "{{title}} uses its own settings.",
+    textScopeReset: "Reset to All Documents",
+    textFont: "Font",
+    textPublisher: "Publisher",
+    textSize: "Size",
+    textSizeSmaller: "Smaller text",
+    textSizeLarger: "Larger text",
+    textPixels: "{{value}} px",
+    textLineHeight: "Line height",
+    textMargins: "Margins",
+    textAlignment: "Alignment",
+    textAlignLeft: "Left",
+    textAlignJustify: "Justify",
+    textHyphenation: "Hyphenation",
+    textParagraphSpacing: "Paragraph spacing",
+    textSpacingNone: "None",
+    textSpacingSpaced: "Spaced",
+    publisherStyles: "Publisher Styles",
+    publisherStylesNote: "Off reads the book in your settings alone",
   },
   es: {
     back: "Volver al estante",
@@ -218,6 +243,29 @@ const STRINGS: Record<string, Record<string, string>> = {
     readingThemeName: "Tema de lectura {{theme}}",
     readingThemeScope: "Igual para todos los Documentos",
     textSettings: "Ajustes de texto",
+    textScope: "Aplicar a",
+    textScopeAll: "Todos los Documentos",
+    textScopeDocument: "Este Documento",
+    textScopeAllNote: "Todo Documento sin ajustes propios sigue estos.",
+    textScopeDocumentNote: "{{title}} usa sus propios ajustes.",
+    textScopeReset: "Volver a Todos los Documentos",
+    textFont: "Fuente",
+    textPublisher: "Editorial",
+    textSize: "Tamaño",
+    textSizeSmaller: "Texto más pequeño",
+    textSizeLarger: "Texto más grande",
+    textPixels: "{{value}} px",
+    textLineHeight: "Interlineado",
+    textMargins: "Márgenes",
+    textAlignment: "Alineación",
+    textAlignLeft: "Izquierda",
+    textAlignJustify: "Justificado",
+    textHyphenation: "Separación silábica",
+    textParagraphSpacing: "Espacio entre párrafos",
+    textSpacingNone: "Ninguno",
+    textSpacingSpaced: "Amplio",
+    publisherStyles: "Estilos de la editorial",
+    publisherStylesNote: "Desactivado, el libro se lee solo con tus ajustes",
   },
 };
 
@@ -366,6 +414,10 @@ let settings: ReaderSettings = {
   pdfLayout: "single",
   statusBar: true,
 };
+/* The open Document's text settings override (#954), or null when it follows
+   the defaults, and which of the two the text settings sheet edits. */
+let textOverride: TextSettings | null = null;
+let textScope: TextScope = "all";
 let position: ReadingPosition | null = null;
 let fileSize = 0;
 
@@ -454,6 +506,9 @@ let chrome: ChromeState = {
     readingTheme: "light",
     eink: false,
     textSettings: false,
+    reflowable: false,
+    textScope: "all",
+    text: textSettingsOf({}),
     bars: false,
     previousChapter: false,
     nextChapter: false,
@@ -583,6 +638,9 @@ const bridge: FrameBridge = {
     setReadingTheme: (theme) => setReadingTheme(theme),
     openTextSettings: () => setTextSettings(true),
     closeTextSettings: () => setTextSettings(false),
+    setTextSetting: (patch) => setTextSetting(patch),
+    setTextScope: (scope) => setTextScope(scope),
+    resetTextOverride: () => resetTextOverride(),
     submitPassword: (value) => onPasswordSubmit(value),
     shelfCommand: (id, documentId) => {
       if (id === "openDocument" && documentId !== undefined) {
@@ -674,11 +732,8 @@ function hideMessage() {
 const pdf = createPdf({
   stage: () => stage,
   viewer: () => viewer,
-  settings: () => settings,
-  saveSettings: (next) => {
-    settings = next;
-    post({ kind: "settings", settings });
-  },
+  settings: () => readingSettings(),
+  saveSettings: (next) => storeSettings(next),
   requestBytes,
   abortReads: (reason) => protocol.abortReads(reason),
   fileSize: () => fileSize,
@@ -784,6 +839,29 @@ function labelsFromStrings(): ChromeLabels {
     readingThemeName: t("readingThemeName"),
     readingThemeScope: t("readingThemeScope"),
     textSettings: t("textSettings"),
+    textScope: t("textScope"),
+    textScopeAll: t("textScopeAll"),
+    textScopeDocument: t("textScopeDocument"),
+    textScopeAllNote: t("textScopeAllNote"),
+    textScopeDocumentNote: t("textScopeDocumentNote"),
+    textScopeReset: t("textScopeReset"),
+    textFont: t("textFont"),
+    textPublisher: t("textPublisher"),
+    textSize: t("textSize"),
+    textSizeSmaller: t("textSizeSmaller"),
+    textSizeLarger: t("textSizeLarger"),
+    textPixels: t("textPixels"),
+    textLineHeight: t("textLineHeight"),
+    textMargins: t("textMargins"),
+    textAlignment: t("textAlignment"),
+    textAlignLeft: t("textAlignLeft"),
+    textAlignJustify: t("textAlignJustify"),
+    textHyphenation: t("textHyphenation"),
+    textParagraphSpacing: t("textParagraphSpacing"),
+    textSpacingNone: t("textSpacingNone"),
+    textSpacingSpaced: t("textSpacingSpaced"),
+    publisherStyles: t("publisherStyles"),
+    publisherStylesNote: t("publisherStylesNote"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -907,6 +985,8 @@ async function handleOpen(message: FrameOpenMessage) {
   entry = message.entry || null;
   position = message.position || null;
   settings = message.settings || settings;
+  textOverride = message.textOverride ? textSettingsOf(message.textOverride) : null;
+  textScope = textOverride ? "document" : "all";
   fileSize = typeof message.size === "number" ? message.size : 0;
   providedLabels = message.labels || null;
   language = typeof message.language === "string" ? message.language : language;
@@ -990,11 +1070,8 @@ const flowEngine = createFlow({
   document: () => currentDocument,
   foliate: () => foliate,
   format: () => documentFormat,
-  settings: () => settings,
-  saveSettings: (next) => {
-    settings = next;
-    post({ kind: "settings", settings });
-  },
+  settings: () => readingSettings(),
+  saveSettings: (next) => storeSettings(next),
   sanitizer,
   purify: () => purify,
   archive,
@@ -1627,6 +1704,9 @@ function onKeyDown(event: KeyboardEvent) {
       return;
     }
     if (contentsPanel && contentsPanel.contains(target)) return;
+    // A control in an open sheet or dialog keeps its own keys: Space toggles a
+    // switch and the arrows move a range there, never the page (#954).
+    if (target.closest('[role="dialog"]')) return;
   }
   if (!hasDocument()) return;
   switch (event.key) {
@@ -1847,6 +1927,9 @@ function publishReading() {
     readingTheme: toReadingTheme(settings.readingTheme),
     eink: appearance.eink,
     textSettings: textSettings && hasDocument(),
+    reflowable: mode === "flow",
+    textScope,
+    text: textSettingsOf(textScope === "document" ? readingSettings() : settings),
     bars: barsShown && hasDocument(),
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
@@ -1929,6 +2012,70 @@ function setReadingTheme(theme: ReadingTheme) {
   settings = { ...settings, readingTheme: theme };
   post({ kind: "settings", settings });
   applyReadingTheme();
+  publishReading();
+}
+
+/** The settings the open Document reads in: the defaults with its override on top. */
+function readingSettings(): ReaderSettings {
+  return textOverride ? { ...settings, ...textOverride } : settings;
+}
+
+/**
+ * Stores settings an engine changed (a font-size step, a PDF fit): the text
+ * settings go to the Document's override when it has one, the rest to the
+ * defaults.
+ */
+function storeSettings(next: ReaderSettings) {
+  if (textOverride && entry) {
+    textOverride = textSettingsOf(next);
+    settings = { ...next, ...textSettingsOf(settings) };
+    post({ kind: "text-override", documentId: entry.id, override: textOverride });
+  } else settings = next;
+  post({ kind: "settings", settings });
+  publishReading();
+}
+
+/** Re-paginates a reflowable section after a text change, keeping the Reading Position. */
+function relayoutText() {
+  const state = flowEngine.state();
+  if (mode === "flow" && state)
+    void flowEngine.repaginateFlow(flowEngine.flowCfi(), state.index, state.pageIndex);
+}
+
+/** Changes one text setting in the scope the sheet edits, then repaginates. */
+function setTextSetting(patch: Partial<TextSettings>) {
+  if (textScope === "document" && entry) {
+    textOverride = { ...textSettingsOf(readingSettings()), ...patch };
+    post({ kind: "text-override", documentId: entry.id, override: textOverride });
+  } else {
+    settings = { ...settings, ...patch };
+    post({ kind: "settings", settings });
+  }
+  relayoutText();
+  publishReading();
+}
+
+/**
+ * Switches what the sheet edits. "This Document" gives the Document its own
+ * copy of the defaults; "All Documents" edits the defaults, and a Document
+ * with an override keeps reading in it.
+ */
+function setTextScope(scope: TextScope) {
+  if (scope === "document" && !textOverride && entry) {
+    textOverride = textSettingsOf(settings);
+    post({ kind: "text-override", documentId: entry.id, override: textOverride });
+  }
+  textScope = scope;
+  publishReading();
+}
+
+/** Drops the Document's override, so it follows the defaults again. */
+function resetTextOverride() {
+  if (!textOverride || !entry) return;
+  textOverride = null;
+  textScope = "all";
+  post({ kind: "text-override", documentId: entry.id, override: null });
+  relayoutText();
   publishReading();
 }
 

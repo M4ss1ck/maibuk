@@ -45,6 +45,7 @@ import {
   type FrameCoverJobMessage,
   type FrameReadMessage,
   type FrameSettingsMessage,
+  type FrameTextOverrideMessage,
   type FrameShelfCollectionMessage,
   type FrameShelfImportMessage,
   type FrameShelfCommandMessage,
@@ -325,6 +326,29 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     readingThemeName: translate(language, "viewer.readingThemeName"),
     readingThemeScope: translate(language, "viewer.readingThemeScope"),
     textSettings: translate(language, "viewer.textSettings"),
+    textScope: translate(language, "viewer.textScope"),
+    textScopeAll: translate(language, "viewer.textScopeAll"),
+    textScopeDocument: translate(language, "viewer.textScopeDocument"),
+    textScopeAllNote: translate(language, "viewer.textScopeAllNote"),
+    textScopeDocumentNote: translate(language, "viewer.textScopeDocumentNote"),
+    textScopeReset: translate(language, "viewer.textScopeReset"),
+    textFont: translate(language, "viewer.textFont"),
+    textPublisher: translate(language, "viewer.textPublisher"),
+    textSize: translate(language, "viewer.textSize"),
+    textSizeSmaller: translate(language, "viewer.textSizeSmaller"),
+    textSizeLarger: translate(language, "viewer.textSizeLarger"),
+    textPixels: translate(language, "viewer.textPixels"),
+    textLineHeight: translate(language, "viewer.textLineHeight"),
+    textMargins: translate(language, "viewer.textMargins"),
+    textAlignment: translate(language, "viewer.textAlignment"),
+    textAlignLeft: translate(language, "viewer.textAlignLeft"),
+    textAlignJustify: translate(language, "viewer.textAlignJustify"),
+    textHyphenation: translate(language, "viewer.textHyphenation"),
+    textParagraphSpacing: translate(language, "viewer.textParagraphSpacing"),
+    textSpacingNone: translate(language, "viewer.textSpacingNone"),
+    textSpacingSpaced: translate(language, "viewer.textSpacingSpaced"),
+    publisherStyles: translate(language, "viewer.publisherStyles"),
+    publisherStylesNote: translate(language, "viewer.publisherStylesNote"),
   };
 }
 
@@ -704,6 +728,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const position = await storedPosition(settings);
     if (disposed || generation !== openGeneration) return;
     const shelfView = view === "shelf";
+    const textOverride =
+      shelfView || entry === null ? null : await library.loadTextOverride(entry.id);
+    if (disposed || generation !== openGeneration) return;
     const currentEntry = shelfView ? null : entry;
     let shelf: FrameShelfState;
     let savedView: ShelfViewSettings | null = null;
@@ -724,6 +751,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       entry: currentEntry === null ? null : frameEntry(currentEntry),
       position: currentEntry === null ? null : position,
       settings,
+      textOverride,
       size: currentEntry === null ? 0 : sizeFromFingerprint(currentEntry.fingerprint),
       labels: frameLabels(language, deps.returnLabel()),
       shelf,
@@ -855,6 +883,14 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       await library.saveSettings(clampSettings(message.settings));
     } catch {
       // A settings refusal must not stop the author reading.
+    }
+  }
+
+  async function applyTextOverride(message: FrameTextOverrideMessage): Promise<void> {
+    try {
+      await library.saveTextOverride(message.documentId, message.override);
+    } catch {
+      // A refused write must not stop the author reading.
     }
   }
 
@@ -1144,6 +1180,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "settings":
         void applySettings(message);
+        return;
+      case "text-override":
+        void applyTextOverride(message);
         return;
       case "position": {
         const current = entry;

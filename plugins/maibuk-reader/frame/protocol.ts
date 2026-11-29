@@ -21,6 +21,7 @@ import type {
   FrameShelfState,
   FrameZipEntry,
   ReaderSettings,
+  TextSettings,
   ReadingPosition,
   ShelfViewSettings,
 } from "./types";
@@ -32,6 +33,8 @@ export interface FrameOpenMessage {
   entry: FrameEntry | null;
   position: ReadingPosition | null;
   settings: ReaderSettings;
+  /** The Document's text settings override (#954); absent or null follows `settings`. */
+  textOverride?: TextSettings | null;
   size: number;
   labels: FrameLabels;
   shelf?: FrameShelfState;

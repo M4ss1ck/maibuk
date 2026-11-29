@@ -2029,3 +2029,210 @@ describe("Reading Themes on real Documents (#953)", () => {
     expect(await painted).toBe("dark");
   });
 });
+
+describe("text settings and per-Document overrides (#954)", () => {
+  const WIDE = { fontSize: 100, lineWidth: "wide", pdfFit: "width" as const };
+  const sheet = () => within(document.body).getByRole("dialog", { name: LABELS.textSettings });
+  /** Every style sheet in the drawn section's shadow root, Reader's and the book's. */
+  const css = () => {
+    const host = el("stage").firstElementChild as HTMLElement;
+    return Array.from((host.shadowRoot as ShadowRoot).querySelectorAll("style"))
+      .map((style) => style.textContent)
+      .join("\n");
+  };
+  const posted = (kind: string) =>
+    frame?.port.messages.filter((message) => message.kind === kind) ?? [];
+
+  /** Presses Tab until `target` holds focus, as an author reaches a control. */
+  async function tabTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
+    for (let step = 0; step < 40 && document.activeElement !== target; step += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(target);
+  }
+
+  async function openSheet(settings: Record<string, unknown> = WIDE, textOverride?: unknown) {
+    frame = loadFrame("flowing.epub", { settings: settings as OpenOptions["settings"] });
+    if (textOverride !== undefined) {
+      const deliver = frame.port.deliver.bind(frame.port);
+      frame.port.deliver = (message: Record<string, unknown>) =>
+        deliver(message.kind === "open" ? { ...message, textOverride } : message);
+    }
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    frame.port.deliver({ kind: "command", id: "textSettings" });
+    await vi.waitFor(() => expect(sheet()).not.toBeNull());
+    return userEvent.setup();
+  }
+
+  it("draws the defaults: 20 px Wide, line height 1.6, 24 px margins, the book's own styles", async () => {
+    await openSheet();
+    expect(css()).toContain("font-size: 20px");
+    expect(css()).toContain("line-height: 1.6 !important");
+    expect(css()).toContain("hyphens: auto !important");
+    expect(css()).not.toContain("text-align");
+    expect(css()).toContain("font-family: serif");
+    // 800 px wide less two 24 px margins.
+    expect(el("stage").style.width).toBe("752px");
+    expect(within(sheet()).getByText(LABELS.textPixels.replace("{{value}}", "20"))).not.toBeNull();
+    expect(within(sheet()).getByText(LABELS.textScopeAllNote)).not.toBeNull();
+  });
+
+  it("changes the drawn page from every control by keyboard alone", async () => {
+    const user = await openSheet();
+    const view = within(sheet());
+
+    await tabTo(user, view.getByRole("slider", { name: LABELS.textMargins }));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(el("stage").style.width).toBe("744px"));
+
+    await tabTo(user, view.getByRole("button", { name: LABELS.textSizeLarger }));
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(css()).toContain("font-size: 22px"));
+    await tabTo(user, view.getByRole("button", { name: LABELS.textSizeSmaller }));
+    await user.keyboard("{Enter}{Enter}");
+    await vi.waitFor(() => expect(css()).toContain("font-size: 18px"));
+
+    await tabTo(user, view.getByRole("slider", { name: LABELS.textLineHeight }));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(css()).toContain("line-height: 1.7 !important"));
+
+    const alignment = view.getByRole("radiogroup", { name: LABELS.textAlignment });
+    await tabTo(user, within(alignment).getByRole("radio", { name: LABELS.textPublisher }));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(css()).toContain("text-align: left !important"));
+    await user.keyboard("{End}");
+    await vi.waitFor(() => expect(css()).toContain("text-align: justify !important"));
+
+    await tabTo(user, view.getByRole("switch", { name: LABELS.textHyphenation }));
+    await user.keyboard(" ");
+    await vi.waitFor(() => expect(css()).toContain("hyphens: manual !important"));
+    // The arrows and Space stayed with the sheet's controls: the page never turned.
+    expect(el("page-indicator").textContent).toBe("1 of 3 in this section");
+
+    const spacing = view.getByRole("radiogroup", { name: LABELS.textParagraphSpacing });
+    await tabTo(user, within(spacing).getByRole("radio", { name: LABELS.textPublisher }));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() =>
+      expect(css()).toContain(".reader-flow p { margin-block: 0 !important; }")
+    );
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(css()).toContain("margin-block: 0 0 1em !important"));
+
+    expect(posted("settings").at(-1)).toMatchObject({
+      settings: {
+        fontSize: 90,
+        lineHeight: 1.7,
+        margins: 28,
+        alignment: "justify",
+        hyphenation: false,
+        paragraphSpacing: "spaced",
+      },
+    });
+    expect(posted("text-override")).toEqual([]);
+  });
+
+  it("drops the book's styles and fonts with Publisher Styles off, and restores them on", async () => {
+    const user = await openSheet();
+    const toggle = within(sheet()).getByRole("switch", { name: LABELS.publisherStyles });
+    await tabTo(user, toggle);
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(css()).not.toContain("font-family: serif"));
+    expect(css()).toContain(".reader-flow {");
+    expect(frame?.shadowText()).toContain("The spice must flow");
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(css()).toContain("font-family: serif"));
+  });
+
+  it("keeps the Reading Position across a text setting change", async () => {
+    const user = await openSheet();
+    await user.keyboard("{Escape}");
+    const positions = () => posted("position");
+    await vi.waitFor(() => expect(positions().length).toBeGreaterThanOrEqual(1));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 3 in this section"));
+    await vi.waitFor(() => expect(positions().length).toBeGreaterThanOrEqual(2));
+    const before = positions().at(-1) as { position: unknown };
+    const count = positions().length;
+
+    frame?.port.deliver({ kind: "command", id: "textSettings" });
+    await vi.waitFor(() => expect(sheet()).not.toBeNull());
+    await tabTo(user, within(sheet()).getByRole("slider", { name: LABELS.textLineHeight }));
+    await user.keyboard("{End}");
+    await vi.waitFor(() => expect(css()).toContain("line-height: 2.2 !important"));
+    await vi.waitFor(() => expect(positions().length).toBeGreaterThan(count));
+    expect(el("page-indicator").textContent).toBe("2 of 3 in this section");
+    expect((positions().at(-1) as { position: unknown }).position).toEqual(before.position);
+  });
+
+  it("gives This Document its own settings by keyboard, then resets it to All Documents", async () => {
+    const user = await openSheet();
+    const view = within(sheet());
+    const scope = view.getByRole("radiogroup", { name: LABELS.textScope });
+    await tabTo(user, within(scope).getByRole("radio", { name: LABELS.textScopeAll }));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() =>
+      expect(
+        view.getByText(LABELS.textScopeDocumentNote.replace("{{title}}", "Fixture"))
+      ).not.toBeNull()
+    );
+    expect(posted("text-override").at(-1)).toMatchObject({
+      documentId: "doc-1",
+      override: { fontSize: 100, alignment: "publisher" },
+    });
+    const settingsBefore = posted("settings").length;
+
+    const alignment = view.getByRole("radiogroup", { name: LABELS.textAlignment });
+    await tabTo(user, within(alignment).getByRole("radio", { name: LABELS.textPublisher }));
+    await user.keyboard("{End}");
+    await vi.waitFor(() => expect(css()).toContain("text-align: justify !important"));
+    expect(posted("text-override").at(-1)).toMatchObject({ override: { alignment: "justify" } });
+    expect(posted("settings")).toHaveLength(settingsBefore);
+
+    // "All Documents" edits the defaults; this Document keeps its own.
+    await tabTo(user, within(scope).getByRole("radio", { name: LABELS.textScopeDocument }));
+    await user.keyboard("{ArrowLeft}");
+    await vi.waitFor(() => expect(view.getByText(LABELS.textScopeAllNote)).not.toBeNull());
+    expect(
+      within(alignment)
+        .getByRole("radio", { name: LABELS.textPublisher })
+        .getAttribute("aria-checked")
+    ).toBe("true");
+    expect(css()).toContain("text-align: justify !important");
+
+    await user.keyboard("{ArrowRight}");
+    const reset = view.getByRole("button", { name: LABELS.textScopeReset });
+    await tabTo(user, reset);
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(css()).not.toContain("text-align"));
+    expect(posted("text-override").at(-1)).toEqual({
+      kind: "text-override",
+      documentId: "doc-1",
+      override: null,
+    });
+    expect(view.getByText(LABELS.textScopeAllNote)).not.toBeNull();
+  });
+
+  it("opens a Document in its stored override, editing This Document", async () => {
+    await openSheet(WIDE, { ...WIDE, lineHeight: 2, fontSize: 150, alignment: "left" });
+    expect(css()).toContain("font-size: 30px");
+    expect(css()).toContain("line-height: 2 !important");
+    const scope = within(sheet()).getByRole("radiogroup", { name: LABELS.textScope });
+    expect(
+      within(scope)
+        .getByRole("radio", { name: LABELS.textScopeDocument })
+        .getAttribute("aria-checked")
+    ).toBe("true");
+  });
+
+  it("offers only the Reading Theme for a Document that does not reflow", async () => {
+    frame = loadFrame("pages.cbz", { format: "cbz", settings: WIDE });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 8"));
+    frame.port.deliver({ kind: "command", id: "textSettings" });
+    await vi.waitFor(() => expect(sheet()).not.toBeNull());
+    expect(within(sheet()).getByRole("radiogroup", { name: LABELS.readingTheme })).not.toBeNull();
+    expect(within(sheet()).queryByRole("slider")).toBeNull();
+    expect(within(sheet()).queryByRole("switch")).toBeNull();
+  });
+});

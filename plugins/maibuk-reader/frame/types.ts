@@ -121,6 +121,30 @@ export interface ReaderSettings {
   tapZones?: "sides" | "updown" | "right" | "left" | "off";
   /** The Reading Theme (#953); absent means Light. */
   readingTheme?: "light" | "sepia" | "dark" | "black";
+  /* The text settings (#954); each absent field means its default. */
+  lineHeight?: number;
+  margins?: number;
+  alignment?: TextAlignment;
+  hyphenation?: boolean;
+  paragraphSpacing?: ParagraphSpacing;
+  publisherStyles?: boolean;
+}
+
+/** How a paragraph is aligned (#954). */
+export type TextAlignment = "publisher" | "left" | "justify";
+
+/** The space between paragraphs (#954). */
+export type ParagraphSpacing = "publisher" | "none" | "spaced";
+
+/** The text settings a Document can override (#954). */
+export interface TextSettings {
+  fontSize: number;
+  lineHeight: number;
+  margins: number;
+  alignment: TextAlignment;
+  hyphenation: boolean;
+  paragraphSpacing: ParagraphSpacing;
+  publisherStyles: boolean;
 }
 
 /** The pdf.js resources the Worker hands the Frame when a PDF opens. */
@@ -217,6 +241,29 @@ export interface FrameLabels {
   readingThemeName: string;
   readingThemeScope: string;
   textSettings: string;
+  textScope: string;
+  textScopeAll: string;
+  textScopeDocument: string;
+  textScopeAllNote: string;
+  textScopeDocumentNote: string;
+  textScopeReset: string;
+  textFont: string;
+  textPublisher: string;
+  textSize: string;
+  textSizeSmaller: string;
+  textSizeLarger: string;
+  textPixels: string;
+  textLineHeight: string;
+  textMargins: string;
+  textAlignment: string;
+  textAlignLeft: string;
+  textAlignJustify: string;
+  textHyphenation: string;
+  textParagraphSpacing: string;
+  textSpacingNone: string;
+  textSpacingSpaced: string;
+  publisherStyles: string;
+  publisherStylesNote: string;
 }
 
 /** The localized Shelf strings the Frame shows. */

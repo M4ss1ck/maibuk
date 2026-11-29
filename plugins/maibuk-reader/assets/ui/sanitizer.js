@@ -307,24 +307,51 @@
    * typography and draw the text in the Reading Theme's ink (or the app's live foreground
    * token), over the page's own background, so a theme switch recolors an open
    * section.
-   * @param {{ fontSize: number, lineWidth: string }} settings
+   *
+   * With `base` (a reflowable section, #954) the text size is `base` px scaled
+   * by the font size, and the author's line height, alignment, hyphenation,
+   * and paragraph spacing win over the book's own rules. Without it (a
+   * fixed-layout page) only the scale applies.
+   * @param {{ fontSize: number, lineWidth: string, lineHeight?: number,
+   *   alignment?: string, hyphenation?: boolean, paragraphSpacing?: string }} settings
+   * @param {number} [base]
    * @returns {string}
    */
-  function readingCss(settings) {
+  function readingCss(settings, base) {
     const scale = Math.max(0.6, Math.min(2, (settings.fontSize || 100) / 100));
     const width = LINE_WIDTHS[settings.lineWidth] || LINE_WIDTHS.medium;
     const text = "var(--reading-ink, var(--maibuk-color-foreground, #1a1a1a))";
     const background = "transparent";
-    return [
+    const size = base ? `${Math.round(base * scale * 10) / 10}px` : `${scale}em`;
+    const lineHeight = base && settings.lineHeight ? settings.lineHeight : 1.6;
+    const rules = [
       ":host { display: block; height: 100%; }",
       `.reader-flow { box-sizing: border-box; max-width: ${width}; margin: 0 auto;`,
-      `  color: ${text}; background: ${background}; font-size: ${scale}em;`,
-      "  line-height: 1.6; overflow-wrap: break-word; }",
+      `  color: ${text}; background: ${background}; font-size: ${size};`,
+      `  line-height: ${lineHeight}; overflow-wrap: break-word; }`,
       ".reader-flow img, .reader-flow svg, .reader-flow video { max-width: 100%; height: auto; }",
       ".reader-flow a { color: inherit; text-decoration: underline; }",
       ".reader-flow .reader-search-hit { background: var(--maibuk-color-warning-bg, #fde68a); color: inherit; }",
       ".reader-flow .reader-search-hit.is-current { background: var(--maibuk-color-primary, #3b82f6); color: var(--maibuk-color-primary-foreground, #000000); }",
-    ].join("\n");
+    ];
+    if (!base) return rules.join("\n");
+    const all = ".reader-flow, .reader-flow *";
+    rules.push(`${all} { line-height: ${lineHeight} !important; }`);
+    const hyphens = settings.hyphenation === false ? "manual" : "auto";
+    rules.push(
+      `${all} { -webkit-hyphens: ${hyphens} !important; hyphens: ${hyphens} !important; }`
+    );
+    if (settings.alignment === "left" || settings.alignment === "justify") {
+      rules.push(
+        `.reader-flow p, .reader-flow li, .reader-flow blockquote, .reader-flow div { text-align: ${settings.alignment} !important; }`
+      );
+    }
+    if (settings.paragraphSpacing === "none") {
+      rules.push(".reader-flow p { margin-block: 0 !important; }");
+    } else if (settings.paragraphSpacing === "spaced") {
+      rules.push(".reader-flow p { margin-block: 0 0 1em !important; text-indent: 0 !important; }");
+    }
+    return rules.join("\n");
   }
 
   // The Frame reads this global; there is no module system to export it.

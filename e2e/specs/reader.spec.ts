@@ -635,6 +635,101 @@ test.describe("Reader", () => {
     await expect(picker).toBeHidden();
   });
 
+  test("change text settings for All Documents and for This Document by keyboard @wf:reader-text-settings @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFiles(page, [EPUB, FB2]);
+    await runHostCommand(page, "Import files…");
+    await expect(shelfRow(page, "Dune")).toBeVisible({ timeout: 30_000 });
+    let frame: FrameLocator;
+    const sheet = () => frame.getByRole("dialog", { name: "Text settings" });
+    const scope = () => sheet().getByRole("radiogroup", { name: "Apply to" });
+    const alignment = () => sheet().getByRole("radiogroup", { name: "Alignment" });
+    // Two rows share the grid's one tab stop: Home, then the arrows, reach a title.
+    const openRow = async (title: string) => {
+      await tabTo(page, pageFrame(page).locator('[role="gridcell"][tabindex="0"]'), { max: 60 });
+      await page.keyboard.press("Home");
+      await pressUntilFocused(page, "ArrowRight", shelfRow(page, title));
+      await page.keyboard.press("Enter");
+      return focusDocument(page);
+    };
+
+    frame = await openRow("Dune");
+
+    // A default change: Larger text, for All Documents.
+    await runHostCommand(page, "Text settings");
+    await expect(sheet()).toBeVisible();
+    await expect(
+      sheet().getByText("Every Document without its own settings follows these.")
+    ).toBeVisible();
+    await tabTo(page, sheet().getByRole("button", { name: "Larger text" }), { max: 20 });
+    await page.keyboard.press("Enter");
+    await expect(sheet().getByText("22 px", { exact: true })).toBeVisible();
+    await capture(page, "reader-text-settings-all");
+
+    // Dune gets its own settings: Justify, for This Document only.
+    await tabTo(page, scope().getByRole("radio", { name: "All Documents" }), { max: 20 });
+    await page.keyboard.press("ArrowRight");
+    await expect(sheet().getByText("Dune uses its own settings.")).toBeVisible();
+    await tabTo(page, alignment().getByRole("radio", { name: "Publisher" }), { max: 20 });
+    await page.keyboard.press("End");
+    await expect(alignment().getByRole("radio", { name: "Justify" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await capture(page, "reader-text-settings-document");
+    await page.keyboard.press("Escape");
+    await expect(sheet()).toBeHidden();
+
+    // Another Document follows the defaults, not Dune's override.
+    await backToShelf(page);
+    frame = await openRow("Notes from the Archive");
+    await runHostCommand(page, "Text settings");
+    await expect(sheet().getByText("22 px", { exact: true })).toBeVisible();
+    await expect(scope().getByRole("radio", { name: "All Documents" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await expect(alignment().getByRole("radio", { name: "Publisher" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await page.keyboard.press("Escape");
+
+    // Dune's override survives a reload, and Reset returns it to All Documents.
+    await page.reload();
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 60_000 });
+    frame = await openRow("Dune");
+    await runHostCommand(page, "Text settings");
+    await expect(scope().getByRole("radio", { name: "This Document" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await expect(alignment().getByRole("radio", { name: "Justify" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await tabTo(page, sheet().getByRole("button", { name: "Reset to All Documents" }), {
+      max: 20,
+    });
+    await page.keyboard.press("Enter");
+    await expect(scope().getByRole("radio", { name: "All Documents" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await expect(alignment().getByRole("radio", { name: "Publisher" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+
+    // A Narrow Frame draws the same rows in a sheet.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(sheet().getByText("21 px", { exact: true })).toBeVisible();
+    await capture(page, "reader-text-settings-narrow");
+  });
+
   test("change the Reading Theme by keyboard in Text settings, remembered, and E-ink Mode offers Light and Black @wf:reader-reading-themes @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
     page,
   }) => {

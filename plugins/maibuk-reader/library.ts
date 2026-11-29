@@ -30,6 +30,10 @@ import {
   parseCollections,
   parseShelf,
   positionKey,
+  parseTextOverride,
+  textOverrideKey,
+  clampTextSettings,
+  type TextSettings,
   reattach,
   removeEntry,
   sameCollectionName,
@@ -186,6 +190,10 @@ export interface ShelfService {
   updateShelf(change: (shelf: ShelfEntry[]) => ShelfEntry[] | null): Promise<ShelfEntry[]>;
   loadSettings(): Promise<ReaderSettings>;
   saveSettings(settings: ReaderSettings): Promise<void>;
+  /** One Document's text settings override (#954), or null when it follows the defaults. */
+  loadTextOverride(id: string): Promise<TextSettings | null>;
+  /** Stores one Document's override, clamped; null deletes it. A failed write throws. */
+  saveTextOverride(id: string, override: TextSettings | null): Promise<void>;
   /** The Shelf's remembered view; a missing, malformed, or unreadable value falls back to the default. */
   loadShelfView(): Promise<ShelfViewSettings>;
   /** Stores the Shelf's view, clamped to what the Shelf can show. A failed write throws. */
@@ -415,7 +423,12 @@ export function createShelfService(client: ReaderClient): ShelfService {
           }))
         ).catch(() => undefined);
       }
-      for (const key of [positionKey(oldId), bookmarksKey(oldId), highlightsKey(oldId)]) {
+      for (const key of [
+        positionKey(oldId),
+        bookmarksKey(oldId),
+        highlightsKey(oldId),
+        textOverrideKey(oldId),
+      ]) {
         try {
           await client.storage.delete({ key });
         } catch {
@@ -447,6 +460,20 @@ export function createShelfService(client: ReaderClient): ShelfService {
 
     async saveSettings(settings): Promise<void> {
       await client.storage.set({ key: SETTINGS_KEY, value: clampSettings(settings) });
+    },
+
+    async loadTextOverride(id): Promise<TextSettings | null> {
+      try {
+        return parseTextOverride(await client.storage.get({ key: textOverrideKey(id) }));
+      } catch {
+        return null;
+      }
+    },
+
+    async saveTextOverride(id, override): Promise<void> {
+      const key = textOverrideKey(id);
+      if (override === null) await client.storage.delete({ key });
+      else await client.storage.set({ key, value: clampTextSettings(override) });
     },
 
     async loadShelfView(): Promise<ShelfViewSettings> {
@@ -565,7 +592,12 @@ export function createShelfService(client: ReaderClient): ShelfService {
           // The grant may already be gone; forgetting the Document still works.
         }
       }
-      for (const key of [positionKey(id), bookmarksKey(id), highlightsKey(id)]) {
+      for (const key of [
+        positionKey(id),
+        bookmarksKey(id),
+        highlightsKey(id),
+        textOverrideKey(id),
+      ]) {
         try {
           await client.storage.delete({ key });
         } catch {

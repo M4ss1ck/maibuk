@@ -322,10 +322,48 @@ export const CURRENT_DOCUMENT_KEY = "currentDocument";
 /** The key Reader's settings live under. */
 export const SETTINGS_KEY = "settings";
 
-/** How Reader draws a Flowing view and fits a PDF page. */
-export interface ReaderSettings {
-  /** Percent of the base size, 60 to 200 in steps of 10. */
+/** The key one Document's text settings override lives under (#954). */
+export function textOverrideKey(id: string): string {
+  return `text:${id}`;
+}
+
+/** How a paragraph is aligned: as the Publisher set it, flush left, or justified. */
+export type TextAlignment = "publisher" | "left" | "justify";
+
+/** The space between paragraphs: the Publisher's, none, or a blank line's worth. */
+export type ParagraphSpacing = "publisher" | "none" | "spaced";
+
+/**
+ * The text settings a Document can override (#954): how reflowable text reads.
+ * Reading Theme, Tap Zone Layout, and the status bar stay global.
+ */
+export interface TextSettings {
+  /** Percent of the base size (19 px Narrow, 20 px Wide), 60 to 200 in steps of 10. */
   fontSize: number;
+  /** 1.2 to 2.2 in steps of 0.1. */
+  lineHeight: number;
+  /** The page's side margins in px, 8 to 64 in steps of 4. */
+  margins: number;
+  alignment: TextAlignment;
+  hyphenation: boolean;
+  paragraphSpacing: ParagraphSpacing;
+  /** Whether the Document's own styles and fonts are drawn. */
+  publisherStyles: boolean;
+}
+
+/** The fields of {@link TextSettings}, in sheet order. */
+export const TEXT_SETTING_KEYS: readonly (keyof TextSettings)[] = [
+  "fontSize",
+  "lineHeight",
+  "margins",
+  "alignment",
+  "hyphenation",
+  "paragraphSpacing",
+  "publisherStyles",
+];
+
+/** How Reader draws a Flowing view and fits a PDF page. */
+export interface ReaderSettings extends TextSettings {
   lineWidth: "narrow" | "medium" | "wide";
   pdfFit: "width" | "page";
   /** One PDF page at a time, or every page stacked in Continuous scroll. */
@@ -341,6 +379,12 @@ export interface ReaderSettings {
 /** The settings a fresh Plugin uses. */
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   fontSize: 100,
+  lineHeight: 1.6,
+  margins: 24,
+  alignment: "publisher",
+  hyphenation: true,
+  paragraphSpacing: "publisher",
+  publisherStyles: true,
   lineWidth: "medium",
   pdfFit: "width",
   pdfLayout: "single",
@@ -353,6 +397,11 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
 export const FONT_SIZE_MIN = 60;
 export const FONT_SIZE_MAX = 200;
 export const FONT_SIZE_STEP = 10;
+export const LINE_HEIGHT_MIN = 1.2;
+export const LINE_HEIGHT_MAX = 2.2;
+export const MARGINS_MIN = 8;
+export const MARGINS_MAX = 64;
+export const MARGINS_STEP = 4;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -365,19 +414,60 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
     : fallback;
 }
 
+/** `value` as a number snapped to `step` within `min..max`, or `fallback`. */
+function stepped(value: unknown, min: number, max: number, step: number, fallback: number): number {
+  const raw = typeof value === "number" ? value : Number(value);
+  const numeric = typeof value === "boolean" || !Number.isFinite(raw) ? fallback : raw;
+  const snapped = Math.round(numeric / step) * step;
+  // Round off the float noise a 0.1 step leaves (1.7000000000000002).
+  return Math.round(Math.min(max, Math.max(min, snapped)) * 1000) / 1000;
+}
+
 /**
- * Reader's settings, field by field, from anything stored: the font size snaps
- * to the 10% step and clamps to 60..200, and an unknown line width, PDF fit,
+ * The text settings, field by field, from anything stored: numbers snap to
+ * their step and clamp to their bounds, and an unknown choice falls back to
+ * the default.
+ */
+export function clampTextSettings(value: unknown): TextSettings {
+  const record = isRecord(value) ? value : {};
+  const d = DEFAULT_READER_SETTINGS;
+  return {
+    fontSize: stepped(record.fontSize, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_STEP, d.fontSize),
+    lineHeight: stepped(record.lineHeight, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX, 0.1, d.lineHeight),
+    margins: stepped(record.margins, MARGINS_MIN, MARGINS_MAX, MARGINS_STEP, d.margins),
+    alignment: oneOf(record.alignment, ["publisher", "left", "justify"], d.alignment),
+    hyphenation: record.hyphenation !== false,
+    paragraphSpacing: oneOf(
+      record.paragraphSpacing,
+      ["publisher", "none", "spaced"],
+      d.paragraphSpacing
+    ),
+    publisherStyles: record.publisherStyles !== false,
+  };
+}
+
+/** A stored text settings override, or null when the Document has none. */
+export function parseTextOverride(value: unknown): TextSettings | null {
+  return isRecord(value) ? clampTextSettings(value) : null;
+}
+
+/** The settings a Document reads in: the defaults with its override, if any, on top. */
+export function effectiveSettings(
+  settings: ReaderSettings,
+  override: TextSettings | null
+): ReaderSettings {
+  return override ? { ...settings, ...override } : settings;
+}
+
+/**
+ * Reader's settings, field by field, from anything stored: the text settings
+ * clamp as {@link clampTextSettings} does, and an unknown line width, PDF fit,
  * or PDF layout falls back to the default.
  */
 export function clampSettings(value: unknown): ReaderSettings {
   const record = isRecord(value) ? value : {};
-  const raw = typeof record.fontSize === "number" ? record.fontSize : Number(record.fontSize);
-  const numeric = Number.isFinite(raw) ? raw : DEFAULT_READER_SETTINGS.fontSize;
-  const stepped = Math.round(numeric / FONT_SIZE_STEP) * FONT_SIZE_STEP;
-  const fontSize = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, stepped));
   return {
-    fontSize,
+    ...clampTextSettings(record),
     lineWidth: oneOf(record.lineWidth, ["narrow", "medium", "wide"], "medium"),
     pdfFit: oneOf(record.pdfFit, ["width", "page"], "width"),
     pdfLayout: oneOf(record.pdfLayout, ["single", "continuous"], "single"),
