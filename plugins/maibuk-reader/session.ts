@@ -49,6 +49,7 @@ import {
   type FrameSettingsMessage,
   type FrameTextOverrideMessage,
   type FrameBookmarksMessage,
+  type FrameHighlightsExportMessage,
   type FrameHighlightsMessage,
   type Bookmark,
   type Highlight,
@@ -86,10 +87,13 @@ import {
   type ShelfProgress,
   type ShelfViewSettings,
 } from "./shelf";
-import { translate } from "./i18n";
+import { format, type ReaderKey, translate } from "./i18n";
 
 /** The SDK surface a session needs: the File Grant, Plugin storage, and the host's appearance. */
-export type SessionClient = Pick<PluginClient, "files" | "storage" | "appearance" | "clipboard">;
+export type SessionClient = Pick<
+  PluginClient,
+  "files" | "storage" | "appearance" | "clipboard" | "library" | "notifications"
+>;
 
 /** The appearance the Frame draws with when the host serves none. */
 const DEFAULT_APPEARANCE: Appearance = { colorScheme: "light", eink: false };
@@ -502,6 +506,16 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     bookmarkHere: translate(language, "viewer.bookmarkHere"),
     bookmarkToday: translate(language, "viewer.bookmarkToday"),
     bookmarkYesterday: translate(language, "viewer.bookmarkYesterday"),
+    highlights: translate(language, "viewer.highlights"),
+    highlightsFilter: translate(language, "viewer.highlightsFilter"),
+    highlightsAll: translate(language, "viewer.highlightsAll"),
+    highlightsCountOne: translate(language, "viewer.highlightsCountOne"),
+    highlightsCountOther: translate(language, "viewer.highlightsCountOther"),
+    highlightsEmpty: translate(language, "viewer.highlightsEmpty"),
+    highlightsError: translate(language, "viewer.highlightsError"),
+    highlightsNoMatch: translate(language, "viewer.highlightsNoMatch"),
+    highlightsSendToNote: translate(language, "viewer.highlightsSendToNote"),
+    highlightsExport: translate(language, "viewer.highlightsExport"),
     bookmarkPage: translate(language, "viewer.bookmarkPage"),
     bookmarkPercent: translate(language, "viewer.bookmarkPercent"),
     selectionMenu: translate(language, "viewer.selectionMenu"),
@@ -1113,6 +1127,51 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   }
 
   /** Copies Code view's text (#957); a refused write leaves the clipboard as it was. */
+  /** Tells the author how a Send to Note or a Markdown export ended (#961). */
+  function announce(variant: "success" | "error", key: ReaderKey): void {
+    void client.notifications.show({ variant, message: translate(language, key) }).catch(() => {
+      // A host with no toasts still saved or refused; nothing more to say.
+    });
+  }
+
+  /**
+   * Send to Note creates one Note through `library:write`; Export Markdown
+   * saves one file through `files:save`. A refused permission changes nothing
+   * and says so (#961).
+   */
+  async function exportHighlights(message: FrameHighlightsExportMessage): Promise<void> {
+    if (entry === null || message.documentId !== entry.id) return;
+    if (typeof message.markdown !== "string" || typeof message.html !== "string") return;
+    const title = typeof message.title === "string" ? message.title : entry.title;
+    if (message.target === "note") {
+      try {
+        await client.library.notes.create({
+          title: format(translate(language, "highlights.noteTitle"), { title }).slice(0, 500),
+          content: { html: message.html },
+        });
+        announce("success", "highlights.sent");
+      } catch (error) {
+        announce(
+          "error",
+          errorCode(error) === "permission-denied" ? "highlights.denied" : "highlights.sendFailed"
+        );
+      }
+      return;
+    }
+    if (message.target !== "markdown") return;
+    try {
+      const name = `${title.replace(/[\\/:*?"<>|]/g, " ").trim() || "Highlights"} highlights.md`;
+      const { status } = await client.files.save({
+        name,
+        mimeType: "text/markdown",
+        bytes: new TextEncoder().encode(message.markdown),
+      });
+      if (status === "saved") announce("success", "highlights.exported");
+    } catch {
+      announce("error", "highlights.exportFailed");
+    }
+  }
+
   async function copyText(text: string): Promise<void> {
     try {
       await client.clipboard.writeText({ text });
@@ -1467,6 +1526,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "bookmarks":
         pendingBookmarks = pendingBookmarks.then(() => saveBookmarks(message));
+        return;
+      case "highlights-export":
+        void exportHighlights(message);
         return;
       case "copy-text":
         if (typeof message.text === "string") void copyText(message.text);
