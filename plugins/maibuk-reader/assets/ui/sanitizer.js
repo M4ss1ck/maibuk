@@ -356,6 +356,119 @@
     return rules.join("\n");
   }
 
+  /** What Custom Style may not keep: `@import`, `image-set()`, and `url()`. */
+  const CUSTOM_STYLE_LOADS =
+    /@import\b[^;]*;?|(?:-webkit-)?image-set\((?:[^()]|\([^()]*\))*\)|url\(\s*(["']?)([^"')]*)\1\s*\)/gi;
+
+  /** Grouping at-rules whose blocks hold more rules, not declarations. */
+  const GROUPING_RULE = /^@(?:media|supports|layer|container|scope|document)\b/i;
+
+  /** @param {string} text @returns {string} */
+  function withoutComments(text) {
+    return text.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
+  }
+
+  /**
+   * `!important` on each declaration of `css`'s style rules, and `html`,
+   * `body`, and `:root` turned into `.reader-flow`, the page's own root in the
+   * shadow tree. At-rule descriptors (`@font-face`, `@page`) and keyframes stay
+   * as written, since `!important` there drops the declaration.
+   * @param {string} css
+   * @returns {{ css: string, rules: number }}
+   */
+  function importantCss(css) {
+    let out = "";
+    let segment = "";
+    let rules = 0;
+    /** @type {("group" | "rule" | "at" | "keyframes")[]} */
+    const stack = [];
+    for (let index = 0; index < css.length; index += 1) {
+      const char = css[index];
+      if (char === "/" && css[index + 1] === "*") {
+        const close = css.indexOf("*/", index + 2);
+        const stop = close === -1 ? css.length : close + 2;
+        segment += css.slice(index, stop);
+        index = stop - 1;
+      } else if (char === '"' || char === "'") {
+        let end = index + 1;
+        while (end < css.length && css[end] !== char) end += css[end] === "\\" ? 2 : 1;
+        segment += css.slice(index, end + 1);
+        index = end;
+      } else if (/^url\(/i.test(css.slice(index, index + 4))) {
+        // An unquoted url() may hold `;` (a data: URL), which ends nothing here.
+        const close = css.indexOf(")", index);
+        const stop = close === -1 ? css.length : close + 1;
+        segment += css.slice(index, stop);
+        index = stop - 1;
+      } else if (char === "{") {
+        const prelude = withoutComments(segment).trim();
+        const parent = stack[stack.length - 1];
+        /** @type {"group" | "rule" | "at" | "keyframes"} */
+        let kind = "rule";
+        if (parent === "keyframes") kind = "at";
+        else if (GROUPING_RULE.test(prelude)) kind = "group";
+        else if (/^@(?:-webkit-)?keyframes\b/i.test(prelude)) kind = "keyframes";
+        else if (prelude.startsWith("@")) kind = "at";
+        if (kind === "rule") {
+          rules += 1;
+          segment = segment
+            .replace(/(^|[\s,>+~(])(?:html|body|:root)(?![\w-])/gi, "$1.reader-flow")
+            .replace(/\.reader-flow(\s+\.reader-flow)+(?![\w-])/g, ".reader-flow");
+        }
+        stack.push(kind);
+        out += `${segment}{`;
+        segment = "";
+      } else if (char === ";" || char === "}") {
+        const declaration = withoutComments(segment);
+        const important =
+          stack[stack.length - 1] === "rule" &&
+          declaration.includes(":") &&
+          !/!\s*important\s*$/i.test(declaration.trim());
+        out += important ? segment.replace(/\s*$/, (space) => ` !important${space}`) : segment;
+        out += char;
+        segment = "";
+        if (char === "}") stack.pop();
+      } else {
+        segment += char;
+      }
+    }
+    return { css: out + segment, rules };
+  }
+
+  /**
+   * The author's Custom Style (#956), made safe and made to win. Every
+   * `@import`, every `url()` that is not a `data:` URL, and every `image-set()`
+   * naming a file is removed and reported with its line: Custom Style has no
+   * archive to resolve against and must never reach the network. The rest goes
+   * in a cascade layer with `!important` on each declaration. Important
+   * declarations in a layer beat unlayered important ones whatever their
+   * specificity, so these rules win over Publisher Styles and the text
+   * settings; the Frame draws this style before the book's so the layer is
+   * declared first, which for important declarations is the strongest.
+   * @param {string} source
+   * @returns {{ css: string, rules: number,
+   *   removed: { line: number, start: number, end: number, text: string }[] }}
+   */
+  function customStyle(source) {
+    /** @type {{ line: number, start: number, end: number, text: string }[]} */
+    const removed = [];
+    const scrubbed = String(source).replace(CUSTOM_STYLE_LOADS, (match, _quote, url, offset) => {
+      const lower = match.toLowerCase();
+      if (lower.startsWith("url(") && /^\s*data:/i.test(url)) return match;
+      if (lower.includes("image-set(")) {
+        const inner = match.replace(/url\(\s*(["']?)data:[^"')]*\1\s*\)|(["'])data:[^"']*\2/gi, "");
+        if (!/["']|url\(/i.test(inner.slice(inner.indexOf("(") + 1))) return match;
+      }
+      const line = source.slice(0, offset).split("\n").length;
+      removed.push({ line, start: offset, end: offset + match.length, text: match });
+      if (lower.startsWith("@import")) return "";
+      return lower.startsWith("url(") ? 'url("")' : "none";
+    });
+    if (withoutComments(scrubbed).trim() === "") return { css: "", rules: 0, removed };
+    const { css, rules } = importantCss(scrubbed);
+    return { css: `@layer reader-custom-style {\n${css}\n}`, rules, removed };
+  }
+
   // The Frame reads this global; there is no module system to export it.
   /** @type {any} */ (globalThis).ReaderSanitizer = {
     FORBID_TAGS,
@@ -368,6 +481,7 @@
     rewriteDocument,
     rewriteCss,
     readingCss,
+    customStyle,
     mediaTypeFor,
   };
 })();

@@ -34,6 +34,11 @@ interface Sanitizer {
     css: string,
     options: { base: string; assetUrl(path: string, type: string): Promise<string | null> }
   ): Promise<string>;
+  customStyle(css: string): {
+    css: string;
+    rules: number;
+    removed: { line: number; start: number; end: number; text: string }[];
+  };
   readingCss(
     settings: { fontSize: number; lineWidth: string },
     options?: { dark?: boolean }
@@ -260,5 +265,58 @@ describe("mediaTypeFor", () => {
     expect(sanitizer.mediaTypeFor("a/b.css")).toBe("text/css");
     expect(sanitizer.mediaTypeFor("a/b.woff2")).toBe("font/woff2");
     expect(sanitizer.mediaTypeFor("a/b.bin")).toBe("application/octet-stream");
+  });
+});
+
+describe("customStyle (#956)", () => {
+  it("removes every network url() and @import and reports each with its line", () => {
+    const source = [
+      "p { text-indent: 0; }",
+      '@import "https://example.net/a.css";',
+      "body {",
+      "  background: url(https://example.net/bg.png);",
+      "  border-image: url('//cdn.example.net/x.png');",
+      "  mask: url(data:image/png;base64,AAAA);",
+      "}",
+    ].join("\n");
+    const result = sanitizer.customStyle(source);
+    expect(result.removed.map((item) => [item.line, item.text])).toEqual([
+      [2, '@import "https://example.net/a.css";'],
+      [4, "url(https://example.net/bg.png)"],
+      [5, "url('//cdn.example.net/x.png')"],
+    ]);
+    expect(source.slice(result.removed[1].start, result.removed[1].end)).toBe(
+      "url(https://example.net/bg.png)"
+    );
+    expect(result.css).not.toMatch(/example\.net|@import/);
+    expect(result.css).toContain("url(data:image/png;base64,AAAA)");
+  });
+
+  it("removes relative url()s and image-set() strings too: nothing outside the rule may load", () => {
+    const result = sanitizer.customStyle(
+      'p { background: url(cover.png); } a { background: image-set("https://x.test/a.png" 1x); }'
+    );
+    expect(result.removed.map((item) => item.text)).toEqual([
+      "url(cover.png)",
+      'image-set("https://x.test/a.png" 1x)',
+    ]);
+    expect(result.css).not.toMatch(/cover\.png|x\.test/);
+  });
+
+  it("makes each declaration win inside its own layer, and html/body select the page", () => {
+    const result = sanitizer.customStyle(
+      "/* a: b; */\nbody p { text-indent: 0; color: red !important }\n@media (min-width: 1px) { html { margin: 0 } }\n@font-face { font-family: X; src: local(X); }\n@keyframes k { from { opacity: 0 } }"
+    );
+    expect(result.css.startsWith("@layer reader-custom-style {")).toBe(true);
+    expect(result.css).toContain(".reader-flow p { text-indent: 0 !important; color: red !important }");
+    expect(result.css).toContain("@media (min-width: 1px) { .reader-flow { margin: 0 !important } }");
+    expect(result.css).toContain("@font-face { font-family: X; src: local(X); }");
+    expect(result.css).toContain("from { opacity: 0 }");
+    expect(result.css).toContain("/* a: b; */");
+    expect(result.rules).toBe(2);
+  });
+
+  it("an empty Custom Style is no CSS at all and no rules", () => {
+    expect(sanitizer.customStyle("  \n")).toEqual({ css: "", rules: 0, removed: [] });
   });
 });
