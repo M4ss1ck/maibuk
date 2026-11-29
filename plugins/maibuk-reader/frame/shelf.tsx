@@ -404,16 +404,18 @@ export function Shelf({
       setScrollTop(node.scrollTop);
       setViewport(node.clientHeight > 0 ? node.clientHeight : window.innerHeight);
     };
+    // Kept for the cleanup, which Preact may run on a timer after unmount.
+    const frameWindow = window;
     const schedule = () => {
-      if (frame === 0) frame = requestAnimationFrame(update);
+      if (frame === 0) frame = frameWindow.requestAnimationFrame(update);
     };
     update();
     node.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    frameWindow.addEventListener("resize", schedule);
     return () => {
-      if (frame !== 0) cancelAnimationFrame(frame);
+      if (frame !== 0) frameWindow.cancelAnimationFrame(frame);
       node.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      frameWindow.removeEventListener("resize", schedule);
     };
   }, []);
 

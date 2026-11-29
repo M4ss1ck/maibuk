@@ -41,11 +41,14 @@ export function useLayoutMode(): FrameLayout {
 
   useEffect(() => {
     const update = () => setLayout(readFrameLayout());
-    const coarse = window.matchMedia(COARSE_POINTER_QUERY);
-    window.addEventListener("resize", update);
+    // Preact may run this cleanup on a timer after unmount, so it keeps the
+    // window it subscribed to rather than reading the global again.
+    const frameWindow = window;
+    const coarse = frameWindow.matchMedia(COARSE_POINTER_QUERY);
+    frameWindow.addEventListener("resize", update);
     coarse.addEventListener("change", update);
     return () => {
-      window.removeEventListener("resize", update);
+      frameWindow.removeEventListener("resize", update);
       coarse.removeEventListener("change", update);
     };
   }, []);

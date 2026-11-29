@@ -241,11 +241,13 @@ function usePosition(
       layer.style.top = `${top}px`;
     };
     update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
+    // Kept for the cleanup, which Preact may run on a timer after unmount.
+    const frameWindow = window;
+    frameWindow.addEventListener("resize", update);
+    frameWindow.addEventListener("scroll", update, true);
     return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
+      frameWindow.removeEventListener("resize", update);
+      frameWindow.removeEventListener("scroll", update, true);
     };
   }, [active, layerRef, anchorRef]);
 }

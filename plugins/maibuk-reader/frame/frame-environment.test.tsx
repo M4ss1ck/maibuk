@@ -174,6 +174,23 @@ describe("useLayoutMode()", () => {
 
     expect(probe(container).dataset.target).toBe("44");
   });
+
+  it("unsubscribes from the window it subscribed to, even once the global is gone", async () => {
+    // Preact can run an effect's cleanup on a timer after unmount; in tests
+    // that timer may fire after jsdom has removed `window` (CI on #959).
+    const container = await mount(<LayoutProbe />);
+    const frameWindow = window;
+    const removed = vi.spyOn(frameWindow, "removeEventListener");
+    vi.stubGlobal("window", undefined);
+    try {
+      await act(() => {
+        render(null, container);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(removed).toHaveBeenCalledWith("resize", expect.any(Function));
+  });
 });
 
 describe("useReducedMotion()", () => {

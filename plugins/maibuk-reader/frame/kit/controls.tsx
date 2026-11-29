@@ -70,11 +70,11 @@ export function IconButton({
 }: IconButtonProps) {
   const { mode, target } = useLayoutMode();
   const [tooltip, setTooltip] = useState(false);
-  const timer = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancel = () => {
     if (timer.current !== null) {
-      window.clearTimeout(timer.current);
+      clearTimeout(timer.current);
       timer.current = null;
     }
   };
@@ -82,7 +82,7 @@ export function IconButton({
   const schedule = () => {
     cancel();
     if (mode !== "wide") return;
-    timer.current = window.setTimeout(() => {
+    timer.current = setTimeout(() => {
       timer.current = null;
       setTooltip(true);
     }, TOOLTIP_DELAY_MS);
