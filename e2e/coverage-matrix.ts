@@ -3420,6 +3420,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-pdf-highlights",
+    area: "plugins",
+    workflow:
+      "Reader's Highlights in a PDF with a text layer (#960): on the twelve-page PDF the author finds the page's number with Ctrl+F and presses Shift+F10, which opens the selection menu over it with focus on the first swatch; Enter paints a yellow Highlight in pdf.js's text layer. A zoom step and Continuous scroll redraw the pages and the Highlight comes back on page 1; found again, Shift+F10 and the palette's Add note to selection open the note editor on it, whose Delete removes it. The tap path, the note, the fit change, and the scanned PDF and CBZ refusals are proven in plugins/maibuk-reader/frame.test.ts and frame-books.test.ts; asserts: the menu, the mark after each redraw, the editor; persists: the Highlights list in Plugin storage",
+    edges: ["PDF: the Highlight redraws on page 1 after a zoom and in Continuous scroll"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.noteSelection"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-highlights",
     area: "plugins",
     workflow:

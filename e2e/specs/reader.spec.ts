@@ -747,6 +747,57 @@ test.describe("Reader", () => {
     await expect(frame.locator(".reader-hl-dot")).toHaveCount(1);
   });
 
+  test("highlight a PDF page's text by Find and Shift+F10, keep it across zoom and Continuous scroll, and delete it @wf:reader-pdf-highlights @sc:plugin.maibuk-reader.noteSelection @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFile(page, PDF);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.locator("#page-indicator")).toHaveText(/1 of 12/, { timeout: 30_000 });
+    await expect(frame.locator(".pdf-page:not([hidden]) .textLayer")).toContainText("1");
+
+    // Page 1's text layer holds its number: Find selects it, Shift+F10 opens the menu.
+    await page.keyboard.press("Control+f");
+    await expect(frame.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    await expect(frame.locator("#search-status")).toHaveText(/^1 of /);
+    await page.keyboard.press("Shift+F10");
+    const menu = frame.getByRole("toolbar", { name: "Selection" });
+    await expect(menu.getByRole("button", { name: "Highlight yellow" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeHidden();
+    const marks = frame.locator(".textLayer mark.reader-hl");
+    await expect(marks).toHaveText(["1"]);
+    await capture(page, "reader-pdf-highlight");
+
+    // A zoom step and Continuous scroll redraw the pages; the Highlight comes back.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("=");
+    await expect(marks).toHaveText(["1"]);
+    await runHostCommand(page, "Continuous scroll");
+    await expect(frame.locator(".pdf-page:not([hidden])")).toHaveCount(12);
+    await expect(frame.locator('.pdf-page[data-page="0"] mark.reader-hl')).toHaveText(["1"]);
+
+    // Found again, the menu's stretch is the Highlight: its note editor's Delete removes it.
+    await page.keyboard.press("Control+f");
+    await expect(frame.getByRole("searchbox")).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    await expect(frame.locator("#search-status")).toHaveText(/^1 of /);
+    await page.keyboard.press("Shift+F10");
+    await expect(menu.getByRole("button", { name: "Highlight yellow" })).toBeFocused();
+    await runHostCommand(page, "Add note to selection");
+    const editor = frame.getByRole("dialog", { name: "Highlight" });
+    await tabTo(page, editor.getByRole("button", { name: "Delete highlight" }));
+    await page.keyboard.press("Enter");
+    await expect(editor).toBeHidden();
+    await expect(marks).toHaveCount(0);
+  });
+
   test("open Code view by Ctrl+Shift+U and switch versions by keyboard @wf:reader-code-view @sc:plugin.maibuk-reader.codeView @sandbox", async ({
     page,
   }) => {
