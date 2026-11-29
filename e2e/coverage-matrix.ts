@@ -3392,6 +3392,21 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-reading-themes",
+    area: "plugins",
+    workflow:
+      "Reader draws a reflowable Document in a Reading Theme (#953). The Text settings Command opens the sheet, a Dialog on Wide, whose Reading Theme row's arrow keys walk Light, Sepia, Dark, and Black, recoloring the page at once; Escape closes it, and the choice survives a reload. With E-ink Mode on, the row offers Light and Black only and a stored Dark shows as Black. The bottom-bar swatches, the first painted color on a Document switch, PDF and CBZ pages kept as drawn with a themed gutter, and the E-ink mapping of Sepia and Dark are proven in plugins/maibuk-reader/frame.test.ts and frame-books.test.ts; asserts: the checked radio, focus on it, the Frame root's Reading Theme; persists: yes (the Reading Theme setting in Plugin storage)",
+    edges: [
+      "EPUB: Light to Black by keyboard, Black after a reload; E-ink Mode shows two choices with Black checked",
+    ],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.textSettings"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-tap-zones",
     area: "plugins",
     workflow:

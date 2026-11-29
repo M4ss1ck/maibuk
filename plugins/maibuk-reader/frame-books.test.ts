@@ -315,7 +315,12 @@ async function savedCfi(bytes: Uint8Array, entry: string, needle: string): Promi
 interface OpenOptions {
   format?: string;
   position?: unknown;
-  settings?: { fontSize: number; lineWidth: string; pdfFit: "width" | "page" };
+  settings?: {
+    fontSize: number;
+    lineWidth: string;
+    pdfFit: "width" | "page";
+    readingTheme?: string;
+  };
   /** Extra `__readerTestHooks` seams, such as a search clock. */
   hooks?: Record<string, unknown>;
   /** Re-zip the fixture with every entry deflated, so the Frame inflates each one. */
@@ -1958,5 +1963,69 @@ describe("cover jobs on the Shelf (#948)", () => {
     await vi.waitFor(() => expect(coverAnswer()?.documentId).toBe("doc-8"));
     const answers = (frame?.port.messages ?? []).filter((message) => message.kind === "cover");
     expect(answers.map((answer) => answer.documentId)).toEqual(["doc-8"]);
+  });
+});
+
+describe("Reading Themes on real Documents (#953)", () => {
+  const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" as const };
+  const root = () => document.documentElement;
+
+  /**
+   * The Reading Theme on the Frame's root at the moment the stage first holds
+   * a page: the color the Document's first frame is painted in.
+   */
+  function firstPaintedTheme(): Promise<string | undefined> {
+    return new Promise((resolve) => {
+      const stage = el("stage");
+      const observer = new MutationObserver(() => {
+        if (stage.childElementCount === 0) return;
+        observer.disconnect();
+        resolve(root().dataset.readingTheme);
+      });
+      observer.observe(stage, { childList: true, subtree: true });
+    });
+  }
+
+  it.each([
+    "light",
+    "sepia",
+    "dark",
+    "black",
+  ])("draws an EPUB page in the %s Reading Theme's ink", async (theme) => {
+    frame = loadFrame("flowing.epub", { settings: { ...SETTINGS, readingTheme: theme } });
+    const painted = firstPaintedTheme();
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    expect(await painted).toBe(theme);
+    const host = el("stage").firstElementChild as HTMLElement;
+    const css = Array.from((host.shadowRoot as ShadowRoot).querySelectorAll("style"))
+      .map((style) => style.textContent)
+      .join("\n");
+    expect(css).toContain("color: var(--reading-ink");
+  });
+
+  it("keeps a CBZ page as drawn and themes only the gutter around it", async () => {
+    frame = loadFrame("pages.cbz", {
+      format: "cbz",
+      settings: { ...SETTINGS, readingTheme: "sepia" },
+    });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 8"));
+    expect(root().dataset.readingTheme).toBe("sepia");
+    const image = el("stage").querySelector("img") as HTMLImageElement;
+    expect(image.getAttribute("style") ?? "").not.toContain("reading");
+    expect(image.style.filter).toBe("");
+  });
+
+  it("paints the next Document in the Reading Theme from its first frame", async () => {
+    frame = loadFrame("flowing.epub", { settings: { ...SETTINGS, readingTheme: "dark" } });
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
+    // The author goes back to the Shelf, which keeps Maibuk's Light or Dark.
+    frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
+    await vi.waitFor(() => expect(root().dataset.readingTheme).toBeUndefined());
+    const painted = firstPaintedTheme();
+    frame.open({ settings: { ...SETTINGS, readingTheme: "dark" } });
+    expect(await painted).toBe("dark");
   });
 });

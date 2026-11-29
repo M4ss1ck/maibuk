@@ -334,6 +334,8 @@ export interface ReaderSettings {
   statusBar: boolean;
   /** Which page cells turn back or forward (#951); global only. */
   tapZones: "sides" | "updown" | "right" | "left" | "off";
+  /** The Reading Theme a reflowable Document is drawn in (#953); global only. */
+  readingTheme: "light" | "sepia" | "dark" | "black";
 }
 
 /** The settings a fresh Plugin uses. */
@@ -344,6 +346,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   pdfLayout: "single",
   statusBar: true,
   tapZones: "sides",
+  readingTheme: "light",
 };
 
 /** The bounds and step of the font size. */
@@ -380,6 +383,7 @@ export function clampSettings(value: unknown): ReaderSettings {
     pdfLayout: oneOf(record.pdfLayout, ["single", "continuous"], "single"),
     statusBar: record.statusBar !== false,
     tapZones: oneOf(record.tapZones, ["sides", "updown", "right", "left", "off"], "sides"),
+    readingTheme: oneOf(record.readingTheme, ["light", "sepia", "dark", "black"], "light"),
   };
 }
 

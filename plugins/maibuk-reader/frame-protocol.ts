@@ -179,6 +179,14 @@ export interface FrameLabels {
   tapZoneSwipes: string;
   tapZoneOffNote: string;
   done: string;
+  readingTheme: string;
+  readingThemeLight: string;
+  readingThemeSepia: string;
+  readingThemeDark: string;
+  readingThemeBlack: string;
+  readingThemeName: string;
+  readingThemeScope: string;
+  textSettings: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
@@ -460,6 +468,7 @@ export type FrameCommandId =
   | "nextChapter"
   | "toggleStatusBar"
   | "chooseTapZoneLayout"
+  | "textSettings"
   | "backToShelf"
   | "removeFromShelf"
   | "locateDocument"

@@ -15,6 +15,7 @@ import { type ComponentChildren, createContext, createPortal, options, render } 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
+import { type ReadingTheme, TextSettings } from "./reading-theme";
 import { TapZonePicker, type TapZoneLayout } from "./tap-zones";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
@@ -91,6 +92,14 @@ export interface ChromeLabels {
   tapZoneSwipes: string;
   tapZoneOffNote: string;
   done: string;
+  readingTheme: string;
+  readingThemeLight: string;
+  readingThemeSepia: string;
+  readingThemeDark: string;
+  readingThemeBlack: string;
+  readingThemeName: string;
+  readingThemeScope: string;
+  textSettings: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -134,6 +143,12 @@ export interface ReadingState {
   tapZones: TapZoneLayout;
   /** The Tap Zone Layout picker is open. */
   tapZonePicker: boolean;
+  /** The stored Reading Theme (#953): global, remembered by the Worker. */
+  readingTheme: ReadingTheme;
+  /** E-ink Mode is on, so only Light and Black are offered. */
+  eink: boolean;
+  /** The text settings sheet is open. */
+  textSettings: boolean;
   /** The top and bottom bars are shown. */
   bars: boolean;
   previousChapter: boolean;
@@ -225,6 +240,9 @@ export interface ChromeActions {
   openTapZones(): void;
   closeTapZones(): void;
   setTapZones(layout: TapZoneLayout): void;
+  setReadingTheme(theme: ReadingTheme): void;
+  openTextSettings(): void;
+  closeTextSettings(): void;
   submitPassword(value: string): void;
   shelfCommand(id: FrameShelfCommandId, documentId?: string): void;
   shelfSelect(documentId: string): void;
@@ -445,14 +463,6 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   // A layout effect, not an effect: Preact 11 defers effects through a timer,
   // and a focus return that lands late steals focus from a surface the author
   // just opened (the legacy wiring focused the button synchronously).
-  // Until #953 brings the Reading Theme setting, a Document's chrome draws in
-  // the Light Reading Theme; the Shelf keeps Maibuk's Light or Dark.
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (chrome.view === "document") root.dataset.readingTheme = "light";
-    else delete root.dataset.readingTheme;
-  }, [chrome.view]);
-
   const focusRequest = chrome.surfaces.focus;
   useLayoutEffect(() => {
     if (!focusRequest) return;
@@ -520,6 +530,14 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           labels={chrome.labels}
           onChange={bridge.actions.setTapZones}
           onClose={bridge.actions.closeTapZones}
+        />
+        <TextSettings
+          open={chrome.view === "document" && chrome.reading.textSettings}
+          theme={chrome.reading.readingTheme}
+          eink={chrome.reading.eink}
+          labels={chrome.labels}
+          onChange={bridge.actions.setReadingTheme}
+          onClose={bridge.actions.closeTextSettings}
         />
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
         {contentsRoot ? createPortal(<ContentsPanel />, contentsRoot) : null}

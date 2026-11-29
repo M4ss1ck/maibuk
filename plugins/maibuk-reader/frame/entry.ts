@@ -48,6 +48,7 @@ import { hooks, positionDebounceMs } from "./hooks";
 import { createMeta } from "./meta";
 import { createPdf, importPdfjs, MAX_CACHED_PAGES } from "./pdf";
 import { createPosition, flowFraction } from "./position";
+import { type ReadingTheme, shownReadingTheme, toReadingTheme } from "./reading-theme";
 import { type TapZoneLayout, tapZoneAction, toTapZoneLayout } from "./tap-zones";
 import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 import { clearFilters, defaultShelfView } from "./shelf-options";
@@ -132,6 +133,14 @@ const STRINGS: Record<string, Record<string, string>> = {
     tapZoneSwipes: "Swipes turn pages in every layout except Off.",
     tapZoneOffNote: "Off: taps and swipes do not turn pages. Use the keys or the bottom bar.",
     done: "Done",
+    readingTheme: "Reading Theme",
+    readingThemeLight: "Light",
+    readingThemeSepia: "Sepia",
+    readingThemeDark: "Dark",
+    readingThemeBlack: "Black",
+    readingThemeName: "{{theme}} Reading Theme",
+    readingThemeScope: "Same for every Document",
+    textSettings: "Text settings",
   },
   es: {
     back: "Volver al estante",
@@ -201,6 +210,14 @@ const STRINGS: Record<string, Record<string, string>> = {
     tapZoneOffNote:
       "Desactivadas: tocar y deslizar no pasan páginas. Usa las teclas o la barra inferior.",
     done: "Listo",
+    readingTheme: "Tema de lectura",
+    readingThemeLight: "Claro",
+    readingThemeSepia: "Sepia",
+    readingThemeDark: "Oscuro",
+    readingThemeBlack: "Negro",
+    readingThemeName: "Tema de lectura {{theme}}",
+    readingThemeScope: "Igual para todos los Documentos",
+    textSettings: "Ajustes de texto",
   },
 };
 
@@ -405,6 +422,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "nextChapter",
   "toggleStatusBar",
   "chooseTapZoneLayout",
+  "textSettings",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
@@ -433,6 +451,9 @@ let chrome: ChromeState = {
     statusBar: true,
     tapZones: "sides",
     tapZonePicker: false,
+    readingTheme: "light",
+    eink: false,
+    textSettings: false,
     bars: false,
     previousChapter: false,
     nextChapter: false,
@@ -559,6 +580,9 @@ const bridge: FrameBridge = {
     openTapZones: () => setTapZonePicker(true),
     closeTapZones: () => setTapZonePicker(false),
     setTapZones: (layout) => setTapZones(layout),
+    setReadingTheme: (theme) => setReadingTheme(theme),
+    openTextSettings: () => setTextSettings(true),
+    closeTextSettings: () => setTextSettings(false),
     submitPassword: (value) => onPasswordSubmit(value),
     shelfCommand: (id, documentId) => {
       if (id === "openDocument" && documentId !== undefined) {
@@ -752,6 +776,14 @@ function labelsFromStrings(): ChromeLabels {
     tapZoneSwipes: t("tapZoneSwipes"),
     tapZoneOffNote: t("tapZoneOffNote"),
     done: t("done"),
+    readingTheme: t("readingTheme"),
+    readingThemeLight: t("readingThemeLight"),
+    readingThemeSepia: t("readingThemeSepia"),
+    readingThemeDark: t("readingThemeDark"),
+    readingThemeBlack: t("readingThemeBlack"),
+    readingThemeName: t("readingThemeName"),
+    readingThemeScope: t("readingThemeScope"),
+    textSettings: t("textSettings"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -776,7 +808,21 @@ const appearanceListeners = new Set<(next: Appearance) => void>();
 /** Records Maibuk's appearance and redraws the Preact app in it. */
 function applyAppearance(next: Appearance) {
   appearance = next;
+  applyReadingTheme();
   for (const listener of appearanceListeners) listener(next);
+  if (hasDocument()) publishReading();
+}
+
+/**
+ * Puts the Reading Theme the page shows on the Frame's root, synchronously, so
+ * a Document's first paint is already in it (#953). The Shelf has none and
+ * keeps Maibuk's Light or Dark.
+ */
+function applyReadingTheme() {
+  const root = document.documentElement;
+  if (chrome.view === "document") {
+    root.dataset.readingTheme = shownReadingTheme(settings.readingTheme, appearance.eink);
+  } else delete root.dataset.readingTheme;
 }
 
 /** Hands the Preact app every appearance change; returns its unsubscribe. */
@@ -869,6 +915,7 @@ async function handleOpen(message: FrameOpenMessage) {
 
   const view = message.view === "shelf" ? "shelf" : "document";
   bridge.setView(view);
+  applyReadingTheme();
   bridge.setShelf(message.shelf ?? { status: "loading", entries: [] });
   bridge.setShelfLabels(message.shelfLabels ?? null);
   if (message.shelfView) bridge.setShelfView(message.shelfView);
@@ -1513,6 +1560,9 @@ function runCommand(id: string) {
     case "chooseTapZoneLayout":
       setTapZonePicker(true);
       return;
+    case "textSettings":
+      setTextSettings(true);
+      return;
     case "backToShelf":
       leave();
       return;
@@ -1688,6 +1738,8 @@ const HOVER_EDGE = 64;
 let barsShown = false;
 /** The Tap Zone Layout picker is open (#951). */
 let tapZonePicker = false;
+/* The text settings sheet is open (#953). */
+let textSettings = false;
 /** The bars came up for a hovering mouse, so leaving the edge hides them. */
 let barsByHover = false;
 let chapterStarts: ChapterStart[] = [];
@@ -1792,6 +1844,9 @@ function publishReading() {
     statusBar: settings.statusBar !== false,
     tapZones: toTapZoneLayout(settings.tapZones),
     tapZonePicker: tapZonePicker && hasDocument(),
+    readingTheme: toReadingTheme(settings.readingTheme),
+    eink: appearance.eink,
+    textSettings: textSettings && hasDocument(),
     bars: barsShown && hasDocument(),
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
@@ -1862,11 +1917,27 @@ function setTapZones(layout: TapZoneLayout) {
   publishReading();
 }
 
+/** Opens or closes the text settings sheet. */
+function setTextSettings(open: boolean) {
+  if (open && !hasDocument()) return;
+  textSettings = open;
+  publishReading();
+}
+
+/** Switches the Reading Theme and remembers it for every Document. */
+function setReadingTheme(theme: ReadingTheme) {
+  settings = { ...settings, readingTheme: theme };
+  post({ kind: "settings", settings });
+  applyReadingTheme();
+  publishReading();
+}
+
 /* Leaving --------------------------------------------------------------- */
 function leave() {
   if (destroyed) return;
   setBars(false);
   tapZonePicker = false;
+  textSettings = false;
   positionEngine.flush();
   destroyDocument();
   post({ kind: "back" });

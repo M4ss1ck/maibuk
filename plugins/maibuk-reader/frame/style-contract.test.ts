@@ -146,3 +146,22 @@ describe("live chrome", () => {
     expect(reader).not.toMatch(/\.icon-button\b/);
   });
 });
+
+describe("Reading Themes (#953)", () => {
+  const css = read("assets", "ui", "reader.css");
+  /** Every rule whose selector names the Reading Theme on the root. */
+  const themed = Array.from(css.matchAll(/([^{}]*data-reading-theme[^{}]*)\{([^}]*)\}/g)).map(
+    ([, selector, body]) => ({ selector: (selector as string).trim(), body: body as string })
+  );
+
+  it("paints the gutter around a PDF or CBZ page in the Reading Theme's page color", () => {
+    const gutter = themed.find((rule) =>
+      /(^|,)\s*:root\[data-reading-theme\] #viewer\s*(,|$)/m.test(rule.selector)
+    );
+    expect(gutter?.body).toContain("background: var(--reading-page)");
+  });
+
+  it("never recolors a PDF or CBZ page itself", () => {
+    for (const rule of themed) expect(rule.selector).not.toMatch(/canvas|img|pdf-page|\.page\b/);
+  });
+});

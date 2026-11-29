@@ -25,6 +25,7 @@
   "commands.nextChapter.label": "Next chapter",
   "commands.toggleStatusBar.label": "Status bar",
   "commands.chooseTapZoneLayout.label": "Tap Zone Layout…",
+  "commands.textSettings.label": "Text settings",
   "commands.backToShelf.label": "Back to Shelf",
   "commands.removeFromShelf.label": "Remove from Shelf…",
   "commands.locateDocument.label": "Locate",

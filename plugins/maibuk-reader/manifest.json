@@ -145,6 +145,12 @@
         "contexts": ["document", "reader"]
       },
       {
+        "id": "textSettings",
+        "label": "Text settings",
+        "contexts": ["document", "reader"],
+        "defaults": [["Mod+Shift+a"]]
+      },
+      {
         "id": "backToShelf",
         "label": "Back to Shelf",
         "contexts": ["document", "reader"]

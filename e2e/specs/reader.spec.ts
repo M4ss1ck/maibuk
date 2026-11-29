@@ -635,6 +635,61 @@ test.describe("Reader", () => {
     await expect(picker).toBeHidden();
   });
 
+  test("change the Reading Theme by keyboard in Text settings, remembered, and E-ink Mode offers Light and Black @wf:reader-reading-themes @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(navOption(page, "Reader")).toBeVisible({ timeout: 60_000 });
+    await runPalette(page, "Open Reader");
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 30_000 });
+    await chooseNextFile(page, EPUB);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    const root = frame.locator("html");
+    await expect(root).toHaveAttribute("data-reading-theme", "light");
+
+    // The Command opens the sheet; the arrow keys walk the four Reading Themes.
+    await runHostCommand(page, "Text settings");
+    const sheet = frame.getByRole("dialog", { name: "Text settings" });
+    await expect(sheet).toBeVisible();
+    const themes = sheet.getByRole("radiogroup", { name: "Reading Theme" });
+    await tabTo(page, themes.getByRole("radio", { name: "Light Reading Theme" }), { max: 10 });
+    await capture(page, "reader-theme-light-sheet");
+    for (const theme of ["Sepia", "Dark", "Black"]) {
+      await page.keyboard.press("ArrowRight");
+      const radio = themes.getByRole("radio", { name: `${theme} Reading Theme` });
+      await expect(radio).toHaveAttribute("aria-checked", "true");
+      await expect(radio).toBeFocused();
+      await expect(root).toHaveAttribute("data-reading-theme", theme.toLowerCase());
+      await capture(page, `reader-theme-${theme.toLowerCase()}-sheet`);
+    }
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await page.keyboard.press("m");
+    await expect(frame.getByRole("banner", { name: "Reading toolbar" })).toBeVisible();
+    await capture(page, "reader-theme-black-menu");
+
+    // The choice is remembered after a reload.
+    await page.reload();
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 60_000 });
+    await openFromShelf(page, "Dune");
+    await focusDocument(page);
+    await expect(root).toHaveAttribute("data-reading-theme", "black");
+
+    // E-ink Mode offers Light and Black only.
+    await runHostCommand(page, "Toggle E-ink mode");
+    await focusDocument(page);
+    await runHostCommand(page, "Text settings");
+    await expect(themes.getByRole("radio")).toHaveCount(2);
+    await expect(themes.getByRole("radio", { name: "Black" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await capture(page, "reader-theme-eink-sheet");
+    await page.keyboard.press("Escape");
+    await runHostCommand(page, "Toggle E-ink mode");
+  });
+
   test.describe("a phone @touch @wf:reader-tap-zones", () => {
     test("turns pages by tapping zones, and the picker's Sheet changes the layout", async ({
       page,

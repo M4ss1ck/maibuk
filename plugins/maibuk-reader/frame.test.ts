@@ -978,7 +978,12 @@ describe("toolbar and paging", () => {
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     await showBars(userEvent.setup());
-    const buttons = Array.from(document.querySelectorAll(".reading-bar button"));
+    // The Reading Theme swatches ("A") and Text settings ("Aa") draw text (#953).
+    const buttons = Array.from(
+      document.querySelectorAll(
+        '.reading-bar button:not([role="radio"]):not(#text-settings-toggle)'
+      )
+    );
     expect(buttons.length).toBeGreaterThan(5);
     for (const button of buttons) {
       expect(button.getAttribute("aria-label"), button.id).toBeTruthy();
@@ -1631,5 +1636,111 @@ describe("cover jobs on the Shelf (#948)", () => {
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((read) => read.documentId === "doc-7")).toBe(true);
     expect(pdfPort.start).toHaveBeenCalled();
+  });
+});
+
+describe("Reading Themes and E-ink reading (#953)", () => {
+  const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" };
+  const root = () => document.documentElement;
+  const controls = () =>
+    within(within(document.body).getByRole("region", { name: LABELS.readingControls }));
+  const themes = () => controls().getByRole("radiogroup", { name: LABELS.readingTheme });
+  const checked = () =>
+    within(themes())
+      .getAllByRole("radio")
+      .find((radio) => radio.getAttribute("aria-checked") === "true");
+  const storedThemes = () =>
+    frame?.port.messages
+      .filter((message) => message.kind === "settings")
+      .map((message) => (message.settings as { readingTheme?: string }).readingTheme) ?? [];
+  const name = (theme: string) => LABELS.readingThemeName.replace("{{theme}}", theme);
+
+  async function openWith(readingTheme: string | undefined, eink = false) {
+    frame = loadFrame(createPdfStub());
+    frame.open({
+      settings: { ...SETTINGS, readingTheme },
+      appearance: { colorScheme: "light", eink },
+    });
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+  }
+
+  it("offers four swatches and switches the theme by arrow keys, remembering it", async () => {
+    await openWith("light");
+    expect(root().dataset.readingTheme).toBe("light");
+    const user = userEvent.setup();
+    await showBars(user);
+    expect(
+      within(themes())
+        .getAllByRole("radio")
+        .map((radio) => radio.getAttribute("aria-label"))
+    ).toEqual([name("Light"), name("Sepia"), name("Dark"), name("Black")]);
+    await user.click(within(themes()).getByRole("radio", { name: name("Light") }));
+    await user.keyboard("{ArrowRight}");
+    expect(checked()?.getAttribute("aria-label")).toBe(name("Sepia"));
+    expect(document.activeElement).toBe(checked());
+    expect(root().dataset.readingTheme).toBe("sepia");
+    await user.keyboard("{End}");
+    expect(root().dataset.readingTheme).toBe("black");
+    expect(storedThemes().at(-1)).toBe("black");
+  });
+
+  it("opens the text settings sheet from Aa, its Command, and Escape closes it", async () => {
+    await openWith("dark");
+    const user = userEvent.setup();
+    await showBars(user);
+    await user.click(controls().getByRole("button", { name: LABELS.textSettings }));
+    const sheet = within(document.body).getByRole("dialog", { name: LABELS.textSettings });
+    expect(within(sheet).getByText(LABELS.readingThemeScope)).not.toBeNull();
+    const row = within(sheet).getByRole("radiogroup", { name: LABELS.readingTheme });
+    await user.click(within(row).getByRole("radio", { name: name("Sepia") }));
+    expect(root().dataset.readingTheme).toBe("sepia");
+    expect(storedThemes().at(-1)).toBe("sepia");
+    await user.keyboard("{Escape}");
+    expect(within(document.body).queryByRole("dialog", { name: LABELS.textSettings })).toBeNull();
+    frame?.port.deliver({ kind: "command", id: "textSettings" });
+    await vi.waitFor(() =>
+      expect(
+        within(document.body).queryByRole("dialog", { name: LABELS.textSettings })
+      ).not.toBeNull()
+    );
+  });
+
+  it.each([
+    ["light", "light", LABELS.readingThemeLight],
+    ["sepia", "light", LABELS.readingThemeLight],
+    ["dark", "black", LABELS.readingThemeBlack],
+    ["black", "black", LABELS.readingThemeBlack],
+  ])("in E-ink Mode shows a stored %s as %s and keeps the stored choice", async (stored, shown, label) => {
+    await openWith(stored, true);
+    expect(root().dataset.readingTheme).toBe(shown);
+    const user = userEvent.setup();
+    await showBars(user);
+    expect(
+      within(themes())
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent)
+    ).toEqual([LABELS.readingThemeLight, LABELS.readingThemeBlack]);
+    expect(checked()?.textContent).toBe(label);
+    expect(storedThemes()).toEqual([]);
+    // E-ink Mode goes off: the stored Reading Theme comes back.
+    frame?.port.deliver({ kind: "appearance", appearance: { colorScheme: "light", eink: false } });
+    await vi.waitFor(() => expect(root().dataset.readingTheme).toBe(stored));
+    expect(within(themes()).getAllByRole("radio")).toHaveLength(4);
+  });
+
+  it("chooses Black in E-ink Mode by keyboard", async () => {
+    await openWith("sepia", true);
+    const user = userEvent.setup();
+    await showBars(user);
+    await user.click(within(themes()).getByRole("radio", { name: LABELS.readingThemeLight }));
+    await user.keyboard("{ArrowRight}");
+    expect(root().dataset.readingTheme).toBe("black");
+    expect(storedThemes().at(-1)).toBe("black");
+  });
+
+  it("leaves the Shelf in Maibuk's Light or Dark", async () => {
+    await openWith("sepia");
+    frame?.open({ view: "shelf", entry: null, shelf: { status: "ready", entries: [] } });
+    await vi.waitFor(() => expect(root().dataset.readingTheme).toBeUndefined());
   });
 });

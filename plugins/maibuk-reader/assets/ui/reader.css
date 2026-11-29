@@ -632,3 +632,143 @@ body[data-mode="flow"] #stage {
   border-color: var(--fg);
   border-width: 3px;
 }
+
+/* Reading Themes (#953): while a Document is open, the page, the area around a
+   Flowing view's text column, and the gutter around a PDF or CBZ page take the
+   Reading Theme's page color. A PDF or CBZ page itself is never recolored. */
+:root[data-reading-theme] body,
+:root[data-reading-theme] #viewer,
+:root[data-reading-theme] body[data-mode="flow"] #viewer,
+:root[data-reading-theme] body[data-mode="flow"] #stage {
+  background: var(--reading-page);
+  color: var(--reading-ink);
+}
+
+/* The Reading Theme radio group: four "A" swatches, or in E-ink Mode a Light
+   and a Black button with their names. */
+.reading-themes {
+  display: flex;
+  gap: 12px;
+}
+
+.reading-theme {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--chrome-border);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--swatch-page);
+  color: var(--swatch-ink);
+  font-family: var(--type-reading);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reading-theme[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--chrome-bg),
+    0 0 0 4px var(--chrome-fg);
+}
+
+.reading-theme:focus-visible {
+  outline: 2px solid var(--chrome-fg);
+  outline-offset: 4px;
+}
+
+.reading-themes--eink {
+  gap: 8px;
+}
+
+.reading-themes--eink .reading-theme {
+  width: auto;
+  height: 40px;
+  padding: 0 14px;
+  gap: 8px;
+  border: 1px solid var(--chrome-fg);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--chrome-fg);
+  font-family: var(--type-ui);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.reading-themes--eink .reading-theme[aria-checked="true"] {
+  border-width: 3px;
+  padding: 0 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.reading-theme__chip {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--chrome-fg);
+  border-radius: 50%;
+  background: var(--swatch-page);
+}
+
+.reading-bar__text-settings {
+  height: 44px;
+  flex: none;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--type-reading);
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reading-bar__text-settings:focus-visible {
+  outline: 2px solid var(--chrome-fg);
+  outline-offset: -2px;
+}
+
+/* The text settings sheet is drawn in Maibuk Light or Dark, not in the
+   Reading Theme; its swatch ring sits on the sheet's card. */
+.text-settings {
+  --chrome-bg: var(--card);
+  --chrome-fg: var(--fg);
+  --chrome-meta: var(--mfg);
+  --chrome-border: var(--border);
+}
+
+.text-settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.text-settings__key {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.text-settings__note {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mfg);
+}
+
+.text-settings .reading-themes {
+  gap: 10px;
+}
+
+.text-settings .reading-theme {
+  font-size: 14px;
+}
