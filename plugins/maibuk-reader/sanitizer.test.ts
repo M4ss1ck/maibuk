@@ -246,7 +246,7 @@ describe("readingCss", () => {
     const wide = sanitizer.readingCss({ fontSize: 100, lineWidth: "wide" });
     expect(wide).toContain("max-width: 48em");
     // A light/dark switch only updates the tokens; a baked-in colour would stay.
-    expect(wide).toContain("color: var(--maibuk-color-foreground");
+    expect(wide).toContain("color: var(--reading-ink, var(--maibuk-color-foreground");
     expect(wide).toContain("background: transparent");
     expect(wide).not.toMatch(/#111111|#e5e5e5/);
   });

@@ -304,15 +304,16 @@
   /**
    * The CSS Reader draws inside the shadow root around the book's own. The
    * book's rules stay scoped to the section; these override the reading
-   * typography and draw the text in the app's live foreground token, over the
-   * page's own background, so a light/dark switch recolors an open section.
+   * typography and draw the text in the Reading Theme's ink (or the app's live foreground
+   * token), over the page's own background, so a theme switch recolors an open
+   * section.
    * @param {{ fontSize: number, lineWidth: string }} settings
    * @returns {string}
    */
   function readingCss(settings) {
     const scale = Math.max(0.6, Math.min(2, (settings.fontSize || 100) / 100));
     const width = LINE_WIDTHS[settings.lineWidth] || LINE_WIDTHS.medium;
-    const text = "var(--maibuk-color-foreground, #1a1a1a)";
+    const text = "var(--reading-ink, var(--maibuk-color-foreground, #1a1a1a))";
     const background = "transparent";
     return [
       ":host { display: block; height: 100%; }",

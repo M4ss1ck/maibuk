@@ -316,7 +316,16 @@ describe("clampSettings()", () => {
       pdfLayout: "single",
       statusBar: true,
       tapZones: "sides",
+      readingTheme: "light",
     });
+  });
+
+  it("keeps a known Reading Theme and falls back to Light (#953)", () => {
+    for (const theme of ["light", "sepia", "dark", "black"]) {
+      expect(clampSettings({ readingTheme: theme }).readingTheme).toBe(theme);
+    }
+    expect(clampSettings({ readingTheme: "night" }).readingTheme).toBe("light");
+    expect(clampSettings({}).readingTheme).toBe("light");
   });
 
   it("keeps a known Tap Zone Layout and falls back to Sides (#951)", () => {

@@ -119,6 +119,8 @@ export interface ReaderSettings {
   statusBar?: boolean;
   /** The Tap Zone Layout (#951); absent means Sides. */
   tapZones?: "sides" | "updown" | "right" | "left" | "off";
+  /** The Reading Theme (#953); absent means Light. */
+  readingTheme?: "light" | "sepia" | "dark" | "black";
 }
 
 /** The pdf.js resources the Worker hands the Frame when a PDF opens. */
@@ -207,6 +209,14 @@ export interface FrameLabels {
   tapZoneSwipes: string;
   tapZoneOffNote: string;
   done: string;
+  readingTheme: string;
+  readingThemeLight: string;
+  readingThemeSepia: string;
+  readingThemeDark: string;
+  readingThemeBlack: string;
+  readingThemeName: string;
+  readingThemeScope: string;
+  textSettings: string;
 }
 
 /** The localized Shelf strings the Frame shows. */

@@ -15,6 +15,7 @@ import type {
   ReadingState,
 } from "./app";
 import { IconButton, Menu, type MenuItem, Popover, Sheet } from "./kit";
+import { ReadingThemeControl } from "./reading-theme";
 import { fill } from "./shelf-query";
 import { tapZoneName } from "./tap-zones";
 import { useLayoutMode } from "./use-layout-mode";
@@ -336,12 +337,26 @@ export function ReadingBars({
           <span>{metaProgress}</span>
           <span>{metaChapter}</span>
         </div>
-        {wide ? null : (
-          <div class="reading-bar__controls">
-            <span class="reading-bar__spacer" />
-            {fullscreen}
-          </div>
-        )}
+        <div class="reading-bar__controls">
+          <ReadingThemeControl
+            theme={reading.readingTheme}
+            eink={reading.eink}
+            labels={labels}
+            onChange={actions.setReadingTheme}
+          />
+          <span class="reading-bar__spacer" />
+          <button
+            type="button"
+            id="text-settings-toggle"
+            class="reading-bar__text-settings"
+            aria-label={labels.textSettings}
+            aria-haspopup="dialog"
+            onClick={actions.openTextSettings}
+          >
+            <span aria-hidden="true">Aa</span>
+          </button>
+          {wide ? null : fullscreen}
+        </div>
       </section>
       {menuOpen && shown ? (
         wide ? (

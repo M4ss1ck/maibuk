@@ -317,6 +317,14 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     tapZoneSwipes: translate(language, "viewer.tapZoneSwipes"),
     tapZoneOffNote: translate(language, "viewer.tapZoneOffNote"),
     done: translate(language, "viewer.done"),
+    readingTheme: translate(language, "viewer.readingTheme"),
+    readingThemeLight: translate(language, "viewer.readingThemeLight"),
+    readingThemeSepia: translate(language, "viewer.readingThemeSepia"),
+    readingThemeDark: translate(language, "viewer.readingThemeDark"),
+    readingThemeBlack: translate(language, "viewer.readingThemeBlack"),
+    readingThemeName: translate(language, "viewer.readingThemeName"),
+    readingThemeScope: translate(language, "viewer.readingThemeScope"),
+    textSettings: translate(language, "viewer.textSettings"),
   };
 }
 

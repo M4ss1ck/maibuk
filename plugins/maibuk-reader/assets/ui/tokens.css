@@ -204,6 +204,28 @@
   --reading-border: rgba(214, 211, 209, 0.14);
 }
 
+/* Reading Theme swatches (#953) draw each theme's own page and ink, whatever
+   theme is shown around them. */
+[data-reading-swatch="light"] {
+  --swatch-page: #fbfaf8;
+  --swatch-ink: #1c1917;
+}
+
+[data-reading-swatch="sepia"] {
+  --swatch-page: #f4ecd8;
+  --swatch-ink: #3b2f20;
+}
+
+[data-reading-swatch="dark"] {
+  --swatch-page: #1c1917;
+  --swatch-ink: #e7e5e4;
+}
+
+[data-reading-swatch="black"] {
+  --swatch-page: #000000;
+  --swatch-ink: #d6d3d1;
+}
+
 [data-color-scheme="dark"] {
   --scrim: rgba(0, 0, 0, 0.6);
 }
