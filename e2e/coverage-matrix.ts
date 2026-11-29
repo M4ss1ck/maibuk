@@ -3407,6 +3407,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-code-view",
+    area: "plugins",
+    workflow:
+      "Reader's Code view (#957) shows the section on screen read-only, as the file has it and as Reader draws it after the sanitizer. Ctrl/Cmd+Shift+U opens it on a reflowable Document; the author switches to As displayed and to the Styles tab by keyboard, and Esc closes it. The sanitized difference, Copy through the Worker's clipboard, following the section as pages turn, the More reading options row, and no Code view on a comic are proven in plugins/maibuk-reader/frame-books.test.ts and session.test.ts; asserts: the caption, the code text, the selected tab; persists: no",
+    edges: ["EPUB: As displayed drops the script and network URLs the file has"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.codeView"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-custom-style",
     area: "plugins",
     workflow:

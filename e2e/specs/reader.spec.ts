@@ -679,6 +679,52 @@ test.describe("Reader", () => {
     await capture(page, "reader-font-imported");
   });
 
+  test("open Code view by Ctrl+Shift+U and switch versions by keyboard @wf:reader-code-view @sc:plugin.maibuk-reader.codeView @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFiles(page, [EPUB]);
+    await runHostCommand(page, "Import files…");
+    await expect(shelfRow(page, "Dune")).toBeVisible({ timeout: 30_000 });
+    await tabTo(page, pageFrame(page).locator('[role="gridcell"][tabindex="0"]'), { max: 60 });
+    await page.keyboard.press("Enter");
+    const frame = await focusDocument(page);
+    const panel = frame.getByRole("dialog", { name: "Code view" });
+    const code = panel.getByRole("textbox");
+
+    await page.keyboard.press("ControlOrMeta+Shift+U");
+    await expect(panel).toBeVisible();
+    await expect(
+      panel.getByText("Exactly as the file has it. Nothing here can be changed.")
+    ).toBeVisible();
+    await expect(code).toContainText("https://example.com/tracker.png");
+    await capture(page, "reader-code-view");
+
+    const asDisplayed = panel.getByRole("radio", { name: "As displayed" });
+    await tabTo(page, panel.getByRole("radio", { name: "As in file" }), { max: 10 });
+    await page.keyboard.press("ArrowRight");
+    await expect(asDisplayed).toBeChecked();
+    await expect(
+      panel.getByText(
+        "What Reader draws after cleaning the section: scripts removed, styles scoped to the page."
+      )
+    ).toBeVisible();
+    await expect(code).not.toContainText("https://example.com/tracker.png");
+
+    await tabTo(page, panel.getByRole("tab", { name: "Markup" }), { max: 10 });
+    await page.keyboard.press("ArrowRight");
+    await expect(panel.getByRole("tab", { name: "Styles" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    await expect(code).toContainText("font-family: serif");
+    await capture(page, "reader-code-view-styles");
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
   test("write a Custom Style by keyboard, its network url() removed @wf:reader-custom-style @sc:plugin.maibuk-reader.customStyle @sandbox", async ({
     page,
   }) => {
