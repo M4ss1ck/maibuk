@@ -721,12 +721,14 @@ describe("contents", () => {
 });
 
 describe("find focus", () => {
-  it("returns focus to the Find toggle when Escape closes the bar", async () => {
+  it("returns focus to the Find toggle when Escape closes the bar over the shown bars", async () => {
     frame = loadFrame(createPdfStub());
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
 
     const user = userEvent.setup();
+    await user.keyboard("m");
+    await vi.waitFor(() => expect(el("find-toggle").closest("[inert]")).toBeNull());
     await user.keyboard("{Control>}f{/Control}");
     expect(el("search-bar").hidden).toBe(false);
     expect(document.activeElement).toBe(el("search-input"));
@@ -734,6 +736,22 @@ describe("find focus", () => {
     await user.keyboard("{Escape}");
     expect(el("search-bar").hidden).toBe(true);
     await vi.waitFor(() => expect(document.activeElement).toBe(el("find-toggle")));
+  });
+
+  it("puts focus on the page when Escape closes the bar while the bars are hidden, so reading keys work (#961)", async () => {
+    frame = loadFrame(createPdfStub());
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+
+    const user = userEvent.setup();
+    await user.keyboard("{Control>}f{/Control}");
+    expect(el("find-toggle").closest("[inert]")).not.toBeNull();
+    await user.keyboard("{Escape}");
+    expect(el("search-bar").hidden).toBe(true);
+    // The inert toolbar's toggle cannot take focus; the page does.
+    await vi.waitFor(() => expect(document.activeElement).toBe(el("viewer")));
+    await user.keyboard("{Shift>}H{/Shift}");
+    await vi.waitFor(() => expect(el("contents").hidden).toBe(false));
   });
 });
 

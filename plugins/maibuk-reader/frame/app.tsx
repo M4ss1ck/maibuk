@@ -766,8 +766,13 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   const focusRequest = chrome.surfaces.focus;
   useLayoutEffect(() => {
     if (!focusRequest) return;
-    if (focusRequest.target === "contents") contentsToggleRef.current?.focus();
-    else findToggleRef.current?.focus();
+    const toggle =
+      focusRequest.target === "contents" ? contentsToggleRef.current : findToggleRef.current;
+    // With the bars hidden their toolbar is inert and its toggle cannot take
+    // focus; the page takes it, or focus stays on the closed surface's hidden
+    // field and every reading key is lost (#961).
+    if (toggle && !toggle.closest("[inert]")) toggle.focus();
+    else document.getElementById("viewer")?.focus();
   }, [focusRequest]);
 
   // The surfaces live where the legacy markup held them: the bar between the
