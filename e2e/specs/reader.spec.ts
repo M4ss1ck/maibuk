@@ -679,6 +679,42 @@ test.describe("Reader", () => {
     await capture(page, "reader-font-imported");
   });
 
+  test("write a Custom Style by keyboard, its network url() removed @wf:reader-custom-style @sc:plugin.maibuk-reader.customStyle @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await chooseNextFiles(page, [EPUB]);
+    await runHostCommand(page, "Import files…");
+    await expect(shelfRow(page, "Dune")).toBeVisible({ timeout: 30_000 });
+    await tabTo(page, pageFrame(page).locator('[role="gridcell"][tabindex="0"]'), { max: 60 });
+    await page.keyboard.press("Enter");
+    const frame = await focusDocument(page);
+    const editor = frame.getByRole("dialog", { name: "Custom Style" });
+    const field = editor.getByRole("textbox");
+
+    await runHostCommand(page, "Custom Style…");
+    await expect(editor).toBeVisible();
+    await tabTo(page, field, { max: 30 });
+    await page.keyboard.type("p { line-height: 47px; }");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("body { background: url(https://example.net/bg.png); }");
+    await expect(editor.getByRole("status")).toHaveText(
+      "1 url() removed on line 2. Custom Style cannot load anything from the network."
+    );
+    // The rule wins over the text settings' own important line height.
+    await expect(frame.locator(".reader-flow p").first()).toHaveCSS("line-height", "47px");
+    await capture(page, "reader-custom-style");
+
+    await page.keyboard.press("Escape");
+    await expect(editor.getByRole("button", { name: "Done" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+
+    await runHostCommand(page, "Custom Style…");
+    await expect(field).toHaveValue(/^p \{ line-height: 47px; \}\nbody/);
+  });
+
   test("change text settings for All Documents and for This Document by keyboard @wf:reader-text-settings @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
     page,
   }) => {
