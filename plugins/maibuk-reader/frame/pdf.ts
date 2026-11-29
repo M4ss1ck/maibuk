@@ -605,6 +605,13 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
     textLayer.className = "textLayer";
     textLayer.style.width = `${base.width * scale}px`;
     textLayer.style.height = `${base.height * scale}px`;
+    // pdf.js sizes and places each text span from the scale its viewer sets on
+    // a `.pdfViewer .page`; Reader draws no such page, so the layer carries it.
+    // Without it the text, and the Highlights painted on it, sit off the glyphs.
+    textLayer.style.setProperty("--scale-factor", String(scale));
+    textLayer.style.setProperty("--total-scale-factor", String(scale));
+    textLayer.style.setProperty("--scale-round-x", "1px");
+    textLayer.style.setProperty("--scale-round-y", "1px");
     try {
       const textContent = await page.getTextContent();
       if (pdfjs && pdfjs.TextLayer) {

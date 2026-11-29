@@ -771,10 +771,10 @@ test.describe("Reader", () => {
     await expect(menu).toBeHidden();
     const marks = frame.locator(".textLayer mark.reader-hl");
     await expect(marks).toHaveText(["1"]);
-    await capture(page, "reader-pdf-highlight");
 
     // A zoom step and Continuous scroll redraw the pages; the Highlight comes back.
     await page.keyboard.press("Escape");
+    await capture(page, "reader-pdf-highlight");
     await page.keyboard.press("=");
     await expect(marks).toHaveText(["1"]);
     await runHostCommand(page, "Continuous scroll");

@@ -1975,8 +1975,13 @@ describe("Highlights in a PDF with a text layer (#960)", () => {
   it("redraws a saved Highlight after a zoom, a fit change, and Continuous scroll", async () => {
     const user = await openPdf({ highlights: [SAVED] });
     await vi.waitFor(() => expect(marked(shownLayer())).toBe("spice"));
+    // pdf.js sizes the layer's text from the scale, so the marks sit on the drawn glyphs.
+    const scaleOf = () => Number(shownLayer().style.getPropertyValue("--total-scale-factor"));
+    expect(scaleOf()).toBeGreaterThan(0);
+    const before = scaleOf();
     await user.keyboard("=");
-    await vi.waitFor(() => expect(marked(shownLayer())).toBe("spice"));
+    await vi.waitFor(() => expect(scaleOf()).toBeGreaterThan(before));
+    expect(marked(shownLayer())).toBe("spice");
     frame?.port.deliver({ kind: "command", id: "toggleContinuousScroll" });
     await vi.waitFor(() =>
       expect(document.querySelectorAll(".pdf-page:not([hidden])").length).toBe(4)
