@@ -775,7 +775,18 @@ body[data-mode="flow"] #stage {
 
 /* Text settings (#954): the scope switch, steppers, ranges, and switches. */
 .text-settings__scope {
-  padding: 0 20px 12px;
+  padding: 0 0 12px;
+}
+
+/* A long key ("Paragraph spacing") wraps its words, never under its control. */
+.text-settings__row > .text-settings__key {
+  min-width: min-content;
+}
+
+.text-settings__row .kit-segmented__option {
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--fg);
 }
 
 .text-settings__scope .kit-segmented {

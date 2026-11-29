@@ -723,6 +723,11 @@ test.describe("Reader", () => {
       "aria-checked",
       "true"
     );
+
+    // A Narrow Frame draws the same rows in a sheet.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(sheet().getByText("21 px", { exact: true })).toBeVisible();
+    await capture(page, "reader-text-settings-narrow");
   });
 
   test("change the Reading Theme by keyboard in Text settings, remembered, and E-ink Mode offers Light and Black @wf:reader-reading-themes @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
