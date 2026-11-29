@@ -137,7 +137,7 @@ export function HighlightsPanel(props: HighlightsPanelProps) {
       class="bookmarks highlights"
     >
       {total === 0 ? null : (
-        <div role="group" aria-label={labels.highlightsFilter} class="highlights__filters">
+        <fieldset aria-label={labels.highlightsFilter} class="highlights__filters">
           <Chip pressed={only === null} onPressedChange={() => setOnly(null)}>
             {labels.highlightsAll}
           </Chip>
@@ -155,7 +155,7 @@ export function HighlightsPanel(props: HighlightsPanelProps) {
               {colorName(labels, color)}
             </Chip>
           ))}
-        </div>
+        </fieldset>
       )}
       <div class="highlights__body">{body}</div>
       {total === 0 ? null : (

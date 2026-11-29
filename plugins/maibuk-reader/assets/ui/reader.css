@@ -1930,6 +1930,9 @@ body[data-bars="shown"] #contents.side-panel {
 
 /* Highlights list (#961), as drawn in "Highlights list". */
 .highlights__filters {
+  min-width: 0;
+  margin: 0;
+  border: 0;
   display: flex;
   flex: none;
   gap: 8px;

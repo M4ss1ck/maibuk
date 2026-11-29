@@ -1164,7 +1164,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       const { status } = await client.files.save({
         name,
         mimeType: "text/markdown",
-        bytes: new TextEncoder().encode(message.markdown),
+        // Copied into this realm's Uint8Array, which the SDK checks for.
+        bytes: Uint8Array.from(new TextEncoder().encode(message.markdown)),
       });
       if (status === "saved") announce("success", "highlights.exported");
     } catch {

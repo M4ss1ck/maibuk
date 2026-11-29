@@ -69,9 +69,9 @@ export function highlightsMarkdown(
   return `${blocks.join("\n\n")}\n`;
 }
 
-const escape = (text: string) =>
+const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const lines = (text: string) => escape(text).replace(/\n/g, "<br>");
+const lines = (text: string) => escapeHtml(text).replace(/\n/g, "<br>");
 
 /** The same structure as HTML, for the Note that Send to Note creates. */
 export function highlightsHtml(
@@ -79,10 +79,10 @@ export function highlightsHtml(
   author: string,
   groups: readonly HighlightGroup[]
 ): string {
-  let html = `<h1>${escape(title)}</h1>`;
-  if (author !== "") html += `<p>${escape(author)}</p>`;
+  let html = `<h1>${escapeHtml(title)}</h1>`;
+  if (author !== "") html += `<p>${escapeHtml(author)}</p>`;
   for (const group of groups) {
-    if (group.title !== "") html += `<h2>${escape(group.title)}</h2>`;
+    if (group.title !== "") html += `<h2>${escapeHtml(group.title)}</h2>`;
     for (const { highlight } of group.items) {
       html += `<blockquote><p>${lines(highlight.text)}</p></blockquote>`;
       if (highlight.note !== "") html += `<p>${lines(highlight.note)}</p>`;
