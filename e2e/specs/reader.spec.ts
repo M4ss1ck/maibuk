@@ -713,6 +713,17 @@ test.describe("Reader", () => {
 
     await runHostCommand(page, "Custom Style…");
     await expect(field).toHaveValue(/^p \{ line-height: 47px; \}\nbody/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+
+    // Text settings counts the rules on its Custom Style row.
+    await runHostCommand(page, "Text settings");
+    const settings = frame.getByRole("dialog", { name: "Text settings" });
+    const row = settings.getByRole("button", { name: "Custom Style, 2 rules" });
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport();
+    await capture(page, "reader-custom-style-row");
   });
 
   test("change text settings for All Documents and for This Document by keyboard @wf:reader-text-settings @sc:plugin.maibuk-reader.textSettings @sandbox", async ({
