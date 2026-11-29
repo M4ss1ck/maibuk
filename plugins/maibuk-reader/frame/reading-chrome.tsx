@@ -158,6 +158,9 @@ function moreItems(state: ChromeState): MenuItem[] {
     },
     { id: "statusBar", label: labels.statusBar, checked: reading.statusBar }
   );
+  if (toolbar.flowing && reading.reflowable) {
+    items.push({ id: "codeView", label: labels.codeView, icon: "code", groupStart: true });
+  }
   return items;
 }
 
@@ -173,6 +176,7 @@ function runMoreItem(id: string, actions: ChromeActions) {
     continuous: actions.toggleContinuous,
     statusBar: actions.toggleStatusBar,
     tapZones: actions.openTapZones,
+    codeView: actions.openCodeView,
   };
   run[id]?.();
 }

@@ -38,7 +38,7 @@ describe("Reader manifest", () => {
 
   it("asks only for File Grants, never Library or editor access", () => {
     const parsed = manifest();
-    expect(parsed.permissions.required).toEqual(["files:pick"]);
+    expect(parsed.permissions.required).toEqual(["files:pick", "clipboard"]);
     expect(parsed.permissions.optional).toEqual([]);
   });
 
@@ -99,6 +99,7 @@ describe("Reader manifest", () => {
       "chooseTapZoneLayout",
       "textSettings",
       "chooseFont",
+      "codeView",
       "customStyle",
       "importFont",
       "backToShelf",
@@ -138,6 +139,7 @@ describe("Reader manifest", () => {
       "chooseTapZoneLayout",
       "textSettings",
       "chooseFont",
+      "codeView",
       "customStyle",
       "importFont",
       "backToShelf",

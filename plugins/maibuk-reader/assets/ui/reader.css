@@ -1099,6 +1099,165 @@ body[data-mode="flow"] #stage {
   border-color: var(--fg);
 }
 
+/* Code view (#957), in Maibuk Light or Dark: the Custom Style panel's
+   geometry, read-only. */
+.code-view {
+  --chrome-bg: var(--card);
+  --chrome-fg: var(--fg);
+  --chrome-meta: var(--mfg);
+  --chrome-border: var(--border);
+  z-index: var(--z-dialog);
+  inset: 0 0 0 auto;
+  flex-direction: column;
+  width: 600px;
+  max-width: 100%;
+  background: var(--card);
+  color: var(--fg);
+  border-left: 1px solid var(--border);
+  font-family: var(--type-ui);
+}
+
+.code-view--narrow {
+  inset: var(--space-4) 0 0 0;
+  width: auto;
+  border-left: 0;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-page);
+}
+
+.code-view__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 var(--space-2) 0 var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.code-view--narrow .code-view__header {
+  padding-left: var(--space-5);
+}
+
+.code-view__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.code-view__title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.code-view__file {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--type-code);
+  font-size: 12px;
+  color: var(--mfg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.code-view__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mfg);
+}
+
+.code-view__badge svg {
+  width: 14px;
+  height: 14px;
+}
+
+.code-view__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6) 0;
+}
+
+.code-view__controls .kit-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.code-view__tabs {
+  display: flex;
+  flex: none;
+  padding: 4px var(--space-6) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.code-view__tab {
+  height: 40px;
+  margin-right: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--mfg);
+  cursor: pointer;
+}
+
+.code-view__tab[aria-selected="true"] {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+  font-weight: 600;
+}
+
+.code-view__tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.code-view__panel:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.code-view__caption {
+  flex: none;
+  margin: 10px var(--space-6) 0;
+  font-size: 13px;
+  color: var(--mfg);
+}
+
+.code-view__panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 10px var(--space-6) var(--space-6);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.code-view__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The Custom Style editor (#956), in Maibuk Light or Dark. Wide: a 600 px
    panel at the right, no scrim, the page beside it the live preview. Narrow:
    a full-height sheet. */

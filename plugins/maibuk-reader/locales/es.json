@@ -27,6 +27,7 @@
   "commands.chooseTapZoneLayout.label": "Zonas táctiles…",
   "commands.textSettings.label": "Ajustes de texto",
   "commands.chooseFont.label": "Fuente…",
+  "commands.codeView.label": "Vista de código",
   "commands.customStyle.label": "Estilo personalizado…",
   "commands.importFont.label": "Importar archivo de fuente…",
   "commands.backToShelf.label": "Volver al estante",

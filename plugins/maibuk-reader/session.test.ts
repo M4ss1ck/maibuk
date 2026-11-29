@@ -1503,6 +1503,20 @@ describe("load-error", () => {
   });
 });
 
+describe("Code view copy (#957)", () => {
+  it("puts the text Code view copies on the clipboard", async () => {
+    const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });
+    const harness = setup({ entry });
+    try {
+      await opened(harness);
+      harness.send({ kind: "copy-text", text: "<p>Spice</p>" });
+      await vi.waitFor(() => expect(harness.host.clipboard).toBe("<p>Spice</p>"));
+    } finally {
+      await harness.stop();
+    }
+  });
+});
+
 describe("commands", () => {
   it("forwards a reading Command to the Frame", async () => {
     const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });

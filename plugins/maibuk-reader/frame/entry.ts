@@ -57,6 +57,7 @@ import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protoco
 import type {
   Appearance,
   FrameEntry,
+  CodeViewSource,
   FrameFoliate,
   FrameLabels,
   FrameZoom,
@@ -215,6 +216,21 @@ const STRINGS: Record<string, Record<string, string>> = {
     customStyleNetwork: "Custom Style cannot load anything from the network.",
     customStyleOrder: "Applied after Publisher Styles and your text settings, so these rules win.",
     customStyleRevert: "Revert",
+    codeView: "Code view",
+    codeViewClose: "Close Code view",
+    codeViewReadOnly: "Read-only",
+    codeViewVersion: "Version",
+    codeViewFile: "As in file",
+    codeViewShown: "As displayed",
+    codeViewCopy: "Copy",
+    codeViewSource: "Source",
+    codeViewMarkup: "Markup",
+    codeViewStyles: "Styles",
+    codeViewFileCaption: "Exactly as the file has it. Nothing here can be changed.",
+    codeViewShownCaption:
+      "What Reader draws after cleaning the section: scripts removed, styles scoped to the page.",
+    codeViewFileLabel: "{{source}}, as in file",
+    codeViewShownLabel: "{{source}}, as displayed",
   },
   es: {
     back: "Volver al estante",
@@ -364,6 +380,21 @@ const STRINGS: Record<string, Record<string, string>> = {
     customStyleOrder:
       "Se aplica después de los Estilos de la editorial y tus ajustes de texto, así que estas reglas ganan.",
     customStyleRevert: "Revertir",
+    codeView: "Vista de código",
+    codeViewClose: "Cerrar Vista de código",
+    codeViewReadOnly: "Solo lectura",
+    codeViewVersion: "Versión",
+    codeViewFile: "Como en el archivo",
+    codeViewShown: "Como se muestra",
+    codeViewCopy: "Copiar",
+    codeViewSource: "Fuente",
+    codeViewMarkup: "Marcado",
+    codeViewStyles: "Estilos",
+    codeViewFileCaption: "Exactamente como lo tiene el archivo. Aquí no se puede cambiar nada.",
+    codeViewShownCaption:
+      "Lo que Reader dibuja tras limpiar la sección: sin scripts y con los estilos limitados a la página.",
+    codeViewFileLabel: "{{source}}, como en el archivo",
+    codeViewShownLabel: "{{source}}, como se muestra",
   },
 };
 
@@ -584,6 +615,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "chooseFont",
   "importFont",
   "customStyle",
+  "codeView",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
@@ -620,6 +652,8 @@ let chrome: ChromeState = {
     text: textSettingsOf({}),
     fontPicker: false,
     customStyle: false,
+    codeView: false,
+    codeViewSource: null,
     customStyleReport: { css: "", rules: 0, removed: [] },
     fonts: [],
     fontImport: "idle",
@@ -761,6 +795,9 @@ const bridge: FrameBridge = {
     setTextScope: (scope) => setTextScope(scope),
     resetTextOverride: () => resetTextOverride(),
     openCustomStyle: () => setCustomStyleOpen(true),
+    openCodeView: () => setCodeViewOpen(true),
+    closeCodeView: () => setCodeViewOpen(false),
+    copyText: (text) => post({ kind: "copy-text", text }),
     closeCustomStyle: () => setCustomStyleOpen(false),
     setCustomStyle: (css) => setCustomStyle(css),
     revertCustomStyle: () => {
@@ -1034,6 +1071,20 @@ function labelsFromStrings(): ChromeLabels {
     customStyleNetwork: t("customStyleNetwork"),
     customStyleOrder: t("customStyleOrder"),
     customStyleRevert: t("customStyleRevert"),
+    codeView: t("codeView"),
+    codeViewClose: t("codeViewClose"),
+    codeViewReadOnly: t("codeViewReadOnly"),
+    codeViewVersion: t("codeViewVersion"),
+    codeViewFile: t("codeViewFile"),
+    codeViewShown: t("codeViewShown"),
+    codeViewCopy: t("codeViewCopy"),
+    codeViewSource: t("codeViewSource"),
+    codeViewMarkup: t("codeViewMarkup"),
+    codeViewStyles: t("codeViewStyles"),
+    codeViewFileCaption: t("codeViewFileCaption"),
+    codeViewShownCaption: t("codeViewShownCaption"),
+    codeViewFileLabel: t("codeViewFileLabel"),
+    codeViewShownLabel: t("codeViewShownLabel"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -1824,6 +1875,9 @@ function runCommand(id: string) {
     case "customStyle":
       setCustomStyleOpen(true);
       return;
+    case "codeView":
+      setCodeViewOpen(true);
+      return;
     case "importFont":
       if (!hasDocument()) return;
       setFontPicker(true);
@@ -1856,6 +1910,18 @@ function onKeyDown(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f") {
     event.preventDefault();
     runCommand("findInDocument");
+    return;
+  }
+  // Ctrl or Cmd+Shift+U is Code view's Default Shortcut (#957).
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "u" &&
+    chrome.view === "document"
+  ) {
+    event.preventDefault();
+    runCommand("codeView");
     return;
   }
   // The Shelf's grid and its layers own every other key, Escape included.
@@ -2091,6 +2157,7 @@ function readingPosition() {
 
 /** Hands the app the status bar, bars, scrubber, and chapter state. */
 function publishReading() {
+  followCodeView();
   const at = hasDocument() ? readingPosition() : null;
   const index = at ? at.index : -1;
   const current = chapterStarts.filter((start) => start.index <= index).at(-1) ?? null;
@@ -2121,6 +2188,8 @@ function publishReading() {
     text: textSettingsOf(scopeSettings()),
     fontPicker: fontPicker && textSettings && hasDocument(),
     customStyle: customStyleOpen && hasDocument(),
+    codeView: codeViewOpen && hasDocument(),
+    codeViewSource,
     customStyleReport:
       // A PDF-only Frame never loads the sanitizer.
       (customStyleOpen || textSettings) && sanitizer
@@ -2347,6 +2416,54 @@ function setTextScope(scope: TextScope) {
 
 /* Custom Style (#956) ------------------------------------------------------ */
 
+/* Code view (#957): the section on screen, read-only, as the file has it and
+   as Reader draws it. It follows the section as the author turns pages. */
+let codeViewOpen = false;
+let codeViewSource: CodeViewSource | null = null;
+/** The Flowing state Code view last read, so a new section reads again. */
+let codeViewFor: unknown = null;
+
+/** Opens Code view on a reflowable Document; PDF and comics have no markup. */
+function setCodeViewOpen(open: boolean) {
+  if (open && (!hasDocument() || mode !== "flow")) return;
+  if (!open) {
+    closeCodeView();
+    publishReading();
+    return;
+  }
+  textSettings = false;
+  fontPicker = false;
+  if (customStyleOpen) {
+    flushCustomStyle();
+    customStyleOpen = false;
+  }
+  codeViewOpen = true;
+  publishReading();
+}
+
+function closeCodeView() {
+  codeViewOpen = false;
+  codeViewSource = null;
+  codeViewFor = null;
+}
+
+/** Reads the section on screen again when it is not the one Code view shows. */
+function followCodeView() {
+  const state = flowEngine.state();
+  if (!codeViewOpen || !state || state === codeViewFor) return;
+  codeViewFor = state;
+  void flowEngine.codeSource().then(
+    (source) => {
+      if (!codeViewOpen || codeViewFor !== state) return;
+      codeViewSource = source;
+      publishReading();
+    },
+    () => {
+      // An unreadable section keeps the last source on screen.
+    }
+  );
+}
+
 let customStyleOpen = false;
 /** The Custom Style when the editor opened or changed scope, which Revert restores. */
 let customStyleOpened = "";
@@ -2366,6 +2483,7 @@ function setCustomStyleOpen(open: boolean) {
   if (open) {
     textSettings = false;
     fontPicker = false;
+    closeCodeView();
     customStyleOpened = textSettingsOf(scopeSettings()).customStyle;
   } else flushCustomStyle();
   customStyleOpen = open;
@@ -2414,6 +2532,7 @@ function leave() {
   fontPicker = false;
   flushCustomStyle();
   customStyleOpen = false;
+  closeCodeView();
   positionEngine.flush();
   destroyDocument();
   post({ kind: "back" });

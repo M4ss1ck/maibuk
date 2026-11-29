@@ -257,6 +257,20 @@ export interface FrameLabels {
   customStyleNetwork: string;
   customStyleOrder: string;
   customStyleRevert: string;
+  codeView: string;
+  codeViewClose: string;
+  codeViewReadOnly: string;
+  codeViewVersion: string;
+  codeViewFile: string;
+  codeViewShown: string;
+  codeViewCopy: string;
+  codeViewSource: string;
+  codeViewMarkup: string;
+  codeViewStyles: string;
+  codeViewFileCaption: string;
+  codeViewShownCaption: string;
+  codeViewFileLabel: string;
+  codeViewShownLabel: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
@@ -514,6 +528,7 @@ export interface FrameFoliate {
 /** The reading Commands the Frame handles while it is mounted. */
 export type FrameCommandId =
   | "chooseFont"
+  | "codeView"
   | "customStyle"
   | "importFont"
   | "searchShelf"
@@ -923,7 +938,14 @@ export interface FrameFontReadMessage {
   fontId: string;
 }
 
+/** Puts text the author copied from Code view on the clipboard (#957). */
+export interface FrameCopyTextMessage {
+  kind: "copy-text";
+  text: string;
+}
+
 export type FrameToWorkerMessage =
+  | FrameCopyTextMessage
   | FrameFontImportMessage
   | FrameFontRemoveMessage
   | FrameFontReadMessage
