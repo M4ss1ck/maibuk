@@ -609,6 +609,27 @@ test.describe("Reader", () => {
     await expect(primaryNav(page)).toBeVisible();
   });
 
+  test("read for a minute by page turns and see time left in the status bar @wf:reader-time-left @sandbox", async ({
+    page,
+  }) => {
+    // A speed needs a minute of counted reading (#963), so this one reads for real.
+    test.setTimeout(150_000);
+    await page.goto("/");
+    await openReader(page);
+    await importAndOpen(page);
+    const frame = await focusDocument(page);
+    const status = frame.getByRole("status", { name: "Reading status" });
+    await expect(status).toContainText("p. 1 of 12");
+    await expect(status).not.toContainText("left");
+    for (let turn = 2; turn <= 8; turn += 1) {
+      await page.waitForTimeout(9_500);
+      await pageForward(page, 1);
+      await expect(pageIndicator(page)).toContainText(`${turn} of 12`);
+    }
+    await expect(status).toContainText(/p\. 8 of 12 · \d+ min left in (chapter|book)/);
+    await capture(page, "reader-time-left");
+  });
+
   test("pick a Tap Zone Layout by keyboard over the page preview, remembered after a reload @wf:reader-tap-zones @sc:plugin.maibuk-reader.chooseTapZoneLayout @sandbox", async ({
     page,
   }) => {
