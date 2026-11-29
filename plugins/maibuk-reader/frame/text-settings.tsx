@@ -9,14 +9,19 @@ import type { ChromeLabels } from "./app";
 import { Button, Dialog, Segmented, Sheet } from "./kit";
 import { ReadingThemeControl, type ReadingTheme } from "./reading-theme";
 import { fill } from "./shelf-query";
-import type { ParagraphSpacing, ReaderSettings, TextAlignment, TextSettings } from "./types";
+import type {
+  ParagraphSpacing,
+  ReaderSettings,
+  TextAlignment,
+  TextSettings as TextSettingsValue,
+} from "./types";
 import { useLayoutMode } from "./use-layout-mode";
 
 /** What the sheet edits: the defaults every Document follows, or the open one's override. */
 export type TextScope = "all" | "document";
 
 /** The text settings in `settings`, each absent or unknown field at its default. */
-export function textSettingsOf(settings: Partial<ReaderSettings>): TextSettings {
+export function textSettingsOf(settings: Partial<ReaderSettings>): TextSettingsValue {
   const alignments: TextAlignment[] = ["publisher", "left", "justify"];
   const spacings: ParagraphSpacing[] = ["publisher", "none", "spaced"];
   return {
@@ -44,12 +49,12 @@ interface TextSettingsProps {
   reflowable: boolean;
   scope: TextScope;
   /** The text settings in the scope shown. */
-  text: TextSettings;
+  text: TextSettingsValue;
   theme: ReadingTheme;
   eink: boolean;
   labels: ChromeLabels;
   onTheme: (theme: ReadingTheme) => void;
-  onChange: (patch: Partial<TextSettings>) => void;
+  onChange: (patch: Partial<TextSettingsValue>) => void;
   onScope: (scope: TextScope) => void;
   onReset: () => void;
   onClose: () => void;
@@ -65,15 +70,20 @@ function SwitchRow(props: {
 }) {
   return (
     <div class="text-settings__row">
-      <span class="text-settings__key" id={props.id}>
-        {props.label}
-        {props.note ? <span class="text-settings__note">{props.note}</span> : null}
+      <span class="text-settings__key">
+        <span id={props.id}>{props.label}</span>
+        {props.note ? (
+          <span class="text-settings__note" id={`${props.id}-note`}>
+            {props.note}
+          </span>
+        ) : null}
       </span>
       <button
         type="button"
         role="switch"
         aria-checked={props.checked}
         aria-labelledby={props.id}
+        aria-describedby={props.note ? `${props.id}-note` : undefined}
         class="text-settings__switch"
         onClick={() => props.onChange(!props.checked)}
       />
@@ -106,6 +116,21 @@ function RangeRow(props: {
         step={props.step}
         value={props.value}
         aria-valuetext={props.shown}
+        onKeyDown={(event) => {
+          const moves: Record<string, number> = {
+            ArrowRight: props.value + props.step,
+            ArrowUp: props.value + props.step,
+            ArrowLeft: props.value - props.step,
+            ArrowDown: props.value - props.step,
+            Home: props.min,
+            End: props.max,
+          };
+          const target = moves[event.key];
+          if (target === undefined) return;
+          event.preventDefault();
+          const next = clamp(Math.round(target * 10) / 10, props.min, props.max);
+          if (next !== props.value) props.onChange(next);
+        }}
         onInput={(event) => {
           const next = Math.round(event.currentTarget.valueAsNumber * 10) / 10;
           if (Number.isFinite(next)) props.onChange(clamp(next, props.min, props.max));
@@ -176,6 +201,7 @@ export function TextSettings(props: TextSettingsProps) {
               <span class="text-settings__key" id="text-size">
                 {labels.textSize}
               </span>
+              {/* biome-ignore lint/a11y/useSemanticElements: the drawn stepper is a plain row, not a fieldset. */}
               <div role="group" aria-labelledby="text-size" class="text-settings__stepper">
                 <button
                   type="button"

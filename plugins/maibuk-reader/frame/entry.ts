@@ -1704,6 +1704,9 @@ function onKeyDown(event: KeyboardEvent) {
       return;
     }
     if (contentsPanel && contentsPanel.contains(target)) return;
+    // A control in an open sheet or dialog keeps its own keys: Space toggles a
+    // switch and the arrows move a range there, never the page (#954).
+    if (target.closest('[role="dialog"]')) return;
   }
   if (!hasDocument()) return;
   switch (event.key) {
