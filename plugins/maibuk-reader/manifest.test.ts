@@ -98,6 +98,8 @@ describe("Reader manifest", () => {
       "toggleStatusBar",
       "chooseTapZoneLayout",
       "textSettings",
+      "chooseFont",
+      "importFont",
       "backToShelf",
       "removeFromShelf",
       "locateDocument",
@@ -134,6 +136,8 @@ describe("Reader manifest", () => {
       "toggleStatusBar",
       "chooseTapZoneLayout",
       "textSettings",
+      "chooseFont",
+      "importFont",
       "backToShelf",
     ]) {
       // The Shelf lives on the reader page and opens Documents in its Frame, so

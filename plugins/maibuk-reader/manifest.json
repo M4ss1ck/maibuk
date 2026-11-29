@@ -151,6 +151,16 @@
         "defaults": [["Mod+Shift+a"]]
       },
       {
+        "id": "chooseFont",
+        "label": "Font…",
+        "contexts": ["document", "reader"]
+      },
+      {
+        "id": "importFont",
+        "label": "Import font file…",
+        "contexts": ["document", "reader"]
+      },
+      {
         "id": "backToShelf",
         "label": "Back to Shelf",
         "contexts": ["document", "reader"]

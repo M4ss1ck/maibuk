@@ -64,7 +64,7 @@ export interface FlowSanitizer {
     }
   ): Promise<void>;
   /** With `base` (px), a reflowable section's text settings apply too (#954). */
-  readingCss(settings: ReaderSettings, base?: number): string;
+  readingCss(settings: ReaderSettings, base?: number, family?: string | null): string;
   LINE_WIDTHS: Record<string, string>;
 }
 
@@ -116,6 +116,8 @@ export interface FrameFlowDeps {
   format(): string;
   /** The live Reader settings. */
   settings(): ReaderSettings;
+  /** The font-family the page reads in, or null for the Publisher font (#955). */
+  fontFamily?(): string | null;
   /** Persists and posts the settings a font-size step produced. */
   saveSettings(settings: ReaderSettings): void;
   /** The sanitizer `sanitizer.js` defines before the Frame's script runs. */
@@ -292,7 +294,11 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     const fixed = Boolean(options && options.fixed);
     const settings = deps.settings();
     const style = document.createElement("style");
-    style.textContent = deps.sanitizer.readingCss(settings, fixed ? undefined : textBase());
+    style.textContent = deps.sanitizer.readingCss(
+      settings,
+      fixed ? undefined : textBase(),
+      deps.fontFamily?.() ?? null
+    );
     if (fixed) {
       style.textContent +=
         "\n:host { display: block; width: 100%; height: 100%; overflow: hidden; }" +

@@ -12,6 +12,7 @@
 import type {
   Appearance,
   FrameEntry,
+  FrameFont,
   FrameFoliate,
   FrameImportState,
   FrameLabels,
@@ -35,6 +36,8 @@ export interface FrameOpenMessage {
   settings: ReaderSettings;
   /** The Document's text settings override (#954); absent or null follows `settings`. */
   textOverride?: TextSettings | null;
+  /** The imported fonts the font picker lists (#955). */
+  fonts?: FrameFont[];
   size: number;
   labels: FrameLabels;
   shelf?: FrameShelfState;
@@ -144,7 +147,33 @@ export interface FrameCoverJobMessage {
   pdfPort?: MessagePort;
 }
 
+/** The imported fonts after an import or a removal (#955). */
+export interface FrameFontsMessage {
+  kind: "fonts";
+  fonts: FrameFont[];
+  /** The font just imported, which the picker selects. */
+  imported?: string;
+  /** Set when the picked file was not a font Reader can read. */
+  error?: "unreadable";
+}
+
+/** Answers one `font-read` with the font file's bytes. */
+export interface FrameFontDataMessage {
+  kind: "font-data";
+  id: number;
+  buffer: ArrayBuffer;
+}
+
+/** Refuses one `font-read`: the font, its file, or its File Grant is gone. */
+export interface FrameFontErrorMessage {
+  kind: "font-error";
+  id: number;
+}
+
 export type WorkerToFrameMessage =
+  | FrameFontsMessage
+  | FrameFontDataMessage
+  | FrameFontErrorMessage
   | FrameOpenMessage
   | FrameBytesMessage
   | FrameReadErrorMessage
@@ -266,6 +295,8 @@ export interface FrameProtocol {
    * `documentId` reads a cover job's Document instead of the open one (#948).
    */
   requestBytes(offset: number, length: number, documentId?: string): Promise<Uint8Array>;
+  /** One imported font's bytes, or null when its file or File Grant is gone (#955). */
+  readFont(fontId: string): Promise<ArrayBuffer | null>;
   /** Lists the archive the Document (or the cover job's `documentId`) is packed in. */
   requestZipList(documentId?: string): Promise<{ entries: FrameZipEntry[] }>;
   /** Reads one archive entry as the Worker stored it. */
@@ -300,6 +331,8 @@ export interface FrameProtocol {
   onImport?: (state: FrameImportState | null) => void;
   /** Handles `cover-job`; the Shelf Frame draws that Document's cover (#948). */
   onCoverJob?: (job: FrameCoverJobMessage) => void;
+  /** Handles `fonts`; the font picker redraws its imported fonts (#955). */
+  onFonts?: (message: FrameFontsMessage) => void;
 }
 
 /** Whether one port message names a message the Frame handles. */
@@ -413,6 +446,25 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
     pendingZip.clear();
   }
 
+  /* One imported font's bytes per request (#955); null when the font is gone. */
+  const pendingFonts = new Map<number, (buffer: ArrayBuffer | null) => void>();
+  let nextFontId = 1;
+
+  function readFont(fontId: string): Promise<ArrayBuffer | null> {
+    const id = nextFontId++;
+    return new Promise((resolve) => {
+      pendingFonts.set(id, resolve);
+      post({ kind: "font-read", id, fontId });
+    });
+  }
+
+  function settleFont(id: number, buffer: ArrayBuffer | null): void {
+    const resolve = pendingFonts.get(id);
+    if (!resolve) return;
+    pendingFonts.delete(id);
+    resolve(buffer instanceof ArrayBuffer ? buffer : null);
+  }
+
   function receive(data: unknown): void {
     if (!isWorkerToFrameMessage(data)) return;
     switch (data.kind) {
@@ -466,6 +518,15 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
       case "cover-job":
         if (typeof data.documentId === "string") client.onCoverJob?.(data);
         return;
+      case "fonts":
+        if (Array.isArray(data.fonts)) client.onFonts?.(data);
+        return;
+      case "font-data":
+        settleFont(data.id, data.buffer);
+        return;
+      case "font-error":
+        settleFont(data.id, null);
+        return;
       default:
         return;
     }
@@ -473,6 +534,7 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
 
   const client: FrameProtocol = {
     post,
+    readFont,
     requestBytes,
     requestZipList,
     requestZipEntry,

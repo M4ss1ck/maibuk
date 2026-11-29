@@ -128,6 +128,8 @@ export interface ReaderSettings {
   hyphenation?: boolean;
   paragraphSpacing?: ParagraphSpacing;
   publisherStyles?: boolean;
+  /** The font the page reads in (#955). */
+  font?: string;
 }
 
 /** How a paragraph is aligned (#954). */
@@ -145,6 +147,16 @@ export interface TextSettings {
   hyphenation: boolean;
   paragraphSpacing: ParagraphSpacing;
   publisherStyles: boolean;
+  /** Publisher, a bundled font, a system font, or `user:<id>` (#955). */
+  font: string;
+}
+
+/** An imported font as the Frame lists it (#955). */
+export interface FrameFont {
+  id: string;
+  name: string;
+  fileName: string;
+  size: number;
 }
 
 /** The pdf.js resources the Worker hands the Frame when a PDF opens. */
@@ -249,6 +261,29 @@ export interface FrameLabels {
   textScopeReset: string;
   textFont: string;
   textPublisher: string;
+  fontRow: string;
+  fontBack: string;
+  fontBundled: string;
+  fontSystem: string;
+  fontYours: string;
+  fontPublisher: string;
+  fontPublisherNote: string;
+  fontPublisherNamed: string;
+  fontLiterataNote: string;
+  fontAtkinsonNote: string;
+  fontDyslexicNote: string;
+  fontMonoNote: string;
+  fontSystemSerif: string;
+  fontSystemSerifNote: string;
+  fontSystemSans: string;
+  fontSystemSansNote: string;
+  fontFile: string;
+  fontRemove: string;
+  fontImport: string;
+  fontImportNote: string;
+  fontImporting: string;
+  fontImportError: string;
+  fontFallback: string;
   textSize: string;
   textSizeSmaller: string;
   textSizeLarger: string;

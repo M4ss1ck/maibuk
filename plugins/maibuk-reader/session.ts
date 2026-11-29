@@ -22,6 +22,7 @@
 
 import { FILE_READ_MAX_BYTES, type PluginClient } from "@/plugin-sdk";
 import type { PluginApiErrorCode } from "@/plugin-sdk";
+import { createFontStore } from "./fonts";
 import type { ShelfService } from "./library";
 import { hasCollisions, pickAndImport, type Importer, type ImportState } from "./import";
 import {
@@ -39,6 +40,7 @@ import {
   type FrameLabels,
   type FrameLoadErrorMessage,
   type FrameMetaMessage,
+  type FrameFont,
   type FrameOpenMessage,
   type FramePdf,
   type FramePositionMessage,
@@ -72,6 +74,7 @@ import {
   withProgress,
   type Collection,
   type ReaderSettings,
+  type ImportedFont,
   type ShelfEntry,
   type ShelfProgress,
   type ShelfViewSettings,
@@ -334,6 +337,29 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     textScopeReset: translate(language, "viewer.textScopeReset"),
     textFont: translate(language, "viewer.textFont"),
     textPublisher: translate(language, "viewer.textPublisher"),
+    fontRow: translate(language, "viewer.fontRow"),
+    fontBack: translate(language, "viewer.fontBack"),
+    fontBundled: translate(language, "viewer.fontBundled"),
+    fontSystem: translate(language, "viewer.fontSystem"),
+    fontYours: translate(language, "viewer.fontYours"),
+    fontPublisher: translate(language, "viewer.fontPublisher"),
+    fontPublisherNote: translate(language, "viewer.fontPublisherNote"),
+    fontPublisherNamed: translate(language, "viewer.fontPublisherNamed"),
+    fontLiterataNote: translate(language, "viewer.fontLiterataNote"),
+    fontAtkinsonNote: translate(language, "viewer.fontAtkinsonNote"),
+    fontDyslexicNote: translate(language, "viewer.fontDyslexicNote"),
+    fontMonoNote: translate(language, "viewer.fontMonoNote"),
+    fontSystemSerif: translate(language, "viewer.fontSystemSerif"),
+    fontSystemSerifNote: translate(language, "viewer.fontSystemSerifNote"),
+    fontSystemSans: translate(language, "viewer.fontSystemSans"),
+    fontSystemSansNote: translate(language, "viewer.fontSystemSansNote"),
+    fontFile: translate(language, "viewer.fontFile"),
+    fontRemove: translate(language, "viewer.fontRemove"),
+    fontImport: translate(language, "viewer.fontImport"),
+    fontImportNote: translate(language, "viewer.fontImportNote"),
+    fontImporting: translate(language, "viewer.fontImporting"),
+    fontImportError: translate(language, "viewer.fontImportError"),
+    fontFallback: translate(language, "viewer.fontFallback"),
     textSize: translate(language, "viewer.textSize"),
     textSizeSmaller: translate(language, "viewer.textSizeSmaller"),
     textSizeLarger: translate(language, "viewer.textSizeLarger"),
@@ -395,8 +421,14 @@ function coalescedShelfViewWriter(
 }
 
 /** Creates one session for one Frame port. Nothing starts until {@link ReaderSession.start}. */
+/** An imported font as the Frame lists it: everything but its File Grant. */
+function frameFont(font: ImportedFont): FrameFont {
+  return { id: font.id, name: font.name, fileName: font.fileName, size: font.size };
+}
+
 export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   const { client, library, port } = deps;
+  const fonts = createFontStore(client);
   let view: "shelf" | "document" = deps.view ?? "document";
   let entry = view === "shelf" ? null : deps.entry;
   let selectedDocumentId: string | null = null;
@@ -731,6 +763,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const textOverride =
       shelfView || entry === null ? null : await library.loadTextOverride(entry.id);
     if (disposed || generation !== openGeneration) return;
+    const importedFonts = shelfView ? [] : await fonts.list();
+    if (disposed || generation !== openGeneration) return;
     const currentEntry = shelfView ? null : entry;
     let shelf: FrameShelfState;
     let savedView: ShelfViewSettings | null = null;
@@ -752,6 +786,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       position: currentEntry === null ? null : position,
       settings,
       textOverride,
+      fonts: importedFonts.map(frameFont),
       size: currentEntry === null ? 0 : sizeFromFingerprint(currentEntry.fingerprint),
       labels: frameLabels(language, deps.returnLabel()),
       shelf,
@@ -883,6 +918,40 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       await library.saveSettings(clampSettings(message.settings));
     } catch {
       // A settings refusal must not stop the author reading.
+    }
+  }
+
+  /** Picks a font file, keeps its File Grant, and hands the Frame the new list (#955). */
+  async function importFont(): Promise<void> {
+    try {
+      const font = await fonts.importFont();
+      if (disposed) return;
+      if (font === null) {
+        post({ kind: "fonts", fonts: (await fonts.list()).map(frameFont) });
+        return;
+      }
+      post({ kind: "fonts", fonts: (await fonts.list()).map(frameFont), imported: font.id });
+    } catch {
+      if (!disposed)
+        post({ kind: "fonts", fonts: (await fonts.list()).map(frameFont), error: "unreadable" });
+    }
+  }
+
+  async function removeFont(fontId: string): Promise<void> {
+    try {
+      const kept = await fonts.remove(fontId);
+      if (!disposed) post({ kind: "fonts", fonts: kept.map(frameFont) });
+    } catch {
+      // A refused write keeps the font listed; the Frame still reads.
+    }
+  }
+
+  async function answerFontRead(id: number, fontId: string): Promise<void> {
+    try {
+      const buffer = await fonts.read(fontId);
+      post({ kind: "font-data", id, buffer }, [buffer]);
+    } catch {
+      post({ kind: "font-error", id });
     }
   }
 
@@ -1183,6 +1252,15 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "text-override":
         void applyTextOverride(message);
+        return;
+      case "font-import":
+        void importFont();
+        return;
+      case "font-remove":
+        if (typeof message.fontId === "string") void removeFont(message.fontId);
+        return;
+      case "font-read":
+        if (typeof message.fontId === "string") void answerFontRead(message.id, message.fontId);
         return;
       case "position": {
         const current = entry;
