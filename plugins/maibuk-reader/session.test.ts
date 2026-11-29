@@ -31,6 +31,7 @@ import {
   SHELF_KEY,
   SHELF_VIEW_KEY,
   bookmarksKey,
+  highlightsKey,
   clampShelfView,
   highlightsKey,
   DEFAULT_READER_SETTINGS,
@@ -2503,6 +2504,89 @@ describe("covers after an Import (#948)", () => {
       expect(workers[0].terminate).toHaveBeenCalled();
     } finally {
       await harness.stop();
+    }
+  });
+});
+
+describe("Highlights (#959)", () => {
+  const dune = shelfEntry({ id: "doc-1", grant: "grant-1", title: "Dune", format: "epub" });
+  const mark = (id: string, section: number, start: number, note = "") => ({
+    id,
+    section,
+    start,
+    end: start + 5,
+    color: "green",
+    note,
+    text: "Dune.",
+    where: "Chapter I · 3%",
+    createdAt: 1,
+  });
+
+  it("opens with the stored Highlights in reading order, dropping malformed ones", async () => {
+    const storage = new Map<string, unknown>([
+      [SHELF_KEY, [dune]],
+      [
+        highlightsKey("doc-1"),
+        [mark("late", 1, 0), { ...mark("empty", 0, 4), end: 4 }, "junk", mark("early", 0, 9)],
+      ],
+    ]);
+    const harness = setup({ entry: dune, storage });
+    try {
+      const open = await opened(harness);
+      expect((open.highlights as { id: string }[]).map((highlight) => highlight.id)).toEqual([
+        "early",
+        "late",
+      ]);
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  it("opens with null Highlights when storage refuses the read", async () => {
+    const storage = new (class extends Map<string, unknown> {
+      override get(key: string) {
+        if (key === highlightsKey("doc-1")) throw new Error("refused");
+        return super.get(key);
+      }
+    })([[SHELF_KEY, [dune]]]);
+    const harness = setup({ entry: dune, storage });
+    try {
+      expect((await opened(harness)).highlights).toBeNull();
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  it("stores what the Frame sends, then Remove from Shelf counts and deletes them", async () => {
+    const storage = new Map<string, unknown>([[SHELF_KEY, [dune]]]);
+    const reading = setup({ entry: dune, storage });
+    try {
+      await opened(reading);
+      reading.send({
+        kind: "highlights",
+        documentId: "doc-1",
+        highlights: [mark("a", 0, 0, "A note"), { ...mark("b", 0, 20), color: "teal" }],
+      });
+      await vi.waitFor(() =>
+        expect(storage.get(highlightsKey("doc-1"))).toEqual([
+          mark("a", 0, 0, "A note"),
+          { ...mark("b", 0, 20), color: "yellow" },
+        ])
+      );
+    } finally {
+      await reading.stop();
+    }
+    const shelf = setup({ view: "shelf", storage });
+    try {
+      await opened(shelf);
+      await messageOf(shelf, "shelf");
+      shelf.send({ kind: "shelf-command", id: "removeFromShelf", documentId: "doc-1" });
+      expect((await messageOf(shelf, "remove-counts")).body).toContain("2 Highlights");
+      shelf.send({ kind: "shelf-remove", documentId: "doc-1" });
+      await vi.waitFor(() => expect(storage.get(SHELF_KEY)).toEqual([]));
+      expect(storage.has(highlightsKey("doc-1"))).toBe(false);
+    } finally {
+      await shelf.stop();
     }
   });
 });

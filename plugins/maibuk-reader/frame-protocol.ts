@@ -67,6 +67,33 @@ export interface Bookmark {
   text: string;
 }
 
+/** The five Highlight colors (#959); the stored color never changes. */
+export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "purple";
+
+/**
+ * A stretch of a reflowable Document's text the author marked (#959). It is
+ * anchored by character offsets into its section's text, which no font size,
+ * text setting, or Reading Theme changes, so it redraws at the same words.
+ */
+export interface Highlight {
+  id: string;
+  /** The section index the text is in. */
+  section: number;
+  /** The first character's offset in the section's text. */
+  start: number;
+  /** The offset just past the last character. */
+  end: number;
+  color: HighlightColor;
+  /** The author's note, or "" for none. */
+  note: string;
+  /** The highlighted text, as the note editor quotes it. */
+  text: string;
+  /** The chapter and page it was made on, such as "Chapter I · p. 3". */
+  where: string;
+  /** When the author made it, in milliseconds since the epoch. */
+  createdAt: number;
+}
+
 /**
  * The appearance Maibuk draws with: the resolved color scheme and whether
  * E-ink Mode is applied, exactly what `appearance.get` serves.
@@ -303,6 +330,23 @@ export interface FrameLabels {
   bookmarkYesterday: string;
   bookmarkPage: string;
   bookmarkPercent: string;
+  selectionMenu: string;
+  highlightGroup: string;
+  highlightWith: string;
+  colorYellow: string;
+  colorGreen: string;
+  colorBlue: string;
+  colorPink: string;
+  colorPurple: string;
+  selectionNote: string;
+  selectionCopy: string;
+  selectionFind: string;
+  highlightTitle: string;
+  highlightColor: string;
+  highlightNote: string;
+  highlightDelete: string;
+  highlightCancel: string;
+  highlightSave: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
@@ -563,6 +607,8 @@ export type FrameCommandId =
   | "codeView"
   | "toggleBookmark"
   | "showBookmarks"
+  | "highlightSelection"
+  | "noteSelection"
   | "customStyle"
   | "importFont"
   | "searchShelf"
@@ -619,6 +665,8 @@ export interface FrameOpenMessage {
   settings: ReaderSettings;
   /** The open Document's Bookmarks (#958); null when storage could not be read. */
   bookmarks?: Bookmark[] | null;
+  /** The Document's Highlights (#959); null when the Worker could not read them. */
+  highlights?: Highlight[] | null;
   /** The open Document's text settings override (#954); absent or null follows `settings`. */
   textOverride?: TextSettings | null;
   /** The imported fonts the font picker lists (#955). */
@@ -896,6 +944,13 @@ export interface FrameSettingsMessage {
   settings: ReaderSettings;
 }
 
+/** Stores one Document's Highlights (#959). */
+export interface FrameHighlightsMessage {
+  kind: "highlights";
+  documentId: string;
+  highlights: Highlight[];
+}
+
 /** Stores one Document's Bookmarks, newest first (#958). */
 export interface FrameBookmarksMessage {
   kind: "bookmarks";
@@ -1005,6 +1060,7 @@ export type FrameToWorkerMessage =
   | FrameSettingsMessage
   | FrameTextOverrideMessage
   | FrameBookmarksMessage
+  | FrameHighlightsMessage
   | FrameShelfCommandMessage
   | FrameShelfSelectMessage
   | FrameShelfRemoveMessage

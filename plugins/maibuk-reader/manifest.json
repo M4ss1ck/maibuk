@@ -91,6 +91,16 @@
         "defaults": [["Shift+b"]]
       },
       {
+        "id": "highlightSelection",
+        "label": "Highlight selection",
+        "contexts": ["document", "reader"]
+      },
+      {
+        "id": "noteSelection",
+        "label": "Add note to selection",
+        "contexts": ["document", "reader"]
+      },
+      {
         "id": "zoomIn",
         "label": "Zoom in",
         "contexts": ["document", "reader"]

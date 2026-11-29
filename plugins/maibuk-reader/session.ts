@@ -49,7 +49,10 @@ import {
   type FrameSettingsMessage,
   type FrameTextOverrideMessage,
   type FrameBookmarksMessage,
+  type FrameHighlightsMessage,
   type Bookmark,
+  type Highlight,
+  type HighlightColor,
   type FrameShelfCollectionMessage,
   type FrameShelfImportMessage,
   type FrameShelfCommandMessage,
@@ -73,6 +76,7 @@ import {
   IMPORT_COLLECT_KEY,
   positionKey,
   bookmarksKey,
+  highlightsKey,
   SUPPORTED_EXTENSIONS,
   withProgress,
   type Collection,
@@ -246,6 +250,48 @@ export function readBookmarks(value: unknown, settings: ReaderSettings): Bookmar
     });
   }
   return bookmarks.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+const HIGHLIGHT_COLORS: readonly HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
+
+/** A whole, non-negative number, or null. */
+function offset(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/**
+ * The Highlights a stored value holds, in reading order (#959): a malformed
+ * entry is dropped, never the whole list, and an unknown color reads Yellow.
+ */
+export function readHighlights(value: unknown): Highlight[] {
+  if (!Array.isArray(value)) return [];
+  const highlights: Highlight[] = [];
+  for (const item of value) {
+    if (typeof item !== "object" || item === null) continue;
+    const record = item as Record<string, unknown>;
+    const section = offset(record.section);
+    const start = offset(record.start);
+    const end = offset(record.end);
+    if (typeof record.id !== "string" || record.id === "") continue;
+    if (section === null || start === null || end === null || end <= start) continue;
+    highlights.push({
+      id: record.id,
+      section,
+      start,
+      end,
+      color: HIGHLIGHT_COLORS.includes(record.color as HighlightColor)
+        ? (record.color as HighlightColor)
+        : "yellow",
+      note: typeof record.note === "string" ? record.note.slice(0, 10000) : "",
+      text: typeof record.text === "string" ? record.text.slice(0, 2000) : "",
+      where: typeof record.where === "string" ? record.where.slice(0, 200) : "",
+      createdAt:
+        typeof record.createdAt === "number" && Number.isFinite(record.createdAt)
+          ? record.createdAt
+          : 0,
+    });
+  }
+  return highlights.sort((a, b) => a.section - b.section || a.start - b.start);
 }
 
 export function readPosition(value: unknown, settings: ReaderSettings): ReadingPosition | null {
@@ -458,6 +504,23 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     bookmarkYesterday: translate(language, "viewer.bookmarkYesterday"),
     bookmarkPage: translate(language, "viewer.bookmarkPage"),
     bookmarkPercent: translate(language, "viewer.bookmarkPercent"),
+    selectionMenu: translate(language, "viewer.selectionMenu"),
+    highlightGroup: translate(language, "viewer.highlightGroup"),
+    highlightWith: translate(language, "viewer.highlightWith"),
+    colorYellow: translate(language, "viewer.colorYellow"),
+    colorGreen: translate(language, "viewer.colorGreen"),
+    colorBlue: translate(language, "viewer.colorBlue"),
+    colorPink: translate(language, "viewer.colorPink"),
+    colorPurple: translate(language, "viewer.colorPurple"),
+    selectionNote: translate(language, "viewer.selectionNote"),
+    selectionCopy: translate(language, "viewer.selectionCopy"),
+    selectionFind: translate(language, "viewer.selectionFind"),
+    highlightTitle: translate(language, "viewer.highlightTitle"),
+    highlightColor: translate(language, "viewer.highlightColor"),
+    highlightNote: translate(language, "viewer.highlightNote"),
+    highlightDelete: translate(language, "viewer.highlightDelete"),
+    highlightCancel: translate(language, "viewer.highlightCancel"),
+    highlightSave: translate(language, "viewer.highlightSave"),
   };
 }
 
@@ -537,6 +600,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   let pendingPosition: Promise<void> = Promise.resolve();
   // Each Bookmarks write carries the whole list; queued, a slow write never lands after a newer one.
   let pendingBookmarks: Promise<void> = Promise.resolve();
+  let pendingHighlights: Promise<void> = Promise.resolve();
   /** Stores the Shelf's view as the Frame reports it; at most one write runs at a time. */
   const writeShelfView = coalescedShelfViewWriter((settings) => library.saveShelfView(settings));
   const importer = deps.importer ?? null;
@@ -576,6 +640,16 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     if (entry === null) return [];
     try {
       return readBookmarks(await client.storage.get({ key: bookmarksKey(entry.id) }), settings);
+    } catch {
+      return null;
+    }
+  }
+
+  /** The open Document's Highlights; null when storage refuses the read. */
+  async function storedHighlights(): Promise<Highlight[] | null> {
+    if (entry === null) return [];
+    try {
+      return readHighlights(await client.storage.get({ key: highlightsKey(entry.id) }));
     } catch {
       return null;
     }
@@ -857,6 +931,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const shelfView = view === "shelf";
     const bookmarks = shelfView ? [] : await storedBookmarks(settings);
     if (disposed || generation !== openGeneration) return;
+    const highlights = shelfView ? [] : await storedHighlights();
+    if (disposed || generation !== openGeneration) return;
     const textOverride =
       shelfView || entry === null ? null : await library.loadTextOverride(entry.id);
     if (disposed || generation !== openGeneration) return;
@@ -884,6 +960,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       settings,
       textOverride,
       bookmarks: currentEntry === null ? [] : bookmarks,
+      highlights: currentEntry === null ? [] : highlights,
       fonts: importedFonts.map(frameFont),
       size: currentEntry === null ? 0 : sizeFromFingerprint(currentEntry.fingerprint),
       labels: frameLabels(language, deps.returnLabel()),
@@ -1067,6 +1144,18 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const bookmarks = readBookmarks(message.bookmarks, await loadSettings());
     try {
       await client.storage.set({ key: bookmarksKey(message.documentId), value: bookmarks });
+    } catch {
+      // A refused write must not stop the author reading.
+    }
+  }
+
+  async function saveHighlights(message: FrameHighlightsMessage): Promise<void> {
+    if (typeof message.documentId !== "string" || message.documentId === "") return;
+    try {
+      await client.storage.set({
+        key: highlightsKey(message.documentId),
+        value: readHighlights(message.highlights),
+      });
     } catch {
       // A refused write must not stop the author reading.
     }
@@ -1372,6 +1461,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "font-import":
         void importFont();
+        return;
+      case "highlights":
+        pendingHighlights = pendingHighlights.then(() => saveHighlights(message));
         return;
       case "bookmarks":
         pendingBookmarks = pendingBookmarks.then(() => saveBookmarks(message));
