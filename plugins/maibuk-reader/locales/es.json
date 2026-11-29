@@ -49,6 +49,8 @@
   "commands.deleteCollection.label": "Eliminar colección…",
   "commands.cancelImport.label": "Cancelar importación",
   "commands.viewImportReport.label": "Ver informe de importación",
+  "commands.showStats.label": "Mostrar estadísticas de lectura",
+  "commands.documentStats.label": "Estadísticas del documento",
   "pages.reader.title": "Lector",
   "pages.document.title": "Lectura",
   "canvasReferenceSources.documents.label": "Documentos"

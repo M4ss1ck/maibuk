@@ -270,6 +270,16 @@
         "id": "viewImportReport",
         "label": "View import report",
         "contexts": ["reader"]
+      },
+      {
+        "id": "showStats",
+        "label": "Show Reading Stats",
+        "contexts": ["reader"]
+      },
+      {
+        "id": "documentStats",
+        "label": "Document stats",
+        "contexts": ["document", "reader"]
       }
     ],
     "pages": [

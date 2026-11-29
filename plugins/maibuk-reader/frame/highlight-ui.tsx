@@ -32,7 +32,7 @@ export interface HighlightEditorState {
   draft: boolean;
 }
 
-const COLOR_LABEL: Record<HighlightColor, keyof ChromeLabels> = {
+const COLOR_LABEL: Record<HighlightColor, Exclude<keyof ChromeLabels, "stats">> = {
   yellow: "colorYellow",
   green: "colorGreen",
   blue: "colorBlue",

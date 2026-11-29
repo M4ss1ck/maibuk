@@ -48,6 +48,8 @@ export const IMPORT_FILES = "importFiles";
 export const IMPORT_FOLDER = "importFolder";
 export const CANCEL_IMPORT = "cancelImport";
 export const VIEW_IMPORT_REPORT = "viewImportReport";
+export const SHOW_STATS = "showStats";
+export const DOCUMENT_STATS = "documentStats";
 export const OPEN_DOCUMENT = "openDocument";
 export const NEXT_PAGE = "nextPage";
 export const PREVIOUS_PAGE = "previousPage";
@@ -135,6 +137,8 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   RENAME_COLLECTION,
   DELETE_COLLECTION,
   VIEW_IMPORT_REPORT,
+  SHOW_STATS,
+  DOCUMENT_STATS,
 ]);
 
 /**

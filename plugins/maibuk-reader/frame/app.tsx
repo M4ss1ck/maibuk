@@ -16,6 +16,8 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact
 import { Button, Icon, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { TimeLeft } from "./reading-time";
+import type { FrameReadingStats } from "./types";
+import { DocumentStats, ReaderTabs, type ShelfTab, StatsView } from "./stats";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
 import { CustomStyle } from "./custom-style";
@@ -74,6 +76,8 @@ options.debounceRendering = (callback) => callback();
 
 /** The labels the ported controls draw, as the Frame's catalogs render them. */
 export interface ChromeLabels {
+  /** The Stats tab's and Document stats' strings (#964). */
+  stats: Record<string, string>;
   back: string;
   contents: string;
   find: string;
@@ -421,6 +425,12 @@ export interface ChromeState {
   importState: FrameImportState | null;
   /** Bumped when the View import report Command asks the Shelf to open the report. */
   importReportRequest: number;
+  /** Which tab the Shelf page shows (#964). */
+  shelfTab: ShelfTab;
+  /** Reading Stats: undefined until the Worker sends them, null when it could not read them. */
+  readingStats: FrameReadingStats | null | undefined;
+  /** The Document whose stats are open, or null. */
+  documentStatsId: string | null;
 }
 
 /** What the ported controls ask `entry.ts` to do. */
@@ -486,6 +496,8 @@ export interface ChromeActions {
   setCustomStyle(css: string): void;
   revertCustomStyle(): void;
   submitPassword(value: string): void;
+  /** Opens the open Document's stats (#964). */
+  openDocumentStats(): void;
   shelfCommand(id: FrameShelfCommandId, documentId?: string): void;
   shelfSelect(documentId: string): void;
   shelfRemove(documentId: string): void;
@@ -523,6 +535,8 @@ export interface FrameBridge {
   requestShelfCollection(command: ShelfCollectionCommand): void;
   setImportState(state: FrameImportState | null): void;
   requestImportReport(): void;
+  setShelfTab(tab: ShelfTab): void;
+  setDocumentStatsId(documentId: string | null): void;
   actions: ChromeActions;
 }
 
@@ -808,9 +822,43 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   // legacy wiring draws; portals keep them in that same place and order.
   const viewer = document.getElementById("viewer");
   const statusRoot = document.getElementById("status-root");
+  const tabs = (
+    <ReaderTabs tab={chrome.shelfTab} labels={chrome.labels.stats} onTab={bridge.setShelfTab} />
+  );
+  const statsEntry =
+    chrome.documentStatsId === null
+      ? null
+      : (chrome.shelf.entries.find((candidate) => candidate.id === chrome.documentStatsId) ?? null);
+  const documentStats =
+    statsEntry === null ? null : (
+      <DocumentStats
+        entry={statsEntry}
+        stats={chrome.readingStats}
+        labels={chrome.labels.stats}
+        language={chrome.language}
+        chapterMinutes={
+          chrome.view === "document" && chrome.reading.timeLeft?.scope === "chapter"
+            ? chrome.reading.timeLeft.minutes
+            : null
+        }
+        onClose={() => bridge.setDocumentStatsId(null)}
+      />
+    );
   const shelf =
-    chrome.view === "shelf" && chrome.shelfLabels !== null ? (
+    chrome.view === "shelf" && chrome.shelfLabels !== null && chrome.shelfTab === "stats" ? (
+      <StatsView
+        stats={chrome.readingStats}
+        entries={chrome.shelf.entries}
+        labels={chrome.labels.stats}
+        language={chrome.language}
+        tabs={tabs}
+        onOpenDocument={(documentId) => bridge.setDocumentStatsId(documentId)}
+      />
+    ) : chrome.view === "shelf" && chrome.shelfLabels !== null ? (
       <Shelf
+        tabs={tabs}
+        onDocumentStats={(documentId) => bridge.setDocumentStatsId(documentId)}
+        documentStatsLabel={chrome.labels.stats.documentStats ?? ""}
         state={chrome.shelf}
         labels={chrome.shelfLabels}
         notice={chrome.shelfNotice}
@@ -938,6 +986,7 @@ function App({ appearance, subscribe, bridge }: AppProps) {
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
         {contentsRoot ? createPortal(<SidePanel />, contentsRoot) : null}
         {shelf !== null && shelfRoot ? createPortal(shelf, shelfRoot) : null}
+        {documentStats}
         {viewer ? createPortal(<MessageArea />, viewer) : null}
         {viewer ? createPortal(<PasswordPrompt />, viewer) : null}
       </ChromeContext.Provider>

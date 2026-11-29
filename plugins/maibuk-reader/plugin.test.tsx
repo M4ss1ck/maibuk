@@ -105,6 +105,8 @@ describe("Reader Commands", () => {
     "removeFromShelf",
     "locateDocument",
     "viewImportReport",
+    "showStats",
+    "documentStats",
     "toggleReadingBars",
     "toggleFullScreen",
     "previousChapter",

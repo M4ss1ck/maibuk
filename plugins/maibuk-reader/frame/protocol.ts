@@ -18,6 +18,8 @@ import type {
   FrameFoliate,
   FrameImportState,
   FrameLabels,
+  FrameReadingStats,
+  FrameReadingStatsMessage,
   FramePdf,
   FrameShelfCommandId,
   FrameShelfLabels,
@@ -204,7 +206,8 @@ export type WorkerToFrameMessage =
   | FrameShelfResultMessage
   | FrameImportMessage
   | FrameCoverJobMessage
-  | { kind: "reading-speed"; documentId: string; speed: number | null };
+  | { kind: "reading-speed"; documentId: string; speed: number | null }
+  | FrameReadingStatsMessage;
 
 /** Runs one Shelf Command; `documentId` names the row it acts on. */
 export interface FrameShelfCommandMessage {
@@ -354,6 +357,8 @@ export interface FrameProtocol {
   onFonts?: (message: FrameFontsMessage) => void;
   /** Handles `reading-speed`; the status bar redraws its time left (#963). */
   onReadingSpeed?: (documentId: string, speed: number | null) => void;
+  /** Handles `reading-stats`; the Stats tab and Document stats redraw (#964). */
+  onReadingStats?: (stats: FrameReadingStats | null) => void;
 }
 
 /** Whether one port message names a message the Frame handles. */
@@ -560,6 +565,9 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
           );
         }
         return;
+      case "reading-stats":
+        client.onReadingStats?.(readStats(data.stats));
+        return;
       case "font-data":
         settleFont(data.id, data.buffer);
         return;
@@ -593,4 +601,16 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
     },
   };
   return client;
+}
+
+/** Reading Stats as sent, or null when they are not a record (#964). */
+function readStats(value: unknown): FrameReadingStats | null {
+  if (typeof value !== "object" || value === null) return null;
+  const stats = value as Partial<FrameReadingStats>;
+  return {
+    days: typeof stats.days === "object" && stats.days !== null ? stats.days : {},
+    documents:
+      typeof stats.documents === "object" && stats.documents !== null ? stats.documents : {},
+    sessions: Array.isArray(stats.sessions) ? stats.sessions : [],
+  };
 }

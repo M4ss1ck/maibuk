@@ -156,6 +156,8 @@ export interface FrameShelfEntry {
 
 /** The localized UI strings the Frame shows, built by the Worker from i18n. */
 export interface FrameLabels {
+  /** The Stats tab's and Document stats' strings (#964), keyed without `viewer.stats.`. */
+  stats?: Record<string, string>;
   back: string;
   contents: string;
   contentsEmpty: string;
@@ -668,7 +670,9 @@ export type FrameCommandId =
   | "backToShelf"
   | "removeFromShelf"
   | "locateDocument"
-  | "viewImportReport";
+  | "viewImportReport"
+  | "showStats"
+  | "documentStats";
 
 /** The Shelf Commands the Frame sends to the Worker. */
 export type FrameShelfCommandId =
@@ -892,7 +896,8 @@ export type WorkerToFrameMessage =
   | FrameShelfResultMessage
   | FrameImportMessage
   | FrameCoverJobMessage
-  | FrameReadingSpeedMessage;
+  | FrameReadingSpeedMessage
+  | FrameReadingStatsMessage;
 
 /** A Document's reading speed after Reading Stats changed (#963). */
 export interface FrameReadingSpeedMessage {
@@ -900,6 +905,23 @@ export interface FrameReadingSpeedMessage {
   documentId: string;
   /** The fraction of the Document read per millisecond, or null. */
   speed: number | null;
+}
+
+/** Reading Stats as the Frame draws them (#964): the record the Worker stores. */
+export interface FrameReadingStats {
+  /** Counted time per local day, keyed `YYYY-MM-DD`. */
+  days: Record<string, number>;
+  documents: Record<
+    string,
+    { ms: number; sessions: number; read: number; finishedAt?: number }
+  >;
+  sessions: { documentId: string; start: number; end: number; ms: number }[];
+}
+
+/** Reading Stats after they load or change (#964); null when storage refuses the read. */
+export interface FrameReadingStatsMessage {
+  kind: "reading-stats";
+  stats: FrameReadingStats | null;
 }
 
 /* Frame -> Worker */
