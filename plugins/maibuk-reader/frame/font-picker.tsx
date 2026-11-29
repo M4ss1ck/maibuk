@@ -5,7 +5,7 @@
    to one that is gone reads in the Publisher font. `entry.ts` owns the list,
    the import, and the bytes. */
 
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChromeLabels } from "./app";
 import { BUNDLED_FONTS, fontFamilyFor } from "./fonts";
 import { Icon } from "./kit";
@@ -74,7 +74,7 @@ export function FontPicker(props: FontPickerProps) {
   const { labels, fonts } = props;
   const list = useRef<HTMLDivElement>(null);
   // The picked font's radio takes focus as the page opens, so the arrows move the choice.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const checked = list.current?.querySelector<HTMLInputElement>("input:checked");
     checked?.focus();
   }, []);
