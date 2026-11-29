@@ -145,7 +145,8 @@ export interface FrameFindDeps {
 /** The engine: the search bar's chrome and the two views' matching. */
 export interface FrameFind {
   /** Shows the bar, restores its query, and reports where the search stands. */
-  open(): void;
+  /** Opens the bar; with a query, searches for it at once (#959). */
+  open(query?: string): void;
   /** Hides the bar, drops the search, and clears every mark. */
   close(restoreFocus: boolean): void;
   /** Searches the bar's query, or steps to the next match when it is the one searched. */
@@ -211,7 +212,7 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     running: false,
   };
 
-  function open(): void {
+  function open(query?: string): void {
     const bar = deps.bar();
     if (!bar) return;
     bar.hidden = false;
@@ -219,7 +220,11 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     if (input) {
       input.focus();
       input.select();
-      input.value = state.query;
+      input.value = query ?? state.query;
+    }
+    if (query !== undefined && query.trim() !== "") {
+      nextOrRun(false);
+      return;
     }
     updateStatus();
   }

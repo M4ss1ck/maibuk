@@ -31,7 +31,6 @@ import {
   SHELF_KEY,
   SHELF_VIEW_KEY,
   bookmarksKey,
-  highlightsKey,
   clampShelfView,
   highlightsKey,
   DEFAULT_READER_SETTINGS,

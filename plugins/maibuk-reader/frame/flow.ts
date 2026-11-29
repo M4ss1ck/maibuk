@@ -13,6 +13,7 @@
  * import only Frame-local modules.
  */
 
+import { unpaintHighlights } from "./highlights";
 import { hooks } from "./hooks";
 import type {
   CodeViewSource,
@@ -697,10 +698,12 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
       if (!stylesPath) stylesPath = target;
       sheets.push(`/* ${target} */\n${css.trim()}`);
     }
-    // The page's copy carries Find's hit marks; Code view shows it without them.
+    // The page's copy carries Find's hit marks and the Highlights (#959);
+    // Code view shows it without them.
     const shown = current.content.cloneNode(true) as HTMLElement;
     for (const hit of Array.from(shown.querySelectorAll(".reader-search-hit")))
       hit.replaceWith(...Array.from(hit.childNodes));
+    unpaintHighlights(shown);
     const published = Array.from(
       current.shadow.querySelectorAll("style[data-publisher]"),
       (element) => (element.textContent ?? "").trim()

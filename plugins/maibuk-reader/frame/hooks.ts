@@ -23,6 +23,8 @@ export interface ReaderTestHooks {
     sectionIndex: number;
   }) => number;
   now?: () => number;
+  /** The selected text in the page: jsdom keeps no selection inside a shadow root (#959). */
+  selectionRange?: () => Range | null;
   onSearchSlice?: () => void;
   onReady?: (cleanup: () => void) => void;
 }
