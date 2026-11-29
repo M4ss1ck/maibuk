@@ -12,6 +12,8 @@ import {
   FINGERPRINT_WINDOW,
   SHELF_VIEW_KEY,
   clampSettings,
+  effectiveSettings,
+  parseTextOverride,
   clampShelfView,
   collectionName,
   defaultDescending,
@@ -311,12 +313,58 @@ describe("clampSettings()", () => {
     expect(clampSettings(null)).toEqual(DEFAULT_READER_SETTINGS);
     expect(DEFAULT_READER_SETTINGS).toEqual({
       fontSize: 100,
+      lineHeight: 1.6,
+      margins: 24,
+      alignment: "publisher",
+      hyphenation: true,
+      paragraphSpacing: "publisher",
+      publisherStyles: true,
       lineWidth: "medium",
       pdfFit: "width",
       pdfLayout: "single",
       statusBar: true,
       tapZones: "sides",
       readingTheme: "light",
+    });
+  });
+
+  it("snaps and clamps the text settings and falls back on unknown choices (#954)", () => {
+    const clamped = clampSettings({
+      lineHeight: 1.66,
+      margins: 9,
+      alignment: "center",
+      hyphenation: false,
+      paragraphSpacing: "spaced",
+      publisherStyles: false,
+    });
+    expect(clamped).toMatchObject({
+      lineHeight: 1.7,
+      margins: 8,
+      alignment: "publisher",
+      hyphenation: false,
+      paragraphSpacing: "spaced",
+      publisherStyles: false,
+    });
+    expect(clampSettings({ lineHeight: 9, margins: 900 })).toMatchObject({
+      lineHeight: 2.2,
+      margins: 64,
+    });
+    expect(clampSettings({ lineHeight: "x", margins: true })).toMatchObject({
+      lineHeight: 1.6,
+      margins: 24,
+    });
+  });
+
+  it("lays a Document's override over the defaults, or follows them without one (#954)", () => {
+    expect(parseTextOverride(undefined)).toBeNull();
+    const override = parseTextOverride({ fontSize: 150, alignment: "justify" });
+    expect(override).toMatchObject({ fontSize: 150, alignment: "justify", lineHeight: 1.6 });
+    const defaults = clampSettings({ readingTheme: "sepia", lineHeight: 2 });
+    expect(effectiveSettings(defaults, null)).toBe(defaults);
+    expect(effectiveSettings(defaults, override)).toMatchObject({
+      fontSize: 150,
+      lineHeight: 1.6,
+      readingTheme: "sepia",
     });
   });
 

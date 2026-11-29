@@ -45,6 +45,7 @@ import {
   type FrameCoverJobMessage,
   type FrameReadMessage,
   type FrameSettingsMessage,
+  type FrameTextOverrideMessage,
   type FrameShelfCollectionMessage,
   type FrameShelfImportMessage,
   type FrameShelfCommandMessage,
@@ -704,6 +705,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const position = await storedPosition(settings);
     if (disposed || generation !== openGeneration) return;
     const shelfView = view === "shelf";
+    const textOverride =
+      shelfView || entry === null ? null : await library.loadTextOverride(entry.id);
+    if (disposed || generation !== openGeneration) return;
     const currentEntry = shelfView ? null : entry;
     let shelf: FrameShelfState;
     let savedView: ShelfViewSettings | null = null;
@@ -724,6 +728,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       entry: currentEntry === null ? null : frameEntry(currentEntry),
       position: currentEntry === null ? null : position,
       settings,
+      textOverride,
       size: currentEntry === null ? 0 : sizeFromFingerprint(currentEntry.fingerprint),
       labels: frameLabels(language, deps.returnLabel()),
       shelf,
@@ -855,6 +860,14 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       await library.saveSettings(clampSettings(message.settings));
     } catch {
       // A settings refusal must not stop the author reading.
+    }
+  }
+
+  async function applyTextOverride(message: FrameTextOverrideMessage): Promise<void> {
+    try {
+      await library.saveTextOverride(message.documentId, message.override);
+    } catch {
+      // A refused write must not stop the author reading.
     }
   }
 
@@ -1144,6 +1157,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         return;
       case "settings":
         void applySettings(message);
+        return;
+      case "text-override":
+        void applyTextOverride(message);
         return;
       case "position": {
         const current = entry;

@@ -33,6 +33,9 @@ import {
   bookmarksKey,
   clampShelfView,
   highlightsKey,
+  DEFAULT_READER_SETTINGS,
+  SETTINGS_KEY,
+  textOverrideKey,
   positionKey,
   type DocumentFormat,
   type ShelfEntry,
@@ -419,6 +422,74 @@ describe("open", () => {
   });
 });
 
+describe("text settings overrides (#954)", () => {
+  const dune = shelfEntry({ id: "doc-1", grant: "grant-1", format: "epub" });
+  const emma = shelfEntry({ id: "doc-2", grant: "grant-2", format: "epub" });
+
+  /** Opens `entry` against `storage` and hands back the open message. */
+  async function openOn(entry: ShelfEntry, storage: Map<string, unknown>) {
+    const harness = setup({ entry, storage });
+    const open = await opened(harness);
+    return { harness, open };
+  }
+
+  it("keeps one Document's override off another, which follows a later default change", async () => {
+    const storage = new Map<string, unknown>([[SHELF_KEY, [dune, emma]]]);
+    const first = await openOn(dune, storage);
+    try {
+      expect(first.open.textOverride).toBeNull();
+      first.harness.send({
+        kind: "text-override",
+        documentId: "doc-1",
+        override: { ...DEFAULT_READER_SETTINGS, fontSize: 150, alignment: "justify" },
+      });
+      await vi.waitFor(() =>
+        expect(storage.get(textOverrideKey("doc-1"))).toMatchObject({ fontSize: 150 })
+      );
+      // A default changed afterwards, from any Document.
+      first.harness.send({
+        kind: "settings",
+        settings: { ...DEFAULT_READER_SETTINGS, lineHeight: 2 },
+      });
+      await vi.waitFor(() => expect(storage.get(SETTINGS_KEY)).toMatchObject({ lineHeight: 2 }));
+    } finally {
+      await first.harness.stop();
+    }
+    const second = await openOn(emma, storage);
+    try {
+      expect(second.open.textOverride).toBeNull();
+      expect(second.open.settings).toMatchObject({ fontSize: 100, lineHeight: 2 });
+    } finally {
+      await second.harness.stop();
+    }
+    const again = await openOn(dune, storage);
+    try {
+      expect(again.open.textOverride).toMatchObject({
+        fontSize: 150,
+        alignment: "justify",
+        lineHeight: 1.6,
+      });
+    } finally {
+      await again.harness.stop();
+    }
+  });
+
+  it("deletes the override on a reset, so the Document follows the defaults again", async () => {
+    const storage = new Map<string, unknown>([
+      [SHELF_KEY, [dune]],
+      [textOverrideKey("doc-1"), { fontSize: 150 }],
+    ]);
+    const { harness, open } = await openOn(dune, storage);
+    try {
+      expect(open.textOverride).toMatchObject({ fontSize: 150 });
+      harness.send({ kind: "text-override", documentId: "doc-1", override: null });
+      await vi.waitFor(() => expect(storage.has(textOverrideKey("doc-1"))).toBe(false));
+    } finally {
+      await harness.stop();
+    }
+  });
+});
+
 describe("shelf", () => {
   it("opens the Document the Shelf selected", async () => {
     const storage = new Map<string, unknown>();
@@ -487,6 +558,7 @@ describe("shelf", () => {
       [positionKey("doc-1"), { kind: "page", page: 2, zoom: 1 }],
       [bookmarksKey("doc-1"), [{ id: "b1" }]],
       [highlightsKey("doc-1"), [{ id: "h1" }]],
+      [textOverrideKey("doc-1"), { fontSize: 150 }],
     ]);
     const harness = setup({ view: "shelf", storage });
     try {
@@ -497,6 +569,7 @@ describe("shelf", () => {
       expect(storage.get(positionKey("doc-1"))).toBeUndefined();
       expect(storage.get(bookmarksKey("doc-1"))).toBeUndefined();
       expect(storage.get(highlightsKey("doc-1"))).toBeUndefined();
+      expect(storage.get(textOverrideKey("doc-1"))).toBeUndefined();
       await vi.waitFor(() => {
         const states = harness.messages.filter((message) => message.kind === "shelf");
         expect(states).toHaveLength(2);

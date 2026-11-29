@@ -15,6 +15,7 @@
 import type {
   DocumentFormat,
   ReaderSettings,
+  TextSettings,
   ShelfProgress,
   ShelfStatus,
   ShelfViewSettings,
@@ -495,6 +496,8 @@ export interface FrameOpenMessage {
   entry: FrameEntry | null;
   position: ReadingPosition | null;
   settings: ReaderSettings;
+  /** The open Document's text settings override (#954); absent or null follows `settings`. */
+  textOverride?: TextSettings | null;
   /** The file's size in bytes; the Frame never reads the whole file. */
   size: number;
   labels: FrameLabels;
@@ -734,6 +737,13 @@ export interface FrameSettingsMessage {
   settings: ReaderSettings;
 }
 
+/** Sets or (with null) clears one Document's text settings override (#954). */
+export interface FrameTextOverrideMessage {
+  kind: "text-override";
+  documentId: string;
+  override: TextSettings | null;
+}
+
 /** Runs one Shelf Command; `documentId` names the row it acts on. */
 export interface FrameShelfCommandMessage {
   kind: "shelf-command";
@@ -799,6 +809,7 @@ export type FrameToWorkerMessage =
   | FrameZipListRequest
   | FrameZipEntryRequest
   | FrameSettingsMessage
+  | FrameTextOverrideMessage
   | FrameShelfCommandMessage
   | FrameShelfSelectMessage
   | FrameShelfRemoveMessage
