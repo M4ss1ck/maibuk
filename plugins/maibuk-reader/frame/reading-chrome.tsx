@@ -16,6 +16,7 @@ import type {
 } from "./app";
 import { IconButton, Menu, type MenuItem, Popover, Sheet } from "./kit";
 import { fill } from "./shelf-query";
+import { tapZoneName } from "./tap-zones";
 import { useLayoutMode } from "./use-layout-mode";
 
 /** The progress line: "p. 3 of 812", or a percent in a Flowing view. */
@@ -146,12 +147,16 @@ function moreItems(state: ChromeState): MenuItem[] {
       checked: toolbar.layoutPressed,
     });
   }
-  items.push({
-    id: "statusBar",
-    label: labels.statusBar,
-    checked: reading.statusBar,
-    groupStart: true,
-  });
+  items.push(
+    {
+      id: "tapZones",
+      label: labels.tapZoneLayout,
+      icon: "tap",
+      detail: tapZoneName(reading.tapZones, labels),
+      groupStart: true,
+    },
+    { id: "statusBar", label: labels.statusBar, checked: reading.statusBar }
+  );
   return items;
 }
 
@@ -166,6 +171,7 @@ function runMoreItem(id: string, actions: ChromeActions) {
     fitPage: actions.fitPage,
     continuous: actions.toggleContinuous,
     statusBar: actions.toggleStatusBar,
+    tapZones: actions.openTapZones,
   };
   run[id]?.();
 }

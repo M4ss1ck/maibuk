@@ -24,6 +24,7 @@
   "commands.previousChapter.label": "Capítulo anterior",
   "commands.nextChapter.label": "Capítulo siguiente",
   "commands.toggleStatusBar.label": "Barra de estado",
+  "commands.chooseTapZoneLayout.label": "Zonas táctiles…",
   "commands.backToShelf.label": "Volver al estante",
   "commands.removeFromShelf.label": "Quitar del estante…",
   "commands.locateDocument.label": "Localizar",

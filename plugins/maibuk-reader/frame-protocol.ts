@@ -165,6 +165,20 @@ export interface FrameLabels {
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;
+  tapZoneLayout: string;
+  tapZoneHint: string;
+  tapZonePreview: string;
+  tapZoneSides: string;
+  tapZoneUpDown: string;
+  tapZoneRight: string;
+  tapZoneLeft: string;
+  tapZoneOff: string;
+  tapZoneBack: string;
+  tapZoneForward: string;
+  tapZoneMenu: string;
+  tapZoneSwipes: string;
+  tapZoneOffNote: string;
+  done: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
@@ -445,6 +459,7 @@ export type FrameCommandId =
   | "previousChapter"
   | "nextChapter"
   | "toggleStatusBar"
+  | "chooseTapZoneLayout"
   | "backToShelf"
   | "removeFromShelf"
   | "locateDocument"

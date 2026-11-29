@@ -315,7 +315,16 @@ describe("clampSettings()", () => {
       pdfFit: "width",
       pdfLayout: "single",
       statusBar: true,
+      tapZones: "sides",
     });
+  });
+
+  it("keeps a known Tap Zone Layout and falls back to Sides (#951)", () => {
+    for (const layout of ["sides", "updown", "right", "left", "off"]) {
+      expect(clampSettings({ tapZones: layout }).tapZones).toBe(layout);
+    }
+    expect(clampSettings({ tapZones: "corners" }).tapZones).toBe("sides");
+    expect(clampSettings({}).tapZones).toBe("sides");
   });
 
   it("keeps the status bar shown unless it was switched off (#950)", () => {

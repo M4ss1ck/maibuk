@@ -332,6 +332,8 @@ export interface ReaderSettings {
   pdfLayout: "single" | "continuous";
   /** Whether the one-line status bar sits under the page (#950); global only. */
   statusBar: boolean;
+  /** Which page cells turn back or forward (#951); global only. */
+  tapZones: "sides" | "updown" | "right" | "left" | "off";
 }
 
 /** The settings a fresh Plugin uses. */
@@ -341,6 +343,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   pdfFit: "width",
   pdfLayout: "single",
   statusBar: true,
+  tapZones: "sides",
 };
 
 /** The bounds and step of the font size. */
@@ -376,6 +379,7 @@ export function clampSettings(value: unknown): ReaderSettings {
     pdfFit: oneOf(record.pdfFit, ["width", "page"], "width"),
     pdfLayout: oneOf(record.pdfLayout, ["single", "continuous"], "single"),
     statusBar: record.statusBar !== false,
+    tapZones: oneOf(record.tapZones, ["sides", "updown", "right", "left", "off"], "sides"),
   };
 }
 

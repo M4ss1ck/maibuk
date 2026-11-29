@@ -48,6 +48,7 @@ import { hooks, positionDebounceMs } from "./hooks";
 import { createMeta } from "./meta";
 import { createPdf, importPdfjs, MAX_CACHED_PAGES } from "./pdf";
 import { createPosition, flowFraction } from "./position";
+import { type TapZoneLayout, tapZoneAction, toTapZoneLayout } from "./tap-zones";
 import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 import { clearFilters, defaultShelfView } from "./shelf-options";
 import { fill } from "./shelf-query";
@@ -117,6 +118,20 @@ const STRINGS: Record<string, Record<string, string>> = {
     scrubberPage: "Page {{page}} of {{count}}",
     withChapter: "{{position}}, {{chapter}}",
     titleDetail: "{{author}} · {{chapter}}",
+    tapZoneLayout: "Tap Zone Layout",
+    tapZoneHint: "The page behind shows what each zone does. The center always opens the menu.",
+    tapZonePreview: "Tap Zone preview",
+    tapZoneSides: "Sides (default)",
+    tapZoneUpDown: "Up/down",
+    tapZoneRight: "Right hand",
+    tapZoneLeft: "Left hand",
+    tapZoneOff: "Off",
+    tapZoneBack: "Back",
+    tapZoneForward: "Forward",
+    tapZoneMenu: "Menu",
+    tapZoneSwipes: "Swipes turn pages in every layout except Off.",
+    tapZoneOffNote: "Off: taps and swipes do not turn pages. Use the keys or the bottom bar.",
+    done: "Done",
   },
   es: {
     back: "Volver al estante",
@@ -171,6 +186,21 @@ const STRINGS: Record<string, Record<string, string>> = {
     scrubberPage: "Página {{page}} de {{count}}",
     withChapter: "{{position}}, {{chapter}}",
     titleDetail: "{{author}} · {{chapter}}",
+    tapZoneLayout: "Zonas táctiles",
+    tapZoneHint: "La página de fondo muestra qué hace cada zona. El centro siempre abre el menú.",
+    tapZonePreview: "Vista previa de las zonas táctiles",
+    tapZoneSides: "Lados (predeterminado)",
+    tapZoneUpDown: "Arriba/abajo",
+    tapZoneRight: "Mano derecha",
+    tapZoneLeft: "Mano izquierda",
+    tapZoneOff: "Desactivadas",
+    tapZoneBack: "Atrás",
+    tapZoneForward: "Adelante",
+    tapZoneMenu: "Menú",
+    tapZoneSwipes: "Deslizar pasa páginas en todas las disposiciones salvo Desactivadas.",
+    tapZoneOffNote:
+      "Desactivadas: tocar y deslizar no pasan páginas. Usa las teclas o la barra inferior.",
+    done: "Listo",
   },
 };
 
@@ -374,6 +404,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "previousChapter",
   "nextChapter",
   "toggleStatusBar",
+  "chooseTapZoneLayout",
 ]);
 
 /* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
@@ -400,6 +431,8 @@ let chrome: ChromeState = {
     chapter: null,
     progress: null,
     statusBar: true,
+    tapZones: "sides",
+    tapZonePicker: false,
     bars: false,
     previousChapter: false,
     nextChapter: false,
@@ -523,6 +556,9 @@ const bridge: FrameBridge = {
     previousChapter: () => goToChapter(-1),
     nextChapter: () => goToChapter(1),
     toggleStatusBar: () => toggleStatusBar(),
+    openTapZones: () => setTapZonePicker(true),
+    closeTapZones: () => setTapZonePicker(false),
+    setTapZones: (layout) => setTapZones(layout),
     submitPassword: (value) => onPasswordSubmit(value),
     shelfCommand: (id, documentId) => {
       if (id === "openDocument" && documentId !== undefined) {
@@ -702,6 +738,20 @@ function labelsFromStrings(): ChromeLabels {
     scrubberPage: t("scrubberPage"),
     withChapter: t("withChapter"),
     titleDetail: t("titleDetail"),
+    tapZoneLayout: t("tapZoneLayout"),
+    tapZoneHint: t("tapZoneHint"),
+    tapZonePreview: t("tapZonePreview"),
+    tapZoneSides: t("tapZoneSides"),
+    tapZoneUpDown: t("tapZoneUpDown"),
+    tapZoneRight: t("tapZoneRight"),
+    tapZoneLeft: t("tapZoneLeft"),
+    tapZoneOff: t("tapZoneOff"),
+    tapZoneBack: t("tapZoneBack"),
+    tapZoneForward: t("tapZoneForward"),
+    tapZoneMenu: t("tapZoneMenu"),
+    tapZoneSwipes: t("tapZoneSwipes"),
+    tapZoneOffNote: t("tapZoneOffNote"),
+    done: t("done"),
     passwordTitle: t("passwordTitle"),
     passwordLabel: t("passwordLabel"),
     passwordSubmit: t("passwordSubmit"),
@@ -1460,6 +1510,9 @@ function runCommand(id: string) {
     case "toggleStatusBar":
       toggleStatusBar();
       return;
+    case "chooseTapZoneLayout":
+      setTapZonePicker(true);
+      return;
     case "backToShelf":
       leave();
       return;
@@ -1597,43 +1650,44 @@ function onPointerUp(event: PointerEvent) {
   pointerStart = null;
   if (!hasDocument()) return;
   const mouse = event.pointerType === "mouse";
+  const layout = toTapZoneLayout(settings.tapZones);
   const deltaX = event.clientX - start.x;
   const deltaY = event.clientY - start.y;
   // A mouse drags to select text and pages with the keys or the wheel; the
-  // edge taps and swipes are for touch.
+  // tap zones and swipes are for touch. Off turns neither.
   if (!mouse && Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
+    if (layout === "off") return;
     if (deltaX < 0) nextPage();
     else previousPage();
     return;
   }
   if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) return;
   const rect = viewer.getBoundingClientRect();
-  if (rect.width <= 0) return;
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
-  // The Tap Zone Layout's 3x3 grid: thin bands top and bottom, and the center
-  // cell toggles the bars.
-  const band = Math.min(TAP_BAND, rect.height / 4);
-  const center = x >= rect.width * 0.2 && x <= rect.width * 0.8;
-  const middle = y >= band && y <= rect.height - band;
-  if (mouse) {
+  if (rect.width <= 0 || rect.height <= 0) return;
+  // The Tap Zone Layout's 3x3 grid (#951): 96 px bands top and bottom, and
+  // the center cell always toggles the bars.
+  const action = tapZoneAction(
+    mouse ? "off" : layout,
+    event.clientX - rect.left,
+    event.clientY - rect.top,
+    rect.width,
+    rect.height
+  );
+  if (action === "menu") {
     const selection = document.getSelection();
-    if (center && middle && (!selection || selection.isCollapsed)) setBars(!barsShown);
-    return;
-  }
-  if (x < rect.width * 0.2) previousPage();
-  else if (x > rect.width * 0.8) nextPage();
-  else if (middle) setBars(!barsShown);
+    if (!mouse || !selection || selection.isCollapsed) setBars(!barsShown);
+  } else if (action === "back") previousPage();
+  else if (action === "forward") nextPage();
 }
 
 /* Reading chrome (#950) ------------------------------------------------- */
 
-/** The tap bands' height at the page's top and bottom. */
-const TAP_BAND = 96;
 /** How near the top or bottom edge a mouse on Wide shows the bars. */
 const HOVER_EDGE = 64;
 
 let barsShown = false;
+/** The Tap Zone Layout picker is open (#951). */
+let tapZonePicker = false;
 /** The bars came up for a hovering mouse, so leaving the edge hides them. */
 let barsByHover = false;
 let chapterStarts: ChapterStart[] = [];
@@ -1736,6 +1790,8 @@ function publishReading() {
     chapter: current ? current.title : null,
     progress: at ? at.progress : null,
     statusBar: settings.statusBar !== false,
+    tapZones: toTapZoneLayout(settings.tapZones),
+    tapZonePicker: tapZonePicker && hasDocument(),
     bars: barsShown && hasDocument(),
     previousChapter: chapterStarts.some((start) => start.index < index),
     nextChapter: at !== null && chapterStarts.some((start) => start.index > index),
@@ -1790,10 +1846,27 @@ function toggleStatusBar() {
   onResize();
 }
 
+/** Opens or closes the Tap Zone Layout picker. */
+function setTapZonePicker(open: boolean) {
+  if (open && !hasDocument()) return;
+  tapZonePicker = open;
+  // The preview shows the page as it reads, with the bars out of the way.
+  if (open) setBars(false);
+  publishReading();
+}
+
+/** Switches the Tap Zone Layout and remembers it for every Document. */
+function setTapZones(layout: TapZoneLayout) {
+  settings = { ...settings, tapZones: layout };
+  post({ kind: "settings", settings });
+  publishReading();
+}
+
 /* Leaving --------------------------------------------------------------- */
 function leave() {
   if (destroyed) return;
   setBars(false);
+  tapZonePicker = false;
   positionEngine.flush();
   destroyDocument();
   post({ kind: "back" });

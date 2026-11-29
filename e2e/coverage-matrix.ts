@@ -3392,6 +3392,21 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-tap-zones",
+    area: "plugins",
+    workflow:
+      "Reader turns pages by a Tap Zone Layout (#951). The Tap Zone Layout Command opens the picker, a Dialog on Wide, over a preview of what each zone does, with focus on the checked layout; the arrow keys move and choose among Sides, Up/down, Right hand, Left hand, and Off, Escape closes it, and the choice survives a reload. On a phone (@touch), Sides taps in the right and left columns turn forward and back, the center tap and More reading options open the picker's Sheet, a tap picks Up/down and Done closes it, and then the bottom and top bands turn forward and back. Each preset's nine cells, the 96 px bands at several heights, swipes, and Off are proven in plugins/maibuk-reader/frame.test.ts; asserts: the checked radio, focus on it, the preview's presence, the page indicator after each tap; persists: yes (the Tap Zone Layout setting in Plugin storage)",
+    edges: [
+      "PDF: the picker chooses Up/down by keyboard and Up/down is checked after a reload; on a phone, Sides and Up/down taps turn both ways and the Sheet closes by Done",
+    ],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.chooseTapZoneLayout"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-missing-locate",
     area: "plugins",
     workflow:

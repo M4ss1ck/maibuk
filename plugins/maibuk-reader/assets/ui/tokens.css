@@ -32,6 +32,15 @@
 
   /* Highlight fills never change with the theme, for any of the five colors. */
   --highlight-yellow: rgba(250, 204, 21, 0.42);
+  /* Tap Zone Layout preview (#951): the zone tints and the picker's swatches. */
+  --tap-zone-back: rgba(59, 130, 246, 0.3);
+  --tap-zone-forward: rgba(251, 146, 60, 0.22);
+  --tap-zone-menu: rgba(28, 25, 23, 0.14);
+  --tap-zone-menu-alt: rgba(28, 25, 23, 0.05);
+  --tap-zone-edge: rgba(28, 25, 23, 0.35);
+  --tap-swatch-back: #3b82f6;
+  --tap-swatch-forward: #fb923c;
+  --tap-swatch-menu: #a8a29e;
   --highlight-green: rgba(74, 222, 128, 0.36);
   --highlight-blue: rgba(96, 165, 250, 0.36);
   --highlight-pink: rgba(244, 114, 182, 0.34);

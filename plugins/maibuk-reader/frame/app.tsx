@@ -15,6 +15,7 @@ import { type ComponentChildren, createContext, createPortal, options, render } 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
+import { TapZonePicker, type TapZoneLayout } from "./tap-zones";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
   Shelf,
@@ -76,6 +77,20 @@ export interface ChromeLabels {
   scrubberPage: string;
   withChapter: string;
   titleDetail: string;
+  tapZoneLayout: string;
+  tapZoneHint: string;
+  tapZonePreview: string;
+  tapZoneSides: string;
+  tapZoneUpDown: string;
+  tapZoneRight: string;
+  tapZoneLeft: string;
+  tapZoneOff: string;
+  tapZoneBack: string;
+  tapZoneForward: string;
+  tapZoneMenu: string;
+  tapZoneSwipes: string;
+  tapZoneOffNote: string;
+  done: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -115,6 +130,10 @@ export interface ReadingState {
   progress: ReadingProgress | null;
   /** The status bar setting: global, remembered by the Worker. */
   statusBar: boolean;
+  /** The Tap Zone Layout setting (#951): global, remembered by the Worker. */
+  tapZones: TapZoneLayout;
+  /** The Tap Zone Layout picker is open. */
+  tapZonePicker: boolean;
   /** The top and bottom bars are shown. */
   bars: boolean;
   previousChapter: boolean;
@@ -203,6 +222,9 @@ export interface ChromeActions {
   previousChapter(): void;
   nextChapter(): void;
   toggleStatusBar(): void;
+  openTapZones(): void;
+  closeTapZones(): void;
+  setTapZones(layout: TapZoneLayout): void;
   submitPassword(value: string): void;
   shelfCommand(id: FrameShelfCommandId, documentId?: string): void;
   shelfSelect(documentId: string): void;
@@ -492,6 +514,13 @@ function App({ appearance, subscribe, bridge }: AppProps) {
           </span>
         </FrameRoot>
         {statusRoot ? createPortal(<StatusBar state={chrome} />, statusRoot) : null}
+        <TapZonePicker
+          open={chrome.view === "document" && chrome.reading.tapZonePicker}
+          layout={chrome.reading.tapZones}
+          labels={chrome.labels}
+          onChange={bridge.actions.setTapZones}
+          onClose={bridge.actions.closeTapZones}
+        />
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}
         {contentsRoot ? createPortal(<ContentsPanel />, contentsRoot) : null}
         {shelf !== null && shelfRoot ? createPortal(shelf, shelfRoot) : null}

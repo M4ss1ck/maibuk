@@ -96,6 +96,7 @@ describe("Reader manifest", () => {
       "previousChapter",
       "nextChapter",
       "toggleStatusBar",
+      "chooseTapZoneLayout",
       "backToShelf",
       "removeFromShelf",
       "locateDocument",
@@ -130,6 +131,7 @@ describe("Reader manifest", () => {
       "previousChapter",
       "nextChapter",
       "toggleStatusBar",
+      "chooseTapZoneLayout",
       "backToShelf",
     ]) {
       // The Shelf lives on the reader page and opens Documents in its Frame, so
