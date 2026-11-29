@@ -15,6 +15,7 @@
 
 import { hooks } from "./hooks";
 import type { FrameZoom, ReaderSettings, ReadingPosition } from "./types";
+import { WIDE_MIN_WIDTH } from "./use-layout-mode";
 
 /** The gutter between a Flowing section's columns, in pixels. */
 export const FLOW_GAP = 40;
@@ -62,7 +63,8 @@ export interface FlowSanitizer {
       assetText(name: string): Promise<string | null>;
     }
   ): Promise<void>;
-  readingCss(settings: ReaderSettings): string;
+  /** With `base` (px), a reflowable section's text settings apply too (#954). */
+  readingCss(settings: ReaderSettings, base?: number): string;
   LINE_WIDTHS: Record<string, string>;
 }
 
@@ -287,33 +289,51 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     const owner = deps.document();
     host.dataset.section = String(owner && owner.sections ? owner.sections.indexOf(section) : 0);
     const shadow = host.attachShadow({ mode: "open" });
+    const fixed = Boolean(options && options.fixed);
+    const settings = deps.settings();
     const style = document.createElement("style");
-    style.textContent = deps.sanitizer.readingCss(deps.settings());
-    if (options && options.fixed) {
+    style.textContent = deps.sanitizer.readingCss(settings, fixed ? undefined : textBase());
+    if (fixed) {
       style.textContent +=
         "\n:host { display: block; width: 100%; height: 100%; overflow: hidden; }" +
         "\n.reader-flow { max-width: none; width: 100%; height: 100%; margin: 0; }";
     }
     shadow.append(style);
-    for (const element of Array.from(doc.querySelectorAll("style")) as HTMLElement[]) {
-      shadow.append(element.cloneNode(true));
+    // Publisher Styles off (#954) drops the book's styles and fonts, so the
+    // page reads in Reader's text settings alone. A fixed layout keeps them.
+    const publisher = fixed || settings.publisherStyles !== false;
+    if (publisher) {
+      for (const element of Array.from(doc.querySelectorAll("style")) as HTMLElement[]) {
+        shadow.append(element.cloneNode(true));
+      }
     }
 
     const content = document.createElement("div");
     content.className = "reader-flow";
     for (const child of Array.from(body.childNodes) as ChildNode[])
       content.append(child.cloneNode(true));
+    if (!publisher) {
+      for (const element of Array.from(content.querySelectorAll("[style]")))
+        element.removeAttribute("style");
+    }
     shadow.append(content);
     return { doc, body, host, shadow, content, viewport };
   }
 
-  /** The width and height the Flowing view pages within. */
+  /** The text size at 100%: 19 px when the Frame is Narrow, 20 px when Wide (#954). */
+  function textBase(): number {
+    return window.innerWidth < WIDE_MIN_WIDTH ? 19 : 20;
+  }
+
+  /** The width and height the Flowing view pages within, inside the page margins. */
   function flowGeometry() {
     const settings = deps.settings();
     const viewer = deps.viewer();
+    const margins = typeof settings.margins === "number" ? settings.margins : 24;
     const availableWidth =
-      (hooks && typeof hooks.viewportWidth === "number" ? hooks.viewportWidth : 0) ||
-      (viewer.clientWidth > 32 ? viewer.clientWidth - 32 : 800);
+      ((hooks && typeof hooks.viewportWidth === "number" ? hooks.viewportWidth : 0) ||
+        (viewer.clientWidth > 32 ? viewer.clientWidth : 848)) -
+      2 * margins;
     const availableHeight =
       (hooks && typeof hooks.viewportHeight === "number" ? hooks.viewportHeight : 0) ||
       (viewer.clientHeight > 32 ? viewer.clientHeight - 32 : 600);

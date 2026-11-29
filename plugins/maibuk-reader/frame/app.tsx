@@ -15,7 +15,9 @@ import { type ComponentChildren, createContext, createPortal, options, render } 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
-import { type ReadingTheme, TextSettings } from "./reading-theme";
+import type { ReadingTheme } from "./reading-theme";
+import { type TextScope, TextSettings } from "./text-settings";
+import type { TextSettings as TextSettingsValue } from "./types";
 import { TapZonePicker, type TapZoneLayout } from "./tap-zones";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import {
@@ -100,6 +102,29 @@ export interface ChromeLabels {
   readingThemeName: string;
   readingThemeScope: string;
   textSettings: string;
+  textScope: string;
+  textScopeAll: string;
+  textScopeDocument: string;
+  textScopeAllNote: string;
+  textScopeDocumentNote: string;
+  textScopeReset: string;
+  textFont: string;
+  textPublisher: string;
+  textSize: string;
+  textSizeSmaller: string;
+  textSizeLarger: string;
+  textPixels: string;
+  textLineHeight: string;
+  textMargins: string;
+  textAlignment: string;
+  textAlignLeft: string;
+  textAlignJustify: string;
+  textHyphenation: string;
+  textParagraphSpacing: string;
+  textSpacingNone: string;
+  textSpacingSpaced: string;
+  publisherStyles: string;
+  publisherStylesNote: string;
   passwordTitle: string;
   passwordLabel: string;
   passwordSubmit: string;
@@ -149,6 +174,12 @@ export interface ReadingState {
   eink: boolean;
   /** The text settings sheet is open. */
   textSettings: boolean;
+  /** The open Document reflows, so the sheet offers its text settings (#954). */
+  reflowable: boolean;
+  /** What the sheet edits: the defaults, or this Document's override. */
+  textScope: TextScope;
+  /** The text settings in that scope. */
+  text: TextSettingsValue;
   /** The top and bottom bars are shown. */
   bars: boolean;
   previousChapter: boolean;
@@ -243,6 +274,9 @@ export interface ChromeActions {
   setReadingTheme(theme: ReadingTheme): void;
   openTextSettings(): void;
   closeTextSettings(): void;
+  setTextSetting(patch: Partial<TextSettingsValue>): void;
+  setTextScope(scope: TextScope): void;
+  resetTextOverride(): void;
   submitPassword(value: string): void;
   shelfCommand(id: FrameShelfCommandId, documentId?: string): void;
   shelfSelect(documentId: string): void;
@@ -533,10 +567,17 @@ function App({ appearance, subscribe, bridge }: AppProps) {
         />
         <TextSettings
           open={chrome.view === "document" && chrome.reading.textSettings}
+          title={chrome.reading.title}
+          reflowable={chrome.reading.reflowable}
+          scope={chrome.reading.textScope}
+          text={chrome.reading.text}
           theme={chrome.reading.readingTheme}
           eink={chrome.reading.eink}
           labels={chrome.labels}
-          onChange={bridge.actions.setReadingTheme}
+          onTheme={bridge.actions.setReadingTheme}
+          onChange={bridge.actions.setTextSetting}
+          onScope={bridge.actions.setTextScope}
+          onReset={bridge.actions.resetTextOverride}
           onClose={bridge.actions.closeTextSettings}
         />
         {searchRoot ? createPortal(<SearchBar />, searchRoot) : null}

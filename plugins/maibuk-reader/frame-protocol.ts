@@ -188,6 +188,29 @@ export interface FrameLabels {
   readingThemeName: string;
   readingThemeScope: string;
   textSettings: string;
+  textScope: string;
+  textScopeAll: string;
+  textScopeDocument: string;
+  textScopeAllNote: string;
+  textScopeDocumentNote: string;
+  textScopeReset: string;
+  textFont: string;
+  textPublisher: string;
+  textSize: string;
+  textSizeSmaller: string;
+  textSizeLarger: string;
+  textPixels: string;
+  textLineHeight: string;
+  textMargins: string;
+  textAlignment: string;
+  textAlignLeft: string;
+  textAlignJustify: string;
+  textHyphenation: string;
+  textParagraphSpacing: string;
+  textSpacingNone: string;
+  textSpacingSpaced: string;
+  publisherStyles: string;
+  publisherStylesNote: string;
 }
 
 /** The localized Shelf strings the Frame shows, built by the Worker from i18n. */
