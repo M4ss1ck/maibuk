@@ -595,6 +595,89 @@ test.describe("Reader", () => {
     await expect(primaryNav(page)).toBeVisible();
   });
 
+  test("pick a Tap Zone Layout by keyboard over the page preview, remembered after a reload @wf:reader-tap-zones @sc:plugin.maibuk-reader.chooseTapZoneLayout @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    await importAndOpen(page);
+    const frame = await focusDocument(page);
+
+    // The Command opens the picker over a preview of the page's zones, with
+    // focus on the checked layout.
+    await runHostCommand(page, "Tap Zone Layout…");
+    const picker = frame.getByRole("dialog", { name: "Tap Zone Layout" });
+    await expect(picker).toBeVisible();
+    await expect(frame.getByRole("img", { name: "Tap Zone preview" })).toBeVisible();
+    const sides = picker.getByRole("radio", { name: "Sides (default)" });
+    await expect(sides).toHaveAttribute("aria-checked", "true");
+    await expect(sides).toBeFocused();
+    await capture(page, "reader-tap-zones-wide");
+    await page.keyboard.press("ArrowRight");
+    const updown = picker.getByRole("radio", { name: "Up/down" });
+    await expect(updown).toHaveAttribute("aria-checked", "true");
+    await expect(updown).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(frame.getByRole("img", { name: "Tap Zone preview" })).toBeHidden();
+
+    // The choice is remembered after a reload.
+    await page.reload();
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 60_000 });
+    await openFromShelf(page);
+    await focusDocument(page);
+    await runHostCommand(page, "Tap Zone Layout…");
+    await expect(picker.getByRole("radio", { name: "Up/down" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+  });
+
+  test.describe("a phone @touch @wf:reader-tap-zones", () => {
+    test("turns pages by tapping zones, and the picker's Sheet changes the layout", async ({
+      page,
+    }) => {
+      // A phone has no sidebar: Reader's page opens by its route.
+      await page.goto("/plugin/maibuk-reader/reader");
+      await expect(shelfHeading(page)).toBeVisible({ timeout: 60_000 });
+      await importAndOpen(page);
+      const frame = await focusDocument(page);
+      const viewer = frame.locator("#viewer");
+      const box = await viewer.boundingBox();
+      const width = box?.width ?? 400;
+      const height = box?.height ?? 800;
+
+      // Sides (the default): the right column turns forward, the left goes back.
+      await viewer.tap({ position: { x: width * 0.9, y: height / 2 } });
+      await expect(pageIndicator(page)).toContainText("(2 of 12)");
+      await viewer.tap({ position: { x: width * 0.1, y: height / 2 } });
+      await expect(pageIndicator(page)).toContainText("(1 of 12)");
+
+      // The center opens the bars; More reading options opens the picker's Sheet.
+      await viewer.tap({ position: { x: width / 2, y: height / 2 } });
+      await readingToolbar(page).getByRole("button", { name: "More reading options" }).tap();
+      await frame.getByRole("menuitem", { name: /Tap Zone Layout/ }).tap();
+      const sheet = frame.getByRole("dialog", { name: "Tap Zone Layout" });
+      await expect(sheet).toBeVisible();
+      await capture(page, "reader-tap-zones-narrow");
+      await sheet.getByRole("radio", { name: "Up/down" }).tap();
+      await sheet.getByRole("button", { name: "Done" }).tap();
+      await expect(sheet).toBeHidden();
+      if (await readingToolbar(page).isVisible()) {
+        await viewer.tap({ position: { x: width / 2, y: height / 2 } });
+      }
+      await expect(readingToolbar(page)).toBeHidden();
+
+      // Up/down: the bottom band turns forward, the top band goes back.
+      await viewer.tap({ position: { x: width * 0.1, y: height - 30 } });
+      await expect(pageIndicator(page)).toContainText("(2 of 12)");
+      await viewer.tap({ position: { x: width * 0.9, y: 30 } });
+      await expect(pageIndicator(page)).toContainText("(1 of 12)");
+    });
+  });
+
   test("a Missing Document shows its state, and Locate again keeps the Reading Position @wf:reader-missing-locate @sc:plugin.maibuk-reader.openFile @sc:plugin.maibuk-reader.locateDocument @sandbox", async ({
     page,
   }) => {
