@@ -500,6 +500,13 @@ body[data-mode="flow"] #stage {
   background: transparent;
 }
 
+/* The picker is drawn in Maibuk Light or Dark, as the artboard draws it, not
+   in the Reading Theme the page's chrome takes. */
+.tap-zone-picker {
+  --chrome-fg: var(--fg);
+  --chrome-meta: var(--mfg);
+}
+
 .tap-zone-picker__hint {
   margin: 0 0 var(--space-3);
   color: var(--mfg);

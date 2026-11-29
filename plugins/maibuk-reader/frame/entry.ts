@@ -1850,6 +1850,8 @@ function toggleStatusBar() {
 function setTapZonePicker(open: boolean) {
   if (open && !hasDocument()) return;
   tapZonePicker = open;
+  // The preview shows the page as it reads, with the bars out of the way.
+  if (open) setBars(false);
   publishReading();
 }
 
