@@ -6,9 +6,14 @@ import { PluginFrameSurface } from "@/components/plugins/PluginFrame";
 import { PluginStoppedPanel } from "@/components/plugins/PluginStoppedPanel";
 import { usePluginFileDrop } from "@/components/plugins/usePluginFileDrop";
 import { Button } from "@/components/ui/Button";
-import { pluginPageCommandBindings, pluginPageCommands } from "@/features/plugins/commands";
+import {
+  pluginPageCommandBindings,
+  pluginPageCommands,
+  runPluginCommand,
+} from "@/features/plugins/commands";
 import { getPluginPage, getPluginSidebarEntries } from "@/features/plugins/contributions-registry";
 import { setShownPluginReturnTarget } from "@/features/plugins/navigation";
+import { showPluginPage } from "@/features/plugins/volume-keys";
 import { useCommandRegistryRevision } from "@/hooks/useCommandRegistryRevision";
 import {
   useInstalledPluginLifecycle,
@@ -105,6 +110,15 @@ export function PluginPage() {
     }
     return () => setShownPluginReturnTarget(pluginId, null);
   }, [pluginId, returnTo, returnLabel]);
+  // The page on screen, so a volume-key claim ends when it leaves (#952).
+  useEffect(() => {
+    if (!lifecycle) return;
+    return showPluginPage({
+      pluginId,
+      pageId,
+      run: (localId) => void runPluginCommand(lifecycle, pluginId, localId),
+    });
+  }, [lifecycle, pluginId, pageId]);
   // Back is a Command of this page, so the author can bind a key to it (#786).
   const goBack = () => {
     if (returnTo !== undefined) navigate(returnTo);

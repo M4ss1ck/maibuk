@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -32,6 +33,8 @@ class MainActivity : TauriActivity() {
   // Each running Plugin's last activity as the page reports it, for the death record (#926).
   private val pluginActivity = PluginActivity()
   private val systemBars = SystemBars(this)
+  // The volume keys a Plugin page claimed while on screen (#952).
+  private val volumeKeys = VolumeKeys()
   private var webView: WebView? = null
 
   override fun onWebViewCreate(webView: WebView) {
@@ -42,6 +45,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(notificationTaps, "MaibukNotificationTaps")
     webView.addJavascriptInterface(pluginActivity, "MaibukPluginActivity")
     webView.addJavascriptInterface(systemBars, "MaibukSystemBars")
+    webView.addJavascriptInterface(volumeKeys, "MaibukVolumeKeys")
     val deathRecords = getSharedPreferences(DEATH_RECORD_PREFS, MODE_PRIVATE)
     webView.addJavascriptInterface(
       DeathRecordBridge(
@@ -108,6 +112,30 @@ class MainActivity : TauriActivity() {
         Process.killProcess(Process.myPid())
       },
     )
+  }
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    val direction =
+      volumeKeys.intercept(event.keyCode, event.action, event.repeatCount)
+        ?: return super.dispatchKeyEvent(event)
+    if (direction.isNotEmpty()) {
+      webView?.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('maibuk:volume-key', { detail: '$direction' }))",
+        null,
+      )
+    }
+    return true
+  }
+
+  override fun onPause() {
+    super.onPause()
+    // Off screen, the keys change the volume again until the app is back.
+    volumeKeys.setResumed(false)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    volumeKeys.setResumed(true)
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {

@@ -31,7 +31,7 @@ import {
   createMemoryPluginFileGrantStore,
   deliverPluginFileDrop,
 } from "@/features/plugins/file-grants";
-import { assertToggleButton } from "@/features/plugins/handlers";
+import { assertDeclaredCommand, assertToggleButton } from "@/features/plugins/handlers";
 import { fragmentToHtml, htmlToPlainText } from "@/features/plugins/library";
 import {
   buildFoldedLiteralRegExp,
@@ -333,6 +333,8 @@ export function createTestHost(options: TestHostOptions): TestHost {
   let clipboard = options.clipboard ?? "";
   // The pressed state of each Toggle Button the Plugin set, by its local id.
   const toolbarPressedState = new Map<string, boolean>();
+  // The test host's page is always on screen, so every valid claim holds.
+  let volumeKeyClaim: { up: string; down: string } | null = null;
   let language = options.language ?? "en";
   // What the appearance rows serve: the host's own state, so a test drives a
   // scheme and E-ink change without a DOM or a ThemeProvider.
@@ -875,6 +877,16 @@ export function createTestHost(options: TestHostOptions): TestHost {
       toolbarPressedState.set(button, pressed);
       return null;
     },
+    "keys.claimVolume": ({ up, down }) => {
+      assertDeclaredCommand(options.manifest, up);
+      assertDeclaredCommand(options.manifest, down);
+      volumeKeyClaim = { up, down };
+      return { claimed: true };
+    },
+    "keys.releaseVolume": () => {
+      volumeKeyClaim = null;
+      return null;
+    },
   };
 
   const broker = createPluginBroker({
@@ -1206,6 +1218,9 @@ export function createTestHost(options: TestHostOptions): TestHost {
     },
     toolbarPressed(button) {
       return toolbarPressedState.get(button) ?? false;
+    },
+    volumeKeys() {
+      return volumeKeyClaim === null ? null : { ...volumeKeyClaim };
     },
     setClipboard(next) {
       clipboard = next;

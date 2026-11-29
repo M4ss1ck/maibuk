@@ -21,7 +21,8 @@
  * `files.*` picks, reads, and releases File Grants through the registered
  * store (ADR 0036), and saves a file the Plugin hands over as one `Blob`
  * (ADR 0040); and
- * `toolbar.setPressed` sets one of the Plugin's Toggle Buttons on or off.
+ * `toolbar.setPressed` sets one of the Plugin's Toggle Buttons on or off;
+ * `keys.claimVolume` and `keys.releaseVolume` hold the volume keys (#952).
  * `notifications.system` and its neighbours show, withdraw, and ask about a
  * System Notification (ADR 0042).
  * The broker already enforces each row's Plugin Permission, input schema,
@@ -83,6 +84,7 @@ import {
 import { createPluginSystemNotifications } from "@/features/plugins/system-notifications";
 import { setToolbarPressed } from "@/features/plugins/toolbar-pressed";
 import type { PluginApiHandlers, PluginManifest } from "@/features/plugins/types";
+import { claimVolumeKeys, releaseVolumeKeys } from "@/features/plugins/volume-keys";
 import { getClipboard, getPluginFetch, getSystemNotifications } from "@/lib/platform";
 import type { ClipboardAdapter } from "@/lib/platform/types";
 import { PluginApiError } from "@/plugin-sdk/protocol";
@@ -181,6 +183,16 @@ async function runClipboard<T>(
  * Toast, and its declared contributions for `toolbar.setPressed`.
  */
 export type PluginHandlersManifest = Pick<PluginManifest, "id" | "name" | "contributes">;
+
+/** Refuses a `keys.claimVolume` naming a Command the manifest does not declare. */
+export function assertDeclaredCommand(
+  manifest: Pick<PluginManifest, "contributes">,
+  command: string
+): void {
+  if (manifest.contributes?.commands?.some((entry) => entry.id === command) !== true) {
+    throw new PluginApiError({ code: "invalid-params", message: `No Command ${command}` });
+  }
+}
 
 /**
  * Refuses a `toolbar.setPressed` the manifest cannot back: the Plugin must
@@ -301,6 +313,15 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
     "toolbar.setPressed": ({ button, pressed }) => {
       assertToggleButton(manifest, button);
       setToolbarPressed(manifest.id, button, pressed);
+      return null;
+    },
+    "keys.claimVolume": ({ up, down }, { pluginId }) => {
+      assertDeclaredCommand(manifest, up);
+      assertDeclaredCommand(manifest, down);
+      return { claimed: claimVolumeKeys(pluginId, up, down) };
+    },
+    "keys.releaseVolume": (_params, { pluginId }) => {
+      releaseVolumeKeys(pluginId);
       return null;
     },
     "clipboard.readText": () => runClipboard("read", (clipboard) => clipboard.readText()),

@@ -1041,6 +1041,8 @@ export interface TestHost {
   setGranted(permissions: readonly PluginPermissionId[]): void;
   /** Whether the Plugin last set this Toggle Button on with `toolbar.setPressed`; off until it does. */
   toolbarPressed(button: string): boolean;
+  /** The Commands the Plugin's volume-key claim runs, or null when it holds none (#952). */
+  volumeKeys(): { up: string; down: string } | null;
   /** Publishes a language change to every subscribed Plugin. */
   setLanguage(language: string): void;
   /**

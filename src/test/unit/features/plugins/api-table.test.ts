@@ -51,6 +51,7 @@ const UNGATED = new Set([
   "fonts",
   "permissions",
   "toolbar",
+  "keys",
 ]);
 
 describe("PLUGIN_API_TABLE", () => {
