@@ -1180,7 +1180,13 @@ export function Shelf({
   ) : (
     <>
       <header class="shelf__header">
-        {tabs ?? (
+        {tabs ? (
+          <>
+            {/* The tabs take the heading's place on Narrow; the page keeps its name. */}
+            <h1 class="kit-visually-hidden">{labels.shelf}</h1>
+            {tabs}
+          </>
+        ) : (
           <div class="shelf__titles">
             <h1 class="shelf__heading">{labels.shelf}</h1>
           </div>

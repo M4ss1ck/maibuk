@@ -3405,6 +3405,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "reader-stats",
+    area: "plugins",
+    workflow:
+      "Reader's Stats tab sits beside the Shelf (#964): the Show Reading Stats Command opens it, and before any Reading Session it draws the calendar heatmap at 0 shade with “Stats start with your first Reading Session”; the Shelf tab goes back. A row's Document menu offers Document stats under Open, which opens the Document stats dialog; Escape closes it. Heatmap shades, totals, the per-Document table and its sorting, year switching, a removed Document's time kept in totals, and Document stats from the reading menu are proven against seeded Reading Stats in plugins/maibuk-reader/frame-books.test.ts; asserts: the heading, the heatmap's label, the empty line, the dialog; persists: no",
+    edges: ["Empty Reading Stats: heatmap at 0 shade and the empty line"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-reader.showStats", "plugin.maibuk-reader.documentStats"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "reader-text-settings",
     area: "plugins",
     workflow:
