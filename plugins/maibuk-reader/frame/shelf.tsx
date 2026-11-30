@@ -947,6 +947,11 @@ export function Shelf({
         onSelect(entry.id);
       }}
       onKeyDown={(event) => onCellKeyDown(event, index)}
+      // A click or tap does what Enter does; one on the More button is the button's.
+      onClick={(event) => {
+        if ((event.target as Element).closest(".shelf-card__more")) return;
+        activate(entry, index);
+      }}
       // With the rail drawn, a Document drags onto a Collection to be filed.
       draggable={rail}
       onDragStart={

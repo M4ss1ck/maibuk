@@ -467,6 +467,39 @@ describe("Shelf grid", () => {
   });
 });
 
+describe("Shelf pointer (#965)", () => {
+  it("opens a readable row on a click or tap, its menu for a Missing row, and only the menu from More", async () => {
+    setWidth(390);
+    const user = userEvent.setup({ delay: null });
+    const commands: Array<[string, string | undefined]> = [];
+    await mount(
+      <Harness
+        entries={[
+          entry({ id: "doc-1", title: "Readable" }),
+          entry({ id: "doc-2", title: "Gone", state: "missing", statusText: "Missing" }),
+        ]}
+        onCommand={(id, documentId) => commands.push([id, documentId])}
+      />
+    );
+    const [readable, gone] = screen.getAllByRole("gridcell");
+
+    await press(() => user.click(readable));
+    expect(commands).toEqual([["openDocument", "doc-1"]]);
+
+    // A Missing row cannot open, so a click offers Locate instead.
+    await press(() => user.click(gone));
+    expect(commands).toHaveLength(1);
+    const menu = screen.getByRole("menu", { name: "Document actions" });
+    expect(within(menu).getByRole("menuitem", { name: "Locate" })).toBeTruthy();
+    await press(() => user.keyboard("{Escape}"));
+
+    // More opens the menu and nothing else.
+    await press(() => user.click(screen.getByRole("button", { name: "More for Readable" })));
+    expect(commands).toHaveLength(1);
+    expect(screen.getByRole("menu", { name: "Document actions" })).toBeTruthy();
+  });
+});
+
 describe("Shelf keyboard", () => {
   it("keeps one Tab stop and moves by cell with the arrow keys, Home, and End", async () => {
     setWidth(390);
@@ -499,7 +532,11 @@ describe("Shelf keyboard", () => {
     expect(document.activeElement).toBe(cells[0]);
 
     await press(() => user.keyboard("{Enter}"));
-    expect(commands).toEqual([["openDocument", "doc-1"]]);
+    // The first is the click that put focus in the grid; Enter opens the same row.
+    expect(commands).toEqual([
+      ["openDocument", "doc-1"],
+      ["openDocument", "doc-1"],
+    ]);
 
     // Tab leaves the grid and Shift+Tab returns: the grid owns exactly one tab
     // stop, and a More button is pointer-reachable without being another one.
@@ -536,7 +573,10 @@ describe("Shelf keyboard", () => {
     );
 
     const cells = screen.getAllByRole("gridcell");
+    // The click that puts focus in the grid opens the readable first row.
     await press(() => user.click(cells[0]));
+    expect(commands).toEqual([["openDocument", "doc-1"]]);
+    commands.length = 0;
 
     await press(() => user.keyboard("{ArrowRight}"));
     await press(() => user.keyboard(" "));
