@@ -1891,9 +1891,14 @@
   white-space: normal;
 }
 
+/* The author stacks under the title. The Finished cell shares only the type:
+   a block `td` sizes to its text and draws its border mid-row. */
+.stats-table__author {
+  display: block;
+}
+
 .stats-table__author,
 .stats-table__meta {
-  display: block;
   color: var(--chrome-meta);
   font-size: var(--type-small-size);
 }
