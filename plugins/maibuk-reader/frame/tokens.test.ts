@@ -67,17 +67,28 @@ describe("chrome tokens", () => {
     expect(token(":root", "--danger")).toBe("var(--maibuk-color-error-text)");
   });
 
-  it("lets a Reading Theme override the chrome colors", () => {
-    expect(token(":root", "--chrome-bg")).toBe(
+  it("draws the chrome in Maibuk Light or Dark, whatever the Reading Theme", () => {
+    expect(token(":root", "--chrome-bg")).toBe("var(--maibuk-color-background)");
+    expect(token(":root", "--chrome-fg")).toBe("var(--maibuk-color-foreground)");
+    expect(token(":root", "--chrome-meta")).toBe("var(--maibuk-color-muted-foreground)");
+    expect(token(":root", "--chrome-border")).toBe("var(--maibuk-color-border)");
+  });
+
+  it.each([
+    ".reading-status",
+    ".selection-menu",
+    ".look-up",
+  ])("lets a Reading Theme color %s, a surface drawn on the page", (selector) => {
+    expect(token(selector, "--chrome-bg")).toBe(
       "var(--reading-page, var(--maibuk-color-background))"
     );
-    expect(token(":root", "--chrome-fg")).toBe(
+    expect(token(selector, "--chrome-fg")).toBe(
       "var(--reading-ink, var(--maibuk-color-foreground))"
     );
-    expect(token(":root", "--chrome-meta")).toBe(
+    expect(token(selector, "--chrome-meta")).toBe(
       "var(--reading-meta, var(--maibuk-color-muted-foreground))"
     );
-    expect(token(":root", "--chrome-border")).toBe(
+    expect(token(selector, "--chrome-border")).toBe(
       "var(--reading-border, var(--maibuk-color-border))"
     );
   });
