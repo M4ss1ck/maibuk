@@ -39,6 +39,7 @@ import { pluginStartMeasure } from "@/features/plugins/bench/measure";
 import { pluginHeartbeatMissMarkName } from "@/lib/bench-marks";
 import { buildAndroidApp, findDebugApk } from "./conformance/android";
 import {
+  ANDROID_PACKAGE,
   PrerequisiteMissing,
   attachWebView,
   claimTestInstall,
@@ -531,6 +532,10 @@ async function measureReader(
 > {
   const serial = process.env.ANDROID_SERIAL;
   if (serial === undefined) throw new PrerequisiteMissing("ANDROID_SERIAL is not set");
+  // A clean install every run: an earlier run's data keeps an older Reader copy
+  // pinned, and Reader's first-sight path (enableReader) is what the lane measures.
+  // The AVD holds no one's data; measureDevice never comes here.
+  spawnSync("adb", ["-s", serial, "uninstall", ANDROID_PACKAGE], { stdio: "ignore" });
   execFileSync("adb", ["-s", serial, "install", "-r", "-t", benchApk], {
     cwd: root,
     stdio: "inherit",
