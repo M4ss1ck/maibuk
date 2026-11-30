@@ -65,7 +65,7 @@ test.describe("idle, Reader enabled and never opened", () => {
   test.use({
     plugins: ["maibuk-reader"],
     builtInPlugins: [{ id: "maibuk-reader" }],
-    pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick"] }],
+    pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick", "clipboard"] }],
   });
 
   test("start-up and heap, Reader enabled and never opened", async ({ page }) => {

@@ -92,48 +92,6 @@ export async function indicatorText(page: Page): Promise<string> {
   return (await frame.locator("#page-indicator").textContent({ timeout: 5_000 })) ?? "";
 }
 
-/**
- * Waits for the Frame's first visible change after a key press: the page
- * indicator text moving, or any DOM mutation, or a scroll in the Frame. The
- * indicator alone is not a turn signal: a flowing EPUB section that fits one
- * page reads "1 of 1 in this section" on every section, so the turn shows as a
- * DOM or scroll change instead. A MutationObserver and a capture scroll listener
- * resolve on the change itself, so the wait needs no animation frames (a Frame
- * that is not painting would stall an rAF poll) and adds no poll interval to
- * the measurement. The time from the key press to here includes one Playwright
- * round trip: it is recorded, not gated.
- */
-export async function waitFrameChange(page: Page, before: string): Promise<void> {
-  const frame = await readerFrame(page);
-  const handle = await frame.waitForFunction(
-    (previous) =>
-      new Promise<boolean>((resolve) => {
-        const indicator = () => document.querySelector("#page-indicator")?.textContent ?? "";
-        const observer = new MutationObserver(() => done());
-        const onScroll = () => done();
-        const done = () => {
-          observer.disconnect();
-          document.removeEventListener("scroll", onScroll, true);
-          resolve(true);
-        };
-        observer.observe(document.documentElement, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-          characterData: true,
-        });
-        document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-        if (indicator() !== previous) done();
-      }),
-    before,
-    { timeout: 15_000 }
-  );
-  // waitForFunction returns a handle to the page's result. The bench never reads
-  // it, so it is disposed here: a handle left alive per turn is page-side state
-  // the heap read would count against Reader.
-  await handle.dispose();
-}
-
 /** The page's `performance.now()`, the clock the long-task entries use. */
 export async function nowIn(page: Page): Promise<number> {
   return page.evaluate(() => performance.now());
@@ -164,4 +122,82 @@ export async function heapAfterGc(page: Page): Promise<number> {
   } finally {
     await session.detach();
   }
+}
+
+/** One page turn's timings, both from the Frame's own clock. */
+export interface TurnTiming {
+  /** From the key to the first animation frame after the Frame changed. */
+  firstMs: number;
+  /** From the key to the animation frame after the last change, once the Frame went quiet. */
+  settledMs: number;
+}
+
+/**
+ * Defines esbuild's `__name` helper where a function is about to be evaluated.
+ * Under `tsx` (the Android lane), esbuild keeps function names by wrapping each
+ * named function in `__name(...)`, and the copy Playwright sends into the page
+ * keeps the call but not the helper. The Playwright runner never wraps, so the
+ * desktop bench needs none; defining it there is harmless.
+ */
+export async function defineNameHelper(target: Pick<Page, "evaluate">): Promise<void> {
+  await target.evaluate("globalThis.__name = globalThis.__name || ((fn) => fn)");
+}
+
+/**
+ * Turns one page and times it inside the Reader Frame, with no driver round
+ * trip in the number: the key is dispatched in the Frame, and every change it
+ * causes (a DOM mutation, such as a PDF page's canvas going in, or a scroll)
+ * schedules an animation frame whose time is recorded. `settledMs` stops at
+ * the last change before 150 ms of quiet, so a page drawn in steps counts in
+ * full; the quiet wait itself is not in the number. The Frame's key handler
+ * reads `event.key` only, so a dispatched key turns the page as a real one does.
+ */
+export async function timeTurnInFrame(page: Page): Promise<TurnTiming> {
+  const frame = await readerFrame(page);
+  await defineNameHelper(frame);
+  return frame.evaluate(
+    () =>
+      new Promise<TurnTiming>((resolve, reject) => {
+        const QUIET_MS = 150;
+        const LIMIT_MS = 10_000;
+        let first: number | null = null;
+        let last = 0;
+        let quiet: ReturnType<typeof setTimeout> | undefined;
+        const stop = () => {
+          observer.disconnect();
+          document.removeEventListener("scroll", onChange, true);
+          clearTimeout(quiet);
+          clearTimeout(limit);
+        };
+        const onChange = () => {
+          requestAnimationFrame(() => {
+            const now = performance.now();
+            if (first === null) first = now;
+            last = now;
+            clearTimeout(quiet);
+            quiet = setTimeout(() => {
+              stop();
+              resolve({ firstMs: (first ?? now) - started, settledMs: last - started });
+            }, QUIET_MS);
+          });
+        };
+        const observer = new MutationObserver(onChange);
+        const limit = setTimeout(() => {
+          stop();
+          if (first === null) reject(new Error(`the page did not turn in ${LIMIT_MS} ms`));
+          else resolve({ firstMs: first - started, settledMs: last - started });
+        }, LIMIT_MS);
+        observer.observe(document.documentElement, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true,
+        });
+        document.addEventListener("scroll", onChange, { capture: true, passive: true });
+        const started = performance.now();
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })
+        );
+      })
+  );
 }

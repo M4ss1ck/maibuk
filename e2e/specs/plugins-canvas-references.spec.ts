@@ -376,7 +376,7 @@ test.describe("Maps and Documents Canvas References @wf:plugins-canvas-reference
           pluginId: "maibuk-maps",
           granted: ["library:read", "editor:write", "files:pick", "files:save"],
         },
-        { pluginId: "maibuk-reader", granted: ["files:pick"] },
+        { pluginId: "maibuk-reader", granted: ["files:pick", "clipboard"] },
       ],
       { scope: "test" },
     ],
@@ -552,11 +552,15 @@ test.describe("Maps and Documents Canvas References @wf:plugins-canvas-reference
     await expect(pageIndicator(page)).toContainText("of 12", { timeout: 30_000 });
     await capture(page, "reader-back-to-canvas");
 
-    // Reader's own Back names the Canvas, and Maibuk draws none above it.
+    // Reader's own Back names the Canvas, and Maibuk draws none above it. The
+    // Back lives in the reading bars, which M shows (#950).
     await expect(page.getByRole("button", { name: /^Back to / })).toHaveCount(0);
+    await tabTo(page, page.locator('[data-plugin-frame="page"] iframe'), { max: 60 });
+    await page.keyboard.press("m");
     await expect(
       documentFrame(page).getByRole("button", { name: "Back to Map", exact: true })
     ).toBeVisible();
+    await page.keyboard.press("Escape");
     // Reader's Back to Shelf Command takes the same Back, so it returns there.
     await runPaletteCommand(page, "Back to Shelf");
     await expect(page).toHaveURL(canvasUrl);
@@ -611,7 +615,8 @@ test.describe("Maps and Documents Canvas References @wf:plugins-canvas-reference
     await page.keyboard.press("Shift+F10");
     const menu = documentFrame(page).getByRole("menu", { name: "Document actions" });
     await expect(menu.getByRole("menuitem", { name: "Open", exact: true })).toBeFocused();
-    await page.keyboard.press("ArrowDown");
+    // Remove from Shelf… is the menu's last row, past Document stats (#964).
+    await page.keyboard.press("End");
     await expect(
       menu.getByRole("menuitem", { name: "Remove from Shelf…", exact: true })
     ).toBeFocused();

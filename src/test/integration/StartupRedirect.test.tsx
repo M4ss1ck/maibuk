@@ -78,6 +78,24 @@ describe("StartupRedirect", () => {
     });
   });
 
+  it("reopens Reader when the app last closed on it (#917 story 1)", async () => {
+    useSettingsStore.setState({ lastPath: "/plugin/maibuk-reader/reader" });
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <StartupRedirect>
+          <LocationDisplay />
+        </StartupRedirect>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location")).toHaveTextContent("/plugin/maibuk-reader/reader");
+    });
+    // A Plugin page is not a Book: no Library lookup gates it.
+    expect(mockGetDatabase).not.toHaveBeenCalled();
+  });
+
   it("redirects to book route when book exists in database", async () => {
     useSettingsStore.setState({ lastPath: "/book/abc-123" });
     mockGetDatabase.mockResolvedValue({

@@ -52,6 +52,25 @@ export interface ReaderBenchGate {
   detail: string;
 }
 
+export const READER_TARGETS: {
+  pageTurnMs: number;
+  openToPositionMs: number;
+  shelfPaintMs: number;
+};
+export interface ReaderTargetRow {
+  id: "page-turn" | "open-to-position" | "shelf-paint";
+  label: string;
+  /** The median, null when the measure has no samples. */
+  value: number | null;
+  limit: number;
+  /** null when unmeasured. */
+  ok: boolean | null;
+}
+export function checkReaderTargets(samples: {
+  pageTurnMs?: number[];
+  openToPositionMs?: number[];
+  shelfPaintMs?: number[];
+}): ReaderTargetRow[];
 export function median(values: number[]): number;
 export function nearestRank(values: number[], p: number): number;
 export function readerGrowthBytes(

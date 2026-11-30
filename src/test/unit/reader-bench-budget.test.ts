@@ -8,9 +8,11 @@ import { describe, expect, it } from "vitest";
 import {
   LONG_TASK_MS,
   MEMORY_GROWTH_LIMIT,
+  READER_TARGETS,
   type ReaderBenchReport,
   attributeLongTasks,
   checkReaderBench,
+  checkReaderTargets,
   isReaderIframe,
   median,
   nearestRank,
@@ -26,6 +28,7 @@ type Typing = NonNullable<ReaderBenchReport["typing"]>;
 function report(
   overrides: {
     disabledStartup?: number[];
+    turnMs?: { pdf: number[]; epub: number[] };
     enabledStartup?: number[];
     disabledHeap?: number[];
     enabledHeap?: number[];
@@ -73,7 +76,7 @@ function report(
           actions: overrides.actions ?? [{ startMs: 1000, endMs: 2000 }],
           longTasks: overrides.longTasks ?? [],
           firstPageMs: { pdf: 900, epub: 150 },
-          turnMs: { pdf: [10, 12, 14], epub: [15, 16, 17] },
+          turnMs: overrides.turnMs ?? { pdf: [10, 12, 14], epub: [15, 16, 17] },
         },
     typing: overrides.typing ?? {
       before: { ok: false, p95Ms: 16.7, refreshIntervalMs: 16.7 },
@@ -109,6 +112,8 @@ describe("reader bench budget", () => {
       "idle-heap",
       "no-jank",
       "memory-vs-control",
+      "page-turn-pdf",
+      "page-turn-epub",
       "editor-typing",
       "shelf-paint",
     ]);
@@ -285,6 +290,30 @@ describe("reader bench budget", () => {
     expect(result.unmeasured).toContain("the editor typing run before or after reading is missing");
   });
 
+  it("gates each format's page turn median against #917's 100 ms (#965)", () => {
+    const passing = checkReaderBench(report());
+    expect(passing.gates.find((gate) => gate.id === "page-turn-pdf")).toMatchObject({
+      value: 12,
+      limit: 100,
+      ok: true,
+    });
+    expect(passing.gates.find((gate) => gate.id === "page-turn-epub")?.ok).toBe(true);
+    expect(passing.ok).toBe(true);
+
+    const slow = checkReaderBench(report({ turnMs: { pdf: [90, 100, 140], epub: [15] } }));
+    expect(slow.gates.find((gate) => gate.id === "page-turn-pdf")).toMatchObject({
+      value: 100,
+      ok: false,
+    });
+    expect(slow.ok).toBe(false);
+  });
+
+  it("reports missing page turns as unmeasured, never as a pass", () => {
+    const result = checkReaderBench(report({ turnMs: { pdf: [], epub: [15] } }));
+    expect(result.unmeasured).toContain("the pdf page turns are missing");
+    expect(result.ok).toBe(false);
+  });
+
   it("passes the Shelf paint gate when the median paint is under 1000 ms", () => {
     // The absolute target from #917, not a delta: a 500-Document Shelf paints in under 1 s.
     const result = checkReaderBench(
@@ -332,5 +361,33 @@ describe("reader bench budget", () => {
     const result = checkReaderBench(report({ shelf: { documents: 500, paintMs: [], cells: 0 } }));
     expect(result.unmeasured).toContain("the Shelf paint run is missing");
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("checkReaderTargets(): #917's device targets", () => {
+  it("holds the targets #917 sets", () => {
+    expect(READER_TARGETS).toEqual({ pageTurnMs: 100, openToPositionMs: 1500, shelfPaintMs: 1000 });
+  });
+
+  it("passes a median under each target and misses one at or over it", () => {
+    const rows = checkReaderTargets({
+      pageTurnMs: [40, 250, 60],
+      openToPositionMs: [1500, 1400, 1600],
+      shelfPaintMs: [999],
+    });
+    expect(rows).toEqual([
+      expect.objectContaining({ id: "page-turn", value: 60, limit: 100, ok: true }),
+      expect.objectContaining({ id: "open-to-position", value: 1500, limit: 1500, ok: false }),
+      expect.objectContaining({ id: "shelf-paint", value: 999, limit: 1000, ok: true }),
+    ]);
+  });
+
+  it("reports a measure with no samples as unmeasured, never as a pass", () => {
+    const rows = checkReaderTargets({ pageTurnMs: [], shelfPaintMs: [10] });
+    expect(rows.map((row) => [row.id, row.value, row.ok])).toEqual([
+      ["page-turn", null, null],
+      ["open-to-position", null, null],
+      ["shelf-paint", 10, true],
+    ]);
   });
 });

@@ -770,7 +770,8 @@ timer in the Plugin Worker runs during the open, and writes
 
 `pnpm bench:android-lane` measures, on two emulators and with no physical
 device, what a low-end and a current Android phone pay for Plugins and Reader
-(issue #925). It is a periodic baseline with no gate. Run it when the Plugin
+(issue #925), and checks the medians against #917's Reader targets (#965). It
+is a periodic baseline with no CI gate. Run it when the Plugin
 engine or Reader's loaders move, and before a release that
 touches them. It never runs in CI, because it boots emulators.
 
@@ -818,6 +819,7 @@ pnpm bench:android-lane                    # both AVDs, 5 opens per fixture
 pnpm bench:android-lane --avd maibuk_api26 # one AVD
 pnpm bench:android-lane --opens 2          # fewer opens, quicker
 pnpm bench:android-lane --skip-build       # reuse the APKs from the last run
+pnpm bench:android-lane --device SERIAL    # a physical phone: Shelf paint only
 ```
 
 It builds two x86_64 debug APKs into `e2e/.output/android-lane/`: the
@@ -832,22 +834,41 @@ time:
 2. It installs the bench APK, pushes three generated fixtures to
    `/sdcard/Download`, turns Reader on in Settings, and reads Reader's
    `plugin.start:maibuk-reader` measure.
-3. It shelves each fixture once through the system file picker, then opens it
-   from the Shelf `--opens` times, from the Open press to the page indicator
-   showing "N of M". Each open counts the host's
-   `plugin.heartbeat-miss:maibuk-reader` marks.
+3. It shelves each fixture once through Import, Files, and the system file
+   picker, opens it, and times 10 page turns inside the Reader Frame
+   (`timeTurnInFrame`), which leaves the Reading Position mid-Document. Then it
+   opens it from the Shelf `--opens` times, from the press to the page
+   indicator showing that kept position (open to Reading Position). Each open
+   counts the host's `plugin.heartbeat-miss:maibuk-reader` marks.
+4. Device checks, for the two #917 stories only a real Android WebView proves.
+   Story 25: Import, Folder, and the system tree picker shelve a folder's
+   EPUB and the FB2 in its subfolder, and skip a `.txt`. Story 85: an
+   `adb shell input swipe` held in place on a word selects it and opens the
+   selection menu. Each prints PASS or FAIL beside the numbers; a failed check
+   does not discard them.
+5. It times a 500-Document Shelf's first paint in the app's WebView, with the
+   Frame files the desktop bench uses (`e2e/reader-bench/shelf-paint.ts`).
 
 The fixtures are made by `plugins/maibuk-reader/scripts/generate-fixtures.mjs`:
 an EPUB with twenty 800x1200 plates (about 27 MB), the ~50 MB PDF
 `bench:reader` uses, and a CBZ of twenty pages (about 27 MB).
 
 **Output.** A table of medians in ms, one row per AVD (WebView, engine start
-and call, Reader start, EPUB, PDF and CBZ open, heartbeat misses), and
-`e2e/.output/android-lane/<started>/report.json` with every sample. On a failed
+and call, Reader start, EPUB, PDF and CBZ open, page turn, Shelf paint,
+heartbeat misses), then each AVD's verdict against #917's targets (page turn
+under 100 ms, open to Reading Position under 1.5 s, Shelf paint under 1 s; a
+measure with no samples is unmeasured, never a pass) and its device checks,
+and `e2e/.output/android-lane/<started>/report.json` with every sample. On a failed
 step it writes `failure.png` and `failure-aria.txt` to `<started>/<AVD>/`. The
 conformance report labels its engine with `com.google.android.webview`'s
 version, not the active provider's; the lane's own WebView column comes from
 the user agent and is the one to trust.
+
+**A physical phone.** `--device SERIAL` never installs, opens, or writes to
+the app on the phone, so an author's real Library is safe. It opens a tab in
+the phone's Chrome over `adb`, serves the Reader Frame files from this machine
+through Playwright's routing, and times only the Shelf paint against its
+target. Opens and turns need app data, so they stay on the AVDs.
 
 Exit codes: 0 measured, 2 could not measure (usage, a missing AVD or APK, a
 step that timed out).

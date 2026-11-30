@@ -572,9 +572,10 @@ test.describe("Reader", () => {
     await focusDocument(page);
     await expect(status).toBeHidden();
     const menu = await openReadingMenu(page);
-    // Status bar is the menu's last row.
+    // Status bar sits just above Document stats (#964), near the menu's end.
     await page.keyboard.press("End");
-    await expect(menu.getByRole("menuitemcheckbox", { name: "Status bar" })).toBeFocused();
+    const statusRow = menu.getByRole("menuitemcheckbox", { name: "Status bar" });
+    await pressUntilFocused(page, "ArrowUp", statusRow, { max: 3 });
     await page.keyboard.press("Enter");
     await expect(status).toBeVisible();
     await page.keyboard.press("Escape");
@@ -732,6 +733,8 @@ test.describe("Reader", () => {
     const panel = frame.getByRole("tabpanel", { name: "Bookmarks" });
     await expect(panel.getByText("1 Bookmark · newest first")).toBeVisible();
     await capture(page, "reader-bookmarks");
+    // The list takes focus once it draws; Enter before then reaches nothing.
+    await expect(panel.locator(".bookmark__jump")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(pageIndicator(page)).toContainText("(3 of 12)");
     await expect(panel.locator('.bookmark__jump[aria-current="location"]')).toBeVisible();

@@ -1,10 +1,15 @@
 // `pnpm bench:android-lane [options]`: the Android emulator lane (issue #925).
 // It measures, on both AVDs `scripts/android-avds.sh` creates, the Plugin
 // engine's own start-up and call latency (the Plugin conformance run),
-// Reader's start-up measure, and how long Reader takes to open a large EPUB, a
-// ~50 MB PDF, and a large CBZ from its Shelf, with the host's heartbeat misses
-// for each fixture. It writes e2e/.output/android-lane/<started>/report.json and
-// prints one table row per AVD.
+// Reader's start-up measure, and, for a large EPUB, a ~50 MB PDF, and a large
+// CBZ: how long each takes to open from the Shelf to its Reading Position, its
+// page turns, and the host's heartbeat misses. It also times a 500-Document
+// Shelf's first paint, and checks the medians against #917's targets (#965).
+// It writes e2e/.output/android-lane/<started>/report.json and prints one table
+// row per AVD.
+//
+// `--device <serial>` instead measures a physical phone without touching the
+// app or its data: only the Shelf paint, in the phone's Chrome.
 //
 // Never in CI: it boots emulators. It needs `scripts/android-avds.sh create`
 // once first, so both AVDs exist, and a working `adb` on PATH.
@@ -20,23 +25,40 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { type AndroidDevice, type Page, expect } from "@playwright/test";
+import { dirname, join, resolve } from "node:path";
+import { type AndroidDevice, type Page, _android as android, expect } from "@playwright/test";
 import {
+  buildFb2,
+  buildFlowingEpub,
   buildImageEpub,
   buildLargeComicBook,
   buildLargePdf,
 } from "../plugins/maibuk-reader/scripts/generate-fixtures.mjs";
+import { buildPluginFrameEntry } from "../scripts/build-plugin";
 import { pluginStartMeasure } from "@/features/plugins/bench/measure";
 import { pluginHeartbeatMissMarkName } from "@/lib/bench-marks";
 import { buildAndroidApp, findDebugApk } from "./conformance/android";
 import {
+  ANDROID_PACKAGE,
   PrerequisiteMissing,
   attachWebView,
   claimTestInstall,
   connectDevice,
 } from "./frames/android";
-import { nowIn, pageIndicator } from "./reader-bench/support";
+import {
+  type ReaderTargetRow,
+  checkReaderTargets,
+  median,
+} from "../scripts/reader-bench-budget.mjs";
+import { shelfOpenMessage } from "./reader-bench/shelf-open";
+import { paintShelfOnce, prepareShelfFrame } from "./reader-bench/shelf-paint";
+import {
+  documentFrame,
+  indicatorText,
+  nowIn,
+  pageIndicator,
+  timeTurnInFrame,
+} from "./reader-bench/support";
 import { root } from "./run-steps.mjs";
 
 const LANE_DIR = "e2e/.output/android-lane";
@@ -47,13 +69,24 @@ const BENCH_APK = `${LANE_DIR}/bench.apk`;
 const AVDS = ["maibuk_api26", "maibuk_api36"] as const;
 type AvdName = (typeof AVDS)[number];
 
-const USAGE = `usage: pnpm bench:android-lane [--avd ${AVDS.join("|")}|all] [--opens N] [--skip-build]`;
+const USAGE = `usage: pnpm bench:android-lane [--avd ${AVDS.join("|")}|all] [--opens N] [--skip-build]
+       pnpm bench:android-lane --device <serial>`;
 
 /** The target both APKs build for; the AVDs' images are x86_64. */
 const BUILD_TARGET = "x86_64";
 
 /** How long one Document may take to show its first page, in ms. */
 const OPEN_TIMEOUT_MS = 120_000;
+
+/** Pages turned, and timed, in each fixture before its Reading Position is kept. */
+const TURNS = 10;
+
+/** Shelf paint loads: warm-ups thrown away, then samples, as the desktop bench. */
+const SHELF_WARM_UPS = 2;
+const SHELF_SAMPLES = 10;
+
+/** Reader's Frame files; the lane builds `reader.js` into this folder first. */
+const FRAME_DIR = "plugins/maibuk-reader/assets/ui";
 
 /** The Reader Plugin's User Timing names, as the host emits them. */
 const READER_START = pluginStartMeasure("maibuk-reader");
@@ -63,6 +96,8 @@ interface Options {
   avd: AvdName | "all";
   opens: number;
   skipBuild: boolean;
+  /** A physical device's serial: Shelf paint only, in its Chrome, no app data. */
+  device: string | null;
 }
 
 /** A bad invocation: the runner prints the usage and exits 2. */
@@ -84,14 +119,32 @@ interface PluginTimings {
   callLatencyMs: number | null;
 }
 
-/** One fixture's open samples on one AVD. */
+/** One fixture's samples on one AVD. */
 interface FixtureSamples {
   id: Fixture["id"];
   file: string;
   title: string;
+  /** Opens from the Shelf to the kept Reading Position, ms. */
   samples: number[];
   medianMs: number | null;
+  /** The page indicator at the kept Reading Position each open waited for. */
+  position: string;
+  /** Page turns, ms from the key: first change and settled (see timeTurnInFrame). */
+  turnFirstMs: number[];
+  turnSettledMs: number[];
   heartbeatMisses: number;
+}
+
+/**
+ * A #917 story only a real Android WebView can prove (#965): what the AVD
+ * showed, so a failed check is reported beside the numbers instead of
+ * throwing them away.
+ */
+interface DeviceCheck {
+  story: number;
+  name: string;
+  passed: boolean;
+  detail: string;
 }
 
 /** One AVD's numbers, as the report and the table carry them. */
@@ -101,10 +154,29 @@ interface AvdReport {
   plugin: PluginTimings;
   readerStartMs: number | null;
   fixtures: FixtureSamples[];
+  shelfPaint: ShelfPaint;
+  targets: ReaderTargetRow[];
+  checks: DeviceCheck[];
+}
+
+/** A Shelf paint run: the Documents it held, the cells drawn, and each sample. */
+interface ShelfPaint {
+  documents: number;
+  cells: number;
+  paintMs: number[];
+}
+
+/** A physical device's numbers: the Shelf paint only. */
+interface DeviceReport {
+  serial: string;
+  model: string;
+  browser: string;
+  shelfPaint: ShelfPaint;
+  targets: ReaderTargetRow[];
 }
 
 function parseArgs(argv: string[]): Options {
-  const options: Options = { avd: "all", opens: 5, skipBuild: false };
+  const options: Options = { avd: "all", opens: 5, skipBuild: false, device: null };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === "--skip-build") options.skipBuild = true;
@@ -120,6 +192,10 @@ function parseArgs(argv: string[]): Options {
         throw new UsageError("--opens takes an integer of 1 or more");
       }
       options.opens = value;
+    } else if (arg === "--device") {
+      const value = argv[++index];
+      if (!value || value.startsWith("--")) throw new UsageError("--device takes a serial");
+      options.device = value;
     } else {
       throw new UsageError(`unknown option ${arg}`);
     }
@@ -149,8 +225,9 @@ function copyDebugApk(destination: string): void {
 function writeFixtures(dir: string): Fixture[] {
   const fixtures = [
     { id: "epub", file: "images.epub", title: "Plates, large", bytes: buildImageEpub() },
-    { id: "pdf", file: "large.pdf", title: "large", bytes: buildLargePdf() },
-    { id: "cbz", file: "pages.cbz", title: "pages", bytes: buildLargeComicBook() },
+    // Titles are the file stems, so each must not appear inside another's title.
+    { id: "pdf", file: "bench-scan.pdf", title: "bench-scan", bytes: buildLargePdf() },
+    { id: "cbz", file: "bench-comic.cbz", title: "bench-comic", bytes: buildLargeComicBook() },
   ] as const;
   return fixtures.map(({ id, file, title, bytes }) => {
     const path = join(dir, file);
@@ -207,9 +284,9 @@ function runConformance(outPath: string): PluginTimings {
   };
 }
 
-/** The Shelf card for `title`, found by its title text rather than its position. */
-function shelfCard(page: Page, title: string) {
-  return page.getByRole("listitem").filter({ has: page.getByText(title, { exact: true }) });
+/** The Shelf cell for `title`, in the Reader Frame, found by its name rather than its position. */
+function shelfCell(page: Page, title: string) {
+  return documentFrame(page).getByRole("gridcell", { name: new RegExp(title) });
 }
 
 /** Waits for the Document's page indicator, the sign the first page is drawn. */
@@ -217,19 +294,22 @@ async function waitForFirstPage(page: Page): Promise<void> {
   await expect(pageIndicator(page)).toContainText(/\d+ of \d+/, { timeout: OPEN_TIMEOUT_MS });
 }
 
-/** The Shelf, by its heading: Reader's landing page. */
+/** The Shelf, by the Reader Frame's heading: Reader's landing page. */
 async function waitForShelf(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { name: "Shelf", level: 2 })).toBeVisible({
-    timeout: OPEN_TIMEOUT_MS,
-  });
+  await expect(
+    documentFrame(page).getByRole("heading", { name: /^(All Documents|Shelf)$/, level: 1 })
+  ).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
 }
 
 /**
- * Returns from a Document to the Shelf by history, an in-app navigation that
- * works at phone width, where the palette and sidebar the web bench uses differ.
+ * Returns from a Document to the Shelf with the reading bar's Back button. At
+ * phone width the bars hide while reading, so the button is clicked in the
+ * page rather than tapped.
  */
 async function backToShelf(page: Page): Promise<void> {
-  await page.goBack();
+  await documentFrame(page)
+    .locator("#back")
+    .evaluate((button) => (button as HTMLElement).click());
   await waitForShelf(page);
 }
 
@@ -271,9 +351,11 @@ async function tapSystemUi(
   }
 }
 
-/** Shelves one fixture once, through the Android system file picker, and returns to the Shelf. */
+/** Shelves one fixture once, through Import and the Android system file picker. */
 async function shelve(page: Page, pw: AndroidDevice, fixture: Fixture): Promise<void> {
-  await page.getByRole("button", { name: "Open file…", exact: true }).click();
+  const frame = documentFrame(page);
+  await frame.getByRole("button", { name: "Import", exact: true }).click();
+  await frame.getByRole("button", { name: /^Files/ }).click();
   // The picker reopens where it was last, so after the first pick the file is
   // already in view. Only otherwise go through the roots drawer, and pick its
   // Downloads row by id: the toolbar title also reads "Downloads" by then.
@@ -287,19 +369,197 @@ async function shelve(page: Page, pw: AndroidDevice, fixture: Fixture): Promise<
     await tapSystemUi(pw, { text: "Downloads", res: "android:id/title" });
   }
   await tapSystemUi(pw, file);
-  await waitForFirstPage(page);
-  await backToShelf(page);
+  await expect(shelfCell(page, fixture.title)).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
 }
 
-/** Installs the bench APK, shelves every fixture, and times `opens` opens of each. */
+/**
+ * Opens a shelved fixture once, turns TURNS pages timing each, and goes back:
+ * the Reading Position Reader keeps is then mid-Document, so the timed opens
+ * that follow restore a real position, not the first page. Returns the turns
+ * and the page indicator at the kept position.
+ */
+async function turnAndKeep(
+  page: Page,
+  fixture: Fixture
+): Promise<{ position: string; firstMs: number[]; settledMs: number[] }> {
+  await shelfCell(page, fixture.title).click();
+  await waitForFirstPage(page);
+  const firstMs: number[] = [];
+  const settledMs: number[] = [];
+  for (let turn = 0; turn < TURNS; turn++) {
+    const timing = await timeTurnInFrame(page);
+    firstMs.push(timing.firstMs);
+    settledMs.push(timing.settledMs);
+  }
+  const position = await indicatorText(page);
+  await backToShelf(page);
+  return { position, firstMs, settledMs };
+}
+
+/** The folder Folder import picks on the device: one match on top, one in a subfolder, one skipped. */
+const FOLDER_NAME = "maibuk-folder";
+const FOLDER_ON_DEVICE = `/sdcard/Download/${FOLDER_NAME}`;
+/** The Shelf titles the folder's two matches take (their metadata titles). */
+const FOLDER_TITLES = ["Dune", "Notes from the Archive"] as const;
+
+/** Runs one check, turning a throw into a failed row with its message. */
+async function check(
+  story: number,
+  name: string,
+  run: () => Promise<string>
+): Promise<DeviceCheck> {
+  const CHECK_LIMIT_MS = 90_000;
+  try {
+    // A system picker that never answers must not hang the lane and lose its numbers.
+    const detail = await Promise.race([
+      run(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`no answer in ${CHECK_LIMIT_MS} ms`)), CHECK_LIMIT_MS)
+      ),
+    ]);
+    return { story, name, passed: true, detail };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.split("\n")[0] : String(error);
+    return { story, name, passed: false, detail };
+  }
+}
+
+/**
+ * #917 story 25 on Android: Import's Folder picks a folder in the system tree
+ * picker, and Reader shelves every supported file in it and its subfolders
+ * (the Kotlin walk behind `files.rs`'s Android `pick_folder`, which no unit
+ * test reaches).
+ */
+async function checkFolderImport(
+  page: Page,
+  pw: AndroidDevice,
+  serial: string,
+  scratch: string
+): Promise<string> {
+  const local = join(scratch, FOLDER_NAME);
+  mkdirSync(join(local, "nested"), { recursive: true });
+  writeFileSync(join(local, "flowing.epub"), buildFlowingEpub());
+  writeFileSync(join(local, "nested", "story.fb2"), buildFb2());
+  writeFileSync(join(local, "nested", "notes.txt"), "Not a Document.\n");
+  execFileSync("adb", ["-s", serial, "shell", "rm", "-rf", FOLDER_ON_DEVICE]);
+  execFileSync("adb", ["-s", serial, "push", local, "/sdcard/Download/"], { stdio: "ignore" });
+
+  const frame = documentFrame(page);
+  await frame.getByRole("button", { name: "Import", exact: true }).click();
+  await frame.getByRole("button", { name: /^Folder/ }).click();
+  // The tree picker opens where the file picks left it, Downloads; otherwise
+  // go there through the roots drawer, as `shelve` does.
+  const folder = { text: FOLDER_NAME };
+  const inView = await pw
+    .wait(folder, { timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!inView) {
+    await tapSystemUi(pw, { desc: "Show roots" });
+    await tapSystemUi(pw, { text: "Downloads", res: "android:id/title" });
+  }
+  await tapSystemUi(pw, folder);
+  // Android 8 labels the button SELECT; later versions USE THIS FOLDER, then ask
+  // to ALLOW. UiAutomator matches text exactly, case included.
+  let picked = false;
+  for (const text of ["SELECT", "Select", "USE THIS FOLDER", "Use this folder"]) {
+    picked = await pw.tap({ text }, { timeout: 3_000 }).then(
+      () => true,
+      () => false
+    );
+    if (picked) break;
+  }
+  if (!picked) throw new Error("the tree picker showed no Select or Use this folder button");
+  for (const text of ["ALLOW", "Allow"]) {
+    const allowed = await pw.tap({ text }, { timeout: 3_000 }).then(
+      () => true,
+      () => false
+    );
+    if (allowed) break;
+  }
+  for (const title of FOLDER_TITLES) {
+    await expect(shelfCell(page, title)).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
+  }
+  await expect(shelfCell(page, "notes")).toHaveCount(0);
+  // The background Import's report, if it shows, closes on Escape.
+  await page.keyboard.press("Escape");
+  return `shelved ${FOLDER_TITLES.join(" and ")} from ${FOLDER_NAME}/ and ${FOLDER_NAME}/nested/, skipped notes.txt`;
+}
+
+/**
+ * #917 story 85 on Android: a real long-press on a word selects it and opens
+ * Reader's selection menu. Chromium's emulated touch has no long-press
+ * gesture, so only a device proves it. The press is `input swipe` held in
+ * place at the word's screen position: the WebView's bounds from UiAutomator
+ * plus the word's CSS box scaled by the device pixel ratio.
+ */
+async function checkLongPressSelection(page: Page, pw: AndroidDevice): Promise<string> {
+  await shelfCell(page, "Dune").click();
+  await waitForFirstPage(page);
+  const frame = documentFrame(page);
+  const line = frame.getByText("The spice must flow across Arrakis.", { exact: true });
+  await expect(line).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
+  const box = await line.boundingBox();
+  if (box === null) throw new Error("the first line has no box on screen");
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  const webView = await pw.info({ clazz: "android.webkit.WebView" });
+  // The word "spice", a little into the line: x past "The ", y at mid-line.
+  const x = Math.round(webView.bounds.x + (box.x + Math.min(40, box.width / 4)) * ratio);
+  const y = Math.round(webView.bounds.y + (box.y + box.height / 2) * ratio);
+  await pw.shell(`input swipe ${x} ${y} ${x} ${y} 1200`);
+  const menu = frame.getByRole("toolbar", { name: "Selection" });
+  await expect(menu).toBeVisible({ timeout: 10_000 });
+  const selected = await frame
+    .locator("body")
+    .evaluate(() => document.getSelection()?.toString() ?? "");
+  if (selected.trim() === "") throw new Error("the selection menu showed with nothing selected");
+  await page.keyboard.press("Escape");
+  await backToShelf(page);
+  return `long-press at (${x}, ${y}) selected "${selected.trim()}" and opened the selection menu`;
+}
+
+/** Times `samples` Shelf paints in `page` after the warm-ups; the Frame files must be routed already. */
+async function measureShelfPaint(page: Page): Promise<ShelfPaint> {
+  const open = shelfOpenMessage() as { shelf: { entries: unknown[] } };
+  const paintMs: number[] = [];
+  let cells = 0;
+  for (let run = 0; run < SHELF_WARM_UPS + SHELF_SAMPLES; run++) {
+    const sample = await paintShelfOnce(page, open);
+    if (run < SHELF_WARM_UPS) continue;
+    paintMs.push(sample.paintMs);
+    cells = sample.cells;
+  }
+  return { documents: open.shelf.entries.length, cells, paintMs };
+}
+
+/** Builds Reader's Frame bundle into its source folder, as the desktop bench does. */
+async function buildReaderFrame(): Promise<void> {
+  const readerDir = resolve(root, "plugins/maibuk-reader");
+  await buildPluginFrameEntry({
+    sourceDir: readerDir,
+    manifestPath: join(readerDir, "manifest.json"),
+  });
+}
+
+/**
+ * Installs the bench APK, shelves every fixture, times its page turns and
+ * `opens` opens to its kept Reading Position, then the Shelf paint in the
+ * app's WebView (the emulator holds no one's data, so the page may leave the app).
+ */
 async function measureReader(
   failureDir: string,
   options: Options,
   fixtures: Fixture[],
   benchApk: string
-): Promise<Pick<AvdReport, "webViewVersion" | "readerStartMs" | "fixtures">> {
+): Promise<
+  Pick<AvdReport, "webViewVersion" | "readerStartMs" | "fixtures" | "shelfPaint" | "checks">
+> {
   const serial = process.env.ANDROID_SERIAL;
   if (serial === undefined) throw new PrerequisiteMissing("ANDROID_SERIAL is not set");
+  // A clean install every run: an earlier run's data keeps an older Reader copy
+  // pinned, and Reader's first-sight path (enableReader) is what the lane measures.
+  // The AVD holds no one's data; measureDevice never comes here.
+  spawnSync("adb", ["-s", serial, "uninstall", ANDROID_PACKAGE], { stdio: "ignore" });
   execFileSync("adb", ["-s", serial, "install", "-r", "-t", benchApk], {
     cwd: root,
     stdio: "inherit",
@@ -326,15 +586,16 @@ async function measureReader(
     const results: FixtureSamples[] = [];
     for (const fixture of fixtures) {
       await shelve(page, session.pw, fixture);
+      const kept = await turnAndKeep(page, fixture);
       const samples: number[] = [];
       let heartbeatMisses = 0;
       for (let open = 0; open < options.opens; open++) {
         await page.evaluate(() => performance.clearMarks());
         const started = await nowIn(page);
-        await shelfCard(page, fixture.title)
-          .getByRole("button", { name: "Open", exact: true })
-          .click();
-        await waitForFirstPage(page);
+        await shelfCell(page, fixture.title).click();
+        await expect(pageIndicator(page)).toHaveText(kept.position, {
+          timeout: OPEN_TIMEOUT_MS,
+        });
         const ended = await nowIn(page);
         samples.push(ended - started);
         heartbeatMisses += await page.evaluate(
@@ -348,11 +609,32 @@ async function measureReader(
         file: fixture.file,
         title: fixture.title,
         samples,
-        medianMs: median(samples),
+        medianMs: samples.length ? median(samples) : null,
+        position: kept.position,
+        turnFirstMs: kept.firstMs,
+        turnSettledMs: kept.settledMs,
         heartbeatMisses,
       });
     }
-    return { webViewVersion: session.version, readerStartMs, fixtures: results };
+    const scratch = dirname(fixtures[0].path);
+    const checks = [
+      await check(25, "Folder import walks subfolders", () =>
+        checkFolderImport(page, session.pw, serial, scratch)
+      ),
+      await check(85, "Long-press starts a selection", () =>
+        checkLongPressSelection(page, session.pw)
+      ),
+    ];
+    await prepareShelfFrame(page, resolve(root, FRAME_DIR));
+    const shelfPaint = await measureShelfPaint(page);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    return {
+      webViewVersion: session.version,
+      readerStartMs,
+      fixtures: results,
+      shelfPaint,
+      checks,
+    };
   } catch (error) {
     // What the screen showed when a step failed, for the next run's fix. The
     // device's screenshot, not the page's: a system picker left open covers
@@ -370,12 +652,55 @@ async function measureReader(
   }
 }
 
-/** The middle value of `samples`, or null when there are none. */
-function median(samples: number[]): number | null {
-  if (samples.length === 0) return null;
-  const sorted = [...samples].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+/**
+ * The physical-device mode: times the Shelf paint in the phone's Chrome, with
+ * the Frame files served from this machine through Playwright's routing. The
+ * app, its WebView, and its data are never touched; only a Chrome tab opens
+ * and closes.
+ */
+async function measureDevice(serial: string): Promise<DeviceReport> {
+  const device = (await android.devices()).find((candidate) => candidate.serial() === serial);
+  if (!device) throw new PrerequisiteMissing(`Playwright does not see ${serial}`);
+  const context = await device.launchBrowser();
+  try {
+    await prepareShelfFrame(context, resolve(root, FRAME_DIR));
+    const page = await context.newPage();
+    const browser = await page.evaluate(
+      () => /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "unknown"
+    );
+    const shelfPaint = await measureShelfPaint(page);
+    await page.close();
+    return {
+      serial,
+      model: device.model(),
+      browser: `Chrome ${browser}`,
+      shelfPaint,
+      targets: checkReaderTargets({ shelfPaintMs: shelfPaint.paintMs }),
+    };
+  } finally {
+    await context.close().catch(() => {});
+    await device.close().catch(() => {});
+  }
+}
+
+/** The samples #917's targets judge: every fixture's settled turns and opens, and the Shelf paint. */
+function targetsOf(fixtures: FixtureSamples[], shelfPaint: ShelfPaint): ReaderTargetRow[] {
+  return checkReaderTargets({
+    pageTurnMs: fixtures.flatMap((fixture) => fixture.turnSettledMs),
+    openToPositionMs: fixtures.flatMap((fixture) => fixture.samples),
+    shelfPaintMs: shelfPaint.paintMs,
+  });
+}
+
+/** Prints the target rows: median, target, and pass, miss, or unmeasured. */
+function printTargets(heading: string, rows: ReaderTargetRow[]): void {
+  console.log(`\n${heading}: #917 targets`);
+  for (const row of rows) {
+    const verdict = row.ok === null ? "unmeasured" : row.ok ? "pass" : "MISS";
+    console.log(
+      `  ${row.label.padEnd(40)} ${ms(row.value).padStart(6)}  < ${row.limit}  ${verdict}`
+    );
+  }
 }
 
 /** Boots one AVD, measures both lanes on it, and always stops it. */
@@ -396,7 +721,7 @@ async function measureAvd(
       throw new PrerequisiteMissing(`${BENCH_APK} is missing; run without --skip-build`);
     }
     const reader = await measureReader(join(runDir, name), options, fixtures, benchApk);
-    return { name, ...reader, plugin };
+    return { name, ...reader, plugin, targets: targetsOf(reader.fixtures, reader.shelfPaint) };
   } finally {
     stopAvd(serial);
   }
@@ -420,6 +745,8 @@ function printTable(reports: AvdReport[]): void {
     ms(fixtureMedian(report, "epub")),
     ms(fixtureMedian(report, "pdf")),
     ms(fixtureMedian(report, "cbz")),
+    ms(report.targets.find((row) => row.id === "page-turn")?.value ?? null),
+    ms(report.targets.find((row) => row.id === "shelf-paint")?.value ?? null),
     String(report.fixtures.reduce((total, fixture) => total + fixture.heartbeatMisses, 0)),
   ]);
   const header = [
@@ -431,6 +758,8 @@ function printTable(reports: AvdReport[]): void {
     "epub open",
     "pdf open",
     "cbz open",
+    "turn",
+    "shelf paint",
     "misses",
   ];
   const widths = header.map((title, index) =>
@@ -444,12 +773,33 @@ function printTable(reports: AvdReport[]): void {
   console.log("\nAndroid emulator lane (issue #925), ms");
   console.log(line(header));
   for (const row of rows) console.log(line(row));
+  for (const report of reports) {
+    printTargets(report.name, report.targets);
+    for (const row of report.checks) {
+      console.log(
+        `  ${row.passed ? "PASS" : "FAIL"}  #917 story ${row.story}: ${row.name} (${row.detail})`
+      );
+    }
+  }
 }
 
 async function main(): Promise<number> {
   const options = parseArgs(process.argv.slice(2));
   const startedAt = Date.now();
   const runDir = resolve(root, LANE_DIR, String(startedAt));
+
+  await buildReaderFrame();
+  if (options.device !== null) {
+    const report = await measureDevice(options.device);
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(
+      join(runDir, "report.json"),
+      `${JSON.stringify({ createdAt: new Date(startedAt).toISOString(), device: report }, null, 2)}\n`
+    );
+    printTargets(`${report.model} (${report.browser})`, report.targets);
+    console.log(`\n[android-lane] report at ${LANE_DIR}/${startedAt}/report.json`);
+    return 0;
+  }
 
   if (!options.skipBuild) buildApks();
 
