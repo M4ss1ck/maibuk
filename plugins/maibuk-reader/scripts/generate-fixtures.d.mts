@@ -5,3 +5,5 @@ export function buildLargePdf(options?: { pages?: number; imageSize?: number }):
 export function buildLargeEpub(options?: { sections?: number }): Buffer;
 export function buildImageEpub(options?: { chapters?: number }): Buffer;
 export function buildLargeComicBook(options?: { pages?: number }): Buffer;
+export function buildFlowingEpub(): Buffer;
+export function buildFb2(): Buffer;

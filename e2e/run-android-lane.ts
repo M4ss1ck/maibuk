@@ -25,9 +25,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { type AndroidDevice, type Page, _android as android, expect } from "@playwright/test";
 import {
+  buildFb2,
+  buildFlowingEpub,
   buildImageEpub,
   buildLargeComicBook,
   buildLargePdf,
@@ -132,6 +134,18 @@ interface FixtureSamples {
   heartbeatMisses: number;
 }
 
+/**
+ * A #917 story only a real Android WebView can prove (#965): what the AVD
+ * showed, so a failed check is reported beside the numbers instead of
+ * throwing them away.
+ */
+interface DeviceCheck {
+  story: number;
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
 /** One AVD's numbers, as the report and the table carry them. */
 interface AvdReport {
   name: AvdName;
@@ -141,6 +155,7 @@ interface AvdReport {
   fixtures: FixtureSamples[];
   shelfPaint: ShelfPaint;
   targets: ReaderTargetRow[];
+  checks: DeviceCheck[];
 }
 
 /** A Shelf paint run: the Documents it held, the cells drawn, and each sample. */
@@ -379,6 +394,105 @@ async function turnAndKeep(
   return { position, firstMs, settledMs };
 }
 
+/** The folder Folder import picks on the device: one match on top, one in a subfolder, one skipped. */
+const FOLDER_NAME = "maibuk-folder";
+const FOLDER_ON_DEVICE = `/sdcard/Download/${FOLDER_NAME}`;
+/** The Shelf titles the folder's two matches take (their metadata titles). */
+const FOLDER_TITLES = ["Dune", "Notes from the Archive"] as const;
+
+/** Runs one check, turning a throw into a failed row with its message. */
+async function check(
+  story: number,
+  name: string,
+  run: () => Promise<string>
+): Promise<DeviceCheck> {
+  try {
+    return { story, name, passed: true, detail: await run() };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.split("\n")[0] : String(error);
+    return { story, name, passed: false, detail };
+  }
+}
+
+/**
+ * #917 story 25 on Android: Import's Folder picks a folder in the system tree
+ * picker, and Reader shelves every supported file in it and its subfolders
+ * (the Kotlin walk behind `files.rs`'s Android `pick_folder`, which no unit
+ * test reaches).
+ */
+async function checkFolderImport(
+  page: Page,
+  pw: AndroidDevice,
+  serial: string,
+  scratch: string
+): Promise<string> {
+  const local = join(scratch, FOLDER_NAME);
+  mkdirSync(join(local, "nested"), { recursive: true });
+  writeFileSync(join(local, "flowing.epub"), buildFlowingEpub());
+  writeFileSync(join(local, "nested", "story.fb2"), buildFb2());
+  writeFileSync(join(local, "nested", "notes.txt"), "Not a Document.\n");
+  execFileSync("adb", ["-s", serial, "shell", "rm", "-rf", FOLDER_ON_DEVICE]);
+  execFileSync("adb", ["-s", serial, "push", local, "/sdcard/Download/"], { stdio: "ignore" });
+
+  const frame = documentFrame(page);
+  await frame.getByRole("button", { name: "Import", exact: true }).click();
+  await frame.getByRole("button", { name: /^Folder/ }).click();
+  // The tree picker opens where the file picks left it, Downloads; otherwise
+  // go there through the roots drawer, as `shelve` does.
+  const folder = { text: FOLDER_NAME };
+  const inView = await pw
+    .wait(folder, { timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!inView) {
+    await tapSystemUi(pw, { desc: "Show roots" });
+    await tapSystemUi(pw, { text: "Downloads", res: "android:id/title" });
+  }
+  await tapSystemUi(pw, folder);
+  // Android 8 labels the button Select; later versions Use this folder, then ask to Allow.
+  await tapSystemUi(pw, { text: /^(select|use this folder)$/i });
+  await pw.tap({ text: /^allow$/i }, { timeout: 5_000 }).catch(() => {});
+  for (const title of FOLDER_TITLES) {
+    await expect(shelfCell(page, title)).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
+  }
+  await expect(shelfCell(page, "notes")).toHaveCount(0);
+  // The background Import's report, if it shows, closes on Escape.
+  await page.keyboard.press("Escape");
+  return `shelved ${FOLDER_TITLES.join(" and ")} from ${FOLDER_NAME}/ and ${FOLDER_NAME}/nested/, skipped notes.txt`;
+}
+
+/**
+ * #917 story 85 on Android: a real long-press on a word selects it and opens
+ * Reader's selection menu. Chromium's emulated touch has no long-press
+ * gesture, so only a device proves it. The press is `input swipe` held in
+ * place at the word's screen position: the WebView's bounds from UiAutomator
+ * plus the word's CSS box scaled by the device pixel ratio.
+ */
+async function checkLongPressSelection(page: Page, pw: AndroidDevice): Promise<string> {
+  await shelfCell(page, "Dune").click();
+  await waitForFirstPage(page);
+  const frame = documentFrame(page);
+  const line = frame.getByText("The spice must flow across Arrakis.", { exact: true });
+  await expect(line).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
+  const box = await line.boundingBox();
+  if (box === null) throw new Error("the first line has no box on screen");
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  const webView = await pw.info({ clazz: "android.webkit.WebView" });
+  // The word "spice", a little into the line: x past "The ", y at mid-line.
+  const x = Math.round(webView.bounds.x + (box.x + Math.min(40, box.width / 4)) * ratio);
+  const y = Math.round(webView.bounds.y + (box.y + box.height / 2) * ratio);
+  await pw.shell(`input swipe ${x} ${y} ${x} ${y} 1200`);
+  const menu = frame.getByRole("toolbar", { name: "Selection" });
+  await expect(menu).toBeVisible({ timeout: 10_000 });
+  const selected = await frame
+    .locator("body")
+    .evaluate(() => document.getSelection()?.toString() ?? "");
+  if (selected.trim() === "") throw new Error("the selection menu showed with nothing selected");
+  await page.keyboard.press("Escape");
+  await backToShelf(page);
+  return `long-press at (${x}, ${y}) selected "${selected.trim()}" and opened the selection menu`;
+}
+
 /** Times `samples` Shelf paints in `page` after the warm-ups; the Frame files must be routed already. */
 async function measureShelfPaint(page: Page): Promise<ShelfPaint> {
   const open = shelfOpenMessage() as { shelf: { entries: unknown[] } };
@@ -412,7 +526,9 @@ async function measureReader(
   options: Options,
   fixtures: Fixture[],
   benchApk: string
-): Promise<Pick<AvdReport, "webViewVersion" | "readerStartMs" | "fixtures" | "shelfPaint">> {
+): Promise<
+  Pick<AvdReport, "webViewVersion" | "readerStartMs" | "fixtures" | "shelfPaint" | "checks">
+> {
   const serial = process.env.ANDROID_SERIAL;
   if (serial === undefined) throw new PrerequisiteMissing("ANDROID_SERIAL is not set");
   execFileSync("adb", ["-s", serial, "install", "-r", "-t", benchApk], {
@@ -471,10 +587,25 @@ async function measureReader(
         heartbeatMisses,
       });
     }
+    const scratch = dirname(fixtures[0].path);
+    const checks = [
+      await check(25, "Folder import walks subfolders", () =>
+        checkFolderImport(page, session.pw, serial, scratch)
+      ),
+      await check(85, "Long-press starts a selection", () =>
+        checkLongPressSelection(page, session.pw)
+      ),
+    ];
     await prepareShelfFrame(page, resolve(root, FRAME_DIR));
     const shelfPaint = await measureShelfPaint(page);
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    return { webViewVersion: session.version, readerStartMs, fixtures: results, shelfPaint };
+    return {
+      webViewVersion: session.version,
+      readerStartMs,
+      fixtures: results,
+      shelfPaint,
+      checks,
+    };
   } catch (error) {
     // What the screen showed when a step failed, for the next run's fix. The
     // device's screenshot, not the page's: a system picker left open covers
@@ -613,7 +744,14 @@ function printTable(reports: AvdReport[]): void {
   console.log("\nAndroid emulator lane (issue #925), ms");
   console.log(line(header));
   for (const row of rows) console.log(line(row));
-  for (const report of reports) printTargets(report.name, report.targets);
+  for (const report of reports) {
+    printTargets(report.name, report.targets);
+    for (const row of report.checks) {
+      console.log(
+        `  ${row.passed ? "PASS" : "FAIL"}  #917 story ${row.story}: ${row.name} (${row.detail})`
+      );
+    }
+  }
 }
 
 async function main(): Promise<number> {
