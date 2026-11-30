@@ -5,6 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.2] - 2026-11-30
+
+### Fixed
+- Corregir los paneles del lector, la barra de búsqueda y la tarjeta de contraseña que usaban la tinta del tema Maibuk en lugar de la tinta del tema de lectura
+- Corregir la cinta de marcador de página, los mensajes de carga/error y los puntos de nota de resaltado de PDF para que usen los colores de tema correctos
+
 ## [0.27.1] - 2026-11-30
 
 ### Fixed
