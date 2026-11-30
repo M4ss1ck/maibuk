@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.1] - 2026-11-30
+
+### Fixed
+- Las barras y menús del lector ahora usan los colores del tema de Maibuk en lugar del Tema de lectura, y solo la barra de estado, el menú de selección y Buscar palabra siguen el Tema de lectura
+
 ## [0.27.0] - 2026-11-30
 
 ### Added
