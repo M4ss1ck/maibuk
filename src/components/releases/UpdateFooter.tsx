@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Download, RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
 import { useReleaseStore } from "@/features/releases/store";
@@ -33,7 +33,7 @@ export function UpdateFooter({ release }: { release: ReleaseNotes }) {
   const canUpdate = bundleType !== "unknown";
   const downloadPage = (
     <Button variant="secondary" onClick={() => void openExternal(release.url ?? DOWNLOAD_PAGE)}>
-      <Download className="size-4" aria-hidden="true" />
+      <ExternalLink className="size-4" aria-hidden="true" />
       {t("releases.downloadPage")}
     </Button>
   );
