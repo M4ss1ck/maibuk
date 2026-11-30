@@ -408,8 +408,16 @@ async function check(
   name: string,
   run: () => Promise<string>
 ): Promise<DeviceCheck> {
+  const CHECK_LIMIT_MS = 90_000;
   try {
-    return { story, name, passed: true, detail: await run() };
+    // A system picker that never answers must not hang the lane and lose its numbers.
+    const detail = await Promise.race([
+      run(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`no answer in ${CHECK_LIMIT_MS} ms`)), CHECK_LIMIT_MS)
+      ),
+    ]);
+    return { story, name, passed: true, detail };
   } catch (error) {
     const detail = error instanceof Error ? error.message.split("\n")[0] : String(error);
     return { story, name, passed: false, detail };
@@ -451,9 +459,24 @@ async function checkFolderImport(
     await tapSystemUi(pw, { text: "Downloads", res: "android:id/title" });
   }
   await tapSystemUi(pw, folder);
-  // Android 8 labels the button Select; later versions Use this folder, then ask to Allow.
-  await tapSystemUi(pw, { text: /^(select|use this folder)$/i });
-  await pw.tap({ text: /^allow$/i }, { timeout: 5_000 }).catch(() => {});
+  // Android 8 labels the button SELECT; later versions USE THIS FOLDER, then ask
+  // to ALLOW. UiAutomator matches text exactly, case included.
+  let picked = false;
+  for (const text of ["SELECT", "Select", "USE THIS FOLDER", "Use this folder"]) {
+    picked = await pw.tap({ text }, { timeout: 3_000 }).then(
+      () => true,
+      () => false
+    );
+    if (picked) break;
+  }
+  if (!picked) throw new Error("the tree picker showed no Select or Use this folder button");
+  for (const text of ["ALLOW", "Allow"]) {
+    const allowed = await pw.tap({ text }, { timeout: 3_000 }).then(
+      () => true,
+      () => false
+    );
+    if (allowed) break;
+  }
   for (const title of FOLDER_TITLES) {
     await expect(shelfCell(page, title)).toBeVisible({ timeout: OPEN_TIMEOUT_MS });
   }
