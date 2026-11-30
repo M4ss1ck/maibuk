@@ -5,8 +5,9 @@
    repeating the rules.
 
    Chrome comes from the host's public `--maibuk-*` Frame tokens. Reading Themes
-   are the Reader's own page palette; `--chrome-*` prefers a theme value and
-   falls back to Maibuk so a screen drawn outside reading still matches the app. */
+   are the Reader's own page palette, kept apart from Maibuk's Light or Dark:
+   `--chrome-*` is Maibuk's, except on the reading surfaces, where it prefers
+   the theme's value. */
 
 :root {
   /* Chrome, mapped from the host's Frame theme tokens. */
@@ -24,11 +25,13 @@
   /* A PDF page and its canvas draw on this surface, whatever the chrome. */
   --pdf-page: #ffffff;
 
-  /* Reading chrome follows a Reading Theme when one is chosen. */
-  --chrome-bg: var(--reading-page, var(--maibuk-color-background));
-  --chrome-fg: var(--reading-ink, var(--maibuk-color-foreground));
-  --chrome-meta: var(--reading-meta, var(--maibuk-color-muted-foreground));
-  --chrome-border: var(--reading-border, var(--maibuk-color-border));
+  /* Chrome (bars, panels, menus, sheets) follows Maibuk Light or Dark. A
+     Reading Theme colors only the page and the surfaces drawn on it: see
+     "Reading surfaces" below. */
+  --chrome-bg: var(--maibuk-color-background);
+  --chrome-fg: var(--maibuk-color-foreground);
+  --chrome-meta: var(--maibuk-color-muted-foreground);
+  --chrome-border: var(--maibuk-color-border);
 
   /* Highlight fills never change with the theme, for any of the five colors. */
   --highlight-yellow: rgba(250, 204, 21, 0.42);
@@ -218,6 +221,18 @@
   --reading-ink: #d6d3d1;
   --reading-meta: #8f8a85;
   --reading-border: rgba(214, 211, 209, 0.14);
+}
+
+/* Reading surfaces: the status bar under the page, the selection menu over
+   the text, and Look up take the Reading Theme's page, ink, and meta, so they
+   read as part of the page. Every other surface keeps Maibuk's chrome. */
+.reading-status,
+.selection-menu,
+.look-up {
+  --chrome-bg: var(--reading-page, var(--maibuk-color-background));
+  --chrome-fg: var(--reading-ink, var(--maibuk-color-foreground));
+  --chrome-meta: var(--reading-meta, var(--maibuk-color-muted-foreground));
+  --chrome-border: var(--reading-border, var(--maibuk-color-border));
 }
 
 /* Reading Theme swatches (#953) draw each theme's own page and ink, whatever

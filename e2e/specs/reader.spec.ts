@@ -37,6 +37,7 @@ import {
 } from "../support/file-picker";
 import { leaveFrame, pressUntilFocused, tabTo, tabToEither } from "../support/keyboard";
 import { paletteDialog, selectPaletteCommand } from "../support/palette";
+import { resolvedColor } from "../support/primary-colors";
 import { forceDownloadSaves } from "../support/save-picker";
 import { REPO_ROOT } from "../support/seed/seeds";
 import { expect, test } from "../support/test";
@@ -1172,6 +1173,42 @@ test.describe("Reader", () => {
     await capture(page, "reader-theme-eink-sheet");
     await page.keyboard.press("Escape");
     await runHostCommand(page, "Toggle E-ink mode");
+  });
+
+  test("Maibuk Dark draws the bars and More reading options over a Light Reading Theme page @wf:reader-reading-themes @sandbox", async ({
+    page,
+  }) => {
+    // Maibuk follows the system (the default), here Dark; the Reading Theme stays Light.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/");
+    await expect(navOption(page, "Reader")).toBeVisible({ timeout: 60_000 });
+    await runPalette(page, "Open Reader");
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 30_000 });
+    await chooseNextFile(page, EPUB);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.locator("html")).toHaveAttribute("data-reading-theme", "light");
+
+    const resolve = (value: string, property: "backgroundColor" | "color") =>
+      resolvedColor(frame.locator("body"), value, property);
+    const maibukBackground = await resolve("var(--maibuk-color-background)", "backgroundColor");
+    const maibukForeground = await resolve("var(--maibuk-color-foreground)", "color");
+    const readingPage = await resolve("var(--reading-page)", "backgroundColor");
+    expect(maibukBackground).not.toBe(readingPage);
+
+    const menu = await openReadingMenu(page);
+    await expect(readingToolbar(page)).toHaveCSS("background-color", maibukBackground);
+    await expect(readingToolbar(page)).toHaveCSS("color", maibukForeground);
+    await expect(frame.locator(".reading-bar--bottom")).toHaveCSS(
+      "background-color",
+      maibukBackground
+    );
+    await expect(menu.getByRole("menuitem").first()).toHaveCSS("color", maibukForeground);
+    // The status bar belongs to the page, so it keeps the Reading Theme.
+    await expect(frame.locator(".reading-status")).toHaveCSS("background-color", readingPage);
+    await capture(page, "reader-theme-light-on-maibuk-dark-menu");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
   });
 
   test.describe("a phone @touch @wf:reader-tap-zones", () => {

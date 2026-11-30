@@ -19,3 +19,26 @@ export function primaryButtonColors(button: Locator) {
     return colors;
   });
 }
+
+/**
+ * The color a CSS value (a token like `var(--maibuk-color-background)`)
+ * resolves to in the document that holds `scope`, as `getComputedStyle`
+ * reports it, so `toHaveCSS` can compare a surface against a token.
+ */
+export function resolvedColor(
+  scope: Locator,
+  value: string,
+  property: "backgroundColor" | "color"
+): Promise<string> {
+  return scope.evaluate(
+    (element, [cssValue, cssProperty]) => {
+      const sample = element.ownerDocument.createElement("div");
+      sample.style[cssProperty as "color"] = cssValue;
+      element.ownerDocument.body.append(sample);
+      const resolved = getComputedStyle(sample)[cssProperty as "color"];
+      sample.remove();
+      return resolved;
+    },
+    [value, property]
+  );
+}

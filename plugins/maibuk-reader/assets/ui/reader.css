@@ -30,7 +30,7 @@ body {
 /* Reading chrome (#950). The page takes the whole Frame; the bars overlay it
    and slide 8 px and fade in, with no motion in E-ink Mode or reduced motion.
    Hidden bars stay mounted (inert) so they animate both ways. They draw in
-   the Reading Theme's page, ink, and meta colors (--chrome-*). */
+   Maibuk Light or Dark (--chrome-*), apart from the Reading Theme. */
 #app-root {
   position: relative;
   z-index: var(--z-bars);
@@ -506,13 +506,6 @@ body[data-mode="flow"] #stage {
 
 .tap-zone-picker .kit-scrim {
   background: transparent;
-}
-
-/* The picker is drawn in Maibuk Light or Dark, as the artboard draws it, not
-   in the Reading Theme the page's chrome takes. */
-.tap-zone-picker {
-  --chrome-fg: var(--fg);
-  --chrome-meta: var(--mfg);
 }
 
 .tap-zone-picker__hint {
@@ -1617,7 +1610,6 @@ body[data-bars="shown"] #contents.side-panel {
   flex: 1;
   min-height: 0;
   color: var(--fg);
-  --chrome-fg: var(--fg);
   display: flex;
   flex-direction: column;
 }
