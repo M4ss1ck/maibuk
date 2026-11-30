@@ -4,7 +4,7 @@
   "name": "Reader",
   "description": "Reads PDF, EPUB, MOBI, AZW3, FB2, and CBZ files from your device beside your writing, and remembers where you were.",
   "author": "Maibuk",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "apiVersion": "^0.1.20",
   "entry": "index.js",
   "platforms": ["desktop", "web", "android"],

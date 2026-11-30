@@ -164,4 +164,43 @@ describe("Reading Themes (#953)", () => {
   it("never recolors a PDF or CBZ page itself", () => {
     for (const rule of themed) expect(rule.selector).not.toMatch(/canvas|img|pdf-page|\.page\b/);
   });
+
+  /** The declarations of every rule in reader.css listing `selector`, joined. */
+  function declarations(selector: string): string {
+    const bodies: string[] = [];
+    for (const [, list, body] of withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selectors = (list as string).split(",").map((item) => item.trim());
+      if (selectors.includes(selector)) bodies.push(body as string);
+    }
+    if (bodies.length === 0) throw new Error(`reader.css has no rule for ${selector}`);
+    return bodies.join("\n");
+  }
+
+  it("inks only the page in the Reading Theme, so the Frame's body and its chrome keep Maibuk's", () => {
+    expect(declarations(":root[data-reading-theme] body")).toContain(
+      "background: var(--reading-page)"
+    );
+    expect(declarations(":root[data-reading-theme] body")).not.toMatch(/(^|[\s;])color:/);
+    expect(declarations(":root[data-reading-theme] #viewer")).toContain(
+      "color: var(--reading-ink)"
+    );
+  });
+
+  it("draws the page's Bookmark ribbon and its message in the Reading Theme", () => {
+    expect(declarations(".page-bookmark")).toContain(
+      "color: var(--reading-ink, var(--maibuk-color-foreground))"
+    );
+    expect(declarations("#message")).toContain(
+      "color: var(--reading-meta, var(--maibuk-color-muted-foreground))"
+    );
+  });
+
+  it("inks the password card, Maibuk's card on the page, in Maibuk's colors", () => {
+    expect(declarations("#password-form")).toContain("background: var(--card)");
+    expect(declarations("#password-form")).toContain("color: var(--fg)");
+  });
+
+  it("draws a PDF Highlight's note dot in the PDF page's ink, never Maibuk's", () => {
+    expect(declarations(".textLayer .reader-hl-dot")).toContain("color: var(--pdf-ink)");
+  });
 });

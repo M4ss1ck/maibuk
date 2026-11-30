@@ -24,6 +24,8 @@
 
   /* A PDF page and its canvas draw on this surface, whatever the chrome. */
   --pdf-page: #ffffff;
+  /* Ink drawn on a PDF page (a Highlight's note dot), whatever the chrome. */
+  --pdf-ink: #1c1917;
 
   /* Chrome (bars, panels, menus, sheets) follows Maibuk Light or Dark. A
      Reading Theme colors only the page and the surfaces drawn on it: see

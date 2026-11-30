@@ -408,16 +408,18 @@ body[data-mode="flow"] #stage {
 
 /* A PDF's Highlights (#960) sit in pdf.js's text layer, whose text is
    transparent over the drawn page: the note dot, drawn in currentColor, takes the ink color and stays
-   in the line instead of being placed like the layer's own spans. */
+   in the line instead of being placed like the layer's own spans. The page
+   is always white, so the dot takes the PDF page's ink, never Maibuk's. */
 .textLayer .reader-hl-dot {
   position: static;
-  color: var(--fg);
+  color: var(--pdf-ink);
 }
 
+/* The message sits on the page, so it takes the Reading Theme's meta. */
 #message {
   margin: 2rem auto;
   max-width: 34rem;
-  color: var(--mfg);
+  color: var(--reading-meta, var(--maibuk-color-muted-foreground));
   text-align: center;
   line-height: 1.5;
 }
@@ -436,6 +438,8 @@ body[data-mode="flow"] #stage {
   border-radius: 0.75rem;
   border: 1px solid var(--border);
   background: var(--card);
+  /* Maibuk's card over the page: its ink is Maibuk's, not the viewer's. */
+  color: var(--fg);
 }
 
 #password-form h2 {
@@ -636,12 +640,20 @@ body[data-mode="flow"] #stage {
 
 /* Reading Themes (#953): while a Document is open, the page, the area around a
    Flowing view's text column, and the gutter around a PDF or CBZ page take the
-   Reading Theme's page color. A PDF or CBZ page itself is never recolored. */
+   Reading Theme's page color. A PDF or CBZ page itself is never recolored.
+   Only the viewer takes the theme's ink: the body keeps Maibuk's, so the
+   panels, search bar, and sheets around the page inherit Maibuk's ink on
+   Maibuk's surfaces. */
 :root[data-reading-theme] body,
 :root[data-reading-theme] #viewer,
 :root[data-reading-theme] body[data-mode="flow"] #viewer,
 :root[data-reading-theme] body[data-mode="flow"] #stage {
   background: var(--reading-page);
+}
+
+:root[data-reading-theme] #viewer,
+:root[data-reading-theme] body[data-mode="flow"] #viewer,
+:root[data-reading-theme] body[data-mode="flow"] #stage {
   color: var(--reading-ink);
 }
 
@@ -1714,12 +1726,13 @@ body[data-bars="shown"] #contents.side-panel {
   color: var(--mfg);
 }
 
+/* The ribbon is drawn on the page, so it takes the Reading Theme's ink. */
 .page-bookmark {
   position: fixed;
   top: 56px;
   right: 36px;
   z-index: var(--z-panel);
-  color: var(--fg);
+  color: var(--reading-ink, var(--maibuk-color-foreground));
   opacity: 0.85;
   pointer-events: none;
 }

@@ -1178,9 +1178,11 @@ test.describe("Reader", () => {
   test("Maibuk Dark draws the bars and More reading options over a Light Reading Theme page @wf:reader-reading-themes @sandbox", async ({
     page,
   }) => {
-    // Maibuk follows the system (the default), here Dark; the Reading Theme stays Light.
-    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
+    // Maibuk follows the system (the default), here Dark; the Reading Theme
+    // stays Light. Emulate after the load: Firefox drops a scheme emulated
+    // on the fixture's blank page when it navigates.
+    await page.emulateMedia({ colorScheme: "dark" });
     await expect(navOption(page, "Reader")).toBeVisible({ timeout: 60_000 });
     await runPalette(page, "Open Reader");
     await expect(shelfHeading(page)).toBeVisible({ timeout: 30_000 });
@@ -1208,6 +1210,67 @@ test.describe("Reader", () => {
     await expect(frame.locator(".reading-status")).toHaveCSS("background-color", readingPage);
     await capture(page, "reader-theme-light-on-maibuk-dark-menu");
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  });
+
+  test("Maibuk Dark draws the Contents and Bookmarks panel and the search bar over a Light Reading Theme page @wf:reader-reading-themes @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    // Maibuk follows the system (the default), here Dark; the Reading Theme
+    // stays Light. Emulate after the load: Firefox drops a scheme emulated
+    // on the fixture's blank page when it navigates.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(navOption(page, "Reader")).toBeVisible({ timeout: 60_000 });
+    await runPalette(page, "Open Reader");
+    await expect(shelfHeading(page)).toBeVisible({ timeout: 30_000 });
+    await chooseNextFile(page, EPUB);
+    await runHostCommand(page, "Open file…");
+    const frame = await focusDocument(page);
+    await expect(frame.locator("html")).toHaveAttribute("data-reading-theme", "light");
+
+    const resolve = (value: string, property: "backgroundColor" | "color") =>
+      resolvedColor(frame.locator("body"), value, property);
+    const readingInk = await resolve("var(--reading-ink)", "color");
+    // The host writes Maibuk Dark's tokens into the Frame after it opens; wait
+    // for them so the comparison below is against Dark, not the first paint.
+    await expect
+      .poll(() => resolve("var(--maibuk-color-foreground)", "color"))
+      .not.toBe(readingInk);
+    const maibukForeground = await resolve("var(--maibuk-color-foreground)", "color");
+
+    // The panel is Maibuk's card: its title, Contents rows, and Bookmark rows
+    // draw in Maibuk's ink, never the Light page's dark ink.
+    await runHostCommand(page, "Toggle contents");
+    const panel = frame.locator("#contents");
+    const row = frame.getByRole("treeitem").first();
+    await expect(row).toBeVisible();
+    await capture(page, "reader-theme-light-on-maibuk-dark-contents");
+    // capture leaves the scheme Light; the checks below are against Dark.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(row).toHaveCSS("color", maibukForeground);
+    // The Narrow sheet's title inherits this ink.
+    await expect(panel).toHaveCSS("color", maibukForeground);
+    await focusDocument(page);
+    await page.keyboard.press("Escape");
+    await expect(frame.getByRole("tree")).toBeHidden();
+
+    // The ribbon sits on the page, so it takes the Reading Theme's ink.
+    await page.keyboard.press("b");
+    await expect(frame.locator(".page-bookmark")).toHaveCSS("color", readingInk);
+    await page.keyboard.press("Shift+B");
+    const bookmarks = frame.getByRole("tabpanel", { name: "Bookmarks" });
+    await expect(bookmarks.locator(".bookmark__jump")).toBeFocused();
+    await capture(page, "reader-theme-light-on-maibuk-dark-bookmarks");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(bookmarks.locator(".bookmark__jump")).toHaveCSS("color", maibukForeground);
+    await expect(panel).toHaveCSS("color", maibukForeground);
+    await page.keyboard.press("Escape");
+
+    // The search bar is Maibuk's card too.
+    await page.keyboard.press("ControlOrMeta+f");
+    await expect(frame.getByRole("searchbox")).toBeFocused();
+    await expect(frame.locator("#search-bar")).toHaveCSS("color", maibukForeground);
     await page.keyboard.press("Escape");
   });
 
