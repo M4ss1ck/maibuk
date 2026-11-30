@@ -5,6 +5,53 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-11-30
+
+### Added
+- Estantería para explorar la biblioteca en vista de cuadrícula, lista o compacta, con ordenación, filtros, búsqueda y una vista recordada
+- Colecciones para agrupar Documentos, con un riel, un selector, diálogos y arrastrar y soltar
+- Importación en segundo plano de archivos o de una carpeta, con una tarjeta de progreso, un reporte y portadas generadas después
+- Gestión de colisiones al importar con Mantener ambos, Reemplazar y Omitir, además de una opción para colocar una importación de carpeta en una Colección
+- Vista de lectura sin distracciones con solo la página y una barra de estado, y barras de lectura al tocar el centro, M o Enter
+- Diseños de zonas táctiles y deslizamientos para pasar página, con un selector que previsualiza el diseño
+- Temas de lectura (Claro, Sepia, Oscuro, Negro) y un Modo tinta electrónica
+- Ajustes de texto para tamaño, interlineado, márgenes, alineación, división de palabras y espaciado entre párrafos, aplicados a todos los Documentos o a uno solo
+- Selección de fuentes de la editorial, integradas, del sistema e importadas
+- Estilo personalizado para aplicar tu propio CSS a un Documento, con las reglas no seguras eliminadas y notificadas por línea
+- Vista de código que muestra una sección tal como está en el archivo o tal como se muestra, con copia al portapapeles
+- Marcadores y un panel lateral, que se abren con B, Shift+B o T
+- Resaltados con notas, un menú de selección y almacenamiento por Documento
+- Resaltados en PDF que tengan una capa de texto
+- Lista de resaltados con Enviar a Nota y Exportar Markdown
+- Buscar la palabra seleccionada, mostrando una definición y un enlace a Wiktionary
+- Pestaña Estadísticas y estadísticas de lectura por Documento, incluida la velocidad de lectura en palabras por minuto
+- Sesiones de lectura y estimaciones de tiempo restante en la barra de estado
+- Cambio de página con las teclas de volumen en Android
+- Notificaciones persistentes con un botón de cierre y una acción de navegación
+- Adiciones a la API de complementos para seleccionar carpetas y varios archivos, buscar palabras, consultar la apariencia y reclamar las teclas de volumen
+
+### Changed
+- Los controles de lectura ahora están en Más opciones de lectura, y la barra de herramientas del Lector se reemplaza por barras de lectura superior e inferior
+- La pantalla completa ahora también oculta las barras del sistema de Android
+- Los complementos de Android se ejecutan en el Worker nativo del entorno aislado
+
+### Fixed
+- Hacer clic o tocar una fila de la Estantería ahora abre su Documento, al igual que Enter
+- Una actualización de un complemento integrado interrumpida por el cierre de la aplicación ya no deja el complemento atascado en revisión
+- Enter y Espacio ahora abren la entrada enfocada del Índice
+- Los atajos del Lector vuelven a funcionar después de cerrar Buscar u otra superficie
+- El menú de selección se abre debajo de la barra de búsqueda en lugar de cubrirla
+- Las filas de marcadores y los chips y botones de resaltado son legibles en el tema oscuro
+- Buscar en el Documento responde a Ctrl/Cmd+F, y la búsqueda de la Estantería sigue los Atajos personalizados
+- Pulsar Escape en una búsqueda sin coincidencias devuelve el foco a la fila de la Estantería
+- Las tarjetas de la cuadrícula de la Estantería en tamaños Pequeño y Grande muestran su insignia, título y metadatos en su sitio
+- Una segunda copia de un archivo en una misma importación ahora reporta el mismo resultado que la primera
+- El título de un PDF se obtiene de su diccionario Info en lugar de un elemento del esquema
+- Se puede acceder a los Detalles del reporte de importación con Tab, y las hojas ya no quedan cubiertas por la tarjeta de importación
+- El selector de archivos de Android ya no oculta los archivos CBZ
+- La aplicación ya no muestra una pantalla en blanco después de que el renderizador de WebView falle en segundo plano
+- Los complementos ya no se marcan como que no responden cuando la propia aplicación estaba ocupada
+
 ## [0.26.2] - 2026-11-22
 
 ### Fixed
