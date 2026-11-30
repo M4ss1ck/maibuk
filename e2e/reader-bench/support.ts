@@ -133,6 +133,17 @@ export interface TurnTiming {
 }
 
 /**
+ * Defines esbuild's `__name` helper where a function is about to be evaluated.
+ * Under `tsx` (the Android lane), esbuild keeps function names by wrapping each
+ * named function in `__name(...)`, and the copy Playwright sends into the page
+ * keeps the call but not the helper. The Playwright runner never wraps, so the
+ * desktop bench needs none; defining it there is harmless.
+ */
+export async function defineNameHelper(target: Pick<Page, "evaluate">): Promise<void> {
+  await target.evaluate("globalThis.__name = globalThis.__name || ((fn) => fn)");
+}
+
+/**
  * Turns one page and times it inside the Reader Frame, with no driver round
  * trip in the number: the key is dispatched in the Frame, and every change it
  * causes (a DOM mutation, such as a PDF page's canvas going in, or a scroll)
@@ -143,6 +154,7 @@ export interface TurnTiming {
  */
 export async function timeTurnInFrame(page: Page): Promise<TurnTiming> {
   const frame = await readerFrame(page);
+  await defineNameHelper(frame);
   return frame.evaluate(
     () =>
       new Promise<TurnTiming>((resolve, reject) => {

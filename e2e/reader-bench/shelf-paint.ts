@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import type { BrowserContext, Page } from "@playwright/test";
+import { defineNameHelper } from "./support";
 
 export const SHELF_ORIGIN = "https://reader-bench.local";
 
@@ -58,6 +59,7 @@ export async function paintShelfOnce(
   open: unknown
 ): Promise<{ paintMs: number; cells: number }> {
   await page.goto(`${SHELF_ORIGIN}/shelf.html`);
+  await defineNameHelper(page);
   return page.evaluate(async (message) => {
     const bench = (window as unknown as { __bench: { port: MessagePort; ready: Promise<void> } })
       .__bench;
