@@ -572,9 +572,10 @@ test.describe("Reader", () => {
     await focusDocument(page);
     await expect(status).toBeHidden();
     const menu = await openReadingMenu(page);
-    // Status bar is the menu's last row.
+    // Status bar sits just above Document stats (#964), near the menu's end.
     await page.keyboard.press("End");
-    await expect(menu.getByRole("menuitemcheckbox", { name: "Status bar" })).toBeFocused();
+    const statusRow = menu.getByRole("menuitemcheckbox", { name: "Status bar" });
+    await pressUntilFocused(page, "ArrowUp", statusRow, { max: 3 });
     await page.keyboard.press("Enter");
     await expect(status).toBeVisible();
     await page.keyboard.press("Escape");

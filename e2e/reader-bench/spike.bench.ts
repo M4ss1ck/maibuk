@@ -43,7 +43,7 @@ const INSTALL_PROBE = () => {
 test.describe("threading spike", () => {
   test.use({
     plugins: ["maibuk-reader"],
-    pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick"] }],
+    pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick", "clipboard"] }],
     builtInPlugins: [{ id: "maibuk-reader" }],
   });
 
