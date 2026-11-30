@@ -54,7 +54,9 @@ function speedText(labels: StatsLabels, read: number, ms: number): string {
   const percent = speedPercent(read, ms);
   return percent === null
     ? label(labels, "notYet")
-    : label(labels, "speedValue", { percent: percent < 10 ? percent.toFixed(1) : Math.round(percent) });
+    : label(labels, "speedValue", {
+        percent: percent < 10 ? percent.toFixed(1) : Math.round(percent),
+      });
 }
 
 function dateText(language: string, ms: number, year = false): string {
@@ -120,7 +122,11 @@ function heatWeeks(
             : label(labels, "dayMinutes", { date: when, minutes }),
       });
     }
-    if (days.every((day) => day === null) && new Date(year, 0, 1 - offset + week * 7).getFullYear() > year) break;
+    if (
+      days.every((day) => day === null) &&
+      new Date(year, 0, 1 - offset + week * 7).getFullYear() > year
+    )
+      break;
     weeks.push({ month, days });
   }
   return weeks;
@@ -247,7 +253,11 @@ export function StatsView({
   const totalMs = documents.reduce((sum, doc) => sum + doc.ms, 0);
   const elapsed =
     year === thisYear
-      ? Math.round((new Date(year, today.getMonth(), today.getDate()).getTime() - new Date(year, 0, 1).getTime()) / DAY_MS) + 1
+      ? Math.round(
+          (new Date(year, today.getMonth(), today.getDate()).getTime() -
+            new Date(year, 0, 1).getTime()) /
+            DAY_MS
+        ) + 1
       : Math.round((new Date(year + 1, 0, 1).getTime() - new Date(year, 0, 1).getTime()) / DAY_MS);
   const totals = [
     {
@@ -310,7 +320,9 @@ export function StatsView({
           type="button"
           class={on ? "stats-table__sort stats-table__sort--on" : "stats-table__sort"}
           onClick={() =>
-            setSort(on ? { key, descending: !sort.descending } : { key, descending: key !== "document" })
+            setSort(
+              on ? { key, descending: !sort.descending } : { key, descending: key !== "document" }
+            )
           }
         >
           {label(labels, key === "time" ? "timeSpent" : key)}
@@ -379,17 +391,14 @@ export function StatsView({
               <div class="stats-heatmap__weekdays" aria-hidden="true">
                 <span />
                 {weekdayNames.map((name, index) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the seven rows never reorder.
                   <span key={index}>{name}</span>
                 ))}
               </div>
               {weeks.map((week, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: weeks are positions in the year.
                 <div class="stats-heatmap__week" key={index} aria-hidden="true">
                   <span class="stats-heatmap__month">{week.month}</span>
                   {week.days.map((day, dayIndex) =>
                     day === null ? (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: blank cells hold their place.
                       <span key={dayIndex} class="stats-cell stats-cell--blank" />
                     ) : (
                       <span
@@ -508,7 +517,10 @@ export function DocumentStats({
       ? null
       : Math.max(1, Math.ceil((1 - entry.progress) / speed / MIN));
   const own = (stats?.sessions ?? []).filter((session) => session.documentId === entry.id);
-  const started = own.reduce((min, session) => Math.min(min, session.start), Number.POSITIVE_INFINITY);
+  const started = own.reduce(
+    (min, session) => Math.min(min, session.start),
+    Number.POSITIVE_INFINITY
+  );
 
   const today = new Date(now ?? Date.now());
   const perDay = new Map<string, number>();
@@ -541,7 +553,9 @@ export function DocumentStats({
     ],
     [
       label(labels, "finished"),
-      doc?.finishedAt === undefined ? label(labels, "notYet") : dateText(language, doc.finishedAt, true),
+      doc?.finishedAt === undefined
+        ? label(labels, "notYet")
+        : dateText(language, doc.finishedAt, true),
     ],
   ];
 

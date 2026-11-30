@@ -16,7 +16,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact
 import { Button, Icon, IconButton } from "./kit";
 import { ReadingBars, StatusBar } from "./reading-chrome";
 import type { TimeLeft } from "./reading-time";
-import type { FrameReadingStats } from "./types";
+import type { FrameReadingStats, FrameShelfEntry } from "./types";
 import { DocumentStats, ReaderTabs, type ShelfTab, StatsView } from "./stats";
 import type { ReadingTheme } from "./reading-theme";
 import { type TextScope, TextSettings } from "./text-settings";
@@ -782,6 +782,34 @@ interface AppProps {
 }
 
 /** Holds the appearance and the chrome state, and redraws when either changes. */
+/** The open Document as a Shelf row, for a Document the Shelf does not list (#964). */
+function openDocumentRow(chrome: ChromeState): FrameShelfEntry | null {
+  const { reading } = chrome;
+  if (chrome.documentStatsId === null) return null;
+  const progress = reading.progress;
+  const fraction =
+    progress === null
+      ? 0
+      : progress.kind === "page"
+        ? (progress.page + 1) / Math.max(1, progress.count)
+        : progress.percent / 100;
+  return {
+    id: chrome.documentStatsId,
+    title: reading.title,
+    author: reading.author,
+    format: "",
+    state: "ok",
+    progressText: "",
+    progressPercent: null,
+    statusText: null,
+    tone: 0,
+    status: "reading",
+    lastReadAt: 0,
+    addedAt: 0,
+    progress: fraction,
+  };
+}
+
 function App({ appearance, subscribe, bridge }: AppProps) {
   const [current, setCurrent] = useState(appearance);
   // A layout effect subscribes during mount, before any port message can
@@ -828,7 +856,8 @@ function App({ appearance, subscribe, bridge }: AppProps) {
   const statsEntry =
     chrome.documentStatsId === null
       ? null
-      : (chrome.shelf.entries.find((candidate) => candidate.id === chrome.documentStatsId) ?? null);
+      : (chrome.shelf.entries.find((candidate) => candidate.id === chrome.documentStatsId) ??
+        (chrome.view === "document" ? openDocumentRow(chrome) : null));
   const documentStats =
     statsEntry === null ? null : (
       <DocumentStats

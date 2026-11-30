@@ -911,10 +911,7 @@ export interface FrameReadingSpeedMessage {
 export interface FrameReadingStats {
   /** Counted time per local day, keyed `YYYY-MM-DD`. */
   days: Record<string, number>;
-  documents: Record<
-    string,
-    { ms: number; sessions: number; read: number; finishedAt?: number }
-  >;
+  documents: Record<string, { ms: number; sessions: number; read: number; finishedAt?: number }>;
   sessions: { documentId: string; start: number; end: number; ms: number }[];
 }
 

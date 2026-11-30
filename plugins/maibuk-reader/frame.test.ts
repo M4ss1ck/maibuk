@@ -22,12 +22,16 @@ const HTML = readFileSync(join(__dirname, "assets/ui/reader.html"), "utf8");
 const SCRIPT = readFileSync(join(__dirname, "assets/ui/reader.js"), "utf8");
 
 /** The `labels` map the Worker builds from its runtime catalogs. */
-function labelsFrom(catalog: Record<string, string>): Record<string, string> {
+function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
+  stats: Record<string, string>;
+} {
   const labels: Record<string, string> = {};
+  const stats: Record<string, string> = {};
   for (const [key, value] of Object.entries(catalog)) {
-    if (key.startsWith("viewer.")) labels[key.slice("viewer.".length)] = value;
+    if (key.startsWith("viewer.stats.")) stats[key.slice("viewer.stats.".length)] = value;
+    else if (key.startsWith("viewer.")) labels[key.slice("viewer.".length)] = value;
   }
-  return labels;
+  return Object.assign(labels, { stats });
 }
 
 const LABELS = labelsFrom(en as Record<string, string>);
@@ -1351,13 +1355,14 @@ describe("reading chrome (#950)", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     expect(status()).toBeNull();
 
-    // The keyboard switches it back on: End reaches the last row, Enter checks it.
+    // The keyboard switches it back on: End reaches Document stats, the last row;
+    // the status bar sits above it, and Enter checks it.
     const again = userEvent.setup();
     await again.keyboard("m");
     await again.click(
       within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
     );
-    await again.keyboard("{End}");
+    await again.keyboard("{End}{ArrowUp}");
     expect(document.activeElement).toBe(
       page().getByRole("menuitemcheckbox", { name: LABELS.statusBar })
     );

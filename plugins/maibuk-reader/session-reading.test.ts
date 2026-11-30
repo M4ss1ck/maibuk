@@ -221,6 +221,39 @@ describe("Reading Sessions (#963)", () => {
     }
   });
 
+  it("sends the Frame its Reading Stats on open and after each write (#964)", async () => {
+    const stats: ReadingStats = {
+      days: { "2026-11-01": 10 * MIN },
+      documents: { "doc-1": { ms: 10 * MIN, sessions: 2, read: 0.2 } },
+      sessions: [],
+    };
+    const h = setup(
+      new Map<string, unknown>([
+        [SHELF_KEY, [dune]],
+        [READING_STATS_KEY, stats],
+      ])
+    );
+    try {
+      await h.open();
+      await until(() => h.messages.some((m) => m.kind === "reading-stats"));
+      expect(h.messages.find((m) => m.kind === "reading-stats")).toEqual({
+        kind: "reading-stats",
+        stats,
+      });
+      h.send({ kind: "activity", active: true });
+      await delivered();
+      await vi.advanceTimersByTimeAsync(5 * MIN);
+      await h.closeDocument();
+      const last = h.messages.filter((m) => m.kind === "reading-stats").at(-1) as {
+        stats: ReadingStats;
+      };
+      expect(last.stats.days).toEqual({ "2026-11-01": 10 * MIN, "2026-11-02": 5 * MIN });
+      expect(last.stats.documents["doc-1"]?.ms).toBe(15 * MIN);
+    } finally {
+      await h.stop();
+    }
+  });
+
   it("records the day a Document is finished, once", async () => {
     const h = setup();
     try {
