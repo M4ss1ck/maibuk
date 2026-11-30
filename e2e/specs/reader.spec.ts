@@ -733,6 +733,8 @@ test.describe("Reader", () => {
     const panel = frame.getByRole("tabpanel", { name: "Bookmarks" });
     await expect(panel.getByText("1 Bookmark · newest first")).toBeVisible();
     await capture(page, "reader-bookmarks");
+    // The list takes focus once it draws; Enter before then reaches nothing.
+    await expect(panel.locator(".bookmark__jump")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(pageIndicator(page)).toContainText("(3 of 12)");
     await expect(panel.locator('.bookmark__jump[aria-current="location"]')).toBeVisible();
