@@ -5,6 +5,53 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-11-30
+
+### Added
+- Shelf for browsing the library in grid, list, or compact view, with sort, filters, search, and a remembered view
+- Collections for grouping Documents, with a rail, picker, dialogs, and drag and drop
+- Background import of files or a folder, with a progress card, a report, and covers generated afterward
+- Import collision handling with Keep both, Replace, and Skip, plus an option to file a folder import into a Collection
+- Distraction-free reading view with only the page and a status bar, and reading bars on a center tap, M, or Enter
+- Tap Zone Layouts and swipes for turning pages, with a picker that previews the layout
+- Reading Themes (Light, Sepia, Dark, Black) and an E-ink mode
+- Text settings for size, line height, margins, alignment, hyphenation, and paragraph spacing, applied to all Documents or one
+- Font selection from Publisher, bundled, system, and imported fonts
+- Custom Style for applying your own CSS to a Document, with unsafe rules removed and reported by line
+- Code view showing a section as it is in the file or as displayed, with clipboard copy
+- Bookmarks and a side panel, opened with B, Shift+B, or T
+- Highlights with notes, a selection menu, and per-Document storage
+- Highlights in PDFs that have a text layer
+- Highlights list with Send to Note and Export Markdown
+- Look up for the selected word, showing a definition and a link to Wiktionary
+- Stats tab and per-Document reading stats, including reading speed in words per minute
+- Reading Sessions and time-left estimates in the status bar
+- Volume-key page turns on Android
+- Sticky notifications with a close button and a navigation action
+- Plugin API additions for folder and multiple file picks, word lookup, appearance queries, and volume-key claims
+
+### Changed
+- Reading controls now live in More reading options, and the Reader toolbar is replaced by top and bottom reading bars
+- Full screen now also hides Android's system bars
+- Android Plugins run in the native sandbox Worker
+
+### Fixed
+- Clicking or tapping a Shelf row now opens its Document, as Enter does
+- A Built-in Plugin update interrupted by an app kill no longer leaves the Plugin stuck on review
+- Enter and Space now open the focused Contents entry
+- Reader shortcuts work again after closing Find or another surface
+- The selection menu opens below the Find bar instead of covering it
+- Bookmark rows and Highlight chips and buttons are readable in the dark theme
+- Find in Document responds to Ctrl/Cmd+F, and Shelf search follows Custom Shortcuts
+- Escape from a search with no matches returns focus to the Shelf row
+- Shelf grid cards at Small and Large sizes draw their badge, title, and meta in place
+- A second copy of a file in one import now reports the same outcome as the first
+- A PDF's title is read from its Info dictionary rather than an outline item
+- Import report Details are reachable by Tab, and Sheets are no longer covered by the Import card
+- Android's file picker no longer hides CBZ files
+- The app no longer shows a blank screen after the WebView renderer dies in the background
+- Plugins are no longer marked unresponsive when the app itself was busy
+
 ## [0.26.2] - 2026-11-22
 
 ### Fixed
