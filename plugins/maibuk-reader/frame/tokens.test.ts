@@ -93,8 +93,9 @@ describe("chrome tokens", () => {
     );
   });
 
-  it("gives the PDF page its own surface token", () => {
+  it("gives the PDF page its own surface and ink tokens", () => {
     expect(token(":root", "--pdf-page")).toBe("#ffffff");
+    expect(token(":root", "--pdf-ink")).toBe("#1c1917");
   });
 });
 
