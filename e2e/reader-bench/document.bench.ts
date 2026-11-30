@@ -24,13 +24,11 @@ import {
   focusDocument,
   goHome,
   heapAfterGc,
-  indicatorText,
-  nowIn,
   openReader,
   pageIndicator,
   runHostCommand,
   timedWindow,
-  waitFrameChange,
+  timeTurnInFrame,
 } from "./support";
 
 const PDF = "large-document.pdf";
@@ -65,7 +63,7 @@ const LONG_TASK_OBSERVER = `
 
 test.use({
   plugins: ["maibuk-reader"],
-  pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick"] }],
+  pluginApprovals: [{ pluginId: "maibuk-reader", granted: ["files:pick", "clipboard"] }],
   builtInPlugins: [{ id: "maibuk-reader" }],
 });
 
@@ -118,11 +116,7 @@ test("open, turn 20 pages, search, leave, and settle the heap: PDF and EPUB", as
 
   await timedWindow(page, windows, "turn 20 pages, PDF", async () => {
     for (let turn = 0; turn < TURNS; turn++) {
-      const before = await indicatorText(page);
-      const started = await nowIn(page);
-      await page.keyboard.press("ArrowRight");
-      await waitFrameChange(page, before);
-      turnMs.pdf.push((await nowIn(page)) - started);
+      turnMs.pdf.push((await timeTurnInFrame(page)).settledMs);
     }
   });
 
@@ -155,11 +149,7 @@ test("open, turn 20 pages, search, leave, and settle the heap: PDF and EPUB", as
 
   await timedWindow(page, windows, "turn 20 pages, EPUB", async () => {
     for (let turn = 0; turn < TURNS; turn++) {
-      const before = await indicatorText(page);
-      const started = await nowIn(page);
-      await page.keyboard.press("ArrowRight");
-      await waitFrameChange(page, before);
-      turnMs.epub.push((await nowIn(page)) - started);
+      turnMs.epub.push((await timeTurnInFrame(page)).settledMs);
     }
   });
 
@@ -179,7 +169,7 @@ test("open, turn 20 pages, search, leave, and settle the heap: PDF and EPUB", as
 
   // Leave Reader for the Library, then wait the gate's 30 s before the heap read.
   // The Frame handles are not kept: every locator here is re-resolved per use, and
-  // the waitForFunction handles are disposed in waitFrameChange. What remains is
+  // each turn's evaluate returns plain numbers, holding no handle. What remains is
   // Playwright's InjectedScript in the Frame's own context, which goes with the
   // Frame when Reader unmounts; the runner's control subtracts the rest.
   await runHostCommand(page, "Back to Shelf");

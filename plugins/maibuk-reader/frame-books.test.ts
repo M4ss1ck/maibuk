@@ -2265,6 +2265,38 @@ describe("text settings and per-Document overrides (#954)", () => {
     expect(view.getByText(LABELS.textScopeAllNote)).not.toBeNull();
   });
 
+  it("turns Publisher Styles off for This Document only, leaving All Documents' default (#917 story 68)", async () => {
+    const user = await openSheet();
+    const view = within(sheet());
+    const scope = view.getByRole("radiogroup", { name: LABELS.textScope });
+    await tabTo(user, within(scope).getByRole("radio", { name: LABELS.textScopeAll }));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() =>
+      expect(
+        view.getByText(LABELS.textScopeDocumentNote.replace("{{title}}", "Fixture"))
+      ).not.toBeNull()
+    );
+    const settingsBefore = posted("settings").length;
+
+    const toggle = view.getByRole("switch", { name: LABELS.publisherStyles });
+    await tabTo(user, toggle);
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(css()).not.toContain("font-family: serif"));
+    expect(posted("text-override").at(-1)).toMatchObject({
+      documentId: "doc-1",
+      override: { publisherStyles: false },
+    });
+    // The switch wrote this Document's override, never the defaults.
+    expect(posted("settings")).toHaveLength(settingsBefore);
+
+    // All Documents still has Publisher Styles on; this Document keeps its own.
+    await tabTo(user, within(scope).getByRole("radio", { name: LABELS.textScopeDocument }));
+    await user.keyboard("{ArrowLeft}");
+    await vi.waitFor(() => expect(view.getByText(LABELS.textScopeAllNote)).not.toBeNull());
+    expect(view.getByRole("switch", { name: LABELS.publisherStyles })).toBeChecked();
+    expect(css()).not.toContain("font-family: serif");
+  });
+
   it("opens a Document in its stored override, editing This Document", async () => {
     await openSheet(WIDE, { ...WIDE, lineHeight: 2, fontSize: 150, alignment: "left" });
     expect(css()).toContain("font-size: 30px");
@@ -2322,6 +2354,26 @@ describe("Custom Style (#956)", () => {
     // strongest place for important declarations, even against a book's layers.
     const book = all.findIndex((style) => style.textContent?.includes("font-family: serif"));
     expect(all.findIndex((style) => style.hasAttribute("data-custom-style"))).toBeLessThan(book);
+  });
+
+  it("colours what is typed by token as it is typed (#917 story 71)", async () => {
+    const user = await openEditor();
+    field().focus();
+    await user.keyboard("/* note */ p {{ color: red; }");
+    const tokens = (kind: string) =>
+      Array.from(editor().querySelectorAll(`.code-block__t--${kind}`)).map(
+        (span) => span.textContent
+      );
+    await vi.waitFor(() => expect(tokens("selector").join("")).toContain("p"));
+    expect(tokens("comment")).toEqual(["/* note */"]);
+    expect(tokens("property")).toEqual(["color"]);
+    expect(tokens("value").join("").trim()).toBe("red");
+    expect(tokens("punctuation").join("")).toContain("{");
+    // The coloured layer mirrors the field exactly, so the caret sits on its text.
+    const drawn = Array.from(editor().querySelectorAll(".code-block__text"))
+      .map((line) => line.textContent)
+      .join("\n");
+    expect(drawn).toBe(field().value);
   });
 
   it("is written by keyboard: typing, Tab indents, Esc leaves for Done, Esc closes", async () => {

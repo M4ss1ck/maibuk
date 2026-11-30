@@ -22,6 +22,12 @@ import { DEFAULT_SHORTCUT_SETTINGS } from "@/lib/shortcut-resolve";
 import { registerPluginCommands, type CommandId } from "@/lib/shortcut-registry";
 import { useShortcuts } from "@/lib/shortcuts";
 import type { PluginManifest } from "@/features/plugins/types";
+import { setWindowFullscreen } from "@/lib/platform";
+
+vi.mock("@/lib/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/platform")>();
+  return { ...actual, setWindowFullscreen: vi.fn(async () => undefined) };
+});
 
 vi.mock("@/features/plugins/host-platform", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/plugins/host-platform")>();
@@ -103,6 +109,36 @@ describe("PluginFrame", () => {
     });
     expect(wrapper.dataset.fullscreen).toBeUndefined();
     expect(answers).toHaveBeenLastCalledWith({ kind: "frame-fullscreen-state", on: false }, "*");
+  });
+
+  it("puts the native window in full screen with its Frame and takes it out again (#917 story 47)", () => {
+    // On desktop this fills the screen; on Android the same call hides the
+    // system bars (system-bars.test.ts), so the Frame owns the whole display.
+    vi.mocked(setWindowFullscreen).mockClear();
+    const { container, unmount } = renderFrame(frameHost(), { variant: "page" });
+    const iframe = container.querySelector("iframe") as HTMLIFrameElement;
+    const ask = (on: boolean) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: { kind: "frame-fullscreen", on },
+            source: iframe.contentWindow,
+          })
+        );
+      });
+    expect(setWindowFullscreen).not.toHaveBeenCalled();
+
+    ask(true);
+    expect(vi.mocked(setWindowFullscreen).mock.calls).toEqual([[true]]);
+
+    // The Frame's own exit restores the window.
+    ask(false);
+    expect(vi.mocked(setWindowFullscreen).mock.calls).toEqual([[true], [false]]);
+
+    // Leaving the page while full screen restores it too.
+    ask(true);
+    unmount();
+    expect(vi.mocked(setWindowFullscreen).mock.calls).toEqual([[true], [false], [true], [false]]);
   });
 
   it("keeps an embedded Frame in its fixed 16rem box without fill", () => {

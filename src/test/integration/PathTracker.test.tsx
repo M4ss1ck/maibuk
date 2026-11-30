@@ -68,6 +68,15 @@ describe("PathTracker", () => {
     expect(useSettingsStore.getState().lastPath).toBe("/settings");
   });
 
+  it("saves the Reader page path, so launch reopens Reader (#917 story 1)", () => {
+    render(
+      <MemoryRouter initialEntries={["/plugin/maibuk-reader/reader"]}>
+        <PathTracker />
+      </MemoryRouter>
+    );
+    expect(useSettingsStore.getState().lastPath).toBe("/plugin/maibuk-reader/reader");
+  });
+
   it("saves nested book path to settings store", () => {
     render(
       <MemoryRouter initialEntries={["/book/abc-123"]}>

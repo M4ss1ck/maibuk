@@ -33,6 +33,40 @@ export const NOISE = {
   heapFloorBytes: 1024 * 1024,
 };
 
+/**
+ * #917's absolute Reader targets, in ms: a page turn, a Document opening to its
+ * Reading Position, and a 500-Document Shelf's first paint. #917 allows
+ * revising one only with measurements.
+ */
+export const READER_TARGETS = { pageTurnMs: 100, openToPositionMs: 1500, shelfPaintMs: 1000 };
+
+/**
+ * Checks one device's samples against READER_TARGETS by median: one row per
+ * target, `ok` null when that measure has no samples. Used by the Android
+ * lane, whose numbers are a device's, not the desktop bench's.
+ */
+export function checkReaderTargets(samples) {
+  const rows = [
+    ["page-turn", "Page turn (median, ms)", samples.pageTurnMs, READER_TARGETS.pageTurnMs],
+    [
+      "open-to-position",
+      "Open to Reading Position (median, ms)",
+      samples.openToPositionMs,
+      READER_TARGETS.openToPositionMs,
+    ],
+    [
+      "shelf-paint",
+      "500-Document Shelf paint (median, ms)",
+      samples.shelfPaintMs,
+      READER_TARGETS.shelfPaintMs,
+    ],
+  ];
+  return rows.map(([id, label, values, limit]) => {
+    const value = values?.length ? median(values) : null;
+    return { id, label, value, limit, ok: value === null ? null : value < limit };
+  });
+}
+
 export function median(values) {
   if (values.length === 0) return Number.NaN;
   const sorted = [...values].sort((a, b) => a - b);
@@ -247,10 +281,24 @@ export function checkReaderBench(report) {
       if (Number.isFinite(firstPage[kind])) {
         trace.push({ label: `first page, ${kind} (ms)`, value: firstPage[kind] });
       }
+      // A page turn is timed inside the Frame, from the key to the frame after
+      // the turn settled (timeTurnInFrame), with no driver round trip, so it
+      // is gated against #917's absolute target.
       const turns = doc.turnMs?.[kind] ?? [];
-      if (turns.length > 0) {
-        trace.push({ label: `page turn, ${kind}, median (ms)`, value: median(turns) });
-        trace.push({ label: `page turn, ${kind}, p95 (ms)`, value: nearestRank(turns, 0.95) });
+      if (turns.length === 0) {
+        unmeasured.push(`the ${kind} page turns are missing`);
+      } else {
+        const turn = median(turns);
+        gates.push(
+          gate(
+            `page-turn-${kind}`,
+            `Page turn, ${kind.toUpperCase()} (median, ms)`,
+            turn,
+            READER_TARGETS.pageTurnMs,
+            turn < READER_TARGETS.pageTurnMs,
+            `${turns.length} turns, p95 ${nearestRank(turns, 0.95).toFixed(1)} ms`
+          )
+        );
       }
     }
   }
@@ -293,8 +341,8 @@ export function checkReaderBench(report) {
         "shelf-paint",
         "500-Document Shelf paint (median, ms)",
         paint,
-        1000,
-        paint < 1000,
+        READER_TARGETS.shelfPaintMs,
+        paint < READER_TARGETS.shelfPaintMs,
         `${documents} Documents, ${cells} cells drawn, p95 ${nearestRank(shelfPaint, 0.95).toFixed(1)} ms`
       )
     );
@@ -319,7 +367,7 @@ export function printReaderBench(result, heading = "") {
     );
   }
   if (result.trace.length > 0) {
-    console.log("\nRecorded, not gated (issue #653: first page and page turn)");
+    console.log("\nRecorded, not gated (issue #653: first page)");
     console.log("| measure | value |");
     console.log("| --- | ---: |");
     for (const row of result.trace) console.log(`| ${row.label} | ${row.value.toFixed(1)} |`);
