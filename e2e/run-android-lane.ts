@@ -225,8 +225,9 @@ function copyDebugApk(destination: string): void {
 function writeFixtures(dir: string): Fixture[] {
   const fixtures = [
     { id: "epub", file: "images.epub", title: "Plates, large", bytes: buildImageEpub() },
-    { id: "pdf", file: "large.pdf", title: "large", bytes: buildLargePdf() },
-    { id: "cbz", file: "pages.cbz", title: "pages", bytes: buildLargeComicBook() },
+    // Titles are the file stems, so each must not appear inside another's title.
+    { id: "pdf", file: "bench-scan.pdf", title: "bench-scan", bytes: buildLargePdf() },
+    { id: "cbz", file: "bench-comic.cbz", title: "bench-comic", bytes: buildLargeComicBook() },
   ] as const;
   return fixtures.map(({ id, file, title, bytes }) => {
     const path = join(dir, file);
