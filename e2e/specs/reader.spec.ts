@@ -1270,6 +1270,36 @@ test.describe("Reader", () => {
     await expect(shelfRow(page, "twelve-pages")).toBeFocused();
   });
 
+  test("open the Stats tab and a Document's stats @wf:reader-stats @sc:plugin.maibuk-reader.showStats @sc:plugin.maibuk-reader.documentStats @sandbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await openReader(page);
+    // Before any Reading Session the heatmap is empty and says how stats start.
+    await runHostCommand(page, "Show Reading Stats");
+    const frame = pageFrame(page);
+    await expect(frame.getByRole("heading", { name: "Reading Stats", level: 1 })).toBeVisible();
+    await expect(frame.getByRole("img", { name: /^Calendar of reading time/ })).toBeVisible();
+    await expect(frame.getByText("Stats start with your first Reading Session")).toBeVisible();
+    await capture(page, "reader-stats-empty");
+    await tabTo(page, frame.getByRole("button", { name: "Shelf", exact: true }), { max: 20 });
+    await page.keyboard.press("Enter");
+
+    await importAndOpen(page);
+    await backToShelf(page);
+    await tabTo(page, shelfRow(page, "twelve-pages"), { max: 60 });
+    const menu = await openRowMenu(page);
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Document stats" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const dialog = frame.getByRole("dialog", { name: "Document stats" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Time spent")).toBeVisible();
+    await capture(page, "reader-document-stats");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+
   test("Remove from Shelf forgets the Document and leaves its file alone @wf:reader-remove @sc:plugin.maibuk-reader.removeFromShelf @sandbox", async ({
     page,
   }) => {
@@ -1285,6 +1315,8 @@ test.describe("Reader", () => {
     const menu = await openRowMenu(page);
     await expect(menu.getByRole("menuitem", { name: "Open", exact: true })).toBeFocused();
     await capture(page, "reader-document-menu");
+    // Document stats sits under Open (#964); Remove from Shelf… is next.
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await expect(
       menu.getByRole("menuitem", { name: "Remove from Shelf…", exact: true })

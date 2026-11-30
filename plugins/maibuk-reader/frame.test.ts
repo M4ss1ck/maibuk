@@ -22,12 +22,16 @@ const HTML = readFileSync(join(__dirname, "assets/ui/reader.html"), "utf8");
 const SCRIPT = readFileSync(join(__dirname, "assets/ui/reader.js"), "utf8");
 
 /** The `labels` map the Worker builds from its runtime catalogs. */
-function labelsFrom(catalog: Record<string, string>): Record<string, string> {
+function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
+  stats: Record<string, string>;
+} {
   const labels: Record<string, string> = {};
+  const stats: Record<string, string> = {};
   for (const [key, value] of Object.entries(catalog)) {
-    if (key.startsWith("viewer.")) labels[key.slice("viewer.".length)] = value;
+    if (key.startsWith("viewer.stats.")) stats[key.slice("viewer.stats.".length)] = value;
+    else if (key.startsWith("viewer.")) labels[key.slice("viewer.".length)] = value;
   }
-  return labels;
+  return Object.assign(labels, { stats });
 }
 
 const LABELS = labelsFrom(en as Record<string, string>);
@@ -513,6 +517,31 @@ describe("leaving", () => {
           kind: "position",
           position: { kind: "page", page: 1, zoom: "width" },
           progress: { page: 2, pageCount: 12 },
+          // "Page 1", the page the turn left.
+          words: 2,
+        },
+      ]);
+    });
+  });
+
+  it("reports the words on the page a turn leaves, from the page the PDF opened at (#964)", async () => {
+    const stub = createPdfStub({
+      text: (page) => (page === 1 ? "Call me Ishmael. Some years ago" : ""),
+    });
+    frame = loadFrame(stub);
+    frame.open();
+    const indicator = el("page-indicator");
+    await vi.waitFor(() => expect(indicator.textContent).toBe("1 of 12"));
+    await userEvent.setup().keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(indicator.textContent).toBe("2 of 12"));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(() => {
+      expect(frame?.port.messages.filter((message) => message.kind === "position")).toEqual([
+        {
+          kind: "position",
+          position: { kind: "page", page: 1, zoom: "width" },
+          progress: { page: 2, pageCount: 12 },
+          words: 6,
         },
       ]);
     });
@@ -1351,13 +1380,14 @@ describe("reading chrome (#950)", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     expect(status()).toBeNull();
 
-    // The keyboard switches it back on: End reaches the last row, Enter checks it.
+    // The keyboard switches it back on: End reaches Document stats, the last row;
+    // the status bar sits above it, and Enter checks it.
     const again = userEvent.setup();
     await again.keyboard("m");
     await again.click(
       within(toolbar() as HTMLElement).getByRole("button", { name: LABELS.moreOptions })
     );
-    await again.keyboard("{End}");
+    await again.keyboard("{End}{ArrowUp}");
     expect(document.activeElement).toBe(
       page().getByRole("menuitemcheckbox", { name: LABELS.statusBar })
     );

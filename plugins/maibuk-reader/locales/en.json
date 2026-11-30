@@ -49,6 +49,8 @@
   "commands.deleteCollection.label": "Delete Collection…",
   "commands.cancelImport.label": "Cancel import",
   "commands.viewImportReport.label": "View import report",
+  "commands.showStats.label": "Show Reading Stats",
+  "commands.documentStats.label": "Document stats",
   "pages.reader.title": "Reader",
   "pages.document.title": "Reading",
   "canvasReferenceSources.documents.label": "Documents"

@@ -15,6 +15,7 @@
 
 import { unpaintHighlights } from "./highlights";
 import { hooks } from "./hooks";
+import { shownWords } from "./reading-time";
 import type {
   CodeViewSource,
   CustomStyleResult,
@@ -200,6 +201,8 @@ export interface FrameFlow {
   renderFixedPage(): Promise<void>;
   /** The section on screen for Code view (#957), or null with none drawn. */
   codeSource(): Promise<CodeViewSource | null>;
+  /** Words shown in a section once it was drawn, or null before (#964). */
+  sectionWords(index: number): number | null;
   /** Drops the loaded section, as closing a Document does. */
   reset(): void;
 }
@@ -267,6 +270,8 @@ export function rangeForCharOffset(doc: Document, body: HTMLElement, offset: num
  */
 export function createFlow(deps: FrameFlowDeps): FrameFlow {
   let flow: FlowState | null = null;
+  /** Words shown in each section drawn so far (#964). */
+  const sectionWordCounts: Map<number, number> = new Map();
 
   /** The `width`/`height` a fixed-layout section declares, or a document default. */
   function fixedViewport(doc: Document): { width: number; height: number } {
@@ -437,6 +442,7 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     stage.append(rendered.host);
 
     const pages = flowPageCount(columns, geometry.width, index);
+    if (!sectionWordCounts.has(index)) sectionWordCounts.set(index, shownWords(rendered.content));
     flow = {
       index,
       pageIndex: 0,
@@ -650,12 +656,14 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
   async function renderFixedPage(): Promise<void> {
     const owner = deps.document();
     if (!owner) return;
-    const section = owner.sections[deps.pageIndex()];
+    const index = deps.pageIndex();
+    const section = owner.sections[index];
     if (!section) return;
     const generation = deps.beginGeneration();
     deps.archive.revoke();
     const rendered = await renderSection(section, { fixed: true });
     if (deps.destroyed() || generation !== deps.generation()) return;
+    if (!sectionWordCounts.has(index)) sectionWordCounts.set(index, shownWords(rendered.content));
     const viewport = rendered.viewport || fixedViewport(rendered.doc);
     const scale = fixedScale(viewport.width, viewport.height);
     rendered.host.style.width = `${viewport.width}px`;
@@ -677,6 +685,7 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
 
   function reset(): void {
     flow = null;
+    sectionWordCounts.clear();
   }
 
   /**
@@ -742,6 +751,7 @@ export function createFlow(deps: FrameFlowDeps): FrameFlow {
     repaginateFlow,
     stepFontSize,
     renderFixedPage,
+    sectionWords: (index) => sectionWordCounts.get(index) ?? null,
     reset,
     codeSource,
   };

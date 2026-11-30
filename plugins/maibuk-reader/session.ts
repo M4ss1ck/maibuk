@@ -87,11 +87,12 @@ import {
   type ShelfProgress,
   type ShelfViewSettings,
 } from "./shelf";
-import { format, type ReaderKey, translate } from "./i18n";
+import { catalogFor, format, type ReaderKey, translate } from "./i18n";
 import {
   READING_STATS_KEY,
   createReadingClock,
   documentSpeed,
+  type ReadingStats,
   readReadingStats,
 } from "./reading-stats";
 
@@ -334,9 +335,19 @@ export function readPosition(value: unknown, settings: ReaderSettings): ReadingP
   return null;
 }
 
+/** The Stats tab's strings (#964): every `viewer.stats.*` key, without the prefix. */
+function statsLabels(language: string): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const [key, value] of Object.entries(catalogFor(language))) {
+    if (key.startsWith("viewer.stats.")) labels[key.slice("viewer.stats.".length)] = value;
+  }
+  return labels;
+}
+
 /** Every string the Frame's own chrome needs, in the host's language. */
 export function frameLabels(language: string, returnLabel: string | null = null): FrameLabels {
   return {
+    stats: statsLabels(language),
     back:
       returnLabel === null
         ? translate(language, "viewer.back")
@@ -648,6 +659,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     load: () => client.storage.get({ key: READING_STATS_KEY }),
     save: async (stats) => {
       await client.storage.set({ key: READING_STATS_KEY, value: stats });
+      post({ kind: "reading-stats", stats });
     },
     onSpeed: (documentId, speed) => post({ kind: "reading-speed", documentId, speed }),
   });
@@ -705,6 +717,17 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     } catch {
       return null;
     }
+  }
+
+  /** Sends the Frame every Reading Stat for the Stats tab (#964); null when the read fails. */
+  async function publishStats(): Promise<void> {
+    let stats: ReadingStats | null;
+    try {
+      stats = readReadingStats(await client.storage.get({ key: READING_STATS_KEY }));
+    } catch {
+      stats = null;
+    }
+    post({ kind: "reading-stats", stats });
   }
 
   async function currentAppearance(): Promise<Appearance> {
@@ -1028,6 +1051,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     if (currentEntry !== null) readingClock.open(currentEntry.id, currentEntry.progress);
     if (shelfView) {
       post(message);
+      void publishStats();
       if (importer?.state != null) drawImport();
       void refreshShelf();
       return;
@@ -1037,12 +1061,14 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       message.pdf = bridge.pdf;
       message.pdfPort = bridge.port;
       post(message, [bridge.port]);
+      void publishStats();
       return;
     }
     if (currentEntry !== null) {
       message.foliate = { source: foliateSource(), purify: purifySource() };
     }
     post(message);
+    void publishStats();
     if (importer?.state != null) drawImport();
   }
 
@@ -1610,7 +1636,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       case "position": {
         const current = entry;
         pendingPosition = pendingPosition.then(() => savePosition(message, current));
-        readingClock.turn(message.progress);
+        readingClock.turn(message.progress, message.words);
         return;
       }
       case "activity":

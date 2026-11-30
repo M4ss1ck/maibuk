@@ -129,6 +129,12 @@ export interface ShelfRemoval {
 
 /** The props the Shelf draws and the actions it hands back to the Worker. */
 export interface ShelfProps {
+  /** The Shelf and Stats tabs the top bar draws (#964); omitted draws the heading alone. */
+  tabs?: ComponentChildren;
+  /** Opens a Document's stats from its menu (#964); omitted leaves the row out. */
+  onDocumentStats?: (documentId: string) => void;
+  /** The Document stats row's label. */
+  documentStatsLabel?: string;
   state: FrameShelfState;
   labels: FrameShelfLabels;
   /** The author's view, sort, filters, and search; omitted means the defaults. */
@@ -275,6 +281,9 @@ function windowOf(
 
 /** The Frame-local Shelf: header, toolbar, states, rows, options, menu, and removal. */
 export function Shelf({
+  tabs,
+  onDocumentStats,
+  documentStatsLabel = "",
   state,
   labels,
   settings: given,
@@ -720,6 +729,10 @@ export function Shelf({
     } else if (entry.state === "missing" || entry.state === "needs-permission") {
       items.push({ id: "locateDocument", label: labels.locate, icon: "relink" });
     }
+    // Document stats sits under Open, as the Document menu draws it.
+    if (onDocumentStats) {
+      items.push({ id: "documentStats", label: documentStatsLabel, icon: "stats" });
+    }
     const filed = entry.collections ?? [];
     collections.forEach((collection, index) => {
       items.push({
@@ -744,6 +757,11 @@ export function Shelf({
 
   const selectMenuItem = (id: string) => {
     if (!menuEntry) return;
+    if (id === "documentStats") {
+      onMenuChange(null);
+      onDocumentStats?.(menuEntry.id);
+      return;
+    }
     if (id.startsWith(COLLECTION_ROW)) {
       // A check box row files or unfiles the Document and keeps the menu open.
       const collectionId = id.slice(COLLECTION_ROW.length);
@@ -1119,6 +1137,7 @@ export function Shelf({
 
   const header = wide ? (
     <header class="shelf__header shelf__header--wide">
+      {tabs}
       <div class="shelf__spacer" />
       {/* biome-ignore lint/a11y/noLabelWithoutControl: the input inside is the control; its aria-label names it. */}
       <label class="shelf-search">
@@ -1161,9 +1180,17 @@ export function Shelf({
   ) : (
     <>
       <header class="shelf__header">
-        <div class="shelf__titles">
-          <h1 class="shelf__heading">{labels.shelf}</h1>
-        </div>
+        {tabs ? (
+          <>
+            {/* The tabs take the heading's place on Narrow; the page keeps its name. */}
+            <h1 class="kit-visually-hidden">{labels.shelf}</h1>
+            {tabs}
+          </>
+        ) : (
+          <div class="shelf__titles">
+            <h1 class="shelf__heading">{labels.shelf}</h1>
+          </div>
+        )}
         {ready ? (
           <>
             <IconButton

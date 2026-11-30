@@ -37,12 +37,16 @@ const SCRIPT = readFileSync(join(HERE, "assets/ui/reader.js"), "utf8");
 const SANITIZER = readFileSync(join(HERE, "assets/ui/sanitizer.js"), "utf8");
 
 /** The `labels` map the Worker builds from its runtime catalogs. */
-function labelsFrom(catalog: Record<string, string>): Record<string, string> {
+function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
+  stats: Record<string, string>;
+} {
   const labels: Record<string, string> = {};
+  const stats: Record<string, string> = {};
   for (const [key, value] of Object.entries(catalog)) {
-    if (key.startsWith("viewer.")) labels[key.slice("viewer.".length)] = value;
+    if (key.startsWith("viewer.stats.")) stats[key.slice("viewer.stats.".length)] = value;
+    else if (key.startsWith("viewer.")) labels[key.slice("viewer.".length)] = value;
   }
-  return labels;
+  return Object.assign(labels, { stats });
 }
 
 const LABELS = labelsFrom(en as Record<string, string>);
@@ -646,6 +650,34 @@ describe("Flowing view", () => {
     expect(frame.shadowText()).toContain("The journey continues past the desert.");
   });
 
+  it("reports the words on each page a turn leaves, for words per minute (#964)", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    const positions = () =>
+      frame?.port.messages.filter((message) => message.kind === "position") ?? [];
+    // The report where the Document opened has no page before it.
+    await vi.waitFor(() => expect(positions()).toHaveLength(1));
+    expect(positions()[0]).not.toHaveProperty("words");
+    const user = userEvent.setup();
+    // Chapter One shows 33 words, an image's alt text and the head's title
+    // excluded, over 3 pages: 11 words a page.
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(positions()).toHaveLength(2));
+    expect(positions()[1]?.words).toBe(11);
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(positions()).toHaveLength(3));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 2 in this section"));
+    await vi.waitFor(() => expect(positions()).toHaveLength(4));
+    expect(positions()[3]?.words).toBe(11);
+    // Chapter Two shows 18 words over 2 pages; its script, form, and frame are
+    // not words. Back counts the page it leaves too: Reading Stats decide
+    // which turns are reading.
+    await user.keyboard("{ArrowLeft}");
+    await vi.waitFor(() => expect(positions()).toHaveLength(5));
+    expect(positions()[4]?.words).toBe(9);
+  });
+
   it("keeps the Reading Position when the font size changes", async () => {
     frame = loadFrame("flowing.epub");
     frame.open();
@@ -1032,8 +1064,11 @@ describe("the Shelf", () => {
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(8));
     const user = userEvent.setup();
 
-    // The search field is the first tab stop on Wide and the grid's single
-    // cell follows the toolbar: Tab reaches the grid, not each of its rows.
+    // The Shelf and Stats tabs come first on Wide, then the search field; the
+    // grid's single cell follows the toolbar: Tab reaches the grid, not each of its rows.
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Shelf");
+    await user.tab();
     await user.tab();
     expect(document.activeElement).toBe(
       el("shelf-root").querySelector('input[aria-label="Search the Shelf"]')
@@ -1069,13 +1104,17 @@ describe("the Shelf", () => {
     });
 
     await user.keyboard("{ContextMenu}");
-    await vi.waitFor(() => expect(menuRows()).toEqual(["Open", "Remove from Shelf…"]));
+    await vi.waitFor(() =>
+      expect(menuRows()).toEqual(["Open", "Document stats", "Remove from Shelf…"])
+    );
     await user.keyboard("{Escape}");
     await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
     expect(document.activeElement).toBe(shelfCells()[0]);
 
     await user.keyboard("{Shift>}{F10}{/Shift}");
-    await vi.waitFor(() => expect(menuRows()).toEqual(["Open", "Remove from Shelf…"]));
+    await vi.waitFor(() =>
+      expect(menuRows()).toEqual(["Open", "Document stats", "Remove from Shelf…"])
+    );
     await vi.waitFor(() => expect(document.activeElement).toBe(menuRow("Open")));
 
     // Escape closes the menu and returns focus to the cell that opened it.
@@ -1129,7 +1168,9 @@ describe("the Shelf", () => {
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(shelfCell("Emma"));
     await user.keyboard("{Enter}");
-    await vi.waitFor(() => expect(menuRows()).toEqual(["Locate", "Remove from Shelf…"]));
+    await vi.waitFor(() =>
+      expect(menuRows()).toEqual(["Locate", "Document stats", "Remove from Shelf…"])
+    );
     expect(menuRows()).not.toContain("Open");
 
     await user.click(menuRow("Locate"));
@@ -1152,7 +1193,9 @@ describe("the Shelf", () => {
     const user = userEvent.setup();
 
     await user.click(shelfButton("More for Dune"));
-    await vi.waitFor(() => expect(menuRows()).toEqual(["Open", "Remove from Shelf…"]));
+    await vi.waitFor(() =>
+      expect(menuRows()).toEqual(["Open", "Document stats", "Remove from Shelf…"])
+    );
     await user.click(menuRow("Remove from Shelf…"));
     expect(posted("shelf-command")).toContainEqual({
       kind: "shelf-command",
@@ -3100,5 +3143,256 @@ describe("Highlights and the selection menu (#959)", () => {
       )
     );
     expect(marks()[0].getAttribute("style")).toContain("background-color:var(--highlight-pink)");
+  });
+});
+
+describe("Reading Stats (#964)", () => {
+  const MIN = 60_000;
+  // 29 November 2026, local noon: day 333 of the year.
+  const NOW = new Date(2026, 10, 29, 12).getTime();
+  const STATS = {
+    days: {
+      "2025-12-30": 20 * MIN,
+      "2025-12-31": 40 * MIN,
+      "2026-03-02": 10 * MIN,
+      "2026-11-20": 45 * MIN,
+      "2026-11-21": 90 * MIN,
+    },
+    documents: {
+      "doc-1": {
+        ms: 2 * 60 * MIN,
+        sessions: 3,
+        read: 0.5,
+        finishedAt: new Date(2026, 10, 21, 20).getTime(),
+        // 50,000 words in 2 hours: 417 words per minute.
+        words: 50_000,
+        wordMs: 2 * 60 * MIN,
+      },
+      // 9,000 words in 30 minutes: 300 words per minute.
+      "doc-2": { ms: 30 * MIN, sessions: 1, read: 0.1, words: 9_000, wordMs: 30 * MIN },
+      // Removed from the Shelf: its time stays in the heatmap and totals. It
+      // was read before Reader counted words, so it has no words per minute.
+      "doc-gone": { ms: 25 * MIN, sessions: 1, read: 0.2 },
+    },
+    sessions: [
+      {
+        documentId: "doc-1",
+        start: new Date(2026, 10, 20, 9).getTime(),
+        end: 0,
+        ms: 45 * MIN,
+      },
+      {
+        documentId: "doc-1",
+        start: new Date(2026, 10, 28, 9).getTime(),
+        end: 0,
+        ms: 30 * MIN,
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const heatmap = () =>
+    el("shelf-root").querySelector<HTMLElement>('[role="img"][aria-label^="Calendar"]');
+  const cell = (day: string) => el("shelf-root").querySelector<HTMLElement>(`[data-day="${day}"]`);
+  const totals = () =>
+    Array.from(el("shelf-root").querySelectorAll(".stats-total")).map((card) =>
+      Array.from(card.children).map((part) => part.textContent)
+    );
+
+  async function openStats(stats: unknown = STATS) {
+    frame = loadFrame("flowing.epub");
+    frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
+    frame.port.deliver({ kind: "reading-stats", stats });
+    await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
+    const user = userEvent.setup();
+    // The Shelf tab is the first stop; Tab reaches Stats and Enter opens it.
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Stats");
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(heatmap()).not.toBeNull());
+    return user;
+  }
+
+  it("draws the heatmap and totals from Reading Stats, a removed Document's time included", async () => {
+    await openStats();
+    const nav = el("shelf-root").querySelector('nav[aria-label="Reader"]') as HTMLElement;
+    expect(within(nav).getByRole("button", { name: "Stats" }).getAttribute("aria-current")).toBe(
+      "page"
+    );
+    expect(within(el("shelf-root")).getByRole("heading", { name: "Reading Stats" })).toBeTruthy();
+    // 10 + 45 + 90 minutes in 2026 on three days.
+    expect(heatmap()?.getAttribute("aria-label")).toBe(
+      "Calendar of reading time in 2026: read on 3 days, 2 hours in total."
+    );
+    expect(cell("2026-11-21")?.className).toContain("stats-cell--4");
+    expect(cell("2026-11-21")?.getAttribute("title")).toBe("Nov 21: 90 min");
+    expect(cell("2026-11-20")?.className).toContain("stats-cell--3");
+    expect(cell("2026-03-02")?.className).toContain("stats-cell--1");
+    expect(cell("2026-11-22")?.getAttribute("title")).toBe("Nov 22: no reading");
+    // Days after today are blank.
+    expect(cell("2026-11-30")).toBeNull();
+    expect(totals()).toEqual([
+      ["Time read", "2 h", "in 2026"],
+      ["Documents finished", "1", "1 this month"],
+      // 59,000 words over the 150 minutes they were read in; doc-gone has no words.
+      ["Average speed", "393 wpm", "words per minute"],
+      ["Days read", "3", "of 333 so far"],
+    ]);
+    // The table lists the Documents still on the Shelf.
+    const rows = within(el("shelf-root")).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]?.textContent).toContain("Dune");
+    expect(rows[1]?.textContent).toContain("2 h");
+    expect(rows[1]?.textContent).toContain("417 wpm");
+    expect(rows[2]?.textContent).toContain("Emma");
+    expect(rows[2]?.textContent).toContain("300 wpm");
+    expect(el("shelf-root").textContent).not.toContain("doc-gone");
+  });
+
+  it("moves between years and sorts the table by keyboard", async () => {
+    const user = await openStats();
+    const previous = within(el("shelf-root")).getByRole("button", { name: "Previous year" });
+    const next = within(el("shelf-root")).getByRole("button", { name: "Next year" });
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    previous.focus();
+    await user.keyboard("{Enter}");
+    expect(heatmap()?.getAttribute("aria-label")).toBe(
+      "Calendar of reading time in 2025: read on 2 days, 1 hours in total."
+    );
+    expect(totals()[0]).toEqual(["Time read", "1 h", "in 2025"]);
+    // No Reading Stats before 2025: Previous year stops there.
+    expect((previous as HTMLButtonElement).disabled).toBe(true);
+    next.focus();
+    await user.keyboard("{Enter}");
+    expect(heatmap()?.getAttribute("aria-label")).toContain("in 2026");
+
+    const header = within(el("shelf-root")).getByRole("columnheader", { name: /Time spent/ });
+    expect(header.getAttribute("aria-sort")).toBe("descending");
+    (within(header).getByRole("button") as HTMLButtonElement).focus();
+    await user.keyboard("{Enter}");
+    expect(header.getAttribute("aria-sort")).toBe("ascending");
+
+    // Speed sorts by words per minute, fastest first, then slowest first.
+    const titles = () =>
+      within(el("shelf-root"))
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => (row.textContent?.includes("Dune") ? "Dune" : "Emma"));
+    const speed = within(el("shelf-root")).getByRole("columnheader", { name: /Speed/ });
+    (within(speed).getByRole("button") as HTMLButtonElement).focus();
+    await user.keyboard("{Enter}");
+    expect(speed.getAttribute("aria-sort")).toBe("descending");
+    expect(titles()).toEqual(["Dune", "Emma"]);
+    await user.keyboard("{Enter}");
+    expect(titles()).toEqual(["Emma", "Dune"]);
+
+    // The Shelf tab goes back to the grid.
+    within(el("shelf-root")).getByRole("button", { name: "Shelf" }).focus();
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
+  });
+
+  it("draws the empty heatmap at 0 shade before the first Reading Session", async () => {
+    await openStats({ days: {}, documents: {}, sessions: [] });
+    expect(el("shelf-root").textContent).toContain("Stats start with your first Reading Session");
+    const shades = Array.from(el("shelf-root").querySelectorAll("[data-day]")).map(
+      (node) => node.className
+    );
+    expect(shades.length).toBe(333);
+    expect(shades.every((name) => name.includes("stats-cell--0"))).toBe(true);
+    expect(totals()).toEqual([]);
+  });
+
+  it("says so when the Worker could not read Reading Stats", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
+    frame.port.deliver({ kind: "reading-stats", stats: null });
+    await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
+    await userEvent.setup().click(shelfButton("Stats"));
+    await vi.waitFor(() =>
+      expect(within(el("shelf-root")).getByRole("alert").textContent).toBe(
+        "Reading Stats could not be read."
+      )
+    );
+  });
+
+  it("opens a Document's stats from its Shelf menu and closes on Escape", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
+    frame.port.deliver({ kind: "reading-stats", stats: STATS });
+    await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
+    const user = userEvent.setup();
+    await tabToGrid(user);
+    await user.keyboard("{ContextMenu}");
+    await vi.waitFor(() => expect(menuRows()).toContain("Document stats"));
+    await user.click(menuRow("Document stats"));
+    const dialog = await vi.waitFor(() =>
+      within(document.body).getByRole("dialog", { name: "Document stats" })
+    );
+    const stats = Array.from(dialog.querySelectorAll(".doc-stats__stat")).map((row) => [
+      row.querySelector("dt")?.textContent,
+      row.querySelector("dd")?.textContent,
+    ]);
+    expect(stats).toEqual([
+      ["Time spent", "2 h"],
+      ["Sessions", "3"],
+      ["Speed", "417 wpm"],
+      ["Average session", "40 min"],
+      ["Started", "Nov 20, 2026"],
+      ["Finished", "Nov 21, 2026"],
+    ]);
+    expect(within(dialog).getByRole("progressbar", { name: "Progress" })).toBeTruthy();
+    // Half the Document in two hours; 0.58 of it is left at 42%.
+    expect(dialog.textContent).toContain("2 h 20 min");
+    expect(dialog.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
+      "Minutes read per day, Nov 16 to Nov 29: 75 minutes in total."
+    );
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(within(document.body).queryByRole("dialog", { name: "Document stats" })).toBeNull()
+    );
+  });
+
+  it("opens the open Document's stats from the reading menu and the Command", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    frame.port.deliver({
+      kind: "reading-stats",
+      stats: {
+        ...STATS,
+        documents: { "doc-1": { ms: 30 * MIN, sessions: 2, read: 0.1 } },
+      },
+    });
+    await vi.waitFor(() => expect(frame?.shadowText()).not.toBe(""));
+    const user = userEvent.setup();
+    await user.keyboard("m");
+    await user.click(el("reading-more"));
+    await user.click(
+      within(document.body).getByRole("menuitem", { name: "Document stats" }) as HTMLElement
+    );
+    const dialog = await vi.waitFor(() =>
+      within(document.body).getByRole("dialog", { name: "Document stats" })
+    );
+    expect(dialog.textContent).toContain("Fixture");
+    expect(dialog.textContent).toContain("30 min");
+    // Read before Reader counted words: no words per minute yet.
+    const speed = Array.from(dialog.querySelectorAll(".doc-stats__stat")).find(
+      (row) => row.querySelector("dt")?.textContent === "Speed"
+    );
+    expect(speed?.querySelector("dd")?.textContent).toBe("Not yet");
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(within(document.body).queryByRole("dialog", { name: "Document stats" })).toBeNull()
+    );
+    frame.port.deliver({ kind: "command", id: "documentStats" });
+    await vi.waitFor(() =>
+      expect(within(document.body).getByRole("dialog", { name: "Document stats" })).toBeTruthy()
+    );
   });
 });

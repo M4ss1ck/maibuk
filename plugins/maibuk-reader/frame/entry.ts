@@ -573,6 +573,8 @@ const positionEngine = createPosition({
   pageIndex: () => pageIndex,
   zoom: () => zoomSetting,
   pdfPageCount: () => pdf.pageCount(),
+  sectionWords: (index) => flowEngine.sectionWords(index),
+  pageWords: (index) => (pdf.isOpen() ? pdf.pageWords(index) : flowEngine.sectionWords(index)),
 });
 /* The Preact app draws the search bar, the Contents panel, and its tree; the
    Frame adopts those elements once the app mounts, before any Document opens,
@@ -822,6 +824,9 @@ let chrome: ChromeState = {
   shelfCollectionRequest: null,
   importState: null,
   importReportRequest: 0,
+  shelfTab: "shelf",
+  readingStats: undefined,
+  documentStatsId: null,
 };
 
 const chromeListeners = new Set<(state: ChromeState) => void>();
@@ -869,6 +874,12 @@ const bridge: FrameBridge = {
   },
   setLanguage(nextLanguage) {
     publishChrome({ ...chrome, language: nextLanguage });
+  },
+  setShelfTab(shelfTab) {
+    publishChrome({ ...chrome, shelfTab, menuDocumentId: null });
+  },
+  setDocumentStatsId(documentStatsId) {
+    publishChrome({ ...chrome, documentStatsId, menuDocumentId: null });
   },
   requestShelfSearch() {
     publishChrome({ ...chrome, shelfSearchRequest: chrome.shelfSearchRequest + 1 });
@@ -986,6 +997,7 @@ const bridge: FrameBridge = {
       flushCustomStyle();
     },
     submitPassword: (value) => onPasswordSubmit(value),
+    openDocumentStats: () => runCommand("documentStats"),
     shelfCommand: (id, documentId) => {
       if (id === "openDocument" && documentId !== undefined) {
         shelfOpenDocumentId = documentId;
@@ -1135,6 +1147,7 @@ function t(key: string, values?: Record<string, string | number>): string {
 /** The label strings the Preact toolbar, search bar, and prompts draw. */
 function labelsFromStrings(): ChromeLabels {
   return {
+    stats: providedLabels?.stats ?? {},
     back: t("back"),
     contents: t("contents"),
     find: t("find"),
@@ -1512,10 +1525,12 @@ async function handleOpen(message: FrameOpenMessage) {
   }
   if (message.pdf && message.pdfPort) {
     await pdf.open(message.pdf, message.pdfPort, position);
+    positionEngine.begin();
     return;
   }
   if (message.foliate) {
     await openDocument(message.foliate, position, entry.format);
+    positionEngine.begin();
     return;
   }
   fail("unsupported", t("errorUnsupported"));
@@ -1888,6 +1903,7 @@ function destroyDocument() {
   }
   currentDocument = null;
   flowEngine.reset();
+  positionEngine.reset();
   comic.reset();
   archive.reset();
   protocol.abortReads("Reader closed");
@@ -2041,6 +2057,16 @@ function onPasswordSubmit(value: string) {
 
 /* Commands and keyboard ------------------------------------------------- */
 function runCommand(id: string) {
+  if (id === "showStats") {
+    if (chrome.view === "shelf") bridge.setShelfTab("stats");
+    return;
+  }
+  if (id === "documentStats") {
+    // On the Shelf it names the row whose menu is open; while reading, the open Document.
+    const target = chrome.view === "shelf" ? chrome.menuDocumentId : (entry?.id ?? null);
+    if (target !== null) bridge.setDocumentStatsId(target);
+    return;
+  }
   if (chrome.view === "shelf") {
     // On the Shelf, Find searches the Shelf, as Ctrl or Cmd+F does there.
     if (id === "findInDocument" || id === "searchShelf") {
@@ -3511,6 +3537,9 @@ protocol.onReadingSpeed = (documentId, speed) => {
   if (entry === null || entry.id !== documentId) return;
   readingSpeed = speed;
   publishReading();
+};
+protocol.onReadingStats = (stats) => {
+  publishChrome({ ...chrome, readingStats: stats });
 };
 protocol.onCoverJob = (job) => {
   void covers.run(job);

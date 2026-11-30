@@ -121,6 +121,8 @@ describe("Reader manifest", () => {
       "deleteCollection",
       "cancelImport",
       "viewImportReport",
+      "showStats",
+      "documentStats",
     ]);
     for (const id of ["openReader", "openFile", "importFiles", "importFolder"]) {
       expect(commands.find((command) => command.id === id)?.contexts, id).toEqual(["global"]);
@@ -175,7 +177,13 @@ describe("Reader manifest", () => {
     expect(commands.find((command) => command.id === "toggleFullScreen")?.defaults).toEqual([
       ["f"],
     ]);
-    for (const id of ["removeFromShelf", "locateDocument", "cancelImport", "viewImportReport"]) {
+    for (const id of [
+      "removeFromShelf",
+      "locateDocument",
+      "cancelImport",
+      "viewImportReport",
+      "showStats",
+    ]) {
       expect(commands.find((command) => command.id === id)?.contexts, id).toEqual(["reader"]);
     }
   });
