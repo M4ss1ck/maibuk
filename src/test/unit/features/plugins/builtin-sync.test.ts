@@ -105,8 +105,8 @@ function makeStore(directory: PluginDirectoryAdapter, source: BuiltInPluginSourc
   });
 }
 
-const TRACE = (installed: number, replaced: number, kept: number) =>
-  `Built-in Plugins: installed ${installed}, replaced ${replaced}, kept modified ${kept}`;
+const TRACE = (installed: number, replaced: number, kept: number, resumed = 0) =>
+  `Built-in Plugins: installed ${installed}, replaced ${replaced}, resumed ${resumed}, kept modified ${kept}`;
 
 describe("syncBuiltInPlugins(): install a missing Built-in", () => {
   it("writes the shipped copy, pre-grants it, and traces the install", async () => {
@@ -121,7 +121,7 @@ describe("syncBuiltInPlugins(): install a missing Built-in", () => {
       info: (message) => info.push(message),
     });
 
-    expect(result).toEqual({ installed: 1, replaced: 0, keptModified: 0 });
+    expect(result).toEqual({ installed: 1, replaced: 0, resumed: 0, keptModified: 0 });
     expect(dir.writes).toEqual([ID]);
     expect(dir.map.has(ID)).toBe(true);
     const approval = getPluginApproval(ID);
@@ -174,7 +174,7 @@ describe("syncBuiltInPlugins(): untouched copy on update", () => {
       info: (message) => info.push(message),
     });
 
-    expect(result).toEqual({ installed: 0, replaced: 1, keptModified: 0 });
+    expect(result).toEqual({ installed: 0, replaced: 1, resumed: 0, keptModified: 0 });
     const installed = dir.map.get(ID)!;
     const index = installed.files.find((file) => file.path === "index.js");
     expect(decoder.decode(index?.bytes)).toBe("export const a = 2;");
@@ -191,6 +191,88 @@ describe("syncBuiltInPlugins(): untouched copy on update", () => {
       updateAvailable: false,
       review: { status: "approved" },
     });
+  });
+});
+
+describe("syncBuiltInPlugins(): update interrupted before the re-pin", () => {
+  it("re-pins the record on the next launch, keeping the grants", async () => {
+    const v1 = builtInFolder();
+    const v1Shipped = await shippedOf(v1);
+    const dir = makeDirectory("web", [v1]);
+    const source: BuiltInPluginSource = { list: async () => [v1Shipped] };
+    const store = makeStore(dir.adapter, source);
+    await store.getState().refresh();
+    await store.getState().revoke(ID, "secrets");
+    const before = getPluginApproval(ID);
+    expect(before?.pinnedHash).toBe(v1Shipped.hash);
+
+    // The update wrote the new shipped copy, then the app was killed before
+    // the record was re-pinned (Android swipe-away, low-memory kill).
+    const v2 = builtInFolder({ "index.js": "export const a = 2;" });
+    const v2Shipped = await shippedOf(v2);
+    dir.map.set(ID, v2);
+    source.list = async () => [v2Shipped];
+    const info: string[] = [];
+
+    const result = await syncBuiltInPlugins({
+      directory: dir.adapter,
+      builtInSource: source,
+      info: (message) => info.push(message),
+    });
+
+    expect(result).toEqual({ installed: 0, replaced: 0, resumed: 1, keptModified: 0 });
+    // The folder already holds the shipped copy: no second write.
+    expect(dir.writes).toEqual([]);
+    const approval = getPluginApproval(ID);
+    expect(approval?.pinnedHash).toBe(v2Shipped.hash);
+    expect(approval?.builtIn?.shippedHash).toBe(v2Shipped.hash);
+    expect(approval?.granted).toEqual(["library:read"]);
+    expect(approval?.enabled).toBe(before?.enabled);
+    expect(info).toEqual([TRACE(0, 0, 0, 1)]);
+
+    await store.getState().refresh();
+    expect(store.getState().plugins[ID]).toMatchObject({
+      modified: false,
+      updateAvailable: false,
+      review: { status: "approved" },
+    });
+
+    // The next launch finds everything in line and does nothing.
+    const again = await syncBuiltInPlugins({
+      directory: dir.adapter,
+      builtInSource: source,
+      info: (message) => info.push(message),
+    });
+    expect(again).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 0 });
+    expect(info).toHaveLength(1);
+  });
+
+  it("leaves a record the author approved for an edited copy to review", async () => {
+    const v1 = builtInFolder();
+    const v1Shipped = await shippedOf(v1);
+    const dir = makeDirectory("web", [v1]);
+    const source: BuiltInPluginSource = { list: async () => [v1Shipped] };
+    const store = makeStore(dir.adapter, source);
+    await store.getState().refresh();
+    // The author edits the copy and approves the edit.
+    dir.map.set(ID, builtInFolder({ "index.js": "export const a = 99;" }));
+    await store.getState().refresh();
+    await store.getState().markReviewed(ID);
+    const edited = getPluginApproval(ID);
+    expect(edited?.pinnedHash).not.toBe(edited?.builtIn?.shippedHash);
+
+    // The folder now holds a newer shipped copy the author never reviewed.
+    const v2 = builtInFolder({ "index.js": "export const a = 2;" });
+    const v2Shipped = await shippedOf(v2);
+    dir.map.set(ID, v2);
+    source.list = async () => [v2Shipped];
+
+    const result = await syncBuiltInPlugins({ directory: dir.adapter, builtInSource: source });
+
+    expect(result).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 0 });
+    expect(getPluginApproval(ID)).toEqual(edited);
+    await store.getState().refresh();
+    expect(store.getState().plugins[ID].review.status).toBe("review-required");
   });
 });
 
@@ -215,7 +297,7 @@ describe("syncBuiltInPlugins(): edited copy", () => {
       info: (message) => info.push(message),
     });
 
-    expect(result).toEqual({ installed: 0, replaced: 0, keptModified: 1 });
+    expect(result).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 1 });
     expect(dir.writes).toEqual([]);
     // Keeping a modified copy changes nothing on disk, so no trace line.
     expect(info).toEqual([]);
@@ -246,8 +328,8 @@ describe("syncBuiltInPlugins(): removal", () => {
       info: (message) => info.push(message),
     });
 
-    expect(first).toEqual({ installed: 0, replaced: 0, keptModified: 0 });
-    expect(second).toEqual({ installed: 0, replaced: 0, keptModified: 0 });
+    expect(first).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 0 });
+    expect(second).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 0 });
     expect(dir.writes).toEqual([]);
     expect(getPluginApproval(ID)).toBeNull();
     expect(info).toEqual([]);
@@ -269,7 +351,7 @@ describe("syncBuiltInPlugins(): device platform", () => {
       info: (message) => info.push(message),
     });
 
-    expect(result).toEqual({ installed: 1, replaced: 0, keptModified: 0 });
+    expect(result).toEqual({ installed: 1, replaced: 0, resumed: 0, keptModified: 0 });
     expect(dir.map.has(ID)).toBe(true);
     expect(dir.map.has("maibuk-desktop")).toBe(false);
   });
@@ -286,7 +368,7 @@ describe("syncBuiltInPlugins(): one failure does not block the rest", () => {
       builtInSource: { list: async () => [failing, next] },
     });
 
-    expect(result).toEqual({ installed: 1, replaced: 0, keptModified: 0 });
+    expect(result).toEqual({ installed: 1, replaced: 0, resumed: 0, keptModified: 0 });
     expect(dir.map.has("maibuk-one")).toBe(false);
     expect(dir.map.has("maibuk-two")).toBe(true);
   });
@@ -303,7 +385,7 @@ describe("syncBuiltInPlugins(): zero Built-ins", () => {
       info: (message) => info.push(message),
     });
 
-    expect(result).toEqual({ installed: 0, replaced: 0, keptModified: 0 });
+    expect(result).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 0 });
     expect(dir.writes).toEqual([]);
     expect(info).toEqual([]);
   });
