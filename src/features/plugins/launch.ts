@@ -141,12 +141,17 @@ export interface BuiltInSyncResult {
   installed: number;
   /** Untouched Built-ins replaced with a newer shipped copy. */
   replaced: number;
+  /**
+   * Updates a previous launch wrote but never re-pinned (the app was killed
+   * between the two steps), whose record this launch re-pinned.
+   */
+  resumed: number;
   /** Edited Built-ins kept aside for the store's Modified + Update available. */
   keptModified: number;
 }
 
 /** What syncing one Built-in did. */
-type BuiltInSyncOutcome = "installed" | "replaced" | "kept-modified" | "unchanged";
+type BuiltInSyncOutcome = "installed" | "replaced" | "resumed" | "kept-modified" | "unchanged";
 
 /**
  * The installed copy's manifest, per-file digests, and hash; null when the
@@ -212,7 +217,10 @@ async function syncInstalledApproval(
  * Makes one Built-in's folder hold the copy this device should run: a missing
  * folder is installed, an untouched folder whose hash is the shipped hash a
  * previous version recorded is replaced, and an edited folder is left for the
- * store. A copy the adapter refuses reports `unchanged`.
+ * store. A folder that already holds the shipped copy while its record still
+ * approves an earlier untouched shipped copy is an update a killed launch never
+ * finished: the record is re-pinned. A copy the adapter refuses reports
+ * `unchanged`.
  */
 async function syncBuiltIn(
   directory: PluginDirectoryAdapter,
@@ -231,12 +239,24 @@ async function syncBuiltIn(
     // A folder the hash scheme refuses cannot be judged or replaced.
     return "unchanged";
   }
-  // Already the shipped copy: nothing to do, and the store pre-grants it.
-  if (hash === builtIn.hash) return "unchanged";
+  const approval = getPluginApproval(builtIn.id);
+  if (hash === builtIn.hash) {
+    // Replacing the folder and re-pinning its record are two writes, and the
+    // app can be killed between them. A record pinned to an earlier untouched
+    // shipped copy then never matches again, so the update is finished here.
+    // A record pinned to an edited copy (pinned hash not the shipped hash) was
+    // the author's own review, which a new folder must go back through.
+    const interrupted =
+      approval !== null &&
+      approval.pinnedHash !== hash &&
+      approval.builtIn?.shippedHash === approval.pinnedHash;
+    if (!interrupted) return "unchanged";
+    await syncInstalledApproval(directory, builtIn);
+    return "resumed";
+  }
   // Untouched: the installed hash is the shipped hash a previous version left
   // recorded, so this is an app update. Any other hash (including one with no
   // recorded shipped hash) is an edited copy the author must review.
-  const approval = getPluginApproval(builtIn.id);
   if (approval?.builtIn?.shippedHash !== hash) return "kept-modified";
   if (!(await writeShippedCopy(directory, builtIn))) return "unchanged";
   await syncInstalledApproval(directory, builtIn);
@@ -252,12 +272,19 @@ async function syncBuiltIn(
  * re-pinned), an edited copy is left for the store's Modified + Update
  * available, and a Built-in the author removed is never reinstalled. One
  * Built-in's failure never stops the rest or the launch; the app runs with zero
- * Built-ins. Emits one trace line per launch only when a copy was installed or replaced.
+ * Built-ins. An update a killed launch left half done (folder written, record
+ * not re-pinned) is finished on the next launch. Emits one trace line per
+ * launch only when a copy was installed, replaced, or resumed.
  */
 export async function syncBuiltInPlugins(
   options: BuiltInSyncOptions = {}
 ): Promise<BuiltInSyncResult> {
-  const result: BuiltInSyncResult = { installed: 0, replaced: 0, keptModified: 0 };
+  const result: BuiltInSyncResult = {
+    installed: 0,
+    replaced: 0,
+    resumed: 0,
+    keptModified: 0,
+  };
   let builtIns: BuiltInPlugin[];
   try {
     const source = options.builtInSource ?? createBuiltInPluginSource();
@@ -286,6 +313,7 @@ export async function syncBuiltInPlugins(
       const outcome = await syncBuiltIn(directory, builtIn);
       if (outcome === "installed") result.installed += 1;
       else if (outcome === "replaced") result.replaced += 1;
+      else if (outcome === "resumed") result.resumed += 1;
       else if (outcome === "kept-modified") result.keptModified += 1;
     } catch (error) {
       // One Built-in's failure must never skip the next one or the launch.
@@ -293,10 +321,10 @@ export async function syncBuiltInPlugins(
     }
   }
 
-  const { installed, replaced, keptModified } = result;
-  if (installed + replaced > 0) {
+  const { installed, replaced, resumed, keptModified } = result;
+  if (installed + replaced + resumed > 0) {
     (options.info ?? console.info)(
-      `Built-in Plugins: installed ${installed}, replaced ${replaced}, kept modified ${keptModified}`
+      `Built-in Plugins: installed ${installed}, replaced ${replaced}, resumed ${resumed}, kept modified ${keptModified}`
     );
   }
   return result;
