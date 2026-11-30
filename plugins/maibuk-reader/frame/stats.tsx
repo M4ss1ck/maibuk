@@ -44,19 +44,22 @@ export function duration(labels: StatsLabels, ms: number): string {
   return label(labels, "hoursMinutes", { hours, minutes: String(rest).padStart(2, "0") });
 }
 
-/** A Document's speed as the percent of it read per hour, or null below a minute. */
-function speedPercent(read: number, ms: number): number | null {
-  if (ms < SPEED_MIN_MS || !(read > 0)) return null;
-  return (read / ms) * HOUR * 100;
+/**
+ * Words per minute over the pages Reading Stats counted words on, or null
+ * until a minute of them is in (a Document read before Reader counted words
+ * has none).
+ */
+function wordsPerMinute(words: number | undefined, wordMs: number | undefined): number | null {
+  if (words === undefined || wordMs === undefined || !(wordMs >= SPEED_MIN_MS)) return null;
+  return (words / wordMs) * MIN;
 }
 
-function speedText(labels: StatsLabels, read: number, ms: number): string {
-  const percent = speedPercent(read, ms);
-  return percent === null
+/** "248 wpm", as the artboards write a speed, or "Not yet". */
+function speedText(labels: StatsLabels, words: number | undefined, wordMs: number | undefined) {
+  const wpm = wordsPerMinute(words, wordMs);
+  return wpm === null
     ? label(labels, "notYet")
-    : label(labels, "speedValue", {
-        percent: percent < 10 ? percent.toFixed(1) : Math.round(percent),
-      });
+    : label(labels, "speedValue", { wpm: Math.round(wpm) });
 }
 
 function dateText(language: string, ms: number, year = false): string {
@@ -169,6 +172,8 @@ interface Row {
   sessions: number;
   read: number;
   finishedAt?: number;
+  words?: number;
+  wordMs?: number;
 }
 
 function sortValue(row: Row, key: SortKey): number | string {
@@ -182,7 +187,7 @@ function sortValue(row: Row, key: SortKey): number | string {
     case "sessions":
       return row.sessions;
     case "speed":
-      return speedPercent(row.read, row.ms) ?? -1;
+      return wordsPerMinute(row.words, row.wordMs) ?? -1;
     case "finished":
       return row.finishedAt ?? Number.POSITIVE_INFINITY;
   }
@@ -249,8 +254,9 @@ export function StatsView({
         doc.finishedAt < to.getTime()
     ).length;
   const finished = finishedIn(new Date(year, 0, 1), new Date(year + 1, 0, 1));
-  const totalRead = documents.reduce((sum, doc) => sum + doc.read, 0);
-  const totalMs = documents.reduce((sum, doc) => sum + doc.ms, 0);
+  // Every Document's counted words over the time spent on them, removed ones included.
+  const totalWords = documents.reduce((sum, doc) => sum + (doc.words ?? 0), 0);
+  const totalWordMs = documents.reduce((sum, doc) => sum + (doc.wordMs ?? 0), 0);
   const elapsed =
     year === thisYear
       ? Math.round(
@@ -283,7 +289,7 @@ export function StatsView({
     },
     {
       key: label(labels, "averageSpeed"),
-      value: speedText(labels, totalRead, totalMs),
+      value: speedText(labels, totalWords, totalWordMs),
       sub: label(labels, "speedUnit"),
     },
     {
@@ -466,7 +472,7 @@ export function StatsView({
                         </td>
                         <td>{duration(labels, row.ms)}</td>
                         <td>{row.sessions}</td>
-                        <td>{speedText(labels, row.read, row.ms)}</td>
+                        <td>{speedText(labels, row.words, row.wordMs)}</td>
                         <td class="stats-table__meta">
                           {row.finishedAt === undefined
                             ? label(labels, "reading")
@@ -542,7 +548,7 @@ export function DocumentStats({
   const rows = [
     [label(labels, "timeSpent"), duration(labels, ms)],
     [label(labels, "sessions"), String(sessions)],
-    [label(labels, "speed"), doc ? speedText(labels, doc.read, ms) : label(labels, "notYet")],
+    [label(labels, "speed"), speedText(labels, doc?.words, doc?.wordMs)],
     [
       label(labels, "averageSession"),
       sessions > 0 ? duration(labels, ms / sessions) : label(labels, "notYet"),

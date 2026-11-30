@@ -517,6 +517,31 @@ describe("leaving", () => {
           kind: "position",
           position: { kind: "page", page: 1, zoom: "width" },
           progress: { page: 2, pageCount: 12 },
+          // "Page 1", the page the turn left.
+          words: 2,
+        },
+      ]);
+    });
+  });
+
+  it("reports the words on the page a turn leaves, from the page the PDF opened at (#964)", async () => {
+    const stub = createPdfStub({
+      text: (page) => (page === 1 ? "Call me Ishmael. Some years ago" : ""),
+    });
+    frame = loadFrame(stub);
+    frame.open();
+    const indicator = el("page-indicator");
+    await vi.waitFor(() => expect(indicator.textContent).toBe("1 of 12"));
+    await userEvent.setup().keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(indicator.textContent).toBe("2 of 12"));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(() => {
+      expect(frame?.port.messages.filter((message) => message.kind === "position")).toEqual([
+        {
+          kind: "position",
+          position: { kind: "page", page: 1, zoom: "width" },
+          progress: { page: 2, pageCount: 12 },
+          words: 6,
         },
       ]);
     });

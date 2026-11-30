@@ -37,6 +37,8 @@ function deps(overrides: Partial<FramePositionDeps> = {}): FramePositionDeps {
     pageIndex: () => 0,
     zoom: () => "width",
     pdfPageCount: () => null,
+    sectionWords: () => null,
+    pageWords: () => null,
     ...overrides,
   };
 }

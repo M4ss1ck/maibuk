@@ -573,6 +573,8 @@ const positionEngine = createPosition({
   pageIndex: () => pageIndex,
   zoom: () => zoomSetting,
   pdfPageCount: () => pdf.pageCount(),
+  sectionWords: (index) => flowEngine.sectionWords(index),
+  pageWords: (index) => (pdf.isOpen() ? pdf.pageWords(index) : flowEngine.sectionWords(index)),
 });
 /* The Preact app draws the search bar, the Contents panel, and its tree; the
    Frame adopts those elements once the app mounts, before any Document opens,
@@ -1523,10 +1525,12 @@ async function handleOpen(message: FrameOpenMessage) {
   }
   if (message.pdf && message.pdfPort) {
     await pdf.open(message.pdf, message.pdfPort, position);
+    positionEngine.begin();
     return;
   }
   if (message.foliate) {
     await openDocument(message.foliate, position, entry.format);
+    positionEngine.begin();
     return;
   }
   fail("unsupported", t("errorUnsupported"));
@@ -1899,6 +1903,7 @@ function destroyDocument() {
   }
   currentDocument = null;
   flowEngine.reset();
+  positionEngine.reset();
   comic.reset();
   archive.reset();
   protocol.abortReads("Reader closed");

@@ -17,6 +17,7 @@
 
 import type { OutlineItem } from "./contents";
 import { hooks } from "./hooks";
+import { countWords } from "./reading-time";
 import type { FramePdf, FrameZoom, ReaderSettings, ReadingPosition } from "./types";
 
 const INITIAL_CHUNK_BYTES = 1 << 20;
@@ -46,6 +47,8 @@ export interface PdfViewport {
 /** One text item on a page, as far as the text layer reads it. */
 export interface PdfTextItem {
   str?: string;
+  /** Whether a line ends after this item. */
+  hasEOL?: boolean;
 }
 
 /** A page's text content, as far as the text layer reads it. */
@@ -206,6 +209,8 @@ export interface FramePdfEngine {
   isContinuous(): boolean;
   /** Every drawn page, for Find's marks. */
   pages(): Iterable<[number, RenderedPage]>;
+  /** Words on a page, zero-based, once it was drawn; null before (#964). */
+  pageWords(index: number): number | null;
   /** Draws the PDF in the current layout and zoom. */
   rebuild(): Promise<void>;
   /** Turns to a page, in the layout on screen. */
@@ -266,6 +271,8 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
   let savedPosition: ReadingPosition | null = null;
 
   const pageCache: Map<number, RenderedPage> = new Map();
+  /** Words on each drawn page, kept after the cache drops the drawing (#964). */
+  const pageWordCounts: Map<number, number> = new Map();
   /** The renders in flight, so a page never draws twice at once. */
   const renderingPages: Map<number, Promise<RenderedPage>> = new Map();
   /** One slot per PDF page; a drawn page lives in its slot until the cache drops it. */
@@ -614,6 +621,21 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
     textLayer.style.setProperty("--scale-round-y", "1px");
     try {
       const textContent = await page.getTextContent();
+      // pdf.js marks a line's end with `hasEOL` and gives the spaces between
+      // words their own items, so runs join with nothing and lines with a break.
+      // A Document opened meanwhile owns the counts now.
+      if (!deps.destroyed() && generation === deps.generation()) {
+        pageWordCounts.set(
+          index,
+          countWords(
+            textContent.items
+              .map(
+                (item) => (typeof item.str === "string" ? item.str : "") + (item.hasEOL ? "\n" : "")
+              )
+              .join("")
+          )
+        );
+      }
       if (pdfjs && pdfjs.TextLayer) {
         const layer = new pdfjs.TextLayer({
           textContentSource: textContent,
@@ -859,6 +881,7 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
       }
     }
     pdfDoc = null;
+    pageWordCounts.clear();
     if (pdfWorker && typeof pdfWorker.destroy === "function") {
       try {
         pdfWorker.destroy();
@@ -896,6 +919,7 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
     pageCount: () => (pdfDoc ? pdfDoc.numPages : 0),
     isContinuous,
     pages: () => pageCache,
+    pageWords: (index) => pageWordCounts.get(index) ?? null,
     rebuild,
     goToPage,
     toggleContinuous,

@@ -16,6 +16,12 @@
  * Document's fraction adds the section index to that page fraction over the
  * section count, clamped to 0..1.
  *
+ * Each report also carries the words on the page the previous report (or the
+ * opening) named, when the Frame counted them (#964): what the author read
+ * before this turn. A Flowing page is its section's words over its pages; a
+ * PDF or fixed-layout page is its own. Reading Stats decide which turns were
+ * reading.
+ *
  * Like the rest of `frame/`, this is inlined into one classic script; it may
  * import only Frame-local modules.
  */
@@ -37,6 +43,8 @@ export interface FramePositionMessage {
   kind: "position";
   position: ReadingPosition;
   progress: { fraction: number } | { page: number; pageCount: number };
+  /** Words on the page the previous report named, when counted. */
+  words?: number;
 }
 
 /** The view state and protocol `entry.ts` gives the engine. */
@@ -61,6 +69,10 @@ export interface FramePositionDeps {
   zoom(): FrameZoom;
   /** The open pdf.js Document's page count, or null. */
   pdfPageCount(): number | null;
+  /** Words shown in a Flowing section, or null until it was drawn. */
+  sectionWords(index: number): number | null;
+  /** Words shown on a PDF or fixed-layout page, or null until it was drawn. */
+  pageWords(index: number): number | null;
 }
 
 /** The engine: builds the Reading Position and reports it after the debounce. */
@@ -73,7 +85,16 @@ export interface FramePosition {
   message(): FramePositionMessage;
   /** Drops the pending report without sending it. */
   stop(): void;
+  /** The Document drew at its opening page: the next report's words are that page's. */
+  begin(): void;
+  /** Forgets the page shown, as closing a Document does. */
+  reset(): void;
 }
+
+/** The page a report names, as far as its words go. */
+type Shown =
+  | { flowing: true; index: number; pageIndex: number; pages: number }
+  | { flowing: false; page: number };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -105,6 +126,31 @@ export function flowFraction(
 export function createPosition(deps: FramePositionDeps): FramePosition {
   let timer = 0;
   let dirty = false;
+  /** The page the last report (or the opening) named, or null. */
+  let shown: Shown | null = null;
+
+  function current(): Shown | null {
+    if (!deps.hasDocument()) return null;
+    const flow = deps.flow();
+    if (deps.flowing()) {
+      return flow
+        ? { flowing: true, index: flow.index, pageIndex: flow.pageIndex, pages: flow.pages }
+        : null;
+    }
+    return { flowing: false, page: deps.pageIndex() };
+  }
+
+  function same(a: Shown, b: Shown): boolean {
+    if (a.flowing && b.flowing) return a.index === b.index && a.pageIndex === b.pageIndex;
+    return !a.flowing && !b.flowing && a.page === b.page;
+  }
+
+  /** Words on `page`, or null when the Frame has not counted them. */
+  function wordsOn(page: Shown): number | null {
+    if (!page.flowing) return deps.pageWords(page.page);
+    const words = deps.sectionWords(page.index);
+    return words === null ? null : words / Math.max(1, page.pages);
+  }
 
   function message(): FramePositionMessage {
     const flow = deps.flow();
@@ -146,12 +192,24 @@ export function createPosition(deps: FramePositionDeps): FramePosition {
     if (!dirty || !deps.hasDocument()) return;
     dirty = false;
     clearTimeout(timer);
-    deps.post(message());
+    const report = message();
+    const now = current();
+    const words = shown && now && !same(shown, now) ? wordsOn(shown) : null;
+    if (now) shown = now;
+    deps.post(words === null ? report : { ...report, words });
   }
 
   function stop(): void {
     clearTimeout(timer);
   }
 
-  return { schedule, flush, message, stop };
+  function begin(): void {
+    shown = current();
+  }
+
+  function reset(): void {
+    shown = null;
+  }
+
+  return { schedule, flush, message, stop, begin, reset };
 }

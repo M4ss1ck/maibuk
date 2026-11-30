@@ -650,6 +650,34 @@ describe("Flowing view", () => {
     expect(frame.shadowText()).toContain("The journey continues past the desert.");
   });
 
+  it("reports the words on each page a turn leaves, for words per minute (#964)", async () => {
+    frame = loadFrame("flowing.epub");
+    frame.open();
+    const positions = () =>
+      frame?.port.messages.filter((message) => message.kind === "position") ?? [];
+    // The report where the Document opened has no page before it.
+    await vi.waitFor(() => expect(positions()).toHaveLength(1));
+    expect(positions()[0]).not.toHaveProperty("words");
+    const user = userEvent.setup();
+    // Chapter One shows 33 words, an image's alt text and the head's title
+    // excluded, over 3 pages: 11 words a page.
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(positions()).toHaveLength(2));
+    expect(positions()[1]?.words).toBe(11);
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(positions()).toHaveLength(3));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 2 in this section"));
+    await vi.waitFor(() => expect(positions()).toHaveLength(4));
+    expect(positions()[3]?.words).toBe(11);
+    // Chapter Two shows 18 words over 2 pages; its script, form, and frame are
+    // not words. Back counts the page it leaves too: Reading Stats decide
+    // which turns are reading.
+    await user.keyboard("{ArrowLeft}");
+    await vi.waitFor(() => expect(positions()).toHaveLength(5));
+    expect(positions()[4]?.words).toBe(9);
+  });
+
   it("keeps the Reading Position when the font size changes", async () => {
     frame = loadFrame("flowing.epub");
     frame.open();
@@ -3136,8 +3164,14 @@ describe("Reading Stats (#964)", () => {
         sessions: 3,
         read: 0.5,
         finishedAt: new Date(2026, 10, 21, 20).getTime(),
+        // 50,000 words in 2 hours: 417 words per minute.
+        words: 50_000,
+        wordMs: 2 * 60 * MIN,
       },
-      // Removed from the Shelf: its time stays in the heatmap and totals.
+      // 9,000 words in 30 minutes: 300 words per minute.
+      "doc-2": { ms: 30 * MIN, sessions: 1, read: 0.1, words: 9_000, wordMs: 30 * MIN },
+      // Removed from the Shelf: its time stays in the heatmap and totals. It
+      // was read before Reader counted words, so it has no words per minute.
       "doc-gone": { ms: 25 * MIN, sessions: 1, read: 0.2 },
     },
     sessions: [
@@ -3206,15 +3240,18 @@ describe("Reading Stats (#964)", () => {
     expect(totals()).toEqual([
       ["Time read", "2 h", "in 2026"],
       ["Documents finished", "1", "1 this month"],
-      // 0.7 of a Document over 145 minutes.
-      ["Average speed", "29%/h", "of a Document per hour"],
+      // 59,000 words over the 150 minutes they were read in; doc-gone has no words.
+      ["Average speed", "393 wpm", "words per minute"],
       ["Days read", "3", "of 333 so far"],
     ]);
     // The table lists the Documents still on the Shelf.
     const rows = within(el("shelf-root")).getAllByRole("row");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[1]?.textContent).toContain("Dune");
     expect(rows[1]?.textContent).toContain("2 h");
+    expect(rows[1]?.textContent).toContain("417 wpm");
+    expect(rows[2]?.textContent).toContain("Emma");
+    expect(rows[2]?.textContent).toContain("300 wpm");
     expect(el("shelf-root").textContent).not.toContain("doc-gone");
   });
 
@@ -3240,6 +3277,20 @@ describe("Reading Stats (#964)", () => {
     (within(header).getByRole("button") as HTMLButtonElement).focus();
     await user.keyboard("{Enter}");
     expect(header.getAttribute("aria-sort")).toBe("ascending");
+
+    // Speed sorts by words per minute, fastest first, then slowest first.
+    const titles = () =>
+      within(el("shelf-root"))
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => (row.textContent?.includes("Dune") ? "Dune" : "Emma"));
+    const speed = within(el("shelf-root")).getByRole("columnheader", { name: /Speed/ });
+    (within(speed).getByRole("button") as HTMLButtonElement).focus();
+    await user.keyboard("{Enter}");
+    expect(speed.getAttribute("aria-sort")).toBe("descending");
+    expect(titles()).toEqual(["Dune", "Emma"]);
+    await user.keyboard("{Enter}");
+    expect(titles()).toEqual(["Emma", "Dune"]);
 
     // The Shelf tab goes back to the grid.
     within(el("shelf-root")).getByRole("button", { name: "Shelf" }).focus();
@@ -3291,7 +3342,7 @@ describe("Reading Stats (#964)", () => {
     expect(stats).toEqual([
       ["Time spent", "2 h"],
       ["Sessions", "3"],
-      ["Speed", "25%/h"],
+      ["Speed", "417 wpm"],
       ["Average session", "40 min"],
       ["Started", "Nov 20, 2026"],
       ["Finished", "Nov 21, 2026"],
@@ -3330,6 +3381,11 @@ describe("Reading Stats (#964)", () => {
     );
     expect(dialog.textContent).toContain("Fixture");
     expect(dialog.textContent).toContain("30 min");
+    // Read before Reader counted words: no words per minute yet.
+    const speed = Array.from(dialog.querySelectorAll(".doc-stats__stat")).find(
+      (row) => row.querySelector("dt")?.textContent === "Speed"
+    );
+    expect(speed?.querySelector("dd")?.textContent).toBe("Not yet");
     await user.keyboard("{Escape}");
     await vi.waitFor(() =>
       expect(within(document.body).queryByRole("dialog", { name: "Document stats" })).toBeNull()

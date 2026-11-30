@@ -911,7 +911,18 @@ export interface FrameReadingSpeedMessage {
 export interface FrameReadingStats {
   /** Counted time per local day, keyed `YYYY-MM-DD`. */
   days: Record<string, number>;
-  documents: Record<string, { ms: number; sessions: number; read: number; finishedAt?: number }>;
+  documents: Record<
+    string,
+    {
+      ms: number;
+      sessions: number;
+      read: number;
+      finishedAt?: number;
+      /** Words on the pages read forward, and the time spent on them: words per minute. */
+      words?: number;
+      wordMs?: number;
+    }
+  >;
   sessions: { documentId: string; start: number; end: number; ms: number }[];
 }
 
@@ -957,6 +968,12 @@ export interface FramePositionMessage {
   kind: "position";
   position: ReadingPosition;
   progress: ShelfProgress;
+  /**
+   * Words on the page the previous report named (#964), when the Frame counted
+   * them: the words the author read before this turn. Reading Stats turn them
+   * into words per minute.
+   */
+  words?: number;
 }
 
 /** The Document's own title, author, page count, and optional cover. */

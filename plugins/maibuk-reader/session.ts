@@ -1636,7 +1636,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       case "position": {
         const current = entry;
         pendingPosition = pendingPosition.then(() => savePosition(message, current));
-        readingClock.turn(message.progress);
+        readingClock.turn(message.progress, message.words);
         return;
       }
       case "activity":

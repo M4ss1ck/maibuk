@@ -125,12 +125,22 @@ export interface ShelfViewSettings {
   collection: string | null;
 }
 
-/** One Shelf row the Frame draws; the File Grant and Fingerprint stay in the Worker. */
 /** Reading Stats as the Frame draws them (#964): the record the Worker stores. */
 export interface FrameReadingStats {
   /** Counted time per local day, keyed `YYYY-MM-DD`. */
   days: Record<string, number>;
-  documents: Record<string, { ms: number; sessions: number; read: number; finishedAt?: number }>;
+  documents: Record<
+    string,
+    {
+      ms: number;
+      sessions: number;
+      read: number;
+      finishedAt?: number;
+      /** Words on the pages read forward, and the time spent on them: words per minute. */
+      words?: number;
+      wordMs?: number;
+    }
+  >;
   sessions: { documentId: string; start: number; end: number; ms: number }[];
 }
 
@@ -140,6 +150,7 @@ export interface FrameReadingStatsMessage {
   stats: FrameReadingStats | null;
 }
 
+/** One Shelf row the Frame draws; the File Grant and Fingerprint stay in the Worker. */
 export interface FrameShelfEntry {
   id: string;
   title: string;

@@ -26,6 +26,12 @@ export const SPEED_MIN_MS = 60_000;
 /** Progress at or past this fraction finishes a Document (the #945 rule). */
 export const FINISHED_FRACTION = 0.99;
 
+/**
+ * A page read faster than this many words per minute was skimmed, not read,
+ * so it stays out of words per minute (its time still counts as reading time).
+ */
+export const SKIM_WPM = 1000;
+
 /** Only the latest Reading Sessions are kept; the per-Document counts stay exact. */
 export const SESSIONS_KEPT = 500;
 
@@ -45,6 +51,13 @@ export interface DocumentReadingStats {
   sessions: number;
   /** The fraction of the Document read forward while counting; with `ms` it is the speed. */
   read: number;
+  /**
+   * Words on the pages read forward one page at a time, absent until the
+   * Frame counted one; with `wordMs` it is words per minute.
+   */
+  words?: number;
+  /** Counted time spent on the pages `words` counts. */
+  wordMs?: number;
   /** When the Document was first finished, or absent. */
   finishedAt?: number;
 }
@@ -80,6 +93,10 @@ export function readReadingStats(value: unknown): ReadingStats {
         read: finite(d.read),
       };
       if (finite(d.finishedAt) > 0) entry.finishedAt = finite(d.finishedAt);
+      if (finite(d.wordMs) > 0) {
+        entry.words = finite(d.words);
+        entry.wordMs = finite(d.wordMs);
+      }
       stats.documents[id] = entry;
     }
   }
@@ -151,8 +168,11 @@ export interface ReadingClock {
   setActive(active: boolean): void;
   /** Any input; it keeps the Session from pausing but never resumes a paused one. */
   input(): void;
-  /** A page turn; it resumes a paused Session. */
-  turn(progress: ShelfProgress): void;
+  /**
+   * A page turn; it resumes a paused Session. `words` is what the Frame
+   * counted on the page the turn leaves, when it could.
+   */
+  turn(progress: ShelfProgress, words?: number): void;
   /** Resolves once every write so far has landed. */
   settled(): Promise<void>;
 }
@@ -161,12 +181,14 @@ interface Pending {
   days: Record<string, number>;
   ms: number;
   read: number;
+  words: number;
+  wordMs: number;
   sessions: ReadingSessionRecord[];
   finishedAt: number | null;
 }
 
 function emptyPending(): Pending {
-  return { days: {}, ms: 0, read: 0, sessions: [], finishedAt: null };
+  return { days: {}, ms: 0, read: 0, words: 0, wordMs: 0, sessions: [], finishedAt: null };
 }
 
 export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
@@ -181,6 +203,10 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let session: { start: number; end: number; ms: number } | null = null;
   let pending = emptyPending();
+  /** Every millisecond this clock counted, never reset, so a page's time is a difference. */
+  let counted = 0;
+  /** `counted` when the page now shown was reached. */
+  let pageFrom = 0;
   let writes: Promise<void> = Promise.resolve();
 
   function clearTimer() {
@@ -204,6 +230,7 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
       at = end;
     }
     pending.ms += to - from;
+    counted += to - from;
     session ??= { start: from, end: to, ms: 0 };
     session.ms += to - from;
     session.end = to;
@@ -253,6 +280,10 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
         stats.documents[id] = doc;
         doc.ms += batch.ms;
         doc.read += batch.read;
+        if (batch.wordMs > 0) {
+          doc.words = (doc.words ?? 0) + batch.words;
+          doc.wordMs = (doc.wordMs ?? 0) + batch.wordMs;
+        }
         doc.sessions += batch.sessions.length;
         if (batch.finishedAt !== null && doc.finishedAt === undefined) {
           doc.finishedAt = batch.finishedAt;
@@ -283,6 +314,7 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
       finished = fraction !== null && fraction >= FINISHED_FRACTION;
       paused = false;
       lastInput = Date.now();
+      pageFrom = counted;
       start();
     },
     async close() {
@@ -309,14 +341,28 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
       lastInput = Date.now();
       schedulePause();
     },
-    turn(progress) {
+    turn(progress, words) {
       if (documentId === null) return;
       const counting = since !== null;
       lastInput = Date.now();
       const next = progressFraction(progress);
       if (next !== null) {
         const step = fraction === null ? 0 : next - fraction;
-        if (counting && step > 0 && step <= maxStep(progress)) pending.read += step;
+        const forward = counting && step > 0 && step <= maxStep(progress);
+        if (forward) pending.read += step;
+        // A second report of the same page keeps that page's clock running; a
+        // first report with no progress before it starts the page's clock.
+        if (step !== 0 || fraction === null) {
+          const now = counted + (since === null ? 0 : lastInput - since);
+          const pageMs = now - pageFrom;
+          pageFrom = now;
+          // A page with no words (an illustration) says nothing about reading speed.
+          const read = typeof words === "number" && Number.isFinite(words) && words > 0;
+          if (forward && read && pageMs > 0 && (words / pageMs) * 60_000 <= SKIM_WPM) {
+            pending.words += words;
+            pending.wordMs += pageMs;
+          }
+        }
         if (next >= FINISHED_FRACTION && !finished) {
           finished = true;
           pending.finishedAt = lastInput;
@@ -325,6 +371,8 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
       }
       if (paused) {
         paused = false;
+        // The idle stretch before the pause is no page's reading time.
+        pageFrom = counted;
         start();
         return;
       }

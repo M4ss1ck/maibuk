@@ -74,7 +74,7 @@ A stretch of reading time in one Document, counted while Reader is the part of M
 _Avoid_: session (alone), sitting
 
 **Reading Stats**:
-What Reader learned from Reading Sessions on this device: time read per day and per Document, Documents finished, and reading speed. It is backed up with the Library and never synced.
+What Reader learned from Reading Sessions on this device: time read per day and per Document, Documents finished, and reading speed. Speed is words per minute: the words on each page read forward one page at a time, over the time spent on those pages; skimmed pages (past 1,000 words per minute), jumps, going back, and the page before a pause stay out. Time-left estimates use the fraction read per minute instead. It is backed up with the Library and never synced.
 _Avoid_: analytics, metrics (Metrics Category is the writing data)
 
 **Tap Zone Layout**:
