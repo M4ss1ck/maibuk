@@ -9,8 +9,9 @@
 # Collects commits since the last tag and turns them into a markdown changelog
 # section. When CHANGELOG_AI_PROVIDER is configured the section is written by an
 # AI model; otherwise (or on any failure) it falls back to a grouped commit list.
-# For the opencode provider, a failed Go call first retries on OpenCode Zen's
-# free models through the opencode CLI (see generate_with_free_models).
+# For the opencode provider, a failed Go call first retries on Go's own free
+# models over the same API (see generate_with_go_free_models), then on OpenCode
+# Zen's free models through the opencode CLI (see generate_with_free_models).
 #
 # Also reads and writes the changelog file itself: changelog_latest_release_body
 # feeds the GitHub Release body (.github/workflows/release.yml) and
@@ -156,20 +157,22 @@ extract_changelog_section() {
         sed -e 's/[[:space:]]*$//'
 }
 
-# OpenCode Zen lists its models at /models without auth. There is no price
-# field, so a free model is recognised by its "-free" id suffix alone (which
-# leaves out free models without the suffix, e.g. big-pickle). Prints one id
-# per line, in the order the API lists them.
+# OpenCode Zen and OpenCode Go both list their models at /models without auth.
+# There is no price field, so a free model is recognised by its "-free" id
+# suffix alone (which leaves out free models without the suffix, e.g.
+# big-pickle). Args: [base url, label], defaulting to Zen. Prints one id per
+# line, in the order the API lists them.
 fetch_free_models() {
+    local base_url="${1:-https://opencode.ai/zen/v1}" label="${2:-OpenCode Zen}"
     local response status body
-    response="$(curl -sS -w $'\n%{http_code}' "https://opencode.ai/zen/v1/models" 2>&1)" || {
-        print_warning "AI changelog: could not reach OpenCode Zen: $response" >&2
+    response="$(curl -sS -w $'\n%{http_code}' "$base_url/models" 2>&1)" || {
+        print_warning "AI changelog: could not reach $label: $response" >&2
         return 1
     }
     status="${response##*$'\n'}"
     body="${response%$'\n'*}"
     if [ "$status" != "200" ]; then
-        print_warning "AI changelog: OpenCode Zen /models returned HTTP $status: $(printf '%s' "$body" | head -c 500)" >&2
+        print_warning "AI changelog: $label /models returned HTTP $status: $(printf '%s' "$body" | head -c 500)" >&2
         return 1
     fi
     printf '%s' "$body" | jq -r '.data[]?.id | select(endswith("-free"))'
@@ -190,6 +193,45 @@ order_free_models() {
         fi
         printf '%s\n' "$models" | grep -Fvx -- "$preferred" || true
     } | grep -v '^$' | head -n "$FREE_MODEL_ATTEMPTS"
+}
+
+# First fallback for when the configured Go model fails (usage limit, outage,
+# bad reply): Go also lists free models ("-free" ids), and unlike Zen's free
+# tier they answer the plain API with the Go key, even after the Go usage
+# limit is reached (checked live: GoUsageLimitError on the paid model, 200 on
+# the free ones). No CLI, so they are faster to reach than Zen's. Same order
+# and cap as the Zen tier. Args: prompt, [accept function] (see
+# generate_with_free_models).
+generate_with_go_free_models() {
+    local prompt="$1" accept="${2:-is_changelog_section}"
+    local base_url="${OPENCODE_BASE_URL:-https://opencode.ai/zen/go/v1}"
+    local models model result started attempt=0 total found
+    print_status "AI changelog: fetching free models from OpenCode Go..." >&2
+    models="$(fetch_free_models "$base_url" "OpenCode Go")" || return 1
+    found="$(printf '%s' "$models" | grep -c . || true)"
+    models="$(printf '%s\n' "$models" | order_free_models "${CHANGELOG_AI_MODEL:-}")"
+    if [ -z "$models" ]; then
+        print_warning "AI changelog: OpenCode Go lists no free models." >&2
+        return 1
+    fi
+    total="$(printf '%s\n' "$models" | wc -l | tr -d ' ')"
+    print_status "AI changelog: $found free models found on OpenCode Go; trying up to $total: $(printf '%s' "$models" | paste -sd ' ' -)" >&2
+    while IFS= read -r model; do
+        attempt=$((attempt + 1))
+        print_status "AI changelog: attempt $attempt/$total, $model (OpenCode Go, free)..." >&2
+        started=$SECONDS
+        # On failure call_chat_completions has already logged why and how long.
+        # Its stdin is the payload pipe, so it cannot eat this loop's list.
+        result="$(call_chat_completions "$base_url" "$OPENCODE_API_KEY" "$model" "$prompt" \
+            -H "x-opencode-session: maibuk-changelog-${VERSION:-dev}")" || continue
+        if "$accept" "$result"; then
+            print_status "AI changelog: written by $model (OpenCode Go, free) in $((SECONDS - started))s." >&2
+            printf '%s' "$result"
+            return 0
+        fi
+        print_warning "AI changelog: $model replied with an unusable section after $((SECONDS - started))s." >&2
+    done <<< "$models"
+    return 1
 }
 
 # opencode config for the free-model runs. `opencode run` is a full agent, and
@@ -241,7 +283,7 @@ call_opencode_cli() {
     )
 }
 
-# Fallback for when OpenCode Go fails (quota, outage, bad reply): try Zen's free
+# Last fallback, for when OpenCode Go and its free models fail: try Zen's free
 # models one by one until one returns a reply the caller accepts. No time limit:
 # free models can be slow, so every attempt logs before and after.
 # Args: prompt, [accept function]. The accept function gets the raw reply and
@@ -280,6 +322,30 @@ generate_with_free_models() {
     return 1
 }
 
+# The opencode provider chain: the configured Go model, then Go's free models,
+# then Zen's free models, until the accept function takes a reply. Each tier
+# logs its own failures; every success ends with one "written by" line.
+# Args: prompt, accept function. Prints the accepted reply.
+generate_with_opencode_chain() {
+    local prompt="$1" accept="$2" result
+    result="$(generate_with_opencode "$prompt")" || result=""
+    if "$accept" "$result"; then
+        print_status "AI changelog: written by ${CHANGELOG_AI_MODEL:-} on OpenCode Go." >&2
+        printf '%s' "$result"
+        return 0
+    fi
+    [ -n "$result" ] &&
+        print_warning "AI changelog: OpenCode Go replied with an unusable section; trying the free models." >&2
+    # Go's free models need the Go key; without one generate_with_opencode has
+    # already said so, and only Zen's (CLI login) are left.
+    if [ -n "${OPENCODE_API_KEY:-}" ] &&
+        result="$(generate_with_go_free_models "$prompt" "$accept")"; then
+        printf '%s' "$result"
+        return 0
+    fi
+    generate_with_free_models "$prompt" "$accept"
+}
+
 # Any other OpenAI-compatible /chat/completions endpoint (OpenAI, OpenRouter, ...).
 generate_with_openai() {
     local prompt="$1"
@@ -296,8 +362,8 @@ generate_with_openai() {
 generate_changelog() {
     local range="$1"
     local provider="${CHANGELOG_AI_PROVIDER:-}"
-    # author: who wrote the section, for the closing log line. Left empty when
-    # generate_with_free_models already logged it (it runs in a subshell, so it
+    # author: who wrote the section, for the closing log line. Left empty for
+    # opencode, whose chain already logged it (it runs in a subshell, so it
     # cannot hand the winning model back any other way).
     local prompt result author=""
 
@@ -305,14 +371,8 @@ generate_changelog() {
         prompt="$(build_ai_prompt "$range")"
         case "$provider" in
             opencode)
-                result="$(generate_with_opencode "$prompt")" || result=""
-                author="${CHANGELOG_AI_MODEL:-} on OpenCode Go"
-                if ! is_changelog_section "$result"; then
-                    [ -n "$result" ] &&
-                        print_warning "AI changelog: OpenCode Go replied without a '### ' section." >&2
-                    result="$(generate_with_free_models "$prompt")" || result=""
-                    author=""
-                fi
+                # The chain logs which model wrote it.
+                result="$(generate_with_opencode_chain "$prompt" is_changelog_section)" || result=""
                 ;;
             openai)
                 result="$(generate_with_openai "$prompt")" || result=""
@@ -502,8 +562,8 @@ $english
 EOF
 }
 
-# Tries the configured provider chain in order — OpenCode Go, then OpenCode
-# Zen's free models (or the single `openai` provider) — until the accept
+# Tries the configured provider chain in order — OpenCode Go, then Go's free
+# models, then OpenCode Zen's free models (or the single `openai` provider) — until the accept
 # function takes a reply. Args: prompt, accept function. Prints the accepted
 # reply. The accept function only sees the reply; translators set
 # CHANGELOG_ENGLISH_STRUCTURE before calling.
@@ -511,15 +571,7 @@ generate_with_provider_chain() {
     local prompt="$1" accept="$2" provider="${CHANGELOG_AI_PROVIDER:-}" result
     case "$provider" in
         opencode)
-            result="$(generate_with_opencode "$prompt")" || result=""
-            if "$accept" "$result"; then
-                printf '%s' "$result"
-                return 0
-            fi
-            [ -n "$result" ] &&
-                print_warning "AI changelog: OpenCode Go replied with a section that does not match; trying the free models." >&2
-            result="$(generate_with_free_models "$prompt" "$accept")" || result=""
-            if "$accept" "$result"; then
+            if result="$(generate_with_opencode_chain "$prompt" "$accept")"; then
                 printf '%s' "$result"
                 return 0
             fi

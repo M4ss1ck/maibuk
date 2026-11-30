@@ -411,10 +411,14 @@ Both providers are OpenAI-compatible HTTP APIs and require an API key, plus
 - **opencode** targets [opencode Go](https://opencode.ai/docs/go/), an
   OpenAI-compatible API at `https://opencode.ai/zen/go/v1`.
   When the Go call fails for any reason (usage limit, outage, a reply with no
-  changelog section), the script retries on OpenCode Zen's free models: it
-  lists `https://opencode.ai/zen/v1/models`, keeps the ids ending in `-free`,
-  and tries the free variant of `CHANGELOG_AI_MODEL` first, then the rest in
-  list order, up to 5 attempts. Zen's free tier only answers the
+  changelog section), the script retries on Go's own free models first: it
+  lists `$OPENCODE_BASE_URL/models`, keeps the ids ending in `-free`, and calls
+  them over the same API with the same key. Go serves them even after its usage
+  limit is reached, and they need no CLI. If those fail too, it retries on
+  OpenCode Zen's free models: it lists `https://opencode.ai/zen/v1/models` and keeps
+  the ids ending in `-free`. Each tier tries the free variant of
+  `CHANGELOG_AI_MODEL` first, then the rest in list order, up to 5 attempts.
+  Zen's free tier only answers the
   [opencode CLI](https://opencode.ai), so this step runs `opencode run` in an
   empty temp directory, with its shell, write, network, and code tools denied
   (commit messages are untrusted input). It needs `opencode` on your `PATH`, signed in with

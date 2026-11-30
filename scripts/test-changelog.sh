@@ -46,13 +46,27 @@ assert_eq() {
 # followed by CURL_STATUS, matching the -w $'\n%{http_code}' contract.
 mkdir -p "$WORK/bin"
 #
-# A request to .../models is the Zen free-model listing: it records to
+# A request to .../go/v1/models is the Go free-model listing: it records to
+# $CURL_GO_MODELS_ARGS_FILE and replays $CURL_GO_MODELS_BODY_FILE with
+# CURL_GO_MODELS_STATUS. Any other .../models is the Zen listing: it records to
 # $CURL_MODELS_ARGS_FILE and replays $CURL_MODELS_BODY_FILE with
-# CURL_MODELS_STATUS instead, so it never clobbers the chat call's args.
+# CURL_MODELS_STATUS. Neither clobbers the chat call's args.
+#
+# Every chat call appends its model id to $CURL_CHAT_MODELS_FILE. A "-free"
+# model is one of Go's free models and gets its own reply: HTTP 429 for ids in
+# CURL_FREE_FAIL ("*" fails all), a section-less reply for ids in
+# CURL_FREE_NOSECTION, otherwise a real section naming it. Other models replay
+# $CURL_BODY_FILE with CURL_STATUS. CURL_EXIT fails every chat call.
 cat > "$WORK/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
 for arg in "$@"; do
     case "$arg" in
+        */go/v1/models)
+            printf '%s\n' "$@" > "$CURL_GO_MODELS_ARGS_FILE"
+            cat "$CURL_GO_MODELS_BODY_FILE"
+            printf '\n%s' "${CURL_GO_MODELS_STATUS:-200}"
+            exit 0
+            ;;
         */models)
             printf '%s\n' "$@" > "$CURL_MODELS_ARGS_FILE"
             [ "${CURL_MODELS_EXIT:-0}" != "0" ] && { echo "curl: (6) Could not resolve host"; exit "$CURL_MODELS_EXIT"; }
@@ -64,7 +78,24 @@ for arg in "$@"; do
 done
 printf '%s\n' "$@" > "$CURL_ARGS_FILE"
 cat > "$CURL_PAYLOAD_FILE"
+model="$(jq -r '.model' "$CURL_PAYLOAD_FILE")"
+printf '%s\n' "$model" >> "$CURL_CHAT_MODELS_FILE"
 [ "${CURL_EXIT:-0}" != "0" ] && { echo "curl: (7) Failed to connect"; exit "$CURL_EXIT"; }
+case "$model" in
+    *-free)
+        case " ${CURL_FREE_FAIL:-} " in
+            *" $model "*|*" * "*)
+                printf '%s\n%s' '{"error":{"type":"server_error","message":"The inference service is overloaded."}}' 429
+                exit 0 ;;
+        esac
+        case " ${CURL_FREE_NOSECTION:-} " in
+            *" $model "*)
+                printf '%s\n%s' '{"choices":[{"message":{"content":"Sure! Here is your changelog."}}]}' 200
+                exit 0 ;;
+        esac
+        printf '{"choices":[{"message":{"content":"### Fixed\\n- go free %s"}}]}\n200' "$model"
+        exit 0 ;;
+esac
 cat "$CURL_BODY_FILE"
 printf '\n%s' "${CURL_STATUS:-200}"
 FAKE
@@ -82,6 +113,15 @@ export CURL_MODELS_ARGS_FILE="$WORK/models-args.txt"
 export CURL_MODELS_BODY_FILE="$WORK/models.json"
 export CURL_MODELS_STATUS=200
 export CURL_MODELS_EXIT=0
+export CURL_CHAT_MODELS_FILE="$WORK/chat-models.txt"
+export CURL_GO_MODELS_ARGS_FILE="$WORK/go-models-args.txt"
+export CURL_GO_MODELS_BODY_FILE="$WORK/go-models.json"
+export CURL_GO_MODELS_STATUS=200
+export CURL_FREE_FAIL=""
+export CURL_FREE_NOSECTION=""
+# Go lists no free models unless a test says so, so the Zen-tier tests below
+# exercise Zen alone.
+printf '%s' '{"data":[{"id":"m"}]}' > "$CURL_GO_MODELS_BODY_FILE"
 # Six "-free" ids plus two that must be filtered out (no suffix).
 printf '%s' '{"data":[{"id":"big-pickle"},{"id":"a-free"},{"id":"b-free"},{"id":"m-free"},{"id":"c-free"},{"id":"d-free"},{"id":"e-free"},{"id":"gpt-x"}]}' \
     > "$CURL_MODELS_BODY_FILE"
@@ -155,7 +195,12 @@ export OPENCODE_PIDS_FILE="$WORK/opencode-pids.txt"
 export OPENCODE_NARRATE=""
 export OPENCODE_FAIL=""
 export OPENCODE_NOSECTION=""
-reset_free() { : > "$OPENCODE_CALLS_FILE"; : > "$OPENCODE_CWD_FILE"; : > "$CURL_MODELS_ARGS_FILE"; }
+reset_free() {
+    : > "$OPENCODE_CALLS_FILE"; : > "$OPENCODE_CWD_FILE"; : > "$CURL_MODELS_ARGS_FILE"
+    : > "$CURL_GO_MODELS_ARGS_FILE"; : > "$CURL_CHAT_MODELS_FILE"
+}
+# Chat calls (Go and Go's free models), in order.
+chat_calls() { paste -sd ' ' - < "$CURL_CHAT_MODELS_FILE"; }
 calls() { paste -sd ' ' - < "$OPENCODE_CALLS_FILE"; }
 
 ai_ok_body() {
@@ -469,8 +514,9 @@ out="$(cat "$WORK/out.txt")"
 assert_eq "gives up after exactly 5 free attempts" "$(calls)" "m-free a-free b-free c-free d-free"
 assert_contains "all free attempts failing -> grouped commit list" "$out" "### Added"$'\n'"- add a thing"
 assert_contains "logs why an attempt failed and how long it took" "$err" "d-free failed after"
-# One per failed call (Go + 5 free) plus the final "falling back" line.
-assert_eq "exactly one warning per failed attempt" "$(printf '%s\n' "$err" | grep -c '^\[WARNING\]')" "7"
+# One per failed call (Go + 5 free), one for Go listing no free models, plus
+# the final "falling back" line.
+assert_eq "exactly one warning per failed attempt" "$(printf '%s\n' "$err" | grep -c '^\[WARNING\]')" "8"
 OPENCODE_FAIL=""
 
 reset_free; CURL_MODELS_STATUS=500
@@ -523,6 +569,92 @@ assert_eq "openai provider failing never tries the free models" \
     "$(calls)$(cat "$CURL_MODELS_ARGS_FILE")" ""
 assert_contains "openai provider failing -> grouped commit list" "$out" "### Added"
 CURL_STATUS=200
+
+# --- Go's free models (between Go and Zen) ---------------------------------
+echo "generate_changelog: Go free models"
+# A paid id, then six "-free" ids, the configured model's variant third.
+go_free_list() {
+    printf '%s' '{"data":[{"id":"m"},{"id":"gx-free"},{"id":"gy-free"},{"id":"m-free"},{"id":"g3-free"},{"id":"g4-free"},{"id":"g5-free"}]}' \
+        > "$CURL_GO_MODELS_BODY_FILE"
+}
+go_free_list
+
+reset_free; CURL_STATUS=429
+printf '%s' '{"type":"error","error":{"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached"}}' > "$CURL_BODY_FILE"
+err="$(go_changelog 2>&1 >"$WORK/out.txt")"
+out="$(cat "$WORK/out.txt")"
+assert_eq "Go usage limit -> the configured model's free variant on Go writes it" \
+    "$out" "### Fixed"$'\n'"- go free m-free"
+assert_eq "tries the paid model, then stops at the first Go free model that works" "$(chat_calls)" "m m-free"
+assert_eq "a Go free success never lists or calls Zen's free models" \
+    "$(calls)$(cat "$CURL_MODELS_ARGS_FILE")" ""
+assert_contains "lists Go's models at the Go base URL" \
+    "$(cat "$CURL_GO_MODELS_ARGS_FILE")" "https://opencode.ai/zen/go/v1/models"
+assert_contains "the Go free call is authorised with the Go key" "$(cat "$CURL_ARGS_FILE")" "Authorization: Bearer k"
+assert_contains "the Go free call carries the session header" "$(cat "$CURL_ARGS_FILE")" "x-opencode-session: maibuk-changelog-"
+assert_contains "the Go free call goes to the Go chat endpoint" \
+    "$(cat "$CURL_ARGS_FILE")" "https://opencode.ai/zen/go/v1/chat/completions"
+assert_contains "logs how many Go free models it found" "$err" "6 free models found on OpenCode Go; trying up to 5"
+assert_contains "logs each Go free attempt before it runs" "$err" "attempt 1/5, m-free (OpenCode Go, free)..."
+assert_eq "the last line names the Go free model that wrote it" \
+    "$(printf '%s\n' "$err" | tail -n 1 | sed 's/in [0-9]*s/in Ns/')" \
+    "[INFO] AI changelog: written by m-free (OpenCode Go, free) in Ns."
+
+reset_free; CURL_FREE_FAIL="m-free"; CURL_FREE_NOSECTION="gx-free"
+out="$(go_changelog 2>/dev/null)"
+assert_eq "skips an overloaded and a section-less Go free model, keeps going" \
+    "$out" "### Fixed"$'\n'"- go free gy-free"
+assert_eq "tries the Go free models in order" "$(chat_calls)" "m m-free gx-free gy-free"
+CURL_FREE_NOSECTION=""
+
+reset_free; CURL_FREE_FAIL="*"
+err="$(go_changelog 2>&1 >"$WORK/out.txt")"
+out="$(cat "$WORK/out.txt")"
+assert_eq "gives up on Go free after exactly 5 attempts" "$(chat_calls)" "m m-free gx-free gy-free g3-free g4-free"
+assert_eq "every Go free model failing -> Zen's free models write it" "$out" "### Fixed"$'\n'"- free m-free"
+assert_eq "Zen is tried only after Go free" "$(calls)" "m-free"
+assert_contains "logs the overloaded Go free model's error body" "$err" "The inference service is overloaded."
+CURL_FREE_FAIL=""
+
+reset_free; CURL_GO_MODELS_STATUS=500
+out="$(go_changelog 2>/dev/null)"
+assert_eq "Go listing failure makes no Go free call" "$(chat_calls)" "m"
+assert_eq "Go listing failure -> Zen's free models write it" "$out" "### Fixed"$'\n'"- free m-free"
+CURL_GO_MODELS_STATUS=200
+
+reset_free
+# shellcheck disable=SC2030,SC2031
+out="$(
+    export CHANGELOG_AI_PROVIDER=opencode OPENCODE_API_KEY="" CHANGELOG_AI_MODEL=m
+    generate_changelog "$RANGE" 2>/dev/null
+)"
+assert_eq "no Go key never lists or calls Go's free models" \
+    "$(chat_calls)$(cat "$CURL_GO_MODELS_ARGS_FILE")" ""
+assert_eq "no Go key -> Zen's free models write it" "$out" "### Fixed"$'\n'"- free m-free"
+
+reset_free
+# shellcheck disable=SC2030,SC2031
+out="$(
+    export CHANGELOG_AI_PROVIDER=opencode OPENCODE_API_KEY=k CHANGELOG_AI_MODEL=m \
+        OPENCODE_BASE_URL=http://proxy.test/go/v1
+    generate_changelog "$RANGE" 2>/dev/null
+)"
+assert_contains "OPENCODE_BASE_URL also moves the Go listing" \
+    "$(cat "$CURL_GO_MODELS_ARGS_FILE")" "http://proxy.test/go/v1/models"
+assert_contains "OPENCODE_BASE_URL also moves the Go free call" \
+    "$(cat "$CURL_ARGS_FILE")" "http://proxy.test/go/v1/chat/completions"
+
+reset_free; ai_ok_body; CURL_STATUS=200
+out="$(go_changelog 2>/dev/null)"
+assert_eq "a Go success never lists Go's free models" "$(chat_calls)$(cat "$CURL_GO_MODELS_ARGS_FILE")" "m"
+
+reset_free; CURL_STATUS=429
+out="$(CHANGELOG_AI_PROVIDER=openai OPENAI_API_KEY=k generate_changelog "$RANGE" 2>/dev/null)"
+assert_eq "openai provider failing never lists Go's free models" "$(cat "$CURL_GO_MODELS_ARGS_FILE")" ""
+CURL_STATUS=200
+
+# Back to Go listing no free models for the rest of the file.
+printf '%s' '{"data":[{"id":"m"}]}' > "$CURL_GO_MODELS_BODY_FILE"
 
 # --- The changelog file ----------------------------------------------------
 echo "changelog_latest_release_body"
@@ -713,6 +845,14 @@ assert_eq "a reply whose item counts differ from English is rejected" "$rc" "0"
 assert_eq "the next provider in the chain wrote the accepted section" \
     "$out" $'### Fixed\n- free m-free'
 assert_eq "the free models are tried after Go" "$(calls)" "m-free"
+
+# With Go free models listed, one of them wins before Zen's.
+reset_free; CURL_STATUS=200; go_free_list
+printf '%s' $'### Fixed\n- one bullet too many\n- and another' | translate_body
+out="$(translate_changelog "$EN_FIXED" es 2>/dev/null)"; rc=$?
+assert_eq "a Go free model's matching translation wins before Zen" "$out" $'### Fixed\n- go free m-free'
+assert_eq "translation never reaches Zen when Go free matches" "$(calls)" ""
+printf '%s' '{"data":[{"id":"m"}]}' > "$CURL_GO_MODELS_BODY_FILE"
 
 # Same item count, different kind: rejected for the kinds alone.
 reset_free; CURL_STATUS=200
