@@ -1338,24 +1338,47 @@ describe("reading chrome (#950)", () => {
     await openWithChapters();
     const user = userEvent.setup();
     const height = window.innerHeight;
-    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: 30 } });
-    expect(toolbar()).not.toBeNull();
-    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
-    expect(toolbar()).toBeNull();
     await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height - 20 } });
     expect(controls()).not.toBeNull();
-    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
-    expect(controls()).toBeNull();
+    expect(toolbar()).not.toBeNull();
 
-    // A mouse that leaves the Frame from the edge takes its bars with it.
-    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: 10 } });
+    // Hover only shows them: a mouse that moves away or leaves the Frame leaves
+    // them up, and they hide when the author dismisses them.
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
     expect(toolbar()).not.toBeNull();
     fireEvent.mouseLeave(document.documentElement);
+    expect(toolbar()).not.toBeNull();
+    await user.keyboard("{Escape}");
     expect(toolbar()).toBeNull();
 
     setWidth(390);
     await user.pointer({ target: el("viewer"), coords: { clientX: 200, clientY: 30 } });
     expect(toolbar()).toBeNull();
+  });
+
+  it("keeps hover-shown bars up while Find or Contents is open and the mouse moves away", async () => {
+    await openWithChapters();
+    const user = userEvent.setup();
+    const height = window.innerHeight;
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: 20 } });
+    const top = within(toolbar() as HTMLElement);
+
+    await user.click(top.getByRole("button", { name: LABELS.find }));
+    expect(el("search-bar").hidden).toBe(false);
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
+    expect(toolbar()).not.toBeNull();
+    // The search bar stays where it opened, so its close button is still under the mouse.
+    await user.click(el("search-close"));
+    expect(el("search-bar").hidden).toBe(true);
+    expect(toolbar()).not.toBeNull();
+
+    await user.click(el("contents-toggle"));
+    expect(el("contents").hidden).toBe(false);
+    await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
+    expect(toolbar()).not.toBeNull();
+    await user.click(el("contents-toggle"));
+    expect(el("contents").hidden).toBe(true);
+    expect(toolbar()).not.toBeNull();
   });
 
   it("switches the status bar off from the reading menu and remembers it", async () => {

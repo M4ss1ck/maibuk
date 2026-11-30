@@ -1502,7 +1502,6 @@ async function handleOpen(message: FrameOpenMessage) {
   chapterStarts = [];
   chaptersToken += 1;
   barsShown = false;
-  barsByHover = false;
   document.body.dataset.bars = "hidden";
   publishReading();
   if (view === "shelf") {
@@ -2425,8 +2424,6 @@ let barsShown = false;
 let tapZonePicker = false;
 /* The text settings sheet is open (#953). */
 let textSettings = false;
-/** The bars came up for a hovering mouse, so leaving the edge hides them. */
-let barsByHover = false;
 let chapterStarts: ChapterStart[] = [];
 let chaptersToken = 0;
 
@@ -2440,9 +2437,8 @@ function isOnPage(target: EventTarget | null): boolean {
 }
 
 /** Shows or hides the top and bottom bars. */
-function setBars(shown: boolean, byHover = false) {
+function setBars(shown: boolean) {
   if (!hasDocument() && shown) return;
-  barsByHover = shown && byHover;
   if (barsShown === shown) return;
   barsShown = shown;
   document.body.dataset.bars = shown ? "shown" : "hidden";
@@ -2452,31 +2448,17 @@ function setBars(shown: boolean, byHover = false) {
   publishReading();
 }
 
-/** On Wide, a mouse near the top or bottom edge shows the bars. */
+/**
+ * On Wide, a mouse near the top or bottom edge shows the bars. Hover only shows
+ * them: the author dismisses them, so a panel or the search bar opened from a
+ * bar never loses its bar under the mouse.
+ */
 function onPointerMove(event: PointerEvent) {
   if (event.pointerType !== "mouse" || chrome.view === "shelf" || !hasDocument()) return;
-  if (window.innerWidth < WIDE_MIN_WIDTH) return;
-  const near = event.clientY <= HOVER_EDGE || event.clientY >= window.innerHeight - HOVER_EDGE;
-  if (near) {
-    if (!barsShown) setBars(true, true);
-    return;
+  if (barsShown || window.innerWidth < WIDE_MIN_WIDTH) return;
+  if (event.clientY <= HOVER_EDGE || event.clientY >= window.innerHeight - HOVER_EDGE) {
+    setBars(true);
   }
-  if (!barsShown || !barsByHover) return;
-  const target = event.target;
-  if (target instanceof Element && target.closest(".reading-bar, .kit-popover, .kit-sheet")) return;
-  const active = document.activeElement;
-  if (active instanceof Element && active.closest(".reading-bar")) return;
-  if (document.querySelector('[role="menu"]')) return;
-  setBars(false);
-}
-
-/** A mouse that leaves the Frame takes bars it brought up by hovering with it. */
-function onMouseLeave() {
-  if (!barsShown || !barsByHover) return;
-  const active = document.activeElement;
-  if (active instanceof Element && active.closest(".reading-bar")) return;
-  if (document.querySelector('[role="menu"]')) return;
-  setBars(false);
 }
 
 /** Where the author is: the page or section index, the count, and the progress. */
@@ -3435,7 +3417,6 @@ function cleanup() {
   viewer.removeEventListener("pointerdown", onPointerDown);
   viewer.removeEventListener("pointerup", onPointerUp);
   document.removeEventListener("pointermove", onPointerMove);
-  document.documentElement.removeEventListener("mouseleave", onMouseLeave);
   viewer.removeEventListener("wheel", onWheel);
   viewer.removeEventListener("scroll", onViewerScroll);
   window.removeEventListener("message", onHostMessage);
@@ -3454,7 +3435,6 @@ window.addEventListener("resize", onResize);
 viewer.addEventListener("pointerdown", onPointerDown);
 viewer.addEventListener("pointerup", onPointerUp);
 document.addEventListener("pointermove", onPointerMove);
-document.documentElement.addEventListener("mouseleave", onMouseLeave);
 viewer.addEventListener("wheel", onWheel, { passive: false });
 viewer.addEventListener("scroll", onViewerScroll, { passive: true });
 window.addEventListener("message", onHostMessage);
