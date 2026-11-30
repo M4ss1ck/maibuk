@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.3] - 2026-11-30
+
+### Fixed
+- Mantener las barras de lectura mostradas al pasar el cursor visibles hasta que se descarten con Escape, M, Enter o un clic central
+- Mostrar un icono de enlace externo en el botón de Página de descarga
+- Mantener la celda Finalizado de la tabla Por documento como celda de tabla para que su borde se alinee con la fila
+
 ## [0.27.2] - 2026-11-30
 
 ### Fixed
