@@ -138,7 +138,9 @@ Plugin sandbox, broker, or remote UI renderer runs that lane locally and says so
 in the PR (`CODING_STANDARDS.md`, E2E).
 
 All projects use en-US and UTC; the desktop ones use a 1280x800 viewport. Workers default to CPU
-cores / 2, retries are 0, and a test times out after 30 s.
+cores / 2, at most four: at eight, a 16-core machine ran the heaviest Maps specs
+past their timeouts on WebKit and Firefox (#967). `--workers` overrides it.
+Retries are 0, and a test times out after 30 s.
 
 ## How a test starts
 

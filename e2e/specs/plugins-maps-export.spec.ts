@@ -327,10 +327,10 @@ test.describe("Maps export: save a Map as PNG or SVG @wf:plugins-maps-export @sc
 
     // The SVG radio is the other format of the same group; the print fields go
     // away with it, since an SVG is sized in millimetres.
-    await expect(page.getByRole("radio", { name: "PNG", exact: true }));
+    await expect(page.getByRole("radio", { name: "PNG", exact: true })).toBeChecked();
     await tabTo(page, page.getByRole("radio", { name: "PNG", exact: true }), { max: 90 });
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "SVG", exact: true }));
+    await expect(page.getByRole("radio", { name: "SVG", exact: true })).toBeChecked();
     await expect(dpiField(page)).toHaveCount(0);
     await capture(page, "maps-export-svg", { around: [placeButton(page), saveButton(page)] });
 

@@ -80,7 +80,7 @@ async function openMap(page: Page, name: string): Promise<void> {
 /** Picks the Pen with its Command and waits for the Frame to honour it. */
 async function pickPen(page: Page): Promise<void> {
   await page.keyboard.press("n");
-  await expect(page.getByRole("button", { name: "Pen", exact: true, pressed: true }));
+  await expect(page.getByRole("button", { name: "Pen", exact: true, pressed: true })).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a key.
   await expect(mapFrame(page).locator('svg[data-tool="pen"]')).toBeVisible();
 }
@@ -307,7 +307,7 @@ test.describe("Maps Pen, Eraser, line styles, and Roughen @wf:plugins-maps-pen @
     await focusBack(page);
 
     await page.keyboard.press("e");
-    await expect(page.getByRole("button", { name: "Eraser", exact: true, pressed: true }));
+    await expect(page.getByRole("button", { name: "Eraser", exact: true, pressed: true })).toBeVisible();
     await expect(mapFrame(page).locator('svg[data-tool="eraser"]')).toBeVisible();
 
     // A drag across the middle of the closed outline cuts it twice, once per

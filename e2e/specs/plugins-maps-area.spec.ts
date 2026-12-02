@@ -151,7 +151,7 @@ async function openEditorWithMap(page: Page): Promise<void> {
 /** Picks the Area tool with its key and waits for the Frame to honour it. */
 async function pickArea(page: Page): Promise<void> {
   await page.keyboard.press("a");
-  await expect(page.getByRole("button", { name: "Area", exact: true, pressed: true }));
+  await expect(page.getByRole("button", { name: "Area", exact: true, pressed: true })).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a key.
   await expect(mapFrame(page).locator('svg[data-tool="area"]')).toBeVisible();
 }

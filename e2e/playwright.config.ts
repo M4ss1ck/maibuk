@@ -55,7 +55,9 @@ export default defineConfig<{ macPlatform: boolean; persistentContext: boolean }
   retries: 0,
   fullyParallel: true,
   forbidOnly: true,
-  workers: Math.max(1, Math.floor(availableParallelism() / 2)),
+  // Capped like the sync lane: at half of 16 cores the heaviest WebKit and
+  // Firefox specs overran their timeouts (#967).
+  workers: Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))),
   reporter: [["list"], ["html", { outputFolder: resolve(OUTPUT, "report"), open: "never" }]],
   use: {
     baseURL,
