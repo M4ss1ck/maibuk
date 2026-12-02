@@ -189,7 +189,7 @@ describe("StartupRedirect deep-link cold handling", () => {
           </StartupRedirect>
         </MemoryRouter>
       );
-      expect(await screen.findByText("restored screen")).toBeInTheDocument();
+      await screen.findByText("restored screen");
     } finally {
       unsubscribe();
     }
