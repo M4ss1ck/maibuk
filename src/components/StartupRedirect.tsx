@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "@/features/settings/store";
@@ -45,6 +45,8 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
       return;
     }
 
+    // After navigate(), open the gate in a transition: the router updates its
+    // location in one, so an urgent update would mount children at "/" first.
     async function restore() {
       try {
         // Cold deep-link bootstrap: race against 3000ms timeout that resolves to null
@@ -67,7 +69,7 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
                     replace: true,
                     state: outcome.state,
                   });
-                  setChecked(true);
+                  startTransition(() => setChecked(true));
                   return;
                 }
               }
@@ -106,9 +108,8 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
           }
         }
 
-        // Redirect to the saved path and mark as checked
         navigate(lastPath, { replace: true });
-        setChecked(true);
+        startTransition(() => setChecked(true));
       } finally {
         releaseDeepLinkQueue();
       }

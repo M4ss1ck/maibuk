@@ -1,6 +1,7 @@
+import { lazy, Suspense } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { createTestDatabase } from "../../../support/db-test-context";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 
@@ -151,5 +152,50 @@ describe("StartupRedirect deep-link cold handling", () => {
     );
     await waitFor(() => expect(screen.getByText("not-root")).toBeInTheDocument());
     expect(deepLinkMocks.releaseDeepLinkQueue).toHaveBeenCalled();
+  });
+
+  it.each([
+    { source: "saved path", to: "/settings", bootstrap: null },
+    { source: "cold deep link", to: "/notes/n1", bootstrap: ["maibuk://note/n1"] },
+  ])("mounts children only at the restored location ($source)", async ({ to, bootstrap }) => {
+    deepLinkMocks.getDeepLinkBootstrap.mockResolvedValue(bootstrap);
+    deepLinkMocks.resolveBatch.mockResolvedValue(bootstrap && { to });
+    const { StartupRedirect } = await import("@/components/StartupRedirect");
+    const { PathTracker } = await import("@/components/PathTracker");
+    const { useSettingsStore } = await import("@/features/settings/store");
+    useSettingsStore.setState({ lastPath: "/settings" });
+
+    const rendered: string[] = [];
+    function LocationRecorder() {
+      rendered.push(useLocation().pathname);
+      return null;
+    }
+    const written: (string | null)[] = [];
+    const unsubscribe = useSettingsStore.subscribe((s) => written.push(s.lastPath));
+    const Destination = lazy(async () => ({ default: () => <div>restored screen</div> }));
+
+    try {
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <StartupRedirect>
+            <PathTracker />
+            <LocationRecorder />
+            <Suspense fallback={null}>
+              <Routes>
+                <Route path="/" element={<div>home</div>} />
+                <Route path="*" element={<Destination />} />
+              </Routes>
+            </Suspense>
+          </StartupRedirect>
+        </MemoryRouter>
+      );
+      expect(await screen.findByText("restored screen")).toBeInTheDocument();
+    } finally {
+      unsubscribe();
+    }
+
+    expect(new Set(rendered)).toEqual(new Set([to]));
+    expect(written).not.toContain("/");
+    expect(useSettingsStore.getState().lastPath).toBe(to);
   });
 });
