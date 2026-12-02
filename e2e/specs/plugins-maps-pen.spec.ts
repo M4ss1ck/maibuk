@@ -307,7 +307,9 @@ test.describe("Maps Pen, Eraser, line styles, and Roughen @wf:plugins-maps-pen @
     await focusBack(page);
 
     await page.keyboard.press("e");
-    await expect(page.getByRole("button", { name: "Eraser", exact: true, pressed: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Eraser", exact: true, pressed: true })
+    ).toBeVisible();
     await expect(mapFrame(page).locator('svg[data-tool="eraser"]')).toBeVisible();
 
     // A drag across the middle of the closed outline cuts it twice, once per

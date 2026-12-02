@@ -452,7 +452,9 @@ test.describe("Maps Map Labels @wf:plugins-maps-labels @sc:plugin.maibuk-maps.te
     // field (#800), so focus goes back to the button first.
     await tabTo(page, placeLabelButton(page), { max: 60 });
     await page.keyboard.press("v");
-    await expect(page.getByRole("button", { name: "Select", exact: true, pressed: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Select", exact: true, pressed: true })
+    ).toBeVisible();
     await expect(mapFrame(page).locator('svg[data-tool="select"]')).toBeVisible();
 
     // Bend by the number field: the keyboard path to the same curve.
