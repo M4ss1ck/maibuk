@@ -78,7 +78,7 @@ async function openMap(page: Page, name: string): Promise<void> {
 /** Picks the Pencil with its Command and waits for the Frame to honour it. */
 async function pickPencil(page: Page): Promise<void> {
   await page.keyboard.press("p");
-  await expect(page.getByRole("button", { name: "Pencil", pressed: true }));
+  await expect(page.getByRole("button", { name: "Pencil", pressed: true })).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a stroke.
   await expect(mapFrame(page).locator('svg[data-tool="pencil"]')).toBeVisible();
 }
@@ -285,6 +285,8 @@ test.describe("Maps editor @wf:plugins-maps-editor @sc:plugin.maibuk-maps.openMa
   test("renames, reorders, hides, and locks a Map Line through the Elements list", async ({
     page,
   }) => {
+    // Up to 26 s on WebKit at four workers: test.slow() triples the 30 s budget.
+    test.slow();
     await page.goto("/");
     await openMaps(page);
     await createMap(page, "Coastline Map");

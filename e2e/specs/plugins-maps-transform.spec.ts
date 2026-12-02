@@ -81,7 +81,9 @@ async function openEditorWithMap(page: Page): Promise<void> {
 /** Picks the Insert tool with its key and waits for the Frame to honour it. */
 async function pickInsert(page: Page): Promise<void> {
   await page.keyboard.press("i");
-  await expect(page.getByRole("button", { name: "Insert", exact: true, pressed: true }));
+  await expect(
+    page.getByRole("button", { name: "Insert", exact: true, pressed: true })
+  ).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a pick.
   await expect(mapFrame(page).locator('svg[data-tool="insert"]')).toBeVisible();
 }

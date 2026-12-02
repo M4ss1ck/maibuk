@@ -91,7 +91,9 @@ async function openEditorWithMap(page: Page): Promise<void> {
 /** Places a Rectangle at the view centre with the Rectangle tool's Place button. */
 async function placeRectangle(page: Page): Promise<void> {
   await page.keyboard.press("r");
-  await expect(page.getByRole("button", { name: "Rectangle", exact: true, pressed: true }));
+  await expect(
+    page.getByRole("button", { name: "Rectangle", exact: true, pressed: true })
+  ).toBeVisible();
   await expect(mapFrame(page).locator('svg[data-tool="rectangle"]')).toBeVisible();
   const place = page.getByRole("button", { name: "Place rectangle" });
   await tabTo(page, place, { max: 60 });

@@ -151,7 +151,9 @@ async function openEditorWithMap(page: Page): Promise<void> {
 /** Picks the Area tool with its key and waits for the Frame to honour it. */
 async function pickArea(page: Page): Promise<void> {
   await page.keyboard.press("a");
-  await expect(page.getByRole("button", { name: "Area", exact: true, pressed: true }));
+  await expect(
+    page.getByRole("button", { name: "Area", exact: true, pressed: true })
+  ).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a key.
   await expect(mapFrame(page).locator('svg[data-tool="area"]')).toBeVisible();
 }
@@ -353,7 +355,16 @@ test.describe("Maps Soft Edge and Fill content @wf:plugins-maps-fill-content @sc
     // The scatter drops the picked Stamp over the area, clipped to its outline.
     await pickOption(page, page.getByRole("button", { name: /Scatter$/ }), "Castle");
     await expect(scatterClips(page)).toHaveCount(1);
+    // The seed is random: at the default 8 mm some seeds leave no Stamp across
+    // the outline, and the clip check below would have nothing to sample (#967).
     const stamps = scatteredStamps(page);
+    const before = await stamps.count();
+    await focusProperties(
+      page,
+      page.getByRole("slider", { name: "Scatter size and spacing (mm)" })
+    );
+    await page.keyboard.press("Home");
+    await expect.poll(() => stamps.count()).toBeGreaterThan(before);
     // Every Stamp the Fill scatters is clipped to its area, not only the ones
     // that happen to land inside it.
     await expect(stamps).toHaveCount(await placedStamps(page).count());

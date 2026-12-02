@@ -292,6 +292,8 @@ test.describe("Maps Map Templates @wf:plugins-maps-templates @sandbox", () => {
   test("a second Map from the same Template is an unchanged copy after the first Map's Element is renamed", async ({
     page,
   }) => {
+    // Up to 25 s on WebKit at four workers: test.slow() triples the 30 s budget.
+    test.slow();
     await page.goto("/");
     await openMaps(page);
     await createMapFromTemplate(page, "First Coast", "Archipelago");

@@ -60,7 +60,7 @@ async function openCoastline(page: Page): Promise<void> {
 /** Picks the Pencil with its Command and waits for the Frame to honour it. */
 async function pickPencil(page: Page): Promise<void> {
   await page.keyboard.press("p");
-  await expect(page.getByRole("button", { name: "Pencil", pressed: true }));
+  await expect(page.getByRole("button", { name: "Pencil", pressed: true })).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a gesture.
   await expect(mapFrame(page).locator('svg[data-tool="pencil"]')).toBeVisible();
 }

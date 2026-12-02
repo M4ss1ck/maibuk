@@ -84,7 +84,9 @@ async function openEditorWithMap(page: Page): Promise<void> {
 /** Places a Rectangle at the view centre from its key and its Place button. */
 async function placeRectangle(page: Page): Promise<void> {
   await page.keyboard.press("r");
-  await expect(page.getByRole("button", { name: "Rectangle", exact: true, pressed: true }));
+  await expect(
+    page.getByRole("button", { name: "Rectangle", exact: true, pressed: true })
+  ).toBeVisible();
   await expect(mapFrame(page).locator('svg[data-tool="rectangle"]')).toBeVisible();
   const place = page.getByRole("button", { name: "Place rectangle" });
   await tabTo(page, place, { max: 60 });
@@ -95,7 +97,9 @@ async function placeRectangle(page: Page): Promise<void> {
 /** Picks the Bucket with its key and waits for the Frame to honour it. */
 async function pickBucket(page: Page): Promise<void> {
   await page.keyboard.press("b");
-  await expect(page.getByRole("button", { name: "Bucket", exact: true, pressed: true }));
+  await expect(
+    page.getByRole("button", { name: "Bucket", exact: true, pressed: true })
+  ).toBeVisible();
   // The scene round-trip is what proves the Frame is listening before a pour.
   await expect(mapFrame(page).locator('svg[data-tool="bucket"]')).toBeVisible();
 }
