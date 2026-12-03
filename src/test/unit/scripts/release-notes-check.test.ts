@@ -41,7 +41,7 @@ describe("parseTermsFile", () => {
     expect(result.exempt).toEqual(["document", "card"]);
   });
 
-  it("seeds the rule 1 internal terms and the six exemptions", () => {
+  it("seeds the rule 1 internal terms and the plain-word exemptions", () => {
     const result = parseTermsFile(
       readFileSync(join(ROOT, "scripts/lib/release-notes-terms.txt"), "utf8")
     );
@@ -64,8 +64,15 @@ describe("parseTermsFile", () => {
       ])
     );
     expect(result.exempt).toEqual(
-      expect.arrayContaining(["document", "page", "bookmark", "card", "tap", "remove"])
+      expect.arrayContaining(["document", "page", "bookmark", "card", "tap", "remove", "work"])
     );
+  });
+
+  // The glossary avoids "work" only as a name for a Book, but the line's
+  // qualifier sits on "manuscript", so plain "work" ("how volume keys work")
+  // failed an eval run (#1032).
+  it("does not ban the plain word work", () => {
+    expect(loadContext(ROOT).banned).not.toContain("work");
   });
 });
 

@@ -367,6 +367,8 @@ assert_contains "rule 5: folds the API change in" "$prompt" "fold the API change
 assert_contains "rule 6: 140 character limit" "$prompt" "at most 140 characters"
 # The Release Notes check bans the glossary's _Avoid_ words too; a model that
 # never saw them wrote "grid" and "notifications" in every eval run (#1032).
+# The check allows 140, but the model miscounts: aiming lower leaves margin.
+assert_contains "asks for bullets of about 120 characters" "$prompt" "about 120 characters"
 assert_contains "lists the banned words the check enforces" "$prompt" "Never use these words"
 assert_contains "the banned list carries the internal terms" "$prompt" "quickjs"
 assert_contains "the banned list carries glossary _Avoid_ words" "$prompt" "notifications"

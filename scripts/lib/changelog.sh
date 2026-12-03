@@ -247,7 +247,8 @@ Rules:
 5. When a Plugin commit also changes the Plugin API, write a Plugin bullet for
    what the author sees and fold the API change into that section's "Plugin API: "
    bullet.
-6. A bullet is at most 140 characters, prefix included.
+6. A bullet is at most 140 characters, prefix included. Aim for
+   about 120 characters so a miscount never crosses the limit.
 
 Never use these words, in any case or as part of a plural, outside backticks; a
 release with one of them is rejected. Say the same thing in other plain words:
