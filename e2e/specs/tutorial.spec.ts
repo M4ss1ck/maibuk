@@ -343,6 +343,7 @@ test.describe("Tutorial section Esc @wf:tutorial-settings-esc", () => {
   }) => {
     await openSettingsTutorial(page);
     const before = await readLibraryBytes(page);
+    expect(before).not.toBeNull();
 
     await startSection(page, "Canvas Gallery");
     await card(page).waitFor({ state: "visible", timeout: 20_000 });
