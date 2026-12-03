@@ -42,6 +42,16 @@ const encoder = new TextEncoder();
  * Inflates raw deflate bytes with the platform's `DecompressionStream`, the
  * way the Frame inflates an entry the Worker hands it stored.
  */
+/**
+ * Waits out the Frame bundle's Preact, which runs unmount cleanups after the
+ * next paint: a timer of at most 35 ms, then one more task. A test file that
+ * ends sooner lets jsdom tear the window down first, and the cleanup throws on
+ * a `window.removeEventListener` that is gone. Use as a file's `afterAll`.
+ */
+export function afterPreactCleanups(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 export async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const source = new ReadableStream<Uint8Array<ArrayBuffer>>({
     start(controller) {

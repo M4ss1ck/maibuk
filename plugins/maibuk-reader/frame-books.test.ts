@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- vendored plain JavaScript, no type declarations
 import purify from "./vendor/dompurify/purify.es.mjs";
 // @ts-expect-error -- vendored plain JavaScript, no type declarations
@@ -25,7 +25,7 @@ import type {
   FrameShelfState,
   ShelfViewSettings,
 } from "./frame/types";
-import { deflatedArchive } from "./test-support";
+import { afterPreactCleanups, deflatedArchive } from "./test-support";
 import { ZipError, openZip } from "./zip";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
@@ -628,6 +628,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
+
+afterAll(afterPreactCleanups);
 
 describe("Flowing view", () => {
   it("opens a reflowable EPUB at its saved CFI", async () => {

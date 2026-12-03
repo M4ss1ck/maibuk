@@ -13,7 +13,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterPreactCleanups } from "./test-support";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
 import { fill } from "./frame/shelf-query";
@@ -438,6 +439,8 @@ afterEach(() => {
   document.documentElement.innerHTML = "";
   vi.restoreAllMocks();
 });
+
+afterAll(afterPreactCleanups);
 
 describe("Page view", () => {
   it("turns pages with the keyboard and labels them from the Document", async () => {
