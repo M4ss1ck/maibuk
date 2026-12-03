@@ -3,6 +3,7 @@
 // They prepare the device before the app boots; they never stand in for the
 // behavior a spec is testing.
 
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -744,19 +745,21 @@ export async function requestLibraryWorker(
 }
 
 /**
- * The raw Library bytes in OPFS, base64 encoded, for byte-identity checks. ADR
- * 0035 moved the web Library into a dedicated Worker on the `opfs-sahpool` VFS,
- * which holds the file exclusively, so the page cannot read it: the old
+ * The Library file in OPFS, as its size and SHA-256, for byte-identity checks.
+ * ADR 0035 moved the web Library into a dedicated Worker on the `opfs-sahpool`
+ * VFS, which holds the file exclusively, so the page cannot read it: the old
  * IndexedDB record is deleted after the first OPFS open. Ask the Worker that
- * owns the file for its bytes instead.
+ * owns the file for its bytes instead. A digest, not the bytes, so a failed
+ * `toBe` prints one line instead of the whole database.
  */
 export async function readLibraryBytes(page: Page): Promise<string> {
   const reply = await requestLibraryWorker(page, { op: "exportBytes" });
-  const bytes = reply.value;
-  if (typeof bytes !== "string" || bytes.length === 0) {
+  const base64 = reply.value;
+  if (typeof base64 !== "string" || base64.length === 0) {
     throw new Error("The Library export is empty");
   }
-  return bytes;
+  const bytes = Buffer.from(base64, "base64");
+  return `${bytes.length} bytes, sha256 ${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
 /**
