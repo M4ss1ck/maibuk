@@ -32,27 +32,25 @@ function splitOutsideParens(text) {
   return entries;
 }
 
-/** Parses the hand-maintained terms file. `!word` removes a glossary avoid word. */
+/** Parses the hand-maintained terms file: one term per line, `#` starts a comment. */
 export function parseTermsFile(text) {
   const banned = new Set();
-  const exempt = new Set();
   for (const line of text.split(/\r?\n/)) {
     const entry = line.split("#", 1)[0].trim();
-    if (!entry) continue;
-    if (entry.startsWith("!")) {
-      exempt.add(entry.slice(1).trim().toLowerCase());
-    } else {
-      banned.add(entry.toLowerCase());
-    }
+    if (entry) banned.add(entry.toLowerCase());
   }
-  return { banned: [...banned], exempt: [...exempt] };
+  return [...banned];
 }
 
 /**
- * Reads every _Avoid_ line in the glossary. Qualified entries are left out:
- * their words are fine outside the case the glossary names. A quoted entry
- * keeps only the quoted words; an entry that is also a defined term is never
- * banned, since authors use those words in their proper sense.
+ * Reads every _Avoid_ line in the glossary and keeps the entries of two or more
+ * words. An _Avoid_ word is avoided for one concept, not everywhere, so a single
+ * word is plain English somewhere else ("arrow keys", "cover grid", "how volume
+ * keys work"); a phrase like "context menu" only ever names the concept the
+ * glossary renames. A single word that must never appear goes in the terms
+ * file. Qualified entries are left out: their words are fine outside the case
+ * the glossary names. A quoted entry keeps only the quoted words; an entry that
+ * is also a defined term is never banned.
  */
 export function parseAvoidTerms(glossaryText) {
   const defined = new Set(
@@ -73,7 +71,7 @@ export function parseAvoidTerms(glossaryText) {
         entry = entry.slice(1, -1).trim();
       }
       const term = entry.toLowerCase();
-      if (!defined.has(term)) banned.add(term);
+      if (/\s/.test(term) && !defined.has(term)) banned.add(term);
     }
   }
   return [...banned];
@@ -85,10 +83,7 @@ export function loadContext(root = REPO_ROOT) {
     readFileSync(join(root, "scripts/lib/release-notes-terms.txt"), "utf8")
   );
   const glossary = readFileSync(join(root, "GLOSSARY.md"), "utf8");
-  const exempt = new Set(terms.exempt);
-  const banned = [...new Set([...terms.banned, ...parseAvoidTerms(glossary)])].filter(
-    (term) => term.length > 0 && !exempt.has(term)
-  );
+  const banned = [...new Set([...terms, ...parseAvoidTerms(glossary)])];
   const ids = JSON.parse(readFileSync(join(root, "plugins/builtins.json"), "utf8")).plugins;
   const plugins = ids.map(
     (id) => JSON.parse(readFileSync(join(root, "plugins", id, "manifest.json"), "utf8")).name

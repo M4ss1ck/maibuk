@@ -11,17 +11,12 @@ export interface ReleaseNotesContext {
   banned: string[];
 }
 
-export interface TermsFile {
-  banned: string[];
-  exempt: string[];
-}
-
 export interface ChangelogReleaseViolations {
   version: string;
   violations: ReleaseNotesViolation[];
 }
 
-export function parseTermsFile(text: string): TermsFile;
+export function parseTermsFile(text: string): string[];
 export function parseAvoidTerms(glossaryText: string): string[];
 export function loadContext(root?: string): ReleaseNotesContext;
 export function checkSection(

@@ -32,21 +32,20 @@ const GLOSSARY_FIXTURE = [
 ].join("\n");
 
 describe("parseTermsFile", () => {
-  it("reads one term per line, ignores comments, and applies ! exemptions", () => {
-    const result = parseTermsFile(
-      "# heading\n\nFrame\n  Worker  \nE2E # inline\n!Document\n! card\n"
-    );
-
-    expect(result.banned).toEqual(["frame", "worker", "e2e"]);
-    expect(result.exempt).toEqual(["document", "card"]);
+  it("reads one term per line, lowercased, and ignores comments and blank lines", () => {
+    expect(parseTermsFile("# heading\n\nFrame\n  Worker  \nE2E # inline\n")).toEqual([
+      "frame",
+      "worker",
+      "e2e",
+    ]);
   });
 
-  it("seeds the rule 1 internal terms and the plain-word exemptions", () => {
-    const result = parseTermsFile(
+  it("seeds the rule 1 internal terms", () => {
+    const terms = parseTermsFile(
       readFileSync(join(ROOT, "scripts/lib/release-notes-terms.txt"), "utf8")
     );
 
-    expect(result.banned).toEqual(
+    expect(terms).toEqual(
       expect.arrayContaining([
         "frame",
         "worker",
@@ -63,67 +62,50 @@ describe("parseTermsFile", () => {
         "e2e",
       ])
     );
-    expect(result.exempt).toEqual(
-      expect.arrayContaining(["document", "page", "bookmark", "card", "tap", "remove", "work"])
-    );
-  });
-
-  // The glossary avoids "work" only as a name for a Book, but the line's
-  // qualifier sits on "manuscript", so plain "work" ("how volume keys work")
-  // failed an eval run (#1032).
-  it("does not ban the plain word work", () => {
-    expect(loadContext(ROOT).banned).not.toContain("work");
   });
 });
 
 describe("parseAvoidTerms", () => {
-  it("splits on commas outside parentheses and filters qualified, quoted, and defined entries", () => {
+  it("keeps unqualified entries of two or more words and drops every single word", () => {
     const terms = parseAvoidTerms(GLOSSARY_FIXTURE);
 
-    expect(terms).toEqual(
-      expect.arrayContaining([
-        "mind map",
-        "board",
-        "document",
-        "quick note",
-        "version",
-        "app version",
-        "build",
-        "account",
-      ])
-    );
+    expect(terms).toEqual(expect.arrayContaining(["mind map", "quick note", "app version"]));
     for (const dropped of [
+      "board",
+      "document",
+      "version",
+      "build",
+      "account",
       "canvas",
       "canvas for the cover designer",
-      "note",
       "notes",
       "sin archivar",
       "two words",
-      "quoted",
       "only in code",
     ]) {
       expect(terms, dropped).not.toContain(dropped);
     }
   });
 
-  it("reads the root glossary's _Avoid_ words and drops defined terms", () => {
+  // An _Avoid_ word is avoided for one concept, not everywhere: banning single
+  // words banned plain English ("arrow keys", "cover grid", "how volume keys
+  // work") that past Release Notes use correctly (#1032).
+  it("bans no single plain word from the root glossary", () => {
     const terms = parseAvoidTerms(readFileSync(join(ROOT, "GLOSSARY.md"), "utf8"));
 
-    expect(terms).toEqual(expect.arrayContaining(["dashboard", "context menu", "tooltip"]));
-    for (const dropped of ["canvas", "note", "version", "sandbox (in ui copy)"]) {
-      expect(terms, dropped).not.toContain(dropped);
-    }
+    expect(terms).toEqual(expect.arrayContaining(["context menu", "selection menu"]));
+    expect(terms.filter((term) => !/\s/.test(term))).toEqual([]);
   });
 });
 
 describe("loadContext", () => {
-  it("reads Built-in Plugin names in builtins.json order and applies the exemptions", () => {
+  it("reads Built-in Plugin names in builtins.json order and the banned terms", () => {
     const ctx = loadContext(ROOT);
 
     expect(ctx.plugins).toEqual(["Echoes", "MCP Server", "Reader", "Maps", "Clock"]);
-    expect(ctx.banned).toEqual(expect.arrayContaining(["worker", "dashboard"]));
-    for (const exempt of ["document", "page", "bookmark", "card", "tap", "remove", "canvas"]) {
-      expect(ctx.banned, exempt).not.toContain(exempt);
+    expect(ctx.banned).toEqual(expect.arrayContaining(["worker", "context menu"]));
+    for (const plain of ["arrow", "download", "grid", "notifications", "work", "document"]) {
+      expect(ctx.banned, plain).not.toContain(plain);
     }
   });
 
@@ -140,10 +122,10 @@ describe("loadContext", () => {
         join(root, "plugins/maibuk-demo/manifest.json"),
         JSON.stringify({ name: "Demo" })
       );
-      writeFileSync(join(root, "GLOSSARY.md"), "**Demo**:\n_Avoid_: widget, note\n");
-      writeFileSync(join(root, "scripts/lib/release-notes-terms.txt"), "Frame\n!widget\n");
+      writeFileSync(join(root, "GLOSSARY.md"), "**Demo**:\n_Avoid_: widget, gadget box\n");
+      writeFileSync(join(root, "scripts/lib/release-notes-terms.txt"), "Frame\n");
 
-      expect(loadContext(root)).toEqual({ plugins: ["Demo"], banned: ["frame", "note"] });
+      expect(loadContext(root)).toEqual({ plugins: ["Demo"], banned: ["frame", "gadget box"] });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -248,8 +230,8 @@ describe("banned rule", () => {
     expect(rulesOf("### Fixed\n- The Worker restarts", "banned", "en", ctx)[0].message).toBe(
       'avoid the word "worker"'
     );
-    expect(rulesOf("### Fixed\n- A dashboard of Books", "banned", "en", ctx)[0].message).toBe(
-      'avoid the word "dashboard"'
+    expect(rulesOf("### Fixed\n- The Context Menu opens", "banned", "en", ctx)[0].message).toBe(
+      'avoid the word "context menu"'
     );
     expect(rulesOf("### Fixed\n- Workers restarts", "banned", "en", ctx)).toEqual([]);
   });

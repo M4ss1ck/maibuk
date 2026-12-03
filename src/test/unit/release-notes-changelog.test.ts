@@ -12,54 +12,36 @@ const CTX = loadContext(ROOT);
 /** Every Release that fails a rule today. New Releases must not join this list. */
 const ALLOWED: Record<string, string[]> = {
   "CHANGELOG.md": [
-    "0.27.3",
-    "0.27.2",
     "0.27.1",
     "0.27.0",
     "0.26.2",
-    "0.26.1",
     "0.26.0",
     "0.25.0",
     "0.24.0",
-    "0.23.1",
-    "0.23.0",
     "0.22.1",
     "0.22.0",
     "0.21.0",
     "0.20.0",
     "0.19.5",
-    "0.19.2",
     "0.19.1",
     "0.19.0",
-    "0.18.0",
     "0.17.0",
-    "0.16.0",
     "0.15.2",
     "0.15.1",
     "0.15.0",
-    "0.14.1",
     "0.14.0",
     "0.13.2",
     "0.13.1",
     "0.13.0",
     "0.12.0",
-    "0.11.0",
     "0.10.4",
-    "0.10.3",
     "0.10.2",
-    "0.10.1",
     "0.10.0",
     "0.9.0",
-    "0.8.0",
-    "0.5.3",
-    "0.5.2",
     "0.5.0",
     "0.4.18",
-    "0.4.17",
     "0.4.16",
-    "0.4.15",
     "0.4.14",
-    "0.4.13",
   ],
   "CHANGELOG.es.md": [],
 };
@@ -76,6 +58,23 @@ describe("Release Notes changelog guard", () => {
 
     expect(unallowlisted(english, "en", ALLOWED["CHANGELOG.md"])).toEqual([]);
     expect(unallowlisted(spanish, "es", ALLOWED["CHANGELOG.es.md"])).toEqual([]);
+  });
+
+  // A Release reworded to pass (the follow-up to #1032) must leave the list,
+  // so the allowlist only ever shrinks toward empty.
+  it("allowlists only Releases that still fail", () => {
+    for (const [file, lang] of [
+      ["CHANGELOG.md", "en"],
+      ["CHANGELOG.es.md", "es"],
+    ]) {
+      const failing = checkChangelog(readFileSync(join(ROOT, file), "utf8"), lang, CTX).map(
+        (release) => release.version
+      );
+      expect(
+        ALLOWED[file].filter((version) => !failing.includes(version)),
+        file
+      ).toEqual([]);
+    }
   });
 
   it("reports a new non-allowlisted bad Release in a synthetic changelog", () => {

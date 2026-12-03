@@ -366,12 +366,12 @@ assert_contains "rule 4: alphabetical order" "$prompt" "alphabetical order of na
 assert_contains "rule 5: folds the API change in" "$prompt" "fold the API change"
 assert_contains "rule 6: 140 character limit" "$prompt" "at most 140 characters"
 # The Release Notes check bans the glossary's _Avoid_ words too; a model that
-# never saw them wrote "grid" and "notifications" in every eval run (#1032).
+# never saw them failed eval runs on them (#1032).
 # The check allows 140, but the model miscounts: aiming lower leaves margin.
 assert_contains "asks for bullets of about 120 characters" "$prompt" "about 120 characters"
 assert_contains "lists the banned words the check enforces" "$prompt" "Never use these words"
 assert_contains "the banned list carries the internal terms" "$prompt" "quickjs"
-assert_contains "the banned list carries glossary _Avoid_ words" "$prompt" "notifications"
+assert_contains "the banned list carries glossary _Avoid_ words" "$prompt" "context menu"
 assert_contains "sends the tagged log, not the raw one" \
     "$prompt" "- [Plugin: Maps] [Plugin: Reader] feat(maps, reader): add maps to reader"
 assert_not_contains "does not send the untagged subject" \

@@ -1,6 +1,6 @@
 # Internal terms that must not reach Release Notes (rule 1). One term per line.
-# A line starting with ! exempts a word GLOSSARY.md lists under _Avoid_ when
-# authors use that word in its ordinary sense.
+# GLOSSARY.md adds its multi-word _Avoid_ entries at run time; a single word
+# that must never appear in Release Notes is listed here.
 Frame
 Worker
 sandbox
@@ -14,10 +14,3 @@ page tree
 heartbeat
 jsdom
 E2E
-!document
-!page
-!bookmark
-!card
-!tap
-!remove
-!work
