@@ -10,7 +10,10 @@
 // in the foreground, so the app restarts itself through ProcessPhoenix; the
 // foreground phase waits out the blame window, launches with the collector
 // saying `t8-only`, waits for the rebirth, and hands both reports to
-// `foregroundDeathCheck`.
+// `foregroundDeathCheck`. The victim rule `t8DeathVictim` reads the logcat to
+// tell whether the app process or its renderer died first (#1003), so a run
+// where the low-memory killer took the app itself reports unmeasured instead of
+// a failed rebirth.
 
 import {
   FIXTURE_HEALTHY_ID,
@@ -81,6 +84,8 @@ export function foregroundDeathCheck(input: {
   before: ConformanceLaunchReport | null;
   /** The launch report the app posted after its renderer died during T8. */
   after: ConformanceLaunchReport | null;
+  /** Which process died first during T8, from `t8DeathVictim`. */
+  victim?: "renderer" | "app" | "unknown";
 }): ConformanceCheck {
   const fail = (detail: string): ConformanceCheck => ({
     id: T8_CHECK_ID,
@@ -91,6 +96,14 @@ export function foregroundDeathCheck(input: {
     return fail("the app posted no launch report before T8");
   }
   if (input.after === null) {
+    if (input.victim === "app") {
+      return {
+        id: T8_CHECK_ID,
+        status: "unmeasured",
+        detail:
+          "the low-memory killer took the app process, not its renderer, so T8 measured no renderer death",
+      };
+    }
     return fail("the app did not come back after its renderer died during T8");
   }
 
@@ -110,4 +123,35 @@ export function foregroundDeathCheck(input: {
     status: "pass",
     detail: `the renderer died in the foreground; fixture-hostile disabled, fixture-healthy still enabled, notice: ${input.after.notices[0]}`,
   };
+}
+
+/** Maibuk's Android package: the exact process name whose death the victim rule tracks. */
+const MAIBUK_PACKAGE = "com.massick.maibuk";
+
+/**
+ * Which process died first during the T8 attempt (#1003). Reads the logcat in
+ * order, ignoring everything up to and including the launch of this attempt
+ * (`Start proc <appPid>:com.massick.maibuk/...`). The first sandbox renderer
+ * death or exact `com.massick.maibuk` (pid <appPid>) death wins; the phoenix
+ * process and other pids of the package are ignored. Pure, no adb.
+ */
+export function t8DeathVictim(logcat: string, appPid: number): "renderer" | "app" | "unknown" {
+  const lines = logcat.split(/\r?\n/);
+  const startProc = new RegExp(`Start proc ${appPid}:${MAIBUK_PACKAGE}/`);
+  const packagePattern = MAIBUK_PACKAGE.replace(/\./g, "\\.");
+  const rendererDied = /Process \S*:sandbox\S* \(pid \d+\) has died/;
+  const appDied = new RegExp(`Process ${packagePattern} \\(pid ${appPid}\\) has died`);
+
+  const startIndex = lines.findIndex((line) => startProc.test(line));
+  const from = startIndex === -1 ? 0 : startIndex + 1;
+
+  for (let index = from; index < lines.length; index++) {
+    if (rendererDied.test(lines[index])) {
+      return "renderer";
+    }
+    if (appDied.test(lines[index])) {
+      return "app";
+    }
+  }
+  return "unknown";
 }

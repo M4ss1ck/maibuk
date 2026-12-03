@@ -123,14 +123,15 @@ async function waitForPid(device: AndroidDevice): Promise<number> {
 
 /**
  * Forwards the collector's port, starts a logcat capture, launches the app, and
- * returns a handle whose `isAlive` is `pidof` on the device.
+ * returns a handle whose `isAlive` is `pidof` on the device, plus the app's pid
+ * and the logcat file path so a caller can attribute a death to a process.
  */
 export async function launchAndroidApp(options: {
   device: AndroidDevice;
   runDir: RunDir;
   /** The logcat file name under the run directory (default `logcat-android.txt`). */
   logName?: string;
-}): Promise<RunningApp> {
+}): Promise<RunningApp & { pid: number; logPath: string }> {
   const { device } = options;
   await adb(device.serial, [
     "reverse",
@@ -147,9 +148,11 @@ export async function launchAndroidApp(options: {
   logcat.stderr?.pipe(log);
 
   await device.shell(["am", "start", "-W", "-n", ANDROID_ACTIVITY]);
-  await waitForPid(device);
+  const pid = await waitForPid(device);
 
   return {
+    pid,
+    logPath: resolve(options.runDir.dir, logName),
     isAlive: async () =>
       (await device.shell(["pidof", ANDROID_PACKAGE]).catch(() => "")).trim() !== "",
     async stop() {

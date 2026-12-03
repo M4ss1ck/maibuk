@@ -6,6 +6,7 @@ import {
   BACKGROUND_DEATH_CHECK_ID,
   backgroundDeathCheck,
   foregroundDeathCheck,
+  t8DeathVictim,
 } from "@/test/support/plugin-conformance/death";
 
 // The Android death phase's background-death rule (#922). Pure, so every branch
@@ -117,6 +118,25 @@ describe("foregroundDeathCheck", () => {
     });
   });
 
+  it("reports unmeasured when the app process, not its renderer, was the victim", () => {
+    expect(foregroundDeathCheck({ before: fixtureBefore, after: null, victim: "app" })).toEqual({
+      id: "T8-oom",
+      status: "unmeasured",
+      detail:
+        "the low-memory killer took the app process, not its renderer, so T8 measured no renderer death",
+    });
+  });
+
+  it("still fails when the app did not come back and the victim was not the app", () => {
+    expect(
+      foregroundDeathCheck({ before: fixtureBefore, after: null, victim: "renderer" })
+    ).toEqual({
+      id: "T8-oom",
+      status: "fail",
+      detail: "the app did not come back after its renderer died during T8",
+    });
+  });
+
   it("fails when the hostile Plugin is still enabled after the death", () => {
     const after = report(
       [
@@ -166,5 +186,56 @@ describe("foregroundDeathCheck", () => {
       detail:
         "the renderer died in the foreground; fixture-hostile disabled, fixture-healthy still enabled, notice: Plugin fixture-hostile was disabled after it crashed",
     });
+  });
+});
+
+// The victim rule (#1003): the Android T8 phase reads the logcat to tell
+// whether the app process or its WebView renderer died first, so a run where the
+// low-memory killer took the app itself is reported as unmeasured.
+const START_PROC_4542 =
+  "11-30 08:16:22.745 I/ActivityManager( 1626): Start proc 4542:com.massick.maibuk/u0a79 for activity com.massick.maibuk/.MainActivity";
+const APP_DIED_4542 =
+  "11-30 08:17:05.030 I/ActivityManager( 1626): Process com.massick.maibuk (pid 4542) has died: fore TOP ";
+const RENDERER_DIED_4507 =
+  "11-30 08:37:51.336 I/ActivityManager( 1587): Process com.android.webview:sandboxed_process0 (pid 4507) has died: fore TOP ";
+const APP_DIED_4469 =
+  "11-30 08:37:51.671 I/ActivityManager( 1587): Process com.massick.maibuk (pid 4469) has died: vis  +99TOP ";
+const PHOENIX_DIED_4702 =
+  "11-30 08:37:51.691 I/ActivityManager( 1587): Process com.massick.maibuk:phoenix (pid 4702) has died: fore TOP ";
+
+function logcat(...lines: string[]): string {
+  return lines.join("\n");
+}
+
+describe("t8DeathVictim", () => {
+  it("reports the app when the app process died first", () => {
+    expect(t8DeathVictim(logcat(START_PROC_4542, APP_DIED_4542), 4542)).toBe("app");
+  });
+
+  it("reports the renderer when it died before the app in the same attempt", () => {
+    expect(
+      t8DeathVictim(
+        logcat(START_PROC_4542, RENDERER_DIED_4507, APP_DIED_4542, PHOENIX_DIED_4702),
+        4542
+      )
+    ).toBe("renderer");
+  });
+
+  it("ignores a renderer death before the Start proc line", () => {
+    expect(t8DeathVictim(logcat(RENDERER_DIED_4507, START_PROC_4542, APP_DIED_4542), 4542)).toBe(
+      "app"
+    );
+  });
+
+  it("ignores a death of another pid of the package", () => {
+    expect(t8DeathVictim(logcat(START_PROC_4542, APP_DIED_4469), 4542)).toBe("unknown");
+  });
+
+  it("reports unknown for an empty logcat", () => {
+    expect(t8DeathVictim("", 4542)).toBe("unknown");
+  });
+
+  it("reports unknown when only the phoenix process died", () => {
+    expect(t8DeathVictim(logcat(START_PROC_4542, PHOENIX_DIED_4702), 4542)).toBe("unknown");
   });
 });
