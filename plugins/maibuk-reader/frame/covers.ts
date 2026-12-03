@@ -15,7 +15,7 @@
  * import only Frame-local modules.
  */
 
-import { createArchive, FB2_MAX_BYTES } from "./archive";
+import { createArchive, FB2_MAX_BYTES, rangedFile } from "./archive";
 import { comicPages } from "./comic";
 import { createMeta, type FoliateDocumentLike, type PdfDocumentLike } from "./meta";
 import { RANGE_CHUNK_BYTES, type PdfJsModule } from "./pdf";
@@ -192,7 +192,9 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
       opened = await foliate.makeFB2(new Blob([bytes as BlobPart], { type: "application/xml" }));
     } else if (format === "mobi" || format === "azw3") {
       const mobi = new foliate.MOBI({ unzlib: foliate.unzlibSync });
-      opened = await mobi.open(fileOver(documentId, size));
+      opened = await mobi.open(
+        rangedFile(size, (offset, length) => deps.requestBytes(offset, length, documentId))
+      );
     } else {
       return null;
     }
@@ -201,24 +203,6 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
       return null;
     }
     return metaFor({ format, document: opened, comicFiles, archive }).documentCover();
-  }
-
-  /** A File-like object whose `slice` reads the job's Document through the Worker. */
-  function fileOver(documentId: string, size: number) {
-    return {
-      name: "document.mobi",
-      size,
-      slice(start: number, end?: number) {
-        const from = Math.max(0, Math.floor(start));
-        const to = Math.min(size, end === undefined ? size : Math.floor(end));
-        return {
-          async arrayBuffer() {
-            const bytes = await deps.requestBytes(from, Math.max(0, to - from), documentId);
-            return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-          },
-        };
-      },
-    };
   }
 
   async function run(job: FrameCoverJobMessage): Promise<void> {
