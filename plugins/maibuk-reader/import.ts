@@ -23,11 +23,11 @@
  * while it runs is never lost. Imports only `@/plugin-sdk` and this Plugin's files.
  */
 
-import { FILE_READ_MAX_BYTES } from "@/plugin-sdk";
 import { readFileMeta } from "./import-meta";
 import {
   fingerprintBytes,
   newDocumentId,
+  readGrantRange,
   type ReaderClient,
   type RemovalCounts,
   type ShelfService,
@@ -197,24 +197,6 @@ function u32be(bytes: Uint8Array, offset: number): number {
   );
 }
 
-/** Reads `length` bytes at `offset`, in the chunks the File Grant API allows. */
-function rangedReader(client: ReaderClient, grant: string) {
-  return async (offset: number, length: number): Promise<Uint8Array> => {
-    const out = new Uint8Array(Math.max(0, length));
-    let total = 0;
-    while (total < length) {
-      const take = Math.min(length - total, FILE_READ_MAX_BYTES);
-      const bytes = new Uint8Array(
-        await client.files.read({ grant, offset: offset + total, length: take })
-      );
-      out.set(bytes, total);
-      total += bytes.byteLength;
-      if (bytes.byteLength < take) break;
-    }
-    return out.subarray(0, total);
-  };
-}
-
 /**
  * Why Reader could not open the file, or null when it can: a zip-based format
  * must have a readable directory and no content DRM, and a MOBI or AZW3 must
@@ -226,7 +208,8 @@ async function unreadableReason(
   format: DocumentFormat,
   head: Uint8Array
 ): Promise<UnreadableReason | null> {
-  const read = rangedReader(client, file.grant);
+  const read = (offset: number, length: number) =>
+    readGrantRange(client, file.grant, offset, length);
   if (format === "epub" || format === "cbz") {
     try {
       await openZip(read, file.size);
@@ -299,14 +282,11 @@ export async function runImport(
 
     const match = (await library.loadShelf()).find((entry) => entry.fingerprint === print);
     if (match !== undefined && relinkable(match)) {
-      let relinked = false;
-      await library.updateShelf((shelf) => {
+      const { value: relinked } = await library.updateShelf((shelf) => {
         const current = shelf.find((entry) => entry.fingerprint === print);
-        if (current === undefined || !relinkable(current)) return null;
+        if (current === undefined || !relinkable(current)) return { shelf: null, value: false };
         const result = reattach(shelf, current.id, print, file.grant);
-        if (!result.ok) return null;
-        relinked = true;
-        return result.shelf;
+        return result.ok ? { shelf: result.shelf, value: true } : { shelf: null, value: false };
       });
       if (relinked) {
         seen.set(print, { kind: "onShelf" });
@@ -332,7 +312,12 @@ export async function runImport(
       return;
     }
 
-    const meta = await readFileMeta(rangedReader(client, file.grant), file.size, format, head);
+    const meta = await readFileMeta(
+      (offset, length) => readGrantRange(client, file.grant, offset, length),
+      file.size,
+      format,
+      head
+    );
     const title = meta.title === "" ? titleFromName(file.name) : meta.title;
     const key = collisionKey(title, meta.author);
     const twin = (await library.loadShelf()).find(
@@ -364,13 +349,12 @@ export async function runImport(
     }
 
     const entry = importedEntry(file, print, format, title, meta.author, now());
-    let added = false;
-    await library.updateShelf((shelf) => {
+    const { value: added } = await library.updateShelf((shelf) =>
       // Another path may have shelved the same file while this one was probed.
-      if (shelf.some((candidate) => candidate.fingerprint === print)) return null;
-      added = true;
-      return [...shelf, entry];
-    });
+      shelf.some((candidate) => candidate.fingerprint === print)
+        ? { shelf: null, value: false }
+        : { shelf: [...shelf, entry], value: true }
+    );
     seen.set(print, added ? { kind: "added" } : { kind: "onShelf" });
     if (added) {
       report.added.push(file.name);
@@ -485,12 +469,11 @@ export async function applyCollisionChoices(
         filed.push(entry.id);
         continue;
       }
-      let added = false;
-      await library.updateShelf((shelf) => {
-        if (shelf.some((candidate) => candidate.fingerprint === collision.fingerprint)) return null;
-        added = true;
-        return [...shelf, entry];
-      });
+      const { value: added } = await library.updateShelf((shelf) =>
+        shelf.some((candidate) => candidate.fingerprint === collision.fingerprint)
+          ? { shelf: null, value: false }
+          : { shelf: [...shelf, entry], value: true }
+      );
       if (added) {
         next.added.push(file.name);
         filed.push(entry.id);
@@ -645,7 +628,10 @@ export function createImporter(deps: ImportDeps): Importer {
   };
 }
 
-/** What the author picked to import: several files, or one folder and its subfolders. */
+/**
+ * What the author picked to import: several files, or one folder and its
+ * subfolders. The Frame's twin is `ImportKind` in `frame/shelf-import.tsx`.
+ */
 export type ImportPickKind = "files" | "folder";
 
 /**

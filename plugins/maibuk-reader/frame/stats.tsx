@@ -6,7 +6,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { Button, Cover, Dialog, Icon, IconButton, Sheet } from "./kit";
+import { Cover, Icon, IconButton, ResponsiveLayer } from "./kit";
 import type { FrameReadingStats, FrameShelfEntry } from "./types";
 import { useLayoutMode } from "./use-layout-mode";
 
@@ -512,7 +512,6 @@ export function DocumentStats({
   onClose,
   now,
 }: DocumentStatsProps) {
-  const { mode } = useLayoutMode();
   const doc = stats?.documents[entry.id];
   const ms = doc?.ms ?? 0;
   const sessions = doc?.sessions ?? 0;
@@ -673,22 +672,9 @@ export function DocumentStats({
   );
 
   const title = label(labels, "documentStats");
-  return mode === "wide" ? (
-    <Dialog
-      open
-      onClose={onClose}
-      title={title}
-      actions={
-        <Button variant="ghost" onClick={onClose}>
-          {label(labels, "done")}
-        </Button>
-      }
-    >
+  return (
+    <ResponsiveLayer open onClose={onClose} title={title} doneLabel={label(labels, "done")}>
       {body}
-    </Dialog>
-  ) : (
-    <Sheet open onClose={onClose} title={title} doneLabel={label(labels, "done")}>
-      {body}
-    </Sheet>
+    </ResponsiveLayer>
   );
 }

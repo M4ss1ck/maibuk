@@ -20,10 +20,11 @@
  * Imports only `@/plugin-sdk` (types and the read cap) and this Plugin's files.
  */
 
-import { FILE_READ_MAX_BYTES, type PluginClient } from "@/plugin-sdk";
+import type { PluginClient } from "@/plugin-sdk";
 import type { PluginApiErrorCode } from "@/plugin-sdk";
+import { type ArchiveSlot, createCoverJobs, type DocumentSource } from "./cover-jobs";
 import { createFontStore } from "./fonts";
-import type { ShelfService } from "./library";
+import { readGrantRange, type ShelfService } from "./library";
 import { hasCollisions, pickAndImport, type Importer, type ImportState } from "./import";
 import {
   foliateSource,
@@ -44,7 +45,6 @@ import {
   type FrameOpenMessage,
   type FramePdf,
   type FramePositionMessage,
-  type FrameCoverJobMessage,
   type FrameReadMessage,
   type FrameSettingsMessage,
   type FrameTextOverrideMessage,
@@ -84,6 +84,8 @@ import {
   type ReaderSettings,
   type ImportedFont,
   type ShelfEntry,
+  sizeFromFingerprint,
+  updateEntry,
   type ShelfProgress,
   type ShelfViewSettings,
 } from "./shelf";
@@ -107,45 +109,6 @@ const DEFAULT_APPEARANCE: Appearance = { colorScheme: "light", eink: false };
 
 /** How often a running Import redraws the Shelf's card and rows, at most (#948). */
 export const IMPORT_THROTTLE_MS = 400;
-
-/** How long the Shelf Frame may take over one Document's cover before it is skipped (#948). */
-export const COVER_JOB_TIMEOUT_MS = 30_000;
-
-/**
- * The largest cover data URL the Shelf keeps. It mirrors `COVER_MAX_BYTES` in
- * `frame/meta.ts`, which encodes it: the Frame may not import Worker code.
- */
-const COVER_MAX_BYTES = 50 * 1024;
-
-/** Whether the Frame's answer is a small JPEG data URL, the only cover the Shelf stores. */
-function isCoverDataUrl(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.startsWith("data:image/jpeg;base64,") &&
-    value.length <= COVER_MAX_BYTES
-  );
-}
-
-/** One Document's archive, opened once on its first request. */
-interface ArchiveSlot {
-  archive: ZipArchive | null;
-  opening: Promise<ZipArchive> | null;
-}
-
-/** What one Document's reads come from: its File Grant, its size, and its archive. */
-interface DocumentSource {
-  grant: string;
-  size: number;
-  archive: ArchiveSlot;
-}
-
-/** The Document whose cover the Shelf Frame is drawing, and what its read holds. */
-interface CoverJob extends DocumentSource {
-  documentId: string;
-  core: PdfCore | null;
-  port: MessagePort | null;
-  timer: ReturnType<typeof setTimeout>;
-}
 
 /** What the runtime gives one mounted Frame. */
 export interface ReaderSessionDeps {
@@ -179,7 +142,7 @@ export interface ReaderSessionDeps {
   importer?: Importer;
   /** How often a running Import redraws, at most; IMPORT_THROTTLE_MS when absent. */
   importThrottleMs?: number;
-  /** How long one cover job may run; COVER_JOB_TIMEOUT_MS when absent. */
+  /** How long one cover job may run; `COVER_JOB_TIMEOUT_MS` in `cover-jobs.ts` when absent. */
   coverJobTimeoutMs?: number;
 }
 
@@ -217,13 +180,6 @@ function errorCode(error: unknown): PluginApiErrorCode {
     if (typeof code === "string") return code as PluginApiErrorCode;
   }
   return "internal-error";
-}
-
-/** The size the Fingerprint's `${size}:` prefix carries, or 0 when unparseable. */
-export function sizeFromFingerprint(fingerprint: string): number {
-  const prefix = fingerprint.split(":", 1)[0];
-  const size = Number.parseInt(prefix, 10);
-  return Number.isFinite(size) && size >= 0 ? size : 0;
 }
 
 /** The Document fields the Frame may draw; the grant and fingerprint stay here. */
@@ -567,18 +523,6 @@ export function frameLabels(language: string, returnLabel: string | null = null)
   };
 }
 
-/** Joins the byte chunks one `read` assembled. */
-function joinChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
-  if (chunks.length === 1) return chunks[0];
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
-}
-
 /**
  * Writes the Shelf's view with at most one write in flight. While one runs, only
  * the newest settings wait, and they are written once the running write settles,
@@ -631,10 +575,6 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   let pdfPort: MessagePort | null = null;
   /** The open Document's archive, once a request opened it. */
   let documentArchive: ArchiveSlot = { archive: null, opening: null };
-  /** The Document whose cover the Shelf Frame is drawing now (#948), one at a time. */
-  let coverJob: CoverJob | null = null;
-  /** Documents asked for a cover this session, so a failed one is not asked for again. */
-  const coverAsked = new Set<string>();
   /**
    * Reading Position saves run one after another, latest last, so two saves
    * never read and write the Shelf row at the same time and lose one update.
@@ -648,7 +588,6 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   const writeShelfView = coalescedShelfViewWriter((settings) => library.saveShelfView(settings));
   const importer = deps.importer ?? null;
   const importThrottleMs = deps.importThrottleMs ?? IMPORT_THROTTLE_MS;
-  const coverJobTimeoutMs = deps.coverJobTimeoutMs ?? COVER_JOB_TIMEOUT_MS;
   /** The trailing redraw a running Import waits for; null when none is due. */
   let importTimer: ReturnType<typeof setTimeout> | null = null;
   /** The Import status this Frame last drew, so a status change always draws at once. */
@@ -669,6 +608,21 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     if (transfer === undefined) port.postMessage(message);
     else port.postMessage(message, transfer);
   }
+
+  const coverJobs = createCoverJobs({
+    library,
+    post,
+    canStart: () => !disposed && opened && view === "shelf",
+    timeoutMs: deps.coverJobTimeoutMs,
+    async onFinished(shelf) {
+      if (disposed || view !== "shelf") return;
+      try {
+        await publishShelf(shelf ?? (await library.loadShelf()));
+      } catch {
+        // The rows stay as drawn; the next redraw asks for the next cover.
+      }
+    },
+  });
 
   async function loadSettings(): Promise<ReaderSettings> {
     try {
@@ -763,7 +717,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     metaApplied = false;
     opened = false;
     documentArchive = { archive: null, opening: null };
-    cancelCoverJob();
+    coverJobs.cancel();
     if (core !== null) {
       core.dispose();
       core = null;
@@ -835,115 +789,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       kind: "shelf",
       state: { ...frameShelfState(language, shelf, filed), importCollect: collect },
     });
-    startCoverJob(shelf);
-  }
-
-  /**
-   * Asks the Shelf Frame for the next imported Document's own cover (#948). The
-   * Frame owns parsing, so it draws the cover with the engine it opens
-   * Documents with; this end answers its reads from that Document's File Grant.
-   */
-  function startCoverJob(shelf: readonly ShelfEntry[]): void {
-    if (disposed || !opened || view !== "shelf" || coverJob !== null) return;
-    const next = shelf.find(
-      (candidate) =>
-        candidate.coverPending === true &&
-        candidate.state === "ok" &&
-        candidate.coverDataUrl === undefined &&
-        !coverAsked.has(candidate.id)
-    );
-    if (next === undefined) return;
-    coverAsked.add(next.id);
-    const size = sizeFromFingerprint(next.fingerprint);
-    const job: CoverJob = {
-      documentId: next.id,
-      grant: next.grant,
-      size,
-      archive: { archive: null, opening: null },
-      core: null,
-      port: null,
-      timer: setTimeout(() => {
-        // A Frame that never answers must not hold the queue: the row keeps
-        // its generated cover, and opening the Document still finds the real one.
-        if (coverJob === job) void finishCover(job.documentId, undefined);
-      }, coverJobTimeoutMs),
-    };
-    coverJob = job;
-    const message: FrameCoverJobMessage = {
-      kind: "cover-job",
-      documentId: next.id,
-      format: next.format,
-      size,
-    };
-    if (next.format === "pdf") {
-      job.core = startPdfCore();
-      const channel = new MessageChannel();
-      job.port = channel.port2;
-      job.core.worker.postMessage({ kind: "maibuk:pdf-port", port: channel.port1 }, [
-        channel.port1,
-      ]);
-      message.pdf = { displaySource: pdfDisplaySource(), css: "" };
-      message.pdfPort = channel.port2;
-      post(message, [channel.port2]);
-      return;
-    }
-    message.foliate = foliateSource();
-    post(message);
-  }
-
-  /** Stops the cover job's pdf.js core and its deadline. */
-  function endCoverJob(): CoverJob | null {
-    const job = coverJob;
-    if (job === null) return null;
-    coverJob = null;
-    clearTimeout(job.timer);
-    job.core?.dispose();
-    try {
-      job.port?.close();
-    } catch {
-      // Already closed.
-    }
-    return job;
-  }
-
-  /** Drops the cover job unfinished, so the Shelf asks for it again next time it draws. */
-  function cancelCoverJob(): void {
-    const job = endCoverJob();
-    if (job !== null) coverAsked.delete(job.documentId);
-  }
-
-  /**
-   * Files the Frame's answer to a cover job: the cover when it found one, and
-   * no longer pending either way, then redraws the Shelf, which asks for the next.
-   */
-  async function finishCover(documentId: string, coverDataUrl: unknown): Promise<void> {
-    if (coverJob?.documentId !== documentId) return;
-    endCoverJob();
-    let shelf: readonly ShelfEntry[] | null = null;
-    try {
-      shelf = await library.updateShelf((current) => {
-        let changed = false;
-        const mapped = current.map((candidate) => {
-          if (candidate.id !== documentId || candidate.coverPending !== true) return candidate;
-          changed = true;
-          const updated: ShelfEntry = { ...candidate };
-          delete updated.coverPending;
-          if (isCoverDataUrl(coverDataUrl) && updated.coverDataUrl === undefined) {
-            updated.coverDataUrl = coverDataUrl;
-          }
-          return updated;
-        });
-        return changed ? mapped : null;
-      });
-    } catch {
-      // The row keeps its generated cover; `coverAsked` stops a retry this session.
-    }
-    if (disposed || view !== "shelf") return;
-    try {
-      await publishShelf(shelf ?? (await library.loadShelf()));
-    } catch {
-      // The rows stay as drawn; the next redraw asks for the next cover.
-    }
+    coverJobs.start(shelf);
   }
 
   /**
@@ -1079,7 +925,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
    */
   function sourceFor(documentId: string | undefined): DocumentSource | null {
     if (typeof documentId === "string") {
-      return coverJob?.documentId === documentId ? coverJob : null;
+      return coverJobs.sourceFor(documentId);
     }
     if (entry === null) return null;
     return {
@@ -1087,31 +933,6 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       size: sizeFromFingerprint(entry.fingerprint),
       archive: documentArchive,
     };
-  }
-
-  /** Reads `length` bytes at `offset`, in the chunks the File Grant API allows. */
-  async function readRange(
-    source: DocumentSource,
-    offset: number,
-    length: number
-  ): Promise<Uint8Array> {
-    if (length <= 0) return new Uint8Array(0);
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (total < length) {
-      const take = Math.min(length - total, FILE_READ_MAX_BYTES);
-      const buffer = await client.files.read({
-        grant: source.grant,
-        offset: offset + total,
-        length: take,
-      });
-      const bytes = new Uint8Array(buffer);
-      if (bytes.byteLength === 0) break;
-      chunks.push(bytes);
-      total += bytes.byteLength;
-      if (bytes.byteLength < take) break;
-    }
-    return joinChunks(chunks, total);
   }
 
   /** Opens the source's archive once, reusing it for every later entry request. */
@@ -1122,7 +943,10 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const slot = source.archive;
     if (slot.archive !== null) return Promise.resolve(slot.archive);
     if (slot.opening !== null) return slot.opening;
-    const opening = openZip((offset, length) => readRange(source, offset, length), source.size)
+    const opening = openZip(
+      (offset, length) => readGrantRange(client, source.grant, offset, length),
+      source.size
+    )
       .then((opened) => {
         slot.archive = opened;
         return opened;
@@ -1319,7 +1143,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       return;
     }
     try {
-      const joined = await readRange(source, offset, length);
+      const joined = await readGrantRange(client, source.grant, offset, length);
       post({ kind: "bytes", id, buffer: joined.buffer }, [joined.buffer]);
     } catch (error) {
       post({ kind: "read-error", id, code: errorCode(error) });
@@ -1361,10 +1185,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     metaApplied = true;
     const current = entry;
     try {
-      const next = await library.updateShelf((shelf) => {
-        let changed = false;
-        const mapped = shelf.map((candidate) => {
-          if (candidate.id !== current.id) return candidate;
+      const next = await library.updateShelf((shelf) =>
+        updateEntry(shelf, current.id, (candidate) => {
           const updated: ShelfEntry = { ...candidate };
           // The Frame looked for the file's own cover on open, found or not (#948).
           delete updated.coverPending;
@@ -1380,11 +1202,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
           if (typeof message.pageCount === "number" && updated.progress !== null) {
             updated.progress = { ...updated.progress, pageCount: message.pageCount };
           }
-          if (JSON.stringify(updated) !== JSON.stringify(candidate)) changed = true;
-          return updated;
-        });
-        return changed ? mapped : null;
-      });
+          return JSON.stringify(updated) === JSON.stringify(candidate) ? null : updated;
+        })
+      );
       entry = next.find((candidate) => candidate.id === current.id) ?? current;
     } catch {
       // The Document's own metadata is a nicety; the Shelf keeps its row.
@@ -1649,7 +1469,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         void applyMeta(message);
         return;
       case "cover":
-        void finishCover(message.documentId, message.coverDataUrl);
+        void coverJobs.finish(message.documentId, message.coverDataUrl);
         return;
       case "load-error":
         void markUnreadable(message);
@@ -1695,7 +1515,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       importTimer = null;
     }
     documentArchive = { archive: null, opening: null };
-    endCoverJob();
+    coverJobs.end();
     if (pdfPort !== null) {
       try {
         pdfPort.close();

@@ -113,6 +113,31 @@ async function inflateEntry(bytes: Uint8Array, name: string): Promise<Uint8Array
  * The archive over the protocol client: the entry table, the object URLs it
  * owns, and the reads that fill them.
  */
+/**
+ * A File-like object of `size` bytes whose `slice` reads ranges through
+ * `requestBytes`, for the vendored MOBI parser, which reads only `size` and
+ * `slice` (never `name`). The open Document and a cover job share it.
+ */
+export function rangedFile(
+  size: number,
+  requestBytes: (offset: number, length: number) => Promise<Uint8Array>
+) {
+  return {
+    name: "document.mobi",
+    size,
+    slice(start: number, end?: number) {
+      const from = Math.max(0, Math.floor(start));
+      const to = Math.min(size, end === undefined ? size : Math.floor(end));
+      return {
+        async arrayBuffer() {
+          const bytes = await requestBytes(from, Math.max(0, to - from));
+          return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        },
+      };
+    },
+  };
+}
+
 export function createArchive(deps: FrameArchiveDeps): FrameArchive {
   let zipEntries: FrameZipEntry[] = [];
   const zipByName: Map<string, FrameZipEntry> = new Map();

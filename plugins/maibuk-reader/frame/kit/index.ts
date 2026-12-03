@@ -27,6 +27,8 @@ export {
   type MenuProps,
   Popover,
   type PopoverProps,
+  ResponsiveLayer,
+  type ResponsiveLayerProps,
   Sheet,
   type SheetProps,
   useLayer,

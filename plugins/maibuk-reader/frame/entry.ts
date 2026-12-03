@@ -40,7 +40,7 @@ import {
   type FrameBridge,
   type SidePanelTab,
 } from "./app";
-import { createArchive, DocumentError, FB2_MAX_BYTES } from "./archive";
+import { createArchive, DocumentError, FB2_MAX_BYTES, rangedFile } from "./archive";
 import { createComic } from "./comic";
 import { createCovers } from "./covers";
 import { type ChapterStart, createContents, documentOutline } from "./contents";
@@ -1671,7 +1671,7 @@ async function openDocument(
     } else if (format === "mobi" || format === "azw3") {
       await checkMobiDrm();
       const mobi = new foliate.MOBI({ unzlib: foliate.unzlibSync });
-      currentDocument = await mobi.open(mobiFile());
+      currentDocument = await mobi.open(rangedFile(fileSize, requestBytes));
     } else {
       fail("unsupported", t("errorUnsupported"));
       return;
@@ -1739,25 +1739,6 @@ async function checkMobiDrm() {
   }
   if (u16be(head, flagOffset) !== 0)
     throw new DocumentError("drm", "This Document is protected by DRM");
-}
-
-/** A File-like object whose `slice` reads ranges through the Worker. */
-function mobiFile() {
-  return {
-    name: entry ? entry.title : "document.mobi",
-    size: fileSize,
-
-    slice(start: number, end?: number) {
-      const from = Math.max(0, Math.floor(start));
-      const to = Math.min(fileSize, end === undefined ? fileSize : Math.floor(end));
-      return {
-        async arrayBuffer() {
-          const bytes = await requestBytes(from, Math.max(0, to - from));
-          return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-        },
-      };
-    },
-  };
 }
 
 /* Time ------------------------------------------------------------------ */

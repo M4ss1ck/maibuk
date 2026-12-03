@@ -9,7 +9,8 @@
 import { createPluginClient } from "@/plugin-sdk";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { describe, expect, it } from "vitest";
-import { CollectionError, createShelfService, type ReaderClient } from "./library";
+import { FILE_READ_MAX_BYTES } from "@/plugin-sdk";
+import { CollectionError, createShelfService, type ReaderClient, readGrantRange } from "./library";
 import {
   COLLECTIONS_KEY,
   DEFAULT_SHELF_VIEW,
@@ -1047,5 +1048,54 @@ describe("Collections", () => {
       },
     } as unknown as ReaderClient;
     await expect(createShelfService(client).loadCollections()).rejects.toThrow("storage is down");
+  });
+});
+
+describe("updateShelf()", () => {
+  it("resolves with the stored Shelf and the change's value", async () => {
+    const { host, storage, library } = setup();
+    try {
+      const entry = shelfEntry({ id: "a", grant: "g-a" });
+      const added = await library.updateShelf((shelf) => ({
+        shelf: [...shelf, entry],
+        value: shelf.length,
+      }));
+      expect(added).toEqual({ shelf: [entry], value: 0 });
+      expect(storage.get(SHELF_KEY)).toEqual([entry]);
+
+      const unchanged = await library.updateShelf(() => ({ shelf: null, value: "kept" }));
+      expect(unchanged).toEqual({ shelf: [entry], value: "kept" });
+
+      // A change returning an array still resolves with the Shelf itself.
+      expect(await library.updateShelf(() => null)).toEqual([entry]);
+    } finally {
+      await host.stop();
+    }
+  });
+});
+
+describe("readGrantRange()", () => {
+  it("returns bytes whose buffer is exactly what a short read gave", async () => {
+    const file = Uint8Array.from({ length: 10 }, (_, index) => index);
+    const files = {
+      read: async ({ offset, length }: { offset: number; length: number }) =>
+        file.slice(offset, offset + length).buffer,
+    } as unknown as ReaderClient["files"];
+    const bytes = await readGrantRange({ files }, "g", 4, 100);
+    expect([...bytes]).toEqual([4, 5, 6, 7, 8, 9]);
+    expect(bytes.buffer.byteLength).toBe(6);
+    expect((await readGrantRange({ files }, "g", 0, 0)).byteLength).toBe(0);
+  });
+
+  it("joins chunks past the File Grant read limit into one exact buffer", async () => {
+    const size = FILE_READ_MAX_BYTES + 3;
+    const files = {
+      read: async ({ offset, length }: { offset: number; length: number }) =>
+        new Uint8Array(Math.max(0, Math.min(length, size - offset))).fill(offset === 0 ? 1 : 2)
+          .buffer,
+    } as unknown as ReaderClient["files"];
+    const bytes = await readGrantRange({ files }, "g", 0, size + 50);
+    expect(bytes.buffer.byteLength).toBe(size);
+    expect([bytes[0], bytes[size - 1]]).toEqual([1, 2]);
   });
 });

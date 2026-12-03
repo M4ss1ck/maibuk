@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChromeLabels } from "./app";
 import { FontPicker, type FontPickerState } from "./font-picker";
 import { fontName } from "./fonts";
-import { Button, Dialog, Icon, Segmented, Sheet } from "./kit";
+import { Button, Icon, ResponsiveLayer, Segmented } from "./kit";
 import { ReadingThemeControl, type ReadingTheme } from "./reading-theme";
 import { fill } from "./shelf-query";
 import type {
@@ -357,32 +357,18 @@ export function TextSettings(props: TextSettingsProps) {
   );
   const close = picker ? () => fonts.onPicker(false) : props.onClose;
   const title = picker ? labels.textFont : labels.textSettings;
-  return mode === "narrow" ? (
-    <Sheet
+  // Without the picker, `close` is the layer's own `onClose`, which Done calls.
+  return (
+    <ResponsiveLayer
       open
       onClose={close}
       title={title}
-      titleHidden={picker}
       doneLabel={picker ? undefined : labels.done}
+      doneVariant="primary"
+      sheet={{ titleHidden: picker }}
       class="text-settings"
     >
       {page}
-    </Sheet>
-  ) : (
-    <Dialog
-      open
-      onClose={close}
-      title={title}
-      class="text-settings"
-      actions={
-        picker ? undefined : (
-          <Button variant="primary" onClick={props.onClose}>
-            {labels.done}
-          </Button>
-        )
-      }
-    >
-      {page}
-    </Dialog>
+    </ResponsiveLayer>
   );
 }

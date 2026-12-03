@@ -31,6 +31,7 @@ import { createMemoryPluginFileSaver, savePluginFile } from "@/features/plugins/
 import {
   createMemoryPluginFileGrantStore,
   deliverPluginFileDrop,
+  pickPluginFiles,
 } from "@/features/plugins/file-grants";
 import { assertDeclaredCommand, assertToggleButton } from "@/features/plugins/handlers";
 import { fragmentToHtml, htmlToPlainText } from "@/features/plugins/library";
@@ -817,15 +818,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
     // same `PluginFileGrantStore` seam the app's handlers use; `files.pick` is a
     // user action here because the kit runs the Plugin's Commands and clicks
     // synthetically (`hasUserActivation` below).
-    // `folder` wins over `multiple`, as in the app's handlers.
-    "files.pick": ({ extensions, folder, multiple }) =>
-      folder
-        ? fileGrants.pickFolder(options.manifest.id, extensions)
-        : multiple
-          ? fileGrants
-              .pickMany(options.manifest.id, extensions)
-              .then((grants) => (grants === null ? null : { grants }))
-          : fileGrants.pick(options.manifest.id, extensions),
+    "files.pick": (params) => pickPluginFiles(fileGrants, options.manifest.id, params),
     // The bytes arrive as the broker's checked `blob` message; the save flow is
     // the app's own, over the memory saver above (ADR 0040).
     "files.save": async ({ name, mimeType }, { blob }) => ({

@@ -22,7 +22,8 @@ import type {
   PluginFileStat,
   PluginFolderPick,
 } from "@/lib/platform/types";
-import { hasPluginFileExtension } from "@/lib/platform/plugin-file-extensions";
+import { hasPluginFileExtension, uniqueGrants } from "@/lib/platform/plugin-file-extensions";
+import type { PluginApiMethods } from "@/plugin-sdk/api.generated";
 import { PluginApiError } from "@/plugin-sdk/protocol";
 
 export type {
@@ -148,6 +149,24 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
  * per Plugin. A test seeds files or queues picks, so it never needs a real
  * dialog or a platform store.
  */
+/**
+ * Answers `files.pick` from a store: `folder` wins over `multiple`, so a call
+ * with both is a folder pick. The app's handlers and the Plugin test kit share it.
+ */
+export function pickPluginFiles(
+  store: PluginFileGrantStore,
+  pluginId: string,
+  { extensions, folder, multiple }: PluginApiMethods["files.pick"]["input"]
+): Promise<PluginApiMethods["files.pick"]["output"]> {
+  if (folder) return store.pickFolder(pluginId, extensions);
+  if (multiple) {
+    return store
+      .pickMany(pluginId, extensions)
+      .then((grants) => (grants === null ? null : { grants }));
+  }
+  return store.pick(pluginId, extensions);
+}
+
 export function createMemoryPluginFileGrantStore(
   seed: readonly MemoryPluginFileGrantSeed[] = []
 ): MemoryPluginFileGrantStore {
@@ -222,24 +241,21 @@ export function createMemoryPluginFileGrantStore(
     async pickMany(pluginId, extensions): Promise<PluginFileGrant[] | null> {
       const files = filesQueues.get(pluginId)?.shift() ?? null;
       if (files === null || files.length === 0) return null;
-      const grants = new Map<string, PluginFileGrant>();
-      for (const file of files) {
-        if (!hasPluginFileExtension(file.name, extensions)) continue;
-        const grant = addGrant(pluginId, file);
-        grants.set(grant.grant, grant);
-      }
-      return [...grants.values()];
+      return uniqueGrants(
+        files
+          .filter((file) => hasPluginFileExtension(file.name, extensions))
+          .map((file) => addGrant(pluginId, file))
+      );
     },
     async pickFolder(pluginId, extensions): Promise<PluginFolderPick | null> {
       const folder = folderQueues.get(pluginId)?.shift() ?? null;
       if (folder === null) return null;
-      const grants = new Map<string, PluginFileGrant>();
-      for (const file of folder.files) {
-        if (!hasPluginFileExtension(file.name, extensions)) continue;
-        const grant = addGrant(pluginId, file);
-        grants.set(grant.grant, grant);
-      }
-      return { folder: folder.name, grants: [...grants.values()] };
+      const grants = uniqueGrants(
+        folder.files
+          .filter((file) => hasPluginFileExtension(file.name, extensions))
+          .map((file) => addGrant(pluginId, file))
+      );
+      return { folder: folder.name, grants };
     },
     async drop(pluginId, files: readonly PluginDroppedFile[]): Promise<PluginFileGrant[]> {
       const grants: PluginFileGrant[] = [];

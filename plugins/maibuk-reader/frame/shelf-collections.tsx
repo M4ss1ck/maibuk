@@ -12,7 +12,7 @@
 
 import type { TargetedDragEvent, TargetedKeyboardEvent } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
-import { Button, Dialog, Icon, IconButton, Menu, Popover, Sheet } from "./kit";
+import { Button, Icon, IconButton, Menu, Popover, ResponsiveLayer, Sheet } from "./kit";
 import { fill } from "./shelf-query";
 import type { FrameCollection, FrameShelfLabels } from "./types";
 
@@ -360,7 +360,6 @@ export interface CollectionDialogProps {
   labels: FrameShelfLabels;
   dialog: CollectionDialogState;
   collections: readonly FrameCollection[];
-  wide: boolean;
   /** The name the author confirmed, trimmed, for a create or a rename. */
   onSubmit: (name: string) => void;
   onDelete: (collection: FrameCollection) => void;
@@ -376,7 +375,6 @@ export function CollectionDialog({
   labels,
   dialog,
   collections,
-  wide,
   onSubmit,
   onDelete,
   onClose,
@@ -398,15 +396,17 @@ export function CollectionDialog({
       </>
     );
     const body = <p class="shelf-remove__body">{labels.deleteCollectionBody}</p>;
-    return wide ? (
-      <Dialog open onClose={onClose} title={title} role="alertdialog" actions={actions}>
+    return (
+      <ResponsiveLayer
+        open
+        onClose={onClose}
+        title={title}
+        role="alertdialog"
+        actions={actions}
+        sheet={{ end: <div class="shelf-remove__actions">{actions}</div> }}
+      >
         {body}
-      </Dialog>
-    ) : (
-      <Sheet open onClose={onClose} title={title} role="alertdialog">
-        {body}
-        <div class="shelf-remove__actions">{actions}</div>
-      </Sheet>
+      </ResponsiveLayer>
     );
   }
 
@@ -470,15 +470,16 @@ export function CollectionDialog({
       </Button>
     </>
   );
-  return wide ? (
-    <Dialog open onClose={onClose} title={title} actions={actions}>
+  return (
+    <ResponsiveLayer
+      open
+      onClose={onClose}
+      title={title}
+      actions={actions}
+      sheet={{ end: <div class="shelf-remove__actions">{actions}</div> }}
+    >
       {form}
-    </Dialog>
-  ) : (
-    <Sheet open onClose={onClose} title={title}>
-      {form}
-      <div class="shelf-remove__actions">{actions}</div>
-    </Sheet>
+    </ResponsiveLayer>
   );
 }
 

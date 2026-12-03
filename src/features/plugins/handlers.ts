@@ -44,7 +44,11 @@ import {
 import { getPluginPages } from "@/features/plugins/contributions-registry";
 import { endpointUrlFor } from "@/features/plugins/endpoint";
 import { getPluginFileSaver, savePluginFile } from "@/features/plugins/file-save";
-import { getPluginFileGrantStore, type PluginFileGrantStore } from "@/features/plugins/file-grants";
+import {
+  getPluginFileGrantStore,
+  type PluginFileGrantStore,
+  pickPluginFiles,
+} from "@/features/plugins/file-grants";
 import { listPluginPdfFonts, readPluginPdfFont } from "@/features/plugins/fonts";
 import { currentPluginAppearance } from "@/features/plugins/appearance";
 import { currentPluginLanguage } from "@/features/plugins/language";
@@ -340,15 +344,8 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       runClipboard("written", (clipboard) => clipboard.writeText(text)).then(() => null),
     // File Grant rows resolve through the store; `async` also makes a missing
     // store a rejected promise, the way every other host failure arrives.
-    // `folder` wins over `multiple`: a call with both is a folder pick.
-    "files.pick": async ({ extensions, folder, multiple }, { pluginId }) =>
-      folder
-        ? pluginFileGrantStore().pickFolder(pluginId, extensions)
-        : multiple
-          ? pluginFileGrantStore()
-              .pickMany(pluginId, extensions)
-              .then((grants) => (grants === null ? null : { grants }))
-          : pluginFileGrantStore().pick(pluginId, extensions),
+    "files.pick": async (params, { pluginId }) =>
+      pickPluginFiles(pluginFileGrantStore(), pluginId, params),
     // The bytes arrived as one `blob` message the broker checked; the name the
     // author sees is the cleaned one, never the Plugin's path or dots.
     "files.save": async ({ name, mimeType }, { blob }) => ({

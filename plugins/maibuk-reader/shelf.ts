@@ -241,6 +241,31 @@ export function upsertByFingerprint(shelf: readonly ShelfEntry[], entry: ShelfEn
 }
 
 /** The Shelf without the Document `id`. */
+/** The size the Fingerprint's `${size}:` prefix carries, or 0 when unparseable. */
+export function sizeFromFingerprint(fingerprint: string): number {
+  const prefix = fingerprint.split(":", 1)[0];
+  const size = Number.parseInt(prefix, 10);
+  return Number.isFinite(size) && size >= 0 ? size : 0;
+}
+
+/**
+ * The Shelf with the Document `id` replaced by what `change` returns, or null
+ * when `change` returns null (nothing to change) or no Document has that id:
+ * the shape `updateShelf` takes to write nothing.
+ */
+export function updateEntry(
+  shelf: readonly ShelfEntry[],
+  id: string,
+  change: (entry: ShelfEntry) => ShelfEntry | null
+): ShelfEntry[] | null {
+  const index = shelf.findIndex((candidate) => candidate.id === id);
+  const updated = index === -1 ? null : change(shelf[index]);
+  if (updated === null) return null;
+  const next = [...shelf];
+  next[index] = updated;
+  return next;
+}
+
 export function removeEntry(shelf: readonly ShelfEntry[], id: string): ShelfEntry[] {
   return shelf.filter((entry) => entry.id !== id);
 }
