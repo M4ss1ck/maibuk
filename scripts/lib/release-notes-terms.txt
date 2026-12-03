@@ -1,0 +1,22 @@
+# Internal terms that must not reach Release Notes (rule 1). One term per line.
+# A line starting with ! exempts a word GLOSSARY.md lists under _Avoid_ when
+# authors use that word in its ordinary sense.
+Frame
+Worker
+sandbox
+WebView
+renderer
+IME
+QuickJS
+Preact
+Info dictionary
+page tree
+heartbeat
+jsdom
+E2E
+!document
+!page
+!bookmark
+!card
+!tap
+!remove
