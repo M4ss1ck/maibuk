@@ -949,6 +949,25 @@ describe("labels", () => {
     expect(el("page-indicator").textContent).toBe("1 de 12");
   });
 
+  it("names the side panel toggle and panel after all three tabs, in English and Spanish (#998)", async () => {
+    frame = loadFrame(createPdfStub());
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+    await showBars(userEvent.setup());
+    const bar = () =>
+      within(
+        within(document.body).getByRole("banner", { name: LABELS.readingToolbar }) as HTMLElement
+      );
+    expect(bar().getByRole("button", { name: "Contents, Bookmarks and Highlights" })).toBeTruthy();
+    expect(el("contents").getAttribute("aria-label")).toBe("Contents, Bookmarks and Highlights");
+    frame.port.deliver({ kind: "language", language: "es", labels: LABELS_ES });
+    const barEs = within(
+      within(document.body).getByRole("banner", { name: LABELS_ES.readingToolbar }) as HTMLElement
+    );
+    expect(barEs.getByRole("button", { name: "Contenido, marcadores y subrayados" })).toBeTruthy();
+    expect(el("contents").getAttribute("aria-label")).toBe("Contenido, marcadores y subrayados");
+  });
+
   it("re-labels the view-dependent toolbar controls on a language change", async () => {
     const stub = createPdfStub();
     frame = loadFrame(stub);

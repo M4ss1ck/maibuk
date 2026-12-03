@@ -3548,7 +3548,7 @@ export const ROWS: MatrixRow[] = [
     edges: [
       "EPUB: Light to Black by keyboard, Black after a reload; E-ink Mode shows two choices with Black checked",
       "Maibuk Dark with a Light Reading Theme: the top and bottom bars and More reading options draw in Maibuk Dark, the status bar in the Light page",
-      "Maibuk Dark with a Light Reading Theme: the Contents and Bookmarks panel and the search bar draw in Maibuk Dark ink, the page's Bookmark ribbon in the Light page's ink",
+      "Maibuk Dark with a Light Reading Theme: the Contents, Bookmarks and Highlights panel and the search bar draw in Maibuk Dark ink, the page's Bookmark ribbon in the Light page's ink",
     ],
     terms: [],
     shortcuts: ["plugin.maibuk-reader.textSettings"],
