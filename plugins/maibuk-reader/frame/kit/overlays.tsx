@@ -7,7 +7,8 @@
  * stops the host from also acting on a handled Escape, modal layers trap Tab
  * and return focus to the trigger, and a Menu owns its roving tab stop. A
  * Popover or Menu opened over an open modal is marked nested so it paints
- * above the modal and its scrim.
+ * above the modal and its scrim. A press outside a non-modal layer closes it,
+ * as a scrim tap closes a modal one; a press on its trigger is the trigger's.
  *
  * Every user-visible string is a prop, so the Worker's catalogs own the copy.
  * The kit draws with the tokens in `kit.css`; no color is stated here.
@@ -30,6 +31,8 @@ interface Layer {
   onEscape: () => void;
   modal: boolean;
   element: () => HTMLElement | null;
+  /** The control that opened the layer; a press on it is left to that control. */
+  trigger: () => HTMLElement | null;
 }
 
 /** The open layers, oldest first; the last one is on top. */
@@ -133,10 +136,31 @@ function handleKeyDown(event: KeyboardEvent): void {
   }
 }
 
+function holds(element: HTMLElement | null, target: Node): boolean {
+  return element?.contains(target) ?? false;
+}
+
+/**
+ * Closes, top down, every non-modal layer a press lands outside of. The walk
+ * stops at the layer the press is inside (a press in a nested Menu keeps its
+ * Popover), at the layer whose trigger was pressed (a toggle closes it on its
+ * own click, so closing it here would reopen it), and at a modal layer, whose
+ * scrim already closes it.
+ */
+function handlePointerDown(event: PointerEvent): void {
+  const target = event.target;
+  if (!(target instanceof Node)) return;
+  for (const layer of layers.slice().reverse()) {
+    if (layer.modal || holds(layer.element(), target) || holds(layer.trigger(), target)) return;
+    layer.onEscape();
+  }
+}
+
 function pushLayer(layer: Layer): void {
   layers.push(layer);
   if (listening) return;
   document.addEventListener("keydown", handleKeyDown, true);
+  document.addEventListener("pointerdown", handlePointerDown, true);
   listening = true;
 }
 
@@ -145,6 +169,7 @@ function removeLayer(layer: Layer): void {
   if (index !== -1) layers.splice(index, 1);
   if (layers.length === 0 && listening) {
     document.removeEventListener("keydown", handleKeyDown, true);
+    document.removeEventListener("pointerdown", handlePointerDown, true);
     listening = false;
   }
 }
@@ -154,6 +179,8 @@ interface UseLayerOptions {
   onEscape: () => void;
   modal: boolean;
   focusFirstControl?: boolean;
+  /** The control that opened a non-modal layer; defaults to the control focused when it opened. */
+  triggerRef?: RefObject<HTMLElement | null>;
 }
 
 /** A layer's element ref, plus whether it opened over an existing modal. */
@@ -176,11 +203,14 @@ export function useLayer({
   onEscape,
   modal,
   focusFirstControl = true,
+  triggerRef,
 }: UseLayerOptions): LayerHandle {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const previous = useRef<HTMLElement | null>(null);
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
+  const triggerRefRef = useRef(triggerRef);
+  triggerRefRef.current = triggerRef;
   const [nested, setNested] = useState(false);
 
   useLayoutEffect(() => {
@@ -193,11 +223,17 @@ export function useLayer({
       onEscape: () => escapeRef.current(),
       modal,
       element: () => elementRef.current,
+      trigger: () => triggerRefRef.current?.current ?? previous.current,
     };
     pushLayer(layer);
     if (focusFirstControl && element) focusFirst(element);
     return () => {
       removeLayer(layer);
+      // Focus goes back only when it was still in the layer (or nowhere): a
+      // press outside that already focused a field, such as Search, keeps it.
+      const focused = document.activeElement;
+      const lost = focused === null || focused === document.body;
+      if (!lost && !element?.contains(focused)) return;
       const target = previous.current;
       if (target?.isConnected) target.focus();
     };
@@ -419,8 +455,9 @@ export interface PopoverProps {
 /**
  * Wide only: a non-modal layer 8 px below its trigger and aligned to the
  * trigger's left edge, clamped inside the Frame's viewport and repositioned on
- * resize and scroll. Escape closes it and returns focus to the trigger; Tab is
- * not trapped.
+ * resize and scroll. Escape closes it and returns focus to the trigger; a
+ * press outside it closes it too, and one on its trigger is left to the
+ * trigger, so a toggle closes it. Tab is not trapped.
  */
 export function Popover({
   open,
@@ -433,7 +470,12 @@ export function Popover({
   const { mode } = useLayoutMode();
   const active = open && mode === "wide";
   const labelId = useOverlayId();
-  const { ref: layerRef, nested } = useLayer({ active, onEscape: onClose, modal: false });
+  const { ref: layerRef, nested } = useLayer({
+    active,
+    onEscape: onClose,
+    modal: false,
+    triggerRef,
+  });
   usePosition(layerRef, triggerRef, active);
 
   if (!active) return null;

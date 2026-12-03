@@ -1559,15 +1559,19 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     const user = userEvent.setup();
 
     await user.click(filtersButton());
-    const filters = popover("Filters");
+    let filters = popover("Filters");
 
     await user.click(buttonIn(filters, "New"));
     await vi.waitFor(() => expect(titles()).toEqual(["Dracula", "Fortunata y Jacinta"]));
     expect(byLabel("Remove filter Status: New")).toBeDefined();
 
+    // The chip sits outside the popover, so pressing it closes Filters too.
     await user.click(byLabel("Remove filter Status: New"));
     await vi.waitFor(() => expect(titles()).toEqual(RECENT_ORDER));
+    expect(() => popover("Filters")).toThrow();
 
+    await user.click(filtersButton());
+    filters = popover("Filters");
     await user.click(buttonIn(filters, "Reading"));
     await vi.waitFor(() =>
       expect(titles()).toEqual(["Middlemarch", "Little Nemo", "Origin of Species"])

@@ -736,6 +736,31 @@ describe("Document menu", () => {
     expect(screen.getByRole("button", { name: "More for Dune" })).toHaveFocus();
   });
 
+  it("closes the Wide Document menu on a press outside it, and More toggles it", async () => {
+    setWidth(1024);
+    const user = userEvent.setup({ delay: null });
+    const container = await mount(<Harness />);
+    const more = screen.getByRole("button", { name: "More for Dune" });
+
+    await press(() => user.click(more));
+    expect(screen.getByRole("dialog", { name: "Dune" })).toBeInTheDocument();
+    // A press inside the menu (its summary) leaves it open.
+    const summary = document.querySelector<HTMLElement>(".shelf-summary");
+    if (!summary) throw new Error("no row summary");
+    await press(() => user.click(summary));
+    expect(screen.getByRole("dialog", { name: "Dune" })).toBeInTheDocument();
+
+    // A press on the Shelf outside the menu closes it.
+    await press(() => user.click(container));
+    expect(screen.queryByRole("dialog", { name: "Dune" })).not.toBeInTheDocument();
+
+    // More opens the menu and a second press on it closes it.
+    await press(() => user.click(more));
+    expect(screen.getByRole("dialog", { name: "Dune" })).toBeInTheDocument();
+    await press(() => user.click(more));
+    expect(screen.queryByRole("dialog", { name: "Dune" })).not.toBeInTheDocument();
+  });
+
   it("counts one Document in the singular and more in the plural", async () => {
     setWidth(1024);
     await mount(<Harness entries={[entry()]} />);

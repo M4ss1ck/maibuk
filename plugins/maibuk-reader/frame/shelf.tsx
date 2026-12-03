@@ -673,6 +673,12 @@ export function Shelf({
 
   const openMenu = (entry: FrameShelfEntry, anchor: HTMLElement | null) => {
     onSelect(entry.id);
+    // A second press on the control that opened the menu closes it: the menu
+    // leaves a press on its trigger to the trigger.
+    if (menuDocumentId === entry.id && anchor !== null && menuAnchor.current === anchor) {
+      closeMenu();
+      return;
+    }
     menuAnchor.current = anchor;
     onMenuChange(entry.id);
   };
