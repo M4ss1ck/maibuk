@@ -1840,6 +1840,7 @@ export const ROWS: MatrixRow[] = [
       "Missing Canvas Reference after its Book is deleted keeps the card and disables Open",
       "Missing Canvas Reference after its Chapter is deleted keeps the stored label and disables Open",
       "Escape on the picker after an armed Canvas Reference places nothing",
+      "A Note or Chapter card whose title, text, Book, and tags outgrow its box grows to show every line whole (canvasLongCards, canvas-reference-cards.spec.ts)",
       "Click a spot, then choose a Note: the click is pointer input, not a spec; the Vitest placement-capture-overlay suite owns it",
     ],
     terms: ["Canvas Reference", "Missing Canvas Reference", "Note", "Book", "Chapter", "Canvas"],

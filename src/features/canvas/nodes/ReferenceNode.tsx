@@ -262,12 +262,22 @@ function CanvasReferenceCard({
   // Only a Present answer carries a picture; every other state draws the placeholder.
   const image =
     resolution?.status === "present" ? (resolution.value as { image?: string }).image : undefined;
+  // A text card's box is a floor, not a ceiling: a fixed height let the flex
+  // column squeeze its clamped title and preview mid-line (line-clamp hides
+  // overflow, so they shrink to nothing), worse in taller fonts. It grows to
+  // its whole lines instead. Pictures and the Book and Canvas faces fill a
+  // fixed box.
+  const growsWithText = !preview && !isBookCard && source?.card !== "canvas";
 
   return (
     <div
       ref={nodeMenu.anchorRef}
       {...nodeMenu.itemProps}
-      style={{ width: size.width, height: size.height }}
+      style={
+        growsWithText
+          ? { width: size.width, minHeight: size.height }
+          : { width: size.width, height: size.height }
+      }
       className={`group relative flex flex-col rounded-xl border bg-card text-left text-foreground shadow-sm pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
         selected ? "border-primary ring-2 ring-primary/20" : "border-border"
       }`}

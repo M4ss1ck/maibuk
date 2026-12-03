@@ -274,3 +274,35 @@ export function hitAtOwnCenter(elements: Locator): Promise<boolean[]> {
     })
   );
 }
+
+/**
+ * The text in `card` that does not show whole: a heading, paragraph, or leaf
+ * span squeezed below its own lines (or its line clamp), or clipped by the card
+ * or an overflow box inside it. Empty when every line shows.
+ */
+export async function croppedText(card: Locator): Promise<string[]> {
+  return card.evaluate((root) => {
+    const issues: string[] = [];
+    const rootBox = root.getBoundingClientRect();
+    for (const el of root.querySelectorAll<HTMLElement>("h3, p, span")) {
+      if (el.children.length > 0 && el.tagName === "SPAN") continue;
+      const box = el.getBoundingClientRect();
+      if (box.width === 0) continue;
+      const style = getComputedStyle(el);
+      const lineHeight = Number.parseFloat(style.lineHeight);
+      const clamp = Number.parseInt(style.webkitLineClamp, 10) || Number.POSITIVE_INFINITY;
+      const wanted = Math.min(el.scrollHeight, clamp * lineHeight);
+      const label = `${el.tagName} "${el.textContent?.slice(0, 24)}"`;
+      if (box.height + 0.5 < wanted) issues.push(`${label} shows ${box.height}px of ${wanted}px`);
+      if (box.bottom > rootBox.bottom + 0.5) issues.push(`${label} ends below the card`);
+      for (let a = el.parentElement; a && a !== root; a = a.parentElement) {
+        if (getComputedStyle(a).overflow === "visible") continue;
+        if (box.bottom > a.getBoundingClientRect().bottom + 0.5) {
+          issues.push(`${label} is clipped by its card`);
+          break;
+        }
+      }
+    }
+    return issues;
+  });
+}

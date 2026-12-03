@@ -615,7 +615,7 @@ describe("Canvas custom nodes", () => {
     expect(screen.getByRole("button", { name: "canvas.openReferenceNamed" })).toBeDisabled();
   });
 
-  it("draws Present, Missing, Unavailable, and unresolved in one fixed box", () => {
+  it("draws Present, Missing, Unavailable, and unresolved on one floor box its text grows past", () => {
     const states: Array<{
       name: string;
       seed?: () => void;
@@ -639,13 +639,18 @@ describe("Canvas custom nodes", () => {
       { name: "unresolved", data: referenceData() },
     ];
 
-    const boxes: Array<{ name: string; width: string; height: string }> = [];
+    const boxes: Array<{ name: string; width: string; minHeight: string; height: string }> = [];
     for (const state of states) {
       useCanvasReferenceResolutions.getState().clear();
       state.seed?.();
       const { container, unmount } = renderReference(state.data);
       const card = container.firstElementChild as HTMLElement;
-      boxes.push({ name: state.name, width: card.style.width, height: card.style.height });
+      boxes.push({
+        name: state.name,
+        width: card.style.width,
+        minHeight: card.style.minHeight,
+        height: card.style.height,
+      });
       unmount();
     }
 
@@ -656,9 +661,11 @@ describe("Canvas custom nodes", () => {
       "unresolved",
     ]);
     for (const box of boxes) {
-      expect({ width: box.width, height: box.height }).toEqual({
+      // The card's height is a floor its text grows past, never a fixed box.
+      expect({ width: box.width, minHeight: box.minHeight, height: box.height }).toEqual({
         width: `${CANVAS_REFERENCE_CARD_SIZES.note.width}px`,
-        height: `${CANVAS_REFERENCE_CARD_SIZES.note.height}px`,
+        minHeight: `${CANVAS_REFERENCE_CARD_SIZES.note.height}px`,
+        height: "",
       });
     }
   });
@@ -857,7 +864,7 @@ describe("Canvas custom nodes", () => {
     );
   });
 
-  it("draws a Chapter reference in one fixed box whatever its state", () => {
+  it("draws a Chapter reference on one floor box whatever its state", () => {
     const chapterData = referenceData({ source: "chapter", targetId: "chapter-1" });
     const states: Array<{ name: string; seed?: () => void }> = [
       {
@@ -873,21 +880,28 @@ describe("Canvas custom nodes", () => {
       { name: "unresolved" },
     ];
 
-    const boxes: Array<{ name: string; width: string; height: string }> = [];
+    const boxes: Array<{ name: string; width: string; minHeight: string; height: string }> = [];
     for (const state of states) {
       useCanvasReferenceResolutions.getState().clear();
       state.seed?.();
       const { container, unmount } = renderReference(chapterData);
       const card = container.firstElementChild as HTMLElement;
-      boxes.push({ name: state.name, width: card.style.width, height: card.style.height });
+      boxes.push({
+        name: state.name,
+        width: card.style.width,
+        minHeight: card.style.minHeight,
+        height: card.style.height,
+      });
       unmount();
     }
 
     expect(boxes.map((box) => box.name)).toEqual(["present", "missing", "unresolved"]);
     for (const box of boxes) {
-      expect({ width: box.width, height: box.height }).toEqual({
+      // The card's height is a floor its text grows past, never a fixed box.
+      expect({ width: box.width, minHeight: box.minHeight, height: box.height }).toEqual({
         width: `${CANVAS_REFERENCE_CARD_SIZES.chapter.width}px`,
-        height: `${CANVAS_REFERENCE_CARD_SIZES.chapter.height}px`,
+        minHeight: `${CANVAS_REFERENCE_CARD_SIZES.chapter.height}px`,
+        height: "",
       });
     }
   });
