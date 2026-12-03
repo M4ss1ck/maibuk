@@ -199,11 +199,25 @@ changelog_tagged_log() {
 }
 
 # Build the instruction shared by every AI provider.
+# Prints the words the Release Notes check bans in English, comma-separated:
+# the internal terms file plus the glossary's _Avoid_ words, read through the
+# check's own loadContext so the prompt and the check never disagree. Without
+# this list the model wrote glossary-avoided words ("grid", "notifications") in
+# most eval runs and the release would stop on them.
+changelog_banned_terms() {
+    node --input-type=module -e '
+        import { pathToFileURL } from "node:url";
+        const { loadContext } = await import(pathToFileURL(process.argv[1]).href);
+        process.stdout.write(loadContext().banned.join(", "));
+    ' "$CHANGELOG_CHECKER"
+}
+
 build_ai_prompt() {
     local range="$1"
-    local commits plugin_names
+    local commits plugin_names banned
     commits="$(changelog_tagged_log "$range")"
     plugin_names="$(changelog_plugin_name_list)"
+    banned="$(changelog_banned_terms)"
     cat <<EOF
 You are writing the Release Notes for version $VERSION of "Maibuk", a writing app for book authors.
 Below is the git commit log since the previous release, with
@@ -234,6 +248,10 @@ Rules:
    what the author sees and fold the API change into that section's "Plugin API: "
    bullet.
 6. A bullet is at most 140 characters, prefix included.
+
+Never use these words, in any case or as part of a plural, outside backticks; a
+release with one of them is rejected. Say the same thing in other plain words:
+$banned
 
 Format:
 - Output ONLY the category sections, each starting with "### " (e.g. "### Added",
