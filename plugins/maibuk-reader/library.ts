@@ -177,6 +177,18 @@ export async function fingerprintBytes(
   return { head, print: await fingerprint(size, head, tail) };
 }
 
+/** A Shelf change that also carries a value out: `shelf` null writes nothing. */
+export interface ShelfChange<T> {
+  shelf: ShelfEntry[] | null;
+  value: T;
+}
+
+/** What `updateShelf` resolves with for a {@link ShelfChange}. */
+export interface ShelfUpdate<T> {
+  shelf: ShelfEntry[];
+  value: T;
+}
+
 /** What the Shelf service exposes to the page and the Commands. */
 export interface ShelfService {
   loadShelf(): Promise<ShelfEntry[]>;
@@ -188,6 +200,12 @@ export interface ShelfService {
    * the Shelf as stored after the change. A failed read throws before `change` runs.
    */
   updateShelf(change: (shelf: ShelfEntry[]) => ShelfEntry[] | null): Promise<ShelfEntry[]>;
+  /**
+   * The same, for a `change` that also learns something from the Shelf it
+   * read: it returns `{ shelf, value }`, and the call resolves with the
+   * stored Shelf and that value.
+   */
+  updateShelf<T>(change: (shelf: ShelfEntry[]) => ShelfChange<T>): Promise<ShelfUpdate<T>>;
   loadSettings(): Promise<ReaderSettings>;
   saveSettings(settings: ReaderSettings): Promise<void>;
   /** One Document's text settings override (#954), or null when it follows the defaults. */
@@ -398,13 +416,10 @@ export function createShelfService(client: ReaderClient): ShelfService {
     },
 
     async replaceDocument(oldId, entry): Promise<boolean> {
-      const found: { old?: ShelfEntry } = {};
-      await library.updateShelf((shelf) => {
-        found.old = shelf.find((candidate) => candidate.id === oldId);
-        if (found.old === undefined) return null;
-        return [...removeEntry(shelf, oldId), entry];
+      const { value: old } = await library.updateShelf((shelf) => {
+        const value = shelf.find((candidate) => candidate.id === oldId);
+        return { shelf: value === undefined ? null : [...removeEntry(shelf, oldId), entry], value };
       });
-      const { old } = found;
       if (old === undefined) return false;
       // The new Document is on the Shelf: from here on, a failure leaves stale
       // data behind, never a lost Document.
@@ -439,14 +454,22 @@ export function createShelfService(client: ReaderClient): ShelfService {
       return true;
     },
 
-    updateShelf(change): Promise<ShelfEntry[]> {
+    updateShelf<T>(
+      change: (shelf: ShelfEntry[]) => ShelfEntry[] | null | ShelfChange<T>
+    ): Promise<ShelfEntry[] & ShelfUpdate<T>> {
       return exclusive(async () => {
         const shelf = sortShelf(parseShelf(await client.storage.get({ key: SHELF_KEY })));
-        const next = change(shelf);
-        if (next === null || next === shelf) return shelf;
-        const sorted = sortShelf(next);
-        await client.storage.set({ key: SHELF_KEY, value: sorted });
-        return sorted;
+        const result = change(shelf);
+        const carries = result !== null && !Array.isArray(result);
+        const next = carries ? result.shelf : result;
+        let stored = shelf;
+        if (next !== null && next !== shelf) {
+          stored = sortShelf(next);
+          await client.storage.set({ key: SHELF_KEY, value: stored });
+        }
+        // The overloads keep the two shapes apart for callers.
+        return (carries ? { shelf: stored, value: result.value } : stored) as ShelfEntry[] &
+          ShelfUpdate<T>;
       });
     },
 
@@ -525,11 +548,10 @@ export function createShelfService(client: ReaderClient): ShelfService {
       };
       // A failed read throws before any write. The picked grant stays held: an
       // unread Shelf may already hold that same grant for another Document.
-      let existing: ShelfEntry | undefined;
-      const next = await library.updateShelf((shelf) => {
-        existing = shelf.find((candidate) => candidate.fingerprint === print);
-        return upsertByFingerprint(shelf, entry);
-      });
+      const { shelf: next, value: existing } = await library.updateShelf((shelf) => ({
+        shelf: upsertByFingerprint(shelf, entry),
+        value: shelf.find((candidate) => candidate.fingerprint === print),
+      }));
       if (existing !== undefined && existing.grant !== picked.grant) {
         try {
           await client.files.release({ grant: existing.grant });
@@ -626,18 +648,17 @@ export function createShelfService(client: ReaderClient): ShelfService {
       const picked = await client.files.pick({ extensions: [...SUPPORTED_EXTENSIONS] });
       if (picked === null) return { ok: false, reason: "cancelled" };
       const { print } = await fingerprintBytes(client, picked.grant, picked.size);
-      const seen: {
-        shelf: ShelfEntry[];
-        missing?: ShelfEntry;
-        result: ReturnType<typeof reattach>;
-      } = { shelf: [], result: { ok: false, reason: "not-found" } };
-      await library.updateShelf((current) => {
-        seen.shelf = current;
-        seen.missing = current.find((candidate) => candidate.id === id);
-        seen.result = reattach(current, id, print, picked.grant);
-        return seen.result.ok ? seen.result.shelf : null;
+      // A failed reattach writes nothing, so `shelf` is then the Shelf it read.
+      const {
+        shelf,
+        value: { missing: missingEntry, result },
+      } = await library.updateShelf((current) => {
+        const result = reattach(current, id, print, picked.grant);
+        return {
+          shelf: result.ok ? result.shelf : null,
+          value: { missing: current.find((candidate) => candidate.id === id), result },
+        };
       });
-      const { shelf, missing: missingEntry, result } = seen;
       if (!result.ok) {
         // Another Document may hold the same grant: picking its file again
         // returns its grant id, and releasing it would break that Document.

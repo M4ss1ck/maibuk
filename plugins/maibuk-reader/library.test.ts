@@ -1049,3 +1049,26 @@ describe("Collections", () => {
     await expect(createShelfService(client).loadCollections()).rejects.toThrow("storage is down");
   });
 });
+
+describe("updateShelf()", () => {
+  it("resolves with the stored Shelf and the change's value", async () => {
+    const { host, storage, library } = setup();
+    try {
+      const entry = shelfEntry({ id: "a", grant: "g-a" });
+      const added = await library.updateShelf((shelf) => ({
+        shelf: [...shelf, entry],
+        value: shelf.length,
+      }));
+      expect(added).toEqual({ shelf: [entry], value: 0 });
+      expect(storage.get(SHELF_KEY)).toEqual([entry]);
+
+      const unchanged = await library.updateShelf(() => ({ shelf: null, value: "kept" }));
+      expect(unchanged).toEqual({ shelf: [entry], value: "kept" });
+
+      // A change returning an array still resolves with the Shelf itself.
+      expect(await library.updateShelf(() => null)).toEqual([entry]);
+    } finally {
+      await host.stop();
+    }
+  });
+});

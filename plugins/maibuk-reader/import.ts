@@ -299,14 +299,11 @@ export async function runImport(
 
     const match = (await library.loadShelf()).find((entry) => entry.fingerprint === print);
     if (match !== undefined && relinkable(match)) {
-      let relinked = false;
-      await library.updateShelf((shelf) => {
+      const { value: relinked } = await library.updateShelf((shelf) => {
         const current = shelf.find((entry) => entry.fingerprint === print);
-        if (current === undefined || !relinkable(current)) return null;
+        if (current === undefined || !relinkable(current)) return { shelf: null, value: false };
         const result = reattach(shelf, current.id, print, file.grant);
-        if (!result.ok) return null;
-        relinked = true;
-        return result.shelf;
+        return result.ok ? { shelf: result.shelf, value: true } : { shelf: null, value: false };
       });
       if (relinked) {
         seen.set(print, { kind: "onShelf" });
@@ -364,13 +361,12 @@ export async function runImport(
     }
 
     const entry = importedEntry(file, print, format, title, meta.author, now());
-    let added = false;
-    await library.updateShelf((shelf) => {
+    const { value: added } = await library.updateShelf((shelf) =>
       // Another path may have shelved the same file while this one was probed.
-      if (shelf.some((candidate) => candidate.fingerprint === print)) return null;
-      added = true;
-      return [...shelf, entry];
-    });
+      shelf.some((candidate) => candidate.fingerprint === print)
+        ? { shelf: null, value: false }
+        : { shelf: [...shelf, entry], value: true }
+    );
     seen.set(print, added ? { kind: "added" } : { kind: "onShelf" });
     if (added) {
       report.added.push(file.name);
@@ -485,12 +481,11 @@ export async function applyCollisionChoices(
         filed.push(entry.id);
         continue;
       }
-      let added = false;
-      await library.updateShelf((shelf) => {
-        if (shelf.some((candidate) => candidate.fingerprint === collision.fingerprint)) return null;
-        added = true;
-        return [...shelf, entry];
-      });
+      const { value: added } = await library.updateShelf((shelf) =>
+        shelf.some((candidate) => candidate.fingerprint === collision.fingerprint)
+          ? { shelf: null, value: false }
+          : { shelf: [...shelf, entry], value: true }
+      );
       if (added) {
         next.added.push(file.name);
         filed.push(entry.id);
