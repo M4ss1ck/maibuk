@@ -630,6 +630,17 @@ test.describe("Reader", () => {
     }
     await expect(status).toContainText(/p\. 8 of 12 · \d+ min left in (chapter|book)/);
     await capture(page, "reader-time-left");
+
+    // The row's Document menu sums it up (#1001): author, format, and file
+    // size, the progress bar, and the same estimate as time left in the book.
+    await runHostCommand(page, "Back to Shelf");
+    await expect(shelfHeading(page)).toBeVisible();
+    await tabTo(page, shelfRow(page, "twelve-pages"), { max: 60 });
+    const summary = (await openRowMenu(page)).locator(".shelf-summary");
+    await expect(summary.locator(".shelf-summary__meta").first()).toHaveText(/PDF · \d+\.\d MB$/);
+    await expect(summary.locator(".shelf-card__progress-fill")).toBeVisible();
+    await expect(summary.locator(".shelf-summary__progress")).toHaveText(/ · \d+ (min|h) left$/);
+    await capture(page, "reader-document-menu-summary");
   });
 
   test("pick a Tap Zone Layout by keyboard over the page preview, remembered after a reload @wf:reader-tap-zones @sc:plugin.maibuk-reader.chooseTapZoneLayout @sandbox", async ({
