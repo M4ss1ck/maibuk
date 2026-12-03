@@ -208,6 +208,23 @@ ai_ok_body() {
         > "$CURL_BODY_FILE"
 }
 
+# --- Plugin fixture ---------------------------------------------------------
+# A fixture plugins dir, with a manifest name that differs from its id. The
+# functions read CHANGELOG_PLUGINS_DIR relative to cwd, so the fixture is set
+# through it just as the release sets it to the repo's own plugins/ dir. It
+# must exist before the first fallback call: that call already reads names.
+PLUGINS_FIXTURE="$WORK/plugins"
+mkdir -p "$PLUGINS_FIXTURE"/maibuk-reader "$PLUGINS_FIXTURE"/maibuk-mcp "$PLUGINS_FIXTURE"/maibuk-maps
+printf '%s\n' '{"plugins":["maibuk-reader","maibuk-mcp","maibuk-maps"]}' \
+    > "$PLUGINS_FIXTURE/builtins.json"
+printf '%s\n' '{"id":"maibuk-reader","name":"Reader"}' \
+    > "$PLUGINS_FIXTURE/maibuk-reader/manifest.json"
+printf '%s\n' '{"id":"maibuk-mcp","name":"MCP Server"}' \
+    > "$PLUGINS_FIXTURE/maibuk-mcp/manifest.json"
+printf '%s\n' '{"id":"maibuk-maps","name":"Maps"}' \
+    > "$PLUGINS_FIXTURE/maibuk-maps/manifest.json"
+export CHANGELOG_PLUGINS_DIR="$PLUGINS_FIXTURE"
+
 # --- Git fixture -----------------------------------------------------------
 # A throwaway repo whose log drives generate_fallback_changelog.
 FIXTURE="$WORK/repo"
@@ -217,6 +234,17 @@ git init -q "$FIXTURE"
     git config user.email t@t.t; git config user.name t
     git commit -q --allow-empty -m "chore: seed"
     git tag v0.0.1
+    # Plugin commits, oldest first; git log reads them newest first. They stay
+    # ahead of the older commits so the first Maibuk bullet in each kind does
+    # not move and the existing assertions keep holding.
+    git commit -q --allow-empty -m "feat(reader): add shelf rows"
+    git commit -q --allow-empty -m "feat(maps): add map layers"
+    git commit -q --allow-empty -m "feat(reader): add covers"
+    git commit -q --allow-empty -m "feat(maps, reader): share the shelf"
+    git commit -q --allow-empty -m "feat(plugins): extend the Plugin API"
+    git commit -q --allow-empty -m "feat: add a plain thing"
+    git commit -q --allow-empty -m "fix(maps): fix a map crash"
+    git commit -q --allow-empty -m "perf(mcp): name MCP Server keys"
     git commit -q --allow-empty -m "feat(editor): add a thing"
     git commit -q --allow-empty -m "fix(sync): stop the crash"
     git commit -q --allow-empty -m "perf: make it fast"
@@ -243,27 +271,30 @@ assert_contains "keeps unprefixed as Other" "$out" "### Other"$'\n'"- unprefixed
 assert_not_contains "drops chore noise" "$out" "bump version"
 assert_not_contains "drops docs noise"  "$out" "tweak readme"
 
+# Plugin commits prefix every bullet with the manifest name. Within a kind,
+# Maibuk bullets lead; Plugin bullets follow in name order, with commits about
+# the same Plugin kept in log order (stable sort).
+echo "generate_fallback_changelog: Plugin bullets"
+added_section="$(printf '%s\n' "$out" | awk '/^### /{p = ($0 == "### Added")} p')"
+fixed_section="$(printf '%s\n' "$out" | awk '/^### /{p = ($0 == "### Fixed")} p')"
+changed_section="$(printf '%s\n' "$out" | awk '/^### /{p = ($0 == "### Changed")} p')"
+assert_eq "Added: Maibuk first, then Plugins by name, ties in log order" \
+    "$added_section" $'### Added\n- add a thing\n- add a plain thing\n- extend the Plugin API\n- Maps Plugin: share the shelf\n- Maps Plugin: add map layers\n- Reader Plugin: share the shelf\n- Reader Plugin: add covers\n- Reader Plugin: add shelf rows'
+assert_contains "the plugins scope stays a Maibuk bullet" "$out" "- extend the Plugin API"
+assert_contains "an unscoped feat stays a Maibuk bullet" "$out" "- add a plain thing"
+assert_contains "a comma scope yields one bullet per Plugin" "$out" "- Reader Plugin: share the shelf"
+assert_contains "a single scope gets one prefixed bullet" "$out" "- Maps Plugin: fix a map crash"
+assert_eq "Fixed: Maibuk bullet before the Plugin bullet" \
+    "$fixed_section" $'### Fixed\n- stop the crash\n- Maps Plugin: fix a map crash'
+assert_eq "Changed: the name comes from the manifest, not the scope" \
+    "$changed_section" $'### Changed\n- make it fast\n- MCP Server Plugin: name MCP Server keys'
+
 out="$(generate_fallback_changelog "HEAD..HEAD")"
 # Note: $() strips trailing newlines, so the expected value has none either.
 assert_eq "empty range yields the maintenance placeholder" \
     "$out" "### Changed"$'\n'"- Maintenance release."
 
 # --- Built-in Plugin tagging ------------------------------------------------
-# A fixture plugins dir, with a manifest name that differs from its id. The
-# functions read CHANGELOG_PLUGINS_DIR relative to cwd, so the fixture is set
-# through it just as the release sets it to the repo's own plugins/ dir.
-PLUGINS_FIXTURE="$WORK/plugins"
-mkdir -p "$PLUGINS_FIXTURE"/maibuk-reader "$PLUGINS_FIXTURE"/maibuk-mcp "$PLUGINS_FIXTURE"/maibuk-maps
-printf '%s\n' '{"plugins":["maibuk-reader","maibuk-mcp","maibuk-maps"]}' \
-    > "$PLUGINS_FIXTURE/builtins.json"
-printf '%s\n' '{"id":"maibuk-reader","name":"Reader"}' \
-    > "$PLUGINS_FIXTURE/maibuk-reader/manifest.json"
-printf '%s\n' '{"id":"maibuk-mcp","name":"MCP Server"}' \
-    > "$PLUGINS_FIXTURE/maibuk-mcp/manifest.json"
-printf '%s\n' '{"id":"maibuk-maps","name":"Maps"}' \
-    > "$PLUGINS_FIXTURE/maibuk-maps/manifest.json"
-export CHANGELOG_PLUGINS_DIR="$PLUGINS_FIXTURE"
-
 echo "changelog_plugin_names"
 assert_eq "prints scope<TAB>name per Plugin in builtins.json order" \
     "$(changelog_plugin_names | tr '\t' '=' | paste -sd '|' -)" \
@@ -620,7 +651,7 @@ reset_free
 # A PATH of symlinks to just the tools the lib needs, so neither the fake nor a
 # real opencode (which may sit next to jq, e.g. in /opt/homebrew/bin) is found.
 mkdir -p "$WORK/min-bin"
-for tool in jq git awk sed grep head tail cat wc tr paste mktemp rm mkdir env; do
+for tool in jq node git awk sed grep head tail cat wc tr paste sort cut mktemp rm mkdir env; do
     ln -sf "$(command -v "$tool")" "$WORK/min-bin/$tool"
 done
 ln -sf "$WORK/bin/curl" "$WORK/min-bin/curl"

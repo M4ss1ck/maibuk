@@ -22,12 +22,35 @@
 # cannot be produced fails the release before anything is written: there is no
 # English-only release.
 
-# Group raw commits by Conventional Commit prefix. Used as the AI input and as
-# the no-AI fallback output.
+# Prints the "<Name> Plugin: " bullets of one kind, sorted by Plugin name.
+# Records are "name<TAB>bullet"; -s keeps equal names in commit order and the
+# C locale makes the order independent of the machine's collation.
+changelog_sorted_plugin_bullets() {
+    [ -n "$1" ] || return 0
+    printf '%s' "$1" | LC_ALL=C sort -s -t $'\t' -k1,1 | cut -f2-
+}
+
+# Prints one "### Kind" block: Maibuk bullets first, then Plugin bullets. No
+# trailing blank line; the caller puts one between kinds.
+changelog_fallback_section() {
+    local maibuk="$1" plugins="$2" kind="$3" out
+    [ -n "$maibuk$plugins" ] || return 0
+    out="### $kind"$'\n'"$maibuk"
+    if [ -n "$plugins" ]; then
+        out+="$(changelog_sorted_plugin_bullets "$plugins")"$'\n'
+    fi
+    printf '%s' "$out"
+}
+
+# Group raw commits by Conventional Commit prefix. Used as the no-AI fallback
+# output. A commit scoped to one or more Built-in Plugins yields one
+# "<Name> Plugin: <subject>" bullet per Plugin: the squash-merge title is the
+# only authoritative link between a commit and a Plugin.
 generate_fallback_changelog() {
     local range="$1"
     local added="" changed="" fixed="" other=""
-    local line type subject
+    local plugin_added="" plugin_changed="" plugin_fixed="" plugin_other=""
+    local line type subject name names section out=""
 
     while IFS= read -r line; do
         [ -z "$line" ] && continue
@@ -39,21 +62,41 @@ generate_fallback_changelog() {
             type="other"
             subject="$line"
         fi
-        case "$type" in
-            feat)            added+="- ${subject}"$'\n' ;;
-            fix)             fixed+="- ${subject}"$'\n' ;;
-            perf|refactor)   changed+="- ${subject}"$'\n' ;;
-            chore|docs|test|build|ci|style) ;; # noise, skip
-            *)               other+="- ${subject}"$'\n' ;;
-        esac
+        # Scope, never the files touched, decides the Plugin. A comma list
+        # names several Plugins; keep one record per name, with the name as a
+        # sort key that is stripped from the bullet on output.
+        names="$(changelog_subject_plugins "$line")"
+        if [ -n "$names" ]; then
+            while IFS= read -r name; do
+                [ -z "$name" ] && continue
+                case "$type" in
+                    feat)            plugin_added+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                    fix)             plugin_fixed+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                    perf|refactor)   plugin_changed+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                    chore|docs|test|build|ci|style) ;; # noise, skip
+                    *)               plugin_other+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                esac
+            done <<< "$names"
+        else
+            case "$type" in
+                feat)            added+="- ${subject}"$'\n' ;;
+                fix)             fixed+="- ${subject}"$'\n' ;;
+                perf|refactor)   changed+="- ${subject}"$'\n' ;;
+                chore|docs|test|build|ci|style) ;; # noise, skip
+                *)               other+="- ${subject}"$'\n' ;;
+            esac
+        fi
     done < <(git log --no-merges --pretty=tformat:'%s' "$range")
 
-    local out=""
-    [ -n "$added" ]   && out+="### Added"$'\n'"$added"$'\n'
-    [ -n "$changed" ] && out+="### Changed"$'\n'"$changed"$'\n'
-    [ -n "$fixed" ]   && out+="### Fixed"$'\n'"$fixed"$'\n'
-    [ -n "$other" ]   && out+="### Other"$'\n'"$other"$'\n'
-    [ -z "$out" ]     && out="### Changed"$'\n'"- Maintenance release."$'\n'
+    section="$(changelog_fallback_section "$added" "$plugin_added" Added)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    section="$(changelog_fallback_section "$changed" "$plugin_changed" Changed)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    section="$(changelog_fallback_section "$fixed" "$plugin_fixed" Fixed)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    section="$(changelog_fallback_section "$other" "$plugin_other" Other)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    [ -z "$out" ] && out="### Changed"$'\n'"- Maintenance release."$'\n'
 
     printf '%s' "$out"
 }
