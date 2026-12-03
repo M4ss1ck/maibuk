@@ -18,7 +18,7 @@
 import { createArchive, FB2_MAX_BYTES, rangedFile } from "./archive";
 import { comicPages } from "./comic";
 import { createMeta, type FoliateDocumentLike, type PdfDocumentLike } from "./meta";
-import { RANGE_CHUNK_BYTES, type PdfJsModule } from "./pdf";
+import { PDF_CHUNK_BYTES, RANGE_CHUNK_BYTES, type PdfJsModule } from "./pdf";
 import type { FrameCoverJobMessage, FrameZipEntryData } from "./protocol";
 import type { FrameZipEntry } from "./types";
 
@@ -143,7 +143,7 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
       isEvalSupported: false,
       disableAutoFetch: true,
       disableStream: true,
-      rangeChunkSize: RANGE_CHUNK_BYTES,
+      rangeChunkSize: PDF_CHUNK_BYTES,
     });
     // A password-protected PDF keeps its generated cover; nobody is asked.
     task.onPassword = () => close(task);
