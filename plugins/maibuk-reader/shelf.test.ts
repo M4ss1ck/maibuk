@@ -30,6 +30,7 @@ import {
   progressSummary,
   reattach,
   removeEntry,
+  updateEntry,
   shelfStatus,
   sniffFormat,
   sortShelf,
@@ -255,6 +256,20 @@ describe("removeEntry()", () => {
   it("forgets one Document and leaves the rest", () => {
     const shelf = [shelfEntry({ id: "one", grant: "g1" }), shelfEntry({ id: "two", grant: "g2" })];
     expect(removeEntry(shelf, "one").map((entry) => entry.id)).toEqual(["two"]);
+  });
+});
+
+describe("updateEntry()", () => {
+  const shelf = [shelfEntry({ id: "one", grant: "g1" }), shelfEntry({ id: "two", grant: "g2" })];
+
+  it("replaces one Document with what the change returns", () => {
+    const next = updateEntry(shelf, "two", (entry) => ({ ...entry, title: "Dune" }));
+    expect(next?.map((entry) => entry.title)).toEqual([shelf[0].title, "Dune"]);
+  });
+
+  it("returns null when the change returns null or no Document has the id", () => {
+    expect(updateEntry(shelf, "one", () => null)).toBeNull();
+    expect(updateEntry(shelf, "gone", (entry) => entry)).toBeNull();
   });
 });
 

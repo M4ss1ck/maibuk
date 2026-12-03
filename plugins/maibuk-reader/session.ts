@@ -84,6 +84,7 @@ import {
   type ReaderSettings,
   type ImportedFont,
   type ShelfEntry,
+  updateEntry,
   type ShelfProgress,
   type ShelfViewSettings,
 } from "./shelf";
@@ -909,20 +910,17 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     endCoverJob();
     let shelf: readonly ShelfEntry[] | null = null;
     try {
-      shelf = await library.updateShelf((current) => {
-        let changed = false;
-        const mapped = current.map((candidate) => {
-          if (candidate.id !== documentId || candidate.coverPending !== true) return candidate;
-          changed = true;
+      shelf = await library.updateShelf((current) =>
+        updateEntry(current, documentId, (candidate) => {
+          if (candidate.coverPending !== true) return null;
           const updated: ShelfEntry = { ...candidate };
           delete updated.coverPending;
           if (isCoverDataUrl(coverDataUrl) && updated.coverDataUrl === undefined) {
             updated.coverDataUrl = coverDataUrl;
           }
           return updated;
-        });
-        return changed ? mapped : null;
-      });
+        })
+      );
     } catch {
       // The row keeps its generated cover; `coverAsked` stops a retry this session.
     }
@@ -1327,10 +1325,8 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     metaApplied = true;
     const current = entry;
     try {
-      const next = await library.updateShelf((shelf) => {
-        let changed = false;
-        const mapped = shelf.map((candidate) => {
-          if (candidate.id !== current.id) return candidate;
+      const next = await library.updateShelf((shelf) =>
+        updateEntry(shelf, current.id, (candidate) => {
           const updated: ShelfEntry = { ...candidate };
           // The Frame looked for the file's own cover on open, found or not (#948).
           delete updated.coverPending;
@@ -1346,11 +1342,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
           if (typeof message.pageCount === "number" && updated.progress !== null) {
             updated.progress = { ...updated.progress, pageCount: message.pageCount };
           }
-          if (JSON.stringify(updated) !== JSON.stringify(candidate)) changed = true;
-          return updated;
-        });
-        return changed ? mapped : null;
-      });
+          return JSON.stringify(updated) === JSON.stringify(candidate) ? null : updated;
+        })
+      );
       entry = next.find((candidate) => candidate.id === current.id) ?? current;
     } catch {
       // The Document's own metadata is a nicety; the Shelf keeps its row.

@@ -241,6 +241,21 @@ export function upsertByFingerprint(shelf: readonly ShelfEntry[], entry: ShelfEn
 }
 
 /** The Shelf without the Document `id`. */
+/**
+ * The Shelf with the Document `id` replaced by what `change` returns, or null
+ * when `change` returns null (nothing to change) or no Document has that id:
+ * the shape `updateShelf` takes to write nothing.
+ */
+export function updateEntry(
+  shelf: readonly ShelfEntry[],
+  id: string,
+  change: (entry: ShelfEntry) => ShelfEntry | null
+): ShelfEntry[] | null {
+  const index = shelf.findIndex((candidate) => candidate.id === id);
+  const updated = index === -1 ? null : change(shelf[index]);
+  return updated === null ? null : shelf.with(index, updated);
+}
+
 export function removeEntry(shelf: readonly ShelfEntry[], id: string): ShelfEntry[] {
   return shelf.filter((entry) => entry.id !== id);
 }
