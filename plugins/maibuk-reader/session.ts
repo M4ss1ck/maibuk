@@ -676,6 +676,16 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     }
   }
 
+  /** The Document's total reading time in Reading Stats; 0 when the read fails. */
+  async function storedReadingMs(documentId: string): Promise<number> {
+    try {
+      const stats = readReadingStats(await client.storage.get({ key: READING_STATS_KEY }));
+      return stats.documents[documentId]?.ms ?? 0;
+    } catch {
+      return 0;
+    }
+  }
+
   /** Sends the Frame every Reading Stat for the Stats tab (#964); null when the read fails. */
   async function publishStats(): Promise<void> {
     let stats: ReadingStats | null;
@@ -1267,7 +1277,12 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
             const target = shelf.find((candidate) => candidate.id === documentId);
             if (target === undefined) return;
             const counts = await library.removalCounts(documentId);
-            const copy = shelfRemovalCopy(language, target.title, counts);
+            const copy = shelfRemovalCopy(
+              language,
+              target.title,
+              counts,
+              await storedReadingMs(documentId)
+            );
             post({
               kind: "remove-counts",
               documentId,

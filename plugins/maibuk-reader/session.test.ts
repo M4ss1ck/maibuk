@@ -747,6 +747,32 @@ describe("shelf", () => {
     }
   });
 
+  it("names the Document's reading time from Reading Stats in the removal copy", async () => {
+    const entry = shelfEntry({ id: "doc-1", grant: "grant-1", title: "Dune" });
+    const storage = new Map<string, unknown>([
+      [SHELF_KEY, [entry]],
+      [
+        "reader.readingStats",
+        {
+          days: {},
+          documents: { "doc-1": { ms: (14 * 60 + 20) * 60_000, sessions: 3, read: 0.5 } },
+          sessions: [],
+        },
+      ],
+    ]);
+    const harness = setup({ view: "shelf", storage });
+    try {
+      await opened(harness);
+      harness.send({ kind: "shelf-command", id: "removeFromShelf", documentId: "doc-1" });
+      const message = (await messageOf(harness, "remove-counts")) as { stats: string };
+      expect(message.stats).toBe(
+        "Reading Stats keep its 14 h 20 min of reading time. The file stays on your device."
+      );
+    } finally {
+      await harness.stop();
+    }
+  });
+
   it("removes the Document, its own keys, and republishes the Shelf", async () => {
     const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });
     const storage = new Map<string, unknown>([
