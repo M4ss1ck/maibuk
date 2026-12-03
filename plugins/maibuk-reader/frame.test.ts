@@ -13,7 +13,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterPreactCleanups } from "./test-support";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
 import { fill } from "./frame/shelf-query";
@@ -166,7 +167,7 @@ interface StubOptions {
 /** The stub pdf.js display module the Frame imports instead of the blob. */
 function createPdfStub(options: StubOptions = {}) {
   const pages = options.pages ?? 12;
-  const documents: { password?: string }[] = [];
+  const documents: { password?: string; rangeChunkSize?: number }[] = [];
   const openedIndices: number[] = [];
   let progressCalls = 0;
 
@@ -249,7 +250,7 @@ function createPdfStub(options: StubOptions = {}) {
     }
   }
 
-  function getDocument(params: { password?: string }) {
+  function getDocument(params: { password?: string; rangeChunkSize?: number }) {
     const task = {
       onPassword: null as null | ((update: (password: string) => void, reason: number) => void),
       onProgress: null as null | ((progress: { loaded: number; total: number }) => void),
@@ -292,7 +293,7 @@ function createPdfStub(options: StubOptions = {}) {
       task.promise = Promise.reject(new PasswordException("No password given"));
       return task;
     }
-    documents.push({ password: params.password });
+    documents.push({ password: params.password, rangeChunkSize: params.rangeChunkSize });
     task.promise = Promise.resolve(new StubDocument());
     return task;
   }
@@ -438,6 +439,8 @@ afterEach(() => {
   document.documentElement.innerHTML = "";
   vi.restoreAllMocks();
 });
+
+afterAll(afterPreactCleanups);
 
 describe("Page view", () => {
   it("turns pages with the keyboard and labels them from the Document", async () => {
@@ -1032,6 +1035,19 @@ describe("appearance", () => {
     expect(el("page-indicator").textContent).toBe("2 of 12");
     expect(stub.documents).toHaveLength(1);
     expect(frame.port.messages.filter((message) => message.kind === "ready")).toHaveLength(1);
+  });
+});
+
+describe("PDF range reads", () => {
+  // #1004: pdf.js reads every top-level page dict to find the last page of a
+  // flat page tree, one range chunk each; at 1 MB a 50 MB scan read the whole
+  // file before its first page. pdf.js's own 64 KB default reads a tenth of it.
+  it("asks pdf.js for chunks no larger than its 64 KB default", async () => {
+    const stub = createPdfStub();
+    frame = loadFrame(stub);
+    frame.open();
+    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
+    expect(stub.documents[0].rangeChunkSize).toBe(65536);
   });
 });
 
@@ -1804,7 +1820,8 @@ describe("cover jobs on the Shelf (#948)", () => {
   }
 
   it("draws a PDF's first page for a cover job, reading that Document by its id", async () => {
-    frame = loadFrame(createPdfStub());
+    const stub = createPdfStub();
+    frame = loadFrame(stub);
     openShelf(frame);
     const pdfPort = new FakePdfPort();
     frame.port.deliver({
@@ -1826,6 +1843,8 @@ describe("cover jobs on the Shelf (#948)", () => {
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((read) => read.documentId === "doc-7")).toBe(true);
     expect(pdfPort.start).toHaveBeenCalled();
+    // #1004: a cover reads small chunks too, or a flat page tree reads the whole file.
+    expect(stub.documents[0].rangeChunkSize).toBe(65536);
   });
 });
 

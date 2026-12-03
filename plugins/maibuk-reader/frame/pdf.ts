@@ -23,6 +23,13 @@ import type { FramePdf, FrameZoom, ReaderSettings, ReadingPosition } from "./typ
 const INITIAL_CHUNK_BYTES = 1 << 20;
 /** The most one pdf.js range read asks the Worker for. */
 export const RANGE_CHUNK_BYTES = 1 << 20;
+/**
+ * The chunk pdf.js loads a PDF in: its own 64 KB default. pdf.js finds the
+ * last page of a flat page tree by reading every top-level page, one chunk
+ * each, before the first page draws; at 1 MB a 50 MB scan read the whole file
+ * (#1004).
+ */
+export const PDF_CHUNK_BYTES = 1 << 16;
 /** How many drawn pages the cache keeps before trimming. */
 export const MAX_CACHED_PAGES = 5;
 /**
@@ -383,7 +390,7 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
       isEvalSupported: false,
       disableAutoFetch: true,
       disableStream: true,
-      rangeChunkSize: RANGE_CHUNK_BYTES,
+      rangeChunkSize: PDF_CHUNK_BYTES,
     };
     if (typeof password === "string") params.password = password;
     const task = pdfjs.getDocument(params);
