@@ -6,6 +6,7 @@ import {
   tabTo,
 } from "../support/keyboard";
 import { capture } from "../support/capture";
+import { writeAuthorLibrary } from "../support/fault";
 import { readLibraryBytes, readStorageValue, countBackups } from "../support/storage";
 import { SEED_BOOK } from "../support/seed/names";
 import { expect, test } from "../support/test";
@@ -285,6 +286,24 @@ test.describe("Tutorial single section @wf:tutorial-settings-section", () => {
   });
 });
 
+test.describe("Tutorial Library comparison", () => {
+  test.use({ library: "oneBookThreeChapters" });
+
+  test("a write to the author's Library during a run changes the bytes", async ({ page }) => {
+    await openSettingsTutorial(page);
+    const before = await readLibraryBytes(page);
+
+    await startSection(page, "Cover Designer");
+    await card(page).waitFor({ state: "visible", timeout: 20_000 });
+
+    await writeAuthorLibrary(page);
+
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    expect(await readLibraryBytes(page)).not.toBe(before);
+  });
+});
+
 test.describe("Tutorial Dictation section @wf:tutorial-dictation-section", () => {
   test.use({ library: "oneBookThreeChapters" });
 
@@ -343,6 +362,7 @@ test.describe("Tutorial section Esc @wf:tutorial-settings-esc", () => {
   }) => {
     await openSettingsTutorial(page);
     const before = await readLibraryBytes(page);
+    expect(before).not.toBeNull();
 
     await startSection(page, "Canvas Gallery");
     await card(page).waitFor({ state: "visible", timeout: 20_000 });

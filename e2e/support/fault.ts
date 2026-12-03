@@ -3,16 +3,19 @@
 // Library's OPFS files; specs call these helpers and never reach into storage
 // themselves.
 
-import { expect, type Page, type Worker } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { libraryWorker, requestLibraryWorker } from "./storage";
 
 /**
- * The dedicated Worker that owns the web Library (ADR 0035). Its `opfs-sahpool`
- * VFS is where every Library write reaches browser storage.
+ * A deliberate write to the author's Library, for proving the Tutorial's
+ * Library comparison can fail. It goes through the Worker that owns the OPFS
+ * file, so the change reaches the same bytes `readLibraryBytes` exports.
  */
-async function libraryWorker(page: Page): Promise<Worker> {
-  const find = () => page.workers().find((worker) => /\/db-worker[-.]/.test(worker.url()));
-  await expect.poll(() => find() !== undefined, { message: "the Library Worker" }).toBe(true);
-  return find() as Worker;
+export async function writeAuthorLibrary(page: Page): Promise<void> {
+  await requestLibraryWorker(page, {
+    op: "execute",
+    sql: "UPDATE books SET title = title || ' (changed)'",
+  });
 }
 
 /**
