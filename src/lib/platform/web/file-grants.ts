@@ -12,7 +12,7 @@
  * breaking a Plugin's pick.
  */
 
-import { hasPluginFileExtension } from "@/lib/platform/plugin-file-extensions";
+import { hasPluginFileExtension, uniqueGrants } from "@/lib/platform/plugin-file-extensions";
 import type {
   PluginDroppedFile,
   PluginFileGrant,
@@ -475,12 +475,9 @@ export function createWebPluginFileGrantStore(
     const handles = await pickHandles(extensions, showOpenFilePicker, true);
     if (!handles || handles.length === 0) return null;
 
-    const grants = new Map<string, PluginFileGrant>();
-    for (const handle of handles) {
-      const grant = await grantHandle(pluginId, handle);
-      if (!grants.has(grant.grant)) grants.set(grant.grant, grant);
-    }
-    return [...grants.values()];
+    const grants: PluginFileGrant[] = [];
+    for (const handle of handles) grants.push(await grantHandle(pluginId, handle));
+    return uniqueGrants(grants);
   }
 
   // A folder entry the store cannot hold persistently still grants its File for the session.
@@ -496,12 +493,12 @@ export function createWebPluginFileGrantStore(
   }
 
   // Walks the folder depth first in the order the browser lists it, granting every
-  // matching file once; `grants` keeps the first occurrence of each grant id.
+  // matching file into `grants`; the caller keeps the first occurrence of each grant id.
   async function grantFolderFiles(
     pluginId: string,
     extensions: readonly string[],
     directory: StoredDirectoryHandle,
-    grants: Map<string, PluginFileGrant>
+    grants: PluginFileGrant[]
   ): Promise<void> {
     for await (const entry of directory.values()) {
       if (entry.kind === "directory") {
@@ -509,8 +506,7 @@ export function createWebPluginFileGrantStore(
         continue;
       }
       if (!hasPluginFileExtension(entry.name, extensions)) continue;
-      const grant = await grantFolderEntry(pluginId, entry);
-      if (!grants.has(grant.grant)) grants.set(grant.grant, grant);
+      grants.push(await grantFolderEntry(pluginId, entry));
     }
   }
 
@@ -528,9 +524,9 @@ export function createWebPluginFileGrantStore(
       throw error;
     }
 
-    const grants = new Map<string, PluginFileGrant>();
+    const grants: PluginFileGrant[] = [];
     await grantFolderFiles(pluginId, extensions, directory, grants);
-    return { folder: directory.name, grants: [...grants.values()] };
+    return { folder: directory.name, grants: uniqueGrants(grants) };
   }
 
   // The input fallback names the folder after the first file's first path segment;
@@ -542,14 +538,13 @@ export function createWebPluginFileGrantStore(
     const files = await pickFolderWithInput();
     if (!files) return null;
 
-    const grants = new Map<string, PluginFileGrant>();
-    for (const file of files) {
-      if (!hasPluginFileExtension(file.name, extensions)) continue;
-      const grant = sessionGrant(pluginId, file);
-      if (!grants.has(grant.grant)) grants.set(grant.grant, grant);
-    }
+    const grants = uniqueGrants(
+      files
+        .filter((file) => hasPluginFileExtension(file.name, extensions))
+        .map((file) => sessionGrant(pluginId, file))
+    );
     const folder = files[0]?.webkitRelativePath.split("/")[0] ?? "";
-    return { folder, grants: [...grants.values()] };
+    return { folder, grants };
   }
 
   async function pickSessionOnly(
@@ -568,12 +563,7 @@ export function createWebPluginFileGrantStore(
     const files = await pickManyWithInput(extensions);
     if (!files || files.length === 0) return null;
 
-    const grants = new Map<string, PluginFileGrant>();
-    for (const file of files) {
-      const grant = sessionGrant(pluginId, file);
-      if (!grants.has(grant.grant)) grants.set(grant.grant, grant);
-    }
-    return [...grants.values()];
+    return uniqueGrants(files.map((file) => sessionGrant(pluginId, file)));
   }
 
   return {

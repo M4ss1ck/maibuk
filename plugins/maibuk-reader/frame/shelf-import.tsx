@@ -22,7 +22,10 @@ import type { FrameImportCollision, FrameImportState, FrameShelfLabels } from ".
 /** What the author chose for one collision (#949). */
 export type CollisionChoice = "keep" | "replace" | "skip";
 
-/** The chooser's two options: pick files one by one, or a whole folder. */
+/**
+ * The chooser's two options: pick files one by one, or a whole folder. Mirrors
+ * `ImportPickKind` in `../import.ts`, which the Frame cannot import.
+ */
 export type ImportKind = "files" | "folder";
 
 export interface ImportChooserProps {

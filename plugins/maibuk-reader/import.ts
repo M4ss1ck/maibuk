@@ -640,7 +640,10 @@ export function createImporter(deps: ImportDeps): Importer {
   };
 }
 
-/** What the author picked to import: several files, or one folder and its subfolders. */
+/**
+ * What the author picked to import: several files, or one folder and its
+ * subfolders. The Frame's twin is `ImportKind` in `frame/shelf-import.tsx`.
+ */
 export type ImportPickKind = "files" | "folder";
 
 /**
