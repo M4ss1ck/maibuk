@@ -191,6 +191,8 @@ function entry(overrides: Partial<FrameShelfEntry> = {}): FrameShelfEntry {
     progressText: "42%",
     progressPercent: 42,
     statusText: null,
+    sizeText: "2.4 MB",
+    timeLeftText: "5 h left",
     tone: 0,
     status: "reading",
     lastReadAt: 0,
@@ -754,8 +756,11 @@ describe("Document menu", () => {
     expect(menu.firstElementChild).toBe(summary);
     expect(summary?.querySelector<HTMLElement>(".kit-cover")?.style.width).toBe("40px");
     expect(summary?.querySelector(".shelf-summary__title")?.textContent).toBe("Dune");
-    expect(summary?.querySelector(".shelf-summary__meta")?.textContent).toBe("Frank Herbert · 42%");
-    expect(summary?.querySelector(".shelf-summary__format")?.textContent).toBe("EPUB");
+    expect(summary?.querySelector(".shelf-summary__meta")?.textContent).toBe(
+      "Frank Herbert · EPUB · 2.4 MB"
+    );
+    expect(summary?.querySelector(".shelf-summary__format")).toBeNull();
+    expect(summary?.querySelector(".shelf-summary__progress")?.textContent).toBe("42% · 5 h left");
     await press(() => user.keyboard("{Escape}"));
 
     setWidth(500);
@@ -768,8 +773,50 @@ describe("Document menu", () => {
     expect(summary).not.toBeNull();
     expect(menu.firstElementChild).toBe(summary);
     expect(summary?.querySelector(".shelf-summary__title")?.textContent).toBe("Dune");
-    expect(summary?.querySelector(".shelf-summary__meta")?.textContent).toBe("Frank Herbert · 42%");
-    expect(summary?.querySelector(".shelf-summary__format")?.textContent).toBe("EPUB");
+    expect(summary?.querySelector(".shelf-summary__meta")?.textContent).toBe(
+      "Frank Herbert · EPUB · 2.4 MB"
+    );
+    expect(summary?.querySelector(".shelf-summary__format")).toBeNull();
+    expect(summary?.querySelector(".shelf-summary__progress")?.textContent).toBe("42% · 5 h left");
+  });
+
+  it("fills the summary's progress bar to the Document's percentage", async () => {
+    setWidth(1024);
+    const user = userEvent.setup({ delay: null });
+    await mount(<Harness entries={[entry({ progressPercent: 73, progressText: "73%" })]} />);
+
+    await press(() => user.click(screen.getByRole("button", { name: "More for Dune" })));
+    const summary = screen
+      .getByRole("menu", { name: "Document actions" })
+      .querySelector(".shelf-summary");
+    expect(summary?.querySelector<HTMLElement>(".shelf-card__progress-fill")?.style.width).toBe(
+      "73%"
+    );
+  });
+
+  it("drops the summary's bar, size, and time left when the Worker has none", async () => {
+    setWidth(1024);
+    const user = userEvent.setup({ delay: null });
+    await mount(
+      <Harness
+        entries={[
+          entry({
+            author: "",
+            progressPercent: null,
+            sizeText: null,
+            timeLeftText: null,
+          }),
+        ]}
+      />
+    );
+
+    await press(() => user.click(screen.getByRole("button", { name: "More for Dune" })));
+    const summary = screen
+      .getByRole("menu", { name: "Document actions" })
+      .querySelector(".shelf-summary");
+    expect(summary?.querySelector(".shelf-card__progress")).toBeNull();
+    expect(summary?.querySelector(".shelf-summary__meta")?.textContent).toBe("EPUB");
+    expect(summary?.querySelector(".shelf-summary__progress")?.textContent).toBe("42%");
   });
 
   it("fires the command for the row it acts on", async () => {

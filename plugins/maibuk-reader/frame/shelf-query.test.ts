@@ -34,6 +34,8 @@ function entry(overrides: Partial<FrameShelfEntry>): FrameShelfEntry {
     progressText: "42%",
     progressPercent: 42,
     statusText: null,
+    sizeText: null,
+    timeLeftText: null,
     tone: 0,
     status: "reading",
     lastReadAt: 0,
