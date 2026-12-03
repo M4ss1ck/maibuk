@@ -248,6 +248,68 @@ out="$(generate_fallback_changelog "HEAD..HEAD")"
 assert_eq "empty range yields the maintenance placeholder" \
     "$out" "### Changed"$'\n'"- Maintenance release."
 
+# --- Built-in Plugin tagging ------------------------------------------------
+# A fixture plugins dir, with a manifest name that differs from its id. The
+# functions read CHANGELOG_PLUGINS_DIR relative to cwd, so the fixture is set
+# through it just as the release sets it to the repo's own plugins/ dir.
+PLUGINS_FIXTURE="$WORK/plugins"
+mkdir -p "$PLUGINS_FIXTURE"/maibuk-reader "$PLUGINS_FIXTURE"/maibuk-mcp "$PLUGINS_FIXTURE"/maibuk-maps
+printf '%s\n' '{"plugins":["maibuk-reader","maibuk-mcp","maibuk-maps"]}' \
+    > "$PLUGINS_FIXTURE/builtins.json"
+printf '%s\n' '{"id":"maibuk-reader","name":"Reader"}' \
+    > "$PLUGINS_FIXTURE/maibuk-reader/manifest.json"
+printf '%s\n' '{"id":"maibuk-mcp","name":"MCP Server"}' \
+    > "$PLUGINS_FIXTURE/maibuk-mcp/manifest.json"
+printf '%s\n' '{"id":"maibuk-maps","name":"Maps"}' \
+    > "$PLUGINS_FIXTURE/maibuk-maps/manifest.json"
+export CHANGELOG_PLUGINS_DIR="$PLUGINS_FIXTURE"
+
+echo "changelog_plugin_names"
+assert_eq "prints scope<TAB>name per Plugin in builtins.json order" \
+    "$(changelog_plugin_names | tr '\t' '=' | paste -sd '|' -)" \
+    "reader=Reader|mcp=MCP Server|maps=Maps"
+assert_eq "a missing plugins dir yields nothing, not an error" \
+    "$(changelog_plugin_names "$WORK/no-plugins")" ""
+
+echo "changelog_subject_plugins"
+assert_eq "one scope -> that Plugin's manifest name" \
+    "$(changelog_subject_plugins 'fix(reader): x')" "Reader"
+assert_eq "comma scope -> one name per scope, in scope order" \
+    "$(changelog_subject_plugins 'feat(maps, reader): x' | paste -sd ' ' -)" "Maps Reader"
+assert_eq "a name differing from its id comes from the manifest" \
+    "$(changelog_subject_plugins 'fix(mcp): x')" "MCP Server"
+assert_eq "the plugins scope names the Plugin system, not a Built-in Plugin" \
+    "$(changelog_subject_plugins 'feat(plugins): x')" ""
+assert_eq "no scope is untagged" \
+    "$(changelog_subject_plugins 'feat: x')" ""
+assert_eq "an unknown scope is untagged" \
+    "$(changelog_subject_plugins 'feat(sync): x')" ""
+
+echo "changelog_tagged_log"
+TAGREPO="$WORK/tagrepo"
+git init -q "$TAGREPO"
+(
+    cd "$TAGREPO" || exit 1
+    git config user.email t@t.t; git config user.name t
+    git commit -q --allow-empty -m "chore: seed"
+    git tag v0.0.1
+    git commit -q --allow-empty -m "feat(maps, reader): add maps to reader"
+    git commit -q --allow-empty -m "fix(mcp): name MCP Server keys"
+    git commit -q --allow-empty -m "chore(plugins): bump plugin API"
+    git commit -q --allow-empty -m "docs: untagged change"
+)
+out="$(cd "$TAGREPO" && changelog_tagged_log 'v0.0.1..HEAD')"
+assert_contains "tags a comma scope with both names in scope order" \
+    "$out" "- [Plugin: Maps] [Plugin: Reader] feat(maps, reader): add maps to reader"
+assert_contains "tags a single scope with its manifest name" \
+    "$out" "- [Plugin: MCP Server] fix(mcp): name MCP Server keys"
+assert_contains "leaves the plugins scope untagged" \
+    "$out" "- chore(plugins): bump plugin API"
+assert_contains "leaves an unscoped commit untagged" \
+    "$out" "- docs: untagged change"
+assert_not_contains "a tag never replaces the subject" \
+    "$out" "- [Plugin: Reader] add maps to reader"
+
 # --- call_chat_completions -------------------------------------------------
 echo "call_chat_completions"
 ai_ok_body

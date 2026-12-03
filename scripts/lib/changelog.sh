@@ -58,6 +58,94 @@ generate_fallback_changelog() {
     printf '%s' "$out"
 }
 
+# --- Built-in Plugin tagging ------------------------------------------------
+#
+# A commit belongs to a Built-in Plugin only through its Conventional Commit
+# scope, never through the files it touches. The scope is the Plugin id without
+# the "maibuk-" prefix. Ids come from builtins.json and names from each manifest,
+# so a manifest name that differs from its id (MCP Server for maibuk-mcp) is the
+# one readers see. Reading both at run time means adding a Plugin needs no edit
+# here.
+CHANGELOG_PLUGINS_DIR="${CHANGELOG_PLUGINS_DIR:-plugins}"
+
+# Prints "scope<TAB>Name" per Built-in Plugin, in builtins.json order. A missing
+# dir or manifest is not fatal: changelog generation must keep working before
+# the Plugin fixtures exist (tests run from a throwaway cwd without plugins/).
+changelog_plugin_names() {
+    local dir="${1:-$CHANGELOG_PLUGINS_DIR}"
+    [ -f "$dir/builtins.json" ] || return 0
+    node -e '
+        const fs = require("fs");
+        const dir = process.argv[1];
+        const ids = JSON.parse(fs.readFileSync(dir + "/builtins.json", "utf8")).plugins || [];
+        for (const id of ids) {
+            const scope = id.startsWith("maibuk-") ? id.slice(7) : id;
+            let name = scope;
+            try {
+                name = JSON.parse(fs.readFileSync(dir + "/" + id + "/manifest.json", "utf8")).name || scope;
+            } catch {}
+            process.stdout.write(scope + "\t" + name + "\n");
+        }
+    ' "$dir"
+}
+
+# Prints the Plugin Name for every Built-in Plugin scope in a Conventional
+# Commit SUBJECT, one per line, in scope order. The "plugins" scope names the
+# Plugin system rather than a Built-in Plugin, so it stays untagged.
+changelog_subject_plugins() {
+    local subject="$1" scopes scope name names
+    [[ "$subject" =~ ^[a-z]+(\(([^\)]*)\))?!?:\  ]] || return 0
+    scopes="${BASH_REMATCH[2]-}"
+    # Read the names once, into a here-string: a pipe closed early by a match
+    # gives node an EPIPE, which it reports as an unhandled error.
+    names="$(changelog_plugin_names)"
+    local IFS=,
+    for scope in $scopes; do
+        # Trim the space after a comma in "maps, reader".
+        scope="${scope#"${scope%%[![:space:]]*}"}"
+        scope="${scope%"${scope##*[![:space:]]}"}"
+        [ "$scope" = "plugins" ] && continue
+        while IFS=$'\t' read -r plugin_scope name; do
+            [ "$plugin_scope" = "$scope" ] && printf '%s\n' "$name"
+        done <<< "$names"
+    done
+}
+
+# The log the AI prompt reads, in the same "- %s%n%b" shape as before, with one
+# "[Plugin: Name] " tag per Built-in Plugin scope on each subject line. Tagging
+# here means the model never has to guess which commits belong to a Plugin. A
+# record separator keeps a subject from being confused with a body line that
+# also starts with "- ".
+changelog_tagged_log() {
+    local range="$1" record subject body tags="" name separator=""
+    while IFS= read -r -d $'\x1e' record; do
+        # git puts a newline between commits even with format:, so every record
+        # but the first starts with one; without this the subject looks empty.
+        record="${record#$'\n'}"
+        [ -z "$record" ] && continue
+        subject="${record%%$'\n'*}"
+        if [ "$subject" = "$record" ]; then
+            body=""
+        else
+            body="${record#*$'\n'}"
+        fi
+        tags=""
+        while IFS= read -r name; do
+            [ -n "$name" ] && tags+="[Plugin: $name] "
+        done < <(changelog_subject_plugins "$subject")
+        # git's format: adds one newline between commits, none after the last,
+        # and %b drops its trailing newline. Emitting the separator before each
+        # record reproduces that shape: a trailing one would jam or pad a log.
+        printf '%s' "$separator"
+        separator=$'\n'
+        if [ -n "$body" ]; then
+            printf -- '- %s%s\n%s' "$tags" "$subject" "$body"
+        else
+            printf -- '- %s%s\n' "$tags" "$subject"
+        fi
+    done < <(git log --no-merges --pretty=format:'%s%n%b%x1e' "$range")
+}
+
 # Build the instruction shared by every AI provider.
 build_ai_prompt() {
     local range="$1"
