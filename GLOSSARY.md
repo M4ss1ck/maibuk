@@ -629,7 +629,7 @@ A published build of Maibuk, known by its number (0.10.1). Not a Version: a Vers
 _Avoid_: version, app version, build
 
 **Release Notes**:
-What changed in each Release, grouped as added, changed, and fixed. Written in English first, then translated into every app language, one to one: each language lists the same Releases with the same items. An author reads them in their app language.
+What changed in each Release, grouped as added, changed, and fixed. Written in English first, then translated into every app language, one to one: each language lists the same Releases with the same items. An author reads them in their app language. An item about a Built-in Plugin starts with that Plugin's name, so it never reads as a change to Maibuk itself; changes for Plugin authors share one Plugin API item.
 _UI_: en "What's new" / es "Novedades"
 _Avoid_: changelog, update log, patch notes
 

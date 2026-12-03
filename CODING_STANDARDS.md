@@ -67,6 +67,10 @@ Documented exemptions:
 - **Constants**: UPPER_SNAKE_CASE — `APP_VERSION`, `DOWNLOAD_PAGE`
 - **CSS variables**: `--color-<name>`, `--font-<name>`, `--spacing-<name>`
 
+### Pull request titles
+
+A PR title is a Conventional Commit (`<type>(<scope>)!: <subject>`), because a squash merge uses it as the commit subject. Work on one Built-in Plugin uses that Plugin's id without its `maibuk-` prefix as the scope (`feat(reader): ...`); the `plugins` scope names the Plugin system, not a Built-in Plugin. `scripts/pr-title-check.mjs` checks this in CI.
+
 ### Imports
 
 Imports follow this order (observed from existing code):
