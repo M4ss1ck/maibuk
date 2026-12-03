@@ -55,6 +55,7 @@ import {
   BACKGROUND_DEATH_CHECK_ID,
   backgroundDeathCheck,
   foregroundDeathCheck,
+  t8DeathVictim,
 } from "@/test/support/plugin-conformance/death";
 import {
   FIRST_CONTACT_TIMEOUT_MS,
@@ -97,6 +98,15 @@ const DEATH_EXIT_TIMEOUT_MS = 15_000;
  * the system kills the renderer, then the ProcessPhoenix rebirth.
  */
 const T8_DEATH_TIMEOUT_MS = 180_000;
+
+/**
+ * How many times the foreground death phase tries to measure a renderer death
+ * (#1003). The low-memory killer picks between two foreground processes, the app
+ * and its renderer; when it takes the app nothing is left to restart it, so that
+ * attempt measured no renderer death and is retried. A real recovery miss (the
+ * renderer died and the app did not come back) is never retried.
+ */
+const T8_ATTEMPTS = 3;
 
 function refuse(message: string): never {
   console.error(`[conformance] cannot run: ${message}`);
@@ -224,31 +234,65 @@ async function waitForExit(app: RunningApp, timeoutMs: number): Promise<boolean>
  * renderer in the foreground, so the app restarts itself through ProcessPhoenix.
  * The phase waits out the blame window and runs T8 alone (`t8-only`), then hands
  * the launch reports before and after the death to `foregroundDeathCheck`. Every
- * wait is bounded, so a missing report fails the check instead of hanging.
+ * wait is bounded, so a missing report fails the check instead of hanging. When
+ * the low-memory killer took the app instead of its renderer, the attempt is
+ * retried up to `T8_ATTEMPTS` times (#1003).
  */
 async function runForegroundDeathPhase(
   device: AndroidDevice,
   runDir: RunDir,
   collector: ConformanceCollector
 ): Promise<ConformanceCheck> {
-  let app: RunningApp | null = null;
+  let app: (RunningApp & { pid: number; logPath: string }) | null = null;
   try {
-    collector.reset();
-    // T8 alone: the blame window, then the allocation that kills the renderer.
-    collector.setPlan("t8-only");
-    console.log("[conformance] android: foreground death phase starting");
-    app = await launchAndroidApp({ device, runDir, logName: "logcat-android-t8.txt" });
+    for (let attempt = 1; attempt <= T8_ATTEMPTS; attempt++) {
+      collector.reset();
+      // T8 alone: the blame window, then the allocation that kills the renderer.
+      collector.setPlan("t8-only");
+      console.log(
+        `[conformance] android: foreground death phase starting (attempt ${attempt}/${T8_ATTEMPTS})`
+      );
+      const logName = attempt === 1 ? "logcat-android-t8.txt" : `logcat-android-t8-${attempt}.txt`;
+      app = await launchAndroidApp({ device, runDir, logName });
+      const { pid, logPath } = app;
 
-    const before = await waitForLaunch(collector, 1);
-    // The reborn app posts its report and nothing else; it must not run T8 again.
-    collector.setPlan("launch-only");
-    const after = await waitForLaunch(collector, 2, T8_DEATH_TIMEOUT_MS);
+      const before = await waitForLaunch(collector, 1);
+      // The reborn app posts its report and nothing else; it must not run T8 again.
+      collector.setPlan("launch-only");
+      const after = await waitForLaunch(collector, 2, T8_DEATH_TIMEOUT_MS);
 
-    const check = foregroundDeathCheck({ before, after });
-    console.log(
-      `[conformance] android: foreground death phase ${check.id} ${check.status}: ${check.detail}`
-    );
-    return check;
+      // Done with this launch either way; clear it so the finally stop does not
+      // run a second time for this attempt.
+      await app.stop();
+      app = null;
+
+      let victim: "renderer" | "app" | "unknown" = "unknown";
+      if (after === null) {
+        try {
+          victim = t8DeathVictim(readFileSync(logPath, "utf8"), pid);
+        } catch {
+          victim = "unknown";
+        }
+      }
+
+      const check = foregroundDeathCheck({ before, after, victim });
+      console.log(
+        `[conformance] android: foreground death phase ${check.id} ${check.status} (attempt ${attempt}/${T8_ATTEMPTS}): ${check.detail}`
+      );
+
+      // Only a killed app is retried: the renderer never died, so nothing was
+      // measured. A killed renderer with no rebirth is a real recovery miss.
+      if (check.status === "unmeasured" && victim === "app" && attempt < T8_ATTEMPTS) {
+        console.log(
+          `[conformance] android: the low-memory killer took the app process; retrying the foreground death phase (attempt ${attempt + 1}/${T8_ATTEMPTS})`
+        );
+        continue;
+      }
+      return check;
+    }
+    // T8_ATTEMPTS is at least one, so the loop always returns; this satisfies the
+    // type checker.
+    throw new Error("the foreground death phase ran no attempt");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.log(
