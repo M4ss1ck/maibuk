@@ -5,6 +5,24 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.4] - 2026-12-03
+
+### Added
+- Tamaño del archivo y tiempo restante estimado en las filas de la estantería
+- La API de complementos 0.1.21 informa la entrega desde `keys.claimVolume`
+
+### Changed
+- Los resúmenes del menú de documentos ahora muestran autor, formato, tamaño del archivo, barra de progreso y tiempo restante
+- Los PDF con árboles de páginas planos ahora se cargan en bloques de 64 KB, lo que reduce la lectura de datos y mejora los tiempos de apertura
+
+### Fixed
+- Las tarjetas de referencia de texto en el lienzo crecen para mostrar líneas completas en lugar de comprimir los títulos y las vistas previas
+- Los elementos emergentes y menús de diseño ancho se cierran al pulsar fuera de ellos, incluidos los menús de la estantería y los menús Más de lectura
+- El selector de Zona táctil de Android muestra la nota sobre las teclas de volumen
+- El conmutador del panel lateral ahora se etiqueta como Contenido, Marcadores y Resaltados en inglés y español
+- Quitar de la estantería ahora indica el tiempo de lectura del documento
+- La aplicación se monta solo en la ubicación restaurada durante el inicio
+
 ## [0.27.3] - 2026-11-30
 
 ### Fixed

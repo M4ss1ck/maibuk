@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.4] - 2026-12-03
+
+### Added
+- File size and estimated time left on Shelf rows
+- Plugin API 0.1.21 reports delivery from `keys.claimVolume`
+
+### Changed
+- Document menu summaries now show author, format, file size, progress bar, and time left
+- PDFs with flat page trees now load in 64 KB chunks, reducing data read and improving open times
+
+### Fixed
+- Text reference cards on the Canvas grow to show whole lines instead of squeezing titles and previews
+- Wide-layout popovers and menus close on a press outside them, including Shelf and reading More menus
+- Android Tap Zone picker shows the volume-key note
+- The side panel toggle is now labelled Contents, Bookmarks and Highlights in English and Spanish
+- Remove from Shelf now names the Document's reading time
+- The app mounts only at the restored location during startup
+
 ## [0.27.3] - 2026-11-30
 
 ### Fixed
