@@ -70,6 +70,18 @@ export const SEED_CANVASES = {
   broken: "Broken map",
 } as const;
 
+/** `canvasLongCards`: one Canvas whose Note and Chapter References carry titles and text longer than their cards. */
+export const SEED_LONG_CARDS = {
+  canvas: "Long cards",
+  book: "The Lighthouse at the End of the Long Northern Road",
+  note: "Notes on the keeper's routine, the lamp, the storms, and the long winter nights",
+  chapter: "The night the lamp went dark and the keeper climbed the stairs alone",
+  text: "The keeper trims the wick at dusk, winds the clockwork, polishes the lens, and writes the weather in the log before the first ship rounds the point. ".repeat(
+    4
+  ),
+  tags: ["routine", "weather"],
+} as const;
+
 export const SEED_CANVAS_NODES = {
   storm: "Storm watch",
   stormLink: "lamp",

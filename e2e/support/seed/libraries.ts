@@ -15,6 +15,7 @@ import {
   SEED_CANVAS_NODES,
   SEED_CANVASES,
   SEED_CHAPTERS,
+  SEED_LONG_CARDS,
   SEED_NOTES,
   SEED_NOTE_TAGS,
   SHELF_BOOKS,
@@ -350,6 +351,61 @@ export async function canvasWithNodes(): Promise<void> {
   );
 }
 
+// A Canvas whose Note and Chapter References hold more title and text than
+// their cards have room for: every card must still show whole lines.
+async function canvasLongCards(): Promise<void> {
+  const book = await createBookRow({ ...SEED_BOOK, title: SEED_LONG_CARDS.book }, "local");
+  const note = await createNoteRow(
+    {
+      title: SEED_LONG_CARDS.note,
+      content: `<p>${SEED_LONG_CARDS.text}</p>`,
+      bookId: book.id,
+      tags: [...SEED_LONG_CARDS.tags],
+    },
+    "local"
+  );
+  const chapter = await createChapterRow(
+    { bookId: book.id, title: SEED_LONG_CARDS.chapter },
+    "local"
+  );
+  const saved = await updateChapterRow(
+    chapter.id,
+    { content: `<p>${SEED_LONG_CARDS.text}</p>` },
+    "local"
+  );
+  await updateBookWordCountRow(book.id, saved?.wordCount ?? 0);
+
+  const canvas = await createCanvasRow({ title: SEED_LONG_CARDS.canvas }, "local");
+  await updateCanvasDocRow(
+    canvas.id,
+    {
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [
+        {
+          id: "ref-long-note",
+          kind: "reference",
+          source: "note",
+          targetId: note.id,
+          label: SEED_LONG_CARDS.note,
+          position: { x: 0, y: 0 },
+        },
+        {
+          id: "ref-long-chapter",
+          kind: "reference",
+          source: "chapter",
+          targetId: chapter.id,
+          label: SEED_LONG_CARDS.chapter,
+          position: { x: 320, y: 0 },
+        },
+      ],
+      edges: [],
+      strokes: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    },
+    "local"
+  );
+}
+
 // A Library whose Plugin namespace holds retained data for the tracer Plugin,
 // so a removed row still shows its Library data size and offers Delete data
 // (#443).
@@ -433,6 +489,7 @@ export const SEED_LIBRARIES = {
   notesWithLinksAndTags,
   paletteLibrary,
   canvasWithNodes,
+  canvasLongCards,
   checkpointHistory,
   checkpointBacklog,
   backupsPresent,

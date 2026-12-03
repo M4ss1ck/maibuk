@@ -209,7 +209,7 @@ describe("the Generic Canvas Reference card", () => {
       { name: "unavailable", registered: false },
     ];
 
-    const boxes: Array<{ name: string; width: string; height: string }> = [];
+    const boxes: Array<{ name: string; width: string; minHeight: string; height: string }> = [];
     for (const state of states) {
       useCanvasReferenceResolutions.getState().clear();
       if (state.registered === false) unregisterFixturePlugin();
@@ -217,7 +217,12 @@ describe("the Generic Canvas Reference card", () => {
       state.seed?.();
       const { container, unmount } = renderReference({ label: "Stored card" });
       const card = container.firstElementChild as HTMLElement;
-      boxes.push({ name: state.name, width: card.style.width, height: card.style.height });
+      boxes.push({
+        name: state.name,
+        width: card.style.width,
+        minHeight: card.style.minHeight,
+        height: card.style.height,
+      });
 
       if (state.registered === false) {
         expect(screen.queryByText(SOURCE_LABEL)).toBeNull();
@@ -236,9 +241,11 @@ describe("the Generic Canvas Reference card", () => {
       "unavailable",
     ]);
     for (const box of boxes) {
-      expect({ width: box.width, height: box.height }).toEqual({
+      // The card's height is a floor its text grows past, never a fixed box.
+      expect({ width: box.width, minHeight: box.minHeight, height: box.height }).toEqual({
         width: `${CANVAS_REFERENCE_CARD_SIZES.generic.width}px`,
-        height: `${CANVAS_REFERENCE_CARD_SIZES.generic.height}px`,
+        minHeight: `${CANVAS_REFERENCE_CARD_SIZES.generic.height}px`,
+        height: "",
       });
     }
   });
@@ -403,9 +410,14 @@ describe("the Generic Canvas Reference card", () => {
     expect(screen.getByText("Porto")).toHaveClass("line-clamp-1");
 
     const card = container.firstElementChild as HTMLElement;
-    expect({ width: card.style.width, height: card.style.height }).toEqual({
+    expect({
+      width: card.style.width,
+      minHeight: card.style.minHeight,
+      height: card.style.height,
+    }).toEqual({
       width: `${CANVAS_REFERENCE_CARD_SIZES.generic.width}px`,
-      height: `${CANVAS_REFERENCE_CARD_SIZES.generic.height}px`,
+      minHeight: `${CANVAS_REFERENCE_CARD_SIZES.generic.height}px`,
+      height: "",
     });
   });
 });
