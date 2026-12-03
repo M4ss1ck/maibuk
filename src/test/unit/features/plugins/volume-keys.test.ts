@@ -57,7 +57,7 @@ afterEach(() => {
 
 describe("keys.claimVolume and keys.releaseVolume", () => {
   it("claims the Android keys and runs the Plugin's Commands for each press", async () => {
-    await expect(claim("previous", "next")).resolves.toEqual({ claimed: true });
+    await expect(claim("previous", "next")).resolves.toEqual({ claimed: true, delivered: true });
     expect(bridge.setClaimed).toHaveBeenLastCalledWith(true);
 
     press("down");
@@ -106,7 +106,10 @@ describe("keys.claimVolume and keys.releaseVolume", () => {
 
   it("claims nothing when no page of the Plugin is on screen", async () => {
     leave();
-    await expect(claim("previous", "next")).resolves.toEqual({ claimed: false });
+    await expect(claim("previous", "next")).resolves.toEqual({
+      claimed: false,
+      delivered: false,
+    });
     expect(bridge.setClaimed).not.toHaveBeenCalled();
   });
 
@@ -120,12 +123,12 @@ describe("keys.claimVolume and keys.releaseVolume", () => {
 
   it("records the claim and does nothing more off Android", async () => {
     delete (window as { MaibukVolumeKeys?: unknown }).MaibukVolumeKeys;
-    await expect(claim("previous", "next")).resolves.toEqual({ claimed: true });
+    await expect(claim("previous", "next")).resolves.toEqual({ claimed: true, delivered: false });
     expect(setVolumeKeysClaimed(false)).toBe(false);
   });
 
   it("does not let one Plugin release another's claim", () => {
-    expect(claimVolumeKeys(MANIFEST.id, "previous", "next")).toBe(true);
+    expect(claimVolumeKeys(MANIFEST.id, "previous", "next").claimed).toBe(true);
     releaseVolumeKeys("someone-else");
     expect(volumeKeysClaimant()).toBe(MANIFEST.id);
   });
@@ -138,6 +141,7 @@ describe("createTestHost() keys", () => {
       const client = createPluginClient(host.port);
       await expect(client.keys.claimVolume({ up: "previous", down: "next" })).resolves.toEqual({
         claimed: true,
+        delivered: false,
       });
       expect(host.volumeKeys()).toEqual({ up: "previous", down: "next" });
       await expect(client.keys.claimVolume({ up: "x", down: "next" })).rejects.toMatchObject({
@@ -145,6 +149,19 @@ describe("createTestHost() keys", () => {
       });
       await client.keys.releaseVolume({});
       expect(host.volumeKeys()).toBeNull();
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("simulates Android when volumeKeysDelivered is set", async () => {
+    const host = createTestHost({ manifest: MANIFEST, volumeKeysDelivered: true });
+    try {
+      const client = createPluginClient(host.port);
+      await expect(client.keys.claimVolume({ up: "previous", down: "next" })).resolves.toEqual({
+        claimed: true,
+        delivered: true,
+      });
     } finally {
       await host.stop();
     }

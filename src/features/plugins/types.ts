@@ -829,6 +829,12 @@ export interface TestHostOptions {
   /** The clipboard text `clipboard.readText` serves; defaults to empty. */
   clipboard?: string;
   /**
+   * What `keys.claimVolume` reports as `delivered`: true simulates Android,
+   * where the volume keys reach the Plugin's Commands; defaults to false (web
+   * and desktop).
+   */
+  volumeKeysDelivered?: boolean;
+  /**
    * Files to seed this Plugin's File Grant store with (#653). Each is already
    * granted, so `files.list` returns it and `files.pick` gives it back with the
    * same grant id; the bytes stay in memory, so a test opens no real dialog.

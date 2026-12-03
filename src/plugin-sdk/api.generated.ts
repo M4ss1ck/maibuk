@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.20";
+export const PLUGIN_API_VERSION = "0.1.21";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -763,7 +763,7 @@ export interface PluginApiMethods {
     };
     output: null;
   };
-  /** Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. */
+  /** Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. `delivered` is true when this device sends the claimed keys to the Commands (Android); it is false on desktop, on web (Android browsers included), and when `claimed` is false. */
   "keys.claimVolume": {
     input: {
       /** A Command this Plugin's manifest declares. */
@@ -773,6 +773,7 @@ export interface PluginApiMethods {
     };
     output: {
       claimed: boolean;
+      delivered: boolean;
     };
   };
   /** Ends this Plugin's volume-key claim, if it holds one, so the volume keys change the volume again. */
@@ -1116,7 +1117,7 @@ export interface PluginApi {
     setPressed(params: PluginApiMethods["toolbar.setPressed"]["input"]): Promise<PluginApiMethods["toolbar.setPressed"]["output"]>;
   };
   keys: {
-    /** Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. */
+    /** Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. `delivered` is true when this device sends the claimed keys to the Commands (Android); it is false on desktop, on web (Android browsers included), and when `claimed` is false. */
     claimVolume(params: PluginApiMethods["keys.claimVolume"]["input"]): Promise<PluginApiMethods["keys.claimVolume"]["output"]>;
     /** Ends this Plugin's volume-key claim, if it holds one, so the volume keys change the volume again. */
     releaseVolume(params?: PluginApiMethods["keys.releaseVolume"]["input"]): Promise<PluginApiMethods["keys.releaseVolume"]["output"]>;

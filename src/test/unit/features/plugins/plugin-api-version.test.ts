@@ -60,6 +60,9 @@ import type { PluginManifest } from "@/features/plugins/types";
 // additive: a ^0.1.18 Plugin keeps loading.
 // 0.1.20 adds lookup.word, Word Lookup for Plugins with no Plugin Permission
 // (#962), additive: a ^0.1.19 Plugin keeps loading.
+// 0.1.21 adds delivered to the keys.claimVolume result, true where the volume
+// keys reach the Plugin's Commands (#999), additive: a ^0.1.20 Plugin keeps
+// loading.
 
 function manifestWith(apiVersion: string): PluginManifest {
   const result = validateManifestValue({
@@ -83,8 +86,16 @@ function manifestWith(apiVersion: string): PluginManifest {
 const APP = "0.12.0";
 
 describe("Plugin API patch compatibility (ADR 0029)", () => {
-  it("the host reports Plugin API 0.1.20", () => {
-    expect(PLUGIN_API_VERSION).toBe("0.1.20");
+  it("the host reports Plugin API 0.1.21", () => {
+    expect(PLUGIN_API_VERSION).toBe("0.1.21");
+  });
+
+  it("a ^0.1.20 Plugin still loads against the 0.1.21 host", () => {
+    const verdict = checkPluginCompatibility(manifestWith("^0.1.20"), {
+      apiVersion: "0.1.21",
+      appVersion: APP,
+    });
+    expect(verdict.verdict).toBe("ok");
   });
 
   it("a ^0.1.19 Plugin still loads against the 0.1.20 host", () => {

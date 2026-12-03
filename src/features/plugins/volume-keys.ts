@@ -60,19 +60,24 @@ export function showPluginPage(page: ShownPage): () => void {
 
 /**
  * Claims the volume keys for `pluginId`'s page on screen: up runs Command `up`,
- * down runs Command `down`. Returns false, claiming nothing, when no page of
- * that Plugin is on screen.
+ * down runs Command `down`. `claimed` is false, claiming nothing, when no page
+ * of that Plugin is on screen. `delivered` is true when a platform bridge took
+ * the claim, so key presses reach the Commands (Android only).
  */
-export function claimVolumeKeys(pluginId: string, up: string, down: string): boolean {
-  if (shown === null || shown.pluginId !== pluginId) return false;
+export function claimVolumeKeys(
+  pluginId: string,
+  up: string,
+  down: string
+): { claimed: boolean; delivered: boolean } {
+  if (shown === null || shown.pluginId !== pluginId) return { claimed: false, delivered: false };
   const first = claim === null;
   claim = { page: shown, up, down };
   if (first) {
     unsubscribeKeys = onVolumeKey(onKey);
     document.addEventListener("visibilitychange", onVisibilityChange);
   }
-  setVolumeKeysClaimed(documentVisible());
-  return true;
+  const delivered = setVolumeKeysClaimed(documentVisible());
+  return { claimed: true, delivered };
 }
 
 /** Ends `pluginId`'s claim, if it holds one, and gives the keys back. */

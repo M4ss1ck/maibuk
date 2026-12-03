@@ -17,7 +17,7 @@ import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/featu
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
 /** The Plugin API's own semver, separate from Maibuk's release number. */
-export const PLUGIN_API_VERSION = "0.1.20";
+export const PLUGIN_API_VERSION = "0.1.21";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -819,12 +819,12 @@ export const PLUGIN_API_TABLE = [
   defineApiRow({
     id: "keys.claimVolume",
     description:
-      "Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen.",
+      "Claims the volume keys for this Plugin's page on screen: on Android, volume up runs Command `up` and volume down runs Command `down` instead of changing the volume. The claim ends when that page leaves the screen, and the keys change the volume while the app is in the background. Other platforms record the claim and do nothing. `claimed` is false when no page of this Plugin is on screen. `delivered` is true when this device sends the claimed keys to the Commands (Android); it is false on desktop, on web (Android browsers included), and when `claimed` is false.",
     input: z.strictObject({
       up: z.string().min(1).max(64).describe("A Command this Plugin's manifest declares."),
       down: z.string().min(1).max(64).describe("A Command this Plugin's manifest declares."),
     }),
-    output: z.strictObject({ claimed: z.boolean() }),
+    output: z.strictObject({ claimed: z.boolean(), delivered: z.boolean() }),
     permission: null,
     effect: "write",
   }),
