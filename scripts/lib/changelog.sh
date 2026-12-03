@@ -89,6 +89,15 @@ changelog_plugin_names() {
     ' "$dir"
 }
 
+# The Built-in Plugin names as one comma-separated list for the prompts, in
+# builtins.json order. Read at run time so a new Plugin needs no edit here; a
+# missing plugins dir yields "none", so the sentence still reads.
+changelog_plugin_name_list() {
+    local names
+    names="$(changelog_plugin_names | awk -F '\t' 'NF >= 2 { printf "%s%s", (n++ ? ", " : ""), $2 }')"
+    printf '%s\n' "${names:-none}"
+}
+
 # Prints the Plugin Name for every Built-in Plugin scope in a Conventional
 # Commit SUBJECT, one per line, in scope order. The "plugins" scope names the
 # Plugin system rather than a Built-in Plugin, so it stays untagged.
@@ -149,23 +158,50 @@ changelog_tagged_log() {
 # Build the instruction shared by every AI provider.
 build_ai_prompt() {
     local range="$1"
-    local commits
-    commits="$(git log --no-merges --pretty=format:'- %s%n%b' "$range")"
+    local commits plugin_names
+    commits="$(changelog_tagged_log "$range")"
+    plugin_names="$(changelog_plugin_name_list)"
     cat <<EOF
-You are writing the changelog for version $VERSION of "Maibuk", a desktop notes app.
-Below is the raw git commit log since the previous release. Produce a concise,
-professional changelog section in Markdown following the "Keep a Changelog" style.
+You are writing the Release Notes for version $VERSION of "Maibuk", a writing app for book authors.
+Below is the git commit log since the previous release, with
+Built-in Plugin commits tagged as "[Plugin: X]". Write a concise, professional
+section in Markdown following the "Keep a Changelog" style, as an author would
+read it in the app's "What's new" dialog.
+
+A tag like "[Plugin: X] " on a commit subject means the commit belongs to the
+Built-in Plugin X. A subject can carry more than one tag, for a change shared by
+several Plugins. The "plugins" scope is part of Maibuk itself, not a Built-in
+Plugin. Never guess which commits belong to a Plugin: the tags are authoritative.
+X is the Plugin's name in plugins/<id>/manifest.json ($plugin_names).
 
 Rules:
+1. Write for an author reading "What's new" in the app: plain words, no internal terms
+   (Frame, Worker, sandbox, WebView, renderer, IME, QuickJS, Preact, Info
+   dictionary, page tree, heartbeat, jsdom, E2E) and no commit phrasing.
+2. A bullet about a Built-in Plugin starts with "<Name> Plugin: ", where <Name> is
+   the Plugin's name in plugins/<id>/manifest.json ($plugin_names). Never translate
+   or rewrite <Name>.
+3. A "Plugin API: " bullet appears only when the section has a change Plugin
+   authors need to know about. Word it for people (what a Plugin can now do), with
+   no API version number; method names may appear in backticks.
+4. Inside each "### Kind" section, put bullets about Maibuk itself first, then
+   Plugin bullets grouped by Plugin in alphabetical order of name, then the
+   "Plugin API: " bullet if there is one.
+5. When a Plugin commit also changes the Plugin API, write a Plugin bullet for
+   what the author sees and fold the API change into that section's "Plugin API: "
+   bullet.
+6. A bullet is at most 140 characters, prefix included.
+
+Format:
 - Output ONLY the category sections, each starting with "### " (e.g. "### Added",
   "### Changed", "### Fixed", "### Removed"). Do NOT include a version header.
-- Group related commits, rewrite messages into clear user-facing notes, and drop
-  pure noise (version bumps, CI tweaks, formatting-only changes).
+- Group related commits into one user-facing note, and drop pure noise (version
+  bumps, CI tweaks, formatting-only changes).
 - One bullet per change, present tense, no commit hashes, no trailing period needed.
 - If nothing user-facing changed, output a single "### Changed" with one bullet.
 - Do not add any prose before or after the sections.
 
-Commit log:
+Commit log (each Built-in Plugin commit is tagged "[Plugin: X] "):
 $commits
 EOF
 }
@@ -623,17 +659,21 @@ changelog_translation_ok() {
 
 # Build the prompt that translates one Release section into one language. The
 # glossary pairs carry the shipped UI labels, so a translated bullet uses the
-# same words as the screen it describes.
+# same words as the screen it describes. Plugin names are manifest names, so they
+# are kept, while the English "<Name> Plugin: " prefix becomes "Plugin <Name>: "
+# in every other language. The word Plugin is glossary vocabulary: it is never
+# translated, so "Plugin API: " becomes e.g. Spanish "API de Plugin: ".
 build_translation_prompt() {
-    local english="$1" locale="$2" language pairs
+    local english="$1" locale="$2" language pairs plugin_names
     language="$(changelog_language_name "$locale")"
+    plugin_names="$(changelog_plugin_name_list)"
     pairs="$(changelog_glossary_pairs "$CHANGELOG_GLOSSARY" "$locale" |
         awk -F '\t' 'NF >= 2 { printf "- \"%s\" -> \"%s\"\n", $1, $2 }')"
     [ -z "$pairs" ] && pairs="- (none recorded)"
     cat <<EOF
-You are translating the Release Notes for version $VERSION of "Maibuk", a desktop
-writing app, from English into $language. Translate the section below and
-nothing else.
+You are translating the Release Notes for version $VERSION of "Maibuk", a writing
+app for book authors, from English into $language. Translate the section below
+and nothing else.
 
 Rules:
 - Keep every "### Kind" line unchanged; do not translate the section headings.
@@ -641,6 +681,14 @@ Rules:
 - Output exactly one translated bullet for every English bullet, in the same order.
 - Keep the same sections in the same order as the English section.
 - Do not add prose, notes or code fences before or after the sections.
+- Keep every Built-in Plugin name untranslated: $plugin_names.
+  A name is the manifest name of the Plugin, not a word to translate.
+- In English a Plugin bullet starts "<Name> Plugin: "; in every other language it
+  starts "Plugin <Name>: " (for example "Plugin Reader: "). Keep <Name> exactly as
+  in English; only the position of the word Plugin changes.
+- The word "Plugin" is glossary vocabulary and is never translated. Translate
+  "Plugin API: " with the target language's word for API followed by Plugin, for
+  example Spanish "API de Plugin: ".
 
 UI term pairs (English -> target language), use the translated term:
 $pairs

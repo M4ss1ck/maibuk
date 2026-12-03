@@ -310,6 +310,35 @@ assert_contains "leaves an unscoped commit untagged" \
 assert_not_contains "a tag never replaces the subject" \
     "$out" "- [Plugin: Reader] add maps to reader"
 
+# --- build_ai_prompt -------------------------------------------------------
+# The prompt is built from the tagged log, so run it where the commits have
+# Plugin scopes; CHANGELOG_PLUGINS_DIR still points at the fixture manifests.
+echo "build_ai_prompt"
+prompt="$(cd "$TAGREPO" && build_ai_prompt 'v0.0.1..HEAD')"
+assert_contains "describes Maibuk as a writing app for book authors" \
+    "$prompt" "a writing app for book authors"
+assert_not_contains "no longer calls Maibuk a notes app" "$prompt" "notes app."
+assert_contains "explains the [Plugin: X] tag" "$prompt" "[Plugin: X] "
+assert_contains "says the tags are authoritative" "$prompt" "tags are authoritative"
+assert_contains "names come from the manifests" "$prompt" "plugins/<id>/manifest.json"
+assert_contains "lists the Built-in Plugin names from the manifests" \
+    "$prompt" "Reader, MCP Server, Maps"
+assert_contains "rule 1: written for an author" "$prompt" "Write for an author"
+assert_contains "rule 1: no internal terms" "$prompt" "no internal terms"
+assert_contains "rule 1: names the banned internal terms" "$prompt" "page tree"
+assert_contains "rule 2: <Name> Plugin prefix" "$prompt" "<Name> Plugin: "
+assert_contains "rule 3: Plugin API bullet" "$prompt" "Plugin API: "
+assert_contains "rule 3: no API version number" "$prompt" "no API version number"
+assert_contains "rule 3: method names in backticks" "$prompt" "backticks"
+assert_contains "rule 4: Maibuk bullets then Plugins then API" "$prompt" "bullets about Maibuk itself first"
+assert_contains "rule 4: alphabetical order" "$prompt" "alphabetical order of name"
+assert_contains "rule 5: folds the API change in" "$prompt" "fold the API change"
+assert_contains "rule 6: 140 character limit" "$prompt" "at most 140 characters"
+assert_contains "sends the tagged log, not the raw one" \
+    "$prompt" "- [Plugin: Maps] [Plugin: Reader] feat(maps, reader): add maps to reader"
+assert_not_contains "does not send the untagged subject" \
+    "$prompt" "- feat(maps, reader): add maps to reader"
+
 # --- call_chat_completions -------------------------------------------------
 echo "call_chat_completions"
 ai_ok_body
@@ -871,11 +900,25 @@ assert_eq "two sections of one kind stay apart" \
     "$(changelog_structure_signature $'### Added\n- one\n\n### Added\n- two')" \
     $'Added\t1\nAdded\t1'
 
-echo "translate_changelog"
+echo "build_translation_prompt"
 cd "$REL" || exit 1
 export CHANGELOG_AI_PROVIDER=opencode OPENCODE_API_KEY=k CHANGELOG_AI_MODEL=m
 export CHANGELOG_LOCALES_DIR=src/locales CHANGELOG_GLOSSARY=GLOSSARY.md
+export CHANGELOG_PLUGINS_DIR="$PLUGINS_FIXTURE"
+tp="$(build_translation_prompt $'### Added\n- Reader Plugin: Shelf rows show each file size' es)"
+assert_contains "the translation prompt carries the English section" \
+    "$tp" "- Reader Plugin: Shelf rows show each file size"
+assert_contains "Plugin names stay untranslated" "$tp" "Keep every Built-in Plugin name untranslated"
+assert_contains "the prompt lists the fixture's manifest names" \
+    "$tp" "Reader, MCP Server, Maps"
+assert_contains "the English prefix is <Name> Plugin" "$tp" "<Name> Plugin: "
+assert_contains "other languages use Plugin <Name>" "$tp" "Plugin <Name>: "
+assert_contains "gives Plugin Reader as the Spanish form" "$tp" "Plugin Reader: "
+assert_contains "Plugin is glossary vocabulary, never translated" "$tp" "is never translated"
+assert_contains "Plugin API keeps the word Plugin (Spanish API de Plugin)" \
+    "$tp" "API de Plugin: "
 
+echo "translate_changelog"
 translate_body() {
     jq -Rs '{choices: [{message: {content: .}}]}' > "$CURL_BODY_FILE"
 }
