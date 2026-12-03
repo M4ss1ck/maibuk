@@ -260,7 +260,10 @@ export function updateEntry(
 ): ShelfEntry[] | null {
   const index = shelf.findIndex((candidate) => candidate.id === id);
   const updated = index === -1 ? null : change(shelf[index]);
-  return updated === null ? null : shelf.with(index, updated);
+  if (updated === null) return null;
+  const next = [...shelf];
+  next[index] = updated;
+  return next;
 }
 
 export function removeEntry(shelf: readonly ShelfEntry[], id: string): ShelfEntry[] {
