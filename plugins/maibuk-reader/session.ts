@@ -664,16 +664,19 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     }
   }
 
-  /** The appearance Maibuk draws with now; the light scheme when the host refuses. */
-  async function storedSpeed(documentId: string): Promise<number | null> {
+  /** The stored Reading Stats, or undefined when the host refuses to read them. */
+  async function storedStats(): Promise<ReadingStats | undefined> {
     try {
-      return documentSpeed(
-        readReadingStats(await client.storage.get({ key: READING_STATS_KEY })),
-        documentId
-      );
+      return readReadingStats(await client.storage.get({ key: READING_STATS_KEY }));
     } catch {
-      return null;
+      return undefined;
     }
+  }
+
+  /** The Document's speed in Reading Stats; null until known or when the read fails. */
+  async function storedSpeed(documentId: string): Promise<number | null> {
+    const stats = await storedStats();
+    return stats === undefined ? null : documentSpeed(stats, documentId);
   }
 
   /** The Document's total reading time in Reading Stats; 0 when the read fails. */
@@ -797,10 +800,11 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   ): Promise<void> {
     const filed = collections ?? (await collectionsOrNone());
     const collect = await loadImportCollect();
+    const stats = await storedStats();
     if (disposed) return;
     post({
       kind: "shelf",
-      state: { ...frameShelfState(language, shelf, filed), importCollect: collect },
+      state: { ...frameShelfState(language, shelf, filed, stats), importCollect: collect },
     });
     coverJobs.start(shelf);
   }
@@ -882,7 +886,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       savedView = await library.loadShelfView();
     } else {
       try {
-        shelf = frameShelfState(language, await library.loadShelf());
+        shelf = frameShelfState(language, await library.loadShelf(), [], await storedStats());
       } catch {
         shelf = { status: "error", entries: [] };
       }

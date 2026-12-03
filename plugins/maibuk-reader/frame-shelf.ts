@@ -18,6 +18,7 @@ import type {
 import { format, translate, type ReaderKey } from "./i18n";
 import type { ImportCollision, ImportReport, ImportState, UnreadableReason } from "./import";
 import { baseLanguage } from "./language";
+import { documentSpeed, type ReadingStats } from "./reading-stats";
 import {
   progressFraction,
   progressSummary,
@@ -100,8 +101,48 @@ function statusText(language: string, entry: ShelfEntry): string | null {
   }
 }
 
+/**
+ * The file size the Fingerprint's leading `${size}:` carries, localized, or null
+ * when the Fingerprint does not start with a whole byte count.
+ */
+function sizeLabel(language: string, fingerprint: string): string | null {
+  const colon = fingerprint.indexOf(":");
+  if (colon < 0) return null;
+  const prefix = fingerprint.slice(0, colon);
+  if (!/^\d+$/.test(prefix)) return null;
+  const bytes = Number(prefix);
+  return Number.isFinite(bytes) ? sizeText(language, bytes) : null;
+}
+
+/**
+ * The time left to finish one Document at the speed it is read, localized, or
+ * null until the Document is reading with a known speed and position. Never
+ * less than a minute; from an hour on, the nearest whole hour.
+ */
+function timeLeftLabel(
+  language: string,
+  entry: ShelfEntry,
+  status: ShelfStatus,
+  stats: ReadingStats | undefined
+): string | null {
+  if (stats === undefined || status === "new" || status === "finished") return null;
+  const speed = documentSpeed(stats, entry.id);
+  const progress = progressFraction(entry.progress);
+  if (speed === null || progress === null) return null;
+  const minutes = Math.max(1, Math.ceil((1 - progress) / speed / 60_000));
+  if (minutes < 60) {
+    return format(translate(language, "shelf.frame.minutesLeft"), { minutes });
+  }
+  const hours = Math.round(minutes / 60);
+  return format(translate(language, "shelf.frame.hoursLeft"), { hours });
+}
+
 /** One Shelf row as the Frame draws it. */
-export function frameShelfEntry(language: string, entry: ShelfEntry): FrameShelfEntry {
+export function frameShelfEntry(
+  language: string,
+  entry: ShelfEntry,
+  stats?: ReadingStats
+): FrameShelfEntry {
   const status = shelfStatus(entry);
   return {
     id: entry.id,
@@ -114,6 +155,8 @@ export function frameShelfEntry(language: string, entry: ShelfEntry): FrameShelf
     progressText: progressText(language, entry, status),
     progressPercent: progressPercent(entry, status),
     statusText: statusText(language, entry),
+    sizeText: sizeLabel(language, entry.fingerprint),
+    timeLeftText: timeLeftLabel(language, entry, status, stats),
     tone: shelfTone(entry.id),
     status,
     lastReadAt: entry.lastReadAt,
@@ -126,11 +169,13 @@ export function frameShelfEntry(language: string, entry: ShelfEntry): FrameShelf
  * A ready Shelf and every row it draws, localized in one language, with the
  * author's Collections (#946). Each row names the Collections it is filed in;
  * an id a Collection keeps for a Document no longer on the Shelf draws nothing.
+ * `stats` (when given) gives each row its time left.
  */
 export function frameShelfState(
   language: string,
   entries: readonly ShelfEntry[],
-  collections: readonly Collection[] = []
+  collections: readonly Collection[] = [],
+  stats?: ReadingStats
 ): FrameShelfState {
   const filed = new Map<string, string[]>();
   for (const collection of collections) {
@@ -143,7 +188,7 @@ export function frameShelfState(
   return {
     status: "ready",
     entries: entries.map((entry) => {
-      const row = frameShelfEntry(language, entry);
+      const row = frameShelfEntry(language, entry, stats);
       const ids = filed.get(entry.id);
       return ids === undefined ? row : { ...row, collections: ids };
     }),
