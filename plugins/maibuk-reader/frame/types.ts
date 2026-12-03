@@ -163,6 +163,10 @@ export interface FrameShelfEntry {
   progressText: string;
   progressPercent: number | null;
   statusText: string | null;
+  /** The localized file size, such as "2.4 MB", or null when unknown. */
+  sizeText: string | null;
+  /** The localized time left to finish, such as "5 h left", or null when unknown. */
+  timeLeftText: string | null;
   tone: number;
   /** New, reading, or finished, decided by the Worker from the stored progress. */
   status: ShelfStatus;

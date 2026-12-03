@@ -220,6 +220,8 @@ function wireRow(overrides: Partial<FrameShelfEntry> & { id: string }): WireShel
     progressText: "New",
     progressPercent: null,
     statusText: null,
+    sizeText: null,
+    timeLeftText: null,
     tone: 0,
     status: "reading",
     lastReadAt: nextReadAt--,

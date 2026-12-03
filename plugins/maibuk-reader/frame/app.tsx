@@ -805,6 +805,8 @@ function openDocumentRow(chrome: ChromeState): FrameShelfEntry | null {
     progressText: "",
     progressPercent: null,
     statusText: null,
+    sizeText: null,
+    timeLeftText: null,
     tone: 0,
     status: "reading",
     lastReadAt: 0,

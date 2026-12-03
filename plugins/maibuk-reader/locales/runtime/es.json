@@ -38,6 +38,8 @@
   "shelf.frame.cancel": "Cancelar",
   "shelf.frame.newLabel": "Nuevo",
   "shelf.frame.finishedLabel": "Terminado",
+  "shelf.frame.minutesLeft": "{{minutes}} min restantes",
+  "shelf.frame.hoursLeft": "{{hours}} h restantes",
   "shelf.frame.documentActions": "Acciones del documento",
   "shelf.frame.dismiss": "Cerrar",
   "shelf.frame.allDocuments": "Todos los documentos",

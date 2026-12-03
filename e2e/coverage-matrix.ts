@@ -3395,7 +3395,7 @@ export const ROWS: MatrixRow[] = [
     id: "reader-time-left",
     area: "plugins",
     workflow:
-      "Reader counts a Reading Session while its Frame holds focus (#963): the author reads the twelve-page PDF for about a minute, turning pages with the arrow keys, and the status bar gains the time left estimated from their own speed (“p. 8 of 12 · 2 min left in book”). The 10-minute pause, resuming on a page turn, focus leaving the Frame, the per-day and per-Document totals, the finished date, and Reading Stats kept after Remove from Shelf are proven with a fake clock in plugins/maibuk-reader/session-reading.test.ts and frame.test.ts; asserts: the status bar's estimate; persists: yes (Reading Stats in Plugin storage)",
+      "Reader counts a Reading Session while its Frame holds focus (#963): the author reads the twelve-page PDF for about a minute, turning pages with the arrow keys, and the status bar gains the time left estimated from their own speed (“p. 8 of 12 · 2 min left in book”). Back on the Shelf, the row’s Document menu summary reads format and file size, draws the progress bar, and shows the time left in the book (#1001). The 10-minute pause, resuming on a page turn, focus leaving the Frame, the per-day and per-Document totals, the finished date, and Reading Stats kept after Remove from Shelf are proven with a fake clock in plugins/maibuk-reader/session-reading.test.ts and frame.test.ts; asserts: the status bar's estimate and the Document menu summary; persists: yes (Reading Stats in Plugin storage)",
     edges: ["PDF: no estimate on open; one appears after a minute of page turns"],
     terms: [],
     shortcuts: [],

@@ -273,6 +273,7 @@
 
 .shelf-summary__text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   gap: var(--space-1);
@@ -290,15 +291,6 @@
   color: var(--chrome-meta);
   font-size: var(--type-small-size);
   line-height: var(--type-small-line);
-}
-
-.shelf-summary__format {
-  color: var(--chrome-meta);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  line-height: var(--type-label-line);
-  text-transform: uppercase;
 }
 
 .shelf-notice {

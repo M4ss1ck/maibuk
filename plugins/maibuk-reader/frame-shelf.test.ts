@@ -22,6 +22,7 @@ import {
 } from "./frame/shelf-options";
 import { fill } from "./frame/shelf-query";
 import type { CollidingDocument, ImportReport, ImportSource } from "./import";
+import type { ReadingStats } from "./reading-stats";
 import { DEFAULT_SHELF_VIEW, defaultDescending } from "./shelf";
 import { shelfEntry } from "./test-support";
 
@@ -469,6 +470,8 @@ describe("frameShelfEntry()", () => {
       progressText: "New",
       progressPercent: null,
       statusText: null,
+      sizeText: null,
+      timeLeftText: null,
       tone: shelfTone("doc-1"),
       status: "new",
       lastReadAt: 1_000,
@@ -494,6 +497,98 @@ describe("frameShelfEntry()", () => {
   it("leaves the cover out when the row has none", () => {
     const mapped = frameShelfEntry("en", shelfEntry({ id: "doc-1", grant: "g1" }));
     expect(mapped).not.toHaveProperty("coverDataUrl");
+  });
+});
+
+describe("frameShelfEntry() size and time left (#1001)", () => {
+  const min = 60_000;
+  // A Fingerprint leads with the file's byte count: 2_516_582 bytes is 2.4 MB.
+  const sized = (fingerprint: string) =>
+    shelfEntry({ id: "doc-1", grant: "g1", fingerprint, progress: null });
+  // Reading Stats for one Document: `read` of it counted over `ms` milliseconds.
+  const statsFor = (documentId: string, read: number, ms: number): ReadingStats => ({
+    days: {},
+    documents: { [documentId]: { ms, sessions: 1, read } },
+    sessions: [],
+  });
+  // Half of the Document read in `ms`, so the rest takes another `ms` at the same speed.
+  const halfway = (ms: number) => statsFor("doc-1", 0.5, ms);
+  const reading = shelfEntry({
+    id: "doc-1",
+    grant: "g1",
+    fingerprint: "1:abc",
+    progress: { fraction: 0.5 },
+  });
+
+  it("formats the file size the Fingerprint carries", () => {
+    expect(frameShelfEntry("en", sized("2516582:abc")).sizeText).toBe("2.4 MB");
+    expect(frameShelfEntry("es", sized("2516582:abc")).sizeText).toBe("2,4 MB");
+  });
+
+  it("says null for a size when the Fingerprint does not lead with a byte count", () => {
+    for (const fingerprint of [
+      "fp-secret",
+      "doc-1:fingerprint",
+      "abc:123",
+      "-5:abc",
+      "2.5:abc",
+      "12",
+      "",
+    ]) {
+      expect(frameShelfEntry("en", sized(fingerprint)).sizeText).toBeNull();
+    }
+  });
+
+  it("says minutes left from the speed of reading", () => {
+    expect(frameShelfEntry("en", reading, halfway(20 * min)).timeLeftText).toBe("20 min left");
+    expect(frameShelfEntry("es", reading, halfway(20 * min)).timeLeftText).toBe("20 min restantes");
+  });
+
+  it("rounds a fraction of a minute up", () => {
+    expect(frameShelfEntry("en", reading, halfway(1_230_000)).timeLeftText).toBe("21 min left");
+  });
+
+  it("never says less than one minute", () => {
+    // Just under the finished threshold (0.99): about 1.3 s left at this speed.
+    const almostDone = shelfEntry({
+      id: "doc-1",
+      grant: "g1",
+      fingerprint: "1:abc",
+      progress: { fraction: 0.989 },
+    });
+    expect(frameShelfEntry("en", almostDone, halfway(min)).timeLeftText).toBe("1 min left");
+  });
+
+  it("says hours left, rounded to the nearest hour", () => {
+    expect(frameShelfEntry("en", reading, halfway(90 * min)).timeLeftText).toBe("2 h left");
+    expect(frameShelfEntry("es", reading, halfway(90 * min)).timeLeftText).toBe("2 h restantes");
+  });
+
+  it("says null for time left without Reading Stats", () => {
+    expect(frameShelfEntry("en", reading).timeLeftText).toBeNull();
+  });
+
+  it("says null for time left when the Document has no speed yet", () => {
+    expect(frameShelfEntry("en", reading, statsFor("doc-1", 0.5, 30_000)).timeLeftText).toBeNull();
+    expect(
+      frameShelfEntry("en", reading, statsFor("other", 0.5, 20 * min)).timeLeftText
+    ).toBeNull();
+  });
+
+  it("says null for time left on a new Document", () => {
+    const fresh = shelfEntry({ id: "doc-1", grant: "g1", progress: null });
+    expect(frameShelfEntry("en", fresh, halfway(20 * min)).timeLeftText).toBeNull();
+  });
+
+  it("says null for time left on a finished Document", () => {
+    const finished = shelfEntry({ id: "doc-1", grant: "g1", progress: { fraction: 1 } });
+    expect(frameShelfEntry("en", finished, halfway(20 * min)).timeLeftText).toBeNull();
+  });
+
+  it("passes Reading Stats through frameShelfState to every row", () => {
+    const state = frameShelfState("en", [reading], [], halfway(20 * min));
+    expect(state.entries[0].timeLeftText).toBe("20 min left");
+    expect(frameShelfState("en", [reading]).entries[0].timeLeftText).toBeNull();
   });
 });
 

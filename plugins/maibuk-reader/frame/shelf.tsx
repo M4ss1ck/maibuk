@@ -220,10 +220,14 @@ function RemoveActions({
   );
 }
 
-/** The Document a menu acts on: its cover, title, author, format, and progress. */
+/** The Document a menu acts on: its cover, title, metadata, and progress. */
 function DocumentSummary({ entry }: { entry: FrameShelfEntry }) {
   const missing = entry.state === "missing" || entry.state === "needs-permission";
-  const meta = entry.author === "" ? entry.progressText : `${entry.author} · ${entry.progressText}`;
+  const present = (part: string | null): part is string => part !== null && part !== "";
+  const meta = [entry.author, entry.format.toUpperCase(), entry.sizeText]
+    .filter(present)
+    .join(" · ");
+  const progress = [entry.progressText, entry.timeLeftText].filter(present).join(" · ");
   return (
     <div class="shelf-summary">
       <Cover
@@ -239,7 +243,15 @@ function DocumentSummary({ entry }: { entry: FrameShelfEntry }) {
       <div class="shelf-summary__text">
         <span class="shelf-summary__title">{entry.title}</span>
         <span class="shelf-summary__meta">{meta}</span>
-        <span class="shelf-summary__format">{entry.format.toUpperCase()}</span>
+        {entry.progressPercent === null ? null : (
+          <span class="shelf-card__progress" aria-hidden="true">
+            <span
+              class="shelf-card__progress-fill"
+              style={{ width: `${entry.progressPercent}%` }}
+            />
+          </span>
+        )}
+        <span class="shelf-summary__meta shelf-summary__progress">{progress}</span>
       </div>
     </div>
   );
