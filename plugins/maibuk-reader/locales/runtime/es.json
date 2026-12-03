@@ -260,7 +260,7 @@
   "viewer.bookmarkRemove": "Quitar marcador",
   "viewer.bookmarkTitle": "Marcador (B)",
   "viewer.sidePanel": "Panel lateral",
-  "viewer.sidePanelToggle": "Contenido y marcadores",
+  "viewer.sidePanelToggle": "Contenido, marcadores y subrayados",
   "viewer.bookmarks": "Marcadores",
   "viewer.bookmarksCountOne": "{{count}} marcador · el más reciente primero",
   "viewer.bookmarksCountOther": "{{count}} marcadores · los más recientes primero",

@@ -260,7 +260,7 @@
   "viewer.bookmarkRemove": "Remove Bookmark",
   "viewer.bookmarkTitle": "Bookmark (B)",
   "viewer.sidePanel": "Side panel",
-  "viewer.sidePanelToggle": "Contents and Bookmarks",
+  "viewer.sidePanelToggle": "Contents, Bookmarks and Highlights",
   "viewer.bookmarks": "Bookmarks",
   "viewer.bookmarksCountOne": "{{count}} Bookmark · newest first",
   "viewer.bookmarksCountOther": "{{count}} Bookmarks · newest first",

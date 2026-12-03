@@ -618,7 +618,7 @@ function SearchBar() {
 const SIDE_TABS: readonly SidePanelTab[] = ["contents", "bookmarks", "highlights"];
 
 /**
- * The side panel (#958): Contents and Bookmarks tabs over the tree the
+ * The side panel (#958): Contents, Bookmarks and Highlights tabs over the tree the
  * Contents engine draws into and the Bookmarks list. Narrow, it is a sheet
  * with a title row and Done.
  */

@@ -1213,7 +1213,7 @@ test.describe("Reader", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("Maibuk Dark draws the Contents and Bookmarks panel and the search bar over a Light Reading Theme page @wf:reader-reading-themes @sandbox", async ({
+  test("Maibuk Dark draws the Contents, Bookmarks and Highlights panel and the search bar over a Light Reading Theme page @wf:reader-reading-themes @sandbox", async ({
     page,
   }) => {
     await page.goto("/");
