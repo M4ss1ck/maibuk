@@ -822,6 +822,36 @@ changelog_print_translations() {
     done
 }
 
+# --- Release Notes check ---------------------------------------------------
+#
+# The rules are enforced by scripts/release-notes-check.mjs, the same checker
+# the guard uses: a release must not ship a section the guard would reject.
+# English arrives as text (fed on stdin); each translation is read from the file
+# translate_changelog_all wrote. Every violation is printed as the checker emits
+# it and any failure makes the whole check fail.
+# Args: English section, translations dir.
+CHANGELOG_CHECKER="${CHANGELOG_CHECKER:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/release-notes-check.mjs}"
+
+changelog_check_release_notes() {
+    local english="$1" dir="$2" locale output status=0
+    if ! output="$(printf '%s\n' "$english" | node "$CHANGELOG_CHECKER" --lang en 2>&1)"; then
+        printf '%s\n' "$output" >&2
+        status=1
+    fi
+    for locale in $(changelog_languages); do
+        if [ ! -f "$dir/$locale" ]; then
+            printf 'missing translated section for locale %s at %s\n' "$locale" "$dir/$locale" >&2
+            status=1
+            continue
+        fi
+        if ! output="$(node "$CHANGELOG_CHECKER" --lang "$locale" "$dir/$locale" 2>&1)"; then
+            printf '%s\n' "$output" >&2
+            status=1
+        fi
+    done
+    return "$status"
+}
+
 # --- The changelog file ----------------------------------------------------
 #
 # Preamble written when the changelog file does not exist yet. It is the only

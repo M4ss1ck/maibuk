@@ -141,6 +141,16 @@ if ! translate_changelog_all "$CHANGELOG_SECTION" "$TRANSLATIONS_DIR"; then
     exit 1
 fi
 
+# --- Check the Release Notes rules -----------------------------------------
+#
+# Apply the same rules the guard uses to the English section and every
+# translation, before anything is written (dry run included). A violation here
+# stops the release so a broken section never reaches a changelog file.
+if ! changelog_check_release_notes "$CHANGELOG_SECTION" "$TRANSLATIONS_DIR"; then
+    print_error "Release aborted: the Release Notes break a formatting rule."
+    exit 1
+fi
+
 # --- Dry run: show what would happen and stop ------------------------------
 if [ "$DRY_RUN" = true ]; then
     echo

@@ -57,6 +57,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 RELEASE_SCRIPT="$REPO_ROOT/scripts/release.sh"
 translate_line="$(grep -n 'translate_changelog_all "$CHANGELOG_SECTION"' "$RELEASE_SCRIPT" | head -n 1 | cut -d: -f1)"
+check_line="$(grep -n 'changelog_check_release_notes "$CHANGELOG_SECTION"' "$RELEASE_SCRIPT" | head -n 1 | cut -d: -f1)"
 summary_line="$(grep -n 'Dry run summary' "$RELEASE_SCRIPT" | head -n 1 | cut -d: -f1)"
 insert_line="$(grep -n 'changelog_insert_releases' "$RELEASE_SCRIPT" | head -n 1 | cut -d: -f1)"
 with_file_line="$(grep -n 'changelog_insert_release "CHANGELOG.md"' "$RELEASE_SCRIPT" | head -n 1 | cut -d: -f1)"
@@ -72,6 +73,24 @@ if [ -n "$translate_line" ] && [ -n "$insert_line" ] && [ "$translate_line" -lt 
 else
     no "translates every language before touching the changelog files" \
         "translate=$translate_line insert=$insert_line"
+fi
+if [ -n "$translate_line" ] && [ -n "$check_line" ] && [ "$translate_line" -lt "$check_line" ]; then
+    ok "checks the Release Notes after translating every language"
+else
+    no "checks the Release Notes after translating every language" \
+        "translate=$translate_line check=$check_line"
+fi
+if [ -n "$check_line" ] && [ -n "$summary_line" ] && [ "$check_line" -lt "$summary_line" ]; then
+    ok "checks the Release Notes before the dry-run summary"
+else
+    no "checks the Release Notes before the dry-run summary" \
+        "check=$check_line summary=$summary_line"
+fi
+if [ -n "$check_line" ] && [ -n "$insert_line" ] && [ "$check_line" -lt "$insert_line" ]; then
+    ok "checks the Release Notes before touching the changelog files"
+else
+    no "checks the Release Notes before touching the changelog files" \
+        "check=$check_line insert=$insert_line"
 fi
 assert_eq "the release script no longer writes only CHANGELOG.md" "$with_file_line" ""
 assert_contains "the release script inserts the English and translated entries" \
@@ -107,6 +126,35 @@ printf '# Journal\n' > "$STAGE/CHANGELOG.fr.md"
 assert_eq "the release commit stages every changelog file" \
     "$(cd "$STAGE" && git diff --cached --name-only | sort | paste -sd ' ' -)" \
     "CHANGELOG.es.md CHANGELOG.fr.md CHANGELOG.md"
+
+# --- Release Notes rule check ----------------------------------------------
+# The check applies the U4 rules to the English section and to every translated
+# file, before the summary (order asserted above). A broken section is reported
+# with its bullet and rule and fails the check; a clean one passes.
+NOTES_WORK="$WORK/notes"
+mkdir -p "$NOTES_WORK/locales" "$NOTES_WORK/translated"
+printf '{}\n' > "$NOTES_WORK/locales/en.json"
+printf '{}\n' > "$NOTES_WORK/locales/es.json"
+printf '%s\n' '### Added' '- Maibuk abre más rápido' > "$NOTES_WORK/translated/es"
+CHANGELOG_LOCALES_DIR="$NOTES_WORK/locales"
+
+FAILING_SECTION=$'### Added\n- Foo Plugin: does something'
+if failing_output="$(changelog_check_release_notes "$FAILING_SECTION" "$NOTES_WORK/translated" 2>&1)"; then
+    no "a Release Notes section that breaks a rule fails the check" \
+        "the check returned 0 with output: $failing_output"
+else
+    ok "a Release Notes section that breaks a rule fails the check"
+fi
+assert_contains "the check names the failing bullet and its rule" \
+    "$failing_output" 'prefix: - Foo Plugin: does something'
+
+PASSING_SECTION=$'### Added\n- Maibuk starts faster'
+if passing_output="$(changelog_check_release_notes "$PASSING_SECTION" "$NOTES_WORK/translated" 2>&1)"; then
+    ok "a clean Release Notes section passes the check"
+else
+    no "a clean Release Notes section passes the check" "$passing_output"
+fi
+assert_eq "a clean section produces no violations" "$passing_output" ""
 
 echo "PASS: $PASS  FAIL: $FAIL"
 if [ "$FAIL" -gt 0 ]; then exit 1; else exit 0; fi
