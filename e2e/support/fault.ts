@@ -3,17 +3,8 @@
 // Library's OPFS files; specs call these helpers and never reach into storage
 // themselves.
 
-import { expect, type Page, type Worker } from "@playwright/test";
-
-/**
- * The dedicated Worker that owns the web Library (ADR 0035). Its `opfs-sahpool`
- * VFS is where every Library write reaches browser storage.
- */
-async function libraryWorker(page: Page): Promise<Worker> {
-  const find = () => page.workers().find((worker) => /\/db-worker[-.]/.test(worker.url()));
-  await expect.poll(() => find() !== undefined, { message: "the Library Worker" }).toBe(true);
-  return find() as Worker;
-}
+import type { Page } from "@playwright/test";
+import { libraryWorker } from "./storage";
 
 /**
  * Makes every write to the Library's OPFS files fail with a quota error until

@@ -6,7 +6,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { Page, PlaywrightWorkerOptions } from "@playwright/test";
+import { expect, type Page, type PlaywrightWorkerOptions, type Worker } from "@playwright/test";
+import type { DbRequest, DbRequestPayload, DbResponse } from "@/lib/db/worker-protocol";
 import { WEB_PLUGIN_DIRECTORY_NAME } from "@/lib/platform/web/plugins";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
@@ -667,35 +668,95 @@ export async function countBackups(page: Page): Promise<number> {
   );
 }
 
-/** The raw Library bytes the web adapter persisted, for byte-identity checks. */
-export async function readLibraryBytes(page: Page): Promise<string | null> {
-  return page.evaluate(async () => {
-    // Chunked: a spread of a multi-hundred-KB dump would overflow the stack
-    // and leave the promise pending.
-    const toBase64 = (value: Uint8Array): string => {
-      let binary = "";
-      const chunk = 0x8000;
-      for (let i = 0; i < value.length; i += chunk) {
-        binary += String.fromCharCode(...value.subarray(i, i + chunk));
-      }
-      return btoa(binary);
-    };
+/**
+ * The dedicated Worker that owns the web Library (ADR 0035). Its `opfs-sahpool`
+ * VFS is where every Library write reaches browser storage.
+ */
+export async function libraryWorker(page: Page): Promise<Worker> {
+  const find = () => page.workers().find((worker) => /\/db-worker[-.]/.test(worker.url()));
+  await expect.poll(() => find() !== undefined, { message: "the Library Worker" }).toBe(true);
+  return find() as Worker;
+}
 
-    const open = indexedDB.open("maibuk-db-storage", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("database");
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    const store = database.transaction("database", "readonly").objectStore("database");
-    const value = await new Promise<Uint8Array | undefined>((resolve, reject) => {
-      const get = store.get("main");
-      get.onsuccess = () => resolve(get.result as Uint8Array | undefined);
-      get.onerror = () => reject(get.error);
-    });
-    database.close();
-    return value ? toBase64(value) : null;
-  });
+let nextPrivateRequestId = -1;
+
+/**
+ * Sends one request to the Library Worker from inside that Worker and returns
+ * its reply. The page's ids count up from zero, so this private id is negative
+ * and cannot catch one of its replies; other replies are forwarded, and the
+ * Worker's own queue keeps this request in order with the app's. ArrayBuffer
+ * values are base64 encoded here, in the Worker that holds the Library file.
+ */
+export async function requestLibraryWorker(
+  page: Page,
+  payload: DbRequestPayload
+): Promise<Extract<DbResponse, { ok: true }>> {
+  const worker = await libraryWorker(page);
+  return worker.evaluate(
+    async ({ id, request }: { id: number; request: DbRequestPayload }) => {
+      const scope = self as unknown as {
+        postMessage: (message: DbResponse, transfer?: Transferable[]) => void;
+        onmessage: ((event: MessageEvent<DbRequest>) => void) | null;
+      };
+      const original = scope.postMessage;
+      let settle: (reply: DbResponse) => void = () => {};
+      const caught = new Promise<DbResponse>((resolve) => {
+        settle = resolve;
+      });
+      // Chunked: a spread of a multi-hundred-KB dump would overflow the stack
+      // and leave the promise pending.
+      const toBase64 = (value: Uint8Array): string => {
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < value.length; i += chunk) {
+          binary += String.fromCharCode(...value.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      };
+      scope.postMessage = (message, transfer) => {
+        if (message.id !== id) {
+          original.call(scope, message, transfer);
+          return;
+        }
+        settle(
+          message.ok && message.value instanceof ArrayBuffer
+            ? { ...message, value: toBase64(new Uint8Array(message.value)) }
+            : message
+        );
+      };
+      try {
+        const handler = scope.onmessage;
+        if (!handler) throw new Error("The Library Worker has no message handler");
+        handler({ data: { id, ...request } } as MessageEvent<DbRequest>);
+        const reply = await caught;
+        if (!reply.ok) {
+          const error = new Error(reply.error.message);
+          error.name = reply.error.name;
+          throw error;
+        }
+        return reply;
+      } finally {
+        scope.postMessage = original;
+      }
+    },
+    { id: nextPrivateRequestId--, request: payload }
+  );
+}
+
+/**
+ * The raw Library bytes in OPFS, base64 encoded, for byte-identity checks. ADR
+ * 0035 moved the web Library into a dedicated Worker on the `opfs-sahpool` VFS,
+ * which holds the file exclusively, so the page cannot read it: the old
+ * IndexedDB record is deleted after the first OPFS open. Ask the Worker that
+ * owns the file for its bytes instead.
+ */
+export async function readLibraryBytes(page: Page): Promise<string> {
+  const reply = await requestLibraryWorker(page, { op: "exportBytes" });
+  const bytes = reply.value;
+  if (typeof bytes !== "string" || bytes.length === 0) {
+    throw new Error("The Library export is empty");
+  }
+  return bytes;
 }
 
 /**
