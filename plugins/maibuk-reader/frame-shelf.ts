@@ -311,13 +311,15 @@ function countNoun(language: string, count: number, one: ReaderKey, other: Reade
 
 /**
  * The Remove from Shelf copy for one Document, built from the Bookmarks,
- * Highlights, and notes the Worker really found. Reading Stats stay, so the
- * line says so until #963 can name a duration.
+ * Highlights, and notes the Worker really found. Reading Stats stay: the last
+ * line names the Document's reading time from Reading Stats, as Document stats
+ * shows it, or says they are kept when it is under half a minute (#1000).
  */
 export function shelfRemovalCopy(
   language: string,
   title: string,
-  counts: ShelfRemovalCounts
+  counts: ShelfRemovalCounts,
+  readingMs = 0
 ): ShelfRemovalCopy {
   const notes =
     counts.notes <= 0
@@ -357,8 +359,26 @@ export function shelfRemovalCopy(
         notes,
       }
     ),
-    stats: translate(language, "shelf.frame.stats"),
+    stats:
+      Math.round(readingMs / 60_000) > 0
+        ? format(translate(language, "shelf.frame.statsTime"), {
+            time: readingDuration(language, readingMs),
+          })
+        : translate(language, "shelf.frame.stats"),
   };
+}
+
+/** "14 h 20 min", "6 h", or "9 min", as Document stats writes a duration. */
+function readingDuration(language: string, ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return format(translate(language, "viewer.stats.minutes"), { minutes });
+  if (rest === 0) return format(translate(language, "viewer.stats.hours"), { hours });
+  return format(translate(language, "viewer.stats.hoursMinutes"), {
+    hours,
+    minutes: String(rest).padStart(2, "0"),
+  });
 }
 
 const UNREADABLE_REASON: Readonly<Record<UnreadableReason, ReaderKey>> = {

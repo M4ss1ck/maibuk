@@ -576,6 +576,38 @@ describe("shelfRemovalCopy()", () => {
   });
 });
 
+describe("shelfRemovalCopy() reading time (#1000)", () => {
+  const counts = { bookmarks: 0, highlights: 0, notes: 0 };
+  const min = 60_000;
+
+  it("names the Document's reading time as Document stats writes it", () => {
+    expect(shelfRemovalCopy("en", "Dune", counts, (14 * 60 + 20) * min).stats).toBe(
+      "Reading Stats keep its 14 h 20 min of reading time. The file stays on your device."
+    );
+    expect(shelfRemovalCopy("en", "Dune", counts, 6 * 60 * min).stats).toBe(
+      "Reading Stats keep its 6 h of reading time. The file stays on your device."
+    );
+    expect(shelfRemovalCopy("en", "Dune", counts, 9 * min).stats).toBe(
+      "Reading Stats keep its 9 min of reading time. The file stays on your device."
+    );
+  });
+
+  it("localizes the time line in Spanish", () => {
+    expect(shelfRemovalCopy("es", "Dune", counts, (2 * 60 + 5) * min).stats).toBe(
+      "Las estadísticas de lectura conservan sus 2 h 05 min de lectura. El archivo permanece en tu dispositivo."
+    );
+  });
+
+  it("keeps the plain line when the Document has no reading time", () => {
+    expect(shelfRemovalCopy("en", "Dune", counts, 0).stats).toBe(
+      "Reading Stats are kept. The file stays on your device."
+    );
+    expect(shelfRemovalCopy("en", "Dune", counts, 29_000).stats).toBe(
+      "Reading Stats are kept. The file stays on your device."
+    );
+  });
+});
+
 describe("the Frame's copy of the Shelf defaults", () => {
   // The Frame bundle cannot import the Worker's shelf.ts, so it keeps its own
   // copy; a fresh Reader must draw the view the Worker stores.

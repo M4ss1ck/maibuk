@@ -33,6 +33,7 @@
   "shelf.frame.removeNote": " ({{count}} con nota)",
   "shelf.frame.removeNotes": " ({{count}} con notas)",
   "shelf.frame.stats": "Se conservan las estadísticas de lectura. El archivo permanece en tu dispositivo.",
+  "shelf.frame.statsTime": "Las estadísticas de lectura conservan sus {{time}} de lectura. El archivo permanece en tu dispositivo.",
   "shelf.frame.removeConfirm": "Quitar",
   "shelf.frame.cancel": "Cancelar",
   "shelf.frame.newLabel": "Nuevo",
