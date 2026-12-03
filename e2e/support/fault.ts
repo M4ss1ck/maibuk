@@ -4,7 +4,19 @@
 // themselves.
 
 import type { Page } from "@playwright/test";
-import { libraryWorker } from "./storage";
+import { libraryWorker, requestLibraryWorker } from "./storage";
+
+/**
+ * A deliberate write to the author's Library, for proving the Tutorial's
+ * Library comparison can fail. It goes through the Worker that owns the OPFS
+ * file, so the change reaches the same bytes `readLibraryBytes` exports.
+ */
+export async function writeAuthorLibrary(page: Page): Promise<void> {
+  await requestLibraryWorker(page, {
+    op: "execute",
+    sql: "UPDATE books SET title = title || ' (changed)'",
+  });
+}
 
 /**
  * Makes every write to the Library's OPFS files fail with a quota error until
