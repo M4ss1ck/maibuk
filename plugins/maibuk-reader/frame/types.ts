@@ -319,6 +319,7 @@ export interface FrameLabels {
   tapZoneMenu: string;
   tapZoneSwipes: string;
   tapZoneOffNote: string;
+  tapZoneVolumeKeys: string;
   done: string;
   readingTheme: string;
   readingThemeLight: string;

@@ -80,6 +80,7 @@ export interface TapZoneLabels {
   tapZoneMenu: string;
   tapZoneSwipes: string;
   tapZoneOffNote: string;
+  tapZoneVolumeKeys: string;
   done: string;
 }
 
@@ -130,6 +131,8 @@ function Preview({ layout, labels }: { layout: TapZoneLayout; labels: TapZoneLab
 interface PickerProps {
   open: boolean;
   layout: TapZoneLayout;
+  /** The volume keys turn pages on this device: shows the volume-key note. */
+  volumeKeys: boolean;
   labels: TapZoneLabels;
   onChange: (layout: TapZoneLayout) => void;
   onClose: () => void;
@@ -140,7 +143,14 @@ interface PickerProps {
  * presets are one radio group (arrow keys move and choose, one Tab stop), and
  * the page behind shows what each zone does.
  */
-export function TapZonePicker({ open, layout, labels, onChange, onClose }: PickerProps) {
+export function TapZonePicker({
+  open,
+  layout,
+  volumeKeys,
+  labels,
+  onChange,
+  onClose,
+}: PickerProps) {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   if (!open) return null;
 
@@ -208,6 +218,12 @@ export function TapZonePicker({ open, layout, labels, onChange, onClose }: Picke
           <Icon name="swap" />
           <span>{layout === "off" ? labels.tapZoneOffNote : labels.tapZoneSwipes}</span>
         </li>
+        {volumeKeys && (
+          <li>
+            <Icon name="volume" />
+            <span>{labels.tapZoneVolumeKeys}</span>
+          </li>
+        )}
       </ul>
     </>
   );

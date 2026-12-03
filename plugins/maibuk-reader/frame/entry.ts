@@ -149,6 +149,7 @@ const STRINGS: Record<string, Record<string, string>> = {
     tapZoneMenu: "Menu",
     tapZoneSwipes: "Swipes turn pages in every layout except Off.",
     tapZoneOffNote: "Off: taps and swipes do not turn pages. Use the keys or the bottom bar.",
+    tapZoneVolumeKeys: "On Android, the volume keys turn pages while Reader is on screen.",
     done: "Done",
     readingTheme: "Reading Theme",
     readingThemeLight: "Light",
@@ -367,6 +368,8 @@ const STRINGS: Record<string, Record<string, string>> = {
     tapZoneSwipes: "Deslizar pasa páginas en todas las disposiciones salvo Desactivadas.",
     tapZoneOffNote:
       "Desactivadas: tocar y deslizar no pasan páginas. Usa las teclas o la barra inferior.",
+    tapZoneVolumeKeys:
+      "En Android, las teclas de volumen pasan páginas mientras Reader está en pantalla.",
     done: "Listo",
     readingTheme: "Tema de lectura",
     readingThemeLight: "Claro",
@@ -781,6 +784,7 @@ let chrome: ChromeState = {
     statusBar: true,
     tapZones: "sides",
     tapZonePicker: false,
+    volumeKeys: false,
     readingTheme: "light",
     eink: false,
     textSettings: false,
@@ -1190,6 +1194,7 @@ function labelsFromStrings(): ChromeLabels {
     tapZoneMenu: t("tapZoneMenu"),
     tapZoneSwipes: t("tapZoneSwipes"),
     tapZoneOffNote: t("tapZoneOffNote"),
+    tapZoneVolumeKeys: t("tapZoneVolumeKeys"),
     done: t("done"),
     readingTheme: t("readingTheme"),
     readingThemeLight: t("readingThemeLight"),
@@ -2403,6 +2408,8 @@ const HOVER_EDGE = 64;
 let barsShown = false;
 /** The Tap Zone Layout picker is open (#951). */
 let tapZonePicker = false;
+/** The volume keys turn pages on this device (#999): the Worker's latest claim. */
+let volumeKeys = false;
 /* The text settings sheet is open (#953). */
 let textSettings = false;
 let chapterStarts: ChapterStart[] = [];
@@ -2498,6 +2505,7 @@ function publishReading() {
     statusBar: settings.statusBar !== false,
     tapZones: toTapZoneLayout(settings.tapZones),
     tapZonePicker: tapZonePicker && hasDocument(),
+    volumeKeys,
     readingTheme: toReadingTheme(settings.readingTheme),
     eink: appearance.eink,
     textSettings: textSettings && hasDocument(),
@@ -3460,6 +3468,10 @@ protocol.onLanguage = (nextLanguage, labels, shelfLabels) => {
   setLabels();
 };
 protocol.onAppearance = applyAppearance;
+protocol.onVolumeKeys = (delivered) => {
+  volumeKeys = delivered;
+  if (hasDocument()) publishReading();
+};
 protocol.onShelf = (state) => {
   bridge.setShelf(state);
   // A fresh Shelf ends the removal confirmation it may have changed, and a row

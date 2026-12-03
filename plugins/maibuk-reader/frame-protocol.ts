@@ -227,6 +227,7 @@ export interface FrameLabels {
   tapZoneMenu: string;
   tapZoneSwipes: string;
   tapZoneOffNote: string;
+  tapZoneVolumeKeys: string;
   done: string;
   readingTheme: string;
   readingThemeLight: string;
@@ -762,6 +763,12 @@ export interface FrameAppearanceMessage {
   appearance: Appearance;
 }
 
+/** Tells the Frame whether the volume keys turn pages on this device (#999). */
+export interface FrameVolumeKeysMessage {
+  kind: "volume-keys";
+  delivered: boolean;
+}
+
 /** Lists every entry of the archive the Document is packed in. */
 export interface FrameZipListMessage {
   kind: "zip-list";
@@ -888,6 +895,7 @@ export type WorkerToFrameMessage =
   | FrameCommandMessage
   | FrameLanguageMessage
   | FrameAppearanceMessage
+  | FrameVolumeKeysMessage
   | FrameZipListMessage
   | FrameZipDataMessage
   | FrameZipErrorMessage

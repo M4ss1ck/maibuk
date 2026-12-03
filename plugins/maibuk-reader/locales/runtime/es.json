@@ -164,6 +164,7 @@
   "viewer.tapZoneMenu": "Menú",
   "viewer.tapZoneSwipes": "Deslizar pasa páginas en todas las disposiciones salvo Desactivadas.",
   "viewer.tapZoneOffNote": "Desactivadas: tocar y deslizar no pasan páginas. Usa las teclas o la barra inferior.",
+  "viewer.tapZoneVolumeKeys": "En Android, las teclas de volumen pasan páginas mientras Reader está en pantalla.",
   "viewer.done": "Listo",
   "viewer.readingTheme": "Tema de lectura",
   "viewer.readingThemeLight": "Claro",

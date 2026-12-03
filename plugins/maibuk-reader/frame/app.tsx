@@ -120,6 +120,7 @@ export interface ChromeLabels {
   tapZoneMenu: string;
   tapZoneSwipes: string;
   tapZoneOffNote: string;
+  tapZoneVolumeKeys: string;
   done: string;
   readingTheme: string;
   readingThemeLight: string;
@@ -311,6 +312,8 @@ export interface ReadingState {
   tapZones: TapZoneLayout;
   /** The Tap Zone Layout picker is open. */
   tapZonePicker: boolean;
+  /** The volume keys turn pages on this device (Android), so the picker says so. */
+  volumeKeys: boolean;
   /** The stored Reading Theme (#953): global, remembered by the Worker. */
   readingTheme: ReadingTheme;
   /** E-ink Mode is on, so only Light and Black are offered. */
@@ -937,6 +940,7 @@ function App({ appearance, subscribe, bridge }: AppProps) {
         <TapZonePicker
           open={chrome.view === "document" && chrome.reading.tapZonePicker}
           layout={chrome.reading.tapZones}
+          volumeKeys={chrome.reading.volumeKeys}
           labels={chrome.labels}
           onChange={bridge.actions.setTapZones}
           onClose={bridge.actions.closeTapZones}

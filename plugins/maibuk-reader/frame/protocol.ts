@@ -94,6 +94,12 @@ export interface FrameAppearanceMessage {
   appearance: Appearance;
 }
 
+/** Tells the Frame whether the volume keys turn pages on this device (#999). */
+export interface FrameVolumeKeysMessage {
+  kind: "volume-keys";
+  delivered: boolean;
+}
+
 /** Lists every entry of the archive the Document is packed in. */
 export interface FrameZipListMessage {
   kind: "zip-list";
@@ -198,6 +204,7 @@ export type WorkerToFrameMessage =
   | FrameCommandMessage
   | FrameLanguageMessage
   | FrameAppearanceMessage
+  | FrameVolumeKeysMessage
   | FrameZipListMessage
   | FrameZipDataMessage
   | FrameZipErrorMessage
@@ -343,6 +350,8 @@ export interface FrameProtocol {
   ) => void;
   /** Handles `appearance`; `entry.ts` redraws the app in it. */
   onAppearance?: (appearance: Appearance) => void;
+  /** Handles `volume-keys`; the Tap Zone picker shows the volume-key note. */
+  onVolumeKeys?: (delivered: boolean) => void;
   /** Handles `shelf`; the Frame redraws the Shelf. */
   onShelf?: (state: FrameShelfState) => void;
   /** Handles `remove-counts`; the Frame opens its removal confirmation. */
@@ -525,6 +534,9 @@ export function createFrameProtocol(port: MessagePort | null | undefined): Frame
         if (typeof data.appearance === "object" && data.appearance !== null) {
           client.onAppearance?.(data.appearance);
         }
+        return;
+      case "volume-keys":
+        client.onVolumeKeys?.(data.delivered === true);
         return;
       case "zip-list":
         settleZip(data.id, { entries: data.entries });

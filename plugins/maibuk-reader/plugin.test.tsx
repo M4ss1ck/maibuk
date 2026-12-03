@@ -65,13 +65,18 @@ function frameAwarePort(inner: MessagePort) {
 }
 
 function hostFor(
-  options: { files?: { name: string; bytes: Uint8Array }[]; storage?: Map<string, unknown> } = {}
+  options: {
+    files?: { name: string; bytes: Uint8Array }[];
+    storage?: Map<string, unknown>;
+    volumeKeysDelivered?: boolean;
+  } = {}
 ) {
   const storage = options.storage ?? readerStorage();
   const host = createTestHost({
     manifest: readerManifest(),
     storage,
     files: options.files,
+    volumeKeysDelivered: options.volumeKeysDelivered,
   });
   const port = frameAwarePort(host.port);
   startReader(createPluginClient(port as PluginMessagePort), servePluginUi);
@@ -652,6 +657,43 @@ describe("Reader volume keys (#952)", () => {
 
       frame.postMessage({ kind: "back" });
       await waitFor(() => expect(host.volumeKeys()).toBeNull());
+    } finally {
+      await host.stop();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    [true, "Android"],
+    [false, "web and desktop"],
+  ])("tells the Frame the host's delivered value (%s, %s) when a Document opens (#999)", async (delivered) => {
+    vi.stubGlobal(
+      "Worker",
+      class {
+        postMessage() {}
+        terminate() {}
+      }
+    );
+    const bytes = epubBytes();
+    const entry = await seededEntry(bytes);
+    const { host, port } = hostFor({
+      files: [{ name: "Dune.epub", bytes }],
+      storage: new Map<string, unknown>([[SHELF_KEY, [entry]]]),
+      volumeKeysDelivered: delivered,
+    });
+    try {
+      const frame = port.frame("frame-1", SHELF_FRAME_SRC);
+      const messages: Record<string, unknown>[] = [];
+      frame.onmessage = (event) => messages.push(event.data as Record<string, unknown>);
+      frame.start();
+      frame.postMessage({ kind: "ready" });
+      frame.postMessage({ kind: "shelf-command", id: "openDocument", documentId: entry.id });
+      await waitFor(() =>
+        expect(messages.filter((message) => message.kind === "volume-keys").at(-1)).toEqual({
+          kind: "volume-keys",
+          delivered,
+        })
+      );
     } finally {
       await host.stop();
       vi.unstubAllGlobals();
