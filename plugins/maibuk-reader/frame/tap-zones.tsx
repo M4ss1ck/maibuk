@@ -6,8 +6,7 @@
  */
 import { createPortal, type TargetedKeyboardEvent } from "preact";
 import { useRef } from "preact/hooks";
-import { Button, Dialog, Icon, type IconName, Sheet } from "./kit";
-import { useLayoutMode } from "./use-layout-mode";
+import { Icon, type IconName, ResponsiveLayer } from "./kit";
 
 export type TapZoneLayout = "sides" | "updown" | "right" | "left" | "off";
 
@@ -142,7 +141,6 @@ interface PickerProps {
  * the page behind shows what each zone does.
  */
 export function TapZonePicker({ open, layout, labels, onChange, onClose }: PickerProps) {
-  const { mode } = useLayoutMode();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   if (!open) return null;
 
@@ -217,31 +215,16 @@ export function TapZonePicker({ open, layout, labels, onChange, onClose }: Picke
   return (
     <>
       <Preview layout={layout} labels={labels} />
-      {mode === "narrow" ? (
-        <Sheet
-          open
-          onClose={onClose}
-          title={labels.tapZoneLayout}
-          doneLabel={labels.done}
-          class="tap-zone-picker"
-        >
-          {body}
-        </Sheet>
-      ) : (
-        <Dialog
-          open
-          onClose={onClose}
-          title={labels.tapZoneLayout}
-          class="tap-zone-picker"
-          actions={
-            <Button variant="primary" onClick={onClose}>
-              {labels.done}
-            </Button>
-          }
-        >
-          {body}
-        </Dialog>
-      )}
+      <ResponsiveLayer
+        open
+        onClose={onClose}
+        title={labels.tapZoneLayout}
+        doneLabel={labels.done}
+        doneVariant="primary"
+        class="tap-zone-picker"
+      >
+        {body}
+      </ResponsiveLayer>
     </>
   );
 }

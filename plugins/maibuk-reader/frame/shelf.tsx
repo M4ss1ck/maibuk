@@ -20,12 +20,12 @@ import {
   Button,
   Chip,
   Cover,
-  Dialog,
   Icon,
   IconButton,
   Menu,
   type MenuItem,
   Popover,
+  ResponsiveLayer,
   Sheet,
 } from "./kit";
 import {
@@ -1480,7 +1480,6 @@ export function Shelf({
           labels={labels}
           dialog={dialog}
           collections={collections}
-          wide={wide}
           onSubmit={submitDialog}
           onDelete={deleteCollection}
           onClose={() => setDialog(null)}
@@ -1489,7 +1488,6 @@ export function Shelf({
 
       <ImportChooser
         open={chooser}
-        wide={wide}
         labels={labels}
         collect={collect}
         onCollectChange={(next) => {
@@ -1503,7 +1501,6 @@ export function Shelf({
       {importState == null ? null : (
         <ImportReport
           open={reportOpen && importState.status === "done"}
-          wide={wide}
           state={importState}
           labels={labels}
           choices={choices}
@@ -1518,8 +1515,8 @@ export function Shelf({
         />
       )}
 
-      {removal === null ? null : wide ? (
-        <Dialog
+      {removal === null ? null : (
+        <ResponsiveLayer
           open
           onClose={onRemoveClose}
           title={removal.title}
@@ -1531,22 +1528,21 @@ export function Shelf({
               onRemove={() => onRemove(removal.documentId)}
             />
           }
+          sheet={{
+            end: (
+              <div class="shelf-remove__actions">
+                <RemoveActions
+                  labels={labels}
+                  onCancel={onRemoveClose}
+                  onRemove={() => onRemove(removal.documentId)}
+                />
+              </div>
+            ),
+          }}
         >
           <p class="shelf-remove__body">{removal.body}</p>
           <p class="shelf-remove__stats">{removal.stats}</p>
-        </Dialog>
-      ) : (
-        <Sheet open onClose={onRemoveClose} title={removal.title} role="alertdialog">
-          <p class="shelf-remove__body">{removal.body}</p>
-          <p class="shelf-remove__stats">{removal.stats}</p>
-          <div class="shelf-remove__actions">
-            <RemoveActions
-              labels={labels}
-              onCancel={onRemoveClose}
-              onRemove={() => onRemove(removal.documentId)}
-            />
-          </div>
-        </Sheet>
+        </ResponsiveLayer>
       )}
     </div>
   );

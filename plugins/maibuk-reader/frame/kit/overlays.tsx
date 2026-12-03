@@ -738,3 +738,75 @@ export function Menu({
 
   return inline ? menu : createPortal(menu, document.body);
 }
+
+export interface ResponsiveLayerProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** The layer's ARIA role; a confirmation announces an alertdialog. */
+  role?: "dialog" | "alertdialog";
+  /** Wide: the Dialog's actions. Without them, `doneLabel` draws a button that closes. */
+  actions?: ComponentChildren;
+  /** Narrow: the Sheet's Done. Wide: the closing button when no `actions` are given. */
+  doneLabel?: string;
+  /** The Wide closing button's variant; ghost when absent. */
+  doneVariant?: "primary" | "ghost";
+  /**
+   * Narrow only: the Sheet's own parts. `doneLabel` here replaces the shared
+   * one; `end` is drawn under the body, such as a confirmation's buttons.
+   */
+  sheet?: Pick<SheetProps, "doneLabel" | "titleHidden" | "footer"> & { end?: ComponentChildren };
+  children?: ComponentChildren;
+  class?: string;
+}
+
+/**
+ * A Dialog on Wide and a Sheet on Narrow, from one set of props. Each checks
+ * the layout mode itself, so only the one that fits draws.
+ */
+export function ResponsiveLayer({
+  open,
+  onClose,
+  title,
+  role,
+  actions,
+  doneLabel,
+  doneVariant = "ghost",
+  sheet,
+  children,
+  class: extra,
+}: ResponsiveLayerProps) {
+  const closing =
+    doneLabel === undefined ? undefined : (
+      <Button variant={doneVariant} onClick={onClose}>
+        {doneLabel}
+      </Button>
+    );
+  return (
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title={title}
+        role={role}
+        actions={actions ?? closing}
+        class={extra}
+      >
+        {children}
+      </Dialog>
+      <Sheet
+        open={open}
+        onClose={onClose}
+        title={title}
+        role={role}
+        doneLabel={sheet !== undefined && "doneLabel" in sheet ? sheet.doneLabel : doneLabel}
+        titleHidden={sheet?.titleHidden}
+        footer={sheet?.footer}
+        class={extra}
+      >
+        {children}
+        {sheet?.end}
+      </Sheet>
+    </>
+  );
+}

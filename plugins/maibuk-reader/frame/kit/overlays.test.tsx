@@ -21,7 +21,7 @@ import { createRef, render } from "preact";
 import { useState } from "preact/hooks";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Dialog, Menu, type MenuItem, Popover, Sheet } from "./index";
+import { Dialog, Menu, type MenuItem, Popover, ResponsiveLayer, Sheet } from "./index";
 
 const containers: HTMLElement[] = [];
 const nativeWidth = window.innerWidth;
@@ -394,6 +394,54 @@ describe("Dialog", () => {
     if (!(scrim instanceof HTMLElement)) throw new Error("Dialog has no scrim");
     await press(() => user.click(scrim));
     expect(screen.queryByRole("dialog", { name: "Import report" })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+});
+
+function ResponsiveCase() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open layer
+      </button>
+      <ResponsiveLayer
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Document stats"
+        doneLabel="Done"
+        sheet={{ end: <button type="button">Sheet end</button> }}
+      >
+        <p>Body</p>
+      </ResponsiveLayer>
+    </div>
+  );
+}
+
+describe("ResponsiveLayer", () => {
+  it.each([
+    ["Wide", 1024, "kit-layer--dialog", false],
+    ["Narrow", 500, "kit-layer--sheet", true],
+  ])("draws one layer on %s, closes on Escape and on Done, and returns focus", async (_mode, width, layerClass, hasEnd) => {
+    setWidth(width);
+    const user = userEvent.setup({ delay: null });
+    await mount(<ResponsiveCase />);
+    const trigger = screen.getByRole("button", { name: "Open layer" });
+
+    await press(() => user.click(trigger));
+    const layer = screen.getByRole("dialog", { name: "Document stats" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(layer.closest(".kit-layer")?.classList.contains(layerClass)).toBe(true);
+    expect(within(layer).queryByRole("button", { name: "Sheet end" }) !== null).toBe(hasEnd);
+    await press(() => user.keyboard("{Escape}"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+
+    await press(() => user.click(trigger));
+    await press(() =>
+      user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }))
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(trigger);
   });
 });

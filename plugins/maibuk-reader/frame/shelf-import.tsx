@@ -15,7 +15,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Button, Dialog, Icon, IconButton, ProgressCard, Segmented, Sheet } from "./kit";
+import { Button, Icon, IconButton, ProgressCard, ResponsiveLayer, Segmented } from "./kit";
 import { fill } from "./shelf-query";
 import type { FrameImportCollision, FrameImportState, FrameShelfLabels } from "./types";
 
@@ -30,7 +30,6 @@ export type ImportKind = "files" | "folder";
 
 export interface ImportChooserProps {
   open: boolean;
-  wide: boolean;
   labels: FrameShelfLabels;
   /** Whether a folder's Documents go in a Collection named after the folder (#949). */
   collect: boolean;
@@ -42,7 +41,6 @@ export interface ImportChooserProps {
 /** Asks whether to import files or a folder; a pick closes nothing itself. */
 export function ImportChooser({
   open,
-  wide,
   labels,
   collect,
   onCollectChange,
@@ -90,22 +88,8 @@ export function ImportChooser({
     </>
   );
 
-  return wide ? (
-    <Dialog
-      open
-      onClose={onClose}
-      title={labels.import}
-      class="shelf-import-chooser"
-      actions={
-        <Button variant="ghost" onClick={onClose}>
-          {labels.importClose}
-        </Button>
-      }
-    >
-      {body}
-    </Dialog>
-  ) : (
-    <Sheet
+  return (
+    <ResponsiveLayer
       open
       onClose={onClose}
       title={labels.import}
@@ -113,7 +97,7 @@ export function ImportChooser({
       class="shelf-import-chooser"
     >
       {body}
-    </Sheet>
+    </ResponsiveLayer>
   );
 }
 
@@ -166,7 +150,6 @@ export function ImportCard({ state, labels, onCancel, onViewReport, onDismiss }:
 
 export interface ImportReportProps {
   open: boolean;
-  wide: boolean;
   state: FrameImportState;
   labels: FrameShelfLabels;
   /** The author's choice per collision id; a row without one is undecided (#949). */
@@ -319,7 +302,6 @@ function CollisionRow({ collision, labels, options, choice, onChoose }: Collisio
 /** What a finished Import did: the counts, the collisions, what could not be read, and each list. */
 export function ImportReport({
   open,
-  wide,
   state,
   labels,
   choices = {},
@@ -452,20 +434,19 @@ export function ImportReport({
   const reportClass = colliding
     ? "shelf-import-report shelf-import-report--collisions"
     : "shelf-import-report";
-  return wide ? (
-    <Dialog open onClose={onClose} title={labels.reportTitle} class={reportClass} actions={actions}>
-      {body}
-    </Dialog>
-  ) : (
-    <Sheet
+  return (
+    <ResponsiveLayer
       open
       onClose={onClose}
       title={labels.reportTitle}
-      doneLabel={colliding ? undefined : labels.importClose}
       class={reportClass}
-      footer={colliding ? actions : undefined}
+      actions={actions}
+      sheet={{
+        doneLabel: colliding ? undefined : labels.importClose,
+        footer: colliding ? actions : undefined,
+      }}
     >
       {body}
-    </Sheet>
+    </ResponsiveLayer>
   );
 }
