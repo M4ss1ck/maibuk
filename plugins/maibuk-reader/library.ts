@@ -10,7 +10,7 @@
  * (for the client type) and this Plugin's files.
  */
 
-import type { PluginClient } from "@/plugin-sdk";
+import { FILE_READ_MAX_BYTES, type PluginClient } from "@/plugin-sdk";
 import {
   COLLECTIONS_KEY,
   CURRENT_DOCUMENT_KEY,
@@ -158,6 +158,39 @@ function setMember(
 }
 
 /** The head and tail bytes a Fingerprint hashes, read in two calls. */
+/**
+ * Reads `length` bytes at `offset` of a File Grant, in the chunks the File
+ * Grant API allows, stopping at a short read. The result's `.buffer` holds
+ * exactly the bytes read, so a caller may transfer it as it is.
+ */
+export async function readGrantRange(
+  client: Pick<ReaderClient, "files">,
+  grant: string,
+  offset: number,
+  length: number
+): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (total < length) {
+    const take = Math.min(length - total, FILE_READ_MAX_BYTES);
+    const bytes = new Uint8Array(
+      await client.files.read({ grant, offset: offset + total, length: take })
+    );
+    if (bytes.byteLength === 0) break;
+    chunks.push(bytes);
+    total += bytes.byteLength;
+    if (bytes.byteLength < take) break;
+  }
+  if (chunks.length === 1) return chunks[0];
+  const joined = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return joined;
+}
+
 export async function fingerprintBytes(
   client: ReaderClient,
   grant: string,

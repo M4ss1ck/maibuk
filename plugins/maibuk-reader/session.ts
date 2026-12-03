@@ -20,10 +20,10 @@
  * Imports only `@/plugin-sdk` (types and the read cap) and this Plugin's files.
  */
 
-import { FILE_READ_MAX_BYTES, type PluginClient } from "@/plugin-sdk";
+import type { PluginClient } from "@/plugin-sdk";
 import type { PluginApiErrorCode } from "@/plugin-sdk";
 import { createFontStore } from "./fonts";
-import type { ShelfService } from "./library";
+import { readGrantRange, type ShelfService } from "./library";
 import { hasCollisions, pickAndImport, type Importer, type ImportState } from "./import";
 import {
   foliateSource,
@@ -567,18 +567,6 @@ export function frameLabels(language: string, returnLabel: string | null = null)
   };
 }
 
-/** Joins the byte chunks one `read` assembled. */
-function joinChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
-  if (chunks.length === 1) return chunks[0];
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
-}
-
 /**
  * Writes the Shelf's view with at most one write in flight. While one runs, only
  * the newest settings wait, and they are written once the running write settles,
@@ -1089,31 +1077,6 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     };
   }
 
-  /** Reads `length` bytes at `offset`, in the chunks the File Grant API allows. */
-  async function readRange(
-    source: DocumentSource,
-    offset: number,
-    length: number
-  ): Promise<Uint8Array> {
-    if (length <= 0) return new Uint8Array(0);
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (total < length) {
-      const take = Math.min(length - total, FILE_READ_MAX_BYTES);
-      const buffer = await client.files.read({
-        grant: source.grant,
-        offset: offset + total,
-        length: take,
-      });
-      const bytes = new Uint8Array(buffer);
-      if (bytes.byteLength === 0) break;
-      chunks.push(bytes);
-      total += bytes.byteLength;
-      if (bytes.byteLength < take) break;
-    }
-    return joinChunks(chunks, total);
-  }
-
   /** Opens the source's archive once, reusing it for every later entry request. */
   function ensureArchive(source: DocumentSource | null): Promise<ZipArchive> {
     if (source === null) {
@@ -1122,7 +1085,10 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const slot = source.archive;
     if (slot.archive !== null) return Promise.resolve(slot.archive);
     if (slot.opening !== null) return slot.opening;
-    const opening = openZip((offset, length) => readRange(source, offset, length), source.size)
+    const opening = openZip(
+      (offset, length) => readGrantRange(client, source.grant, offset, length),
+      source.size
+    )
       .then((opened) => {
         slot.archive = opened;
         return opened;
@@ -1319,7 +1285,7 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       return;
     }
     try {
-      const joined = await readRange(source, offset, length);
+      const joined = await readGrantRange(client, source.grant, offset, length);
       post({ kind: "bytes", id, buffer: joined.buffer }, [joined.buffer]);
     } catch (error) {
       post({ kind: "read-error", id, code: errorCode(error) });
