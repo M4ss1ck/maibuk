@@ -888,7 +888,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
       assertDeclaredCommand(options.manifest, up);
       assertDeclaredCommand(options.manifest, down);
       volumeKeyClaim = { up, down };
-      return { claimed: true };
+      return { claimed: true, delivered: options.volumeKeysDelivered ?? false };
     },
     "keys.releaseVolume": () => {
       volumeKeyClaim = null;

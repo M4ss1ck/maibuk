@@ -164,6 +164,7 @@
   "viewer.tapZoneMenu": "Menu",
   "viewer.tapZoneSwipes": "Swipes turn pages in every layout except Off.",
   "viewer.tapZoneOffNote": "Off: taps and swipes do not turn pages. Use the keys or the bottom bar.",
+  "viewer.tapZoneVolumeKeys": "On Android, the volume keys turn pages while Reader is on screen.",
   "viewer.done": "Done",
   "viewer.readingTheme": "Reading Theme",
   "viewer.readingThemeLight": "Light",

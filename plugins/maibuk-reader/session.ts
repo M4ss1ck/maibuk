@@ -163,6 +163,8 @@ export interface ReaderSession {
   setLanguage(language: string): void;
   /** Tells the Frame Maibuk's appearance changed, so it redraws in it. */
   setAppearance(appearance: Appearance): void;
+  /** Tells the Frame whether the volume keys turn pages on this device. */
+  setVolumeKeys(delivered: boolean): void;
   /** Forwards one manifest reading Command. */
   command(id: FrameCommandId): void;
   /** Stops pdf.js, releases the port, and ignores anything later. */
@@ -374,6 +376,7 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     tapZoneMenu: translate(language, "viewer.tapZoneMenu"),
     tapZoneSwipes: translate(language, "viewer.tapZoneSwipes"),
     tapZoneOffNote: translate(language, "viewer.tapZoneOffNote"),
+    tapZoneVolumeKeys: translate(language, "viewer.tapZoneVolumeKeys"),
     done: translate(language, "viewer.done"),
     readingTheme: translate(language, "viewer.readingTheme"),
     readingThemeLight: translate(language, "viewer.readingThemeLight"),
@@ -1571,6 +1574,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     },
     setAppearance(next: Appearance): void {
       post({ kind: "appearance", appearance: next });
+    },
+    setVolumeKeys(delivered: boolean): void {
+      post({ kind: "volume-keys", delivered });
     },
     command(id: FrameCommandId): void {
       post({ kind: "command", id });

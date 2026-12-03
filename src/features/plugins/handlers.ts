@@ -333,7 +333,7 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
     "keys.claimVolume": ({ up, down }, { pluginId }) => {
       assertDeclaredCommand(manifest, up);
       assertDeclaredCommand(manifest, down);
-      return { claimed: claimVolumeKeys(pluginId, up, down) };
+      return claimVolumeKeys(pluginId, up, down);
     },
     "keys.releaseVolume": (_params, { pluginId }) => {
       releaseVolumeKeys(pluginId);

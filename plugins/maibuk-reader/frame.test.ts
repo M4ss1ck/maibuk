@@ -1673,6 +1673,32 @@ describe("Tap Zone Layouts (#951)", () => {
     expect(toolbar()).not.toBeNull();
   });
 
+  it("shows the volume-key note after the swipes note, in every layout, where the keys turn pages (Android)", async () => {
+    await openAt(undefined);
+    frame?.port.deliver({ kind: "volume-keys", delivered: true });
+    frame?.port.deliver({ kind: "command", id: "chooseTapZoneLayout" });
+    const dialog = page().getByRole("dialog", { name: LABELS.tapZoneLayout });
+    const notes = Array.from(dialog.querySelectorAll(".tap-zone-picker__notes li"), (li) =>
+      li.textContent?.trim()
+    );
+    expect(notes).toEqual([LABELS.tapZoneSwipes, LABELS.tapZoneVolumeKeys]);
+
+    const user = userEvent.setup();
+    within(dialog).getByRole("radio", { name: LABELS.tapZoneSides }).focus();
+    await user.keyboard("{End}");
+    expect(page().getByRole("dialog").textContent).toContain(LABELS.tapZoneOffNote);
+    expect(page().getByRole("dialog").textContent).toContain(LABELS.tapZoneVolumeKeys);
+  });
+
+  it("leaves the volume-key note out where the keys only change the volume (web and desktop)", async () => {
+    await openAt(undefined);
+    frame?.port.deliver({ kind: "volume-keys", delivered: false });
+    frame?.port.deliver({ kind: "command", id: "chooseTapZoneLayout" });
+    const dialog = page().getByRole("dialog", { name: LABELS.tapZoneLayout });
+    expect(dialog.textContent).toContain(LABELS.tapZoneSwipes);
+    expect(dialog.textContent).not.toContain(LABELS.tapZoneVolumeKeys);
+  });
+
   it("picks a layout by keyboard over the preview, remembers it, and opens from its Command", async () => {
     await openAt(undefined);
     const user = userEvent.setup();
