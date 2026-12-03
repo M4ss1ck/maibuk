@@ -474,6 +474,55 @@ function mockPopoverWidth(width: number) {
   });
 }
 
+function TogglePopoverCase({ triggerRef }: { triggerRef: RefObject<HTMLButtonElement | null> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button ref={triggerRef} type="button" onClick={() => setOpen((value) => !value)}>
+        Toggle popover
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        triggerRef={triggerRef}
+        label="More actions"
+      >
+        <button type="button">First</button>
+      </Popover>
+    </div>
+  );
+}
+
+/** A Popover whose body opens a floating Menu, a second non-modal layer above it. */
+function PopoverMenuCase({ triggerRef }: { triggerRef: RefObject<HTMLButtonElement | null> }) {
+  const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <div>
+      <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
+        Open popover
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        triggerRef={triggerRef}
+        label="More actions"
+      >
+        <button type="button" onClick={() => setMenuOpen(true)}>
+          Open menu
+        </button>
+        <Menu
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          label="Actions"
+          items={[{ id: "alpha", label: "Alpha" }]}
+          onSelect={() => {}}
+        />
+      </Popover>
+    </div>
+  );
+}
+
 describe("Popover", () => {
   it("renders only in Wide", async () => {
     setWidth(500);
@@ -559,6 +608,62 @@ describe("Popover", () => {
     await press(() => user.keyboard("{Escape}"));
     expect(document.querySelector(".kit-popover")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("closes on a press outside it, and a field pressed there keeps focus", async () => {
+    setWidth(1024);
+    const triggerRef = createRef<HTMLButtonElement>();
+    const user = userEvent.setup({ delay: null });
+    await mount(
+      <div>
+        <PopoverCase triggerRef={triggerRef} />
+        <input aria-label="Search" />
+      </div>
+    );
+
+    await press(() => user.click(screen.getByRole("button", { name: "Open popover" })));
+    await press(() => user.click(screen.getByRole("button", { name: "Second" })));
+    expect(document.querySelector(".kit-popover")).not.toBeNull();
+
+    const search = screen.getByRole("textbox", { name: "Search" });
+    await press(() => user.click(search));
+    expect(document.querySelector(".kit-popover")).toBeNull();
+    expect(search).toHaveFocus();
+  });
+
+  it("leaves a press on its trigger to the trigger, so a toggle closes it", async () => {
+    setWidth(1024);
+    const triggerRef = createRef<HTMLButtonElement>();
+    const user = userEvent.setup({ delay: null });
+    await mount(<TogglePopoverCase triggerRef={triggerRef} />);
+
+    const trigger = screen.getByRole("button", { name: "Toggle popover" });
+    await press(() => user.click(trigger));
+    expect(document.querySelector(".kit-popover")).not.toBeNull();
+    await press(() => user.click(trigger));
+    expect(document.querySelector(".kit-popover")).toBeNull();
+  });
+
+  it("stays open for a press inside a Menu it opened, and both close on a press outside", async () => {
+    setWidth(1024);
+    const triggerRef = createRef<HTMLButtonElement>();
+    const user = userEvent.setup({ delay: null });
+    const container = await mount(<PopoverMenuCase triggerRef={triggerRef} />);
+
+    await press(() => user.click(screen.getByRole("button", { name: "Open popover" })));
+    await press(() => user.click(screen.getByRole("button", { name: "Open menu" })));
+    const row = screen.getByRole("menuitem", { name: "Alpha" });
+    // A press inside the Menu that does not select keeps both layers.
+    await press(() => user.pointer({ keys: "[MouseLeft>]", target: row }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(document.querySelector(".kit-popover")).not.toBeNull();
+    await press(() => user.pointer({ keys: "[/MouseLeft]", target: row }));
+
+    await press(() => user.click(screen.getByRole("button", { name: "Open menu" })));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await press(() => user.click(container));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(document.querySelector(".kit-popover")).toBeNull();
   });
 
   it("draws its 12 px radius in the stylesheet", () => {
@@ -927,6 +1032,22 @@ describe("layer stack", () => {
     await press(() => user.click(screen.getByRole("button", { name: "Open dialog" })));
     await press(() => user.click(screen.getByRole("button", { name: "Open menu" })));
     expect(screen.getByRole("menu")).toHaveClass("kit-menu--nested");
+  });
+
+  it("closes a Menu on a press in the Dialog under it and keeps the Dialog", async () => {
+    setWidth(1024);
+    const user = userEvent.setup({ delay: null });
+    await mount(<NestedCase />);
+
+    await press(() => user.click(screen.getByRole("button", { name: "Open dialog" })));
+    await press(() => user.click(screen.getByRole("button", { name: "Open menu" })));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    const close = screen.getByRole("button", { name: "Close" });
+    await press(() => user.click(close));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+    expect(close).toHaveFocus();
   });
 
   it("leaves a standalone Menu on the default popover layer", async () => {
