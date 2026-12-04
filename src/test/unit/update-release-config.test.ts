@@ -7,11 +7,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { releaseTauriConfig } from "../support/tauri-release-config";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const read = (path: string) => readFileSync(`${root}/${path}`, "utf8");
 
-const tauriConf = JSON.parse(read("src-tauri/tauri.conf.json"));
+const tauriConf = releaseTauriConfig(root);
 const release = read(".github/workflows/release.yml");
 
 function job(name: string): string {

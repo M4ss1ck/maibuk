@@ -2,7 +2,7 @@
   "app": {
     "windows": [
       {
-        "title": "Maibuk",
+        "title": "Maibuk (Dev)",
         "width": 1200,
         "height": 800,
         "minWidth": 800,

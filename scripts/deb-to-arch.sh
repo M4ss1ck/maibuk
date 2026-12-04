@@ -33,7 +33,7 @@ DEB_FILE="$PROJECT_ROOT/src-tauri/target/release/bundle/deb/Maibuk_${VERSION}_am
 
 if [[ ! -f "$DEB_FILE" ]]; then
     echo -e "${RED}Error: .deb file not found at $DEB_FILE${NC}"
-    echo -e "${YELLOW}Run 'pnpm tauri build --bundles deb' first.${NC}"
+    echo -e "${YELLOW}Run 'pnpm build:deb' first.${NC}"
     exit 1
 fi
 

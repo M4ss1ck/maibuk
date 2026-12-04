@@ -212,6 +212,8 @@ pnpm fetch:dictation
 pnpm tauri dev
 ```
 
+`pnpm tauri dev` runs "Maibuk (Dev)" (green icon, identifier `com.massick.maibuk.dev`) beside an installed Maibuk, with its own empty Library, Plugins folder at `Documents/Maibuk Dev/Plugins`, and its own keychain secrets. Release builds pass `--config src-tauri/tauri.release.conf.json` to keep the shipping identity; the `build:*` scripts do this for you.
+
 For web-only development:
 
 ```bash

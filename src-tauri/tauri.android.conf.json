@@ -1,4 +1,6 @@
 {
+  "identifier": "com.massick.maibuk",
+  "productName": "Maibuk",
   "build": {
     "beforeDevCommand": "pnpm build:plugins --target android && pnpm dev"
   },
