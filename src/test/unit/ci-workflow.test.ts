@@ -26,7 +26,8 @@ describe("CI workflow", () => {
     expect(checks).toContain("run: pnpm typecheck");
     expect(checks).toContain("run: pnpm lint");
     expect(checks).not.toContain("vitest");
-    expect(checks).not.toMatch(/needs:/);
+    // It waits on the seconds-long gate only, never on the test shards.
+    expect(checks.match(/needs: .*/g)).toEqual(["needs: gate"]);
   });
 
   // `pnpm lint` fails on Biome warnings, infos, and unformatted files, and the
@@ -95,7 +96,35 @@ describe("CI workflow", () => {
   it("fails a PR whose AGENTS.md is over its word budget", () => {
     const budget = job("agents-budget");
     expect(budget).toContain("run: node scripts/agents-word-budget.mjs AGENTS.md");
-    expect(budget).not.toMatch(/needs:|if:|continue-on-error/);
+    // Only the gate, which never skips a PR, can hold it back.
+    expect(budget.match(/needs: .*|if: .*/g)).toEqual([
+      "needs: gate",
+      ["if: $", "{{ needs.gate.outputs.run == 'true' }}"].join(""),
+    ]);
+    expect(budget).not.toContain("continue-on-error");
+  });
+
+  // The nightly run is for drift on a quiet main: a commit a push or an
+  // earlier nightly run already tested is not tested again. Every job hangs
+  // off the gate, and only a scheduled run can skip.
+  it("skips the nightly run on a commit CI already tested", () => {
+    const gate = job("gate");
+    expect(gate).not.toMatch(/needs:|if:/);
+    expect(gate).toContain("actions: read");
+    expect(gate).toContain('if [ "$EVENT" = "schedule" ]; then');
+    expect(gate).toContain("actions/workflows/ci.yml/runs?head_sha=$SHA");
+    // Not this run, not a PR run, not a cancelled run.
+    expect(gate).toContain(".id != (env.RUN_ID | tonumber)");
+    expect(gate).toContain('(.event == "push" or .event == "schedule")');
+    expect(gate).toContain('.conclusion != "cancelled"');
+    // An API error runs the suite rather than skipping it.
+    expect(gate).toContain("|| earlier=0");
+
+    const gated = ["if: $", "{{ needs.gate.outputs.run == 'true' }}"].join("");
+    for (const name of ["checks", "agents-budget", "changes"]) {
+      expect(job(name)).toContain("needs: gate");
+      expect(job(name)).toContain(gated);
+    }
   });
 
   // The Plugin tooling lane spawns tsx, Vite, tsc, biome, and vitest and takes
@@ -182,7 +211,7 @@ describe("CI workflow", () => {
       ["if: $", "{{ failure() && github.event_name != 'pull_request' }}"].join("")
     );
     expect(report).toContain(
-      "needs: [checks, agents-budget, changes, tests, coverage, plugin-tooling]"
+      "needs: [gate, checks, agents-budget, changes, tests, coverage, plugin-tooling]"
     );
     expect(report).toContain("issues: write");
     expect(report).toContain("--label bug");
