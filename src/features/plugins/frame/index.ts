@@ -3,7 +3,6 @@
 // and the frozen public theme-token table. No mounting or UI here — the page
 // `frame` and the kit `Frame` render it in U3.
 
-export { createSandboxElement, hostDocument } from "@/features/plugins/frame/host-document";
 export {
   FRAME_CSP,
   FRAME_DOCUMENT,

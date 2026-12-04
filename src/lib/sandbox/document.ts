@@ -1,10 +1,10 @@
 /**
- * The shape both host-owned Plugin documents share (ADR 0019, ADR 0021): the
- * fixed sandbox bootstrap and the Frame's document are each an iframe whose
- * only sandbox token is `allow-scripts` (opaque origin, never
+ * The shared shape for host-owned sandboxed documents (ADR 0019, ADR 0021):
+ * Plugin Frames and the sandbox bootstrap today, Canvas Widgets next. Each is
+ * an iframe whose only sandbox token is `allow-scripts` (opaque origin, never
  * `allow-same-origin`) holding one CSP meta tag and one inline host script.
  * These helpers keep the iframe attributes and the document head in one place
- * so the bootstrap and the Frame cannot drift apart.
+ * so those documents cannot drift apart.
  */
 
 /** Creates the iframe both documents live in: `allow-scripts` and nothing else. */
