@@ -338,126 +338,126 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.19.5] - 2026-11-03
 
 ### Added
-- Mover los elementos marcados de la Lista de Tareas al principio o al final desde el menú del editor o el botón ⋯ en Notas, Notas del Libro y Efímeros, conservando las posiciones de dictado al reordenar, deshacer y rehacer
-- Añadir herramientas de colocación preparadas para Nodos de texto y Referencias de nota en el Lienzo, de modo que tras colocar se vuelva a Seleccionar y se abra el nuevo elemento
-- Mantener los nuevos Nodos de texto vacíos fuera del historial y de los guardados hasta que contengan texto
+- Los elementos marcados de la Lista de Tareas se pueden mover al principio o al final desde el menú del editor o el botón ⋯, y las posiciones de dictado se conservan al deshacer y rehacer
+- Los Nodos de texto y las Referencias de nota se pueden colocar en el Lienzo con herramientas preparadas; al colocar se vuelve a Seleccionar y se abre el elemento nuevo
+- Los Nodos de texto vacíos nuevos no entran en el historial ni en los guardados hasta que contengan texto
 
 ### Fixed
-- Aplicar de forma consistente el idioma del corrector ortográfico seleccionado en el Efímero en el editor, la barra de herramientas, los Signos de apertura y el Incrustado, y mantenerlo durante la sesión
-- Hacer que las opciones del menú del idioma del corrector ortográfico sean accesibles mediante teclado
-- Evitar que el Efímero muestre una página en blanco al abrirse
-- Aplicar los bloqueos de desplazamiento de los modales solo cuando sea necesario, evitando restilizados innecesarios del documento y ralentizaciones en Lienzos densos
-- Mantener disponible el botón ⋯ de la Lista de Tareas durante los redibujados del editor
-- Abrir los menús del editor en la posición del puntero al hacer clic cerca de la parte inferior de la pantalla
-- Mostrar retroalimentación de carga de inmediato al abrir una nota desde un Lienzo en lugar de congelarse con notas largas
-- Leer solo el inicio del texto de la nota para las vistas previas, a fin de evitar un trabajo de maquetación que crece con la longitud de la nota
-- Volver a la galería cuando falla la apertura de una nota, en lugar de mostrar la nota anterior bajo la nueva URL
+- El idioma del corrector ortográfico del Efímero se aplica en todo el editor, la barra de herramientas, los Signos de apertura y el Incrustado durante toda la sesión
+- Se puede acceder con el teclado a las opciones del idioma del corrector ortográfico
+- El Efímero ya no se abre en una página en blanco
+- Los bloqueos de desplazamiento de los modales se aplican solo cuando la página puede moverse, evitando restilizados y ralentizaciones innecesarios en Lienzos densos
+- El botón ⋯ de la Lista de Tareas sigue disponible durante los redibujados del editor
+- Los menús del editor se abren en la posición del puntero al hacer clic cerca de la parte inferior de la pantalla
+- Al abrir una nota desde un Lienzo se muestra la carga de inmediato, en lugar de quedarse colgado con notas largas
+- Las vistas previas de las notas leen solo el inicio del texto, para que las notas largas no hagan trabajo de maquetación extra
+- Si falla la apertura de una nota, se vuelve a la galería en lugar de mostrar la nota anterior bajo la nueva dirección
 
 ## [0.19.4] - 2026-11-01
 
 ### Fixed
-- Restaurar los contornos visibles en tarjetas, diálogos y campos de entrada en el tema oscuro
-- Suavizar los bordes del tema oscuro para mejorar el contraste con el fondo
-- Alinear los bordes de las tablas, el chip de actualización y los fondos de las insignias de estado con el tema claro
-- Hacer que el fondo del chip de actualización oscuro sea opaco para que se lea con claridad sobre el logotipo de Ajustes
+- Las tarjetas, los diálogos y los campos vuelven a tener contornos visibles en el tema oscuro
+- Los bordes del tema oscuro se suavizan para mejorar el contraste con el fondo
+- Los bordes de las tablas, el chip de actualización y las insignias de estado coinciden con el tema claro
+- El chip de actualización oscuro tiene un fondo opaco para que se lea sobre el logotipo de Ajustes
 
 ## [0.19.3] - 2026-11-01
 
 ### Fixed
-- Mantener el mensaje de confirmación de eliminación del lienzo dentro de la tarjeta de lienzo de altura fija, evitando que los botones de acción se desborden o se dividan en varias líneas
+- El mensaje de confirmación de eliminación se mantiene dentro de la tarjeta del Lienzo de altura fija, de modo que sus botones ya no se desbordan ni se dividen en líneas
 
 ## [0.19.2] - 2026-11-01
 
 ### Added
-- Editor visual de Personalizar barra de herramientas con diseños separados para Barra de herramientas y Selección
-- Modo de movimiento por teclado para reordenar los botones de la barra de herramientas, con Enter para recoger y soltar, las flechas para mover y Escape para cancelar
-- Arrastrar y soltar con el puntero para organizar los botones de la barra de herramientas
-- Bandeja para ocultar los botones de la barra de herramientas
+- Un editor visual de Personalizar barra de herramientas con diseños separados para Barra de herramientas y Selección
+- El modo de movimiento por teclado reordena los botones: Enter recoge y suelta, las flechas mueven y Escape cancela
+- Los botones de la barra de herramientas se pueden organizar arrastrando y soltando con el puntero
+- Una bandeja permite ocultar botones de la barra de herramientas
 
 ### Changed
-- La Barra de herramientas de selección ahora mantiene su propio orden de botones, independiente de la barra de herramientas principal
-- Las cuadrículas de la barra de herramientas con salto de línea se mueven a Izquierda/Derecha en orden de lectura y Arriba/Abajo por posición
+- La Barra de herramientas de selección mantiene su propio orden de botones, independiente de la barra principal
+- Las cuadrículas con salto de línea se mueven a Izquierda/Derecha en orden de lectura y Arriba/Abajo por posición
 
 ### Fixed
-- Al soltar un botón solo se eliminan los separadores que la mudanza deja redundantes, conservando los separadores de borde guardados y los que están junto a botones ocultos
+- Al soltar un botón solo se eliminan los separadores que la mudanza deja redundantes, y se conservan los separadores de borde guardados y los que están junto a botones ocultos
 - Escape abandona la vista previa de la disposición antes de cerrar el diálogo Personalizar barra de herramientas
 
 ## [0.19.1] - 2026-11-01
 
 ### Added
-- Los modelos de Dictado Canary y Nemotron en escritorio mediante el motor sherpa-onnx
-- Los modelos de Dictado instalados que ya no están en el catálogo ahora aparecen en la lista con una opción Eliminar
+- Los modelos de Dictado Canary y Nemotron están disponibles en escritorio mediante el motor sherpa-onnx
+- Los modelos de Dictado instalados que ya no están en el catálogo permanecen en la lista con una opción Eliminar
 
 ### Changed
-- Las filas de los modelos de Dictado ahora muestran el nombre del modelo, los idiomas compatibles, una vista previa en vivo y su origen
-- Menor uso de memoria en reposo al detener los procesos de sincronización y corrección ortográfica inactivos, descargar de la memoria el modelo de Dictado después de usarlo y reducir los recursos de WebKit y de la base de datos en reposo
-- Inicio más rápido y menor tamaño de la aplicación con pantallas que se cargan en la primera visita y una compilación de lanzamiento optimizada
-- Apertura más rápida del Editor de Libros al cargar las herramientas de exportación a PDF e imágenes solo cuando se ejecuta una exportación
+- Las filas de modelos de Dictado muestran el nombre del modelo, los idiomas compatibles, una vista previa en vivo y su origen
+- Se usa menos memoria en reposo: la Sincronización y el corrector ortográfico se pausan, el modelo de Dictado se descarga tras usarse y los recursos inactivos consumen menos
+- El inicio es más rápido y la aplicación ocupa menos, con pantallas que se cargan en la primera visita y una compilación de lanzamiento más ligera
+- El Editor de Libros se abre más rápido porque las herramientas de exportación a PDF e imágenes se cargan solo cuando se exporta
 
 ### Fixed
-- Reiniciar ahora trae de vuelta la ventana principal cuando Maibuk se inició al iniciar sesión
-- Las sesiones de sincronización guardadas se verifican al iniciar para que la Sincronización automática comience de inmediato en lugar de esperar a que la ventana obtenga el foco o a que transcurra el intervalo de keep-alive
+- Reiniciar trae de vuelta la ventana principal cuando Maibuk se inició al iniciar sesión
+- Las sesiones de Sincronización guardadas se comprueban al iniciar para que la Sincronización automática comience enseguida, sin esperar a que la ventana obtenga el foco ni al intervalo de keep-alive
 
 ## [0.19.0] - 2026-10-31
 
 ### Added
-- Uso de recursos opcional en Ajustes > Ventana, que muestra el uso de CPU, RAM y almacenamiento de Maibuk en la bandeja y en Ajustes
+- El Uso de recursos opcional en Ajustes > Ventana muestra el uso de CPU, RAM y almacenamiento de Maibuk en la bandeja y en Ajustes
 
 ### Changed
-- El menú de la bandeja ahora está completamente localizado
+- El menú de la bandeja está completamente localizado
 
 ### Fixed
-- Las barras de desplazamiento nativas y los controles siguen el tema oscuro, con un estilo de barra de desplazamiento consistente en todos los contenedores con desplazamiento
-- Mayús+Tab ya no atrapa el foco del teclado dentro de un Frame en Firefox
-- Uso de recursos solo mide los datos de Maibuk y la Carpeta de copias aprobada
-- Uso de recursos ya no muestra valores obsoletos tras un apagado/encendido rápido
+- Las barras de desplazamiento nativas y los controles siguen el tema oscuro, con un estilo coherente en todas las áreas con desplazamiento
+- El Uso de recursos solo mide los datos de Maibuk y la Carpeta de copias aprobada
+- El Uso de recursos ya no muestra valores obsoletos tras un apagado/encendido rápido
+- Plugin Reader: en Firefox, Mayús+Tab ahora saca el foco de la página en lugar de atraparlo
 
 ## [0.18.0] - 2026-10-30
 
 ### Added
-- Actualizaciones dentro de la aplicación en Linux y Windows, disponibles desde Novedades y el comando Actualizar Maibuk
-- Insignia de actualización con el progreso de descarga, además de un porcentaje junto a la barra de descarga
-- Flujo de actualización de Windows que descarga y verifica el instalador, y luego ofrece Reiniciar para actualizar o Más tarde
-- Apagado unificado que aplica las ediciones pendientes y espera a las copias de seguridad y la sincronización antes de reiniciar o instalar una actualización
+- Actualizaciones dentro de la aplicación en Linux y Windows, desde Novedades o el comando Actualizar Maibuk
+- Una insignia de actualización muestra el progreso de la descarga, con un porcentaje junto a la barra
+- En Windows, la actualización descarga y verifica el instalador y luego ofrece Reiniciar para actualizar o Más tarde
+- Reiniciar aplica las ediciones pendientes y espera a las copias de seguridad y la Sincronización antes de reiniciar o instalar una actualización
 
 ### Changed
 - La barra de descarga de actualizaciones usa el estilo ámbar del chip New y respeta la reducción de movimiento
 - Las actualizaciones de Windows se instalan en modo pasivo para que el instalador muestre su propio progreso
 - Elegir Más tarde mantiene la actualización disponible y cierra Novedades
-- Se puede volver a abrir Novedades desde la insignia de actualización durante una descarga
+- Se puede volver a abrir Novedades desde la insignia de actualización mientras se descarga
 
 ### Fixed
-- Los fallos de actualización usan los mensajes de error reales del actualizador y ofrecen una guía más clara para la autenticación cancelada y las instalaciones fallidas
-- Reiniciar ahora explica cuándo no se puede guardar la última edición y mantiene disponible la opción de reiniciar
-- Reintentar se oculta cuando los fallos de actualización son irrecuperables
+- Los fallos de actualización muestran los mensajes de error reales del actualizador y una guía más clara para el inicio de sesión cancelado y las instalaciones fallidas
+- Reiniciar explica cuándo no se puede guardar la última edición y mantiene disponible la opción de reiniciar
+- Reintentar se oculta cuando la actualización no se puede recuperar
 - Actualizar Maibuk se oculta de la Paleta de comandos cuando no es posible ninguna actualización
-- El porcentaje de descarga permanece visible junto a la barra de progreso en lugar de desplazarse fuera de la vista
+- El porcentaje de descarga permanece junto a la barra de progreso en lugar de desplazarse fuera de la vista
 
 ## [0.17.0] - 2026-10-29
 
 ### Added
-- Plugin integrado Reader para PDF, EPUB, MOBI, AZW3, FB2 y CBZ, con estantería de portadas en cuadrícula y permisos de archivo para archivos seleccionados
-- Filtro de notas en la barra lateral de la lista de notas
-- Desplazamiento continuo para PDF (alternador de barra de herramientas y comando), guardado como pdfLayout
-- Lectura a pantalla completa desde la barra de herramientas o F; Escape sale primero de pantalla completa
-- Paginación con rueda del ratón en los bordes de página, zoom con Ctrl+rueda, y toques y deslizamientos táctiles para paginar
-- Barra de herramientas de iconos con información sobre herramientas y botones de página anterior y siguiente
+- Un Filtro de notas en la barra lateral de la lista de notas
+- Plugin Reader: abre archivos PDF, EPUB, MOBI, AZW3, FB2 y CBZ que elijas, con una estantería de portadas en cuadrícula
+- Plugin Reader: desplazamiento continuo para PDF, activable desde la barra de herramientas o un comando
+- Plugin Reader: lectura a pantalla completa desde la barra de herramientas o F, con Escape para salir primero
+- Plugin Reader: paginación con la rueda en los bordes de página, zoom con Ctrl+rueda y toques y deslizamientos táctiles
+- Plugin Reader: una barra de herramientas de iconos con información sobre herramientas y botones de página anterior y siguiente
+- API de Plugin: un Plugin puede pedir leer un archivo que elige el autor y liberarlo cuando termina
 
 ### Changed
-- Los módulos de plugin se planifican en un Worker de un solo uso, liberando memoria de WebAssembly
-- El texto fluido sigue el tema en vivo sin colores oscuros incrustados al cargar
-- Los plugins bajo demanda pueden omitir el calentamiento mediante la opción de manifiesto warmStart "intent"
-- Los marcos pueden solicitar pantalla completa al host
+- Los Plugins usan menos memoria al iniciarse
+- Plugin Reader: el texto fluido sigue el tema en vivo, sin colores oscuros incrustados al cargar
+- API de Plugin: un Plugin puede esperar a que se abra su página para cargarse y puede pedir a la aplicación que ocupe toda la pantalla
 
 ### Fixed
-- La vigilancia del directorio de plugins ignoraba los eventos de lectura, corrigiendo un bucle de recarga infinito
-- Las páginas PDF se repintan correctamente cuando se muestran de nuevo desde su mapa de bits
-- Al relanzar a la página de lectura se reabre el documento abierto
-- La paleta mantiene el foco cuando se inicia el último comando
-- La coincidencia de búsqueda actual se resalta y se mueve con Siguiente y Anterior
-- La liberación de permisos de archivo rechaza permisos desconocidos e informa fallos de escritura; los documentos de 0 bytes ya no leen un rango de longitud cero
-- Pulido del popover del filtro de notas: información sobre herramientas, teclado de lista de etiquetas, insignia e iconos de etiqueta
-- Foco del filtro de notas tras Limpiar, atajo fuera del editor y Tab cerrando listas de etiquetas
+- La vigilancia del directorio de Plugins ignora las lecturas de archivos, de modo que los Plugins ya no se recargan en bucle
+- Una paleta reabierta mantiene el foco cuando se inicia el último comando
+- El popover del Filtro de notas tiene información sobre herramientas, una lista de etiquetas usable con el teclado, una insignia e iconos de etiqueta
+- El Filtro de notas mantiene el foco tras Limpiar, funciona con un atajo fuera del editor y cierra las listas de etiquetas con Tab
+- Plugin Reader: las páginas PDF se repintan al mostrarse de nuevo en lugar de quedar en blanco
+- Plugin Reader: al relanzar en la página de lectura se reabre el Documento que estaba abierto
+- Plugin Reader: la coincidencia de búsqueda actual se resalta y se mueve con Siguiente y Anterior
+- Plugin Reader: liberar un archivo elegido rechaza archivos desconocidos e informa de fallos de escritura; los Documentos vacíos ya no leen más allá de su fin
 
 ## [0.16.0] - 2026-10-24
 

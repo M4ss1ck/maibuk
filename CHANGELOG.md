@@ -338,126 +338,126 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.19.5] - 2026-11-03
 
 ### Added
-- Move checked Task List items to the top or bottom from the editor menu or the ⋯ button in Notes, Book Notes, and Ephemerals, with dictation positions preserved through reorder, undo, and redo
-- Add armed placement tools for Text Nodes and Note References on the Canvas, with placement returning to Select and opening the new item
-- Keep new empty Text Nodes out of history and saves until they contain text
+- Checked Task List items move to the top or bottom from the editor menu or the ⋯ button, and dictation positions survive undo and redo
+- Text Nodes and Note References can be placed on a Canvas with armed tools; placing one returns to Select and opens the new item
+- New empty Text Nodes stay out of history and saves until they contain text
 
 ### Fixed
-- Apply the Ephemeral's selected spell check language consistently across the editor, toolbar, Opening Marks, and Embed, and keep it for the session
-- Make spell check language menu options keyboard-accessible
-- Prevent the Ephemeral from showing a blank page when opened
-- Apply modal scroll locks only when needed, avoiding unnecessary document restyling and slowdowns on dense Canvases
-- Keep the Task List ⋯ button available through editor redraws
-- Open editor menus at the pointer when clicked near the bottom of the screen
-- Show immediate loading feedback when opening a note from a Canvas instead of freezing on long notes
-- Read only the start of note text for previews to avoid layout work that grows with note length
-- Return to the gallery when opening a note fails instead of showing the previous note under the new URL
+- The Ephemeral's spell check language applies across the editor, toolbar, Opening Marks, and Embed for the whole session
+- Spell check language options can be reached with the keyboard
+- An Ephemeral no longer opens to a blank page
+- Modal scroll locks apply only when the page can move, avoiding extra restyling and slowdowns on dense Canvases
+- The Task List ⋯ button stays available through editor redraws
+- Editor menus open at the pointer when clicked near the bottom of the screen
+- Opening a note from a Canvas shows loading feedback at once instead of hanging on long notes
+- Note previews read only the start of the text, so long notes do no extra layout work
+- A failed note open returns to the gallery instead of showing the old note under the new address
 
 ## [0.19.4] - 2026-11-01
 
 ### Fixed
-- Restore visible outlines on cards, dialogs, and inputs in the dark theme
-- Soften dark-theme borders for better contrast against the background
-- Align table borders, the update chip, and status badge backgrounds with the light theme
-- Make the dark update chip background opaque so it reads clearly over the Settings wordmark
+- Cards, dialogs, and fields have visible outlines again in the dark theme
+- Dark-theme borders are softened for better contrast with the background
+- Table borders, the update chip, and status badges match the light theme
+- The dark update chip has an opaque background so it reads over the Settings wordmark
 
 ## [0.19.3] - 2026-11-01
 
 ### Fixed
-- Keep the canvas delete confirmation prompt within the fixed-height canvas card, preventing the action buttons from overflowing or wrapping
+- The delete prompt stays inside the fixed-height Canvas card, so its buttons no longer overflow or wrap
 
 ## [0.19.2] - 2026-11-01
 
 ### Added
-- Visual Customize toolbar editor with separate Toolbar and Selection layouts
-- Keyboard move mode for reordering toolbar buttons, with Enter to pick up and drop, arrows to move, and Escape to cancel
-- Pointer drag-and-drop for arranging toolbar buttons
-- Tray for hiding toolbar buttons
+- A visual Customize toolbar editor with separate Toolbar and Selection layouts
+- Keyboard move mode reorders toolbar buttons: Enter picks up and drops, arrows move, Escape cancels
+- Toolbar buttons can be arranged by pointer drag and drop
+- A tray hides toolbar buttons
 
 ### Changed
-- The Selection Toolbar now keeps its own button order, independent of the main toolbar
+- The Selection Toolbar keeps its own button order, separate from the main toolbar
 - Wrapped toolbar grids move Left/Right in reading order and Up/Down by position
 
 ### Fixed
-- Dropping a button removes only the dividers made redundant by the move, preserving stored edge dividers and those beside hidden buttons
-- Escape leaves the arrangement preview before it closes the Customize toolbar dialog
+- Dropping a button removes only dividers the move makes redundant, keeping stored edge dividers and those beside hidden buttons
+- Escape leaves the arrangement preview before closing the Customize toolbar dialog
 
 ## [0.19.1] - 2026-11-01
 
 ### Added
-- Canary and Nemotron Dictation models on desktop via the sherpa-onnx engine
-- Installed Dictation models that are no longer in the catalog now appear in the list with a Remove option
+- Canary and Nemotron Dictation models are available on desktop through the sherpa-onnx engine
+- Installed Dictation models no longer in the catalog stay in the list with a Remove option
 
 ### Changed
-- Dictation model rows now show the model name, supported languages, a live preview, and its source
-- Lower idle memory use by stopping inactive sync and spell-check workers, unloading the Dictation model after use, and reducing idle WebKit and database resources
-- Faster launch and smaller app size with screens loaded on first visit and an optimized release build
-- Faster Book Editor opening by loading PDF and image export tools only when an export runs
+- Dictation model rows show the model name, supported languages, a live preview, and its source
+- Idle memory use drops: Sync and spell check pause, the Dictation model unloads after use, and idle app resources use less
+- Launch is faster and the app smaller, with screens loaded on first visit and a leaner release build
+- The Book Editor opens faster because PDF and image export tools load only when an export runs
 
 ### Fixed
-- Restart now brings the main window back when Maibuk was started at login
-- Saved Sync sessions are verified at launch so Auto Sync starts promptly instead of waiting for window focus or the keep-alive interval
+- Restart brings the main window back when Maibuk was started at login
+- Saved Sync sessions are checked at launch so Auto Sync starts at once instead of waiting for window focus or the keep-alive interval
 
 ## [0.19.0] - 2026-10-31
 
 ### Added
-- Optional Resource Usage in Settings > Window, showing Maibuk's CPU, RAM, and storage use in the tray and Settings
+- Optional Resource Usage in Settings > Window shows Maibuk's CPU, RAM, and storage use in the tray and Settings
 
 ### Changed
-- The tray menu is now fully localized
+- The tray menu is fully localized
 
 ### Fixed
-- Native scrollbars and controls follow the dark theme, with consistent scrollbar styling across all scroll containers
-- Shift+Tab no longer traps keyboard focus inside a Frame in Firefox
-- Resource Usage only measures Maibuk's data and the approved Backup Directory
+- Native scrollbars and controls follow the dark theme, with consistent scrollbars across scrollable areas
+- Resource Usage counts only Maibuk's own data and the approved Backup Directory
 - Resource Usage no longer shows stale values after a quick off/on toggle
+- Reader Plugin: in Firefox, Shift+Tab now moves focus out of the page instead of trapping it
 
 ## [0.18.0] - 2026-10-30
 
 ### Added
-- In-app updates on Linux and Windows, available from What's new and the Update Maibuk command
-- Update badge with download progress, plus a percentage beside the download bar
-- Windows update flow that downloads and verifies the installer, then offers Restart to update or Later
-- Unified shutdown that flushes pending edits and waits for Backup and Sync before restarting or installing an update
+- In-app updates on Linux and Windows, from What's new or the Update Maibuk command
+- An update badge shows download progress, with a percentage beside the bar
+- On Windows, the update downloads and verifies the installer, then offers Restart to update or Later
+- Restart flushes pending edits and waits for Backup and Sync before restarting or installing an update
 
 ### Changed
-- Update download bar uses the New chip's amber styling and respects reduced motion
+- The update download bar uses the New chip's amber styling and respects reduced motion
 - Windows updates install in passive mode so the installer shows its own progress
 - Choosing Later keeps the update on offer and closes What's new
-- What's new can be reopened from the update badge during a download
+- What's new can be reopened from the update badge while a download runs
 
 ### Fixed
-- Update failures use the updater's actual error messages and provide clearer guidance for cancelled authentication and failed installs
-- Restart now explains when the last edit cannot be saved and keeps the restart option available
-- Retry is hidden for unrecoverable update failures
+- Update failures show the updater's real error messages and clearer guidance for cancelled sign-in and failed installs
+- Restart explains when the last edit cannot be saved and keeps the restart option available
+- Retry is hidden for updates that cannot be recovered
 - Update Maibuk is hidden from the Command Palette when no update is possible
-- Download percentage stays visible beside the progress bar instead of scrolling out of view
+- The download percentage stays beside the progress bar instead of scrolling away
 
 ## [0.17.0] - 2026-10-29
 
 ### Added
-- Reader Built-in Plugin for PDF, EPUB, MOBI, AZW3, FB2, and CBZ, with a cover-grid Shelf and File Grants for picked files
-- Note Filter in the Notes list sidebar
-- Continuous scroll for PDFs (toolbar toggle and Command), saved as pdfLayout
-- Full-screen reading from the toolbar or F; Escape leaves full screen first
-- Mouse-wheel paging at page edges, Ctrl+wheel zoom, and touch taps and swipes for paging
-- Icon toolbar with tooltips and previous/next page buttons
+- A Note Filter in the Notes list sidebar
+- Reader Plugin: open PDF, EPUB, MOBI, AZW3, FB2, and CBZ files you pick, with a cover-grid Shelf
+- Reader Plugin: Continuous scroll for PDFs, toggled from the toolbar or a Command
+- Reader Plugin: full-screen reading from the toolbar or F, with Escape leaving first
+- Reader Plugin: mouse-wheel paging at page edges, Ctrl+wheel zoom, and touch taps and swipes
+- Reader Plugin: an icon toolbar with tooltips and previous/next page buttons
+- Plugin API: a Plugin can ask to read a file the author picks and release it when done
 
 ### Changed
-- Plugin modules are planned in a one-shot Worker, freeing WebAssembly memory
-- Flowing text follows the live theme with no dark colours baked in at load
-- On-demand plugins can opt out of warming via the warmStart "intent" manifest option
-- Frames can request full screen from the host
+- Plugins use less memory when they start
+- Reader Plugin: flowing text follows the live theme, with no dark colours baked in
+- Plugin API: a Plugin can wait until its page is opened to load, and can ask the app to fill the screen
 
 ### Fixed
-- Plugin Directory watch ignored read events, fixing an endless reload loop
-- PDF pages repaint correctly when shown again from their bitmap
-- Relaunching onto the Reading page reopens the open Document
-- Palette keeps focus when the last Command starts
-- Current search match is highlighted and moves with Next and Previous
-- File Grant release refuses unknown grants and reports write failures; 0-byte Documents no longer read a zero-length range
-- Note Filter popover polish: tooltips, Tag list keyboard, badge, and label icons
-- Note Filter focus after Clear, shortcut outside the editor, and Tab closing Tag lists
+- The Plugin directory watch ignores file reads, so Plugins no longer reload in a loop
+- A reopened palette keeps focus when the last Command starts
+- The Note Filter popover has tooltips, a Tag list you can use with the keyboard, a badge, and label icons
+- The Note Filter keeps focus after Clear, works with a shortcut outside the editor, and closes Tag lists with Tab
+- Reader Plugin: PDF pages repaint when shown again instead of going blank
+- Reader Plugin: relaunching onto the Reading page reopens the Document that was open
+- Reader Plugin: the current search match is highlighted and moves with Next and Previous
+- Reader Plugin: releasing a picked file refuses unknown files and reports write failures; empty Documents no longer read past their end
 
 ## [0.16.0] - 2026-10-24
 
