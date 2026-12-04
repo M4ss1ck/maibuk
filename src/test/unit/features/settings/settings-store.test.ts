@@ -51,6 +51,7 @@ describe("useSettingsStore", () => {
       customDictionary: [],
       dictionaryOpenInBrowser: false,
       showInlineFootnotes: true,
+      showOutlineRail: true,
       showNotesChapter: false,
       hideKeyboardHints: false,
       defaultExportFormat: "epub",
@@ -97,6 +98,8 @@ describe("useSettingsStore", () => {
       expect(state.language).toBe("en");
       expect(state.spellCheckEnabled).toBe(true);
       expect(state.customDictionary).toEqual([]);
+      expect(state.showInlineFootnotes).toBe(true);
+      expect(state.showOutlineRail).toBe(true);
       expect(state.hideKeyboardHints).toBe(false);
       expect(state.defaultExportFormat).toBe("epub");
       expect(state.backupRetention).toBe(20);
@@ -409,6 +412,15 @@ describe("useSettingsStore", () => {
     it("toggles inline footnotes", () => {
       useSettingsStore.getState().setShowInlineFootnotes(false);
       expect(useSettingsStore.getState().showInlineFootnotes).toBe(false);
+    });
+  });
+
+  describe("setShowOutlineRail()", () => {
+    it("toggles the outline rail", () => {
+      useSettingsStore.getState().setShowOutlineRail(false);
+      expect(useSettingsStore.getState().showOutlineRail).toBe(false);
+      useSettingsStore.getState().setShowOutlineRail(true);
+      expect(useSettingsStore.getState().showOutlineRail).toBe(true);
     });
   });
 

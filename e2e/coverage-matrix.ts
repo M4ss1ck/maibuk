@@ -1099,6 +1099,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "editor-outline-rail",
+    area: "editor",
+    workflow:
+      "Show outline rail setting and Toggle outline rail Command; compact lines in the page margin follow the viewport while scrolling; hover or focus opens the label panel; arrows and Enter jump the caret; Escape closes the labels; asserts: rail box left of the text, aria-current, visible labels, caret position",
+    edges: ["Fewer than 2 headings", "Narrow window"],
+    terms: ["Outline rail"],
+    shortcuts: ["editor.toggleOutlineRail"],
+    routes: ["/book/:bookId"],
+    fixture: "oneBookThreeChapters",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "editor-table",
     area: "editor",
     workflow:

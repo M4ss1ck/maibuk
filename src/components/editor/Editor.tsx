@@ -18,6 +18,7 @@ import {
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
 import { TaskListMenus } from "@/components/editor/TaskListMenus";
 import { SelectionToolbar } from "@/components/editor/SelectionToolbar";
+import { OutlineRail } from "@/components/editor/OutlineRail";
 import { LinkClickHandler } from "@/components/editor/LinkClickHandler";
 import { LinkPreviewLayer } from "@/components/editor/LinkPreviewLayer";
 import { LinkDialog } from "@/components/editor/LinkDialog";
@@ -28,6 +29,7 @@ import { MetricsObserver } from "@/components/editor/extensions/MetricsObserver"
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "@/features/settings/store";
+import { useShortcuts } from "@/lib/shortcuts";
 import { resolveWritingLanguage, type WritingLanguage } from "@/lib/writing-language";
 import { useChapterStore } from "@/features/chapters/store";
 import { useBookStore } from "@/features/books/store";
@@ -222,6 +224,8 @@ export function Editor({
   );
   const editorShowBorder = useSettingsStore((state) => state.editorShowBorder);
   const editorAutoClose = useSettingsStore((state) => state.editorAutoClose);
+  const showOutlineRail = useSettingsStore((state) => state.showOutlineRail);
+  const setShowOutlineRail = useSettingsStore((state) => state.setShowOutlineRail);
   const [showBubbleLinkDialog, setShowBubbleLinkDialog] = useState(false);
   const [pendingMarkdownPaste, setPendingMarkdownPaste] = useState<string | null>(null);
   const [scrollContainerEl, setScrollContainerEl] = useState<HTMLDivElement | null>(null);
@@ -242,6 +246,9 @@ export function Editor({
   }, [onEscape]);
   const handleExitToolbar = useCallback(() => onEscapeRef.current?.(), []);
   useEditorZoomControls(scrollContainerEl);
+  useShortcuts([
+    { id: "editor.toggleOutlineRail", onTrigger: () => setShowOutlineRail(!showOutlineRail) },
+  ]);
   const handleMarkdownPaste = useCallback((text: string) => {
     setPendingMarkdownPaste(text);
   }, []);
@@ -679,23 +686,28 @@ export function Editor({
 
       {headerContent}
 
-      <div
-        ref={setScrollContainerEl}
-        data-tutorial={tutorialAnchors?.text}
-        className="flex-1 overflow-auto min-h-0"
-        onClick={handleFocus}
-        onKeyDown={handleFocus}
-        onBlur={handleEditorBlur}
-      >
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        {showOutlineRail && isEditorEffectFlushed && scrollContainerEl && (
+          <OutlineRail editor={editor} scrollContainer={scrollContainerEl} />
+        )}
         <div
-          className={`editor-content-surface mx-auto editor-zoom-surface${
-            editorShowBorder ? " editor-show-border" : ""
-          }`}
+          ref={setScrollContainerEl}
+          data-tutorial={tutorialAnchors?.text}
+          className="flex-1 overflow-auto min-h-0"
+          onClick={handleFocus}
+          onKeyDown={handleFocus}
+          onBlur={handleEditorBlur}
         >
-          <EditorContent editor={editor} />
-          {showInlineFootnotes && isEditorEffectFlushed && (
-            <FootnoteList editor={editor} startIndex={footnoteStartIndex} readOnly={!editable} />
-          )}
+          <div
+            className={`editor-content-surface mx-auto editor-zoom-surface${
+              editorShowBorder ? " editor-show-border" : ""
+            }`}
+          >
+            <EditorContent editor={editor} />
+            {showInlineFootnotes && isEditorEffectFlushed && (
+              <FootnoteList editor={editor} startIndex={footnoteStartIndex} readOnly={!editable} />
+            )}
+          </div>
         </div>
       </div>
 

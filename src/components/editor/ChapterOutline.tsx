@@ -2,31 +2,8 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Toolbar } from "react-aria-components";
+import { buildOutline, type OutlineItem } from "@/components/editor/outline";
 import { Tooltip } from "@/components/ui";
-
-interface OutlineItem {
-  pos: number;
-  type: "heading" | "sceneBreak";
-  level: number; // 1-3 for headings, 0 for scene breaks
-  text: string;
-}
-
-function buildOutline(editor: Editor): OutlineItem[] {
-  const items: OutlineItem[] = [];
-  editor.state.doc.forEach((node, offset) => {
-    if (node.type.name === "heading") {
-      items.push({
-        pos: offset,
-        type: "heading",
-        level: typeof node.attrs.level === "number" ? node.attrs.level : 1,
-        text: node.textContent.trim(),
-      });
-    } else if (node.type.name === "sceneBreak") {
-      items.push({ pos: offset, type: "sceneBreak", level: 0, text: "" });
-    }
-  });
-  return items;
-}
 
 // The marker the caret currently sits within: the last one at or before the cursor.
 function findActivePos(editor: Editor): number | null {
@@ -50,11 +27,13 @@ interface ChapterOutlineProps {
  */
 export function ChapterOutline({ editor }: ChapterOutlineProps) {
   const { t } = useTranslation();
-  const [items, setItems] = useState<OutlineItem[]>(() => buildOutline(editor));
+  const [items, setItems] = useState<OutlineItem[]>(() =>
+    buildOutline(editor.state.doc, ["heading", "sceneBreak"])
+  );
   const [activePos, setActivePos] = useState<number | null>(() => findActivePos(editor));
 
   useEffect(() => {
-    const updateItems = () => setItems(buildOutline(editor));
+    const updateItems = () => setItems(buildOutline(editor.state.doc, ["heading", "sceneBreak"]));
     const updateActive = () => setActivePos(findActivePos(editor));
 
     updateItems();

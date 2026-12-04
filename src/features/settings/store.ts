@@ -114,6 +114,7 @@ interface SettingsStore extends Settings {
   removeCustomWord: (word: string) => void;
   setDictionaryOpenInBrowser: (enabled: boolean) => void;
   setShowInlineFootnotes: (enabled: boolean) => void;
+  setShowOutlineRail: (enabled: boolean) => void;
   setShowNotesChapter: (enabled: boolean) => void;
   setBookSidePanelTab: (tab: "footnotes" | "notes") => void;
   setHideKeyboardHints: (enabled: boolean) => void;
@@ -209,6 +210,7 @@ const defaultSettings: Settings = {
   lastSceneBreak: DEFAULT_SCENE_BREAK,
   sceneBreakPresets: [],
   showInlineFootnotes: true,
+  showOutlineRail: true,
   showNotesChapter: false,
   bookSidePanelTab: "footnotes",
   hideKeyboardHints: false,
@@ -396,6 +398,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setSpellCheckEnabled: (spellCheckEnabled) => set({ spellCheckEnabled }),
       setDictionaryOpenInBrowser: (dictionaryOpenInBrowser) => set({ dictionaryOpenInBrowser }),
       setShowInlineFootnotes: (showInlineFootnotes) => set({ showInlineFootnotes }),
+      setShowOutlineRail: (showOutlineRail) => set({ showOutlineRail }),
       setPromptMarkdownOnPaste: (promptMarkdownOnPaste) => set({ promptMarkdownOnPaste }),
       setAutoSync: (autoSync) => set({ autoSync }),
       setShowNotesChapter: (showNotesChapter) => set({ showNotesChapter }),
