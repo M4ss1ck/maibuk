@@ -204,12 +204,13 @@ changelog_tagged_log() {
 # check's own loadContext so the prompt and the check never disagree. Without
 # this list the model wrote glossary-avoided words ("grid", "notifications") in
 # most eval runs and the release would stop on them.
+#
+# The check's --banned mode, not an inline `node -e` import: with -e the
+# script path lands in process.argv[1], the check took itself for the CLI,
+# and read stdin, which hung a release run from a terminal. </dev/null keeps
+# any future stdin read from waiting.
 changelog_banned_terms() {
-    node --input-type=module -e '
-        import { pathToFileURL } from "node:url";
-        const { loadContext } = await import(pathToFileURL(process.argv[1]).href);
-        process.stdout.write(loadContext().banned.join(", "));
-    ' "$CHANGELOG_CHECKER"
+    node "$CHANGELOG_CHECKER" --banned </dev/null
 }
 
 build_ai_prompt() {

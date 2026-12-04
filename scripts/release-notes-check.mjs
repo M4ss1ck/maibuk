@@ -246,6 +246,12 @@ export function checkChangelog(text, lang, ctx) {
 
 function main() {
   const args = process.argv.slice(2);
+  // --banned prints the banned words for the release prompt and reads no
+  // input, so a caller on a terminal never waits on stdin.
+  if (args.includes("--banned")) {
+    process.stdout.write(loadContext().banned.join(", "));
+    return;
+  }
   let lang = "en";
   let file = null;
   for (let i = 0; i < args.length; i++) {
