@@ -109,7 +109,13 @@ export function createRichTextExtensions({
     TableCell,
     TableHeader,
     ImageFigure.configure({ allowBase64: true }),
-    Link.configure({
+    // TipTap makes the link mark inclusive whenever autolink is on, so the caret
+    // at a link's trailing edge keeps the mark: typing there grows the label, and
+    // the `exitable` ArrowRight escape only works at the end of a paragraph, so a
+    // link followed by ")" traps the caret. Non-inclusive, like CustomCode:
+    // typing after a link is plain text. Autolink only fires on whitespace and
+    // does not need inclusivity.
+    Link.extend({ inclusive: false }).configure({
       openOnClick: false,
       protocols: ["maibuk"],
       HTMLAttributes: { class: "editor-link" },

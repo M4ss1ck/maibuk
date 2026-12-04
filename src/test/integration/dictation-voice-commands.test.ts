@@ -218,14 +218,16 @@ describe("Voice Commands in a real editor session", () => {
     expect(editor.getHTML()).toBe("<p><strong>Uno dos</strong></p>");
   });
 
-  it("keeps a typed link running through the separating space", async () => {
+  // A Link is non-inclusive at its trailing edge, like inline code, so a word
+  // dictated there lands after the Link, exactly as typing there does.
+  it("dictates after a link's trailing edge as plain text, leaving the label alone", async () => {
     const { editor, emit } = await setup({
       content: '<p><a href="https://example.com">Uno</a></p>',
     });
     editor.commands.setTextSelection(4);
     emit("dos");
     const html = editor.getHTML();
-    expect(html).toContain("Uno dos");
+    expect(html).toContain(">Uno</a> dos</p>");
     expect((html.match(/<a /g) ?? []).length).toBe(1);
   });
 
