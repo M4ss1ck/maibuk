@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-04
+
+### Added
+- Added an outline rail beside the editor for jumping between headings, with a setting to show or hide it
+
+### Changed
+- Empty Notes and Canvas galleries now fade in, matching the empty Library
+
 ## [0.27.5] - 2026-12-04
 
 ### Fixed
