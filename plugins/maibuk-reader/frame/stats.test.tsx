@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { StatsView } from "./stats";
 import type { FrameShelfEntry } from "./types";
 
@@ -38,7 +38,14 @@ function entry(id: string, title: string): FrameShelfEntry {
 let host: HTMLElement | null = null;
 
 afterEach(() => {
-  if (host) render(null, host);
+  // Unmount inside act: outside it Preact 11 runs effect cleanups on a timer,
+  // and when the file ends first that timer fires against a torn-down jsdom
+  // window (CI: "frameWindow.removeEventListener is not a function").
+  const removed = vi.spyOn(window, "removeEventListener");
+  const target = host;
+  if (target) act(() => render(null, target));
+  if (target) expect(removed).toHaveBeenCalledWith("resize", expect.any(Function));
+  removed.mockRestore();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
   host = null;
