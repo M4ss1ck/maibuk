@@ -462,65 +462,68 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.16.0] - 2026-10-24
 
 ### Added
-- Búsqueda de la Biblioteca en toda la Biblioteca, con fragmentos, recuentos de resultados y estado de indexación
-- Modo comandos en la paleta de comandos, abierto con `>` y Búsqueda de la Biblioteca sin prefijo
-- Opciones Coincidir mayúsculas y minúsculas, Palabra completa y Regex dentro del campo de Búsqueda de la Biblioteca
-- Abrir un resultado de la Búsqueda de la Biblioteca en su primera coincidencia en Buscar y Reemplazar, o abrir el Canvas de la nota desde su tarjeta
-- Un método `library.search` de la API de complementos y una herramienta `search_library` de MCP
-- Notas de la versión en todos los idiomas de la aplicación, con el idioma del autor como respaldo para las versiones más recientes
+- La Búsqueda de la Biblioteca recorre toda la Biblioteca y muestra fragmentos, recuentos de resultados y el progreso de la indexación
+- La paleta de comandos abre Comandos con `>` y la Búsqueda de la Biblioteca sin prefijo
+- Coincidir mayúsculas y minúsculas, Palabra completa y Regex están disponibles en el campo de Búsqueda de la Biblioteca
+- Un resultado de la Búsqueda de la Biblioteca se abre en su primera coincidencia en Buscar y Reemplazar, o abre el Lienzo de la Nota desde su tarjeta
+- Las Notas de la versión están disponibles en todos los idiomas de la aplicación, con el idioma del autor como respaldo para versiones más recientes
+- API de Plugin: los Plugins pueden buscar en la Biblioteca con `library.search`, y MCP incorpora la herramienta `search_library`
 
 ### Changed
-- La Biblioteca web funciona con SQLite WASM sobre OPFS para un almacenamiento y una búsqueda más fiables
+- La Biblioteca web almacena datos y busca de forma más fiable
 - La Búsqueda de la Biblioteca y Buscar y Reemplazar ignoran los acentos
 
 ### Fixed
-- La Biblioteca web carga el WASM de sql.js incluido en lugar de un CDN, lo que evita errores de enlace
-- La Biblioteca de tutoriales se abre correctamente cuando se carga el código de exportación a EPUB
-- La Biblioteca de escritorio se abre con el índice de búsqueda FTS5 habilitado
-- Restablecer todo en el Editor de atajos devuelve el foco al campo de búsqueda
-- Arrastrar una nota mientras la lista está ordenada ya no la quita de la barra lateral
-- Una consulta de Búsqueda de la Biblioteca introducida durante la reconstrucción del índice se vuelve a ejecutar cuando finaliza la indexación
-- Filtrar por Libro en la Búsqueda de la Biblioteca de complementos devuelve páginas exactas
+- La Biblioteca web carga su código de base de datos incluido en lugar de obtenerlo en línea, lo que evita errores de carga
+- La Biblioteca de tutoriales se abre correctamente después de cargar la exportación a EPUB
+- La Biblioteca de escritorio se abre con su índice de búsqueda listo
+- Restablecer todo en el Editor de atajos deja el foco en el campo de búsqueda
+- Arrastrar una Nota en una lista ordenada ya no la quita de la barra lateral
+- Una Búsqueda de la Biblioteca escrita mientras se reconstruye el índice se ejecuta de nuevo cuando termina la indexación
+- API de Plugin: buscar en la Biblioteca por Libro con `library.search` devuelve páginas exactas
 
 ## [0.15.2] - 2026-10-23
 
 ### Changed
-- La pantalla de inicio usa el tema seleccionado desde el primer fotograma, incluida una instantánea del tema de arranque persistida y un estado de carga localizado
+- La pantalla de inicio usa el tema elegido desde el primer momento, con un tema de inicio guardado y texto de carga en el idioma de la aplicación
 - La ventana de escritorio se abre con el fondo del tema en lugar de blanco
 
 ### Fixed
-- La ventana principal aparece solo después de cargar su página, con un respaldo, lo que evita un destello blanco en WebKitGTK
-- Las vistas incrustadas aplican su propio tema en el primer fotograma y las capturas de entrada obsoletas caducan
+- La ventana principal aparece solo después de que su página se haya cargado, con un respaldo, para que al abrir la aplicación no aparezca un destello blanco
+- Las vistas incrustadas aplican su propio tema desde el primer momento
 
 ## [0.15.1] - 2026-10-22
 
 ### Added
-- Muestra un marcador de advertencia y el motivo de los Plugins detenidos en la barra lateral, en escritorio y móvil
-- Añade un panel de Plugin detenido con el motivo y las acciones Reintentar y Revisar en Ajustes
-- Mantiene marcadas para el siguiente inicio las entradas de barra lateral guardadas de Plugins activados que se rechazaron
-- Muestra la hora del día de las notas editadas hoy en las filas de la barra lateral, con la fecha de edición completa al pasar el puntero y como descripción de la fila enfocada
+- Los Plugins detenidos muestran un marcador de advertencia y el motivo en la barra lateral, en escritorio y móvil
+- Un panel de Plugin detenido muestra el motivo con las acciones Reintentar y Revisar en Ajustes
+- Las entradas guardadas en la barra lateral de los Plugins activados que se rechazaron siguen marcadas para el siguiente inicio
+- Las Notas editadas hoy muestran la hora del día en las filas de la barra lateral, con la fecha completa al pasar el puntero y en la fila enfocada
 
 ### Changed
-- Etiqueta los destinos internos del diálogo de enlace como «En Maibuk» en lugar de «En este libro»
+- El diálogo de enlace llama «En Maibuk» a los destinos internos en lugar de «En este libro»
 
 ### Fixed
-- Evita que el foco restaurado de la ventana muestre anillos de foco de teclado tras Alt+Tab, clics en la barra de tareas o al restaurar la ventana con el ratón
-- Elimina los dependientes de un Libro o Capítulo junto con él en todas las plataformas, incluidos enlaces, metadatos de EPUB, estilos, metadatos, recursos y capítulos
-- Evita que lecturas obsoletas reordenen la Galería de Notas, la Biblioteca y las galerías de Lienzos
-- Muestra las entradas de barra lateral de los Plugins activados en el primer fotograma en lugar de esperar a la sincronización de inicio o a las comprobaciones de sesión
+- El foco restaurado de la ventana ya no muestra anillos de foco de teclado tras Alt+Tab, clics en la barra de tareas o al restaurar la ventana con el ratón
+- Al eliminar un Libro o Capítulo también se elimina lo que depende de él en todas las plataformas: enlaces, metadatos, estilos, recursos y Capítulos
+- La Galería de Notas, la Biblioteca y las galerías de Lienzos ya no se reordenan solas
+- Las entradas de barra lateral de los Plugins activados aparecen de inmediato en lugar de esperar a la sincronización de inicio o a las comprobaciones de sesión
 
 ## [0.15.0] - 2026-10-22
 
 ### Changed
-- Las Versiones se guardan como manifiestos sobre contenido compartido, así el texto sin cambios de Capítulo y Portada se guarda una sola vez y se reduce el tamaño de la Biblioteca
-- La retención de versiones es única en todos los dispositivos y en el servidor de sincronización: se conservan las 10 Versiones más recientes del último día, la más reciente por día UTC durante 14 días y la más reciente por semana durante 8 semanas, mientras que las Versiones nombradas, previas a una restauración y de Plugin se conservan siempre
-- La retención de versiones se aplica antes de recibir cambios durante la sincronización, y las Versiones descartadas se marcan como lápidas
-- La actualización del almacenamiento se ejecuta al iniciar tras una Copia de seguridad de protección; descarta huérfanos y convierte filas en línea por lotes; si la Copia de seguridad de protección falla, los datos no se tocan y se avisa al autor
-- La actualización del almacenamiento se ejecuta de nuevo tras una Restauración, la carga de un Archivo de Base de Datos, un Reinicio de la biblioteca o al terminar el Tutorial
-- Las Copias de seguridad y los Archivos de Base de Datos siguen siendo autónomos en el formato de volcado 2; una fila antigua de Libro completo cargada sobre datos divididos vuelve al modo en línea
+- Las Versiones ahora comparten el texto sin cambios de Capítulo y Portada, de modo que cada parte se guarda una sola vez y la Biblioteca ocupa menos espacio
+- Todos los dispositivos y el servidor de sincronización mantienen la misma retención de Versiones: los 10 Puntos de control más recientes del último día
+- La retención de Versiones conserva un Punto de control por día durante 14 días y uno por semana durante 8 semanas
+- Las Versiones nombradas, los Puntos de control anteriores a una Restauración y los Puntos de control de Plugin se conservan siempre
+- La retención de Versiones se aplica antes de recibir cambios durante la sincronización, y los Puntos de control que descarta nunca vuelven a aparecer
+- Al iniciar, la Biblioteca actualiza su almacenamiento tras una Copia de seguridad de protección: se descartan datos huérfanos y se convierten las filas antiguas por lotes
+- Si la Copia de seguridad de protección falla, los datos no se tocan y se avisa al autor
+- La actualización del almacenamiento también se ejecuta tras una Restauración, la carga de un Archivo de Base de Datos, un Reinicio o el Tutorial
+- Las Copias de seguridad y los Archivos de Base de Datos siguen siendo autónomos, y una entrada antigua de Libro completo cargada sobre contenido compartido se mantiene completa
 
 ### Fixed
-- Los Puntos de control depurados ya no reaparecen durante la sincronización
+- Los Puntos de control eliminados por la retención de Versiones ya no reaparecen durante la sincronización
 
 ## [0.14.1] - 2026-10-21
 

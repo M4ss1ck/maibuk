@@ -462,65 +462,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.16.0] - 2026-10-24
 
 ### Added
-- Library Search across the Library, with snippets, result counts, and indexing status
-- Commands mode in the command palette, opened with `>` and Library Search without a prefix
-- Match case, Whole word, and Regex options inside the Library Search field
-- Opening a Library Search result at its first match in Find and Replace, or opening the note's Canvas from its card
-- A `library.search` Plugin API method and an MCP `search_library` tool
-- Release Notes in every app language, with fallback to the author's language for newer releases
+- Library Search looks through the whole Library and shows snippets, result counts, and indexing progress
+- The command palette opens Commands with `>` and Library Search with no prefix
+- Match case, Whole word, and Regex are available in the Library Search field
+- A Library Search result opens at its first match in Find and Replace, or opens its Note’s Canvas from the card
+- Release Notes are available in every app language, with the author’s language as a fallback for newer Releases
+- Plugin API: Plugins can search the Library with `library.search`, and MCP gains a `search_library` tool
 
 ### Changed
-- The web Library runs on SQLite WASM over OPFS for more reliable storage and search
+- The web Library now stores data and searches more reliably
 - Library Search and Find and Replace ignore accents
 
 ### Fixed
-- The web Library loads the bundled sql.js WASM instead of a CDN, avoiding link errors
-- The Tutorial Library opens correctly when EPUB export code is loaded
-- The desktop Library opens with the FTS5 search index enabled
-- Reset all in the Shortcut Editor returns focus to the search field
-- Dragging a note while sorted no longer removes it from the sidebar
-- A Library Search query entered during the index rebuild reruns when indexing completes
-- Filtering by Book in plugin Library Search returns exact pages
+- The web Library loads its bundled database code instead of fetching it online, avoiding load errors
+- The Tutorial Library opens correctly after EPUB export has loaded
+- The desktop Library opens with its search index ready
+- Reset all in the Shortcut Editor leaves the focus in the search field
+- Dragging a Note in a sorted list no longer removes it from the sidebar
+- A Library Search typed while the index is rebuilt runs again once indexing finishes
+- Plugin API: searching the Library by Book through `library.search` returns exact pages
 
 ## [0.15.2] - 2026-10-23
 
 ### Changed
-- Startup screen uses the selected theme from the first frame, including a persisted boot theme snapshot and localized loading status
-- Desktop window opens on the theme background instead of white
+- The startup screen uses the chosen theme right away, with a saved startup theme and loading text in the app’s language
+- The desktop window opens on the theme background instead of white
 
 ### Fixed
-- Main window appears only after its page loads, with a fallback, preventing a white flash on WebKitGTK
-- Embedded views apply their own theme on the first frame and stale entrance captures expire
+- The main window appears only after its page has loaded, with a fallback, so opening the app shows no white flash
+- Embedded views apply their own theme right away
 
 ## [0.15.1] - 2026-10-22
 
 ### Added
-- Show a warning marker and reason for Stopped Plugins in the sidebar on desktop and mobile
-- Add a Stopped Plugin panel with the reason, Try again, and Review in Settings actions
-- Keep refused enabled Plugins’ saved sidebar entries marked for the next launch
-- Show the time of day for notes edited today in sidebar rows, with the full edit date on hover and as the focused row description
+- Stopped Plugins show a warning marker and the reason in the sidebar on desktop and mobile
+- A Stopped Plugin panel shows the reason with Try again and Review in Settings actions
+- Saved sidebar entries for enabled Plugins that were refused stay marked for the next launch
+- Notes edited today show the time of day in sidebar rows, with the full date on hover and for the focused row
 
 ### Changed
-- Label the Link dialog’s internal targets as “In Maibuk” instead of “In this book”
+- The Link dialog calls internal targets “In Maibuk” instead of “In this book”
 
 ### Fixed
-- Prevent restored window focus from showing keyboard focus rings after Alt+Tab, taskbar clicks, or unminimizing when using the mouse
-- Delete a Book’s or Chapter’s dependents together with it on every platform, including links, EPUB metadata, styles, metadata, assets, and chapters
-- Prevent stale reads from reordering the Notes Gallery, Library, and Canvas galleries
-- Show enabled Plugins’ sidebar entries in the first frame instead of waiting for launch sync or session checks
+- Restored window focus no longer shows keyboard focus rings after Alt+Tab, taskbar clicks, or unminimizing with the mouse
+- Deleting a Book or Chapter also deletes what depends on it on every platform: links, metadata, styles, assets, and Chapters
+- The Notes Gallery, the Library, and Canvas galleries no longer reorder themselves
+- Sidebar entries for enabled Plugins appear right away instead of waiting for launch sync or session checks
 
 ## [0.15.0] - 2026-10-22
 
 ### Changed
-- Versions are stored as manifests over shared content, so unchanged Chapter and Cover text is saved once and Library size is reduced
-- Version Retention is unified across devices and the sync server: the newest 10 Versions from the last day, the newest per UTC day for 14 days, and the newest per week for 8 weeks are kept, while Named, pre-restore and Plugin Versions are always retained
-- Version Retention is applied before pulling during sync, and dropped Versions are tombstoned
-- The storage upgrade runs on launch after a protected safety Backup, drops orphans and converts inline rows in batches; a failed safety Backup leaves data untouched and notifies the author
-- The storage upgrade re-runs after Restore, Database File load, Reset or Tutorial completion
-- Backups and Database Files remain self-contained in dump format 2; an older whole-Book row loaded over split data goes back to inline
+- Versions now share their unchanged Chapter and Cover text, so each piece is saved once and the Library takes less space
+- All devices and the sync server keep the same Version Retention: the 10 newest Checkpoints from the last day
+- Version Retention keeps one Checkpoint per day for 14 days and one per week for 8 weeks
+- Named Versions, Checkpoints from before a Restore, and Plugin Checkpoints are always kept
+- Version Retention runs before a Pull during sync, and the Checkpoints it drops never come back
+- On launch, the Library upgrades its storage after a safety Backup: stray data is removed and older Version data is converted in batches
+- A failed safety Backup leaves the data untouched and tells the author
+- The storage upgrade also runs after a Restore, a Database File load, a Reset, or the Tutorial
+- Backups and Database Files stay self-contained, and an older whole-Book entry loaded over shared content stays whole
 
 ### Fixed
-- Pruned Checkpoints no longer return during sync
+- Checkpoints removed by Version Retention no longer return during sync
 
 ## [0.14.1] - 2026-10-21
 
