@@ -118,6 +118,7 @@ describe("Settings page — container-aware layout", () => {
       customDictionary: [],
       dictionaryOpenInBrowser: false,
       showInlineFootnotes: false,
+      showOutlineRail: true,
       showNotesChapter: false,
       hideKeyboardHints: false,
       editorAutoClose: false,
@@ -352,5 +353,23 @@ describe("Settings page — sync server URL", () => {
     await user.tab();
     expect(syncState.setApiUrl).toHaveBeenCalledWith("https://sync.example.org");
     expect(field).toHaveValue("https://sync.example.org");
+  });
+});
+
+describe("Settings page — editor outline rail", () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ showOutlineRail: true });
+  });
+
+  it("switches the outline rail setting with user-event", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+
+    const toggle = screen.getByRole("switch", { name: "settings.showOutlineRail" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+
+    expect(useSettingsStore.getState().showOutlineRail).toBe(false);
+    expect(screen.getByRole("switch", { name: "settings.showOutlineRail" })).not.toBeChecked();
   });
 });

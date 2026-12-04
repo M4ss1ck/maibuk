@@ -211,6 +211,8 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
  * when a new term appears in neither place.
  */
 export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
+  "Outline rail":
+    "appears by itself beside the text once it has two headings; the Outline step already teaches heading jumps",
   "Default Shortcut":
     "shown only as a row's keys inside the Shortcut Editor, which the Tutorial does not open",
   "Fixed Shortcut":

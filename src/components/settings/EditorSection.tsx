@@ -14,12 +14,14 @@ export function EditorSection() {
     customDictionary,
     dictionaryOpenInBrowser,
     showInlineFootnotes,
+    showOutlineRail,
     showNotesChapter,
     hideKeyboardHints,
     setSpellCheckEnabled,
     removeCustomWord,
     setDictionaryOpenInBrowser,
     setShowInlineFootnotes,
+    setShowOutlineRail,
     setShowNotesChapter,
     setHideKeyboardHints,
     editorAutoClose,
@@ -76,6 +78,14 @@ export function EditorSection() {
           checked={showInlineFootnotes}
           onChange={setShowInlineFootnotes}
           label={t("settings.toggleInlineFootnotes")}
+        />
+      </SettingRow>
+
+      <SettingRow id="showOutlineRail" className={SETTINGS_ROW_CLASS}>
+        <Switch
+          checked={showOutlineRail}
+          onChange={setShowOutlineRail}
+          label={t("settings.showOutlineRail")}
         />
       </SettingRow>
 

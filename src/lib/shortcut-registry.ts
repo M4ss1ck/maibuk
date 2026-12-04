@@ -623,6 +623,12 @@ export const COMMANDS = {
     contexts: ["editor"],
     defaults: [["Mod+0"]],
   },
+  "editor.toggleOutlineRail": {
+    labelKey: "commands.editor.toggleOutlineRail",
+    contexts: ["editor"],
+    defaults: [],
+    voice: { phrases: { en: ["toggle outline rail"], es: ["alternar barra del esquema"] } },
+  },
   // Text transforms and editor actions reachable from the toolbar and its menus.
   "editor.uppercase": {
     labelKey: "editor.uppercase",

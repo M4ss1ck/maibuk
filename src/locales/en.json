@@ -24,6 +24,9 @@
       "toggleCompactView": "Toggle compact chapter list",
       "toggleOutline": "Toggle chapter outline"
     },
+    "editor": {
+      "toggleOutlineRail": "Toggle outline rail"
+    },
     "coverDesigner": {
       "addTextTitle": "Add text: title",
       "addTextSubtitle": "Add text: subtitle",
@@ -439,6 +442,7 @@
     "edgeCount_other": "{{count}} connections"
   },
   "editor": {
+    "outlineRail": "Outline rail",
     "textLabel": "Text",
     "chapterTextLabel": "Text of {{title}}",
     "loading": "Loading book...",
@@ -939,6 +943,8 @@
     "showInlineFootnotes": "Inline footnotes",
     "showInlineFootnotesDescription": "Show footnotes at the end of each chapter",
     "toggleInlineFootnotes": "Toggle inline footnotes",
+    "showOutlineRail": "Show outline rail",
+    "showOutlineRailDescription": "Show a line for each heading at the left edge of the editor",
     "showNotesChapter": "Notes panel",
     "showNotesChapterDescription": "Show a panel with all footnotes across the book",
     "toggleNotesChapter": "Toggle notes panel",
@@ -1122,6 +1128,7 @@
       "pasteCleanupPreset": ["copy", "paste", "clipboard", "formatting"],
       "alwaysOnTop": ["pin", "window", "float"],
       "spellCheck": ["spelling", "dictionary"],
+      "showOutlineRail": ["outline", "headings", "navigation", "margin"],
       "editorOpeningMarks": [
         "question mark",
         "exclamation mark",

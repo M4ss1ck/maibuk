@@ -23,6 +23,7 @@ export const SETTINGS_KEY_ROWS = {
   lastSceneBreak: "internal",
   sceneBreakPresets: "internal",
   showInlineFootnotes: "showInlineFootnotes",
+  showOutlineRail: "showOutlineRail",
   showNotesChapter: "showNotesChapter",
   bookSidePanelTab: "internal",
   hideKeyboardHints: "hideKeyboardHints",

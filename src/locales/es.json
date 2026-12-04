@@ -24,6 +24,9 @@
       "toggleCompactView": "Alternar la lista compacta de capítulos",
       "toggleOutline": "Alternar el esquema de capítulos"
     },
+    "editor": {
+      "toggleOutlineRail": "Alternar la barra del esquema"
+    },
     "coverDesigner": {
       "addTextTitle": "Añadir texto: título",
       "addTextSubtitle": "Añadir texto: subtítulo",
@@ -439,6 +442,7 @@
     "edgeCount_other": "{{count}} conexiones"
   },
   "editor": {
+    "outlineRail": "Barra del esquema",
     "textLabel": "Texto",
     "chapterTextLabel": "Texto de {{title}}",
     "loading": "Cargando libro...",
@@ -939,6 +943,8 @@
     "showInlineFootnotes": "Notas al pie en línea",
     "showInlineFootnotesDescription": "Mostrar notas al pie al final de cada capítulo",
     "toggleInlineFootnotes": "Activar notas al pie en línea",
+    "showOutlineRail": "Mostrar barra del esquema",
+    "showOutlineRailDescription": "Muestra una línea por cada encabezado en el borde izquierdo del editor",
     "showNotesChapter": "Panel de notas",
     "showNotesChapterDescription": "Mostrar un panel con todas las notas al pie del libro",
     "toggleNotesChapter": "Activar panel de notas",
@@ -1129,6 +1135,7 @@
       "pasteCleanupPreset": ["copiar", "pegar", "portapapeles", "formato"],
       "alwaysOnTop": ["fijar", "ventana", "flotante"],
       "spellCheck": ["ortografía", "diccionario"],
+      "showOutlineRail": ["esquema", "encabezados", "navegación", "margen"],
       "editorOpeningMarks": [
         "signo de interrogación",
         "signo de exclamación",

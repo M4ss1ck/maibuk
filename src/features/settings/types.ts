@@ -177,6 +177,7 @@ export interface Settings {
 
   // Footnote / side panel settings
   showInlineFootnotes: boolean;
+  showOutlineRail: boolean;
   showNotesChapter: boolean;
   bookSidePanelTab: "footnotes" | "notes";
   hideKeyboardHints: boolean;

@@ -28,6 +28,7 @@ import { MetricsObserver } from "@/components/editor/extensions/MetricsObserver"
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "@/features/settings/store";
+import { useShortcuts } from "@/lib/shortcuts";
 import { resolveWritingLanguage, type WritingLanguage } from "@/lib/writing-language";
 import { useChapterStore } from "@/features/chapters/store";
 import { useBookStore } from "@/features/books/store";
@@ -222,6 +223,8 @@ export function Editor({
   );
   const editorShowBorder = useSettingsStore((state) => state.editorShowBorder);
   const editorAutoClose = useSettingsStore((state) => state.editorAutoClose);
+  const showOutlineRail = useSettingsStore((state) => state.showOutlineRail);
+  const setShowOutlineRail = useSettingsStore((state) => state.setShowOutlineRail);
   const [showBubbleLinkDialog, setShowBubbleLinkDialog] = useState(false);
   const [pendingMarkdownPaste, setPendingMarkdownPaste] = useState<string | null>(null);
   const [scrollContainerEl, setScrollContainerEl] = useState<HTMLDivElement | null>(null);
@@ -242,6 +245,9 @@ export function Editor({
   }, [onEscape]);
   const handleExitToolbar = useCallback(() => onEscapeRef.current?.(), []);
   useEditorZoomControls(scrollContainerEl);
+  useShortcuts([
+    { id: "editor.toggleOutlineRail", onTrigger: () => setShowOutlineRail(!showOutlineRail) },
+  ]);
   const handleMarkdownPaste = useCallback((text: string) => {
     setPendingMarkdownPaste(text);
   }, []);

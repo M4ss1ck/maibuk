@@ -31,6 +31,12 @@ export const EDITOR_SECTION = {
       descriptionKey: "settings.showInlineFootnotesDescription",
     },
     {
+      id: "showOutlineRail",
+      labelKey: "settings.showOutlineRail",
+      descriptionKey: "settings.showOutlineRailDescription",
+      keywordsKey: "settings.keywords.showOutlineRail",
+    },
+    {
       id: "showNotesChapter",
       labelKey: "settings.showNotesChapter",
       descriptionKey: "settings.showNotesChapterDescription",
