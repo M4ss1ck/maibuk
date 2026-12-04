@@ -546,6 +546,28 @@ describe("Clock runtime", () => {
     ).toEqual([]);
   });
 
+  it("counts a started Pomodoro the page skips", async () => {
+    const { storage, mountFrame, ready } = startHost();
+    freezeClock();
+    await ready;
+    const frame = mountFrame();
+
+    frame.send({ kind: "pomodoro.start" });
+    await eventually(() =>
+      expect(storedCycle(storage)?.state).toMatchObject({ status: "running" })
+    );
+    frame.send({ kind: "pomodoro.skip" });
+
+    await eventually(() =>
+      expect(storedCycle(storage)?.state).toEqual({
+        phase: "shortBreak",
+        pomodoro: 1,
+        status: "idle",
+      })
+    );
+    expect(storedToday(storage)?.count).toBe(1);
+  });
+
   it("skips to the next phase and resets to Pomodoro 1", async () => {
     const { storage, mountFrame, ready } = startHost();
     freezeClock();
