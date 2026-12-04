@@ -151,182 +151,188 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.24.1] - 2026-11-20
 
 ### Changed
-- Improve Shortcut Editor rendering performance by caching default voice phrases per language
+- The Shortcut Editor draws faster with voice phrases kept ready for each language
 
 ### Fixed
-- Prevent focus from being pulled into a closed mobile chapters drawer when it is dismissed during opening
-- Preserve correct focus behavior when moving between the app window and Plugin iframes
-- Keep focus on Plugin fields that take focus while a Remote UI popover is closing
+- On a phone, closing the Chapters panel while it opens no longer pulls the cursor into it
+- Switching between Maibuk and Plugin pages keeps the cursor where you left it
+- Clicking a field just as a Plugin window closes keeps the cursor there
 
 ## [0.24.0] - 2026-11-19
 
 ### Added
-- Add a tabbed Canvas Reference picker with Notes, Books, Chapters, Canvases, Maps, Documents, and Plugin sources, including missing states for deleted Maps and Documents removed from the Shelf
-- Add Canvas Reference cards for Books, Chapters, Canvases, Maps, Documents, and Notes, with Present, Missing, Unavailable, and unresolved states
-- Add Plugin Canvas Reference sources and a Generic card with source icon, title, subtitle, and Open action
-- Add preview images from Plugin Canvas Reference sources, including Map previews and Document covers, with landscape and portrait layouts
-- Add Back to {opener} navigation for Plugin pages, Maps, Reading pages, Books, Chapters, and Canvases opened from a Canvas
-- Add Plugin APIs for Canvas Reference sources and return targets, including navigation.return, navigation.returnTargetChanged, and the pluginPage.back command
+- The Canvas Reference picker has tabs for Notes, Books, Chapters, Canvases, Maps, Documents, and Plugins
+- Deleted Maps and Documents removed from the Shelf show a missing state on Canvas References
+- Canvas Reference cards show Books, Chapters, Canvases, Maps, Documents, and Notes, with present, missing, unavailable, and unresolved states
+- Plugin sources get a generic Canvas Reference card with a source icon, title, subtitle, and Open action
+- Canvas Reference cards fit landscape and portrait previews
+- A Back link returns to the Canvas that opened a Book, Chapter, Canvas, Map, Reading page, or Plugin page
+- Maps Plugin: Canvas Reference cards show a preview of the Map
+- Reader Plugin: Canvas Reference cards show a Document's cover
+- Plugin API: Plugins can offer Canvas References and go back via `navigation.return`, `navigation.returnTargetChanged`, `pluginPage.back`
 
 ### Changed
-- Rename Canvas note references to generic references and migrate existing noteRef nodes, custom shortcuts, and voice commands to Add reference
-- Resolve Canvas References in memory so disabled Plugins show Unavailable references without modifying Canvas documents and re-resolve them when re-enabled
-- Use the Map and Reading pages' own Back controls to return to the Canvas that opened them after saving
-- Keep Canvas Reference connection ports visible and make Book cover images draggable with their cards
+- Canvas References replace old note links; saved links, Shortcuts, and voice phrases now use Add reference
+- Disabled Plugins show an unavailable Canvas Reference without changing the Canvas; it resolves when the Plugin returns
+- Maps and Reading pages use their own Back control to return to the Canvas after you save
+- Canvas Reference connection ports stay visible, and Book covers move with their cards
 
 ### Fixed
-- Save the current Canvas before loading another when navigating between Canvas References, preventing lost edits and stale Canvas loads
-- Preserve Chapter deep links until the target Book's Chapters load
-- Keep Canvas Reference labels when a target changes and disable Open for missing or unavailable references
-- Re-ask Canvas References when a Plugin is re-enabled and prevent stale Present answers from lingering
-- Fail Document Canvas References only when the Shelf read fails, instead of marking them Missing
-- Keep failed Notes or Plugin reference reads and failed opens from marking all references Missing, and allow retries
+- The current Canvas is saved before another opens, so edits survive and stale Canvases do not load
+- Chapter deep links wait until the target Book's Chapters have loaded
+- Canvas Reference labels stay when their target changes, and Open is disabled for missing or unavailable References
+- Canvas References are asked again when a Plugin returns, and old present answers no longer linger
+- A Document Canvas Reference fails only when the Shelf cannot be read, not when it goes missing
+- Failed Note or Plugin reads and failed opens no longer mark every Reference missing, and retries work
 
 ## [0.23.1] - 2026-11-18
 
 ### Added
-- Documents can be opened by dropping files onto the Shelf or an open Document
-- Plugins can receive files dropped on their page through the `files.dropped` event on web and desktop
-- File Grants for dropped files are scoped to paths from the most recent OS drop
+- Reader Plugin: Drop a file on the Shelf or on an open Document to read it
+- Plugin API: Plugins receive files dropped on their pages on web and desktop, with access limited to the last drop
 
 ### Fixed
-- A saved Reading Position stays with its Document when switching Documents
-- Table borders remain visible on hovered rows
-- Desktop file drops on dialogs over Plugin pages no longer reach the Plugin
+- A saved Reading Position stays with its Document when you switch Documents
+- Table borders stay visible when you hover over a row
+- Dropping a file on a dialog over a Plugin page no longer sends it to the Plugin
 
 ## [0.23.0] - 2026-11-16
 
 ### Added
-- Place images on a Canvas from the toolbar or with the I shortcut
-- Add, replace, and edit alt text for Canvas Images in a dedicated dialog
-- Drop image files onto a Canvas to place Canvas Images
-- Paste images onto a Canvas or into a chapter from the clipboard, including images copied from desktop file managers
-- Customize Canvas Connections with color presets, four thicknesses, and solid, dashed, or dotted line styles
-- Reset Connection colors to the theme default with live preview and one undo step per commit
-- Use voice phrases for Canvas Image commands
+- Place a picture on a Canvas from the toolbar or with the I key
+- Add, replace, and edit alt text for Canvas Images in one dialog
+- Drop image files on a Canvas to place them there
+- Paste a picture from any source onto a Canvas or into a Chapter, including from desktop file managers
+- Give Canvas Connections a color, a thickness, and a solid, dashed, or dotted line style
+- Reset a Connection color to the theme default, with a live preview and one undo step per change
+- Canvas Image Commands have voice phrases
 
 ### Changed
-- Show labels for Export, Design Cover, and Book Settings in wide book editor title bars
-- EPUB and PDF exports preserve image alignment and width
-- New pictures default to left alignment while saved pictures keep their stored alignment
-- Width controls for unsized pictures step from their drawn width and are disabled until the picture loads
-- Picture toolbars anchor to the picture side and size to their content
+- Wide book editor title bars label Export, Design Cover, and Book Settings
+- EPUB and PDF exports keep a picture's alignment and width
+- New pictures sit on the left; pictures you saved keep their alignment
+- Width controls for pictures with no stored width start from what is drawn and wait for the picture to load
+- Picture toolbars sit beside the picture and size to their contents
 - Selected Connections show a halo so their color stays visible
-- Connection arrowheads and dash spacing scale with line thickness
+- Connection arrowheads and dash spacing grow with line thickness
 
 ### Fixed
 - Pasted pictures keep their own width instead of filling the page
-- Corner-drag resize no longer doubles movement for left- or right-aligned pictures
+- Corner dragging no longer doubles the move for pictures aligned left or right
 - Canvas Text Nodes keep pictures pasted into them
-- Resting Canvas Text Nodes draw images at the same size as the editor
-- A paste that starts in a Text Node never becomes a Canvas Image
-- A failed image paste shows a toast instead of rejecting unhandled
-- In Canvas Text Nodes, the Selection toolbar steps aside while a picture is selected
-- Uncolored arrowheads and selected Connections keep the theme line color
+- Pictures in resting Canvas Text Nodes keep the size they have in the editor
+- A paste that begins in a Text Node never creates a Canvas Image
+- A failed picture paste shows a notice instead of failing silently
+- With a picture selected, the Selection Toolbar steps aside inside Text Nodes
+- Uncolored arrowheads and selected Connections keep the theme's line color
 - Markdown code blocks no longer italicize text after intraword underscores
 - Replacing a Canvas Image keeps its alt text
 
 ## [0.22.2] - 2026-11-15
 
 ### Fixed
-- Clear stale plugin update notices after replacing, keeping, reviewing, or removing a plugin in Settings
-- Load images and pronunciation audio in the Dictionary dialog by resolving protocol-relative media URLs over HTTPS
+- Clear a Plugin's stale update notice when you replace, keep, review, or remove it in Settings
+- The Dictionary dialog loads images and pronunciation audio over HTTPS
 
 ## [0.22.1] - 2026-11-14
 
 ### Added
-- New map labels use the font last selected for that map, falling back to IM Fell English when that font is unavailable without clearing the map's choice
+- Maps Plugin: A new Map Label uses the font last chosen for that Map, falling back to IM Fell English without clearing the choice
 
 ### Fixed
-- Map elements are clipped to the page in the editor so off-page content matches exports
-- New map elements, text, fills, and drawing strokes no longer start entirely outside the page
-- Keyboard-placed map items snap to the nearest page point when the view is panned off the page
-- Plugin UI Collections with bordered auto-height scrollers no longer grow by 1px on each measurement
+- Changes in Plugin panels apply in the order they happened
+- Plugin pages no longer grow by a pixel each time their panels are measured
+- Maps Plugin: Map items clip to the page, and new items, text, fills, and strokes start within it
+- Maps Plugin: Items placed with the keyboard snap to the page when the view is panned away
 
 ## [0.22.0] - 2026-11-14
 
 ### Added
-- Add a built-in Maps plugin with a Map list, previews, Book filtering, create/rename/delete actions, an empty state, and a Book Item Menu entry
-- Add a full-page Map editor with tools, undo/redo, autosave, zoom and pan, an Elements list, Properties, and keyboard shortcuts
-- Add Map Lines with line styles, Pen and Eraser tools, Roughen, erase/split, and drag-to-move
-- Add Ellipse, Rectangle, and Polygon Shape tools with editable geometry
-- Add Bucket Fills and Area Fills with Soft Edge, texture, scatter, and live face tracking
-- Add Stamps and an Insert picture grid, including scale bars, recoloring, and uploads for Custom Stamps, Custom Fills, and Map Images
-- Add Map Labels with bundled fonts, bend handles, automatic or fixed-width layout, and on-map text editing
-- Add transform handles and two-finger gestures for moving, resizing, and turning Map elements
-- Add Map Styles with per-element color overrides and Style swatches
-- Add Map Templates with a Start from picker, including a Cuba template
-- Add PNG and SVG export and placing Maps in Chapters or Notes
-- Add a Hand tool for panning, a floating desktop editor layout, and a responsive narrow layout
-- Add plugin Slider and color picker UI components and plugin file saving on desktop, web, and Android
+- Maps Plugin: A Map list with previews, Book filters, create, rename, delete, an empty state, and a Book Item Menu entry
+- Maps Plugin: A full-page Map editor with tools, undo and redo, autosave, zoom, pan, an Elements list, Properties, and Shortcuts
+- Maps Plugin: Map Lines with line styles, Pen and Eraser tools, Roughen, erase, split, and drag to move
+- Maps Plugin: Ellipse, Rectangle, and Polygon tools with editable geometry
+- Maps Plugin: Bucket Fills and Area Fills with Soft Edge, texture, scatter, and live face tracking
+- Maps Plugin: Stamps and an Insert grid with scale bars, recoloring, and uploads for Custom Stamps, Custom Fills, and Map Images
+- Maps Plugin: Map Labels with bundled fonts, bend handles, fixed or automatic width, and editing on the Map
+- Maps Plugin: Handles and two-finger gestures to move, resize, and turn Map items
+- Maps Plugin: Map Styles with per-item color overrides and Style swatches
+- Maps Plugin: Map Templates with a Start from picker, including a Cuba template
+- Maps Plugin: PNG and SVG export, and Maps placed in Chapters or Notes
+- Maps Plugin: A Hand tool for panning, a floating desktop editor, and a narrow layout
+- Plugin API: Plugin pages get Slider and color picker controls, and Plugins can save files on desktop, web, and Android
 
 ### Changed
-- Open Maps by clicking their cards, with a hover open icon replacing the separate Open button
-- Start new Map Labels empty with a localized italic placeholder instead of stored prompt text
-- Stop Properties above the zoom controls, make it scroll internally, and minimise it to a single restore button
-- Show Layers rows as name over kind with an eye toggle and More actions menu
-- Clear the current selection when switching from Select to any other tool
-- Change the Books shortcut to G B
-- Update Map panning to move the view immediately and commit the final position on release
+- The Books Shortcut is now G B
+- Maps Plugin: Open a Map by clicking its card, with a hover icon instead of a separate Open button
+- Maps Plugin: New Map Labels start empty with a localized italic placeholder
+- Maps Plugin: Properties sits above the zoom controls, scrolls, and minimises to one restore button
+- Maps Plugin: Layers rows show the name over the kind, with an eye toggle and a More actions menu
+- Maps Plugin: Switching from Select to any other tool clears the current selection
+- Maps Plugin: Panning moves the view at once and commits the final position when you let go
 
 ### Fixed
-- Write into a Map Label when typing immediately after placing it, and edit it on double-click
-- Prevent Map Label placeholders and multi-line selection outlines from clipping or crossing text
-- Align Map Label transform handles to the label baseline
-- Fill Stamp tiles across their grid columns in the Linux desktop app
-- Show transform handles at every zoom level with consistent small-box and aspect-ratio behavior
-- Refuse the Bucket on locked Fills
-- Route Frame keyboard shortcuts and Switch arrow keys to page Commands
-- Avoid turning the next tap into a pan after a finger leaves the Map Frame
-- Preserve Book filters and rename/delete dialog focus correctly
-- Fit real-geography Map Templates to the page and make compass roses follow Map Style colors
+- Shortcut keys and arrow keys reach the Commands on a Plugin page
+- Maps Plugin: Typing right after placing a Map Label writes into it, and double-click edits it
+- Maps Plugin: Map Label placeholders and multiline selection outlines no longer clip or cross text
+- Maps Plugin: Map Label handles line up with the label baseline
+- Maps Plugin: Stamp tiles fill their grid columns in the Linux desktop app
+- Maps Plugin: Handles stay visible at every zoom with consistent box and aspect-ratio behavior
+- Maps Plugin: The Bucket refuses locked Fills
+- Maps Plugin: Lifting a finger off the Map no longer turns the next tap into a pan
+- Maps Plugin: Book filters and rename or delete dialog focus stay where you left them
+- Maps Plugin: Real-geography Map Templates fit the page, and compass roses follow Map Style colors
 
 ## [0.21.0] - 2026-11-06
 
 ### Added
-- Add editor shortcuts and Command palette commands to Canvas Text Nodes and Quick Note, including Find and Replace, Insert Link, images, footnotes, symbols, Look up, horizontal rules, first-line indent, remove formatting, spell check, dictionary download, and text color
-- Add Text Color, Font, Line Height, and alignment as available Selection Toolbar controls
-- Add editor context menus, link dialogs, and link actions to Canvas Text Nodes, with long-press support for touch
-- Add keyboard access to Text Node node menus via Shift+F10 and format-bubble navigation via Alt+F10, arrows, and Escape
+- Canvas Text Nodes and the Ephemeral run editor Shortcuts and Command palette Commands
+- New Commands cover Find and Replace, Insert Link, images, footnotes, Symbols, and Look up
+- More Commands cover horizontal rules, first-line indent, removing formatting, Spell Check, dictionaries, and text color
+- Add Text Color, Font, Line Height, and alignment as Selection Toolbar controls
+- Canvas Text Nodes get editor menus, Link dialogs, and Link actions, with long press on touch
+- Open a Text Node's menu with Shift+F10 and move through format bubbles with Alt+F10 and the arrow keys
 
 ### Changed
-- Make editor shortcuts and Command palette commands target the editor focused last
-- Keep Canvas Text Nodes in editing mode while the Find bar or a dialog is open
-- Dock Quick Note's Find bar at the top of the editor and give it a dedicated line in narrow side panels
-- Position the Canvas Find bar above the canvas and clear of the Tools column
-- Let the editor Selection Toolbar scroll horizontally when controls exceed its width
-- Make Font and Line Height toolbar fields commit only on Enter or list selection and keep keyboard focus predictable
+- Editor Shortcuts and Command palette Commands act on the editor you used last
+- Canvas Text Nodes stay in edit mode while Find or a dialog is open
+- The Ephemeral's Find bar docks at the top and gets its own line in narrow side panels
+- The Canvas Find bar sits above the Canvas, clear of the Tools column
+- The editor Selection Toolbar scrolls sideways when its controls do not fit
+- Font and Line Height fields commit on Enter or a list pick, with predictable keyboard focus
 
 ### Fixed
-- Stop links in resting Text Nodes from trapping Tab
-- Preserve selections made immediately after opening a Text Node, including Home and Shift+Arrow selections
-- Make Canvas node Connect and Delete commands work from a focused node and make an opened Text Node the active editor for Command palette commands
-- Stop Escape in the Find bar from also closing the Book side panel
-- Stop Editor Toolbar Size, Font, and Line Height fields from re-applying a held value on blur, Escape, or Enter
-- Check Text Color, Highlight, and Canvas pen contrast against current theme colors and Canvas background
-- Keep Text Node format bubbles focused when pressing a field and commit text when leaving the bubble for the canvas
-- Anchor editor menus at the caret inside Text Nodes and remove the correct duplicate link when unlinking
-- Prevent browser context menus on Text Node padding and hide Inspect and Look up from Text Node menus
+- Links in resting Text Nodes no longer trap Tab
+- Selections made right after opening a Text Node stay, including Home and Shift+Arrow
+- Connect and Delete work from a focused Canvas node, and an open Text Node becomes the editor for Command palette Commands
+- Escape in the Find bar no longer closes the Book side panel too
+- Editor Toolbar Size, Font, and Line Height fields stop reapplying a held value on blur, Escape, or Enter
+- Text Color, Highlight, and Canvas pen contrast are checked against the current theme and Canvas background
+- Format bubbles in Text Nodes stay focused while you press a field and commit text when you leave for the Canvas
+- Editor menus anchor at the caret inside Text Nodes, and unlinking removes only the right duplicate Link
+- Text Node padding no longer shows the browser menu, and Inspect and Look up are hidden from Text Node menus
 
 ## [0.20.0] - 2026-11-04
 
 ### Added
-- PDF export can download and embed Noto Serif and Noto Serif CJK fonts on demand for text the built-in fonts cannot render
-- PDF export warns before producing unreadable text, suggests EPUB or Markdown when no available font covers it, and offers continue or cancel
-- Spell Check can download verified dictionaries on demand for ten languages and keeps them on the device until removed
+- PDF export can download and embed Noto Serif and Noto Serif CJK fonts for text the built-in fonts cannot show
+- PDF export warns before unreadable text, suggests EPUB or Markdown when no font covers it, and offers continue or cancel
+- Spell Check can download verified dictionaries for ten languages and keep them until removed
 
 ### Changed
-- Spell Check now uses Hunspell WASM with improved handling for German and Dutch compound words
-- Spell Check reports when a language has no dictionary and skips words outside the dictionary's script
-- Word counts treat each Han or kana letter as one word while leaving English and Spanish counts unchanged; past Metrics are left unchanged and stored Chapter counts update on next save
-- Whole word search is Unicode-aware for letters, marks, numbers, underscores, Han, and kana, while Regex mode keeps its prior ASCII boundary for patterns that need it
-- Writing Language preserves full content language tags such as pt-BR for Books and Notes, independent of the app language
-- Spell Check, Word Lookup, and Dictation use the content language's base subtag, and Typography applies French and German quote styles from it
-- Spell Check and Book language pickers display a saved language tag even when it is not in the list
+- Spell Check now uses Hunspell WASM, with better handling of German and Dutch compound words
+- Spell Check reports when a language has no Spell Check Dictionary and skips words outside its script
+- Word counts treat each Han or kana letter as one word; English and Spanish counts stay the same
+- Past Metrics stay unchanged, and stored Chapter counts update on the next save
+- Whole word search handles Unicode letters, marks, numbers, underscores, Han, and kana
+- Regex mode keeps its old ASCII boundaries for patterns that need them
+- Writing Language keeps exact tags such as pt-BR for Books and Notes, apart from the app language
+- Spell Check, Word Lookup, and Dictation use the Writing Language's base subtag; Typography uses it for French and German quotes
+- Spell Check and the Book's Language picker show a saved tag even when it is not in the list
 
 ### Fixed
-- PDF exports no longer print a copyright sign for endnote backlinks
-- Search no longer counts an empty range inside decomposed kana or Hangul characters, which inflated match counts
+- PDF exports no longer print a copyright sign for endnote Backlinks
+- Search no longer counts an empty range inside decomposed kana or Hangul characters
 - Notes keep their Writing Language when moved
 
 ## [0.19.5] - 2026-11-03

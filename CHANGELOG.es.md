@@ -151,182 +151,188 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.24.1] - 2026-11-20
 
 ### Changed
-- Mejorar el rendimiento de representación del Editor de atajos almacenando en caché las frases de voz predeterminadas por idioma
+- El Editor de atajos se dibuja más rápido con las frases de voz listas para cada idioma
 
 ### Fixed
-- Evitar que el foco se introduzca en un panel de capítulos móvil cerrado cuando se descarta durante la apertura
-- Mantener el comportamiento correcto del foco al moverse entre la ventana de la aplicación y los iframes de complementos
-- Mantener el foco en los campos de complementos que reciben el foco mientras se cierra un popover de IU remota
+- En el teléfono, cerrar el panel de Capítulos mientras se abre ya no lleva el cursor hacia él
+- Cambiar entre Maibuk y las páginas de Plugin mantiene el cursor donde estaba
+- Al pulsar un campo justo cuando se cierra una ventana de Plugin, el cursor se queda allí
 
 ## [0.24.0] - 2026-11-19
 
 ### Added
-- Añadir un selector de Referencias de lienzo con pestañas para Notas, Libros, Capítulos, Lienzos, Mapas, Documentos y fuentes de complementos, incluidos los estados faltantes para Mapas eliminados y Documentos quitados de la Estantería
-- Añadir tarjetas de Referencia de lienzo para Libros, Capítulos, Lienzos, Mapas, Documentos y Notas, con estados Presente, Faltante, No disponible y sin resolver
-- Añadir fuentes de Referencias de lienzo de complementos y una tarjeta Genérica con icono de la fuente, título, subtítulo y acción Abrir
-- Añadir imágenes de vista previa de fuentes de Referencias de lienzo de complementos, incluidas vistas previas de Mapas y portadas de Documentos, con diseños horizontal y vertical
-- Añadir navegación Volver a {opener} para páginas de complementos, Mapas, páginas de Lectura, Libros, Capítulos y Lienzos abiertos desde un Lienzo
-- Añadir API de complementos para fuentes de Referencias de lienzo y destinos de retorno, incluidos navigation.return, navigation.returnTargetChanged y el comando pluginPage.back
+- El selector de Referencias de lienzo tiene pestañas para Notas, Libros, Capítulos, Lienzos, Mapas, Documentos y Plugins
+- Los Mapas eliminados y los Documentos quitados de la Estantería muestran un estado faltante en las Referencias de lienzo
+- Las tarjetas de Referencia de lienzo muestran Libros, Capítulos, Lienzos, Mapas, Documentos y Notas, con estados presente, faltante, no disponible y sin resolver
+- Las fuentes de Plugin reciben una tarjeta genérica de Referencia de lienzo con icono de la fuente, título, subtítulo y acción Abrir
+- Las tarjetas de Referencia de lienzo admiten vistas previas horizontales y verticales
+- Un enlace Volver regresa al Lienzo que abrió un Libro, Capítulo, Lienzo, Mapa, página de Lectura o página de Plugin
+- Plugin Maps: las tarjetas de Referencia de lienzo muestran una vista previa del Mapa
+- Plugin Reader: las tarjetas de Referencia de lienzo muestran la portada de un Documento
+- API de Plugin: los Plugins pueden ofrecer Referencias de lienzo y volver con `navigation.return`, `navigation.returnTargetChanged`, `pluginPage.back`
 
 ### Changed
-- Renombrar las referencias de notas de Lienzo a referencias genéricas y migrar los nodos noteRef existentes, los atajos personalizados y los comandos de voz a Añadir referencia
-- Resolver las Referencias de lienzo en memoria para que los complementos deshabilitados muestren referencias no disponibles sin modificar los documentos de Lienzo, y volver a resolverlas cuando se vuelvan a habilitar
-- Usar los controles Volver propios de las páginas de Mapas y Lectura para regresar al Lienzo que las abrió después de guardar
-- Mantener visibles los puertos de conexión de las Referencias de lienzo y permitir arrastrar las imágenes de portada de los Libros junto con sus tarjetas
+- Las Referencias de lienzo reemplazan los antiguos enlaces de nota; los enlaces guardados, los atajos y las frases de voz usan Añadir referencia
+- Los Plugins deshabilitados muestran una Referencia de lienzo no disponible sin cambiar el Lienzo; se resuelve cuando el Plugin vuelve
+- Las páginas de Mapas y Lectura usan su propio control Volver para regresar al Lienzo después de guardar
+- Los puertos de conexión de las Referencias de lienzo permanecen visibles y las portadas de los Libros se mueven con sus tarjetas
 
 ### Fixed
-- Guardar el Lienzo actual antes de cargar otro al navegar entre Referencias de lienzo, evitando ediciones perdidas y cargas obsoletas de Lienzo
-- Conservar los enlaces profundos de Capítulo hasta que se carguen los Capítulos del Libro de destino
-- Mantener las etiquetas de las Referencias de lienzo cuando cambia un destino y deshabilitar Abrir para referencias faltantes o no disponibles
-- Volver a consultar las Referencias de lienzo cuando se vuelve a habilitar un complemento y evitar que persistan respuestas Presente obsoletas
-- Considerar fallidas las Referencias de lienzo de Documentos solo cuando falle la lectura de la Estantería, en lugar de marcarlas como Faltantes
-- Evitar que las lecturas fallidas de referencias de Notas o de complementos y las aperturas fallidas marquen todas las referencias como Faltantes, y permitir reintentos
+- El Lienzo actual se guarda antes de abrir otro, para no perder ediciones ni cargar Lienzos obsoletos
+- Los enlaces profundos de Capítulo esperan a que se carguen los Capítulos del Libro de destino
+- Las etiquetas de las Referencias de lienzo se conservan al cambiar el destino y Abrir se desactiva para referencias faltantes o no disponibles
+- Las Referencias de lienzo se consultan de nuevo cuando un Plugin vuelve y las respuestas Presente antiguas no persisten
+- Una Referencia de lienzo de Documento falla solo cuando no se puede leer la Estantería, no cuando falta
+- Las lecturas fallidas de Notas o Plugins y las aperturas fallidas ya no marcan todas las Referencias como faltantes, y se pueden reintentar
 
 ## [0.23.1] - 2026-11-18
 
 ### Added
-- Los documentos se pueden abrir soltando archivos sobre el Estante o un Documento abierto
-- Los complementos pueden recibir archivos soltados en su página mediante el evento `files.dropped` en web y escritorio
-- Los permisos de archivo para archivos soltados se limitan a las rutas de la última operación de soltar del sistema operativo
+- Plugin Reader: suelta un archivo en el Estante o en un Documento abierto para leerlo
+- API de Plugin: los Plugins reciben los archivos soltados en sus páginas en web y escritorio, con acceso limitado a los últimos archivos soltados
 
 ### Fixed
-- Una posición de lectura guardada permanece con su Documento al cambiar entre Documentos
-- Los bordes de la tabla permanecen visibles en las filas al pasar el cursor
-- Las operaciones de soltar archivos del escritorio en diálogos sobre páginas de complementos ya no llegan al complemento
+- Una posición de lectura guardada permanece con su Documento al cambiar de Documento
+- Los bordes de la tabla permanecen visibles al pasar el cursor por una fila
+- Soltar un archivo en un diálogo sobre una página de Plugin ya no lo envía al Plugin
 
 ## [0.23.0] - 2026-11-16
 
 ### Added
-- Colocar imágenes en un Canvas desde la barra de herramientas o con el atajo I
-- Añadir, reemplazar y editar el texto alternativo de las imágenes de Canvas en un cuadro de diálogo dedicado
-- Soltar archivos de imagen sobre un Canvas para colocar imágenes de Canvas
-- Pegar imágenes en un Canvas o en un capítulo desde el portapapeles, incluidas las imágenes copiadas desde administradores de archivos de escritorio
-- Personalizar las conexiones de Canvas con colores predefinidos, cuatro grosores y estilos de línea sólida, discontinua o punteada
-- Restablecer los colores de las conexiones al valor predeterminado del tema con vista previa en vivo y un paso de deshacer por cada confirmación
-- Usar frases de voz para los comandos de imágenes de Canvas
+- Coloca una imagen en un Lienzo desde la barra de herramientas o con la tecla I
+- Añade, reemplaza y edita el texto alternativo de las imágenes de Lienzo en un cuadro de diálogo
+- Suelta archivos de imagen en un Lienzo para colocarlos allí
+- Pega una imagen desde cualquier fuente en un Lienzo o en un Capítulo, incluso desde administradores de archivos de escritorio
+- Da a las conexiones de Lienzo un color, un grosor y un estilo de línea sólida, discontinua o punteada
+- Restablece el color de una conexión al valor del tema, con vista previa en vivo y un paso de deshacer por cambio
+- Los comandos de imágenes de Lienzo tienen frases de voz
 
 ### Changed
-- Mostrar etiquetas para Exportar, Diseñar portada y Ajustes del libro en las barras de título anchas del editor de libros
+- Las barras de título anchas del editor de libros etiquetan Exportar, Diseñar portada y Ajustes del libro
 - Las exportaciones a EPUB y PDF conservan la alineación y el ancho de las imágenes
-- Las imágenes nuevas se alinean a la izquierda de forma predeterminada, mientras que las imágenes guardadas conservan su alineación almacenada
-- Los controles de ancho para imágenes sin tamaño parten de su ancho dibujado y permanecen desactivados hasta que la imagen se carga
-- Las barras de herramientas de las imágenes se anclan al lado de la imagen y ajustan su tamaño a su contenido
+- Las imágenes nuevas se alinean a la izquierda; las guardadas conservan su alineación
+- Los controles de ancho de imágenes sin ancho guardado parten de lo dibujado y esperan a que la imagen se cargue
+- Las barras de herramientas de las imágenes se sitúan junto a la imagen y se ajustan a su contenido
 - Las conexiones seleccionadas muestran un halo para que su color siga siendo visible
-- Las puntas de flecha de las conexiones y el espaciado de los guiones se escalan con el grosor de la línea
+- Las puntas de flecha y el espaciado de guiones de las conexiones crecen con el grosor de la línea
 
 ### Fixed
-- Las imágenes pegadas conservan su propio ancho en lugar de llenar la página
-- El redimensionamiento arrastrando desde las esquinas ya no duplica el movimiento de las imágenes alineadas a la izquierda o a la derecha
-- Los nodos de texto de Canvas conservan las imágenes pegadas en ellos
-- Los nodos de texto de Canvas en reposo dibujan las imágenes al mismo tamaño que el editor
-- Un pegado que comienza en un nodo de texto nunca se convierte en una imagen de Canvas
-- Un pegado de imagen fallido muestra un aviso emergente en lugar de producir un rechazo no controlado
-- En los nodos de texto de Canvas, la barra de herramientas de selección se aparta mientras hay una imagen seleccionada
+- Las imágenes pegadas conservan su ancho en lugar de llenar la página
+- Arrastrar desde las esquinas ya no duplica el movimiento de las imágenes alineadas a la izquierda o a la derecha
+- Los nodos de texto de Lienzo conservan las imágenes pegadas en ellos
+- Las imágenes de los nodos de texto de Lienzo en reposo conservan el tamaño del editor
+- Un pegado que empieza en un nodo de texto nunca crea una imagen de Lienzo
+- Un pegado de imagen fallido muestra un aviso en lugar de fallar sin avisar
+- Con una imagen seleccionada, la barra de herramientas de selección se aparta dentro de los nodos de texto
 - Las puntas de flecha sin color y las conexiones seleccionadas conservan el color de línea del tema
 - Los bloques de código Markdown ya no ponen en cursiva el texto después de guiones bajos dentro de una palabra
-- Reemplazar una imagen de Canvas conserva su texto alternativo
+- Reemplazar una imagen de Lienzo conserva su texto alternativo
 
 ## [0.22.2] - 2026-11-15
 
 ### Fixed
-- Limpiar los avisos obsoletos de actualización de complementos después de reemplazar, mantener, revisar o eliminar un complemento en Ajustes
-- Cargar imágenes y audio de pronunciación en el cuadro de diálogo Diccionario resolviendo las URL de medios relativas al protocolo mediante HTTPS
+- Limpiar el aviso obsoleto de actualización de un Plugin al reemplazarlo, conservarlo, revisarlo o eliminarlo en Ajustes
+- El cuadro de diálogo Diccionario carga imágenes y audio de pronunciación mediante HTTPS
 
 ## [0.22.1] - 2026-11-14
 
 ### Added
-- Las nuevas etiquetas de mapa usan la fuente seleccionada por última vez para ese mapa, recurriendo a IM Fell English cuando esa fuente no está disponible sin borrar la elección del mapa
+- Plugin Maps: una nueva etiqueta de Mapa usa la fuente elegida antes para ese Mapa, recurre a IM Fell English si falta y conserva la elección
 
 ### Fixed
-- Los elementos del mapa se recortan a la página en el editor para que el contenido fuera de la página coincida con las exportaciones
-- Los nuevos elementos de mapa, texto, rellenos y trazos de dibujo ya no comienzan completamente fuera de la página
-- Los elementos del mapa colocados con el teclado se ajustan al punto de página más cercano cuando la vista se desplaza fuera de la página
-- Las colecciones de UI de plugins con contenedores desplazables con borde y altura automática ya no crecen 1px en cada medición
+- Los cambios en los paneles de Plugin se aplican en el orden en que ocurrieron
+- Las páginas de Plugin ya no crecen un píxel cada vez que se miden sus paneles
+- Plugin Maps: los elementos del Mapa se recortan a la página y los nuevos elementos, textos, rellenos y trazos empiezan dentro de ella
+- Plugin Maps: los elementos colocados con el teclado se ajustan a la página cuando la vista se desplaza fuera de ella
 
 ## [0.22.0] - 2026-11-14
 
 ### Added
-- Añadir un plugin de Mapas integrado con una lista de Mapas, vistas previas, filtros de Libros, acciones de crear/renombrar/eliminar, un estado vacío y una entrada en el menú de elemento de Libro
-- Añadir un editor de Mapas a página completa con herramientas, deshacer/rehacer, guardado automático, zoom y desplazamiento, una lista de Elementos, Propiedades y atajos de teclado
-- Añadir Líneas de mapa con estilos de línea, herramientas Lápiz y Borrador, Rugosificar, borrar/dividir y arrastrar para mover
-- Añadir herramientas de forma Elipse, Rectángulo y Polígono con geometría editable
-- Añadir Rellenos con cubo y Rellenos de área con Borde suave, textura, dispersión y seguimiento de caras en vivo
-- Añadir Sellos y una cuadrícula de Insertar imagen, incluidas barras de escala, recoloración y subidas para Sellos personalizados, Rellenos personalizados e Imágenes de mapa
-- Añadir Etiquetas de mapa con fuentes incluidas, manijas de curvatura, diseño automático o de ancho fijo y edición de texto en el mapa
-- Añadir manijas de transformación y gestos con dos dedos para mover, redimensionar y girar elementos del mapa
-- Añadir Estilos de mapa con sobrescrituras de color por elemento y muestras de Estilo
-- Añadir Plantillas de mapa con un selector Iniciar desde, incluida una plantilla de Cuba
-- Añadir exportación a PNG y SVG y colocación de Mapas en Capítulos o Notas
-- Añadir una herramienta Mano para desplazar, un diseño de editor de escritorio flotante y un diseño estrecho adaptable
-- Añadir componentes de interfaz de usuario de control deslizante y selector de color para plugins y guardado de archivos de plugins en escritorio, web y Android
+- Plugin Maps: una lista de Mapas con vistas previas, filtros de Libros, crear, renombrar, eliminar, un estado vacío y una entrada en el menú de elemento de Libro
+- Plugin Maps: un editor de Mapas a página completa con herramientas, deshacer y rehacer, guardado automático, zoom, desplazamiento, una lista de Elementos, Propiedades y atajos
+- Plugin Maps: Líneas de mapa con estilos de línea, herramientas Lápiz y Borrador, Rugosificar, borrar, dividir y arrastrar para mover
+- Plugin Maps: herramientas Elipse, Rectángulo y Polígono con geometría editable
+- Plugin Maps: Rellenos con cubo y Rellenos de área con Borde suave, textura, dispersión y seguimiento de caras en vivo
+- Plugin Maps: Sellos y una cuadrícula de Insertar con barras de escala, recoloración y subidas para Sellos personalizados, Rellenos personalizados e Imágenes de mapa
+- Plugin Maps: Etiquetas de mapa con fuentes incluidas, manijas de curvatura, ancho automático o fijo y edición en el Mapa
+- Plugin Maps: manijas y gestos con dos dedos para mover, redimensionar y girar elementos del Mapa
+- Plugin Maps: Estilos de mapa con sobrescrituras de color por elemento y muestras de Estilo
+- Plugin Maps: Plantillas de mapa con un selector Iniciar desde, incluida una plantilla de Cuba
+- Plugin Maps: exportación a PNG y SVG y Mapas colocados en Capítulos o Notas
+- Plugin Maps: una herramienta Mano para desplazar, un editor flotante de escritorio y un diseño estrecho
+- API de Plugin: las páginas de Plugin tienen controles deslizante y selector de color, y los Plugins pueden guardar archivos en escritorio, web y Android
 
 ### Changed
-- Abrir Mapas al hacer clic en sus tarjetas, con un icono de abrir al pasar el cursor que reemplaza el botón Abrir independiente
-- Iniciar las nuevas Etiquetas de mapa vacías con un marcador de posición en cursiva localizado en lugar del texto de indicación almacenado
-- Colocar Propiedades encima de los controles de zoom, hacer que se desplace internamente y minimizarlo a un único botón de restaurar
-- Mostrar las filas de Capas con el nombre encima del tipo, con un alternador de ojo y un menú de Más acciones
-- Borrar la selección actual al cambiar de Seleccionar a cualquier otra herramienta
-- Cambiar el atajo de Libros a G B
-- Actualizar el desplazamiento del mapa para mover la vista inmediatamente y confirmar la posición final al soltar
+- El Atajo de Libros es ahora G B
+- Plugin Maps: abre un Mapa al hacer clic en su tarjeta, con un icono al pasar el cursor en lugar de un botón Abrir
+- Plugin Maps: las nuevas Etiquetas de mapa empiezan vacías con un marcador de posición en cursiva localizado
+- Plugin Maps: Propiedades se sitúa encima del zoom, se desplaza internamente y se minimiza a un botón de restaurar
+- Plugin Maps: las filas de Capas muestran el nombre sobre el tipo, con un alternador de ojo y un menú Más acciones
+- Plugin Maps: cambiar de Seleccionar a otra herramienta borra la selección actual
+- Plugin Maps: el desplazamiento mueve la vista al instante y confirma la posición final al soltar
 
 ### Fixed
-- Escribir en una Etiqueta de mapa al teclear inmediatamente después de colocarla, y editarla con doble clic
-- Evitar que los marcadores de posición de las Etiquetas de mapa y los contornos de selección multilínea recorten o crucen el texto
-- Alinear las manijas de transformación de las Etiquetas de mapa con la línea base de la etiqueta
-- Rellenar los mosaicos de Sellos en todas sus columnas de cuadrícula en la aplicación de escritorio para Linux
-- Mostrar las manijas de transformación en todos los niveles de zoom con un comportamiento consistente de caja pequeña y relación de aspecto
-- Rechazar el Cubo en Rellenos bloqueados
-- Dirigir los atajos de teclado de Marco y las teclas de flecha de Interruptor a los Comandos de la página
-- Evitar que el siguiente toque se convierta en un desplazamiento después de que un dedo salga del Marco del mapa
-- Conservar los Filtros de Libros y el foco del diálogo de renombrar/eliminar correctamente
-- Ajustar las Plantillas de mapa de geografía real a la página y hacer que las rosas de los vientos sigan los colores del Estilo de mapa
+- Las teclas de atajo y las flechas llegan a los Comandos de una página de Plugin
+- Plugin Maps: teclear justo después de colocar una Etiqueta de mapa escribe en ella, y el doble clic la edita
+- Plugin Maps: los marcadores de posición y los contornos de selección multilínea no recortan ni cruzan el texto
+- Plugin Maps: las manijas de las Etiquetas de mapa se alinean con la línea base de la etiqueta
+- Plugin Maps: los mosaicos de Sellos llenan sus columnas en la aplicación de escritorio para Linux
+- Plugin Maps: las manijas permanecen visibles en todos los niveles de zoom con un comportamiento coherente
+- Plugin Maps: el Cubo rechaza los Rellenos bloqueados
+- Plugin Maps: levantar el dedo del Mapa ya no convierte el siguiente toque en un desplazamiento
+- Plugin Maps: los filtros de Libros y el foco de los diálogos de renombrar o eliminar se conservan
+- Plugin Maps: las Plantillas de mapa de geografía real caben en la página y las rosas de los vientos siguen los colores del Estilo de mapa
 
 ## [0.21.0] - 2026-11-06
 
 ### Added
-- Añadir atajos del editor y comandos de la Paleta de comandos a los nodos de texto del lienzo y a Nota rápida, incluidos Buscar y Reemplazar, Insertar enlace, imágenes, notas al pie, símbolos, Buscar palabra, reglas horizontales, sangría de primera línea, quitar formato, Corrector ortográfico, descarga de diccionario y color de texto
-- Añadir Color de texto, Fuente, Altura de línea y alineación como controles disponibles en la barra de herramientas de selección
-- Añadir menús contextuales del editor, diálogos de enlace y acciones de enlace a los nodos de texto del lienzo, con compatibilidad de pulsación larga para pantallas táctiles
-- Añadir acceso por teclado a los menús de nodo de los nodos de texto mediante Shift+F10 y navegación por la burbuja de formato mediante Alt+F10, las flechas y Escape
+- Los nodos de texto de Lienzo y el Efímero ejecutan atajos del editor y comandos de la Paleta de comandos
+- Los nuevos comandos cubren Buscar y Reemplazar, Insertar enlace, imágenes, notas al pie, Símbolos y Buscar palabra
+- Más comandos cubren reglas horizontales, sangría de primera línea, quitar formato, Corrector ortográfico, diccionarios y color de texto
+- Añadir Color de texto, Fuente, Altura de línea y alineación como controles de la barra de herramientas de selección
+- Los nodos de texto de Lienzo reciben menús del editor, diálogos de enlace y acciones de enlace, con pulsación larga en pantallas táctiles
+- Abrir el menú de un nodo de texto con Shift+F10 y recorrer las burbujas de formato con Alt+F10 y las flechas
 
 ### Changed
-- Hacer que los atajos del editor y los comandos de la Paleta de comandos se dirijan al último editor enfocado
-- Mantener los nodos de texto del lienzo en modo de edición mientras la barra de búsqueda o un diálogo estén abiertos
-- Acoplar la barra de búsqueda de Nota rápida en la parte superior del editor y darle una línea dedicada en los paneles laterales estrechos
-- Colocar la barra de búsqueda del lienzo encima del lienzo y fuera de la columna de Herramientas
-- Permitir que la barra de herramientas de selección del editor se desplace horizontalmente cuando los controles superen su ancho
-- Hacer que los campos Fuente y Altura de línea de la barra de herramientas solo se confirmen con Enter o al seleccionar de la lista, y mantener predecible el foco del teclado
+- Los atajos del editor y los comandos de la Paleta de comandos actúan sobre el editor usado por última vez
+- Los nodos de texto de Lienzo permanecen en modo edición mientras la barra de búsqueda o un diálogo estén abiertos
+- La barra de búsqueda del Efímero se acopla arriba y tiene su propia línea en los paneles laterales estrechos
+- La barra de búsqueda del Lienzo se sitúa encima del Lienzo, fuera de la columna de Herramientas
+- La barra de herramientas de selección se desplaza horizontalmente cuando sus controles no caben
+- Los campos Fuente y Altura de línea solo se confirman con Enter o al elegir de la lista, con un foco de teclado predecible
 
 ### Fixed
-- Evitar que los enlaces de los nodos de texto en reposo capturen Tab
-- Conservar las selecciones hechas inmediatamente después de abrir un nodo de texto, incluidas las selecciones con Inicio y Mayús+flecha
-- Hacer que los comandos Conectar y Eliminar de los nodos del lienzo funcionen desde un nodo enfocado y hacer que un nodo de texto abierto sea el editor activo para los comandos de la Paleta de comandos
-- Evitar que Escape en la barra de búsqueda también cierre el panel lateral del libro
-- Evitar que los campos Tamaño, Fuente y Altura de línea de la barra de herramientas del editor vuelvan a aplicar un valor mantenido al perder el foco, con Escape o con Enter
-- Comprobar el contraste de Color de texto, Resaltado y el lápiz del lienzo frente a los colores del tema actual y el fondo del lienzo
-- Mantener enfocadas las burbujas de formato de los nodos de texto al pulsar un campo y confirmar el texto al salir de la burbuja hacia el lienzo
-- Anclar los menús del editor en el cursor dentro de los nodos de texto y eliminar el enlace duplicado correcto al desvincular
-- Evitar los menús contextuales del navegador en el relleno de los nodos de texto y ocultar Inspeccionar y Buscar palabra de los menús de nodos de texto
+- Los enlaces de los nodos de texto en reposo ya no capturan Tab
+- Las selecciones hechas justo después de abrir un nodo de texto se conservan, incluidas las de Inicio y Mayús+flecha
+- Conectar y Eliminar funcionan desde un nodo del Lienzo enfocado y un nodo de texto abierto es el editor de los comandos de la Paleta de comandos
+- Escape en la barra de búsqueda ya no cierra también el panel lateral del Libro
+- Los campos Tamaño, Fuente y Altura de línea de la barra de herramientas del editor dejan de volver a aplicar un valor mantenido al perder el foco, con Escape o con Enter
+- El contraste de Color de texto, Resaltado y el lápiz del Lienzo se comprueba con los colores del tema y el fondo del Lienzo
+- Las burbujas de formato de los nodos de texto permanecen enfocadas al pulsar un campo y confirman el texto al salir hacia el Lienzo
+- Los menús del editor se anclan en el cursor dentro de los nodos de texto y al desvincular se elimina solo el enlace duplicado correcto
+- El relleno de los nodos de texto ya no muestra el menú del navegador e Inspeccionar y Buscar palabra se ocultan en sus menús
 
 ## [0.20.0] - 2026-11-04
 
 ### Added
-- La exportación a PDF puede descargar e incrustar fuentes Noto Serif y Noto Serif CJK bajo demanda para texto que las fuentes integradas no pueden representar
-- La exportación a PDF advierte antes de producir texto ilegible, sugiere EPUB o Markdown cuando ninguna fuente disponible lo cubre, y ofrece continuar o cancelar
-- El Corrector ortográfico puede descargar diccionarios verificados bajo demanda para diez idiomas y los conserva en el dispositivo hasta que se eliminen
+- La exportación a PDF puede descargar e incrustar fuentes Noto Serif y Noto Serif CJK para el texto que las fuentes integradas no pueden mostrar
+- La exportación a PDF advierte antes de producir texto ilegible, sugiere EPUB o Markdown cuando ninguna fuente lo cubre y ofrece continuar o cancelar
+- El Corrector ortográfico puede descargar diccionarios verificados para diez idiomas y conservarlos hasta que se eliminen
 
 ### Changed
-- El Corrector ortográfico ahora usa Hunspell WASM con un manejo mejorado de palabras compuestas alemanas y neerlandesas
-- El Corrector ortográfico informa cuando un idioma no tiene diccionario y omite palabras fuera del sistema de escritura del diccionario
-- El recuento de palabras trata cada letra Han o kana como una palabra, mientras que los recuentos en inglés y español no cambian; las Métricas anteriores no se modifican y los recuentos de Capítulos almacenados se actualizan en el próximo guardado
-- La búsqueda de palabras completas tiene en cuenta Unicode para letras, marcas, números, guiones bajos, Han y kana, mientras que el modo Regex conserva su límite ASCII anterior para los patrones que lo necesitan
-- El Idioma de escritura conserva etiquetas completas de idioma del contenido, como pt-BR, para Libros y Notas, independientemente del Idioma de la aplicación
-- El Corrector ortográfico, Buscar palabra y Dictado usan la subetiqueta base del idioma del contenido, y Tipografía aplica los estilos de comillas franceses y alemanes a partir de ella
-- Los selectores de idioma del Corrector ortográfico y del libro muestran una etiqueta de idioma guardada incluso cuando no está en la lista
+- El Corrector ortográfico ahora usa Hunspell WASM, con un mejor manejo de palabras compuestas alemanas y neerlandesas
+- El Corrector ortográfico informa cuando un idioma no tiene Diccionario del corrector ortográfico y omite palabras fuera de su sistema de escritura
+- El recuento de palabras trata cada letra Han o kana como una palabra; los recuentos en inglés y español no cambian
+- Las Métricas anteriores no se modifican y los recuentos guardados de los Capítulos se actualizan en el próximo guardado
+- La búsqueda de palabras completas tiene en cuenta Unicode para letras, marcas, números, guiones bajos, Han y kana
+- El modo Regex conserva sus límites ASCII anteriores para los patrones que los necesitan
+- El Idioma de escritura conserva etiquetas exactas como pt-BR para Libros y Notas, aparte del idioma de la aplicación
+- El Corrector ortográfico, Buscar palabra y Dictado usan la subetiqueta base del Idioma de escritura; Tipografía la usa para las comillas francesas y alemanas
+- El Corrector ortográfico y el selector de Idioma del Libro muestran una etiqueta guardada incluso cuando no está en la lista
 
 ### Fixed
 - Las exportaciones a PDF ya no imprimen un signo de copyright para los enlaces de retorno de notas finales
-- La búsqueda ya no cuenta un rango vacío dentro de caracteres kana o Hangul descompuestos, lo que inflaba los recuentos de coincidencias
+- La búsqueda ya no cuenta un rango vacío dentro de caracteres kana o Hangul descompuestos
 - Las Notas conservan su Idioma de escritura cuando se mueven
 
 ## [0.19.5] - 2026-11-03

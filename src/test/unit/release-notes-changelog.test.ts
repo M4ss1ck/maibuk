@@ -12,11 +12,6 @@ const CTX = loadContext(ROOT);
 /** Every Release that fails a rule today. New Releases must not join this list. */
 const ALLOWED: Record<string, string[]> = {
   "CHANGELOG.md": [
-    "0.24.0",
-    "0.22.1",
-    "0.22.0",
-    "0.21.0",
-    "0.20.0",
     "0.19.5",
     "0.19.1",
     "0.19.0",
