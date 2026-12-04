@@ -1,6 +1,5 @@
-// The guard reads the shipped changelogs from disk. Releases written before the
-// Release Notes rules were enforced stay on an allowlist; a new Release that
-// breaks a rule must fail the guard instead of being added to it.
+// The guard reads the shipped changelogs from disk and expects every Release
+// to follow the Release Notes rules.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,50 +8,16 @@ import { checkChangelog, loadContext } from "../../../scripts/release-notes-chec
 const ROOT = resolve(import.meta.dirname, "../../..");
 const CTX = loadContext(ROOT);
 
-/** Every Release that fails a rule today. New Releases must not join this list. */
-const ALLOWED: Record<string, string[]> = {
-  "CHANGELOG.md": [
-    "0.9.0",
-    "0.5.0",
-    "0.4.18",
-    "0.4.16",
-    "0.4.14",
-  ],
-  "CHANGELOG.es.md": [],
-};
-
-/** The guard's helper: failing Releases that the allowlist does not cover. */
-function unallowlisted(text: string, lang: string, allowed: string[]) {
-  return checkChangelog(text, lang, CTX).filter((release) => !allowed.includes(release.version));
-}
-
 describe("Release Notes changelog guard", () => {
-  it("reports no non-allowlisted failing Release in either changelog", () => {
+  it("reports no failing Release in either changelog", () => {
     const english = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
     const spanish = readFileSync(join(ROOT, "CHANGELOG.es.md"), "utf8");
 
-    expect(unallowlisted(english, "en", ALLOWED["CHANGELOG.md"])).toEqual([]);
-    expect(unallowlisted(spanish, "es", ALLOWED["CHANGELOG.es.md"])).toEqual([]);
+    expect(checkChangelog(english, "en", CTX)).toEqual([]);
+    expect(checkChangelog(spanish, "es", CTX)).toEqual([]);
   });
 
-  // A Release reworded to pass (the follow-up to #1032) must leave the list,
-  // so the allowlist only ever shrinks toward empty.
-  it("allowlists only Releases that still fail", () => {
-    for (const [file, lang] of [
-      ["CHANGELOG.md", "en"],
-      ["CHANGELOG.es.md", "es"],
-    ]) {
-      const failing = checkChangelog(readFileSync(join(ROOT, file), "utf8"), lang, CTX).map(
-        (release) => release.version
-      );
-      expect(
-        ALLOWED[file].filter((version) => !failing.includes(version)),
-        file
-      ).toEqual([]);
-    }
-  });
-
-  it("reports a new non-allowlisted bad Release in a synthetic changelog", () => {
+  it("reports a bad Release in a synthetic changelog", () => {
     const text = [
       "# Changelog",
       "## [9.9.9] - 2026-12-04",
@@ -60,7 +25,7 @@ describe("Release Notes changelog guard", () => {
       "- Reader plugin: a lowercase Plugin",
     ].join("\n");
 
-    const failing = unallowlisted(text, "en", ALLOWED["CHANGELOG.md"]);
+    const failing = checkChangelog(text, "en", CTX);
 
     expect(failing.map((release) => release.version)).toEqual(["9.9.9"]);
     expect(failing[0].violations.map((violation) => violation.rule)).toEqual(["prefix"]);

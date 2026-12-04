@@ -757,234 +757,234 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.9.0] - 2026-09-25
 
 ### Added
-- Add guided Tutorial in an in-memory Tutorial Library, offered on first launch and relaunched from Settings or keyboard
-- Add bulk backup selection and deletion in Settings with confirmation and failure reporting
-- Add touch-accessible item menus for notes, chapters, Notes gallery cards, and Canvas nodes via long-press, right-click, or ⋯ button
-- Add Connect to… picker and selected-node ports for keyboard and touch Canvas connections
-- Add Exit focus mode button on touch and Android back support
+- A guided Tutorial walks you through Maibuk with sample content; you can start it again from Settings or the keyboard
+- Select several Backups at once and delete them together, with a confirmation and a report if any fail
+- Notes, Chapters, Notes gallery cards, and Canvas items have Item Menus you can open by touch, right-click, or the ⋯ button
+- Connect items on a Canvas by keyboard or touch, with a picker for what to connect them to
+- A button leaves Focus Mode on touch screens, and Android's Back button works too
 
 ### Changed
-- Change Backup directory field to show the effective default, commit on Enter or blur, revert on Escape, and open the picker at the current directory
-- Change custom backup directory approval to native confirmation, store approvals outside webview-writable paths, and reject relative or ~ paths
-- Change backup Date column to follow app language and use localized 12-hour time
-- Change Book status dropdown to open from the status pill instead of the hover-only corner button
-- Change note and chapter drags on touch to start only from the visible grip; long-press on the row body opens the item menu
-- Change note deletion to ask for confirmation before removing
-- Change Add divider below to an always-visible toolbar settings action
-- Keep desktop hover actions unchanged and show touch-specific controls only on coarse pointers
+- The Backup directory field shows the folder Maibuk uses; Enter or moving away saves it, Escape undoes, and the picker opens there
+- A custom Backup folder needs your confirmation; Maibuk keeps that choice safe and accepts only full paths
+- The Backup Date column follows the app language and shows time in the format that language uses
+- The Book status menu opens from the status pill instead of a button that only showed on hover
+- On touch screens, dragging a Note or Chapter starts at the grip; a long press on the row opens its Item Menu
+- Deleting a Note asks you to confirm before it goes
+- Add divider below is now a button you can always see in the toolbar settings
+- Hover actions stay as they are on desktop; touch controls appear only on touch screens
 
 ### Fixed
-- Fix custom backup directory so it works and persists across launches
-- Fix item menus anchoring to visible notes and chapters and switching correctly on successive right-clicks
-- Fix saved Canvas drawings not rendering in Chromium because of a 0×0 SVG
-- Fix editor toolbar overflow to measure actual layout and no longer scroll prematurely
-- Fix web route reloads so nested routes no longer open a blank page
-- Fix Tutorial cards focusing the Next button so Enter or Space advance through steps
+- A custom Backup folder keeps working after you restart Maibuk
+- Item Menus open against the right Note or Chapter and move to the next item on a second right-click
+- Saved Canvas drawings appear again instead of showing as blank
+- The editor toolbar scrolls only when its buttons really run out of room
+- Reloading a nested page no longer opens a blank screen
+- A Tutorial card puts the cursor on Next, so Enter or Space moves to the next step
 
 ## [0.8.1] - 2026-09-16
 
 ### Changed
-- No user-facing changes
+- No visible changes in this release
 
 ## [0.8.0] - 2026-09-16
 
 ### Added
-- Canvas sync as a synced item with its own sync scope and deletion review
-- Help dialog that lists the keyboard shortcuts bound on the current screen, grouped by area
+- Canvases sync as items of their own, with their own scope and a review before deletions
+- A help dialog lists the shortcuts that work on the screen you are on, grouped by area
 
 ### Changed
-- Manual sync now defaults to the current editor's scope
-- Book Last Edited timestamps now change only for content or title edits, not pin, order, or status changes
-- UI labels now align with the domain glossary in both English and Spanish
+- A manual sync starts with the scope of the editor you are in
+- A Book's Last Edited time now moves only when its text or title changes, not when you pin or reorder it
+- Labels in English and Spanish now use the same words throughout Maibuk
 
 ### Fixed
-- On Android, deleting at the start of a task item now works with the soft keyboard
-- Pending note and book edits are saved on unmount, failed saves are retried, and Save Status shows "Not saved" instead of losing changes
-- Backups now include Canvases, and restoring a backup only replaces Canvases when the backup contains them
-- Reset, Restore, and restore-failure warnings now accurately describe what is kept, replaced, or recoverable
+- On Android, you can delete at the start of a Task List item with the on-screen keyboard
+- Leaving a Note or Book saves what you typed, retries failed saves, and shows Not saved instead of losing the edit
+- Backups now include Canvases, and a Restore replaces them only when the Backup has them
+- Warnings for Reset, Restore, and failed Restores now say what is kept, replaced, or can be recovered
 
 ## [0.7.1] - 2026-09-14
 
 ### Added
-- Sync log now shows rejected writes
+- The Sync Log now shows writes that were refused
 
 ### Fixed
-- Sync no longer re-creates notes or books deleted on another device
+- Sync no longer brings back Notes or Books you deleted on another device
 
 ## [0.7.0] - 2026-09-12
 
 ### Added
-- Automatic sync, enabled by default, runs at launch and 30 seconds after the last local edit when signed in and online
+- Auto Sync is on by default and runs at launch and 30 seconds after you stop editing, when you are signed in and online
 
 ### Changed
-- Sync now applies one-sided local or remote changes automatically and asks only when both sides changed
-- Automatic sync defers conflicts and continues past pending deletion reviews
-- Opening a book no longer counts as a local edit for sync
+- Sync applies changes from one side on its own and asks you only when both sides changed
+- Auto Sync sets Conflicts aside and carries on past deletions waiting for review
+- Opening a Book no longer counts as an edit for sync
 
 ### Fixed
-- Keep the sync session alive while the app runs, refreshing it periodically and on reconnect instead of forcing re-login
-- Refresh the open book, chapter, or note in place after a sync pull instead of showing stale content or remounting the editor
+- Your sync sign-in stays active while Maibuk runs and refreshes when you reconnect, instead of asking you to sign in again
+- After a Pull, the open Book, Chapter, or Note updates in place instead of showing old text or reopening the editor
 
 ## [0.6.2] - 2026-09-12
 
 ### Fixed
-- Prevent the editor's saved badge from resetting to idle too early when saving again before the previous reset timer fires
+- The saved badge stays put when you save again before the previous reset finished
 
 ## [0.6.1] - 2026-09-12
 
 ### Fixed
-- clear the pending save-status reset on unmount so a stale timer no longer sets state on a torn-down editor
+- A pending Save Status reset no longer changes an editor you already closed
 
 ## [0.6.0] - 2026-09-12
 
 ### Changed
-- Maintenance release.
+- A maintenance release with no new features
 
 ## [0.5.3] - 2026-09-12
 
 ### Changed
-- stop per-keystroke work that scales with chapter length (#160)
+- Typing stays fast in long Chapters
 
 ## [0.5.2] - 2026-09-07
 
 ### Fixed
-- exit through the activity's finish() instead of process::exit (#155) (#158)
-- guard the close-trigger backup with a 6-hour interval (#154) (#157)
-- keep the daily backup off the startup path and stop copying the dump (#156)
-- stop the startup OOM crash and the Back-button app kill (#152)
+- The Android app now closes cleanly when you leave it
+- Backups made when you close Maibuk are at least six hours apart
+- The daily Backup no longer slows down launch or makes an extra copy of your Library
+- Maibuk no longer crashes at launch or closes when you press Back
 
 ## [0.5.1] - 2026-09-07
 
 ### Added
-- handle maibuk:// URLs from the OS (#147)
+- Links that open Maibuk now work from other apps and the browser
 
 ### Fixed
-- keep mobile sync responsive and serialized (#148)
+- Sync on phones stays responsive and handles one edit at a time
 
 ## [0.5.0] - 2026-08-13
 
 ### Added
-- Add Android app with signed APK builds and mobile-specific support for full-page safe areas, hardware back handling, background data flushing, cover layer controls, and file/image handling
-- Add book archiving as a fourth status with gallery status filtering
-- Add persisted gallery filters and search across visits for notes, canvas, and books
-- Add exclude-tag note filter
-- Add accessible canvas text and background color controls with contrast-checked presets and custom colors
-- Add larger canvas text nodes that are selected on creation
+- Maibuk now runs on Android, with layouts that fit the screen, a Back button, and support for files and pictures
+- Books can now be Archived, a fourth status you can filter by in the Gallery
+- Gallery filters and search for Notes, Canvases, and Books stay put between visits
+- A Note Filter can exclude Notes that have certain Tags
+- Canvas text and background colors have accessible presets checked for contrast, plus your own colors
+- New Canvas Text Nodes are larger and selected as soon as you add them
 
 ### Changed
-- Replace the book card archive button with a status dropdown to set draft, in-progress, completed, or archived directly from the gallery, with restored books returning to draft
-- Hide desktop-only settings and keyboard shortcut hints on mobile and Android
-- Improve mobile and Android responsive layouts and safe-area handling, including full-page editors and bottom bars
+- Book cards use a status menu now: set Draft, In Progress, Completed, or Archived right in the Gallery
+- Settings and shortcut hints meant for desktop are hidden on phones
+- Mobile layouts fit the screen better, including full-page editors and bottom bars
 
 ### Fixed
-- Fix Android system bar overlap, duplicate page scrolling, and duplicate mobile back actions
-- Fix notes filter panel overflow and keep the filters button next to the search box on narrow panels
-- Improve Android image clipboard and content URI handling, touch resizing, and canvas toolbar touch targets
+- On Android, the system bar no longer covers content or doubles scrolling and Back actions
+- The Notes filter panel fits narrow screens, with its button beside the search box
+- On Android, pasting pictures, resizing by touch, and Canvas toolbar buttons work better
 
 ## [0.4.20] - 2026-07-18
 
 ### Added
-- Drag-and-drop import for Markdown files to create notes and chapters, with positional insertion indicators and real-time feedback
-- Justify text alignment button in the editor toolbar with Ctrl+Shift+J shortcut
+- Drop Markdown files into Maibuk to create Notes and Chapters, with a marker showing where they land
+- A Justify button in the editor toolbar lines up text; Ctrl+Shift+J does the same
 
 ### Fixed
-- Long chapter titles overflowing horizontally and hiding action buttons
-- Duplicate file drop indicators in the editor
-- Drag-and-drop reordering not working after clearing the chapter list
-- Chapter action buttons shrinking titles when overlaying
+- Long Chapter titles no longer run off the page or hide their action buttons
+- The editor no longer shows two markers when you drop a file
+- Dragging Chapters into a new order works after you clear the list
+- Chapter action buttons no longer squeeze titles when they appear over them
 
 ## [0.4.19] - 2026-07-17
 
 ### Added
-- Opt-in autoclose pairs for brackets and quotes in the editor
-- Colon-triggered emoji autocomplete in the editor
-- Symbols dialog (Ctrl+Shift+O) with search, recents, and tooltips for inserting Unicode and emoji
-- Manual dictionary lookup (Ctrl+Shift+D), with a prompt when no text is selected
+- You can turn on automatic closing of brackets and quotes as you type
+- Typing a colon suggests emojis you can insert
+- A Symbols dialog (Ctrl+Shift+O) finds and inserts characters and emojis, with your recent picks
+- Look up a word with Ctrl+Shift+D; Maibuk asks which word if none is selected
 
 ### Fixed
-- Confirm canvas deletion with an in-app dialog instead of an unreliable browser prompt
-- Editor toolbar shortcut help now correctly lists available shortcuts when opened
+- Deleting a Canvas asks for confirmation inside Maibuk rather than in a browser window
+- The toolbar's shortcut help lists the shortcuts that are actually available
 
 ## [0.4.18] - 2026-07-16
 
 ### Added
-- Session-only scratch editor with in-memory storage, accessible via the navigation and `g e` shortcut, with clear and create-note actions
+- The Ephemeral is a scratch space that is never saved; open it from the navigation or with `g e`, and clear it or turn it into a Note
 
 ### Fixed
-- Caret jumping in the editor when stale content echoes conflicted with recent typing
+- The cursor no longer jumps when a save returns older text while you are typing
 
 ## [0.4.17] - 2026-07-15
 
 ### Added
-- Keyboard navigation for all core app surfaces including dialogs, menus, sidebars, and editor controls
-- Text transformation modes: horizontal mirror, upside-down, reverse, and leetspeak, preserving text formatting
+- You can reach dialogs, menus, side panels, and editor controls with the keyboard alone
+- You can transform text into mirrored, upside-down, reversed, or leetspeak styles without losing its formatting
 
 ### Changed
-- Replaced Headless UI component library with React Aria for improved accessibility and consistency
+- Controls across Maibuk are more accessible and behave more consistently
 
 ### Fixed
-- Typing after an inline code span now exits the code properly without inserting an extra space
-- Multi-line selections toggled as code block now merge into a single block instead of separate ones
-- Editor caret no longer jumps to the document start when content saves with auto-assigned heading IDs
-- Removed an incorrect page border shadow that appeared in some editor layouts
-- Sidebar navigation now activates on a single click instead of requiring a double-click
-- Chapter outline appears directly below its active chapter and supports navigation with arrow keys
-- Removed invalid ARIA attributes and improved focus management for assistive technology
+- Typing after inline code leaves the code style without adding an extra space
+- Turning several lines into a code block makes one block, not one per line
+- The cursor stays where you were when a save adds heading links to your text
+- An unwanted shadow around the page edge is gone
+- One click is enough to navigate the sidebar
+- The Chapter Outline sits under the Chapter you are in and jumps with the arrow keys
+- Screen readers announce controls correctly, and the focus follows the control you use
 
 ## [0.4.16] - 2026-07-12
 
 ### Added
-- Toolbar tooltips now show formatting keyboard shortcuts and markdown syntax hints, with hints highlighted in a code style
+- Toolbar tips show the shortcut and Markdown syntax for each formatting button
 
 ### Changed
-- The editor toolbar is now customizable: groups can be reordered via drag-and-drop or keyboard, and a settings dialog lets you choose which controls to show. The toolbar layout is responsive, automatically collapsing controls into an overflow menu and wrapping expanded groups
+- Arrange the editor toolbar your way: reorder groups by drag or keyboard, pick which controls to show, and let it fold on narrow screens
 
 ## [0.4.15] - 2026-07-06
 
 ### Added
-- Custom tooltips with keyboard shortcut keycap chips throughout the editor, canvas, notes, and settings
-- Desktop window state persistence (size, position, and maximized) across sessions
-- Tray icon now indicates sync-in-progress status
+- Tips across the editor, Canvas, Notes, and Settings show shortcuts as keycap badges
+- On desktop, Maibuk reopens with the window size and position you left
+- The tray icon shows when a sync is running
 
 ### Changed
-- Help dialog now displays keyboard shortcuts as keycap chips, consistent with tooltips
+- The shortcut help shows keycap badges, like the tips do
 
 ### Fixed
-- Sequential shortcut chips no longer have an arrow separator (e.g., "G N" renders as two adjacent keycaps)
+- Two-key shortcuts show as two adjacent keycaps, without an arrow between them
 
 ## [0.4.14] - 2026-06-28
 
 ### Added
-- Add a keyboard shortcuts help dialog, accessible via a new button in the editor toolbar, that lists all active shortcuts for the current route
-- Add infinite canvas workspace (mind maps) with rich text nodes, freehand drawing, node connections, and a collapsible tool panel
-- Add editor page padding control to adjust the writable area width, with simple and custom input modes
-- Add inline code block language selection; syntax highlighting is now disabled by default until a language is chosen
+- A help button in the editor toolbar lists the shortcuts that work on the current screen
+- A Canvas gives you an endless surface for text, freehand drawing, connections, and tools you can tuck away
+- Page padding controls how wide the writable area is, with preset and custom sizes
+- Pick a language for a code block to color its syntax; without one, code stays plain
 
 ### Changed
-- Update tag chips to use dynamic colors and subtle borders for clearer visual distinction
+- Tag badges use colors and soft borders so different Tags are easier to tell apart
 
 ## [0.4.13] - 2026-06-24
 
 ### Added
-- Document spellcheck language selector in the editor
-- Sort-by dropdown in the notes gallery (by date or title; preference saved)
-- Adjustable editor content width with presets, slider, and side borders
-- Paste cleanup rule creation from selected text in the HTML source view
+- Choose the Spell Check language for the Chapter or Note you are editing
+- The Notes Gallery has a Sort menu for date or title, and remembers your choice
+- Set how wide the text area is with presets or a slider, with side borders to match
+- Select text in the source view to make a Paste Cleanup rule from it
 
 ### Changed
-- Notes now use a separate content-modified timestamp; organizing actions like tagging or pinning no longer update the note's modified date
-- Paste cleanup rule values are edited in an auto-growing textarea, and the target preview tooltip was removed to prevent overflow
+- A Note's Last Edited time moves when its text changes, not when you tag or pin it
+- Paste Cleanup rules use a box that grows as you type, without a preview that could overflow
 
 ## [0.4.12] - 2026-06-22
 
 ### Added
-- Syntax highlighting for code blocks in the editor using lowlight
-- Reworked notes layout
+- Code blocks in the editor now show colored syntax
+- Notes have a new layout
 
 ### Changed
-- Improved editor paste and Markdown typing behavior
+- Pasting and typing Markdown in the editor work better
 
 ### Fixed
-- System theme cycle now respects the OS color scheme
+- The theme cycle now follows your device's light or dark setting
 
 > Older releases are listed on the [GitHub Releases](https://github.com/M4ss1ck/maibuk/releases) page.
