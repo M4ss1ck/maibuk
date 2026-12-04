@@ -116,6 +116,14 @@ describe("dev build identity", () => {
     expect(base.bundle.icon).toEqual(["icons-dev/icon.png", "icons-dev/icon.ico"]);
   });
 
+  it("keeps the dev window icon small enough for X11 to carry", () => {
+    // The first PNG is the window icon. GDK drops a _NET_WM_ICON over the X
+    // request size (a 512px icon is), and the panel then draws nothing.
+    const png = readFileSync(join(root, "src-tauri/icons-dev/icon.png"));
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    expect(Math.max(width, height)).toBeLessThanOrEqual(128);
+  });
+
   it("pins the shipping identity in the Android config", () => {
     const android = JSON.parse(read("src-tauri/tauri.android.conf.json"));
     expect(android.identifier).toBe("com.massick.maibuk");
