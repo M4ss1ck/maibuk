@@ -77,9 +77,14 @@ _UI_: en "Footnotes" / es "Notas al pie"
 _Avoid_: note, notes (those are Notes)
 
 **Outline**:
-The in-editor list of a Chapter's headings and Scene Breaks, used to jump around while writing.
+The in-editor list of a Chapter's headings and Scene Breaks, used to jump around while writing. It shows in the chapter list, or as the Outline rail at the editor's edge.
 _UI_: en "Show outline" / es "Mostrar esquema"
 _Avoid_: TOC, table of contents
+
+**Outline rail**:
+The compact form of the Outline at the editor's left margin: one line per heading, following the reading position in the viewport rather than the caret.
+_UI_: en "Show outline rail" / es "Mostrar barra del esquema"
+_Avoid_: minimap, TOC, heading nav
 
 **Table of Contents**:
 The list of Chapters placed inside an exported Book.
