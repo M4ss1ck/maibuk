@@ -8,85 +8,84 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.27.4] - 2026-12-03
 
 ### Added
-- Tamaño del archivo y tiempo restante estimado en las filas de la estantería
-- La API de complementos 0.1.21 informa la entrega desde `keys.claimVolume`
+- Plugin Reader: las filas de la estantería muestran el tamaño del archivo y el tiempo restante de cada Documento
 
 ### Changed
-- Los resúmenes del menú de documentos ahora muestran autor, formato, tamaño del archivo, barra de progreso y tiempo restante
-- Los PDF con árboles de páginas planos ahora se cargan en bloques de 64 KB, lo que reduce la lectura de datos y mejora los tiempos de apertura
+- Plugin Reader: el menú de un Documento muestra su autor, formato, tamaño del archivo, progreso y tiempo restante
+- Plugin Reader: los PDF grandes se abren más rápido
 
 ### Fixed
-- Las tarjetas de referencia de texto en el lienzo crecen para mostrar líneas completas en lugar de comprimir los títulos y las vistas previas
-- Los elementos emergentes y menús de diseño ancho se cierran al pulsar fuera de ellos, incluidos los menús de la estantería y los menús Más de lectura
-- El selector de Zona táctil de Android muestra la nota sobre las teclas de volumen
-- El conmutador del panel lateral ahora se etiqueta como Contenido, Marcadores y Resaltados en inglés y español
-- Quitar de la estantería ahora indica el tiempo de lectura del documento
-- La aplicación se monta solo en la ubicación restaurada durante el inicio
+- Las tarjetas de Nota y Capítulo en un Lienzo crecen para mostrar líneas completas de su título y vista previa
+- Al iniciar, Maibuk se abre directamente donde lo dejaste
+- Plugin Reader: los menús y elementos emergentes se cierran al pulsar fuera de ellos
+- Plugin Reader: en Android, el selector de Zonas táctiles explica el paso de página con las teclas de volumen
+- Plugin Reader: el botón del panel lateral se llama Contenido, marcadores y subrayados
+- Plugin Reader: Quitar del estante indica el tiempo de lectura del Documento
 
 ## [0.27.3] - 2026-11-30
 
 ### Fixed
-- Mantener las barras de lectura mostradas al pasar el cursor visibles hasta que se descarten con Escape, M, Enter o un clic central
-- Mostrar un icono de enlace externo en el botón de Página de descarga
-- Mantener la celda Finalizado de la tabla Por documento como celda de tabla para que su borde se alinee con la fila
+- El botón de Página de descarga ahora muestra un icono de enlace externo
+- Plugin Reader: las barras de lectura siguen visibles hasta que las descartas con Escape, M, Enter o un clic en el centro
+- Plugin Reader: la celda Finalizado de la tabla Por documento sigue alineada con su fila
 
 ## [0.27.2] - 2026-11-30
 
 ### Fixed
-- Corregir los paneles del lector, la barra de búsqueda y la tarjeta de contraseña que usaban la tinta del tema Maibuk en lugar de la tinta del tema de lectura
-- Corregir la cinta de marcador de página, los mensajes de carga/error y los puntos de nota de resaltado de PDF para que usen los colores de tema correctos
+- Plugin Reader: el panel de Contenido y Marcadores, la barra de búsqueda y la tarjeta de contraseña usan los colores del tema de Maibuk
+- Plugin Reader: la cinta de marcadores, los mensajes de carga y error y los puntos de nota de los subrayados en PDF usan los colores correctos
 
 ## [0.27.1] - 2026-11-30
 
 ### Fixed
-- Las barras y menús del lector ahora usan los colores del tema de Maibuk en lugar del Tema de lectura, y solo la barra de estado, el menú de selección y Buscar palabra siguen el Tema de lectura
+- Plugin Reader: las barras y los menús usan el tema de Maibuk; solo la barra de estado, el menú para el texto seleccionado y Buscar la palabra mantienen el Tema de lectura
 
 ## [0.27.0] - 2026-11-30
 
 ### Added
-- Estantería para explorar la biblioteca en vista de cuadrícula, lista o compacta, con ordenación, filtros, búsqueda y una vista recordada
-- Colecciones para agrupar Documentos, con un riel, un selector, diálogos y arrastrar y soltar
-- Importación en segundo plano de archivos o de una carpeta, con una tarjeta de progreso, un reporte y portadas generadas después
-- Gestión de colisiones al importar con Mantener ambos, Reemplazar y Omitir, además de una opción para colocar una importación de carpeta en una Colección
-- Vista de lectura sin distracciones con solo la página y una barra de estado, y barras de lectura al tocar el centro, M o Enter
-- Diseños de zonas táctiles y deslizamientos para pasar página, con un selector que previsualiza el diseño
-- Temas de lectura (Claro, Sepia, Oscuro, Negro) y un Modo tinta electrónica
-- Ajustes de texto para tamaño, interlineado, márgenes, alineación, división de palabras y espaciado entre párrafos, aplicados a todos los Documentos o a uno solo
-- Selección de fuentes de la editorial, integradas, del sistema e importadas
-- Estilo personalizado para aplicar tu propio CSS a un Documento, con las reglas no seguras eliminadas y notificadas por línea
-- Vista de código que muestra una sección tal como está en el archivo o tal como se muestra, con copia al portapapeles
-- Marcadores y un panel lateral, que se abren con B, Shift+B o T
-- Resaltados con notas, un menú de selección y almacenamiento por Documento
-- Resaltados en PDF que tengan una capa de texto
-- Lista de resaltados con Enviar a Nota y Exportar Markdown
-- Buscar la palabra seleccionada, mostrando una definición y un enlace a Wiktionary
-- Pestaña Estadísticas y estadísticas de lectura por Documento, incluida la velocidad de lectura en palabras por minuto
-- Sesiones de lectura y estimaciones de tiempo restante en la barra de estado
-- Cambio de página con las teclas de volumen en Android
-- Notificaciones persistentes con un botón de cierre y una acción de navegación
-- Adiciones a la API de complementos para seleccionar carpetas y varios archivos, buscar palabras, consultar la apariencia y reclamar las teclas de volumen
+- Las notificaciones fijas tienen un botón de cierre y te llevan a lo que anuncian
+- Plugin Reader: el Estante muestra tu biblioteca en vista de cuadrícula, lista o compacta, con ordenación, filtros, búsqueda y una vista guardada
+- Plugin Reader: las Colecciones agrupan Documentos, con una tira, un selector, diálogos y arrastrar y soltar
+- Plugin Reader: importa archivos o una carpeta en segundo plano, con una tarjeta de progreso, un reporte y portadas añadidas después
+- Plugin Reader: las importaciones ofrecen Mantener ambos, Reemplazar y Omitir ante colisiones, y pueden colocar una carpeta en una Colección
+- Plugin Reader: lee con solo la página y una barra de estado, y muestra las barras de lectura con un toque en el centro, M o Enter
+- Plugin Reader: los Diseños de zonas táctiles y los deslizamientos pasan páginas, con un selector que previsualiza cada diseño
+- Plugin Reader: Temas de lectura Claro, Sepia, Oscuro y Negro, además de un Modo tinta electrónica
+- Plugin Reader: ajustes de texto para tamaño, interlineado, márgenes, alineación, división de palabras y espaciado, para todos los Documentos o uno solo
+- Plugin Reader: elige fuentes de la editorial, integradas, del sistema o importadas
+- Plugin Reader: aplica tu propio CSS a un Documento con Estilo personalizado; las reglas no seguras se eliminan y se indican por línea
+- Plugin Reader: la Vista de código muestra una sección tal como está en el archivo o tal como se ve, con copia al portapapeles
+- Plugin Reader: Marcadores y un panel lateral, que se abren con B, Shift+B o T
+- Plugin Reader: Subrayados con notas, guardados por Documento, y un menú para el texto seleccionado
+- Plugin Reader: los Subrayados funcionan en PDF que tengan una capa de texto
+- Plugin Reader: una lista de Subrayados con Enviar a Nota y Exportar Markdown
+- Plugin Reader: Buscar la palabra muestra una definición y un enlace a Wiktionary
+- Plugin Reader: una pestaña de Estadísticas y estadísticas de lectura por Documento, incluidas las palabras por minuto
+- Plugin Reader: Sesiones de lectura y estimaciones de tiempo restante en la barra de estado
+- Plugin Reader: pasa páginas con las teclas de volumen en Android
+- API de Plugin: los Plugins pueden elegir una carpeta o varios archivos, buscar una palabra, consultar la apariencia de un Documento y reclamar las teclas de volumen en Android
 
 ### Changed
-- Los controles de lectura ahora están en Más opciones de lectura, y la barra de herramientas del Lector se reemplaza por barras de lectura superior e inferior
-- La pantalla completa ahora también oculta las barras del sistema de Android
-- Los complementos de Android se ejecutan en el Worker nativo del entorno aislado
+- Los Plugins en Android se ejecutan aparte de la app, así que un Plugin atascado ya no la congela
+- Plugin Reader: los controles de lectura están ahora en Más opciones de lectura, y las barras superior e inferior sustituyen a la antigua barra de herramientas
+- Plugin Reader: la pantalla completa ahora también oculta las barras del sistema de Android
 
 ### Fixed
-- Hacer clic o tocar una fila de la Estantería ahora abre su Documento, al igual que Enter
-- Una actualización de un complemento integrado interrumpida por el cierre de la aplicación ya no deja el complemento atascado en revisión
-- Enter y Espacio ahora abren la entrada enfocada del Índice
-- Los atajos del Lector vuelven a funcionar después de cerrar Buscar u otra superficie
-- El menú de selección se abre debajo de la barra de búsqueda en lugar de cubrirla
-- Las filas de marcadores y los chips y botones de resaltado son legibles en el tema oscuro
-- Buscar en el Documento responde a Ctrl/Cmd+F, y la búsqueda de la Estantería sigue los Atajos personalizados
-- Pulsar Escape en una búsqueda sin coincidencias devuelve el foco a la fila de la Estantería
-- Las tarjetas de la cuadrícula de la Estantería en tamaños Pequeño y Grande muestran su insignia, título y metadatos en su sitio
-- Una segunda copia de un archivo en una misma importación ahora reporta el mismo resultado que la primera
-- El título de un PDF se obtiene de su diccionario Info en lugar de un elemento del esquema
-- Se puede acceder a los Detalles del reporte de importación con Tab, y las hojas ya no quedan cubiertas por la tarjeta de importación
-- El selector de archivos de Android ya no oculta los archivos CBZ
-- La aplicación ya no muestra una pantalla en blanco después de que el renderizador de WebView falle en segundo plano
-- Los complementos ya no se marcan como que no responden cuando la propia aplicación estaba ocupada
+- Una actualización de un Plugin integrado interrumpida al cerrar la aplicación ya no deja el Plugin atascado en revisión
+- En Android, el selector de archivos ya no oculta los archivos CBZ
+- Maibuk ya no muestra una pantalla en blanco si una página deja de funcionar en segundo plano
+- Los Plugins ya no se marcan como que no responden cuando el propio Maibuk estaba ocupado
+- Plugin Reader: hacer clic o tocar una fila del Estante abre su Documento, como hace Enter
+- Plugin Reader: Enter y Espacio abren la entrada enfocada del Índice
+- Plugin Reader: los atajos vuelven a funcionar después de cerrar Buscar u otro panel
+- Plugin Reader: el menú para el texto seleccionado se abre debajo de Buscar en lugar de cubrirlo
+- Plugin Reader: las filas de marcadores y los chips y botones de Subrayados son legibles en el tema oscuro
+- Plugin Reader: Buscar en el Documento responde a Ctrl/Cmd+F, y la búsqueda del Estante sigue los Atajos personalizados
+- Plugin Reader: Escape en una búsqueda sin coincidencias te devuelve a la fila del Estante
+- Plugin Reader: las tarjetas de la cuadrícula del Estante en tamaños Pequeño y Grande muestran su insignia, título y detalles en su sitio
+- Plugin Reader: una segunda copia de un archivo en una misma importación informa del mismo resultado que la primera
+- Plugin Reader: los PDF muestran su título real en lugar de un nombre de capítulo
+- Plugin Reader: se puede acceder a los Detalles del reporte de importación con Tab, y las Hojas ya no quedan cubiertas por la tarjeta de importación
 
 ## [0.26.2] - 2026-11-22
 

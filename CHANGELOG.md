@@ -8,85 +8,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.27.4] - 2026-12-03
 
 ### Added
-- File size and estimated time left on Shelf rows
-- Plugin API 0.1.21 reports delivery from `keys.claimVolume`
+- Reader Plugin: Shelf rows show each Document's file size and time left
 
 ### Changed
-- Document menu summaries now show author, format, file size, progress bar, and time left
-- PDFs with flat page trees now load in 64 KB chunks, reducing data read and improving open times
+- Reader Plugin: a Document's menu shows its author, format, file size, progress, and time left
+- Reader Plugin: large PDFs open faster
 
 ### Fixed
-- Text reference cards on the Canvas grow to show whole lines instead of squeezing titles and previews
-- Wide-layout popovers and menus close on a press outside them, including Shelf and reading More menus
-- Android Tap Zone picker shows the volume-key note
-- The side panel toggle is now labelled Contents, Bookmarks and Highlights in English and Spanish
-- Remove from Shelf now names the Document's reading time
-- The app mounts only at the restored location during startup
+- Note and Chapter cards on a Canvas grow to show whole lines of their title and preview
+- On launch, Maibuk opens straight to where you left off
+- Reader Plugin: popovers and menus close when you press outside them
+- Reader Plugin: on Android, the Tap Zone picker explains volume-key page turns
+- Reader Plugin: the side panel button is named Contents, Bookmarks and Highlights
+- Reader Plugin: Remove from Shelf names the Document's reading time
 
 ## [0.27.3] - 2026-11-30
 
 ### Fixed
-- Keep hover-shown reading bars visible until dismissed with Escape, M, Enter, or a center click
-- Show an external-link icon on the Download Page button
-- Keep the By Document table's Finished cell as a table cell so its border aligns with the row
+- The Download Page button now shows an external-link icon
+- Reader Plugin: reading bars stay visible until you dismiss them with Escape, M, Enter, or a center click
+- Reader Plugin: the By Document table's Finished cell stays aligned with its row
 
 ## [0.27.2] - 2026-11-30
 
 ### Fixed
-- Fix reader panels, search bar, and password card using Maibuk theme ink instead of Reading Theme ink
-- Fix page bookmark ribbon, load/error messages, and PDF highlight note dots using the correct theme colors
+- Reader Plugin: the Contents and Bookmarks panel, search bar, and password card now use Maibuk's theme colors
+- Reader Plugin: bookmark ribbons, load and error messages, and PDF highlight note dots now use the right theme colors
 
 ## [0.27.1] - 2026-11-30
 
 ### Fixed
-- Reader bars and menus now use Maibuk's theme colors instead of the Reading Theme, with only the status bar, selection menu, and Look up following the Reading Theme
+- Reader Plugin: bars and menus use Maibuk's theme; only the status bar, the menu for selected text, and Look up keep the Reading Theme
 
 ## [0.27.0] - 2026-11-30
 
 ### Added
-- Shelf for browsing the library in grid, list, or compact view, with sort, filters, search, and a remembered view
-- Collections for grouping Documents, with a rail, picker, dialogs, and drag and drop
-- Background import of files or a folder, with a progress card, a report, and covers generated afterward
-- Import collision handling with Keep both, Replace, and Skip, plus an option to file a folder import into a Collection
-- Distraction-free reading view with only the page and a status bar, and reading bars on a center tap, M, or Enter
-- Tap Zone Layouts and swipes for turning pages, with a picker that previews the layout
-- Reading Themes (Light, Sepia, Dark, Black) and an E-ink mode
-- Text settings for size, line height, margins, alignment, hyphenation, and paragraph spacing, applied to all Documents or one
-- Font selection from Publisher, bundled, system, and imported fonts
-- Custom Style for applying your own CSS to a Document, with unsafe rules removed and reported by line
-- Code view showing a section as it is in the file or as displayed, with clipboard copy
-- Bookmarks and a side panel, opened with B, Shift+B, or T
-- Highlights with notes, a selection menu, and per-Document storage
-- Highlights in PDFs that have a text layer
-- Highlights list with Send to Note and Export Markdown
-- Look up for the selected word, showing a definition and a link to Wiktionary
-- Stats tab and per-Document reading stats, including reading speed in words per minute
-- Reading Sessions and time-left estimates in the status bar
-- Volume-key page turns on Android
-- Sticky notifications with a close button and a navigation action
-- Plugin API additions for folder and multiple file picks, word lookup, appearance queries, and volume-key claims
+- Sticky notifications now have a close button and take you to what they are about
+- Reader Plugin: the Shelf shows your Library in a grid, list, or compact view, with sort, filters, search, and a saved view
+- Reader Plugin: Collections group Documents, with a rail, a picker, dialogs, and drag and drop
+- Reader Plugin: import files or a folder in the background, with a progress card, a report, and covers added later
+- Reader Plugin: imports offer Keep both, Replace, and Skip for collisions, and can file a folder into a Collection
+- Reader Plugin: read with just the page and a status bar, and bring up reading bars with a center tap, M, or Enter
+- Reader Plugin: Tap Zone Layouts and swipes turn pages, with a picker that previews each layout
+- Reader Plugin: Reading Themes for Light, Sepia, Dark, and Black, plus an E-ink mode
+- Reader Plugin: text settings for size, line height, margins, alignment, hyphenation, and paragraph spacing, for all Documents or one
+- Reader Plugin: choose Publisher, bundled, system, and imported fonts
+- Reader Plugin: add your own CSS to a Document with Custom Style; unsafe rules are removed and reported by line
+- Reader Plugin: Code view shows a section as it is in the file or as displayed, with copy to clipboard
+- Reader Plugin: Bookmarks and a side panel, opened with B, Shift+B, or T
+- Reader Plugin: Highlights with notes, stored per Document, and a menu that appears for selected text
+- Reader Plugin: Highlights work in PDFs that have a text layer
+- Reader Plugin: a Highlights list with Send to Note and Export Markdown
+- Reader Plugin: Look up shows a definition and a Wiktionary link for the selected word
+- Reader Plugin: a Stats tab and per-Document reading stats, including words per minute
+- Reader Plugin: Reading Sessions and time-left estimates in the status bar
+- Reader Plugin: turn pages with the volume keys on Android
+- Plugin API: Plugins can pick a folder or several files, look up a word, read a Document's appearance, and claim the Android volume keys
 
 ### Changed
-- Reading controls now live in More reading options, and the Reader toolbar is replaced by top and bottom reading bars
-- Full screen now also hides Android's system bars
-- Android Plugins run in the native sandbox Worker
+- Plugins on Android run apart from the app, so a stuck Plugin no longer freezes it
+- Reader Plugin: reading controls now live in More reading options, and the top and bottom bars replace the Reader toolbar
+- Reader Plugin: full screen now also hides Android's system bars
 
 ### Fixed
-- Clicking or tapping a Shelf row now opens its Document, as Enter does
 - A Built-in Plugin update interrupted by an app kill no longer leaves the Plugin stuck on review
-- Enter and Space now open the focused Contents entry
-- Reader shortcuts work again after closing Find or another surface
-- The selection menu opens below the Find bar instead of covering it
-- Bookmark rows and Highlight chips and buttons are readable in the dark theme
-- Find in Document responds to Ctrl/Cmd+F, and Shelf search follows Custom Shortcuts
-- Escape from a search with no matches returns focus to the Shelf row
-- Shelf grid cards at Small and Large sizes draw their badge, title, and meta in place
-- A second copy of a file in one import now reports the same outcome as the first
-- A PDF's title is read from its Info dictionary rather than an outline item
-- Import report Details are reachable by Tab, and Sheets are no longer covered by the Import card
-- Android's file picker no longer hides CBZ files
-- The app no longer shows a blank screen after the WebView renderer dies in the background
-- Plugins are no longer marked unresponsive when the app itself was busy
+- On Android, the file picker no longer hides CBZ files
+- Maibuk no longer shows a blank screen if a page dies in the background
+- Plugins are no longer marked unresponsive when Maibuk itself was busy
+- Reader Plugin: clicking or tapping a Shelf row opens its Document, as Enter does
+- Reader Plugin: Enter and Space open the focused Contents entry
+- Reader Plugin: shortcuts work again after closing Find or another panel
+- Reader Plugin: the menu for selected text opens below Find instead of covering it
+- Reader Plugin: bookmark rows and Highlight chips and buttons are readable in the dark theme
+- Reader Plugin: Find in Document responds to Ctrl/Cmd+F, and Shelf search follows Custom Shortcuts
+- Reader Plugin: Escape from a search with no matches brings you back to the Shelf row
+- Reader Plugin: Shelf grid cards at Small and Large sizes show their badge, title, and details in place
+- Reader Plugin: a second copy of a file in one import reports the same outcome as the first
+- Reader Plugin: PDFs show their real title instead of a chapter name
+- Reader Plugin: Import report Details are reachable with Tab, and Sheets are no longer covered by the Import card
 
 ## [0.26.2] - 2026-11-22
 
