@@ -85,6 +85,10 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
     await writeThreeHeadings(page);
     await page.keyboard.press("Control+Home");
 
+    // Before/after evidence for the PR: the same editor page on the base (no
+    // rail) and on this branch.
+    await capture(page, "outline-rail-page", { around: [scrollBox(page)] });
+
     await expect(rail(page)).toBeVisible();
     await expect(railToolbar(page)).toBeVisible();
     await expect(railButton(page, "Alpha Section")).toHaveAttribute("aria-current", "location");
