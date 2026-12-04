@@ -534,225 +534,225 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.14.0] - 2026-10-21
 
 ### Added
-- Añade el Servidor MCP como plugin integrado con una página dedicada para fragmentos de agente, gestión de claves, conexiones en vivo y un registro de actividad con límite
-- Añade herramientas MCP para leer Libros, Capítulos y Notas con filtrado, paginación, extractos, ventanas y opciones de formato
-- Añade herramientas MCP para crear, editar, reemplazar, mover y eliminar Capítulos y Notas, además de actualizar los detalles de un Libro
-- Añade el modo de solo lectura de MCP y Puntos de control automáticos antes de la primera escritura de una conexión en un Libro
-- Añade a la API de Plugins compatibilidad con los campos y escrituras de Libros, Capítulos y Notas, incluido el reordenado de Capítulos, las Etiquetas de Notas y la asignación de Notas a un Libro, y los Puntos de control creados por Plugins
-- Añade el permiso serve y el Endpoint de Plugin para los plugins que reciben solicitudes HTTP
-- Añade APIs de dirección del Endpoint de Plugin para que los plugins con serve descubran su URL y reaccionen cuando cambia
+- Los Plugins que reciben solicitudes HTTP obtienen una dirección de Endpoint de Plugin estable, con un permiso que el autor debe conceder
+- Plugin MCP Server: una página con claves de conexión, fragmentos de agente, conexiones activas y un registro de actividad
+- Plugin MCP Server: las conexiones leen Libros, Capítulos y Notas con filtros, extractos, ventanas y opciones de formato
+- Plugin MCP Server: las conexiones leen los detalles de un Libro y la estructura de sus Capítulos
+- Plugin MCP Server: las conexiones crean, editan, mueven y eliminan Capítulos, y escriben Notas
+- Plugin MCP Server: las conexiones pueden ser de solo lectura, y se crea un Punto de control antes de la primera escritura en un Libro
+- API de Plugin: los Plugins pueden leer y escribir campos de Libros, Capítulos y Notas, reordenar Capítulos, asignar Notas a un Libro con Etiquetas y crear Puntos de control
 
 ### Changed
-- Mantiene estable el puerto del Endpoint de Plugin entre inicios y solo lo cambia cuando otra aplicación lo ocupa
-- Protege las escrituras de plugins y MCP de sobrescribir ediciones más recientes del autor
-- Perfecciona el estado de la página del Servidor MCP para la regeneración de claves, las claves ausentes, la duración de las conexiones y las marcas de tiempo de actividad
+- Un Endpoint de Plugin mantiene su dirección entre inicios y solo se mueve si otra aplicación la está usando
+- Las escrituras de Plugins y conexiones nunca sobrescriben ediciones más recientes del autor
+- Plugin MCP Server: la regeneración de claves, las claves ausentes, la duración de las conexiones y las horas de actividad aparecen con más claridad en la página
 
 ### Fixed
-- Corrige la compatibilidad del Servidor MCP en entornos de sandbox de origen opaco
-- Corrige la limpieza del Endpoint de Plugin y el manejo de respuestas para solicitudes abandonadas y respuestas sin cuerpo
-- Evita que se depuren los Puntos de control creados por Plugins
+- Un Endpoint de Plugin se cierra limpiamente y maneja solicitudes abandonadas o respuestas sin contenido
+- Los Puntos de control creados por Plugins se conservan en lugar de descartarse con los antiguos
+- Plugin MCP Server: las conexiones funcionan en más entornos de navegador
 
 ## [0.13.2] - 2026-10-20
 
 ### Added
-- Añade un ajuste de Signos de apertura en español que inserta ¿ y ¡ al escribir preguntas y exclamaciones
-- Copia un Símbolo elegido desde el diálogo de Símbolos y accede a las acciones Insertar y Copiar desde su menú de elemento
+- Un ajuste de Signos de apertura en español inserta ¿ y ¡ alrededor de preguntas y exclamaciones mientras escribes
+- Un Símbolo elegido se puede copiar desde el diálogo de Símbolos, con Insertar y Copiar en su Menú de elemento
 
 ### Fixed
-- Evita que el marcador de posición se muestre detrás de un dictado parcial en un Capítulo o una Nota rápida vacíos
+- Un marcador de posición del dictado ya no aparece detrás de una palabra parcial en un Capítulo o una Nota vacíos
 
 ## [0.13.1] - 2026-10-19
 
 ### Added
-- Muestra la versión de cada Plugin junto a su nombre en Configuración
+- Configuración muestra la versión de cada Plugin junto a su nombre
 
 ### Changed
-- Virtualiza la lista de Notas, el árbol de Notas, la Galería y la lista de Capítulos para mantener ágiles las bibliotecas grandes
-- Retrasa la serialización del editor hasta que la escritura se asienta, para una escritura más fluida en WebKit
-- Reduce el trabajo de maquetación de la paleta de comandos al abrirla y al escribir
-- Hace más fluido el redimensionado de la lista de Capítulos en WebKit
-- Rasteriza la marca de agua del lienzo una vez por nivel de zoom para un desplazamiento más fluido en WebKit
-- Aísla el editor durante el reordenado de Capítulos con teclado para evitar bloqueos de reestilizado
+- Las listas largas de Notas, el árbol de Notas, la Galería y las listas de Capítulos siguen respondiendo bien en Bibliotecas grandes
+- El editor espera a que termine una ráfaga de escritura antes de actualizarse, para que escribir sea más fluido
+- La Paleta de comandos se abre y responde más rápido
+- Redimensionar la lista de Capítulos sigue siendo fluido
+- Desplazar un Lienzo sigue siendo fluido, con su marca de agua dibujada una vez por nivel de zoom
+- Reordenar Capítulos con el teclado sigue siendo fluido
 
 ### Fixed
-- Evita que cerrar el menú contextual del editor robe el foco o cierre un menú recién reabierto
-- Conserva la navegación por teclado en los bordes del árbol de Notas y la Galería cuando las filas están virtualizadas
-- Hace enfocables y alternables con Intro los encabezados de grupo del árbol de Notas, y restaura el foco del cambio de nombre en línea
-- Mantiene las filas táctiles de la paleta de comandos en 44px para que no se solapen
-- Permite que el foco al eliminar un Capítulo llegue a los vecinos fuera de pantalla
-- Hace que los destinos de reordenado por arrastrar y soltar y las animaciones FLIP toleren filas virtualizadas
+- Cerrar el Menú de elemento del editor ya no roba el foco ni cierra un menú que acaba de reabrirse
+- La navegación por teclado llega a los bordes del árbol de Notas y la Galería
+- Los encabezados de grupo del árbol de Notas se pueden enfocar y alternar con Intro, y el foco vuelve tras cambiar el nombre en línea
+- Las filas de la Paleta de comandos en pantallas táctiles ya no se solapan
+- Tras eliminar un Capítulo, el foco de teclado llega al Capítulo siguiente aunque esté fuera de pantalla
+- El reordenado por arrastrar y soltar y las animaciones de filas funcionan en listas largas
 
 ## [0.13.0] - 2026-10-18
 
 ### Added
-- Control de orden para la barra lateral de Notas, compartido con la Galería, con orden Personalizado, de la A a la Z, de la Z a la A y Última edición (más reciente o más antigua primero)
-- Indicador de agarre con flecha para que la opción de orden Personalizado se lea como un orden
-- Colores de resaltado de ecos asignados por Eco, con una paleta Okabe-Ito adaptada
-- Selector de paleta para los resaltados de ecos con las paletas Okabe-Ito, Vivos y Suaves
-- Interruptor «Alternar resaltados de ecos» persistente que se mantiene activo entre editores, reinicios y paradas de Plugins
-- Icono de la barra de herramientas para Ecos dibujado con elementos SVG en línea
-- Los iconos del manifiesto de Plugin pueden usar elementos SVG en línea en una cuadrícula de 24x24
-- Las opciones de Plugin Select pueden mostrar hasta 12 colores de muestra decorativos
+- La barra lateral de Notas y la Galería tienen un control de Orden con Personalizado, de la A a la Z, de la Z a la A y Última edición
+- Un indicador de agarre con flecha hace que la opción Personalizado se lea como un orden
+- Plugin Echoes: cada Eco tiene su propio color de resaltado con una paleta Okabe-Ito adaptada
+- Plugin Echoes: un menú de paletas ofrece los colores Okabe-Ito, Vivos y Suaves
+- Plugin Echoes: el interruptor de resaltados de ecos sigue activo entre editores, reinicios y paradas de Plugins
+- Plugin Echoes: su propio icono aparece en la barra de herramientas
+- API de Plugin: los Plugins pueden dibujar iconos en una cuadrícula de 24 por 24 y añadir hasta 12 muestras de color a las opciones Select
 
 ### Changed
-- API de Plugins actualizada a 0.1.1, con Ecos declarando `^0.1.1` y versión 0.2.0
+- API de Plugin: los Plugins pueden declarar qué versión de la API necesitan
 
 ### Fixed
-- El cursor de puntero aparece ahora en las tarjetas de galería de Libros, Notas y Lienzos, y las tarjetas de Lienzo intensifican su sombra al pasar el puntero en lugar de elevarse
-- El menú contextual de ortografía ya no cierra la aplicación cuando cambian los elementos de sugerencias
-- Los resaltados de Ecos funcionan antes de colocar el cursor y en el editor Efímero
-- El interruptor de resaltados de ecos responde con fiabilidad en el primer clic tras un arranque en frío
-- Las filas del informe de Ecos siempre muestran la palabra, con una descripción emergente de texto completo al pasar el puntero o al enfocar con el teclado
+- Las tarjetas de Libros, Notas y Lienzos muestran el cursor de puntero, y las tarjetas de Lienzo oscurecen su sombra al pasar el puntero en lugar de elevarse
+- El menú de ortografía ya no cierra la aplicación cuando cambian las sugerencias
+- Plugin Echoes: los resaltados funcionan antes de colocar el cursor y en el editor Efímero
+- Plugin Echoes: el interruptor de resaltados responde al primer clic tras iniciar la aplicación
+- Plugin Echoes: las filas del informe siempre muestran la palabra, con el texto completo al pasar el puntero o al enfocar con el teclado
 
 ## [0.12.0] - 2026-10-17
 
 ### Added
-- Sistema de Plugins: instala, activa y gestiona plugins desde Configuración, con filtros, añadir, eliminar, reinstalar, borrar datos y estado por Plugin
-- Aprobación de permisos con hashes de archivo fijados, un paso de revisión para archivos modificados y un modo de desarrollo con recargas vigiladas
-- Aportaciones de Plugins en comandos, páginas, entradas de la barra lateral, filas de Configuración, botones de la barra de herramientas y menús de elemento
-- API de Plugins que abarca lecturas y escrituras de la Biblioteca, acceso y resaltados del editor enfocado, almacenamiento, navegación, notificaciones, red, secretos, portapapeles e idioma
-- Kit de componentes de la interfaz remota renderizada por el anfitrión, además de Frames en sandbox con tokens de tema en vivo y un aviso de interfaz personalizada
-- Plugin integrado Ecos para encontrar palabras y frases repetidas, con una página de informe, resaltados en el editor y navegación al eco siguiente y anterior
-- Ejecución de Plugins en Android mediante un motor QuickJS con límite de memoria, opcional por plugin a través de las plataformas de su manifiesto
-- Botones de alternancia para los controles de Plugins en la barra de herramientas, con estado pulsado que refleja la disponibilidad del plugin
-- Plantilla de Plugin, guía de creación y Skill de agente para crear plugins externos
+- Maibuk tiene un sistema de Plugins: instala, activa y gestiona Plugins en Configuración, con filtros, añadir, eliminar, reinstalar, borrar datos y estado
+- Los permisos se aprueban tras revisar los archivos del Plugin, con un modo de desarrollo que recarga al detectar cambios
+- Los Plugins pueden añadir Comandos, páginas, entradas de la barra lateral, filas de Configuración, botones de la barra de herramientas y Menús de elemento
+- Los Plugins pueden mostrar sus propias páginas y controles con el aspecto y el tema de Maibuk
+- Los Plugins se ejecutan en Android cuando su autor lo activa, dentro de límites de memoria
+- Los Botones de alternancia de los controles de Plugins en la barra de herramientas muestran si el Plugin está listo
+- Los autores de Plugins tienen una plantilla, una guía y una Skill de agente para empezar
+- Plugin Echoes: encuentra palabras y frases repetidas, con un informe, resaltados en el editor y botones para el eco siguiente y anterior
+- API de Plugin: los Plugins pueden leer y escribir la Biblioteca, usar el editor, guardar datos, navegar, notificar y usar la red, el portapapeles y los secretos
 
 ### Changed
-- Los plugins integrados ahora empiezan desactivados y con permisos previamente concedidos, con Ecos desactivado por defecto
-- Las filas de Plugins en Configuración muestran distintivos de cabecera, un interruptor de activación, nombres localizados y un acordeón de permisos
-- Las entradas de Plugins en la barra lateral se colocan después de los destinos principales, mientras Métricas y Configuración siguen fijados abajo
-- Las vistas se actualizan cuando las filas cambian por escrituras de plugins, importaciones o restauraciones de versiones
+- Los Plugins integrados empiezan desactivados y con permisos ya concedidos, y Echoes está desactivado por defecto
+- Las filas de Plugins en Configuración muestran un distintivo, un interruptor de activación, el nombre en el idioma de la aplicación y los permisos
+- Las entradas de Plugins aparecen después de los destinos principales de la barra lateral, con Métricas y Configuración fijadas abajo
+- Las vistas se actualizan cuando un Plugin escribe datos, o tras una importación o una Restauración
 
 ### Fixed
-- Android mantiene la aplicación viva y la reinicia cuando muere el renderizador del WebView
-- El inicio de sesión en Linux ya no muestra un icono duplicado en la bandeja
-- Revelar una fila en Configuración espera a que se monte el control de la fila del Plugin antes de mover el foco
-- Ecos mantiene su informe dentro de los límites de la interfaz remota y sigue respondiendo en libros grandes
-- Las escrituras de Plugins vacían primero los editores abiertos y se rechazan limpiamente cuando falla un guardado
+- En Android, un fallo de la página de la aplicación ya no cierra Maibuk
+- Iniciar sesión en Linux ya no muestra dos iconos en la bandeja
+- El foco se mueve a la fila de Configuración de un Plugin solo después de que aparezca su control
+- La escritura de un Plugin guarda primero los editores abiertos y se detiene con claridad si falla un guardado
+- Plugin Echoes: su informe sigue respondiendo bien en Libros largos
 
 ## [0.11.0] - 2026-10-09
 
 ### Added
-- La Vista previa del enlace muestra adónde lleva un enlace sin seguirlo al pasar el puntero o dejar el cursor sobre un enlace durante 500 ms
-- La Vista previa del enlace incluye destinos de nota, capítulo, encabezado, libro y dirección web con los detalles relevantes
-- El clic derecho o la pulsación larga sobre un enlace en un nodo de texto abre Editar Enlace
-- Los lectores de pantalla oyen los destinos de los enlaces mediante una región activa de tipo polite
+- La Vista previa del enlace muestra adónde lleva un enlace sin abrirlo al pasar el puntero o dejar el cursor sobre él
+- La Vista previa del enlace incluye Notas, Capítulos, encabezados, Libros y direcciones web con los detalles pertinentes
+- Haz clic derecho o pulsación larga sobre un enlace para abrir Editar enlace
+- Los lectores de pantalla anuncian adónde lleva un enlace
 
 ### Changed
-- La Vista previa del enlace carga los fragmentos a demanda y los guarda en caché hasta un cambio, un cambio de biblioteca o 30 segundos
-- La Vista previa del enlace oculta el icono de tipo para notas, capítulos, encabezados y libros
-- Editar Enlace muestra el destino actual
+- La Vista previa del enlace carga sus detalles cuando los necesitas y los actualiza tras un cambio, un cambio de Biblioteca o 30 segundos
+- La Vista previa del enlace ya no muestra un icono de tipo para Notas, Capítulos, encabezados y Libros
+- Editar enlace muestra el destino actual del enlace
 
 ### Fixed
-- Escribir [[ crea una marca de enlace estándar en lugar de un nodo atómico, lo que corrige la selección de texto, la edición con clic derecho y las vistas previas
-- Elegir una sugerencia de enlace consume el ]] cerrado automáticamente y escribir ] cierra la lista de sugerencias
-- Las sugerencias de enlace leen las notas y los libros al abrirse, así aparecen los elementos creados después de abrir el editor
-- Cerrar un diálogo restaura el foco sin desplazar el editor lejos del enlace
-- Un clic que termina una selección por arrastre dentro de un enlace ya no lo sigue
+- Escribir [[ crea ahora un enlace normal, de modo que la selección de texto, la edición con clic derecho y las vistas previas funcionan
+- Elegir una sugerencia de enlace usa los corchetes de cierre ya escritos, y escribir ] cierra la lista
+- Las sugerencias de enlace consultan Notas y Libros al abrirse, para que aparezcan los elementos nuevos
+- Cerrar un diálogo devuelve el foco sin desplazarse lejos del enlace
+- Terminar una selección por arrastre dentro de un enlace ya no abre el enlace
 - Los iconos de la Vista previa del enlace se alinean con la primera línea
-- La lista de sugerencias de enlace se desplaza para mantener visible la opción activa
+- La lista de sugerencias de enlace se desplaza para mantener visible la opción resaltada
 
 ## [0.10.4] - 2026-10-08
 
 ### Added
-- Opciones de tamaño de la Barra de dictado (Oculta, Compacta, Completa) y un indicador para contraerla hasta el micrófono; Completa sigue siendo el valor predeterminado
-- Navegación con flechas del teclado entre widgets y paneles, incluido el movimiento por posición, las salidas por los bordes, la entrada de paneles con F6 y un marco de foco de panel visible
-- Tiradores de redimensionado operables por teclado en todos los paneles, con redimensionado por flechas, ancho anunciado y arrastre táctil
+- Tamaños de la Barra de dictado (Oculta, Compacta, Completa) y una flecha para contraerla hasta el micrófono; Completa sigue siendo el valor predeterminado
+- Las flechas del teclado se mueven entre controles y paneles, con F6 para entrar en un panel y un anillo de foco visible
+- Todos los paneles tienen un tirador de redimensionado que se usa con flechas, anuncia su ancho o se arrastra con el dedo
 
 ### Changed
-- Las listas y las cuadrículas de tarjetas son ahora una sola parada de Tab, con los botones de fila o tarjeta alcanzables con las flechas y las salidas por los bordes
-- Los tiradores de redimensionado de panel ahora actualizan el ancho del panel en vivo durante el arrastre con el puntero, sin volver a renderizar toda la pantalla
-- La navegación con flechas en listas y galerías grandes ahora evita comprobaciones completas de filas o tarjetas, manteniendo el movimiento ágil
+- Las listas y las cuadrículas de tarjetas son una sola parada de Tab; las flechas llegan a los botones de cada fila o tarjeta
+- Arrastrar un tirador de redimensionado cambia el ancho del panel al momento
+- Las flechas siguen respondiendo bien en listas y galerías largas
 
 ### Fixed
-- El botón de ajustes de la barra de dictado ahora abre la sección Dictado en lugar de aterrizar en la sección Editor
-- El anillo de foco del panel ahora se oculta al escribir, usar el puntero o pulsar Escape, hasta que el foco de teclado se mueve de nuevo
-- Escape en un tirador de redimensionado enfocado ahora devuelve el foco al control anterior en lugar de propagarse
-- Los grupos por fecha de la lista de Notas ahora se ordenan por edición más reciente primero
-- La navegación con flechas mantiene los encabezados del esquema dentro de la fila de su Capítulo, permite que Izquierda salga de una sección de Configuración abierta y aterriza en el texto del editor en lugar del control de tamaño de fuente
+- El botón de ajustes de la Barra de dictado abre la sección Dictado, no Editor
+- El anillo de foco del panel se oculta al escribir, usar el ratón o pulsar Escape, hasta que el foco de teclado se mueve de nuevo
+- Escape en un tirador de redimensionado devuelve el foco al control anterior
+- La lista de Notas pone primero el grupo de fecha editado más recientemente
+- Las flechas mantienen los encabezados del esquema dentro de la fila de su Capítulo, permiten que Izquierda salga de una sección de Configuración y aterrizan en el texto, no en el control de tamaño de fuente
 
 ## [0.10.3] - 2026-10-03
 
 ### Changed
-- Mejora el rendimiento de apertura del diálogo de la paleta de comandos evitando trabajo no relacionado
-- Mejora el rendimiento del reordenado con teclado en Capítulos, Notas y la configuración de la barra de herramientas aparcando las selecciones de texto durante los arrastres
+- La Paleta de comandos se abre más rápido
+- Reordenar Capítulos, Notas y ajustes de la barra de herramientas con el teclado sigue siendo fluido
 
 ### Fixed
-- Mantiene visibles los destinos de búsqueda de Configuración en la paleta de comandos y estable la barra de desplazamiento del esquema al cargarse la lista de Copias de seguridad
-- Evita que la animación del esquema de Configuración parpadee o salte durante el desplazamiento rápido y los cambios de destino a mitad de camino
-- Hace que los botones de fila de Notas, como Editar, Duplicar y Eliminar, respondan a Intro y Espacio en lugar de abrir la nota
-- Hace accesibles por teclado las filas de la vista de árbol de Notas, con Intro para abrir, Mayús+F10 para el menú de elemento y retorno del foco tras cambiar el nombre
-- Corrige el dictado para que «nuevo elemento» cree un elemento de lista y «borra eso» elimine los saltos de línea nuevos sin borrar la frase de encima
-- Evita que la tecla que cierra el último diálogo dispare inmediatamente un Comando
+- Los destinos de Configuración permanecen visibles en la Paleta de comandos mientras carga la lista de Copias de seguridad
+- Pasar de una sección de Configuración a otra sigue siendo fluido durante el desplazamiento rápido
+- Los botones de fila de Notas, como Editar, Duplicar y Eliminar, responden a Intro y Espacio en lugar de abrir la Nota
+- En el árbol de Notas, Intro abre una Nota, Mayús+F10 abre su Menú de elemento y el foco vuelve tras renombrar
+- Decir «nuevo elemento» añade un elemento de lista y «borra eso» elimina el salto de línea nuevo sin borrar la frase de encima
+- Cerrar el último diálogo ya no dispara un Comando con la misma tecla
 
 ## [0.10.2] - 2026-10-02
 
 ### Added
-- Diálogo de Novedades abierto desde el número de la versión en la barra lateral y en Configuración → Acerca de, con las versiones publicadas más recientes marcadas como Nuevo y un enlace de descarga cuando está disponible
-- Comando `global.openReleaseNotes` para la paleta de comandos y la voz
+- Las Novedades se abren desde el número de versión en la barra lateral o en Configuración → Acerca de, con las Releases nuevas marcadas como Nuevo y un enlace de descarga
+- El Comando `global.openReleaseNotes` funciona desde la Paleta de comandos y por voz
 
 ### Changed
-- Las comprobaciones de actualización ahora usan las Releases publicadas en GitHub en lugar de etiquetas, así la insignia Nuevo aparece solo cuando se publican todas las compilaciones de cada plataforma
-- El esquema de Configuración ahora se anima con suavidad entre secciones en lugar de saltar
+- Las comprobaciones de actualización usan Releases publicadas, así que la insignia Nuevo aparece solo cuando están publicadas las compilaciones de todas las plataformas
+- Las secciones de Configuración ahora se animan con suavidad en lugar de saltar
 
 ### Fixed
-- Restaura las ventanas de la bandeja en la primera activación en Linux, incluidas las activaciones ocultas, minimizadas y de arranque en frío antes de que exista la ventana principal
+- En Linux, el icono de la bandeja restaura las ventanas ocultas o minimizadas, incluso en el primer clic antes de que exista la ventana principal
 
 ## [0.10.1] - 2026-10-02
 
 ### Added
-- Esquema de secciones con búsqueda en Configuración y un menú de secciones compacto en paneles estrechos
+- Configuración tiene una lista de secciones con búsqueda y un menú de secciones compacto en paneles estrechos
 
 ### Changed
-- Unifica las secciones de Configuración en un único ritmo de tarjeta, título y separador
-- Mejora el rendimiento de renderizado del esquema de Configuración al desplazarse
+- Las secciones de Configuración comparten ahora un mismo estilo de tarjeta y título
+- Desplazarse por las secciones de Configuración sigue siendo fluido
 
 ### Fixed
-- Ancla los menús de texto e imagen a su elemento de activación
-- Mantiene la aplicación inerte durante todo el Tutorial cuando empieza desde un modal que se cierra
-- Hace que cada inserción, edición y eliminación de nota al pie sea su propio paso de deshacer
-- Añade controles de expansión accesibles a las secciones del esquema de Configuración
-- Los atajos del editor y las teclas de borrado ahora usan la posición actual del cursor inmediatamente después de moverlo
-- Pulsar Escape justo después de extender una selección ahora conserva el último paso de la selección
+- Los menús de texto e imagen permanecen junto al control que los abrió
+- El Tutorial mantiene la aplicación en silencio mientras se ejecuta, incluso cuando empieza al cerrar un diálogo
+- Insertar, editar y eliminar una nota al pie son cada uno su propio paso de deshacer
+- Las secciones de Configuración tienen controles de expansión accesibles
+- Tras mover el cursor, los atajos y las teclas de borrado usan su nueva posición
+- Pulsar Escape justo después de extender una selección conserva el último paso
 
 ## [0.10.0] - 2026-10-01
 
 ### Added
-- Paleta de comandos accesible con F1 / Mod+Mayús+P, con búsqueda clasificada entre comandos, libros, capítulos, notas, lienzos, filas de configuración, páginas anidadas y elecciones recientes
-- Dictado sin conexión en la web y en el escritorio de Linux con modelos en inglés y español, un control flotante en la página y gestión de modelos en Configuración → Dictado
-- Intérprete de comandos de dictado con comandos de voz para formato y navegación, puntuación dictada, «borra eso», modificadores de números y mayúsculas, pulsar por nombre, teclas de foco y traspaso del dictado entre navegaciones
-- Ajustes de Vocabulario de dictado y de Puntuación dictada por idioma para reemplazos de lo oído y lo escrito y el comportamiento de la puntuación
-- Comandos de voz personalizados por idioma de dictado y un Editor de atajos para asignar atajos personalizados a cada Comando
-- Selector de color accesible compartido en Configuración, el editor, el Lienzo y el Diseñador de Portada, con avisos de contraste y vista previa en vivo
-- Acceso por teclado a la barra de la selección con Alt+F10
-- Acciones de edición y eliminación de notas al pie en las listas de Notas al pie
-- Submenú Estado del capítulo en los menús de elemento de Capítulo
-- Reordenado con teclado en la lista de Notas
-- Grabación de frases diciendo una frase una vez en los campos de comandos de voz
-- Dictado en campos de texto sin formato, incluidos deshacer nativo y rechazo en contraseñas
+- La Paleta de comandos se abre con F1 o Mod+Mayús+P y busca Comandos, Libros, Capítulos, Notas, Lienzos y elecciones recientes
+- Dictado sin conexión en la web y en el escritorio de Linux, con modelos en inglés y español, un control en la página y ajustes en Configuración → Dictado
+- Los comandos de voz dan formato al texto, permiten moverse por la aplicación y siguen funcionando al cambiar de página
+- El dictado también entiende la puntuación dictada, «borra eso», los números, las mayúsculas, Pulsar por nombre y las teclas de foco
+- El Vocabulario de dictado y los ajustes de Puntuación dictada por idioma te permiten elegir lo que dices y lo que se escribe
+- Cada idioma de dictado puede tener sus propios comandos de voz, y el Editor de atajos permite asignar atajos a cada Comando
+- Un selector de color accesible funciona en Configuración, el editor, el Lienzo y el Diseñador de Portada, con avisos de contraste y vista previa en vivo
+- Alt+F10 abre la barra de herramientas de la selección
+- Las notas al pie se pueden editar y eliminar desde las listas de Notas al pie
+- Estado del capítulo aparece en el Menú de elemento de cada Capítulo
+- La lista de Notas se puede reordenar con el teclado
+- Una frase se puede grabar diciéndola una vez en un campo de comando de voz
+- El dictado funciona en campos de texto sin formato, con deshacer y sin dictado en campos de contraseña
 - La ayuda de atajos muestra los Comandos de voz actuales mientras el Dictado está activo
 
 ### Changed
-- Barra de título a todo el ancho en el Editor de libro y el editor de notas
-- Se quitó la elevación al pasar el puntero en las tarjetas de Libro y Nota
-- Se elevó la versión mínima de Android de 7.0/7.1 a 8.0 (API 26)
-- Se restringió el acceso a la base de datos de la Biblioteca desde el webview y se reforzó la autorización de SQLite para ATTACH, VACUUM INTO y PRAGMAs
-- Los ajustes de dictado ahora usan un único grupo de pestañas por idioma y un selector de idioma compacto
+- El Editor de libro y el editor de notas tienen una barra de título a todo el ancho
+- Las tarjetas de Libro y Nota ya no se elevan al pasar el puntero
+- Maibuk requiere ahora Android 8.0 o posterior
+- En la aplicación web, Maibuk solo puede acceder a la Biblioteca del autor
+- Los ajustes de dictado usan un único grupo de pestañas por idioma y un selector de idioma compacto
 
 ### Fixed
-- Hace que la carga de archivos de base de datos de la Biblioteca, la importación y la restauración de copias de seguridad sean todo o nada
-- Se recupera de una apertura fallida de la Biblioteca con un mensaje de error y Reintentar en lugar de una Biblioteca vacía, y detiene las eliminaciones en cascada en escritorio
-- Mantiene estable la Posición de lectura mientras un Capítulo recién abierto termina de cargar imágenes y vistas de nodos
-- Aplica el interlineado como un ajuste de bloque que ajusta el espaciado de las listas y escala el espaciado de párrafos tras Intro
-- Corrige los enlaces a encabezados de Notas que nunca se desplazaban a su destino y avisa de los destinos ausentes
-- Restaura los colores del botón Exportar en modo oscuro
-- Rechaza cerrar un diálogo de exportación ocupado hasta que terminen la generación y el guardado
-- Mantiene anunciadas las regiones activas de la aplicación mientras un modal está abierto
-- Reconoce «pulsar tap» en español como Tab
-- Muestra la barra de dictado en la página efímera
-- Permite que Escape detenga el dictado en el Editor de libro
-- Asigna por defecto a los Libros y Notas nuevos el idioma de la aplicación del autor o el idioma de su Libro
-- Mejora la restauración del foco de teclado y el comportamiento del botón Intro y del botón predeterminado en diálogos, menús, barras de herramientas y formularios
+- Cargar un Archivo de base de datos, importar y restaurar una Copia de seguridad terminan por completo o dejan la Biblioteca sin cambios
+- Una apertura fallida de la Biblioteca muestra un error y Reintentar, no una Biblioteca vacía, y eliminar en escritorio ya no borra elementos que debía conservar
+- La Posición de lectura se mantiene mientras un Capítulo recién abierto carga sus imágenes
+- El interlineado también ajusta el espaciado de las listas y de los párrafos tras Intro
+- Los enlaces a encabezados de Notas se desplazan a su destino, y se avisa de los destinos ausentes
+- El botón Exportar tiene sus colores correctos en modo oscuro
+- Una exportación en curso no se puede cerrar hasta que el archivo esté listo
+- Los lectores de pantalla siguen oyendo mensajes de estado mientras un diálogo está abierto
+- El español «pulsar tap» se interpreta como la tecla Tab
+- La Barra de dictado aparece en la página Efímera
+- Escape detiene el dictado en el Editor de libro
+- Los Libros y Notas nuevos usan el idioma de la aplicación o el idioma del Libro
+- El foco vuelve con más fiabilidad y Intro activa el botón correcto en diálogos, menús, barras de herramientas y formularios
 
 ## [0.9.0] - 2026-09-25
 

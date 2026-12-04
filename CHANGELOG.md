@@ -534,225 +534,225 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.14.0] - 2026-10-21
 
 ### Added
-- Adds MCP Server as a built-in plugin with a dedicated page for agent snippets, key management, live connections, and a capped activity log
-- Adds MCP tools for reading Books, Chapters, and Notes with filtering, paging, excerpts, windows, and format options
-- Adds MCP tools for creating, editing, replacing, moving, and deleting Chapters and Notes, plus Book detail updates
-- Adds MCP read-only mode and automatic Checkpoints before a connection’s first write to a Book
-- Adds Plugin API support for Book, Chapter, and Note fields and writes, including Chapter reordering, Note Tags and filing, and plugin-created Checkpoints
-- Adds the serve permission and Plugin Endpoint for plugins that receive HTTP requests
-- Adds Plugin Endpoint address APIs so serve plugins can discover their URL and react when it changes
+- Plugins that receive HTTP requests get a stable Endpoint address, with a permission the author must grant
+- MCP Server Plugin: a page for connection keys, agent snippets, live connections, and an activity log
+- MCP Server Plugin: connections read Books, Chapters, and Notes with filters, excerpts, windows, and format options
+- MCP Server Plugin: connections read a Book's details and the structure of its Chapters
+- MCP Server Plugin: connections create, edit, move, and delete Chapters, and write Notes
+- MCP Server Plugin: connections can be read-only, and a Checkpoint is made before a connection first writes to a Book
+- Plugin API: Plugins can read and write Book, Chapter, and Note fields, reorder Chapters, file Notes with Tags, and create Checkpoints
 
 ### Changed
-- Keeps a stable Plugin Endpoint port across launches and moves it only when another app holds it
-- Protects plugin and MCP writes from overwriting newer author edits
-- Refines MCP Server page state for key regeneration, missing keys, connection durations, and activity timestamps
+- A Plugin Endpoint keeps its address across launches and moves only if another app is using it
+- Writes from Plugins and connections never overwrite edits the author made more recently
+- MCP Server Plugin: key regeneration, missing keys, connection durations, and activity times are clearer on the page
 
 ### Fixed
-- Fixes MCP Server compatibility in opaque-origin sandbox environments
-- Fixes Plugin Endpoint cleanup and response handling for abandoned requests and responses without bodies
-- Keeps plugin-created Checkpoints from being pruned
+- A Plugin Endpoint stops cleanly and handles requests that are abandoned or return no content
+- Checkpoints made by Plugins stay, rather than being removed with older ones
+- MCP Server Plugin: connections work in more browser setups
 
 ## [0.13.2] - 2026-10-20
 
 ### Added
-- Add a Spanish Opening Marks setting that inserts ¿ and ¡ around typed questions and exclamations
-- Copy a picked Symbol from the Symbols dialog and access Insert and Copy actions from its Item Menu
+- A Spanish Opening Marks setting inserts ¿ and ¡ around questions and exclamations as you type
+- A picked Symbol can be copied from the Symbols dialog, with Insert and Copy in its Item Menu
 
 ### Fixed
-- Prevent the placeholder from showing behind a dictation partial on an empty Chapter or Quick Note
+- A dictation placeholder no longer shows behind a partial word on an empty Chapter or Note
 
 ## [0.13.1] - 2026-10-19
 
 ### Added
-- Show each Plugin's version beside its name in Settings
+- Settings shows each Plugin's version beside its name
 
 ### Changed
-- Virtualize the Notes list, Notes tree, Gallery, and Chapter list to keep large libraries responsive
-- Debounce editor serialization until typing settles for smoother WebKit typing
-- Reduce command palette layout work when opening and typing
-- Keep Chapter list resizing smoother on WebKit
-- Rasterize the canvas watermark once per zoom for smoother panning on WebKit
-- Shield the editor during keyboard Chapter reordering to avoid restyling stalls
+- Long Notes lists, the Notes tree, the Gallery, and Chapter lists stay responsive in large Libraries
+- The editor waits for a typing burst to settle before updating, so writing stays smooth
+- The Command Palette opens and responds faster
+- Resizing the Chapter list stays smooth
+- Panning a Canvas stays smooth, with its watermark drawn once per zoom level
+- Reordering Chapters with the keyboard stays smooth
 
 ### Fixed
-- Prevent closing the editor context menu from stealing focus or closing a newly reopened menu
-- Preserve keyboard navigation at Notes tree and Gallery edges when rows are virtualized
-- Make Notes tree group headers focusable and toggleable with Enter, and restore inline rename focus
-- Keep command palette touch rows at 44px so they cannot overlap
-- Allow Chapter delete focus to reach off-screen neighbors
-- Make drag-and-drop reorder targets and FLIP animations tolerate virtualized rows
+- Closing the editor's Item Menu no longer steals focus or closes a menu that just reopened
+- Keyboard navigation reaches the edges of the Notes tree and Gallery
+- Notes tree group headers can be focused and toggled with Enter, and focus returns after an inline rename
+- Command Palette rows on touch screens no longer overlap
+- After deleting a Chapter, keyboard focus reaches the next Chapter even off screen
+- Drag-and-drop reordering and row animations work in long lists
 
 ## [0.13.0] - 2026-10-18
 
 ### Added
-- Sort control for the Notes sidebar, shared with the Gallery, with Custom Order, A to Z, Z to A, and Last Edited (newest or oldest first)
-- Arrow grip indicator so the Custom Order sort option reads as a sort
-- Echo highlight colors assigned per Echo, using an adapted Okabe-Ito palette
-- Palette dropdown for Echo highlights with Okabe-Ito, Vivid, and Soft palettes
-- Persisted "Toggle echo highlights" switch that stays on across editors, restarts, and Plugin stops
-- Toolbar icon for Echoes drawn from inline SVG elements
-- Plugin manifest icons may use inline SVG elements on a 24x24 grid
-- Plugin Select options may display up to 12 decorative swatch colors
+- The Notes sidebar and Gallery have a Sort control with Custom Order, A to Z, Z to A, and Last Edited
+- An arrow grip makes the Custom Order choice read as a sort
+- Echoes Plugin: each Echo gets its own highlight color from an adapted Okabe-Ito palette
+- Echoes Plugin: a palette menu offers Okabe-Ito, Vivid, and Soft colors
+- Echoes Plugin: the echo highlight switch stays on across editors, restarts, and Plugin stops
+- Echoes Plugin: its own icon appears in the toolbar
+- Plugin API: Plugins can draw icons on a 24 by 24 grid and add up to 12 color swatches to Select choices
 
 ### Changed
-- Plugin API updated to 0.1.1, with Echoes declaring `^0.1.1` and version 0.2.0
+- Plugin API: Plugins can declare which version of the API they need
 
 ### Fixed
-- Pointer cursor now appears on Book, Note, and Canvas gallery cards, and Canvas cards deepen their shadow on hover instead of lifting
-- Spelling context menu no longer crashes the app when suggestion items change
-- Echoes highlights work before the caret is placed and in the Ephemeral editor
-- Echo highlights toggle reliably on the first click after a cold start
-- Echoes report rows always show the word, with a full-text tooltip on hover or keyboard focus
+- Book, Note, and Canvas cards show a pointer cursor, and Canvas cards darken on hover instead of lifting
+- The spelling menu no longer closes the app when suggestions change
+- Echoes Plugin: highlights work before you place the cursor and in the Ephemeral editor
+- Echoes Plugin: the highlight switch responds on the first click after launching
+- Echoes Plugin: report rows always show the word, with the full text on hover or keyboard focus
 
 ## [0.12.0] - 2026-10-17
 
 ### Added
-- Plugin system: install, enable, and manage plugins from Settings, with filters, add, remove, reinstall, delete data, and per-plugin status
-- Permission approval with pinned file hashes, a review step for changed files, and a development mode with watched reloads
-- Plugin contributions across commands, pages, sidebar entries, Settings rows, toolbar buttons, and item menus
-- Plugin API spanning Library reads and writes, focused-editor access and highlights, storage, navigation, notifications, network, secrets, clipboard, and language
-- Host-rendered Remote UI component kit plus sandboxed Frames with live theme tokens and a custom-UI notice
-- Echoes built-in plugin for finding repeated words and phrases, with a report page, editor highlights, and next/previous echo navigation
-- Plugin execution on Android through a memory-capped QuickJS engine, opt-in per plugin through its manifest platforms
-- Toggle Buttons for plugin toolbar controls, with pressed state reflecting plugin readiness
-- Plugin template, authoring guide, and authoring Agent Skill for external plugin development
+- Maibuk has a Plugin system: install, enable, and manage Plugins in Settings, with filters, add, remove, reinstall, delete data, and status
+- Permissions are approved after a review of a Plugin's files, with a development mode that reloads on changes
+- Plugins can add Commands, pages, sidebar entries, Settings rows, toolbar buttons, and Item Menus
+- Plugins can show their own pages and controls in Maibuk's look and theme
+- Plugins run on Android when their author opts in, within memory limits
+- Toggle Buttons for Plugin toolbar controls show whether the Plugin is ready
+- Plugin authors have a template, a guide, and an Agent Skill to start from
+- Echoes Plugin: finds repeated words and phrases, with a report, editor highlights, and next and previous echo buttons
+- Plugin API: Plugins can read and write the Library, use the editor, store data, navigate, notify, and use the network, clipboard, secrets
 
 ### Changed
-- Built-in plugins now start disabled and pre-granted, with Echoes off by default
-- Plugin Settings rows show header badges, an enable switch, localized names, and a permissions accordion
-- Plugin sidebar entries sit after core destinations while Metrics and Settings stay pinned at the bottom
-- Views refresh when rows change through plugin writes, imports, or version restores
+- Built-in Plugins start disabled with their permissions already granted, and Echoes is off by default
+- Settings rows for Plugins show a badge, an on/off switch, their name in the app language, and permissions
+- Plugin entries appear after the main sidebar destinations, with Metrics and Settings pinned at the bottom
+- Views update when a Plugin writes data, or after an import or a Restore
 
 ### Fixed
-- Android keeps the app alive and restarts it when the WebView renderer dies
-- Linux login no longer shows a duplicate tray icon
-- Settings reveals wait for a plugin row's control to mount before moving focus
-- Echoes keeps its report within Remote UI limits and stays responsive on large books
-- Plugin writes flush open editors first and refuse cleanly when a save fails
+- On Android, a crash in the app's page no longer closes Maibuk
+- Signing in on Linux no longer shows two tray icons
+- Focus moves to a Plugin's Settings row only after its control appears
+- A Plugin's write saves open editors first and stops clearly if saving fails
+- Echoes Plugin: its report stays responsive in long Books
 
 ## [0.11.0] - 2026-10-09
 
 ### Added
-- Link Preview shows where a link goes without following it when hovering or resting the caret on a link for 500 ms
-- Link Preview includes note, chapter, heading, book, and web address targets with relevant details
-- Right-click or long press on a link in a text node opens Edit Link
-- Screen readers hear link targets through a polite live region
+- Link Preview shows where a link goes without opening it when you hover or rest the cursor on it
+- Link Preview covers Notes, Chapters, headings, Books, and web addresses with the relevant details
+- Right-click or long-press a link to open Edit Link
+- Screen readers announce where a link goes
 
 ### Changed
-- Link Preview loads snippets on demand and caches them until a change, library switch, or 30 seconds
-- Link Preview hides the type icon for notes, chapters, headings, and books
-- Edit Link shows the current target
+- Link Preview loads its details when you need them and refreshes after a change, a Library switch, or 30 seconds
+- Link Preview no longer shows a kind icon for Notes, Chapters, headings, and Books
+- Edit Link shows the link's current destination
 
 ### Fixed
-- Typing [[ creates a standard link mark instead of an atom node, fixing text selection, right-click editing, and previews
-- Selecting a link suggestion consumes the auto-closed ]] and typing ] closes the suggestion list
-- Link suggestions read notes and books when opened, so items created after the editor opened appear
-- Closing a dialog restores focus without scrolling the editor away from the link
-- A click that ends a drag selection inside a link no longer follows it
-- Link Preview icons align with the first line
-- The link suggestion list scrolls to keep the active option visible
+- Typing [[ now creates a normal link, so text selection, right-click editing, and previews work
+- Choosing a link suggestion uses the closing brackets already typed, and typing ] closes the list
+- Link suggestions look up Notes and Books when opened, so new items appear
+- Closing a dialog returns focus without scrolling away from the link
+- Ending a drag selection inside a link no longer opens the link
+- Link Preview icons line up with the first line
+- The link suggestion list scrolls to keep the highlighted choice in view
 
 ## [0.10.4] - 2026-10-08
 
 ### Added
-- Dictation Bar size options (Hidden, Compact, Full) and a collapse caret that shrinks it to the microphone; Full remains the default
-- Keyboard arrow navigation between widgets and panes, including position-based movement, edge exits, F6 pane entry, and a visible pane focus frame
-- Keyboard-operable resize handles for every panel, with arrow-key resizing, spoken width, and touch dragging
+- Dictation Bar sizes (Hidden, Compact, Full) and a collapse arrow that shrinks it to the microphone; Full stays the default
+- Arrow keys move between controls and panels, with F6 to enter a panel and a visible focus ring
+- Every panel has a resize handle you can use with arrow keys, hear its width, or drag by touch
 
 ### Changed
-- Lists and card grids are now one Tab stop, with row or card buttons reached by arrow keys and edge exits
-- Panel resize handles now update panel width live during pointer drag without re-rendering the whole screen
-- Large list and gallery arrow navigation now avoids full row or card checks, keeping movement responsive
+- Lists and card grids are one Tab stop; arrow keys reach the buttons in each row or card
+- Dragging a resize handle changes the panel width right away
+- Arrow keys stay responsive in long lists and galleries
 
 ### Fixed
-- Dictation bar settings button now opens the Dictation section instead of landing on the Editor section
-- Pane focus ring now hides when typing, using the pointer, or pressing Escape until keyboard focus moves again
-- Escape on a focused resize handle now returns focus to the previous control instead of falling through
-- Notes list date groups now sort by most recently edited first
-- Arrow navigation keeps outline headings inside their Chapter row, lets Left leave an open Settings section, and lands in the editor text instead of the font size control
+- The Dictation Bar's settings button opens the Dictation section, not Editor
+- The panel focus ring hides while you type, use the mouse, or press Escape, until keyboard focus moves again
+- Escape on a resize handle returns focus to the control you came from
+- The Notes list puts the most recently edited date group first
+- Arrow keys keep outline headings with their Chapter row, let Left leave a Settings section, and land in the text, not the font size control
 
 ## [0.10.3] - 2026-10-03
 
 ### Changed
-- Improve Command Palette dialog opening performance by avoiding unrelated work
-- Improve keyboard reordering performance in Chapter, Notes, and Toolbar Settings by parking text selections during drags
+- The Command Palette opens faster
+- Reordering Chapters, Notes, and toolbar Settings with the keyboard stays smooth
 
 ### Fixed
-- Keep Command Palette Settings search targets visible and outline scrollbar stable when the Backup list loads
-- Prevent Settings outline animation from flashing or snapping during fast scrolling and mid-change retargets
-- Make Notes row buttons such as Edit, Duplicate, and Delete respond to Enter and Space instead of opening the note
-- Make Notes tree view rows keyboard-accessible with Enter to open, Shift+F10 for the item menu, and focus return after rename
-- Fix dictation so "new item" creates a checklist item and "scratch that" removes new line breaks without deleting the sentence above
-- Keep the key that closes the last dialog from immediately triggering a Command
+- Settings targets stay visible in the Command Palette while the Backup list loads
+- Moving between Settings sections stays smooth during fast scrolling
+- Notes row buttons such as Edit, Duplicate, and Delete respond to Enter and Space instead of opening the Note
+- In the Notes tree, Enter opens a Note, Shift+F10 opens its Item Menu, and focus returns after a rename
+- Saying "new item" adds a list item, and "scratch that" removes the new line without deleting the sentence above
+- Closing the last dialog no longer triggers a Command with the same key
 
 ## [0.10.2] - 2026-10-02
 
 ### Added
-- Release Notes dialog opened from the Release number in the sidebar and Settings → About, with newer published releases marked New and a download link when available
-- `global.openReleaseNotes` command for the command palette and voice
+- Release Notes open from the Release number in the sidebar or Settings → About, with new Releases marked New and a download link
+- The `global.openReleaseNotes` Command works from the Command Palette and by voice
 
 ### Changed
-- Update checks now use published GitHub Releases instead of tags, so the New chip appears only after all platform builds are published
-- Settings outline now animates smoothly between sections instead of snapping
+- Update checks use published Releases, so the New badge appears only once builds for every platform are out
+- Settings sections now animate smoothly instead of snapping
 
 ### Fixed
-- Restore tray windows on first activation on Linux, including hidden, minimized, and cold-start activations before the main window exists
+- On Linux, the tray icon restores hidden or minimized windows, including the first click before the main window opens
 
 ## [0.10.1] - 2026-10-02
 
 ### Added
-- Searchable section outline in Settings and a compact section menu on narrow panels
+- Settings has a searchable list of sections and a compact section menu in narrow panels
 
 ### Changed
-- Unified Settings sections into a single card, title, and divider rhythm
-- Improved Settings outline rendering performance while scrolling
+- Settings sections now share one card and title style
+- Scrolling through Settings sections stays smooth
 
 ### Fixed
-- Anchored text and image menus to their trigger element
-- Kept the app inert for the full tutorial run when it starts from a closing modal
-- Made every footnote insert, edit, and delete its own undo step
-- Added accessible expand controls to Settings outline sections
-- Editor shortcuts and deletion keys now use the current caret position immediately after a caret move
-- Pressing Escape right after extending a selection now preserves the last selection step
+- Text and image menus stay beside the control that opened them
+- The Tutorial keeps the app quiet while it runs, even when it starts from a closing dialog
+- Adding, editing, and deleting a footnote are each their own undo step
+- Settings sections have accessible expand controls
+- After you move the cursor, shortcuts and delete keys use its new position
+- Escape right after extending a selection keeps the last step
 
 ## [0.10.0] - 2026-10-01
 
 ### Added
-- Command Palette reachable via F1 / Mod+Shift+P with ranked search across commands, books, chapters, notes, canvases, settings rows, nested pages, and recent choices
-- Offline dictation on web and Linux desktop with English and Spanish models, a floating page control, and model management in Settings → Dictation
-- Dictation Command Interpreter with voice commands for formatting and navigation, spoken punctuation, scratch that, numeral and all-caps modifiers, click by name, focus keys, and dictation handoff across navigation
-- Dictation Vocabulary and per-language Spoken Punctuation settings for heard/written replacements and punctuation behavior
-- Custom voice commands per Dictation language and a Shortcut Editor for assigning custom shortcuts to every Command
-- Shared accessible color picker across Settings, editor, Canvas, and Cover Designer with contrast warnings and live preview
-- Keyboard access to the selection toolbar via Alt+F10
-- Edit and delete actions for footnotes in the Footnotes lists
-- Chapter Status submenu in Chapter item menus
-- Keyboard reordering for the Notes list
-- Phrase recording by saying a phrase once in voice command fields
-- Dictation into plain text fields, including native undo and password refusal
-- Shortcut help displays current Voice Commands while Dictation is on
+- Command Palette opens with F1 or Mod+Shift+P and searches Commands, Books, Chapters, Notes, Canvases, and recent choices
+- Offline dictation on the web and Linux desktop with English and Spanish models, a page control, and settings in Settings → Dictation
+- Voice commands format text, move around the app, and keep working across pages as you dictate
+- Dictation also understands spoken punctuation, "scratch that", numerals, all-caps, Click by Name, and focus keys
+- Dictation Vocabulary and Spoken Punctuation settings for each language let you choose what you say and what gets written
+- Each Dictation language can have its own voice commands, and the Shortcut Editor lets you set Shortcuts for every Command
+- One accessible color picker works in Settings, the editor, the Canvas, and the Cover Designer, with contrast warnings and a live preview
+- Alt+F10 opens the selection toolbar
+- Footnotes can be edited and deleted from the Footnotes lists
+- Chapter Status appears in each Chapter's Item Menu
+- The Notes list can be reordered with the keyboard
+- A phrase can be recorded by saying it once in a voice command field
+- Dictation works in plain text fields, with undo and no dictation in password fields
+- Shortcut help shows the current Voice Commands while Dictation is on
 
 ### Changed
-- Full-width title bar in the Book Editor and Note editor
-- Removed hover lift from Book and Note cards
-- Raised minimum Android version from 7.0/7.1 to 8.0 (API 26)
-- Restricted Library database access from the webview and hardened SQLite authorization for ATTACH, VACUUM INTO, and PRAGMAs
-- Dictation settings now use one language tab group and a compact language picker
+- The Book Editor and Note editor have a full-width title bar
+- Book and Note cards no longer lift when you hover over them
+- Maibuk now needs Android 8.0 or newer
+- In the web app, Maibuk can only reach the author's own Library
+- Dictation settings use one language tab group and a compact language picker
 
 ### Fixed
-- Make Library database file loading, import, and backup restore all-or-nothing
-- Recover from a failed Library open with an error message and Try again instead of an empty Library, and stop cascade deletes on desktop
-- Keep the Reading Position stable while a freshly opened Chapter finishes loading images and node views
-- Apply line height as a block setting that tightens list spacing and scales paragraph spacing after Enter
-- Fix Note heading links that never scrolled to their target and report missing targets
-- Restore Export button colors in dark mode
-- Refuse to close a busy export dialog until generation and saving finish
-- Keep shell live regions announced while a modal is open
-- Recognize Spanish “pulsar tap” as Tab
-- Show the dictation bar on the ephemeral page
-- Let Escape stop dictation in the Book Editor
-- Default new Books and Notes to the author’s app language or their Book’s language
-- Improve keyboard focus restoration and Enter/default button behavior across dialogs, menus, toolbars, and forms
+- Loading a Database File, importing, and restoring a Backup either finish fully or leave the Library unchanged
+- A failed Library open shows an error and Try again, not an empty Library, and deleting on desktop no longer removes items it should keep
+- The Reading Position stays put while a newly opened Chapter loads its images
+- Line height also tightens list spacing and paragraph spacing after Enter
+- Links to Note headings scroll to their target, and missing targets are reported
+- The Export button has its right colors in dark mode
+- An export in progress cannot be closed until the file is ready
+- Screen readers keep hearing status messages while a dialog is open
+- Spanish "pulsar tap" is understood as the Tab key
+- The Dictation Bar appears on the Ephemeral page
+- Escape stops dictation in the Book Editor
+- New Books and Notes use the app language or the Book's language
+- Focus returns more reliably, and Enter activates the right button in dialogs, menus, toolbars, and forms
 
 ## [0.9.0] - 2026-09-25
 
