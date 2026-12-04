@@ -34,3 +34,37 @@ export function buildOutline(doc: ProseMirrorNode, kinds: readonly OutlineKind[]
   });
   return items;
 }
+
+export const RAIL_WIDTH = 24;
+export const RAIL_GAP = 12;
+export const RAIL_ROW_IDEAL = 10;
+export const RAIL_ROW_MIN = 4;
+
+export function railLineWidth(level: number): number {
+  return Math.max(8, RAIL_WIDTH - (level - 1) * 6);
+}
+
+export function railPlacement(pageLeft: number, textLeft: number): number | null {
+  const minimumSpace = RAIL_WIDTH + 2 * RAIL_GAP;
+  if (pageLeft >= minimumSpace) return pageLeft - RAIL_GAP - RAIL_WIDTH;
+  if (textLeft - pageLeft >= minimumSpace) return pageLeft + RAIL_GAP;
+  return null;
+}
+
+export function findCurrentIndex(tops: readonly (number | null)[], viewTop: number): number {
+  let index = -1;
+  for (let i = 0; i < tops.length; i++) {
+    const top = tops[i];
+    if (top !== null && top <= viewTop + 1) index = i;
+  }
+  return index;
+}
+
+export function railRowHeight(
+  count: number,
+  available: number
+): { rowHeight: number; overflows: boolean } {
+  const ideal = count > 0 ? available / count : RAIL_ROW_IDEAL;
+  const rowHeight = Math.min(RAIL_ROW_IDEAL, Math.max(RAIL_ROW_MIN, ideal));
+  return { rowHeight, overflows: count * rowHeight > available };
+}
