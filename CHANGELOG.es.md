@@ -8,513 +8,522 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.27.4] - 2026-12-03
 
 ### Added
-- Tamaño del archivo y tiempo restante estimado en las filas de la estantería
-- La API de complementos 0.1.21 informa la entrega desde `keys.claimVolume`
+- Plugin Reader: las filas de la estantería muestran el tamaño del archivo y el tiempo restante de cada Documento
 
 ### Changed
-- Los resúmenes del menú de documentos ahora muestran autor, formato, tamaño del archivo, barra de progreso y tiempo restante
-- Los PDF con árboles de páginas planos ahora se cargan en bloques de 64 KB, lo que reduce la lectura de datos y mejora los tiempos de apertura
+- Plugin Reader: el menú de un Documento muestra su autor, formato, tamaño del archivo, progreso y tiempo restante
+- Plugin Reader: los PDF grandes se abren más rápido
 
 ### Fixed
-- Las tarjetas de referencia de texto en el lienzo crecen para mostrar líneas completas en lugar de comprimir los títulos y las vistas previas
-- Los elementos emergentes y menús de diseño ancho se cierran al pulsar fuera de ellos, incluidos los menús de la estantería y los menús Más de lectura
-- El selector de Zona táctil de Android muestra la nota sobre las teclas de volumen
-- El conmutador del panel lateral ahora se etiqueta como Contenido, Marcadores y Resaltados en inglés y español
-- Quitar de la estantería ahora indica el tiempo de lectura del documento
-- La aplicación se monta solo en la ubicación restaurada durante el inicio
+- Las tarjetas de Nota y Capítulo en un Lienzo crecen para mostrar líneas completas de su título y vista previa
+- Al iniciar, Maibuk se abre directamente donde lo dejaste
+- Plugin Reader: los menús y elementos emergentes se cierran al pulsar fuera de ellos
+- Plugin Reader: en Android, el selector de Zonas táctiles explica el paso de página con las teclas de volumen
+- Plugin Reader: el botón del panel lateral se llama Contenido, marcadores y subrayados
+- Plugin Reader: Quitar del estante indica el tiempo de lectura del Documento
 
 ## [0.27.3] - 2026-11-30
 
 ### Fixed
-- Mantener las barras de lectura mostradas al pasar el cursor visibles hasta que se descarten con Escape, M, Enter o un clic central
-- Mostrar un icono de enlace externo en el botón de Página de descarga
-- Mantener la celda Finalizado de la tabla Por documento como celda de tabla para que su borde se alinee con la fila
+- El botón de Página de descarga ahora muestra un icono de enlace externo
+- Plugin Reader: las barras de lectura siguen visibles hasta que las descartas con Escape, M, Enter o un clic en el centro
+- Plugin Reader: la celda Finalizado de la tabla Por documento sigue alineada con su fila
 
 ## [0.27.2] - 2026-11-30
 
 ### Fixed
-- Corregir los paneles del lector, la barra de búsqueda y la tarjeta de contraseña que usaban la tinta del tema Maibuk en lugar de la tinta del tema de lectura
-- Corregir la cinta de marcador de página, los mensajes de carga/error y los puntos de nota de resaltado de PDF para que usen los colores de tema correctos
+- Plugin Reader: el panel de Contenido y Marcadores, la barra de búsqueda y la tarjeta de contraseña usan los colores del tema de Maibuk
+- Plugin Reader: la cinta de marcadores, los mensajes de carga y error y los puntos de nota de los subrayados en PDF usan los colores correctos
 
 ## [0.27.1] - 2026-11-30
 
 ### Fixed
-- Las barras y menús del lector ahora usan los colores del tema de Maibuk en lugar del Tema de lectura, y solo la barra de estado, el menú de selección y Buscar palabra siguen el Tema de lectura
+- Plugin Reader: las barras y los menús usan el tema de Maibuk; solo la barra de estado, el menú para el texto seleccionado y Buscar la palabra mantienen el Tema de lectura
 
 ## [0.27.0] - 2026-11-30
 
 ### Added
-- Estantería para explorar la biblioteca en vista de cuadrícula, lista o compacta, con ordenación, filtros, búsqueda y una vista recordada
-- Colecciones para agrupar Documentos, con un riel, un selector, diálogos y arrastrar y soltar
-- Importación en segundo plano de archivos o de una carpeta, con una tarjeta de progreso, un reporte y portadas generadas después
-- Gestión de colisiones al importar con Mantener ambos, Reemplazar y Omitir, además de una opción para colocar una importación de carpeta en una Colección
-- Vista de lectura sin distracciones con solo la página y una barra de estado, y barras de lectura al tocar el centro, M o Enter
-- Diseños de zonas táctiles y deslizamientos para pasar página, con un selector que previsualiza el diseño
-- Temas de lectura (Claro, Sepia, Oscuro, Negro) y un Modo tinta electrónica
-- Ajustes de texto para tamaño, interlineado, márgenes, alineación, división de palabras y espaciado entre párrafos, aplicados a todos los Documentos o a uno solo
-- Selección de fuentes de la editorial, integradas, del sistema e importadas
-- Estilo personalizado para aplicar tu propio CSS a un Documento, con las reglas no seguras eliminadas y notificadas por línea
-- Vista de código que muestra una sección tal como está en el archivo o tal como se muestra, con copia al portapapeles
-- Marcadores y un panel lateral, que se abren con B, Shift+B o T
-- Resaltados con notas, un menú de selección y almacenamiento por Documento
-- Resaltados en PDF que tengan una capa de texto
-- Lista de resaltados con Enviar a Nota y Exportar Markdown
-- Buscar la palabra seleccionada, mostrando una definición y un enlace a Wiktionary
-- Pestaña Estadísticas y estadísticas de lectura por Documento, incluida la velocidad de lectura en palabras por minuto
-- Sesiones de lectura y estimaciones de tiempo restante en la barra de estado
-- Cambio de página con las teclas de volumen en Android
-- Notificaciones persistentes con un botón de cierre y una acción de navegación
-- Adiciones a la API de complementos para seleccionar carpetas y varios archivos, buscar palabras, consultar la apariencia y reclamar las teclas de volumen
+- Las notificaciones fijas tienen un botón de cierre y te llevan a lo que anuncian
+- Plugin Reader: el Estante muestra tu biblioteca en vista de cuadrícula, lista o compacta, con ordenación, filtros, búsqueda y una vista guardada
+- Plugin Reader: las Colecciones agrupan Documentos, con una tira, un selector, diálogos y arrastrar y soltar
+- Plugin Reader: importa archivos o una carpeta en segundo plano, con una tarjeta de progreso, un reporte y portadas añadidas después
+- Plugin Reader: las importaciones ofrecen Mantener ambos, Reemplazar y Omitir ante colisiones, y pueden colocar una carpeta en una Colección
+- Plugin Reader: lee con solo la página y una barra de estado, y muestra las barras de lectura con un toque en el centro, M o Enter
+- Plugin Reader: los Diseños de zonas táctiles y los deslizamientos pasan páginas, con un selector que previsualiza cada diseño
+- Plugin Reader: Temas de lectura Claro, Sepia, Oscuro y Negro, además de un Modo tinta electrónica
+- Plugin Reader: ajustes de texto para tamaño, interlineado, márgenes, alineación, división de palabras y espaciado, para todos los Documentos o uno solo
+- Plugin Reader: elige fuentes de la editorial, integradas, del sistema o importadas
+- Plugin Reader: aplica tu propio CSS a un Documento con Estilo personalizado; las reglas no seguras se eliminan y se indican por línea
+- Plugin Reader: la Vista de código muestra una sección tal como está en el archivo o tal como se ve, con copia al portapapeles
+- Plugin Reader: Marcadores y un panel lateral, que se abren con B, Shift+B o T
+- Plugin Reader: Subrayados con notas, guardados por Documento, y un menú para el texto seleccionado
+- Plugin Reader: los Subrayados funcionan en PDF que tengan una capa de texto
+- Plugin Reader: una lista de Subrayados con Enviar a Nota y Exportar Markdown
+- Plugin Reader: Buscar la palabra muestra una definición y un enlace a Wiktionary
+- Plugin Reader: una pestaña de Estadísticas y estadísticas de lectura por Documento, incluidas las palabras por minuto
+- Plugin Reader: Sesiones de lectura y estimaciones de tiempo restante en la barra de estado
+- Plugin Reader: pasa páginas con las teclas de volumen en Android
+- API de Plugin: los Plugins pueden elegir una carpeta o varios archivos, buscar una palabra, consultar la apariencia de un Documento y reclamar las teclas de volumen en Android
 
 ### Changed
-- Los controles de lectura ahora están en Más opciones de lectura, y la barra de herramientas del Lector se reemplaza por barras de lectura superior e inferior
-- La pantalla completa ahora también oculta las barras del sistema de Android
-- Los complementos de Android se ejecutan en el Worker nativo del entorno aislado
+- Los Plugins en Android se ejecutan aparte de la app, así que un Plugin atascado ya no la congela
+- Plugin Reader: los controles de lectura están ahora en Más opciones de lectura, y las barras superior e inferior sustituyen a la antigua barra de herramientas
+- Plugin Reader: la pantalla completa ahora también oculta las barras del sistema de Android
 
 ### Fixed
-- Hacer clic o tocar una fila de la Estantería ahora abre su Documento, al igual que Enter
-- Una actualización de un complemento integrado interrumpida por el cierre de la aplicación ya no deja el complemento atascado en revisión
-- Enter y Espacio ahora abren la entrada enfocada del Índice
-- Los atajos del Lector vuelven a funcionar después de cerrar Buscar u otra superficie
-- El menú de selección se abre debajo de la barra de búsqueda en lugar de cubrirla
-- Las filas de marcadores y los chips y botones de resaltado son legibles en el tema oscuro
-- Buscar en el Documento responde a Ctrl/Cmd+F, y la búsqueda de la Estantería sigue los Atajos personalizados
-- Pulsar Escape en una búsqueda sin coincidencias devuelve el foco a la fila de la Estantería
-- Las tarjetas de la cuadrícula de la Estantería en tamaños Pequeño y Grande muestran su insignia, título y metadatos en su sitio
-- Una segunda copia de un archivo en una misma importación ahora reporta el mismo resultado que la primera
-- El título de un PDF se obtiene de su diccionario Info en lugar de un elemento del esquema
-- Se puede acceder a los Detalles del reporte de importación con Tab, y las hojas ya no quedan cubiertas por la tarjeta de importación
-- El selector de archivos de Android ya no oculta los archivos CBZ
-- La aplicación ya no muestra una pantalla en blanco después de que el renderizador de WebView falle en segundo plano
-- Los complementos ya no se marcan como que no responden cuando la propia aplicación estaba ocupada
+- Una actualización de un Plugin integrado interrumpida al cerrar la aplicación ya no deja el Plugin atascado en revisión
+- En Android, el selector de archivos ya no oculta los archivos CBZ
+- Maibuk ya no muestra una pantalla en blanco si una página deja de funcionar en segundo plano
+- Los Plugins ya no se marcan como que no responden cuando el propio Maibuk estaba ocupado
+- Plugin Reader: hacer clic o tocar una fila del Estante abre su Documento, como hace Enter
+- Plugin Reader: Enter y Espacio abren la entrada enfocada del Índice
+- Plugin Reader: los atajos vuelven a funcionar después de cerrar Buscar u otro panel
+- Plugin Reader: el menú para el texto seleccionado se abre debajo de Buscar en lugar de cubrirlo
+- Plugin Reader: las filas de marcadores y los chips y botones de Subrayados son legibles en el tema oscuro
+- Plugin Reader: Buscar en el Documento responde a Ctrl/Cmd+F, y la búsqueda del Estante sigue los Atajos personalizados
+- Plugin Reader: Escape en una búsqueda sin coincidencias te devuelve a la fila del Estante
+- Plugin Reader: las tarjetas de la cuadrícula del Estante en tamaños Pequeño y Grande muestran su insignia, título y detalles en su sitio
+- Plugin Reader: una segunda copia de un archivo en una misma importación informa del mismo resultado que la primera
+- Plugin Reader: los PDF muestran su título real en lugar de un nombre de capítulo
+- Plugin Reader: se puede acceder a los Detalles del reporte de importación con Tab, y las Hojas ya no quedan cubiertas por la tarjeta de importación
 
 ## [0.26.2] - 2026-11-22
 
 ### Fixed
-- Evitar los errores «El lector no responde» al abrir EPUB con muchas imágenes en dispositivos de tinta electrónica lentos
-- Omitir la tecla Intro mientras una composición de IME sigue en curso en los campos de texto
-- Mantener en funcionamiento la navegación con las teclas de flecha y la selección de texto con el ratón en los campos de cambio de nombre de las listas de Capítulos y Notas
+- Intro en un campo de texto espera a que termines de componer la palabra
+- Cambiar el nombre de un Capítulo o una Nota en una lista sigue funcionando con las flechas y la selección con el ratón
+- Plugin Reader: los EPUB con muchas imágenes se abren en dispositivos de tinta electrónica lentos sin que Reader deje de responder
 
 ## [0.26.1] - 2026-11-22
 
 ### Fixed
-- Ocultar las filas de título redundantes en las páginas de los complementos Echoes, Maps y MCP Server sin dejar de conservar encabezados accesibles
-- Mantener los interruptores de activación de complementos y Recordar en forma de píldora en pantallas táctiles con áreas táctiles más grandes sin ampliar la pista del interruptor
+- Los interruptores para activar un Plugin y Recordar mantienen su forma de píldora y el tamaño de su pista en pantallas táctiles, con áreas táctiles más grandes
+- Las páginas de Echoes, Maps y MCP Server ya no muestran una fila de título redundante y conservan un encabezado accesible
 
 ## [0.26.0] - 2026-11-22
 
 ### Added
-- Modo tinta electrónica con paleta de escala de grises, superficies planas, código monocromático, indicaciones no cromáticas, un interruptor en La aplicación, un conmutador de Comando y un paso del tutorial de Apariencia
-- Compatibilidad con Android para complementos de Frame, incluido el Reloj integrado
-- Compatibilidad con movimiento reducido en toda la aplicación que sigue en tiempo real la preferencia del sistema operativo y desactiva animaciones, transiciones y desplazamiento suave
+- Modo tinta electrónica: colores en escala de grises, superficies planas y sin indicios que dependan solo del color, con un interruptor en La aplicación, un Comando y un paso del tutorial de Apariencia
+- Movimiento reducido sigue los cambios de la preferencia del sistema en toda Maibuk y desactiva animaciones, transiciones y desplazamiento suave
 
 ### Changed
-- Los estados de sincronización se distinguen por icono y también por color
-- Los complementos de Frame pueden leer la preferencia de movimiento actual mediante `--maibuk-motion`
+- Los estados de sincronización ahora se distinguen por icono y también por color
+- API de Plugin: los Plugins pueden leer la preferencia de movimiento del autor para adaptar lo que muestran
 
 ### Fixed
-- Mapas y Lector funcionan en Android con transferencia fiable de datos binarios, guardado de archivos, carga de PDF, PDF protegidos con contraseña y manejo de concesiones de archivos
-- El Lector muestra los fallos de carga de PDF y mantiene la posibilidad de abrir los documentos que agotaron el tiempo de espera después del plazo de inactividad
-- Los complementos de colección miden correctamente la altura disponible en cuerpos de página estirados y con hermanos fuera del flujo
-- Los controles de añadir separador de la barra de herramientas se ocultan mientras se arrastra una fila
-- El interruptor de tinta electrónica y los conmutadores presionados se muestran correctamente
+- Las páginas de Plugins usan correctamente la altura disponible en diseños estirados y junto a otro contenido
+- Mientras arrastras una fila de la barra de herramientas, los botones para añadir un separador se ocultan
+- El interruptor de Modo tinta electrónica y los botones presionados muestran bien su estado
+- Plugin Maps: Maps funciona en Android, con transferencia y guardado de archivos fiables
+- Plugin Reader: los PDF se abren en Android, incluidos los protegidos con contraseña, con acceso a los archivos que eliges
+- Plugin Reader: si un PDF no se carga lo indica, y un Documento que agota el tiempo de espera sigue pudiéndose abrir
 
 ## [0.25.0] - 2026-11-21
 
 ### Added
-- Complemento Reloj con Temporizador, Pomodoro, Cronómetro y Alarmas
-- Ciclos Pomodoro con alertas, comandos, un botón de alternancia, recuento diario y un diálogo de ajustes con restablecimiento a los valores predeterminados
-- Cronómetro con registro de vueltas que se conserva entre reinicios
-- Alarmas con repetición por día de la semana, programación segura ante el horario de verano, un aviso emergente al iniciar por alarma perdida y confirmación de eliminación
-- Ajuste de reloj de 24 horas por dispositivo, activado de forma predeterminada, en la pestaña Alarmas y en el editor de alarmas
-- Notificaciones del sistema de complementos con entrega inmediata y programada, control de permisos y comportamiento de abrir al hacer clic
-- Alarmas exactas de Android para las notificaciones del sistema programadas
+- Las notificaciones programadas de los Plugins llegan a tiempo en Android
+- Plugin Clock: un Temporizador, ciclos Pomodoro, un Cronómetro y Alarmas
+- Plugin Clock: ciclos Pomodoro con alertas, un botón de alternancia, un recuento diario y ajustes con restablecimiento a los valores predeterminados
+- Plugin Clock: un Cronómetro con vueltas que se conservan tras reiniciar
+- Plugin Clock: las Alarmas se repiten entre semana y mantienen su hora con el cambio de horario
+- Plugin Clock: un aviso al iniciar si se perdió una alarma y una confirmación antes de eliminar
+- Plugin Clock: un ajuste de reloj de 24 horas, activado de forma predeterminada, en la pestaña Alarmas y en el editor de alarmas
+- API de Plugin: los Plugins pueden enviar notificaciones del sistema al momento o a una hora elegida, con tu permiso
 
 ### Changed
-- Se rediseñó la página del Reloj como un Marco de página completa con tema, con mejoras en la navegación por teclado, el manejo del foco, el escalado de fuente y el diseño para teléfono
-- El Reloj ahora se abre en Pomodoro y recuerda la última pestaña seleccionada por dispositivo
-- El editor de alarmas valida los rangos de horas y minutos, enfoca el primer campo no válido y mantiene abierto Guardar hasta que se corrija
-- Las horas de la próxima alarma omiten las unidades cero, como «en 2 h»
-- Las sombras de los diálogos son más claras en los diálogos de Alarmas, confirmación de eliminación y ajustes de Pomodoro
-- Las barras de desplazamiento del Marco del Reloj siguen el tema de la aplicación, incluida la representación del tema oscuro de WebKitGTK
-- Las notificaciones del sistema programadas se cancelan cuando un complemento se desactiva, se elimina o pierde permisos
-- Las colas de notificaciones del sistema se limitan a 20 pendientes por complemento, y los horarios en cola que ya pasaron se muestran inmediatamente
+- Cada Plugin puede tener hasta 20 notificaciones pendientes; las horas que ya pasaron se muestran enseguida
+- Plugin Clock: la página de Clock sigue el tema de la aplicación, con un foco más claro, texto más grande y un diseño para teléfono
+- Plugin Clock: se abre en Pomodoro y recuerda la última pestaña en cada dispositivo
+- Plugin Clock: el editor de alarmas comprueba las horas y los minutos, señala el primer campo no válido y permite guardar una vez corregido
+- Plugin Clock: la línea de la próxima alarma omite las unidades cero, por lo que dice «en 2 h»
+- Plugin Clock: sombras más ligeras en los diálogos de Alarmas, eliminación y ajustes de Pomodoro
+- Plugin Clock: las barras de desplazamiento siguen el tema de la aplicación, también en modo oscuro en Linux
+- API de Plugin: las notificaciones programadas de un Plugin se cancelan si se desactiva, se elimina o pierde permisos
 
 ### Fixed
-- Las pulsaciones en notificaciones de Android, incluidos los inicios en frío, abren el complemento correcto
-- La denegación de permisos de notificación y las colisiones de ID de notificación entre complementos se gestionan correctamente
-- Las alertas de fase de Pomodoro se activan al final de la fase, y el recuento diario se restablece a medianoche local
-- El cronómetro no registra vueltas negativas cuando el reloj retrocede
-- El Marco del Reloj mantiene las teclas de flecha dentro de los campos y restaura el foco del editor de alarmas tras hacer clic en el fondo
-- Se rechazan las duraciones del temporizador superiores a 99:59:59
+- Pulsar una notificación en Android abre el Plugin correcto, incluso desde un inicio en frío
+- El permiso de notificaciones denegado y los ID de notificación coincidentes entre Plugins se gestionan correctamente
+- Plugin Clock: las alertas de Pomodoro suenan al terminar una fase y el recuento diario se reinicia a medianoche local
+- Plugin Clock: el Cronómetro no registra vueltas negativas si el reloj retrocede
+- Plugin Clock: las flechas se mantienen dentro de los campos de Clock y el editor de alarmas conserva el foco tras hacer clic fuera
+- Plugin Clock: se rechazan duraciones del Temporizador superiores a 99:59:59
 
 ## [0.24.1] - 2026-11-20
 
 ### Changed
-- Mejorar el rendimiento de representación del Editor de atajos almacenando en caché las frases de voz predeterminadas por idioma
+- El Editor de atajos se dibuja más rápido con las frases de voz listas para cada idioma
 
 ### Fixed
-- Evitar que el foco se introduzca en un panel de capítulos móvil cerrado cuando se descarta durante la apertura
-- Mantener el comportamiento correcto del foco al moverse entre la ventana de la aplicación y los iframes de complementos
-- Mantener el foco en los campos de complementos que reciben el foco mientras se cierra un popover de IU remota
+- En el teléfono, cerrar el panel de Capítulos mientras se abre ya no lleva el cursor hacia él
+- Cambiar entre Maibuk y las páginas de Plugin mantiene el cursor donde estaba
+- Al pulsar un campo justo cuando se cierra una ventana de Plugin, el cursor se queda allí
 
 ## [0.24.0] - 2026-11-19
 
 ### Added
-- Añadir un selector de Referencias de lienzo con pestañas para Notas, Libros, Capítulos, Lienzos, Mapas, Documentos y fuentes de complementos, incluidos los estados faltantes para Mapas eliminados y Documentos quitados de la Estantería
-- Añadir tarjetas de Referencia de lienzo para Libros, Capítulos, Lienzos, Mapas, Documentos y Notas, con estados Presente, Faltante, No disponible y sin resolver
-- Añadir fuentes de Referencias de lienzo de complementos y una tarjeta Genérica con icono de la fuente, título, subtítulo y acción Abrir
-- Añadir imágenes de vista previa de fuentes de Referencias de lienzo de complementos, incluidas vistas previas de Mapas y portadas de Documentos, con diseños horizontal y vertical
-- Añadir navegación Volver a {opener} para páginas de complementos, Mapas, páginas de Lectura, Libros, Capítulos y Lienzos abiertos desde un Lienzo
-- Añadir API de complementos para fuentes de Referencias de lienzo y destinos de retorno, incluidos navigation.return, navigation.returnTargetChanged y el comando pluginPage.back
+- El selector de Referencias de lienzo tiene pestañas para Notas, Libros, Capítulos, Lienzos, Mapas, Documentos y Plugins
+- Los Mapas eliminados y los Documentos quitados de la Estantería muestran un estado faltante en las Referencias de lienzo
+- Las tarjetas de Referencia de lienzo muestran Libros, Capítulos, Lienzos, Mapas, Documentos y Notas, con estados presente, faltante, no disponible y sin resolver
+- Las fuentes de Plugin reciben una tarjeta genérica de Referencia de lienzo con icono de la fuente, título, subtítulo y acción Abrir
+- Las tarjetas de Referencia de lienzo admiten vistas previas horizontales y verticales
+- Un enlace Volver regresa al Lienzo que abrió un Libro, Capítulo, Lienzo, Mapa, página de Lectura o página de Plugin
+- Plugin Maps: las tarjetas de Referencia de lienzo muestran una vista previa del Mapa
+- Plugin Reader: las tarjetas de Referencia de lienzo muestran la portada de un Documento
+- API de Plugin: los Plugins pueden ofrecer Referencias de lienzo y volver con `navigation.return`, `navigation.returnTargetChanged`, `pluginPage.back`
 
 ### Changed
-- Renombrar las referencias de notas de Lienzo a referencias genéricas y migrar los nodos noteRef existentes, los atajos personalizados y los comandos de voz a Añadir referencia
-- Resolver las Referencias de lienzo en memoria para que los complementos deshabilitados muestren referencias no disponibles sin modificar los documentos de Lienzo, y volver a resolverlas cuando se vuelvan a habilitar
-- Usar los controles Volver propios de las páginas de Mapas y Lectura para regresar al Lienzo que las abrió después de guardar
-- Mantener visibles los puertos de conexión de las Referencias de lienzo y permitir arrastrar las imágenes de portada de los Libros junto con sus tarjetas
+- Las Referencias de lienzo reemplazan los antiguos enlaces de nota; los enlaces guardados, los atajos y las frases de voz usan Añadir referencia
+- Los Plugins deshabilitados muestran una Referencia de lienzo no disponible sin cambiar el Lienzo; se resuelve cuando el Plugin vuelve
+- Las páginas de Mapas y Lectura usan su propio control Volver para regresar al Lienzo después de guardar
+- Los puertos de conexión de las Referencias de lienzo permanecen visibles y las portadas de los Libros se mueven con sus tarjetas
 
 ### Fixed
-- Guardar el Lienzo actual antes de cargar otro al navegar entre Referencias de lienzo, evitando ediciones perdidas y cargas obsoletas de Lienzo
-- Conservar los enlaces profundos de Capítulo hasta que se carguen los Capítulos del Libro de destino
-- Mantener las etiquetas de las Referencias de lienzo cuando cambia un destino y deshabilitar Abrir para referencias faltantes o no disponibles
-- Volver a consultar las Referencias de lienzo cuando se vuelve a habilitar un complemento y evitar que persistan respuestas Presente obsoletas
-- Considerar fallidas las Referencias de lienzo de Documentos solo cuando falle la lectura de la Estantería, en lugar de marcarlas como Faltantes
-- Evitar que las lecturas fallidas de referencias de Notas o de complementos y las aperturas fallidas marquen todas las referencias como Faltantes, y permitir reintentos
+- El Lienzo actual se guarda antes de abrir otro, para no perder ediciones ni cargar Lienzos obsoletos
+- Los enlaces profundos de Capítulo esperan a que se carguen los Capítulos del Libro de destino
+- Las etiquetas de las Referencias de lienzo se conservan al cambiar el destino y Abrir se desactiva para referencias faltantes o no disponibles
+- Las Referencias de lienzo se consultan de nuevo cuando un Plugin vuelve y las respuestas Presente antiguas no persisten
+- Una Referencia de lienzo de Documento falla solo cuando no se puede leer la Estantería, no cuando falta
+- Las lecturas fallidas de Notas o Plugins y las aperturas fallidas ya no marcan todas las Referencias como faltantes, y se pueden reintentar
 
 ## [0.23.1] - 2026-11-18
 
 ### Added
-- Los documentos se pueden abrir soltando archivos sobre el Estante o un Documento abierto
-- Los complementos pueden recibir archivos soltados en su página mediante el evento `files.dropped` en web y escritorio
-- Los permisos de archivo para archivos soltados se limitan a las rutas de la última operación de soltar del sistema operativo
+- Plugin Reader: suelta un archivo en el Estante o en un Documento abierto para leerlo
+- API de Plugin: los Plugins reciben los archivos soltados en sus páginas en web y escritorio, con acceso limitado a los últimos archivos soltados
 
 ### Fixed
-- Una posición de lectura guardada permanece con su Documento al cambiar entre Documentos
-- Los bordes de la tabla permanecen visibles en las filas al pasar el cursor
-- Las operaciones de soltar archivos del escritorio en diálogos sobre páginas de complementos ya no llegan al complemento
+- Una posición de lectura guardada permanece con su Documento al cambiar de Documento
+- Los bordes de la tabla permanecen visibles al pasar el cursor por una fila
+- Soltar un archivo en un diálogo sobre una página de Plugin ya no lo envía al Plugin
 
 ## [0.23.0] - 2026-11-16
 
 ### Added
-- Colocar imágenes en un Canvas desde la barra de herramientas o con el atajo I
-- Añadir, reemplazar y editar el texto alternativo de las imágenes de Canvas en un cuadro de diálogo dedicado
-- Soltar archivos de imagen sobre un Canvas para colocar imágenes de Canvas
-- Pegar imágenes en un Canvas o en un capítulo desde el portapapeles, incluidas las imágenes copiadas desde administradores de archivos de escritorio
-- Personalizar las conexiones de Canvas con colores predefinidos, cuatro grosores y estilos de línea sólida, discontinua o punteada
-- Restablecer los colores de las conexiones al valor predeterminado del tema con vista previa en vivo y un paso de deshacer por cada confirmación
-- Usar frases de voz para los comandos de imágenes de Canvas
+- Coloca una imagen en un Lienzo desde la barra de herramientas o con la tecla I
+- Añade, reemplaza y edita el texto alternativo de las imágenes de Lienzo en un cuadro de diálogo
+- Suelta archivos de imagen en un Lienzo para colocarlos allí
+- Pega una imagen desde cualquier fuente en un Lienzo o en un Capítulo, incluso desde administradores de archivos de escritorio
+- Da a las conexiones de Lienzo un color, un grosor y un estilo de línea sólida, discontinua o punteada
+- Restablece el color de una conexión al valor del tema, con vista previa en vivo y un paso de deshacer por cambio
+- Los comandos de imágenes de Lienzo tienen frases de voz
 
 ### Changed
-- Mostrar etiquetas para Exportar, Diseñar portada y Ajustes del libro en las barras de título anchas del editor de libros
+- Las barras de título anchas del editor de libros etiquetan Exportar, Diseñar portada y Ajustes del libro
 - Las exportaciones a EPUB y PDF conservan la alineación y el ancho de las imágenes
-- Las imágenes nuevas se alinean a la izquierda de forma predeterminada, mientras que las imágenes guardadas conservan su alineación almacenada
-- Los controles de ancho para imágenes sin tamaño parten de su ancho dibujado y permanecen desactivados hasta que la imagen se carga
-- Las barras de herramientas de las imágenes se anclan al lado de la imagen y ajustan su tamaño a su contenido
+- Las imágenes nuevas se alinean a la izquierda; las guardadas conservan su alineación
+- Los controles de ancho de imágenes sin ancho guardado parten de lo dibujado y esperan a que la imagen se cargue
+- Las barras de herramientas de las imágenes se sitúan junto a la imagen y se ajustan a su contenido
 - Las conexiones seleccionadas muestran un halo para que su color siga siendo visible
-- Las puntas de flecha de las conexiones y el espaciado de los guiones se escalan con el grosor de la línea
+- Las puntas de flecha y el espaciado de guiones de las conexiones crecen con el grosor de la línea
 
 ### Fixed
-- Las imágenes pegadas conservan su propio ancho en lugar de llenar la página
-- El redimensionamiento arrastrando desde las esquinas ya no duplica el movimiento de las imágenes alineadas a la izquierda o a la derecha
-- Los nodos de texto de Canvas conservan las imágenes pegadas en ellos
-- Los nodos de texto de Canvas en reposo dibujan las imágenes al mismo tamaño que el editor
-- Un pegado que comienza en un nodo de texto nunca se convierte en una imagen de Canvas
-- Un pegado de imagen fallido muestra un aviso emergente en lugar de producir un rechazo no controlado
-- En los nodos de texto de Canvas, la barra de herramientas de selección se aparta mientras hay una imagen seleccionada
+- Las imágenes pegadas conservan su ancho en lugar de llenar la página
+- Arrastrar desde las esquinas ya no duplica el movimiento de las imágenes alineadas a la izquierda o a la derecha
+- Los nodos de texto de Lienzo conservan las imágenes pegadas en ellos
+- Las imágenes de los nodos de texto de Lienzo en reposo conservan el tamaño del editor
+- Un pegado que empieza en un nodo de texto nunca crea una imagen de Lienzo
+- Un pegado de imagen fallido muestra un aviso en lugar de fallar sin avisar
+- Con una imagen seleccionada, la barra de herramientas de selección se aparta dentro de los nodos de texto
 - Las puntas de flecha sin color y las conexiones seleccionadas conservan el color de línea del tema
 - Los bloques de código Markdown ya no ponen en cursiva el texto después de guiones bajos dentro de una palabra
-- Reemplazar una imagen de Canvas conserva su texto alternativo
+- Reemplazar una imagen de Lienzo conserva su texto alternativo
 
 ## [0.22.2] - 2026-11-15
 
 ### Fixed
-- Limpiar los avisos obsoletos de actualización de complementos después de reemplazar, mantener, revisar o eliminar un complemento en Ajustes
-- Cargar imágenes y audio de pronunciación en el cuadro de diálogo Diccionario resolviendo las URL de medios relativas al protocolo mediante HTTPS
+- Limpiar el aviso obsoleto de actualización de un Plugin al reemplazarlo, conservarlo, revisarlo o eliminarlo en Ajustes
+- El cuadro de diálogo Diccionario carga imágenes y audio de pronunciación mediante HTTPS
 
 ## [0.22.1] - 2026-11-14
 
 ### Added
-- Las nuevas etiquetas de mapa usan la fuente seleccionada por última vez para ese mapa, recurriendo a IM Fell English cuando esa fuente no está disponible sin borrar la elección del mapa
+- Plugin Maps: una nueva etiqueta de Mapa usa la fuente elegida antes para ese Mapa, recurre a IM Fell English si falta y conserva la elección
 
 ### Fixed
-- Los elementos del mapa se recortan a la página en el editor para que el contenido fuera de la página coincida con las exportaciones
-- Los nuevos elementos de mapa, texto, rellenos y trazos de dibujo ya no comienzan completamente fuera de la página
-- Los elementos del mapa colocados con el teclado se ajustan al punto de página más cercano cuando la vista se desplaza fuera de la página
-- Las colecciones de UI de plugins con contenedores desplazables con borde y altura automática ya no crecen 1px en cada medición
+- Los cambios en los paneles de Plugin se aplican en el orden en que ocurrieron
+- Las páginas de Plugin ya no crecen un píxel cada vez que se miden sus paneles
+- Plugin Maps: los elementos del Mapa se recortan a la página y los nuevos elementos, textos, rellenos y trazos empiezan dentro de ella
+- Plugin Maps: los elementos colocados con el teclado se ajustan a la página cuando la vista se desplaza fuera de ella
 
 ## [0.22.0] - 2026-11-14
 
 ### Added
-- Añadir un plugin de Mapas integrado con una lista de Mapas, vistas previas, filtros de Libros, acciones de crear/renombrar/eliminar, un estado vacío y una entrada en el menú de elemento de Libro
-- Añadir un editor de Mapas a página completa con herramientas, deshacer/rehacer, guardado automático, zoom y desplazamiento, una lista de Elementos, Propiedades y atajos de teclado
-- Añadir Líneas de mapa con estilos de línea, herramientas Lápiz y Borrador, Rugosificar, borrar/dividir y arrastrar para mover
-- Añadir herramientas de forma Elipse, Rectángulo y Polígono con geometría editable
-- Añadir Rellenos con cubo y Rellenos de área con Borde suave, textura, dispersión y seguimiento de caras en vivo
-- Añadir Sellos y una cuadrícula de Insertar imagen, incluidas barras de escala, recoloración y subidas para Sellos personalizados, Rellenos personalizados e Imágenes de mapa
-- Añadir Etiquetas de mapa con fuentes incluidas, manijas de curvatura, diseño automático o de ancho fijo y edición de texto en el mapa
-- Añadir manijas de transformación y gestos con dos dedos para mover, redimensionar y girar elementos del mapa
-- Añadir Estilos de mapa con sobrescrituras de color por elemento y muestras de Estilo
-- Añadir Plantillas de mapa con un selector Iniciar desde, incluida una plantilla de Cuba
-- Añadir exportación a PNG y SVG y colocación de Mapas en Capítulos o Notas
-- Añadir una herramienta Mano para desplazar, un diseño de editor de escritorio flotante y un diseño estrecho adaptable
-- Añadir componentes de interfaz de usuario de control deslizante y selector de color para plugins y guardado de archivos de plugins en escritorio, web y Android
+- Plugin Maps: una lista de Mapas con vistas previas, filtros de Libros, crear, renombrar, eliminar, un estado vacío y una entrada en el menú de elemento de Libro
+- Plugin Maps: un editor de Mapas a página completa con herramientas, deshacer y rehacer, guardado automático, zoom, desplazamiento, una lista de Elementos, Propiedades y atajos
+- Plugin Maps: Líneas de mapa con estilos de línea, herramientas Lápiz y Borrador, Rugosificar, borrar, dividir y arrastrar para mover
+- Plugin Maps: herramientas Elipse, Rectángulo y Polígono con geometría editable
+- Plugin Maps: Rellenos con cubo y Rellenos de área con Borde suave, textura, dispersión y seguimiento de caras en vivo
+- Plugin Maps: Sellos y una cuadrícula de Insertar con barras de escala, recoloración y subidas para Sellos personalizados, Rellenos personalizados e Imágenes de mapa
+- Plugin Maps: Etiquetas de mapa con fuentes incluidas, manijas de curvatura, ancho automático o fijo y edición en el Mapa
+- Plugin Maps: manijas y gestos con dos dedos para mover, redimensionar y girar elementos del Mapa
+- Plugin Maps: Estilos de mapa con sobrescrituras de color por elemento y muestras de Estilo
+- Plugin Maps: Plantillas de mapa con un selector Iniciar desde, incluida una plantilla de Cuba
+- Plugin Maps: exportación a PNG y SVG y Mapas colocados en Capítulos o Notas
+- Plugin Maps: una herramienta Mano para desplazar, un editor flotante de escritorio y un diseño estrecho
+- API de Plugin: las páginas de Plugin tienen controles deslizante y selector de color, y los Plugins pueden guardar archivos en escritorio, web y Android
 
 ### Changed
-- Abrir Mapas al hacer clic en sus tarjetas, con un icono de abrir al pasar el cursor que reemplaza el botón Abrir independiente
-- Iniciar las nuevas Etiquetas de mapa vacías con un marcador de posición en cursiva localizado en lugar del texto de indicación almacenado
-- Colocar Propiedades encima de los controles de zoom, hacer que se desplace internamente y minimizarlo a un único botón de restaurar
-- Mostrar las filas de Capas con el nombre encima del tipo, con un alternador de ojo y un menú de Más acciones
-- Borrar la selección actual al cambiar de Seleccionar a cualquier otra herramienta
-- Cambiar el atajo de Libros a G B
-- Actualizar el desplazamiento del mapa para mover la vista inmediatamente y confirmar la posición final al soltar
+- El Atajo de Libros es ahora G B
+- Plugin Maps: abre un Mapa al hacer clic en su tarjeta, con un icono al pasar el cursor en lugar de un botón Abrir
+- Plugin Maps: las nuevas Etiquetas de mapa empiezan vacías con un marcador de posición en cursiva localizado
+- Plugin Maps: Propiedades se sitúa encima del zoom, se desplaza internamente y se minimiza a un botón de restaurar
+- Plugin Maps: las filas de Capas muestran el nombre sobre el tipo, con un alternador de ojo y un menú Más acciones
+- Plugin Maps: cambiar de Seleccionar a otra herramienta borra la selección actual
+- Plugin Maps: el desplazamiento mueve la vista al instante y confirma la posición final al soltar
 
 ### Fixed
-- Escribir en una Etiqueta de mapa al teclear inmediatamente después de colocarla, y editarla con doble clic
-- Evitar que los marcadores de posición de las Etiquetas de mapa y los contornos de selección multilínea recorten o crucen el texto
-- Alinear las manijas de transformación de las Etiquetas de mapa con la línea base de la etiqueta
-- Rellenar los mosaicos de Sellos en todas sus columnas de cuadrícula en la aplicación de escritorio para Linux
-- Mostrar las manijas de transformación en todos los niveles de zoom con un comportamiento consistente de caja pequeña y relación de aspecto
-- Rechazar el Cubo en Rellenos bloqueados
-- Dirigir los atajos de teclado de Marco y las teclas de flecha de Interruptor a los Comandos de la página
-- Evitar que el siguiente toque se convierta en un desplazamiento después de que un dedo salga del Marco del mapa
-- Conservar los Filtros de Libros y el foco del diálogo de renombrar/eliminar correctamente
-- Ajustar las Plantillas de mapa de geografía real a la página y hacer que las rosas de los vientos sigan los colores del Estilo de mapa
+- Las teclas de atajo y las flechas llegan a los Comandos de una página de Plugin
+- Plugin Maps: teclear justo después de colocar una Etiqueta de mapa escribe en ella, y el doble clic la edita
+- Plugin Maps: los marcadores de posición y los contornos de selección multilínea no recortan ni cruzan el texto
+- Plugin Maps: las manijas de las Etiquetas de mapa se alinean con la línea base de la etiqueta
+- Plugin Maps: los mosaicos de Sellos llenan sus columnas en la aplicación de escritorio para Linux
+- Plugin Maps: las manijas permanecen visibles en todos los niveles de zoom con un comportamiento coherente
+- Plugin Maps: el Cubo rechaza los Rellenos bloqueados
+- Plugin Maps: levantar el dedo del Mapa ya no convierte el siguiente toque en un desplazamiento
+- Plugin Maps: los filtros de Libros y el foco de los diálogos de renombrar o eliminar se conservan
+- Plugin Maps: las Plantillas de mapa de geografía real caben en la página y las rosas de los vientos siguen los colores del Estilo de mapa
 
 ## [0.21.0] - 2026-11-06
 
 ### Added
-- Añadir atajos del editor y comandos de la Paleta de comandos a los nodos de texto del lienzo y a Nota rápida, incluidos Buscar y Reemplazar, Insertar enlace, imágenes, notas al pie, símbolos, Buscar palabra, reglas horizontales, sangría de primera línea, quitar formato, Corrector ortográfico, descarga de diccionario y color de texto
-- Añadir Color de texto, Fuente, Altura de línea y alineación como controles disponibles en la barra de herramientas de selección
-- Añadir menús contextuales del editor, diálogos de enlace y acciones de enlace a los nodos de texto del lienzo, con compatibilidad de pulsación larga para pantallas táctiles
-- Añadir acceso por teclado a los menús de nodo de los nodos de texto mediante Shift+F10 y navegación por la burbuja de formato mediante Alt+F10, las flechas y Escape
+- Los nodos de texto de Lienzo y el Efímero ejecutan atajos del editor y comandos de la Paleta de comandos
+- Los nuevos comandos cubren Buscar y Reemplazar, Insertar enlace, imágenes, notas al pie, Símbolos y Buscar palabra
+- Más comandos cubren reglas horizontales, sangría de primera línea, quitar formato, Corrector ortográfico, diccionarios y color de texto
+- Añadir Color de texto, Fuente, Altura de línea y alineación como controles de la barra de herramientas de selección
+- Los nodos de texto de Lienzo reciben menús del editor, diálogos de enlace y acciones de enlace, con pulsación larga en pantallas táctiles
+- Abrir el menú de un nodo de texto con Shift+F10 y recorrer las burbujas de formato con Alt+F10 y las flechas
 
 ### Changed
-- Hacer que los atajos del editor y los comandos de la Paleta de comandos se dirijan al último editor enfocado
-- Mantener los nodos de texto del lienzo en modo de edición mientras la barra de búsqueda o un diálogo estén abiertos
-- Acoplar la barra de búsqueda de Nota rápida en la parte superior del editor y darle una línea dedicada en los paneles laterales estrechos
-- Colocar la barra de búsqueda del lienzo encima del lienzo y fuera de la columna de Herramientas
-- Permitir que la barra de herramientas de selección del editor se desplace horizontalmente cuando los controles superen su ancho
-- Hacer que los campos Fuente y Altura de línea de la barra de herramientas solo se confirmen con Enter o al seleccionar de la lista, y mantener predecible el foco del teclado
+- Los atajos del editor y los comandos de la Paleta de comandos actúan sobre el editor usado por última vez
+- Los nodos de texto de Lienzo permanecen en modo edición mientras la barra de búsqueda o un diálogo estén abiertos
+- La barra de búsqueda del Efímero se acopla arriba y tiene su propia línea en los paneles laterales estrechos
+- La barra de búsqueda del Lienzo se sitúa encima del Lienzo, fuera de la columna de Herramientas
+- La barra de herramientas de selección se desplaza horizontalmente cuando sus controles no caben
+- Los campos Fuente y Altura de línea solo se confirman con Enter o al elegir de la lista, con un foco de teclado predecible
 
 ### Fixed
-- Evitar que los enlaces de los nodos de texto en reposo capturen Tab
-- Conservar las selecciones hechas inmediatamente después de abrir un nodo de texto, incluidas las selecciones con Inicio y Mayús+flecha
-- Hacer que los comandos Conectar y Eliminar de los nodos del lienzo funcionen desde un nodo enfocado y hacer que un nodo de texto abierto sea el editor activo para los comandos de la Paleta de comandos
-- Evitar que Escape en la barra de búsqueda también cierre el panel lateral del libro
-- Evitar que los campos Tamaño, Fuente y Altura de línea de la barra de herramientas del editor vuelvan a aplicar un valor mantenido al perder el foco, con Escape o con Enter
-- Comprobar el contraste de Color de texto, Resaltado y el lápiz del lienzo frente a los colores del tema actual y el fondo del lienzo
-- Mantener enfocadas las burbujas de formato de los nodos de texto al pulsar un campo y confirmar el texto al salir de la burbuja hacia el lienzo
-- Anclar los menús del editor en el cursor dentro de los nodos de texto y eliminar el enlace duplicado correcto al desvincular
-- Evitar los menús contextuales del navegador en el relleno de los nodos de texto y ocultar Inspeccionar y Buscar palabra de los menús de nodos de texto
+- Los enlaces de los nodos de texto en reposo ya no capturan Tab
+- Las selecciones hechas justo después de abrir un nodo de texto se conservan, incluidas las de Inicio y Mayús+flecha
+- Conectar y Eliminar funcionan desde un nodo del Lienzo enfocado y un nodo de texto abierto es el editor de los comandos de la Paleta de comandos
+- Escape en la barra de búsqueda ya no cierra también el panel lateral del Libro
+- Los campos Tamaño, Fuente y Altura de línea de la barra de herramientas del editor dejan de volver a aplicar un valor mantenido al perder el foco, con Escape o con Enter
+- El contraste de Color de texto, Resaltado y el lápiz del Lienzo se comprueba con los colores del tema y el fondo del Lienzo
+- Las burbujas de formato de los nodos de texto permanecen enfocadas al pulsar un campo y confirman el texto al salir hacia el Lienzo
+- Los menús del editor se anclan en el cursor dentro de los nodos de texto y al desvincular se elimina solo el enlace duplicado correcto
+- El relleno de los nodos de texto ya no muestra el menú del navegador e Inspeccionar y Buscar palabra se ocultan en sus menús
 
 ## [0.20.0] - 2026-11-04
 
 ### Added
-- La exportación a PDF puede descargar e incrustar fuentes Noto Serif y Noto Serif CJK bajo demanda para texto que las fuentes integradas no pueden representar
-- La exportación a PDF advierte antes de producir texto ilegible, sugiere EPUB o Markdown cuando ninguna fuente disponible lo cubre, y ofrece continuar o cancelar
-- El Corrector ortográfico puede descargar diccionarios verificados bajo demanda para diez idiomas y los conserva en el dispositivo hasta que se eliminen
+- La exportación a PDF puede descargar e incrustar fuentes Noto Serif y Noto Serif CJK para el texto que las fuentes integradas no pueden mostrar
+- La exportación a PDF advierte antes de producir texto ilegible, sugiere EPUB o Markdown cuando ninguna fuente lo cubre y ofrece continuar o cancelar
+- El Corrector ortográfico puede descargar diccionarios verificados para diez idiomas y conservarlos hasta que se eliminen
 
 ### Changed
-- El Corrector ortográfico ahora usa Hunspell WASM con un manejo mejorado de palabras compuestas alemanas y neerlandesas
-- El Corrector ortográfico informa cuando un idioma no tiene diccionario y omite palabras fuera del sistema de escritura del diccionario
-- El recuento de palabras trata cada letra Han o kana como una palabra, mientras que los recuentos en inglés y español no cambian; las Métricas anteriores no se modifican y los recuentos de Capítulos almacenados se actualizan en el próximo guardado
-- La búsqueda de palabras completas tiene en cuenta Unicode para letras, marcas, números, guiones bajos, Han y kana, mientras que el modo Regex conserva su límite ASCII anterior para los patrones que lo necesitan
-- El Idioma de escritura conserva etiquetas completas de idioma del contenido, como pt-BR, para Libros y Notas, independientemente del Idioma de la aplicación
-- El Corrector ortográfico, Buscar palabra y Dictado usan la subetiqueta base del idioma del contenido, y Tipografía aplica los estilos de comillas franceses y alemanes a partir de ella
-- Los selectores de idioma del Corrector ortográfico y del libro muestran una etiqueta de idioma guardada incluso cuando no está en la lista
+- El Corrector ortográfico ahora usa Hunspell WASM, con un mejor manejo de palabras compuestas alemanas y neerlandesas
+- El Corrector ortográfico informa cuando un idioma no tiene Diccionario del corrector ortográfico y omite palabras fuera de su sistema de escritura
+- El recuento de palabras trata cada letra Han o kana como una palabra; los recuentos en inglés y español no cambian
+- Las Métricas anteriores no se modifican y los recuentos guardados de los Capítulos se actualizan en el próximo guardado
+- La búsqueda de palabras completas tiene en cuenta Unicode para letras, marcas, números, guiones bajos, Han y kana
+- El modo Regex conserva sus límites ASCII anteriores para los patrones que los necesitan
+- El Idioma de escritura conserva etiquetas exactas como pt-BR para Libros y Notas, aparte del idioma de la aplicación
+- El Corrector ortográfico, Buscar palabra y Dictado usan la subetiqueta base del Idioma de escritura; Tipografía la usa para las comillas francesas y alemanas
+- El Corrector ortográfico y el selector de Idioma del Libro muestran una etiqueta guardada incluso cuando no está en la lista
 
 ### Fixed
 - Las exportaciones a PDF ya no imprimen un signo de copyright para los enlaces de retorno de notas finales
-- La búsqueda ya no cuenta un rango vacío dentro de caracteres kana o Hangul descompuestos, lo que inflaba los recuentos de coincidencias
+- La búsqueda ya no cuenta un rango vacío dentro de caracteres kana o Hangul descompuestos
 - Las Notas conservan su Idioma de escritura cuando se mueven
 
 ## [0.19.5] - 2026-11-03
 
 ### Added
-- Mover los elementos marcados de la Lista de Tareas al principio o al final desde el menú del editor o el botón ⋯ en Notas, Notas del Libro y Efímeros, conservando las posiciones de dictado al reordenar, deshacer y rehacer
-- Añadir herramientas de colocación preparadas para Nodos de texto y Referencias de nota en el Lienzo, de modo que tras colocar se vuelva a Seleccionar y se abra el nuevo elemento
-- Mantener los nuevos Nodos de texto vacíos fuera del historial y de los guardados hasta que contengan texto
+- Los elementos marcados de la Lista de Tareas se pueden mover al principio o al final desde el menú del editor o el botón ⋯, y las posiciones de dictado se conservan al deshacer y rehacer
+- Los Nodos de texto y las Referencias de nota se pueden colocar en el Lienzo con herramientas preparadas; al colocar se vuelve a Seleccionar y se abre el elemento nuevo
+- Los Nodos de texto vacíos nuevos no entran en el historial ni en los guardados hasta que contengan texto
 
 ### Fixed
-- Aplicar de forma consistente el idioma del corrector ortográfico seleccionado en el Efímero en el editor, la barra de herramientas, los Signos de apertura y el Incrustado, y mantenerlo durante la sesión
-- Hacer que las opciones del menú del idioma del corrector ortográfico sean accesibles mediante teclado
-- Evitar que el Efímero muestre una página en blanco al abrirse
-- Aplicar los bloqueos de desplazamiento de los modales solo cuando sea necesario, evitando restilizados innecesarios del documento y ralentizaciones en Lienzos densos
-- Mantener disponible el botón ⋯ de la Lista de Tareas durante los redibujados del editor
-- Abrir los menús del editor en la posición del puntero al hacer clic cerca de la parte inferior de la pantalla
-- Mostrar retroalimentación de carga de inmediato al abrir una nota desde un Lienzo en lugar de congelarse con notas largas
-- Leer solo el inicio del texto de la nota para las vistas previas, a fin de evitar un trabajo de maquetación que crece con la longitud de la nota
-- Volver a la galería cuando falla la apertura de una nota, en lugar de mostrar la nota anterior bajo la nueva URL
+- El idioma del corrector ortográfico del Efímero se aplica en todo el editor, la barra de herramientas, los Signos de apertura y el Incrustado durante toda la sesión
+- Se puede acceder con el teclado a las opciones del idioma del corrector ortográfico
+- El Efímero ya no se abre en una página en blanco
+- Los bloqueos de desplazamiento de los modales se aplican solo cuando la página puede moverse, evitando restilizados y ralentizaciones innecesarios en Lienzos densos
+- El botón ⋯ de la Lista de Tareas sigue disponible durante los redibujados del editor
+- Los menús del editor se abren en la posición del puntero al hacer clic cerca de la parte inferior de la pantalla
+- Al abrir una nota desde un Lienzo se muestra la carga de inmediato, en lugar de quedarse colgado con notas largas
+- Las vistas previas de las notas leen solo el inicio del texto, para que las notas largas no hagan trabajo de maquetación extra
+- Si falla la apertura de una nota, se vuelve a la galería en lugar de mostrar la nota anterior bajo la nueva dirección
 
 ## [0.19.4] - 2026-11-01
 
 ### Fixed
-- Restaurar los contornos visibles en tarjetas, diálogos y campos de entrada en el tema oscuro
-- Suavizar los bordes del tema oscuro para mejorar el contraste con el fondo
-- Alinear los bordes de las tablas, el chip de actualización y los fondos de las insignias de estado con el tema claro
-- Hacer que el fondo del chip de actualización oscuro sea opaco para que se lea con claridad sobre el logotipo de Ajustes
+- Las tarjetas, los diálogos y los campos vuelven a tener contornos visibles en el tema oscuro
+- Los bordes del tema oscuro se suavizan para mejorar el contraste con el fondo
+- Los bordes de las tablas, el chip de actualización y las insignias de estado coinciden con el tema claro
+- El chip de actualización oscuro tiene un fondo opaco para que se lea sobre el logotipo de Ajustes
 
 ## [0.19.3] - 2026-11-01
 
 ### Fixed
-- Mantener el mensaje de confirmación de eliminación del lienzo dentro de la tarjeta de lienzo de altura fija, evitando que los botones de acción se desborden o se dividan en varias líneas
+- El mensaje de confirmación de eliminación se mantiene dentro de la tarjeta del Lienzo de altura fija, de modo que sus botones ya no se desbordan ni se dividen en líneas
 
 ## [0.19.2] - 2026-11-01
 
 ### Added
-- Editor visual de Personalizar barra de herramientas con diseños separados para Barra de herramientas y Selección
-- Modo de movimiento por teclado para reordenar los botones de la barra de herramientas, con Enter para recoger y soltar, las flechas para mover y Escape para cancelar
-- Arrastrar y soltar con el puntero para organizar los botones de la barra de herramientas
-- Bandeja para ocultar los botones de la barra de herramientas
+- Un editor visual de Personalizar barra de herramientas con diseños separados para Barra de herramientas y Selección
+- El modo de movimiento por teclado reordena los botones: Enter recoge y suelta, las flechas mueven y Escape cancela
+- Los botones de la barra de herramientas se pueden organizar arrastrando y soltando con el puntero
+- Una bandeja permite ocultar botones de la barra de herramientas
 
 ### Changed
-- La Barra de herramientas de selección ahora mantiene su propio orden de botones, independiente de la barra de herramientas principal
-- Las cuadrículas de la barra de herramientas con salto de línea se mueven a Izquierda/Derecha en orden de lectura y Arriba/Abajo por posición
+- La Barra de herramientas de selección mantiene su propio orden de botones, independiente de la barra principal
+- Las cuadrículas con salto de línea se mueven a Izquierda/Derecha en orden de lectura y Arriba/Abajo por posición
 
 ### Fixed
-- Al soltar un botón solo se eliminan los separadores que la mudanza deja redundantes, conservando los separadores de borde guardados y los que están junto a botones ocultos
+- Al soltar un botón solo se eliminan los separadores que la mudanza deja redundantes, y se conservan los separadores de borde guardados y los que están junto a botones ocultos
 - Escape abandona la vista previa de la disposición antes de cerrar el diálogo Personalizar barra de herramientas
 
 ## [0.19.1] - 2026-11-01
 
 ### Added
-- Los modelos de Dictado Canary y Nemotron en escritorio mediante el motor sherpa-onnx
-- Los modelos de Dictado instalados que ya no están en el catálogo ahora aparecen en la lista con una opción Eliminar
+- Los modelos de Dictado Canary y Nemotron están disponibles en escritorio mediante el motor sherpa-onnx
+- Los modelos de Dictado instalados que ya no están en el catálogo permanecen en la lista con una opción Eliminar
 
 ### Changed
-- Las filas de los modelos de Dictado ahora muestran el nombre del modelo, los idiomas compatibles, una vista previa en vivo y su origen
-- Menor uso de memoria en reposo al detener los procesos de sincronización y corrección ortográfica inactivos, descargar de la memoria el modelo de Dictado después de usarlo y reducir los recursos de WebKit y de la base de datos en reposo
-- Inicio más rápido y menor tamaño de la aplicación con pantallas que se cargan en la primera visita y una compilación de lanzamiento optimizada
-- Apertura más rápida del Editor de Libros al cargar las herramientas de exportación a PDF e imágenes solo cuando se ejecuta una exportación
+- Las filas de modelos de Dictado muestran el nombre del modelo, los idiomas compatibles, una vista previa en vivo y su origen
+- Se usa menos memoria en reposo: la Sincronización y el corrector ortográfico se pausan, el modelo de Dictado se descarga tras usarse y los recursos inactivos consumen menos
+- El inicio es más rápido y la aplicación ocupa menos, con pantallas que se cargan en la primera visita y una compilación de lanzamiento más ligera
+- El Editor de Libros se abre más rápido porque las herramientas de exportación a PDF e imágenes se cargan solo cuando se exporta
 
 ### Fixed
-- Reiniciar ahora trae de vuelta la ventana principal cuando Maibuk se inició al iniciar sesión
-- Las sesiones de sincronización guardadas se verifican al iniciar para que la Sincronización automática comience de inmediato en lugar de esperar a que la ventana obtenga el foco o a que transcurra el intervalo de keep-alive
+- Reiniciar trae de vuelta la ventana principal cuando Maibuk se inició al iniciar sesión
+- Las sesiones de Sincronización guardadas se comprueban al iniciar para que la Sincronización automática comience enseguida, sin esperar a que la ventana obtenga el foco ni al intervalo de keep-alive
 
 ## [0.19.0] - 2026-10-31
 
 ### Added
-- Uso de recursos opcional en Ajustes > Ventana, que muestra el uso de CPU, RAM y almacenamiento de Maibuk en la bandeja y en Ajustes
+- El Uso de recursos opcional en Ajustes > Ventana muestra el uso de CPU, RAM y almacenamiento de Maibuk en la bandeja y en Ajustes
 
 ### Changed
-- El menú de la bandeja ahora está completamente localizado
+- El menú de la bandeja está completamente localizado
 
 ### Fixed
-- Las barras de desplazamiento nativas y los controles siguen el tema oscuro, con un estilo de barra de desplazamiento consistente en todos los contenedores con desplazamiento
-- Mayús+Tab ya no atrapa el foco del teclado dentro de un Frame en Firefox
-- Uso de recursos solo mide los datos de Maibuk y la Carpeta de copias aprobada
-- Uso de recursos ya no muestra valores obsoletos tras un apagado/encendido rápido
+- Las barras de desplazamiento nativas y los controles siguen el tema oscuro, con un estilo coherente en todas las áreas con desplazamiento
+- El Uso de recursos solo mide los datos de Maibuk y la Carpeta de copias aprobada
+- El Uso de recursos ya no muestra valores obsoletos tras un apagado/encendido rápido
+- Plugin Reader: en Firefox, Mayús+Tab ahora saca el foco de la página en lugar de atraparlo
 
 ## [0.18.0] - 2026-10-30
 
 ### Added
-- Actualizaciones dentro de la aplicación en Linux y Windows, disponibles desde Novedades y el comando Actualizar Maibuk
-- Insignia de actualización con el progreso de descarga, además de un porcentaje junto a la barra de descarga
-- Flujo de actualización de Windows que descarga y verifica el instalador, y luego ofrece Reiniciar para actualizar o Más tarde
-- Apagado unificado que aplica las ediciones pendientes y espera a las copias de seguridad y la sincronización antes de reiniciar o instalar una actualización
+- Actualizaciones dentro de la aplicación en Linux y Windows, desde Novedades o el comando Actualizar Maibuk
+- Una insignia de actualización muestra el progreso de la descarga, con un porcentaje junto a la barra
+- En Windows, la actualización descarga y verifica el instalador y luego ofrece Reiniciar para actualizar o Más tarde
+- Reiniciar aplica las ediciones pendientes y espera a las copias de seguridad y la Sincronización antes de reiniciar o instalar una actualización
 
 ### Changed
 - La barra de descarga de actualizaciones usa el estilo ámbar del chip New y respeta la reducción de movimiento
 - Las actualizaciones de Windows se instalan en modo pasivo para que el instalador muestre su propio progreso
 - Elegir Más tarde mantiene la actualización disponible y cierra Novedades
-- Se puede volver a abrir Novedades desde la insignia de actualización durante una descarga
+- Se puede volver a abrir Novedades desde la insignia de actualización mientras se descarga
 
 ### Fixed
-- Los fallos de actualización usan los mensajes de error reales del actualizador y ofrecen una guía más clara para la autenticación cancelada y las instalaciones fallidas
-- Reiniciar ahora explica cuándo no se puede guardar la última edición y mantiene disponible la opción de reiniciar
-- Reintentar se oculta cuando los fallos de actualización son irrecuperables
+- Los fallos de actualización muestran los mensajes de error reales del actualizador y una guía más clara para el inicio de sesión cancelado y las instalaciones fallidas
+- Reiniciar explica cuándo no se puede guardar la última edición y mantiene disponible la opción de reiniciar
+- Reintentar se oculta cuando la actualización no se puede recuperar
 - Actualizar Maibuk se oculta de la Paleta de comandos cuando no es posible ninguna actualización
-- El porcentaje de descarga permanece visible junto a la barra de progreso en lugar de desplazarse fuera de la vista
+- El porcentaje de descarga permanece junto a la barra de progreso en lugar de desplazarse fuera de la vista
 
 ## [0.17.0] - 2026-10-29
 
 ### Added
-- Plugin integrado Reader para PDF, EPUB, MOBI, AZW3, FB2 y CBZ, con estantería de portadas en cuadrícula y permisos de archivo para archivos seleccionados
-- Filtro de notas en la barra lateral de la lista de notas
-- Desplazamiento continuo para PDF (alternador de barra de herramientas y comando), guardado como pdfLayout
-- Lectura a pantalla completa desde la barra de herramientas o F; Escape sale primero de pantalla completa
-- Paginación con rueda del ratón en los bordes de página, zoom con Ctrl+rueda, y toques y deslizamientos táctiles para paginar
-- Barra de herramientas de iconos con información sobre herramientas y botones de página anterior y siguiente
+- Un Filtro de notas en la barra lateral de la lista de notas
+- Plugin Reader: abre archivos PDF, EPUB, MOBI, AZW3, FB2 y CBZ que elijas, con una estantería de portadas en cuadrícula
+- Plugin Reader: desplazamiento continuo para PDF, activable desde la barra de herramientas o un comando
+- Plugin Reader: lectura a pantalla completa desde la barra de herramientas o F, con Escape para salir primero
+- Plugin Reader: paginación con la rueda en los bordes de página, zoom con Ctrl+rueda y toques y deslizamientos táctiles
+- Plugin Reader: una barra de herramientas de iconos con información sobre herramientas y botones de página anterior y siguiente
+- API de Plugin: un Plugin puede pedir leer un archivo que elige el autor y liberarlo cuando termina
 
 ### Changed
-- Los módulos de plugin se planifican en un Worker de un solo uso, liberando memoria de WebAssembly
-- El texto fluido sigue el tema en vivo sin colores oscuros incrustados al cargar
-- Los plugins bajo demanda pueden omitir el calentamiento mediante la opción de manifiesto warmStart "intent"
-- Los marcos pueden solicitar pantalla completa al host
+- Los Plugins usan menos memoria al iniciarse
+- Plugin Reader: el texto fluido sigue el tema en vivo, sin colores oscuros incrustados al cargar
+- API de Plugin: un Plugin puede esperar a que se abra su página para cargarse y puede pedir a la aplicación que ocupe toda la pantalla
 
 ### Fixed
-- La vigilancia del directorio de plugins ignoraba los eventos de lectura, corrigiendo un bucle de recarga infinito
-- Las páginas PDF se repintan correctamente cuando se muestran de nuevo desde su mapa de bits
-- Al relanzar a la página de lectura se reabre el documento abierto
-- La paleta mantiene el foco cuando se inicia el último comando
-- La coincidencia de búsqueda actual se resalta y se mueve con Siguiente y Anterior
-- La liberación de permisos de archivo rechaza permisos desconocidos e informa fallos de escritura; los documentos de 0 bytes ya no leen un rango de longitud cero
-- Pulido del popover del filtro de notas: información sobre herramientas, teclado de lista de etiquetas, insignia e iconos de etiqueta
-- Foco del filtro de notas tras Limpiar, atajo fuera del editor y Tab cerrando listas de etiquetas
+- La vigilancia del directorio de Plugins ignora las lecturas de archivos, de modo que los Plugins ya no se recargan en bucle
+- Una paleta reabierta mantiene el foco cuando se inicia el último comando
+- El popover del Filtro de notas tiene información sobre herramientas, una lista de etiquetas usable con el teclado, una insignia e iconos de etiqueta
+- El Filtro de notas mantiene el foco tras Limpiar, funciona con un atajo fuera del editor y cierra las listas de etiquetas con Tab
+- Plugin Reader: las páginas PDF se repintan al mostrarse de nuevo en lugar de quedar en blanco
+- Plugin Reader: al relanzar en la página de lectura se reabre el Documento que estaba abierto
+- Plugin Reader: la coincidencia de búsqueda actual se resalta y se mueve con Siguiente y Anterior
+- Plugin Reader: liberar un archivo elegido rechaza archivos desconocidos e informa de fallos de escritura; los Documentos vacíos ya no leen más allá de su fin
 
 ## [0.16.0] - 2026-10-24
 
 ### Added
-- Búsqueda de la Biblioteca en toda la Biblioteca, con fragmentos, recuentos de resultados y estado de indexación
-- Modo comandos en la paleta de comandos, abierto con `>` y Búsqueda de la Biblioteca sin prefijo
-- Opciones Coincidir mayúsculas y minúsculas, Palabra completa y Regex dentro del campo de Búsqueda de la Biblioteca
-- Abrir un resultado de la Búsqueda de la Biblioteca en su primera coincidencia en Buscar y Reemplazar, o abrir el Canvas de la nota desde su tarjeta
-- Un método `library.search` de la API de complementos y una herramienta `search_library` de MCP
-- Notas de la versión en todos los idiomas de la aplicación, con el idioma del autor como respaldo para las versiones más recientes
+- La Búsqueda de la Biblioteca recorre toda la Biblioteca y muestra fragmentos, recuentos de resultados y el progreso de la indexación
+- La paleta de comandos abre Comandos con `>` y la Búsqueda de la Biblioteca sin prefijo
+- Coincidir mayúsculas y minúsculas, Palabra completa y Regex están disponibles en el campo de Búsqueda de la Biblioteca
+- Un resultado de la Búsqueda de la Biblioteca se abre en su primera coincidencia en Buscar y Reemplazar, o abre el Lienzo de la Nota desde su tarjeta
+- Las Notas de la versión están disponibles en todos los idiomas de la aplicación, con el idioma del autor como respaldo para versiones más recientes
+- API de Plugin: los Plugins pueden buscar en la Biblioteca con `library.search`, y MCP incorpora la herramienta `search_library`
 
 ### Changed
-- La Biblioteca web funciona con SQLite WASM sobre OPFS para un almacenamiento y una búsqueda más fiables
+- La Biblioteca web almacena datos y busca de forma más fiable
 - La Búsqueda de la Biblioteca y Buscar y Reemplazar ignoran los acentos
 
 ### Fixed
-- La Biblioteca web carga el WASM de sql.js incluido en lugar de un CDN, lo que evita errores de enlace
-- La Biblioteca de tutoriales se abre correctamente cuando se carga el código de exportación a EPUB
-- La Biblioteca de escritorio se abre con el índice de búsqueda FTS5 habilitado
-- Restablecer todo en el Editor de atajos devuelve el foco al campo de búsqueda
-- Arrastrar una nota mientras la lista está ordenada ya no la quita de la barra lateral
-- Una consulta de Búsqueda de la Biblioteca introducida durante la reconstrucción del índice se vuelve a ejecutar cuando finaliza la indexación
-- Filtrar por Libro en la Búsqueda de la Biblioteca de complementos devuelve páginas exactas
+- La Biblioteca web carga su código de base de datos incluido en lugar de obtenerlo en línea, lo que evita errores de carga
+- La Biblioteca de tutoriales se abre correctamente después de cargar la exportación a EPUB
+- La Biblioteca de escritorio se abre con su índice de búsqueda listo
+- Restablecer todo en el Editor de atajos deja el foco en el campo de búsqueda
+- Arrastrar una Nota en una lista ordenada ya no la quita de la barra lateral
+- Una Búsqueda de la Biblioteca escrita mientras se reconstruye el índice se ejecuta de nuevo cuando termina la indexación
+- API de Plugin: buscar en la Biblioteca por Libro con `library.search` devuelve páginas exactas
 
 ## [0.15.2] - 2026-10-23
 
 ### Changed
-- La pantalla de inicio usa el tema seleccionado desde el primer fotograma, incluida una instantánea del tema de arranque persistida y un estado de carga localizado
+- La pantalla de inicio usa el tema elegido desde el primer momento, con un tema de inicio guardado y texto de carga en el idioma de la aplicación
 - La ventana de escritorio se abre con el fondo del tema en lugar de blanco
 
 ### Fixed
-- La ventana principal aparece solo después de cargar su página, con un respaldo, lo que evita un destello blanco en WebKitGTK
-- Las vistas incrustadas aplican su propio tema en el primer fotograma y las capturas de entrada obsoletas caducan
+- La ventana principal aparece solo después de que su página se haya cargado, con un respaldo, para que al abrir la aplicación no aparezca un destello blanco
+- Las vistas incrustadas aplican su propio tema desde el primer momento
 
 ## [0.15.1] - 2026-10-22
 
 ### Added
-- Muestra un marcador de advertencia y el motivo de los Plugins detenidos en la barra lateral, en escritorio y móvil
-- Añade un panel de Plugin detenido con el motivo y las acciones Reintentar y Revisar en Ajustes
-- Mantiene marcadas para el siguiente inicio las entradas de barra lateral guardadas de Plugins activados que se rechazaron
-- Muestra la hora del día de las notas editadas hoy en las filas de la barra lateral, con la fecha de edición completa al pasar el puntero y como descripción de la fila enfocada
+- Los Plugins detenidos muestran un marcador de advertencia y el motivo en la barra lateral, en escritorio y móvil
+- Un panel de Plugin detenido muestra el motivo con las acciones Reintentar y Revisar en Ajustes
+- Las entradas guardadas en la barra lateral de los Plugins activados que se rechazaron siguen marcadas para el siguiente inicio
+- Las Notas editadas hoy muestran la hora del día en las filas de la barra lateral, con la fecha completa al pasar el puntero y en la fila enfocada
 
 ### Changed
-- Etiqueta los destinos internos del diálogo de enlace como «En Maibuk» en lugar de «En este libro»
+- El diálogo de enlace llama «En Maibuk» a los destinos internos en lugar de «En este libro»
 
 ### Fixed
-- Evita que el foco restaurado de la ventana muestre anillos de foco de teclado tras Alt+Tab, clics en la barra de tareas o al restaurar la ventana con el ratón
-- Elimina los dependientes de un Libro o Capítulo junto con él en todas las plataformas, incluidos enlaces, metadatos de EPUB, estilos, metadatos, recursos y capítulos
-- Evita que lecturas obsoletas reordenen la Galería de Notas, la Biblioteca y las galerías de Lienzos
-- Muestra las entradas de barra lateral de los Plugins activados en el primer fotograma en lugar de esperar a la sincronización de inicio o a las comprobaciones de sesión
+- El foco restaurado de la ventana ya no muestra anillos de foco de teclado tras Alt+Tab, clics en la barra de tareas o al restaurar la ventana con el ratón
+- Al eliminar un Libro o Capítulo también se elimina lo que depende de él en todas las plataformas: enlaces, metadatos, estilos, recursos y Capítulos
+- La Galería de Notas, la Biblioteca y las galerías de Lienzos ya no se reordenan solas
+- Las entradas de barra lateral de los Plugins activados aparecen de inmediato en lugar de esperar a la sincronización de inicio o a las comprobaciones de sesión
 
 ## [0.15.0] - 2026-10-22
 
 ### Changed
-- Las Versiones se guardan como manifiestos sobre contenido compartido, así el texto sin cambios de Capítulo y Portada se guarda una sola vez y se reduce el tamaño de la Biblioteca
-- La retención de versiones es única en todos los dispositivos y en el servidor de sincronización: se conservan las 10 Versiones más recientes del último día, la más reciente por día UTC durante 14 días y la más reciente por semana durante 8 semanas, mientras que las Versiones nombradas, previas a una restauración y de Plugin se conservan siempre
-- La retención de versiones se aplica antes de recibir cambios durante la sincronización, y las Versiones descartadas se marcan como lápidas
-- La actualización del almacenamiento se ejecuta al iniciar tras una Copia de seguridad de protección; descarta huérfanos y convierte filas en línea por lotes; si la Copia de seguridad de protección falla, los datos no se tocan y se avisa al autor
-- La actualización del almacenamiento se ejecuta de nuevo tras una Restauración, la carga de un Archivo de Base de Datos, un Reinicio de la biblioteca o al terminar el Tutorial
-- Las Copias de seguridad y los Archivos de Base de Datos siguen siendo autónomos en el formato de volcado 2; una fila antigua de Libro completo cargada sobre datos divididos vuelve al modo en línea
+- Las Versiones ahora comparten el texto sin cambios de Capítulo y Portada, de modo que cada parte se guarda una sola vez y la Biblioteca ocupa menos espacio
+- Todos los dispositivos y el servidor de sincronización mantienen la misma retención de Versiones: los 10 Puntos de control más recientes del último día
+- La retención de Versiones conserva un Punto de control por día durante 14 días y uno por semana durante 8 semanas
+- Las Versiones nombradas, los Puntos de control anteriores a una Restauración y los Puntos de control de Plugin se conservan siempre
+- La retención de Versiones se aplica antes de recibir cambios durante la sincronización, y los Puntos de control que descarta nunca vuelven a aparecer
+- Al iniciar, la Biblioteca actualiza su almacenamiento tras una Copia de seguridad de protección: se descartan datos huérfanos y se convierten las filas antiguas por lotes
+- Si la Copia de seguridad de protección falla, los datos no se tocan y se avisa al autor
+- La actualización del almacenamiento también se ejecuta tras una Restauración, la carga de un Archivo de Base de Datos, un Reinicio o el Tutorial
+- Las Copias de seguridad y los Archivos de Base de Datos siguen siendo autónomos, y una entrada antigua de Libro completo cargada sobre contenido compartido se mantiene completa
 
 ### Fixed
-- Los Puntos de control depurados ya no reaparecen durante la sincronización
+- Los Puntos de control eliminados por la retención de Versiones ya no reaparecen durante la sincronización
 
 ## [0.14.1] - 2026-10-21
 
@@ -525,457 +534,457 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.14.0] - 2026-10-21
 
 ### Added
-- Añade el Servidor MCP como plugin integrado con una página dedicada para fragmentos de agente, gestión de claves, conexiones en vivo y un registro de actividad con límite
-- Añade herramientas MCP para leer Libros, Capítulos y Notas con filtrado, paginación, extractos, ventanas y opciones de formato
-- Añade herramientas MCP para crear, editar, reemplazar, mover y eliminar Capítulos y Notas, además de actualizar los detalles de un Libro
-- Añade el modo de solo lectura de MCP y Puntos de control automáticos antes de la primera escritura de una conexión en un Libro
-- Añade a la API de Plugins compatibilidad con los campos y escrituras de Libros, Capítulos y Notas, incluido el reordenado de Capítulos, las Etiquetas de Notas y la asignación de Notas a un Libro, y los Puntos de control creados por Plugins
-- Añade el permiso serve y el Endpoint de Plugin para los plugins que reciben solicitudes HTTP
-- Añade APIs de dirección del Endpoint de Plugin para que los plugins con serve descubran su URL y reaccionen cuando cambia
+- Los Plugins que reciben solicitudes HTTP obtienen una dirección de Endpoint de Plugin estable, con un permiso que el autor debe conceder
+- Plugin MCP Server: una página con claves de conexión, fragmentos de agente, conexiones activas y un registro de actividad
+- Plugin MCP Server: las conexiones leen Libros, Capítulos y Notas con filtros, extractos, ventanas y opciones de formato
+- Plugin MCP Server: las conexiones leen los detalles de un Libro y la estructura de sus Capítulos
+- Plugin MCP Server: las conexiones crean, editan, mueven y eliminan Capítulos, y escriben Notas
+- Plugin MCP Server: las conexiones pueden ser de solo lectura, y se crea un Punto de control antes de la primera escritura en un Libro
+- API de Plugin: los Plugins pueden leer y escribir campos de Libros, Capítulos y Notas, reordenar Capítulos, asignar Notas a un Libro con Etiquetas y crear Puntos de control
 
 ### Changed
-- Mantiene estable el puerto del Endpoint de Plugin entre inicios y solo lo cambia cuando otra aplicación lo ocupa
-- Protege las escrituras de plugins y MCP de sobrescribir ediciones más recientes del autor
-- Perfecciona el estado de la página del Servidor MCP para la regeneración de claves, las claves ausentes, la duración de las conexiones y las marcas de tiempo de actividad
+- Un Endpoint de Plugin mantiene su dirección entre inicios y solo se mueve si otra aplicación la está usando
+- Las escrituras de Plugins y conexiones nunca sobrescriben ediciones más recientes del autor
+- Plugin MCP Server: la regeneración de claves, las claves ausentes, la duración de las conexiones y las horas de actividad aparecen con más claridad en la página
 
 ### Fixed
-- Corrige la compatibilidad del Servidor MCP en entornos de sandbox de origen opaco
-- Corrige la limpieza del Endpoint de Plugin y el manejo de respuestas para solicitudes abandonadas y respuestas sin cuerpo
-- Evita que se depuren los Puntos de control creados por Plugins
+- Un Endpoint de Plugin se cierra limpiamente y maneja solicitudes abandonadas o respuestas sin contenido
+- Los Puntos de control creados por Plugins se conservan en lugar de descartarse con los antiguos
+- Plugin MCP Server: las conexiones funcionan en más entornos de navegador
 
 ## [0.13.2] - 2026-10-20
 
 ### Added
-- Añade un ajuste de Signos de apertura en español que inserta ¿ y ¡ al escribir preguntas y exclamaciones
-- Copia un Símbolo elegido desde el diálogo de Símbolos y accede a las acciones Insertar y Copiar desde su menú de elemento
+- Un ajuste de Signos de apertura en español inserta ¿ y ¡ alrededor de preguntas y exclamaciones mientras escribes
+- Un Símbolo elegido se puede copiar desde el diálogo de Símbolos, con Insertar y Copiar en su Menú de elemento
 
 ### Fixed
-- Evita que el marcador de posición se muestre detrás de un dictado parcial en un Capítulo o una Nota rápida vacíos
+- Un marcador de posición del dictado ya no aparece detrás de una palabra parcial en un Capítulo o una Nota vacíos
 
 ## [0.13.1] - 2026-10-19
 
 ### Added
-- Muestra la versión de cada Plugin junto a su nombre en Configuración
+- Configuración muestra la versión de cada Plugin junto a su nombre
 
 ### Changed
-- Virtualiza la lista de Notas, el árbol de Notas, la Galería y la lista de Capítulos para mantener ágiles las bibliotecas grandes
-- Retrasa la serialización del editor hasta que la escritura se asienta, para una escritura más fluida en WebKit
-- Reduce el trabajo de maquetación de la paleta de comandos al abrirla y al escribir
-- Hace más fluido el redimensionado de la lista de Capítulos en WebKit
-- Rasteriza la marca de agua del lienzo una vez por nivel de zoom para un desplazamiento más fluido en WebKit
-- Aísla el editor durante el reordenado de Capítulos con teclado para evitar bloqueos de reestilizado
+- Las listas largas de Notas, el árbol de Notas, la Galería y las listas de Capítulos siguen respondiendo bien en Bibliotecas grandes
+- El editor espera a que termine una ráfaga de escritura antes de actualizarse, para que escribir sea más fluido
+- La Paleta de comandos se abre y responde más rápido
+- Redimensionar la lista de Capítulos sigue siendo fluido
+- Desplazar un Lienzo sigue siendo fluido, con su marca de agua dibujada una vez por nivel de zoom
+- Reordenar Capítulos con el teclado sigue siendo fluido
 
 ### Fixed
-- Evita que cerrar el menú contextual del editor robe el foco o cierre un menú recién reabierto
-- Conserva la navegación por teclado en los bordes del árbol de Notas y la Galería cuando las filas están virtualizadas
-- Hace enfocables y alternables con Intro los encabezados de grupo del árbol de Notas, y restaura el foco del cambio de nombre en línea
-- Mantiene las filas táctiles de la paleta de comandos en 44px para que no se solapen
-- Permite que el foco al eliminar un Capítulo llegue a los vecinos fuera de pantalla
-- Hace que los destinos de reordenado por arrastrar y soltar y las animaciones FLIP toleren filas virtualizadas
+- Cerrar el Menú de elemento del editor ya no roba el foco ni cierra un menú que acaba de reabrirse
+- La navegación por teclado llega a los bordes del árbol de Notas y la Galería
+- Los encabezados de grupo del árbol de Notas se pueden enfocar y alternar con Intro, y el foco vuelve tras cambiar el nombre en línea
+- Las filas de la Paleta de comandos en pantallas táctiles ya no se solapan
+- Tras eliminar un Capítulo, el foco de teclado llega al Capítulo siguiente aunque esté fuera de pantalla
+- El reordenado por arrastrar y soltar y las animaciones de filas funcionan en listas largas
 
 ## [0.13.0] - 2026-10-18
 
 ### Added
-- Control de orden para la barra lateral de Notas, compartido con la Galería, con orden Personalizado, de la A a la Z, de la Z a la A y Última edición (más reciente o más antigua primero)
-- Indicador de agarre con flecha para que la opción de orden Personalizado se lea como un orden
-- Colores de resaltado de ecos asignados por Eco, con una paleta Okabe-Ito adaptada
-- Selector de paleta para los resaltados de ecos con las paletas Okabe-Ito, Vivos y Suaves
-- Interruptor «Alternar resaltados de ecos» persistente que se mantiene activo entre editores, reinicios y paradas de Plugins
-- Icono de la barra de herramientas para Ecos dibujado con elementos SVG en línea
-- Los iconos del manifiesto de Plugin pueden usar elementos SVG en línea en una cuadrícula de 24x24
-- Las opciones de Plugin Select pueden mostrar hasta 12 colores de muestra decorativos
+- La barra lateral de Notas y la Galería tienen un control de Orden con Personalizado, de la A a la Z, de la Z a la A y Última edición
+- Un indicador de agarre con flecha hace que la opción Personalizado se lea como un orden
+- Plugin Echoes: cada Eco tiene su propio color de resaltado con una paleta Okabe-Ito adaptada
+- Plugin Echoes: un menú de paletas ofrece los colores Okabe-Ito, Vivos y Suaves
+- Plugin Echoes: el interruptor de resaltados de ecos sigue activo entre editores, reinicios y paradas de Plugins
+- Plugin Echoes: su propio icono aparece en la barra de herramientas
+- API de Plugin: los Plugins pueden dibujar iconos en una cuadrícula de 24 por 24 y añadir hasta 12 muestras de color a las opciones Select
 
 ### Changed
-- API de Plugins actualizada a 0.1.1, con Ecos declarando `^0.1.1` y versión 0.2.0
+- API de Plugin: los Plugins pueden declarar qué versión de la API necesitan
 
 ### Fixed
-- El cursor de puntero aparece ahora en las tarjetas de galería de Libros, Notas y Lienzos, y las tarjetas de Lienzo intensifican su sombra al pasar el puntero en lugar de elevarse
-- El menú contextual de ortografía ya no cierra la aplicación cuando cambian los elementos de sugerencias
-- Los resaltados de Ecos funcionan antes de colocar el cursor y en el editor Efímero
-- El interruptor de resaltados de ecos responde con fiabilidad en el primer clic tras un arranque en frío
-- Las filas del informe de Ecos siempre muestran la palabra, con una descripción emergente de texto completo al pasar el puntero o al enfocar con el teclado
+- Las tarjetas de Libros, Notas y Lienzos muestran el cursor de puntero, y las tarjetas de Lienzo oscurecen su sombra al pasar el puntero en lugar de elevarse
+- El menú de ortografía ya no cierra la aplicación cuando cambian las sugerencias
+- Plugin Echoes: los resaltados funcionan antes de colocar el cursor y en el editor Efímero
+- Plugin Echoes: el interruptor de resaltados responde al primer clic tras iniciar la aplicación
+- Plugin Echoes: las filas del informe siempre muestran la palabra, con el texto completo al pasar el puntero o al enfocar con el teclado
 
 ## [0.12.0] - 2026-10-17
 
 ### Added
-- Sistema de Plugins: instala, activa y gestiona plugins desde Configuración, con filtros, añadir, eliminar, reinstalar, borrar datos y estado por Plugin
-- Aprobación de permisos con hashes de archivo fijados, un paso de revisión para archivos modificados y un modo de desarrollo con recargas vigiladas
-- Aportaciones de Plugins en comandos, páginas, entradas de la barra lateral, filas de Configuración, botones de la barra de herramientas y menús de elemento
-- API de Plugins que abarca lecturas y escrituras de la Biblioteca, acceso y resaltados del editor enfocado, almacenamiento, navegación, notificaciones, red, secretos, portapapeles e idioma
-- Kit de componentes de la interfaz remota renderizada por el anfitrión, además de Frames en sandbox con tokens de tema en vivo y un aviso de interfaz personalizada
-- Plugin integrado Ecos para encontrar palabras y frases repetidas, con una página de informe, resaltados en el editor y navegación al eco siguiente y anterior
-- Ejecución de Plugins en Android mediante un motor QuickJS con límite de memoria, opcional por plugin a través de las plataformas de su manifiesto
-- Botones de alternancia para los controles de Plugins en la barra de herramientas, con estado pulsado que refleja la disponibilidad del plugin
-- Plantilla de Plugin, guía de creación y Skill de agente para crear plugins externos
+- Maibuk tiene un sistema de Plugins: instala, activa y gestiona Plugins en Configuración, con filtros, añadir, eliminar, reinstalar, borrar datos y estado
+- Los permisos se aprueban tras revisar los archivos del Plugin, con un modo de desarrollo que recarga al detectar cambios
+- Los Plugins pueden añadir Comandos, páginas, entradas de la barra lateral, filas de Configuración, botones de la barra de herramientas y Menús de elemento
+- Los Plugins pueden mostrar sus propias páginas y controles con el aspecto y el tema de Maibuk
+- Los Plugins se ejecutan en Android cuando su autor lo activa, dentro de límites de memoria
+- Los Botones de alternancia de los controles de Plugins en la barra de herramientas muestran si el Plugin está listo
+- Los autores de Plugins tienen una plantilla, una guía y una Skill de agente para empezar
+- Plugin Echoes: encuentra palabras y frases repetidas, con un informe, resaltados en el editor y botones para el eco siguiente y anterior
+- API de Plugin: los Plugins pueden leer y escribir la Biblioteca, usar el editor, guardar datos, navegar, notificar y usar la red, el portapapeles y los secretos
 
 ### Changed
-- Los plugins integrados ahora empiezan desactivados y con permisos previamente concedidos, con Ecos desactivado por defecto
-- Las filas de Plugins en Configuración muestran distintivos de cabecera, un interruptor de activación, nombres localizados y un acordeón de permisos
-- Las entradas de Plugins en la barra lateral se colocan después de los destinos principales, mientras Métricas y Configuración siguen fijados abajo
-- Las vistas se actualizan cuando las filas cambian por escrituras de plugins, importaciones o restauraciones de versiones
+- Los Plugins integrados empiezan desactivados y con permisos ya concedidos, y Echoes está desactivado por defecto
+- Las filas de Plugins en Configuración muestran un distintivo, un interruptor de activación, el nombre en el idioma de la aplicación y los permisos
+- Las entradas de Plugins aparecen después de los destinos principales de la barra lateral, con Métricas y Configuración fijadas abajo
+- Las vistas se actualizan cuando un Plugin escribe datos, o tras una importación o una Restauración
 
 ### Fixed
-- Android mantiene la aplicación viva y la reinicia cuando muere el renderizador del WebView
-- El inicio de sesión en Linux ya no muestra un icono duplicado en la bandeja
-- Revelar una fila en Configuración espera a que se monte el control de la fila del Plugin antes de mover el foco
-- Ecos mantiene su informe dentro de los límites de la interfaz remota y sigue respondiendo en libros grandes
-- Las escrituras de Plugins vacían primero los editores abiertos y se rechazan limpiamente cuando falla un guardado
+- En Android, un fallo de la página de la aplicación ya no cierra Maibuk
+- Iniciar sesión en Linux ya no muestra dos iconos en la bandeja
+- El foco se mueve a la fila de Configuración de un Plugin solo después de que aparezca su control
+- La escritura de un Plugin guarda primero los editores abiertos y se detiene con claridad si falla un guardado
+- Plugin Echoes: su informe sigue respondiendo bien en Libros largos
 
 ## [0.11.0] - 2026-10-09
 
 ### Added
-- La Vista previa del enlace muestra adónde lleva un enlace sin seguirlo al pasar el puntero o dejar el cursor sobre un enlace durante 500 ms
-- La Vista previa del enlace incluye destinos de nota, capítulo, encabezado, libro y dirección web con los detalles relevantes
-- El clic derecho o la pulsación larga sobre un enlace en un nodo de texto abre Editar Enlace
-- Los lectores de pantalla oyen los destinos de los enlaces mediante una región activa de tipo polite
+- La Vista previa del enlace muestra adónde lleva un enlace sin abrirlo al pasar el puntero o dejar el cursor sobre él
+- La Vista previa del enlace incluye Notas, Capítulos, encabezados, Libros y direcciones web con los detalles pertinentes
+- Haz clic derecho o pulsación larga sobre un enlace para abrir Editar enlace
+- Los lectores de pantalla anuncian adónde lleva un enlace
 
 ### Changed
-- La Vista previa del enlace carga los fragmentos a demanda y los guarda en caché hasta un cambio, un cambio de biblioteca o 30 segundos
-- La Vista previa del enlace oculta el icono de tipo para notas, capítulos, encabezados y libros
-- Editar Enlace muestra el destino actual
+- La Vista previa del enlace carga sus detalles cuando los necesitas y los actualiza tras un cambio, un cambio de Biblioteca o 30 segundos
+- La Vista previa del enlace ya no muestra un icono de tipo para Notas, Capítulos, encabezados y Libros
+- Editar enlace muestra el destino actual del enlace
 
 ### Fixed
-- Escribir [[ crea una marca de enlace estándar en lugar de un nodo atómico, lo que corrige la selección de texto, la edición con clic derecho y las vistas previas
-- Elegir una sugerencia de enlace consume el ]] cerrado automáticamente y escribir ] cierra la lista de sugerencias
-- Las sugerencias de enlace leen las notas y los libros al abrirse, así aparecen los elementos creados después de abrir el editor
-- Cerrar un diálogo restaura el foco sin desplazar el editor lejos del enlace
-- Un clic que termina una selección por arrastre dentro de un enlace ya no lo sigue
+- Escribir [[ crea ahora un enlace normal, de modo que la selección de texto, la edición con clic derecho y las vistas previas funcionan
+- Elegir una sugerencia de enlace usa los corchetes de cierre ya escritos, y escribir ] cierra la lista
+- Las sugerencias de enlace consultan Notas y Libros al abrirse, para que aparezcan los elementos nuevos
+- Cerrar un diálogo devuelve el foco sin desplazarse lejos del enlace
+- Terminar una selección por arrastre dentro de un enlace ya no abre el enlace
 - Los iconos de la Vista previa del enlace se alinean con la primera línea
-- La lista de sugerencias de enlace se desplaza para mantener visible la opción activa
+- La lista de sugerencias de enlace se desplaza para mantener visible la opción resaltada
 
 ## [0.10.4] - 2026-10-08
 
 ### Added
-- Opciones de tamaño de la Barra de dictado (Oculta, Compacta, Completa) y un indicador para contraerla hasta el micrófono; Completa sigue siendo el valor predeterminado
-- Navegación con flechas del teclado entre widgets y paneles, incluido el movimiento por posición, las salidas por los bordes, la entrada de paneles con F6 y un marco de foco de panel visible
-- Tiradores de redimensionado operables por teclado en todos los paneles, con redimensionado por flechas, ancho anunciado y arrastre táctil
+- Tamaños de la Barra de dictado (Oculta, Compacta, Completa) y una flecha para contraerla hasta el micrófono; Completa sigue siendo el valor predeterminado
+- Las flechas del teclado se mueven entre controles y paneles, con F6 para entrar en un panel y un anillo de foco visible
+- Todos los paneles tienen un tirador de redimensionado que se usa con flechas, anuncia su ancho o se arrastra con el dedo
 
 ### Changed
-- Las listas y las cuadrículas de tarjetas son ahora una sola parada de Tab, con los botones de fila o tarjeta alcanzables con las flechas y las salidas por los bordes
-- Los tiradores de redimensionado de panel ahora actualizan el ancho del panel en vivo durante el arrastre con el puntero, sin volver a renderizar toda la pantalla
-- La navegación con flechas en listas y galerías grandes ahora evita comprobaciones completas de filas o tarjetas, manteniendo el movimiento ágil
+- Las listas y las cuadrículas de tarjetas son una sola parada de Tab; las flechas llegan a los botones de cada fila o tarjeta
+- Arrastrar un tirador de redimensionado cambia el ancho del panel al momento
+- Las flechas siguen respondiendo bien en listas y galerías largas
 
 ### Fixed
-- El botón de ajustes de la barra de dictado ahora abre la sección Dictado en lugar de aterrizar en la sección Editor
-- El anillo de foco del panel ahora se oculta al escribir, usar el puntero o pulsar Escape, hasta que el foco de teclado se mueve de nuevo
-- Escape en un tirador de redimensionado enfocado ahora devuelve el foco al control anterior en lugar de propagarse
-- Los grupos por fecha de la lista de Notas ahora se ordenan por edición más reciente primero
-- La navegación con flechas mantiene los encabezados del esquema dentro de la fila de su Capítulo, permite que Izquierda salga de una sección de Configuración abierta y aterriza en el texto del editor en lugar del control de tamaño de fuente
+- El botón de ajustes de la Barra de dictado abre la sección Dictado, no Editor
+- El anillo de foco del panel se oculta al escribir, usar el ratón o pulsar Escape, hasta que el foco de teclado se mueve de nuevo
+- Escape en un tirador de redimensionado devuelve el foco al control anterior
+- La lista de Notas pone primero el grupo de fecha editado más recientemente
+- Las flechas mantienen los encabezados del esquema dentro de la fila de su Capítulo, permiten que Izquierda salga de una sección de Configuración y aterrizan en el texto, no en el control de tamaño de fuente
 
 ## [0.10.3] - 2026-10-03
 
 ### Changed
-- Mejora el rendimiento de apertura del diálogo de la paleta de comandos evitando trabajo no relacionado
-- Mejora el rendimiento del reordenado con teclado en Capítulos, Notas y la configuración de la barra de herramientas aparcando las selecciones de texto durante los arrastres
+- La Paleta de comandos se abre más rápido
+- Reordenar Capítulos, Notas y ajustes de la barra de herramientas con el teclado sigue siendo fluido
 
 ### Fixed
-- Mantiene visibles los destinos de búsqueda de Configuración en la paleta de comandos y estable la barra de desplazamiento del esquema al cargarse la lista de Copias de seguridad
-- Evita que la animación del esquema de Configuración parpadee o salte durante el desplazamiento rápido y los cambios de destino a mitad de camino
-- Hace que los botones de fila de Notas, como Editar, Duplicar y Eliminar, respondan a Intro y Espacio en lugar de abrir la nota
-- Hace accesibles por teclado las filas de la vista de árbol de Notas, con Intro para abrir, Mayús+F10 para el menú de elemento y retorno del foco tras cambiar el nombre
-- Corrige el dictado para que «nuevo elemento» cree un elemento de lista y «borra eso» elimine los saltos de línea nuevos sin borrar la frase de encima
-- Evita que la tecla que cierra el último diálogo dispare inmediatamente un Comando
+- Los destinos de Configuración permanecen visibles en la Paleta de comandos mientras carga la lista de Copias de seguridad
+- Pasar de una sección de Configuración a otra sigue siendo fluido durante el desplazamiento rápido
+- Los botones de fila de Notas, como Editar, Duplicar y Eliminar, responden a Intro y Espacio en lugar de abrir la Nota
+- En el árbol de Notas, Intro abre una Nota, Mayús+F10 abre su Menú de elemento y el foco vuelve tras renombrar
+- Decir «nuevo elemento» añade un elemento de lista y «borra eso» elimina el salto de línea nuevo sin borrar la frase de encima
+- Cerrar el último diálogo ya no dispara un Comando con la misma tecla
 
 ## [0.10.2] - 2026-10-02
 
 ### Added
-- Diálogo de Novedades abierto desde el número de la versión en la barra lateral y en Configuración → Acerca de, con las versiones publicadas más recientes marcadas como Nuevo y un enlace de descarga cuando está disponible
-- Comando `global.openReleaseNotes` para la paleta de comandos y la voz
+- Las Novedades se abren desde el número de versión en la barra lateral o en Configuración → Acerca de, con las Releases nuevas marcadas como Nuevo y un enlace de descarga
+- El Comando `global.openReleaseNotes` funciona desde la Paleta de comandos y por voz
 
 ### Changed
-- Las comprobaciones de actualización ahora usan las Releases publicadas en GitHub en lugar de etiquetas, así la insignia Nuevo aparece solo cuando se publican todas las compilaciones de cada plataforma
-- El esquema de Configuración ahora se anima con suavidad entre secciones en lugar de saltar
+- Las comprobaciones de actualización usan Releases publicadas, así que la insignia Nuevo aparece solo cuando están publicadas las compilaciones de todas las plataformas
+- Las secciones de Configuración ahora se animan con suavidad en lugar de saltar
 
 ### Fixed
-- Restaura las ventanas de la bandeja en la primera activación en Linux, incluidas las activaciones ocultas, minimizadas y de arranque en frío antes de que exista la ventana principal
+- En Linux, el icono de la bandeja restaura las ventanas ocultas o minimizadas, incluso en el primer clic antes de que exista la ventana principal
 
 ## [0.10.1] - 2026-10-02
 
 ### Added
-- Esquema de secciones con búsqueda en Configuración y un menú de secciones compacto en paneles estrechos
+- Configuración tiene una lista de secciones con búsqueda y un menú de secciones compacto en paneles estrechos
 
 ### Changed
-- Unifica las secciones de Configuración en un único ritmo de tarjeta, título y separador
-- Mejora el rendimiento de renderizado del esquema de Configuración al desplazarse
+- Las secciones de Configuración comparten ahora un mismo estilo de tarjeta y título
+- Desplazarse por las secciones de Configuración sigue siendo fluido
 
 ### Fixed
-- Ancla los menús de texto e imagen a su elemento de activación
-- Mantiene la aplicación inerte durante todo el Tutorial cuando empieza desde un modal que se cierra
-- Hace que cada inserción, edición y eliminación de nota al pie sea su propio paso de deshacer
-- Añade controles de expansión accesibles a las secciones del esquema de Configuración
-- Los atajos del editor y las teclas de borrado ahora usan la posición actual del cursor inmediatamente después de moverlo
-- Pulsar Escape justo después de extender una selección ahora conserva el último paso de la selección
+- Los menús de texto e imagen permanecen junto al control que los abrió
+- El Tutorial mantiene la aplicación en silencio mientras se ejecuta, incluso cuando empieza al cerrar un diálogo
+- Insertar, editar y eliminar una nota al pie son cada uno su propio paso de deshacer
+- Las secciones de Configuración tienen controles de expansión accesibles
+- Tras mover el cursor, los atajos y las teclas de borrado usan su nueva posición
+- Pulsar Escape justo después de extender una selección conserva el último paso
 
 ## [0.10.0] - 2026-10-01
 
 ### Added
-- Paleta de comandos accesible con F1 / Mod+Mayús+P, con búsqueda clasificada entre comandos, libros, capítulos, notas, lienzos, filas de configuración, páginas anidadas y elecciones recientes
-- Dictado sin conexión en la web y en el escritorio de Linux con modelos en inglés y español, un control flotante en la página y gestión de modelos en Configuración → Dictado
-- Intérprete de comandos de dictado con comandos de voz para formato y navegación, puntuación dictada, «borra eso», modificadores de números y mayúsculas, pulsar por nombre, teclas de foco y traspaso del dictado entre navegaciones
-- Ajustes de Vocabulario de dictado y de Puntuación dictada por idioma para reemplazos de lo oído y lo escrito y el comportamiento de la puntuación
-- Comandos de voz personalizados por idioma de dictado y un Editor de atajos para asignar atajos personalizados a cada Comando
-- Selector de color accesible compartido en Configuración, el editor, el Lienzo y el Diseñador de Portada, con avisos de contraste y vista previa en vivo
-- Acceso por teclado a la barra de la selección con Alt+F10
-- Acciones de edición y eliminación de notas al pie en las listas de Notas al pie
-- Submenú Estado del capítulo en los menús de elemento de Capítulo
-- Reordenado con teclado en la lista de Notas
-- Grabación de frases diciendo una frase una vez en los campos de comandos de voz
-- Dictado en campos de texto sin formato, incluidos deshacer nativo y rechazo en contraseñas
+- La Paleta de comandos se abre con F1 o Mod+Mayús+P y busca Comandos, Libros, Capítulos, Notas, Lienzos y elecciones recientes
+- Dictado sin conexión en la web y en el escritorio de Linux, con modelos en inglés y español, un control en la página y ajustes en Configuración → Dictado
+- Los comandos de voz dan formato al texto, permiten moverse por la aplicación y siguen funcionando al cambiar de página
+- El dictado también entiende la puntuación dictada, «borra eso», los números, las mayúsculas, Pulsar por nombre y las teclas de foco
+- El Vocabulario de dictado y los ajustes de Puntuación dictada por idioma te permiten elegir lo que dices y lo que se escribe
+- Cada idioma de dictado puede tener sus propios comandos de voz, y el Editor de atajos permite asignar atajos a cada Comando
+- Un selector de color accesible funciona en Configuración, el editor, el Lienzo y el Diseñador de Portada, con avisos de contraste y vista previa en vivo
+- Alt+F10 abre la barra de herramientas de la selección
+- Las notas al pie se pueden editar y eliminar desde las listas de Notas al pie
+- Estado del capítulo aparece en el Menú de elemento de cada Capítulo
+- La lista de Notas se puede reordenar con el teclado
+- Una frase se puede grabar diciéndola una vez en un campo de comando de voz
+- El dictado funciona en campos de texto sin formato, con deshacer y sin dictado en campos de contraseña
 - La ayuda de atajos muestra los Comandos de voz actuales mientras el Dictado está activo
 
 ### Changed
-- Barra de título a todo el ancho en el Editor de libro y el editor de notas
-- Se quitó la elevación al pasar el puntero en las tarjetas de Libro y Nota
-- Se elevó la versión mínima de Android de 7.0/7.1 a 8.0 (API 26)
-- Se restringió el acceso a la base de datos de la Biblioteca desde el webview y se reforzó la autorización de SQLite para ATTACH, VACUUM INTO y PRAGMAs
-- Los ajustes de dictado ahora usan un único grupo de pestañas por idioma y un selector de idioma compacto
+- El Editor de libro y el editor de notas tienen una barra de título a todo el ancho
+- Las tarjetas de Libro y Nota ya no se elevan al pasar el puntero
+- Maibuk requiere ahora Android 8.0 o posterior
+- En la aplicación web, Maibuk solo puede acceder a la Biblioteca del autor
+- Los ajustes de dictado usan un único grupo de pestañas por idioma y un selector de idioma compacto
 
 ### Fixed
-- Hace que la carga de archivos de base de datos de la Biblioteca, la importación y la restauración de copias de seguridad sean todo o nada
-- Se recupera de una apertura fallida de la Biblioteca con un mensaje de error y Reintentar en lugar de una Biblioteca vacía, y detiene las eliminaciones en cascada en escritorio
-- Mantiene estable la Posición de lectura mientras un Capítulo recién abierto termina de cargar imágenes y vistas de nodos
-- Aplica el interlineado como un ajuste de bloque que ajusta el espaciado de las listas y escala el espaciado de párrafos tras Intro
-- Corrige los enlaces a encabezados de Notas que nunca se desplazaban a su destino y avisa de los destinos ausentes
-- Restaura los colores del botón Exportar en modo oscuro
-- Rechaza cerrar un diálogo de exportación ocupado hasta que terminen la generación y el guardado
-- Mantiene anunciadas las regiones activas de la aplicación mientras un modal está abierto
-- Reconoce «pulsar tap» en español como Tab
-- Muestra la barra de dictado en la página efímera
-- Permite que Escape detenga el dictado en el Editor de libro
-- Asigna por defecto a los Libros y Notas nuevos el idioma de la aplicación del autor o el idioma de su Libro
-- Mejora la restauración del foco de teclado y el comportamiento del botón Intro y del botón predeterminado en diálogos, menús, barras de herramientas y formularios
+- Cargar un Archivo de base de datos, importar y restaurar una Copia de seguridad terminan por completo o dejan la Biblioteca sin cambios
+- Una apertura fallida de la Biblioteca muestra un error y Reintentar, no una Biblioteca vacía, y eliminar en escritorio ya no borra elementos que debía conservar
+- La Posición de lectura se mantiene mientras un Capítulo recién abierto carga sus imágenes
+- El interlineado también ajusta el espaciado de las listas y de los párrafos tras Intro
+- Los enlaces a encabezados de Notas se desplazan a su destino, y se avisa de los destinos ausentes
+- El botón Exportar tiene sus colores correctos en modo oscuro
+- Una exportación en curso no se puede cerrar hasta que el archivo esté listo
+- Los lectores de pantalla siguen oyendo mensajes de estado mientras un diálogo está abierto
+- El español «pulsar tap» se interpreta como la tecla Tab
+- La Barra de dictado aparece en la página Efímera
+- Escape detiene el dictado en el Editor de libro
+- Los Libros y Notas nuevos usan el idioma de la aplicación o el idioma del Libro
+- El foco vuelve con más fiabilidad y Intro activa el botón correcto en diálogos, menús, barras de herramientas y formularios
 
 ## [0.9.0] - 2026-09-25
 
 ### Added
-- Añade el Tutorial guiado en una Biblioteca del Tutorial en memoria, que se ofrece en el primer inicio y se puede relanzar desde Configuración o el teclado
-- Añade selección y eliminación masiva de copias de seguridad en Configuración, con confirmación y notificación de fallos
-- Añade menús de elemento accesibles por toque para notas, capítulos, tarjetas de la galería de Notas y nodos de Lienzo, con pulsación larga, clic derecho o el botón ⋯
-- Añade el selector Conectar con… y puertos del nodo seleccionado para las conexiones del Lienzo por teclado y por toque
-- Añade el botón Salir del modo enfocado en pantallas táctiles y compatibilidad con el botón Atrás de Android
+- Un Tutorial guiado te recorre Maibuk con contenido de ejemplo; puedes volver a iniciarlo desde Ajustes o con el teclado
+- Selecciona varias Copias de seguridad a la vez y elimínalas juntas, con confirmación y un aviso si alguna falla
+- Las Notas, los Capítulos, las tarjetas de la galería de Notas y los elementos del Lienzo tienen menús de elemento que se abren por toque, clic derecho o el botón ⋯
+- Conecta elementos de un Lienzo con el teclado o el toque, con un selector del destino
+- Un botón sale del Modo enfocado en pantallas táctiles, y el botón Atrás de Android también funciona
 
 ### Changed
-- Cambia el campo Carpeta de copias para mostrar el valor predeterminado efectivo, confirmar con Intro o al perder el foco, revertir con Escape y abrir el selector en la carpeta actual
-- Cambia la aprobación de una carpeta de copias personalizada a confirmación nativa, guarda las aprobaciones fuera de las rutas escribibles por el webview y rechaza rutas relativas o con ~
-- Cambia la columna Fecha de las copias para seguir el idioma de la aplicación y usar hora localizada de 12 horas
-- Cambia el desplegable de estado del Libro para abrirse desde la píldora de estado en lugar del botón de esquina solo visible al pasar el puntero
-- Cambia el arrastre de notas y capítulos en pantallas táctiles para iniciarse solo desde el agarre visible; la pulsación larga en el cuerpo de la fila abre el menú de elemento
-- Cambia la eliminación de notas para pedir confirmación antes de quitar
-- Cambia Añadir separador debajo por una acción siempre visible en los ajustes de la barra de herramientas
-- Mantiene sin cambios las acciones al pasar el puntero en escritorio y muestra los controles específicos para toque solo en punteros gruesos
+- El campo Carpeta de copias muestra la carpeta que usa Maibuk; Intro o salir del campo la guarda, Escape la deshace y el selector se abre ahí
+- Una carpeta de copias personalizada necesita tu confirmación; Maibuk conserva esa elección a salvo y acepta solo rutas completas
+- La columna Fecha de las copias sigue el idioma de la aplicación y muestra la hora en el formato de ese idioma
+- El desplegable de estado del Libro se abre desde la píldora de estado, no desde un botón que solo aparecía al pasar el puntero
+- En pantallas táctiles, arrastrar una Nota o un Capítulo empieza en el agarre; una pulsación larga en la fila abre su menú de elemento
+- Eliminar una Nota pide confirmación antes de quitarla
+- Añadir separador debajo es ahora un botón siempre visible en los ajustes de la barra de herramientas
+- Las acciones al pasar el puntero siguen como están en escritorio; los controles táctiles aparecen solo en pantallas táctiles
 
 ### Fixed
-- Corrige la carpeta de copias personalizada para que funcione y se conserve entre inicios
-- Corrige el anclaje de los menús de elemento a notas y capítulos visibles y su cambio correcto en clics derechos sucesivos
-- Corrige los dibujos guardados del Lienzo que no se renderizaban en Chromium por un SVG de 0×0
-- Corrige el desbordamiento de la barra de herramientas del editor para medir la maquetación real y dejar de desplazarse antes de tiempo
-- Corrige las recargas de rutas web para que las rutas anidadas ya no abran una página en blanco
-- Corrige las tarjetas del Tutorial para que enfoquen el botón Siguiente, de modo que Intro o Espacio avancen por los pasos
+- Una carpeta de copias personalizada sigue funcionando después de reiniciar Maibuk
+- Los menús de elemento se abren sobre la Nota o el Capítulo correcto y pasan al siguiente elemento con un segundo clic derecho
+- Los dibujos guardados del Lienzo vuelven a aparecer en lugar de mostrarse en blanco
+- La barra de herramientas del editor se desplaza solo cuando sus botones se quedan sin espacio
+- Recargar una ruta anidada ya no abre una pantalla en blanco
+- Una tarjeta del Tutorial coloca el cursor en Siguiente, así que Intro o Espacio avanzan al paso siguiente
 
 ## [0.8.1] - 2026-09-16
 
 ### Changed
-- Sin cambios visibles para el usuario
+- Sin cambios visibles en esta versión
 
 ## [0.8.0] - 2026-09-16
 
 ### Added
-- Sincronización de Lienzos como elemento sincronizado, con su propio alcance de sincronización y revisión de eliminaciones
-- Diálogo de ayuda que lista los atajos de teclado vinculados en la pantalla actual, agrupados por área
+- Los Lienzos se sincronizan como elementos propios, con su alcance y una revisión antes de eliminar
+- Un diálogo de ayuda lista los atajos que funcionan en la pantalla en la que estás, agrupados por área
 
 ### Changed
-- La sincronización manual ahora usa por defecto el alcance del editor actual
-- Las marcas de tiempo de Última edición de los Libros ahora cambian solo con ediciones de contenido o de título, no con cambios de fijado, orden o estado
-- Las etiquetas de la interfaz ahora coinciden con el glosario del dominio tanto en inglés como en español
+- Una sincronización manual empieza con el alcance del editor en el que estás
+- La hora de Última edición de un Libro cambia solo cuando cambia su texto o su título, no al fijarlo o reordenarlo
+- Las etiquetas en inglés y en español usan ahora las mismas palabras en toda Maibuk
 
 ### Fixed
-- En Android, borrar al principio de un elemento de lista de tareas ahora funciona con el teclado en pantalla
-- Las ediciones pendientes de notas y libros se guardan al desmontar, los guardados fallidos se reintentan y el Estado de guardado muestra «No guardado» en lugar de perder los cambios
-- Las Copias de seguridad ahora incluyen Lienzos, y restaurar una copia solo reemplaza los Lienzos cuando la copia los contiene
-- Los avisos de Reinicio, Restauración y fallo de restauración ahora describen con precisión qué se conserva, se reemplaza o se puede recuperar
+- En Android, puedes borrar al principio de un elemento de Lista de Tareas con el teclado en pantalla
+- Salir de una Nota o un Libro guarda lo que escribiste, reintenta los guardados fallidos y muestra «No guardado» en lugar de perder el cambio
+- Las Copias de seguridad incluyen Lienzos, y una Restauración solo los reemplaza cuando la copia los contiene
+- Los avisos de Reinicio, Restauración y fallo de restauración describen ahora qué se conserva, se reemplaza o se puede recuperar
 
 ## [0.7.1] - 2026-09-14
 
 ### Added
-- El registro de sincronización ahora muestra las escrituras rechazadas
+- El registro de sincronización muestra ahora las escrituras rechazadas
 
 ### Fixed
-- La sincronización ya no vuelve a crear notas o libros eliminados en otro dispositivo
+- La sincronización ya no vuelve a crear Notas ni Libros que eliminaste en otro dispositivo
 
 ## [0.7.0] - 2026-09-12
 
 ### Added
-- La sincronización automática, activada por defecto, se ejecuta al iniciar y 30 segundos después de la última edición local cuando hay sesión iniciada y conexión
+- Sincronizar automáticamente está activado por defecto y se ejecuta al iniciar y 30 segundos después de que dejes de editar, cuando tienes sesión iniciada y conexión
 
 ### Changed
-- La sincronización ahora aplica automáticamente los cambios locales o remotos unilaterales y solo pregunta cuando ambos lados cambiaron
-- La sincronización automática pospone los conflictos y continúa más allá de las revisiones de eliminaciones pendientes
-- Abrir un libro ya no cuenta como una edición local para la sincronización
+- La sincronización aplica por su cuenta los cambios de un solo lado y solo pregunta cuando cambiaron ambos lados
+- Sincronizar automáticamente deja los Conflictos aparte y continúa con las eliminaciones pendientes de revisión
+- Abrir un Libro ya no cuenta como una edición para la sincronización
 
 ### Fixed
-- Mantiene viva la sesión de sincronización mientras la aplicación se ejecuta, refrescándola periódicamente y al reconectar en lugar de forzar un nuevo inicio de sesión
-- Refresca el libro, capítulo o nota abierto en su sitio tras recibir cambios de la sincronización, en lugar de mostrar contenido obsoleto o volver a montar el editor
+- Tu sesión de sincronización sigue activa mientras Maibuk se ejecuta y se actualiza al reconectar, en lugar de pedirte que inicies sesión de nuevo
+- Tras recibir cambios, el Libro, el Capítulo o la Nota abiertos se actualizan en su sitio en lugar de mostrar texto antiguo o volver a abrir el editor
 
 ## [0.6.2] - 2026-09-12
 
 ### Fixed
-- Evita que la insignia de guardado del editor vuelva a inactiva demasiado pronto al guardar de nuevo antes de que se dispare el temporizador de reinicio anterior
+- La insignia de guardado se mantiene al guardar de nuevo antes de que termine el reinicio anterior
 
 ## [0.6.1] - 2026-09-12
 
 ### Fixed
-- limpia el reinicio pendiente del estado de guardado al desmontar, para que un temporizador obsoleto ya no actualice el estado de un editor desmontado
+- Un reinicio pendiente del Estado de guardado ya no cambia un editor que ya cerraste
 
 ## [0.6.0] - 2026-09-12
 
 ### Changed
-- Versión de mantenimiento.
+- Versión de mantenimiento sin nuevas funciones
 
 ## [0.5.3] - 2026-09-12
 
 ### Changed
-- detiene el trabajo por pulsación que escala con la longitud del capítulo (#160)
+- Escribir sigue siendo rápido en Capítulos largos
 
 ## [0.5.2] - 2026-09-07
 
 ### Fixed
-- sale mediante finish() de la actividad en lugar de process::exit (#155) (#158)
-- protege la copia de seguridad al cerrar con un intervalo de 6 horas (#154) (#157)
-- mantiene la copia diaria fuera de la ruta de inicio y deja de copiar el volcado (#156)
-- detiene el bloqueo por falta de memoria al iniciar y el cierre de la aplicación con el botón Atrás (#152)
+- La aplicación de Android ahora se cierra limpiamente al salir
+- Las Copias de seguridad al cerrar Maibuk se hacen con al menos seis horas de diferencia
+- La Copia de seguridad diaria ya no retrasa el inicio ni hace una copia extra de tu biblioteca
+- Maibuk ya no falla al iniciar ni se cierra al pulsar el botón Atrás
 
 ## [0.5.1] - 2026-09-07
 
 ### Added
-- gestiona las URL maibuk:// del sistema operativo (#147)
+- Los enlaces que abren Maibuk funcionan ahora desde otras aplicaciones y el navegador
 
 ### Fixed
-- mantiene la sincronización móvil ágil y serializada (#148)
+- La sincronización en el móvil sigue respondedora y trata una edición cada vez
 
 ## [0.5.0] - 2026-08-13
 
 ### Added
-- Añade la aplicación para Android con compilaciones APK firmadas y compatibilidad específica para móvil con áreas seguras de página completa, manejo del botón Atrás del hardware, volcado de datos en segundo plano, controles de capas de portada y manejo de archivos e imágenes
-- Añade el archivado de libros como cuarto estado, con filtro por estado en la galería
-- Añade filtros de galería y búsqueda persistentes entre visitas para notas, lienzos y libros
-- Añade el filtro de exclusión de etiquetas en las notas
-- Añade controles accesibles de color de texto y de fondo del lienzo, con predefinidos comprobados por contraste y colores personalizados
-- Añade nodos de texto más grandes en el lienzo que se seleccionan al crearlos
+- Maibuk funciona ahora en Android, con diseños que se ajustan a la pantalla, un botón Atrás y compatibilidad con archivos e imágenes
+- Los Libros pueden Archivarse, un cuarto estado que puedes filtrar en la galería
+- Los filtros y la búsqueda de la galería de Notas, Lienzos y Libros se conservan entre visitas
+- Un filtro de Notas puede excluir las Notas que tienen ciertas Etiquetas
+- Los colores de texto y fondo del Lienzo tienen predefinidos accesibles comprobados por contraste, además de tus propios colores
+- Los nodos de texto del Lienzo son más grandes y se seleccionan al añadirlos
 
 ### Changed
-- Reemplaza el botón de archivar de la tarjeta del libro por un desplegable de estado para fijar borrador, en progreso, completado o archivado directamente desde la galería, con los libros desarchivados volviendo a borrador
-- Oculta los ajustes exclusivos de escritorio y las pistas de atajos de teclado en móvil y Android
-- Mejora las maquetaciones adaptativas y el manejo de áreas seguras en móvil y Android, incluidos los editores de página completa y las barras inferiores
+- Las tarjetas de Libro usan ahora un desplegable de estado: fija Borrador, En progreso, Completado o Archivado desde la galería
+- Los ajustes y las pistas de atajos exclusivos de escritorio se ocultan en el móvil
+- Las maquetaciones móviles se ajustan mejor a la pantalla, incluidos los editores a página completa y las barras inferiores
 
 ### Fixed
-- Corrige el solapamiento con la barra del sistema de Android, el desplazamiento duplicado de la página y las acciones duplicadas de Atrás en móvil
-- Corrige el desbordamiento del panel de filtros de notas y mantiene el botón de filtros junto al cuadro de búsqueda en paneles estrechos
-- Mejora el manejo del portapapeles de imágenes y de las URI de contenido en Android, el redimensionado táctil y los objetivos táctiles de la barra de herramientas del lienzo
+- En Android, la barra del sistema ya no cubre contenido ni duplica el desplazamiento o las acciones de Atrás
+- El panel de filtros de Notas cabe en pantallas estrechas, con su botón junto al cuadro de búsqueda
+- En Android, pegar imágenes, redimensionar con el toque y los botones de la barra del Lienzo funcionan mejor
 
 ## [0.4.20] - 2026-07-18
 
 ### Added
-- Importación de archivos Markdown por arrastrar y soltar para crear notas y capítulos, con indicadores de inserción posicional y respuesta en tiempo real
-- Botón de alineación justificada en la barra de herramientas del editor con el atajo Ctrl+Mayús+J
+- Suelta archivos Markdown en Maibuk para crear Notas y Capítulos, con una marca que muestra dónde se insertan
+- Un botón de justificar en la barra del editor alinea el texto; Ctrl+Mayús+J hace lo mismo
 
 ### Fixed
-- Los títulos largos de capítulo se desbordaban horizontalmente y ocultaban los botones de acción
-- Indicadores duplicados al soltar archivos en el editor
-- El reordenado por arrastrar y soltar no funcionaba tras vaciar la lista de capítulos
-- Los botones de acción del capítulo encogían los títulos al superponerse
+- Los títulos largos de Capítulo ya no se salen de la página ni ocultan sus botones de acción
+- El editor ya no muestra dos marcas al soltar un archivo
+- Reordenar Capítulos arrastrando funciona después de vaciar la lista
+- Los botones de acción del Capítulo ya no encogen los títulos al aparecer sobre ellos
 
 ## [0.4.19] - 2026-07-17
 
 ### Added
-- Cierre automático opcional de pares de corchetes y comillas en el editor
-- Autocompletado de emoji al escribir dos puntos en el editor
-- Diálogo de Símbolos (Ctrl+Mayús+O) con búsqueda, recientes y descripciones emergentes para insertar Unicode y emoji
-- Búsqueda manual en el diccionario (Ctrl+Mayús+D), con un aviso cuando no hay texto seleccionado
+- Puedes activar el cierre automático de corchetes y comillas al escribir
+- Al escribir dos puntos se sugieren emojis que puedes insertar
+- Un diálogo de Símbolos (Ctrl+Mayús+O) busca e inserta caracteres y emojis, con tus elecciones recientes
+- Busca una palabra con Ctrl+Mayús+D; Maibuk pregunta cuál buscar si no hay ninguna seleccionada
 
 ### Fixed
-- Confirma la eliminación del lienzo con un diálogo dentro de la aplicación en lugar de un aviso del navegador poco fiable
-- La ayuda de atajos de la barra de herramientas del editor ahora lista correctamente los atajos disponibles al abrirse
+- Eliminar un Lienzo pide confirmación dentro de Maibuk en lugar de en una ventana del navegador
+- La ayuda de atajos de la barra del editor lista los atajos realmente disponibles
 
 ## [0.4.18] - 2026-07-16
 
 ### Added
-- Editor de borrador solo de sesión con almacenamiento en memoria, accesible desde la navegación y con el atajo `g e`, con acciones de vaciar y crear nota
+- El Ephemeral es un espacio de escritura que no se guarda; ábrelo desde la navegación o con `g e`, y vacíalo o conviértelo en Nota
 
 ### Fixed
-- El cursor saltaba en el editor cuando los ecos de contenido obsoleto entraban en conflicto con la escritura reciente
+- El cursor ya no salta cuando un guardado devuelve texto anterior mientras escribes
 
 ## [0.4.17] - 2026-07-15
 
 ### Added
-- Navegación por teclado en todas las superficies principales de la aplicación, incluidos diálogos, menús, barras laterales y controles del editor
-- Modos de transformación de texto: espejo horizontal, boca abajo, texto al revés y leetspeak, conservando el formato del texto
+- Puedes acceder a diálogos, menús, paneles laterales y controles del editor solo con el teclado
+- Puedes transformar el texto en espejo, invertido, al revés o leetspeak sin perder el formato
 
 ### Changed
-- Se reemplazó la biblioteca de componentes Headless UI por React Aria para mejorar la accesibilidad y la coherencia
+- Los controles de toda Maibuk son más accesibles y se comportan de forma más coherente
 
 ### Fixed
-- Escribir después de un fragmento de código en línea ahora sale del código correctamente sin insertar un espacio extra
-- Las selecciones de varias líneas alternadas como bloque de código ahora se fusionan en un solo bloque en lugar de bloques separados
-- El cursor del editor ya no salta al inicio del documento cuando el contenido se guarda con IDs de encabezado asignados automáticamente
-- Se eliminó una sombra de borde de página incorrecta que aparecía en algunas maquetaciones del editor
-- La navegación de la barra lateral ahora se activa con un solo clic en lugar de requerir doble clic
-- El esquema del capítulo aparece directamente debajo de su capítulo activo y admite navegación con las flechas
-- Se eliminaron atributos ARIA no válidos y se mejoró la gestión del foco para la tecnología de asistencia
+- Escribir después de código en línea sale del estilo de código sin añadir un espacio extra
+- Convertir varias líneas en bloque de código crea un solo bloque, no uno por línea
+- El cursor se queda donde estaba cuando un guardado añade enlaces de encabezado al texto
+- Se eliminó una sombra no deseada en el borde de la página
+- Un solo clic basta para navegar por la barra lateral
+- El esquema del Capítulo aparece justo debajo del Capítulo activo y se recorre con las flechas
+- Los lectores de pantalla anuncian los controles correctamente y el foco sigue al control que usas
 
 ## [0.4.16] - 2026-07-12
 
 ### Added
-- Las descripciones emergentes de la barra de herramientas ahora muestran los atajos de formato y las pistas de sintaxis Markdown, con las pistas resaltadas con estilo de código
+- Las descripciones de la barra muestran el atajo y la sintaxis Markdown de cada botón de formato
 
 ### Changed
-- La barra de herramientas del editor ahora es personalizable: los grupos se pueden reordenar por arrastrar y soltar o con el teclado, y un diálogo de ajustes te permite elegir qué controles mostrar. La maquetación de la barra de herramientas es adaptativa, contrae automáticamente los controles en un menú de desbordamiento y ajusta los grupos expandidos
+- Organiza la barra del editor a tu gusto: reordena grupos arrastrando o con el teclado, elige qué controles mostrar y deja que se contraiga en pantallas estrechas
 
 ## [0.4.15] - 2026-07-06
 
 ### Added
-- Descripciones emergentes personalizadas con fichas de teclas de atajo en el editor, el lienzo, las notas y los ajustes
-- Persistencia del estado de la ventana de escritorio (tamaño, posición y maximizada) entre sesiones
-- El icono de la bandeja ahora indica el estado de sincronización en curso
+- Las descripciones del editor, el Lienzo, las Notas y los Ajustes muestran los atajos como fichas de tecla
+- En escritorio, Maibuk vuelve a abrirse con el tamaño y la posición de ventana que dejaste
+- El icono de la bandeja muestra cuándo hay una sincronización en curso
 
 ### Changed
-- El diálogo de ayuda ahora muestra los atajos de teclado como fichas de teclas, en coherencia con las descripciones emergentes
+- La ayuda de atajos muestra fichas de tecla, igual que las descripciones
 
 ### Fixed
-- Las fichas de atajos secuenciales ya no tienen un separador de flecha (p. ej., «G N» se muestra como dos teclas adyacentes)
+- Los atajos de dos teclas se muestran como dos fichas juntas, sin una flecha entre ellas
 
 ## [0.4.14] - 2026-06-28
 
 ### Added
-- Añade un diálogo de ayuda de atajos de teclado, accesible con un botón nuevo en la barra de herramientas del editor, que lista todos los atajos activos de la ruta actual
-- Añade un espacio de lienzo infinito (mapas mentales) con nodos de texto enriquecido, dibujo a mano alzada, conexiones entre nodos y un panel de herramientas plegable
-- Añade un control de margen de página del editor para ajustar el ancho del área escribible, con modos de entrada simple y personalizado
-- Añade selección de lenguaje para bloques de código en línea; el resaltado de sintaxis ahora está desactivado por defecto hasta que se elige un lenguaje
+- Un botón de ayuda en la barra del editor lista los atajos que funcionan en la pantalla actual
+- Un Lienzo te ofrece una superficie infinita para texto, dibujo a mano alzada, conexiones y herramientas que puedes plegar
+- El margen de página controla el ancho del área de escritura, con tamaños predefinidos y personalizados
+- Elige un idioma para un bloque de código para colorear su sintaxis; sin idioma, el código queda sin color
 
 ### Changed
-- Actualiza las fichas de etiquetas para usar colores dinámicos y bordes sutiles, con una distinción visual más clara
+- Las fichas de etiqueta usan colores y bordes suaves para distinguir mejor las etiquetas
 
 ## [0.4.13] - 2026-06-24
 
 ### Added
-- Documenta el selector de idioma del corrector ortográfico en el editor
-- Desplegable de orden en la galería de notas (por fecha o título; preferencia guardada)
-- Ancho de contenido del editor ajustable con predefinidos, control deslizante y bordes laterales
-- Creación de reglas de Limpieza al pegar a partir del texto seleccionado en la vista de código HTML
+- Elige el idioma del corrector ortográfico para el Capítulo o la Nota que editas
+- La galería de Notas tiene un menú de orden por fecha o título y recuerda tu elección
+- Ajusta el ancho del área de texto con predefinidos o un control deslizante, con bordes laterales a juego
+- Selecciona texto en la vista de código para crear una regla de Limpieza al pegar
 
 ### Changed
-- Las notas ahora usan una marca de tiempo de modificación de contenido independiente; las acciones de organización, como etiquetar o fijar, ya no actualizan la fecha de modificación de la nota
-- Los valores de las reglas de Limpieza al pegar se editan en un área de texto que crece automáticamente, y se quitó la descripción emergente de vista previa del destino para evitar desbordamientos
+- La hora de Última edición de una Nota cambia con su texto, no al etiquetarla o fijarla
+- Las reglas de Limpieza al pegar usan un cuadro que crece al escribir, sin una vista previa que pudiera desbordarse
 
 ## [0.4.12] - 2026-06-22
 
 ### Added
-- Resaltado de sintaxis para bloques de código en el editor con lowlight
-- Se rehizo la maquetación de las notas
+- Los bloques de código del editor muestran ahora la sintaxis con colores
+- Las Notas tienen una nueva maquetación
 
 ### Changed
-- Se mejoró el comportamiento del pegado del editor y de la escritura en Markdown
+- Pegar y escribir Markdown en el editor funciona mejor
 
 ### Fixed
-- El ciclo del tema del sistema ahora respeta el esquema de color del sistema operativo
+- El ciclo de temas sigue ahora la preferencia de claro u oscuro del dispositivo
 
 > Las versiones anteriores están en la página de [GitHub Releases](https://github.com/M4ss1ck/maibuk/releases).
