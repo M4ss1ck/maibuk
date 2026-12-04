@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.5] - 2026-12-04
+
+### Fixed
+- El texto escrito inmediatamente después de un enlace ahora permanece fuera de la etiqueta del enlace
+- En Linux, un panel de permisos cerrado ya no vuelve a aparecer con la altura que tenía abierto
+- Plugin Clock: Omitir un Pomodoro que está en marcha o en pausa ahora lo cuenta para los Pomodoros de hoy
+
 ## [0.27.4] - 2026-12-03
 
 ### Added
