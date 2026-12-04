@@ -79,7 +79,7 @@ export function OutlineRailView({
       data-testid="outline-rail"
       className={
         open
-          ? "absolute z-20 w-64 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+          ? "absolute z-20 w-64 rounded-lg border border-border bg-background p-1 text-foreground shadow-lg"
           : "absolute z-20"
       }
       style={rootStyle}
@@ -123,8 +123,8 @@ export function OutlineRailView({
               style={open ? undefined : { height: rowHeight }}
               className={
                 open
-                  ? "flex w-full items-center gap-2 py-0.5 text-left text-xs"
-                  : "flex items-center"
+                  ? "flex w-full cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-left text-xs outline-none hover:bg-muted data-focus-visible:bg-muted data-focus-visible:ring-2 data-focus-visible:ring-primary"
+                  : "flex cursor-pointer items-center rounded outline-none data-focus-visible:ring-2 data-focus-visible:ring-primary"
               }
               onPress={(event) => {
                 if (event.pointerType === "touch" && !open) {
