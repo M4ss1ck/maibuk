@@ -18,6 +18,7 @@ import {
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
 import { TaskListMenus } from "@/components/editor/TaskListMenus";
 import { SelectionToolbar } from "@/components/editor/SelectionToolbar";
+import { OutlineRail } from "@/components/editor/OutlineRail";
 import { LinkClickHandler } from "@/components/editor/LinkClickHandler";
 import { LinkPreviewLayer } from "@/components/editor/LinkPreviewLayer";
 import { LinkDialog } from "@/components/editor/LinkDialog";
@@ -685,24 +686,29 @@ export function Editor({
 
       {headerContent}
 
-      <div
-        ref={setScrollContainerEl}
-        data-tutorial={tutorialAnchors?.text}
-        className="flex-1 overflow-auto min-h-0"
-        onClick={handleFocus}
-        onKeyDown={handleFocus}
-        onBlur={handleEditorBlur}
-      >
+      <div className="relative flex-1 min-h-0 flex flex-col">
         <div
-          className={`editor-content-surface mx-auto editor-zoom-surface${
-            editorShowBorder ? " editor-show-border" : ""
-          }`}
+          ref={setScrollContainerEl}
+          data-tutorial={tutorialAnchors?.text}
+          className="flex-1 overflow-auto min-h-0"
+          onClick={handleFocus}
+          onKeyDown={handleFocus}
+          onBlur={handleEditorBlur}
         >
-          <EditorContent editor={editor} />
-          {showInlineFootnotes && isEditorEffectFlushed && (
-            <FootnoteList editor={editor} startIndex={footnoteStartIndex} readOnly={!editable} />
-          )}
+          <div
+            className={`editor-content-surface mx-auto editor-zoom-surface${
+              editorShowBorder ? " editor-show-border" : ""
+            }`}
+          >
+            <EditorContent editor={editor} />
+            {showInlineFootnotes && isEditorEffectFlushed && (
+              <FootnoteList editor={editor} startIndex={footnoteStartIndex} readOnly={!editable} />
+            )}
+          </div>
         </div>
+        {showOutlineRail && isEditorEffectFlushed && scrollContainerEl && (
+          <OutlineRail editor={editor} scrollContainer={scrollContainerEl} />
+        )}
       </div>
 
       {isEditorEffectFlushed && (
