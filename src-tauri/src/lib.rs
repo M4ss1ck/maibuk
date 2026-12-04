@@ -17,6 +17,12 @@ mod window_background;
 #[cfg(desktop)]
 mod window_restore;
 
+/// The dev desktop build carries a `.dev` suffix so its keychain, Plugin
+/// Directory, and tray icon stay separate from the installed app's.
+pub(crate) fn is_dev_identifier(identifier: &str) -> bool {
+    identifier.ends_with(".dev")
+}
+
 /// WebKitGTK defaults suit a browser. Maibuk serves one local page, so the
 /// memory cache for other pages, the back/forward page cache, and the offline
 /// application cache only hold memory: `DocumentViewer` keeps the smallest
@@ -249,7 +255,7 @@ pub fn run() {
             // is best-effort: a device whose keychain is missing keeps every
             // secret command reporting that, and still launches.
             #[cfg(any(target_os = "linux", target_os = "windows"))]
-            plugins::secrets::init();
+            plugins::secrets::init(&app.config().identifier);
 
             // File Grants (ADR 0036) live in an app data file beside the other
             // device-local Plugin records, never in the Library, so Backups and
@@ -364,4 +370,15 @@ fn on_run_event() -> impl FnMut(&tauri::AppHandle, tauri::RunEvent) {
 #[cfg(mobile)]
 fn on_run_event() -> impl FnMut(&tauri::AppHandle, tauri::RunEvent) {
     |_, _| {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_dev_identifier;
+
+    #[test]
+    fn is_dev_identifier_separates_the_dev_and_installed_identities() {
+        assert!(is_dev_identifier("com.massick.maibuk.dev"));
+        assert!(!is_dev_identifier("com.massick.maibuk"));
+    }
 }

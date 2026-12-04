@@ -1,16 +1,26 @@
 //! The OS keychain store for Plugin secrets (ADR 0023). A value lives under the
-//! service `app.maibuk.plugins`, one entry per `<pluginId>/<name>`; the keychain
-//! cannot enumerate its entries portably, so an index entry holds the names of
-//! every Plugin and every index mutation runs behind one lock. Values never
-//! leave this module except for a single host-side read.
+//! service `app.maibuk.plugins` (`app.maibuk.plugins.dev` when the identifier
+//! ends in `.dev`), one entry per `<pluginId>/<name>`; the keychain cannot
+//! enumerate its entries portably, so an index entry holds the names of every
+//! Plugin and every index mutation runs behind one lock. Values never leave
+//! this module except for a single host-side read.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use keyring_core::{CredentialStore, Entry, Error as KeyringError};
 
-/// The keychain service every Plugin secret and the index live under.
-const SERVICE: &str = "app.maibuk.plugins";
+/// The keychain service every Plugin secret and the index live under. The dev
+/// identity gets its own service so a dev build never reads the installed
+/// app's secrets.
+pub fn service_for(identifier: &str) -> &'static str {
+    if crate::is_dev_identifier(identifier) {
+        "app.maibuk.plugins.dev"
+    } else {
+        "app.maibuk.plugins"
+    }
+}
+
 /// The account holding the JSON index of names, per Plugin id.
 const INDEX_ACCOUNT: &str = "__index__";
 
@@ -29,11 +39,13 @@ trait Keyring: Send + Sync {
 }
 
 /// The OS keychain behind the default store keyring-core holds.
-struct OsKeychain;
+struct OsKeychain {
+    service: &'static str,
+}
 
 impl Keyring for OsKeychain {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        let entry = Entry::new(SERVICE, account).map_err(|error| error.to_string())?;
+        let entry = Entry::new(self.service, account).map_err(|error| error.to_string())?;
         match entry.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(KeyringError::NoEntry) => Ok(None),
@@ -42,12 +54,12 @@ impl Keyring for OsKeychain {
     }
 
     fn set(&self, account: &str, value: &str) -> Result<(), String> {
-        let entry = Entry::new(SERVICE, account).map_err(|error| error.to_string())?;
+        let entry = Entry::new(self.service, account).map_err(|error| error.to_string())?;
         entry.set_password(value).map_err(|error| error.to_string())
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
-        let entry = Entry::new(SERVICE, account).map_err(|error| error.to_string())?;
+        let entry = Entry::new(self.service, account).map_err(|error| error.to_string())?;
         // A name that was never set has no credential: a no-op, not a failure.
         match entry.delete_credential() {
             Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
@@ -200,11 +212,13 @@ static SECRETS: OnceLock<PluginSecrets> = OnceLock::new();
 /// Opens the platform keychain as the default store and installs the secret
 /// service. Best-effort: a device whose keychain is unavailable keeps every
 /// command returning a clear error rather than failing the launch.
-pub fn init() {
+pub fn init(identifier: &str) {
     match native_store() {
         Ok(store) => {
             keyring_core::set_default_store(store);
-            let _ = SECRETS.set(PluginSecrets::new(Box::new(OsKeychain)));
+            let _ = SECRETS.set(PluginSecrets::new(Box::new(OsKeychain {
+                service: service_for(identifier),
+            })));
         }
         Err(error) => eprintln!("Plugin secret store unavailable: {error}"),
     }
@@ -361,7 +375,18 @@ mod tests {
     }
 
     fn secrets() -> PluginSecrets {
-        PluginSecrets::new(Box::new(OsKeychain))
+        PluginSecrets::new(Box::new(OsKeychain {
+            service: service_for("com.massick.maibuk"),
+        }))
+    }
+
+    #[test]
+    fn service_for_separates_the_dev_and_release_identities() {
+        assert_eq!(service_for("com.massick.maibuk"), "app.maibuk.plugins");
+        assert_eq!(
+            service_for("com.massick.maibuk.dev"),
+            "app.maibuk.plugins.dev"
+        );
     }
 
     #[test]
@@ -505,7 +530,7 @@ mod tests {
         assert_eq!(secrets.list_names("echoes").unwrap(), Vec::<String>::new());
         assert_eq!(secrets.read("tracer", "token").unwrap(), None);
         // The index entry itself is gone, not left empty.
-        let index_entry = Entry::new(SERVICE, INDEX_ACCOUNT).unwrap();
+        let index_entry = Entry::new(service_for("com.massick.maibuk"), INDEX_ACCOUNT).unwrap();
         assert!(matches!(
             index_entry.get_password(),
             Err(KeyringError::NoEntry)
@@ -633,7 +658,9 @@ mod tests {
         keyring_core::set_default_store(native_store().expect("open the OS keychain"));
 
         let plugin_id = format!("test.keychain-roundtrip-{}", std::process::id());
-        let secrets = PluginSecrets::new(Box::new(OsKeychain));
+        let secrets = PluginSecrets::new(Box::new(OsKeychain {
+            service: service_for("com.massick.maibuk"),
+        }));
         let _cleanup = Cleanup {
             secrets: &secrets,
             plugin_id: plugin_id.clone(),
