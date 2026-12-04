@@ -687,6 +687,9 @@ export function Editor({
       {headerContent}
 
       <div className="relative flex-1 min-h-0 flex flex-col">
+        {showOutlineRail && isEditorEffectFlushed && scrollContainerEl && (
+          <OutlineRail editor={editor} scrollContainer={scrollContainerEl} />
+        )}
         <div
           ref={setScrollContainerEl}
           data-tutorial={tutorialAnchors?.text}
@@ -706,9 +709,6 @@ export function Editor({
             )}
           </div>
         </div>
-        {showOutlineRail && isEditorEffectFlushed && scrollContainerEl && (
-          <OutlineRail editor={editor} scrollContainer={scrollContainerEl} />
-        )}
       </div>
 
       {isEditorEffectFlushed && (

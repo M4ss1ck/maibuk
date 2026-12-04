@@ -101,30 +101,32 @@ describe("railLineWidth()", () => {
 });
 
 describe("railPlacement()", () => {
-  const minimumSpace = RAIL_WIDTH + 2 * RAIL_GAP;
+  const outerThreshold = RAIL_WIDTH + RAIL_GAP;
+  const paddingThreshold = RAIL_WIDTH + 4;
 
   it("uses the outer margin when the page has enough space beside it", () => {
     expect(railPlacement(100, 140)).toBe(100 - RAIL_GAP - RAIL_WIDTH);
   });
 
-  it("falls back inside the page padding when the outer margin is too narrow", () => {
-    expect(railPlacement(20, 20 + minimumSpace)).toBe(20 + RAIL_GAP);
+  it("centres the rail in the page padding when the outer margin is too narrow", () => {
+    expect(railPlacement(0, 32)).toBe(4);
+    expect(railPlacement(20, 20 + 32)).toBe(24);
   });
 
   it("hides when neither the margin nor the padding fits", () => {
     expect(railPlacement(10, 10)).toBeNull();
-    expect(railPlacement(10, 10 + minimumSpace - 1)).toBeNull();
+    expect(railPlacement(outerThreshold - 1, outerThreshold - 1 + paddingThreshold - 1)).toBeNull();
   });
 
   it("accepts the exact outer-margin boundary", () => {
-    expect(railPlacement(minimumSpace, minimumSpace + 40)).toBe(
-      minimumSpace - RAIL_GAP - RAIL_WIDTH
+    expect(railPlacement(outerThreshold, outerThreshold + 40)).toBe(
+      outerThreshold - RAIL_GAP - RAIL_WIDTH
     );
   });
 
   it("accepts the exact page-padding boundary", () => {
-    expect(railPlacement(minimumSpace - 1, minimumSpace - 1 + minimumSpace)).toBe(
-      minimumSpace - 1 + RAIL_GAP
+    expect(railPlacement(outerThreshold - 1, outerThreshold - 1 + paddingThreshold)).toBe(
+      outerThreshold - 1 + Math.floor((paddingThreshold - RAIL_WIDTH) / 2)
     );
   });
 });

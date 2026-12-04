@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { Button, Toolbar } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,6 +19,10 @@ import {
   RAIL_WIDTH,
   type OutlineItem,
 } from "@/components/editor/outline";
+
+// Every keystroke is a document-changing transaction. Measuring on each one
+// walks the whole Outline per key, so wait for a pause in the burst instead.
+const DOC_CHANGE_DEBOUNCE_MS = 200;
 
 interface OutlineRailViewProps {
   items: OutlineItem[];
@@ -58,7 +63,6 @@ export function OutlineRailView({
     top: 16,
     maxHeight,
     overflowY: "auto",
-    scrollbarWidth: "none",
     ...(open ? {} : { width: RAIL_WIDTH }),
   };
 
@@ -68,6 +72,8 @@ export function OutlineRailView({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
+      event.stopPropagation();
+      event.preventDefault();
       setOpen(false);
       onEscape();
     }
@@ -192,6 +198,7 @@ export function OutlineRail({
   }));
   const frame = useRef<number | null>(null);
   const pending = useRef(false);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const update = useCallback((next: RailSnapshot) => {
     setSnapshot((prev) => (sameSnapshot(prev, next) ? prev : next));
@@ -232,24 +239,41 @@ export function OutlineRail({
     });
   }, [measure]);
 
+  const onTransaction = useCallback(
+    ({ transaction }: { transaction: Transaction }) => {
+      if (!transaction.docChanged) {
+        scheduleMeasure();
+        return;
+      }
+      if (debounceTimer.current !== null) clearTimeout(debounceTimer.current);
+      debounceTimer.current = setTimeout(() => {
+        debounceTimer.current = null;
+        measure();
+      }, DOC_CHANGE_DEBOUNCE_MS);
+    },
+    [measure, scheduleMeasure]
+  );
+
   useEffect(() => {
     scheduleMeasure();
     scrollContainer.addEventListener("scroll", scheduleMeasure, { passive: true });
-    editor.on("transaction", scheduleMeasure);
+    editor.on("transaction", onTransaction);
     const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(scrollContainer);
     observer.observe(editor.view.dom);
     window.addEventListener("resize", scheduleMeasure);
     return () => {
       scrollContainer.removeEventListener("scroll", scheduleMeasure);
-      editor.off("transaction", scheduleMeasure);
+      editor.off("transaction", onTransaction);
       observer.disconnect();
       window.removeEventListener("resize", scheduleMeasure);
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       frame.current = null;
       pending.current = false;
+      if (debounceTimer.current !== null) clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
     };
-  }, [editor, scrollContainer, scheduleMeasure]);
+  }, [editor, scrollContainer, scheduleMeasure, onTransaction]);
 
   if (snapshot.items.length < 2 || snapshot.left === null) return null;
 

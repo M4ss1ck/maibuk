@@ -45,9 +45,9 @@ export function railLineWidth(level: number): number {
 }
 
 export function railPlacement(pageLeft: number, textLeft: number): number | null {
-  const minimumSpace = RAIL_WIDTH + 2 * RAIL_GAP;
-  if (pageLeft >= minimumSpace) return pageLeft - RAIL_GAP - RAIL_WIDTH;
-  if (textLeft - pageLeft >= minimumSpace) return pageLeft + RAIL_GAP;
+  if (pageLeft >= RAIL_WIDTH + RAIL_GAP) return pageLeft - RAIL_GAP - RAIL_WIDTH;
+  const padding = textLeft - pageLeft;
+  if (padding >= RAIL_WIDTH + 4) return pageLeft + Math.floor((padding - RAIL_WIDTH) / 2);
   return null;
 }
 

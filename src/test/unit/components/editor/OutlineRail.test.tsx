@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Editor, Extension, type Extensions } from "@tiptap/core";
 import { EditorContent } from "@tiptap/react";
@@ -86,13 +86,12 @@ describe("OutlineRailView", () => {
     expect(screen.queryByText("One")).not.toBeInTheDocument();
   });
 
-  it("Escape calls onEscape and hides the labels after a re-render", async () => {
+  it("Escape calls onEscape once and hides the labels", async () => {
     const user = userEvent.setup();
-    const { onEscape, props, rerender } = renderRail();
+    const { onEscape } = renderRail();
 
     await user.tab();
     expect(screen.getByText("One")).toBeVisible();
-    rerender(<OutlineRailView {...props} />);
 
     await user.keyboard("{Escape}");
 
@@ -302,5 +301,35 @@ describe("OutlineRail", () => {
         "location"
       );
     });
+  });
+
+  it("measures once after a burst of document-changing transactions, not per keystroke", async () => {
+    const editor = makeEditor(CONTENT);
+    render(<Harness editor={editor} />);
+    await screen.findByRole("toolbar", { name: "Outline rail" });
+    const nodeDom = vi.spyOn(editor.view, "nodeDOM");
+    nodeDom.mockClear();
+
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        editor.view.dispatch(editor.state.tr.insertText("a", 1));
+        editor.view.dispatch(editor.state.tr.insertText("b", 2));
+      });
+
+      expect(nodeDom).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(199);
+      });
+      expect(nodeDom).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(nodeDom).toHaveBeenCalledTimes(items.length);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

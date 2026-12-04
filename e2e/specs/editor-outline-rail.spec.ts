@@ -24,18 +24,19 @@ const scrollBox = (page: Page) => page.locator(".editor-content-surface").locato
 /**
  * Tab indents in ProseMirror instead of leaving the text, so Escape hands
  * focus back to the Chapter list first, the way every editor spec does. From
- * there Shift+Tab wraps past the page to the rail's one Tab stop. The Toolbar
- * itself is not that stop: React Aria puts focus on one of its buttons, and
- * which one is remembered from the last visit.
+ * there Tab moves forward through the editor toolbar to the rail's one Tab
+ * stop, which sits before the text. The Toolbar itself is not that stop: React
+ * Aria puts focus on one of its buttons, and which one is remembered from the
+ * last visit.
  */
 async function focusRail(page: Page) {
   await page.keyboard.press("Escape");
   await expectFocusWithin(chapterList(page));
   for (let i = 0; i < 80; i++) {
     if (await isFocusWithin(rail(page))) return;
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
   }
-  throw new Error("Shift+Tab never reached the outline rail");
+  throw new Error("Tab never reached the outline rail");
 }
 
 async function openEditor(page: Page) {
