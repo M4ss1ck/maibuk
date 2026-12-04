@@ -153,6 +153,12 @@ describe("CI workflow", () => {
       ["src/test/setup.ts", true],
       ["src/test/support/time-budget-reporter.ts", true],
       [".github/workflows/ci.yml", true],
+      // The bundled Release Notes load the changelogs through `?raw` and
+      // `import.meta.glob`, which `vitest --changed` does not trace to the
+      // tests that render them.
+      ["CHANGELOG.md", true],
+      ["CHANGELOG.es.md", true],
+      ["scripts/lib/changelog.sh", false],
       ["src/lib/async-queue.ts", false],
       ["src/test/unit/ci-workflow.test.ts", false],
       ["docs/agents/design.md", false],

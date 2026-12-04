@@ -24,8 +24,8 @@ function article(dialog: HTMLElement, release: string): HTMLElement {
   return found;
 }
 
-const SPANISH = /pantalla de inicio usa el tema seleccionado/;
-const ENGLISH = /Startup screen uses the selected theme/;
+const SPANISH = /pantalla de inicio usa el tema elegido/;
+const ENGLISH = /startup screen uses the chosen theme/;
 
 const ENGLISH_NEWER_BULLET = /Fix the sidebar flicker/;
 const SPANISH_NEWER_BULLET = /Corrige el parpadeo de la barra lateral/;
@@ -113,7 +113,7 @@ describe("Release Notes dialog in the app language", () => {
     const previous = article(dialog, "0.15.1");
     expect(
       within(previous).getByText(
-        /Muestra un marcador de advertencia y el motivo de los Plugins detenidos/
+        /Plugins detenidos muestran un marcador de advertencia y el motivo/
       )
     ).toBeInTheDocument();
   });

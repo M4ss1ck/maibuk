@@ -147,6 +147,9 @@ export default defineConfig(() => ({
       "**/pnpm-lock.yaml",
       "**/tsconfig*.json",
       "**/.github/workflows/**",
+      // The bundled Release Notes import these through `?raw` and
+      // `import.meta.glob`, which `--changed` does not trace to their tests.
+      "**/CHANGELOG*.md",
     ],
     // Node 26's own `localStorage` global is undefined without a storage file,
     // and it hides jsdom's.
