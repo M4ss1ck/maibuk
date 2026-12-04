@@ -52,4 +52,5 @@ _Avoid_: time format, hour format, military time
 - A **Pomodoro Cycle** holds one or more **Pomodoros**; each Pomodoro is followed by a **Short Break**, except the last, which is followed by the **Long Break**.
 - A **Pomodoro Cycle**, a **Timer**, and a **Stopwatch** can each run at once, one of each; any number of **Alarms** can be set beside them.
 - Every ending except a **Stopwatch**'s raises an **Alert**.
+- A **Pomodoro** counts toward "Pomodoros today" when it ends, or when it is skipped after the author started it; one skipped before it started does not count.
 - Alarms and settings stay on this device: Plugin data is backed up, not synced.

@@ -60,7 +60,10 @@ export interface ClockPomodoro {
   pause(): void;
   /** Pauses a running phase, otherwise starts it. */
   toggle(): void;
-  /** Moves to the next phase, counting no Pomodoro. */
+  /**
+   * Moves to the next phase. A Pomodoro the author started (running or paused)
+   * counts toward today; one never started, or already ended and counted, does not.
+   */
   skip(): void;
   /** Returns the Cycle to its first Pomodoro, idle. */
   reset(): void;
@@ -337,9 +340,17 @@ export function createPomodoro(client: PluginClient): ClockPomodoro {
     skip() {
       mutated = true;
       clearTimeoutForEnd();
+      const now = Date.now();
+      const { state } = snapshot;
+      const started = state.status === "running" || state.status === "paused";
+      const today =
+        state.phase === "pomodoro" && started
+          ? addPomodoro(snapshot.today, now, new Date(now).getTimezoneOffset())
+          : snapshot.today;
       snapshot = {
         ...snapshot,
-        state: advanceCycle(snapshot.state, snapshot.settings, Date.now()),
+        state: advanceCycle(state, snapshot.settings, now),
+        today,
       };
       if (snapshot.state.status === "running") followRunningPhase();
       else cancelAlert();

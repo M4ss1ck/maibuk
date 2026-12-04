@@ -294,6 +294,74 @@ describe("Clock Pomodoro core", () => {
     expect(pomodoro.snapshot().today.count).toBe(2);
   });
 
+  it("counts each started Pomodoro skipped through a whole Cycle", async () => {
+    const storage = new Map<string, unknown>();
+    const host = openHost(storage);
+    jumpTo(Date.now());
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+    pomodoro.setSettings({ longBreakEvery: 2 });
+
+    // Pomodoro 1, Short Break, Pomodoro 2, Long Break: each started, then skipped.
+    for (let step = 0; step < 4; step++) {
+      pomodoro.start();
+      pomodoro.skip();
+    }
+
+    expect(pomodoro.snapshot().state).toEqual({ phase: "pomodoro", pomodoro: 1, status: "idle" });
+    expect(pomodoro.snapshot().today.count).toBe(2);
+    await vi.waitFor(() =>
+      expect((storedSnapshot(storage)?.today as { count: number }).count).toBe(2)
+    );
+  });
+
+  it("counts a paused Pomodoro that is skipped", async () => {
+    const host = openHost(new Map());
+    jumpTo(Date.now());
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+    pomodoro.start();
+    pomodoro.pause();
+
+    pomodoro.skip();
+
+    expect(pomodoro.snapshot().today.count).toBe(1);
+  });
+
+  it("counts no Pomodoro skipped before it started, nor a skipped break", async () => {
+    const host = openHost(new Map());
+    jumpTo(Date.now());
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+
+    // An idle Pomodoro skipped, then its Short Break started and skipped.
+    pomodoro.skip();
+    pomodoro.start();
+    pomodoro.skip();
+
+    expect(pomodoro.snapshot().state).toEqual({ phase: "pomodoro", pomodoro: 2, status: "idle" });
+    expect(pomodoro.snapshot().today.count).toBe(0);
+  });
+
+  it("counts a Pomodoro that ended while closed once, not again when it is skipped", async () => {
+    const start = Date.now();
+    const storage = new Map<string, unknown>();
+    const host = openHost(storage);
+    jumpTo(start);
+    storage.set("pomodoro", {
+      state: { phase: "pomodoro", pomodoro: 1, status: "running", endsAt: start - 60_000 },
+      settings: DEFAULT_POMODORO_SETTINGS,
+      today: { day: 0, count: 0 },
+    });
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+
+    pomodoro.skip();
+
+    expect(pomodoro.snapshot().state).toEqual({ phase: "shortBreak", pomodoro: 1, status: "idle" });
+    expect(pomodoro.snapshot().today.count).toBe(1);
+  });
+
   it("keeps a running phase's end and a paused phase's remaining when the settings change", async () => {
     const start = Date.now();
     const storage = new Map<string, unknown>();
