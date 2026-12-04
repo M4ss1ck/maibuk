@@ -124,13 +124,14 @@ pub fn validate_custom_directory<R: Runtime>(
     }
 }
 
-/// `$DOCUMENT/Maibuk/Plugins`, outside every folder the fs capability grants
-/// the webview (`$APPCONFIG`, `$APPDATA`, `$APPLOCALDATA`, `$APPCACHE`,
+/// `$DOCUMENT/<productName>/Plugins`, outside every folder the fs capability
+/// grants the webview (`$APPCONFIG`, `$APPDATA`, `$APPLOCALDATA`, `$APPCACHE`,
 /// `$APPLOG`), so even a differently cased path matches no allow pattern on
-/// Windows (the case-variant hazard ADR 0020 records).
+/// Windows (the case-variant hazard ADR 0020 records). The product name comes
+/// from the Tauri config, so a dev build keeps its own Plugin Directory.
 #[cfg(desktop)]
-pub fn desktop_directory(documents: &Path) -> PathBuf {
-    documents.join("Maibuk").join("Plugins")
+pub fn desktop_directory(documents: &Path, product_name: &str) -> PathBuf {
+    documents.join(product_name).join("Plugins")
 }
 
 /// The app-private folder Android installs into; case-sensitive, so the
@@ -150,7 +151,8 @@ pub fn default_plugin_directory<R: Runtime>(app: &AppHandle<R>) -> Result<PathBu
         .document_dir()
         .or_else(|_| app.path().home_dir().map(|home| home.join("Documents")))
         .map_err(|e| e.to_string())?;
-    Ok(desktop_directory(&documents))
+    let product_name = app.config().product_name.as_deref().unwrap_or("Maibuk");
+    Ok(desktop_directory(&documents, product_name))
 }
 
 #[cfg(mobile)]
@@ -928,8 +930,12 @@ mod tests {
     #[test]
     fn the_desktop_default_lives_under_the_documents_folder() {
         assert_eq!(
-            desktop_directory(Path::new("/home/a/Documents")),
+            desktop_directory(Path::new("/home/a/Documents"), "Maibuk"),
             Path::new("/home/a/Documents/Maibuk/Plugins")
+        );
+        assert_eq!(
+            desktop_directory(Path::new("/home/a/Documents"), "Maibuk Dev"),
+            Path::new("/home/a/Documents/Maibuk Dev/Plugins")
         );
     }
 

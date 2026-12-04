@@ -17,6 +17,21 @@ mod window_background;
 #[cfg(desktop)]
 mod window_restore;
 
+/// The dev desktop build carries a `.dev` suffix so its keychain, Plugin
+/// Directory, and tray icon stay separate from the installed app's.
+pub(crate) fn is_dev_identifier(identifier: &str) -> bool {
+    identifier.ends_with(".dev")
+}
+
+/// The X11 `WM_CLASS` (GTK program name) the dev build runs under. Linux
+/// panels match a window to a `.desktop` launcher by `WM_CLASS` and draw the
+/// launcher's icon, so under the installed app's `maibuk` the dev window would
+/// show the release icon and group with the installed app.
+#[cfg(any(target_os = "linux", test))]
+fn window_class_override(identifier: &str) -> Option<&'static str> {
+    is_dev_identifier(identifier).then_some("maibuk-dev")
+}
+
 /// WebKitGTK defaults suit a browser. Maibuk serves one local page, so the
 /// memory cache for other pages, the back/forward page cache, and the offline
 /// application cache only hold memory: `DocumentViewer` keeps the smallest
@@ -40,6 +55,11 @@ fn tune_webkit_memory<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
 pub fn run() {
     #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
+    // Before GTK starts: the window class is read from the program name.
+    #[cfg(target_os = "linux")]
+    if let Some(class) = window_class_override(&context.config().identifier) {
+        gtk::glib::set_prgname(Some(class));
+    }
     #[cfg(all(any(target_os = "linux", target_os = "windows"), debug_assertions))]
     updater::apply_endpoint_override(
         context.config_mut(),
@@ -249,7 +269,7 @@ pub fn run() {
             // is best-effort: a device whose keychain is missing keeps every
             // secret command reporting that, and still launches.
             #[cfg(any(target_os = "linux", target_os = "windows"))]
-            plugins::secrets::init();
+            plugins::secrets::init(&app.config().identifier);
 
             // File Grants (ADR 0036) live in an app data file beside the other
             // device-local Plugin records, never in the Library, so Backups and
@@ -364,4 +384,24 @@ fn on_run_event() -> impl FnMut(&tauri::AppHandle, tauri::RunEvent) {
 #[cfg(mobile)]
 fn on_run_event() -> impl FnMut(&tauri::AppHandle, tauri::RunEvent) {
     |_, _| {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_dev_identifier;
+
+    #[test]
+    fn is_dev_identifier_separates_the_dev_and_installed_identities() {
+        assert!(is_dev_identifier("com.massick.maibuk.dev"));
+        assert!(!is_dev_identifier("com.massick.maibuk"));
+    }
+
+    #[test]
+    fn only_the_dev_build_renames_its_window_class() {
+        assert_eq!(
+            super::window_class_override("com.massick.maibuk.dev"),
+            Some("maibuk-dev")
+        );
+        assert_eq!(super::window_class_override("com.massick.maibuk"), None);
+    }
 }

@@ -377,7 +377,7 @@ fi
 say "Next, yours to run:"
 step "Commit only $CONF on the branch you ran this on (the Update task branch), not on a new branch off main: until Update merges, main has no plugins.updater block for the key."
 step "Release builds: the two secrets are set, so the release workflow signs with them. Nothing else to do."
-step "Local signed builds: export both before pnpm tauri build, from the password manager:"
+step "Local signed builds: export both before pnpm build:linux, from the password manager:"
 note "    export TAURI_SIGNING_PRIVATE_KEY=\"\$(cat /path/to/saved/key)\""
 note "    export TAURI_SIGNING_PRIVATE_KEY_PASSWORD='<password>'"
 UPDATER_PASSWORD=""

@@ -56,7 +56,11 @@ pub fn set_tray_syncing(app: tauri::AppHandle, syncing: bool) {
     {
         if let Some(tray) = app.tray_by_id("main") {
             let icon = if syncing {
-                Some(tauri::include_image!("icons/tray-syncing.png"))
+                if crate::is_dev_identifier(&app.config().identifier) {
+                    Some(tauri::include_image!("icons-dev/tray-syncing.png"))
+                } else {
+                    Some(tauri::include_image!("icons/tray-syncing.png"))
+                }
             } else {
                 app.default_window_icon().cloned()
             };

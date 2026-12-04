@@ -36,7 +36,7 @@ DESKTOP_PATH="$DEB_DIR/data/usr/share/applications/Maibuk.desktop"
 
 if [[ ! -f "$BINARY_PATH" ]]; then
     echo -e "${RED}Error: Binary not found at $BINARY_PATH${NC}"
-    echo -e "${YELLOW}Run 'pnpm tauri build' first to generate the release artifacts.${NC}"
+    echo -e "${YELLOW}Run 'pnpm build:linux' first to generate the release artifacts.${NC}"
     exit 1
 fi
 

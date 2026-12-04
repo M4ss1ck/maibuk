@@ -229,7 +229,7 @@ jobs:
           releaseBody: ${{ needs.prepare.outputs.changelog }}
           releaseDraft: true
           prerelease: false
-          args: --target x86_64-unknown-linux-gnu
+          args: --config src-tauri/tauri.release.conf.json --target x86_64-unknown-linux-gnu
 
       - name: Upload Linux artifacts for Arch build
         uses: actions/upload-artifact@v7
@@ -314,7 +314,7 @@ jobs:
           releaseBody: ${{ needs.prepare.outputs.changelog }}
           releaseDraft: true
           prerelease: false
-          args: --target x86_64-pc-windows-gnu
+          args: --config src-tauri/tauri.release.conf.json --target x86_64-pc-windows-gnu
 
   # Build signed per-ABI Android APKs (separate arm64-v8a and x86_64)
   build-android:

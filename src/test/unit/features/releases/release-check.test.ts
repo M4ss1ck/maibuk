@@ -325,6 +325,7 @@ describe("newerReleasesIn()", () => {
 });
 
 describe("installReleaseCheck()", () => {
+  const isDevBuild = async () => false;
   let visibility: DocumentVisibilityState = "visible";
   let uninstall: () => void = () => {};
 
@@ -343,6 +344,10 @@ describe("installReleaseCheck()", () => {
     document.dispatchEvent(new Event("visibilitychange"));
   }
 
+  async function launchCheck(fetchImpl: ReturnType<typeof vi.fn>) {
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+  }
+
   /**
    * Resolves once the next check that starts after this call has stored its
    * result. Call it right after installing, before the fetch can settle.
@@ -352,10 +357,11 @@ describe("installReleaseCheck()", () => {
     return vi.waitFor(() => expect(useReleaseStore.getState().newerReleases).not.toBe(before));
   }
 
-  it("never checks on the web build", () => {
+  it("never checks on the web build", async () => {
     const fetchImpl = vi.fn(async () => okResponse([]));
-    uninstall = installReleaseCheck({ fetchImpl, isWeb: true });
+    uninstall = installReleaseCheck({ fetchImpl, isWeb: true, isDevBuild });
     setVisibility("visible");
+    await Promise.resolve();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -363,8 +369,8 @@ describe("installReleaseCheck()", () => {
     let clock = 0;
     const fetchImpl = vi.fn(async () => okResponse([]));
     const launchCheckStored = nextCheckStored();
-    uninstall = installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    uninstall = installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false, isDevBuild });
+    await launchCheck(fetchImpl);
     // The in-flight flag clears a microtask after the result is stored, so the
     // timing checks below run with no check in flight.
     await launchCheckStored;
@@ -381,21 +387,63 @@ describe("installReleaseCheck()", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it("does not start a second check while one is in flight", () => {
+  it("does not start a second check while one is in flight", async () => {
     let clock = 0;
     const fetchImpl = vi.fn(() => new Promise<Response>(() => {}));
-    uninstall = installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false });
+    uninstall = installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false, isDevBuild });
+    await launchCheck(fetchImpl);
     clock = RELEASE_CHECK_INTERVAL_MS * 3;
     setVisibility("visible");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it("stops listening once uninstalled", () => {
+  it("stops listening once uninstalled", async () => {
     let clock = 0;
     const fetchImpl = vi.fn(async () => okResponse([]));
-    installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false })();
+    const launchCheckStored = nextCheckStored();
+    uninstall = installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false, isDevBuild });
+    await launchCheckStored;
+    uninstall();
     clock = RELEASE_CHECK_INTERVAL_MS * 3;
     setVisibility("visible");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("never checks on a dev build, at launch or on return", async () => {
+    let clock = 0;
+    const fetchImpl = vi.fn(async () => okResponse([]));
+    uninstall = installReleaseCheck({
+      fetchImpl,
+      now: () => clock,
+      isWeb: false,
+      isDevBuild: async () => true,
+    });
+    await Promise.resolve();
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    clock = RELEASE_CHECK_INTERVAL_MS + 60_000;
+    setVisibility("visible");
+    await Promise.resolve();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("installs nothing when uninstalled before the dev-build answer resolves", async () => {
+    let answer!: (dev: boolean) => void;
+    const devBuild = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    const fetchImpl = vi.fn(async () => okResponse([]));
+    uninstall = installReleaseCheck({
+      fetchImpl,
+      now: () => 0,
+      isWeb: false,
+      isDevBuild: () => devBuild,
+    });
+    uninstall();
+    answer(false);
+    await devBuild;
+    await Promise.resolve();
+    setVisibility("visible");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

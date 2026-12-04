@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { releaseTauriConfig } from "../support/tauri-release-config";
 
-const conf = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
+const root = fileURLToPath(new URL("../../..", import.meta.url));
+const read = (path: string) => readFileSync(`${root}/${path}`, "utf8");
+const conf = releaseTauriConfig(root);
 const LIBS = {
   "/usr/lib/maibuk/libmoonshine.so": "../vendor/moonshine/linux-x86_64/lib/libmoonshine.so",
   "/usr/lib/maibuk/libonnxruntime.so.1": "../vendor/moonshine/linux-x86_64/lib/libonnxruntime.so.1",
@@ -19,7 +23,7 @@ describe("Linux bundles", () => {
   });
 
   it("the Arch builder copies and installs both libraries", () => {
-    const script = readFileSync("scripts/build-arch-package.sh", "utf8");
+    const script = read("scripts/build-arch-package.sh");
     for (const name of ["libmoonshine.so", "libonnxruntime.so.1"]) {
       expect(script).toContain(`vendor/moonshine/linux-x86_64/lib/${name}`);
       expect(script).toContain(`/usr/lib/maibuk/${name}`);
@@ -27,13 +31,13 @@ describe("Linux bundles", () => {
   });
 
   it("the Linux release runner installs ALSA headers before cargo", () => {
-    const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+    const workflow = read(".github/workflows/release.yml");
     const linux = workflow.split("  build-linux:")[1].split("  build-windows:")[0];
     expect(linux).toContain("libasound2-dev");
   });
 
   it("passes the native libraries to the Arch release job", () => {
-    const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+    const workflow = read(".github/workflows/release.yml");
     for (const name of ["libmoonshine.so", "libonnxruntime.so.1"]) {
       expect(workflow).toContain(`vendor/moonshine/linux-x86_64/lib/${name}`);
       expect(workflow).toContain(`./artifacts/vendor/moonshine/linux-x86_64/lib/${name}`);
