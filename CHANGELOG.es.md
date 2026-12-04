@@ -5,6 +5,14 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-04
+
+### Added
+- Se añadió una barra del esquema junto al editor para saltar entre encabezados, con un ajuste para mostrarla u ocultarla
+
+### Changed
+- Las galerías vacías de Notas y Canvas ahora aparecen con un fundido, igual que la Biblioteca vacía
+
 ## [0.27.5] - 2026-12-04
 
 ### Fixed
