@@ -1,0 +1,16 @@
+# Internal terms that must not reach Release Notes (rule 1). One term per line.
+# GLOSSARY.md adds its multi-word _Avoid_ entries at run time; a single word
+# that must never appear in Release Notes is listed here.
+Frame
+Worker
+sandbox
+WebView
+renderer
+IME
+QuickJS
+Preact
+Info dictionary
+page tree
+heartbeat
+jsdom
+E2E

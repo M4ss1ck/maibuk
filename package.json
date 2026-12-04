@@ -67,6 +67,7 @@
     "bench:plugins": "tsx e2e/run-plugins-bench.ts",
     "bench:android-lane": "tsx e2e/run-android-lane.ts",
     "eval:mcp": "tsx e2e/run-mcp-eval.ts",
+    "eval:release-notes": "node scripts/eval-release-notes.mjs",
     "e2e:voice-audio": "bash scripts/e2e-voice-audio.sh"
   },
   "dependencies": {

@@ -22,12 +22,35 @@
 # cannot be produced fails the release before anything is written: there is no
 # English-only release.
 
-# Group raw commits by Conventional Commit prefix. Used as the AI input and as
-# the no-AI fallback output.
+# Prints the "<Name> Plugin: " bullets of one kind, sorted by Plugin name.
+# Records are "name<TAB>bullet"; -s keeps equal names in commit order and the
+# C locale makes the order independent of the machine's collation.
+changelog_sorted_plugin_bullets() {
+    [ -n "$1" ] || return 0
+    printf '%s' "$1" | LC_ALL=C sort -s -t $'\t' -k1,1 | cut -f2-
+}
+
+# Prints one "### Kind" block: Maibuk bullets first, then Plugin bullets. No
+# trailing blank line; the caller puts one between kinds.
+changelog_fallback_section() {
+    local maibuk="$1" plugins="$2" kind="$3" out
+    [ -n "$maibuk$plugins" ] || return 0
+    out="### $kind"$'\n'"$maibuk"
+    if [ -n "$plugins" ]; then
+        out+="$(changelog_sorted_plugin_bullets "$plugins")"$'\n'
+    fi
+    printf '%s' "$out"
+}
+
+# Group raw commits by Conventional Commit prefix. Used as the no-AI fallback
+# output. A commit scoped to one or more Built-in Plugins yields one
+# "<Name> Plugin: <subject>" bullet per Plugin: the squash-merge title is the
+# only authoritative link between a commit and a Plugin.
 generate_fallback_changelog() {
     local range="$1"
     local added="" changed="" fixed="" other=""
-    local line type subject
+    local plugin_added="" plugin_changed="" plugin_fixed="" plugin_other=""
+    local line type subject name names section out=""
 
     while IFS= read -r line; do
         [ -z "$line" ] && continue
@@ -39,45 +62,208 @@ generate_fallback_changelog() {
             type="other"
             subject="$line"
         fi
-        case "$type" in
-            feat)            added+="- ${subject}"$'\n' ;;
-            fix)             fixed+="- ${subject}"$'\n' ;;
-            perf|refactor)   changed+="- ${subject}"$'\n' ;;
-            chore|docs|test|build|ci|style) ;; # noise, skip
-            *)               other+="- ${subject}"$'\n' ;;
-        esac
+        # Scope, never the files touched, decides the Plugin. A comma list
+        # names several Plugins; keep one record per name, with the name as a
+        # sort key that is stripped from the bullet on output.
+        names="$(changelog_subject_plugins "$line")"
+        if [ -n "$names" ]; then
+            while IFS= read -r name; do
+                [ -z "$name" ] && continue
+                case "$type" in
+                    feat)            plugin_added+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                    fix)             plugin_fixed+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                    perf|refactor)   plugin_changed+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                    chore|docs|test|build|ci|style) ;; # noise, skip
+                    *)               plugin_other+="$name"$'\t'"- ${name} Plugin: ${subject}"$'\n' ;;
+                esac
+            done <<< "$names"
+        else
+            case "$type" in
+                feat)            added+="- ${subject}"$'\n' ;;
+                fix)             fixed+="- ${subject}"$'\n' ;;
+                perf|refactor)   changed+="- ${subject}"$'\n' ;;
+                chore|docs|test|build|ci|style) ;; # noise, skip
+                *)               other+="- ${subject}"$'\n' ;;
+            esac
+        fi
     done < <(git log --no-merges --pretty=tformat:'%s' "$range")
 
-    local out=""
-    [ -n "$added" ]   && out+="### Added"$'\n'"$added"$'\n'
-    [ -n "$changed" ] && out+="### Changed"$'\n'"$changed"$'\n'
-    [ -n "$fixed" ]   && out+="### Fixed"$'\n'"$fixed"$'\n'
-    [ -n "$other" ]   && out+="### Other"$'\n'"$other"$'\n'
-    [ -z "$out" ]     && out="### Changed"$'\n'"- Maintenance release."$'\n'
+    section="$(changelog_fallback_section "$added" "$plugin_added" Added)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    section="$(changelog_fallback_section "$changed" "$plugin_changed" Changed)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    section="$(changelog_fallback_section "$fixed" "$plugin_fixed" Fixed)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    section="$(changelog_fallback_section "$other" "$plugin_other" Other)"
+    [ -n "$section" ] && out+="$section"$'\n\n'
+    [ -z "$out" ] && out="### Changed"$'\n'"- Maintenance release."$'\n'
 
     printf '%s' "$out"
 }
 
+# --- Built-in Plugin tagging ------------------------------------------------
+#
+# A commit belongs to a Built-in Plugin only through its Conventional Commit
+# scope, never through the files it touches. The scope is the Plugin id without
+# the "maibuk-" prefix. Ids come from builtins.json and names from each manifest,
+# so a manifest name that differs from its id (MCP Server for maibuk-mcp) is the
+# one readers see. Reading both at run time means adding a Plugin needs no edit
+# here.
+CHANGELOG_PLUGINS_DIR="${CHANGELOG_PLUGINS_DIR:-plugins}"
+
+# Prints "scope<TAB>Name" per Built-in Plugin, in builtins.json order. A missing
+# dir or manifest is not fatal: changelog generation must keep working before
+# the Plugin fixtures exist (tests run from a throwaway cwd without plugins/).
+changelog_plugin_names() {
+    local dir="${1:-$CHANGELOG_PLUGINS_DIR}"
+    [ -f "$dir/builtins.json" ] || return 0
+    node -e '
+        const fs = require("fs");
+        const dir = process.argv[1];
+        const ids = JSON.parse(fs.readFileSync(dir + "/builtins.json", "utf8")).plugins || [];
+        for (const id of ids) {
+            const scope = id.startsWith("maibuk-") ? id.slice(7) : id;
+            let name = scope;
+            try {
+                name = JSON.parse(fs.readFileSync(dir + "/" + id + "/manifest.json", "utf8")).name || scope;
+            } catch {}
+            process.stdout.write(scope + "\t" + name + "\n");
+        }
+    ' "$dir"
+}
+
+# The Built-in Plugin names as one comma-separated list for the prompts, in
+# builtins.json order. Read at run time so a new Plugin needs no edit here; a
+# missing plugins dir yields "none", so the sentence still reads.
+changelog_plugin_name_list() {
+    local names
+    names="$(changelog_plugin_names | awk -F '\t' 'NF >= 2 { printf "%s%s", (n++ ? ", " : ""), $2 }')"
+    printf '%s\n' "${names:-none}"
+}
+
+# Prints the Plugin Name for every Built-in Plugin scope in a Conventional
+# Commit SUBJECT, one per line, in scope order. The "plugins" scope names the
+# Plugin system rather than a Built-in Plugin, so it stays untagged.
+changelog_subject_plugins() {
+    local subject="$1" scopes scope name names
+    [[ "$subject" =~ ^[a-z]+(\(([^\)]*)\))?!?:\  ]] || return 0
+    scopes="${BASH_REMATCH[2]-}"
+    # Read the names once, into a here-string: a pipe closed early by a match
+    # gives node an EPIPE, which it reports as an unhandled error.
+    names="$(changelog_plugin_names)"
+    local IFS=,
+    for scope in $scopes; do
+        # Trim the space after a comma in "maps, reader".
+        scope="${scope#"${scope%%[![:space:]]*}"}"
+        scope="${scope%"${scope##*[![:space:]]}"}"
+        [ "$scope" = "plugins" ] && continue
+        while IFS=$'\t' read -r plugin_scope name; do
+            [ "$plugin_scope" = "$scope" ] && printf '%s\n' "$name"
+        done <<< "$names"
+    done
+}
+
+# The log the AI prompt reads, in the same "- %s%n%b" shape as before, with one
+# "[Plugin: Name] " tag per Built-in Plugin scope on each subject line. Tagging
+# here means the model never has to guess which commits belong to a Plugin. A
+# record separator keeps a subject from being confused with a body line that
+# also starts with "- ".
+changelog_tagged_log() {
+    local range="$1" record subject body tags="" name separator=""
+    while IFS= read -r -d $'\x1e' record; do
+        # git puts a newline between commits even with format:, so every record
+        # but the first starts with one; without this the subject looks empty.
+        record="${record#$'\n'}"
+        [ -z "$record" ] && continue
+        subject="${record%%$'\n'*}"
+        if [ "$subject" = "$record" ]; then
+            body=""
+        else
+            body="${record#*$'\n'}"
+        fi
+        tags=""
+        while IFS= read -r name; do
+            [ -n "$name" ] && tags+="[Plugin: $name] "
+        done < <(changelog_subject_plugins "$subject")
+        # git's format: adds one newline between commits, none after the last,
+        # and %b drops its trailing newline. Emitting the separator before each
+        # record reproduces that shape: a trailing one would jam or pad a log.
+        printf '%s' "$separator"
+        separator=$'\n'
+        if [ -n "$body" ]; then
+            printf -- '- %s%s\n%s' "$tags" "$subject" "$body"
+        else
+            printf -- '- %s%s\n' "$tags" "$subject"
+        fi
+    done < <(git log --no-merges --pretty=format:'%s%n%b%x1e' "$range")
+}
+
 # Build the instruction shared by every AI provider.
+# Prints the words the Release Notes check bans in English, comma-separated:
+# the internal terms file plus the glossary's _Avoid_ words, read through the
+# check's own loadContext so the prompt and the check never disagree. Without
+# this list the model wrote glossary-avoided words ("grid", "notifications") in
+# most eval runs and the release would stop on them.
+changelog_banned_terms() {
+    node --input-type=module -e '
+        import { pathToFileURL } from "node:url";
+        const { loadContext } = await import(pathToFileURL(process.argv[1]).href);
+        process.stdout.write(loadContext().banned.join(", "));
+    ' "$CHANGELOG_CHECKER"
+}
+
 build_ai_prompt() {
     local range="$1"
-    local commits
-    commits="$(git log --no-merges --pretty=format:'- %s%n%b' "$range")"
+    local commits plugin_names banned
+    commits="$(changelog_tagged_log "$range")"
+    plugin_names="$(changelog_plugin_name_list)"
+    banned="$(changelog_banned_terms)"
     cat <<EOF
-You are writing the changelog for version $VERSION of "Maibuk", a desktop notes app.
-Below is the raw git commit log since the previous release. Produce a concise,
-professional changelog section in Markdown following the "Keep a Changelog" style.
+You are writing the Release Notes for version $VERSION of "Maibuk", a writing app for book authors.
+Below is the git commit log since the previous release, with
+Built-in Plugin commits tagged as "[Plugin: X]". Write a concise, professional
+section in Markdown following the "Keep a Changelog" style, as an author would
+read it in the app's "What's new" dialog.
+
+A tag like "[Plugin: X] " on a commit subject means the commit belongs to the
+Built-in Plugin X. A subject can carry more than one tag, for a change shared by
+several Plugins. The "plugins" scope is part of Maibuk itself, not a Built-in
+Plugin. Never guess which commits belong to a Plugin: the tags are authoritative.
+X is the Plugin's name in plugins/<id>/manifest.json ($plugin_names).
 
 Rules:
+1. Write for an author reading "What's new" in the app: plain words, no internal terms
+   (Frame, Worker, sandbox, WebView, renderer, IME, QuickJS, Preact, Info
+   dictionary, page tree, heartbeat, jsdom, E2E) and no commit phrasing.
+2. A bullet about a Built-in Plugin starts with "<Name> Plugin: ", where <Name> is
+   the Plugin's name in plugins/<id>/manifest.json ($plugin_names). Never translate
+   or rewrite <Name>.
+3. A "Plugin API: " bullet appears only when the section has a change Plugin
+   authors need to know about. Word it for people (what a Plugin can now do), with
+   no API version number; method names may appear in backticks.
+4. Inside each "### Kind" section, put bullets about Maibuk itself first, then
+   Plugin bullets grouped by Plugin in alphabetical order of name, then the
+   "Plugin API: " bullet if there is one.
+5. When a Plugin commit also changes the Plugin API, write a Plugin bullet for
+   what the author sees and fold the API change into that section's "Plugin API: "
+   bullet.
+6. A bullet is at most 140 characters, prefix included. Aim for
+   about 120 characters so a miscount never crosses the limit.
+
+Never use these words, in any case or as part of a plural, outside backticks; a
+release with one of them is rejected. Say the same thing in other plain words:
+$banned
+
+Format:
 - Output ONLY the category sections, each starting with "### " (e.g. "### Added",
   "### Changed", "### Fixed", "### Removed"). Do NOT include a version header.
-- Group related commits, rewrite messages into clear user-facing notes, and drop
-  pure noise (version bumps, CI tweaks, formatting-only changes).
+- Group related commits into one user-facing note, and drop pure noise (version
+  bumps, CI tweaks, formatting-only changes).
 - One bullet per change, present tense, no commit hashes, no trailing period needed.
 - If nothing user-facing changed, output a single "### Changed" with one bullet.
 - Do not add any prose before or after the sections.
 
-Commit log:
+Commit log (each Built-in Plugin commit is tagged "[Plugin: X] "):
 $commits
 EOF
 }
@@ -535,17 +721,21 @@ changelog_translation_ok() {
 
 # Build the prompt that translates one Release section into one language. The
 # glossary pairs carry the shipped UI labels, so a translated bullet uses the
-# same words as the screen it describes.
+# same words as the screen it describes. Plugin names are manifest names, so they
+# are kept, while the English "<Name> Plugin: " prefix becomes "Plugin <Name>: "
+# in every other language. The word Plugin is glossary vocabulary: it is never
+# translated, so "Plugin API: " becomes e.g. Spanish "API de Plugin: ".
 build_translation_prompt() {
-    local english="$1" locale="$2" language pairs
+    local english="$1" locale="$2" language pairs plugin_names
     language="$(changelog_language_name "$locale")"
+    plugin_names="$(changelog_plugin_name_list)"
     pairs="$(changelog_glossary_pairs "$CHANGELOG_GLOSSARY" "$locale" |
         awk -F '\t' 'NF >= 2 { printf "- \"%s\" -> \"%s\"\n", $1, $2 }')"
     [ -z "$pairs" ] && pairs="- (none recorded)"
     cat <<EOF
-You are translating the Release Notes for version $VERSION of "Maibuk", a desktop
-writing app, from English into $language. Translate the section below and
-nothing else.
+You are translating the Release Notes for version $VERSION of "Maibuk", a writing
+app for book authors, from English into $language. Translate the section below
+and nothing else.
 
 Rules:
 - Keep every "### Kind" line unchanged; do not translate the section headings.
@@ -553,6 +743,14 @@ Rules:
 - Output exactly one translated bullet for every English bullet, in the same order.
 - Keep the same sections in the same order as the English section.
 - Do not add prose, notes or code fences before or after the sections.
+- Keep every Built-in Plugin name untranslated: $plugin_names.
+  A name is the manifest name of the Plugin, not a word to translate.
+- In English a Plugin bullet starts "<Name> Plugin: "; in every other language it
+  starts "Plugin <Name>: " (for example "Plugin Reader: "). Keep <Name> exactly as
+  in English; only the position of the word Plugin changes.
+- The word "Plugin" is glossary vocabulary and is never translated. Translate
+  "Plugin API: " with the target language's word for API followed by Plugin, for
+  example Spanish "API de Plugin: ".
 
 UI term pairs (English -> target language), use the translated term:
 $pairs
@@ -641,6 +839,36 @@ changelog_print_translations() {
         printf '\n[%s]\n\n%s\n' "$locale" \
             "## [$version] - $date"$'\n\n'"$(cat "$dir/$locale")"
     done
+}
+
+# --- Release Notes check ---------------------------------------------------
+#
+# The rules are enforced by scripts/release-notes-check.mjs, the same checker
+# the guard uses: a release must not ship a section the guard would reject.
+# English arrives as text (fed on stdin); each translation is read from the file
+# translate_changelog_all wrote. Every violation is printed as the checker emits
+# it and any failure makes the whole check fail.
+# Args: English section, translations dir.
+CHANGELOG_CHECKER="${CHANGELOG_CHECKER:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/release-notes-check.mjs}"
+
+changelog_check_release_notes() {
+    local english="$1" dir="$2" locale output status=0
+    if ! output="$(printf '%s\n' "$english" | node "$CHANGELOG_CHECKER" --lang en 2>&1)"; then
+        printf '%s\n' "$output" >&2
+        status=1
+    fi
+    for locale in $(changelog_languages); do
+        if [ ! -f "$dir/$locale" ]; then
+            printf 'missing translated section for locale %s at %s\n' "$locale" "$dir/$locale" >&2
+            status=1
+            continue
+        fi
+        if ! output="$(node "$CHANGELOG_CHECKER" --lang "$locale" "$dir/$locale" 2>&1)"; then
+            printf '%s\n' "$output" >&2
+            status=1
+        fi
+    done
+    return "$status"
 }
 
 # --- The changelog file ----------------------------------------------------
