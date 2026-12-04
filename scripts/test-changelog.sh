@@ -376,6 +376,15 @@ assert_contains "sends the tagged log, not the raw one" \
     "$prompt" "- [Plugin: Maps] [Plugin: Reader] feat(maps, reader): add maps to reader"
 assert_not_contains "does not send the untagged subject" \
     "$prompt" "- feat(maps, reader): add maps to reader"
+# release.sh runs from a terminal, whose stdin stays open with no data. The
+# banned-words lookup once ran the check's CLI by accident, which read stdin
+# and hung the release before any AI call. A stdin held open by sleep stands
+# in for the terminal: the prompt must not wait on it.
+started=$SECONDS
+prompt="$(cd "$TAGREPO" && build_ai_prompt 'v0.0.1..HEAD' < <(sleep 15))"
+assert_eq "builds the prompt without reading an open stdin" \
+    "$(( SECONDS - started < 5 ))" "1"
+assert_contains "still lists the banned words with stdin open" "$prompt" "quickjs"
 
 # --- call_chat_completions -------------------------------------------------
 echo "call_chat_completions"

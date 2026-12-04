@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -129,6 +130,36 @@ describe("loadContext", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// release.sh calls this from a terminal, whose stdin stays open with no data.
+// Reading stdin there hung the release before any AI call.
+describe("--banned", () => {
+  it("prints the banned words without waiting on an open stdin", async () => {
+    const child = spawn(process.execPath, [
+      join(ROOT, "scripts/release-notes-check.mjs"),
+      "--banned",
+    ]);
+    // stdin stays open on purpose: never child.stdin.end().
+    let out = "";
+    child.stdout.on("data", (chunk) => {
+      out += chunk;
+    });
+    const code = await new Promise((done) => {
+      const timer = setTimeout(() => {
+        child.kill();
+        done("timed out waiting on stdin");
+        // time-budget: a stdin read never ends on its own; stop it under the 5s test timeout
+      }, 3000);
+      child.on("close", (exit) => {
+        clearTimeout(timer);
+        done(exit);
+      });
+    });
+
+    expect(code).toBe(0);
+    expect(out.split(", ")).toEqual(loadContext(ROOT).banned);
   });
 });
 
