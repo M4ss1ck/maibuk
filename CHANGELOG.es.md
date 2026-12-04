@@ -121,31 +121,32 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.25.0] - 2026-11-21
 
 ### Added
-- Complemento Reloj con Temporizador, Pomodoro, Cronómetro y Alarmas
-- Ciclos Pomodoro con alertas, comandos, un botón de alternancia, recuento diario y un diálogo de ajustes con restablecimiento a los valores predeterminados
-- Cronómetro con registro de vueltas que se conserva entre reinicios
-- Alarmas con repetición por día de la semana, programación segura ante el horario de verano, un aviso emergente al iniciar por alarma perdida y confirmación de eliminación
-- Ajuste de reloj de 24 horas por dispositivo, activado de forma predeterminada, en la pestaña Alarmas y en el editor de alarmas
-- Notificaciones del sistema de complementos con entrega inmediata y programada, control de permisos y comportamiento de abrir al hacer clic
-- Alarmas exactas de Android para las notificaciones del sistema programadas
+- Las notificaciones programadas de los Plugins llegan a tiempo en Android
+- Plugin Clock: un Temporizador, ciclos Pomodoro, un Cronómetro y Alarmas
+- Plugin Clock: ciclos Pomodoro con alertas, un botón de alternancia, un recuento diario y ajustes con restablecimiento a los valores predeterminados
+- Plugin Clock: un Cronómetro con vueltas que se conservan tras reiniciar
+- Plugin Clock: las Alarmas se repiten entre semana y mantienen su hora con el cambio de horario
+- Plugin Clock: un aviso al iniciar si se perdió una alarma y una confirmación antes de eliminar
+- Plugin Clock: un ajuste de reloj de 24 horas, activado de forma predeterminada, en la pestaña Alarmas y en el editor de alarmas
+- API de Plugin: los Plugins pueden enviar notificaciones del sistema al momento o a una hora elegida, con tu permiso
 
 ### Changed
-- Se rediseñó la página del Reloj como un Marco de página completa con tema, con mejoras en la navegación por teclado, el manejo del foco, el escalado de fuente y el diseño para teléfono
-- El Reloj ahora se abre en Pomodoro y recuerda la última pestaña seleccionada por dispositivo
-- El editor de alarmas valida los rangos de horas y minutos, enfoca el primer campo no válido y mantiene abierto Guardar hasta que se corrija
-- Las horas de la próxima alarma omiten las unidades cero, como «en 2 h»
-- Las sombras de los diálogos son más claras en los diálogos de Alarmas, confirmación de eliminación y ajustes de Pomodoro
-- Las barras de desplazamiento del Marco del Reloj siguen el tema de la aplicación, incluida la representación del tema oscuro de WebKitGTK
-- Las notificaciones del sistema programadas se cancelan cuando un complemento se desactiva, se elimina o pierde permisos
-- Las colas de notificaciones del sistema se limitan a 20 pendientes por complemento, y los horarios en cola que ya pasaron se muestran inmediatamente
+- Cada Plugin puede tener hasta 20 notificaciones pendientes; las horas que ya pasaron se muestran enseguida
+- Plugin Clock: la página de Clock sigue el tema de la aplicación, con un foco más claro, texto más grande y un diseño para teléfono
+- Plugin Clock: se abre en Pomodoro y recuerda la última pestaña en cada dispositivo
+- Plugin Clock: el editor de alarmas comprueba las horas y los minutos, señala el primer campo no válido y permite guardar una vez corregido
+- Plugin Clock: la línea de la próxima alarma omite las unidades cero, por lo que dice «en 2 h»
+- Plugin Clock: sombras más ligeras en los diálogos de Alarmas, eliminación y ajustes de Pomodoro
+- Plugin Clock: las barras de desplazamiento siguen el tema de la aplicación, también en modo oscuro en Linux
+- API de Plugin: las notificaciones programadas de un Plugin se cancelan si se desactiva, se elimina o pierde permisos
 
 ### Fixed
-- Las pulsaciones en notificaciones de Android, incluidos los inicios en frío, abren el complemento correcto
-- La denegación de permisos de notificación y las colisiones de ID de notificación entre complementos se gestionan correctamente
-- Las alertas de fase de Pomodoro se activan al final de la fase, y el recuento diario se restablece a medianoche local
-- El cronómetro no registra vueltas negativas cuando el reloj retrocede
-- El Marco del Reloj mantiene las teclas de flecha dentro de los campos y restaura el foco del editor de alarmas tras hacer clic en el fondo
-- Se rechazan las duraciones del temporizador superiores a 99:59:59
+- Pulsar una notificación en Android abre el Plugin correcto, incluso desde un inicio en frío
+- El permiso de notificaciones denegado y los ID de notificación coincidentes entre Plugins se gestionan correctamente
+- Plugin Clock: las alertas de Pomodoro suenan al terminar una fase y el recuento diario se reinicia a medianoche local
+- Plugin Clock: el Cronómetro no registra vueltas negativas si el reloj retrocede
+- Plugin Clock: las flechas se mantienen dentro de los campos de Clock y el editor de alarmas conserva el foco tras hacer clic fuera
+- Plugin Clock: se rechazan duraciones del Temporizador superiores a 99:59:59
 
 ## [0.24.1] - 2026-11-20
 

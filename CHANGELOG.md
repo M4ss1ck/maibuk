@@ -121,31 +121,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.25.0] - 2026-11-21
 
 ### Added
-- Clock plugin with Timer, Pomodoro, Stopwatch, and Alarms
-- Pomodoro cycles with alerts, commands, a toggle button, daily count, and a settings dialog with reset-to-defaults
-- Stopwatch with lap tracking that persists across restarts
-- Alarms with weekday repeat, DST-safe scheduling, a missed-alarm startup toast, and delete confirmation
-- Per-device 24-hour clock setting, enabled by default, on the Alarms tab and in the Alarm editor
-- Plugin System Notifications with immediate and scheduled delivery, permission gating, and click-to-open behavior
-- Android exact alarms for scheduled System Notifications
+- Scheduled notifications from Plugins arrive on time on Android
+- Clock Plugin: a Timer, Pomodoro cycles, a Stopwatch, and Alarms
+- Clock Plugin: Pomodoro cycles with alerts, a toggle button, a daily count, and settings with reset to defaults
+- Clock Plugin: a Stopwatch with Laps that stay after a restart
+- Clock Plugin: Alarms repeat on weekdays and keep their time across daylight saving changes
+- Clock Plugin: a missed-alarm notice at startup and a check before you Delete
+- Clock Plugin: a 24-hour clock setting, on by default, on the Alarms tab and in the Alarm editor
+- Plugin API: Plugins can send System Notifications at once or at a chosen time, with your permission
 
 ### Changed
-- Redesigned the Clock page as a themed full-page Frame with improved keyboard navigation, focus handling, font scaling, and phone layout
-- Clock now opens on Pomodoro and remembers the last selected tab per device
-- Alarm editor validates hour and minute ranges, focuses the first invalid field, and keeps Save open until corrected
-- Next-alarm times omit zero units, such as “in 2 h”
-- Dialog shadows are lighter across Alarm, Delete confirmation, and Pomodoro settings dialogs
-- Clock Frame scrollbars follow the app theme, including WebKitGTK dark-theme rendering
-- Scheduled System Notifications are cancelled when a plugin is disabled, removed, or loses permission
-- System Notification queues are capped at 20 pending per plugin, and past queued times show immediately
+- Each Plugin can queue up to 20 notifications; times already past show right away
+- Clock Plugin: the Clock page follows the app theme, with clearer focus, larger text, and a phone layout
+- Clock Plugin: opens on Pomodoro and remembers your last tab on each device
+- Clock Plugin: the Alarm editor checks hours and minutes, points at the first bad field, and lets you save once fixed
+- Clock Plugin: the next-alarm line leaves out zero units, so it reads "in 2 h"
+- Clock Plugin: lighter shadows on the Alarm, Delete, and Pomodoro settings dialogs
+- Clock Plugin: scrollbars follow the app theme, including its dark look on Linux
+- Plugin API: a Plugin's scheduled notifications stop if it is disabled, removed, or loses permission
 
 ### Fixed
-- Android notification taps, including cold starts, open the correct plugin
-- Notification permission denial and cross-plugin notification ID collisions are handled correctly
-- Pomodoro phase alerts fire at phase end, and the daily count resets at local midnight
-- Stopwatch does not record negative laps when the clock moves backward
-- Clock Frame keeps arrow keys inside fields and restores alarm editor focus after backdrop clicks
-- Timer lengths beyond 99:59:59 are rejected
+- Tapping a notification on Android opens the right Plugin, even from a cold start
+- Denied notification permission and clashing notification IDs across Plugins are handled cleanly
+- Clock Plugin: Pomodoro alerts sound when a phase ends, and the daily count resets at local midnight
+- Clock Plugin: the Stopwatch skips negative Laps if the clock moves backward
+- Clock Plugin: arrow keys stay inside Clock fields, and the Alarm editor keeps its focus after a click outside
+- Clock Plugin: Timer lengths past 99:59:59 are refused
 
 ## [0.24.1] - 2026-11-20
 
