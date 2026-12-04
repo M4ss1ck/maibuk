@@ -76,9 +76,17 @@ const ISSUE_BADGE_CLASS =
  * nested Permissions accordion, and the legacy Settings-owner rows. A closed
  * panel keeps its box (`hidden="until-found"`), so padding goes on a wrapper
  * inside it, never on the panel, or a band shows under every closed header.
+ *
+ * A closed panel trades `content-visibility: hidden` (what `until-found`
+ * maps to) for `visibility: hidden` (#1039). WebKitGTK skips restyling inside
+ * a `content-visibility: hidden` subtree, so when a card closed together with
+ * its Permissions panel reopens, the window can paint the Permissions panel
+ * at its old open height, empty, until something forces layout. The 0px
+ * height and the clip still collapse the box, and `visibility: hidden` keeps
+ * its contents out of the tab order.
  */
 export const PLUGIN_DISCLOSURE_PANEL_CLASS =
-  "h-(--disclosure-panel-height) overflow-clip opacity-100 transition-[height,opacity] duration-200 ease-out motion-reduce:transition-none aria-hidden:opacity-0";
+  "h-(--disclosure-panel-height) overflow-clip opacity-100 transition-[height,opacity] duration-200 ease-out motion-reduce:transition-none aria-hidden:opacity-0 [&[hidden=until-found]]:invisible [&[hidden=until-found]]:[content-visibility:visible]";
 
 interface PluginRowProps {
   entry: PluginManagementEntry;

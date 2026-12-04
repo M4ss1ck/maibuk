@@ -806,6 +806,32 @@ describe("Plugin card body (#442)", () => {
     expect(panel?.className).toContain("h-(--disclosure-panel-height)");
   });
 
+  it("keeps closed card and Permissions panels out of content-visibility skipping (#1039)", async () => {
+    const user = userEvent.setup();
+    seed(
+      entry({
+        manifest: manifest({ permissions: { required: ["library:read"], optional: [] } }),
+        approval: approval({ granted: ["library:read"], enabled: true }),
+        review: review({ status: "approved" }),
+      })
+    );
+    render(<PluginsSection />);
+
+    await openRow(user);
+    const card = screen.getByRole("button", { name: /^Echoes/ });
+    const permissions = screen.getByRole("button", { name: /Plugin permissions/ });
+    // `hidden="until-found"` maps to `content-visibility: hidden`. WebKitGTK
+    // can repaint a reopened card with the nested closed panel's stale, open
+    // height until something forces layout. jsdom cannot paint, so the
+    // override classes are the contract; the WebKitGTK repro is in #1039.
+    for (const trigger of [card, permissions]) {
+      const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+      expect(panel).not.toBeNull();
+      expect(panel).toHaveClass("[&[hidden=until-found]]:[content-visibility:visible]");
+      expect(panel).toHaveClass("[&[hidden=until-found]]:invisible");
+    }
+  });
+
   it("collapses the nested Permissions panel on first open of the card", async () => {
     const user = userEvent.setup();
     seed(
