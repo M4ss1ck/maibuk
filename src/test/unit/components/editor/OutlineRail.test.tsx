@@ -262,6 +262,29 @@ describe("OutlineRail", () => {
     });
   });
 
+  it("focuses the text before it scrolls to the heading", async () => {
+    // WebKit cancels a running smooth scroll when the text takes focus, and
+    // Tiptap's focus command waits a frame: a click moved the caret and left
+    // the page where it was. The scroll must start with focus already there.
+    const user = userEvent.setup();
+    const editor = makeEditor(CONTENT);
+    render(<Harness editor={editor} />);
+    await screen.findByRole("toolbar", { name: "Outline rail" });
+    const focusedAtScroll: boolean[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      if (this.tagName === "H3") focusedAtScroll.push(document.activeElement === editor.view.dom);
+    };
+    try {
+      await user.click(screen.getByRole("button", { name: "Three" }));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    expect(focusedAtScroll).toEqual([true]);
+    expect(editor.state.selection.from).toBe(headingPos(editor, "Three") + 1);
+  });
+
   it("reveals a collapsed parent before moving the caret", async () => {
     const user = userEvent.setup();
     let editor!: Editor;

@@ -281,13 +281,14 @@ export function OutlineRail({
     if (typeof editor.commands.revealPosition === "function") {
       editor.commands.revealPosition(item.pos);
     }
+    // Caret and focus first, synchronously, then the scroll. Tiptap's focus
+    // command focuses on the next frame, and in WebKit that focus cancels a
+    // smooth scroll already running: the caret moved and the page did not.
+    editor.commands.setTextSelection(item.pos + 1);
+    editor.view.focus();
     const dom = editor.view.nodeDOM(item.pos);
     const el = dom instanceof HTMLElement ? dom : (dom?.parentElement ?? null);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
-    editor
-      .chain()
-      .focus(item.pos + 1, { scrollIntoView: false })
-      .run();
   };
 
   return (

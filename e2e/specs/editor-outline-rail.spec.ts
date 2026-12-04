@@ -164,6 +164,30 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
     await expect(editorText(page)).toBeFocused();
   });
 
+  test("one Enter jump puts the heading at the top of the text and makes it current", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEditor(page);
+    await writeThreeHeadings(page);
+    await page.keyboard.press("Control+Home");
+    await expect(railButton(page, "Alpha Section")).toHaveAttribute("aria-current", "location");
+
+    await focusRail(page);
+    await pressUntilFocused(page, "ArrowDown", railButton(page, "Beta Section"), { max: 5 });
+    await page.keyboard.press("Enter");
+
+    await expect(railButton(page, "Beta Section")).toHaveAttribute("aria-current", "location");
+    const heading = editorText(page).getByRole("heading", { name: "Beta Section", level: 2 });
+    await expect
+      .poll(async () => {
+        const box = await heading.boundingBox();
+        const view = await scrollBox(page).boundingBox();
+        return box && view ? Math.round(box.y - view.y) : null;
+      })
+      .toBeLessThan(40);
+  });
+
   test("a Chapter with fewer than 2 headings has no rail", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
