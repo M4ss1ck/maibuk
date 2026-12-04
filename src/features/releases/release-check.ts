@@ -169,23 +169,39 @@ interface InstallOptions {
   fetchImpl?: typeof fetch;
   now?: () => number;
   isWeb?: boolean;
+  isDevBuild?: () => Promise<boolean>;
+}
+
+async function defaultIsDevBuild(): Promise<boolean> {
+  try {
+    const { getIdentifier } = await import("@tauri-apps/api/app");
+    const identifier = await getIdentifier();
+    return identifier.endsWith(".dev");
+  } catch {
+    // On the web (and in jsdom) there is no Tauri identifier to read.
+    return false;
+  }
 }
 
 /**
  * Checks once at launch, then again whenever the app becomes visible with the
  * last check older than RELEASE_CHECK_INTERVAL_MS (a phone resumed after a day
  * in the background). The web build is served from main and has nothing to
- * download, so it never checks.
+ * download, so it never checks. A dev build (identifier ending in `.dev`) also
+ * never checks, so it cannot offer to install a Release over itself.
  */
 export function installReleaseCheck({
   fetchImpl,
   now = Date.now,
   isWeb = IS_WEB,
+  isDevBuild = defaultIsDevBuild,
 }: InstallOptions = {}): () => void {
   if (isWeb || typeof document === "undefined") return () => {};
 
   let lastStartedAt = Number.NEGATIVE_INFINITY;
   let inFlight = false;
+  let uninstalled = false;
+  let onVisibilityChange: (() => void) | undefined;
 
   const run = () => {
     if (inFlight) return;
@@ -196,12 +212,18 @@ export function installReleaseCheck({
     });
   };
 
-  const onVisibilityChange = () => {
-    if (document.visibilityState !== "visible") return;
-    if (now() - lastStartedAt >= RELEASE_CHECK_INTERVAL_MS) run();
-  };
+  void isDevBuild().then((devBuild) => {
+    if (uninstalled || devBuild) return;
+    onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      if (now() - lastStartedAt >= RELEASE_CHECK_INTERVAL_MS) run();
+    };
+    run();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  });
 
-  run();
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  return () => {
+    uninstalled = true;
+    if (onVisibilityChange) document.removeEventListener("visibilitychange", onVisibilityChange);
+  };
 }
