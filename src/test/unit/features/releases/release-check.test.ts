@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import githubReleases from "@/test/fixtures/releases/github-releases.json";
 import {
+  CHANGELOG_FALLBACK_URL,
   checkForNewerReleases,
   fetchLocalizedReleaseNotes,
   installReleaseCheck,
@@ -169,6 +170,100 @@ describe("checkForNewerReleases()", () => {
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl).toHaveBeenCalledWith(RELEASES_URL, expect.anything());
+  });
+});
+
+describe("checkForNewerReleases() when GitHub refuses the Releases request", () => {
+  const RATE_LIMITED = { ok: false, status: 403 } as Response;
+  const MAIN_CHANGELOG = [
+    "# Changelog",
+    "",
+    "## [0.28.0] - 2026-12-04",
+    "",
+    "### Added",
+    "- An outline rail",
+    "",
+    "## [0.27.5] - 2026-12-04",
+    "",
+    "### Fixed",
+    "- A link fix",
+  ].join("\n");
+
+  function refusedThen(changelog: Response) {
+    return vi.fn(async (input: RequestInfo | URL) =>
+      String(input) === RELEASES_URL ? RATE_LIMITED : changelog
+    );
+  }
+
+  it("reads the newer Releases from the changelog on main instead", async () => {
+    const fetchImpl = refusedThen(okText(MAIN_CHANGELOG));
+
+    await checkForNewerReleases(fetchImpl, "0.27.5");
+
+    expect(CHANGELOG_FALLBACK_URL).toBe(
+      "https://raw.githubusercontent.com/M4ss1ck/maibuk/main/CHANGELOG.md"
+    );
+    expect(fetchImpl.mock.calls.map(([url]) => String(url))).toEqual([
+      RELEASES_URL,
+      CHANGELOG_FALLBACK_URL,
+    ]);
+    expect(useReleaseStore.getState().newerReleases).toEqual([
+      {
+        number: "0.28.0",
+        date: "2026-12-04",
+        sections: [{ kind: "added", items: [[{ kind: "text", text: "An outline rail" }]] }],
+        url: "https://github.com/M4ss1ck/maibuk/releases/tag/v0.28.0",
+      },
+    ]);
+  });
+
+  it("reads the app language's notes at the newest tag the changelog lists", async () => {
+    await i18n.changeLanguage("es");
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === RELEASES_URL) return RATE_LIMITED;
+      if (url === CHANGELOG_FALLBACK_URL) return okText(MAIN_CHANGELOG);
+      return okText("## [0.28.0] - 2026-12-04\n\n### Added\n- Un riel de esquema");
+    });
+
+    await checkForNewerReleases(fetchImpl, "0.27.5");
+
+    expect(fetchImpl).toHaveBeenLastCalledWith(localizedReleaseNotesUrl("v0.28.0", "es"));
+    expect(useReleaseStore.getState().localizedNewerReleases.get("es")?.has("0.28.0")).toBe(true);
+  });
+
+  it("clears the list when the changelog lists nothing newer", async () => {
+    useReleaseStore.setState({
+      newerReleases: [{ number: "0.28.0", date: null, sections: [] }],
+    });
+
+    await checkForNewerReleases(refusedThen(okText(MAIN_CHANGELOG)), "0.28.0");
+
+    expect(useReleaseStore.getState().newerReleases).toEqual([]);
+  });
+
+  it.each([
+    ["fails", { ok: false, status: 503 } as Response],
+    ["does not parse", okText("## [0.28.0]\n\na line outside the grammar\n")],
+  ])("keeps what the last check found when the changelog request %s", async (_, changelog) => {
+    await checkForNewerReleases(async () => okResponse([release("v9.0.0")]), "v1.0.0");
+
+    await checkForNewerReleases(refusedThen(changelog), "v1.0.0");
+
+    expect(useReleaseStore.getState().newerReleases.map((r) => r.number)).toEqual(["9.0.0"]);
+  });
+
+  it("keeps what the last check found when offline", async () => {
+    await checkForNewerReleases(async () => okResponse([release("v9.0.0")]), "v1.0.0");
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError("offline");
+    });
+
+    await checkForNewerReleases(fetchImpl, "v1.0.0");
+
+    // Offline is not a refusal: the changelog host is not asked as well.
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(useReleaseStore.getState().newerReleases.map((r) => r.number)).toEqual(["9.0.0"]);
   });
 });
 

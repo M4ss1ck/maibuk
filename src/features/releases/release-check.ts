@@ -16,6 +16,18 @@ import { IS_WEB } from "@/lib/platform/target";
 // unauthenticated caller.
 export const RELEASES_URL = `https://api.github.com/repos/${REPOSITORY}/releases?per_page=20`;
 
+/**
+ * Where the check reads newer Releases when GitHub refuses RELEASES_URL. An
+ * unauthenticated caller gets 60 API requests an hour per IP, and an address
+ * shared with other machines can spend them all; raw.githubusercontent is not
+ * counted against that limit and answers CORS-open, so it works in every
+ * webview. main's changelog gains a Release's heading when its tag is pushed,
+ * about half an hour before release.yml publishes it, so in that window, and
+ * only when the API also refuses, the notes list a Release the Update and the
+ * Download Page do not offer yet.
+ */
+export const CHANGELOG_FALLBACK_URL = `https://raw.githubusercontent.com/${REPOSITORY}/main/${releaseNotesFile("en")}`;
+
 /** A language's Release Notes file in the repository at `tag`; raw.githubusercontent answers CORS-open. */
 export function localizedReleaseNotesUrl(tag: string, locale: string): string {
   return `https://raw.githubusercontent.com/${REPOSITORY}/${tag}/${releaseNotesFile(locale)}`;
@@ -143,9 +155,33 @@ export function newerReleasesFrom(payload: unknown, installed: string): ReleaseN
 }
 
 /**
+ * The Releases newer than `installed` that the English changelog at
+ * CHANGELOG_FALLBACK_URL lists, newest first, or null when the file cannot be
+ * read or does not follow the grammar. The page is the one release.yml
+ * publishes for that tag.
+ */
+async function newerReleasesFromChangelog(
+  installed: string,
+  fetchImpl: typeof fetch
+): Promise<ReleaseNotes[] | null> {
+  const response = await fetchImpl(CHANGELOG_FALLBACK_URL);
+  if (!response.ok) return null;
+  const parsed = parseChangelog(await response.text());
+  if (parsed.problems.length > 0) return null;
+  return parsed.releases
+    .filter((release) => isNewerRelease(release.number, installed))
+    .map((release) => ({
+      ...release,
+      url: `https://github.com/${REPOSITORY}/releases/tag/${releaseTag(release.number)}`,
+    }))
+    .sort((a, b) => compareReleaseNumbers(b.number, a.number));
+}
+
+/**
  * Asks GitHub for newer Releases, then reads the app language's notes for the
- * newest of them. A failed request keeps what the last check found: going
- * offline does not take back an update the author was told about.
+ * newest of them. When GitHub answers but refuses (a spent rate limit), the
+ * changelog on main stands in. A request that fails keeps what the last check
+ * found: going offline does not take back an update the author was told about.
  */
 export async function checkForNewerReleases(
   fetchImpl: typeof fetch = fetch,
@@ -156,8 +192,10 @@ export async function checkForNewerReleases(
     const response = await fetchImpl(RELEASES_URL, {
       headers: { Accept: "application/vnd.github+json" },
     });
-    if (!response.ok) return;
-    const releases = newerReleasesFrom(await response.json(), installed);
+    const releases = response.ok
+      ? newerReleasesFrom(await response.json(), installed)
+      : await newerReleasesFromChangelog(installed, fetchImpl);
+    if (releases === null) return;
     useReleaseStore.getState().setNewerReleases(releases);
     if (releases.length > 0) await loadLocalizedNewerReleases(language, fetchImpl);
   } catch {
