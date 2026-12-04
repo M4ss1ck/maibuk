@@ -74,7 +74,7 @@ export function CanvasGallery() {
       </div>
 
       {canvases.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
+        <div className="empty-state-enter flex flex-col items-center justify-center py-24 text-center">
           <Network className="mb-6 size-16 text-primary opacity-70" aria-hidden="true" />
           <h3 className="text-2xl font-semibold">{t("canvas.empty")}</h3>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
