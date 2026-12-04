@@ -90,33 +90,33 @@ y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.
 ## [0.26.2] - 2026-11-22
 
 ### Fixed
-- Evitar los errores «El lector no responde» al abrir EPUB con muchas imágenes en dispositivos de tinta electrónica lentos
-- Omitir la tecla Intro mientras una composición de IME sigue en curso en los campos de texto
-- Mantener en funcionamiento la navegación con las teclas de flecha y la selección de texto con el ratón en los campos de cambio de nombre de las listas de Capítulos y Notas
+- Intro en un campo de texto espera a que termines de componer la palabra
+- Cambiar el nombre de un Capítulo o una Nota en una lista sigue funcionando con las flechas y la selección con el ratón
+- Plugin Reader: los EPUB con muchas imágenes se abren en dispositivos de tinta electrónica lentos sin que Reader deje de responder
 
 ## [0.26.1] - 2026-11-22
 
 ### Fixed
-- Ocultar las filas de título redundantes en las páginas de los complementos Echoes, Maps y MCP Server sin dejar de conservar encabezados accesibles
-- Mantener los interruptores de activación de complementos y Recordar en forma de píldora en pantallas táctiles con áreas táctiles más grandes sin ampliar la pista del interruptor
+- Los interruptores para activar un Plugin y Recordar mantienen su forma de píldora y el tamaño de su pista en pantallas táctiles, con áreas táctiles más grandes
+- Las páginas de Echoes, Maps y MCP Server ya no muestran una fila de título redundante y conservan un encabezado accesible
 
 ## [0.26.0] - 2026-11-22
 
 ### Added
-- Modo tinta electrónica con paleta de escala de grises, superficies planas, código monocromático, indicaciones no cromáticas, un interruptor en La aplicación, un conmutador de Comando y un paso del tutorial de Apariencia
-- Compatibilidad con Android para complementos de Frame, incluido el Reloj integrado
-- Compatibilidad con movimiento reducido en toda la aplicación que sigue en tiempo real la preferencia del sistema operativo y desactiva animaciones, transiciones y desplazamiento suave
+- Modo tinta electrónica: colores en escala de grises, superficies planas y sin indicios que dependan solo del color, con un interruptor en La aplicación, un Comando y un paso del tutorial de Apariencia
+- Movimiento reducido sigue los cambios de la preferencia del sistema en toda Maibuk y desactiva animaciones, transiciones y desplazamiento suave
 
 ### Changed
-- Los estados de sincronización se distinguen por icono y también por color
-- Los complementos de Frame pueden leer la preferencia de movimiento actual mediante `--maibuk-motion`
+- Los estados de sincronización ahora se distinguen por icono y también por color
+- API de Plugin: los Plugins pueden leer la preferencia de movimiento del autor para adaptar lo que muestran
 
 ### Fixed
-- Mapas y Lector funcionan en Android con transferencia fiable de datos binarios, guardado de archivos, carga de PDF, PDF protegidos con contraseña y manejo de concesiones de archivos
-- El Lector muestra los fallos de carga de PDF y mantiene la posibilidad de abrir los documentos que agotaron el tiempo de espera después del plazo de inactividad
-- Los complementos de colección miden correctamente la altura disponible en cuerpos de página estirados y con hermanos fuera del flujo
-- Los controles de añadir separador de la barra de herramientas se ocultan mientras se arrastra una fila
-- El interruptor de tinta electrónica y los conmutadores presionados se muestran correctamente
+- Las páginas de Plugins usan correctamente la altura disponible en diseños estirados y junto a otro contenido
+- Mientras arrastras una fila de la barra de herramientas, los botones para añadir un separador se ocultan
+- El interruptor de Modo tinta electrónica y los botones presionados muestran bien su estado
+- Plugin Maps: Maps funciona en Android, con transferencia y guardado de archivos fiables
+- Plugin Reader: los PDF se abren en Android, incluidos los protegidos con contraseña, con acceso a los archivos que eliges
+- Plugin Reader: si un PDF no se carga lo indica, y un Documento que agota el tiempo de espera sigue pudiéndose abrir
 
 ## [0.25.0] - 2026-11-21
 

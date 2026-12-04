@@ -90,33 +90,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.26.2] - 2026-11-22
 
 ### Fixed
-- Prevent “Reader is not responding” errors when opening image-heavy EPUBs on slow e-ink devices
-- Skip Enter while an IME composition is still in progress across text fields
-- Keep arrow-key navigation and mouse text selection working in Chapter and Notes list rename fields
+- Pressing Enter waits for the word you are composing to finish in a text field
+- Renaming a Chapter or Note in a list keeps arrow-key navigation and mouse selection
+- Reader Plugin: image-heavy EPUBs open on slow e-ink devices without the Reader stopping
 
 ## [0.26.1] - 2026-11-22
 
 ### Fixed
-- Hide redundant title rows on the Echoes, Maps, and MCP Server plugin pages while preserving accessible headings
-- Keep the Plugin enable and Remember switches pill-shaped on touch screens with larger touch targets without enlarging the switch track
+- The switches for enabling a Plugin and Remember keep their pill shape and track size on touch screens, with bigger tap targets
+- The Echoes, Maps, and MCP Server pages no longer show a redundant title row, and keep an accessible heading
 
 ## [0.26.0] - 2026-11-22
 
 ### Added
-- E-ink Mode with grayscale palette, flat surfaces, monochrome code, non-color cues, a switch under The app, a Command toggle, and an Appearance tutorial step
-- Android support for Frame plugins, including the built-in Clock
-- App-wide reduced-motion support that follows the OS preference live and disables animations, transitions, and smooth scrolling
+- E-ink Mode: grayscale colors, flat surfaces, and no color-only cues, with a switch in The app, a Command, and an Appearance tutorial step
+- Reduced Motion follows changes to your system setting and turns off animations, transitions, and smooth scrolling across Maibuk
 
 ### Changed
-- Sync states are distinguished by icon as well as color
-- Frame plugins can read the current motion preference through `--maibuk-motion`
+- Sync status now has its own icon as well as a color
+- Plugin API: Plugins can read the author's motion setting to match what they show
 
 ### Fixed
-- Maps and Reader work on Android with reliable binary data transfer, file saves, PDF loading, password-protected PDFs, and file-grant handling
-- Reader surfaces PDF load failures and keeps timed-out documents openable after the inactivity deadline
-- Collection plugins measure available height correctly in stretched page bodies and with out-of-flow siblings
-- Toolbar add-divider controls are hidden while dragging a row
-- E-ink switch and pressed toggles render correctly
+- Plugin pages use the available height correctly in stretched layouts and beside other content
+- While you drag a toolbar row, the buttons for adding a divider stay out of the way
+- The E-ink Mode switch and pressed buttons show their state correctly
+- Maps Plugin: Maps work on Android, with reliable file transfer and saving
+- Reader Plugin: PDFs open on Android, including password-protected ones, with access to files you pick
+- Reader Plugin: a PDF that fails to load says so, and a Document that times out stays openable
 
 ## [0.25.0] - 2026-11-21
 
