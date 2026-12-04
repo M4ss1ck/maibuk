@@ -15,10 +15,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The nightly run is for drift on a quiet main, so it skips a commit that a
+  # push or an earlier nightly run already tested or is testing. Every job hangs
+  # off this one, and a run whose jobs all skip reports success. Other events,
+  # and an API error, run the workflow as usual.
+  gate:
+    name: Skip a nightly on a tested commit
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+
+    steps:
+      - name: Look for an earlier run of this commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+
+          run=true
+          if [ "$EVENT" = "schedule" ]; then
+            # Push and schedule runs of this commit other than this one. A
+            # cancelled run never finished testing it; an in-progress run has
+            # no conclusion yet and counts.
+            earlier=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=100" \
+              --jq '[.workflow_runs[] | select(.id != (env.RUN_ID | tonumber) and (.event == "push" or .event == "schedule") and .conclusion != "cancelled")] | length') \
+              || earlier=0
+            if [ "${earlier:-0}" -gt 0 ]; then
+              run=false
+            fi
+            echo "Nightly on $SHA: ${earlier:-0} earlier run(s) of this commit, run $run"
+          fi
+
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   # Everything that fails in seconds runs apart from the tests, so a type error
   # or lint error reports in about a minute instead of after the whole suite.
   checks:
     name: Lint, typecheck, build
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -68,6 +110,8 @@ jobs:
   # reference material lives behind its pointers (issue #421).
   agents-budget:
     name: AGENTS.md word budget
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -86,6 +130,8 @@ jobs:
   # the tests a PR's diff reaches (issue #853).
   changes:
     name: Select tests
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.select.outputs.full }}
@@ -146,7 +192,7 @@ jobs:
 
           echo "Select tests: event $EVENT, base ${base:-none}, full run $full, Plugin tooling $plugin"
 
-  # The full run in parallel shards: a push to main, the nightly schedule, or a
+  # The full run in parallel shards: a push to main, a nightly on a new commit, or a
   # PR that touches a full-run trigger. Each shard records its results and
   # coverage as a blob; the coverage job merges them and enforces the
   # thresholds on the whole, since a shard alone covers a third of the code.
@@ -313,7 +359,7 @@ jobs:
   # Nobody watches the Actions tab, so a red main opens or updates one issue.
   report-failure:
     name: Report a red main
-    needs: [checks, agents-budget, changes, tests, coverage, plugin-tooling]
+    needs: [gate, checks, agents-budget, changes, tests, coverage, plugin-tooling]
     if: ${{ failure() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
