@@ -813,6 +813,7 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await page.keyboard.press("Escape");
     await expect(node).toBeFocused();
     await expect(page.getByRole("img", { name: "Widget has errors" })).toBeVisible();
+    await capture(page, "canvas-widget-error-dot", { around: [node] });
 
     // Opening Edit code marks the error as seen and lists it in the strip.
     await page.keyboard.press("Shift+F10");
@@ -841,9 +842,10 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await tabTo(page, editor, { backwards: true, max: 20 });
     await expect(editor).toBeFocused();
     await page.keyboard.press("Control+End");
-    await page.keyboard.type(" // rerun");
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Control+Enter");
     await expect(log).toContainText("hello-log");
+    await capture(page, "canvas-widget-console", { around: [reopened] });
 
     const clear = reopened.getByRole("button", { name: "Clear console" });
     await tabTo(page, clear, { max: 20 });
