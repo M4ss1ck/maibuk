@@ -626,7 +626,7 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await pressUntilFocused(page, "ArrowDown", editCode, { max: 8 });
     await page.keyboard.press("Enter");
 
-    const panel = page.getByRole("complementary", { name: "Widget code" });
+    const panel = page.getByRole("dialog", { name: "Widget code", exact: true });
     await expect(panel).toBeVisible();
     const html = panel.getByRole("tab", { name: "HTML" });
     await tabTo(page, html, { max: 20 });

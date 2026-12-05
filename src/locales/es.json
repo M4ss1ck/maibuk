@@ -357,6 +357,8 @@
     "widgetCodeCss": "CSS",
     "widgetCodeJs": "JS",
     "widgetCodeRaw": "Sin procesar",
+    "widgetCodePreview": "Vista previa",
+    "widgetCodeUnsaved": "Sin guardar",
     "widgetCodeCssMarker": "CSS · edítalo en la pestaña CSS",
     "widgetCodeJsMarker": "JS · edítalo en la pestaña JS",
     "widgetCodeRun": "Ejecutar",

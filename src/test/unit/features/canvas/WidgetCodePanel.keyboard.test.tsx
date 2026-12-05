@@ -149,7 +149,7 @@ describe("WidgetCodePanel", () => {
   it("shows the code view with lint off when a Widget's code view opens", () => {
     openAndRender();
 
-    expect(screen.getByRole("complementary", { name: "canvas.widgetCode" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "canvas.widgetCode" })).toBeInTheDocument();
     expect(capturedOptions?.lint).toBe(false);
   });
 
@@ -197,6 +197,29 @@ describe("WidgetCodePanel", () => {
     expect(nodeHtml()).toBe(widget.html);
   });
 
+  it("closes on Esc when nothing is unsaved", async () => {
+    const user = userEvent.setup();
+    openAndRender();
+    await user.click(screen.getAllByRole("tab")[0]);
+
+    await user.keyboard("{Escape}");
+
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
+  });
+
+  it("asks before closing on Esc with unsaved edits", async () => {
+    const user = userEvent.setup();
+    openAndRender();
+    act(() => capturedOptions?.onChange("<p>unsaved</p>"));
+    await user.click(screen.getAllByRole("tab")[0]);
+
+    await user.keyboard("{Escape}");
+
+    // findByRole throws when the prompt never opens.
+    await screen.findByRole("dialog", { name: "canvas.widgetCodeUnsavedTitle" });
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBe(widget.id);
+  });
+
   it("asks before closing with unsaved edits, and Discard clears the preview", async () => {
     const user = userEvent.setup();
     openAndRender();
@@ -206,7 +229,7 @@ describe("WidgetCodePanel", () => {
     expect(useCanvasStore.getState().widgetHtmlPreview).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "common.close" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "canvas.widgetCodeUnsavedTitle" });
     expect(
       within(dialog).getByRole("heading", { name: "canvas.widgetCodeUnsavedTitle" })
     ).toBeInTheDocument();
@@ -215,7 +238,7 @@ describe("WidgetCodePanel", () => {
     await user.click(within(dialog).getByRole("button", { name: "canvas.widgetCodeDiscard" }));
     expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
     expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "canvas.widgetCode" })).toBeNull();
   });
 
   it("keeps the code view open on Cancel", async () => {
@@ -224,11 +247,11 @@ describe("WidgetCodePanel", () => {
 
     act(() => capturedOptions?.onChange("<p>edit</p>"));
     await user.click(screen.getByRole("button", { name: "common.close" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "canvas.widgetCodeUnsavedTitle" });
     await user.click(within(dialog).getByRole("button", { name: "common.cancel" }));
 
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("complementary", { name: "canvas.widgetCode" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "canvas.widgetCodeUnsavedTitle" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "canvas.widgetCode" })).toBeInTheDocument();
     expect(useCanvasStore.getState().widgetCodeNodeId).toBe(widget.id);
   });
 

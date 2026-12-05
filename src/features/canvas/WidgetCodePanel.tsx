@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
-import { CircleHelp, Play, Save, Sparkles, WrapText } from "lucide-react";
+import { FocusScope } from "react-aria";
+import { CircleHelp, Code, Play, Save, Sparkles, WrapText } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal, Tooltip } from "@/components/ui";
 import { SpinnerIcon, XIcon } from "@/components/icons";
@@ -17,6 +18,10 @@ import { useShortcuts } from "@/lib/shortcuts";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { WidgetCanvasNode } from "@/features/canvas/types";
 import { widgetTitle } from "@/features/canvas/widget";
+import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
+import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
+import { WIDGET_INIT_MESSAGE, WIDGET_THEME_MESSAGE } from "@/features/canvas/widgetShim";
+import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widget-split";
 
 const PERMISSIONS = ["network", "forms", "modals", "popups", "downloads"] as const;
@@ -130,165 +135,196 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   const title = useMemo(() => widgetTitle(node.html), [node.html]);
 
   return (
-    <aside
-      data-focus-pane="widget-code"
-      aria-label={t("canvas.widgetCode")}
-      className="absolute inset-x-0 bottom-0 z-40 flex h-1/2 flex-col border-t border-border bg-background md:static md:h-auto md:w-[28rem] md:shrink-0 md:border-l md:border-t-0"
+    // A click on the dimmed Canvas asks to close, as the Close button does.
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-2 backdrop-blur-[2px] modal-backdrop-enter sm:p-6"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) requestClose();
+      }}
     >
-      <Tabs
-        selectedKey={selectedTab}
-        onSelectionChange={onTabChange}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="flex items-center justify-between gap-2 bg-card px-3 py-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-medium">{t("canvas.widgetCode")}</h2>
-              {title && <span className="truncate text-xs text-muted-foreground">{title}</span>}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <Tooltip content={t("canvas.widgetCodeRun")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={run}
-                aria-label={t("canvas.widgetCodeRun")}
-              >
-                <Play className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("common.save")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={save}
-                disabled={!dirty}
-                aria-label={t("common.save")}
-              >
-                <Save className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("canvas.widgetCodeFormat")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void cmHandleRef.current?.prettify()}
-                disabled={!cmHandle}
-                aria-label={t("canvas.widgetCodeFormat")}
-              >
-                <Sparkles className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("canvas.widgetCodeWordWrap")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => cmHandleRef.current?.toggleWrap()}
-                disabled={!cmHandle}
-                aria-label={t("canvas.widgetCodeWordWrap")}
-              >
-                <WrapText className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("canvas.widgetCodeHelp")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setHelpOpen(true)}
-                aria-label={t("canvas.widgetCodeHelp")}
-              >
-                <CircleHelp className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("common.close")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={requestClose}
-                aria-label={t("common.close")}
-              >
-                <XIcon className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-          </div>
-        </div>
-        <div className="border-b border-border bg-card px-3 pb-2">
-          <TabList
-            aria-label={t("canvas.widgetCodeTabs")}
-            className="inline-flex max-w-full gap-1 rounded-lg bg-muted/60 p-1"
+      <FocusScope contain restoreFocus autoFocus>
+        <section
+          data-focus-pane="widget-code"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("canvas.widgetCode")}
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            // Esc that CodeMirror or a nested dialog already used stays theirs.
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            if (confirmClose || helpOpen) return;
+            event.preventDefault();
+            requestClose();
+          }}
+          className="flex h-full max-h-[56rem] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl outline-none"
+        >
+          <Tabs
+            selectedKey={selectedTab}
+            onSelectionChange={onTabChange}
+            className="flex min-h-0 flex-1 flex-col"
           >
-            {CODE_TABS.map((tab) => (
-              <Tab key={tab} id={tab} className={TAB_CLASS}>
-                {t(TAB_LABELS[tab])}
-              </Tab>
-            ))}
-          </TabList>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-hidden">
-          {CODE_TABS.map((tab) => (
-            <TabPanel key={tab} id={tab} className="h-full outline-none">
-              <CodeTab
-                tab={tab}
-                draftRef={draftRef}
-                onDraft={onDraft}
-                run={run}
-                onHandle={onHandle}
-              />
-            </TabPanel>
-          ))}
-        </div>
-      </Tabs>
-
-      <Modal
-        isOpen={confirmClose}
-        onClose={() => setConfirmClose(false)}
-        title={t("canvas.widgetCodeUnsavedTitle")}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirmClose(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button variant="ghost" onClick={close}>
-              {t("canvas.widgetCodeDiscard")}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                save();
-                close();
-              }}
-            >
-              {t("common.save")}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted-foreground">{t("canvas.widgetCodeUnsavedBody")}</p>
-      </Modal>
-
-      <Modal
-        isOpen={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        title={t("canvas.widgetCodeHelpTitle")}
-        footer={
-          <Button variant="primary" onClick={() => setHelpOpen(false)}>
-            {t("common.ok")}
-          </Button>
-        }
-      >
-        <p className="text-sm text-muted-foreground">{t("canvas.widgetRiskBody")}</p>
-        <dl className="mt-4 space-y-3 text-sm">
-          {PERMISSIONS.map((key) => (
-            <div key={key}>
-              <dt className="font-medium">{t(`canvas.widgetPermission.${key}`)}</dt>
-              <dd className="text-muted-foreground">{t(`canvas.widgetPermissionHelp.${key}`)}</dd>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none">
+                <span className="hidden size-8 shrink-0 sm:flex items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Code className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="whitespace-nowrap text-sm font-semibold leading-tight">
+                    {t("canvas.widgetCode")}
+                  </h2>
+                  {title && (
+                    <p className="max-w-48 truncate text-xs leading-tight text-muted-foreground">
+                      {title}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <TabList
+                aria-label={t("canvas.widgetCodeTabs")}
+                className="order-last inline-flex max-w-full gap-1 rounded-lg bg-muted/60 p-1 sm:order-none"
+              >
+                {CODE_TABS.map((tab) => (
+                  <Tab key={tab} id={tab} className={TAB_CLASS}>
+                    {t(TAB_LABELS[tab])}
+                  </Tab>
+                ))}
+              </TabList>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                <Tooltip content={t("canvas.widgetCodeRun")}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={run}
+                    aria-label={t("canvas.widgetCodeRun")}
+                  >
+                    <Play className="w-4 h-4" />
+                  </Button>
+                </Tooltip>
+                <Tooltip content={t("common.save")}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={save}
+                    disabled={!dirty}
+                    aria-label={t("common.save")}
+                  >
+                    <Save className="w-4 h-4" />
+                  </Button>
+                </Tooltip>
+                <Tooltip content={t("canvas.widgetCodeFormat")}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void cmHandleRef.current?.prettify()}
+                    disabled={!cmHandle}
+                    aria-label={t("canvas.widgetCodeFormat")}
+                  >
+                    <Sparkles className="w-4 h-4" />
+                  </Button>
+                </Tooltip>
+                <Tooltip content={t("canvas.widgetCodeWordWrap")}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => cmHandleRef.current?.toggleWrap()}
+                    disabled={!cmHandle}
+                    aria-label={t("canvas.widgetCodeWordWrap")}
+                  >
+                    <WrapText className="w-4 h-4" />
+                  </Button>
+                </Tooltip>
+                <Tooltip content={t("canvas.widgetCodeHelp")}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setHelpOpen(true)}
+                    aria-label={t("canvas.widgetCodeHelp")}
+                  >
+                    <CircleHelp className="w-4 h-4" />
+                  </Button>
+                </Tooltip>
+                <Tooltip content={t("common.close")}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={requestClose}
+                    aria-label={t("common.close")}
+                  >
+                    <XIcon className="w-4 h-4" />
+                  </Button>
+                </Tooltip>
+              </div>
             </div>
-          ))}
-        </dl>
-      </Modal>
-    </aside>
+            <div className="grid min-h-0 flex-1 grid-rows-[3fr_2fr] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-1">
+              <div className="min-h-0 overflow-hidden">
+                {CODE_TABS.map((tab) => (
+                  <TabPanel key={tab} id={tab} className="h-full outline-none">
+                    <CodeTab
+                      tab={tab}
+                      draftRef={draftRef}
+                      onDraft={onDraft}
+                      run={run}
+                      onHandle={onHandle}
+                    />
+                  </TabPanel>
+                ))}
+              </div>
+              <WidgetPreview node={node} dirty={dirty} />
+            </div>
+          </Tabs>
+
+          <Modal
+            isOpen={confirmClose}
+            onClose={() => setConfirmClose(false)}
+            title={t("canvas.widgetCodeUnsavedTitle")}
+            footer={
+              <>
+                <Button variant="ghost" onClick={() => setConfirmClose(false)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button variant="ghost" onClick={close}>
+                  {t("canvas.widgetCodeDiscard")}
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    save();
+                    close();
+                  }}
+                >
+                  {t("common.save")}
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm text-muted-foreground">{t("canvas.widgetCodeUnsavedBody")}</p>
+          </Modal>
+
+          <Modal
+            isOpen={helpOpen}
+            onClose={() => setHelpOpen(false)}
+            title={t("canvas.widgetCodeHelpTitle")}
+            footer={
+              <Button variant="primary" onClick={() => setHelpOpen(false)}>
+                {t("common.ok")}
+              </Button>
+            }
+          >
+            <p className="text-sm text-muted-foreground">{t("canvas.widgetRiskBody")}</p>
+            <dl className="mt-4 space-y-3 text-sm">
+              {PERMISSIONS.map((key) => (
+                <div key={key}>
+                  <dt className="font-medium">{t(`canvas.widgetPermission.${key}`)}</dt>
+                  <dd className="text-muted-foreground">
+                    {t(`canvas.widgetPermissionHelp.${key}`)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Modal>
+        </section>
+      </FocusScope>
+    </div>
   );
 }
 
@@ -373,6 +409,70 @@ function CodeTab({ tab, draftRef, onDraft, run, onHandle }: CodeTabProps) {
         </div>
       )}
       <div ref={containerRef} className={`h-full overflow-auto ${isLoading ? "hidden" : ""}`} />
+    </div>
+  );
+}
+
+/**
+ * The Widget running from the unsaved draft, at its Canvas size, inside the
+ * code window: the window covers the Canvas, so the preview comes with it.
+ */
+function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean }) {
+  const { t } = useTranslation();
+  const tokens = useSandboxThemeTokens();
+  const tokensRef = useRef(tokens);
+  tokensRef.current = tokens;
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const portRef = useRef<MessagePort | null>(null);
+  const previewHtml = useCanvasStore((state) =>
+    state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
+  );
+  const { sandbox, csp } = buildWidgetSandbox(node.permissions);
+  const srcDoc = useMemo(
+    () => buildWidgetDocument(previewHtml ?? node.html, csp, tokensRef.current),
+    [previewHtml, node.html, csp]
+  );
+
+  // Same init handshake as the Canvas node, so the shim gets its theme port.
+  const onLoad = useCallback(() => {
+    portRef.current?.close();
+    const channel = new MessageChannel();
+    portRef.current = channel.port2;
+    frameRef.current?.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [
+      channel.port1,
+    ]);
+  }, []);
+
+  useEffect(() => {
+    portRef.current?.postMessage({ kind: WIDGET_THEME_MESSAGE, tokens });
+  }, [tokens]);
+
+  useEffect(() => () => portRef.current?.close(), []);
+
+  return (
+    <div className="flex min-h-0 flex-col border-t border-border bg-muted/40 md:border-l md:border-t-0">
+      <div className="flex items-center justify-between px-4 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <span>{t("canvas.widgetCodePreview")}</span>
+        {dirty && (
+          <span className="flex items-center gap-1.5 normal-case tracking-normal">
+            <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+            {t("canvas.widgetCodeUnsaved")}
+          </span>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-[length:16px_16px] p-4">
+        <iframe
+          ref={frameRef}
+          sandbox={sandbox}
+          srcDoc={srcDoc}
+          title={t("canvas.widgetCodePreview")}
+          // The pointer works the preview; Tab stays in the window, as on the Canvas node.
+          tabIndex={-1}
+          onLoad={onLoad}
+          style={{ width: node.width, height: node.height }}
+          className="max-h-full max-w-full shrink-0 rounded-lg border border-border bg-background shadow-lg"
+        />
+      </div>
     </div>
   );
 }
