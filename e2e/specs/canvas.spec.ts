@@ -14,6 +14,7 @@ import { expect, test } from "../support/test";
 import {
   clickWidgetInput,
   dragWidgetFrame,
+  rightClickWidgetFrame,
   dragWidgetStrip,
   installWidgetInput,
   panCanvas,
@@ -694,6 +695,33 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await expect(editor).toHaveText("var e2eTab = 42;");
     await page.keyboard.press("Control+s");
     await expect(iframe).toHaveAttribute("srcdoc", /<script>var e2eTab = 42;\n<\/script><\/body>/);
+  });
+
+  test("a right-click opens the node menu at the cursor, also inside an active widget", async ({
+    page,
+  }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+    const menu = page.getByRole("menu", { name: "Node actions" });
+    const expectMenuAt = async (at: { x: number; y: number }) => {
+      await expect(menu.getByRole("menuitem", { name: "Edit code" })).toBeVisible();
+      const box = await menu.boundingBox();
+      expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThan(24);
+      expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThan(24);
+    };
+
+    // Inert: the frame ignores the pointer, so the node takes the right-click.
+    await expectMenuAt(await rightClickWidgetFrame(iframe, 40, 50));
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+
+    // Active: the frame has the pointer; its shim hands the right-click to the host.
+    await tabTo(page, node, { max: 60 });
+    await page.keyboard.press("Enter");
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await expectMenuAt(await rightClickWidgetFrame(iframe, 60, 70));
+    await capture(page, "widget-context-menu-at-cursor");
   });
 
   test("closing with unsaved edits asks, and Discard drops the draft", async ({ page }) => {

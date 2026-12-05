@@ -116,6 +116,19 @@ export async function dragWidgetFrame(iframe: Locator, dx: number, dy: number): 
   await page.mouse.up();
 }
 
+/** Right-clicks the Widget frame at an offset from its top-left; returns the page point. */
+export async function rightClickWidgetFrame(
+  iframe: Locator,
+  dx: number,
+  dy: number
+): Promise<{ x: number; y: number }> {
+  const box = await iframe.boundingBox();
+  if (box === null) throw new Error("the Widget frame has no box");
+  const at = { x: box.x + dx, y: box.y + dy };
+  await iframe.page().mouse.click(at.x, at.y, { button: "right" });
+  return at;
+}
+
 /** Wheels over the Widget frame's centre, with the caller holding the modifier. */
 export async function wheelWidgetFrame(iframe: Locator, deltaY: number): Promise<void> {
   const page = iframe.page();
