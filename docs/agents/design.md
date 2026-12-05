@@ -72,7 +72,7 @@ A `Frame` is a Plugin's own sandboxed document (ADR 0021, the second UI path).
 It has an opaque origin, so the app's `:root` variables do not reach it. The
 host resolves them and the shim writes them onto the Frame's `<html>` as the
 public `--maibuk-*` properties below (the table is
-`FRAME_THEME_TOKENS` in `src/features/plugins/frame/theme-tokens.ts`). The host
+`SANDBOX_THEME_TOKENS` in `src/lib/sandbox/theme-tokens.ts`). The host
 sends them on `frame-load` and re-sends changes as a `frame-theme` message, so a
 Frame that uses these properties follows a light/dark flip, an accent change,
 and a font change live.

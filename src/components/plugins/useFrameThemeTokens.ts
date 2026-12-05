@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSettingsStore } from "@/features/settings/store";
 import { useThemeStore } from "@/features/theme";
-import { readFrameThemeTokens } from "@/features/plugins/frame";
+import { readSandboxThemeTokens } from "@/lib/sandbox/theme-tokens";
 
 // Whether two token maps carry exactly the same names and values.
 function tokensEqual(a: Record<string, string>, b: Record<string, string>): boolean {
@@ -44,12 +44,12 @@ export function useFrameThemeTokens(): Record<string, string> {
   const appFont = useSettingsStore((state) => state.appFont);
 
   const [tokens, setTokens] = useState<Record<string, string>>(() =>
-    typeof document === "undefined" ? {} : readFrameThemeTokens()
+    typeof document === "undefined" ? {} : readSandboxThemeTokens()
   );
 
   const recompute = useCallback(() => {
     setTokens((previous) => {
-      const next = readFrameThemeTokens();
+      const next = readSandboxThemeTokens();
       return tokensEqual(previous, next) ? previous : next;
     });
   }, []);

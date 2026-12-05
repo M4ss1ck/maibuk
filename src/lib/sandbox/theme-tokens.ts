@@ -1,11 +1,12 @@
 /**
- * The Frame theme-token contract (#454 unit U4, ADR 0021 D3). A Frame is an
- * opaque-origin document, so `:root` custom properties do not cross into it:
- * the host resolves them here and the shim writes them onto the Frame's own
- * `<html>`. `FRAME_THEME_TOKENS` is the frozen, Plugin-facing table — a public
- * `--maibuk-*` name (stable; a Plugin may rely on it) beside the internal CSS
- * variable that backs it today. Renaming an internal variable must never change
- * a public name; only the `source` moves.
+ * The theme-token contract any host-owned opaque-origin document receives
+ * (ADR 0021 D3, #454 unit U4): Plugin Frames today, Canvas Widgets next. An
+ * opaque-origin document has its own `:root`, so the app's custom properties do
+ * not cross into it: the host resolves them here and the shim writes them onto
+ * that document's `<html>`. `SANDBOX_THEME_TOKENS` is the frozen, document-facing
+ * table — a public `--maibuk-*` name (stable; a document may rely on it) beside
+ * the internal CSS variable that backs it today. Renaming an internal variable
+ * must never change a public name; only the `source` moves.
  *
  * The set is deliberate: semantic colors, the feedback info/warning/error/
  * success background+text pairs, the three font families, the user-chosen body
@@ -16,8 +17,8 @@
 
 import { prefersReducedMotion } from "@/lib/motion";
 
-/** One public Frame token: the name a Frame reads, and the internal source. */
-export interface FrameThemeToken {
+/** One public token: the name a sandbox document reads, and the internal source. */
+export interface SandboxThemeToken {
   /** The stable public custom property a Frame reads (`--maibuk-…`). */
   readonly name: string;
   /** The internal CSS custom property this app owns today (`--…`). */
@@ -29,7 +30,7 @@ export interface FrameThemeToken {
  * `src/index.css` uses; `frame-theme-tokens.test.ts` reads that file and fails
  * when one disappears, and pins the public names so a rename cannot slip out.
  */
-export const FRAME_THEME_TOKENS: readonly FrameThemeToken[] = Object.freeze(
+export const SANDBOX_THEME_TOKENS: readonly SandboxThemeToken[] = Object.freeze(
   [
     // Semantic colors.
     { name: "--maibuk-color-primary", source: "--color-primary" },
@@ -66,36 +67,36 @@ export const FRAME_THEME_TOKENS: readonly FrameThemeToken[] = Object.freeze(
 );
 
 /**
- * The active color scheme. It is not a CSS custom property: a Frame cannot
- * inherit `prefers-color-scheme` reliably across engines, so the host derives
- * the resolved scheme from the root's `.dark` class and always publishes it.
+ * The active color scheme. It is not a CSS custom property: a sandbox document
+ * cannot inherit `prefers-color-scheme` reliably across engines, so the host
+ * derives the resolved scheme from the root's `.dark` class and always publishes it.
  */
-export const FRAME_THEME_COLOR_SCHEME = "--maibuk-color-scheme" as const;
+export const SANDBOX_THEME_COLOR_SCHEME = "--maibuk-color-scheme" as const;
 
 /**
  * The active motion preference. It is not a CSS custom property: the host
  * derives it from the root's `data-motion` attribute and always publishes it as
  * `reduce` or `no-preference`.
  */
-export const FRAME_THEME_MOTION = "--maibuk-motion" as const;
+export const SANDBOX_THEME_MOTION = "--maibuk-motion" as const;
 
 /**
  * Resolves every public token against `root`, reading the computed value of
- * each internal source. An empty value is skipped, so a Frame only ever
- * receives properties the host actually defines. `--maibuk-color-scheme` is
- * always present, as the resolved `light` or `dark`, and `--maibuk-motion` is
- * always present, as `reduce` or `no-preference`.
+ * each internal source. An empty value is skipped, so a sandbox document only
+ * ever receives properties the host actually defines. `--maibuk-color-scheme`
+ * is always present, as the resolved `light` or `dark`, and `--maibuk-motion`
+ * is always present, as `reduce` or `no-preference`.
  */
-export function readFrameThemeTokens(
+export function readSandboxThemeTokens(
   root: Element = document.documentElement
 ): Record<string, string> {
   const computed = getComputedStyle(root);
   const tokens: Record<string, string> = {};
-  for (const token of FRAME_THEME_TOKENS) {
+  for (const token of SANDBOX_THEME_TOKENS) {
     const value = computed.getPropertyValue(token.source).trim();
     if (value !== "") tokens[token.name] = value;
   }
-  tokens[FRAME_THEME_COLOR_SCHEME] = root.classList.contains("dark") ? "dark" : "light";
-  tokens[FRAME_THEME_MOTION] = prefersReducedMotion(root) ? "reduce" : "no-preference";
+  tokens[SANDBOX_THEME_COLOR_SCHEME] = root.classList.contains("dark") ? "dark" : "light";
+  tokens[SANDBOX_THEME_MOTION] = prefersReducedMotion(root) ? "reduce" : "no-preference";
   return tokens;
 }
