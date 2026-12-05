@@ -48,6 +48,15 @@ export function widgetFitLimits(node: WidgetCanvasNode): WidgetFitLimits {
 /** The largest serialized Widget storage bag kept on load. */
 export const WIDGET_STORAGE_LIMIT_BYTES = 64 * 1024;
 
+/** A copy of an untrusted Widget storage bag, or null when it is not a valid one. */
+export function parseWidgetStorage(value: unknown): Record<string, string> | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const copy = Object.fromEntries(Object.entries(value));
+  if (Object.values(copy).some((entry) => typeof entry !== "string")) return null;
+  if (JSON.stringify(copy).length > WIDGET_STORAGE_LIMIT_BYTES) return null;
+  return copy;
+}
+
 /** The capabilities a Widget gets when it stores none. */
 export const WIDGET_NO_PERMISSIONS: WidgetPermissions = Object.freeze({
   network: false,

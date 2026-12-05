@@ -1577,3 +1577,87 @@ describe("widget settings (#1058)", () => {
     expect(useCanvasStore.getState().past).toHaveLength(past);
   });
 });
+
+describe("widget storage (#1060)", () => {
+  const widgetNode = (id: string) => ({
+    id,
+    kind: "widget" as const,
+    html: "<p>original</p>",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    storage: {},
+  });
+  const widgetAt = (id: string) =>
+    useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === id);
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("saves the bag, marks dirty, and bumps revision", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    useCanvasStore.setState({ dirty: false });
+    const revision = useCanvasStore.getState().revision;
+
+    store.saveWidgetStorage("w1", { theme: "dark", last: "42" });
+
+    expect(widgetAt("w1")).toMatchObject({ storage: { theme: "dark", last: "42" } });
+    expect(useCanvasStore.getState().dirty).toBe(true);
+    expect(useCanvasStore.getState().revision).toBe(revision + 1);
+  });
+
+  it("leaves past and future untouched", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.updateWidgetNode("w1", { html: "<p>changed</p>" });
+    store.undo();
+    const past = [...useCanvasStore.getState().past];
+    const future = [...useCanvasStore.getState().future];
+
+    store.saveWidgetStorage("w1", { theme: "dark" });
+
+    expect(useCanvasStore.getState().past).toEqual(past);
+    expect(useCanvasStore.getState().future).toEqual(future);
+  });
+
+  it("does nothing when the bag has the same entries", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.saveWidgetStorage("w1", { theme: "dark", last: "42" });
+    const revision = useCanvasStore.getState().revision;
+    const past = useCanvasStore.getState().past.length;
+
+    store.saveWidgetStorage("w1", { last: "42", theme: "dark" });
+
+    expect(useCanvasStore.getState().revision).toBe(revision);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+  });
+
+  it("ignores a read-only editor, a missing id, and a non-widget node", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.addNode(textNode("t1"));
+    const revision = useCanvasStore.getState().revision;
+    const past = useCanvasStore.getState().past.length;
+
+    store.saveWidgetStorage("missing", { theme: "dark" });
+    store.saveWidgetStorage("t1", { theme: "dark" });
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.saveWidgetStorage("w1", { theme: "dark" });
+
+    expect(useCanvasStore.getState().revision).toBe(revision);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+    expect(widgetAt("w1")).toMatchObject({ storage: {} });
+  });
+});

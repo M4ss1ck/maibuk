@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { WidgetFitLimits, WidgetCanvasNode } from "@/features/canvas/types";
 import {
   fitWidgetSize,
+  parseWidgetStorage,
   widgetFitLimits,
   widgetTitle,
   WIDGET_DEFAULT_FIT_LIMITS,
+  WIDGET_STORAGE_LIMIT_BYTES,
 } from "@/features/canvas/widget";
 
 describe("widgetTitle", () => {
@@ -109,5 +111,40 @@ describe("widgetFitLimits", () => {
       maxHeight: 800,
     });
     expect(widgetFitLimits(widget())).toBe(WIDGET_DEFAULT_FIT_LIMITS);
+  });
+});
+
+describe("parseWidgetStorage", () => {
+  it("returns a copy of a bag whose own values are all strings", () => {
+    const input = { theme: "dark", last: "42" };
+    const parsed = parseWidgetStorage(input);
+
+    expect(parsed).toEqual({ theme: "dark", last: "42" });
+    expect(parsed).not.toBe(input);
+    if (parsed) parsed.theme = "light";
+    expect(input.theme).toBe("dark");
+  });
+
+  it("accepts an empty bag", () => {
+    expect(parseWidgetStorage({})).toEqual({});
+  });
+
+  it("rejects non-objects", () => {
+    expect(parseWidgetStorage(null)).toBeNull();
+    expect(parseWidgetStorage(undefined)).toBeNull();
+    expect(parseWidgetStorage("a bag")).toBeNull();
+    expect(parseWidgetStorage(42)).toBeNull();
+  });
+
+  it("rejects arrays", () => {
+    expect(parseWidgetStorage(["a", "b"])).toBeNull();
+  });
+
+  it("rejects a bag with a non-string value", () => {
+    expect(parseWidgetStorage({ theme: "dark", count: 3 })).toBeNull();
+  });
+
+  it("rejects a bag over the serialized size limit", () => {
+    expect(parseWidgetStorage({ big: "x".repeat(WIDGET_STORAGE_LIMIT_BYTES) })).toBeNull();
   });
 });
