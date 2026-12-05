@@ -44,9 +44,13 @@ import {
   type UpdateReferenceNodePatch,
   type UpdateTextNodePatch,
   type WidgetCanvasNode,
+  type WidgetConsoleEntry,
 } from "@/features/canvas/types";
+import type { WidgetConsoleLevel } from "@/features/canvas/widgetShim";
 
 const HISTORY_LIMIT = 100;
+const WIDGET_CONSOLE_LIMIT = 200;
+let widgetConsoleEntryId = 0;
 
 export type CanvasLoadState = "idle" | "loading" | "ready" | "missing" | "error";
 export type CanvasSaveState = "idle" | "saving" | "error";
@@ -246,6 +250,8 @@ function editorResetState() {
     colorPreview: null,
     widgetCodeNodeId: null as string | null,
     widgetHtmlPreview: null as { nodeId: string; html: string } | null,
+    widgetConsole: {} as Record<string, { entries: WidgetConsoleEntry[]; unseen: boolean }>,
+    widgetConsoleLog: false,
     selectedEdgeId: null,
     edgeColorPreview: null,
     editingNodeId: null,
@@ -285,6 +291,10 @@ export interface CanvasStoreState {
   widgetCodeNodeId: string | null;
   /** The html draft a Widget frame previews, if any. */
   widgetHtmlPreview: { nodeId: string; html: string } | null;
+  /** Console output per Widget node id; session-only, never written to the Canvas doc. */
+  widgetConsole: Record<string, { entries: WidgetConsoleEntry[]; unseen: boolean }>;
+  /** Whether console.log is forwarded from Widgets. */
+  widgetConsoleLog: boolean;
   previewNodeColor: (
     nodeId: string,
     patch: Pick<UpdateTextNodePatch, "textColor" | "backgroundColor"> | null
@@ -292,6 +302,13 @@ export interface CanvasStoreState {
   openWidgetCode: (id: string) => void;
   closeWidgetCode: () => void;
   previewWidgetHtml: (nodeId: string, html: string | null) => void;
+  logWidgetConsole: (
+    nodeId: string,
+    source: "node" | "preview",
+    entry: { level: WidgetConsoleLevel; text: string }
+  ) => void;
+  clearWidgetConsole: (nodeId: string) => void;
+  setWidgetConsoleLog: (on: boolean) => void;
   selectedEdgeId: string | null;
   edgeColorPreview: EdgeColorPreview | null;
   previewEdgeColor: (edgeId: string, color: string | null) => void;
@@ -415,11 +432,49 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     set((state) => {
       const node = state.doc.nodes.find((candidate) => candidate.id === id);
       if (state.editorReadOnly || !node || node.kind !== "widget") return {};
-      return { widgetCodeNodeId: id, widgetHtmlPreview: null };
+      const existing = state.widgetConsole[id];
+      return {
+        widgetCodeNodeId: id,
+        widgetHtmlPreview: null,
+        ...(existing && existing.unseen
+          ? {
+              widgetConsole: {
+                ...state.widgetConsole,
+                [id]: { ...existing, unseen: false },
+              },
+            }
+          : {}),
+      };
     }),
   closeWidgetCode: () => set({ widgetCodeNodeId: null, widgetHtmlPreview: null }),
   previewWidgetHtml: (nodeId, html) =>
     set({ widgetHtmlPreview: html === null ? null : { nodeId, html } }),
+  logWidgetConsole: (nodeId, source, entry) =>
+    set((state) => {
+      // The node frame and the code view preview frame run the same code while
+      // the code view is open; only the preview frame feeds the Widget then.
+      if (source === "node" && state.widgetCodeNodeId === nodeId) return {};
+      if (source === "preview" && state.widgetCodeNodeId !== nodeId) return {};
+
+      const previous = state.widgetConsole[nodeId] ?? { entries: [], unseen: false };
+      const entries = [
+        ...previous.entries,
+        { id: ++widgetConsoleEntryId, level: entry.level, text: entry.text },
+      ].slice(-WIDGET_CONSOLE_LIMIT);
+      const unseen =
+        entry.level === "error" && state.widgetCodeNodeId !== nodeId ? true : previous.unseen;
+      return {
+        widgetConsole: { ...state.widgetConsole, [nodeId]: { entries, unseen } },
+      };
+    }),
+  clearWidgetConsole: (nodeId) =>
+    set((state) => {
+      if (!state.widgetConsole[nodeId]) return {};
+      const widgetConsole = { ...state.widgetConsole };
+      delete widgetConsole[nodeId];
+      return { widgetConsole };
+    }),
+  setWidgetConsoleLog: (on) => set({ widgetConsoleLog: on }),
   interactivityLocked: false,
 
   loadCanvases: async () => {

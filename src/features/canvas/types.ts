@@ -1,4 +1,5 @@
 import { createDefaultCanvasDocData } from "@/lib/canvas/defaultDoc";
+import type { WidgetConsoleLevel } from "@/features/canvas/widgetShim";
 
 export { CURRENT_CANVAS_SCHEMA_VERSION } from "@/lib/canvas/defaultDoc";
 
@@ -62,6 +63,13 @@ export type WidgetFitLimits = {
   minHeight: number;
   maxHeight: number;
 };
+
+/** A line forwarded from a Widget's console; session-only, never part of the Canvas doc. */
+export interface WidgetConsoleEntry {
+  id: number;
+  level: WidgetConsoleLevel;
+  text: string;
+}
 
 /** A sandboxed HTML Widget drawn in a box of its stored size. */
 export type WidgetCanvasNode = BaseCanvasNode & {
