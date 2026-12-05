@@ -65,7 +65,8 @@
   @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 
   /* Dice picker */
-  .picker { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 12px 12px 6px; }
+  .picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 12px 12px 6px; }
+  @media (max-width: 259px) { .picker { gap: 2px; padding-inline: 8px; } }
   .pick {
     position: relative; border: 1px solid transparent; border-radius: 10px; background: none; padding: 6px 0 4px;
     display: grid; justify-items: center; gap: 2px; transition: background .12s, transform .08s;
