@@ -56,7 +56,13 @@ export interface GuardInput {
 }
 
 /** Files that may touch IndexedDB/localStorage: setup and fault helpers only. */
-export const STORAGE_ALLOWED = ["e2e/support/storage.ts", "e2e/support/fault.ts"];
+// widget-frame.ts reads a Canvas Widget's storage inside its sandboxed frame:
+// the shim's stand-in under test, never the app's own storage.
+export const STORAGE_ALLOWED = [
+  "e2e/support/storage.ts",
+  "e2e/support/fault.ts",
+  "e2e/support/widget-frame.ts",
+];
 
 // ---------------------------------------------------------------------------
 // Parsers

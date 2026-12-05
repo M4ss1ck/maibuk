@@ -19,10 +19,12 @@ import {
   installWidgetInput,
   panCanvas,
   probeWidgetIsolation,
+  setWidgetStorageItem,
   wheelWidgetFrame,
   widgetDragStripOpacity,
   widgetInputClicks,
   widgetInputValue,
+  widgetStorageItem,
 } from "../support/widget-frame";
 
 // The Canvas editor (issue #210): tools, Text Nodes, Canvas References, Canvas
@@ -548,6 +550,28 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     // The frame's shim relays Escape over the port; focus returns to the wrapper.
     await page.keyboard.press("Escape");
     await expect(node).toBeFocused();
+  });
+
+  test("a Widget keeps its localStorage across a reload", async ({ page }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await setWidgetStorageItem(iframe, "tape", "1+2=3");
+
+    await page.keyboard.press("Escape");
+    await expect(node).toBeFocused();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(widgetNodes(page)).toHaveCount(1);
+    await expect(iframe).toBeVisible();
+    expect(await widgetStorageItem(iframe, "tape")).toBe("1+2=3");
+    expect(await widgetStorageItem(iframe, "tape", "session")).toBeNull();
   });
 
   test("the drag strip and Alt-drag move a widget, and Ctrl+wheel over it zooms the Canvas", async ({

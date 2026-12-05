@@ -73,6 +73,29 @@ export async function widgetInputClicks(iframe: Locator): Promise<number> {
   );
 }
 
+/** Writes an item into the Widget frame's localStorage, as the Widget's own code would. */
+export async function setWidgetStorageItem(
+  iframe: Locator,
+  key: string,
+  value: string
+): Promise<void> {
+  const frame = await widgetFrame(iframe);
+  await frame.evaluate(([key, value]) => localStorage.setItem(key, value), [key, value] as const);
+}
+
+/** Reads an item from the Widget frame's localStorage or sessionStorage. */
+export async function widgetStorageItem(
+  iframe: Locator,
+  key: string,
+  kind: "local" | "session" = "local"
+): Promise<string | null> {
+  const frame = await widgetFrame(iframe);
+  return frame.evaluate(
+    ([key, kind]) => (kind === "local" ? localStorage : sessionStorage).getItem(key),
+    [key, kind] as const
+  );
+}
+
 /** The computed opacity of a Widget's drag strip, which coarse pointers show without hover. */
 export async function widgetDragStripOpacity(node: Locator): Promise<string> {
   return node
