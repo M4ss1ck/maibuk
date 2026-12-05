@@ -38,6 +38,10 @@ type UseCodeMirrorOptions = {
   lint?: boolean;
   /** Keys the code editor owns while it has focus, in CodeMirror notation ("Mod-Enter"). */
   keys?: readonly { key: string; run: () => void }[];
+  /** Syntax language for the editor (default "html"). */
+  language?: "html" | "css" | "javascript";
+  /** Ranges of the doc shown as read-only markers. */
+  lockedRanges?: (doc: string) => readonly { from: number; to: number; label: string }[];
 };
 
 /** The CodeMirror theme for a saved HTML editor theme setting; "default" inherits app CSS. */
@@ -75,8 +79,10 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
           rectangularSelection,
           crosshairCursor,
           highlightActiveLine,
+          Decoration,
+          WidgetType,
         },
-        { EditorState, Compartment, Prec },
+        { EditorState, Compartment, Prec, StateField },
         { defaultKeymap, history, historyKeymap },
         {
           syntaxHighlighting,
@@ -102,6 +108,90 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
       ]);
 
       if (destroyed) return;
+
+      const language = optionsRef.current.language ?? "html";
+      let languageExtension: Extension = html();
+      if (language === "css") {
+        const { css } = await import("@codemirror/lang-css");
+        languageExtension = css();
+      } else if (language === "javascript") {
+        const { javascript } = await import("@codemirror/lang-javascript");
+        languageExtension = javascript();
+      }
+
+      const lockedExtensions: Extension[] = [];
+      if (optionsRef.current.lockedRanges) {
+        type LockedRange = { from: number; to: number; label: string };
+
+        class LockedRangeWidget extends WidgetType {
+          constructor(private readonly text: string) {
+            super();
+          }
+          toDOM(): HTMLElement {
+            const span = document.createElement("span");
+            span.className = "cm-locked-part";
+            span.textContent = this.text;
+            return span;
+          }
+          eq(other: LockedRangeWidget): boolean {
+            return other.text === this.text;
+          }
+        }
+
+        const readLockedRanges = (doc: string): readonly LockedRange[] =>
+          optionsRef.current.lockedRanges?.(doc) ?? [];
+
+        const lockedRangesField = StateField.define<readonly LockedRange[]>({
+          create: (state) => readLockedRanges(state.doc.toString()),
+          update: (ranges, tr) =>
+            tr.docChanged ? readLockedRanges(tr.state.doc.toString()) : ranges,
+        });
+
+        lockedExtensions.push(
+          lockedRangesField,
+          EditorView.baseTheme({
+            ".cm-locked-part": {
+              padding: "0 4px",
+              borderRadius: "3px",
+              opacity: "0.7",
+              outline: "1px solid currentColor",
+            },
+          }),
+          EditorView.decorations.compute([lockedRangesField], (state) =>
+            Decoration.set(
+              state.field(lockedRangesField).map((range) => {
+                const widget = new LockedRangeWidget(range.label);
+                // CM6 drops an empty replace range, so use a point widget for it.
+                return range.from === range.to
+                  ? Decoration.widget({ widget }).range(range.from)
+                  : Decoration.replace({ widget }).range(range.from, range.to);
+              }),
+              true
+            )
+          ),
+          EditorView.atomicRanges.of((view) =>
+            Decoration.set(
+              view.state
+                .field(lockedRangesField)
+                .map((range) => Decoration.mark({}).range(range.from, range.to)),
+              true
+            )
+          ),
+          // The HTML tab shows a Widget's CSS/JS bodies as read-only markers.
+          EditorState.transactionFilter.of((tr) => {
+            if (!tr.docChanged) return tr;
+            const ranges = tr.startState.field(lockedRangesField);
+            if (!ranges.length) return tr;
+            let blocked = false;
+            tr.changes.iterChanges((fromA, toA) => {
+              if (ranges.some((range) => fromA <= range.to && toA >= range.from)) {
+                blocked = true;
+              }
+            });
+            return blocked ? [] : tr;
+          })
+        );
+      }
 
       // Compartments for dynamic reconfiguration
       const wrapCompartment = new Compartment();
@@ -162,7 +252,8 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         highlightActiveLine(),
         highlightSelectionMatches(),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-        html(),
+        languageExtension,
+        ...lockedExtensions,
         wrapCompartment.of(EditorView.lineWrapping),
         themeCompartment.of([]),
         ...lintExtensions,
@@ -177,18 +268,20 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         ]),
       ];
 
-      // Try loading Emmet (optional)
-      try {
-        const emmetMod = await import("@emmetio/codemirror6-plugin");
-        // Plugin may export as default or as named `abbreviationTracker`
-        const emmetExt = (emmetMod as any).default ?? (emmetMod as any).abbreviationTracker;
-        if (typeof emmetExt === "function") {
-          extensions.push(emmetExt());
-        } else if (emmetExt) {
-          extensions.push(emmetExt);
+      // Try loading Emmet (optional), for HTML and CSS only
+      if (language === "html" || language === "css") {
+        try {
+          const emmetMod = await import("@emmetio/codemirror6-plugin");
+          // Plugin may export as default or as named `abbreviationTracker`
+          const emmetExt = (emmetMod as any).default ?? (emmetMod as any).abbreviationTracker;
+          if (typeof emmetExt === "function") {
+            extensions.push(emmetExt());
+          } else if (emmetExt) {
+            extensions.push(emmetExt);
+          }
+        } catch {
+          // Emmet not available — skip silently
         }
-      } catch {
-        // Emmet not available — skip silently
       }
 
       const state = EditorState.create({
@@ -207,25 +300,56 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
           if (html === currentContent) return;
           view.dispatch({
             changes: { from: 0, to: view.state.doc.length, insert: html },
+            filter: false,
           });
         },
 
         prettify: async () => {
-          const [prettier, htmlPlugin] = await Promise.all([
-            import("prettier/standalone"),
-            import("prettier/plugins/html"),
-          ]);
-          const formatted = await prettier.format(view.state.doc.toString(), {
-            parser: "html",
-            plugins: [htmlPlugin.default ?? htmlPlugin],
-            printWidth: 80,
-            tabWidth: 2,
-            htmlWhitespaceSensitivity: "ignore",
-            bracketSameLine: false,
-          });
+          const prettier = await import("prettier/standalone");
+          const source = view.state.doc.toString();
+          const formatOptions = { printWidth: 80, tabWidth: 2 };
+          let formatted: string;
+          if (optionsRef.current.language === "css") {
+            const postcss = await import("prettier/plugins/postcss");
+            formatted = await prettier.format(source, {
+              parser: "css",
+              plugins: [postcss.default ?? postcss],
+              ...formatOptions,
+            });
+          } else if (optionsRef.current.language === "javascript") {
+            const [babel, estree] = await Promise.all([
+              import("prettier/plugins/babel"),
+              import("prettier/plugins/estree"),
+            ]);
+            formatted = await prettier.format(source, {
+              parser: "babel",
+              plugins: [babel.default ?? babel, estree.default ?? estree],
+              ...formatOptions,
+            });
+          } else {
+            const [htmlPlugin, postcss, babel, estree] = await Promise.all([
+              import("prettier/plugins/html"),
+              import("prettier/plugins/postcss"),
+              import("prettier/plugins/babel"),
+              import("prettier/plugins/estree"),
+            ]);
+            formatted = await prettier.format(source, {
+              parser: "html",
+              plugins: [
+                htmlPlugin.default ?? htmlPlugin,
+                postcss.default ?? postcss,
+                babel.default ?? babel,
+                estree.default ?? estree,
+              ],
+              ...formatOptions,
+              htmlWhitespaceSensitivity: "ignore",
+              bracketSameLine: false,
+            });
+          }
           // Apply as transaction so Ctrl+Z reverts it
           view.dispatch({
             changes: { from: 0, to: view.state.doc.length, insert: formatted },
+            filter: false,
           });
         },
 
