@@ -140,22 +140,12 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
         onSelectionChange={onTabChange}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
+        <div className="flex items-center justify-between gap-2 bg-card px-3 py-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-medium">{t("canvas.widgetCode")}</h2>
               {title && <span className="truncate text-xs text-muted-foreground">{title}</span>}
             </div>
-            <TabList
-              aria-label={t("canvas.widgetCodeTabs")}
-              className="mt-1 inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted/60 p-1"
-            >
-              {CODE_TABS.map((tab) => (
-                <Tab key={tab} id={tab} className={TAB_CLASS}>
-                  {t(TAB_LABELS[tab])}
-                </Tab>
-              ))}
-            </TabList>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Tooltip content={t("canvas.widgetCodeRun")}>
@@ -222,6 +212,18 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
               </Button>
             </Tooltip>
           </div>
+        </div>
+        <div className="border-b border-border bg-card px-3 pb-2">
+          <TabList
+            aria-label={t("canvas.widgetCodeTabs")}
+            className="inline-flex max-w-full gap-1 rounded-lg bg-muted/60 p-1"
+          >
+            {CODE_TABS.map((tab) => (
+              <Tab key={tab} id={tab} className={TAB_CLASS}>
+                {t(TAB_LABELS[tab])}
+              </Tab>
+            ))}
+          </TabList>
         </div>
 
         <div className="min-h-0 flex-1 overflow-hidden">
