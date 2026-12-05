@@ -13,6 +13,8 @@ import {
   WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
+  WIDGET_MEASURE_MESSAGE,
+  WIDGET_SIZE_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
   widgetShim,
 } from "@/features/canvas/widgetShim";
@@ -186,6 +188,33 @@ describe("widgetShim()", () => {
     expect(document.documentElement.style.getPropertyValue("--x")).toBe("blue");
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     expect(document.documentElement.getAttribute("data-motion")).toBe("reduce");
+  });
+
+  it("answers a measure request with the documentElement scroll sizes", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+    setScroll(document.documentElement, { scrollWidth: 640, scrollHeight: 480 });
+
+    overPort(fake, { kind: WIDGET_MEASURE_MESSAGE });
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_SIZE_MESSAGE,
+      width: 640,
+      height: 480,
+    });
+  });
+
+  it("does not answer a measure request before init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+
+    overPort(fake, { kind: WIDGET_MEASURE_MESSAGE });
+    dispatch(harness, { kind: WIDGET_MEASURE_MESSAGE });
+
+    expect(fake.postMessage).not.toHaveBeenCalled();
   });
 
   it("ignores an init from a non-parent source", () => {

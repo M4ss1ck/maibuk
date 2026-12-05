@@ -13,6 +13,10 @@
 export const WIDGET_INIT_MESSAGE = "widget-init";
 /** Host to Widget: a live theme-token update over the transferred port. */
 export const WIDGET_THEME_MESSAGE = "widget-theme";
+/** Host to Widget: a one-off request for the Widget document's content size. */
+export const WIDGET_MEASURE_MESSAGE = "widget-measure";
+/** Widget to Host: the measured content size, sent in reply to a measure request. */
+export const WIDGET_SIZE_MESSAGE = "widget-size";
 /** Widget to Host: Escape was pressed inside the Widget document. */
 export const WIDGET_ESCAPE_MESSAGE = "widget-escape";
 /** Widget to Host: the Alt key went down or up inside the Widget document. */
@@ -88,11 +92,22 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
     port = event.ports.length > 0 ? event.ports[0] : null;
     if (port === null) return;
     initialized = true;
-    port.onmessage = (messageEvent: MessageEvent) => {
+    const activePort: MessagePort = port;
+    activePort.onmessage = (messageEvent: MessageEvent) => {
       const message: unknown = messageEvent.data;
-      if (!isRecord(message) || message.kind !== "widget-theme") return;
-      if (!isRecord(message.tokens)) return;
-      applyTokens(message.tokens);
+      if (!isRecord(message)) return;
+      if (message.kind === "widget-theme") {
+        if (!isRecord(message.tokens)) return;
+        applyTokens(message.tokens);
+        return;
+      }
+      if (message.kind === "widget-measure") {
+        activePort.postMessage({
+          kind: "widget-size",
+          width: doc.documentElement.scrollWidth,
+          height: doc.documentElement.scrollHeight,
+        });
+      }
     };
   });
 
