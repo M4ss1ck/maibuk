@@ -75,6 +75,35 @@ function canvasDoc(text: string): string {
   });
 }
 
+function widgetDoc(): string {
+  return JSON.stringify({
+    schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+    nodes: [
+      {
+        id: "widget-1",
+        kind: "widget",
+        html: "<button>Click me</button>",
+        width: 320,
+        height: 240,
+        live: true,
+        permissions: {
+          network: true,
+          forms: false,
+          modals: true,
+          popups: false,
+          downloads: false,
+        },
+        fitLimits: { minWidth: 200, maxWidth: 800, minHeight: 150, maxHeight: 600 },
+        storage: { label: "Remembered", count: "3" },
+        position: { x: 3, y: 4 },
+      },
+    ],
+    edges: [],
+    strokes: [],
+    viewport: { x: 0, y: 0, zoom: 1 },
+  });
+}
+
 async function insertBook(db: DatabaseAdapter, id: string, title: string): Promise<void> {
   await db.execute(
     "INSERT INTO books (id, title, author_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
@@ -166,6 +195,26 @@ describe("Backup restore and Canvases", () => {
 
     expect(await canvasTitles(db)).toEqual(["Plot map"]);
     expect(await bookTitles(db)).toEqual(["Novel"]);
+  });
+
+  it("brings back a Canvas holding a Widget node with its permissions, storage and fit limits", async () => {
+    const doc = widgetDoc();
+    await insertBook(db, "book-1", "Novel");
+    await db.execute(
+      'INSERT INTO canvases (id, title, doc, pinned, "order", created_at, updated_at, content_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ["canvas-widget", "Widget map", doc, 0, 0, 1000, 1000, 1000]
+    );
+    const filename = await service.createBackup("manual");
+
+    await db.execute("DELETE FROM canvases");
+
+    await service.restoreBackup(filename);
+
+    expect(await canvasTitles(db)).toEqual(["Widget map"]);
+    const rows = await db.select<{ doc: string }[]>("SELECT doc FROM canvases");
+    // Restore normalizes current-version docs, so compare the parsed shape,
+    // not the stored key order.
+    expect(rows.map((row) => JSON.parse(row.doc))).toEqual([JSON.parse(doc)]);
   });
 
   it("keeps this device's Canvases when restoring a Backup made before Canvases were backed up", async () => {

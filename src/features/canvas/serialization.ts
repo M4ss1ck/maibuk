@@ -11,7 +11,15 @@ import {
   type CanvasViewport,
   type ConnectionLineStyle,
   type ConnectionWidth,
+  type WidgetFitLimits,
+  type WidgetPermissions,
 } from "@/features/canvas/types";
+import {
+  WIDGET_DEFAULT_FIT_LIMITS,
+  WIDGET_DEFAULT_SIZE,
+  WIDGET_NO_PERMISSIONS,
+  WIDGET_STORAGE_LIMIT_BYTES,
+} from "@/features/canvas/widget";
 
 export type CanvasDocLoadErrorCode = "corrupt-json" | "unsupported-version" | "invalid-shape";
 
@@ -37,6 +45,51 @@ function normalizedOptionalString(value: unknown): string | undefined {
 
 function normalizedOptionalWidth(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 160 ? value : undefined;
+}
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function normalizedWidgetSize(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function normalizedWidgetPermissions(value: unknown): WidgetPermissions {
+  const source = isRecord(value) ? value : WIDGET_NO_PERMISSIONS;
+  return {
+    network: source.network === true,
+    forms: source.forms === true,
+    modals: source.modals === true,
+    popups: source.popups === true,
+    downloads: source.downloads === true,
+  };
+}
+
+function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined {
+  if (!isRecord(value)) return undefined;
+  const { minWidth, maxWidth, minHeight, maxHeight } = value;
+  if (
+    !isPositiveFinite(minWidth) ||
+    !isPositiveFinite(maxWidth) ||
+    !isPositiveFinite(minHeight) ||
+    !isPositiveFinite(maxHeight) ||
+    minWidth > maxWidth ||
+    minHeight > maxHeight
+  ) {
+    return undefined;
+  }
+  return { minWidth, maxWidth, minHeight, maxHeight };
+}
+
+function normalizedWidgetStorage(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const storage: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === "string") storage[key] = entry;
+  }
+  return JSON.stringify(storage).length > WIDGET_STORAGE_LIMIT_BYTES ? {} : storage;
 }
 
 function normalizedConnectionWidth(value: unknown): ConnectionWidth | undefined {
@@ -113,6 +166,9 @@ export function isValidCanvasNode(value: unknown): value is CanvasNode {
       value.height > 0
     );
   }
+  // A Widget's whole shape is repaired by normalizeNode; only its identity
+  // has to be sound for it to be kept.
+  if (value.kind === "widget") return true;
   return false;
 }
 
@@ -165,6 +221,34 @@ function normalizeNode(node: CanvasNode): CanvasNode {
       height: node.height,
       alt: normalizedOptionalString(node.alt),
       fileName: normalizedOptionalString(node.fileName),
+    };
+  }
+
+  if (node.kind === "widget") {
+    // isValidCanvasNode only checks identity, so every other field is untrusted.
+    const raw = node as unknown as Record<string, unknown>;
+    const fitLimits = normalizedWidgetFitLimits(raw.fitLimits);
+    return {
+      id: node.id,
+      kind: "widget",
+      position: { ...node.position },
+      html: typeof raw.html === "string" ? raw.html : "",
+      width: normalizedWidgetSize(
+        raw.width,
+        WIDGET_DEFAULT_SIZE.width,
+        WIDGET_DEFAULT_FIT_LIMITS.minWidth,
+        WIDGET_DEFAULT_FIT_LIMITS.maxWidth
+      ),
+      height: normalizedWidgetSize(
+        raw.height,
+        WIDGET_DEFAULT_SIZE.height,
+        WIDGET_DEFAULT_FIT_LIMITS.minHeight,
+        WIDGET_DEFAULT_FIT_LIMITS.maxHeight
+      ),
+      live: raw.live === true,
+      permissions: normalizedWidgetPermissions(raw.permissions),
+      ...(fitLimits ? { fitLimits } : {}),
+      storage: normalizedWidgetStorage(raw.storage),
     };
   }
 

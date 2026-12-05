@@ -46,7 +46,44 @@ export type ImageCanvasNode = BaseCanvasNode & {
   fileName?: string;
 };
 
-export type CanvasNode = LightweightCanvasNode | ReferenceCanvasNode | ImageCanvasNode;
+/** The capabilities a Widget may ask for; all are denied unless granted. */
+export type WidgetPermissions = {
+  network: boolean;
+  forms: boolean;
+  modals: boolean;
+  popups: boolean;
+  downloads: boolean;
+};
+
+/** The bounds within which a Widget may be resized. */
+export type WidgetFitLimits = {
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+};
+
+/** A sandboxed HTML Widget drawn in a box of its stored size. */
+export type WidgetCanvasNode = BaseCanvasNode & {
+  kind: "widget";
+  html: string;
+  /** Width in Canvas units. */
+  width: number;
+  /** Height in Canvas units. */
+  height: number;
+  /** Whether the Widget's scripts run. */
+  live: boolean;
+  permissions: WidgetPermissions;
+  fitLimits?: WidgetFitLimits;
+  /** String-only key/value state owned by the Widget. */
+  storage: Record<string, string>;
+};
+
+export type CanvasNode =
+  | LightweightCanvasNode
+  | ReferenceCanvasNode
+  | ImageCanvasNode
+  | WidgetCanvasNode;
 
 export type CanvasToolMode = "select" | "pen" | "eraser" | "textNode" | "reference" | "image";
 

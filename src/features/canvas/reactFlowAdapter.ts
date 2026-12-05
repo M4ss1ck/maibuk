@@ -75,8 +75,10 @@ export type ToFlowEdgesOptions = {
 /** The box React Flow draws a node in, when the node's own size decides it. */
 function nodeStyle(node: CanvasNode): CSSProperties | undefined {
   if (node.kind === "text") return node.width ? { width: node.width } : undefined;
-  // A Canvas Image is drawn in a box of exactly the size it stores.
-  if (node.kind === "image") return { width: node.width, height: node.height };
+  // A Canvas Image and a Widget are drawn in a box of exactly the size they store.
+  if (node.kind === "image" || node.kind === "widget") {
+    return { width: node.width, height: node.height };
+  }
   return undefined;
 }
 
@@ -92,7 +94,9 @@ function initialNodeSize(node: CanvasNode): { initialWidth?: number; initialHeig
       initialHeight: CANVAS_TEXT_NODE_MIN_HEIGHT,
     };
   }
-  if (node.kind === "image") return { initialWidth: node.width, initialHeight: node.height };
+  if (node.kind === "image" || node.kind === "widget") {
+    return { initialWidth: node.width, initialHeight: node.height };
+  }
   return {};
 }
 
