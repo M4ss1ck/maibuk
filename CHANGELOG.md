@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-05
+
+### Added
+- Canvas Widgets let you add interactive tools to a Canvas and edit their HTML, CSS, and JavaScript with a live preview
+- You can insert a Widget from the Canvas toolbar, choose Blank, Calculator, or Dice roller, or paste full HTML to create one
+- Widget Settings let you set size, Fit to content, Live behavior, and network access from the Widget toolbar or Item Menu
+- Widget code opens in a centered window with HTML, CSS, JavaScript, and Raw tabs, plus Save, Help, and a live preview
+- A Widget console strip and error marker help you spot code problems while editing
+- Canvas Widgets keep their own data across reloads, so simple tools like the Calculator remember what you entered
+- You can activate a Widget by double-click, tap, Enter, or Activate, drag it by its handle, and press Esc to return to the Canvas
+- Right-clicking anywhere on the Canvas, including inside a Widget, opens its menu at the pointer
+
+### Changed
+- Canvas Widgets load only when visible and zoomed in, with a labeled placeholder otherwise, so large Canvases stay responsive
+
+### Fixed
+- What's new now keeps showing newer releases when GitHub limits update checks, instead of relying only on the update request
+- Pressing Esc in the network notice no longer closes the Widget code window
+- Widget console labels are clickable and announced once by screen readers
+- The Dice roller template and picker fit narrow Widgets without clipping
+- Canvases that contain Widgets now restore correctly from backups
+
 ## [0.28.0] - 2026-12-04
 
 ### Added

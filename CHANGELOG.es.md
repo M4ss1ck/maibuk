@@ -5,6 +5,28 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-05
+
+### Added
+- Los Widgets del lienzo te permiten añadir herramientas interactivas a un lienzo y editar su HTML, CSS y JavaScript con una vista previa en vivo
+- Puedes insertar un Widget desde la barra de herramientas del lienzo, elegir En blanco, Calculadora o Lanzador de dados, o pegar HTML completo para crear uno
+- Los ajustes del Widget te permiten establecer el tamaño, Ajustar al contenido, Comportamiento en vivo y acceso a la red desde la barra de herramientas del Widget o el menú del elemento
+- El código del Widget se abre en una ventana centrada con pestañas HTML, CSS, JavaScript y Sin procesar, además de Guardar, Ayuda y una vista previa en vivo
+- Una barra de consola del Widget y un marcador de error te ayudan a detectar problemas en el código mientras editas
+- Los Widgets del lienzo conservan sus propios datos entre recargas, por lo que herramientas simples como la Calculadora recuerdan lo que introdujiste
+- Puedes activar un Widget con doble clic, toque, Intro o Activar, arrastrarlo por su tirador y pulsar Esc para volver al lienzo
+- Al hacer clic derecho en cualquier parte del lienzo, incluso dentro de un Widget, se abre su menú en la posición del puntero
+
+### Changed
+- Los Widgets del lienzo solo se cargan cuando están visibles y ampliados; de lo contrario, se muestra un marcador de posición etiquetado, para que los lienzos grandes sigan respondiendo
+
+### Fixed
+- Novedades ahora sigue mostrando versiones más recientes cuando GitHub limita las comprobaciones de actualización, en lugar de depender solo de la solicitud de actualización
+- Pulsar Esc en el aviso de red ya no cierra la ventana de código del Widget
+- Las etiquetas de la consola del Widget se pueden pulsar y los lectores de pantalla las anuncian una vez
+- La plantilla Lanzador de dados y el selector se ajustan a los Widgets estrechos sin recortarse
+- Los lienzos que contienen Widgets ahora se restauran correctamente desde las copias de seguridad
+
 ## [0.28.0] - 2026-12-04
 
 ### Added
