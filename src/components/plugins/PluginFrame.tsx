@@ -27,7 +27,7 @@ import {
 import { setWindowFullscreen } from "@/lib/platform";
 import { markTypingEvent } from "@/lib/keyboard";
 import { isPluginFrameAvailable } from "@/features/plugins/host-platform";
-import { useFrameThemeTokens } from "@/components/plugins/useFrameThemeTokens";
+import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 import { pluginRunKey } from "@/components/plugins/plugin-run-key";
 import { useInstalledPluginLifecycle, usePluginLifecycleRevision } from "@/hooks/usePluginSurface";
 import type { PluginFolderFile, PluginManifest, PluginRuntime } from "@/features/plugins/types";
@@ -88,7 +88,7 @@ export function PluginFrame({
   const [failed, setFailed] = useState(false);
   // The public tokens, and the loaded iframe they update. `loadedRef` stays
   // false until `frame-load` has gone out, so no `frame-theme` can precede it.
-  const tokens = useFrameThemeTokens();
+  const tokens = useSandboxThemeTokens();
   const tokensRef = useRef(tokens);
   const loadedRef = useRef(false);
   const frameWindowRef = useRef<Window | null>(null);

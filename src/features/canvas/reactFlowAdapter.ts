@@ -8,6 +8,7 @@ import {
   type ConnectionLineStyle,
   type ConnectionWidth,
   type EdgeColorPreview,
+  type WidgetCanvasNode,
 } from "@/features/canvas/types";
 
 export type Side = "top" | "right" | "bottom" | "left";
@@ -64,6 +65,8 @@ export type ToFlowNodesOptions = {
   canvasId: string;
   canvasTitle: string;
   edges: CanvasEdge[];
+  /** The accessible name React Flow puts on a Widget's focusable node. */
+  widgetAriaLabel: (node: WidgetCanvasNode) => string;
 };
 
 export type ToFlowEdgesOptions = {
@@ -109,6 +112,7 @@ export function toFlowNodes(
     type: node.kind,
     position: node.position,
     selected: node.id === options.selectedNodeId,
+    ariaLabel: node.kind === "widget" ? options.widgetAriaLabel(node) : undefined,
     style: nodeStyle(node),
     // React Flow keeps a node hidden until it has dimensions. A Text Node's
     // editor mounts inside it, and a hidden element cannot take focus, so a

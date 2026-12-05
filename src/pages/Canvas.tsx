@@ -52,6 +52,7 @@ import { DrawingCaptureOverlay } from "@/features/canvas/drawing/DrawingCaptureO
 import { PlacementCaptureOverlay, freeSpotNear } from "@/features/canvas/PlacementCaptureOverlay";
 import { nodeTypes } from "@/features/canvas/nodes";
 import { fromConnection, toFlowEdges, toFlowNodes } from "@/features/canvas/reactFlowAdapter";
+import { widgetTitle } from "@/features/canvas/widget";
 import {
   logCanvasReferencePlaced,
   useResolveCanvasReferences,
@@ -467,8 +468,12 @@ function CanvasEditor() {
         canvasId,
         canvasTitle: current?.title ?? "",
         edges: doc.edges,
+        widgetAriaLabel: (node) => {
+          const name = widgetTitle(node.html) || t("canvas.widget");
+          return node.live ? t("canvas.widgetLive", { name }) : name;
+        },
       }),
-    [canvasId, current?.title, doc.nodes, doc.edges, selectedNodeId]
+    [canvasId, current?.title, doc.nodes, doc.edges, selectedNodeId, t]
   );
   const flowEdges = useMemo(
     () => toFlowEdges(doc.edges, { selectedEdgeId, colorPreview: edgeColorPreview }),

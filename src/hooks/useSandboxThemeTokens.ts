@@ -1,7 +1,7 @@
 /**
- * The live Frame theme-token bridge (#454 unit U4, ADR 0021 D3): recomputes the
- * public `--maibuk-*` token map whenever a value changes, so `PluginFrame` can
- * post the current map to a loaded Frame.
+ * The live theme-token bridge for sandboxed documents (#454 unit U4, ADR 0021
+ * D3): recomputes the public `--maibuk-*` token map whenever a value changes,
+ * so a host can post the current map to a loaded sandboxed document.
  *
  * Every one of these variables is written on the root element — the theme class
  * (`document.documentElement.classList`), the accent and app-font inline
@@ -33,11 +33,11 @@ function tokensEqual(a: Record<string, string>, b: Record<string, string>): bool
 }
 
 /**
- * The current Frame theme tokens, stable across renders until a value actually
- * changes (a changed map is a new object; an unchanged one is the same object,
- * so a post bound to it never fires spuriously).
+ * The current theme tokens for a sandboxed document, stable across renders
+ * until a value actually changes (a changed map is a new object; an unchanged
+ * one is the same object, so a post bound to it never fires spuriously).
  */
-export function useFrameThemeTokens(): Record<string, string> {
+export function useSandboxThemeTokens(): Record<string, string> {
   const theme = useThemeStore((state) => state.theme);
   const primaryColor = useSettingsStore((state) => state.primaryColor);
   const appFontSize = useSettingsStore((state) => state.appFontSize);

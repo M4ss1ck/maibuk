@@ -1,4 +1,5 @@
 export { useDebouncedCallback, useAutoSave } from "@/hooks/useAutoSave";
+export { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 export { useCommandRegistryRevision } from "@/hooks/useCommandRegistryRevision";
 export { useToolbarRegistryRevision } from "@/hooks/useToolbarRegistryRevision";
 export {
