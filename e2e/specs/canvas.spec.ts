@@ -11,7 +11,18 @@ import { writeClipboard } from "../support/clipboard";
 import { dropFiles } from "../support/file-drop";
 import { hitAtOwnCenter } from "../support/layout";
 import { expect, test } from "../support/test";
-import { probeWidgetIsolation } from "../support/widget-frame";
+import {
+  clickWidgetInput,
+  dragWidgetFrame,
+  dragWidgetStrip,
+  installWidgetInput,
+  panCanvas,
+  probeWidgetIsolation,
+  wheelWidgetFrame,
+  widgetDragStripOpacity,
+  widgetInputClicks,
+  widgetInputValue,
+} from "../support/widget-frame";
 
 // The Canvas editor (issue #210): tools, Text Nodes, Canvas References, Canvas
 // Images, moving and connecting nodes, node colors, delete/undo, zoom/lock,
@@ -421,17 +432,18 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
   });
 });
 
-test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.placeArmedTool", () => {
+test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.placeArmedTool @sc:canvasNode.activateWidget", () => {
   const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
 
-  test("Insert widget arms the Widget tool, Enter places a Blank widget, and the frame is isolated", async ({
-    page,
-  }) => {
+  /**
+   * Opens Map, arms Insert widget from the toolbar, places one at the view
+   * center and closes the first-widget notice. `keepNotice` leaves it open for
+   * the test that checks the "Don't show again" box.
+   */
+  async function placeWidget(page: Page, { keepNotice = false } = {}) {
     await openMap(page);
     // The Canvas shortcuts bind only once the stored doc has loaded.
     await expect(textNodes(page)).toHaveCount(2);
-    await expect(widgetNodes(page)).toHaveCount(0);
-
     const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
     // The Canvas toolbar is one vertical Tab stop; arrows move inside it.
     const selectTool = page.getByRole("button", { name: "Select", exact: true });
@@ -443,7 +455,32 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.keyboard.press("Enter");
 
     const notice = page.getByRole("dialog", { name: "Widgets run code" });
-    await expect(notice).toBeVisible();
+    if (keepNotice) {
+      await expect(notice).toBeVisible();
+      return { addWidget, selectTool, notice };
+    }
+    // The notice is modal on first insert; "Don't show again" persists across loads.
+    await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
+    if (await notice.isVisible()) {
+      const ok = notice.getByRole("button", { name: "OK", exact: true });
+      await tabTo(page, ok, { max: 15 });
+      await page.keyboard.press("Enter");
+      await expect(notice).toBeHidden();
+    }
+    await expect(widgetNodes(page)).toHaveCount(1);
+    return { addWidget, selectTool, notice };
+  }
+
+  const viewportScale = async (page: Page) => {
+    const style = (await page.locator(".react-flow__viewport").getAttribute("style")) ?? "";
+    return Number(/scale\(([\d.]+)\)/.exec(style)?.[1] ?? "NaN");
+  };
+
+  test("Insert widget arms the Widget tool, Enter places a Blank widget, and the frame is isolated", async ({
+    page,
+  }) => {
+    await expect(widgetNodes(page)).toHaveCount(0);
+    const { addWidget, selectTool, notice } = await placeWidget(page, { keepNotice: true });
     await capture(page, "canvas-widget-notice");
 
     const dontShow = notice.getByRole("checkbox", { name: "Don't show again" });
@@ -485,6 +522,91 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.keyboard.press("Enter");
     await expect(notice).toBeHidden();
     await expect(widgetNodes(page)).toHaveCount(2);
+  });
+
+  test("Enter activates a widget, it takes typing, and Esc returns focus to the node", async ({
+    page,
+  }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+    await installWidgetInput(iframe);
+
+    // A not-Live frame ignores the pointer: the first click cannot reach the input.
+    await clickWidgetInput(iframe);
+    expect(await widgetInputClicks(iframe)).toBe(0);
+
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await page.keyboard.type("Ada");
+    expect(await widgetInputValue(iframe)).toBe("Ada");
+    await capture(page, "canvas-widget-active");
+
+    // The frame's shim relays Escape over the port; focus returns to the wrapper.
+    await page.keyboard.press("Escape");
+    await expect(node).toBeFocused();
+  });
+
+  test("the drag strip and Alt-drag move a widget, and Ctrl+wheel over it zooms the Canvas", async ({
+    page,
+  }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+
+    const placed = await node.boundingBox();
+    if (placed === null) throw new Error("the placed Widget has no box");
+    await dragWidgetStrip(node, 80, 40);
+    const moved = await node.boundingBox();
+    if (moved === null) throw new Error("the dragged Widget has no box");
+    // React Flow spends the first move step crossing its drag threshold, so
+    // assert a clear move in both directions rather than the exact pixel delta.
+    expect(moved.x).toBeGreaterThan(placed.x + 40);
+    expect(moved.y).toBeGreaterThan(placed.y + 20);
+
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+
+    // Alt goes down inside the active frame: its shim relays it to the host.
+    // Alt makes the frame ignore the pointer, so the drag reaches the node.
+    await page.keyboard.down("Alt");
+    await expect(iframe).toHaveClass(/pointer-events-none/);
+    await dragWidgetFrame(iframe, 60, 0);
+    await page.keyboard.up("Alt");
+    const altMoved = await node.boundingBox();
+    if (altMoved === null) throw new Error("the Alt-dragged Widget has no box");
+    expect(altMoved.x).toBeGreaterThan(moved.x + 30);
+
+    const beforeZoom = await viewportScale(page);
+    await page.keyboard.down("Control");
+    await wheelWidgetFrame(iframe, -200);
+    await page.keyboard.up("Control");
+    expect(await viewportScale(page)).toBeGreaterThan(beforeZoom);
+
+    await panCanvas(page, 20, 10);
+  });
+
+  test("a touch tap activates a Widget, and its drag strip shows on a coarse pointer @touch", async ({
+    page,
+  }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+
+    // On a coarse pointer the strip is visible without a hover or a selection.
+    expect(await widgetDragStripOpacity(node)).toBe("1");
+    await expect(iframe).toHaveClass(/pointer-events-none/);
+
+    // The frame ignores the pointer until a tap on its area activates the node.
+    const box = await iframe.boundingBox();
+    if (!box) throw new Error("the Widget frame has no box");
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await capture(page, "canvas-widget-touch");
   });
 });
 

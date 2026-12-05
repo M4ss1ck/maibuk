@@ -1107,6 +1107,14 @@ export const COMMANDS = {
   },
 
   "canvasNode.connect": { labelKey: "canvas.connectTo", contexts: ["canvasNode"], defaults: [] },
+  "canvasNode.activateWidget": {
+    labelKey: "canvas.activateWidget",
+    contexts: ["canvasNode"],
+    defaults: [],
+    fixed: [["Enter"]],
+    fixedReasonKey: FIXED_ACTIVATE,
+    voice: { phrases: { en: ["activate widget"], es: ["activar widget"] } },
+  },
   "canvasNode.replaceImage": {
     labelKey: "canvas.replaceImage",
     contexts: ["canvasNode"],
