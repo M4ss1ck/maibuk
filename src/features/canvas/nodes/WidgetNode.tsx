@@ -19,6 +19,7 @@ import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import {
   parseWidgetConsoleMessage,
   WIDGET_ALT_MESSAGE,
+  WIDGET_BLUR_MESSAGE,
   WIDGET_CONSOLE_LOG_MESSAGE,
   WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
@@ -238,6 +239,8 @@ function WidgetFrame({
       } else if (message.kind === WIDGET_STORAGE_MESSAGE) {
         const bag = parseWidgetStorage(message.storage);
         if (bag !== null) pendingStorageRef.current = bag;
+      } else if (message.kind === WIDGET_BLUR_MESSAGE) {
+        flushStorage();
       }
     };
     frameRef.current?.contentWindow?.postMessage(
@@ -248,7 +251,7 @@ function WidgetFrame({
       "*",
       [channel.port1]
     );
-  }, [deactivate, relayWheel, openMenuAt, node.id]);
+  }, [deactivate, relayWheel, openMenuAt, node.id, flushStorage]);
 
   useEffect(() => {
     channelRef.current?.port2.postMessage({ kind: WIDGET_THEME_MESSAGE, tokens });

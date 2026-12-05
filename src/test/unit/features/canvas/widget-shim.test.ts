@@ -10,6 +10,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   WIDGET_ALT_MESSAGE,
+  WIDGET_BLUR_MESSAGE,
   WIDGET_CONSOLE_LOG_MESSAGE,
   WIDGET_CONSOLE_MESSAGE,
   WIDGET_CONTEXT_MENU_MESSAGE,
@@ -346,7 +347,7 @@ describe("widgetShim() input relay", () => {
     });
   });
 
-  it("relays nothing when the window blurs, so an Alt-drag keeps Alt held", () => {
+  it("reports its own blur, without releasing Alt, so an Alt-drag stays held", () => {
     const harness = makeWindow();
     widgetShim(harness.win as unknown as Window, {});
     const fake = port();
@@ -356,10 +357,23 @@ describe("widgetShim() input relay", () => {
     // up sent then would hand the pointer back to the frame mid-drag.
     fire(harness, "keydown", new KeyboardEvent("keydown", { key: "Alt" }));
     fire(harness, "blur", new Event("blur"));
-    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+    expect(fake.postMessage).toHaveBeenCalledTimes(2);
+    expect(fake.postMessage).toHaveBeenNthCalledWith(1, {
       kind: WIDGET_ALT_MESSAGE,
       down: true,
     });
+    expect(fake.postMessage).toHaveBeenNthCalledWith(2, { kind: WIDGET_BLUR_MESSAGE });
+  });
+
+  it("posts a widget-blur when the frame window blurs after init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    fire(harness, "blur", new Event("blur"));
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({ kind: WIDGET_BLUR_MESSAGE });
   });
 
   it("relays ctrl+wheel with every field and prevents the default", () => {
