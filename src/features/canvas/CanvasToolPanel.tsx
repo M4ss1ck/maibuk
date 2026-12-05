@@ -2,6 +2,7 @@ import { ButtonHTMLAttributes, forwardRef, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Toolbar } from "react-aria-components/Toolbar";
 import {
+  AppWindow,
   FilePlus2,
   Image as ImageIcon,
   Link2,
@@ -154,6 +155,15 @@ export function CanvasToolPanel({
               data-tutorial="canvas.image"
             >
               <ImageIcon className="size-4" aria-hidden="true" />
+            </ToolbarButton>
+          </Tooltip>
+          <Tooltip content={t("canvas.addWidget")} shortcut="canvas.addWidget">
+            <ToolbarButton
+              active={toolMode === "widget"}
+              onClick={handlePlacementToolClick("widget")}
+              aria-label={t("canvas.addWidget")}
+            >
+              <AppWindow className="size-4" aria-hidden="true" />
             </ToolbarButton>
           </Tooltip>
         </ToolbarGroup>

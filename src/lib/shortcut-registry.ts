@@ -1209,6 +1209,12 @@ export const COMMANDS = {
     defaults: [["i"]],
     voice: { phrases: { en: ["add image to canvas"], es: ["añadir imagen al lienzo"] } },
   },
+  "canvas.addWidget": {
+    labelKey: "canvas.addWidget",
+    contexts: ["canvas"],
+    defaults: [],
+    voice: { phrases: { en: ["add widget to canvas"], es: ["añadir widget al lienzo"] } },
+  },
   "canvas.placeArmedTool": {
     labelKey: "canvas.placeArmedTool",
     contexts: ["canvas"],

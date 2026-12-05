@@ -118,6 +118,9 @@ interface SettingsStore extends Settings {
   setShowNotesChapter: (enabled: boolean) => void;
   setBookSidePanelTab: (tab: "footnotes" | "notes") => void;
   setHideKeyboardHints: (enabled: boolean) => void;
+  /** Device-local: the first-widget risk notice stops appearing once dismissed. */
+  widgetRiskNoticeDismissed: boolean;
+  setWidgetRiskNoticeDismissed: (dismissed: boolean) => void;
   setMainSidebarWidth: (width: number) => void;
   setSidebarWidth: (width: number) => void;
   setNotesSidebarWidth: (width: number) => void;
@@ -344,6 +347,7 @@ export const useSettingsStore = create<SettingsStore>()(
   persist(
     (set) => ({
       ...defaultSettings,
+      widgetRiskNoticeDismissed: false,
       lastPath: null,
       lastNoteId: null,
       setAppFontSize: (appFontSize) => set({ appFontSize }),
@@ -404,6 +408,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setShowNotesChapter: (showNotesChapter) => set({ showNotesChapter }),
       setBookSidePanelTab: (bookSidePanelTab) => set({ bookSidePanelTab }),
       setHideKeyboardHints: (hideKeyboardHints) => set({ hideKeyboardHints }),
+      setWidgetRiskNoticeDismissed: (widgetRiskNoticeDismissed) =>
+        set({ widgetRiskNoticeDismissed }),
       setMainSidebarWidth: (mainSidebarWidth) =>
         set({
           mainSidebarWidth: Math.max(

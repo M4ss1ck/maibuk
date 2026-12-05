@@ -85,11 +85,18 @@ export type CanvasNode =
   | ImageCanvasNode
   | WidgetCanvasNode;
 
-export type CanvasToolMode = "select" | "pen" | "eraser" | "textNode" | "reference" | "image";
+export type CanvasToolMode =
+  | "select"
+  | "pen"
+  | "eraser"
+  | "textNode"
+  | "reference"
+  | "image"
+  | "widget";
 
 /** The tools that place one item and then return to Select. */
 export function isPlacementTool(mode: CanvasToolMode): boolean {
-  return mode === "textNode" || mode === "reference" || mode === "image";
+  return mode === "textNode" || mode === "reference" || mode === "image" || mode === "widget";
 }
 
 /** A just-placed Text Node, and the revision it was placed at. */
