@@ -15,11 +15,12 @@ import {
   type WidgetPermissions,
 } from "@/features/canvas/types";
 import {
+  clampWidgetEdge,
+  parseWidgetStorage,
   WIDGET_DEFAULT_FIT_LIMITS,
   WIDGET_DEFAULT_SIZE,
   WIDGET_NO_PERMISSIONS,
   WIDGET_PERMISSION_KEYS,
-  WIDGET_STORAGE_LIMIT_BYTES,
 } from "@/features/canvas/widget";
 
 export type CanvasDocLoadErrorCode = "corrupt-json" | "unsupported-version" | "invalid-shape";
@@ -54,7 +55,7 @@ function isPositiveFinite(value: unknown): value is number {
 
 function normalizedWidgetSize(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
+  return clampWidgetEdge(value, min, max);
 }
 
 function normalizedWidgetPermissions(value: unknown): WidgetPermissions {
@@ -78,15 +79,6 @@ function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined 
     return undefined;
   }
   return { minWidth, maxWidth, minHeight, maxHeight };
-}
-
-function normalizedWidgetStorage(value: unknown): Record<string, string> {
-  if (!isRecord(value)) return {};
-  const storage: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === "string") storage[key] = entry;
-  }
-  return JSON.stringify(storage).length > WIDGET_STORAGE_LIMIT_BYTES ? {} : storage;
 }
 
 function normalizedConnectionWidth(value: unknown): ConnectionWidth | undefined {
@@ -245,7 +237,7 @@ function normalizeNode(node: CanvasNode): CanvasNode {
       live: raw.live === true,
       permissions: normalizedWidgetPermissions(raw.permissions),
       ...(fitLimits ? { fitLimits } : {}),
-      storage: normalizedWidgetStorage(raw.storage),
+      storage: parseWidgetStorage(raw.storage) ?? {},
     };
   }
 

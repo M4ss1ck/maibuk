@@ -16,7 +16,11 @@ import {
   parseCanvasDoc,
   type CanvasDocLoadError,
 } from "@/features/canvas/serialization";
-import { samePermissions, WIDGET_DEFAULT_FIT_LIMITS } from "@/features/canvas/widget";
+import {
+  clampWidgetEdge,
+  samePermissions,
+  WIDGET_DEFAULT_FIT_LIMITS,
+} from "@/features/canvas/widget";
 import { CANVAS_TEXT_NODE_MIN_WIDTH } from "@/constants";
 import { CANVAS_IMAGE_MIN_EDGE } from "@/features/canvas/imageEncoding";
 import {
@@ -206,12 +210,6 @@ function isUsableImageSize(width: number, height: number): boolean {
     height > 0 &&
     Math.min(width, height) >= CANVAS_IMAGE_MIN_EDGE
   );
-}
-
-/** A stored Widget edge stays inside its limits; a non-finite value takes the floor. */
-function clampWidgetEdge(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
 }
 
 /** The doc without a node or the Connections that touch it. */
