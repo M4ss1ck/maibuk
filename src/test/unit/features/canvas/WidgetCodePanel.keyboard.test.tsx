@@ -207,6 +207,23 @@ describe("WidgetCodePanel", () => {
     expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
   });
 
+  it("keeps the code view open when Esc closes the network notice", async () => {
+    const user = userEvent.setup();
+    openAndRender();
+    await user.click(screen.getAllByRole("tab")[0]);
+    const network = screen.getAllByRole("switch")[1];
+    await tabToFocused(user, () => network);
+
+    await user.keyboard(" ");
+    expect(await screen.findByRole("dialog", { name: "canvas.widgetNetworkTitle" })).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "canvas.widgetNetworkTitle" })).toBeNull()
+    );
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBe(widget.id);
+  });
+
   it("asks before closing on Esc with unsaved edits", async () => {
     const user = userEvent.setup();
     openAndRender();

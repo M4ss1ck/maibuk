@@ -17,16 +17,16 @@ import { useThemeStore } from "@/features/theme/store";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { WidgetCanvasNode } from "@/features/canvas/types";
-import { widgetTitle } from "@/features/canvas/widget";
+import { WIDGET_PERMISSION_KEYS, widgetTitle } from "@/features/canvas/widget";
+import { WidgetSettingsTab } from "@/features/canvas/WidgetSettingsTab";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import { WIDGET_INIT_MESSAGE, WIDGET_THEME_MESSAGE } from "@/features/canvas/widgetShim";
 import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widget-split";
 
-const PERMISSIONS = ["network", "forms", "modals", "popups", "downloads"] as const;
-
 type WidgetCodeTab = "html" | "css" | "js" | "raw";
+type CodeViewTab = "settings" | WidgetCodeTab;
 
 const CODE_TABS: readonly WidgetCodeTab[] = ["html", "css", "js", "raw"];
 
@@ -70,7 +70,7 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   const draftRef = useRef(node.html);
   const cmHandleRef = useRef<CodeMirrorHandle | null>(null);
   const [cmHandle, setCmHandle] = useState<CodeMirrorHandle | null>(null);
-  const [selectedTab, setSelectedTab] = useState<WidgetCodeTab>("html");
+  const [selectedTab, setSelectedTab] = useState<CodeViewTab>("html");
 
   const onHandle = useCallback((handle: CodeMirrorHandle | null) => {
     cmHandleRef.current = handle;
@@ -78,7 +78,7 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   }, []);
 
   const onTabChange = useCallback((key: string | number) => {
-    setSelectedTab(String(key) as WidgetCodeTab);
+    setSelectedTab(String(key) as CodeViewTab);
     cmHandleRef.current = null;
     setCmHandle(null);
   }, []);
@@ -152,6 +152,8 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
           onKeyDown={(event) => {
             // Esc that CodeMirror or a nested dialog already used stays theirs.
             if (event.key !== "Escape" || event.defaultPrevented) return;
+            // A portalled dialog (the network notice) bubbles here through React; its Esc is its own.
+            if (!event.currentTarget.contains(event.target as Node)) return;
             if (confirmClose || helpOpen) return;
             event.preventDefault();
             requestClose();
@@ -183,6 +185,9 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
                 aria-label={t("canvas.widgetCodeTabs")}
                 className="order-last inline-flex max-w-full gap-1 rounded-lg bg-muted/60 p-1 sm:order-none"
               >
+                <Tab id="settings" className={TAB_CLASS}>
+                  {t("canvas.widgetCodeSettings")}
+                </Tab>
                 {CODE_TABS.map((tab) => (
                   <Tab key={tab} id={tab} className={TAB_CLASS}>
                     {t(TAB_LABELS[tab])}
@@ -257,6 +262,9 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
             </div>
             <div className="grid min-h-0 flex-1 grid-rows-[3fr_2fr] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-1">
               <div className="min-h-0 overflow-hidden">
+                <TabPanel id="settings" className="h-full overflow-auto p-5 outline-none">
+                  <WidgetSettingsTab node={node} />
+                </TabPanel>
                 {CODE_TABS.map((tab) => (
                   <TabPanel key={tab} id={tab} className="h-full outline-none">
                     <CodeTab
@@ -312,7 +320,7 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
           >
             <p className="text-sm text-muted-foreground">{t("canvas.widgetRiskBody")}</p>
             <dl className="mt-4 space-y-3 text-sm">
-              {PERMISSIONS.map((key) => (
+              {WIDGET_PERMISSION_KEYS.map((key) => (
                 <div key={key}>
                   <dt className="font-medium">{t(`canvas.widgetPermission.${key}`)}</dt>
                   <dd className="text-muted-foreground">
@@ -463,6 +471,7 @@ function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[radial-gradient(circle,var(--color-border)_1px,transparent_1px)] bg-[length:16px_16px] p-4">
         <iframe
           ref={frameRef}
+          key={sandbox}
           sandbox={sandbox}
           srcDoc={srcDoc}
           title={t("canvas.widgetCodePreview")}

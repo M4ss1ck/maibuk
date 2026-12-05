@@ -12,8 +12,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
 
 const onClose = vi.fn();
 
-function renderNotice() {
-  return render(<WidgetRiskNotice isOpen onClose={onClose} />);
+function renderNotice(kind: "widget" | "network" = "widget") {
+  return render(<WidgetRiskNotice isOpen onClose={onClose} kind={kind} />);
 }
 
 function checkbox() {
@@ -26,7 +26,10 @@ function okButton() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useSettingsStore.setState({ widgetRiskNoticeDismissed: false });
+  useSettingsStore.setState({
+    widgetRiskNoticeDismissed: false,
+    widgetNetworkNoticeDismissed: false,
+  });
 });
 
 describe("WidgetRiskNotice keyboard", () => {
@@ -80,6 +83,28 @@ describe("WidgetRiskNotice keyboard", () => {
     await user.click(okButton());
 
     expect(onClose).toHaveBeenCalledOnce();
+    expect(useSettingsStore.getState().widgetRiskNoticeDismissed).toBe(false);
+  });
+
+  it("shows the network copy and stores the network flag when checked and OK pressed", async () => {
+    const user = userEvent.setup();
+    renderNotice("network");
+
+    const dialog = screen.getByRole("dialog", { name: "canvas.widgetNetworkTitle" });
+    expect(dialog).toHaveTextContent("canvas.widgetNetworkBody");
+
+    screen.getByRole("button", { name: "common.close" }).focus();
+    await user.tab();
+    expect(checkbox()).toHaveFocus();
+    await user.keyboard(" ");
+    expect(checkbox()).toBeChecked();
+
+    await user.tab();
+    expect(okButton()).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(useSettingsStore.getState().widgetNetworkNoticeDismissed).toBe(true);
     expect(useSettingsStore.getState().widgetRiskNoticeDismissed).toBe(false);
   });
 });

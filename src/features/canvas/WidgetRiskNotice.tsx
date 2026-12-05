@@ -6,12 +6,23 @@ import { Modal } from "@/components/ui/Modal";
 import { useSettingsStore } from "@/features/settings/store";
 
 /** The notice informs only: the Widget is placed whatever the author does with it. */
-export function WidgetRiskNotice({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+export function WidgetRiskNotice({
+  isOpen,
+  onClose,
+  kind = "widget",
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  kind?: "widget" | "network";
+}) {
   const { t } = useTranslation();
   const checkboxId = useId();
   const [dontShow, setDontShow] = useState(false);
   const setWidgetRiskNoticeDismissed = useSettingsStore(
     (state) => state.setWidgetRiskNoticeDismissed
+  );
+  const setWidgetNetworkNoticeDismissed = useSettingsStore(
+    (state) => state.setWidgetNetworkNoticeDismissed
   );
 
   useEffect(() => {
@@ -19,7 +30,10 @@ export function WidgetRiskNotice({ isOpen, onClose }: { isOpen: boolean; onClose
   }, [isOpen]);
 
   const close = () => {
-    if (dontShow) setWidgetRiskNoticeDismissed(true);
+    if (dontShow) {
+      if (kind === "network") setWidgetNetworkNoticeDismissed(true);
+      else setWidgetRiskNoticeDismissed(true);
+    }
     onClose();
   };
 
@@ -27,14 +41,16 @@ export function WidgetRiskNotice({ isOpen, onClose }: { isOpen: boolean; onClose
     <Modal
       isOpen={isOpen}
       onClose={close}
-      title={t("canvas.widgetRiskTitle")}
+      title={t(kind === "network" ? "canvas.widgetNetworkTitle" : "canvas.widgetRiskTitle")}
       footer={
         <Button variant="primary" onClick={close}>
           {t("common.ok")}
         </Button>
       }
     >
-      <p className="text-sm text-muted-foreground">{t("canvas.widgetRiskBody")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(kind === "network" ? "canvas.widgetNetworkBody" : "canvas.widgetRiskBody")}
+      </p>
       <div className="mt-4 flex items-center gap-2">
         <Checkbox
           id={checkboxId}

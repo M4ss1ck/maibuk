@@ -301,6 +301,7 @@ function WidgetFrame({
 
       <iframe
         ref={frameRef}
+        key={sandbox}
         sandbox={sandbox}
         srcDoc={srcDoc}
         title={widgetTitle(node.html) || t("canvas.widget")}

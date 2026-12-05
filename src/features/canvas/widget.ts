@@ -56,3 +56,12 @@ export const WIDGET_NO_PERMISSIONS: WidgetPermissions = Object.freeze({
   popups: false,
   downloads: false,
 });
+
+/** The Widget Permissions in the order the code view lists them. */
+export const WIDGET_PERMISSION_KEYS = [
+  "network",
+  "forms",
+  "modals",
+  "popups",
+  "downloads",
+] as const;
