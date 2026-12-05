@@ -23,7 +23,6 @@ import type { ItemAction } from "@/components/ui";
 type WidgetFlowNode = Node<CanvasFlowNodeData, "widget">;
 
 type WidgetWheel = {
-  kind: typeof WIDGET_WHEEL_MESSAGE;
   deltaX: number;
   deltaY: number;
   deltaMode: number;
@@ -31,6 +30,22 @@ type WidgetWheel = {
   clientX: number;
   clientY: number;
 };
+
+/** The wheel a Widget document relayed, or null when any field is not a finite number. */
+function parseWidgetWheel(data: Record<string, unknown>): WidgetWheel | null {
+  const { deltaX, deltaY, deltaMode, ctrlKey, clientX, clientY } = data;
+  const numbers = [deltaX, deltaY, deltaMode, clientX, clientY];
+  if (!numbers.every((value) => typeof value === "number" && Number.isFinite(value))) return null;
+  if (typeof ctrlKey !== "boolean") return null;
+  return {
+    deltaX: deltaX as number,
+    deltaY: deltaY as number,
+    deltaMode: deltaMode as number,
+    ctrlKey,
+    clientX: clientX as number,
+    clientY: clientY as number,
+  };
+}
 
 function closeChannel(ref: RefObject<MessageChannel | null>): void {
   const channel = ref.current;
@@ -64,7 +79,10 @@ function WidgetFrame({
   const [active, setActive] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const activate = useCallback(() => setActive(true), []);
+  // An armed placement tool keeps Enter: it places, and the Widget stays inert.
+  const activate = useCallback(() => {
+    if (useCanvasStore.getState().toolMode === "select") setActive(true);
+  }, []);
   const deactivate = useCallback(() => {
     setActive(false);
     rootRef.current?.closest<HTMLElement>(".react-flow__node")?.focus();
@@ -136,10 +154,19 @@ function WidgetFrame({
     channelRef.current = channel;
     channel.port2.onmessage = (event: MessageEvent) => {
       const data: unknown = event.data;
-      if (data === null || typeof data !== "object" || !("kind" in data)) return;
-      if (data.kind === WIDGET_ESCAPE_MESSAGE) deactivate();
-      else if (data.kind === WIDGET_ALT_MESSAGE && "down" in data) setAltHeld(data.down === true);
-      else if (data.kind === WIDGET_WHEEL_MESSAGE) relayWheel(data as WidgetWheel);
+      if (data === null || typeof data !== "object") return;
+      const message = data as Record<string, unknown>;
+      // The Widget document is untrusted and can post at will. Its keys only
+      // count while the frame holds focus, which is when a real key reaches it.
+      const frameFocused = document.activeElement === frameRef.current;
+      if (message.kind === WIDGET_ESCAPE_MESSAGE) {
+        if (frameFocused) deactivate();
+      } else if (message.kind === WIDGET_ALT_MESSAGE) {
+        if (frameFocused) setAltHeld(message.down === true);
+      } else if (message.kind === WIDGET_WHEEL_MESSAGE) {
+        const wheel = parseWidgetWheel(message);
+        if (wheel !== null) relayWheel(wheel);
+      }
     };
     frameRef.current?.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [
       channel.port1,

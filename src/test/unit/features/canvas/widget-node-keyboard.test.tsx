@@ -302,6 +302,8 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("turns the frame's pointers off when the Widget document holds Alt over the port", async () => {
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);
+    // Alt reaches the Widget document only while the frame holds focus.
+    act(() => frame.focus());
 
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
@@ -317,6 +319,8 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("hands the pointer back once a host pointer event shows Alt released", async () => {
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);
+    // Alt reaches the Widget document only while the frame holds focus.
+    act(() => frame.focus());
 
     // Alt went down in the frame, then focus left it (an Alt-drag, or the
     // window losing focus), so no Alt up ever arrives over the port.
@@ -362,6 +366,67 @@ describe("a Canvas Widget in a real React Flow", () => {
     expect(event.deltaY).toBe(-100);
     expect(event.clientX).toBe(12);
     expect(event.clientY).toBe(34);
+  });
+
+  it("ignores Escape and Alt from a Widget document that does not hold focus", async () => {
+    // A hostile Widget could post these at will: unfocused, they must not move
+    // focus out of whatever the author is typing in, or switch the frame off.
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(frame);
+    const field = document.createElement("input");
+    document.body.append(field);
+    act(() => field.focus());
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_ESCAPE_MESSAGE });
+      port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
+    });
+
+    expect(field).toHaveFocus();
+    expect(frame).toHaveClass("pointer-events-auto");
+    field.remove();
+  });
+
+  it("drops a relayed wheel whose numbers are not finite", async () => {
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(frame);
+    const pane = frame.closest(".react-flow__pane") as HTMLElement;
+    const onWheel = vi.fn();
+    pane.addEventListener("wheel", onWheel);
+    const wheel = {
+      kind: WIDGET_WHEEL_MESSAGE,
+      deltaX: 0,
+      deltaY: -100,
+      deltaMode: 0,
+      ctrlKey: true,
+      clientX: 12,
+      clientY: 34,
+    };
+
+    await act(async () => {
+      port?.postMessage({ ...wheel, clientX: "x" });
+      port?.postMessage({ ...wheel, deltaY: Number.NaN });
+      port?.postMessage({ ...wheel, deltaX: Number.POSITIVE_INFINITY });
+      port?.postMessage({ ...wheel, ctrlKey: "yes" });
+      port?.postMessage({ ...wheel, deltaY: -1 });
+    });
+
+    // Only the last, well-formed wheel reaches the pane.
+    await waitFor(() => expect(onWheel).toHaveBeenCalledTimes(1));
+    expect((onWheel.mock.calls[0][0] as WheelEvent).deltaY).toBe(-1);
+  });
+
+  it("leaves Enter to the armed tool instead of activating", async () => {
+    const user = userEvent.setup();
+    const { node, frame } = await renderWidgetFlow();
+    useCanvasStore.setState({ toolMode: "textNode" });
+
+    await user.tab();
+    expect(node).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(node).toHaveFocus();
+    expect(frame).toHaveClass("pointer-events-none");
   });
 
   it("renders a drag strip React Flow can drag the node from", async () => {
