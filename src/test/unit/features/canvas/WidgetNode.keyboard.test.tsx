@@ -1,9 +1,13 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas/types";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
-import { WIDGET_INIT_MESSAGE } from "@/features/canvas/widgetShim";
+import {
+  WIDGET_CONSOLE_LOG_MESSAGE,
+  WIDGET_CONSOLE_MESSAGE,
+  WIDGET_INIT_MESSAGE,
+} from "@/features/canvas/widgetShim";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 
 vi.mock("@xyflow/react", () => ({
@@ -90,8 +94,24 @@ beforeEach(() => {
     pristineTextNode: null,
     colorPreview: null,
     imageDialog: null,
+    widgetConsole: {},
+    widgetConsoleLog: false,
+    widgetCodeNodeId: null,
   });
 });
+
+/** The one load handshake, returning the MessagePort the Widget received. */
+function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
+  const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
+  fireEvent.load(frame);
+
+  type InitCall = [data: { kind?: string }, origin: string, ports: MessagePort[]];
+  const init = (postMessage.mock.calls as unknown as InitCall[]).find(
+    ([data]) => data.kind === WIDGET_INIT_MESSAGE
+  );
+  expect(init).toBeDefined();
+  return init?.[2][0];
+}
 
 describe("a Canvas Widget's iframe", () => {
   it("carries the sandbox the permissions build, without allow-same-origin", () => {
@@ -160,5 +180,95 @@ describe("a Canvas Widget's iframe", () => {
     expect(init?.[1]).toBe("*");
     expect(init?.[2]).toHaveLength(1);
     expect(typeof init?.[2][0].postMessage).toBe("function");
+  });
+
+  it("shows a red error dot while the node has unseen errors", () => {
+    useCanvasStore.setState({
+      widgetConsole: { widget: { entries: [], unseen: true } },
+    });
+    render(<FlowNode node={widgetNode()} />);
+
+    const dot = screen.getByRole("img", { name: "canvas.widgetHasErrors" });
+    expect(dot).toBeInTheDocument();
+    expect(dot).toHaveClass("bg-destructive", "rounded-full", "pointer-events-none");
+  });
+
+  it("shows no error dot without console entries", () => {
+    render(<FlowNode node={widgetNode()} />);
+    expect(screen.queryByRole("img", { name: "canvas.widgetHasErrors" })).toBeNull();
+  });
+
+  it("clears the error dot once the code view opens for the node", () => {
+    useCanvasStore.setState({
+      widgetConsole: { widget: { entries: [], unseen: true } },
+    });
+    render(<FlowNode node={widgetNode()} />);
+    expect(screen.getByRole("img", { name: "canvas.widgetHasErrors" })).toBeInTheDocument();
+
+    act(() => useCanvasStore.getState().openWidgetCode("widget"));
+
+    expect(screen.queryByRole("img", { name: "canvas.widgetHasErrors" })).toBeNull();
+  });
+
+  it("logs a console error relayed by the node frame and raises the dot", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const port = captureWidgetPort(screen.getByTitle("A widget") as HTMLIFrameElement);
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_CONSOLE_MESSAGE, level: "error", text: "boom" });
+    });
+
+    await waitFor(() =>
+      expect(useCanvasStore.getState().widgetConsole.widget?.entries).toEqual([
+        expect.objectContaining({ level: "error", text: "boom" }),
+      ])
+    );
+    expect(screen.getByRole("img", { name: "canvas.widgetHasErrors" })).toBeInTheDocument();
+  });
+
+  it("does not raise the dot for a relayed console.log", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const port = captureWidgetPort(screen.getByTitle("A widget") as HTMLIFrameElement);
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_CONSOLE_MESSAGE, level: "log", text: "hello" });
+    });
+
+    await waitFor(() =>
+      expect(useCanvasStore.getState().widgetConsole.widget?.entries).toEqual([
+        expect.objectContaining({ level: "log", text: "hello" }),
+      ])
+    );
+    expect(screen.queryByRole("img", { name: "canvas.widgetHasErrors" })).toBeNull();
+  });
+
+  it("shares the console.log toggle with the Widget over the port", async () => {
+    useCanvasStore.setState({ widgetConsoleLog: true });
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    fireEvent.load(frame);
+
+    type InitCall = [
+      data: { kind?: string; consoleLog?: boolean },
+      origin: string,
+      ports: MessagePort[],
+    ];
+    const init = (postMessage.mock.calls as unknown as InitCall[]).find(
+      ([data]) => data.kind === WIDGET_INIT_MESSAGE
+    );
+    expect(init?.[0].consoleLog).toBe(true);
+
+    const received: unknown[] = [];
+    const port = init?.[2][0];
+    if (port) port.onmessage = (event: MessageEvent) => received.push(event.data);
+
+    await act(async () => {
+      useCanvasStore.setState({ widgetConsoleLog: false });
+    });
+
+    await waitFor(() =>
+      expect(received).toContainEqual({ kind: WIDGET_CONSOLE_LOG_MESSAGE, on: false })
+    );
   });
 });

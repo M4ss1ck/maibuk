@@ -350,6 +350,7 @@
     "widgetLive": "{{name}}, en vivo",
     "activateWidget": "Activar",
     "editWidgetCode": "Editar código",
+    "widgetHasErrors": "El widget tiene errores",
     "runWidgetCode": "Ejecutar código del widget",
     "widgetCode": "Código del widget",
     "widgetCodeTabs": "Código",

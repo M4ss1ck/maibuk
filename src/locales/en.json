@@ -350,6 +350,7 @@
     "widgetLive": "{{name}}, live",
     "activateWidget": "Activate",
     "editWidgetCode": "Edit code",
+    "widgetHasErrors": "Widget has errors",
     "runWidgetCode": "Run widget code",
     "widgetCode": "Widget code",
     "widgetCodeTabs": "Code",
