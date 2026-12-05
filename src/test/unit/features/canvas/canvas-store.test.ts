@@ -1342,6 +1342,17 @@ describe("widget code view (#1056)", () => {
     expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
     expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
   });
+
+  it("remembers the Settings tab on open and clears it on close", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+
+    store.openWidgetCode("w1", "settings");
+    expect(useCanvasStore.getState().widgetCodeTab).toBe("settings");
+
+    store.closeWidgetCode();
+    expect(useCanvasStore.getState().widgetCodeTab).toBeNull();
+  });
 });
 
 describe("widget console state", () => {

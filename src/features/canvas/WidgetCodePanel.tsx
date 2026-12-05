@@ -76,7 +76,9 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   const draftRef = useRef(node.html);
   const cmHandleRef = useRef<CodeMirrorHandle | null>(null);
   const [cmHandle, setCmHandle] = useState<CodeMirrorHandle | null>(null);
-  const [selectedTab, setSelectedTab] = useState<CodeViewTab>("html");
+  const [selectedTab, setSelectedTab] = useState<CodeViewTab>(
+    () => useCanvasStore.getState().widgetCodeTab ?? "html"
+  );
 
   const onHandle = useCallback((handle: CodeMirrorHandle | null) => {
     cmHandleRef.current = handle;

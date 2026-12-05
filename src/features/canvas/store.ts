@@ -247,6 +247,7 @@ function editorResetState() {
     selectedNodeId: null,
     colorPreview: null,
     widgetCodeNodeId: null as string | null,
+    widgetCodeTab: null as "settings" | null,
     widgetHtmlPreview: null as { nodeId: string; html: string } | null,
     widgetConsole: {} as Record<string, { entries: WidgetConsoleEntry[]; unseen: boolean }>,
     widgetConsoleLog: false,
@@ -287,6 +288,8 @@ export interface CanvasStoreState {
     | null;
   /** The Widget whose code view is open, if any. */
   widgetCodeNodeId: string | null;
+  /** The tab the Widget code view opens on, if any. */
+  widgetCodeTab: "settings" | null;
   /** The html draft a Widget frame previews, if any. */
   widgetHtmlPreview: { nodeId: string; html: string } | null;
   /** Console output per Widget node id; session-only, never written to the Canvas doc. */
@@ -297,7 +300,7 @@ export interface CanvasStoreState {
     nodeId: string,
     patch: Pick<UpdateTextNodePatch, "textColor" | "backgroundColor"> | null
   ) => void;
-  openWidgetCode: (id: string) => void;
+  openWidgetCode: (id: string, tab?: "settings") => void;
   closeWidgetCode: () => void;
   previewWidgetHtml: (nodeId: string, html: string | null) => void;
   logWidgetConsole: (
@@ -428,13 +431,14 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   previewNodeColor: (nodeId, patch) => set({ colorPreview: patch ? { nodeId, ...patch } : null }),
   previewEdgeColor: (edgeId, color) =>
     set({ edgeColorPreview: color === null ? null : { edgeId, color } }),
-  openWidgetCode: (id) =>
+  openWidgetCode: (id, tab) =>
     set((state) => {
       const node = state.doc.nodes.find((candidate) => candidate.id === id);
       if (state.editorReadOnly || !node || node.kind !== "widget") return {};
       const existing = state.widgetConsole[id];
       return {
         widgetCodeNodeId: id,
+        widgetCodeTab: tab ?? null,
         widgetHtmlPreview: null,
         ...(existing && existing.unseen
           ? {
@@ -446,7 +450,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
           : {}),
       };
     }),
-  closeWidgetCode: () => set({ widgetCodeNodeId: null, widgetHtmlPreview: null }),
+  closeWidgetCode: () =>
+    set({ widgetCodeNodeId: null, widgetCodeTab: null, widgetHtmlPreview: null }),
   previewWidgetHtml: (nodeId, html) =>
     set({ widgetHtmlPreview: html === null ? null : { nodeId, html } }),
   logWidgetConsole: (nodeId, source, entry) =>
