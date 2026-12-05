@@ -432,45 +432,45 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
   });
 });
 
-test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.placeArmedTool @sc:canvasNode.activateWidget", () => {
-  const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
+const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
 
-  /**
-   * Opens Map, arms Insert widget from the toolbar, places one at the view
-   * center and closes the first-widget notice. `keepNotice` leaves it open for
-   * the test that checks the "Don't show again" box.
-   */
-  async function placeWidget(page: Page, { keepNotice = false } = {}) {
-    await openMap(page);
-    // The Canvas shortcuts bind only once the stored doc has loaded.
-    await expect(textNodes(page)).toHaveCount(2);
-    const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
-    // The Canvas toolbar is one vertical Tab stop; arrows move inside it.
-    const selectTool = page.getByRole("button", { name: "Select", exact: true });
-    await tabTo(page, selectTool, { max: 30 });
-    await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
-    await expect(addWidget).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(addWidget).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("Enter");
+/**
+ * Opens Map, arms Insert widget from the toolbar, places one at the view
+ * center and closes the first-widget notice. `keepNotice` leaves it open for
+ * the test that checks the "Don't show again" box.
+ */
+async function placeWidget(page: Page, { keepNotice = false } = {}) {
+  await openMap(page);
+  // The Canvas shortcuts bind only once the stored doc has loaded.
+  await expect(textNodes(page)).toHaveCount(2);
+  const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
+  // The Canvas toolbar is one vertical Tab stop; arrows move inside it.
+  const selectTool = page.getByRole("button", { name: "Select", exact: true });
+  await tabTo(page, selectTool, { max: 30 });
+  await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
+  await expect(addWidget).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(addWidget).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
 
-    const notice = page.getByRole("dialog", { name: "Widgets run code" });
-    if (keepNotice) {
-      await expect(notice).toBeVisible();
-      return { addWidget, selectTool, notice };
-    }
-    // The notice is modal on first insert; "Don't show again" persists across loads.
-    await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
-    if (await notice.isVisible()) {
-      const ok = notice.getByRole("button", { name: "OK", exact: true });
-      await tabTo(page, ok, { max: 15 });
-      await page.keyboard.press("Enter");
-      await expect(notice).toBeHidden();
-    }
-    await expect(widgetNodes(page)).toHaveCount(1);
+  const notice = page.getByRole("dialog", { name: "Widgets run code" });
+  if (keepNotice) {
+    await expect(notice).toBeVisible();
     return { addWidget, selectTool, notice };
   }
+  // The notice is modal on first insert; "Don't show again" persists across loads.
+  await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
+  if (await notice.isVisible()) {
+    const ok = notice.getByRole("button", { name: "OK", exact: true });
+    await tabTo(page, ok, { max: 15 });
+    await page.keyboard.press("Enter");
+    await expect(notice).toBeHidden();
+  }
+  await expect(widgetNodes(page)).toHaveCount(1);
+  return { addWidget, selectTool, notice };
+}
 
+test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.placeArmedTool @sc:canvasNode.activateWidget", () => {
   const viewportScale = async (page: Page) => {
     const style = (await page.locator(".react-flow__viewport").getAttribute("style")) ?? "";
     return Number(/scale\(([\d.]+)\)/.exec(style)?.[1] ?? "NaN");
@@ -607,6 +607,78 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(iframe).toHaveClass(/pointer-events-auto/);
     await capture(page, "canvas-widget-touch");
+  });
+});
+
+test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidgetCode @sc:canvas.saveWidgetCode", () => {
+  /** Opens the focused Widget's Item Menu and its code panel by keyboard. */
+  async function openCodePanel(page: Page) {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Node actions" });
+    await expect(menu).toBeVisible();
+    const editCode = menu.getByRole("menuitem", { name: "Edit code" });
+    await pressUntilFocused(page, "ArrowDown", editCode, { max: 8 });
+    await page.keyboard.press("Enter");
+
+    const panel = page.getByRole("complementary", { name: "Widget code" });
+    await expect(panel).toBeVisible();
+    const editor = panel.locator(".cm-content");
+    await tabTo(page, editor, { max: 60 });
+    await expect(editor).toBeFocused();
+    return { node, panel, iframe: node.locator("iframe") };
+  }
+
+  test("Edit code opens the panel, Control+Enter runs the draft, Control+s saves as one undo step", async ({
+    page,
+  }) => {
+    const { node, panel, iframe } = await openCodePanel(page);
+
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("<p>E2E draft</p>");
+    await page.keyboard.press("Control+Enter");
+    await expect(iframe).toHaveAttribute("srcdoc", /E2E draft/);
+
+    await page.keyboard.press("Control+s");
+    // The panel's header buttons precede the editor, so Shift+Tab from the
+    // editor lands on its last button.
+    const close = panel.getByRole("button", { name: "Close" });
+    await tabTo(page, close, { backwards: true, max: 10 });
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Unsaved widget code" })).toHaveCount(0);
+    await expect(panel).toBeHidden();
+    await expect(iframe).toHaveAttribute("srcdoc", /E2E draft/);
+
+    // One Undo on the Canvas drops the saved code in one history step.
+    await tabTo(page, node, { max: 60 });
+    await page.keyboard.press("Control+z");
+    await expect(iframe).not.toHaveAttribute("srcdoc", /E2E draft/);
+  });
+
+  test("closing with unsaved edits asks, and Discard drops the draft", async ({ page }) => {
+    const { panel, iframe } = await openCodePanel(page);
+
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("<p>E2E discard</p>");
+    await page.keyboard.press("Control+Enter");
+    await expect(iframe).toHaveAttribute("srcdoc", /E2E discard/);
+
+    const close = panel.getByRole("button", { name: "Close" });
+    await tabTo(page, close, { backwards: true, max: 10 });
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Unsaved widget code" });
+    await expect(dialog).toBeVisible();
+
+    const discard = dialog.getByRole("button", { name: "Discard" });
+    await tabTo(page, discard, { max: 10 });
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(panel).toBeHidden();
+    await expect(iframe).not.toHaveAttribute("srcdoc", /E2E discard/);
   });
 });
 

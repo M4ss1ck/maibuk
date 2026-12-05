@@ -1784,6 +1784,22 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-widget-code",
+    area: "canvas",
+    workflow:
+      "Shift+F10 on a widget then Edit code opens the Widget code panel (Raw tab); typing into the code editor re-runs the frame after the debounce without saving; Control+Enter runs now; Control+s saves, and one Control+z on the Canvas restores the old code; closing with unsaved edits asks, Discard closes; asserts: frame srcdoc, prompt; persists: yes",
+    edges: [
+      "Debounce timing, Help dialog and lint-off are owned by the Vitest WidgetCodePanel suite",
+      "Narrow and touch layout are checked by hand",
+    ],
+    terms: ["Canvas Widget"],
+    shortcuts: ["canvasNode.editWidgetCode", "canvas.saveWidgetCode"],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "canvas-image-paste",
     area: "canvas",
     workflow:
