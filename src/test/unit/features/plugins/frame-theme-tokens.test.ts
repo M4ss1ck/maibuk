@@ -14,7 +14,7 @@ import {
   SANDBOX_THEME_TOKENS,
   readSandboxThemeTokens,
 } from "@/lib/sandbox/theme-tokens";
-import { useFrameThemeTokens } from "@/components/plugins/useFrameThemeTokens";
+import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 
 function setToken(name: string, value: string): void {
   document.documentElement.style.setProperty(name, value);
@@ -138,9 +138,9 @@ describe("readSandboxThemeTokens", () => {
   });
 });
 
-describe("useFrameThemeTokens", () => {
+describe("useSandboxThemeTokens", () => {
   it("updates the motion token live when data-motion changes", async () => {
-    const { result } = renderHook(() => useFrameThemeTokens());
+    const { result } = renderHook(() => useSandboxThemeTokens());
     expect(result.current[SANDBOX_THEME_MOTION]).toBe("no-preference");
 
     act(() => {

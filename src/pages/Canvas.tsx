@@ -38,6 +38,7 @@ import { useBookStore } from "@/features/books/store";
 import { CanvasToolPanel } from "@/features/canvas/CanvasToolPanel";
 import { CanvasImageDialog } from "@/features/canvas/CanvasImageDialog";
 import { CanvasReferencePicker } from "@/features/canvas/CanvasReferencePicker";
+import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { routeCanvasPaste } from "@/features/canvas/canvasPaste";
 import { droppedImageNodes, imageMimeFromPath } from "@/features/canvas/canvasDrop";
 import { ConnectToDialog } from "@/features/canvas/ConnectToDialog";
@@ -52,6 +53,8 @@ import { DrawingCaptureOverlay } from "@/features/canvas/drawing/DrawingCaptureO
 import { PlacementCaptureOverlay, freeSpotNear } from "@/features/canvas/PlacementCaptureOverlay";
 import { nodeTypes } from "@/features/canvas/nodes";
 import { fromConnection, toFlowEdges, toFlowNodes } from "@/features/canvas/reactFlowAdapter";
+import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS, widgetTitle } from "@/features/canvas/widget";
+import { BLANK_WIDGET_HTML } from "@/features/canvas/widgetTemplates";
 import {
   logCanvasReferencePlaced,
   useResolveCanvasReferences,
@@ -60,6 +63,7 @@ import {
 import { canvasWriteQueue, useCanvasStore } from "@/features/canvas/store";
 import type { CanvasDoc } from "@/features/canvas/types";
 import { useEditSession } from "@/features/edit-session";
+import { useSettingsStore } from "@/features/settings/store";
 import { useThemeStore } from "@/features/theme";
 import { CANVAS_TEXT_NODE_DEFAULT_WIDTH } from "@/constants";
 import { isPlacementTool, type CanvasPosition } from "@/features/canvas/types";
@@ -319,7 +323,9 @@ function CanvasEditor() {
   const loadNotes = useNoteStore((state) => state.loadNotes);
   const loadBooks = useBookStore((state) => state.loadBooks);
   const theme = useThemeStore((state) => state.theme);
+  const widgetRiskNoticeDismissed = useSettingsStore((state) => state.widgetRiskNoticeDismissed);
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
+  const [widgetRiskOpen, setWidgetRiskOpen] = useState(false);
   // Where the Canvas Reference lands once the picker opened for that spot has a choice.
   const referencePlacementRef = useRef<CanvasPosition | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
@@ -467,8 +473,12 @@ function CanvasEditor() {
         canvasId,
         canvasTitle: current?.title ?? "",
         edges: doc.edges,
+        widgetAriaLabel: (node) => {
+          const name = widgetTitle(node.html) || t("canvas.widget");
+          return node.live ? t("canvas.widgetLive", { name }) : name;
+        },
       }),
-    [canvasId, current?.title, doc.nodes, doc.edges, selectedNodeId]
+    [canvasId, current?.title, doc.nodes, doc.edges, selectedNodeId, t]
   );
   const flowEdges = useMemo(
     () => toFlowEdges(doc.edges, { selectedEdgeId, colorPreview: edgeColorPreview }),
@@ -684,6 +694,23 @@ function CanvasEditor() {
       openImageDialog({ kind: "place", position });
       return;
     }
+    if (useCanvasStore.getState().toolMode === "widget") {
+      setToolMode("select");
+      const id = crypto.randomUUID();
+      addNode({
+        id,
+        kind: "widget",
+        position,
+        html: BLANK_WIDGET_HTML,
+        ...WIDGET_DEFAULT_SIZE,
+        live: false,
+        permissions: { ...WIDGET_NO_PERMISSIONS },
+        storage: {},
+      });
+      selectNode(id);
+      if (!widgetRiskNoticeDismissed) setWidgetRiskOpen(true);
+      return;
+    }
     // Every way out of the picker ends in Select, so the tool can end here.
     referencePlacementRef.current = position;
     setToolMode("select");
@@ -836,6 +863,7 @@ function CanvasEditor() {
       { id: "canvas.addTextNode", onTrigger: () => setToolMode("textNode") },
       { id: "canvas.addReference", onTrigger: () => setToolMode("reference") },
       { id: "canvas.addImage", onTrigger: () => setToolMode("image") },
+      { id: "canvas.addWidget", onTrigger: () => setToolMode("widget") },
       {
         id: "canvas.placeArmedTool",
         enabled: isPlacementTool(toolMode),
@@ -1091,6 +1119,8 @@ function CanvasEditor() {
         onClose={closeReferencePicker}
         onChoose={handleAddReference}
       />
+
+      <WidgetRiskNotice isOpen={widgetRiskOpen} onClose={() => setWidgetRiskOpen(false)} />
 
       <DictationBar />
     </div>

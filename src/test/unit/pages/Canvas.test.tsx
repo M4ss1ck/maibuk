@@ -1,9 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "@/components/ui";
+import { BLANK_WIDGET_HTML } from "@/features/canvas/widgetTemplates";
+import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import { noteReferenceSource } from "@/features/canvas/noteReferenceSource";
+import { useSettingsStore } from "@/features/settings/store";
 import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
+import { runCommand } from "@/lib/command-runner";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -222,6 +226,7 @@ describe("Canvas page", () => {
     vi.clearAllMocks();
     mocks.flowProps.current = null;
     mocks.notes = [];
+    useSettingsStore.setState({ widgetRiskNoticeDismissed: false });
     readyState();
   });
 
@@ -415,7 +420,7 @@ describe("Canvas page", () => {
 
   describe("placement tools", () => {
     // The mocked store has no reducer, so the tool a key sets is read back from the mocked state.
-    function armTool(toolMode: "textNode" | "reference" | "image") {
+    function armTool(toolMode: "textNode" | "reference" | "image" | "widget") {
       Object.assign(mocks.state, { toolMode });
     }
 
@@ -690,6 +695,58 @@ describe("Canvas page", () => {
       expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
       vi.restoreAllMocks();
+    });
+
+    it("arms the widget tool from the canvas.addWidget command", async () => {
+      renderCanvas();
+
+      expect(await runCommand("canvas.addWidget", { source: "voice" })).toBe("ran");
+      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("widget");
+    });
+
+    it("places a blank widget with the second Enter and opens the risk notice", async () => {
+      const user = userEvent.setup();
+      armTool("widget");
+      renderCanvas();
+
+      await user.keyboard("{Enter}");
+
+      expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
+      const placed = mocks.actions.addNode.mock.calls[0][0];
+      expect(placed).toEqual({
+        id: expect.any(String),
+        kind: "widget",
+        position: { x: 24, y: 24 },
+        html: BLANK_WIDGET_HTML,
+        ...WIDGET_DEFAULT_SIZE,
+        live: false,
+        permissions: { ...WIDGET_NO_PERMISSIONS },
+        storage: {},
+      });
+      expect(mocks.actions.selectNode).toHaveBeenCalledWith(placed.id);
+      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
+      await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
+    });
+
+    it("opens no risk notice after a widget insert once it was dismissed", async () => {
+      const user = userEvent.setup();
+      useSettingsStore.setState({ widgetRiskNoticeDismissed: true });
+      armTool("widget");
+      renderCanvas();
+
+      await user.keyboard("{Enter}");
+
+      expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByRole("dialog", { name: "canvas.widgetRiskTitle" })
+      ).not.toBeInTheDocument();
+    });
+
+    it("drops the widget tool back to Select when the canvas turns read-only", () => {
+      Object.assign(mocks.state, { toolMode: "widget", editorReadOnly: true });
+      renderCanvas();
+
+      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
     });
   });
 

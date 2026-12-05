@@ -1,6 +1,7 @@
 import { MarkerType } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
-import type { CanvasEdge } from "@/features/canvas/types";
+import type { CanvasEdge, WidgetCanvasNode } from "@/features/canvas/types";
+import { WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import {
   computeConnectedSides,
   connectionBetween,
@@ -10,11 +11,45 @@ import {
   toFlowNodes,
 } from "@/features/canvas/reactFlowAdapter";
 
+const widgetNode: WidgetCanvasNode = {
+  id: "widget",
+  kind: "widget",
+  html: "<title>A widget</title><p>Hi</p>",
+  width: 320,
+  height: 240,
+  position: { x: 0, y: 0 },
+  live: false,
+  permissions: WIDGET_NO_PERMISSIONS,
+  storage: {},
+};
+
 describe("Canvas React Flow adapter", () => {
+  it("gives a Widget its aria label from the option, and no label to other nodes", () => {
+    const nodes = toFlowNodes(
+      [widgetNode, { id: "text", kind: "text", html: "<p>Idea</p>", position: { x: 0, y: 0 } }],
+      {
+        selectedNodeId: null,
+        canvasId: "canvas",
+        canvasTitle: "Map",
+        edges: [],
+        widgetAriaLabel: (node) => `aria for ${node.id}`,
+      }
+    );
+
+    expect(nodes[0].ariaLabel).toBe("aria for widget");
+    expect(nodes[1].ariaLabel).toBeUndefined();
+  });
+
   it("maps store-owned node and edge selection", () => {
     const nodes = toFlowNodes(
       [{ id: "node", kind: "text", html: "<p>Idea</p>", position: { x: 0, y: 0 } }],
-      { selectedNodeId: "node", canvasId: "canvas", canvasTitle: "Map", edges: [] }
+      {
+        selectedNodeId: "node",
+        canvasId: "canvas",
+        canvasTitle: "Map",
+        edges: [],
+        widgetAriaLabel: () => "widget",
+      }
     );
     const edges = toFlowEdges(
       [{ id: "edge", source: "node", target: "node", directed: true, label: "Loop" }],
@@ -34,7 +69,13 @@ describe("Canvas React Flow adapter", () => {
         { id: "sized", kind: "text", html: "<p>a</p>", position: { x: 0, y: 0 }, width: 360 },
         { id: "auto", kind: "text", html: "<p>b</p>", position: { x: 0, y: 0 } },
       ],
-      { selectedNodeId: null, canvasId: "canvas", canvasTitle: "Map", edges: [] }
+      {
+        selectedNodeId: null,
+        canvasId: "canvas",
+        canvasTitle: "Map",
+        edges: [],
+        widgetAriaLabel: () => "widget",
+      }
     );
     expect(nodes[0].style).toEqual({ width: 360 });
     expect(nodes[1].style).toBeUndefined();
@@ -52,7 +93,13 @@ describe("Canvas React Flow adapter", () => {
           position: { x: 0, y: 0 },
         },
       ],
-      { selectedNodeId: null, canvasId: "canvas", canvasTitle: "Map", edges: [] }
+      {
+        selectedNodeId: null,
+        canvasId: "canvas",
+        canvasTitle: "Map",
+        edges: [],
+        widgetAriaLabel: () => "widget",
+      }
     );
     expect(nodes[0].style).toEqual({ width: 320, height: 240 });
     expect(nodes[0].initialWidth).toBe(320);

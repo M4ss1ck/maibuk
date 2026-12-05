@@ -177,7 +177,7 @@ describe("entity sync — canvas adapter", () => {
     expect(logs.some((l) => l.event === "push")).toBe(true);
   });
 
-  it("pushes a reference node intact at schema version 5", async () => {
+  it("pushes a reference node and a Canvas Widget intact at schema version 6", async () => {
     const remote = new InMemoryRemote();
     const { ctx } = makeCtx(remote);
     const canvas = await createCanvasRow({ title: "Refs" }, "local");
@@ -189,9 +189,20 @@ describe("entity sync — canvas adapter", () => {
       label: "Note",
       position: { x: 1, y: 2 },
     };
+    const widget = {
+      id: "widget-1",
+      kind: "widget" as const,
+      position: { x: 40, y: 80 },
+      html: "<!doctype html><title>Dice</title>",
+      width: 360,
+      height: 480,
+      live: true,
+      permissions: { network: true, forms: false, modals: false, popups: false, downloads: false },
+      storage: { pool: "2d6" },
+    };
     await updateCanvasDocRow(
       canvas.id,
-      { ...createDefaultCanvasDoc(), nodes: [reference] },
+      { ...createDefaultCanvasDoc(), nodes: [reference, widget] },
       "local"
     );
 
@@ -204,8 +215,8 @@ describe("entity sync — canvas adapter", () => {
     const obj = await parseJsonAsync<{
       canvas: { doc: { schemaVersion: number; nodes: unknown[] } };
     }>(json);
-    expect(obj.canvas.doc.schemaVersion).toBe(5);
-    expect(obj.canvas.doc.nodes).toEqual([reference]);
+    expect(obj.canvas.doc.schemaVersion).toBe(6);
+    expect(obj.canvas.doc.nodes).toEqual([reference, widget]);
   });
 
   it("pulls a new remote canvas and lands a pre-sync backup first", async () => {

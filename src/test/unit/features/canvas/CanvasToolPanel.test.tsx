@@ -59,6 +59,11 @@ describe("CanvasToolPanel", () => {
         () => expect(useCanvasStore.getState().toolMode).toBe("reference"),
       ],
       ["canvas.addImage", " ", () => expect(useCanvasStore.getState().toolMode).toBe("image")],
+      [
+        "canvas.addWidget",
+        "{Enter}",
+        () => expect(useCanvasStore.getState().toolMode).toBe("widget"),
+      ],
       ["canvas.zoomIn", " ", () => expect(handlers.onZoomIn).toHaveBeenCalledOnce()],
       ["canvas.zoomOut", "{Enter}", () => expect(handlers.onZoomOut).toHaveBeenCalledOnce()],
       ["canvas.fitView", " ", () => expect(handlers.onFitView).toHaveBeenCalledOnce()],
@@ -161,6 +166,7 @@ describe("CanvasToolPanel", () => {
     ["canvas.addTextNode", "textNode"],
     ["canvas.addReference", "reference"],
     ["canvas.addImage", "image"],
+    ["canvas.addWidget", "widget"],
   ] as const)("placement tool %s", (label, mode) => {
     it("arms with the first Enter and places at the center with the second", async () => {
       const user = userEvent.setup();

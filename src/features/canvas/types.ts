@@ -46,13 +46,57 @@ export type ImageCanvasNode = BaseCanvasNode & {
   fileName?: string;
 };
 
-export type CanvasNode = LightweightCanvasNode | ReferenceCanvasNode | ImageCanvasNode;
+/** The capabilities a Widget may ask for; all are denied unless granted. */
+export type WidgetPermissions = {
+  network: boolean;
+  forms: boolean;
+  modals: boolean;
+  popups: boolean;
+  downloads: boolean;
+};
 
-export type CanvasToolMode = "select" | "pen" | "eraser" | "textNode" | "reference" | "image";
+/** The bounds within which a Widget may be resized. */
+export type WidgetFitLimits = {
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+};
+
+/** A sandboxed HTML Widget drawn in a box of its stored size. */
+export type WidgetCanvasNode = BaseCanvasNode & {
+  kind: "widget";
+  html: string;
+  /** Width in Canvas units. */
+  width: number;
+  /** Height in Canvas units. */
+  height: number;
+  /** Whether the Widget's scripts run. */
+  live: boolean;
+  permissions: WidgetPermissions;
+  fitLimits?: WidgetFitLimits;
+  /** String-only key/value state owned by the Widget. */
+  storage: Record<string, string>;
+};
+
+export type CanvasNode =
+  | LightweightCanvasNode
+  | ReferenceCanvasNode
+  | ImageCanvasNode
+  | WidgetCanvasNode;
+
+export type CanvasToolMode =
+  | "select"
+  | "pen"
+  | "eraser"
+  | "textNode"
+  | "reference"
+  | "image"
+  | "widget";
 
 /** The tools that place one item and then return to Select. */
 export function isPlacementTool(mode: CanvasToolMode): boolean {
-  return mode === "textNode" || mode === "reference" || mode === "image";
+  return mode === "textNode" || mode === "reference" || mode === "image" || mode === "widget";
 }
 
 /** A just-placed Text Node, and the revision it was placed at. */

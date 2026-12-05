@@ -8,6 +8,7 @@ import {
   type ConnectionLineStyle,
   type ConnectionWidth,
   type EdgeColorPreview,
+  type WidgetCanvasNode,
 } from "@/features/canvas/types";
 
 export type Side = "top" | "right" | "bottom" | "left";
@@ -64,6 +65,8 @@ export type ToFlowNodesOptions = {
   canvasId: string;
   canvasTitle: string;
   edges: CanvasEdge[];
+  /** The accessible name React Flow puts on a Widget's focusable node. */
+  widgetAriaLabel: (node: WidgetCanvasNode) => string;
 };
 
 export type ToFlowEdgesOptions = {
@@ -75,8 +78,10 @@ export type ToFlowEdgesOptions = {
 /** The box React Flow draws a node in, when the node's own size decides it. */
 function nodeStyle(node: CanvasNode): CSSProperties | undefined {
   if (node.kind === "text") return node.width ? { width: node.width } : undefined;
-  // A Canvas Image is drawn in a box of exactly the size it stores.
-  if (node.kind === "image") return { width: node.width, height: node.height };
+  // A Canvas Image and a Widget are drawn in a box of exactly the size they store.
+  if (node.kind === "image" || node.kind === "widget") {
+    return { width: node.width, height: node.height };
+  }
   return undefined;
 }
 
@@ -92,7 +97,9 @@ function initialNodeSize(node: CanvasNode): { initialWidth?: number; initialHeig
       initialHeight: CANVAS_TEXT_NODE_MIN_HEIGHT,
     };
   }
-  if (node.kind === "image") return { initialWidth: node.width, initialHeight: node.height };
+  if (node.kind === "image" || node.kind === "widget") {
+    return { initialWidth: node.width, initialHeight: node.height };
+  }
   return {};
 }
 
@@ -105,6 +112,7 @@ export function toFlowNodes(
     type: node.kind,
     position: node.position,
     selected: node.id === options.selectedNodeId,
+    ariaLabel: node.kind === "widget" ? options.widgetAriaLabel(node) : undefined,
     style: nodeStyle(node),
     // React Flow keeps a node hidden until it has dimensions. A Text Node's
     // editor mounts inside it, and a hidden element cannot take focus, so a

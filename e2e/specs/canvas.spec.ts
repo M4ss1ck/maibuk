@@ -11,6 +11,7 @@ import { writeClipboard } from "../support/clipboard";
 import { dropFiles } from "../support/file-drop";
 import { hitAtOwnCenter } from "../support/layout";
 import { expect, test } from "../support/test";
+import { probeWidgetIsolation } from "../support/widget-frame";
 
 // The Canvas editor (issue #210): tools, Text Nodes, Canvas References, Canvas
 // Images, moving and connecting nodes, node colors, delete/undo, zoom/lock,
@@ -417,6 +418,73 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
     await expect(altDialog).toBeHidden();
     await expect(page.getByRole("img", { name: "The harbour lamp" })).toBeVisible();
     await expect(page.getByRole("img", { name: "A lighthouse" })).toHaveCount(0);
+  });
+});
+
+test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.placeArmedTool", () => {
+  const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
+
+  test("Insert widget arms the Widget tool, Enter places a Blank widget, and the frame is isolated", async ({
+    page,
+  }) => {
+    await openMap(page);
+    // The Canvas shortcuts bind only once the stored doc has loaded.
+    await expect(textNodes(page)).toHaveCount(2);
+    await expect(widgetNodes(page)).toHaveCount(0);
+
+    const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
+    // The Canvas toolbar is one vertical Tab stop; arrows move inside it.
+    const selectTool = page.getByRole("button", { name: "Select", exact: true });
+    await tabTo(page, selectTool, { max: 30 });
+    await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
+    await expect(addWidget).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(addWidget).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Enter");
+
+    const notice = page.getByRole("dialog", { name: "Widgets run code" });
+    await expect(notice).toBeVisible();
+    await capture(page, "canvas-widget-notice");
+
+    const dontShow = notice.getByRole("checkbox", { name: "Don't show again" });
+    await tabTo(page, dontShow, { max: 15 });
+    await expect(dontShow).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(dontShow).toBeChecked();
+
+    const ok = notice.getByRole("button", { name: "OK", exact: true });
+    await tabTo(page, ok, { max: 10 });
+    await expect(ok).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(notice).toBeHidden();
+
+    await expect(widgetNodes(page)).toHaveCount(1);
+    const iframe = widgetNodes(page).locator("iframe");
+    await expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+
+    // The opaque-origin srcdoc frame runs its own script but cannot reach the
+    // host document, Tauri's IPC globals, or the network.
+    expect(await probeWidgetIsolation(iframe)).toEqual({
+      parentDocument: "blocked",
+      tauriInternals: "undefined",
+      tauri: "undefined",
+      network: "failed",
+    });
+
+    await capture(page, "canvas-widget-placed");
+
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(textNodes(page)).toHaveCount(2);
+    await expect(widgetNodes(page)).toHaveCount(1);
+    // "Don't show again" persists, so the second insert places without a notice.
+    await tabTo(page, selectTool, { max: 30 });
+    await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
+    await page.keyboard.press("Enter");
+    await expect(addWidget).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Enter");
+    await expect(notice).toBeHidden();
+    await expect(widgetNodes(page)).toHaveCount(2);
   });
 });
 

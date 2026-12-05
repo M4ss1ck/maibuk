@@ -17,31 +17,11 @@
  * them).
  */
 
-import { buildCsp } from "@/lib/sandbox/csp";
+import { SANDBOX_BASE_CSP_DIRECTIVES, buildCsp } from "@/lib/sandbox/csp";
 import { hostDocument } from "@/lib/sandbox/document";
 
-/**
- * The Frame CSP (D4): the only sources are the Plugin's own verified set, as
- * `blob:` and `data:` resources, plus inline style. `script-src` needs
- * `'unsafe-inline'` for this shim; `blob:` is where the Frame's own URLs live.
- * `connect-src`, `frame-src`, and `worker-src` are `'none'`: a Frame reaches
- * no network, no nested frame, and starts no Worker; `form-action`, `base-uri`,
- * and `object-src` are `'none'` too.
- */
-export const FRAME_CSP = buildCsp({
-  "default-src": "'none'",
-  "script-src": "'unsafe-inline' blob:",
-  "style-src": "'unsafe-inline' blob: data:",
-  "img-src": "blob: data:",
-  "font-src": "blob: data:",
-  "media-src": "blob: data:",
-  "connect-src": "'none'",
-  "frame-src": "'none'",
-  "worker-src": "'none'",
-  "form-action": "'none'",
-  "base-uri": "'none'",
-  "object-src": "'none'",
-});
+/** The Frame CSP (D4); its base directives live in SANDBOX_BASE_CSP_DIRECTIVES. */
+export const FRAME_CSP = buildCsp(SANDBOX_BASE_CSP_DIRECTIVES);
 
 /** Host to Frame: the one load message, carrying the hashed set and the tokens. */
 export const FRAME_LOAD_MESSAGE = { kind: "frame-load" } as const;

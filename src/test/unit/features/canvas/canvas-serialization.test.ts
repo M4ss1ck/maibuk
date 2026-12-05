@@ -324,8 +324,8 @@ describe("canvas image nodes (#813)", () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(5);
-      expect(result.doc.schemaVersion).toBe(5);
+      expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(6);
+      expect(result.doc.schemaVersion).toBe(6);
       expect(result.migrated).toBe(true);
       expect(result.doc.nodes).toMatchObject([
         { id: "text", kind: "text", html: "<p>Idea</p>", textColor: "#ef4444" },
@@ -342,12 +342,12 @@ describe("canvas image nodes (#813)", () => {
       strokes: [],
       viewport: { x: 0, y: 0, zoom: 1 },
     });
-    expect(result).toMatchObject({ ok: true, migrated: false, doc: { schemaVersion: 5 } });
+    expect(result).toMatchObject({ ok: true, migrated: false, doc: { schemaVersion: 6 } });
   });
 
-  it("rejects a schema version 6 document as future", () => {
+  it("rejects a schema version 7 document as future", () => {
     const result = normalizeParsedCanvasDoc({
-      schemaVersion: 6,
+      schemaVersion: 7,
       nodes: [{ ...imageNode }],
       edges: [],
       viewport: { x: 0, y: 0, zoom: 1 },
@@ -378,7 +378,7 @@ describe("canvas schema v4 -> v5 migration", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.migrated).toBe(true);
-    expect(result.doc.schemaVersion).toBe(5);
+    expect(result.doc.schemaVersion).toBe(6);
     expect(result.doc.nodes[0]).toEqual({
       id: "ref",
       kind: "reference",
@@ -390,7 +390,7 @@ describe("canvas schema v4 -> v5 migration", () => {
 
     const raw = serializeCanvasDoc(result.doc);
     expect(raw).not.toContain("noteRef");
-    expect(JSON.parse(raw).schemaVersion).toBe(5);
+    expect(JSON.parse(raw).schemaVersion).toBe(6);
     expect(parseCanvasDoc(raw)).toEqual({ ok: true, doc: result.doc, migrated: false });
   });
 
@@ -470,5 +470,212 @@ describe("canvas schema v2 -> v3 migration", () => {
       });
       expect(result.doc.nodes[0]).not.toHaveProperty("color");
     }
+  });
+});
+
+describe("canvas widget nodes (schema v6)", () => {
+  const widgetNode = {
+    id: "widget",
+    kind: "widget" as const,
+    html: "<p>Timer</p>",
+    width: 320,
+    height: 240,
+    live: true,
+    permissions: {
+      network: true,
+      forms: false,
+      modals: true,
+      popups: false,
+      downloads: false,
+    },
+    fitLimits: { minWidth: 200, maxWidth: 800, minHeight: 150, maxHeight: 600 },
+    storage: { title: "Pomodoro", lastRun: "2026-12-04" },
+    position: { x: 6, y: 7 },
+  };
+
+  const noPermissions = {
+    network: false,
+    forms: false,
+    modals: false,
+    popups: false,
+    downloads: false,
+  };
+
+  function parseWidgetNode(node: unknown) {
+    const result = normalizeParsedCanvasDoc({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [node],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("widget document was rejected");
+    return result.doc.nodes[0];
+  }
+
+  it("round-trips a widget node with permissions, storage and fit limits unchanged", () => {
+    const doc = { ...createDefaultCanvasDoc(), nodes: [widgetNode] };
+    expect(parseCanvasDoc(serializeCanvasDoc(doc))).toEqual({ ok: true, doc, migrated: false });
+  });
+
+  it("writes schema version 6", () => {
+    expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(6);
+    expect(JSON.parse(serializeCanvasDoc(createDefaultCanvasDoc())).schemaVersion).toBe(6);
+  });
+
+  it("accepts a widget node with only an id and a position and fills in defaults", () => {
+    expect(parseWidgetNode({ id: "widget", kind: "widget", position: { x: 6, y: 7 } })).toEqual({
+      id: "widget",
+      kind: "widget",
+      position: { x: 6, y: 7 },
+      html: "",
+      width: 320,
+      height: 240,
+      live: false,
+      permissions: noPermissions,
+      storage: {},
+    });
+  });
+
+  it("drops a widget node without a valid id or position", () => {
+    const result = normalizeParsedCanvasDoc({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [
+        { id: "kept", kind: "widget", position: { x: 0, y: 0 } },
+        { kind: "widget", position: { x: 0, y: 0 } },
+        { id: "no-position", kind: "widget" },
+        { id: "bad-position", kind: "widget", position: { x: "0", y: 0 } },
+      ],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.doc.nodes.map((node) => node.id)).toEqual(["kept"]);
+  });
+
+  it.each([
+    undefined,
+    null,
+    7,
+    ["<p>x</p>"],
+  ])("defaults a non-string html (%s) to an empty string", (html) => {
+    expect(parseWidgetNode({ ...widgetNode, html })).toMatchObject({ html: "" });
+  });
+
+  it.each([
+    undefined,
+    null,
+    "320",
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ])("defaults a non-finite size (%s) to 320x240", (size) => {
+    expect(parseWidgetNode({ ...widgetNode, width: size, height: size })).toMatchObject({
+      width: 320,
+      height: 240,
+    });
+  });
+
+  it("clamps finite sizes to the default fit limits", () => {
+    expect(
+      parseWidgetNode({
+        ...widgetNode,
+        width: 10,
+        height: 10,
+        fitLimits: { minWidth: 10, maxWidth: 2000, minHeight: 10, maxHeight: 2000 },
+      })
+    ).toMatchObject({ width: 160, height: 120 });
+    expect(parseWidgetNode({ ...widgetNode, width: 2000, height: 2000 })).toMatchObject({
+      width: 960,
+      height: 800,
+    });
+  });
+
+  it.each([
+    true,
+    false,
+    1,
+    "true",
+    undefined,
+    null,
+  ])("sets live only for a literal true (%s)", (live) => {
+    expect(parseWidgetNode({ ...widgetNode, live })).toMatchObject({ live: live === true });
+  });
+
+  it.each([
+    undefined,
+    null,
+    true,
+    "all",
+    1,
+  ])("defaults non-object permissions (%s) to all false", (permissions) => {
+    expect(parseWidgetNode({ ...widgetNode, permissions })).toMatchObject({
+      permissions: noPermissions,
+    });
+  });
+
+  it("keeps only permission flags that are literally true", () => {
+    expect(
+      parseWidgetNode({
+        ...widgetNode,
+        permissions: { network: 1, forms: true, modals: "yes", popups: false, downloads: {} },
+      })
+    ).toMatchObject({
+      permissions: { network: false, forms: true, modals: false, popups: false, downloads: false },
+    });
+  });
+
+  it.each([
+    { name: "missing", fitLimits: undefined },
+    { name: "not an object", fitLimits: "big" },
+    {
+      name: "a non-finite bound",
+      fitLimits: { minWidth: 160, maxWidth: Infinity, minHeight: 120, maxHeight: 800 },
+    },
+    {
+      name: "a zero bound",
+      fitLimits: { minWidth: 0, maxWidth: 960, minHeight: 120, maxHeight: 800 },
+    },
+    {
+      name: "a negative bound",
+      fitLimits: { minWidth: 160, maxWidth: 960, minHeight: -1, maxHeight: 800 },
+    },
+    {
+      name: "an inverted width range",
+      fitLimits: { minWidth: 500, maxWidth: 200, minHeight: 120, maxHeight: 800 },
+    },
+    {
+      name: "an inverted height range",
+      fitLimits: { minWidth: 160, maxWidth: 960, minHeight: 700, maxHeight: 100 },
+    },
+  ])("omits invalid fit limits ($name)", ({ fitLimits }) => {
+    expect(parseWidgetNode({ ...widgetNode, fitLimits })).not.toHaveProperty("fitLimits");
+  });
+
+  it("keeps valid fit limits", () => {
+    expect(parseWidgetNode(widgetNode)).toMatchObject({ fitLimits: widgetNode.fitLimits });
+  });
+
+  it("keeps only string-valued storage entries", () => {
+    expect(
+      parseWidgetNode({
+        ...widgetNode,
+        storage: { keep: "yes", number: 4, nil: null, nested: { a: "b" }, flag: false },
+      })
+    ).toMatchObject({ storage: { keep: "yes" } });
+  });
+
+  it.each([
+    undefined,
+    null,
+    "remember",
+    42,
+  ])("defaults non-object storage (%s) to empty", (storage) => {
+    expect(parseWidgetNode({ ...widgetNode, storage })).toMatchObject({ storage: {} });
+  });
+
+  it("drops a storage bag whose JSON is larger than 64 KiB", () => {
+    expect(parseWidgetNode({ ...widgetNode, storage: { big: "x".repeat(70_000) } })).toMatchObject({
+      storage: {},
+    });
   });
 });
