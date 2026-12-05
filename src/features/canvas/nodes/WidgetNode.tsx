@@ -92,7 +92,7 @@ function WidgetFrame({
         title={widgetTitle(node.html) || t("canvas.widget")}
         tabIndex={-1}
         onLoad={onLoad}
-        className="pointer-events-none h-full w-full rounded border-0"
+        className="pointer-events-none h-full w-full rounded-lg border border-border"
       />
     </div>
   );

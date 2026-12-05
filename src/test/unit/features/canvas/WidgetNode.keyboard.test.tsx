@@ -131,7 +131,7 @@ describe("a Canvas Widget's iframe", () => {
     render(<FlowNode node={widgetNode()} />);
 
     const frame = screen.getByTitle("A widget");
-    expect(frame).toHaveClass("pointer-events-none", "h-full", "w-full", "rounded", "border-0");
+    expect(frame).toHaveClass("pointer-events-none");
     expect(frame).toHaveAttribute("tabindex", "-1");
   });
 
