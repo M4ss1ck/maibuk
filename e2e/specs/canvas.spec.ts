@@ -591,6 +591,95 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await panCanvas(page, 20, 10);
   });
 
+  test("Network on lets fetch reach https:, Fit to content measures, Live toggles", async ({
+    page,
+  }) => {
+    // Answer the fetch from the test, so the only request that can fail is the
+    // one the Widget's CSP forbids while Network is off.
+    await page.context().route("https://example.com/**", (route) =>
+      route.fulfill({
+        status: 200,
+        body: "ok",
+        headers: { "access-control-allow-origin": "*" },
+      })
+    );
+
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+    expect((await probeWidgetIsolation(iframe)).network).toBe("failed");
+
+    // Open the code view the way the code-view tests do, then step back from
+    // HTML to the Settings tab (the first tab, before the four code tabs).
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Node actions" });
+    await expect(menu).toBeVisible();
+    const editCode = menu.getByRole("menuitem", { name: "Edit code" });
+    await pressUntilFocused(page, "ArrowDown", editCode, { max: 8 });
+    await page.keyboard.press("Enter");
+
+    const panel = page.getByRole("dialog", { name: "Widget code", exact: true });
+    await expect(panel).toBeVisible();
+    await tabTo(page, panel.getByRole("tab", { name: "HTML" }), { max: 20 });
+    await page.keyboard.press("ArrowLeft");
+    const settings = panel.getByRole("tab", { name: "Settings" });
+    await expect(settings).toHaveAttribute("aria-selected", "true");
+    await capture(page, "canvas-widget-settings");
+
+    const network = panel.getByRole("switch", { name: "Network" });
+    await tabTo(page, network, { max: 20 });
+    await expect(network).toBeFocused();
+    await page.keyboard.press("Space");
+
+    // The notice is modal, so the panel (and the switch) is hidden from the
+    // accessibility tree until it closes.
+    const notice = page.getByRole("dialog", { name: "This widget can reach the internet" });
+    await expect(notice).toBeVisible();
+    await capture(page, "canvas-widget-network-notice");
+    const dontShow = notice.getByRole("checkbox", { name: "Don't show again" });
+    await tabTo(page, dontShow, { max: 15 });
+    await page.keyboard.press("Space");
+    await expect(dontShow).toBeChecked();
+    const ok = notice.getByRole("button", { name: "OK", exact: true });
+    await tabTo(page, ok, { max: 10 });
+    await page.keyboard.press("Enter");
+    await expect(notice).toBeHidden();
+    await expect(network).toHaveAttribute("aria-checked", "true");
+
+    // The dismissal is remembered: toggling Network again never reopens it.
+    // Focus may land back on the switch, or walk from the restored focus.
+    await tabTo(page, network);
+    await expect(network).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(network).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Space");
+    await expect(network).toHaveAttribute("aria-checked", "true");
+    await expect(notice).toHaveCount(0);
+
+    // Fit sits before Network in the Settings tab, so reach it backwards.
+    const fit = panel.getByRole("button", { name: "Fit to content" });
+    const iframes = await page.locator("iframe").count();
+    await tabTo(page, fit, { max: 20, backwards: true });
+    await expect(fit).toBeFocused();
+    await page.keyboard.press("Enter");
+    // Enabled again means the hidden measure frame has been torn down.
+    await expect(fit).toBeEnabled();
+    expect(await page.locator("iframe").count()).toBe(iframes);
+
+    const live = panel.getByRole("switch", { name: "Live" });
+    await tabTo(page, live, { max: 20 });
+    await expect(live).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(live).toHaveAttribute("aria-checked", "true");
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(node).toHaveAttribute("aria-label", /, live$/);
+    await expect.poll(async () => (await probeWidgetIsolation(iframe)).network).toBe("ok");
+  });
+
   test("a touch tap activates a Widget, and its drag strip shows on a coarse pointer @touch", async ({
     page,
   }) => {
