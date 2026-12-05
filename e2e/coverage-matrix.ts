@@ -1775,7 +1775,7 @@ export const ROWS: MatrixRow[] = [
       "Tab and arrow moves of the node are owned by the Vitest widget-node-keyboard suite",
     ],
     terms: ["Canvas Widget"],
-    shortcuts: ["canvas.addWidget", "canvas.placeArmedTool"],
+    shortcuts: ["canvas.addWidget", "canvas.placeArmedTool", "canvasNode.activateWidget"],
     routes: ["/canvas/:canvasId"],
     fixture: "canvasWithNodes",
     tags: [],

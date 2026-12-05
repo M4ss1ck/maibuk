@@ -348,6 +348,7 @@
     "imageUnsupported": "Este formato de imagen no es compatible con este dispositivo",
     "widget": "Widget",
     "widgetLive": "{{name}}, en vivo",
+    "activateWidget": "Activar",
     "dropSkipped_one": "Se omitió {{count}} archivo: no se pudo abrir como imagen",
     "dropSkipped_other": "Se omitieron {{count}} archivos: no se pudieron abrir como imágenes",
     "editTextNode": "Editar nodo de texto",
