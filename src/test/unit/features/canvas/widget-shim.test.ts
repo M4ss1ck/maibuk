@@ -3,13 +3,14 @@
  * The Canvas Widget shim, called directly in jsdom the way frame-shim.test.ts
  * drives the Frame shim: a fake window, a fake parent, and a fake MessagePort.
  * This proves the synchronous first-paint tokens, the one parent-only init
- * handshake, the theme updates over the transferred port, and the Esc, Alt and
- * wheel relay, without a host.
+ * handshake, the theme updates over the transferred port, and the Esc, Alt,
+ * wheel and contextmenu relay, without a host.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   WIDGET_ALT_MESSAGE,
+  WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
@@ -97,7 +98,21 @@ function fire(
   target?: EventTarget
 ): void {
   if (target) Object.defineProperty(event, "target", { value: target, configurable: true });
-  for (const { listener } of harness.listeners.get(type) ?? []) listener(event as Event);
+  const candidate = event as Event;
+  // fire() calls the registered listeners itself instead of going through DOM
+  // dispatch, so honour stopImmediatePropagation the way a real dispatch would.
+  let stopped = false;
+  if (typeof candidate.stopImmediatePropagation === "function") {
+    const stop = candidate.stopImmediatePropagation.bind(candidate);
+    candidate.stopImmediatePropagation = () => {
+      stopped = true;
+      stop();
+    };
+  }
+  for (const { listener } of harness.listeners.get(type) ?? []) {
+    if (stopped) break;
+    listener(candidate);
+  }
 }
 
 function setScroll(element: Element, values: Partial<Record<ScrollMetric, number>>): void {
@@ -478,5 +493,41 @@ describe("widgetShim() input relay", () => {
     fire(harness, "wheel", event, document.body);
     expect(event.defaultPrevented).toBe(false);
     expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("prevents a right-click even before init, without posting", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+
+    fire(harness, "contextmenu", event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("relays a right-click with coordinates, stopping the native menu and later listeners", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+    const authorListener = vi.fn();
+    harness.win.addEventListener("contextmenu", authorListener);
+
+    expect(harness.listeners.get("contextmenu")?.[0].options).toBe(true);
+
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 27,
+      clientY: 43,
+    });
+    fire(harness, "contextmenu", event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(authorListener).not.toHaveBeenCalled();
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONTEXT_MENU_MESSAGE,
+      clientX: 27,
+      clientY: 43,
+    });
   });
 });
