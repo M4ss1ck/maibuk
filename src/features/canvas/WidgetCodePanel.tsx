@@ -29,7 +29,7 @@ import {
 } from "@/features/canvas/widgetShim";
 import { WidgetConsoleStrip } from "@/features/canvas/WidgetConsoleStrip";
 import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
-import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widget-split";
+import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widgetSplit";
 
 type WidgetCodeTab = "html" | "css" | "js" | "raw";
 type CodeViewTab = "settings" | WidgetCodeTab;
