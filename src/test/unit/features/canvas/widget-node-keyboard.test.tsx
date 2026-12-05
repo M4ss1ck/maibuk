@@ -91,6 +91,8 @@ beforeEach(() => {
     pristineTextNode: null,
     colorPreview: null,
     imageDialog: null,
+    widgetCodeNodeId: null,
+    widgetHtmlPreview: null,
   });
 });
 
@@ -223,6 +225,23 @@ describe("a Canvas Widget in a real React Flow", () => {
 
     await waitFor(() => expect(frame).toHaveFocus());
     expect(frame).toHaveClass("pointer-events-auto");
+  });
+
+  it("opens the code view from the node menu", async () => {
+    const user = userEvent.setup();
+    await renderWidgetFlow();
+
+    await user.tab();
+    expect(screen.getByRole("group", { name: "Novel map" })).toHaveFocus();
+    await openItemMenu(user);
+    const item = screen.getByRole("menuitem", { name: /canvas\.editWidgetCode/ });
+    for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(item).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBe(widget.id);
   });
 
   it("keeps a Live Widget active without an Activate action", async () => {

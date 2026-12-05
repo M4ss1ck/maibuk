@@ -36,6 +36,8 @@ type UseCodeMirrorOptions = {
    * Canvas Widget, whose `<script>` and `<input>` the schema would all flag.
    */
   lint?: boolean;
+  /** Keys the code editor owns while it has focus, in CodeMirror notation ("Mod-Enter"). */
+  keys?: readonly { key: string; run: () => void }[];
 };
 
 /** The CodeMirror theme for a saved HTML editor theme setting; "default" inherits app CSS. */
@@ -74,7 +76,7 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
           crosshairCursor,
           highlightActiveLine,
         },
-        { EditorState, Compartment },
+        { EditorState, Compartment, Prec },
         { defaultKeymap, history, historyKeymap },
         {
           syntaxHighlighting,
@@ -134,7 +136,17 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         }
       });
 
+      // Read at key time, so a re-render's closures are the ones that run.
+      const ownKeys = (optionsRef.current.keys ?? []).map(({ key }) => ({
+        key,
+        run: () => {
+          optionsRef.current.keys?.find((binding) => binding.key === key)?.run();
+          return true;
+        },
+      }));
+
       const extensions = [
+        Prec.highest(keymap.of(ownKeys)),
         lineNumbers(),
         highlightActiveLineGutter(),
         highlightSpecialChars(),

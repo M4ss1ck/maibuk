@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useCodeMirror } from "@/components/editor/useCodeMirror";
 
 const createHtmlLinter = vi.hoisted(() => vi.fn(() => []));
@@ -32,5 +33,32 @@ describe("useCodeMirror lint option", () => {
     render(<Host lint={false} onReady={onReady} />);
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     expect(createHtmlLinter).not.toHaveBeenCalled();
+  });
+});
+
+describe("useCodeMirror keys option", () => {
+  it("runs an owned key from the focused editor, before its default keymap", async () => {
+    const run = vi.fn();
+    function KeyHost() {
+      const { containerRef } = useCodeMirror({
+        initialContent: "<p>x</p>",
+        onChange: () => {},
+        onFocus: () => {},
+        onBlur: () => {},
+        lint: false,
+        keys: [{ key: "Mod-Enter", run }],
+      });
+      return <div ref={containerRef} />;
+    }
+    const { container } = render(<KeyHost />);
+    const content = await waitFor(() => {
+      const element = container.querySelector<HTMLElement>(".cm-content");
+      if (!element) throw new Error("no editor yet");
+      return element;
+    });
+    content.focus();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(run).toHaveBeenCalledOnce();
+    expect(content.textContent).toBe("<p>x</p>");
   });
 });

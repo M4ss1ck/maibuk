@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { GripHorizontal, Play } from "lucide-react";
+import { Code, GripHorizontal, Play } from "lucide-react";
 import type { Node, NodeProps } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
@@ -88,18 +88,22 @@ function WidgetFrame({
     rootRef.current?.closest<HTMLElement>(".react-flow__node")?.focus();
   }, []);
 
-  // A Live Widget has no inert state to leave; only a not-Live one can activate.
-  const extraActions: ItemAction[] = node.live
-    ? []
-    : [
-        {
-          id: "activate-widget",
-          label: t("canvas.activateWidget"),
-          icon: Play,
-          commandId: "canvasNode.activateWidget",
-          onAction: activate,
-        },
-      ];
+  // Only a not-Live Widget has an inert state to leave. Code editing is for both.
+  const editCodeAction: ItemAction = {
+    id: "edit-widget-code",
+    label: t("canvas.editWidgetCode"),
+    icon: Code,
+    commandId: "canvasNode.editWidgetCode",
+    onAction: () => useCanvasStore.getState().openWidgetCode(node.id),
+  };
+  const activateAction: ItemAction = {
+    id: "activate-widget",
+    label: t("canvas.activateWidget"),
+    icon: Play,
+    commandId: "canvasNode.activateWidget",
+    onAction: activate,
+  };
+  const extraActions: ItemAction[] = [editCodeAction, ...(node.live ? [] : [activateAction])];
   const nodeMenu = useCanvasNodeMenu(node.id, {
     isDisabled: editorReadOnly || interactivityLocked,
     extraActions,
