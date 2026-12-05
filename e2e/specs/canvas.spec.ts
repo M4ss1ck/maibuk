@@ -19,6 +19,7 @@ import {
   panCanvas,
   probeWidgetIsolation,
   wheelWidgetFrame,
+  widgetDragStripOpacity,
   widgetInputClicks,
   widgetInputValue,
 } from "../support/widget-frame";
@@ -587,6 +588,23 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     expect(await viewportScale(page)).toBeGreaterThan(beforeZoom);
 
     await panCanvas(page, 20, 10);
+  });
+
+  test("a touch tap activates a Widget, and its drag strip shows on a coarse pointer @touch", async ({ page }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+
+    // On a coarse pointer the strip is visible without a hover or a selection.
+    expect(await widgetDragStripOpacity(node)).toBe("1");
+    await expect(iframe).toHaveClass(/pointer-events-none/);
+
+    // The frame ignores the pointer until a tap on its area activates the node.
+    const box = await iframe.boundingBox();
+    if (!box) throw new Error("the Widget frame has no box");
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await capture(page, "canvas-widget-touch");
   });
 });
 

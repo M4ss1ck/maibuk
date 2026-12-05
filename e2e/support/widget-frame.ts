@@ -73,6 +73,13 @@ export async function widgetInputClicks(iframe: Locator): Promise<number> {
   );
 }
 
+/** The computed opacity of a Widget's drag strip, which coarse pointers show without hover. */
+export async function widgetDragStripOpacity(node: Locator): Promise<string> {
+  return node
+    .locator("[data-widget-drag-strip]")
+    .evaluate((strip) => getComputedStyle(strip).opacity);
+}
+
 /** Centre of a box in the main frame's viewport coordinates. */
 async function center(locator: Locator): Promise<{ x: number; y: number }> {
   const box = await locator.boundingBox();
