@@ -17,6 +17,7 @@ import {
   WIDGET_INIT_MESSAGE,
   WIDGET_MEASURE_MESSAGE,
   WIDGET_SIZE_MESSAGE,
+  WIDGET_STORAGE_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
   parseWidgetConsoleMessage,
   widgetShim,
@@ -138,6 +139,19 @@ function setScroll(element: Element, values: Partial<Record<ScrollMetric, number
 
 function overPort(fake: FakePort, data: unknown): void {
   fake.onmessage?.({ data } as MessageEvent);
+}
+
+function storage(harness: Harness, name: "localStorage" | "sessionStorage"): Storage {
+  return (harness.win as unknown as Window)[name];
+}
+
+function quotaName(action: () => void): string {
+  try {
+    action();
+  } catch (error) {
+    return (error as DOMException).name;
+  }
+  return "no error";
 }
 
 beforeEach(() => {
@@ -770,6 +784,168 @@ describe("widgetShim() console forwarding", () => {
       level: "error",
       text: "e99",
     });
+  });
+});
+
+describe("widgetShim() storage", () => {
+  it("preloads localStorage from the node bag as a copy and starts sessionStorage empty", () => {
+    const harness = makeWindow();
+    const initial = { answer: "42", name: "Ada" };
+    widgetShim(harness.win as unknown as Window, {}, initial);
+    const local = storage(harness, "localStorage");
+
+    expect(local.getItem("answer")).toBe("42");
+    expect(local.getItem("name")).toBe("Ada");
+    expect(local.getItem("missing")).toBeNull();
+    expect(local.length).toBe(2);
+    expect((local as unknown as Record<string, unknown>).answer).toBeUndefined();
+
+    initial.answer = "changed";
+    expect(local.getItem("answer")).toBe("42");
+    expect(storage(harness, "sessionStorage").length).toBe(0);
+  });
+
+  it("defines both stand-ins as configurable own properties", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, {});
+
+    expect(Object.getOwnPropertyDescriptor(harness.win, "localStorage")?.configurable).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(harness.win, "sessionStorage")?.configurable).toBe(true);
+  });
+
+  it("supports getItem, setItem, removeItem, clear, key and length with String coercion", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, {});
+    const local = storage(harness, "localStorage");
+
+    local.setItem(7 as unknown as string, 42 as unknown as string);
+    local.setItem(null as unknown as string, undefined as unknown as string);
+    expect(local.getItem("7")).toBe("42");
+    expect(local.getItem("null")).toBe("undefined");
+    expect(local.length).toBe(2);
+    expect(local.key(0)).toBe("7");
+    expect(local.key(1)).toBe("null");
+    expect(local.key(2)).toBeNull();
+    expect(local.key(-1)).toBeNull();
+
+    local.removeItem("7");
+    expect(local.getItem("7")).toBeNull();
+    expect(local.length).toBe(1);
+    local.clear();
+    expect(local.length).toBe(0);
+    expect(local.key(0)).toBeNull();
+  });
+
+  it("stores a __proto__ key like any other key", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, {});
+    const local = storage(harness, "localStorage");
+
+    local.setItem("__proto__", "x");
+
+    expect(local.getItem("__proto__")).toBe("x");
+    expect(local.length).toBe(1);
+  });
+
+  it("throws QuotaExceededError past 64 KB and leaves the bag unchanged", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, { keep: "value" });
+    const local = storage(harness, "localStorage");
+
+    expect(() => local.setItem("big", "x".repeat(65536))).toThrowError(DOMException);
+    expect(quotaName(() => local.setItem("big", "x".repeat(65536)))).toBe("QuotaExceededError");
+    expect(local.getItem("big")).toBeNull();
+    expect(local.getItem("keep")).toBe("value");
+    expect(local.length).toBe(1);
+
+    expect(quotaName(() => local.setItem("big", "x".repeat(65536)))).toBe("QuotaExceededError");
+    expect(local.getItem("keep")).toBe("value");
+  });
+
+  it("keeps the old value when an overwrite would exceed the cap, for both stand-ins", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, {});
+    const local = storage(harness, "localStorage");
+    const session = storage(harness, "sessionStorage");
+    local.setItem("key", "old");
+    session.setItem("key", "old");
+
+    expect(quotaName(() => local.setItem("key", "x".repeat(65536)))).toBe("QuotaExceededError");
+    expect(quotaName(() => session.setItem("key", "x".repeat(65536)))).toBe("QuotaExceededError");
+    expect(local.getItem("key")).toBe("old");
+    expect(session.getItem("key")).toBe("old");
+  });
+
+  it("posts a copy of the bag to the port after every localStorage change", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, {});
+    const fake = port();
+    init(harness, fake);
+    const local = storage(harness, "localStorage");
+
+    local.setItem("a", "1");
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_STORAGE_MESSAGE,
+      storage: { a: "1" },
+    });
+    const sent = fake.postMessage.mock.calls[0][0] as { storage: Record<string, string> };
+
+    fake.postMessage.mockClear();
+    local.setItem("a", "1");
+    local.removeItem("missing");
+    expect(fake.postMessage).not.toHaveBeenCalled();
+
+    local.clear();
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_STORAGE_MESSAGE,
+      storage: {},
+    });
+    local.clear();
+    expect(fake.postMessage).toHaveBeenCalledTimes(1);
+
+    fake.postMessage.mockClear();
+    local.setItem("b", "2");
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_STORAGE_MESSAGE,
+      storage: { b: "2" },
+    });
+    expect(sent.storage).toEqual({ a: "1" });
+  });
+
+  it("posts the current bag once on init when changes happened before init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, { seed: "yes" });
+    const local = storage(harness, "localStorage");
+    local.setItem("a", "1");
+    local.setItem("b", "2");
+    const fake = port();
+    expect(fake.postMessage).not.toHaveBeenCalled();
+
+    init(harness, fake);
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_STORAGE_MESSAGE,
+      storage: { seed: "yes", a: "1", b: "2" },
+    });
+    fake.postMessage.mockClear();
+    init(harness, port());
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps sessionStorage in memory and never posts it", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {}, { local: "kept" });
+    const session = storage(harness, "sessionStorage");
+    session.setItem("temp", "value");
+    const fake = port();
+    init(harness, fake);
+
+    expect(session.getItem("temp")).toBe("value");
+    expect(fake.postMessage).not.toHaveBeenCalled();
+    session.removeItem("temp");
+    session.clear();
+    expect(session.length).toBe(0);
+    expect(fake.postMessage).not.toHaveBeenCalled();
   });
 });
 

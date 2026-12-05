@@ -127,6 +127,8 @@ function WidgetFrame({
   // travels over the port, so it never reloads the frame and loses its state.
   const tokensRef = useRef(tokens);
   tokensRef.current = tokens;
+  const storageRef = useRef(node.storage);
+  storageRef.current = node.storage;
   const frameRef = useRef<HTMLIFrameElement>(null);
   const channelRef = useRef<MessageChannel | null>(null);
 
@@ -181,7 +183,7 @@ function WidgetFrame({
     state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
   );
   const srcDoc = useMemo(
-    () => buildWidgetDocument(previewHtml ?? node.html, csp, tokensRef.current),
+    () => buildWidgetDocument(previewHtml ?? node.html, csp, tokensRef.current, storageRef.current),
     [previewHtml, node.html, csp]
   );
 
