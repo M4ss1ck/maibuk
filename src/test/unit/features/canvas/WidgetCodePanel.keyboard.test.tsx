@@ -12,6 +12,8 @@ type CodeMirrorOptions = {
   onFocus: () => void;
   onBlur: () => void;
   keys?: readonly { key: string; run: () => void }[];
+  language?: "html" | "css" | "javascript";
+  lockedRanges?: (doc: string) => readonly { from: number; to: number; label: string }[];
 };
 
 const { mocks } = vi.hoisted(() => ({
@@ -26,6 +28,13 @@ const { mocks } = vi.hoisted(() => ({
 const { translations } = vi.hoisted(() => ({
   translations: {
     "canvas.widgetCodeHelpTitle": "Widget code help",
+    "canvas.widgetCodeTabs": "Code",
+    "canvas.widgetCodeHtml": "HTML",
+    "canvas.widgetCodeCss": "CSS",
+    "canvas.widgetCodeJs": "JS",
+    "canvas.widgetCodeRaw": "Raw",
+    "canvas.widgetCodeCssMarker": "CSS · edit in the CSS tab",
+    "canvas.widgetCodeJsMarker": "JS · edit in the JS tab",
     "canvas.widgetPermission.modals": "Dialogs",
     "canvas.widgetPermissionHelp.modals":
       "With Dialogs off, alert(), confirm() and prompt() do nothing.",
@@ -83,7 +92,7 @@ vi.mock("@/lib/platform/detect", async (importOriginal) => ({
 const widget: WidgetCanvasNode = {
   id: "w1",
   kind: "widget",
-  html: "<p>Original</p>",
+  html: "<html><head><title>Widget</title></head><body><p>Original</p></body></html>",
   width: 320,
   height: 240,
   position: { x: 0, y: 0 },
@@ -108,7 +117,19 @@ function openAndRender() {
   render(<WidgetCodePanel />);
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Tabs until `target` is the active element. */
+async function tabToFocused(user: User, target: () => HTMLElement | null) {
+  for (let step = 0; step < 30; step += 1) {
+    if (target() === document.activeElement) return;
+    await user.tab();
+  }
+  expect(target()).toHaveFocus();
+}
+
 beforeEach(() => {
+  vi.clearAllMocks();
   useCanvasStore.setState({
     doc: { ...createDefaultCanvasDoc(), nodes: [widget] },
     current: null,
@@ -226,5 +247,89 @@ describe("WidgetCodePanel", () => {
     const dialog = await screen.findByRole("dialog", { name: "Widget code help" });
     expect(within(dialog).getByText("Dialogs")).toBeInTheDocument();
     expect(within(dialog).getByText(/alert\(\)/)).toBeInTheDocument();
+  });
+
+  it("tabs to the code tab list and ArrowRight moves HTML to CSS to JS to Raw", async () => {
+    const user = userEvent.setup();
+    openAndRender();
+
+    const html = screen.getByRole("tab", { name: "HTML" });
+    await tabToFocused(user, () => html);
+    expect(screen.getByRole("tablist", { name: "Code" })).toContainElement(html);
+    expect(capturedOptions?.language).toBe("html");
+    expect(capturedOptions?.initialContent).toBe(widget.html);
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "CSS" })).toHaveFocus();
+    expect(capturedOptions?.language).toBe("css");
+    expect(capturedOptions?.initialContent).toBe("");
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "JS" })).toHaveFocus();
+    expect(capturedOptions?.language).toBe("javascript");
+    expect(capturedOptions?.initialContent).toBe("");
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Raw" })).toHaveFocus();
+    expect(capturedOptions?.language).toBe("html");
+    expect(capturedOptions?.initialContent).toBe(widget.html);
+  });
+
+  it("saves CSS in head and JS before body close when switching tabs with ArrowRight", async () => {
+    const user = userEvent.setup();
+    openAndRender();
+
+    await tabToFocused(user, () => screen.getByRole("tab", { name: "HTML" }));
+    await user.keyboard("{ArrowRight}");
+    act(() => capturedOptions?.onChange("p{color:red}"));
+    await user.keyboard("{ArrowRight}");
+    act(() => capturedOptions?.onChange("console.log(1)"));
+    await user.keyboard("{Control>}s{/Control}");
+
+    const saved = nodeHtml();
+    const css = "<style>p{color:red}</style>";
+    const js = "<script>console.log(1)</script>";
+    expect(saved).toContain(css);
+    expect(saved.indexOf(css)).toBeLessThan(saved.indexOf("</head>"));
+    expect(saved).toContain(js);
+    expect(saved.indexOf(js)).toBeLessThan(saved.indexOf("</body>"));
+  });
+
+  it("locks the CSS and JS bodies in the HTML tab with their marker labels", () => {
+    const doc =
+      "<html><head><style>.a{color:blue}</style></head><body><script>alert(1)</script></body></html>";
+    act(() =>
+      useCanvasStore.setState({
+        doc: { ...createDefaultCanvasDoc(), nodes: [{ ...widget, html: doc }] },
+      })
+    );
+    openAndRender();
+
+    const ranges = capturedOptions?.lockedRanges?.(doc) ?? [];
+    expect(ranges).toEqual([
+      {
+        from: doc.indexOf("<style>") + "<style>".length,
+        to: doc.indexOf("</style>"),
+        label: "CSS · edit in the CSS tab",
+      },
+      {
+        from: doc.indexOf("<script>") + "<script>".length,
+        to: doc.indexOf("</script>"),
+        label: "JS · edit in the JS tab",
+      },
+    ]);
+  });
+
+  it("formats the CSS tab with the Format button reached by keyboard", async () => {
+    const user = userEvent.setup();
+    openAndRender();
+
+    await tabToFocused(user, () => screen.getByRole("tab", { name: "HTML" }));
+    await user.keyboard("{ArrowRight}");
+    const format = screen.getByRole("button", { name: "canvas.widgetCodeFormat" });
+    await tabToFocused(user, () => format);
+    await user.keyboard("{Enter}");
+
+    expect(mocks.prettify).toHaveBeenCalledTimes(1);
   });
 });

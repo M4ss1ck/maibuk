@@ -611,8 +611,10 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
 });
 
 test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidgetCode @sc:common.save", () => {
-  /** Opens the focused Widget's Item Menu and its code panel by keyboard. */
-  async function openCodePanel(page: Page) {
+  const TABS = ["HTML", "CSS", "JS", "Raw"] as const;
+
+  /** Opens the focused Widget's Item Menu and its code panel by keyboard, on one tab. */
+  async function openCodePanel(page: Page, tab: (typeof TABS)[number] = "Raw") {
     await placeWidget(page);
     const node = widgetNodes(page).first();
     await tabTo(page, node, { max: 60 });
@@ -626,6 +628,10 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
 
     const panel = page.getByRole("complementary", { name: "Widget code" });
     await expect(panel).toBeVisible();
+    const html = panel.getByRole("tab", { name: "HTML" });
+    await tabTo(page, html, { max: 20 });
+    for (let i = 0; i < TABS.indexOf(tab); i++) await page.keyboard.press("ArrowRight");
+    await expect(panel.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
     const editor = panel.locator(".cm-content");
     await tabTo(page, editor, { max: 60 });
     await expect(editor).toBeFocused();
@@ -663,6 +669,31 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await tabTo(page, node, { max: 60 });
     await page.keyboard.press("Control+z");
     await expect(iframe).not.toHaveAttribute("srcdoc", /E2E draft/);
+  });
+
+  test("the HTML tab locks the CSS body, and the JS tab creates, formats and saves a script", async ({
+    page,
+  }) => {
+    const { panel, iframe } = await openCodePanel(page, "HTML");
+    await expect(panel.locator(".cm-locked-part")).toHaveText("CSS · edit in the CSS tab");
+    await capture(page, "widget-code-html-tab");
+
+    const js = panel.getByRole("tab", { name: "JS" });
+    await tabTo(page, panel.getByRole("tab", { name: "HTML" }), { backwards: true, max: 20 });
+    // The selected tab is the one Tab reaches; arrows move the selection.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(js).toHaveAttribute("aria-selected", "true");
+    const editor = panel.locator(".cm-content");
+    await tabTo(page, editor, { max: 20 });
+    await page.keyboard.type("var e2eTab=42");
+
+    const format = panel.getByRole("button", { name: "Format" });
+    await tabTo(page, format, { backwards: true, max: 10 });
+    await page.keyboard.press("Enter");
+    await expect(editor).toHaveText("var e2eTab = 42;");
+    await page.keyboard.press("Control+s");
+    await expect(iframe).toHaveAttribute("srcdoc", /<script>var e2eTab = 42;\n<\/script><\/body>/);
   });
 
   test("closing with unsaved edits asks, and Discard drops the draft", async ({ page }) => {
