@@ -275,16 +275,19 @@ describe("widgetShim() input relay", () => {
     });
   });
 
-  it("relays Alt up when the window blurs", () => {
+  it("relays nothing when the window blurs, so an Alt-drag keeps Alt held", () => {
     const harness = makeWindow();
     widgetShim(harness.win as unknown as Window, {});
     const fake = port();
     init(harness, fake);
 
+    // The Alt-drag's pointerdown lands on the host and blurs the frame; an Alt
+    // up sent then would hand the pointer back to the frame mid-drag.
+    fire(harness, "keydown", new KeyboardEvent("keydown", { key: "Alt" }));
     fire(harness, "blur", new Event("blur"));
     expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
       kind: WIDGET_ALT_MESSAGE,
-      down: false,
+      down: true,
     });
   });
 

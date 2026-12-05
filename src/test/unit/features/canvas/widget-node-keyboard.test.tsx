@@ -314,6 +314,23 @@ describe("a Canvas Widget in a real React Flow", () => {
     expect(frame).toHaveClass("pointer-events-auto");
   });
 
+  it("hands the pointer back once a host pointer event shows Alt released", async () => {
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(frame);
+
+    // Alt went down in the frame, then focus left it (an Alt-drag, or the
+    // window losing focus), so no Alt up ever arrives over the port.
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
+    });
+    expect(frame).toHaveClass("pointer-events-none");
+
+    fireEvent.pointerMove(document, { altKey: true });
+    expect(frame).toHaveClass("pointer-events-none");
+    fireEvent.pointerMove(document, { altKey: false });
+    await waitFor(() => expect(frame).toHaveClass("pointer-events-auto"));
+  });
+
   it("relays a Widget wheel to the React Flow pane so the Canvas can zoom", async () => {
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);

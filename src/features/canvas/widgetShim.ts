@@ -15,7 +15,7 @@ export const WIDGET_INIT_MESSAGE = "widget-init";
 export const WIDGET_THEME_MESSAGE = "widget-theme";
 /** Widget to Host: Escape was pressed inside the Widget document. */
 export const WIDGET_ESCAPE_MESSAGE = "widget-escape";
-/** Widget to Host: the Alt key went down or up, or the Widget lost focus. */
+/** Widget to Host: the Alt key went down or up inside the Widget document. */
 export const WIDGET_ALT_MESSAGE = "widget-alt";
 /** Widget to Host: a wheel the Widget document could not scroll itself. */
 export const WIDGET_WHEEL_MESSAGE = "widget-wheel";
@@ -107,11 +107,6 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
   win.addEventListener("keyup", (event: KeyboardEvent) => {
     if (port === null) return;
     if (event.key === "Alt") port.postMessage({ kind: "widget-alt", down: false });
-  });
-
-  win.addEventListener("blur", () => {
-    if (port === null) return;
-    port.postMessage({ kind: "widget-alt", down: false });
   });
 
   win.addEventListener("wheel", relayWheel, { capture: true, passive: false });

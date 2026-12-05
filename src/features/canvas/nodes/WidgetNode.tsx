@@ -183,6 +183,21 @@ function WidgetFrame({
     };
   }, []);
 
+  // Alt can go down in the frame and come up elsewhere (focus leaves the frame
+  // on the Alt-drag itself), so the pointer, not the keys, says when it is over.
+  useEffect(() => {
+    if (!altHeld) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!event.altKey) setAltHeld(false);
+    };
+    document.addEventListener("pointermove", onPointer, true);
+    document.addEventListener("pointerup", onPointer, true);
+    return () => {
+      document.removeEventListener("pointermove", onPointer, true);
+      document.removeEventListener("pointerup", onPointer, true);
+    };
+  }, [altHeld]);
+
   useEffect(() => () => closeChannel(channelRef), []);
 
   return (
