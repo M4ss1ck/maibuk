@@ -98,16 +98,18 @@ describe("isHtmlDocument", () => {
   it.each([
     "<!doctype html><html></html>",
     "<!DOCTYPE html>\n<html>",
-    "  \n<html lang=\"en\"><body></body></html>",
+    '  \n<html lang="en"><body></body></html>',
     "<HTML>",
   ])("treats %j as a full document", (text) => {
     expect(isHtmlDocument(text)).toBe(true);
   });
 
-  it.each(["", "<p>hello</p>", "plain text <html>", "<div><!doctype html></div>"])(
-    "leaves %j alone",
-    (text) => {
-      expect(isHtmlDocument(text)).toBe(false);
-    }
-  );
+  it.each([
+    "",
+    "<p>hello</p>",
+    "plain text <html>",
+    "<div><!doctype html></div>",
+  ])("leaves %j alone", (text) => {
+    expect(isHtmlDocument(text)).toBe(false);
+  });
 });
