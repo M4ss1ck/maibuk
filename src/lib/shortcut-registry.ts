@@ -1121,6 +1121,12 @@ export const COMMANDS = {
     contexts: ["canvasNode"],
     defaults: [],
   },
+  "canvasNode.widgetSettings": {
+    labelKey: "canvas.widgetCodeSettings",
+    contexts: ["canvasNode"],
+    defaults: [],
+    voice: { phrases: { en: ["widget settings"], es: ["ajustes del widget"] } },
+  },
   "canvasNode.replaceImage": {
     labelKey: "canvas.replaceImage",
     contexts: ["canvasNode"],

@@ -27,16 +27,20 @@ export const WIDGET_DEFAULT_FIT_LIMITS = {
   maxHeight: 800,
 };
 
+/** A Widget edge stays inside its limits; a non-finite value takes the floor. */
+export function clampWidgetEdge(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
 /** The bounds a measured Widget size is fitted into, per dimension. */
 export function fitWidgetSize(
   measured: { width: number; height: number },
   limits: WidgetFitLimits
 ): { width: number; height: number } {
-  const fitEdge = (value: number, min: number, max: number) =>
-    Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : min;
   return {
-    width: fitEdge(measured.width, limits.minWidth, limits.maxWidth),
-    height: fitEdge(measured.height, limits.minHeight, limits.maxHeight),
+    width: clampWidgetEdge(Math.round(measured.width), limits.minWidth, limits.maxWidth),
+    height: clampWidgetEdge(Math.round(measured.height), limits.minHeight, limits.maxHeight),
   };
 }
 
@@ -52,6 +56,7 @@ export const WIDGET_STORAGE_LIMIT_BYTES = 64 * 1024;
 export function parseWidgetStorage(value: unknown): Record<string, string> | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   const copy = Object.fromEntries(Object.entries(value));
+  // A live write replaces the whole pending bag, so a malformed one is refused, not trimmed.
   if (Object.values(copy).some((entry) => typeof entry !== "string")) return null;
   if (JSON.stringify(copy).length > WIDGET_STORAGE_LIMIT_BYTES) return null;
   return copy;
@@ -74,3 +79,8 @@ export const WIDGET_PERMISSION_KEYS = [
   "popups",
   "downloads",
 ] as const;
+
+/** Whether two Widget permission bags grant the same capabilities. */
+export function samePermissions(a: WidgetPermissions, b: WidgetPermissions): boolean {
+  return WIDGET_PERMISSION_KEYS.every((key) => a[key] === b[key]);
+}

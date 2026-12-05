@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Code, GripHorizontal, Play } from "lucide-react";
+import { AppWindow, Code, GripHorizontal, Play, Settings } from "lucide-react";
 import type { Node, NodeProps } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
@@ -118,6 +118,13 @@ function WidgetFrame({
     commandId: "canvasNode.editWidgetCode",
     onAction: () => useCanvasStore.getState().openWidgetCode(node.id),
   };
+  const settingsAction: ItemAction = {
+    id: "widget-settings",
+    label: t("canvas.widgetCodeSettings"),
+    icon: Settings,
+    commandId: "canvasNode.widgetSettings",
+    onAction: () => useCanvasStore.getState().openWidgetCode(node.id, "settings"),
+  };
   const activateAction: ItemAction = {
     id: "activate-widget",
     label: t("canvas.activateWidget"),
@@ -125,7 +132,11 @@ function WidgetFrame({
     commandId: "canvasNode.activateWidget",
     onAction: activate,
   };
-  const extraActions: ItemAction[] = [editCodeAction, ...(node.live ? [] : [activateAction])];
+  const extraActions: ItemAction[] = [
+    editCodeAction,
+    settingsAction,
+    ...(node.live ? [] : [activateAction]),
+  ];
   const nodeMenu = useCanvasNodeMenu(node.id, {
     isDisabled: editorReadOnly || interactivityLocked,
     extraActions,

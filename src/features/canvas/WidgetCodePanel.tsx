@@ -29,7 +29,7 @@ import {
 } from "@/features/canvas/widgetShim";
 import { WidgetConsoleStrip } from "@/features/canvas/WidgetConsoleStrip";
 import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
-import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widget-split";
+import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widgetSplit";
 
 type WidgetCodeTab = "html" | "css" | "js" | "raw";
 type CodeViewTab = "settings" | WidgetCodeTab;
@@ -76,7 +76,9 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   const draftRef = useRef(node.html);
   const cmHandleRef = useRef<CodeMirrorHandle | null>(null);
   const [cmHandle, setCmHandle] = useState<CodeMirrorHandle | null>(null);
-  const [selectedTab, setSelectedTab] = useState<CodeViewTab>("html");
+  const [selectedTab, setSelectedTab] = useState<CodeViewTab>(
+    () => useCanvasStore.getState().widgetCodeTab ?? "html"
+  );
 
   const onHandle = useCallback((handle: CodeMirrorHandle | null) => {
     cmHandleRef.current = handle;

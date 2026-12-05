@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { WidgetFitLimits, WidgetCanvasNode } from "@/features/canvas/types";
 import {
+  clampWidgetEdge,
   fitWidgetSize,
   parseWidgetStorage,
   widgetFitLimits,
@@ -36,6 +37,24 @@ describe("widgetTitle", () => {
 
   it("matches a TITLE tag case-insensitively", () => {
     expect(widgetTitle("<TITLE>Loud title</TITLE>")).toBe("Loud title");
+  });
+});
+
+describe("clampWidgetEdge", () => {
+  it("keeps a value inside the limits", () => {
+    expect(clampWidgetEdge(320, 160, 960)).toBe(320);
+  });
+
+  it("raises a value below the minimum", () => {
+    expect(clampWidgetEdge(10, 160, 960)).toBe(160);
+  });
+
+  it("lowers a value above the maximum", () => {
+    expect(clampWidgetEdge(1200, 160, 960)).toBe(960);
+  });
+
+  it("takes the minimum for a non-finite value", () => {
+    expect(clampWidgetEdge(Number.NaN, 160, 960)).toBe(160);
   });
 });
 

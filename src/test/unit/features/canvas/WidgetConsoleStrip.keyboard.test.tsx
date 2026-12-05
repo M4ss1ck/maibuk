@@ -99,6 +99,16 @@ describe("WidgetConsoleStrip", () => {
     expect(useCanvasStore.getState().widgetConsoleLog).toBe(false);
   });
 
+  it("toggles console.log when the author clicks its visible label", async () => {
+    const user = userEvent.setup();
+    render(<WidgetConsoleStrip nodeId="w1" />);
+
+    await user.click(screen.getByText("Show console.log", { selector: "label" }));
+
+    expect(useCanvasStore.getState().widgetConsoleLog).toBe(true);
+    expect(screen.getByRole("switch", { name: "Show console.log" })).toBeChecked();
+  });
+
   it("tabs to Clear, and Enter empties the strip and the store entry", async () => {
     const user = userEvent.setup();
     seed([{ level: "warn", text: "careful" }]);

@@ -15,9 +15,11 @@ import {
   type WidgetPermissions,
 } from "@/features/canvas/types";
 import {
+  clampWidgetEdge,
   WIDGET_DEFAULT_FIT_LIMITS,
   WIDGET_DEFAULT_SIZE,
   WIDGET_NO_PERMISSIONS,
+  WIDGET_PERMISSION_KEYS,
   WIDGET_STORAGE_LIMIT_BYTES,
 } from "@/features/canvas/widget";
 
@@ -53,18 +55,14 @@ function isPositiveFinite(value: unknown): value is number {
 
 function normalizedWidgetSize(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
+  return clampWidgetEdge(value, min, max);
 }
 
 function normalizedWidgetPermissions(value: unknown): WidgetPermissions {
   const source = isRecord(value) ? value : WIDGET_NO_PERMISSIONS;
-  return {
-    network: source.network === true,
-    forms: source.forms === true,
-    modals: source.modals === true,
-    popups: source.popups === true,
-    downloads: source.downloads === true,
-  };
+  return Object.fromEntries(
+    WIDGET_PERMISSION_KEYS.map((key) => [key, source[key] === true])
+  ) as WidgetPermissions;
 }
 
 function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined {
@@ -83,6 +81,7 @@ function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined 
   return { minWidth, maxWidth, minHeight, maxHeight };
 }
 
+/** A loaded storage bag keeps its string entries, so one bad value does not cost the rest. */
 function normalizedWidgetStorage(value: unknown): Record<string, string> {
   if (!isRecord(value)) return {};
   const storage: Record<string, string> = {};

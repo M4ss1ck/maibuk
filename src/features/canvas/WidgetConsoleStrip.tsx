@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleX, Info, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -28,6 +28,7 @@ const LEVEL_WORDS = {
 /** The forwarded console output of one Widget, below its code and tab panels. */
 export function WidgetConsoleStrip({ nodeId }: { nodeId: string }) {
   const { t } = useTranslation();
+  const consoleLogId = useId();
   const entries = useCanvasStore((state) => state.widgetConsole[nodeId]?.entries);
   const consoleLog = useCanvasStore((state) => state.widgetConsoleLog);
   const listRef = useRef<HTMLDivElement>(null);
@@ -43,11 +44,11 @@ export function WidgetConsoleStrip({ nodeId }: { nodeId: string }) {
         <span>{t("canvas.widgetConsole")}</span>
         <div className="flex items-center gap-2">
           <Switch
+            id={consoleLogId}
             checked={consoleLog}
             onChange={(on) => useCanvasStore.getState().setWidgetConsoleLog(on)}
-            label={t("canvas.widgetConsoleLog")}
           />
-          <span>{t("canvas.widgetConsoleLog")}</span>
+          <label htmlFor={consoleLogId}>{t("canvas.widgetConsoleLog")}</label>
           <Tooltip content={t("canvas.widgetConsoleClear")}>
             <Button
               size="sm"

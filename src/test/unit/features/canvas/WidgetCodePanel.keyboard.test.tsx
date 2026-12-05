@@ -29,6 +29,7 @@ const { translations } = vi.hoisted(() => ({
   translations: {
     "canvas.widgetCodeHelpTitle": "Widget code help",
     "canvas.widgetCodeTabs": "Code",
+    "canvas.widgetCodeSettings": "Settings",
     "canvas.widgetCodeHtml": "HTML",
     "canvas.widgetCodeCss": "CSS",
     "canvas.widgetCodeJs": "JS",
@@ -135,6 +136,7 @@ beforeEach(() => {
     current: null,
     editorReadOnly: false,
     widgetCodeNodeId: null,
+    widgetCodeTab: null,
     widgetHtmlPreview: null,
     past: [],
     future: [],
@@ -151,6 +153,13 @@ describe("WidgetCodePanel", () => {
 
     expect(screen.getByRole("dialog", { name: "canvas.widgetCode" })).toBeInTheDocument();
     expect(capturedOptions?.lint).toBe(false);
+  });
+
+  it("selects the Settings tab when the store opens the code view on it", () => {
+    act(() => useCanvasStore.getState().openWidgetCode(widget.id, "settings"));
+    render(<WidgetCodePanel />);
+
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("previews an edit after 600 ms without changing the document", async () => {

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widget-split";
+import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widgetSplit";
 
 const FULL =
   "<!doctype html><html><head><style>body{color:red}</style></head><body><div>hi</div><script>const x = 1;</script></body></html>";
