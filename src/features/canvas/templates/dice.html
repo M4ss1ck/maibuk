@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dice</title>
+<style>
+  :root {
+    color-scheme: var(--maibuk-color-scheme, light dark);
+    --bg: var(--maibuk-color-card, light-dark(#ffffff, #292524));
+    --fg: var(--maibuk-color-foreground, light-dark(#1c1917, #fafaf9));
+    --dim: var(--maibuk-color-muted-foreground, light-dark(#78716c, #a8a29e));
+    --line: var(--maibuk-color-border, light-dark(#d6d3d1, #36312d));
+    --accent: var(--maibuk-color-primary, light-dark(#3b82f6, #60a5fa));
+    --on-accent: var(--maibuk-color-primary-foreground, #000);
+    --danger: var(--maibuk-color-destructive, light-dark(#ef4444, #f87171));
+    --serif: var(--maibuk-font-serif, "Literata", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif);
+    --sans: var(--maibuk-font-sans, "Inter", ui-sans-serif, system-ui, sans-serif);
+    --felt: color-mix(in oklab, var(--bg) 91%, var(--fg));
+    --chip: color-mix(in oklab, var(--bg) 95%, var(--fg));
+    --chip-hi: color-mix(in oklab, var(--bg) 87%, var(--fg));
+    --tint: color-mix(in oklab, var(--accent) 14%, var(--bg));
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--sans);
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) auto auto auto; overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Stage */
+  .stage {
+    position: relative; background: var(--felt); overflow: hidden;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding: 14px 16px 12px;
+    background-image: radial-gradient(ellipse at 50% 120%, color-mix(in oklab, var(--accent) 10%, transparent), transparent 70%);
+  }
+  .tray { gap: 8px !important; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px; min-height: 0; overflow: hidden; }
+  .die { position: relative; width: var(--ds, 54px); height: var(--ds, 54px); flex: none; transform-origin: 50% 60%; }
+  .die svg { width: 100%; height: 100%; overflow: visible; }
+  .die .body { fill: var(--bg); stroke: var(--fg); stroke-width: 3.2; stroke-linejoin: round; }
+  .die .facet { fill: none; stroke: var(--fg); stroke-width: 1.4; opacity: .28; stroke-linejoin: round; }
+  .die text { font-family: var(--serif); font-weight: 600; fill: var(--fg); text-anchor: middle; dominant-baseline: central; font-variant-numeric: lining-nums; }
+  .die.max .body { fill: var(--accent); stroke: var(--accent); }
+  .die.max text { fill: var(--on-accent); }
+  .die.max .facet { stroke: var(--on-accent); }
+  .die.min .body { stroke: var(--danger); stroke-dasharray: 5 4; }
+  .die.min text { fill: var(--danger); }
+  .die.tumbling { animation: tumble .55s cubic-bezier(.3,.7,.2,1.25) both; animation-delay: var(--delay, 0s); }
+  @keyframes tumble {
+    0% { transform: translateY(-38px) rotate(-200deg) scale(.6); opacity: 0; }
+    55% { opacity: 1; }
+    100% { transform: none; }
+  }
+  .empty { margin: auto; text-align: center; font: italic 15px/1.45 var(--serif); color: var(--dim); max-width: 22ch; }
+  .total-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 44px; padding-top: 6px; }
+  .breakdown { flex: 1 1 0; font: 12px/1.4 var(--sans); color: var(--dim); letter-spacing: .02em; font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .verdict { display: block; font: italic 13px/1.3 var(--serif); color: var(--accent); letter-spacing: 0; }
+  .verdict.bad { color: var(--danger); }
+  .total { flex: none; font: 600 44px/1 var(--serif); letter-spacing: -.03em; font-variant-numeric: lining-nums tabular-nums; }
+  .total.pop { animation: pop .35s cubic-bezier(.2,1.6,.4,1) both; animation-delay: var(--delay, 0s); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+
+  /* Dice picker */
+  .picker { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 12px 12px 6px; }
+  .pick {
+    position: relative; border: 1px solid transparent; border-radius: 10px; background: none; padding: 6px 0 4px;
+    display: grid; justify-items: center; gap: 2px; transition: background .12s, transform .08s;
+  }
+  .pick:hover { background: var(--chip); }
+  .pick:active { transform: translateY(1px); background: var(--chip-hi); }
+  .pick svg { width: 28px; height: 28px; overflow: visible; }
+  .pick .body { fill: none; stroke: currentColor; stroke-width: 6; stroke-linejoin: round; }
+  .pick .facet { fill: none; stroke: currentColor; stroke-width: 3; opacity: .55; }
+  .pick span { font: 600 11px/1 var(--sans); color: var(--dim); letter-spacing: .03em; }
+  .pick[data-count] { color: var(--accent); background: var(--tint); }
+  .pick[data-count] span { color: var(--accent); }
+  .pick[data-count]::after {
+    content: attr(data-count); position: absolute; top: -4px; right: 0; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: var(--accent); color: var(--on-accent); font: 700 11px/18px var(--sans); text-align: center;
+  }
+
+  /* Pool + modifier */
+  .pool { display: flex; align-items: center; gap: 8px; padding: 6px 12px 10px; min-height: 44px; }
+  .formula { flex: 1; min-width: 0; font: 15px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .formula.none { color: var(--dim); font-style: italic; }
+  .ghost { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; height: 30px; min-width: 30px; padding: 0 8px; font-size: 14px; color: var(--dim); }
+  .ghost:hover { background: var(--chip); color: var(--fg); }
+  .mod { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; height: 30px; overflow: hidden; }
+  .mod button { border: 0; background: none; width: 28px; height: 100%; color: var(--dim); font-size: 16px; }
+  .mod button:hover { background: var(--chip); color: var(--fg); }
+  .mod output { min-width: 30px; text-align: center; font: 600 13px/1 var(--sans); font-variant-numeric: tabular-nums; }
+
+  /* Roll + history */
+  .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 0 12px 12px; }
+  .roll {
+    height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent);
+    font: 600 17px/1 var(--sans); letter-spacing: .01em; display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: transform .08s, filter .12s;
+  }
+  .roll:hover { filter: brightness(1.05); }
+  .roll:active { transform: translateY(1px) scale(.99); }
+  .roll:disabled { opacity: .45; cursor: default; transform: none; }
+  .roll kbd { font: 600 10px/1 var(--sans); padding: 3px 5px; border-radius: 4px; border: 1px solid color-mix(in oklab, var(--on-accent) 35%, transparent); opacity: .7; }
+  .hist-btn { width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--dim); display: grid; place-items: center; }
+  .hist-btn:hover, .hist-btn[aria-expanded="true"] { background: var(--chip); color: var(--fg); }
+  .history {
+    position: absolute; inset: 0; overflow-y: auto; background: var(--felt);
+    padding: 12px 16px; display: none; z-index: 2;
+  }
+  .history.open { display: block; animation: drop .2s ease-out; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+  .history h2 { font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+  .history ol { list-style: none; padding: 0; display: grid; gap: 2px; }
+  .history li { display: flex; justify-content: space-between; gap: 12px; font: 14px/1.6 var(--serif); border-bottom: 1px dashed color-mix(in oklab, var(--line) 70%, transparent); }
+  .history li b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .history li span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history p { font: italic 14px/1.5 var(--serif); color: var(--dim); }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  :root[data-motion="reduce"] * { animation: none !important; transition: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+  <section class="stage" aria-label="Dice tray">
+    <div class="tray" id="tray"><p class="empty">Pick your dice below, then roll.</p></div>
+    <div class="total-row">
+      <div class="breakdown" id="breakdown"></div>
+      <div class="total" id="total" aria-hidden="true"></div>
+    </div>
+    <div class="history" id="history" role="region" aria-label="Roll history"></div>
+  </section>
+  <div class="picker" id="picker" role="group" aria-label="Add a die"></div>
+  <div class="pool">
+    <div class="formula none" id="formula">No dice yet</div>
+    <div class="mod" role="group" aria-label="Modifier">
+      <button id="modDown" aria-label="Decrease modifier">−</button>
+      <output id="modVal" aria-live="polite">+0</output>
+      <button id="modUp" aria-label="Increase modifier">+</button>
+    </div>
+    <button class="ghost" id="clear" aria-label="Clear dice">Clear</button>
+  </div>
+  <div class="actions">
+    <button class="roll" id="roll" disabled>Roll <kbd>Space</kbd></button>
+    <button class="hist-btn" id="histBtn" aria-label="History" aria-expanded="false" aria-controls="history">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+    </button>
+  </div>
+  <div class="sr" id="announce" aria-live="assertive"></div>
+<script>
+(() => {
+  const SIDES = [4, 6, 8, 10, 12, 20, 100];
+  const SHAPES = {
+    4:  { body: '<polygon class="body" points="50,6 95,88 5,88"/>', facet: '<path class="facet" d="M50,6 L50,60 L5,88 M50,60 L95,88"/>', ty: 62, fs: .34 },
+    6:  { body: '<rect class="body" x="9" y="9" width="82" height="82" rx="14"/>', facet: '', ty: 50, fs: .46 },
+    8:  { body: '<polygon class="body" points="50,3 96,50 50,97 4,50"/>', facet: '<path class="facet" d="M4,50 L96,50"/>', ty: 50, fs: .38 },
+    10: { body: '<polygon class="body" points="50,3 96,44 50,97 4,44"/>', facet: '<path class="facet" d="M4,44 L50,62 L96,44 M50,62 L50,97"/>', ty: 40, fs: .34 },
+    12: { body: '<polygon class="body" points="50,3 96,37 78,94 22,94 4,37"/>', facet: '<polygon class="facet" points="50,24 74,42 65,70 35,70 26,42"/>', ty: 50, fs: .3 },
+    20: { body: '<polygon class="body" points="50,3 92,27 92,73 50,97 8,73 8,27"/>', facet: '<polygon class="facet" points="50,22 78,68 22,68"/><path class="facet" d="M50,3 L50,22 M92,27 L78,68 M8,27 L22,68 M50,97 L78,68 M50,97 L22,68"/>', ty: 51, fs: .3 },
+    100:{ body: '<polygon class="body" points="50,3 96,44 50,97 4,44"/>', facet: '<path class="facet" d="M4,44 L50,62 L96,44 M50,62 L50,97"/>', ty: 40, fs: .28 },
+  };
+  const KEY = "maibuk.dice.v1";
+  const $ = (id) => document.getElementById(id);
+  const store = (() => {
+    try { localStorage.setItem(KEY + ".probe", "1"); localStorage.removeItem(KEY + ".probe"); return localStorage; }
+    catch { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; }
+  })();
+  const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce";
+
+  let saved = {};
+  try { saved = JSON.parse(store.getItem(KEY) || "{}"); } catch {}
+  const pool = new Map(Object.entries(saved.pool || { 20: 1 }).map(([k, v]) => [Number(k), v]));
+  let mod = saved.mod || 0;
+  let history = Array.isArray(saved.history) ? saved.history.slice(0, 30) : [];
+  const save = () => { try { store.setItem(KEY, JSON.stringify({ pool: Object.fromEntries(pool), mod, history })); } catch {} };
+
+  // Fair integer in [1, n] via rejection sampling.
+  const buf = new Uint32Array(1);
+  function d(n) {
+    const lim = Math.floor(0x100000000 / n) * n;
+    do crypto.getRandomValues(buf); while (buf[0] >= lim);
+    return (buf[0] % n) + 1;
+  }
+
+  const svg = (n, value, size) => {
+    const s = SHAPES[n];
+    const label = value ?? "";
+    const fs = Math.round(100 * s.fs * (String(label).length > 2 ? .78 : 1));
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${s.body}${s.facet}${value != null ? `<text x="50" y="${s.ty}" font-size="${fs}">${label}</text>` : ""}</svg>`;
+  };
+
+  // Picker
+  const picker = $("picker");
+  for (const n of SIDES) {
+    const b = document.createElement("button");
+    b.className = "pick"; b.dataset.n = n;
+    b.innerHTML = svg(n) + `<span>d${n}</span>`;
+    b.addEventListener("click", (e) => change(n, e.shiftKey ? -1 : 1));
+    picker.append(b);
+  }
+
+  function change(n, delta) {
+    const next = Math.max(0, Math.min(12, (pool.get(n) || 0) + delta));
+    next ? pool.set(n, next) : pool.delete(n);
+    renderPool(); save();
+  }
+  const formulaText = () => {
+    const parts = [...pool].sort((a, b) => a[0] - b[0]).map(([n, c]) => `${c}d${n}`);
+    if (!parts.length) return "";
+    return parts.join(" + ") + (mod ? ` ${mod > 0 ? "+" : "−"} ${Math.abs(mod)}` : "");
+  };
+  function renderPool() {
+    for (const b of picker.children) {
+      const c = pool.get(Number(b.dataset.n));
+      c ? (b.dataset.count = c) : delete b.dataset.count;
+      b.setAttribute("aria-label", `Add d${b.dataset.n}${c ? `, ${c} in pool` : ""}. Shift-click removes one.`);
+    }
+    const f = formulaText();
+    $("formula").textContent = f || "No dice yet";
+    $("formula").classList.toggle("none", !f);
+    $("modVal").textContent = (mod >= 0 ? "+" : "−") + Math.abs(mod);
+    $("roll").disabled = !pool.size;
+  }
+
+  function roll() {
+    if (!pool.size) return;
+    closeHistory();
+    const dice = [];
+    for (const [n, c] of [...pool].sort((a, b) => a[0] - b[0])) for (let i = 0; i < c; i++) dice.push({ n, v: d(n) });
+    const sum = dice.reduce((s, x) => s + x.v, 0) + mod;
+    const tray = $("tray");
+    // Largest die size (64 down to 22) whose wrapped grid fits the tray.
+    const W = tray.clientWidth, H = tray.clientHeight, GAP = 8;
+    let size = 22;
+    for (let sz = 64; sz >= 22; sz -= 2) {
+      const cols = Math.max(1, Math.floor((W + GAP) / (sz + GAP)));
+      if (Math.ceil(dice.length / cols) * (sz + GAP) - GAP <= H) { size = sz; break; }
+    }
+    tray.replaceChildren(...dice.map((x, i) => {
+      const el = document.createElement("div");
+      el.className = "die" + (x.v === x.n && x.n > 2 ? " max" : "") + (x.v === 1 ? " min" : "");
+      el.style.setProperty("--ds", size + "px");
+      el.innerHTML = svg(x.n, x.v);
+      if (!reduce()) { el.classList.add("tumbling"); el.style.setProperty("--delay", i * 45 + "ms"); }
+      return el;
+    }));
+    const lone20 = dice.length === 1 && dice[0].n === 20;
+    const verdict = lone20 && dice[0].v === 20 ? ["Natural 20", ""] : lone20 && dice[0].v === 1 ? ["Natural 1", "bad"] : null;
+    const bd = $("breakdown");
+    bd.textContent = dice.length > 1 || mod ? dice.map((x) => x.v).join(" + ") + (mod ? ` ${mod > 0 ? "+" : "−"} ${Math.abs(mod)}` : "") : formulaText();
+    if (verdict) { const v = document.createElement("span"); v.className = "verdict " + verdict[1]; v.textContent = verdict[0]; bd.prepend(v); }
+    const t = $("total");
+    t.textContent = sum; t.classList.remove("pop"); void t.offsetWidth;
+    if (!reduce()) { t.style.setProperty("--delay", Math.min(dice.length * 45, 400) + 220 + "ms"); t.classList.add("pop"); }
+    $("announce").textContent = `${formulaText()}: ${sum}${verdict ? ", " + verdict[0] : ""}`;
+    history.unshift({ f: formulaText(), r: sum, t: Date.now() }); history = history.slice(0, 30);
+    save();
+  }
+
+  // History panel
+  const histEl = $("history"), histBtn = $("histBtn");
+  const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+  function renderHistory() {
+    histEl.innerHTML = "<h2>Recent rolls</h2>";
+    if (!history.length) { histEl.insertAdjacentHTML("beforeend", "<p>Nothing rolled yet.</p>"); return; }
+    const ol = document.createElement("ol");
+    for (const h of history) {
+      const li = document.createElement("li");
+      li.innerHTML = "<span></span><b></b>";
+      li.firstChild.textContent = `${h.f} · ${timeFmt.format(h.t)}`;
+      li.lastChild.textContent = h.r;
+      ol.append(li);
+    }
+    histEl.append(ol);
+  }
+  function closeHistory() { histEl.classList.remove("open"); histBtn.setAttribute("aria-expanded", "false"); }
+  histBtn.addEventListener("click", () => {
+    const open = !histEl.classList.contains("open");
+    if (open) renderHistory();
+    histEl.classList.toggle("open", open); histBtn.setAttribute("aria-expanded", String(open));
+  });
+
+  $("roll").addEventListener("click", roll);
+  $("clear").addEventListener("click", () => { pool.clear(); renderPool(); save(); });
+  $("modUp").addEventListener("click", () => { mod = Math.min(99, mod + 1); renderPool(); save(); });
+  $("modDown").addEventListener("click", () => { mod = Math.max(-99, mod - 1); renderPool(); save(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const onButton = e.target instanceof HTMLButtonElement && e.target.id !== "roll";
+    if ((e.key === " " || e.key.toLowerCase() === "r") && !onButton) { e.preventDefault(); roll(); }
+    else if (e.key === "+" || e.key === "=") { mod = Math.min(99, mod + 1); renderPool(); save(); }
+    else if (e.key === "-") { mod = Math.max(-99, mod - 1); renderPool(); save(); }
+    else if (e.key === "Backspace" || e.key === "Delete") { pool.clear(); renderPool(); save(); }
+  });
+
+  renderPool();
+})();
+</script>
+</body>
+</html>

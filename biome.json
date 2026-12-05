@@ -15,7 +15,8 @@
       "!!plugins/*/vendor",
       "!!plugins/*/assets/ui/lib",
       "!!plugins/maibuk-reader/assets/ui/reader.js",
-      "!!templates"
+      "!!templates",
+      "!!src/features/canvas/templates"
     ]
   },
   "formatter": {
