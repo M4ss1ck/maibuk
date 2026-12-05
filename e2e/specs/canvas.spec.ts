@@ -464,6 +464,7 @@ async function placeWidget(
   // Placing the armed tool opens the template picker; choose by keyboard.
   const picker = page.getByRole("dialog", { name: "Insert widget" });
   await expect(picker).toBeVisible();
+  if (template === "Calculator") await capture(page, "canvas-widget-picker");
   const choice = picker.getByRole("button", { name: template, exact: true });
   await tabTo(page, choice, { max: 15 });
   await expect(choice).toBeFocused();
@@ -612,6 +613,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.keyboard.type("7+5=");
     await expect(tape()).toContainText("7 + 5 =");
     await expect(tape()).toContainText("12");
+    await capture(page, "canvas-widget-calculator", { around: [widgetNodes(page).first()] });
 
     // Storage flushes when the frame loses focus: Esc hands focus back to the node.
     await page.keyboard.press("Escape");
