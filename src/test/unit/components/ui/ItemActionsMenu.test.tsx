@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ItemActionsMenu, ItemActionsPopover } from "@/components/ui/ItemActionsMenu";
 import type { ItemAction } from "@/components/ui/ItemActionsMenu";
 import { useItemContextMenu, useTouchDragFromHandle } from "@/hooks/useItemContextMenu";
@@ -279,6 +279,13 @@ describe("ItemActionsMenu pointer gestures", () => {
 });
 
 describe("useTouchDragFromHandle", () => {
+  // A touch pointerdown that is never released arms React Aria's long-press
+  // timer. On real timers it can fire after the file's jsdom is torn down,
+  // where PointerEvent no longer exists, and fail the run as an unhandled error.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   it("blocks a touch drag that starts on the row body", () => {
     const onDragStart = vi.fn();
     render(<Row actions={buildActions()} onSelect={vi.fn()} onDragStart={onDragStart} />);
