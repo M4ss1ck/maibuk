@@ -14,9 +14,14 @@ import {
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import { installMicrotaskMessageChannel } from "@/test/support/plugin-fixtures";
 
+type FlowState = { transform: [number, number, number]; width: number; height: number };
+
+const flowState: FlowState = { transform: [0, 0, 1], width: 1000, height: 800 };
+
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
+  useStore: (selector: (state: FlowState) => unknown) => selector(flowState),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -87,6 +92,9 @@ function FlowNode({ node }: { node: WidgetCanvasNode }) {
 }
 
 beforeEach(() => {
+  flowState.transform = [0, 0, 1];
+  flowState.width = 1000;
+  flowState.height = 800;
   useShortcutSettingsStore.setState({
     shortcuts: { version: 2, custom: {}, voice: {}, singleKeyEnabled: true },
   });
@@ -459,5 +467,75 @@ describe("a Canvas Widget's buffered storage", () => {
     await act(async () => {});
     expect(save).not.toHaveBeenCalled();
     expect(storedBag()).toEqual({});
+  });
+});
+
+describe("culling", () => {
+  let restoreChannel: () => void;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    restoreChannel = installMicrotaskMessageChannel();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    restoreChannel();
+  });
+
+  it("holds the frame until the Widget has been out of view for 500 ms", () => {
+    const { rerender } = render(<FlowNode node={widgetNode()} />);
+    expect(screen.getByTitle("A widget")).toBeInTheDocument();
+
+    flowState.transform = [-100000, 0, 1];
+    act(() => {
+      rerender(<FlowNode node={widgetNode()} />);
+    });
+    expect(screen.getByTitle("A widget")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByTitle("A widget")).toBeNull();
+    expect(screen.getByRole("img", { name: "A widget" })).toBeInTheDocument();
+  });
+
+  it("starts with a placeholder below the live zoom", () => {
+    flowState.transform = [0, 0, 0.3];
+    render(<FlowNode node={widgetNode()} />);
+
+    expect(screen.queryByTitle("A widget")).toBeNull();
+    expect(screen.getByRole("img", { name: "A widget" })).toBeInTheDocument();
+  });
+
+  it("flushes storage on cull and restores it when the frame remounts", async () => {
+    const { rerender } = render(<FlowNode node={widgetNode()} />);
+    const port = captureWidgetPort(screen.getByTitle("A widget") as HTMLIFrameElement);
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_STORAGE_MESSAGE, storage: { count: "3" } });
+    });
+
+    flowState.transform = [-100000, 0, 1];
+    act(() => {
+      rerender(<FlowNode node={widgetNode()} />);
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(screen.getByRole("img", { name: "A widget" })).toBeInTheDocument();
+    expect((useCanvasStore.getState().doc.nodes[0] as WidgetCanvasNode).storage).toEqual({
+      count: "3",
+    });
+
+    flowState.transform = [0, 0, 1];
+    act(() => {
+      rerender(<FlowNode node={useCanvasStore.getState().doc.nodes[0] as WidgetCanvasNode} />);
+    });
+
+    const srcDoc = screen.getByTitle("A widget").getAttribute("srcdoc") ?? "";
+    expect(srcDoc).toContain("count");
+    expect(srcDoc).toContain("3");
   });
 });
