@@ -1225,3 +1225,121 @@ describe("canvas images (#813)", () => {
     });
   });
 });
+
+describe("widget code view (#1056)", () => {
+  const widgetNode = (id: string, html = "<p>original</p>") => ({
+    id,
+    kind: "widget" as const,
+    html,
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    storage: {},
+  });
+  const widgetHtmlAt = (id: string) => {
+    const node = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === id);
+    return node?.kind === "widget" ? node.html : undefined;
+  };
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("opens the code view only for a widget and only when writable", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.addNode(widgetNode("w2"));
+    store.addNode(textNode("t1"));
+
+    store.openWidgetCode("t1");
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
+    store.openWidgetCode("missing");
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
+
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.openWidgetCode("w1");
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
+
+    useCanvasStore.setState({ editorReadOnly: false });
+    store.previewWidgetHtml("w2", "<p>draft</p>");
+    store.openWidgetCode("w1");
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBe("w1");
+    expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
+  });
+
+  it("previews html without touching the doc, dirty flag, or history", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    const before = useCanvasStore.getState();
+    const docBefore = before.doc;
+
+    store.previewWidgetHtml("w1", "<p>draft</p>");
+    const previewing = useCanvasStore.getState();
+    expect(previewing.widgetHtmlPreview).toEqual({ nodeId: "w1", html: "<p>draft</p>" });
+    expect(previewing.doc).toBe(docBefore);
+    expect(previewing.revision).toBe(before.revision);
+    expect(previewing.past).toHaveLength(before.past.length);
+    expect(previewing.dirty).toBe(before.dirty);
+
+    store.previewWidgetHtml("w1", null);
+    expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
+  });
+
+  it("commits html in one undoable step and clears the preview", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.previewWidgetHtml("w1", "<p>draft</p>");
+    const historyBefore = useCanvasStore.getState().past.length;
+    const revisionBefore = useCanvasStore.getState().revision;
+
+    store.updateWidgetNode("w1", { html: "<p>draft</p>" });
+
+    expect(widgetHtmlAt("w1")).toBe("<p>draft</p>");
+    expect(useCanvasStore.getState().past).toHaveLength(historyBefore + 1);
+    expect(useCanvasStore.getState().revision).toBe(revisionBefore + 1);
+    expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
+
+    useCanvasStore.getState().undo();
+    expect(widgetHtmlAt("w1")).toBe("<p>original</p>");
+  });
+
+  it("adds no history for unchanged html, another kind, a missing node, or read-only", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.addNode(textNode("t1"));
+    const revision = useCanvasStore.getState().revision;
+    const history = useCanvasStore.getState().past.length;
+
+    store.updateWidgetNode("w1", { html: "<p>original</p>" });
+    store.updateWidgetNode("t1", { html: "<p>wrong</p>" });
+    store.updateWidgetNode("missing", { html: "<p>wrong</p>" });
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.updateWidgetNode("w1", { html: "<p>other</p>" });
+
+    expect(useCanvasStore.getState().revision).toBe(revision);
+    expect(useCanvasStore.getState().past).toHaveLength(history);
+    expect(widgetHtmlAt("w1")).toBe("<p>original</p>");
+  });
+
+  it("clears both the open code view and its preview on close", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.openWidgetCode("w1");
+    store.previewWidgetHtml("w1", "<p>draft</p>");
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBe("w1");
+    expect(useCanvasStore.getState().widgetHtmlPreview).not.toBeNull();
+
+    store.closeWidgetCode();
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
+    expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
+  });
+});

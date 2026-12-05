@@ -445,7 +445,8 @@ export const COMMANDS = {
 
   "common.save": {
     labelKey: "shortcuts.save",
-    contexts: ["bookEditor", "notes", "coverDesigner"],
+    // canvas: the Widget code view's Save (WidgetCodePanel).
+    contexts: ["bookEditor", "notes", "coverDesigner", "canvas"],
     defaults: [["Mod+s"]],
     voice: { phrases: { en: ["save now"], es: ["guardar ahora"] } },
   },
@@ -1115,6 +1116,11 @@ export const COMMANDS = {
     fixedReasonKey: FIXED_ACTIVATE,
     voice: { phrases: { en: ["activate widget"], es: ["activar widget"] } },
   },
+  "canvasNode.editWidgetCode": {
+    labelKey: "canvas.editWidgetCode",
+    contexts: ["canvasNode"],
+    defaults: [],
+  },
   "canvasNode.replaceImage": {
     labelKey: "canvas.replaceImage",
     contexts: ["canvasNode"],
@@ -1236,6 +1242,8 @@ export const COMMANDS = {
     contexts: ["canvas"],
     defaults: [["F2"]],
   },
+  // Mod+Enter runs it from inside the code editor's own keymap (WidgetCodePanel).
+  "canvas.runWidgetCode": { labelKey: "canvas.runWidgetCode", contexts: ["canvas"], defaults: [] },
   "canvas.fitView": { labelKey: "canvas.fitView", contexts: ["canvas"], defaults: [["Shift+1"]] },
   "canvas.lock": { labelKey: "canvas.lockInteractivity", contexts: ["canvas"], defaults: [["l"]] },
   "canvas.clearSelection": {

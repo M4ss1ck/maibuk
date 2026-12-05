@@ -39,6 +39,7 @@ import { CanvasToolPanel } from "@/features/canvas/CanvasToolPanel";
 import { CanvasImageDialog } from "@/features/canvas/CanvasImageDialog";
 import { CanvasReferencePicker } from "@/features/canvas/CanvasReferencePicker";
 import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
+import { WidgetCodePanel } from "@/features/canvas/WidgetCodePanel";
 import { routeCanvasPaste } from "@/features/canvas/canvasPaste";
 import { droppedImageNodes, imageMimeFromPath } from "@/features/canvas/canvasDrop";
 import { ConnectToDialog } from "@/features/canvas/ConnectToDialog";
@@ -1018,102 +1019,105 @@ function CanvasEditor() {
         </Button>
       </header>
 
-      <main
-        ref={surfaceRef}
-        className="relative min-h-0 flex-1 overflow-hidden"
-        data-canvas-moving={viewportMoving ? "" : undefined}
-        data-tutorial="canvas.surface"
-        onPointerMove={(event) => {
-          pointerRef.current = { x: event.clientX, y: event.clientY };
-        }}
-        onPointerLeave={() => {
-          pointerRef.current = null;
-        }}
-      >
-        <ReactFlow
-          // Arrows move the focused node (ADR 0025: the Canvas surface owns them).
-          data-owns-arrows=""
-          colorMode={theme}
-          // React Flow writes an unset arrowhead color inline as #b1b1b7, which
-          // beats the theme CSS; a variable keeps it on the theme's line color.
-          defaultMarkerColor={THEME_MARKER_COLOR}
-          className={connecting ? "canvas-connecting" : undefined}
-          style={{ backgroundColor: "transparent" }}
-          nodes={flowNodes as Node[]}
-          edges={flowEdges as Edge[]}
-          nodeTypes={nodeTypes}
-          connectionMode={ConnectionMode.Loose}
-          onNodesChange={handleNodeChanges}
-          onEdgesChange={handleEdgeChanges}
-          onSelectionChange={handleSelectionChange}
-          onNodeClick={handleNodeClick}
-          onEdgeClick={handleEdgeClick}
-          onPaneClick={handlePaneClick}
-          onConnect={handleConnect}
-          onConnectStart={handleConnectStart}
-          onConnectEnd={handleConnectEnd}
-          onNodeDragStart={beginLiveChange}
-          onNodeDragStop={endLiveChange}
-          onMoveStart={handleMoveStart}
-          onMoveEnd={handleMoveEnd}
-          deleteKeyCode={null}
-          panOnDrag={!interactivityLocked && toolMode === "select"}
-          nodesDraggable={!interactivityLocked && toolMode === "select"}
-          elementsSelectable={!interactivityLocked && toolMode === "select"}
-          zoomOnScroll={!interactivityLocked}
-          zoomOnPinch={!interactivityLocked}
-          // A double click on the empty Canvas creates a Text Node instead.
-          zoomOnDoubleClick={false}
-          onDoubleClick={handleSurfaceDoubleClick}
-          defaultViewport={doc.viewport}
-          fitView={!hasMeaningfulViewport(doc) && doc.nodes.length > 0}
+      <div className="relative flex min-h-0 flex-1 flex-row">
+        <main
+          ref={surfaceRef}
+          className="relative min-h-0 flex-1 overflow-hidden"
+          data-canvas-moving={viewportMoving ? "" : undefined}
+          data-tutorial="canvas.surface"
+          onPointerMove={(event) => {
+            pointerRef.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerLeave={() => {
+            pointerRef.current = null;
+          }}
         >
-          <CanvasBackground />
-          <CanvasDrawingLayer />
-        </ReactFlow>
-        <DrawingCaptureOverlay surfaceRef={surfaceRef} />
-        <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />
-        {/* An editing Text Node's Find bar: at the top of the viewport, outside
-            the zoom transform, and clear of the tool column on the right. */}
-        <div
-          data-canvas-find-slot
-          className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
-        />
-        {/* Right-side column bounded by the canvas edges: the tool stack scrolls
-            in short landscape heights while the edge inspector stays visible
-            below it (shrink-0), so the two never overlap. */}
-        <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="flex flex-col items-end gap-2">
-              <CanvasToolPanel
-                onPlaceAtCenter={placeAtViewportCenter}
-                onZoomIn={() => reactFlow.zoomIn()}
-                onZoomOut={() => reactFlow.zoomOut()}
-                onFitView={() => reactFlow.fitView()}
-                trailing={<CommandPaletteButton variant="toolColumn" />}
-              />
-              {toolMode === "pen" && <PenSettingsPanel />}
-              {selectedNode && !interactivityLocked && !editorReadOnly && <NodeConnectButton />}
-              {selectedNode?.kind === "text" && <NodeColorPanel />}
+          <ReactFlow
+            // Arrows move the focused node (ADR 0025: the Canvas surface owns them).
+            data-owns-arrows=""
+            colorMode={theme}
+            // React Flow writes an unset arrowhead color inline as #b1b1b7, which
+            // beats the theme CSS; a variable keeps it on the theme's line color.
+            defaultMarkerColor={THEME_MARKER_COLOR}
+            className={connecting ? "canvas-connecting" : undefined}
+            style={{ backgroundColor: "transparent" }}
+            nodes={flowNodes as Node[]}
+            edges={flowEdges as Edge[]}
+            nodeTypes={nodeTypes}
+            connectionMode={ConnectionMode.Loose}
+            onNodesChange={handleNodeChanges}
+            onEdgesChange={handleEdgeChanges}
+            onSelectionChange={handleSelectionChange}
+            onNodeClick={handleNodeClick}
+            onEdgeClick={handleEdgeClick}
+            onPaneClick={handlePaneClick}
+            onConnect={handleConnect}
+            onConnectStart={handleConnectStart}
+            onConnectEnd={handleConnectEnd}
+            onNodeDragStart={beginLiveChange}
+            onNodeDragStop={endLiveChange}
+            onMoveStart={handleMoveStart}
+            onMoveEnd={handleMoveEnd}
+            deleteKeyCode={null}
+            panOnDrag={!interactivityLocked && toolMode === "select"}
+            nodesDraggable={!interactivityLocked && toolMode === "select"}
+            elementsSelectable={!interactivityLocked && toolMode === "select"}
+            zoomOnScroll={!interactivityLocked}
+            zoomOnPinch={!interactivityLocked}
+            // A double click on the empty Canvas creates a Text Node instead.
+            zoomOnDoubleClick={false}
+            onDoubleClick={handleSurfaceDoubleClick}
+            defaultViewport={doc.viewport}
+            fitView={!hasMeaningfulViewport(doc) && doc.nodes.length > 0}
+          >
+            <CanvasBackground />
+            <CanvasDrawingLayer />
+          </ReactFlow>
+          <DrawingCaptureOverlay surfaceRef={surfaceRef} />
+          <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />
+          {/* An editing Text Node's Find bar: at the top of the viewport, outside
+              the zoom transform, and clear of the tool column on the right. */}
+          <div
+            data-canvas-find-slot
+            className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
+          />
+          {/* Right-side column bounded by the canvas edges: the tool stack scrolls
+              in short landscape heights while the edge inspector stays visible
+              below it (shrink-0), so the two never overlap. */}
+          <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="flex flex-col items-end gap-2">
+                <CanvasToolPanel
+                  onPlaceAtCenter={placeAtViewportCenter}
+                  onZoomIn={() => reactFlow.zoomIn()}
+                  onZoomOut={() => reactFlow.zoomOut()}
+                  onFitView={() => reactFlow.fitView()}
+                  trailing={<CommandPaletteButton variant="toolColumn" />}
+                />
+                {toolMode === "pen" && <PenSettingsPanel />}
+                {selectedNode && !interactivityLocked && !editorReadOnly && <NodeConnectButton />}
+                {selectedNode?.kind === "text" && <NodeColorPanel />}
+              </div>
             </div>
+            {selectedEdge && (
+              <div className="mt-2 shrink-0">
+                <EdgeInspectorCard
+                  edge={selectedEdge}
+                  labelDraft={edgeLabelDraft}
+                  onLabelChange={setEdgeLabelDraft}
+                  onLabelCommit={() => updateEdge(selectedEdge.id, { label: edgeLabelDraft })}
+                  onDirectedChange={(directed) => updateEdge(selectedEdge.id, { directed })}
+                  onStyleChange={(patch) => updateEdge(selectedEdge.id, patch)}
+                  onColorPreview={(color) => previewEdgeColor(selectedEdge.id, color)}
+                  onDelete={deleteSelection}
+                  onClose={clearSelection}
+                />
+              </div>
+            )}
           </div>
-          {selectedEdge && (
-            <div className="mt-2 shrink-0">
-              <EdgeInspectorCard
-                edge={selectedEdge}
-                labelDraft={edgeLabelDraft}
-                onLabelChange={setEdgeLabelDraft}
-                onLabelCommit={() => updateEdge(selectedEdge.id, { label: edgeLabelDraft })}
-                onDirectedChange={(directed) => updateEdge(selectedEdge.id, { directed })}
-                onStyleChange={(patch) => updateEdge(selectedEdge.id, patch)}
-                onColorPreview={(color) => previewEdgeColor(selectedEdge.id, color)}
-                onDelete={deleteSelection}
-                onClose={clearSelection}
-              />
-            </div>
-          )}
-        </div>
-      </main>
+        </main>
+        <WidgetCodePanel />
+      </div>
 
       <ConnectToDialog />
 

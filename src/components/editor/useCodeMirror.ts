@@ -31,7 +31,22 @@ type UseCodeMirrorOptions = {
   onSelectionChange?: (hasSelection: boolean) => void;
   /** Fires when the linter's diagnostic count changes. */
   onDiagnosticsChange?: (count: number) => void;
+  /**
+   * Check the markup against the Chapter schema (default true). Off for a
+   * Canvas Widget, whose `<script>` and `<input>` the schema would all flag.
+   */
+  lint?: boolean;
+  /** Keys the code editor owns while it has focus, in CodeMirror notation ("Mod-Enter"). */
+  keys?: readonly { key: string; run: () => void }[];
 };
+
+/** The CodeMirror theme for a saved HTML editor theme setting; "default" inherits app CSS. */
+export async function loadCodeMirrorTheme(setting: string): Promise<Extension> {
+  if (setting === "one-dark") return (await import("@uiw/codemirror-theme-atomone")).atomone;
+  if (setting === "dracula") return (await import("@uiw/codemirror-theme-dracula")).dracula;
+  if (setting === "one-light") return (await import("@uiw/codemirror-theme-github")).githubLight;
+  return [];
+}
 
 export function useCodeMirror(options: UseCodeMirrorOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -61,7 +76,7 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
           crosshairCursor,
           highlightActiveLine,
         },
-        { EditorState, Compartment },
+        { EditorState, Compartment, Prec },
         { defaultKeymap, history, historyKeymap },
         {
           syntaxHighlighting,
@@ -94,9 +109,11 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
       let isWrapped = true;
       let warningCount = 0;
 
-      // Import validator for HTML linting
-      const { createHtmlLinter } = await import("@/components/editor/html-schema-validator");
-      const htmlLinter = createHtmlLinter(linter);
+      const lintExtensions: Extension[] = [];
+      if (optionsRef.current.lint !== false) {
+        const { createHtmlLinter } = await import("@/components/editor/html-schema-validator");
+        lintExtensions.push(lintGutter(), createHtmlLinter(linter));
+      }
 
       const updateListener = EditorView.updateListener.of((update) => {
         if (update.docChanged) {
@@ -119,7 +136,17 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         }
       });
 
+      // Read at key time, so a re-render's closures are the ones that run.
+      const ownKeys = (optionsRef.current.keys ?? []).map(({ key }) => ({
+        key,
+        run: () => {
+          optionsRef.current.keys?.find((binding) => binding.key === key)?.run();
+          return true;
+        },
+      }));
+
       const extensions = [
+        Prec.highest(keymap.of(ownKeys)),
         lineNumbers(),
         highlightActiveLineGutter(),
         highlightSpecialChars(),
@@ -138,8 +165,7 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         html(),
         wrapCompartment.of(EditorView.lineWrapping),
         themeCompartment.of([]),
-        lintGutter(),
-        htmlLinter,
+        ...lintExtensions,
         updateListener,
         keymap.of([
           ...closeBracketsKeymap,
