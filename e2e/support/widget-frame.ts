@@ -117,6 +117,13 @@ export async function clickWidgetInput(iframe: Locator): Promise<void> {
   await iframe.page().mouse.click(at.x, at.y);
 }
 
+/** Clicks the button named `name` inside a Widget frame, as a pointer would. */
+export async function clickWidgetButton(iframe: Locator, name: string): Promise<void> {
+  const frame = await widgetFrame(iframe);
+  const at = await center(frame.getByRole("button", { name, exact: true }));
+  await iframe.page().mouse.click(at.x, at.y);
+}
+
 /** Hovers the node to reveal its strip, then drags the strip by (dx, dy). */
 export async function dragWidgetStrip(node: Locator, dx: number, dy: number): Promise<void> {
   const page = node.page();
