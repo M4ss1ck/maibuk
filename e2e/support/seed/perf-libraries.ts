@@ -1,13 +1,15 @@
 // Perf seed Libraries for the frame-rate lane (issue #372), built through the
 // real per-entity write paths like every other seed. Their size is the point:
 // a long Chapter that makes typing and scrolling work for their frames, and a
-// dense Canvas whose pan and zoom move hundreds of Text Nodes and Connections.
+// dense Canvas whose pan and zoom move hundreds of Text Nodes and Connections,
+// and a Widget map whose pan moves twenty live Widget iframes.
 // Content is generated from a fixed seed, so every build is byte-for-byte the
 // same input and two runs measure the same document.
 
 import { createBookRow, updateBookWordCountRow } from "@/features/books/write";
 import { createCanvasRow, updateCanvasDocRow } from "@/features/canvas/write";
 import { CURRENT_CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/features/canvas/types";
+import { WIDGET_TEMPLATES } from "@/features/canvas/widgetTemplates";
 import { createChapterRow, updateChapterRow } from "@/features/chapters/write";
 import { createNoteRow } from "@/features/notes/write";
 import { longChapterHtml, random, sentence } from "@/test/support/long-chapter";
@@ -18,6 +20,7 @@ import {
   PERF_NOTES,
   PERF_SIZES,
   PERF_TAGGED_NOTES,
+  PERF_WIDGET_CANVAS,
 } from "./names";
 
 async function perfLongChapter(): Promise<void> {
@@ -85,9 +88,52 @@ export function denseCanvasDoc(): CanvasDoc {
   };
 }
 
+/** The Dense map plus twenty live Widgets in two rows of ten inside one pane. */
+export function widgetCanvasDoc(): CanvasDoc {
+  const doc = denseCanvasDoc();
+  const templateHtml = (id: "calculator" | "dice"): string => {
+    const template = WIDGET_TEMPLATES.find((t) => t.id === id);
+    if (!template) throw new Error(`missing Widget template "${id}"`);
+    return template.html;
+  };
+  const calculators = templateHtml("calculator");
+  const dice = templateHtml("dice");
+  for (let row = 0; row < 2; row++) {
+    const html = row === 0 ? calculators : dice;
+    const y = row === 0 ? 40 : 40 + 420;
+    for (let i = 0; i < 10; i++) {
+      doc.nodes.push({
+        id: `perf-widget-${row * 10 + i + 1}`,
+        kind: "widget",
+        html,
+        position: { x: 40 + i * 280, y },
+        width: 240,
+        height: 384,
+        live: true,
+        permissions: {
+          network: false,
+          forms: false,
+          modals: false,
+          popups: false,
+          downloads: false,
+        },
+        storage: {},
+      });
+    }
+  }
+  // At 0.4 zoom all twenty Widgets fit a 1280x720 pane, above the live floor.
+  doc.viewport = { x: 0, y: 0, zoom: 0.4 };
+  return doc;
+}
+
 async function perfDenseCanvas(): Promise<void> {
   const canvas = await createCanvasRow({ title: PERF_CANVAS.title }, "local");
   await updateCanvasDocRow(canvas.id, denseCanvasDoc(), "local");
+}
+
+async function perfWidgetCanvas(): Promise<void> {
+  const canvas = await createCanvasRow({ title: PERF_WIDGET_CANVAS.title }, "local");
+  await updateCanvasDocRow(canvas.id, widgetCanvasDoc(), "local");
 }
 
 /** `perfManyNotes`: many short Notes, to stress a long, scrolling Notes list. */
@@ -145,6 +191,7 @@ async function perfManyChapters(): Promise<void> {
 export const PERF_SEED_LIBRARIES = {
   perfLongChapter,
   perfDenseCanvas,
+  perfWidgetCanvas,
   perfManyNotes,
   perfTaggedNotes,
   perfManyChapters,

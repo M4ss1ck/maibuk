@@ -109,6 +109,9 @@ export const PERF_CANVAS = {
   nodePrefix: "Station",
 } as const;
 
+/** `perfWidgetCanvas`: the Dense map plus 20 Widgets in view. */
+export const PERF_WIDGET_CANVAS = { title: "Widget map" } as const;
+
 /** `perfManyNotes`: Notes titled with this prefix and a number. */
 export const PERF_NOTES = { titlePrefix: "Watch note" } as const;
 

@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Code, GripHorizontal, Play } from "lucide-react";
+import { AppWindow, Code, GripHorizontal, Play } from "lucide-react";
 import type { Node, NodeProps } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
@@ -16,6 +16,7 @@ import type { WidgetCanvasNode } from "@/features/canvas/types";
 import { parseWidgetStorage, widgetTitle } from "@/features/canvas/widget";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
+import { useWidgetFrameMounted } from "@/features/canvas/widgetCulling";
 import {
   parseWidgetConsoleMessage,
   WIDGET_ALT_MESSAGE,
@@ -93,6 +94,12 @@ function WidgetFrame({
   const hasUnseenErrors = useCanvasStore((state) => state.widgetConsole[node.id]?.unseen === true);
   const [active, setActive] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
+  const frameMounted = useWidgetFrameMounted({
+    x: node.position.x,
+    y: node.position.y,
+    width: node.width,
+    height: node.height,
+  });
   const rootRef = useRef<HTMLDivElement>(null);
   // An armed placement tool keeps Enter: it places, and the Widget stays inert.
   const activate = useCallback(() => {
@@ -200,6 +207,7 @@ function WidgetFrame({
   const previewHtml = useCanvasStore((state) =>
     state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
   );
+  // frameMounted is a remount signal: rebuilding the document picks up storage flushed by a cull.
   const srcDoc = useMemo(
     () =>
       buildWidgetDocument(
@@ -208,7 +216,7 @@ function WidgetFrame({
         tokensRef.current,
         pendingStorageRef.current ?? storageRef.current
       ),
-    [previewHtml, node.html, csp]
+    [previewHtml, node.html, csp, frameMounted]
   );
 
   const onLoad = useCallback(() => {
@@ -319,6 +327,14 @@ function WidgetFrame({
 
   useEffect(() => () => closeChannel(channelRef), []);
 
+  // A cull writes the bag and drops the channel before passive effects can flush or post to it.
+  useLayoutEffect(() => {
+    if (frameMounted) return;
+    flushStorage();
+    closeChannel(channelRef);
+    setActive(false);
+  }, [frameMounted, flushStorage]);
+
   // Layout cleanup runs before Canvas.tsx's passive session Flush, so the bag lands in the doc first.
   useLayoutEffect(() => () => flushStorage(), [flushStorage]);
 
@@ -359,19 +375,32 @@ function WidgetFrame({
         <GripHorizontal className="size-3" aria-hidden="true" />
       </div>
 
-      <iframe
-        ref={frameRef}
-        key={sandbox}
-        sandbox={sandbox}
-        srcDoc={srcDoc}
-        title={widgetTitle(node.html) || t("canvas.widget")}
-        tabIndex={-1}
-        onLoad={onLoad}
-        onBlur={flushStorage}
-        className={`${
-          interactive && !altHeld ? "pointer-events-auto" : "pointer-events-none"
-        } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 rounded-b-lg border border-border`}
-      />
+      {frameMounted ? (
+        <iframe
+          ref={frameRef}
+          key={sandbox}
+          sandbox={sandbox}
+          srcDoc={srcDoc}
+          title={widgetTitle(node.html) || t("canvas.widget")}
+          tabIndex={-1}
+          onLoad={onLoad}
+          onBlur={flushStorage}
+          className={`${
+            interactive && !altHeld ? "pointer-events-auto" : "pointer-events-none"
+          } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 rounded-b-lg border border-border`}
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={widgetTitle(node.html) || t("canvas.widget")}
+          className="flex min-h-0 w-full flex-1 items-center justify-center gap-2 rounded-b-lg border border-border bg-muted"
+        >
+          <AppWindow aria-hidden="true" className="size-4 shrink-0" />
+          <span aria-hidden="true" className="truncate">
+            {widgetTitle(node.html) || t("canvas.widget")}
+          </span>
+        </div>
+      )}
 
       {hasUnseenErrors && (
         <div

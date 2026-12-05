@@ -84,6 +84,7 @@ describe("frame scenarios", () => {
       "typing",
       "scroll",
       "canvas",
+      "canvas-widgets",
       "chapter-reorder",
       "palette",
     ]);

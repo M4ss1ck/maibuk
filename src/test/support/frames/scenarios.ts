@@ -77,6 +77,15 @@ export const FRAME_SCENARIOS: readonly FrameScenario[] = [
     recordsInput: false,
   },
   {
+    id: "canvas-widgets",
+    title: "Canvas pan on a map with live Widgets",
+    seed: "perfWidgetCanvas",
+    warmUp: "Open the Widget map and wait for its Widgets to load.",
+    measured: "Drag the pane to pan and back at 125 Hz.",
+    repetitions: 3,
+    recordsInput: false,
+  },
+  {
     id: "settings-outline",
     title: "Settings outline motion",
     seed: "empty",

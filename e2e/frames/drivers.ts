@@ -29,6 +29,7 @@ import {
   PERF_CANVAS,
   PERF_MANY_CHAPTERS_BOOK,
   PERF_TAGGED_NOTES,
+  PERF_WIDGET_CANVAS,
 } from "../support/seed/names";
 
 export interface FrameDriverContext {
@@ -178,32 +179,61 @@ const scroll: FrameDriver = {
 };
 
 const canvasPane = (page: FramePage) => page.locator(".react-flow__pane");
+const widgetFrames = (page: FramePage) =>
+  page.locator('iframe[title="Calculator"], iframe[title="Dice"]');
+
+/** Opens a seeded Canvas by title from the Gallery, by keyboard and Command. */
+async function openCanvas(
+  page: FramePage,
+  open: (path: string) => Promise<void>,
+  title: string
+): Promise<void> {
+  await open("/canvas");
+  const grid = page.getByRole("grid", { name: "Canvases" });
+  const row = grid.getByRole("row", { name: new RegExp(title) });
+  await tabTo(page, grid.getByRole("row").first(), { max: 40 });
+  await page.keyboard.press("Home");
+  await pressUntilFocused(page, "ArrowRight", row, { max: 12 });
+  await page.keyboard.press("Enter");
+  await waitVisible(page.getByRole("toolbar", { name: "Tools" }), 30_000);
+}
+
+/** Pan: drag the empty pane (the toolbar sits on the right edge). */
+async function panCanvas(page: FramePage): Promise<void> {
+  const box = await boundingBox(canvasPane(page));
+  const from = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.5 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await dragBy(page, from, -300, -150, 60);
+  await dragBy(page, { x: from.x - 300, y: from.y - 150 }, 300, 150, 60);
+  await page.mouse.up();
+}
 
 const canvas: FrameDriver = {
-  async prepare({ page, open }) {
-    await open("/canvas");
-    const grid = page.getByRole("grid", { name: "Canvases" });
-    const row = grid.getByRole("row", { name: new RegExp(PERF_CANVAS.title) });
-    await tabTo(page, grid.getByRole("row").first(), { max: 40 });
-    await page.keyboard.press("Home");
-    await pressUntilFocused(page, "ArrowRight", row, { max: 12 });
-    await page.keyboard.press("Enter");
-    await waitVisible(page.getByRole("toolbar", { name: "Tools" }), 30_000);
+  async prepare(ctx) {
+    const { page, open } = ctx;
+    await openCanvas(page, open, PERF_CANVAS.title);
     await waitVisible(page.getByText(`${PERF_CANVAS.nodePrefix} 1`, { exact: true }));
     await sleep(500);
   },
   async measure({ page }) {
-    // Pan: drag the empty pane (the toolbar sits on the right edge).
-    const box = await boundingBox(canvasPane(page));
-    const from = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.5 };
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await dragBy(page, from, -300, -150, 60);
-    await dragBy(page, { x: from.x - 300, y: from.y - 150 }, 300, 150, 60);
-    await page.mouse.up();
+    await panCanvas(page);
     // Zoom: React Flow zooms on the wheel.
     await wheelTicks(page, 0, 100, 15);
     await wheelTicks(page, 0, -100, 15);
+    await sleep(200);
+  },
+};
+
+const canvasWidgets: FrameDriver = {
+  async prepare(ctx) {
+    const { page, open } = ctx;
+    await openCanvas(page, open, PERF_WIDGET_CANVAS.title);
+    // Every Widget mounts an iframe titled after its template's <title>.
+    await waitCount(widgetFrames(page), 20, 30_000);
+  },
+  async measure({ page }) {
+    await panCanvas(page);
     await sleep(200);
   },
 };
@@ -809,6 +839,7 @@ export const FRAME_DRIVERS: Record<string, FrameDriver> = {
   typing,
   scroll,
   canvas,
+  "canvas-widgets": canvasWidgets,
   "settings-outline": settingsOutline,
   "sidebar-resize": sidebarResize,
   "chapter-list-resize": chapterListResize,
