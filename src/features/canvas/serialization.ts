@@ -16,11 +16,11 @@ import {
 } from "@/features/canvas/types";
 import {
   clampWidgetEdge,
-  parseWidgetStorage,
   WIDGET_DEFAULT_FIT_LIMITS,
   WIDGET_DEFAULT_SIZE,
   WIDGET_NO_PERMISSIONS,
   WIDGET_PERMISSION_KEYS,
+  WIDGET_STORAGE_LIMIT_BYTES,
 } from "@/features/canvas/widget";
 
 export type CanvasDocLoadErrorCode = "corrupt-json" | "unsupported-version" | "invalid-shape";
@@ -79,6 +79,16 @@ function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined 
     return undefined;
   }
   return { minWidth, maxWidth, minHeight, maxHeight };
+}
+
+/** A loaded storage bag keeps its string entries, so one bad value does not cost the rest. */
+function normalizedWidgetStorage(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const storage: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === "string") storage[key] = entry;
+  }
+  return JSON.stringify(storage).length > WIDGET_STORAGE_LIMIT_BYTES ? {} : storage;
 }
 
 function normalizedConnectionWidth(value: unknown): ConnectionWidth | undefined {
@@ -237,7 +247,7 @@ function normalizeNode(node: CanvasNode): CanvasNode {
       live: raw.live === true,
       permissions: normalizedWidgetPermissions(raw.permissions),
       ...(fitLimits ? { fitLimits } : {}),
-      storage: parseWidgetStorage(raw.storage) ?? {},
+      storage: normalizedWidgetStorage(raw.storage),
     };
   }
 

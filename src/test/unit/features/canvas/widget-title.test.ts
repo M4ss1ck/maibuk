@@ -159,8 +159,8 @@ describe("parseWidgetStorage", () => {
     expect(parseWidgetStorage(["a", "b"])).toBeNull();
   });
 
-  it("drops non-string entries and keeps the string ones", () => {
-    expect(parseWidgetStorage({ theme: "dark", count: 3 })).toEqual({ theme: "dark" });
+  it("rejects a bag with a non-string value", () => {
+    expect(parseWidgetStorage({ theme: "dark", count: 3 })).toBeNull();
   });
 
   it("rejects a bag over the serialized size limit", () => {
