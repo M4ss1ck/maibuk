@@ -32,6 +32,19 @@ export const WIDGET_CONSOLE_LOG_MESSAGE = "widget-console-log";
 /** The level carried by a forwarded console entry. */
 export type WidgetConsoleLevel = "error" | "warn" | "log";
 
+/** Validates a Widget-to-Host console message before it reaches the store. */
+export function parseWidgetConsoleMessage(
+  data: unknown
+): { level: WidgetConsoleLevel; text: string } | null {
+  if (typeof data !== "object" || data === null) return null;
+  const message = data as Record<string, unknown>;
+  if (message.kind !== WIDGET_CONSOLE_MESSAGE) return null;
+  const { level, text } = message;
+  if (level !== "error" && level !== "warn" && level !== "log") return null;
+  if (typeof text !== "string") return null;
+  return { level, text };
+}
+
 export function widgetShim(win: Window, initialTokens: Record<string, string>): void {
   // biome-ignore lint/suspicious/noRedundantUseStrict: serialized into a classic <script>, not redundant there.
   "use strict";

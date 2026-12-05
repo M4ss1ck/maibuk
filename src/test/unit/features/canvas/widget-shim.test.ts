@@ -18,6 +18,7 @@ import {
   WIDGET_MEASURE_MESSAGE,
   WIDGET_SIZE_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
+  parseWidgetConsoleMessage,
   widgetShim,
 } from "@/features/canvas/widgetShim";
 
@@ -769,5 +770,39 @@ describe("widgetShim() console forwarding", () => {
       level: "error",
       text: "e99",
     });
+  });
+});
+
+describe("parseWidgetConsoleMessage()", () => {
+  for (const level of ["error", "warn", "log"] as const) {
+    it(`accepts a valid ${level} console message`, () => {
+      expect(
+        parseWidgetConsoleMessage({ kind: WIDGET_CONSOLE_MESSAGE, level, text: "hello" })
+      ).toEqual({ level, text: "hello" });
+    });
+  }
+
+  it("rejects a bad level", () => {
+    expect(
+      parseWidgetConsoleMessage({ kind: WIDGET_CONSOLE_MESSAGE, level: "info", text: "hello" })
+    ).toBeNull();
+  });
+
+  it("rejects a non-string text", () => {
+    expect(
+      parseWidgetConsoleMessage({ kind: WIDGET_CONSOLE_MESSAGE, level: "error", text: 42 })
+    ).toBeNull();
+  });
+
+  it("rejects the wrong kind and a message without a kind", () => {
+    expect(
+      parseWidgetConsoleMessage({ kind: "widget-theme", level: "error", text: "hello" })
+    ).toBeNull();
+    expect(parseWidgetConsoleMessage({ level: "error", text: "hello" })).toBeNull();
+  });
+
+  it("rejects null and other non-object values", () => {
+    expect(parseWidgetConsoleMessage(null)).toBeNull();
+    expect(parseWidgetConsoleMessage("widget-console")).toBeNull();
   });
 });

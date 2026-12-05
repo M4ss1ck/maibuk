@@ -21,7 +21,13 @@ import { WIDGET_PERMISSION_KEYS, widgetTitle } from "@/features/canvas/widget";
 import { WidgetSettingsTab } from "@/features/canvas/WidgetSettingsTab";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
-import { WIDGET_INIT_MESSAGE, WIDGET_THEME_MESSAGE } from "@/features/canvas/widgetShim";
+import {
+  parseWidgetConsoleMessage,
+  WIDGET_CONSOLE_LOG_MESSAGE,
+  WIDGET_INIT_MESSAGE,
+  WIDGET_THEME_MESSAGE,
+} from "@/features/canvas/widgetShim";
+import { WidgetConsoleStrip } from "@/features/canvas/WidgetConsoleStrip";
 import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widget-split";
 
@@ -261,21 +267,24 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
               </div>
             </div>
             <div className="grid min-h-0 flex-1 grid-rows-[3fr_2fr] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-1">
-              <div className="min-h-0 overflow-hidden">
-                <TabPanel id="settings" className="h-full overflow-auto p-5 outline-none">
-                  <WidgetSettingsTab node={node} />
-                </TabPanel>
-                {CODE_TABS.map((tab) => (
-                  <TabPanel key={tab} id={tab} className="h-full outline-none">
-                    <CodeTab
-                      tab={tab}
-                      draftRef={draftRef}
-                      onDraft={onDraft}
-                      run={run}
-                      onHandle={onHandle}
-                    />
+              <div className="flex min-h-0 flex-col overflow-hidden">
+                <div className="min-h-0 flex-1">
+                  <TabPanel id="settings" className="h-full overflow-auto p-5 outline-none">
+                    <WidgetSettingsTab node={node} />
                   </TabPanel>
-                ))}
+                  {CODE_TABS.map((tab) => (
+                    <TabPanel key={tab} id={tab} className="h-full outline-none">
+                      <CodeTab
+                        tab={tab}
+                        draftRef={draftRef}
+                        onDraft={onDraft}
+                        run={run}
+                        onHandle={onHandle}
+                      />
+                    </TabPanel>
+                  ))}
+                </div>
+                <WidgetConsoleStrip nodeId={nodeId} />
               </div>
               <WidgetPreview node={node} dirty={dirty} />
             </div>
@@ -435,6 +444,7 @@ function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean
   const previewHtml = useCanvasStore((state) =>
     state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
   );
+  const widgetConsoleLog = useCanvasStore((state) => state.widgetConsoleLog);
   const { sandbox, csp } = buildWidgetSandbox(node.permissions);
   const srcDoc = useMemo(
     () => buildWidgetDocument(previewHtml ?? node.html, csp, tokensRef.current),
@@ -446,14 +456,27 @@ function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean
     portRef.current?.close();
     const channel = new MessageChannel();
     portRef.current = channel.port2;
-    frameRef.current?.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [
-      channel.port1,
-    ]);
-  }, []);
+    channel.port2.onmessage = (event: MessageEvent) => {
+      const entry = parseWidgetConsoleMessage(event.data);
+      if (entry !== null) useCanvasStore.getState().logWidgetConsole(node.id, "preview", entry);
+    };
+    frameRef.current?.contentWindow?.postMessage(
+      {
+        kind: WIDGET_INIT_MESSAGE,
+        consoleLog: useCanvasStore.getState().widgetConsoleLog,
+      },
+      "*",
+      [channel.port1]
+    );
+  }, [node.id]);
 
   useEffect(() => {
     portRef.current?.postMessage({ kind: WIDGET_THEME_MESSAGE, tokens });
   }, [tokens]);
+
+  useEffect(() => {
+    portRef.current?.postMessage({ kind: WIDGET_CONSOLE_LOG_MESSAGE, on: widgetConsoleLog });
+  }, [widgetConsoleLog]);
 
   useEffect(() => () => portRef.current?.close(), []);
 
