@@ -349,7 +349,7 @@
     "widget": "Widget",
     "widgetLive": "{{name}}, en vivo",
     "activateWidget": "Activar",
-    "editWidgetCode": "Editar código del widget",
+    "editWidgetCode": "Editar código",
     "runWidgetCode": "Ejecutar código del widget",
     "saveWidgetCode": "Guardar código del widget",
     "widgetCode": "Código del widget",
