@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useTranslation } from "react-i18next";
 import { SpinnerIcon, XIcon } from "@/components/icons";
-import { useCodeMirror, type CodeMirrorHandle } from "@/components/editor/useCodeMirror";
+import {
+  loadCodeMirrorTheme,
+  useCodeMirror,
+  type CodeMirrorHandle,
+} from "@/components/editor/useCodeMirror";
 import { inferPasteRuleFromSelection } from "@/components/editor/paste-rule-from-selection";
-import type { Extension } from "@codemirror/state";
 import { useDebouncedCallback } from "@/hooks/useAutoSave";
 import { useSettingsStore } from "@/features/settings/store";
 import { useThemeStore } from "@/features/theme/store";
@@ -169,23 +172,7 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
   useEffect(() => {
     if (!cmHandle) return;
 
-    (async () => {
-      let themeExtension: Extension = [];
-
-      if (currentThemeSetting === "one-dark") {
-        const { atomone } = await import("@uiw/codemirror-theme-atomone");
-        themeExtension = atomone;
-      } else if (currentThemeSetting === "dracula") {
-        const { dracula } = await import("@uiw/codemirror-theme-dracula");
-        themeExtension = dracula;
-      } else if (currentThemeSetting === "one-light") {
-        const { githubLight } = await import("@uiw/codemirror-theme-github");
-        themeExtension = githubLight;
-      }
-      // "default" → empty extension (CM6 default, inherits from app CSS)
-
-      cmHandle.setTheme(themeExtension);
-    })();
+    loadCodeMirrorTheme(currentThemeSetting).then((theme) => cmHandle.setTheme(theme));
   }, [currentThemeSetting, resolvedDark, cmHandle]);
 
   // Resize handling
