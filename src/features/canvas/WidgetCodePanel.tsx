@@ -108,7 +108,7 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   useShortcuts([
     // Mod+Enter belongs to the code editor (editor.followLink has it on the Canvas route).
     { id: "canvas.runWidgetCode", onTrigger: run, allowInInput: true },
-    { id: "canvas.saveWidgetCode", onTrigger: save, allowInInput: true },
+    { id: "common.save", onTrigger: save, allowInInput: true },
   ]);
 
   const close = useCallback(() => {

@@ -610,7 +610,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
   });
 });
 
-test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidgetCode @sc:canvas.saveWidgetCode", () => {
+test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidgetCode @sc:common.save", () => {
   /** Opens the focused Widget's Item Menu and its code panel by keyboard. */
   async function openCodePanel(page: Page) {
     await placeWidget(page);
@@ -641,6 +641,12 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await page.keyboard.type("<p>E2E draft</p>");
     await page.keyboard.press("Control+Enter");
     await expect(iframe).toHaveAttribute("srcdoc", /E2E draft/);
+    await capture(page, "widget-code-panel");
+    const size = page.viewportSize();
+    // Below md the panel is the lower half, with the frame visible above it.
+    await page.setViewportSize({ width: 420, height: 800 });
+    await capture(page, "widget-code-panel-narrow");
+    if (size) await page.setViewportSize(size);
 
     await page.keyboard.press("Control+s");
     // The panel's header buttons precede the editor, so Shift+Tab from the

@@ -199,6 +199,8 @@ function readyState() {
     interactivityLocked: false,
     connectSourceNodeId: null,
     imageDialog: null,
+    widgetCodeNodeId: null,
+    widgetHtmlPreview: null,
   });
 }
 

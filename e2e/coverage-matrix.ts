@@ -1793,7 +1793,7 @@ export const ROWS: MatrixRow[] = [
       "Narrow and touch layout are checked by hand",
     ],
     terms: ["Canvas Widget"],
-    shortcuts: ["canvasNode.editWidgetCode", "canvas.saveWidgetCode"],
+    shortcuts: ["canvasNode.editWidgetCode", "common.save"],
     routes: ["/canvas/:canvasId"],
     fixture: "canvasWithNodes",
     tags: [],
