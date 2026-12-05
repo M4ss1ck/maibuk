@@ -41,7 +41,7 @@ import { CanvasReferencePicker } from "@/features/canvas/CanvasReferencePicker";
 import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { WidgetTemplatePicker } from "@/features/canvas/WidgetTemplatePicker";
 import { WidgetCodePanel } from "@/features/canvas/WidgetCodePanel";
-import { routeCanvasPaste } from "@/features/canvas/canvasPaste";
+import { isHtmlDocument, routeCanvasPaste } from "@/features/canvas/canvasPaste";
 import { droppedImageNodes, imageMimeFromPath } from "@/features/canvas/canvasDrop";
 import { ConnectToDialog } from "@/features/canvas/ConnectToDialog";
 import { EdgeInspectorCard } from "@/features/canvas/EdgeInspectorCard";
@@ -55,7 +55,7 @@ import { DrawingCaptureOverlay } from "@/features/canvas/drawing/DrawingCaptureO
 import { PlacementCaptureOverlay, freeSpotNear } from "@/features/canvas/PlacementCaptureOverlay";
 import { nodeTypes } from "@/features/canvas/nodes";
 import { fromConnection, toFlowEdges, toFlowNodes } from "@/features/canvas/reactFlowAdapter";
-import { WIDGET_NO_PERMISSIONS, widgetTitle } from "@/features/canvas/widget";
+import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS, widgetTitle } from "@/features/canvas/widget";
 import type { WidgetTemplate } from "@/features/canvas/widgetTemplates";
 import {
   logCanvasReferencePlaced,
@@ -501,8 +501,9 @@ function CanvasEditor() {
   }, [reactFlow]);
 
   // A paste over the Canvas that brings an image places a Canvas Image at the
-  // pointer, or at the viewport center. Everything else on the clipboard is left
-  // to its own handler, and a Text Node being edited keeps its inline paste.
+  // pointer, or at the viewport center; a full HTML document becomes a Widget
+  // there. Everything else on the clipboard is left to its own handler, and a
+  // Text Node being edited keeps its inline paste.
   useEffect(() => {
     if (loadState !== "ready" || editorReadOnly) return;
     // An encode that finishes after this Canvas closed (or turned read-only)
@@ -521,6 +522,24 @@ function CanvasEditor() {
         center: viewportCenter(),
       });
       if (!position) return;
+      const text = event.clipboardData?.getData("text/plain");
+      if (text && isHtmlDocument(text)) {
+        event.preventDefault();
+        const id = crypto.randomUUID();
+        addNode({
+          id,
+          kind: "widget",
+          position,
+          html: text,
+          ...WIDGET_DEFAULT_SIZE,
+          live: false,
+          permissions: { ...WIDGET_NO_PERMISSIONS },
+          storage: {},
+        });
+        selectNode(id);
+        if (!useSettingsStore.getState().widgetRiskNoticeDismissed) setWidgetRiskOpen(true);
+        return;
+      }
       const pasted = claimPastedImage(event, { capture: true });
       if (!pasted) return;
       void (async () => {

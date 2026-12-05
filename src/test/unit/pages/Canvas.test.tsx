@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { toast } from "@/components/ui";
 import { WIDGET_TEMPLATES } from "@/features/canvas/widgetTemplates";
-import { WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
+import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import { noteReferenceSource } from "@/features/canvas/noteReferenceSource";
 import { useSettingsStore } from "@/features/settings/store";
@@ -981,6 +981,79 @@ describe("Canvas page", () => {
 
       expect(mockEncode).not.toHaveBeenCalled();
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("pasting an HTML document", () => {
+    const HTML_DOCUMENT = "<!doctype html><html><head><title>T</title></head><body></body></html>";
+
+    // jsdom has no DataTransfer: this keeps the shapes the handlers read.
+    function textClipboard(text: string): DataTransfer {
+      return {
+        files: [] as unknown as FileList,
+        items: [
+          { kind: "string", type: "text/plain", getAsFile: () => null } as DataTransferItem,
+        ] as unknown as DataTransferItemList,
+        types: ["text/plain"],
+        getData: (type: string) => (type === "text/plain" ? text : ""),
+      } as unknown as DataTransfer;
+    }
+
+    it("turns a pasted HTML document into a Widget and opens the risk notice", async () => {
+      const user = userEvent.setup();
+      renderCanvas();
+
+      await user.paste(textClipboard(HTML_DOCUMENT));
+
+      expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
+      expect(mocks.actions.addNode).toHaveBeenCalledWith({
+        id: expect.any(String),
+        kind: "widget",
+        position: { x: 0, y: 0 },
+        html: HTML_DOCUMENT,
+        width: WIDGET_DEFAULT_SIZE.width,
+        height: WIDGET_DEFAULT_SIZE.height,
+        live: false,
+        permissions: { ...WIDGET_NO_PERMISSIONS },
+        storage: {},
+      });
+      const placed = mocks.actions.addNode.mock.calls[0][0];
+      expect(mocks.actions.selectNode).toHaveBeenCalledWith(placed.id);
+      await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
+    });
+
+    it("opens no risk notice after pasting a Widget once it was dismissed", async () => {
+      const user = userEvent.setup();
+      useSettingsStore.setState({ widgetRiskNoticeDismissed: true });
+      renderCanvas();
+
+      await user.paste(textClipboard(HTML_DOCUMENT));
+
+      expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByRole("dialog", { name: "canvas.widgetRiskTitle" })
+      ).not.toBeInTheDocument();
+    });
+
+    it("adds no Widget for markup that is not a full document", async () => {
+      const user = userEvent.setup();
+      renderCanvas();
+
+      await user.paste(textClipboard("<p>hi</p>"));
+
+      expect(mocks.actions.addNode).not.toHaveBeenCalled();
+      expect(mocks.actions.selectNode).not.toHaveBeenCalled();
+    });
+
+    it("adds no Widget while a Text Node is being edited", async () => {
+      const user = userEvent.setup();
+      Object.assign(mocks.state, { editingNodeId: "node" });
+      renderCanvas();
+
+      await user.paste(textClipboard(HTML_DOCUMENT));
+
+      expect(mocks.actions.addNode).not.toHaveBeenCalled();
+      expect(mocks.actions.selectNode).not.toHaveBeenCalled();
     });
   });
 
