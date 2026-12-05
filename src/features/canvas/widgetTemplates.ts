@@ -36,5 +36,5 @@ export interface WidgetTemplate {
 export const WIDGET_TEMPLATES: readonly WidgetTemplate[] = [
   { id: "blank", html: BLANK_WIDGET_HTML, ...WIDGET_DEFAULT_SIZE, live: false },
   { id: "calculator", html: calculatorHtml, width: 300, height: 480, live: true },
-  { id: "dice", html: diceHtml, width: 360, height: 480, live: false },
+  { id: "dice", html: diceHtml, width: 360, height: 480, live: true },
 ];

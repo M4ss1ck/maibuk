@@ -9,7 +9,7 @@ describe("WIDGET_TEMPLATES", () => {
     ).toEqual([
       { id: "blank", width: 320, height: 240, live: false },
       { id: "calculator", width: 300, height: 480, live: true },
-      { id: "dice", width: 360, height: 480, live: false },
+      { id: "dice", width: 360, height: 480, live: true },
     ]);
   });
 
