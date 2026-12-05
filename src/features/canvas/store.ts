@@ -236,6 +236,8 @@ function editorResetState() {
     doc: createDefaultCanvasDoc(),
     selectedNodeId: null,
     colorPreview: null,
+    widgetCodeNodeId: null as string | null,
+    widgetHtmlPreview: null as { nodeId: string; html: string } | null,
     selectedEdgeId: null,
     edgeColorPreview: null,
     editingNodeId: null,
@@ -271,10 +273,17 @@ export interface CanvasStoreState {
   colorPreview:
     | ({ nodeId: string } & Pick<UpdateTextNodePatch, "textColor" | "backgroundColor">)
     | null;
+  /** The Widget whose code view is open, if any. */
+  widgetCodeNodeId: string | null;
+  /** The html draft a Widget frame previews, if any. */
+  widgetHtmlPreview: { nodeId: string; html: string } | null;
   previewNodeColor: (
     nodeId: string,
     patch: Pick<UpdateTextNodePatch, "textColor" | "backgroundColor"> | null
   ) => void;
+  openWidgetCode: (id: string) => void;
+  closeWidgetCode: () => void;
+  previewWidgetHtml: (nodeId: string, html: string | null) => void;
   selectedEdgeId: string | null;
   edgeColorPreview: EdgeColorPreview | null;
   previewEdgeColor: (edgeId: string, color: string | null) => void;
@@ -349,6 +358,7 @@ export interface CanvasStoreState {
     input: { position: CanvasPosition; width: number; height: number }
   ) => void;
   updateReferenceNode: (id: string, patch: UpdateReferenceNodePatch) => void;
+  updateWidgetNode: (id: string, patch: { html: string }) => void;
   removeNode: (id: string) => void;
   addEdge: (edge: CanvasEdge) => void;
   updateEdge: (id: string, patch: UpdateEdgePatch) => void;
@@ -387,6 +397,15 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   previewNodeColor: (nodeId, patch) => set({ colorPreview: patch ? { nodeId, ...patch } : null }),
   previewEdgeColor: (edgeId, color) =>
     set({ edgeColorPreview: color === null ? null : { edgeId, color } }),
+  openWidgetCode: (id) =>
+    set((state) => {
+      const node = state.doc.nodes.find((candidate) => candidate.id === id);
+      if (state.editorReadOnly || !node || node.kind !== "widget") return {};
+      return { widgetCodeNodeId: id, widgetHtmlPreview: null };
+    }),
+  closeWidgetCode: () => set({ widgetCodeNodeId: null, widgetHtmlPreview: null }),
+  previewWidgetHtml: (nodeId, html) =>
+    set({ widgetHtmlPreview: html === null ? null : { nodeId, html } }),
   interactivityLocked: false,
 
   loadCanvases: async () => {
@@ -874,6 +893,20 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
           : candidate
       ),
     });
+  },
+
+  updateWidgetNode: (id, patch) => {
+    const state = get();
+    if (state.editorReadOnly) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "widget" || node.html === patch.html) return;
+    get().commit({
+      ...state.doc,
+      nodes: state.doc.nodes.map((candidate) =>
+        candidate.id === id ? { ...node, html: patch.html } : candidate
+      ),
+    });
+    set({ widgetHtmlPreview: null });
   },
 
   removeNode: (id) => {

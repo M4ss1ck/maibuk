@@ -143,9 +143,13 @@ function WidgetFrame({
   }, []);
 
   const { sandbox, csp } = buildWidgetSandbox(node.permissions);
+  // Only this node's draft is read, so another Widget's preview cannot re-render this frame.
+  const previewHtml = useCanvasStore((state) =>
+    state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
+  );
   const srcDoc = useMemo(
-    () => buildWidgetDocument(node.html, csp, tokensRef.current),
-    [node.html, csp]
+    () => buildWidgetDocument(previewHtml ?? node.html, csp, tokensRef.current),
+    [previewHtml, node.html, csp]
   );
 
   const onLoad = useCallback(() => {

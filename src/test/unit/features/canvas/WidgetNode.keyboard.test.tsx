@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas/types";
@@ -116,6 +116,17 @@ describe("a Canvas Widget's iframe", () => {
     expect(srcDoc).toContain('http-equiv="Content-Security-Policy"');
     expect(srcDoc).toContain(buildWidgetSandbox(widgetNode().permissions).csp);
     expect(srcDoc).toContain("<p>Author body</p>");
+  });
+
+  it("runs its own code view draft and ignores another Widget's", () => {
+    useCanvasStore.setState({ widgetHtmlPreview: { nodeId: "other", html: "<p>Other</p>" } });
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget");
+    expect(frame.getAttribute("srcdoc")).toContain("<p>Author body</p>");
+
+    act(() => useCanvasStore.getState().previewWidgetHtml("widget", "<p>Draft</p>"));
+    expect(frame.getAttribute("srcdoc")).toContain("<p>Draft</p>");
+    expect(frame.getAttribute("srcdoc")).not.toContain("<p>Author body</p>");
   });
 
   it("uses the title text, or the localized Widget fallback", () => {
