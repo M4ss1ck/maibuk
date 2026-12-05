@@ -9,6 +9,7 @@ import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas
 import { widgetTitle } from "@/features/canvas/widget";
 import {
   WIDGET_ALT_MESSAGE,
+  WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
@@ -385,6 +386,22 @@ describe("a Canvas Widget in a real React Flow", () => {
     expect(event.deltaY).toBe(-100);
     expect(event.clientX).toBe(12);
     expect(event.clientY).toBe(34);
+  });
+
+  it("opens the node Item Menu when the Widget document relays a right-click", async () => {
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(frame);
+
+    await act(async () => {
+      port?.postMessage({
+        kind: WIDGET_CONTEXT_MENU_MESSAGE,
+        clientX: 12,
+        clientY: 34,
+      });
+    });
+
+    const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
+    expect(within(menu).getByRole("menuitem", { name: /canvas\.editWidgetCode/ })).toBeTruthy();
   });
 
   it("ignores Escape and Alt from a Widget document that does not hold focus", async () => {

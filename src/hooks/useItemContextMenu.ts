@@ -33,8 +33,11 @@ function touchOnly(props: object): Record<string, unknown> {
 }
 
 interface UseItemContextMenuOptions {
-  /** `source` says which gesture opened the menu, for data only that gesture knows. */
-  onOpen: (source: ItemMenuOpenSource) => void;
+  /**
+   * `source` says which gesture opened the menu, for data only that gesture
+   * knows. `at` is the pointer's viewport position, only for `source === "pointer"`.
+   */
+  onOpen: (source: ItemMenuOpenSource, at?: { x: number; y: number }) => void;
   isDisabled?: boolean;
   /**
    * The item's visible element, kept for positioning the menu's popover. When
@@ -145,7 +148,7 @@ export function useItemContextMenu({
           return;
         }
         event.preventDefault();
-        onOpenRef.current("pointer");
+        onOpenRef.current("pointer", { x: event.clientX, y: event.clientY });
       },
       onClickCapture: (event: MouseEvent<HTMLElement>) => {
         if (!suppressClickRef.current) return;

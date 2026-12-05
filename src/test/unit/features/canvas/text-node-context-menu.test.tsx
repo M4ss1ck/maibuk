@@ -214,6 +214,7 @@ describe("Text Node context menu while editing", () => {
     document.execCommand = vi.fn(() => true);
     mocks.state = {
       updateTextNode: mocks.updateTextNode,
+      selectNode: vi.fn(),
       editorReadOnly: false,
       interactivityLocked: false,
       editingNodeId: "node",
@@ -384,5 +385,44 @@ describe("Text Node context menu while editing", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(mocks.updateTextNode).not.toHaveBeenCalled();
+  });
+
+  it("anchors a right-clicked Text Node's Item Menu at the pointer", async () => {
+    const user = userEvent.setup();
+    mocks.state.editingNodeId = null;
+    renderEditingNode();
+
+    fireEvent.contextMenu(screen.getByText("Idea"), { clientX: 120, clientY: 80 });
+
+    await screen.findByRole("menu");
+    const anchors = Array.from(
+      document.body.querySelectorAll<HTMLSpanElement>('span[aria-hidden="true"]')
+    ).filter((span) => span.style.position === "fixed");
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0].style.left).toBe("120px");
+    expect(anchors[0].style.top).toBe("80px");
+    expect(anchors[0].style.width).toBe("0px");
+    expect(anchors[0].style.height).toBe("0px");
+    expect(anchors[0].style.pointerEvents).toBe("none");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(document.body.querySelector('span[aria-hidden="true"][style*="fixed"]')).toBeNull();
+  });
+
+  it("keeps the node anchor when Shift+F10 opens a Text Node's Item Menu", async () => {
+    const user = userEvent.setup();
+    mocks.state.editingNodeId = null;
+    const { container } = renderEditingNode();
+    const node = container.querySelector<HTMLElement>(".group");
+    expect(node).not.toBeNull();
+    // React Flow makes the real node wrapper focusable; the test has no wrapper.
+    node!.tabIndex = 0;
+    act(() => node!.focus());
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+
+    await screen.findByRole("menu");
+    expect(document.body.querySelector('span[aria-hidden="true"][style*="fixed"]')).toBeNull();
   });
 });

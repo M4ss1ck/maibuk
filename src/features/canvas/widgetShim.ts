@@ -5,8 +5,8 @@
  * handshake. It is a real function serialized into the document with
  * `Function.prototype.toString`, so it references nothing from this module at
  * runtime: its message kinds are literals that the exported constants must
- * match. It relays Escape, Alt and wheel input to the host over that port,
- * but deliberately does no storage or logging.
+ * match. It relays Escape, Alt, wheel and right-click input to the host over
+ * that port, but deliberately does no storage or logging.
  */
 
 /** Host to Widget: the one init handshake, transferring the theme port. */
@@ -19,6 +19,8 @@ export const WIDGET_ESCAPE_MESSAGE = "widget-escape";
 export const WIDGET_ALT_MESSAGE = "widget-alt";
 /** Widget to Host: a wheel the Widget document could not scroll itself. */
 export const WIDGET_WHEEL_MESSAGE = "widget-wheel";
+/** Widget to Host: a right-click; the host opens the node menu */
+export const WIDGET_CONTEXT_MENU_MESSAGE = "widget-context-menu";
 
 export function widgetShim(win: Window, initialTokens: Record<string, string>): void {
   // biome-ignore lint/suspicious/noRedundantUseStrict: serialized into a classic <script>, not redundant there.
@@ -110,4 +112,21 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
   });
 
   win.addEventListener("wheel", relayWheel, { capture: true, passive: false });
+
+  // Capture before the author's document so its own contextmenu listener never
+  // sees the event: the host owns the Item Menu for a right-click in the frame.
+  win.addEventListener(
+    "contextmenu",
+    (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (port === null) return;
+      port.postMessage({
+        kind: "widget-context-menu",
+        clientX: event.clientX,
+        clientY: event.clientY,
+      });
+    },
+    true
+  );
 }

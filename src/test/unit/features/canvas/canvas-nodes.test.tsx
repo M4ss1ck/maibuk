@@ -314,10 +314,7 @@ describe("Canvas custom nodes", () => {
       vi.useRealTimers();
     });
 
-    it.each([
-      "text",
-      "reference",
-    ])("positions the %s node Item Menu beside the visible node", async (kind) => {
+    it.each(["text", "reference"])("opens the %s node Item Menu at the cursor", async (kind) => {
       const { container } = render(
         kind === "text" ? (
           <LightweightNode
@@ -350,10 +347,12 @@ describe("Canvas custom nodes", () => {
         clientX: 400,
         clientY: 250,
       });
-      const menu = await screen.findByRole("menu");
-      await waitFor(() =>
-        expect(menu.closest("[data-placement]")).toHaveStyle({ left: "300px", top: "384px" })
-      );
+      await screen.findByRole("menu");
+      // The Popover is anchored to a fixed, zero-size point at the cursor.
+      const cursorAnchor = [
+        ...document.body.querySelectorAll<HTMLElement>("span[aria-hidden]"),
+      ].find((span) => span.style.position === "fixed");
+      expect(cursorAnchor).toHaveStyle({ left: "400px", top: "250px" });
     });
 
     it("hands off a Text Node's Item Menu to a Note Reference", async () => {

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Copy, ExternalLink, Spline, Trash2 } from "lucide-react";
@@ -81,9 +82,10 @@ function linkActions(
 }
 
 /**
- * Long-press (touch) or right click on a Canvas node opens its Item Menu,
- * anchored to the node: no ⋯ button on every node. A Text Node also lists its
- * Links, which is the keyboard and touch route to a Link that has no pointer.
+ * Long-press (touch) or right click on a Canvas node opens its Item Menu: a
+ * right click opens it at the cursor, while a keyboard or touch gesture keeps
+ * the node as its anchor. No ⋯ button on every node. A Text Node also lists
+ * its Links, the keyboard and touch route to a Link that has no pointer.
  */
 export function useCanvasNodeMenu(
   nodeId: string,
@@ -114,10 +116,20 @@ export function useCanvasNodeMenu(
   // The Link the open gesture pointed at. Cleared for any open that did not
   // come from the pointer, and when the menu closes.
   const [contextLink, setContextLink] = useState<CanvasNodeLink | null>(null);
+  // A pointer open replaces the node anchor with a zero-size anchor at the
+  // cursor; keyboard and touch keep the node itself.
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const selectNode = useCanvasStore((state) => state.selectNode);
   const removeNode = useCanvasStore((state) => state.removeNode);
   const openConnectPicker = useCanvasStore((state) => state.openConnectPicker);
   const buildPluginActions = usePluginItemMenuActions("canvasNode");
+  const openMenu = (link: CanvasNodeLink | null, at: { x: number; y: number } | null) => {
+    setContextLink(link);
+    setCursor(at);
+    selectNode(nodeId);
+    setIsOpen(true);
+  };
   const nodeActions: ItemAction[] = [
     {
       id: "connect",
@@ -146,26 +158,55 @@ export function useCanvasNodeMenu(
     // Links still swallows the browser menu, but opens none of its own.
     isDisabled: actions.length === 0,
     anchorRef,
-    onOpen: (source) => {
-      setContextLink(source === "pointer" ? (contextLinkRef?.current ?? null) : null);
-      selectNode(nodeId);
-      setIsOpen(true);
+    onOpen: (source, at) => {
+      openMenu(
+        source === "pointer" ? (contextLinkRef?.current ?? null) : null,
+        source === "pointer" ? (at ?? null) : null
+      );
     },
   });
   useItemCommands(commandFocusRef, actions, { enabled: !isDisabled });
 
+  /** For a gesture the node cannot see itself, such as a right-click inside a Widget frame. */
+  const openAt = (point: { x: number; y: number }) => {
+    if (actions.length === 0) return;
+    // The gesture cannot land on a Link, so no stale Link action carries over.
+    openMenu(null, point);
+  };
+
   const menu = (
-    <ItemActionsPopover
-      triggerRef={anchorRef}
-      label={t("canvas.nodeActions")}
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        setIsOpen(open);
-        if (!open) setContextLink(null);
-      }}
-      actions={actions}
-    />
+    <>
+      {cursor &&
+        createPortal(
+          <span
+            ref={cursorAnchorRef}
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              left: cursor.x,
+              top: cursor.y,
+              width: 0,
+              height: 0,
+              pointerEvents: "none",
+            }}
+          />,
+          document.body
+        )}
+      <ItemActionsPopover
+        triggerRef={cursor ? cursorAnchorRef : anchorRef}
+        label={t("canvas.nodeActions")}
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (!open) {
+            setContextLink(null);
+            setCursor(null);
+          }
+        }}
+        actions={actions}
+      />
+    </>
   );
 
-  return { anchorRef, setOwnerRef, itemProps, menu };
+  return { anchorRef, setOwnerRef, itemProps, menu, openAt };
 }

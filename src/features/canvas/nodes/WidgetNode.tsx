@@ -10,6 +10,7 @@ import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import {
   WIDGET_ALT_MESSAGE,
+  WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
   WIDGET_THEME_MESSAGE,
@@ -146,6 +147,30 @@ function WidgetFrame({
     );
   }, []);
 
+  // A right-click in the Widget frame is untrusted DOM input: map its frame
+  // coordinates the same way as the wheel and open the node's Item Menu there.
+  const openMenuAt = useCallback(
+    (data: Record<string, unknown>) => {
+      const { clientX, clientY } = data;
+      if (
+        typeof clientX !== "number" ||
+        !Number.isFinite(clientX) ||
+        typeof clientY !== "number" ||
+        !Number.isFinite(clientY)
+      )
+        return;
+      const frame = frameRef.current;
+      if (frame === null) return;
+      const rect = frame.getBoundingClientRect();
+      const scale = rect.width / (frame.offsetWidth || rect.width);
+      nodeMenu.openAt({
+        x: rect.left + clientX * scale,
+        y: rect.top + clientY * scale,
+      });
+    },
+    [nodeMenu.openAt]
+  );
+
   const { sandbox, csp } = buildWidgetSandbox(node.permissions);
   // Only this node's draft is read, so another Widget's preview cannot re-render this frame.
   const previewHtml = useCanvasStore((state) =>
@@ -174,12 +199,14 @@ function WidgetFrame({
       } else if (message.kind === WIDGET_WHEEL_MESSAGE) {
         const wheel = parseWidgetWheel(message);
         if (wheel !== null) relayWheel(wheel);
+      } else if (message.kind === WIDGET_CONTEXT_MENU_MESSAGE) {
+        openMenuAt(message);
       }
     };
     frameRef.current?.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [
       channel.port1,
     ]);
-  }, [deactivate, relayWheel]);
+  }, [deactivate, relayWheel, openMenuAt]);
 
   useEffect(() => {
     channelRef.current?.port2.postMessage({ kind: WIDGET_THEME_MESSAGE, tokens });
