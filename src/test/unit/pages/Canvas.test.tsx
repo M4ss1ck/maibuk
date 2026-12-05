@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "@/components/ui";
-import { BLANK_WIDGET_HTML } from "@/features/canvas/widgetTemplates";
-import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
+import { WIDGET_TEMPLATES } from "@/features/canvas/widgetTemplates";
+import { WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import { noteReferenceSource } from "@/features/canvas/noteReferenceSource";
 import { useSettingsStore } from "@/features/settings/store";
@@ -706,25 +706,41 @@ describe("Canvas page", () => {
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("widget");
     });
 
-    it("places a blank widget with the second Enter and opens the risk notice", async () => {
+    // Walk the dialog by keyboard only: every template is a tab stop in order.
+    async function pickTemplate(user: ReturnType<typeof userEvent.setup>, labelKey: string) {
+      const dialog = await screen.findByRole("dialog", { name: "canvas.widgetPickerTitle" });
+      const button = within(dialog).getByRole("button", { name: labelKey });
+      while (document.activeElement !== button) await user.tab();
+      await user.keyboard("{Enter}");
+    }
+
+    function templateLabelKey(id: (typeof WIDGET_TEMPLATES)[number]["id"]) {
+      return `canvas.widgetTemplate${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+    }
+
+    it.each(
+      WIDGET_TEMPLATES
+    )("places the $id Widget template at the stored position and opens the risk notice", async (template) => {
       const user = userEvent.setup();
       armTool("widget");
       renderCanvas();
 
       await user.keyboard("{Enter}");
+      await pickTemplate(user, templateLabelKey(template.id));
 
       expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
-      const placed = mocks.actions.addNode.mock.calls[0][0];
-      expect(placed).toEqual({
+      expect(mocks.actions.addNode).toHaveBeenCalledWith({
         id: expect.any(String),
         kind: "widget",
         position: { x: 24, y: 24 },
-        html: BLANK_WIDGET_HTML,
-        ...WIDGET_DEFAULT_SIZE,
-        live: false,
+        html: template.html,
+        width: template.width,
+        height: template.height,
+        live: template.live,
         permissions: { ...WIDGET_NO_PERMISSIONS },
         storage: {},
       });
+      const placed = mocks.actions.addNode.mock.calls[0][0];
       expect(mocks.actions.selectNode).toHaveBeenCalledWith(placed.id);
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
       await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
@@ -737,11 +753,30 @@ describe("Canvas page", () => {
       renderCanvas();
 
       await user.keyboard("{Enter}");
+      await pickTemplate(user, templateLabelKey("blank"));
 
       expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
       expect(
         screen.queryByRole("dialog", { name: "canvas.widgetRiskTitle" })
       ).not.toBeInTheDocument();
+    });
+
+    it("places nothing when the Widget template picker is cancelled with Escape", async () => {
+      const user = userEvent.setup();
+      armTool("widget");
+      renderCanvas();
+
+      await user.keyboard("{Enter}");
+      await screen.findByRole("dialog", { name: "canvas.widgetPickerTitle" });
+      await user.keyboard("{Escape}");
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: "canvas.widgetPickerTitle" })
+        ).not.toBeInTheDocument()
+      );
+      expect(mocks.actions.addNode).not.toHaveBeenCalled();
+      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
     });
 
     it("drops the widget tool back to Select when the canvas turns read-only", () => {

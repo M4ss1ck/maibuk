@@ -39,6 +39,7 @@ import { CanvasToolPanel } from "@/features/canvas/CanvasToolPanel";
 import { CanvasImageDialog } from "@/features/canvas/CanvasImageDialog";
 import { CanvasReferencePicker } from "@/features/canvas/CanvasReferencePicker";
 import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
+import { WidgetTemplatePicker } from "@/features/canvas/WidgetTemplatePicker";
 import { WidgetCodePanel } from "@/features/canvas/WidgetCodePanel";
 import { routeCanvasPaste } from "@/features/canvas/canvasPaste";
 import { droppedImageNodes, imageMimeFromPath } from "@/features/canvas/canvasDrop";
@@ -54,8 +55,8 @@ import { DrawingCaptureOverlay } from "@/features/canvas/drawing/DrawingCaptureO
 import { PlacementCaptureOverlay, freeSpotNear } from "@/features/canvas/PlacementCaptureOverlay";
 import { nodeTypes } from "@/features/canvas/nodes";
 import { fromConnection, toFlowEdges, toFlowNodes } from "@/features/canvas/reactFlowAdapter";
-import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS, widgetTitle } from "@/features/canvas/widget";
-import { BLANK_WIDGET_HTML } from "@/features/canvas/widgetTemplates";
+import { WIDGET_NO_PERMISSIONS, widgetTitle } from "@/features/canvas/widget";
+import type { WidgetTemplate } from "@/features/canvas/widgetTemplates";
 import {
   logCanvasReferencePlaced,
   useResolveCanvasReferences,
@@ -326,9 +327,12 @@ function CanvasEditor() {
   const theme = useThemeStore((state) => state.theme);
   const widgetRiskNoticeDismissed = useSettingsStore((state) => state.widgetRiskNoticeDismissed);
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
+  const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
   const [widgetRiskOpen, setWidgetRiskOpen] = useState(false);
   // Where the Canvas Reference lands once the picker opened for that spot has a choice.
   const referencePlacementRef = useRef<CanvasPosition | null>(null);
+  // Same for a Widget: the chosen template lands where the tool was placed.
+  const widgetPlacementRef = useRef<CanvasPosition | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
   const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [connecting, setConnecting] = useState(false);
@@ -697,20 +701,9 @@ function CanvasEditor() {
       return;
     }
     if (useCanvasStore.getState().toolMode === "widget") {
+      widgetPlacementRef.current = position;
       setToolMode("select");
-      const id = crypto.randomUUID();
-      addNode({
-        id,
-        kind: "widget",
-        position,
-        html: BLANK_WIDGET_HTML,
-        ...WIDGET_DEFAULT_SIZE,
-        live: false,
-        permissions: { ...WIDGET_NO_PERMISSIONS },
-        storage: {},
-      });
-      selectNode(id);
-      if (!widgetRiskNoticeDismissed) setWidgetRiskOpen(true);
+      setWidgetPickerOpen(true);
       return;
     }
     // Every way out of the picker ends in Select, so the tool can end here.
@@ -726,6 +719,32 @@ function CanvasEditor() {
     referencePlacementRef.current = null;
     setReferencePickerOpen(false);
   }, []);
+
+  const closeWidgetPicker = useCallback(() => {
+    widgetPlacementRef.current = null;
+    setWidgetPickerOpen(false);
+  }, []);
+
+  const handleWidgetTemplatePick = useCallback(
+    (template: WidgetTemplate) => {
+      const id = crypto.randomUUID();
+      addNode({
+        id,
+        kind: "widget",
+        position: widgetPlacementRef.current ?? viewportCenter(),
+        html: template.html,
+        width: template.width,
+        height: template.height,
+        live: template.live,
+        permissions: { ...WIDGET_NO_PERMISSIONS },
+        storage: {},
+      });
+      selectNode(id);
+      if (!widgetRiskNoticeDismissed) setWidgetRiskOpen(true);
+      closeWidgetPicker();
+    },
+    [addNode, closeWidgetPicker, selectNode, viewportCenter, widgetRiskNoticeDismissed]
+  );
 
   const handleSurfaceDoubleClick = (event: ReactMouseEvent) => {
     if (toolMode !== "select" || interactivityLocked || editorReadOnly) return;
@@ -1128,6 +1147,12 @@ function CanvasEditor() {
         canvasId={canvasId}
         onClose={closeReferencePicker}
         onChoose={handleAddReference}
+      />
+
+      <WidgetTemplatePicker
+        isOpen={widgetPickerOpen}
+        onPick={handleWidgetTemplatePick}
+        onClose={closeWidgetPicker}
       />
 
       <WidgetRiskNotice isOpen={widgetRiskOpen} onClose={() => setWidgetRiskOpen(false)} />
