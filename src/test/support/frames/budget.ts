@@ -46,6 +46,7 @@ export const FRAME_BUDGETS: Readonly<Record<string, ScenarioBudget>> = {
   },
   scroll: { overrides: {}, reasons: {} },
   canvas: { overrides: {}, reasons: {} },
+  "canvas-widgets": { overrides: {}, reasons: {} },
   "settings-outline": { overrides: {}, reasons: {} },
   "sidebar-resize": { overrides: {}, reasons: {} },
   "chapter-list-resize": { overrides: {}, reasons: {} },
