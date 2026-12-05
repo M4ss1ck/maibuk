@@ -10,16 +10,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   WIDGET_ALT_MESSAGE,
+  WIDGET_CONSOLE_LOG_MESSAGE,
+  WIDGET_CONSOLE_MESSAGE,
   WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
   WIDGET_MEASURE_MESSAGE,
   WIDGET_SIZE_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
+  parseWidgetConsoleMessage,
   widgetShim,
 } from "@/features/canvas/widgetShim";
 
 type Listener = (event: Event) => void;
+type ConsoleMethod = (...args: unknown[]) => void;
+type FakeConsole = { error: ConsoleMethod; warn: ConsoleMethod; log: ConsoleMethod };
 
 interface Registration {
   listener: Listener;
@@ -29,6 +34,7 @@ interface Registration {
 interface FakeWindow {
   parent: FakeWindow;
   document: Document;
+  console: FakeConsole;
   addEventListener: (
     type: string,
     listener: Listener,
@@ -40,6 +46,7 @@ interface FakeWindow {
 interface Harness {
   win: FakeWindow;
   listeners: Map<string, Registration[]>;
+  originalConsole: FakeConsole;
 }
 
 interface FakePort {
@@ -57,9 +64,11 @@ type ScrollMetric =
 
 function makeWindow(): Harness {
   const listeners = new Map<string, Registration[]>();
+  const originalConsole: FakeConsole = { error: vi.fn(), warn: vi.fn(), log: vi.fn() };
   const win = {
     parent: null as unknown as FakeWindow,
     document,
+    console: { ...originalConsole },
     addEventListener: (
       type: string,
       listener: Listener,
@@ -72,7 +81,7 @@ function makeWindow(): Harness {
     getComputedStyle: (element: Element) => window.getComputedStyle(element),
   };
   win.parent = win;
-  return { win, listeners };
+  return { win, listeners, originalConsole };
 }
 
 function port(): FakePort {
@@ -89,8 +98,12 @@ function dispatch(
   for (const { listener } of harness.listeners.get("message") ?? []) listener(event);
 }
 
-function init(harness: Harness, fake: FakePort): void {
-  dispatch(harness, { kind: WIDGET_INIT_MESSAGE }, [fake as unknown as MessagePort]);
+function init(harness: Harness, fake: FakePort, consoleLog?: boolean): void {
+  dispatch(
+    harness,
+    { kind: WIDGET_INIT_MESSAGE, ...(typeof consoleLog === "boolean" ? { consoleLog } : {}) },
+    [fake as unknown as MessagePort]
+  );
 }
 
 function fire(
@@ -558,5 +571,238 @@ describe("widgetShim() input relay", () => {
       clientX: 27,
       clientY: 43,
     });
+  });
+});
+
+describe("widgetShim() console forwarding", () => {
+  it("delivers a console.error from before init exactly once, after init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    harness.win.console.error("before");
+    const fake = port();
+
+    init(harness, fake);
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "before",
+    });
+  });
+
+  it("drops a buffered console.log before init unless init carried consoleLog", () => {
+    const withoutSwitch = makeWindow();
+    widgetShim(withoutSwitch.win as unknown as Window, {});
+    withoutSwitch.win.console.log("hidden");
+    const dropped = port();
+    init(withoutSwitch, dropped);
+    expect(dropped.postMessage).not.toHaveBeenCalled();
+
+    const withSwitch = makeWindow();
+    widgetShim(withSwitch.win as unknown as Window, {});
+    withSwitch.win.console.log("shown");
+    const flushed = port();
+    init(withSwitch, flushed, true);
+    expect(flushed.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "log",
+      text: "shown",
+    });
+  });
+
+  it("forwards console.warn after init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    harness.win.console.warn("careful");
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "warn",
+      text: "careful",
+    });
+  });
+
+  it("gates console.log on the widget-console-log switch after init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    harness.win.console.log("off");
+    expect(fake.postMessage).not.toHaveBeenCalled();
+
+    overPort(fake, { kind: WIDGET_CONSOLE_LOG_MESSAGE, on: true });
+    harness.win.console.log("on");
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "log",
+      text: "on",
+    });
+
+    fake.postMessage.mockClear();
+    overPort(fake, { kind: WIDGET_CONSOLE_LOG_MESSAGE, on: false });
+    harness.win.console.log("off again");
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("ignores a non-boolean on in the widget-console-log switch", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    overPort(fake, { kind: WIDGET_CONSOLE_LOG_MESSAGE, on: "yes" });
+    harness.win.console.log("still off");
+
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("still calls the original console method with the same args", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    harness.win.console.error("a", 2, false);
+
+    expect(harness.originalConsole.error).toHaveBeenCalledWith("a", 2, false);
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "a 2 false",
+    });
+  });
+
+  it("forwards an uncaught error event with its message, falling back to formatted error", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    fire(harness, "error", { message: "Script failed" });
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "Script failed",
+    });
+
+    fake.postMessage.mockClear();
+    fire(harness, "error", { error: new Error("kaboom") });
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "Error: kaboom",
+    });
+  });
+
+  it("forwards an unhandled rejection with an Error reason", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    fire(harness, "unhandledrejection", { reason: new TypeError("bad value") });
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "Unhandled rejection: TypeError: bad value",
+    });
+  });
+
+  it("JSON-formats object args and falls back to String for a circular object", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    harness.win.console.error({ a: 1, b: "two" });
+    expect(fake.postMessage).toHaveBeenNthCalledWith(1, {
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: '{"a":1,"b":"two"}',
+    });
+
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    harness.win.console.error(circular);
+    expect(fake.postMessage).toHaveBeenNthCalledWith(2, {
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: String(circular),
+    });
+  });
+
+  it("truncates forwarded text to 2000 chars", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    harness.win.console.error("x".repeat(2500));
+
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "x".repeat(2000),
+    });
+  });
+
+  it("keeps only the first 100 entries buffered before init", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    for (let i = 0; i < 105; i += 1) harness.win.console.error(`e${i}`);
+    const fake = port();
+
+    init(harness, fake);
+
+    expect(fake.postMessage).toHaveBeenCalledTimes(100);
+    expect(fake.postMessage).toHaveBeenNthCalledWith(1, {
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "e0",
+    });
+    expect(fake.postMessage).toHaveBeenNthCalledWith(100, {
+      kind: WIDGET_CONSOLE_MESSAGE,
+      level: "error",
+      text: "e99",
+    });
+  });
+});
+
+describe("parseWidgetConsoleMessage()", () => {
+  for (const level of ["error", "warn", "log"] as const) {
+    it(`accepts a valid ${level} console message`, () => {
+      expect(
+        parseWidgetConsoleMessage({ kind: WIDGET_CONSOLE_MESSAGE, level, text: "hello" })
+      ).toEqual({ level, text: "hello" });
+    });
+  }
+
+  it("rejects a bad level", () => {
+    expect(
+      parseWidgetConsoleMessage({ kind: WIDGET_CONSOLE_MESSAGE, level: "info", text: "hello" })
+    ).toBeNull();
+  });
+
+  it("rejects a non-string text", () => {
+    expect(
+      parseWidgetConsoleMessage({ kind: WIDGET_CONSOLE_MESSAGE, level: "error", text: 42 })
+    ).toBeNull();
+  });
+
+  it("rejects the wrong kind and a message without a kind", () => {
+    expect(
+      parseWidgetConsoleMessage({ kind: "widget-theme", level: "error", text: "hello" })
+    ).toBeNull();
+    expect(parseWidgetConsoleMessage({ level: "error", text: "hello" })).toBeNull();
+  });
+
+  it("rejects null and other non-object values", () => {
+    expect(parseWidgetConsoleMessage(null)).toBeNull();
+    expect(parseWidgetConsoleMessage("widget-console")).toBeNull();
   });
 });

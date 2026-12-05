@@ -1781,11 +1781,12 @@ export const ROWS: MatrixRow[] = [
     id: "canvas-widget-code",
     area: "canvas",
     workflow:
-      "Shift+F10 on a widget then Edit code opens the Widget code panel; a right-click on an inert or active widget opens the same menu at the cursor (the frame shim relays it); arrow keys move between its HTML, CSS, JS and Raw tabs; the HTML tab shows the CSS body as a locked marker; typing in an empty JS tab creates a <script> at the end of <body>, Format formats it and Control+s saves it; typing into the code editor re-runs the frame after the debounce without saving; Control+Enter runs now; Control+s saves, and one Control+z on the Canvas restores the old code; closing with unsaved edits asks, Discard closes; asserts: frame srcdoc, prompt; persists: yes",
+      "Shift+F10 on a widget then Edit code opens the Widget code panel; a right-click on an inert or active widget opens the same menu at the cursor (the frame shim relays it); arrow keys move between its HTML, CSS, JS and Raw tabs; the HTML tab shows the CSS body as a locked marker; typing in an empty JS tab creates a <script> at the end of <body>, Format formats it and Control+s saves it; typing into the code editor re-runs the frame after the debounce without saving; Control+Enter runs now; Control+s saves, and one Control+z on the Canvas restores the old code; closing with unsaved edits asks, Discard closes; a widget that throws shows a red error dot with an accessible label, Edit code shows the error in the console strip and clears the dot, console.log appears only after Show console.log is switched on, Clear empties the strip; asserts: frame srcdoc, prompt, console strip; persists: yes",
     edges: [
       "Debounce timing, Help dialog and lint-off are owned by the Vitest WidgetCodePanel suite",
       "Byte-exact split and join, and CSS block creation, are owned by the Vitest widget-split suite",
       "Narrow and touch layout are checked by hand",
+      "Pre-init buffering, formatting and the 200-entry cap are owned by the Vitest widget-shim and canvas-store suites",
     ],
     terms: ["Canvas Widget"],
     shortcuts: ["canvasNode.editWidgetCode", "common.save"],

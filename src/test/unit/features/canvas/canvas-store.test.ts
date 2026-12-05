@@ -1344,6 +1344,130 @@ describe("widget code view (#1056)", () => {
   });
 });
 
+describe("widget console state", () => {
+  const widgetNode = (id: string) => ({
+    id,
+    kind: "widget" as const,
+    html: "<p>original</p>",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    storage: {},
+  });
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("appends a node error while closed and clears unseen when the code view opens", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+
+    store.logWidgetConsole("w1", "node", { level: "error", text: "boom" });
+
+    expect(useCanvasStore.getState().widgetConsole.w1).toMatchObject({
+      entries: [{ level: "error", text: "boom" }],
+      unseen: true,
+    });
+
+    store.openWidgetCode("w1");
+
+    expect(useCanvasStore.getState().widgetConsole.w1).toMatchObject({
+      entries: [{ level: "error", text: "boom" }],
+      unseen: false,
+    });
+  });
+
+  it("feeds a Widget from exactly one frame while its code view is open", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.addNode(widgetNode("w2"));
+    store.openWidgetCode("w1");
+
+    store.logWidgetConsole("w1", "node", { level: "error", text: "dropped node" });
+    store.logWidgetConsole("w2", "preview", { level: "error", text: "dropped other" });
+    store.logWidgetConsole("w1", "preview", { level: "error", text: "kept preview" });
+
+    expect(useCanvasStore.getState().widgetConsole.w1).toEqual({
+      entries: [{ id: expect.any(Number), level: "error", text: "kept preview" }],
+      unseen: false,
+    });
+    expect(useCanvasStore.getState().widgetConsole.w2).toBeUndefined();
+  });
+
+  it("never marks console output unseen for warn and log", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+
+    store.logWidgetConsole("w1", "node", { level: "warn", text: "careful" });
+    store.logWidgetConsole("w1", "node", { level: "log", text: "hello" });
+
+    expect(useCanvasStore.getState().widgetConsole.w1).toEqual({
+      entries: [
+        { id: expect.any(Number), level: "warn", text: "careful" },
+        { id: expect.any(Number), level: "log", text: "hello" },
+      ],
+      unseen: false,
+    });
+    expect(useCanvasStore.getState().widgetConsole.w1.entries[1].id).toBe(
+      useCanvasStore.getState().widgetConsole.w1.entries[0].id + 1
+    );
+  });
+
+  it("keeps only the last 200 entries in order", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+
+    for (let i = 0; i < 205; i += 1) {
+      store.logWidgetConsole("w1", "node", { level: "log", text: `entry ${i}` });
+    }
+
+    const entries = useCanvasStore.getState().widgetConsole.w1.entries;
+    expect(entries).toHaveLength(200);
+    expect(entries[0].text).toBe("entry 5");
+    expect(entries[199].text).toBe("entry 204");
+    for (let i = 1; i < entries.length; i += 1) {
+      expect(entries[i].id).toBe(entries[i - 1].id + 1);
+    }
+  });
+
+  it("clears a node's console and toggles console.log forwarding", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.logWidgetConsole("w1", "node", { level: "error", text: "boom" });
+    expect(useCanvasStore.getState().widgetConsoleLog).toBe(false);
+
+    store.setWidgetConsoleLog(true);
+    expect(useCanvasStore.getState().widgetConsoleLog).toBe(true);
+    store.setWidgetConsoleLog(false);
+    expect(useCanvasStore.getState().widgetConsoleLog).toBe(false);
+
+    store.clearWidgetConsole("w1");
+    expect(useCanvasStore.getState().widgetConsole.w1).toBeUndefined();
+  });
+
+  it("resets console state with the rest of the editor state", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.logWidgetConsole("w1", "node", { level: "error", text: "boom" });
+    store.setWidgetConsoleLog(true);
+
+    store.resetEditorState();
+
+    expect(useCanvasStore.getState().widgetConsole).toEqual({});
+    expect(useCanvasStore.getState().widgetConsoleLog).toBe(false);
+  });
+});
+
 describe("widget settings (#1058)", () => {
   const widgetNode = (id: string) => ({
     id,

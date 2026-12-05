@@ -6,7 +6,7 @@
  * `Function.prototype.toString`, so it references nothing from this module at
  * runtime: its message kinds are literals that the exported constants must
  * match. It relays Escape, Alt, wheel and right-click input to the host over
- * that port, but deliberately does no storage or logging.
+ * that port and forwards console output and errors, but still does no storage.
  */
 
 /** Host to Widget: the one init handshake, transferring the theme port. */
@@ -25,6 +25,25 @@ export const WIDGET_ALT_MESSAGE = "widget-alt";
 export const WIDGET_WHEEL_MESSAGE = "widget-wheel";
 /** Widget to Host: a right-click; the host opens the node menu */
 export const WIDGET_CONTEXT_MENU_MESSAGE = "widget-context-menu";
+/** Widget to Host: {kind, level, text} for a console entry or an uncaught error. */
+export const WIDGET_CONSOLE_MESSAGE = "widget-console";
+/** Host to Widget: {kind, on} switches console.log forwarding on or off. */
+export const WIDGET_CONSOLE_LOG_MESSAGE = "widget-console-log";
+/** The level carried by a forwarded console entry. */
+export type WidgetConsoleLevel = "error" | "warn" | "log";
+
+/** Validates a Widget-to-Host console message before it reaches the store. */
+export function parseWidgetConsoleMessage(
+  data: unknown
+): { level: WidgetConsoleLevel; text: string } | null {
+  if (typeof data !== "object" || data === null) return null;
+  const message = data as Record<string, unknown>;
+  if (message.kind !== WIDGET_CONSOLE_MESSAGE) return null;
+  const { level, text } = message;
+  if (level !== "error" && level !== "warn" && level !== "log") return null;
+  if (typeof text !== "string") return null;
+  return { level, text };
+}
 
 export function widgetShim(win: Window, initialTokens: Record<string, string>): void {
   // biome-ignore lint/suspicious/noRedundantUseStrict: serialized into a classic <script>, not redundant there.
@@ -32,9 +51,34 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
   const doc = win.document;
   let port: MessagePort | null = null;
   let initialized = false;
+  type ConsoleLevel = "error" | "warn" | "log";
+  const consoleBuffer: Array<{ level: ConsoleLevel; text: string }> = [];
+  let consoleLog = false;
 
   function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
+  }
+
+  function formatConsoleArg(value: unknown): string {
+    if (typeof value === "string") return value;
+    if (isRecord(value) && typeof value.name === "string" && typeof value.message === "string")
+      return `${value.name}: ${value.message}`;
+    try {
+      const json = JSON.stringify(value);
+      return json === undefined ? String(value) : json;
+    } catch {
+      return String(value);
+    }
+  }
+
+  function forwardConsole(level: ConsoleLevel, text: string): void {
+    const entry = { kind: "widget-console", level, text: text.slice(0, 2000) };
+    if (port === null) {
+      if (consoleBuffer.length < 100) consoleBuffer.push({ level, text: entry.text });
+      return;
+    }
+    if (level === "log" && !consoleLog) return;
+    port.postMessage(entry);
   }
 
   function applyTokens(tokens: Record<string, unknown>): void {
@@ -85,6 +129,15 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
 
   applyTokens(initialTokens);
 
+  const frameConsole = (win as Window & { console: Console }).console;
+  for (const level of ["error", "warn", "log"] as const) {
+    const original = frameConsole[level];
+    frameConsole[level] = (...args: unknown[]) => {
+      original.apply(frameConsole, args);
+      forwardConsole(level, args.map(formatConsoleArg).join(" "));
+    };
+  }
+
   win.addEventListener("message", (event: MessageEvent) => {
     if (initialized || event.source !== win.parent) return;
     const data: unknown = event.data;
@@ -92,10 +145,20 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
     port = event.ports.length > 0 ? event.ports[0] : null;
     if (port === null) return;
     initialized = true;
+    consoleLog = data.consoleLog === true;
     const activePort: MessagePort = port;
+    for (const entry of consoleBuffer) {
+      if (entry.level === "log" && !consoleLog) continue;
+      activePort.postMessage({ kind: "widget-console", level: entry.level, text: entry.text });
+    }
+    consoleBuffer.length = 0;
     activePort.onmessage = (messageEvent: MessageEvent) => {
       const message: unknown = messageEvent.data;
       if (!isRecord(message)) return;
+      if (message.kind === "widget-console-log") {
+        if (typeof message.on === "boolean") consoleLog = message.on;
+        return;
+      }
       if (message.kind === "widget-theme") {
         if (!isRecord(message.tokens)) return;
         applyTokens(message.tokens);
@@ -109,6 +172,14 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
         });
       }
     };
+  });
+
+  win.addEventListener("error", (event: ErrorEvent) => {
+    forwardConsole("error", event.message || formatConsoleArg(event.error));
+  });
+
+  win.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
+    forwardConsole("error", `Unhandled rejection: ${formatConsoleArg(event.reason)}`);
   });
 
   win.addEventListener(

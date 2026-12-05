@@ -786,6 +786,74 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await expect(iframe).toHaveAttribute("srcdoc", /<script>var e2eTab = 42;\n<\/script><\/body>/);
   });
 
+  test("a throwing widget shows an error dot, and the console strip lists its errors and, when switched on, its logs", async ({
+    page,
+  }) => {
+    // The JS tab writes one <script> into the saved document, so the whole
+    // program can be typed as a single line without an HTML wrapper.
+    const { node, panel, iframe } = await openCodePanel(page, "JS");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(
+      'document.addEventListener("keydown",function(e){if(e.key==="x")throw new Error("boom-e2e")});console.log("hello-log")'
+    );
+    await page.keyboard.press("Control+s");
+    await expect(iframe).toHaveAttribute("srcdoc", /boom-e2e/);
+    const close = panel.getByRole("button", { name: "Close" });
+    await tabTo(page, close, { backwards: true, max: 10 });
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeHidden();
+
+    // While the code view is open the preview frame feeds the strip, so the
+    // error has to come from the Canvas frame after it closes to be unseen.
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await page.keyboard.press("x");
+    await page.keyboard.press("Escape");
+    await expect(node).toBeFocused();
+    await expect(page.getByRole("img", { name: "Widget has errors" })).toBeVisible();
+    await capture(page, "canvas-widget-error-dot", { around: [node] });
+
+    // Opening Edit code marks the error as seen and lists it in the strip.
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Node actions" });
+    await expect(menu).toBeVisible();
+    const editCode = menu.getByRole("menuitem", { name: "Edit code" });
+    await pressUntilFocused(page, "ArrowDown", editCode, { max: 8 });
+    await page.keyboard.press("Enter");
+
+    const reopened = page.getByRole("dialog", { name: "Widget code", exact: true });
+    await expect(reopened).toBeVisible();
+    await expect(page.getByRole("img", { name: "Widget has errors" })).toHaveCount(0);
+    const log = reopened.getByRole("log", { name: "Console" });
+    await expect(log).toContainText("boom-e2e");
+    await expect(log).not.toContainText("hello-log");
+
+    const showConsoleLog = reopened.getByRole("switch", { name: "Show console.log" });
+    await tabTo(page, showConsoleLog, { max: 20 });
+    await expect(showConsoleLog).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(showConsoleLog).toHaveAttribute("aria-checked", "true");
+
+    // Mod-Enter belongs to CodeMirror, so go back to the editor. A changed
+    // draft is what reloads the preview, where the shim now forwards logs.
+    const editor = reopened.locator(".cm-content");
+    await tabTo(page, editor, { backwards: true, max: 20 });
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+Enter");
+    await expect(log).toContainText("hello-log");
+    await capture(page, "canvas-widget-console", { around: [reopened] });
+
+    const clear = reopened.getByRole("button", { name: "Clear console" });
+    await tabTo(page, clear, { max: 20 });
+    await expect(clear).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(log).toContainText("No messages");
+  });
+
   test("a right-click opens the node menu at the cursor, also inside an active widget", async ({
     page,
   }) => {

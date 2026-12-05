@@ -9,7 +9,9 @@ import { widgetTitle } from "@/features/canvas/widget";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import {
+  parseWidgetConsoleMessage,
   WIDGET_ALT_MESSAGE,
+  WIDGET_CONSOLE_LOG_MESSAGE,
   WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
@@ -77,6 +79,8 @@ function WidgetFrame({
   const { t } = useTranslation();
   const editorReadOnly = useCanvasStore((state) => state.editorReadOnly);
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
+  const widgetConsoleLog = useCanvasStore((state) => state.widgetConsoleLog);
+  const hasUnseenErrors = useCanvasStore((state) => state.widgetConsole[node.id]?.unseen === true);
   const [active, setActive] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -189,6 +193,11 @@ function WidgetFrame({
       const data: unknown = event.data;
       if (data === null || typeof data !== "object") return;
       const message = data as Record<string, unknown>;
+      const entry = parseWidgetConsoleMessage(data);
+      if (entry) {
+        useCanvasStore.getState().logWidgetConsole(node.id, "node", entry);
+        return;
+      }
       // The Widget document is untrusted and can post at will. Its keys only
       // count while the frame holds focus, which is when a real key reaches it.
       const frameFocused = document.activeElement === frameRef.current;
@@ -203,14 +212,26 @@ function WidgetFrame({
         openMenuAt(message);
       }
     };
-    frameRef.current?.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [
-      channel.port1,
-    ]);
-  }, [deactivate, relayWheel, openMenuAt]);
+    frameRef.current?.contentWindow?.postMessage(
+      {
+        kind: WIDGET_INIT_MESSAGE,
+        consoleLog: useCanvasStore.getState().widgetConsoleLog,
+      },
+      "*",
+      [channel.port1]
+    );
+  }, [deactivate, relayWheel, openMenuAt, node.id]);
 
   useEffect(() => {
     channelRef.current?.port2.postMessage({ kind: WIDGET_THEME_MESSAGE, tokens });
   }, [tokens]);
+
+  useEffect(() => {
+    channelRef.current?.port2.postMessage({
+      kind: WIDGET_CONSOLE_LOG_MESSAGE,
+      on: widgetConsoleLog,
+    });
+  }, [widgetConsoleLog]);
 
   useEffect(() => {
     if (active) frameRef.current?.focus();
@@ -311,6 +332,14 @@ function WidgetFrame({
           interactive && !altHeld ? "pointer-events-auto" : "pointer-events-none"
         } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 rounded-b-lg border border-border`}
       />
+
+      {hasUnseenErrors && (
+        <div
+          role="img"
+          aria-label={t("canvas.widgetHasErrors")}
+          className="pointer-events-none absolute -right-1 -top-1 z-10 size-3 rounded-full bg-destructive ring-2 ring-background"
+        />
+      )}
     </div>
   );
 }
