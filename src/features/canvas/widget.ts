@@ -74,3 +74,8 @@ export const WIDGET_PERMISSION_KEYS = [
   "popups",
   "downloads",
 ] as const;
+
+/** Whether two Widget permission bags grant the same capabilities. */
+export function samePermissions(a: WidgetPermissions, b: WidgetPermissions): boolean {
+  return WIDGET_PERMISSION_KEYS.every((key) => a[key] === b[key]);
+}

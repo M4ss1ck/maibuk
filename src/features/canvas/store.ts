@@ -16,7 +16,7 @@ import {
   parseCanvasDoc,
   type CanvasDocLoadError,
 } from "@/features/canvas/serialization";
-import { WIDGET_DEFAULT_FIT_LIMITS } from "@/features/canvas/widget";
+import { samePermissions, WIDGET_DEFAULT_FIT_LIMITS } from "@/features/canvas/widget";
 import { CANVAS_TEXT_NODE_MIN_WIDTH } from "@/constants";
 import { CANVAS_IMAGE_MIN_EDGE } from "@/features/canvas/imageEncoding";
 import {
@@ -995,11 +995,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       width === node.width &&
       height === node.height &&
       live === node.live &&
-      permissions.network === node.permissions.network &&
-      permissions.forms === node.permissions.forms &&
-      permissions.modals === node.permissions.modals &&
-      permissions.popups === node.permissions.popups &&
-      permissions.downloads === node.permissions.downloads &&
+      samePermissions(permissions, node.permissions) &&
       fitLimits?.minWidth === node.fitLimits?.minWidth &&
       fitLimits?.maxWidth === node.fitLimits?.maxWidth &&
       fitLimits?.minHeight === node.fitLimits?.minHeight &&

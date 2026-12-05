@@ -18,6 +18,7 @@ import {
   WIDGET_DEFAULT_FIT_LIMITS,
   WIDGET_DEFAULT_SIZE,
   WIDGET_NO_PERMISSIONS,
+  WIDGET_PERMISSION_KEYS,
   WIDGET_STORAGE_LIMIT_BYTES,
 } from "@/features/canvas/widget";
 
@@ -58,13 +59,9 @@ function normalizedWidgetSize(value: unknown, fallback: number, min: number, max
 
 function normalizedWidgetPermissions(value: unknown): WidgetPermissions {
   const source = isRecord(value) ? value : WIDGET_NO_PERMISSIONS;
-  return {
-    network: source.network === true,
-    forms: source.forms === true,
-    modals: source.modals === true,
-    popups: source.popups === true,
-    downloads: source.downloads === true,
-  };
+  return Object.fromEntries(
+    WIDGET_PERMISSION_KEYS.map((key) => [key, source[key] === true])
+  ) as WidgetPermissions;
 }
 
 function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined {
