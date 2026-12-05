@@ -225,6 +225,10 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Node Colors": "set from a Text Node's Item Menu, which the Tutorial does not open",
   "Canvas Image":
     "placed from a Canvas tool the Tutorial does not demonstrate yet; the tool carries its data-tutorial hook",
+  "Canvas Widget":
+    "placed from a Canvas tool the Tutorial does not demonstrate yet, and its first use opens a risk notice, a dialog steps never open",
+  "Widget Permissions": "set in a widget's Settings, which the Tutorial does not open",
+  "Live Widget": "a switch in a widget's Settings, which the Tutorial does not open",
   Release: "app metadata, not part of writing: the badge in the sidebar and Settings names it",
   "Release Notes":
     "app metadata, not part of writing; it lives in a dialog, and steps never open dialogs",

@@ -27,6 +27,13 @@ export const EXCLUSIONS: Exclusion[] = [
   },
   {
     kind: "term",
+    items: ["Widget Permissions", "Live Widget"],
+    reason:
+      "No switch reaches them yet: Widget Settings and activation land in later slices of #1051; a new widget is always inert with every permission off",
+    owner: "Vitest canvas-serialization and widget-sandbox suites",
+  },
+  {
+    kind: "term",
     items: ["Backup Directory"],
     reason:
       "Desktop-only: the web build keeps Backups in IndexedDB and has no directory (ADR 0010)",

@@ -173,7 +173,7 @@ _Avoid_: scratchpad, scratch editor, draft
 ## Canvas
 
 **Canvas**:
-An infinite surface where an author lays out Text Nodes, Canvas References, Canvas Images, Connections, and Drawings.
+An infinite surface where an author lays out Text Nodes, Canvas References, Canvas Images, Canvas Widgets, Connections, and Drawings.
 _UI_: es "Lienzos" for the Gallery, "Lienzo sin título" for an untitled Canvas
 _Avoid_: mind map, board, and "canvas" for the Cover Designer
 
@@ -198,6 +198,16 @@ _UI_: en "Missing note" / es "Nota no disponible" when no title was kept
 A picture placed on a Canvas as its own item, as opposed to an image inside a Text Node.
 _UI_: en "Image" / es "Imagen"
 _Avoid_: picture, photo, image node
+
+**Canvas Widget**:
+A Canvas node holding a self-contained HTML document that runs in a sandboxed frame.
+_Avoid_: card, embed, applet
+
+**Widget Permissions**:
+The per-widget switches: Network, Forms, Dialogs, Popups, and Downloads, all off by default.
+
+**Live Widget**:
+A widget that takes pointer input without being activated first.
 
 **Connection**:
 A line joining two items on a Canvas, with an optional direction, caption, color, thickness, and line style (solid, dashed, or dotted). An unset color follows the theme.
