@@ -590,7 +590,9 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await panCanvas(page, 20, 10);
   });
 
-  test("a touch tap activates a Widget, and its drag strip shows on a coarse pointer @touch", async ({ page }) => {
+  test("a touch tap activates a Widget, and its drag strip shows on a coarse pointer @touch", async ({
+    page,
+  }) => {
     await placeWidget(page);
     const node = widgetNodes(page).first();
     const iframe = node.locator("iframe");
