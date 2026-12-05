@@ -40,7 +40,7 @@ Heavy vendored runtimes such as pdf.js stay vendored: keep their files in the Pl
 
 ## Theme tokens
 
-The host writes its semantic theme tokens onto the Frame's `<html>` as public `--maibuk-*` properties on load and again whenever the theme, accent, or font changes (src/features/plugins/frame/theme-tokens.ts). Use them instead of hard-coded colors so the Frame follows a light/dark flip. The names are a stable Plugin-facing contract:
+The host writes its semantic theme tokens onto the Frame's `<html>` as public `--maibuk-*` properties on load and again whenever the theme, accent, or font changes (src/lib/sandbox/theme-tokens.ts). Use them instead of hard-coded colors so the Frame follows a light/dark flip. The names are a stable Plugin-facing contract:
 
 ```text
 --maibuk-color-primary            --maibuk-color-card

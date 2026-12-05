@@ -20,8 +20,9 @@
  * message to the Plugin's handler. Verified on all three engines.
  */
 
-import { createSandboxElement, hostDocument } from "@/features/plugins/frame/host-document";
 import type { PluginSandboxFrame } from "@/features/plugins/types";
+import { buildCsp } from "@/lib/sandbox/csp";
+import { createSandboxElement, hostDocument } from "@/lib/sandbox/document";
 import {
   PLUGIN_BOOT_MESSAGE,
   PLUGIN_ERROR_MESSAGE,
@@ -97,8 +98,19 @@ export const PRELUDE_SOURCE = `"use strict";
  * tag inside the fixed document `hostDocument` builds; a sandboxed frame is one
  * per Plugin.
  */
-const BOOTSTRAP_CSP =
-  "default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; img-src 'none'; style-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+const BOOTSTRAP_CSP = buildCsp({
+  "default-src": "'none'",
+  "script-src": "'unsafe-inline' blob: 'wasm-unsafe-eval'",
+  "worker-src": "blob:",
+  "connect-src": "'none'",
+  "img-src": "'none'",
+  "style-src": "'none'",
+  "font-src": "'none'",
+  "media-src": "'none'",
+  "frame-src": "'none'",
+  "form-action": "'none'",
+  "base-uri": "'none'",
+});
 
 /**
  * The bootstrap's fixed host script: the only code in the frame's document,

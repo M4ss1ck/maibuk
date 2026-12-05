@@ -17,7 +17,8 @@
  * them).
  */
 
-import { hostDocument } from "@/features/plugins/frame/host-document";
+import { buildCsp } from "@/lib/sandbox/csp";
+import { hostDocument } from "@/lib/sandbox/document";
 
 /**
  * The Frame CSP (D4): the only sources are the Plugin's own verified set, as
@@ -27,8 +28,20 @@ import { hostDocument } from "@/features/plugins/frame/host-document";
  * no network, no nested frame, and starts no Worker; `form-action`, `base-uri`,
  * and `object-src` are `'none'` too.
  */
-export const FRAME_CSP =
-  "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' blob: data:; img-src blob: data:; font-src blob: data:; media-src blob: data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
+export const FRAME_CSP = buildCsp({
+  "default-src": "'none'",
+  "script-src": "'unsafe-inline' blob:",
+  "style-src": "'unsafe-inline' blob: data:",
+  "img-src": "blob: data:",
+  "font-src": "blob: data:",
+  "media-src": "blob: data:",
+  "connect-src": "'none'",
+  "frame-src": "'none'",
+  "worker-src": "'none'",
+  "form-action": "'none'",
+  "base-uri": "'none'",
+  "object-src": "'none'",
+});
 
 /** Host to Frame: the one load message, carrying the hashed set and the tokens. */
 export const FRAME_LOAD_MESSAGE = { kind: "frame-load" } as const;

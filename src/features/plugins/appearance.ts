@@ -6,8 +6,8 @@
  * between startup and subscription.
  *
  * Every value is read where the app already publishes it, never derived again.
- * The scheme is the one `readFrameThemeTokens` publishes for Frames
- * (`--maibuk-color-scheme`, resolved from the root's `.dark` class, which
+ * The scheme is the one `readSandboxThemeTokens` publishes for sandbox
+ * documents (`--maibuk-color-scheme`, resolved from the root's `.dark` class, which
  * ThemeProvider writes through the shared `matchMedia` path), and E-ink Mode is
  * the `eink` class ThemeProvider applies to the document (off on the Embed
  * route, which owns its own look). So a Frame and a Plugin agree by
@@ -15,10 +15,7 @@
  * with the OS reduced-motion preference.
  */
 
-import {
-  FRAME_THEME_COLOR_SCHEME,
-  readFrameThemeTokens,
-} from "@/features/plugins/frame/theme-tokens";
+import { SANDBOX_THEME_COLOR_SCHEME, readSandboxThemeTokens } from "@/lib/sandbox/theme-tokens";
 import { useThemeStore } from "@/features/theme";
 
 /** The appearance a Plugin reads: exactly the two values `appearance.changed` carries. */
@@ -34,7 +31,7 @@ export function currentPluginAppearance(
   root: Element = document.documentElement
 ): PluginAppearance {
   const colorScheme =
-    readFrameThemeTokens(root)[FRAME_THEME_COLOR_SCHEME] === "dark" ? "dark" : "light";
+    readSandboxThemeTokens(root)[SANDBOX_THEME_COLOR_SCHEME] === "dark" ? "dark" : "light";
   return { colorScheme, eink: root.classList.contains("eink") };
 }
 

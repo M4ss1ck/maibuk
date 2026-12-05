@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Frame theme-token contract (#454 unit U4, ADR 0021 D3). `readFrameThemeTokens`
+// The sandbox theme-token contract (#454 unit U4, ADR 0021 D3). `readSandboxThemeTokens`
 // resolves each internal CSS variable to its stable public name; the table is
 // frozen and must keep its exact public names, and every source it names must
 // still exist in `src/index.css`. Renaming an internal variable is allowed, but
@@ -9,11 +9,11 @@ import { readFileSync } from "node:fs";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  FRAME_THEME_COLOR_SCHEME,
-  FRAME_THEME_MOTION,
-  FRAME_THEME_TOKENS,
-  readFrameThemeTokens,
-} from "@/features/plugins/frame";
+  SANDBOX_THEME_COLOR_SCHEME,
+  SANDBOX_THEME_MOTION,
+  SANDBOX_THEME_TOKENS,
+  readSandboxThemeTokens,
+} from "@/lib/sandbox/theme-tokens";
 import { useFrameThemeTokens } from "@/components/plugins/useFrameThemeTokens";
 
 function setToken(name: string, value: string): void {
@@ -26,14 +26,14 @@ afterEach(() => {
   document.documentElement.removeAttribute("data-motion");
 });
 
-describe("FRAME_THEME_TOKENS", () => {
+describe("SANDBOX_THEME_TOKENS", () => {
   it("is frozen", () => {
-    expect(Object.isFrozen(FRAME_THEME_TOKENS)).toBe(true);
-    for (const token of FRAME_THEME_TOKENS) {
+    expect(Object.isFrozen(SANDBOX_THEME_TOKENS)).toBe(true);
+    for (const token of SANDBOX_THEME_TOKENS) {
       expect(Object.isFrozen(token)).toBe(true);
     }
     expect(() => {
-      (FRAME_THEME_TOKENS as unknown as FrameThemeTokenLike[]).push({
+      (SANDBOX_THEME_TOKENS as unknown as FrameThemeTokenLike[]).push({
         name: "--maibuk-x",
         source: "--x",
       });
@@ -41,7 +41,7 @@ describe("FRAME_THEME_TOKENS", () => {
   });
 
   it("keeps the exact public names (a rename fails here)", () => {
-    expect(FRAME_THEME_TOKENS.map((token) => token.name)).toEqual([
+    expect(SANDBOX_THEME_TOKENS.map((token) => token.name)).toEqual([
       "--maibuk-color-primary",
       "--maibuk-color-primary-hover",
       "--maibuk-color-primary-foreground",
@@ -70,32 +70,32 @@ describe("FRAME_THEME_TOKENS", () => {
       "--maibuk-font-size",
       "--maibuk-spacing-editor-max",
     ]);
-    expect(FRAME_THEME_COLOR_SCHEME).toBe("--maibuk-color-scheme");
-    expect(FRAME_THEME_MOTION).toBe("--maibuk-motion");
+    expect(SANDBOX_THEME_COLOR_SCHEME).toBe("--maibuk-color-scheme");
+    expect(SANDBOX_THEME_MOTION).toBe("--maibuk-motion");
   });
 
   it("names a source that still exists in src/index.css", () => {
     const css = readFileSync("src/index.css", "utf8");
-    for (const token of FRAME_THEME_TOKENS) {
+    for (const token of SANDBOX_THEME_TOKENS) {
       expect(css, `${token.name} → ${token.source}`).toContain(token.source);
     }
   });
 
   it("excludes status, table, update, and preview internals", () => {
-    const sources = FRAME_THEME_TOKENS.map((token) => token.source).join(" ");
+    const sources = SANDBOX_THEME_TOKENS.map((token) => token.source).join(" ");
     for (const internal of ["status-", "table-", "update-", "preview-"]) {
       expect(sources).not.toContain(internal);
     }
   });
 });
 
-describe("readFrameThemeTokens", () => {
+describe("readSandboxThemeTokens", () => {
   it("maps each internal source to its public name", () => {
     setToken("--color-primary", "#123456");
     setToken("--font-serif", '"Literata", serif');
     setToken("--app-font-size", "18px");
 
-    const tokens = readFrameThemeTokens();
+    const tokens = readSandboxThemeTokens();
 
     expect(tokens["--maibuk-color-primary"]).toBe("#123456");
     expect(tokens["--maibuk-font-serif"]).toBe('"Literata", serif');
@@ -105,7 +105,7 @@ describe("readFrameThemeTokens", () => {
   it("skips a source with no value", () => {
     setToken("--color-primary", "#123456");
 
-    const tokens = readFrameThemeTokens();
+    const tokens = readSandboxThemeTokens();
 
     expect(tokens["--maibuk-color-primary"]).toBe("#123456");
     expect(tokens).not.toHaveProperty("--maibuk-color-background");
@@ -113,19 +113,19 @@ describe("readFrameThemeTokens", () => {
   });
 
   it("always publishes the resolved color scheme", () => {
-    expect(readFrameThemeTokens()[FRAME_THEME_COLOR_SCHEME]).toBe("light");
+    expect(readSandboxThemeTokens()[SANDBOX_THEME_COLOR_SCHEME]).toBe("light");
 
     document.documentElement.classList.add("dark");
-    expect(readFrameThemeTokens()[FRAME_THEME_COLOR_SCHEME]).toBe("dark");
+    expect(readSandboxThemeTokens()[SANDBOX_THEME_COLOR_SCHEME]).toBe("dark");
   });
 
   it("publishes no-preference without a data-motion attribute", () => {
-    expect(readFrameThemeTokens()[FRAME_THEME_MOTION]).toBe("no-preference");
+    expect(readSandboxThemeTokens()[SANDBOX_THEME_MOTION]).toBe("no-preference");
   });
 
   it('publishes reduce when the root carries data-motion="reduce"', () => {
     document.documentElement.setAttribute("data-motion", "reduce");
-    expect(readFrameThemeTokens()[FRAME_THEME_MOTION]).toBe("reduce");
+    expect(readSandboxThemeTokens()[SANDBOX_THEME_MOTION]).toBe("reduce");
   });
 
   it("resolves against any root element", () => {
@@ -133,7 +133,7 @@ describe("readFrameThemeTokens", () => {
     root.style.setProperty("--color-card", "#abcdef");
     document.body.appendChild(root);
 
-    expect(readFrameThemeTokens(root)["--maibuk-color-card"]).toBe("#abcdef");
+    expect(readSandboxThemeTokens(root)["--maibuk-color-card"]).toBe("#abcdef");
     root.remove();
   });
 });
@@ -141,17 +141,17 @@ describe("readFrameThemeTokens", () => {
 describe("useFrameThemeTokens", () => {
   it("updates the motion token live when data-motion changes", async () => {
     const { result } = renderHook(() => useFrameThemeTokens());
-    expect(result.current[FRAME_THEME_MOTION]).toBe("no-preference");
+    expect(result.current[SANDBOX_THEME_MOTION]).toBe("no-preference");
 
     act(() => {
       document.documentElement.setAttribute("data-motion", "reduce");
     });
-    await waitFor(() => expect(result.current[FRAME_THEME_MOTION]).toBe("reduce"));
+    await waitFor(() => expect(result.current[SANDBOX_THEME_MOTION]).toBe("reduce"));
 
     act(() => {
       document.documentElement.removeAttribute("data-motion");
     });
-    await waitFor(() => expect(result.current[FRAME_THEME_MOTION]).toBe("no-preference"));
+    await waitFor(() => expect(result.current[SANDBOX_THEME_MOTION]).toBe("no-preference"));
     document.documentElement.removeAttribute("data-motion");
   });
 });

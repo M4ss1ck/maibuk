@@ -11,7 +11,7 @@
  * when the host posts it.
  */
 
-import { createSandboxElement } from "@/features/plugins/frame/host-document";
+import { createSandboxElement } from "@/lib/sandbox/document";
 import { FRAME_DOCUMENT, FRAME_LOAD_MESSAGE } from "@/features/plugins/frame/shim";
 import { normalizeRelativePath } from "@/features/plugins/relative-path";
 import type { PluginFolderFile } from "@/features/plugins/types";
