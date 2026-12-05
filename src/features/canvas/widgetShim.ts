@@ -6,7 +6,8 @@
  * `Function.prototype.toString`, so it references nothing from this module at
  * runtime: its message kinds are literals that the exported constants must
  * match. It relays Escape, Alt, wheel and right-click input to the host over
- * that port and forwards console output and errors, but still does no storage.
+ * that port and forwards console output and errors. It mirrors localStorage
+ * changes to the host over that port, while sessionStorage stays in memory.
  */
 
 /** Host to Widget: the one init handshake, transferring the theme port. */
@@ -29,6 +30,8 @@ export const WIDGET_CONTEXT_MENU_MESSAGE = "widget-context-menu";
 export const WIDGET_CONSOLE_MESSAGE = "widget-console";
 /** Host to Widget: {kind, on} switches console.log forwarding on or off. */
 export const WIDGET_CONSOLE_LOG_MESSAGE = "widget-console-log";
+/** Widget to Host: {kind, storage} with the localStorage bag after a change. */
+export const WIDGET_STORAGE_MESSAGE = "widget-storage";
 /** The level carried by a forwarded console entry. */
 export type WidgetConsoleLevel = "error" | "warn" | "log";
 
@@ -45,7 +48,11 @@ export function parseWidgetConsoleMessage(
   return { level, text };
 }
 
-export function widgetShim(win: Window, initialTokens: Record<string, string>): void {
+export function widgetShim(
+  win: Window,
+  initialTokens: Record<string, string>,
+  initialStorage?: Record<string, string>
+): void {
   // biome-ignore lint/suspicious/noRedundantUseStrict: serialized into a classic <script>, not redundant there.
   "use strict";
   const doc = win.document;
@@ -54,6 +61,70 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
   type ConsoleLevel = "error" | "warn" | "log";
   const consoleBuffer: Array<{ level: ConsoleLevel; text: string }> = [];
   let consoleLog = false;
+  type StorageBag = Record<string, string>;
+  // Null-prototype bags, so a key such as "__proto__" is stored like any other.
+  const localBag: StorageBag = Object.assign(Object.create(null), initialStorage);
+  const sessionBag: StorageBag = Object.create(null);
+  let storageDirty = false;
+
+  function postStorage(bag: StorageBag): void {
+    if (port === null) {
+      storageDirty = true;
+      return;
+    }
+    port.postMessage({ kind: "widget-storage", storage: { ...bag } });
+  }
+
+  function makeStorage(bag: StorageBag, notify: boolean): Storage {
+    return {
+      get length(): number {
+        return Object.keys(bag).length;
+      },
+      clear(): void {
+        const hadEntries = Object.keys(bag).length > 0;
+        for (const key of Object.keys(bag)) delete bag[key];
+        if (hadEntries && notify) postStorage(bag);
+      },
+      getItem(key: string): string | null {
+        const name = String(key);
+        return Object.hasOwn(bag, name) ? bag[name] : null;
+      },
+      key(index: number): string | null {
+        const keys = Object.keys(bag);
+        const at = Number(index);
+        return Number.isInteger(at) && at >= 0 && at < keys.length ? keys[at] : null;
+      },
+      removeItem(key: string): void {
+        const name = String(key);
+        if (!Object.hasOwn(bag, name)) return;
+        delete bag[name];
+        if (notify) postStorage(bag);
+      },
+      setItem(key: string, value: string): void {
+        const name = String(key);
+        const next = String(value);
+        const had = Object.hasOwn(bag, name);
+        const previous: string | undefined = had ? bag[name] : undefined;
+        bag[name] = next;
+        // The bag is capped at 64 KB of JSON, like a real browser's quota.
+        if (JSON.stringify(bag).length > 65536) {
+          if (previous === undefined) delete bag[name];
+          else bag[name] = previous;
+          throw new DOMException("Widget storage quota exceeded", "QuotaExceededError");
+        }
+        if ((!had || previous !== next) && notify) postStorage(bag);
+      },
+    };
+  }
+
+  Object.defineProperty(win, "localStorage", {
+    value: makeStorage(localBag, true),
+    configurable: true,
+  });
+  Object.defineProperty(win, "sessionStorage", {
+    value: makeStorage(sessionBag, false),
+    configurable: true,
+  });
 
   function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
@@ -152,6 +223,12 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
       activePort.postMessage({ kind: "widget-console", level: entry.level, text: entry.text });
     }
     consoleBuffer.length = 0;
+    // Author scripts run at parse time, before this handshake: their storage
+    // writes were buffered, so send the resulting bag once, then keep live.
+    if (storageDirty) {
+      storageDirty = false;
+      activePort.postMessage({ kind: "widget-storage", storage: { ...localBag } });
+    }
     activePort.onmessage = (messageEvent: MessageEvent) => {
       const message: unknown = messageEvent.data;
       if (!isRecord(message)) return;

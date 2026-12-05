@@ -390,6 +390,8 @@ export interface CanvasStoreState {
       Pick<WidgetCanvasNode, "width" | "height" | "live" | "permissions" | "fitLimits">
     >
   ) => void;
+  /** Save a Widget's localStorage bag. Not an undo step. */
+  saveWidgetStorage: (id: string, storage: Record<string, string>) => void;
   removeNode: (id: string) => void;
   addEdge: (edge: CanvasEdge) => void;
   updateEdge: (id: string, patch: UpdateEdgePatch) => void;
@@ -1019,6 +1021,30 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
             }
           : candidate
       ),
+    });
+  },
+
+  saveWidgetStorage: (id, storage) => {
+    const state = get();
+    if (state.editorReadOnly) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "widget") return;
+    const keys = Object.keys(storage);
+    if (
+      keys.length === Object.keys(node.storage).length &&
+      keys.every((key) => node.storage[key] === storage[key])
+    ) {
+      return;
+    }
+    set({
+      doc: {
+        ...state.doc,
+        nodes: state.doc.nodes.map((candidate) =>
+          candidate.id === id ? { ...node, storage } : candidate
+        ),
+      },
+      dirty: true,
+      revision: state.revision + 1,
     });
   },
 

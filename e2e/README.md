@@ -213,8 +213,9 @@ the reason, when:
   (`evaluate`, `addInitScript`, `$eval`, `newCDPSession`...), `retries`, or
   importing `@playwright/test` instead of `../support/test`; or touch input
   (`tap`, `touchscreen`, importing `../support/touch`) outside a `@touch` test;
-- any e2e file other than `e2e/support/storage.ts` and `e2e/support/fault.ts`
-  touches IndexedDB, localStorage, or sessionStorage (`storage-outside-support`).
+- any e2e file other than `e2e/support/storage.ts`, `e2e/support/fault.ts` and
+  `e2e/support/widget-frame.ts` (a Canvas Widget's own frame storage) touches
+  IndexedDB, localStorage, or sessionStorage (`storage-outside-support`).
 
 The guard scans `e2e/specs/**` only. The Reader bench lanes (`e2e/reader-bench/`,
 like `e2e/frames/`) are measurements and may use `evaluate`, `fill`, and `press`;

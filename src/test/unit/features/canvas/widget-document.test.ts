@@ -10,11 +10,17 @@ import { widgetShim } from "@/features/canvas/widgetShim";
 
 const CSP = "default-src 'none'";
 const TOKENS = { "--maibuk-color-primary": "red" };
+const STORAGE = {};
 
 /** The exact bytes buildWidgetDocument() must place in the author's HTML. */
-function injection(tokens: Record<string, string> = TOKENS, csp: string = CSP): string {
+function injection(
+  tokens: Record<string, string> = TOKENS,
+  csp: string = CSP,
+  storage: Record<string, string> = STORAGE
+): string {
   const json = JSON.stringify(tokens).replaceAll("<", "\\u003c");
-  return `<meta http-equiv="Content-Security-Policy" content="${csp}"><script>(${widgetShim.toString()})(window, ${json});</script>`;
+  const storageJson = JSON.stringify(storage).replaceAll("<", "\\u003c");
+  return `<meta http-equiv="Content-Security-Policy" content="${csp}"><script>(${widgetShim.toString()})(window, ${json}, ${storageJson});</script>`;
 }
 
 describe("buildWidgetDocument()", () => {
@@ -60,6 +66,16 @@ describe("buildWidgetDocument()", () => {
   it("cannot be ended early by a token containing </script>", () => {
     const tokens = { "--x": "</script><script>alert(1)</script>" };
     const result = buildWidgetDocument("<head></head>", CSP, tokens);
+    expect(result).not.toContain("</script><script>alert(1)");
+    expect(result).toContain("\\u003c/script>\\u003cscript>alert(1)\\u003c/script>");
+    expect(result.match(/<\/script>/g)).toHaveLength(1);
+  });
+
+  it("injects the storage bag with the same escaping as tokens", () => {
+    const storage = { "--x": "</script><script>alert(1)</script>" };
+    const result = buildWidgetDocument("<head></head>", CSP, TOKENS, storage);
+
+    expect(result).toBe(`<head>${injection(TOKENS, CSP, storage)}</head>`);
     expect(result).not.toContain("</script><script>alert(1)");
     expect(result).toContain("\\u003c/script>\\u003cscript>alert(1)\\u003c/script>");
     expect(result.match(/<\/script>/g)).toHaveLength(1);

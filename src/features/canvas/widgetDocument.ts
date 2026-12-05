@@ -21,12 +21,14 @@ function insertionIndex(html: string): number {
 export function buildWidgetDocument(
   html: string,
   csp: string,
-  tokens: Record<string, string>
+  tokens: Record<string, string>,
+  storage?: Record<string, string>
 ): string {
   // `\u003c` survives the HTML parser but becomes `<` when the JSON is read,
-  // so a token value can never close the inline <script> early.
+  // so neither a token nor a stored value can close the inline <script> early.
   const json = JSON.stringify(tokens).replaceAll("<", "\\u003c");
-  const injection = `<meta http-equiv="Content-Security-Policy" content="${csp}"><script>(${widgetShim.toString()})(window, ${json});</script>`;
+  const storageJson = JSON.stringify(storage ?? {}).replaceAll("<", "\\u003c");
+  const injection = `<meta http-equiv="Content-Security-Policy" content="${csp}"><script>(${widgetShim.toString()})(window, ${json}, ${storageJson});</script>`;
   const at = insertionIndex(html);
   return html.slice(0, at) + injection + html.slice(at);
 }

@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Code, GripHorizontal, Play } from "lucide-react";
 import type { Node, NodeProps } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
 import type { WidgetCanvasNode } from "@/features/canvas/types";
-import { widgetTitle } from "@/features/canvas/widget";
+import { parseWidgetStorage, widgetTitle } from "@/features/canvas/widget";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import {
@@ -15,6 +23,7 @@ import {
   WIDGET_CONTEXT_MENU_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
+  WIDGET_STORAGE_MESSAGE,
   WIDGET_THEME_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
 } from "@/features/canvas/widgetShim";
@@ -127,6 +136,16 @@ function WidgetFrame({
   // travels over the port, so it never reloads the frame and loses its state.
   const tokensRef = useRef(tokens);
   tokensRef.current = tokens;
+  const storageRef = useRef(node.storage);
+  storageRef.current = node.storage;
+  // The frame's localStorage bag is buffered here, never written per message.
+  const pendingStorageRef = useRef<Record<string, string> | null>(null);
+  const flushStorage = useCallback(() => {
+    const bag = pendingStorageRef.current;
+    if (bag === null) return;
+    useCanvasStore.getState().saveWidgetStorage(node.id, bag);
+    pendingStorageRef.current = null;
+  }, [node.id]);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const channelRef = useRef<MessageChannel | null>(null);
 
@@ -181,7 +200,13 @@ function WidgetFrame({
     state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
   );
   const srcDoc = useMemo(
-    () => buildWidgetDocument(previewHtml ?? node.html, csp, tokensRef.current),
+    () =>
+      buildWidgetDocument(
+        previewHtml ?? node.html,
+        csp,
+        tokensRef.current,
+        pendingStorageRef.current ?? storageRef.current
+      ),
     [previewHtml, node.html, csp]
   );
 
@@ -210,6 +235,9 @@ function WidgetFrame({
         if (wheel !== null) relayWheel(wheel);
       } else if (message.kind === WIDGET_CONTEXT_MENU_MESSAGE) {
         openMenuAt(message);
+      } else if (message.kind === WIDGET_STORAGE_MESSAGE) {
+        const bag = parseWidgetStorage(message.storage);
+        if (bag !== null) pendingStorageRef.current = bag;
       }
     };
     frameRef.current?.contentWindow?.postMessage(
@@ -236,6 +264,11 @@ function WidgetFrame({
   useEffect(() => {
     if (active) frameRef.current?.focus();
   }, [active]);
+
+  // Leaving interact mode writes the bag; with nothing pending it is a no-op.
+  useEffect(() => {
+    if (!active) flushStorage();
+  }, [active, flushStorage]);
 
   useEffect(() => {
     if (!active) return;
@@ -283,6 +316,9 @@ function WidgetFrame({
 
   useEffect(() => () => closeChannel(channelRef), []);
 
+  // Layout cleanup runs before Canvas.tsx's passive session Flush, so the bag lands in the doc first.
+  useLayoutEffect(() => () => flushStorage(), [flushStorage]);
+
   return (
     <div
       ref={setRootRef}
@@ -328,6 +364,7 @@ function WidgetFrame({
         title={widgetTitle(node.html) || t("canvas.widget")}
         tabIndex={-1}
         onLoad={onLoad}
+        onBlur={flushStorage}
         className={`${
           interactive && !altHeld ? "pointer-events-auto" : "pointer-events-none"
         } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 rounded-b-lg border border-border`}

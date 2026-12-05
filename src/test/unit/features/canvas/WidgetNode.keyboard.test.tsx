@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas/types";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
@@ -7,8 +8,10 @@ import {
   WIDGET_CONSOLE_LOG_MESSAGE,
   WIDGET_CONSOLE_MESSAGE,
   WIDGET_INIT_MESSAGE,
+  WIDGET_STORAGE_MESSAGE,
 } from "@/features/canvas/widgetShim";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
+import { installMicrotaskMessageChannel } from "@/test/support/plugin-fixtures";
 
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
@@ -26,6 +29,8 @@ vi.mock("@/lib/platform/detect", async (importOriginal) => ({
 }));
 
 const { WidgetNode } = await import("@/features/canvas/nodes/WidgetNode");
+
+const realSaveWidgetStorage = useCanvasStore.getState().saveWidgetStorage;
 
 function connectedSides() {
   return {
@@ -97,6 +102,7 @@ beforeEach(() => {
     widgetConsole: {},
     widgetConsoleLog: false,
     widgetCodeNodeId: null,
+    widgetHtmlPreview: null,
   });
 });
 
@@ -270,5 +276,155 @@ describe("a Canvas Widget's iframe", () => {
     await waitFor(() =>
       expect(received).toContainEqual({ kind: WIDGET_CONSOLE_LOG_MESSAGE, on: false })
     );
+  });
+});
+
+describe("a Canvas Widget's buffered storage", () => {
+  let restoreChannel: () => void;
+
+  // jsdom's real MessagePort delivers on a task that `await act` does not flush.
+  // The microtask channel makes a posted bag observable before the next act.
+  beforeEach(() => {
+    restoreChannel = installMicrotaskMessageChannel();
+  });
+  afterEach(() => {
+    restoreChannel();
+  });
+
+  // A zustand setState copies the action into a new state object, so vi.spyOn
+  // here would leak into later tests. Replace the action with a fresh mock.
+  function spySave() {
+    const save = vi.fn(realSaveWidgetStorage);
+    useCanvasStore.setState({ saveWidgetStorage: save });
+    return save;
+  }
+
+  function postStorage(port: MessagePort | undefined, storage: Record<string, string>) {
+    return act(async () => {
+      port?.postMessage({ kind: WIDGET_STORAGE_MESSAGE, storage });
+    });
+  }
+
+  /** The frame's root; double-clicking it is how this harness enters interact mode. */
+  function activate(frame: HTMLIFrameElement) {
+    fireEvent.dblClick(frame.parentElement as HTMLElement);
+  }
+
+  function storedBag(): Record<string, string> {
+    return (useCanvasStore.getState().doc.nodes[0] as WidgetCanvasNode).storage;
+  }
+
+  it("buffers storage messages without writing the doc while the frame is active", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+    const save = spySave();
+    activate(frame);
+    await waitFor(() => expect(frame).toHaveFocus());
+
+    await postStorage(port, { first: "1" });
+    await postStorage(port, { second: "2", theme: "dark" });
+
+    expect(save).not.toHaveBeenCalled();
+    expect(storedBag()).toEqual({});
+
+    // A code edit rebuilds the frame with the pending bag: both messages arrived.
+    await act(async () => {
+      useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
+    });
+    await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain('"second":"2"'));
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.blur(frame);
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledExactlyOnceWith("widget", { second: "2", theme: "dark" })
+    );
+    expect(storedBag()).toEqual({ second: "2", theme: "dark" });
+  });
+
+  it("writes the last bag once when Escape leaves interact mode", async () => {
+    const user = userEvent.setup();
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+    const save = spySave();
+    activate(frame);
+    await waitFor(() => expect(frame).toHaveFocus());
+
+    await postStorage(port, { first: "1" });
+    await postStorage(port, { last: "42" });
+    await act(async () => {
+      useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
+    });
+    await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain('"last":"42"'));
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith("widget", { last: "42" }));
+    expect(storedBag()).toEqual({ last: "42" });
+  });
+
+  it("writes the buffered bag when the frame blurs", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+    const save = spySave();
+
+    await postStorage(port, { theme: "dark" });
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.blur(frame);
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith("widget", { theme: "dark" }));
+    expect(storedBag()).toEqual({ theme: "dark" });
+  });
+
+  it("writes the buffered bag when the frame unmounts", async () => {
+    const save = spySave();
+    const { unmount } = render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+
+    await postStorage(port, { theme: "dark" });
+    // A code edit shows the still-pending bag in srcdoc, proving the message
+    // arrived before unmount's layout cleanup flushes it.
+    await act(async () => {
+      useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
+    });
+    await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain('"theme":"dark"'));
+
+    unmount();
+    expect(save).toHaveBeenCalledExactlyOnceWith("widget", { theme: "dark" });
+    expect(storedBag()).toEqual({ theme: "dark" });
+  });
+
+  it("ignores a storage message whose values are not strings", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+    const save = spySave();
+
+    await postStorage(port, { good: "1" });
+    await postStorage(port, { bad: 3 } as unknown as Record<string, string>);
+    await act(async () => {
+      useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
+    });
+    // The invalid bag never replaced the pending one.
+    await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain('"good":"1"'));
+    expect(frame.getAttribute("srcdoc")).not.toContain('"bad"');
+
+    fireEvent.blur(frame);
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith("widget", { good: "1" }));
+  });
+
+  it("does not write on blur without a pending bag", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    captureWidgetPort(frame);
+    const save = spySave();
+
+    fireEvent.blur(frame);
+    await act(async () => {});
+    expect(save).not.toHaveBeenCalled();
+    expect(storedBag()).toEqual({});
   });
 });
