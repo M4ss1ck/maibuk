@@ -1343,3 +1343,113 @@ describe("widget code view (#1056)", () => {
     expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
   });
 });
+
+describe("widget settings (#1058)", () => {
+  const widgetNode = (id: string) => ({
+    id,
+    kind: "widget" as const,
+    html: "<p>original</p>",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    storage: {},
+  });
+  const widgetAt = (id: string) =>
+    useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === id);
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("applies a settings patch in one undoable step", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    const past = useCanvasStore.getState().past.length;
+    const revision = useCanvasStore.getState().revision;
+
+    store.updateWidgetSettings("w1", {
+      width: 400,
+      height: 300,
+      live: true,
+      permissions: {
+        network: true,
+        forms: false,
+        modals: true,
+        popups: false,
+        downloads: false,
+      },
+      fitLimits: { minWidth: 200, maxWidth: 800, minHeight: 150, maxHeight: 600 },
+    });
+
+    expect(widgetAt("w1")).toMatchObject({
+      width: 400,
+      height: 300,
+      live: true,
+      permissions: {
+        network: true,
+        forms: false,
+        modals: true,
+        popups: false,
+        downloads: false,
+      },
+      fitLimits: { minWidth: 200, maxWidth: 800, minHeight: 150, maxHeight: 600 },
+    });
+    expect(useCanvasStore.getState().past).toHaveLength(past + 1);
+    expect(useCanvasStore.getState().revision).toBe(revision + 1);
+
+    useCanvasStore.getState().undo();
+    expect(widgetAt("w1")).toMatchObject({ width: 320, height: 240, live: false });
+  });
+
+  it("clamps patched sizes into the default fit limits", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+
+    store.updateWidgetSettings("w1", { width: 1200, height: 50 });
+
+    expect(widgetAt("w1")).toMatchObject({ width: 960, height: 120 });
+  });
+
+  it("ignores a missing node, a non-widget node, and read-only", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.addNode(textNode("t1"));
+    const revision = useCanvasStore.getState().revision;
+    const past = useCanvasStore.getState().past.length;
+
+    store.updateWidgetSettings("missing", { width: 500 });
+    store.updateWidgetSettings("t1", { width: 500 });
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.updateWidgetSettings("w1", { width: 500 });
+
+    expect(useCanvasStore.getState().revision).toBe(revision);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+    expect(widgetAt("w1")).toMatchObject({ width: 320, height: 240 });
+  });
+
+  it("does not commit when the patch changes nothing", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    const revision = useCanvasStore.getState().revision;
+    const past = useCanvasStore.getState().past.length;
+
+    store.updateWidgetSettings("w1", {
+      width: 320,
+      height: 240,
+      live: false,
+      permissions: { network: false, forms: false, modals: false, popups: false, downloads: false },
+    });
+
+    expect(useCanvasStore.getState().revision).toBe(revision);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+  });
+});

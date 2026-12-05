@@ -1,4 +1,4 @@
-import type { WidgetPermissions } from "@/features/canvas/types";
+import type { WidgetCanvasNode, WidgetFitLimits, WidgetPermissions } from "@/features/canvas/types";
 
 const TITLE = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i;
 
@@ -26,6 +26,24 @@ export const WIDGET_DEFAULT_FIT_LIMITS = {
   minHeight: 120,
   maxHeight: 800,
 };
+
+/** The bounds a measured Widget size is fitted into, per dimension. */
+export function fitWidgetSize(
+  measured: { width: number; height: number },
+  limits: WidgetFitLimits
+): { width: number; height: number } {
+  const fitEdge = (value: number, min: number, max: number) =>
+    Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : min;
+  return {
+    width: fitEdge(measured.width, limits.minWidth, limits.maxWidth),
+    height: fitEdge(measured.height, limits.minHeight, limits.maxHeight),
+  };
+}
+
+/** The bounds a given Widget is allowed to use, its own or the shipped defaults. */
+export function widgetFitLimits(node: WidgetCanvasNode): WidgetFitLimits {
+  return node.fitLimits ?? WIDGET_DEFAULT_FIT_LIMITS;
+}
 
 /** The largest serialized Widget storage bag kept on load. */
 export const WIDGET_STORAGE_LIMIT_BYTES = 64 * 1024;

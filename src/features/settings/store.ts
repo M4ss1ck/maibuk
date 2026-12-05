@@ -121,6 +121,9 @@ interface SettingsStore extends Settings {
   /** Device-local: the first-widget risk notice stops appearing once dismissed. */
   widgetRiskNoticeDismissed: boolean;
   setWidgetRiskNoticeDismissed: (dismissed: boolean) => void;
+  /** Device-local: the Widget network notice stops appearing once dismissed. */
+  widgetNetworkNoticeDismissed: boolean;
+  setWidgetNetworkNoticeDismissed: (dismissed: boolean) => void;
   setMainSidebarWidth: (width: number) => void;
   setSidebarWidth: (width: number) => void;
   setNotesSidebarWidth: (width: number) => void;
@@ -348,6 +351,7 @@ export const useSettingsStore = create<SettingsStore>()(
     (set) => ({
       ...defaultSettings,
       widgetRiskNoticeDismissed: false,
+      widgetNetworkNoticeDismissed: false,
       lastPath: null,
       lastNoteId: null,
       setAppFontSize: (appFontSize) => set({ appFontSize }),
@@ -410,6 +414,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setHideKeyboardHints: (hideKeyboardHints) => set({ hideKeyboardHints }),
       setWidgetRiskNoticeDismissed: (widgetRiskNoticeDismissed) =>
         set({ widgetRiskNoticeDismissed }),
+      setWidgetNetworkNoticeDismissed: (widgetNetworkNoticeDismissed) =>
+        set({ widgetNetworkNoticeDismissed }),
       setMainSidebarWidth: (mainSidebarWidth) =>
         set({
           mainSidebarWidth: Math.max(

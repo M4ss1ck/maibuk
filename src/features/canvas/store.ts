@@ -16,6 +16,7 @@ import {
   parseCanvasDoc,
   type CanvasDocLoadError,
 } from "@/features/canvas/serialization";
+import { WIDGET_DEFAULT_FIT_LIMITS } from "@/features/canvas/widget";
 import { CANVAS_TEXT_NODE_MIN_WIDTH } from "@/constants";
 import { CANVAS_IMAGE_MIN_EDGE } from "@/features/canvas/imageEncoding";
 import {
@@ -42,6 +43,7 @@ import {
   type UpdateImageNodePatch,
   type UpdateReferenceNodePatch,
   type UpdateTextNodePatch,
+  type WidgetCanvasNode,
 } from "@/features/canvas/types";
 
 const HISTORY_LIMIT = 100;
@@ -202,6 +204,12 @@ function isUsableImageSize(width: number, height: number): boolean {
   );
 }
 
+/** A stored Widget edge stays inside its limits; a non-finite value takes the floor. */
+function clampWidgetEdge(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
 /** The doc without a node or the Connections that touch it. */
 function docWithoutNode(doc: CanvasDoc, id: string): CanvasDoc {
   return {
@@ -359,6 +367,12 @@ export interface CanvasStoreState {
   ) => void;
   updateReferenceNode: (id: string, patch: UpdateReferenceNodePatch) => void;
   updateWidgetNode: (id: string, patch: { html: string }) => void;
+  updateWidgetSettings: (
+    id: string,
+    patch: Partial<
+      Pick<WidgetCanvasNode, "width" | "height" | "live" | "permissions" | "fitLimits">
+    >
+  ) => void;
   removeNode: (id: string) => void;
   addEdge: (edge: CanvasEdge) => void;
   updateEdge: (id: string, patch: UpdateEdgePatch) => void;
@@ -907,6 +921,50 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       ),
     });
     set({ widgetHtmlPreview: null });
+  },
+
+  updateWidgetSettings: (id, patch) => {
+    const state = get();
+    if (state.editorReadOnly) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "widget") return;
+    const limits = WIDGET_DEFAULT_FIT_LIMITS;
+    const width = clampWidgetEdge(patch.width ?? node.width, limits.minWidth, limits.maxWidth);
+    const height = clampWidgetEdge(patch.height ?? node.height, limits.minHeight, limits.maxHeight);
+    const live = patch.live ?? node.live;
+    const permissions = patch.permissions ?? node.permissions;
+    const fitLimits = patch.fitLimits ?? node.fitLimits;
+    if (
+      width === node.width &&
+      height === node.height &&
+      live === node.live &&
+      permissions.network === node.permissions.network &&
+      permissions.forms === node.permissions.forms &&
+      permissions.modals === node.permissions.modals &&
+      permissions.popups === node.permissions.popups &&
+      permissions.downloads === node.permissions.downloads &&
+      fitLimits?.minWidth === node.fitLimits?.minWidth &&
+      fitLimits?.maxWidth === node.fitLimits?.maxWidth &&
+      fitLimits?.minHeight === node.fitLimits?.minHeight &&
+      fitLimits?.maxHeight === node.fitLimits?.maxHeight
+    ) {
+      return;
+    }
+    get().commit({
+      ...state.doc,
+      nodes: state.doc.nodes.map((candidate) =>
+        candidate.id === id
+          ? {
+              ...node,
+              width,
+              height,
+              live,
+              permissions,
+              ...(fitLimits ? { fitLimits } : {}),
+            }
+          : candidate
+      ),
+    });
   },
 
   removeNode: (id) => {
