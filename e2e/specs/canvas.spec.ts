@@ -12,6 +12,7 @@ import { dropFiles } from "../support/file-drop";
 import { hitAtOwnCenter } from "../support/layout";
 import { expect, test } from "../support/test";
 import {
+  clickWidgetButton,
   clickWidgetInput,
   dragWidgetFrame,
   rightClickWidgetFrame,
@@ -438,11 +439,15 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
 const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
 
 /**
- * Opens Map, arms Insert widget from the toolbar, places one at the view
+ * Opens Map, arms Insert widget from the toolbar, picks a template at the view
  * center and closes the first-widget notice. `keepNotice` leaves it open for
- * the test that checks the "Don't show again" box.
+ * the test that checks the "Don't show again" box; `template` is the picker
+ * button's label (Blank, Calculator or Dice roller).
  */
-async function placeWidget(page: Page, { keepNotice = false } = {}) {
+async function placeWidget(
+  page: Page,
+  { keepNotice = false, template = "Blank" }: { keepNotice?: boolean; template?: string } = {}
+) {
   await openMap(page);
   // The Canvas shortcuts bind only once the stored doc has loaded.
   await expect(textNodes(page)).toHaveCount(2);
@@ -455,6 +460,16 @@ async function placeWidget(page: Page, { keepNotice = false } = {}) {
   await page.keyboard.press("Enter");
   await expect(addWidget).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Enter");
+
+  // Placing the armed tool opens the template picker; choose by keyboard.
+  const picker = page.getByRole("dialog", { name: "Insert widget" });
+  await expect(picker).toBeVisible();
+  if (template === "Calculator") await capture(page, "canvas-widget-picker");
+  const choice = picker.getByRole("button", { name: template, exact: true });
+  await tabTo(page, choice, { max: 15 });
+  await expect(choice).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(picker).toBeHidden();
 
   const notice = page.getByRole("dialog", { name: "Widgets run code" });
   if (keepNotice) {
@@ -517,12 +532,19 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.reload();
     await expect(textNodes(page)).toHaveCount(2);
     await expect(widgetNodes(page)).toHaveCount(1);
-    // "Don't show again" persists, so the second insert places without a notice.
+    // Every insert goes through the picker; "Don't show again" persists, so
+    // the second insert places without the notice.
     await tabTo(page, selectTool, { max: 30 });
     await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
     await page.keyboard.press("Enter");
     await expect(addWidget).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Enter");
+    const secondPicker = page.getByRole("dialog", { name: "Insert widget" });
+    await expect(secondPicker).toBeVisible();
+    const secondBlank = secondPicker.getByRole("button", { name: "Blank", exact: true });
+    await tabTo(page, secondBlank, { max: 15 });
+    await page.keyboard.press("Enter");
+    await expect(secondPicker).toBeHidden();
     await expect(notice).toBeHidden();
     await expect(widgetNodes(page)).toHaveCount(2);
   });
@@ -572,6 +594,34 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await expect(iframe).toBeVisible();
     expect(await widgetStorageItem(iframe, "tape")).toBe("1+2=3");
     expect(await widgetStorageItem(iframe, "tape", "session")).toBeNull();
+  });
+
+  test("the Calculator template computes and its tape survives a reload", async ({ page }) => {
+    await placeWidget(page, { template: "Calculator" });
+    // The frame re-renders after insert, so the tape is found through a
+    // locator that resolves the frame anew on every check.
+    const tape = () =>
+      widgetNodes(page)
+        .first()
+        .locator("iframe")
+        .contentFrame()
+        .getByRole("list", { name: "Tape" });
+
+    // A Live widget takes the first click: AC focuses the frame, and the
+    // Calculator's own keyboard support takes the digits, operator and "=".
+    await clickWidgetButton(widgetNodes(page).first().locator("iframe"), "All clear");
+    await page.keyboard.type("7+5=");
+    await expect(tape()).toContainText("7 + 5 =");
+    await expect(tape()).toContainText("12");
+    await capture(page, "canvas-widget-calculator", { around: [widgetNodes(page).first()] });
+
+    // Storage flushes when the frame loses focus: Esc hands focus back to the node.
+    await page.keyboard.press("Escape");
+    await expect(widgetNodes(page).first()).toBeFocused();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(textNodes(page)).toHaveCount(2);
+    await expect(tape()).toContainText("7 + 5 =");
   });
 
   test("the drag strip and Alt-drag move a widget, and Ctrl+wheel over it zooms the Canvas", async ({
@@ -989,6 +1039,37 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toHaveCount(0);
     await expect(node.locator("figure.editor-image-figure")).toHaveClass(/natural-width/);
     expect(await pictureWidth()).toBeLessThan((await textWidth()) / 2);
+  });
+});
+
+test.describe("pasting an HTML document onto the Canvas @wf:canvas-widget @chromium-only", () => {
+  // A full HTML document on the clipboard becomes a Widget through Canvas's
+  // paste handler, but only when no Text Node editor owns the paste. Chromium
+  // grants the clipboard permissions a real paste needs.
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("Ctrl+V of a full HTML document on the bare pane places a Widget", async ({ page }) => {
+    await openMap(page);
+    // The Canvas paste listener binds only once the stored doc has loaded.
+    await expect(textNodes(page)).toHaveCount(2);
+    await expect(widgetNodes(page)).toHaveCount(0);
+
+    await writeClipboard(page, {
+      text: "<!doctype html><html><head><title>Pasted</title></head><body>Hi</body></html>",
+    });
+    // Focus rests on the bare pane, not a Text Node editor, as in the image
+    // paste test: the Canvas paste handler owns this keystroke.
+    await page.keyboard.press("ControlOrMeta+v");
+
+    const notice = page.getByRole("dialog", { name: "Widgets run code" });
+    await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
+    if (await notice.isVisible()) {
+      const ok = notice.getByRole("button", { name: "OK", exact: true });
+      await tabTo(page, ok, { max: 15 });
+      await page.keyboard.press("Enter");
+      await expect(notice).toBeHidden();
+    }
+    await expect(widgetNodes(page)).toHaveCount(1);
   });
 });
 

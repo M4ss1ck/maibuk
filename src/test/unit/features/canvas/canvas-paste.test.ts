@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { routeCanvasPaste } from "@/features/canvas/canvasPaste";
+import { isHtmlDocument, routeCanvasPaste } from "@/features/canvas/canvasPaste";
 
 const CENTER = { x: 10, y: 20 };
 const POINTER = { x: 3, y: 4 };
@@ -91,5 +91,25 @@ describe("routeCanvasPaste", () => {
 
   it("places the pasted image at the viewport center without a pointer", () => {
     expect(routeCanvasPaste(buildInput())).toEqual(CENTER);
+  });
+});
+
+describe("isHtmlDocument", () => {
+  it.each([
+    "<!doctype html><html></html>",
+    "<!DOCTYPE html>\n<html>",
+    '  \n<html lang="en"><body></body></html>',
+    "<HTML>",
+  ])("treats %j as a full document", (text) => {
+    expect(isHtmlDocument(text)).toBe(true);
+  });
+
+  it.each([
+    "",
+    "<p>hello</p>",
+    "plain text <html>",
+    "<div><!doctype html></div>",
+  ])("leaves %j alone", (text) => {
+    expect(isHtmlDocument(text)).toBe(false);
   });
 });

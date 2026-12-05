@@ -32,6 +32,8 @@ export const WIDGET_CONSOLE_MESSAGE = "widget-console";
 export const WIDGET_CONSOLE_LOG_MESSAGE = "widget-console-log";
 /** Widget to Host: {kind, storage} with the localStorage bag after a change. */
 export const WIDGET_STORAGE_MESSAGE = "widget-storage";
+/** Widget to Host: the frame lost focus; the host writes buffered storage. */
+export const WIDGET_BLUR_MESSAGE = "widget-blur";
 /** The level carried by a forwarded console entry. */
 export type WidgetConsoleLevel = "error" | "warn" | "log";
 
@@ -272,6 +274,13 @@ export function widgetShim(
   win.addEventListener("keyup", (event: KeyboardEvent) => {
     if (port === null) return;
     if (event.key === "Alt") port.postMessage({ kind: "widget-alt", down: false });
+  });
+
+  // The host cannot see focus leave the frame's content, so the frame reports
+  // its own blur and the host writes the buffered localStorage bag.
+  win.addEventListener("blur", () => {
+    if (port === null) return;
+    port.postMessage({ kind: "widget-blur" });
   });
 
   win.addEventListener("wheel", relayWheel, { capture: true, passive: false });

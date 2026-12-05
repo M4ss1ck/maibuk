@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<style>
+  :root {
+    color-scheme: var(--maibuk-color-scheme, light dark);
+    --bg: var(--maibuk-color-card, light-dark(#ffffff, #292524));
+    --fg: var(--maibuk-color-foreground, light-dark(#1c1917, #fafaf9));
+    --dim: var(--maibuk-color-muted-foreground, light-dark(#78716c, #a8a29e));
+    --line: var(--maibuk-color-border, light-dark(#d6d3d1, #36312d));
+    --accent: var(--maibuk-color-primary, light-dark(#3b82f6, #60a5fa));
+    --on-accent: var(--maibuk-color-primary-foreground, #000);
+    --danger: var(--maibuk-color-destructive, light-dark(#ef4444, #f87171));
+    --serif: var(--maibuk-font-serif, "Literata", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif);
+    --sans: var(--maibuk-font-sans, "Inter", ui-sans-serif, system-ui, sans-serif);
+    --paper: color-mix(in oklab, var(--bg) 92%, var(--fg));
+    --key: color-mix(in oklab, var(--bg) 96%, var(--fg));
+    --key-hi: color-mix(in oklab, var(--bg) 88%, var(--fg));
+    --op: color-mix(in oklab, var(--accent) 14%, var(--bg));
+    --op-hi: color-mix(in oklab, var(--accent) 26%, var(--bg));
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--sans);
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(150px, 2.6fr); height: 100vh;
+    -webkit-user-select: none; user-select: none; overflow: hidden;
+  }
+
+  /* Tape: the running paper roll of past results */
+  .tape {
+    position: relative; overflow-y: auto; scrollbar-width: none;
+    background: var(--paper); padding: 10px 16px 14px;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px);
+    mask-image: linear-gradient(to bottom, transparent, #000 28px);
+  }
+  .tape::-webkit-scrollbar { display: none; }
+  .tape-wrap { position: relative; display: grid; min-height: 0; }
+  .tape-wrap::after { /* torn paper edge */
+    content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px; pointer-events: none; z-index: 1;
+    background: linear-gradient(135deg, var(--paper) 3px, transparent 3.5px) 0 0 / 8px 6px repeat-x,
+                linear-gradient(225deg, var(--paper) 3px, transparent 3.5px) 0 0 / 8px 6px repeat-x;
+  }
+  .tape:empty::before {
+    content: "Your tape will collect here"; align-self: center; margin: auto 0;
+    font: italic 13px/1.4 var(--serif); color: var(--dim); opacity: .8;
+  }
+  .entry {
+    all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 3px 6px; margin: 0 -6px; border-radius: 6px;
+    font: 13px/1.35 var(--serif); font-variant-numeric: tabular-nums; color: var(--dim);
+    animation: feed .28s cubic-bezier(.2,.8,.2,1);
+  }
+  .entry:hover, .entry:focus-visible { background: color-mix(in oklab, var(--paper) 80%, var(--fg)); color: var(--fg); }
+  .entry:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .entry .expr { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry .res { color: var(--fg); font-weight: 600; white-space: nowrap; }
+  @keyframes feed { from { transform: translateY(8px); opacity: 0; } }
+
+  /* Display */
+  .display { padding: 16px 18px 8px; display: grid; gap: 2px; text-align: right; min-width: 0; }
+  .expr-line {
+    font: 13px/18px var(--sans); color: var(--dim); min-height: 18px; letter-spacing: .02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; unicode-bidi: plaintext;
+  }
+  .value {
+    font-family: var(--serif); font-weight: 500; font-variant-numeric: lining-nums tabular-nums;
+    font-size: var(--vsize, 52px); line-height: 60px; height: 60px; letter-spacing: -.02em;
+    white-space: nowrap; overflow: hidden; transition: font-size .12s ease;
+  }
+  .value.error { color: var(--danger); font-size: 22px; font-style: italic; letter-spacing: 0; }
+  .hint { font: italic 13px/16px var(--serif); color: var(--dim); min-height: 16px; transition: opacity .15s; }
+  .hint:empty { opacity: 0; }
+
+  /* Keypad */
+  .pad { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 12px 12px; min-height: 0; }
+  .pad button {
+    font: 500 22px/1 var(--serif); font-variant-numeric: lining-nums; color: var(--fg); background: var(--key);
+    border: 0; border-radius: 12px;
+    min-height: 0; max-height: 64px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--line) 55%, transparent);
+    transition: background .12s, transform .08s, box-shadow .08s;
+  }
+  .pad button:hover { background: var(--key-hi); }
+  .pad button:active, .pad button.press { transform: translateY(1px); box-shadow: none; background: var(--key-hi); }
+  .pad button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pad .fn { font: 600 14px/1 var(--sans); letter-spacing: .04em; color: var(--dim); }
+  .pad .op { background: var(--op); color: var(--accent); font: 400 24px/1 var(--sans); box-shadow: none; }
+  .pad .op:hover, .pad .op.press, .pad .op:active { background: var(--op-hi); }
+  .pad .op[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .pad .eq { background: var(--accent); color: var(--on-accent); font: 400 28px/1 var(--sans); box-shadow: none; }
+  .pad .eq:hover, .pad .eq.press, .pad .eq:active { background: color-mix(in oklab, var(--accent) 85%, var(--fg)); }
+  .pad .zero { grid-column: span 2; text-align: left; padding-left: 26px; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  :root[data-motion="reduce"] * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+  <div class="tape-wrap"><div class="tape" id="tape" aria-label="Tape" role="list"></div></div>
+  <div class="display" aria-live="polite">
+    <div class="expr-line" id="expr"></div>
+    <div class="value" id="value">0</div>
+    <div class="hint" id="hint"></div>
+  </div>
+  <div class="pad" id="pad">
+    <button class="fn" data-k="clear" id="clearKey" aria-label="All clear">AC</button>
+    <button class="fn" data-k="neg" aria-label="Change sign">±</button>
+    <button class="fn" data-k="%" aria-label="Percent">%</button>
+    <button class="op" data-k="/" aria-label="Divide">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button class="op" data-k="*" aria-label="Multiply">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button class="op" data-k="-" aria-label="Subtract">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button class="op" data-k="+" aria-label="Add">+</button>
+    <button class="zero" data-k="0">0</button>
+    <button data-k="." aria-label="Decimal point">.</button>
+    <button class="eq" data-k="=" aria-label="Equals">=</button>
+  </div>
+<script>
+(() => {
+  const SYM = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+  const PREC = { "+": 1, "-": 1, "*": 2, "/": 2 };
+  const KEY = "maibuk.calculator.tape";
+  const $ = (id) => document.getElementById(id);
+  const tapeEl = $("tape"), exprEl = $("expr"), valueEl = $("value"), hintEl = $("hint"), clearKey = $("clearKey");
+
+  // Storage may be unavailable in an opaque-origin sandbox; fall back to memory.
+  const store = (() => {
+    try { localStorage.setItem(KEY + ".probe", "1"); localStorage.removeItem(KEY + ".probe"); return localStorage; }
+    catch { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; }
+  })();
+
+  let terms = [];        // alternating [number, op, number, op, ...] committed so far
+  let entry = "0";       // the number being typed
+  let fresh = true;      // next digit replaces entry
+  let justEvaluated = false;
+  let error = null;
+  let tape = [];
+  try { tape = JSON.parse(store.getItem(KEY) || "[]").slice(-40); } catch { tape = []; }
+
+  const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 10 });
+  function show(n) {
+    if (!Number.isFinite(n)) return "—";
+    const a = Math.abs(n);
+    if (a !== 0 && (a >= 1e15 || a < 1e-9)) return n.toExponential(8).replace(/\.?0+e/, "e");
+    return fmt.format(Number(n.toPrecision(14)));
+  }
+  function showEntry(s) {
+    if (s === "-" ) return "−0";
+    const [int, dec] = s.replace("-", "").split(".");
+    const head = (s.startsWith("-") ? "−" : "") + fmt.format(Number(int || 0));
+    return dec === undefined ? head : head + (0.5).toLocaleString().charAt(1) + dec;
+  }
+
+  function evaluate(list) {
+    const out = [], ops = [];
+    const apply = () => {
+      const op = ops.pop(), b = out.pop(), a = out.pop();
+      if (op === "/" && b === 0) throw new Error("zero");
+      out.push(op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b);
+    };
+    for (const t of list) {
+      if (typeof t === "number") out.push(t);
+      else { while (ops.length && PREC[ops.at(-1)] >= PREC[t]) apply(); ops.push(t); }
+    }
+    while (ops.length) apply();
+    return out[0];
+  }
+  const exprText = (list) => list.map((t) => (typeof t === "number" ? show(t) : SYM[t])).join(" ");
+
+  function render() {
+    if (error) {
+      valueEl.textContent = error; valueEl.classList.add("error"); hintEl.textContent = "";
+    } else {
+      valueEl.classList.remove("error");
+      valueEl.textContent = showEntry(entry);
+      const len = valueEl.textContent.length;
+      valueEl.style.setProperty("--vsize", (len <= 8 ? 52 : len <= 11 ? 40 : len <= 14 ? 32 : 26) + "px");
+      let hint = "";
+      if (terms.length && !fresh) {
+        try { hint = "= " + show(evaluate([...terms, Number(entry)])); } catch { hint = ""; }
+      }
+      hintEl.textContent = hint;
+    }
+    exprEl.textContent = exprText(terms);
+    const pendingOp = fresh && terms.length ? terms.at(-1) : null;
+    for (const b of document.querySelectorAll(".op")) b.setAttribute("aria-pressed", String(b.dataset.k === pendingOp));
+    const ac = entry === "0" || !!error;
+    clearKey.textContent = ac ? "AC" : "C";
+    clearKey.setAttribute("aria-label", ac ? "All clear" : "Clear entry");
+  }
+
+  function renderTape() {
+    tapeEl.replaceChildren(...tape.map((t) => {
+      const b = document.createElement("button");
+      b.className = "entry"; b.setAttribute("role", "listitem");
+      b.setAttribute("aria-label", `${t.e} equals ${show(t.r)}, use result`);
+      b.innerHTML = '<span class="expr"></span><span class="res"></span>';
+      b.firstChild.textContent = t.e + " =";
+      b.lastChild.textContent = show(t.r);
+      b.addEventListener("click", () => { reset(); entry = String(t.r); fresh = false; justEvaluated = true; render(); });
+      return b;
+    }));
+    tapeEl.scrollTop = tapeEl.scrollHeight;
+  }
+
+  function reset() { terms = []; entry = "0"; fresh = true; error = null; justEvaluated = false; }
+
+  function press(k) {
+    if (error && k !== "clear") reset();
+    if (/^[0-9]$/.test(k)) {
+      if (justEvaluated) { reset(); }
+      if (fresh) { entry = k; fresh = false; }
+      else if (entry.replace(/[-.]/g, "").length < 15) entry = entry === "0" ? k : entry === "-0" ? "-" + k : entry + k;
+    } else if (k === ".") {
+      if (justEvaluated) reset();
+      if (fresh) { entry = "0."; fresh = false; }
+      else if (!entry.includes(".")) entry += ".";
+    } else if (k in PREC) {
+      justEvaluated = false;
+      if (fresh && terms.length) terms[terms.length - 1] = k;   // swap operator
+      else { terms.push(Number(entry), k); fresh = true; }
+    } else if (k === "=") {
+      if (!terms.length) return;
+      const list = fresh ? terms.slice(0, -1) : [...terms, Number(entry)];
+      try {
+        const r = evaluate(list);
+        tape.push({ e: exprText(list), r }); tape = tape.slice(-40);
+        try { store.setItem(KEY, JSON.stringify(tape)); } catch {}
+        renderTape();
+        terms = []; entry = String(Number(r.toPrecision(14))); fresh = true; justEvaluated = true;
+      } catch { reset(); error = "Can’t divide by zero"; }
+    } else if (k === "clear") {
+      if (entry !== "0" && !error) { entry = "0"; fresh = true; } else reset();
+    } else if (k === "back") {
+      if (justEvaluated || fresh) return;
+      entry = entry.length > 1 && entry !== "-0" ? entry.slice(0, -1) : "0";
+      if (entry === "-") entry = "0";
+      if (entry === "0") fresh = true;
+    } else if (k === "neg") {
+      entry = entry.startsWith("-") ? entry.slice(1) : "-" + entry;
+      fresh = false; justEvaluated = false;
+    } else if (k === "%") {
+      const n = Number(entry), op = terms.at(-1);
+      // 200 + 10% = 220 (percent of the running total); 50 × 10% = 5; lone 10% = 0.1
+      const ofTotal = (op === "+" || op === "-") && terms.length >= 2 && !fresh;
+      const pct = ofTotal ? (evaluate(terms.slice(0, -1)) * n) / 100 : n / 100;
+      entry = String(Number(pct.toPrecision(14)));
+      fresh = false; justEvaluated = false;
+    }
+    render();
+  }
+
+  document.getElementById("pad").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (b) press(b.dataset.k);
+  });
+
+  const KEYMAP = { Enter: "=", "=": "=", Backspace: "back", Delete: "clear", c: "clear", C: "clear", x: "*", X: "*", ",": "." };
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    let k = KEYMAP[e.key] ?? e.key;
+    if (!/^[0-9.]$/.test(k) && !(k in PREC) && !["=", "back", "clear", "%"].includes(k)) return;
+    e.preventDefault();
+    press(k);
+    const target = k === "back" ? null : document.querySelector(`[data-k="${CSS.escape(k)}"]`);
+    if (target) { target.classList.add("press"); setTimeout(() => target.classList.remove("press"), 110); }
+  });
+
+  renderTape(); render();
+})();
+</script>
+</body>
+</html>

@@ -49,3 +49,9 @@ export function routeCanvasPaste({
   if (!isCanvasFocus(focused, surface)) return null;
   return pointer ?? center;
 }
+
+/** Clipboard text that is a full HTML document, which a paste onto the Canvas turns into a Widget. */
+export function isHtmlDocument(text: string): boolean {
+  const start = text.trimStart().slice(0, 9).toLowerCase();
+  return start.startsWith("<!doctype") || start.startsWith("<html");
+}

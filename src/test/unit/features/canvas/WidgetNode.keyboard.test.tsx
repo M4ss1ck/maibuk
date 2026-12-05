@@ -5,6 +5,7 @@ import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas/types";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import {
+  WIDGET_BLUR_MESSAGE,
   WIDGET_CONSOLE_LOG_MESSAGE,
   WIDGET_CONSOLE_MESSAGE,
   WIDGET_INIT_MESSAGE,
@@ -305,6 +306,12 @@ describe("a Canvas Widget's buffered storage", () => {
     });
   }
 
+  function postBlur(port: MessagePort | undefined) {
+    return act(async () => {
+      port?.postMessage({ kind: WIDGET_BLUR_MESSAGE });
+    });
+  }
+
   /** The frame's root; double-clicking it is how this harness enters interact mode. */
   function activate(frame: HTMLIFrameElement) {
     fireEvent.dblClick(frame.parentElement as HTMLElement);
@@ -376,6 +383,32 @@ describe("a Canvas Widget's buffered storage", () => {
     fireEvent.blur(frame);
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith("widget", { theme: "dark" }));
     expect(storedBag()).toEqual({ theme: "dark" });
+  });
+
+  it("writes the buffered bag when the frame reports its own blur over the port", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+    const save = spySave();
+
+    await postStorage(port, { theme: "dark" });
+    expect(save).not.toHaveBeenCalled();
+
+    await postBlur(port);
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith("widget", { theme: "dark" }));
+    expect(storedBag()).toEqual({ theme: "dark" });
+  });
+
+  it("does not write on a blur port message without a pending bag", async () => {
+    render(<FlowNode node={widgetNode()} />);
+    const frame = screen.getByTitle("A widget") as HTMLIFrameElement;
+    const port = captureWidgetPort(frame);
+    const save = spySave();
+
+    await postBlur(port);
+    await act(async () => {});
+    expect(save).not.toHaveBeenCalled();
+    expect(storedBag()).toEqual({});
   });
 
   it("writes the buffered bag when the frame unmounts", async () => {
