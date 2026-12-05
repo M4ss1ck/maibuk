@@ -5,13 +5,20 @@
  * handshake. It is a real function serialized into the document with
  * `Function.prototype.toString`, so it references nothing from this module at
  * runtime: its message kinds are literals that the exported constants must
- * match. It deliberately does no storage, input relay or logging.
+ * match. It relays Escape, Alt and wheel input to the host over that port,
+ * but deliberately does no storage or logging.
  */
 
 /** Host to Widget: the one init handshake, transferring the theme port. */
 export const WIDGET_INIT_MESSAGE = "widget-init";
 /** Host to Widget: a live theme-token update over the transferred port. */
 export const WIDGET_THEME_MESSAGE = "widget-theme";
+/** Widget to Host: Escape was pressed inside the Widget document. */
+export const WIDGET_ESCAPE_MESSAGE = "widget-escape";
+/** Widget to Host: the Alt key went down or up, or the Widget lost focus. */
+export const WIDGET_ALT_MESSAGE = "widget-alt";
+/** Widget to Host: a wheel the Widget document could not scroll itself. */
+export const WIDGET_WHEEL_MESSAGE = "widget-wheel";
 
 export function widgetShim(win: Window, initialTokens: Record<string, string>): void {
   // biome-ignore lint/suspicious/noRedundantUseStrict: serialized into a classic <script>, not redundant there.
@@ -34,6 +41,42 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
     if (typeof motion === "string") doc.documentElement.setAttribute("data-motion", motion);
   }
 
+  function canScroll(element: Element, deltaX: number, deltaY: number): boolean {
+    const style = win.getComputedStyle(element);
+    const isRoot = element === doc.scrollingElement || element === doc.documentElement;
+    if (deltaY !== 0 && (isRoot || style.overflowY === "auto" || style.overflowY === "scroll")) {
+      if (deltaY > 0 && element.scrollTop + element.clientHeight < element.scrollHeight)
+        return true;
+      if (deltaY < 0 && element.scrollTop > 0) return true;
+    }
+    if (deltaX !== 0 && (isRoot || style.overflowX === "auto" || style.overflowX === "scroll")) {
+      if (deltaX > 0 && element.scrollLeft + element.clientWidth < element.scrollWidth) return true;
+      if (deltaX < 0 && element.scrollLeft > 0) return true;
+    }
+    return false;
+  }
+
+  function relayWheel(event: WheelEvent): void {
+    if (port === null) return;
+    if (!event.ctrlKey) {
+      let node = event.target as Node | null;
+      while (node) {
+        if (node.nodeType === 1 && canScroll(node as Element, event.deltaX, event.deltaY)) return;
+        node = node.parentElement;
+      }
+    }
+    event.preventDefault();
+    port.postMessage({
+      kind: "widget-wheel",
+      deltaX: event.deltaX,
+      deltaY: event.deltaY,
+      deltaMode: event.deltaMode,
+      ctrlKey: event.ctrlKey,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    });
+  }
+
   applyTokens(initialTokens);
 
   win.addEventListener("message", (event: MessageEvent) => {
@@ -50,4 +93,26 @@ export function widgetShim(win: Window, initialTokens: Record<string, string>): 
       applyTokens(message.tokens);
     };
   });
+
+  win.addEventListener(
+    "keydown",
+    (event: KeyboardEvent) => {
+      if (port === null) return;
+      if (event.key === "Escape") port.postMessage({ kind: "widget-escape" });
+      if (event.key === "Alt") port.postMessage({ kind: "widget-alt", down: true });
+    },
+    true
+  );
+
+  win.addEventListener("keyup", (event: KeyboardEvent) => {
+    if (port === null) return;
+    if (event.key === "Alt") port.postMessage({ kind: "widget-alt", down: false });
+  });
+
+  win.addEventListener("blur", () => {
+    if (port === null) return;
+    port.postMessage({ kind: "widget-alt", down: false });
+  });
+
+  win.addEventListener("wheel", relayWheel, { capture: true, passive: false });
 }

@@ -3,42 +3,77 @@
  * The Canvas Widget shim, called directly in jsdom the way frame-shim.test.ts
  * drives the Frame shim: a fake window, a fake parent, and a fake MessagePort.
  * This proves the synchronous first-paint tokens, the one parent-only init
- * handshake, and the theme updates over the transferred port, without a host.
+ * handshake, the theme updates over the transferred port, and the Esc, Alt and
+ * wheel relay, without a host.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
-import { widgetShim } from "@/features/canvas/widgetShim";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  WIDGET_ALT_MESSAGE,
+  WIDGET_ESCAPE_MESSAGE,
+  WIDGET_INIT_MESSAGE,
+  WIDGET_WHEEL_MESSAGE,
+  widgetShim,
+} from "@/features/canvas/widgetShim";
+
+type Listener = (event: Event) => void;
+
+interface Registration {
+  listener: Listener;
+  options?: boolean | AddEventListenerOptions;
+}
 
 interface FakeWindow {
   parent: FakeWindow;
   document: Document;
-  addEventListener: (type: string, listener: (event: MessageEvent) => void) => void;
+  addEventListener: (
+    type: string,
+    listener: Listener,
+    options?: boolean | AddEventListenerOptions
+  ) => void;
+  getComputedStyle: (element: Element) => CSSStyleDeclaration;
 }
 
 interface Harness {
   win: FakeWindow;
-  listeners: Array<(event: MessageEvent) => void>;
+  listeners: Map<string, Registration[]>;
 }
 
 interface FakePort {
   onmessage: ((event: MessageEvent) => void) | null;
+  postMessage: ReturnType<typeof vi.fn>;
 }
 
+type ScrollMetric =
+  | "scrollTop"
+  | "clientHeight"
+  | "scrollHeight"
+  | "scrollLeft"
+  | "clientWidth"
+  | "scrollWidth";
+
 function makeWindow(): Harness {
-  const listeners: Array<(event: MessageEvent) => void> = [];
+  const listeners = new Map<string, Registration[]>();
   const win = {
     parent: null as unknown as FakeWindow,
     document,
-    addEventListener: (type: string, listener: (event: MessageEvent) => void) => {
-      if (type === "message") listeners.push(listener);
+    addEventListener: (
+      type: string,
+      listener: Listener,
+      options?: boolean | AddEventListenerOptions
+    ) => {
+      const registrations = listeners.get(type) ?? [];
+      registrations.push({ listener, options });
+      listeners.set(type, registrations);
     },
+    getComputedStyle: (element: Element) => window.getComputedStyle(element),
   };
   win.parent = win;
   return { win, listeners };
 }
 
 function port(): FakePort {
-  return { onmessage: null };
+  return { onmessage: null, postMessage: vi.fn() };
 }
 
 function dispatch(
@@ -48,7 +83,27 @@ function dispatch(
   source?: unknown
 ): void {
   const event = { source: source ?? harness.win, data, ports } as unknown as MessageEvent;
-  for (const listener of harness.listeners) listener(event);
+  for (const { listener } of harness.listeners.get("message") ?? []) listener(event);
+}
+
+function init(harness: Harness, fake: FakePort): void {
+  dispatch(harness, { kind: WIDGET_INIT_MESSAGE }, [fake as unknown as MessagePort]);
+}
+
+function fire(
+  harness: Harness,
+  type: string,
+  event: Event | Record<string, unknown>,
+  target?: EventTarget
+): void {
+  if (target) Object.defineProperty(event, "target", { value: target, configurable: true });
+  for (const { listener } of harness.listeners.get(type) ?? []) listener(event as Event);
+}
+
+function setScroll(element: Element, values: Partial<Record<ScrollMetric, number>>): void {
+  for (const [name, value] of Object.entries(values)) {
+    Object.defineProperty(element, name, { value, configurable: true, writable: true });
+  }
 }
 
 function overPort(fake: FakePort, data: unknown): void {
@@ -61,6 +116,16 @@ beforeEach(() => {
   document.documentElement.removeAttribute("style");
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-motion");
+  for (const name of [
+    "scrollTop",
+    "clientHeight",
+    "scrollHeight",
+    "scrollLeft",
+    "clientWidth",
+    "scrollWidth",
+  ] satisfies ScrollMetric[]) {
+    Reflect.deleteProperty(document.documentElement, name);
+  }
 });
 
 describe("widgetShim()", () => {
@@ -144,5 +209,271 @@ describe("widgetShim()", () => {
     overPort(fake, "widget-theme");
     overPort(fake, { kind: "widget-theme", tokens: null });
     expect(document.documentElement.style.getPropertyValue("--x")).toBe("");
+  });
+});
+
+describe("widgetShim() input relay", () => {
+  it("sends nothing before init, even when input events fire first", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    fire(harness, "keydown", new KeyboardEvent("keydown", { key: "Escape" }));
+    fire(harness, "keyup", new KeyboardEvent("keyup", { key: "Alt" }));
+    fire(harness, "blur", new Event("blur"));
+    fire(
+      harness,
+      "wheel",
+      new WheelEvent("wheel", { deltaY: 10, ctrlKey: true, cancelable: true }),
+      document.body
+    );
+
+    const fake = port();
+    init(harness, fake);
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("listens for Escape and wheel in the capture phase, with wheel non-passive", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+
+    expect(harness.listeners.get("keydown")?.[0].options).toBe(true);
+    expect(harness.listeners.get("wheel")?.[0].options).toEqual({ capture: true, passive: false });
+  });
+
+  it("relays Escape keydown only, ignoring other keys and Escape keyup", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    fire(harness, "keydown", new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(fake.postMessage).toHaveBeenCalledTimes(1);
+    expect(fake.postMessage).toHaveBeenCalledWith({ kind: WIDGET_ESCAPE_MESSAGE });
+
+    fake.postMessage.mockClear();
+    fire(harness, "keyup", new KeyboardEvent("keyup", { key: "Escape" }));
+    fire(harness, "keydown", new KeyboardEvent("keydown", { key: "a" }));
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("relays Alt keydown and keyup with the down flag", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    fire(harness, "keydown", new KeyboardEvent("keydown", { key: "Alt", altKey: true }));
+    fire(harness, "keyup", new KeyboardEvent("keyup", { key: "Alt" }));
+
+    expect(fake.postMessage).toHaveBeenCalledTimes(2);
+    expect(fake.postMessage).toHaveBeenNthCalledWith(1, {
+      kind: WIDGET_ALT_MESSAGE,
+      down: true,
+    });
+    expect(fake.postMessage).toHaveBeenNthCalledWith(2, {
+      kind: WIDGET_ALT_MESSAGE,
+      down: false,
+    });
+  });
+
+  it("relays Alt up when the window blurs", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    fire(harness, "blur", new Event("blur"));
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_ALT_MESSAGE,
+      down: false,
+    });
+  });
+
+  it("relays ctrl+wheel with every field and prevents the default", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    target.style.overflowY = "auto";
+    document.body.appendChild(target);
+    setScroll(target, { scrollTop: 0, clientHeight: 100, scrollHeight: 1000 });
+    const event = new WheelEvent("wheel", {
+      deltaX: 3,
+      deltaY: 120,
+      deltaMode: 1,
+      ctrlKey: true,
+      clientX: 12,
+      clientY: 34,
+      cancelable: true,
+    });
+
+    fire(harness, "wheel", event, target);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fake.postMessage).toHaveBeenCalledTimes(1);
+    expect(fake.postMessage).toHaveBeenCalledWith({
+      kind: WIDGET_WHEEL_MESSAGE,
+      deltaX: 3,
+      deltaY: 120,
+      deltaMode: 1,
+      ctrlKey: true,
+      clientX: 12,
+      clientY: 34,
+    });
+  });
+
+  it("relays a wheel nothing can scroll, from a plain object event", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const preventDefault = vi.fn();
+    fire(harness, "wheel", {
+      target,
+      ctrlKey: false,
+      deltaX: 0,
+      deltaY: -12,
+      deltaMode: 0,
+      clientX: 5,
+      clientY: 6,
+      preventDefault,
+    });
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(fake.postMessage).toHaveBeenCalledExactlyOnceWith({
+      kind: WIDGET_WHEEL_MESSAGE,
+      deltaX: 0,
+      deltaY: -12,
+      deltaMode: 0,
+      ctrlKey: false,
+      clientX: 5,
+      clientY: 6,
+    });
+  });
+
+  it("leaves a downward wheel alone when an ancestor with overflow-y scroll can still scroll", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const outer = document.createElement("div");
+    outer.style.overflowY = "scroll";
+    setScroll(outer, { scrollTop: 0, clientHeight: 100, scrollHeight: 500 });
+    const inner = document.createElement("div");
+    outer.appendChild(inner);
+    document.body.appendChild(outer);
+    const event = new WheelEvent("wheel", { deltaY: 50, cancelable: true });
+
+    fire(harness, "wheel", event, inner);
+    expect(event.defaultPrevented).toBe(false);
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("leaves an upward wheel alone when an ancestor with overflow-y auto can still scroll up", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    target.style.overflowY = "auto";
+    setScroll(target, { scrollTop: 40, clientHeight: 100, scrollHeight: 500 });
+    document.body.appendChild(target);
+    const event = new WheelEvent("wheel", { deltaY: -10, cancelable: true });
+
+    fire(harness, "wheel", event, target);
+    expect(event.defaultPrevented).toBe(false);
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("relays a downward wheel when the only scrollable ancestor is already at its bottom", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    target.style.overflowY = "auto";
+    setScroll(target, { scrollTop: 400, clientHeight: 100, scrollHeight: 500 });
+    document.body.appendChild(target);
+    const event = new WheelEvent("wheel", { deltaY: 30, cancelable: true });
+
+    fire(harness, "wheel", event, target);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fake.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count overflow hidden as scrollable", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    target.style.overflowY = "hidden";
+    setScroll(target, { scrollTop: 0, clientHeight: 100, scrollHeight: 500 });
+    document.body.appendChild(target);
+    const event = new WheelEvent("wheel", { deltaY: 30, cancelable: true });
+
+    fire(harness, "wheel", event, target);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fake.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves horizontal wheels alone when an ancestor can still scroll either way", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    target.style.overflowX = "auto";
+    setScroll(target, { scrollLeft: 0, clientWidth: 100, scrollWidth: 400 });
+    document.body.appendChild(target);
+
+    const right = new WheelEvent("wheel", { deltaX: 30, cancelable: true });
+    fire(harness, "wheel", right, target);
+    expect(right.defaultPrevented).toBe(false);
+
+    setScroll(target, { scrollLeft: 300 });
+    const left = new WheelEvent("wheel", { deltaX: -30, cancelable: true });
+    fire(harness, "wheel", left, target);
+    expect(left.defaultPrevented).toBe(false);
+    expect(fake.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("relays a horizontal wheel when only vertical overflow is scrollable", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    const target = document.createElement("div");
+    target.style.overflowY = "auto";
+    setScroll(target, { scrollTop: 0, clientHeight: 100, scrollHeight: 500 });
+    document.body.appendChild(target);
+    const event = new WheelEvent("wheel", { deltaX: 20, cancelable: true });
+
+    fire(harness, "wheel", event, target);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fake.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats documentElement as scrollable even without an auto overflow", () => {
+    const harness = makeWindow();
+    widgetShim(harness.win as unknown as Window, {});
+    const fake = port();
+    init(harness, fake);
+
+    setScroll(document.documentElement, { scrollTop: 0, clientHeight: 100, scrollHeight: 500 });
+    const event = new WheelEvent("wheel", { deltaY: 50, cancelable: true });
+
+    fire(harness, "wheel", event, document.body);
+    expect(event.defaultPrevented).toBe(false);
+    expect(fake.postMessage).not.toHaveBeenCalled();
   });
 });
