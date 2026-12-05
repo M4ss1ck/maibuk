@@ -27,13 +27,6 @@ export const EXCLUSIONS: Exclusion[] = [
   },
   {
     kind: "term",
-    items: ["Widget Permissions", "Live Widget"],
-    reason:
-      "No switch reaches them yet: Widget Settings and activation land in later slices of #1051; a new widget is always inert with every permission off",
-    owner: "Vitest canvas-serialization and widget-sandbox suites",
-  },
-  {
-    kind: "term",
     items: ["Backup Directory"],
     reason:
       "Desktop-only: the web build keeps Backups in IndexedDB and has no directory (ADR 0010)",
@@ -1769,14 +1762,15 @@ export const ROWS: MatrixRow[] = [
     id: "canvas-widget",
     area: "canvas",
     workflow:
-      "Insert widget arms the Widget tool, Enter places a Blank widget at the view center; the first-widget notice shows, Don't show again then OK closes it; the widget runs in an allow-scripts-only sandboxed frame that cannot read the parent document, has no Tauri IPC, and whose fetch fails; Enter activates a widget, typing reaches it, Esc returns focus to the node; the drag strip and Alt-drag move it; Ctrl+wheel over it zooms the Canvas; frames ignore the pointer while the Canvas pans; asserts: frame sandbox, isolation, notice; persists: yes",
+      "Insert widget arms the Widget tool, Enter places a Blank widget at the view center; the first-widget notice shows, Don't show again then OK closes it; the widget runs in an allow-scripts-only sandboxed frame that cannot read the parent document, has no Tauri IPC, and whose fetch fails; Enter activates a widget, typing reaches it, Esc returns focus to the node; the drag strip and Alt-drag move it; Ctrl+wheel over it zooms the Canvas; frames ignore the pointer while the Canvas pans; the Settings tab turns Network on, the network notice shows once and respects Don't show again, then fetch to https: succeeds; Fit to content measures in a hidden frame and removes it; Live turns on; asserts: frame sandbox, isolation, notice; persists: yes",
     edges: [
       "Theme, accent and reduced motion following live are owned by the Vitest widget-shim and WidgetNode suites",
       "Tab and arrow moves of the node are owned by the Vitest widget-node-keyboard suite",
       "Live widgets taking the first click, Esc relay and wheel relay over the port are owned by the Vitest widget-node-keyboard and widget-shim suites",
       "Android tap, strip and pinch are checked by hand on a device",
+      "Fit-to-content clamping, size inputs and every switch by keyboard are owned by the Vitest WidgetSettingsTab suite",
     ],
-    terms: ["Canvas Widget"],
+    terms: ["Canvas Widget", "Widget Permissions", "Live Widget"],
     shortcuts: ["canvas.addWidget", "canvas.placeArmedTool", "canvasNode.activateWidget"],
     routes: ["/canvas/:canvasId"],
     fixture: "canvasWithNodes",

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { widgetTitle } from "@/features/canvas/widget";
+import type { WidgetFitLimits, WidgetCanvasNode } from "@/features/canvas/types";
+import {
+  fitWidgetSize,
+  widgetFitLimits,
+  widgetTitle,
+  WIDGET_DEFAULT_FIT_LIMITS,
+} from "@/features/canvas/widget";
 
 describe("widgetTitle", () => {
   it("reads the first title's text", () => {
@@ -28,5 +34,80 @@ describe("widgetTitle", () => {
 
   it("matches a TITLE tag case-insensitively", () => {
     expect(widgetTitle("<TITLE>Loud title</TITLE>")).toBe("Loud title");
+  });
+});
+
+describe("fitWidgetSize", () => {
+  const limits: WidgetFitLimits = {
+    minWidth: 160,
+    maxWidth: 960,
+    minHeight: 120,
+    maxHeight: 800,
+  };
+
+  it("rounds each measured dimension to an integer", () => {
+    expect(fitWidgetSize({ width: 320.6, height: 240.4 }, limits)).toEqual({
+      width: 321,
+      height: 240,
+    });
+  });
+
+  it("clamps oversized and undersized dimensions into the limits", () => {
+    expect(fitWidgetSize({ width: 1200, height: 50 }, limits)).toEqual({
+      width: 960,
+      height: 120,
+    });
+    expect(fitWidgetSize({ width: 10, height: 900 }, limits)).toEqual({
+      width: 160,
+      height: 800,
+    });
+  });
+
+  it("falls back to the minimum for non-finite measurements", () => {
+    expect(fitWidgetSize({ width: Number.NaN, height: Number.POSITIVE_INFINITY }, limits)).toEqual({
+      width: 160,
+      height: 120,
+    });
+  });
+});
+
+describe("widgetFitLimits", () => {
+  const widget = (fitLimits?: WidgetFitLimits): WidgetCanvasNode => ({
+    id: "w1",
+    kind: "widget",
+    html: "<p>original</p>",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    ...(fitLimits ? { fitLimits } : {}),
+    storage: {},
+  });
+
+  it("returns the node's own limits when it has them", () => {
+    const own: WidgetFitLimits = {
+      minWidth: 200,
+      maxWidth: 800,
+      minHeight: 150,
+      maxHeight: 600,
+    };
+    expect(widgetFitLimits(widget(own))).toBe(own);
+  });
+
+  it("returns the shipped defaults when the node has none", () => {
+    expect(widgetFitLimits(widget())).toEqual({
+      minWidth: 160,
+      maxWidth: 960,
+      minHeight: 120,
+      maxHeight: 800,
+    });
+    expect(widgetFitLimits(widget())).toBe(WIDGET_DEFAULT_FIT_LIMITS);
   });
 });
