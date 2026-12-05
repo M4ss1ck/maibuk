@@ -231,8 +231,8 @@ function WidgetFrame({
         aria-hidden="true"
         data-widget-drag-strip=""
         className={`flex h-3 w-full shrink-0 cursor-grab items-center justify-center rounded-t-lg bg-muted active:cursor-grabbing ${
-          selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-        } pointer-coarse:opacity-100`}
+          selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
+        }`}
       >
         <GripHorizontal className="size-3" aria-hidden="true" />
       </div>
