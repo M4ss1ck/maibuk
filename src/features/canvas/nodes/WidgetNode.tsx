@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Play } from "lucide-react";
+import { GripHorizontal, Play } from "lucide-react";
 import type { Node, NodeProps } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
@@ -9,9 +9,11 @@ import { widgetTitle } from "@/features/canvas/widget";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import {
+  WIDGET_ALT_MESSAGE,
   WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
   WIDGET_THEME_MESSAGE,
+  WIDGET_WHEEL_MESSAGE,
 } from "@/features/canvas/widgetShim";
 import { CanvasNodeHandles } from "@/features/canvas/nodes/CanvasNodeHandles";
 import { useCanvasNodeMenu } from "@/features/canvas/nodes/CanvasNodeMenu";
@@ -19,6 +21,16 @@ import { useSandboxThemeTokens } from "@/hooks/useSandboxThemeTokens";
 import type { ItemAction } from "@/components/ui";
 
 type WidgetFlowNode = Node<CanvasFlowNodeData, "widget">;
+
+type WidgetWheel = {
+  kind: typeof WIDGET_WHEEL_MESSAGE;
+  deltaX: number;
+  deltaY: number;
+  deltaMode: number;
+  ctrlKey: boolean;
+  clientX: number;
+  clientY: number;
+};
 
 function closeChannel(ref: RefObject<MessageChannel | null>): void {
   const channel = ref.current;
@@ -50,6 +62,7 @@ function WidgetFrame({
   const editorReadOnly = useCanvasStore((state) => state.editorReadOnly);
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
   const [active, setActive] = useState(false);
+  const [altHeld, setAltHeld] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const activate = useCallback(() => setActive(true), []);
   const deactivate = useCallback(() => {
@@ -90,6 +103,27 @@ function WidgetFrame({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const channelRef = useRef<MessageChannel | null>(null);
 
+  // The Widget document's wheel is untrusted DOM input: replay it on the frame
+  // so it bubbles into React Flow's zoom pane at the frame's place on screen.
+  const relayWheel = useCallback((wheel: WidgetWheel) => {
+    const frame = frameRef.current;
+    if (frame === null) return;
+    const rect = frame.getBoundingClientRect();
+    const scale = rect.width / (frame.offsetWidth || rect.width);
+    frame.dispatchEvent(
+      new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaX: wheel.deltaX,
+        deltaY: wheel.deltaY,
+        deltaMode: wheel.deltaMode,
+        ctrlKey: wheel.ctrlKey,
+        clientX: rect.left + wheel.clientX * scale,
+        clientY: rect.top + wheel.clientY * scale,
+      })
+    );
+  }, []);
+
   const { sandbox, csp } = buildWidgetSandbox(node.permissions);
   const srcDoc = useMemo(
     () => buildWidgetDocument(node.html, csp, tokensRef.current),
@@ -102,18 +136,15 @@ function WidgetFrame({
     channelRef.current = channel;
     channel.port2.onmessage = (event: MessageEvent) => {
       const data: unknown = event.data;
-      if (
-        data !== null &&
-        typeof data === "object" &&
-        "kind" in data &&
-        data.kind === WIDGET_ESCAPE_MESSAGE
-      )
-        deactivate();
+      if (data === null || typeof data !== "object" || !("kind" in data)) return;
+      if (data.kind === WIDGET_ESCAPE_MESSAGE) deactivate();
+      else if (data.kind === WIDGET_ALT_MESSAGE && "down" in data) setAltHeld(data.down === true);
+      else if (data.kind === WIDGET_WHEEL_MESSAGE) relayWheel(data as WidgetWheel);
     };
     frameRef.current?.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [
       channel.port1,
     ]);
-  }, [deactivate]);
+  }, [deactivate, relayWheel]);
 
   useEffect(() => {
     channelRef.current?.port2.postMessage({ kind: WIDGET_THEME_MESSAGE, tokens });
@@ -134,13 +165,31 @@ function WidgetFrame({
     return () => document.removeEventListener("pointerdown", onOutsidePointerDown, true);
   }, [active, deactivate]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Alt") setAltHeld(true);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Alt") setAltHeld(false);
+    };
+    const onBlur = () => setAltHeld(false);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
   useEffect(() => () => closeChannel(channelRef), []);
 
   return (
     <div
       ref={setRootRef}
       {...nodeMenu.itemProps}
-      className={`group relative rounded-lg text-foreground pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
+      className={`group relative flex flex-col rounded-lg text-foreground pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
         selected ? "ring-2 ring-primary/40" : ""
       }`}
       style={{ width: node.width, height: node.height }}
@@ -162,6 +211,17 @@ function WidgetFrame({
       <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
       {nodeMenu.menu}
 
+      {/* No nodrag: React Flow drags the node from this strip, above the frame. */}
+      <div
+        aria-hidden="true"
+        data-widget-drag-strip=""
+        className={`flex h-3 w-full shrink-0 cursor-grab items-center justify-center rounded-t-lg bg-muted active:cursor-grabbing ${
+          selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        } pointer-coarse:opacity-100`}
+      >
+        <GripHorizontal className="size-3" aria-hidden="true" />
+      </div>
+
       <iframe
         ref={frameRef}
         sandbox={sandbox}
@@ -170,8 +230,8 @@ function WidgetFrame({
         tabIndex={-1}
         onLoad={onLoad}
         className={`${
-          interactive ? "pointer-events-auto" : "pointer-events-none"
-        } h-full w-full rounded-lg border border-border`}
+          interactive && !altHeld ? "pointer-events-auto" : "pointer-events-none"
+        } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 rounded-b-lg border border-border`}
       />
     </div>
   );

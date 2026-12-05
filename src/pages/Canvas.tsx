@@ -331,6 +331,7 @@ function CanvasEditor() {
   const [titleDraft, setTitleDraft] = useState("");
   const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [viewportMoving, setViewportMoving] = useState(false);
 
   // What each Canvas Reference shows comes from its source, asked on open and
   // again whenever the source says it changed: the answers stay in memory.
@@ -823,8 +824,11 @@ function CanvasEditor() {
     [interactivityLocked, selectNode]
   );
 
+  const handleMoveStart = useCallback(() => setViewportMoving(true), []);
+
   const handleMoveEnd = useCallback(
     (_event: MouseEvent | TouchEvent | null, viewport: Viewport) => {
+      setViewportMoving(false);
       setViewport(viewport);
     },
     [setViewport]
@@ -1017,6 +1021,7 @@ function CanvasEditor() {
       <main
         ref={surfaceRef}
         className="relative min-h-0 flex-1 overflow-hidden"
+        data-canvas-moving={viewportMoving ? "" : undefined}
         data-tutorial="canvas.surface"
         onPointerMove={(event) => {
           pointerRef.current = { x: event.clientX, y: event.clientY };
@@ -1049,6 +1054,7 @@ function CanvasEditor() {
           onConnectEnd={handleConnectEnd}
           onNodeDragStart={beginLiveChange}
           onNodeDragStop={endLiveChange}
+          onMoveStart={handleMoveStart}
           onMoveEnd={handleMoveEnd}
           deleteKeyCode={null}
           panOnDrag={!interactivityLocked && toolMode === "select"}

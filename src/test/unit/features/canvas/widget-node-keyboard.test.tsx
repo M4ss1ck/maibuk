@@ -7,7 +7,12 @@ import { toFlowNodes } from "@/features/canvas/reactFlowAdapter";
 import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas/types";
 import { widgetTitle } from "@/features/canvas/widget";
-import { WIDGET_ESCAPE_MESSAGE, WIDGET_INIT_MESSAGE } from "@/features/canvas/widgetShim";
+import {
+  WIDGET_ALT_MESSAGE,
+  WIDGET_ESCAPE_MESSAGE,
+  WIDGET_INIT_MESSAGE,
+  WIDGET_WHEEL_MESSAGE,
+} from "@/features/canvas/widgetShim";
 
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
@@ -118,6 +123,21 @@ async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
 async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Shift>}{F10}{/Shift}");
   return screen.findByRole("menu", { name: "canvas.nodeActions" });
+}
+
+/** Fires the one load handshake and returns the MessagePort the Widget received. */
+function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
+  const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
+  fireEvent.load(frame);
+
+  type InitCall = [data: { kind?: string }, origin: string, ports: MessagePort[]];
+  const init = (postMessage.mock.calls as unknown as InitCall[]).find(
+    ([data]) => data.kind === WIDGET_INIT_MESSAGE
+  );
+  expect(init).toBeDefined();
+  expect(init?.[1]).toBe("*");
+  expect(init?.[2]).toHaveLength(1);
+  return init?.[2][0];
 }
 
 async function chooseActivateWidget(user: ReturnType<typeof userEvent.setup>) {
@@ -266,5 +286,79 @@ describe("a Canvas Widget in a real React Flow", () => {
 
     await waitFor(() => expect(node).toHaveFocus());
     expect(frame).toHaveClass("pointer-events-none");
+  });
+
+  it("lets Alt-drag a Live Widget by turning its frame's pointers off", async () => {
+    const user = userEvent.setup();
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+
+    expect(frame).toHaveClass("pointer-events-auto");
+    await user.keyboard("{Alt>}");
+    await waitFor(() => expect(frame).toHaveClass("pointer-events-none"));
+    await user.keyboard("{/Alt}");
+    await waitFor(() => expect(frame).toHaveClass("pointer-events-auto"));
+  });
+
+  it("turns the frame's pointers off when the Widget document holds Alt over the port", async () => {
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(frame);
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
+    });
+    expect(frame).toHaveClass("pointer-events-none");
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: false });
+    });
+    expect(frame).toHaveClass("pointer-events-auto");
+  });
+
+  it("relays a Widget wheel to the React Flow pane so the Canvas can zoom", async () => {
+    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(frame);
+    // d3-zoom listens on the pane and stops the wheel there, so that is the
+    // React Flow container the relayed event has to reach.
+    const pane = frame.closest(".react-flow__pane") as HTMLElement;
+    expect(pane).not.toBeNull();
+    const onWheel = vi.fn();
+    pane.addEventListener("wheel", onWheel);
+
+    await act(async () => {
+      port?.postMessage({
+        kind: WIDGET_WHEEL_MESSAGE,
+        deltaX: 0,
+        deltaY: -100,
+        deltaMode: 0,
+        ctrlKey: true,
+        clientX: 12,
+        clientY: 34,
+      });
+    });
+
+    expect(onWheel).toHaveBeenCalledTimes(1);
+    const event = onWheel.mock.calls[0][0] as WheelEvent;
+    expect(event).toBeInstanceOf(WheelEvent);
+    expect(event.bubbles).toBe(true);
+    expect(event.cancelable).toBe(true);
+    expect(event.ctrlKey).toBe(true);
+    expect(event.deltaY).toBe(-100);
+    expect(event.clientX).toBe(12);
+    expect(event.clientY).toBe(34);
+  });
+
+  it("renders a drag strip React Flow can drag the node from", async () => {
+    const { frame } = await renderWidgetFlow();
+    const strip = frame.parentElement?.querySelector<HTMLElement>("[data-widget-drag-strip]");
+
+    expect(strip).not.toBeNull();
+    expect(strip).toHaveAttribute("aria-hidden", "true");
+    expect(strip).not.toHaveClass("nodrag");
+    expect(strip).toHaveClass("h-3", "cursor-grab", "active:cursor-grabbing", "bg-muted");
+  });
+
+  it("ignores the pointer while the Canvas viewport moves", async () => {
+    const { frame } = await renderWidgetFlow();
+    expect(frame).toHaveClass("in-data-canvas-moving:pointer-events-none");
   });
 });
