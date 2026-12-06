@@ -16,6 +16,7 @@ import {
 } from "@/lib/shortcut-keys";
 import {
   COMMAND_IDS,
+  COMMANDS,
   ROUTE_CONTEXTS,
   commandIds,
   commandRegistryRevision,
@@ -28,6 +29,7 @@ import {
   pluginCommandRenames,
   resolvePluginCommandRename,
   resolveStoredCommandId,
+  type CommandDef,
   type CommandDefinition,
   type CommandId,
   type Shortcut,
@@ -361,10 +363,18 @@ export function findResetConflicts(
   );
 }
 
+/** A core Default that yields its keys to the other wherever both are bound. */
+function yieldsDefaultTo(a: CommandId, b: CommandId): boolean {
+  if (!isCoreCommandId(a) || !isCoreCommandId(b)) return false;
+  const from: CommandDef = COMMANDS[a];
+  return from.yieldsTo?.includes(b) ?? false;
+}
+
 /**
  * The core registry's Default Shortcut gate: two core Commands may never ship
- * the same keys. Plugin defaults are allowed to conflict; they stay inactive
- * (ADR 0024), so they are not checked here.
+ * the same keys. A Command that yields its Default to the other is exempt: an
+ * item binds only the other there. Plugin defaults are allowed to conflict;
+ * they stay inactive (ADR 0024), so they are not checked here.
  */
 export function findDefaultConflicts(web: boolean): DefaultConflict[] {
   const conflicts: DefaultConflict[] = [];
@@ -374,6 +384,7 @@ export function findDefaultConflicts(web: boolean): DefaultConflict[] {
     for (let j = i + 1; j < COMMAND_IDS.length; j += 1) {
       const b = COMMAND_IDS[j];
       if (!contextsOverlap(def(a).contexts, def(b).contexts)) continue;
+      if (yieldsDefaultTo(a, b) || yieldsDefaultTo(b, a)) continue;
       const bShortcuts = effectiveShortcuts(b, {}, web);
       for (const shortcutA of aShortcuts) {
         for (const shortcutB of bShortcuts) {

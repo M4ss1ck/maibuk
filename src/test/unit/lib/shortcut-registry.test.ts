@@ -15,6 +15,7 @@ import {
   commandSection,
   fixedShortcuts,
   getCommand,
+  isCoreCommandId,
   registerPluginCommands,
   type CommandDef,
   type ShortcutContext,
@@ -95,6 +96,30 @@ describe("command registry", () => {
   it("ships no Default Shortcut that conflicts with another on desktop or web", () => {
     expect(findDefaultConflicts(false)).toEqual([]);
     expect(findDefaultConflicts(true)).toEqual([]);
+  });
+
+  it("yieldsTo only names existing core Commands that share a Context", () => {
+    for (const id of COMMAND_IDS) {
+      const definition: CommandDef = COMMANDS[id];
+      for (const target of definition.yieldsTo ?? []) {
+        expect(isCoreCommandId(target), `${id} yieldsTo ${target}`).toBe(true);
+        if (!isCoreCommandId(target)) continue;
+        const other: CommandDef = COMMANDS[target];
+        expect(
+          definition.contexts.some((context) => other.contexts.includes(context)),
+          `${id} yieldsTo ${target}`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("gives the Canvas stacking Commands their Default Shortcuts on desktop and web", () => {
+    for (const web of [false, true]) {
+      expect(effectiveShortcuts("canvasNode.bringForward", {}, web)).toEqual([["]"]]);
+      expect(effectiveShortcuts("canvasNode.sendBackward", {}, web)).toEqual([["["]]);
+      expect(effectiveShortcuts("canvasNode.bringToFront", {}, web)).toEqual([["Mod+]"]]);
+      expect(effectiveShortcuts("canvasNode.sendToBack", {}, web)).toEqual([["Mod+["]]);
+    }
   });
 
   it("opens the Command Palette with F1 and Mod+Shift+P on desktop, F1 only on web", () => {

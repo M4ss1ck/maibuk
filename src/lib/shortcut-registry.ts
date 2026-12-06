@@ -70,6 +70,8 @@ export interface CommandDef {
   labelKey: string;
   /** More than one Context makes it a Shared Command. */
   contexts: readonly ShortcutContext[];
+  /** Core Commands that take this Command's Default Shortcut wherever both are bound (an item binds only the other there). The Default gate does not report the pair. */
+  yieldsTo?: readonly string[];
   /** Default Shortcuts: the author can change or remove them. */
   defaults: readonly Shortcut[];
   /** Fixed Shortcuts: the platform or the focused control owns these keys. */
@@ -1124,6 +1126,32 @@ export const COMMANDS = {
     contexts: ["canvasNode"],
     defaults: [["Mod+d"]],
     voice: { phrases: { en: ["duplicate item"], es: ["duplicar elemento"] } },
+  },
+  "canvasNode.bringForward": {
+    labelKey: "canvas.bringForward",
+    contexts: ["canvasNode"],
+    yieldsTo: ["canvasNode.labelLarger"],
+    defaults: [["]"]],
+    voice: { phrases: { en: ["bring forward"], es: ["traer adelante"] } },
+  },
+  "canvasNode.sendBackward": {
+    labelKey: "canvas.sendBackward",
+    contexts: ["canvasNode"],
+    yieldsTo: ["canvasNode.labelSmaller"],
+    defaults: [["["]],
+    voice: { phrases: { en: ["send backward"], es: ["enviar atrás"] } },
+  },
+  "canvasNode.bringToFront": {
+    labelKey: "canvas.bringToFront",
+    contexts: ["canvasNode"],
+    defaults: [["Mod+]"]],
+    voice: { phrases: { en: ["bring to front"], es: ["traer al frente"] } },
+  },
+  "canvasNode.sendToBack": {
+    labelKey: "canvas.sendToBack",
+    contexts: ["canvasNode"],
+    defaults: [["Mod+["]],
+    voice: { phrases: { en: ["send to back"], es: ["enviar al fondo"] } },
   },
   "canvasNode.activateWidget": {
     labelKey: "canvas.activateWidget",
