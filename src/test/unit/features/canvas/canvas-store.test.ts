@@ -1214,6 +1214,110 @@ describe("Canvas Label", () => {
     expect(labelNode("title")?.text).toBe("Old");
     expect(useCanvasStore.getState().lastLabelFont).toBeNull();
   });
+
+  it("resizes a Label live into a fixed width in one undo step", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+    const before = useCanvasStore.getState().past.length;
+
+    store.beginLiveChange();
+    store.transformLabelLive("title", { width: 300 });
+    store.transformLabelLive("title", { width: 320 });
+    store.endLiveChange();
+
+    expect(labelNode("title")).toMatchObject({ sizing: "fixed", width: 320 });
+    expect(useCanvasStore.getState().past).toHaveLength(before + 1);
+    store.undo();
+    expect(labelNode("title")).toMatchObject({ sizing: "auto", width: 200 });
+  });
+
+  it("turns a Label in one undo step and normalizes its rotation", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+    const before = useCanvasStore.getState().past.length;
+
+    store.transformLabel("title", { rotation: 370 });
+    expect(labelNode("title")?.rotation).toBe(10);
+    expect(useCanvasStore.getState().past).toHaveLength(before + 1);
+    store.undo();
+    expect(labelNode("title")?.rotation).toBe(0);
+  });
+
+  it("clamps a Label scale to at least 1", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+
+    store.transformLabel("title", { size: 0 });
+    expect(labelNode("title")?.size).toBe(1);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+  });
+
+  it("refuses Label transforms on a locked Label or while read-only", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+    store.addNode(label("locked", { locked: true }));
+    const before = useCanvasStore.getState().past.length;
+
+    store.transformLabel("locked", { rotation: 90 });
+    store.beginLiveChange();
+    store.transformLabelLive("locked", { rotation: 90 });
+    store.endLiveChange();
+    expect(labelNode("locked")?.rotation).toBe(0);
+    expect(useCanvasStore.getState().past).toHaveLength(before);
+
+    store.beginLiveChange();
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.transformLabel("title", { rotation: 90 });
+    store.transformLabelLive("title", { rotation: 90 });
+    store.endLiveChange();
+    expect(labelNode("title")?.rotation).toBe(0);
+    expect(useCanvasStore.getState().past).toHaveLength(before);
+  });
+
+  it("ignores non-finite Label transform input", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+    store.beginLiveChange();
+
+    store.transformLabel("title", { width: Number.NaN });
+    store.transformLabel("title", { size: Number.POSITIVE_INFINITY });
+    store.transformLabel("title", { rotation: Number.NaN });
+    store.transformLabel("title", { position: { x: Number.NaN, y: 0 } });
+    store.transformLabelLive("title", { width: Number.NaN, size: Number.NaN });
+    store.endLiveChange();
+
+    expect(labelNode("title")).toMatchObject({
+      sizing: "auto",
+      width: 200,
+      size: 24,
+      rotation: 0,
+      position: { x: 40, y: 80 },
+    });
+    expect(useCanvasStore.getState().past).toEqual([]);
+  });
+
+  it("adds no history when a Label transform changes nothing", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc({ sizing: "fixed" }) });
+    const store = useCanvasStore.getState();
+    const beforeRevision = useCanvasStore.getState().revision;
+
+    store.transformLabel("title", { width: 200, rotation: 0 });
+    expect(useCanvasStore.getState().past).toEqual([]);
+    expect(useCanvasStore.getState().revision).toBe(beforeRevision);
+  });
+
+  it("commits a Label sizing change in one step and ignores a no-op", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc({ sizing: "fixed" }) });
+    const store = useCanvasStore.getState();
+
+    store.updateLabel("title", { sizing: "auto" });
+    expect(labelNode("title")?.sizing).toBe("auto");
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.updateLabel("title", { sizing: "auto" });
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.undo();
+    expect(labelNode("title")?.sizing).toBe("fixed");
+  });
 });
 
 describe("canvas images (#813)", () => {
