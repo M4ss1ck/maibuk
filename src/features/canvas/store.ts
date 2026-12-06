@@ -63,6 +63,7 @@ let widgetConsoleEntryId = 0;
 
 export type CanvasLoadState = "idle" | "loading" | "ready" | "missing" | "error";
 export type CanvasSaveState = "idle" | "saving" | "error";
+export type CanvasStackMove = "forward" | "backward" | "front" | "back";
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -469,6 +470,8 @@ export interface CanvasStoreState {
   removeNode: (id: string) => void;
   /** Copy one item into history as a single undo step; connections are not copied. */
   duplicateNode: (id: string) => void;
+  /** Move one item in the stacking order as a single undo step; strokes and edges are untouched. */
+  reorderNode: (id: string, move: CanvasStackMove) => void;
   /** Flip one item's lock; the flag is stored only while true. */
   toggleNodeLock: (id: string) => void;
   addEdge: (edge: CanvasEdge) => void;
@@ -1268,6 +1271,37 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     delete copy.locked;
     get().commit({ ...state.doc, nodes: [...state.doc.nodes, copy] });
     get().selectNode(copy.id);
+  },
+
+  reorderNode: (id, move) => {
+    const state = get();
+    if (state.editorReadOnly || state.interactivityLocked || state.pristineTextBox?.id === id) {
+      return;
+    }
+    const nodes = state.doc.nodes;
+    const index = nodes.findIndex((candidate) => candidate.id === id);
+    if (index < 0) return;
+    const last = nodes.length - 1;
+    let target: number;
+    switch (move) {
+      case "forward":
+        target = index + 1;
+        break;
+      case "backward":
+        target = index - 1;
+        break;
+      case "front":
+        target = last;
+        break;
+      case "back":
+        target = 0;
+        break;
+    }
+    if (target < 0 || target > last || target === index) return;
+    const reordered = [...nodes];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(target, 0, moved);
+    get().commit({ ...state.doc, nodes: reordered });
   },
 
   addEdge: (edge) => {

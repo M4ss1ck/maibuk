@@ -2,7 +2,18 @@ import { useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Copy, ExternalLink, Lock, LockOpen, Spline, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BringToFront,
+  Copy,
+  ExternalLink,
+  Lock,
+  LockOpen,
+  SendToBack,
+  Spline,
+  Trash2,
+} from "lucide-react";
 import { ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
 import { copyLinkToClipboard } from "@/components/editor/LinkClickHandler";
@@ -11,6 +22,7 @@ import { useItemCommands } from "@/hooks/useItemCommands";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasNode } from "@/features/canvas/types";
+import { COMMANDS, isCoreCommandId, type CommandDef } from "@/lib/shortcut-registry";
 
 /** A Link in a Text Box, offered by its Item Menu. */
 export interface CanvasNodeLink {
@@ -127,6 +139,7 @@ export function useCanvasNodeMenu(
   const removeNode = useCanvasStore((state) => state.removeNode);
   const toggleNodeLock = useCanvasStore((state) => state.toggleNodeLock);
   const duplicateNode = useCanvasStore((state) => state.duplicateNode);
+  const reorderNode = useCanvasStore((state) => state.reorderNode);
   const openConnectPicker = useCanvasStore((state) => state.openConnectPicker);
   const buildPluginActions = usePluginItemMenuActions("canvasNode");
   const openMenu = (link: CanvasNodeLink | null, at: { x: number; y: number } | null) => {
@@ -135,6 +148,52 @@ export function useCanvasNodeMenu(
     selectNode(nodeId);
     setIsOpen(true);
   };
+  // Every node kind lists the four stacking actions in its Item Menu. A
+  // stacking Command that yields its Default to a Command this node's own
+  // actions already carry stays in the menu but gives up its key here: the
+  // action in extraActions owns that key. The yield is read from the registry,
+  // so the menu never hard-codes the winning Command's id.
+  const stackingDefaults: ItemAction[] = [
+    {
+      id: "bring-forward",
+      label: t("canvas.bringForward"),
+      icon: ArrowUp,
+      commandId: "canvasNode.bringForward",
+      onAction: () => reorderNode(nodeId, "forward"),
+    },
+    {
+      id: "send-backward",
+      label: t("canvas.sendBackward"),
+      icon: ArrowDown,
+      commandId: "canvasNode.sendBackward",
+      onAction: () => reorderNode(nodeId, "backward"),
+    },
+    {
+      id: "bring-to-front",
+      label: t("canvas.bringToFront"),
+      icon: BringToFront,
+      commandId: "canvasNode.bringToFront",
+      onAction: () => reorderNode(nodeId, "front"),
+    },
+    {
+      id: "send-to-back",
+      label: t("canvas.sendToBack"),
+      icon: SendToBack,
+      commandId: "canvasNode.sendToBack",
+      onAction: () => reorderNode(nodeId, "back"),
+    },
+  ];
+  const stackingActions = stackingDefaults.map((action) => {
+    const commandId = action.commandId;
+    if (!commandId || !isCoreCommandId(commandId)) return action;
+    const definition: CommandDef = COMMANDS[commandId];
+    const yieldsTo = definition.yieldsTo ?? [];
+    return extraActions.some(
+      (candidate) => candidate.commandId && yieldsTo.includes(candidate.commandId)
+    )
+      ? { ...action, commandId: undefined }
+      : action;
+  });
   const nodeActions: ItemAction[] = [
     {
       id: "connect",
@@ -158,6 +217,7 @@ export function useCanvasNodeMenu(
       commandId: "canvasNode.duplicate",
       onAction: () => duplicateNode(nodeId),
     },
+    ...stackingActions,
     ...(locked
       ? []
       : [
