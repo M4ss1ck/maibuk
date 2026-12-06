@@ -198,7 +198,10 @@ describe("a Canvas Label's transform handles", () => {
     }
     expect(screen.getByTestId("label-handle-e").className).toContain("cursor-ew-resize");
     expect(screen.getByTestId("label-handle-se").className).toContain("cursor-nwse-resize");
-    expect(screen.getByTestId("label-handle-rotate").className).toContain("cursor-grab");
+    // A turn arrow cursor, falling back to grab where the image is refused.
+    expect(screen.getByTestId("label-handle-rotate").style.cursor).toMatch(
+      /^url\(.+\) 12 12, grab$/
+    );
   });
 
   it("draws no handles for a locked Label or a Label that is not selected", () => {

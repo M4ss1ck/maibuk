@@ -21,6 +21,16 @@ interface Gesture {
 }
 
 const CORNERS = ["nw", "ne", "se", "sw"] as const;
+/**
+ * CSS has no turn cursor, so the turn handle draws a clockwise arrow (Lucide's
+ * rotate-cw), dark with a light outline to read on both themes; grab if the
+ * browser refuses the image.
+ */
+const TURN_ARROW =
+  "<path d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/><path d='M21 3v5h-5'/>";
+const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='-2 -2 28 28' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='5'>${TURN_ARROW}</g><g stroke='black' stroke-width='2'>${TURN_ARROW}</g></svg>`
+)}") 12 12, grab`;
 // The drawn mark is the content box (bg-clip-content); the padding around it
 // widens the hit area, most on coarse pointers, without covering the text.
 const HANDLE_CLASS = "nodrag nopan touch-none absolute bg-primary bg-clip-content";
@@ -177,8 +187,15 @@ export function LabelTransformHandles({
       <div
         {...handleProps(
           "rotate",
-          "z-20 cursor-grab active:cursor-grabbing rounded-full pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]",
-          { left: "50%", top: -24, width: 10, height: 10, transform: "translate(-50%, -50%)" }
+          "z-20 rounded-full pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]",
+          {
+            left: "50%",
+            top: -24,
+            width: 10,
+            height: 10,
+            transform: "translate(-50%, -50%)",
+            cursor: TURN_CURSOR,
+          }
         )}
       />
     </>
