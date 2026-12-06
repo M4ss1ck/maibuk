@@ -1,4 +1,6 @@
 import { Handle, Position } from "@xyflow/react";
+import { Lock } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { Side, SideConnection } from "@/features/canvas/reactFlowAdapter";
 
@@ -35,12 +37,15 @@ export function CanvasNodeHandles({
   connectedSides,
   variant,
   selected = false,
+  locked = false,
 }: {
   connectedSides: Record<Side, SideConnection>;
   variant: "text" | "card";
   /** Touch screens have no hover: there a selected node always shows its ports. */
   selected?: boolean;
+  locked?: boolean;
 }) {
+  const { t } = useTranslation();
   const editorReadOnly = useCanvasStore((state) => state.editorReadOnly);
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
   const interactive = !editorReadOnly && !interactivityLocked;
@@ -68,6 +73,19 @@ export function CanvasNodeHandles({
             />
           ))}
         </>
+      )}
+      {locked && (
+        <span
+          role="img"
+          aria-label={t("canvas.itemLocked")}
+          className={`pointer-events-none absolute right-1 top-1 z-10 rounded-full border border-border bg-background p-0.5 transition-opacity ${
+            selected
+              ? "opacity-100"
+              : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
+          }`}
+        >
+          <Lock aria-hidden="true" className="size-3" />
+        </span>
       )}
       {variant === "text" &&
         sides

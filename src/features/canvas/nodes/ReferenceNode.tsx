@@ -228,7 +228,7 @@ function CanvasReferenceCard({
   const [isOpening, setIsOpening] = useState(false);
   const editorReadOnly = useCanvasStore((state) => state.editorReadOnly);
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
-  const nodeMenu = useCanvasNodeMenu(node.id, {
+  const nodeMenu = useCanvasNodeMenu(node, {
     isDisabled: editorReadOnly || interactivityLocked,
   });
 
@@ -282,7 +282,12 @@ function CanvasReferenceCard({
         selected ? "border-primary ring-2 ring-primary/20" : "border-border"
       }`}
     >
-      <CanvasNodeHandles connectedSides={data.connectedSides} variant="card" selected={selected} />
+      <CanvasNodeHandles
+        connectedSides={data.connectedSides}
+        variant="card"
+        selected={selected}
+        locked={node.locked === true}
+      />
       {nodeMenu.menu}
 
       <div

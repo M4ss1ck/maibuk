@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Copy, ExternalLink, Spline, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Lock, LockOpen, Spline, Trash2 } from "lucide-react";
 import { ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
 import { copyLinkToClipboard } from "@/components/editor/LinkClickHandler";
@@ -10,6 +10,7 @@ import { useItemContextMenu } from "@/hooks/useItemContextMenu";
 import { useItemCommands } from "@/hooks/useItemCommands";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 import { useCanvasStore } from "@/features/canvas/store";
+import type { CanvasNode } from "@/features/canvas/types";
 
 /** A Link in a Text Box, offered by its Item Menu. */
 export interface CanvasNodeLink {
@@ -88,7 +89,7 @@ function linkActions(
  * its Links, the keyboard and touch route to a Link that has no pointer.
  */
 export function useCanvasNodeMenu(
-  nodeId: string,
+  node: CanvasNode,
   {
     isDisabled,
     links = [],
@@ -98,6 +99,8 @@ export function useCanvasNodeMenu(
   }: CanvasNodeMenuOptions
 ) {
   const { t } = useTranslation();
+  const nodeId = node.id;
+  const locked = node.locked === true;
   const anchorRef = useRef<HTMLDivElement>(null);
   // React Flow puts keyboard focus on the `.react-flow__node` wrapper, an
   // ancestor of the element this menu is anchored to. Resolving to that
@@ -122,6 +125,7 @@ export function useCanvasNodeMenu(
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const selectNode = useCanvasStore((state) => state.selectNode);
   const removeNode = useCanvasStore((state) => state.removeNode);
+  const toggleNodeLock = useCanvasStore((state) => state.toggleNodeLock);
   const openConnectPicker = useCanvasStore((state) => state.openConnectPicker);
   const buildPluginActions = usePluginItemMenuActions("canvasNode");
   const openMenu = (link: CanvasNodeLink | null, at: { x: number; y: number } | null) => {
@@ -140,13 +144,24 @@ export function useCanvasNodeMenu(
     },
     ...extraActions,
     {
-      id: "delete",
-      label: t("common.delete"),
-      icon: Trash2,
-      isDestructive: true,
-      commandId: "canvasNode.delete",
-      onAction: () => removeNode(nodeId),
+      id: "lock",
+      label: t(locked ? "canvas.unlockItem" : "canvas.lockItem"),
+      icon: locked ? LockOpen : Lock,
+      commandId: "canvasNode.toggleLock",
+      onAction: () => toggleNodeLock(nodeId),
     },
+    ...(locked
+      ? []
+      : [
+          {
+            id: "delete",
+            label: t("common.delete"),
+            icon: Trash2,
+            isDestructive: true,
+            commandId: "canvasNode.delete" as const,
+            onAction: () => removeNode(nodeId),
+          },
+        ]),
     ...buildPluginActions({ kind: "canvasNode", id: nodeId }),
   ];
   const actions = [

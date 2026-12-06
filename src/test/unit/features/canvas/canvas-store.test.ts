@@ -2012,3 +2012,132 @@ describe("widget storage (#1060)", () => {
     expect(widgetAt("w1")).toMatchObject({ storage: {} });
   });
 });
+
+describe("item lock", () => {
+  const nodeById = (id: string) =>
+    useCanvasStore.getState().doc.nodes.find((node) => node.id === id);
+
+  const imageNode = (id: string) => ({
+    id,
+    kind: "image" as const,
+    src: "data:image/png;base64,AA",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+  });
+
+  const widgetNode = (id: string) => ({
+    id,
+    kind: "widget" as const,
+    html: "<p>original</p>",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    storage: {},
+  });
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("toggleNodeLock locks, unlocks without storing false, and undoes both", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("t1"));
+
+    store.toggleNodeLock("t1");
+    expect(nodeById("t1")).toMatchObject({ locked: true });
+    expect(useCanvasStore.getState().interactivityLocked).toBe(false);
+
+    store.toggleNodeLock("t1");
+    expect(nodeById("t1")).not.toHaveProperty("locked");
+
+    store.undo();
+    expect(nodeById("t1")).toMatchObject({ locked: true });
+    store.undo();
+    expect(nodeById("t1")).not.toHaveProperty("locked");
+  });
+
+  it("toggleNodeLock refuses a read-only editor, an interactivity lock, and an unknown id", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("t1"));
+    const past = useCanvasStore.getState().past.length;
+
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.toggleNodeLock("t1");
+    expect(nodeById("t1")).not.toHaveProperty("locked");
+
+    useCanvasStore.setState({ editorReadOnly: false, interactivityLocked: true });
+    store.toggleNodeLock("t1");
+    store.toggleNodeLock("missing");
+    expect(nodeById("t1")).not.toHaveProperty("locked");
+    expect(useCanvasStore.getState().interactivityLocked).toBe(true);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+  });
+
+  it("toggleInteractivityLocked leaves node locks alone", () => {
+    const store = useCanvasStore.getState();
+    store.addNode({ ...textBox("held"), locked: true });
+    store.addNode(textBox("free"));
+
+    store.toggleInteractivityLocked();
+    expect(useCanvasStore.getState().interactivityLocked).toBe(true);
+    store.toggleInteractivityLocked();
+    expect(useCanvasStore.getState().interactivityLocked).toBe(false);
+    expect(nodeById("held")).toMatchObject({ locked: true });
+    expect(nodeById("free")).not.toHaveProperty("locked");
+  });
+
+  it("refuses writes, deletion, and editing of a locked node while keeping it selectable", () => {
+    const store = useCanvasStore.getState();
+    store.addNode({ ...textBox("locked"), locked: true });
+    store.addNode({ ...imageNode("img"), locked: true });
+    store.addNode({ ...widgetNode("w"), locked: true });
+    const doc = useCanvasStore.getState().doc;
+    const revision = useCanvasStore.getState().revision;
+    const past = useCanvasStore.getState().past.length;
+
+    store.beginLiveChange();
+    store.moveNodeLive("locked", { x: 99, y: 99 });
+    store.resizeNodeLive("locked", { position: { x: 99, y: 99 }, width: 360 });
+    store.resizeTextBox("locked", { position: { x: 99, y: 99 }, width: 360 });
+    store.resizeImageNodeLive("img", { position: { x: 99, y: 99 }, width: 640, height: 480 });
+    store.openWidgetCode("w");
+    store.beginNodeEdit("locked");
+    store.eraseElements([], ["locked", "img", "w"], []);
+    store.removeNode("locked");
+    store.selectNode("locked");
+    store.deleteSelection();
+    store.endLiveChange();
+
+    const after = useCanvasStore.getState();
+    expect(after.doc).toEqual(doc);
+    expect(after.revision).toBe(revision);
+    expect(after.past).toHaveLength(past);
+    expect(after.selectedNodeId).toBe("locked");
+    expect(after.editingNodeId).toBeNull();
+    expect(after.widgetCodeNodeId).toBeNull();
+  });
+
+  it("eraseElements keeps a locked node but still erases listed edges and strokes", () => {
+    const store = useCanvasStore.getState();
+    store.addNode({ ...textBox("locked"), locked: true });
+    store.addNode(textBox("free"));
+    store.addEdge({ id: "edge", source: "locked", target: "free" });
+    store.addStroke({ id: "stroke", points: [{ x: 0, y: 0 }], color: "#000", width: 2 });
+
+    store.eraseElements(["stroke"], ["locked"], ["edge"]);
+
+    expect(useCanvasStore.getState().doc.nodes.map((node) => node.id)).toEqual(["locked", "free"]);
+    expect(useCanvasStore.getState().doc.edges).toEqual([]);
+    expect(useCanvasStore.getState().doc.strokes).toEqual([]);
+  });
+});

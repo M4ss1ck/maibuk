@@ -390,7 +390,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
   const linkPointerStart = useRef<{ x: number; y: number } | null>(null);
   const html = node.kind === "text" ? node.html : null;
   const links = useMemo(() => textBoxLinks(html), [html]);
-  const nodeMenu = useCanvasNodeMenu(node.id, {
+  const nodeMenu = useCanvasNodeMenu(node, {
     isDisabled: editorReadOnly || interactivityLocked || editing,
     // While editing, the editor's own menu owns the right click.
     links: editing ? [] : links,
@@ -411,7 +411,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
 
   if (node.kind !== "text") return null;
 
-  const resizable = !editorReadOnly && !interactivityLocked && !editing;
+  const resizable = !editorReadOnly && !interactivityLocked && !editing && !node.locked;
   const backgroundColor = colorPreview?.backgroundColor ?? node.backgroundColor;
 
   const handleStaticContentClick = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -484,7 +484,12 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
         event.preventDefault();
       }}
     >
-      <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
+      <CanvasNodeHandles
+        connectedSides={data.connectedSides}
+        variant="text"
+        selected={selected}
+        locked={node.locked === true}
+      />
       {nodeMenu.menu}
       {resizable &&
         (["left", "right"] as const).map((side) => (

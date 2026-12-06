@@ -71,14 +71,14 @@ export function ImageNode({ data, selected }: NodeProps<ImageFlowNode>) {
           },
         ]
       : [];
-  const nodeMenu = useCanvasNodeMenu(node.id, {
+  const nodeMenu = useCanvasNodeMenu(node, {
     isDisabled: editorReadOnly || interactivityLocked,
     extraActions,
   });
 
   if (node.kind !== "image") return null;
 
-  const resizable = !editorReadOnly && !interactivityLocked;
+  const resizable = !editorReadOnly && !interactivityLocked && !node.locked;
 
   return (
     <div
@@ -89,7 +89,12 @@ export function ImageNode({ data, selected }: NodeProps<ImageFlowNode>) {
       }`}
       style={{ width: node.width, height: node.height }}
     >
-      <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
+      <CanvasNodeHandles
+        connectedSides={data.connectedSides}
+        variant="text"
+        selected={selected}
+        locked={node.locked === true}
+      />
       {nodeMenu.menu}
 
       {failedSrc === node.src ? (

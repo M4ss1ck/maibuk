@@ -118,7 +118,7 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
         },
       ]
     : [];
-  const nodeMenu = useCanvasNodeMenu(node.id, {
+  const nodeMenu = useCanvasNodeMenu(node, {
     isDisabled: editorReadOnly || interactivityLocked,
     extraActions,
   });
@@ -230,7 +230,12 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
       }}
       onDoubleClick={() => !editorReadOnly && beginNodeEdit(label.id)}
     >
-      <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
+      <CanvasNodeHandles
+        connectedSides={data.connectedSides}
+        variant="text"
+        selected={selected}
+        locked={label.locked === true}
+      />
       {selected && !editing && !label.locked && !editorReadOnly && !interactivityLocked && (
         <LabelTransformHandles
           label={label}

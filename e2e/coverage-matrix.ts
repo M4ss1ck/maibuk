@@ -1780,6 +1780,22 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-item-lock",
+    area: "canvas",
+    workflow:
+      "Shift+F10 on a focused Canvas node opens its Item Menu, where Lock hides Delete, refuses ArrowRight nudges and shows a Locked badge until Unlock; the Tools toolbar's whole-Canvas interactivity lock does not change an item's lock; asserts: Locked badge, no Delete in the menu, unchanged x while locked and a restored nudge after unlocking; persists: yes",
+    edges: [
+      "Store refusals for dragging, resizing, turning, deleting, opening the editor and erasing a locked item are owned by the Vitest canvas-store suite",
+      "The keyboard Lock/Unlock path, the hidden Delete entry and the Locked badge are owned by the Vitest ImageNode.keyboard suite; pointer drag cannot be expressed in a spec",
+    ],
+    terms: [],
+    shortcuts: ["canvasNode.toggleLock"],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "canvas-image",
     area: "canvas",
     workflow:

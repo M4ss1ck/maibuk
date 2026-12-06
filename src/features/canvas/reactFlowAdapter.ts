@@ -120,6 +120,7 @@ export function toFlowNodes(
     type: node.kind,
     position: node.position,
     selected: node.id === options.selectedNodeId,
+    draggable: node.locked ? false : undefined,
     ariaLabel: node.kind === "widget" ? options.widgetAriaLabel(node) : undefined,
     style: nodeStyle(node),
     // React Flow keeps a node hidden until it has dimensions. A Text Box's
