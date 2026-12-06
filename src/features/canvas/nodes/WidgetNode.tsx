@@ -375,16 +375,21 @@ function WidgetFrame({
       <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
       {nodeMenu.menu}
 
-      {/* No nodrag: React Flow drags the node from this strip, above the frame. */}
-      <div
-        aria-hidden="true"
-        data-widget-drag-strip=""
-        className={`flex h-3 w-full shrink-0 cursor-grab items-center justify-center rounded-t-lg bg-muted active:cursor-grabbing ${
-          selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
-        }`}
-      >
-        <GripHorizontal className="size-3" aria-hidden="true" />
-      </div>
+      {/* No nodrag: React Flow drags the node from this strip, above the frame.
+          A locked Canvas cannot drag nodes, so the strip would only mislead. */}
+      {!interactivityLocked && (
+        <div
+          aria-hidden="true"
+          data-widget-drag-strip=""
+          className={`flex h-3 w-full shrink-0 cursor-grab items-center justify-center rounded-t-lg bg-muted active:cursor-grabbing ${
+            selected
+              ? "opacity-100"
+              : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
+          }`}
+        >
+          <GripHorizontal className="size-3" aria-hidden="true" />
+        </div>
+      )}
 
       {frameMounted ? (
         <iframe
@@ -398,13 +403,13 @@ function WidgetFrame({
           onBlur={flushStorage}
           className={`${
             interactive && !altHeld ? "pointer-events-auto" : "pointer-events-none"
-          } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 rounded-b-lg border border-border`}
+          } in-data-canvas-moving:pointer-events-none min-h-0 w-full flex-1 ${interactivityLocked ? "rounded-t-lg" : ""} rounded-b-lg border border-border`}
         />
       ) : (
         <div
           role="img"
           aria-label={widgetTitle(node.html) || t("canvas.widget")}
-          className="flex min-h-0 w-full flex-1 items-center justify-center gap-2 rounded-b-lg border border-border bg-muted"
+          className={`flex min-h-0 w-full flex-1 items-center justify-center gap-2 ${interactivityLocked ? "rounded-t-lg" : ""} rounded-b-lg border border-border bg-muted`}
         >
           <AppWindow aria-hidden="true" className="size-4 shrink-0" />
           <span aria-hidden="true" className="truncate">
