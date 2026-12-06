@@ -38,6 +38,8 @@ import {
   type CanvasViewport,
   type CreateCanvasInput,
   type EdgeColorPreview,
+  type LabelCanvasNode,
+  type LabelStylePatch,
   type LightweightCanvasNode,
   type PristineTextBox,
   type ReorderCanvasItem,
@@ -240,6 +242,26 @@ function discardPristineTextBox(state: {
   };
 }
 
+/** Place a Text Box or Label without entering history until its first text. */
+function placePristineNode(
+  node: LightweightCanvasNode | LabelCanvasNode,
+  state: CanvasStoreState,
+  set: (partial: Partial<CanvasStoreState>) => void
+) {
+  if (state.editorReadOnly || state.interactivityLocked) return;
+  const doc = state.pristineTextBox
+    ? docWithoutNode(state.doc, state.pristineTextBox.id)
+    : state.doc;
+  set({
+    doc: { ...doc, nodes: [...doc.nodes, node] },
+    pristineTextBox: { id: node.id, revision: state.revision },
+    toolMode: "select",
+    selectedNodeId: node.id,
+    selectedEdgeId: null,
+    editingNodeId: node.id,
+  });
+}
+
 function editorResetState() {
   return {
     current: null,
@@ -255,6 +277,7 @@ function editorResetState() {
     edgeColorPreview: null,
     editingNodeId: null,
     pristineTextBox: null as PristineTextBox | null,
+    lastLabelFont: null as string | null,
     loadState: "idle" as CanvasLoadState,
     saveState: "idle" as CanvasSaveState,
     editorError: null,
@@ -315,8 +338,10 @@ export interface CanvasStoreState {
   previewEdgeColor: (edgeId: string, color: string | null) => void;
   /** The Text Box whose rich-text editor is open, if any (keyboard F2 or a double click). */
   editingNodeId: string | null;
-  /** The just-placed Text Box, while it is open and has never had text. */
+  /** The just-placed Text Box or Label, while it is open and has never had text. */
   pristineTextBox: PristineTextBox | null;
+  /** The font last used for a Label; session-only, never written to the Canvas doc. */
+  lastLabelFont: string | null;
   loadState: CanvasLoadState;
   saveState: CanvasSaveState;
   editorError: string | null;
@@ -376,6 +401,11 @@ export interface CanvasStoreState {
   addNodes: (nodes: CanvasNode[]) => void;
   /** Add an empty Text Box, open it, and return to Select. It enters history with its first text. */
   placeTextBox: (node: LightweightCanvasNode) => void;
+  /** Add a Label, open it, and return to Select. It enters history with its first text. */
+  placeLabel: (node: LabelCanvasNode) => void;
+  /** End a Label's edit with its text; blank text removes the Label. */
+  commitLabelText: (id: string, text: string) => void;
+  updateLabel: (id: string, patch: LabelStylePatch) => void;
   updateTextBox: (id: string, patch: UpdateTextBoxPatch) => void;
   resizeTextBox: (id: string, input: ResizeTextBoxInput) => void;
   updateImageNode: (id: string, patch: UpdateImageNodePatch) => void;
@@ -810,20 +840,61 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     get().commit({ ...state.doc, nodes: [...state.doc.nodes, ...added] });
   },
 
-  placeTextBox: (node) => {
+  placeTextBox: (node) => placePristineNode(node, get(), set),
+
+  placeLabel: (node) => placePristineNode(node, get(), set),
+
+  commitLabelText: (id, text) => {
     const state = get();
-    if (state.editorReadOnly || state.interactivityLocked) return;
-    const doc = state.pristineTextBox
-      ? docWithoutNode(state.doc, state.pristineTextBox.id)
-      : state.doc;
-    set({
-      doc: { ...doc, nodes: [...doc.nodes, node] },
-      pristineTextBox: { id: node.id, revision: state.revision },
-      toolMode: "select",
-      selectedNodeId: node.id,
-      selectedEdgeId: null,
-      editingNodeId: node.id,
-    });
+    if (state.editorReadOnly) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "label" || node.locked) return;
+    if (!text.trim()) {
+      // A pristine Label is discarded; a stored one is removed in one undo step.
+      get().removeNode(id);
+      return;
+    }
+    const nodes = state.doc.nodes.map((candidate) =>
+      candidate.id === id ? { ...node, text } : candidate
+    );
+    if (state.pristineTextBox?.id === id) {
+      get().commit({ ...state.doc, nodes });
+      set({ pristineTextBox: null });
+      return;
+    }
+    if (node.text === text) return;
+    get().commit({ ...state.doc, nodes });
+  },
+
+  updateLabel: (id, patch) => {
+    const state = get();
+    if (state.editorReadOnly) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "label" || node.locked) return;
+    // An empty color clears it, so it compares against the node's own value.
+    const color = patch.color === undefined ? node.color : patch.color || undefined;
+    const changed =
+      (patch.font !== undefined && patch.font !== node.font) ||
+      (patch.size !== undefined && patch.size !== node.size) ||
+      color !== node.color ||
+      (patch.weight !== undefined && patch.weight !== node.weight) ||
+      (patch.align !== undefined && patch.align !== node.align);
+    if (!changed) {
+      if (patch.font !== undefined) set({ lastLabelFont: patch.font });
+      return;
+    }
+    const nodes = state.doc.nodes.map((candidate) =>
+      candidate.id === id ? { ...node, ...patch, color } : candidate
+    );
+    if (state.pristineTextBox?.id === id) {
+      set({
+        doc: { ...state.doc, nodes },
+        ...(patch.font === undefined ? {} : { lastLabelFont: patch.font }),
+      });
+      return;
+    }
+    get().commit({ ...state.doc, nodes });
+    if (patch.font !== undefined) set({ lastLabelFont: patch.font });
   },
 
   updateTextBox: (id, patch) => {
@@ -1244,7 +1315,13 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   beginNodeEdit: (id) =>
     set((state) => {
       const node = state.doc.nodes.find((candidate) => candidate.id === id);
-      if (!node || node.kind !== "text" || state.editorReadOnly || state.interactivityLocked) {
+      if (
+        !node ||
+        (node.kind !== "text" && node.kind !== "label") ||
+        node.locked ||
+        state.editorReadOnly ||
+        state.interactivityLocked
+      ) {
         return {};
       }
       return { editingNodeId: id, selectedNodeId: id, selectedEdgeId: null };

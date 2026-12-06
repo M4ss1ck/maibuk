@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
-import { createDefaultCanvasDoc, type ImageCanvasNode } from "@/features/canvas/types";
+import {
+  createDefaultCanvasDoc,
+  isPlacementTool,
+  type ImageCanvasNode,
+  type LabelCanvasNode,
+} from "@/features/canvas/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
 let testDb: DatabaseAdapter;
@@ -1024,6 +1029,190 @@ describe("placing with armed tools (#696)", () => {
     store.setToolMode("pen");
     store.toggleInteractivityLocked();
     expect(useCanvasStore.getState().toolMode).toBe("pen");
+  });
+});
+
+describe("Canvas Label", () => {
+  const label = (id: string, overrides: Partial<LabelCanvasNode> = {}): LabelCanvasNode => ({
+    id,
+    kind: "label",
+    text: "",
+    font: "Inter",
+    size: 24,
+    color: undefined,
+    weight: "normal",
+    align: "left",
+    sizing: "auto",
+    width: 200,
+    bend: 0,
+    rotation: 0,
+    position: { x: 40, y: 80 },
+    ...overrides,
+  });
+  const ids = () => useCanvasStore.getState().doc.nodes.map((node) => node.id);
+  const labelNode = (id: string) => {
+    const node = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === id);
+    return node?.kind === "label" ? node : undefined;
+  };
+  const storedLabelDoc = (overrides: Partial<LabelCanvasNode> = {}) => ({
+    ...createDefaultCanvasDoc(),
+    nodes: [textBox("existing"), label("title", { text: "Old", ...overrides })],
+  });
+
+  beforeEach(() => {
+    useCanvasStore.getState().closeCanvas();
+    useCanvasStore.setState({
+      doc: { ...createDefaultCanvasDoc(), nodes: [textBox("existing")] },
+    });
+  });
+
+  it("treats the label tool as a placement tool", () => {
+    expect(isPlacementTool("label")).toBe(true);
+  });
+
+  it("places a Label, opens it, and returns to Select while leaving it pristine", () => {
+    useCanvasStore.getState().setToolMode("label");
+    useCanvasStore.getState().placeLabel(label("title"));
+    const state = useCanvasStore.getState();
+    expect(state.toolMode).toBe("select");
+    expect(state.editingNodeId).toBe("title");
+    expect(state.selectedNodeId).toBe("title");
+    expect(state.pristineTextBox).toEqual({ id: "title", revision: 0 });
+    expect(ids()).toEqual(["existing", "title"]);
+    expect(state.past).toEqual([]);
+    expect(state.dirty).toBe(false);
+  });
+
+  it("discards a blank pristine Label without touching history", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("second"));
+    store.undo();
+    const { past, future, revision } = useCanvasStore.getState();
+
+    store.placeLabel(label("title"));
+    store.commitLabelText("title", "  ");
+    const state = useCanvasStore.getState();
+    expect(ids()).toEqual(["existing"]);
+    expect(state.past).toEqual(past);
+    expect(state.future).toEqual(future);
+    expect(state.revision).toBe(revision);
+    expect(state.pristineTextBox).toBeNull();
+  });
+
+  it("commits a pristine Label's first text in one undo step and redoes it", () => {
+    const store = useCanvasStore.getState();
+    store.placeLabel(label("title"));
+    store.commitLabelText("title", "Title");
+    expect(labelNode("title")?.text).toBe("Title");
+    expect(useCanvasStore.getState().pristineTextBox).toBeNull();
+    expect(useCanvasStore.getState().editingNodeId).toBe("title");
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+
+    store.undo();
+    expect(ids()).toEqual(["existing"]);
+    store.redo();
+    expect(labelNode("title")?.text).toBe("Title");
+  });
+
+  it("commits a stored Label's changed text in one step and removes it for blank text", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+
+    store.commitLabelText("title", "Old");
+    expect(useCanvasStore.getState().past).toEqual([]);
+    store.commitLabelText("title", "New");
+    expect(labelNode("title")?.text).toBe("New");
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.undo();
+    expect(labelNode("title")?.text).toBe("Old");
+    store.redo();
+    expect(labelNode("title")?.text).toBe("New");
+
+    store.commitLabelText("title", "   ");
+    expect(ids()).toEqual(["existing"]);
+    expect(useCanvasStore.getState().past).toHaveLength(2);
+    store.undo();
+    expect(labelNode("title")?.text).toBe("New");
+  });
+
+  it("commits a style change in one step, ignores a no-op patch, and clears color", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc({ color: "#123456" }) });
+    const store = useCanvasStore.getState();
+
+    store.updateLabel("title", { size: 42 });
+    expect(labelNode("title")?.size).toBe(42);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.updateLabel("title", { size: 42 });
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+
+    store.updateLabel("title", { color: "" });
+    expect(labelNode("title")?.color).toBeUndefined();
+    expect(useCanvasStore.getState().past).toHaveLength(2);
+    store.undo();
+    expect(labelNode("title")?.color).toBe("#123456");
+    store.undo();
+    expect(labelNode("title")?.size).toBe(24);
+  });
+
+  it("keeps a pristine Label's style out of history until its text commits", () => {
+    const store = useCanvasStore.getState();
+    store.placeLabel(label("title"));
+    store.updateLabel("title", { size: 42 });
+    expect(labelNode("title")?.size).toBe(42);
+    expect(useCanvasStore.getState().past).toEqual([]);
+    expect(useCanvasStore.getState().revision).toBe(0);
+
+    store.commitLabelText("title", "Title");
+    store.undo();
+    expect(ids()).toEqual(["existing"]);
+  });
+
+  it("remembers the last Label font in memory and clears it on reset", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+    expect(store.lastLabelFont).toBeNull();
+
+    store.updateLabel("title", { font: "Georgia" });
+    expect(labelNode("title")?.font).toBe("Georgia");
+    expect(useCanvasStore.getState().lastLabelFont).toBe("Georgia");
+    store.closeCanvas();
+    expect(useCanvasStore.getState().lastLabelFont).toBeNull();
+
+    useCanvasStore.setState({ lastLabelFont: "Georgia" });
+    useCanvasStore.getState().resetEditorState();
+    expect(useCanvasStore.getState().lastLabelFont).toBeNull();
+  });
+
+  it("opens a Label for editing but refuses a locked Label", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    useCanvasStore.getState().addNode(label("locked", { locked: true }));
+    const store = useCanvasStore.getState();
+
+    store.beginNodeEdit("title");
+    expect(useCanvasStore.getState().editingNodeId).toBe("title");
+    store.endNodeEdit();
+    store.beginNodeEdit("locked");
+    expect(useCanvasStore.getState().editingNodeId).toBeNull();
+  });
+
+  it("refuses Label writes while read-only or on a locked Label", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    useCanvasStore.getState().addNode(label("locked", { locked: true }));
+    const store = useCanvasStore.getState();
+
+    store.commitLabelText("locked", "New");
+    store.updateLabel("locked", { size: 42 });
+    expect(labelNode("locked")?.text).toBe("");
+    expect(labelNode("locked")?.size).toBe(24);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.placeLabel(label("new"));
+    store.commitLabelText("title", "New");
+    store.updateLabel("title", { size: 42 });
+    expect(ids()).toEqual(["existing", "title", "locked"]);
+    expect(labelNode("title")?.text).toBe("Old");
+    expect(useCanvasStore.getState().lastLabelFont).toBeNull();
   });
 });
 
