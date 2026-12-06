@@ -481,6 +481,18 @@ describe("Canvas page", () => {
     expect(screen.queryAllByTestId("canvas-snap-guide")).toHaveLength(0);
   });
 
+  it("marks the surface moving for a node drag, so Widget frames ignore the pointer", () => {
+    const { container } = renderCanvas();
+    const surface = () => container.querySelector("[data-canvas-moving]");
+    expect(surface()).toBeNull();
+
+    act(() => (mocks.flowProps.current?.onNodeDragStart as () => void)());
+    expect(surface()).not.toBeNull();
+
+    act(() => (mocks.flowProps.current?.onNodeDragStop as () => void)());
+    expect(surface()).toBeNull();
+  });
+
   it("leaves a pointer drag bracketed by its own begin and end", () => {
     renderCanvas();
     mocks.actions.beginLiveChange.mockClear();

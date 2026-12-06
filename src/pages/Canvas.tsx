@@ -347,6 +347,10 @@ function CanvasEditor() {
   const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [viewportMoving, setViewportMoving] = useState(false);
+  // A node drag also stops Widget frames taking the pointer: a pointer that
+  // runs ahead of the card (a snap hold, a slow frame) onto a Live frame would
+  // stop reaching the drag, and the card would freeze until it left the frame.
+  const [nodeDragging, setNodeDragging] = useState(false);
 
   // What each Canvas Reference shows comes from its source, asked on open and
   // again whenever the source says it changed: the answers stay in memory.
@@ -871,7 +875,13 @@ function CanvasEditor() {
     [beginLiveChange, clearSelection, endLiveChange, moveNodeLive, selectNode, snapMove]
   );
 
+  const handleNodeDragStart = useCallback(() => {
+    setNodeDragging(true);
+    beginLiveChange();
+  }, [beginLiveChange]);
+
   const handleNodeDragStop = useCallback(() => {
+    setNodeDragging(false);
     clearSnapGuides();
     endLiveChange();
   }, [endLiveChange]);
@@ -1105,7 +1115,7 @@ function CanvasEditor() {
         <main
           ref={surfaceRef}
           className="relative min-h-0 flex-1 overflow-hidden"
-          data-canvas-moving={viewportMoving ? "" : undefined}
+          data-canvas-moving={viewportMoving || nodeDragging ? "" : undefined}
           data-tutorial="canvas.surface"
           onPointerMove={(event) => {
             pointerRef.current = { x: event.clientX, y: event.clientY };
@@ -1136,7 +1146,7 @@ function CanvasEditor() {
             onConnect={handleConnect}
             onConnectStart={handleConnectStart}
             onConnectEnd={handleConnectEnd}
-            onNodeDragStart={beginLiveChange}
+            onNodeDragStart={handleNodeDragStart}
             onNodeDragStop={handleNodeDragStop}
             onMoveStart={handleMoveStart}
             onMoveEnd={handleMoveEnd}
