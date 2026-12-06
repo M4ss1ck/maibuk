@@ -633,6 +633,13 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
 
     const placed = await node.boundingBox();
     if (placed === null) throw new Error("the placed Widget has no box");
+    await capture(page, "canvas-widget-drag-strip", { around: [node] });
+    // The strip overlays the card, so the frame fills the node box: snapping
+    // and the selection ring follow the visible card, not a hidden bar above it.
+    const frameBox = await iframe.boundingBox();
+    if (frameBox === null) throw new Error("the placed Widget frame has no box");
+    expect(Math.abs(frameBox.y - placed.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(frameBox.height - placed.height)).toBeLessThanOrEqual(1);
     await dragWidgetStrip(node, 80, 40);
     const moved = await node.boundingBox();
     if (moved === null) throw new Error("the dragged Widget has no box");
