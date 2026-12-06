@@ -142,6 +142,30 @@ describe("a Canvas node's Commands from the keyboard", () => {
     expect(nodeLocked("first")).toBeUndefined();
   });
 
+  it("duplicates the focused node with the default Mod+d", async () => {
+    const user = userEvent.setup();
+    useCanvasStore.setState({
+      doc: { ...createDefaultCanvasDoc(), nodes: [textBox("first")] },
+    });
+    render(
+      <MemoryRouter>
+        <FlowNode id="first" />
+      </MemoryRouter>
+    );
+
+    await user.tab();
+    expect(screen.getByLabelText("flow node first")).toHaveFocus();
+
+    await user.keyboard("{Control>}d{/Control}");
+
+    const ids = nodeIds();
+    expect(ids).toHaveLength(2);
+    const copyId = ids.find((id) => id !== "first");
+    expect(copyId).toBeDefined();
+    expect(useCanvasStore.getState().selectedNodeId).toBe(copyId);
+    expect(useCanvasStore.getState().selectedNodeId).not.toBe("first");
+  });
+
   it("starts the Connect picker for the focused node when the wrapper holds focus", async () => {
     const user = userEvent.setup();
     render(

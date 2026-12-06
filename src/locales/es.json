@@ -521,6 +521,7 @@
     "lockItem": "Bloquear",
     "unlockItem": "Desbloquear",
     "toggleItemLock": "Bloquear o desbloquear elemento",
+    "duplicateItem": "Duplicar",
     "itemLocked": "Bloqueado",
     "loading": "Cargando lienzo…",
     "saved": "Guardado",

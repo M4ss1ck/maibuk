@@ -521,6 +521,7 @@
     "lockItem": "Lock",
     "unlockItem": "Unlock",
     "toggleItemLock": "Lock or unlock item",
+    "duplicateItem": "Duplicate",
     "itemLocked": "Locked",
     "loading": "Loading canvas…",
     "saved": "Saved",
