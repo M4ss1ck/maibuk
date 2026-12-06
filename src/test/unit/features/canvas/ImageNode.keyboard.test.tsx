@@ -239,6 +239,8 @@ describe("item lock", () => {
     expect(storedImage().locked).toBe(true);
     // React Flow hands the node its new data after a store change.
     rerender(<FlowNode node={storedImage()} />);
+    // Closing the menu hands focus back to the node; reopen only once it has.
+    await waitFor(() => expect(screen.getByLabelText("flow node image")).toHaveFocus());
 
     const lockedMenu = await openItemMenu(user);
     expect(within(lockedMenu).queryByRole("menuitem", { name: "common.delete" })).toBeNull();
