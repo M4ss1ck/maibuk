@@ -153,4 +153,25 @@ describe("NodeColorPanel", () => {
       expect(trigger).toHaveFocus();
     });
   });
+
+  it("cannot open on a locked Text Box, so nothing is previewed or changed", async () => {
+    const node = mocks.state.doc.nodes[0] as Record<string, unknown>;
+    node.locked = true;
+    try {
+      const user = userEvent.setup();
+      render(<NodeColorPanel />);
+      const trigger = screen.getByRole("button", { name: "canvas.nodeColors" });
+
+      trigger.focus();
+      await user.keyboard("{Enter}");
+      await user.keyboard(" ");
+      await user.click(trigger);
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(mocks.updateTextBox).not.toHaveBeenCalled();
+      expect(mocks.previewNodeColor).not.toHaveBeenCalled();
+    } finally {
+      delete node.locked;
+    }
+  });
 });

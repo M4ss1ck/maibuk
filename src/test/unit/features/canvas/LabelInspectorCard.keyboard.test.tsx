@@ -351,4 +351,64 @@ describe("LabelInspectorCard keyboard controls", () => {
     rerender(card({ sizing: "auto" }));
     expect(screen.queryByRole("button", { name: "Auto width" })).not.toBeInTheDocument();
   });
+
+  describe("on a locked Label", () => {
+    it("changes nothing from the keyboard: every control is out of reach", async () => {
+      const user = userEvent.setup();
+      renderCard({ locked: true, sizing: "fixed" });
+
+      // Walk the whole card, trying to type and step at every stop.
+      for (let stop = 0; stop < 12; stop += 1) {
+        await user.tab();
+        await user.keyboard("48{ArrowDown}{ArrowRight}{Enter}");
+      }
+
+      expect(mocks.onStyleChange).not.toHaveBeenCalled();
+      expect(sizeField()).toHaveValue(32);
+      expect(bendField()).toHaveValue(0);
+    });
+
+    it("keeps typed text out of Size and Bend when they are clicked", async () => {
+      const user = userEvent.setup();
+      renderCard({ locked: true });
+
+      await user.click(sizeField());
+      await user.keyboard("48{Enter}");
+      await user.click(bendField());
+      await user.keyboard("20{Enter}");
+
+      expect(mocks.onStyleChange).not.toHaveBeenCalled();
+      expect(sizeField()).toHaveValue(32);
+      expect(bendField()).toHaveValue(0);
+    });
+
+    it("offers no Delete, as the Item Menu does for a locked item", () => {
+      renderCard({ locked: true });
+
+      expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    });
+
+    it("still closes with Escape", async () => {
+      const user = userEvent.setup();
+      renderCard({ locked: true });
+
+      await user.tab();
+      await user.keyboard("{Escape}");
+
+      expect(mocks.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("enables the controls again once the Label is unlocked", async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderCard({ locked: true });
+
+      rerender(card());
+      sizeField().focus();
+      await user.clear(sizeField());
+      await user.keyboard("48{Enter}");
+
+      expect(mocks.onStyleChange).toHaveBeenCalledWith({ size: 48 });
+      expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    });
+  });
 });

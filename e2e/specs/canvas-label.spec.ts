@@ -157,6 +157,29 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await expect(drawn).toHaveCSS("text-align", "center");
   });
 
+  test("a locked Label's card disables every control and offers no Delete", async ({ page }) => {
+    await openMap(page);
+    const label = await placeLabel(page, "Harbor");
+    await tabTo(page, label, { max: 60 });
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Node actions" });
+    const lockItem = menu.getByRole("menuitem", { name: "Lock", exact: true });
+    await pressUntilFocused(page, "ArrowDown", lockItem, { max: 8 });
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+
+    await tabTo(page, label, { max: 60 });
+    if (!(await label.getAttribute("class"))?.includes("selected")) {
+      await page.keyboard.press(" ");
+    }
+    await expect(page.getByRole("heading", { name: "Label", exact: true })).toBeVisible();
+    await expect(page.getByRole("spinbutton", { name: "Size" })).toBeDisabled();
+    await expect(page.getByRole("spinbutton", { name: "Bend" })).toBeDisabled();
+    await expect(page.getByRole("radio", { name: "Bold" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+    await capture(page, "canvas-label-card-locked");
+  });
+
   test("the Label card bends a one-line Label, and one undo straightens it", async ({ page }) => {
     await openMap(page);
     const label = await placeLabel(page, "Beacon");
