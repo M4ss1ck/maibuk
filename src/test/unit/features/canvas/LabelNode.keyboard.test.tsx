@@ -166,6 +166,25 @@ describe("a Canvas Label on the surface", () => {
     expect(d).toBe(labelBendPath(Number(width), 10, (node.size * LABEL_LINE_HEIGHT) / 2));
   });
 
+  it("centers an Auto width Label on its arc and keeps a Fixed width Label's alignment", () => {
+    const auto = labelNode({ text: "North", bend: 10, align: "left" });
+    const { container, unmount } = render(<FlowNode node={auto} />);
+    expect(container.querySelector("text")?.getAttribute("text-anchor")).toBe("middle");
+    expect(container.querySelector("textPath")?.getAttribute("startOffset")).toBe("50%");
+    unmount();
+
+    const fixed = labelNode({
+      text: "North",
+      bend: 10,
+      align: "right",
+      sizing: "fixed",
+      width: 400,
+    });
+    const { container: fixedContainer } = render(<FlowNode node={fixed} />);
+    expect(fixedContainer.querySelector("text")?.getAttribute("text-anchor")).toBe("end");
+    expect(fixedContainer.querySelector("textPath")?.getAttribute("startOffset")).toBe("100%");
+  });
+
   it("draws a Label of several lines straight and keeps its bend", () => {
     const node = labelNode({ text: "North\nSea", bend: 10 });
     useCanvasStore.setState({ doc: { ...createDefaultCanvasDoc(), nodes: [node] } });

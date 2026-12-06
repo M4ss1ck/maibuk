@@ -130,6 +130,7 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   });
 
   const pathId = useId();
+  const bendPlacement = BEND_TEXT_PLACEMENT[label?.sizing === "fixed" ? label.align : "center"];
   const rootRef = useRef<HTMLDivElement>(null);
   const setRootRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -280,6 +281,8 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
         </>
       ) : layout.lines.length === 1 && label.bend !== 0 ? (
         // Only a one-line Label bends; several lines draw straight and keep the bend.
+        // An arc is longer than its chord, so an Auto width Label, whose box is
+        // its line, centers on it; a Fixed width one keeps its alignment.
         <div style={{ ...textStyle(label), height: layout.lineHeight }}>
           <svg
             width={layout.width}
@@ -296,12 +299,9 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
             <text
               fill="currentColor"
               dominantBaseline="central"
-              textAnchor={BEND_TEXT_PLACEMENT[label.align].textAnchor}
+              textAnchor={bendPlacement.textAnchor}
             >
-              <textPath
-                href={`#${pathId}`}
-                startOffset={BEND_TEXT_PLACEMENT[label.align].startOffset}
-              >
+              <textPath href={`#${pathId}`} startOffset={bendPlacement.startOffset}>
                 {layout.lines[0]}
               </textPath>
             </text>
