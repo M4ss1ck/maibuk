@@ -91,6 +91,10 @@ function normalizedWidgetStorage(value: unknown): Record<string, string> {
   return JSON.stringify(storage).length > WIDGET_STORAGE_LIMIT_BYTES ? {} : storage;
 }
 
+const LABEL_DEFAULT_FONT = "Georgia";
+const LABEL_DEFAULT_SIZE = 32;
+const LABEL_DEFAULT_WIDTH = 240;
+
 function normalizedConnectionWidth(value: unknown): ConnectionWidth | undefined {
   return CONNECTION_WIDTHS.find((width) => width === value && width !== DEFAULT_CONNECTION_WIDTH);
 }
@@ -166,8 +170,9 @@ export function isValidCanvasNode(value: unknown): value is CanvasNode {
     );
   }
   // A Widget's whole shape is repaired by normalizeNode; only its identity
-  // has to be sound for it to be kept.
+  // has to be sound for it to be kept. The same goes for a Label's settings.
   if (value.kind === "widget") return true;
+  if (value.kind === "label") return typeof value.text === "string";
   return false;
 }
 
@@ -198,6 +203,10 @@ export function normalizeViewport(value: unknown): CanvasViewport {
 }
 
 function normalizeNode(node: CanvasNode): CanvasNode {
+  // Every field past identity is untrusted; `locked` is stored only when true.
+  const raw = node as unknown as Record<string, unknown>;
+  const lock = raw.locked === true ? { locked: true as const } : {};
+
   if (node.kind === "text") {
     return {
       id: node.id,
@@ -207,6 +216,7 @@ function normalizeNode(node: CanvasNode): CanvasNode {
       textColor: normalizedOptionalString(node.textColor),
       backgroundColor: normalizedOptionalString(node.backgroundColor),
       width: normalizedOptionalWidth(node.width),
+      ...lock,
     };
   }
 
@@ -220,12 +230,12 @@ function normalizeNode(node: CanvasNode): CanvasNode {
       height: node.height,
       alt: normalizedOptionalString(node.alt),
       fileName: normalizedOptionalString(node.fileName),
+      ...lock,
     };
   }
 
   if (node.kind === "widget") {
     // isValidCanvasNode only checks identity, so every other field is untrusted.
-    const raw = node as unknown as Record<string, unknown>;
     const fitLimits = normalizedWidgetFitLimits(raw.fitLimits);
     return {
       id: node.id,
@@ -248,6 +258,34 @@ function normalizeNode(node: CanvasNode): CanvasNode {
       permissions: normalizedWidgetPermissions(raw.permissions),
       ...(fitLimits ? { fitLimits } : {}),
       storage: normalizedWidgetStorage(raw.storage),
+      ...lock,
+    };
+  }
+
+  if (node.kind === "label") {
+    const font =
+      typeof raw.font === "string" && raw.font.trim().length > 0
+        ? raw.font.trim()
+        : LABEL_DEFAULT_FONT;
+    const rotation =
+      typeof raw.rotation === "number" && Number.isFinite(raw.rotation)
+        ? ((raw.rotation % 360) + 360) % 360
+        : 0;
+    return {
+      id: node.id,
+      kind: "label",
+      position: { ...node.position },
+      text: node.text,
+      font,
+      size: isPositiveFinite(raw.size) ? raw.size : LABEL_DEFAULT_SIZE,
+      color: normalizedOptionalString(raw.color),
+      weight: raw.weight === "bold" ? "bold" : "normal",
+      align: raw.align === "left" || raw.align === "right" ? raw.align : "center",
+      sizing: raw.sizing === "fixed" ? "fixed" : "auto",
+      width: isPositiveFinite(raw.width) ? raw.width : LABEL_DEFAULT_WIDTH,
+      bend: typeof raw.bend === "number" && Number.isFinite(raw.bend) ? raw.bend : 0,
+      rotation,
+      ...lock,
     };
   }
 
@@ -258,6 +296,7 @@ function normalizeNode(node: CanvasNode): CanvasNode {
     source: node.source,
     targetId: node.targetId,
     label: normalizedOptionalString(node.label),
+    ...lock,
   };
 }
 

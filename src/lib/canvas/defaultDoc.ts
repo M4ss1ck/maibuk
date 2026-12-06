@@ -1,4 +1,4 @@
-export const CURRENT_CANVAS_SCHEMA_VERSION = 6;
+export const CURRENT_CANVAS_SCHEMA_VERSION = 7;
 
 export type DefaultCanvasDocData = {
   schemaVersion: number;

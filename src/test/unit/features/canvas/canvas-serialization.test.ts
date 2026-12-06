@@ -223,9 +223,12 @@ describe("a Canvas saved before the Text Box rename (#1083)", () => {
     expect(result.doc.nodes[0]).toEqual(JSON.parse(savedBeforeRename).nodes[0]);
   });
 
-  it("saves back to the same document", () => {
+  it("saves back to the same document at the current schema version", () => {
     const result = parseCanvasDoc(savedBeforeRename);
-    expect(JSON.parse(serializeCanvasDoc(result.doc))).toEqual(JSON.parse(savedBeforeRename));
+    expect(JSON.parse(serializeCanvasDoc(result.doc))).toEqual({
+      ...JSON.parse(savedBeforeRename),
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+    });
   });
 });
 
@@ -357,8 +360,8 @@ describe("canvas image nodes (#813)", () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(6);
-      expect(result.doc.schemaVersion).toBe(6);
+      expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(7);
+      expect(result.doc.schemaVersion).toBe(CURRENT_CANVAS_SCHEMA_VERSION);
       expect(result.migrated).toBe(true);
       expect(result.doc.nodes).toMatchObject([
         { id: "text", kind: "text", html: "<p>Idea</p>", textColor: "#ef4444" },
@@ -375,12 +378,16 @@ describe("canvas image nodes (#813)", () => {
       strokes: [],
       viewport: { x: 0, y: 0, zoom: 1 },
     });
-    expect(result).toMatchObject({ ok: true, migrated: false, doc: { schemaVersion: 6 } });
+    expect(result).toMatchObject({
+      ok: true,
+      migrated: false,
+      doc: { schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION },
+    });
   });
 
-  it("rejects a schema version 7 document as future", () => {
+  it("rejects a schema version 8 document as future", () => {
     const result = normalizeParsedCanvasDoc({
-      schemaVersion: 7,
+      schemaVersion: 8,
       nodes: [{ ...imageNode }],
       edges: [],
       viewport: { x: 0, y: 0, zoom: 1 },
@@ -411,7 +418,7 @@ describe("canvas schema v4 -> v5 migration", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.migrated).toBe(true);
-    expect(result.doc.schemaVersion).toBe(6);
+    expect(result.doc.schemaVersion).toBe(CURRENT_CANVAS_SCHEMA_VERSION);
     expect(result.doc.nodes[0]).toEqual({
       id: "ref",
       kind: "reference",
@@ -423,7 +430,7 @@ describe("canvas schema v4 -> v5 migration", () => {
 
     const raw = serializeCanvasDoc(result.doc);
     expect(raw).not.toContain("noteRef");
-    expect(JSON.parse(raw).schemaVersion).toBe(6);
+    expect(JSON.parse(raw).schemaVersion).toBe(CURRENT_CANVAS_SCHEMA_VERSION);
     expect(parseCanvasDoc(raw)).toEqual({ ok: true, doc: result.doc, migrated: false });
   });
 
@@ -551,9 +558,9 @@ describe("canvas widget nodes (schema v6)", () => {
     expect(parseCanvasDoc(serializeCanvasDoc(doc))).toEqual({ ok: true, doc, migrated: false });
   });
 
-  it("writes schema version 6", () => {
-    expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(6);
-    expect(JSON.parse(serializeCanvasDoc(createDefaultCanvasDoc())).schemaVersion).toBe(6);
+  it("writes the current schema version", () => {
+    expect(CURRENT_CANVAS_SCHEMA_VERSION).toBe(7);
+    expect(JSON.parse(serializeCanvasDoc(createDefaultCanvasDoc())).schemaVersion).toBe(7);
   });
 
   it("accepts a widget node with only an id and a position and fills in defaults", () => {
@@ -710,5 +717,191 @@ describe("canvas widget nodes (schema v6)", () => {
     expect(parseWidgetNode({ ...widgetNode, storage: { big: "x".repeat(70_000) } })).toMatchObject({
       storage: {},
     });
+  });
+});
+
+describe("canvas schema v7", () => {
+  const v6Doc = {
+    schemaVersion: 6,
+    nodes: [
+      {
+        id: "box",
+        kind: "text",
+        html: "<p>An <strong>idea</strong></p>",
+        textColor: "#1d4ed8",
+        backgroundColor: "#fef3c7",
+        width: 320,
+        position: { x: 40, y: -12 },
+      },
+      { id: "ref", kind: "reference", source: "note", targetId: "n1", position: { x: 400, y: 0 } },
+    ],
+    edges: [{ id: "e1", source: "box", target: "ref" }],
+    strokes: [],
+    viewport: { x: 5, y: 6, zoom: 1.25 },
+  };
+
+  const labelNode = {
+    id: "label",
+    kind: "label" as const,
+    text: "Two\nlines",
+    font: "Garamond",
+    size: 48,
+    color: "#123456",
+    weight: "bold" as const,
+    align: "left" as const,
+    sizing: "fixed" as const,
+    width: 300,
+    bend: 12,
+    rotation: 30,
+    position: { x: 10, y: 20 },
+  };
+
+  const lockedTextNode = {
+    id: "text",
+    kind: "text" as const,
+    html: "<p>Locked</p>",
+    position: { x: 0, y: 0 },
+    locked: true as const,
+  };
+
+  const lockedImageNode = {
+    id: "img",
+    kind: "image" as const,
+    src: "data:image/png;base64,iVBORw0KGgo=",
+    width: 320,
+    height: 200,
+    position: { x: 0, y: 0 },
+    locked: true as const,
+  };
+
+  it("opens a v6 document without migrating it and writes it at v7", () => {
+    const result = parseCanvasDoc(JSON.stringify(v6Doc));
+    expect(result).toMatchObject({ ok: true, migrated: false });
+    if (!result.ok) return;
+    expect(result.doc.schemaVersion).toBe(CURRENT_CANVAS_SCHEMA_VERSION);
+    expect(result.doc.nodes).toEqual(v6Doc.nodes);
+  });
+
+  it("round-trips a fully specified Label and locked nodes", () => {
+    const doc = {
+      ...createDefaultCanvasDoc(),
+      nodes: [labelNode, lockedTextNode, lockedImageNode],
+    };
+    const parsed = parseCanvasDoc(serializeCanvasDoc(doc));
+    expect(parsed).toEqual({ ok: true, doc, migrated: false });
+    if (!parsed.ok) return;
+    expect(parsed.doc.nodes[0]).toEqual(labelNode);
+    expect(parsed.doc.nodes[1].locked).toBe(true);
+    expect(parsed.doc.nodes[2].locked).toBe(true);
+  });
+
+  it("repairs garbage Label fields", () => {
+    const result = normalizeParsedCanvasDoc({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [
+        {
+          id: "label",
+          kind: "label",
+          text: "garbage",
+          font: "   ",
+          size: -1,
+          color: "  ",
+          weight: "heavy",
+          align: "justify",
+          sizing: "x",
+          width: 0,
+          bend: "NaN",
+          rotation: 390,
+          position: { x: 0, y: 0 },
+        },
+      ],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.nodes[0]).toEqual({
+      id: "label",
+      kind: "label",
+      text: "garbage",
+      font: "Georgia",
+      size: 32,
+      color: undefined,
+      weight: "normal",
+      align: "center",
+      sizing: "auto",
+      width: 240,
+      bend: 0,
+      rotation: 30,
+      position: { x: 0, y: 0 },
+    });
+  });
+
+  it.each([false, "yes", 1, null])("drops a non-true locked flag (%s)", (locked) => {
+    const result = normalizeParsedCanvasDoc({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [
+        { ...lockedTextNode, locked },
+        { ...lockedImageNode, locked },
+        { id: "widget", kind: "widget", position: { x: 0, y: 0 }, locked },
+        {
+          id: "ref",
+          kind: "reference",
+          source: "note",
+          targetId: "n1",
+          position: { x: 0, y: 0 },
+          locked,
+        },
+        { ...labelNode, locked },
+      ],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.nodes).toHaveLength(5);
+    for (const node of result.doc.nodes) expect(node).not.toHaveProperty("locked");
+  });
+
+  it("keeps a literal true locked flag on every node kind", () => {
+    const result = normalizeParsedCanvasDoc({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [
+        lockedTextNode,
+        lockedImageNode,
+        { id: "widget", kind: "widget", position: { x: 0, y: 0 }, locked: true },
+        {
+          id: "ref",
+          kind: "reference",
+          source: "note",
+          targetId: "n1",
+          position: { x: 0, y: 0 },
+          locked: true,
+        },
+        { ...labelNode, locked: true },
+      ],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.nodes).toHaveLength(5);
+    for (const node of result.doc.nodes) expect(node).toHaveProperty("locked", true);
+  });
+
+  it("drops a Label whose text is not a string, with its Connections", () => {
+    const result = normalizeParsedCanvasDoc({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [
+        { ...labelNode, id: "kept" },
+        { ...labelNode, id: "dropped", text: 42 },
+      ],
+      edges: [{ id: "edge", source: "dropped", target: "kept" }],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.nodes.map((node) => node.id)).toEqual(["kept"]);
+    expect(result.doc.edges).toEqual([]);
   });
 });
