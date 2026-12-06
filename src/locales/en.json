@@ -2044,6 +2044,10 @@
           "title": "Text Boxes",
           "body": "Add a Text Box, then click where it goes, or drag to set its width. Double-clicking the empty Canvas also makes one. It's a block of rich text you can place anywhere."
         },
+        "label": {
+          "title": "Canvas Labels",
+          "body": "Add a Label, then click where it goes, or press Enter to place it in the middle of the view, and start typing. Press Escape when you're done. The Label card on the right sets its font, size, color, weight, and alignment."
+        },
         "note-ref": {
           "title": "Canvas References",
           "body": "Add a reference, click a spot, and choose a Note. It stands for that Note and opens it. If the Note is deleted, the reference stays on the Canvas as a Missing Canvas Reference."

@@ -129,6 +129,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
     steps: [
       step("canvas.surface", ["Canvas", "Connection"]),
       step("canvas.text-node", ["Text Box"]),
+      step("canvas.label", ["Canvas Label"]),
       step("canvas.note-ref", ["Canvas Reference", "Missing Canvas Reference"]),
       step("canvas.pen", ["Drawing"]),
     ],
