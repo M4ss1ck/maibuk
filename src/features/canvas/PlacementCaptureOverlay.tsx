@@ -93,6 +93,10 @@ export function PlacementCaptureOverlay({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     // A second finger neither restarts the gesture nor pinches: no panning while armed.
     if (event.button !== 0 || gesture.current) return;
+    // Canceling the press suppresses its compatibility mouse events. Without
+    // this, a tap's mousedown arrives after the overlay is gone, lands on the
+    // pane, and moves focus to the page, out of a just-placed Label's text.
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = {
       pointerId: event.pointerId,
