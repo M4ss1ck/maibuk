@@ -1252,6 +1252,13 @@ describe("Canvas Label", () => {
     expect(useCanvasStore.getState().past).toHaveLength(1);
   });
 
+  it("stores a dragged or stepped Label size in hundredths", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+
+    useCanvasStore.getState().transformLabel("title", { size: 87.0817408646793 });
+    expect(labelNode("title")?.size).toBe(87.08);
+  });
+
   it("refuses Label transforms on a locked Label or while read-only", () => {
     useCanvasStore.setState({ doc: storedLabelDoc() });
     const store = useCanvasStore.getState();
