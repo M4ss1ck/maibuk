@@ -69,7 +69,12 @@ function hintText(formatted: FormattedShortcut): string {
  * only the microphone while a Dictation Session runs, so a Session is never
  * on without a visible way to stop it.
  */
-export function DictationBar() {
+export function DictationBar({
+  className = "fixed bottom-4 right-4 z-30",
+}: {
+  /** The Canvas docks the bar in its right column instead of fixing it to the viewport. */
+  className?: string;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const support = useDictationStore((s) => s.support);
@@ -125,7 +130,7 @@ export function DictationBar() {
   const ring = listening ? Math.min(1, snapshot.level * 4) : 0;
 
   return (
-    <div className="fixed bottom-4 right-4 z-30">
+    <div className={className}>
       <div data-bar-part="frame" className={`${FRAME_CLASS} ${L.frame}`}>
         <button
           type="button"

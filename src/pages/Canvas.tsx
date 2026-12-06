@@ -1176,7 +1176,8 @@ function CanvasEditor() {
           />
           {/* Right-side column bounded by the canvas edges: the tool stack scrolls
               in short landscape heights while the edge inspector stays visible
-              below it (shrink-0), so the two never overlap. */}
+              below it (shrink-0), so the two never overlap. The Dictation Bar
+              docks at the bottom of the column, so the cards never sit under it. */}
           <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="flex flex-col items-end gap-2">
@@ -1217,6 +1218,7 @@ function CanvasEditor() {
                 />
               </div>
             )}
+            <DictationBar className="mt-2 shrink-0" />
           </div>
         </main>
         <WidgetCodePanel />
@@ -1240,8 +1242,6 @@ function CanvasEditor() {
       />
 
       <WidgetRiskNotice isOpen={widgetRiskOpen} onClose={() => setWidgetRiskOpen(false)} />
-
-      <DictationBar />
     </div>
   );
 }

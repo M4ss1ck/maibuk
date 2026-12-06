@@ -29,7 +29,7 @@ const listeningSnapshot = {
   recording: false,
 };
 
-function renderControl() {
+function renderControl(className?: string) {
   // The live region lives in the app shell beside the control.
   return render(
     <MemoryRouter initialEntries={["/book/b1"]}>
@@ -38,7 +38,7 @@ function renderControl() {
           path="/book/:bookId"
           element={
             <>
-              <DictationBar />
+              <DictationBar className={className} />
               <DictationLiveRegion />
             </>
           }
@@ -73,6 +73,13 @@ beforeEach(() => {
 });
 
 describe("DictationBar", () => {
+  it("uses a passed className in place of its fixed positioning", () => {
+    const { container } = renderControl("mt-2 shrink-0");
+    const root = container.querySelector("[data-bar-part='frame']")?.parentElement;
+    expect(root).toHaveClass("mt-2", "shrink-0");
+    expect(root).not.toHaveClass("fixed", "bottom-4", "right-4", "z-30");
+  });
+
   it("is not rendered where dictation is unsupported", () => {
     useDictationStore.setState({
       support: { supported: false, reason: "library_missing" },

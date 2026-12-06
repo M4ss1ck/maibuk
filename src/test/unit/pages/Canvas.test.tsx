@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "@/components/ui";
+import { MODEL_CATALOG } from "@/features/dictation/catalog";
+import { useDictationStore } from "@/features/dictation/store";
 import { WIDGET_TEMPLATES } from "@/features/canvas/widgetTemplates";
 import { useSnapGuides } from "@/features/canvas/canvasSnap";
 import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
@@ -13,7 +15,7 @@ import { useSettingsStore } from "@/features/settings/store";
 import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
 import { runCommand } from "@/lib/command-runner";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const actions = {
@@ -174,6 +176,14 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({ t: mockT }),
 }));
 
+const esFast = MODEL_CATALOG.find((m) => m.languages[0] === "es" && m.tier === "fast")!.id;
+const enFast = MODEL_CATALOG.find((m) => m.languages[0] === "en" && m.tier === "fast")!.id;
+
+// The Bar mounts with the page; keep its startup effect off the real runtime.
+vi.mock("@/features/dictation/runtime", () => ({
+  getDictation: async () => ({ session: { toggle: vi.fn() } }),
+}));
+
 // The header hosts the real sync button; isolate the flow here while still
 // verifying its contextual scope wiring through the captured props.
 const syncButtonProps = { current: null as null | { defaultScope?: string } };
@@ -297,6 +307,26 @@ describe("Canvas page", () => {
     mocks.notes = [];
     useSettingsStore.setState({ widgetRiskNoticeDismissed: false });
     readyState();
+  });
+
+  afterEach(() => {
+    useDictationStore.setState({
+      enabled: true,
+      barSize: "full",
+      barCollapsed: false,
+      support: null,
+      installed: [],
+      announcement: "",
+      languageOverride: null,
+      snapshot: {
+        status: "idle",
+        language: null,
+        modelId: null,
+        level: 0,
+        hasTarget: false,
+        recording: false,
+      },
+    });
   });
 
   it("loads the books and Notes the canvas page shares with the Library", () => {
@@ -1597,6 +1627,43 @@ describe("Canvas page", () => {
       </MemoryRouter>
     );
     expect(screen.queryByRole("button", { name: "common.close" })).not.toBeInTheDocument();
+  });
+
+  it("docks the Dictation Bar below the edge inspector in the right column", () => {
+    useDictationStore.setState({
+      enabled: true,
+      barSize: "full",
+      barCollapsed: false,
+      support: { supported: true },
+      installed: [esFast, enFast],
+      announcement: "",
+      languageOverride: null,
+      snapshot: {
+        status: "idle",
+        language: null,
+        modelId: null,
+        level: 0,
+        hasTarget: true,
+        recording: false,
+      },
+    });
+
+    renderCanvas();
+
+    const mics = document.querySelectorAll('[data-bar-part="mic"]');
+    expect(mics).toHaveLength(1);
+    const mic = mics[0]!;
+    // readyState selects an edge, so the inspector is the card before the bar.
+    const closeButton = screen.getByRole("button", { name: "common.close" });
+    const inspector = closeButton.parentElement?.parentElement;
+    const inspectorSlot = inspector?.parentElement;
+
+    // Mic → frame → bar root → column, the same column that holds the inspector.
+    expect(mic.parentElement?.parentElement?.parentElement).toBe(inspectorSlot?.parentElement);
+    expect(inspectorSlot?.parentElement?.className).toContain("inset-y-4");
+    expect(
+      inspectorSlot!.compareDocumentPosition(mic) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("zooms and fits the view from the floating toolbar", () => {
