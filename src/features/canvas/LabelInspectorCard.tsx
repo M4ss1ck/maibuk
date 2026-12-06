@@ -89,6 +89,7 @@ export function LabelInspectorCard({
       browserLabelMeasure({ font: label.font, size: label.size, weight: label.weight })
     ).lines.length === 1;
   const bendHintId = "canvas-label-bend-hint";
+  const locked = label.locked === true;
 
   return (
     <div
@@ -121,6 +122,7 @@ export function LabelInspectorCard({
           options={FONT_FAMILIES.map((font) => ({ value: font, label: font }))}
           className="w-full"
           minWidth="none"
+          isDisabled={locked}
         />
       </div>
       <Input
@@ -129,6 +131,7 @@ export function LabelInspectorCard({
         type="number"
         min={1}
         value={sizeDraft.draft}
+        disabled={locked}
         onChange={(event) => sizeDraft.setDraft(event.target.value)}
         onBlur={sizeDraft.commitDraft}
         onKeyDown={(event) => {
@@ -145,7 +148,7 @@ export function LabelInspectorCard({
           type="number"
           step={1}
           value={bendDraft.draft}
-          disabled={!oneLine}
+          disabled={!oneLine || locked}
           aria-describedby={oneLine ? undefined : bendHintId}
           onChange={(event) => bendDraft.setDraft(event.target.value)}
           onBlur={bendDraft.commitDraft}
@@ -184,10 +187,12 @@ export function LabelInspectorCard({
           clearLabel={t("canvas.labelThemeColor")}
           contrastAgainst={() => readThemeColor("--color-background")}
           contrastKind="text"
+          isDisabled={locked}
         />
       </div>
       <RadioGroup
         orientation="horizontal"
+        isDisabled={locked}
         value={label.weight}
         onChange={(value) => {
           const weight = LABEL_WEIGHTS.find((option) => option.value === value);
@@ -204,6 +209,7 @@ export function LabelInspectorCard({
       </RadioGroup>
       <RadioGroup
         orientation="horizontal"
+        isDisabled={locked}
         value={label.align}
         onChange={(value) => {
           const align = LABEL_ALIGNS.find((option) => option.value === value);
@@ -219,13 +225,20 @@ export function LabelInspectorCard({
         ))}
       </RadioGroup>
       {label.sizing === "fixed" && (
-        <Button variant="secondary" size="sm" onClick={() => onStyleChange({ sizing: "auto" })}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={locked}
+          onClick={() => onStyleChange({ sizing: "auto" })}
+        >
           {t("canvas.labelAutoWidth")}
         </Button>
       )}
-      <Button variant="destructive" size="sm" onClick={onDelete}>
-        {t("common.delete")}
-      </Button>
+      {!locked && (
+        <Button variant="destructive" size="sm" onClick={onDelete}>
+          {t("common.delete")}
+        </Button>
+      )}
     </div>
   );
 }
