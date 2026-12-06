@@ -208,6 +208,16 @@ describe("a Canvas Widget's iframe", () => {
     expect(dot).toHaveClass("bg-destructive", "rounded-full", "pointer-events-none");
   });
 
+  it("shows its drag strip on an unlocked Canvas and hides it on a locked one", () => {
+    const { container, unmount } = render(<FlowNode node={widgetNode()} />);
+    expect(container.querySelector("[data-widget-drag-strip]")).not.toBeNull();
+    unmount();
+
+    useCanvasStore.setState({ interactivityLocked: true });
+    const locked = render(<FlowNode node={widgetNode()} />);
+    expect(locked.container.querySelector("[data-widget-drag-strip]")).toBeNull();
+  });
+
   it("shows no error dot without console entries", () => {
     render(<FlowNode node={widgetNode()} />);
     expect(screen.queryByRole("img", { name: "canvas.widgetHasErrors" })).toBeNull();
