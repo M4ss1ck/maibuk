@@ -108,6 +108,7 @@ test("stacking keys and the Item Menu reorder a Canvas node and the order persis
   const bringToFront = menu(page).getByRole("menuitem", { name: /^Bring to front/ });
   await pressUntilFocused(page, "ArrowDown", bringToFront, { max: 12 });
   await expect(bringToFront).toBeFocused();
+  await capture(page, "canvas-item-menu-stacking", { around: [menu(page), item(page, FIRST_ID)] });
   await page.keyboard.press("Enter");
   const reordered = [...originalOrder.slice(1), FIRST_ID];
   await expectOrder(page, reordered);
