@@ -185,7 +185,7 @@ test.describe("@wf:dictation-bar-size @chromium-only", () => {
     { width: 900, height: 480 },
     { width: 390, height: 844 },
   ];
-  const VISIBLE_SIZES = ["Compact", "Full"] as const;
+  const VISIBLE_SIZES = ["Full", "Compact"] as const;
   const TEXT = "Beacon";
 
   test("on the Canvas the Label card stays clear of the bar at every size, collapsed or expanded", async ({
@@ -232,6 +232,10 @@ test.describe("@wf:dictation-bar-size @chromium-only", () => {
           }
 
           await expect(card).toBeVisible();
+          // Captured before the checks, so the base's failing run still shows the overlap.
+          if (size === "Full" && viewport.width === 1280 && !isCollapsed) {
+            await capture(page, "canvas-label-card-dictation-bar", { around: [card, frame] });
+          }
           await deleteButton.scrollIntoViewIfNeeded();
           const slotBox = await boxOf(slot);
           const frameBox = await boxOf(frame);
@@ -248,10 +252,6 @@ test.describe("@wf:dictation-bar-size @chromium-only", () => {
               deleteBox.x + deleteBox.width <= viewport.width,
             detail
           ).toBe(true);
-
-          if (size === "Full" && viewport.width === 1280 && !isCollapsed) {
-            await capture(page, "canvas-label-card-dictation-bar", { around: [card, frame] });
-          }
         }
       }
     }
