@@ -4,6 +4,7 @@
 // Vitest LabelTransformHandles and canvas-snap suites.
 
 import type { Locator, Page } from "@playwright/test";
+import { capture } from "../support/capture";
 import { expect, test } from "../support/test";
 import { touchDrag } from "../support/touch";
 
@@ -49,6 +50,7 @@ test.describe("phone Canvas Label transforms @touch @wf:canvas-label", () => {
     const drawn = label.locator(":scope > div").first();
     const styledText = label.getByText("Buoy", { exact: true }).locator("xpath=..");
 
+    await capture(page, "canvas-label-selected-phone");
     const startWidth = await styledNumber(drawn, "width");
     const startSize = await styledNumber(styledText, "font-size");
     await touchDrag(page, label.getByTestId("label-handle-e"), { x: 60, y: 0 });
@@ -62,5 +64,6 @@ test.describe("phone Canvas Label transforms @touch @wf:canvas-label", () => {
     await expect(label.getByTestId("label-handle-rotate")).toBeVisible();
     await touchDrag(page, label.getByTestId("label-handle-rotate"), { x: 60, y: 0 });
     await expect(drawn).toHaveAttribute("style", /rotate\((?!0deg)[-\d.]+deg\)/);
+    await capture(page, "canvas-label-handles-phone");
   });
 });

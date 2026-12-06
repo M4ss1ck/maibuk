@@ -179,6 +179,7 @@ test.describe("Canvas Label turn and scale @wf:canvas-label @sc:canvasNode.label
 
     await page.keyboard.press(".");
     await expect(drawn).toHaveAttribute("style", /rotate\(15deg\)/);
+    await capture(page, "canvas-label-turned", { around: [label] });
     await page.keyboard.press("Shift+.");
     await expect(drawn).toHaveAttribute("style", /rotate\(16deg\)/);
     await page.keyboard.press(",");
