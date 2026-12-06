@@ -1737,6 +1737,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-label",
+    area: "canvas",
+    workflow:
+      "Label tool arms, Enter places it at the view center (a click or tap on the pane places it there), typing writes its text, Enter inserts a line and Escape commits and keeps it (an empty Label is removed); F2 or Enter on the focused Label node, or a double click, reopens it; the Label card sets font, size, weight and alignment, each one undo step; asserts: Label node text and card style; persists: yes",
+    edges: [
+      "Phone: a tap arms the Label tool and a tap on the pane places it, then typing and a tap elsewhere keep the text (@touch, canvas-label.spec.ts)",
+      "A double click on empty Canvas surface still makes a Text Box, and a double click on the Label node is pointer input: owned by the Vitest Canvas page suite",
+      "The card's font, color, focus entry, Tab containment and Escape paths are owned by the Vitest LabelInspectorCard.keyboard suite",
+    ],
+    terms: ["Canvas Label"],
+    shortcuts: ["canvas.addLabel", "canvas.placeArmedTool"],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: ["touch"],
+    status: "accepted",
+  },
+  {
     id: "canvas-image",
     area: "canvas",
     workflow:
