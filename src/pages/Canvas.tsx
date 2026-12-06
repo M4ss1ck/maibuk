@@ -45,6 +45,7 @@ import { isHtmlDocument, routeCanvasPaste } from "@/features/canvas/canvasPaste"
 import { droppedImageNodes, imageMimeFromPath } from "@/features/canvas/canvasDrop";
 import { ConnectToDialog } from "@/features/canvas/ConnectToDialog";
 import { EdgeInspectorCard } from "@/features/canvas/EdgeInspectorCard";
+import { LabelInspectorCard } from "@/features/canvas/LabelInspectorCard";
 import { encodeCanvasImage } from "@/features/canvas/encodeCanvasImage";
 import { fitCanvasImageSize } from "@/features/canvas/imageEncoding";
 import { NodeColorPanel } from "@/features/canvas/NodeColorPanel";
@@ -314,6 +315,7 @@ function CanvasEditor() {
   const placeLabel = useCanvasStore((state) => state.placeLabel);
   const addEdge = useCanvasStore((state) => state.addEdge);
   const updateEdge = useCanvasStore((state) => state.updateEdge);
+  const updateLabel = useCanvasStore((state) => state.updateLabel);
   const moveNodeLive = useCanvasStore((state) => state.moveNodeLive);
   const beginLiveChange = useCanvasStore((state) => state.beginLiveChange);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
@@ -1178,6 +1180,16 @@ function CanvasEditor() {
                   onDirectedChange={(directed) => updateEdge(selectedEdge.id, { directed })}
                   onStyleChange={(patch) => updateEdge(selectedEdge.id, patch)}
                   onColorPreview={(color) => previewEdgeColor(selectedEdge.id, color)}
+                  onDelete={deleteSelection}
+                  onClose={clearSelection}
+                />
+              </div>
+            )}
+            {selectedNode?.kind === "label" && !editorReadOnly && (
+              <div className="mt-2 shrink-0">
+                <LabelInspectorCard
+                  label={selectedNode}
+                  onStyleChange={(patch) => updateLabel(selectedNode.id, patch)}
                   onDelete={deleteSelection}
                   onClose={clearSelection}
                 />
