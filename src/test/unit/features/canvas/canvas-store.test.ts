@@ -2141,3 +2141,181 @@ describe("item lock", () => {
     expect(useCanvasStore.getState().doc.strokes).toEqual([]);
   });
 });
+
+describe("duplicate item (#1090)", () => {
+  const nodeById = (id: string) =>
+    useCanvasStore.getState().doc.nodes.find((node) => node.id === id);
+  const lastNode = () => useCanvasStore.getState().doc.nodes.at(-1)!;
+
+  const referenceNode = (id: string) => ({
+    id,
+    kind: "reference" as const,
+    source: "note",
+    targetId: "note-1",
+    label: "Ref",
+    position: { x: 0, y: 0 },
+  });
+
+  const widgetNode = (id: string) => ({
+    id,
+    kind: "widget" as const,
+    html: "<p>original</p>",
+    width: 320,
+    height: 240,
+    position: { x: 0, y: 0 },
+    live: false,
+    permissions: {
+      network: false,
+      forms: false,
+      modals: false,
+      popups: false,
+      downloads: false,
+    },
+    storage: { theme: "dark" },
+  });
+
+  const labelNode = (id: string): LabelCanvasNode => ({
+    id,
+    kind: "label",
+    text: "Title",
+    font: "Inter",
+    size: 24,
+    color: "#123456",
+    weight: "bold",
+    align: "center",
+    sizing: "fixed",
+    width: 200,
+    bend: 5,
+    rotation: 45,
+    position: { x: 10, y: 20 },
+  });
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("copies with a new id, a +20/+20 position, selects the copy, and leaves the original alone", () => {
+    const original = { ...textBox("t1", 100), position: { x: 100, y: 50 } };
+    const store = useCanvasStore.getState();
+    store.addNode(original);
+
+    store.duplicateNode("t1");
+
+    const state = useCanvasStore.getState();
+    const copy = lastNode();
+    expect(state.doc.nodes).toHaveLength(2);
+    expect(copy.id).not.toBe("t1");
+    expect(copy.position).toEqual({ x: 120, y: 70 });
+    expect(nodeById("t1")).toEqual(original);
+    expect(state.selectedNodeId).toBe(copy.id);
+    expect(state.selectedEdgeId).toBeNull();
+    expect(state.editingNodeId).toBeNull();
+  });
+
+  it("adds one undo step that removes the copy and keeps the original", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("t1", 100));
+    const original = nodeById("t1");
+    const past = useCanvasStore.getState().past.length;
+
+    store.duplicateNode("t1");
+    expect(useCanvasStore.getState().past).toHaveLength(past + 1);
+
+    store.undo();
+    expect(useCanvasStore.getState().doc.nodes.map((node) => node.id)).toEqual(["t1"]);
+    expect(nodeById("t1")).toEqual(original);
+  });
+
+  it("does not copy the original's connections", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("t1"));
+    store.addNode(textBox("t2"));
+    store.addEdge({ id: "e", source: "t1", target: "t2" });
+    const edges = useCanvasStore.getState().doc.edges;
+
+    store.duplicateNode("t1");
+
+    expect(useCanvasStore.getState().doc.edges).toEqual(edges);
+    expect(useCanvasStore.getState().doc.edges).toHaveLength(1);
+  });
+
+  it("carries a Reference target, Widget html/permissions/storage, and Label style/rotation", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(referenceNode("r"));
+    store.addNode(widgetNode("w"));
+    store.addNode(labelNode("l"));
+    const widget = nodeById("w");
+
+    store.duplicateNode("r");
+    expect(lastNode()).toMatchObject({
+      kind: "reference",
+      source: "note",
+      targetId: "note-1",
+      label: "Ref",
+    });
+
+    store.duplicateNode("w");
+    const widgetCopy = lastNode();
+    expect(widgetCopy).toMatchObject({
+      kind: "widget",
+      html: "<p>original</p>",
+      permissions: { network: false, forms: false, modals: false, popups: false, downloads: false },
+      storage: { theme: "dark" },
+    });
+    expect(widgetCopy).not.toBe(widget);
+    expect(
+      widgetCopy.kind === "widget" &&
+        widget?.kind === "widget" &&
+        widgetCopy.storage !== widget.storage
+    ).toBe(true);
+
+    store.duplicateNode("l");
+    expect(lastNode()).toMatchObject({
+      kind: "label",
+      font: "Inter",
+      size: 24,
+      color: "#123456",
+      weight: "bold",
+      align: "center",
+      sizing: "fixed",
+      width: 200,
+      bend: 5,
+      rotation: 45,
+    });
+  });
+
+  it("drops the lock from the copy and keeps the original locked", () => {
+    const store = useCanvasStore.getState();
+    store.addNode({ ...textBox("held"), locked: true });
+
+    store.duplicateNode("held");
+
+    expect(lastNode()).not.toHaveProperty("locked");
+    expect(nodeById("held")).toMatchObject({ locked: true });
+  });
+
+  it("refuses read-only, interactivity-locked, pristine, and unknown ids without a history entry", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("t1", 100));
+    const doc = useCanvasStore.getState().doc;
+    const past = useCanvasStore.getState().past.length;
+    const revision = useCanvasStore.getState().revision;
+
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.duplicateNode("t1");
+    useCanvasStore.setState({ editorReadOnly: false, interactivityLocked: true });
+    store.duplicateNode("t1");
+    useCanvasStore.setState({
+      interactivityLocked: false,
+      pristineTextBox: { id: "t1", revision: 0 },
+    });
+    store.duplicateNode("t1");
+    useCanvasStore.setState({ pristineTextBox: null });
+    store.duplicateNode("missing");
+
+    expect(useCanvasStore.getState().doc).toEqual(doc);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+    expect(useCanvasStore.getState().revision).toBe(revision);
+  });
+});

@@ -1119,6 +1119,12 @@ export const COMMANDS = {
       },
     },
   },
+  "canvasNode.duplicate": {
+    labelKey: "canvas.duplicateItem",
+    contexts: ["canvasNode"],
+    defaults: [["Mod+d"]],
+    voice: { phrases: { en: ["duplicate item"], es: ["duplicar elemento"] } },
+  },
   "canvasNode.activateWidget": {
     labelKey: "canvas.activateWidget",
     contexts: ["canvasNode"],

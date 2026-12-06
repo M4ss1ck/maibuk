@@ -467,6 +467,8 @@ export interface CanvasStoreState {
   /** Save a Widget's localStorage bag. Not an undo step. */
   saveWidgetStorage: (id: string, storage: Record<string, string>) => void;
   removeNode: (id: string) => void;
+  /** Copy one item into history as a single undo step; connections are not copied. */
+  duplicateNode: (id: string) => void;
   /** Flip one item's lock; the flag is stored only while true. */
   toggleNodeLock: (id: string) => void;
   addEdge: (edge: CanvasEdge) => void;
@@ -1251,6 +1253,21 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       ...state.doc,
       nodes: state.doc.nodes.map((candidate) => (candidate.id === id ? next : candidate)),
     });
+  },
+
+  duplicateNode: (id) => {
+    const state = get();
+    if (state.editorReadOnly || state.interactivityLocked || state.pristineTextBox?.id === id) {
+      return;
+    }
+    const original = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!original) return;
+    const copy = structuredClone(original);
+    copy.id = generateId();
+    copy.position = { x: original.position.x + 20, y: original.position.y + 20 };
+    delete copy.locked;
+    get().commit({ ...state.doc, nodes: [...state.doc.nodes, copy] });
+    get().selectNode(copy.id);
   },
 
   addEdge: (edge) => {

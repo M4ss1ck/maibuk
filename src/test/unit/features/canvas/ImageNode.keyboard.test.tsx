@@ -107,7 +107,10 @@ async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function pickMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
-  const item = screen.getByRole("menuitem", { name });
+  // A menu entry with a Shortcut appends its hint to the accessible name, so
+  // match the label as a literal substring rather than requiring an exact name.
+  const pattern = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const item = screen.getByRole("menuitem", { name: pattern });
   for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
     await user.keyboard("{ArrowDown}");
   }
@@ -195,6 +198,21 @@ describe("a Canvas Image's Item Menu from the keyboard", () => {
 
     expect(useCanvasStore.getState().imageDialog).toEqual({ kind: "replace", nodeId: "image" });
   });
+
+  it("duplicates the focused Canvas Image and selects the copy", async () => {
+    const user = userEvent.setup();
+    render(<FlowNode node={imageNode()} />);
+    await focusNode(user);
+
+    await chooseMenuItem(user, "canvas.duplicateItem");
+
+    const nodes = useCanvasStore.getState().doc.nodes;
+    expect(nodes).toHaveLength(2);
+    expect(nodes.filter((node) => node.kind === "image")).toHaveLength(2);
+    const copyId = nodes.find((node) => node.id !== "image")?.id;
+    expect(copyId).toBeDefined();
+    expect(useCanvasStore.getState().selectedNodeId).toBe(copyId);
+  });
 });
 
 describe("item lock", () => {
@@ -221,6 +239,8 @@ describe("item lock", () => {
     expect(storedImage().locked).toBe(true);
     // React Flow hands the node its new data after a store change.
     rerender(<FlowNode node={storedImage()} />);
+    // Closing the menu hands focus back to the node; reopen only once it has.
+    await waitFor(() => expect(screen.getByLabelText("flow node image")).toHaveFocus());
 
     const lockedMenu = await openItemMenu(user);
     expect(within(lockedMenu).queryByRole("menuitem", { name: "common.delete" })).toBeNull();

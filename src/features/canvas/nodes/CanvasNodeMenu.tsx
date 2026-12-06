@@ -126,6 +126,7 @@ export function useCanvasNodeMenu(
   const selectNode = useCanvasStore((state) => state.selectNode);
   const removeNode = useCanvasStore((state) => state.removeNode);
   const toggleNodeLock = useCanvasStore((state) => state.toggleNodeLock);
+  const duplicateNode = useCanvasStore((state) => state.duplicateNode);
   const openConnectPicker = useCanvasStore((state) => state.openConnectPicker);
   const buildPluginActions = usePluginItemMenuActions("canvasNode");
   const openMenu = (link: CanvasNodeLink | null, at: { x: number; y: number } | null) => {
@@ -149,6 +150,13 @@ export function useCanvasNodeMenu(
       icon: locked ? LockOpen : Lock,
       commandId: "canvasNode.toggleLock",
       onAction: () => toggleNodeLock(nodeId),
+    },
+    {
+      id: "duplicate",
+      label: t("canvas.duplicateItem"),
+      icon: Copy,
+      commandId: "canvasNode.duplicate",
+      onAction: () => duplicateNode(nodeId),
     },
     ...(locked
       ? []
