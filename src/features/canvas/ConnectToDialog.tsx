@@ -28,7 +28,7 @@ export function ConnectToDialog() {
       return title || node.label || t("canvas.referenceUntitled");
     }
     if (node.kind === "image") return node.alt || node.fileName || t("canvas.image");
-    const text = notePlainText(node.html);
+    const text = node.kind === "label" ? node.text.trim() : notePlainText(node.html);
     if (!text) return t("canvas.emptyTextBox");
     return text.length > LABEL_LENGTH ? `${text.slice(0, LABEL_LENGTH)}…` : text;
   };

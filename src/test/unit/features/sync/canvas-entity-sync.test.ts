@@ -177,7 +177,7 @@ describe("entity sync — canvas adapter", () => {
     expect(logs.some((l) => l.event === "push")).toBe(true);
   });
 
-  it("pushes a reference node and a Canvas Widget intact at schema version 6", async () => {
+  it("pushes a reference node and a Canvas Widget intact at the current schema version", async () => {
     const remote = new InMemoryRemote();
     const { ctx } = makeCtx(remote);
     const canvas = await createCanvasRow({ title: "Refs" }, "local");
@@ -188,6 +188,7 @@ describe("entity sync — canvas adapter", () => {
       targetId: "note-1",
       label: "Note",
       position: { x: 1, y: 2 },
+      locked: true as const,
     };
     const widget = {
       id: "widget-1",
@@ -200,9 +201,24 @@ describe("entity sync — canvas adapter", () => {
       permissions: { network: true, forms: false, modals: false, popups: false, downloads: false },
       storage: { pool: "2d6" },
     };
+    const label = {
+      id: "label-1",
+      kind: "label" as const,
+      position: { x: 5, y: 6 },
+      text: "Two\nlines",
+      font: "Garamond",
+      size: 48,
+      color: "#123456",
+      weight: "bold" as const,
+      align: "left" as const,
+      sizing: "fixed" as const,
+      width: 300,
+      bend: 12,
+      rotation: 30,
+    };
     await updateCanvasDocRow(
       canvas.id,
-      { ...createDefaultCanvasDoc(), nodes: [reference, widget] },
+      { ...createDefaultCanvasDoc(), nodes: [reference, widget, label] },
       "local"
     );
 
@@ -215,8 +231,68 @@ describe("entity sync — canvas adapter", () => {
     const obj = await parseJsonAsync<{
       canvas: { doc: { schemaVersion: number; nodes: unknown[] } };
     }>(json);
-    expect(obj.canvas.doc.schemaVersion).toBe(6);
-    expect(obj.canvas.doc.nodes).toEqual([reference, widget]);
+    expect(obj.canvas.doc.schemaVersion).toBe(CURRENT_CANVAS_SCHEMA_VERSION);
+    expect(obj.canvas.doc.nodes).toEqual([reference, widget, label]);
+  });
+
+  it("pulls a Canvas Label and a locked node intact", async () => {
+    const remote = new InMemoryRemote();
+    const { ctx } = makeCtx(remote);
+    const scratch = await createCanvasRow({ title: "scratch" }, "local");
+    const json = await serializeCanvas(scratch.id);
+    const obj = await parseJsonAsync<{ canvas: { id: string; title: string; doc: unknown } }>(json);
+    const id = "remote-label-canvas";
+    const label = {
+      id: "label-1",
+      kind: "label",
+      position: { x: 5, y: 6 },
+      text: "Two\nlines",
+      font: "Garamond",
+      size: 48,
+      color: "#123456",
+      weight: "bold",
+      align: "left",
+      sizing: "fixed",
+      width: 300,
+      bend: 12,
+      rotation: 30,
+    };
+    const locked = {
+      id: "locked-1",
+      kind: "text",
+      position: { x: 7, y: 8 },
+      html: "<p>Locked</p>",
+      locked: true as const,
+    };
+    obj.canvas.id = id;
+    obj.canvas.title = "Label map";
+    obj.canvas.doc = {
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [label, locked],
+      edges: [],
+      strokes: [],
+    };
+    const edited = await stringifySnapshotAsync(obj);
+    await remote.seedLive(
+      "canvas",
+      id,
+      new Uint8Array(await encryptToBuffer(edited, PASS)),
+      await remoteChecksumFor(edited)
+    );
+    await testDb.execute("DELETE FROM canvases WHERE id = ?", [scratch.id]);
+
+    const batch = await syncEntityBatch(canvasAdapter, ctx);
+
+    expect(batch.actions).toEqual(["pulled"]);
+    const rows = await testDb.select<{ doc: string }[]>("SELECT doc FROM canvases WHERE id = ?", [
+      id,
+    ]);
+    expect(JSON.parse(rows[0].doc).nodes).toEqual([label, locked]);
+
+    const { useCanvasStore } = await import("@/features/canvas/store");
+    await useCanvasStore.getState().loadCanvas(id);
+    expect(useCanvasStore.getState().doc.nodes).toEqual([label, locked]);
+    useCanvasStore.getState().closeCanvas();
   });
 
   it("pulls a new remote canvas and lands a pre-sync backup first", async () => {

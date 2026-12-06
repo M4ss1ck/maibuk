@@ -17,6 +17,8 @@ export type CanvasPosition = {
 export type BaseCanvasNode = {
   id: string;
   position: CanvasPosition;
+  /** A locked node refuses moves, resizes, turns, deletes, and edits; stored only when true */
+  locked?: true;
 };
 
 export type LightweightCanvasNode = BaseCanvasNode & {
@@ -87,11 +89,39 @@ export type WidgetCanvasNode = BaseCanvasNode & {
   storage: Record<string, string>;
 };
 
+export type CanvasLabelSizing = "auto" | "fixed";
+
+export type CanvasLabelWeight = "normal" | "bold";
+
+export type CanvasLabelAlign = "left" | "center" | "right";
+
+/** A Canvas Label, behaving as a Map Label does. */
+export type LabelCanvasNode = BaseCanvasNode & {
+  kind: "label";
+  /** "\n" starts a line. */
+  text: string;
+  /** Font family, using the same names as the Cover Designer. */
+  font: string;
+  /** Font size in Canvas units; greater than 0. */
+  size: number;
+  color?: string;
+  weight: CanvasLabelWeight;
+  align: CanvasLabelAlign;
+  sizing: CanvasLabelSizing;
+  /** Wrap width when fixed; the starting width when auto; greater than 0. */
+  width: number;
+  /** Signed sagitta in Canvas units; only a one-line Label bends. */
+  bend: number;
+  /** Degrees clockwise about its center. */
+  rotation: number;
+};
+
 export type CanvasNode =
   | LightweightCanvasNode
   | ReferenceCanvasNode
   | ImageCanvasNode
-  | WidgetCanvasNode;
+  | WidgetCanvasNode
+  | LabelCanvasNode;
 
 export type CanvasToolMode =
   | "select"
