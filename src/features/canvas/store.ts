@@ -95,7 +95,9 @@ function transformedLabel(
     return null;
   }
   const width = patch.width === undefined ? node.width : Math.max(MIN_LABEL_WIDTH, patch.width);
-  const size = patch.size === undefined ? node.size : Math.max(1, patch.size);
+  // A drag or a scale step lands on hundredths, so the card shows a readable size.
+  const size =
+    patch.size === undefined ? node.size : Math.max(1, Math.round(patch.size * 100) / 100);
   const rotation = patch.rotation === undefined ? node.rotation : normalizeDegrees(patch.rotation);
   const position = patch.position === undefined ? node.position : patch.position;
   const sizing = patch.width === undefined ? node.sizing : "fixed";

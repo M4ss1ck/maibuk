@@ -21,7 +21,9 @@ interface Gesture {
 }
 
 const CORNERS = ["nw", "ne", "se", "sw"] as const;
-const HANDLE_CLASS = "nodrag nopan touch-none absolute bg-primary";
+// The drawn mark is the content box (bg-clip-content); the padding around it
+// widens the hit area, most on coarse pointers, without covering the text.
+const HANDLE_CLASS = "nodrag nopan touch-none absolute bg-primary bg-clip-content";
 
 export function LabelTransformHandles({
   label,
@@ -107,6 +109,9 @@ export function LabelTransformHandles({
   const handleProps = (name: TransformHandle, className: string, style: CSSProperties) => ({
     "data-testid": `label-handle-${name}`,
     "aria-hidden": true,
+    // Focusable by pointer only: Chrome moves a touch to the nearest element it
+    // thinks takes taps, and without this that is the Connection handle beside it.
+    tabIndex: -1,
     className: `${HANDLE_CLASS} ${className}`,
     style: { touchAction: "none", ...style },
     onPointerDown: onPointerDown(name),
@@ -115,18 +120,21 @@ export function LabelTransformHandles({
     onPointerCancel: onPointerEnd,
   });
 
+  // A fine pointer grabs a thin bar along the whole side. On a coarse pointer
+  // a finger-sized corner and the Connection handle cover the side between
+  // them, so the grip is a short pill just outside it instead.
+  const SIDE_CLASS =
+    "top-0 h-full w-1.5 px-0.5 pointer-coarse:top-1/2 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:-translate-y-1/2 pointer-coarse:rounded-full pointer-coarse:px-[9px]";
   const sides = [
     {
       name: "w" as const,
       cursor: "cursor-ew-resize",
-      style: { left: 0, top: 0, width: 6, height: "100%", transform: "translateX(-50%)" },
-      coarse: "pointer-coarse:w-6!",
+      className: `${SIDE_CLASS} left-[-3px] pointer-coarse:left-[-34px]`,
     },
     {
       name: "e" as const,
       cursor: "cursor-ew-resize",
-      style: { right: 0, top: 0, width: 6, height: "100%", transform: "translateX(50%)" },
-      coarse: "pointer-coarse:w-6!",
+      className: `${SIDE_CLASS} right-[-3px] pointer-coarse:right-[-34px]`,
     },
   ];
   const corners = [
@@ -142,7 +150,7 @@ export function LabelTransformHandles({
         <div
           key={side.name}
           // Below the Connection handles (z-10) at the middle of each side.
-          {...handleProps(side.name, `z-[5] ${side.cursor} ${side.coarse}`, side.style)}
+          {...handleProps(side.name, `z-[5] ${side.cursor} ${side.className}`, {})}
         />
       ))}
       {corners.map((corner) => (
@@ -150,7 +158,7 @@ export function LabelTransformHandles({
           key={corner.name}
           {...handleProps(
             corner.name,
-            `z-20 ${corner.cursor} pointer-coarse:h-6! pointer-coarse:w-6!`,
+            `z-20 ${corner.cursor} pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]`,
             {
               left: corner.left,
               top: corner.top,
@@ -169,7 +177,7 @@ export function LabelTransformHandles({
       <div
         {...handleProps(
           "rotate",
-          "z-20 cursor-grab active:cursor-grabbing rounded-full pointer-coarse:h-6! pointer-coarse:w-6!",
+          "z-20 cursor-grab active:cursor-grabbing rounded-full pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]",
           { left: "50%", top: -24, width: 10, height: 10, transform: "translate(-50%, -50%)" }
         )}
       />
