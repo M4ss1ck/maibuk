@@ -44,7 +44,7 @@ describe("noteContentBlocks()", () => {
 });
 
 describe("canvasBlocks()", () => {
-  it("indexes text nodes and ignores note references and edges", () => {
+  it("indexes Text Boxes and ignores note references and edges", () => {
     const blocks = canvasBlocks({
       schemaVersion: 1,
       nodes: [

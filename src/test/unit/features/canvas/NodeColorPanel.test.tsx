@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contrastRatio } from "@/lib/color";
 
 const mocks = vi.hoisted(() => ({
-  updateTextNode: vi.fn(),
+  updateTextBox: vi.fn(),
   previewNodeColor: vi.fn(),
   state: {
     selectedNodeId: "node",
@@ -25,7 +25,7 @@ vi.mock("../../../../features/canvas/store", () => ({
   useCanvasStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
       ...mocks.state,
-      updateTextNode: mocks.updateTextNode,
+      updateTextBox: mocks.updateTextBox,
       previewNodeColor: mocks.previewNodeColor,
     }),
 }));
@@ -62,7 +62,7 @@ async function activateInOrder(
   for (const { button, patch } of actions) {
     while (document.activeElement !== button) await user.tab();
     await user.keyboard(" ");
-    expect(mocks.updateTextNode).toHaveBeenLastCalledWith("node", patch);
+    expect(mocks.updateTextBox).toHaveBeenLastCalledWith("node", patch);
   }
 }
 
@@ -99,7 +99,7 @@ describe("NodeColorPanel", () => {
     const field = await screen.findByRole("textbox", { name: "colorPicker.hexValue" });
     await user.clear(field);
     await user.type(field, "#123456{Enter}");
-    expect(mocks.updateTextNode).toHaveBeenLastCalledWith("node", { textColor: "#123456" });
+    expect(mocks.updateTextBox).toHaveBeenLastCalledWith("node", { textColor: "#123456" });
   });
 
   it("can choose the displayed text fallback as an explicit color", async () => {
@@ -111,7 +111,7 @@ describe("NodeColorPanel", () => {
     expect(field).toHaveValue("#1C1917");
     await user.click(field);
     await user.keyboard("{Enter}");
-    expect(mocks.updateTextNode).toHaveBeenLastCalledWith("node", { textColor: "#1C1917" });
+    expect(mocks.updateTextBox).toHaveBeenLastCalledWith("node", { textColor: "#1C1917" });
   });
 
   it("keeps transparent background and selects a custom background by keyboard", async () => {
@@ -128,7 +128,7 @@ describe("NodeColorPanel", () => {
     const field = await screen.findByRole("textbox", { name: "colorPicker.hexValue" });
     await user.clear(field);
     await user.type(field, "#abcdef{Enter}");
-    expect(mocks.updateTextNode).toHaveBeenLastCalledWith("node", { backgroundColor: "#ABCDEF" });
+    expect(mocks.updateTextBox).toHaveBeenLastCalledWith("node", { backgroundColor: "#ABCDEF" });
   });
 
   it("offers preset pairs that meet enhanced text contrast", () => {

@@ -97,18 +97,18 @@ export type CanvasToolMode =
   | "select"
   | "pen"
   | "eraser"
-  | "textNode"
+  | "textBox"
   | "reference"
   | "image"
   | "widget";
 
 /** The tools that place one item and then return to Select. */
 export function isPlacementTool(mode: CanvasToolMode): boolean {
-  return mode === "textNode" || mode === "reference" || mode === "image" || mode === "widget";
+  return mode === "textBox" || mode === "reference" || mode === "image" || mode === "widget";
 }
 
-/** A just-placed Text Node, and the revision it was placed at. */
-export type PristineTextNode = { id: string; revision: number };
+/** A just-placed Text Box, and the revision it was placed at. */
+export type PristineTextBox = { id: string; revision: number };
 
 /** The swatches offered by the pen and Connection color pickers. */
 export const CANVAS_COLOR_PRESETS = [
@@ -175,11 +175,11 @@ export type Canvas = {
   contentUpdatedAt: number;
 };
 
-export type UpdateTextNodePatch = Partial<
+export type UpdateTextBoxPatch = Partial<
   Pick<LightweightCanvasNode, "html" | "textColor" | "backgroundColor" | "width">
 >;
 
-export type ResizeTextNodeInput = {
+export type ResizeTextBoxInput = {
   position: CanvasPosition;
   width: number;
 };

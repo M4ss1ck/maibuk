@@ -127,11 +127,11 @@ export function CanvasToolPanel({
         <ToolbarDivider />
 
         <ToolbarGroup>
-          <Tooltip content={t("canvas.addTextNode")} shortcut="canvas.addTextNode">
+          <Tooltip content={t("canvas.addTextBox")} shortcut="canvas.addTextNode">
             <ToolbarButton
-              active={toolMode === "textNode"}
-              onClick={handlePlacementToolClick("textNode")}
-              aria-label={t("canvas.addTextNode")}
+              active={toolMode === "textBox"}
+              onClick={handlePlacementToolClick("textBox")}
+              aria-label={t("canvas.addTextBox")}
               data-tutorial="canvas.text-node"
             >
               <FilePlus2 className="size-4" aria-hidden="true" />

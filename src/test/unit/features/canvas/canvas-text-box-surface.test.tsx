@@ -61,7 +61,7 @@ vi.mock("../../../../components/editor/EditorContextMenu", () => ({
 
 const { LightweightNode } = await import("@/features/canvas/nodes/LightweightNode");
 
-function textNode(html = "<p>Idea</p>"): LightweightCanvasNode {
+function textBox(html = "<p>Idea</p>"): LightweightCanvasNode {
   return { id: "node", kind: "text", html, position: { x: 0, y: 0 } };
 }
 
@@ -75,7 +75,7 @@ function connectedSides() {
 }
 
 function renderNode(html = "<p>Idea</p>") {
-  const node = textNode(html);
+  const node = textBox(html);
   return render(
     // React Flow wraps every node in this container; the Find bar portals to it.
     <MemoryRouter>
@@ -116,21 +116,21 @@ beforeEach(() => {
     editorOpeningMarks: false,
   });
   useCanvasStore.setState({
-    doc: { ...createDefaultCanvasDoc(), nodes: [textNode()] },
+    doc: { ...createDefaultCanvasDoc(), nodes: [textBox()] },
     current: null,
     editorReadOnly: false,
     interactivityLocked: false,
     editingNodeId: "node",
     selectedNodeId: "node",
     selectedEdgeId: null,
-    pristineTextNode: null,
+    pristineTextBox: null,
     colorPreview: null,
   });
   const focused = lastFocusedEditor();
   if (focused) forgetEditor(focused);
 });
 
-describe("a Text Node's shared editor surface", () => {
+describe("a Text Box's shared editor surface", () => {
   it("runs the palette's formatting Commands against its own document", async () => {
     const { container } = renderNode();
     const editor = await findEditor(container);
@@ -283,7 +283,7 @@ describe("a Text Node's shared editor surface", () => {
     "editor.exportPdf",
     "editor.viewHtml",
     "editor.toolbarSettings",
-  ] as const)("reports %s as unavailable in a Text Node", async (id) => {
+  ] as const)("reports %s as unavailable in a Text Box", async (id) => {
     const { container } = renderNode();
     await findEditor(container);
 

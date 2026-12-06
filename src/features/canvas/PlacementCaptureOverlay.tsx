@@ -12,11 +12,11 @@ import { useCanvasStore } from "@/features/canvas/store";
 import { isPlacementTool, type CanvasNode, type CanvasPosition } from "@/features/canvas/types";
 
 /**
- * Where a Text Node drag puts the node. The drag sets the width only, so the top
+ * Where a Text Box drag puts the node. The drag sets the width only, so the top
  * stays at the press point, and a right-to-left drag keeps its right edge there
  * even when the minimum width pushes the left edge past the pointer.
  */
-export function textNodeDragPlacement(start: CanvasPosition, end: CanvasPosition) {
+export function textBoxDragPlacement(start: CanvasPosition, end: CanvasPosition) {
   const width = Math.max(CANVAS_TEXT_NODE_MIN_WIDTH, Math.abs(end.x - start.x));
   return {
     position: { x: end.x < start.x ? start.x - width : start.x, y: start.y },
@@ -106,7 +106,7 @@ export function PlacementCaptureOverlay({
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = gesture.current;
-    if (!current || current.pointerId !== event.pointerId || toolMode !== "textNode") return;
+    if (!current || current.pointerId !== event.pointerId || toolMode !== "textBox") return;
     if (current.phase === "pressed") {
       current.phase = pressAfterMove(current, event.clientX, event.timeStamp);
     }
@@ -119,7 +119,7 @@ export function PlacementCaptureOverlay({
     const end = toFlow(event);
     reset();
     if (current.phase === "dragging") {
-      const { position, width } = textNodeDragPlacement(current.start, end);
+      const { position, width } = textBoxDragPlacement(current.start, end);
       onPlace(position, width);
     } else {
       onPlace(current.start);
@@ -132,7 +132,7 @@ export function PlacementCaptureOverlay({
 
   const preview = (() => {
     if (!drag) return null;
-    const { position, width } = textNodeDragPlacement(drag.start, drag.end);
+    const { position, width } = textBoxDragPlacement(drag.start, drag.end);
     const origin = surfaceRef.current?.getBoundingClientRect();
     const screen = reactFlow.flowToScreenPosition(position);
     const zoom = reactFlow.getZoom();

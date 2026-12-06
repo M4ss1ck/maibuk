@@ -155,7 +155,7 @@ test.describe("phone Canvas text bubble fields @touch @wf:editor-selection-toolb
     await expect(bubble(page)).toBeVisible();
   }
 
-  test("a list tap keeps the bubble and applies the value in a Text Node @touch", async ({
+  test("a list tap keeps the bubble and applies the value in a Text Box @touch", async ({
     page,
   }) => {
     await openMapOnPhone(page);
@@ -176,7 +176,7 @@ test.describe("phone Canvas text bubble fields @touch @wf:editor-selection-toolb
     await expect(sized).toHaveAttribute("style", /font-size:\s*24px/);
   });
 
-  test("typing then tapping the canvas keeps the Text Node's text @touch", async ({ page }) => {
+  test("typing then tapping the canvas keeps the Text Box's text @touch", async ({ page }) => {
     await openMapOnPhone(page);
     await editStorm(page);
 

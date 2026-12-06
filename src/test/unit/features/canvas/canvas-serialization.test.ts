@@ -168,7 +168,7 @@ describe("canvas document serialization", () => {
     expect(serializeCanvasDoc(createDefaultCanvasDoc())).toBe(DEFAULT_CANVAS_DOC_JSON);
   });
 
-  it("keeps valid text-node widths and drops invalid ones", () => {
+  it("keeps valid Text Box widths and drops invalid ones", () => {
     const result = normalizeParsedCanvasDoc({
       schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
       nodes: [
@@ -196,8 +196,41 @@ describe("canvas document serialization", () => {
   });
 });
 
+describe("a Canvas saved before the Text Box rename (#1083)", () => {
+  // Written as v0.29.0 stored it: the Text Box's stored kind is still "text".
+  const savedBeforeRename = JSON.stringify({
+    schemaVersion: 6,
+    nodes: [
+      {
+        id: "box",
+        kind: "text",
+        html: "<p>An <strong>idea</strong></p>",
+        textColor: "#1d4ed8",
+        backgroundColor: "#fef3c7",
+        width: 320,
+        position: { x: 40, y: -12 },
+      },
+      { id: "ref", kind: "reference", source: "note", targetId: "n1", position: { x: 400, y: 0 } },
+    ],
+    edges: [{ id: "e1", source: "box", target: "ref" }],
+    strokes: [],
+    viewport: { x: 5, y: 6, zoom: 1.25 },
+  });
+
+  it("opens with every Text Box field as saved and nothing migrated", () => {
+    const result = parseCanvasDoc(savedBeforeRename);
+    expect(result).toMatchObject({ ok: true, migrated: false });
+    expect(result.doc.nodes[0]).toEqual(JSON.parse(savedBeforeRename).nodes[0]);
+  });
+
+  it("saves back to the same document", () => {
+    const result = parseCanvasDoc(savedBeforeRename);
+    expect(JSON.parse(serializeCanvasDoc(result.doc))).toEqual(JSON.parse(savedBeforeRename));
+  });
+});
+
 describe("canvas schema v1 -> v2 migration", () => {
-  it("migrates v1 text nodes to html and adds an empty strokes array", () => {
+  it("migrates v1 Text Boxes to html and adds an empty strokes array", () => {
     const result = normalizeParsedCanvasDoc({
       schemaVersion: 1,
       nodes: [

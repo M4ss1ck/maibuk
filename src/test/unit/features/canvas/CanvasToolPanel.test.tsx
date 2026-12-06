@@ -48,11 +48,7 @@ describe("CanvasToolPanel", () => {
         "{Enter}",
         () => expect(useCanvasStore.getState().toolMode).toBe("eraser"),
       ],
-      [
-        "canvas.addTextNode",
-        " ",
-        () => expect(useCanvasStore.getState().toolMode).toBe("textNode"),
-      ],
+      ["canvas.addTextBox", " ", () => expect(useCanvasStore.getState().toolMode).toBe("textBox")],
       [
         "canvas.addReference",
         "{Enter}",
@@ -104,7 +100,7 @@ describe("CanvasToolPanel", () => {
       "true"
     );
     // A placement tool is a toggle too: pressed only while armed.
-    expect(screen.getByRole("button", { name: "canvas.addTextNode" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "canvas.addTextBox" })).toHaveAttribute(
       "aria-pressed",
       "false"
     );
@@ -113,11 +109,11 @@ describe("CanvasToolPanel", () => {
     );
   });
 
-  it("shows the Text Node tool as pressed only while it is armed", () => {
-    useCanvasStore.setState({ toolMode: "textNode" });
+  it("shows the Text Box tool as pressed only while it is armed", () => {
+    useCanvasStore.setState({ toolMode: "textBox" });
     render(<CanvasToolPanel {...callbacks()} />);
 
-    expect(screen.getByRole("button", { name: "canvas.addTextNode" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "canvas.addTextBox" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -138,7 +134,7 @@ describe("CanvasToolPanel", () => {
       "aria-pressed",
       "false"
     );
-    expect(screen.getByRole("button", { name: "canvas.addTextNode" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "canvas.addTextBox" })).toHaveAttribute(
       "aria-pressed",
       "false"
     );
@@ -163,7 +159,7 @@ describe("CanvasToolPanel", () => {
   });
 
   describe.each([
-    ["canvas.addTextNode", "textNode"],
+    ["canvas.addTextBox", "textBox"],
     ["canvas.addReference", "reference"],
     ["canvas.addImage", "image"],
     ["canvas.addWidget", "widget"],

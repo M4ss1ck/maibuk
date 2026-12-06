@@ -342,7 +342,7 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
 // The Selection Toolbar's Font and Line Height fields (#720). Everything here
 // is reached and driven by real keys; the phone's tap paths live in
 // editor-selection-toolbar-touch.spec.ts, and the Canvas bubble in
-// canvas-text-node-links.spec.ts.
+// canvas-text-box-links.spec.ts.
 
 const sizeField = (page: Page) => floatingToolbar(page).getByRole("combobox", { name: "Size" });
 const familyField = (page: Page) => floatingToolbar(page).getByRole("combobox", { name: "Font" });

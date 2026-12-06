@@ -321,7 +321,7 @@
     "untitled": "Lienzo sin título",
     "empty": "Aún no hay lienzos",
     "emptyDescription": "Crea un lienzo para conectar notas, ideas y relaciones.",
-    "addTextNode": "Añadir nodo de texto",
+    "addTextBox": "Añadir cuadro de texto",
     "addReference": "Añadir referencia",
     "referenceSources": {
       "note": "Notas",
@@ -414,7 +414,7 @@
     "widgetNetworkBody": "Con Red activada, el código de este widget puede enviar y recibir datos por internet, incluido lo que escribas en él. Actívala solo en widgets de fuentes de confianza.",
     "dropSkipped_one": "Se omitió {{count}} archivo: no se pudo abrir como imagen",
     "dropSkipped_other": "Se omitieron {{count}} archivos: no se pudieron abrir como imágenes",
-    "editTextNode": "Editar nodo de texto",
+    "editTextBox": "Editar cuadro de texto",
     "searchPlaceholder": "Buscar lienzos…",
     "missingCanvas": "Lienzo no encontrado",
     "referenceUntitled": "Sin título",
@@ -452,12 +452,12 @@
     "connectFrom": "Conectar «{{title}}» con…",
     "searchNodesPlaceholder": "Buscar en este lienzo…",
     "noConnectTargets": "No hay nada más en este lienzo con qué conectar",
-    "emptyTextNode": "Nodo de texto vacío",
+    "emptyTextBox": "Cuadro de texto vacío",
     "nodeActions": "Acciones del nodo",
     "openLinkNamed": "Abrir Enlace: {{text}}",
     "undo": "Deshacer",
     "redo": "Rehacer",
-    "textNodePlaceholder": "Escribe algo…",
+    "textBoxPlaceholder": "Escribe algo…",
     "placeArmedTool": "Colocar en el centro de la vista",
     "tools": "Herramientas",
     "toolSelect": "Seleccionar",
@@ -2039,8 +2039,8 @@
           "body": "Arrastra para moverte y usa el zoom para ver más. Una conexión une dos elementos, con dirección y etiqueta opcionales."
         },
         "text-node": {
-          "title": "Nodos de texto",
-          "body": "Añade un nodo de texto, luego haz clic donde irá o arrastra para fijar su ancho. Al hacer doble clic en el Lienzo vacío también se crea uno. Es un bloque de texto enriquecido que puedes colocar en cualquier parte del Lienzo."
+          "title": "Cuadros de texto",
+          "body": "Añade un cuadro de texto, luego haz clic donde irá o arrastra para fijar su ancho. Al hacer doble clic en el Lienzo vacío también se crea uno. Es un bloque de texto enriquecido que puedes colocar en cualquier parte del Lienzo."
         },
         "note-ref": {
           "title": "Referencias del Lienzo",

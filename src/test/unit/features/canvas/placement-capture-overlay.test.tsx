@@ -5,7 +5,7 @@ import {
   PlacementCaptureOverlay,
   freeSpotNear,
   pressAfterMove,
-  textNodeDragPlacement,
+  textBoxDragPlacement,
 } from "@/features/canvas/PlacementCaptureOverlay";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasNode, CanvasToolMode } from "@/features/canvas/types";
@@ -28,34 +28,34 @@ vi.mock("@xyflow/react", () => ({
   }),
 }));
 
-function textNodeAt(x: number, y: number): CanvasNode {
+function textBoxAt(x: number, y: number): CanvasNode {
   return { id: `node-${x}-${y}`, kind: "text", html: "<p></p>", position: { x, y } };
 }
 
-describe("textNodeDragPlacement", () => {
+describe("textBoxDragPlacement", () => {
   it("places a left-to-right drag from its start with the dragged width", () => {
-    expect(textNodeDragPlacement({ x: 100, y: 50 }, { x: 400, y: 90 })).toEqual({
+    expect(textBoxDragPlacement({ x: 100, y: 50 }, { x: 400, y: 90 })).toEqual({
       position: { x: 100, y: 50 },
       width: 300,
     });
   });
 
   it("keeps the right edge at the start for a right-to-left drag", () => {
-    expect(textNodeDragPlacement({ x: 400, y: 50 }, { x: 100, y: 90 })).toEqual({
+    expect(textBoxDragPlacement({ x: 400, y: 50 }, { x: 100, y: 90 })).toEqual({
       position: { x: 100, y: 50 },
       width: 300,
     });
   });
 
   it("widens a short left-to-right drag to the minimum width", () => {
-    expect(textNodeDragPlacement({ x: 100, y: 50 }, { x: 150, y: 50 })).toEqual({
+    expect(textBoxDragPlacement({ x: 100, y: 50 }, { x: 150, y: 50 })).toEqual({
       position: { x: 100, y: 50 },
       width: 160,
     });
   });
 
   it("lets a short right-to-left drag past the start when the minimum width needs room", () => {
-    expect(textNodeDragPlacement({ x: 100, y: 50 }, { x: 50, y: 50 })).toEqual({
+    expect(textBoxDragPlacement({ x: 100, y: 50 }, { x: 50, y: 50 })).toEqual({
       position: { x: -60, y: 50 },
       width: 160,
     });
@@ -84,15 +84,15 @@ describe("pressAfterMove", () => {
 describe("freeSpotNear", () => {
   it("returns the spot itself when no item holds it", () => {
     expect(freeSpotNear({ x: 0, y: 0 }, [])).toEqual({ x: 0, y: 0 });
-    expect(freeSpotNear({ x: 0, y: 0 }, [textNodeAt(300, 300)])).toEqual({ x: 0, y: 0 });
+    expect(freeSpotNear({ x: 0, y: 0 }, [textBoxAt(300, 300)])).toEqual({ x: 0, y: 0 });
   });
 
   it("steps by 24 on both axes when one item holds the spot", () => {
-    expect(freeSpotNear({ x: 0, y: 0 }, [textNodeAt(0, 0)])).toEqual({ x: 24, y: 24 });
+    expect(freeSpotNear({ x: 0, y: 0 }, [textBoxAt(0, 0)])).toEqual({ x: 24, y: 24 });
   });
 
   it("steps past every item in a row that holds the spot and the next step", () => {
-    expect(freeSpotNear({ x: 0, y: 0 }, [textNodeAt(0, 0), textNodeAt(24, 24)])).toEqual({
+    expect(freeSpotNear({ x: 0, y: 0 }, [textBoxAt(0, 0), textBoxAt(24, 24)])).toEqual({
       x: 48,
       y: 48,
     });
@@ -145,14 +145,14 @@ describe("PlacementCaptureOverlay", () => {
         value: vi.fn(),
       });
     }
-    setTool("textNode");
+    setTool("textBox");
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("places a Text Node at a click with no width", () => {
+  it("places a Text Box at a click with no width", () => {
     renderOverlay();
 
     press({ clientX: 100, clientY: 50 });
@@ -163,7 +163,7 @@ describe("PlacementCaptureOverlay", () => {
     expect(onPlace).toHaveBeenCalledWith({ x: 100, y: 50 });
   });
 
-  it("sets the width of a Text Node from a drag, with the preview shown only while dragging", () => {
+  it("sets the width of a Text Box from a drag, with the preview shown only while dragging", () => {
     renderOverlay();
 
     press({ clientX: 100, clientY: 50 });
@@ -243,7 +243,7 @@ describe("PlacementCaptureOverlay", () => {
     press({ clientX: 100, clientY: 50 });
     fireEvent.pointerCancel(overlay(), { pointerId: 1, pointerType: "mouse" });
     expect(onPlace).not.toHaveBeenCalled();
-    expect(useCanvasStore.getState().toolMode).toBe("textNode");
+    expect(useCanvasStore.getState().toolMode).toBe("textBox");
 
     press({ clientX: 200, clientY: 60 });
     release({ clientX: 200, clientY: 60 });
@@ -309,14 +309,14 @@ describe("PlacementCaptureOverlay", () => {
   });
 
   it("renders nothing while the canvas is locked", () => {
-    setTool("textNode", { interactivityLocked: true });
+    setTool("textBox", { interactivityLocked: true });
     renderOverlay();
 
     expect(screen.queryByTestId("canvas-placement-overlay")).not.toBeInTheDocument();
   });
 
   it("renders nothing while the canvas is read-only", () => {
-    setTool("textNode", { editorReadOnly: true });
+    setTool("textBox", { editorReadOnly: true });
     renderOverlay();
 
     expect(screen.queryByTestId("canvas-placement-overlay")).not.toBeInTheDocument();

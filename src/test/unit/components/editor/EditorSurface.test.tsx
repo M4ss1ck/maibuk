@@ -188,7 +188,7 @@ describe("useIsActiveEditor", () => {
 
 describe("useEditorCommandSource", () => {
   it("notes an editor that already holds focus when the source mounts", () => {
-    // A Text Node focuses its editor in a layout effect, before this passive
+    // A Text Box focuses its editor in a layout effect, before this passive
     // effect subscribes to focus events: no focus event follows.
     const other = createEditor();
     noteEditorFocused(other);

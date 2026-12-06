@@ -26,7 +26,7 @@ interface LinkActivationDialogProps {
 
 /**
  * Follows an internal Link at once, or returns an external href for the caller
- * to confirm. Works without a TipTap editor, so a resting Text Node can use it
+ * to confirm. Works without a TipTap editor, so a resting Text Box can use it
  * as the editor does.
  */
 export function useLinkActivation() {
@@ -47,7 +47,7 @@ export function useLinkActivation() {
 
 /**
  * Copies a Link's URL through the platform clipboard adapter and reports it,
- * the one path shared by the editor's dialog and a Text Node's item menu.
+ * the one path shared by the editor's dialog and a Text Box's item menu.
  */
 export async function copyLinkToClipboard(url: string, t: TFunction) {
   try {
@@ -61,7 +61,7 @@ export async function copyLinkToClipboard(url: string, t: TFunction) {
 
 /**
  * Confirms an external Link: Open, Copy URL, and Remove when the surface allows
- * it. Shared by the editor and the resting Text Node so both read the same.
+ * it. Shared by the editor and the resting Text Box so both read the same.
  */
 export function LinkActivationDialog({ url, onClose, onRemove }: LinkActivationDialogProps) {
   const { t } = useTranslation();

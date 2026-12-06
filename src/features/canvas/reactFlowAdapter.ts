@@ -114,12 +114,12 @@ export function toFlowNodes(
     selected: node.id === options.selectedNodeId,
     ariaLabel: node.kind === "widget" ? options.widgetAriaLabel(node) : undefined,
     style: nodeStyle(node),
-    // React Flow keeps a node hidden until it has dimensions. A Text Node's
+    // React Flow keeps a node hidden until it has dimensions. A Text Box's
     // editor mounts inside it, and a hidden element cannot take focus, so a
     // brand-new node's editor would open unfocused (its keystrokes then hit the
     // canvas). A Canvas Image stores its own size, and has no content to
     // measure. Seed the dimensions so the node is visible the moment it mounts;
-    // React Flow refines a Text Node's height after measuring.
+    // React Flow refines a Text Box's height after measuring.
     ...initialNodeSize(node),
     data: {
       node,

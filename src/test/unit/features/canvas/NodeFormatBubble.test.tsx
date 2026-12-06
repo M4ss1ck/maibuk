@@ -172,7 +172,7 @@ describe("NodeFormatBubble", () => {
   it("shows its actions when the editor was focused before the bubble subscribed", async () => {
     const editor = buildEditor({ empty: true, isFocused: false });
 
-    // A Text Node focuses its view during the commit that mounts the bubble, so
+    // A Text Box focuses its view during the commit that mounts the bubble, so
     // the focus lands before the bubble's passive effect subscribes.
     function FocusBeforeMount() {
       useLayoutEffect(() => {
@@ -275,7 +275,7 @@ describe("NodeFormatBubble", () => {
     Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
   });
 
-  it("edits a Link on a right click or long press inside the Text Node", async () => {
+  it("edits a Link on a right click or long press inside the Text Box", async () => {
     const editor = buildEditor({ empty: true, isFocused: true });
     editor.view.dom.innerHTML = '<p><a class="editor-link" href="maibuk://note/n1">Target</a></p>';
     document.body.append(editor.view.dom);
@@ -287,7 +287,7 @@ describe("NodeFormatBubble", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("Link dialog");
   });
 
-  it("shows its actions for a Text Node selection made from the keyboard", async () => {
+  it("shows its actions for a Text Box selection made from the keyboard", async () => {
     const user = userEvent.setup();
     const host = document.createElement("div");
     document.body.append(host);

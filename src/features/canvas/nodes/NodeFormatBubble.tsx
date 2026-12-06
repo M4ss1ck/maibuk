@@ -208,7 +208,7 @@ export function NodeFormatBubble({
   }, [state.hasSelection, translateX, translateY, updatePosition, zoom]);
 
   useEffect(() => {
-    // A Text Node focuses its view during the commit that mounts this bubble,
+    // A Text Box focuses its view during the commit that mounts this bubble,
     // before the subscription below exists, so start from the editor's real
     // state instead of waiting for the next focus event.
     setEditorFocused(editor.isFocused);

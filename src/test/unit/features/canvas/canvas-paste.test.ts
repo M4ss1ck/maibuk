@@ -19,7 +19,7 @@ function buildInput(overrides: Partial<Parameters<typeof routeCanvasPaste>[0]> =
 }
 
 describe("routeCanvasPaste", () => {
-  it("leaves the paste to the Text Node being edited", () => {
+  it("leaves the paste to the Text Box being edited", () => {
     expect(routeCanvasPaste(buildInput({ editingNodeId: "node-1" }))).toBeNull();
   });
 

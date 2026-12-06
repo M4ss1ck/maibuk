@@ -15,7 +15,7 @@ function isCanvasFocus(focused: Element | null, surface: Element | null): boolea
 
 /**
  * Routes a paste over the Canvas: where a pasted image lands, or null when
- * something else owns the paste (a Text Node being edited, a read-only Canvas,
+ * something else owns the paste (a Text Box being edited, a read-only Canvas,
  * or an editable field or open dialog). A pointer over the Canvas places the
  * image there, otherwise it lands at the viewport center. Whether the paste
  * brings an image at all is `claimPastedImage`'s call.

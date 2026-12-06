@@ -35,7 +35,7 @@ export function NodeColorPanel() {
   const selectedNode = useCanvasStore((state) =>
     state.doc.nodes.find((node) => node.id === state.selectedNodeId && node.kind === "text")
   );
-  const updateTextNode = useCanvasStore((state) => state.updateTextNode);
+  const updateTextBox = useCanvasStore((state) => state.updateTextBox);
   const previewNodeColor = useCanvasStore((state) => state.previewNodeColor);
 
   if (!selectedNodeId || selectedNode?.kind !== "text") return null;
@@ -67,7 +67,7 @@ export function NodeColorPanel() {
                     selectedNode.backgroundColor === pair.backgroundColor
                   }
                   onPress={() =>
-                    updateTextNode(selectedNodeId, {
+                    updateTextBox(selectedNodeId, {
                       textColor: pair.textColor,
                       backgroundColor: pair.backgroundColor,
                     })
@@ -87,7 +87,7 @@ export function NodeColorPanel() {
               <Button
                 aria-label={t("canvas.automaticTextColor")}
                 aria-pressed={!selectedNode.textColor}
-                onPress={() => updateTextNode(selectedNodeId, { textColor: "" })}
+                onPress={() => updateTextBox(selectedNodeId, { textColor: "" })}
                 className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <span className="flex size-6 overflow-hidden rounded-full border border-border">
@@ -103,7 +103,7 @@ export function NodeColorPanel() {
                 onPreview={(color) =>
                   previewNodeColor(selectedNodeId, color ? { textColor: color } : null)
                 }
-                onCommit={(color) => updateTextNode(selectedNodeId, { textColor: color })}
+                onCommit={(color) => updateTextBox(selectedNodeId, { textColor: color })}
                 contrastAgainst={selectedNode.backgroundColor ?? null}
                 showUnknownContrast={!selectedNode.backgroundColor}
               />
@@ -116,7 +116,7 @@ export function NodeColorPanel() {
               <Button
                 aria-label={t("canvas.transparentBackground")}
                 aria-pressed={!selectedNode.backgroundColor}
-                onPress={() => updateTextNode(selectedNodeId, { backgroundColor: "" })}
+                onPress={() => updateTextBox(selectedNodeId, { backgroundColor: "" })}
                 className="flex size-6 items-center justify-center rounded-full border border-border bg-transparent text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Ban className="size-4" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function NodeColorPanel() {
                 onPreview={(color) =>
                   previewNodeColor(selectedNodeId, color ? { backgroundColor: color } : null)
                 }
-                onCommit={(color) => updateTextNode(selectedNodeId, { backgroundColor: color })}
+                onCommit={(color) => updateTextBox(selectedNodeId, { backgroundColor: color })}
                 contrastAgainst={selectedNode.textColor ?? null}
                 showUnknownContrast={!selectedNode.textColor}
               />

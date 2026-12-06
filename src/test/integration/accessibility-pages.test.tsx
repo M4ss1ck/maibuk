@@ -673,7 +673,7 @@ describe("Canvas page", () => {
       addNode: vi.fn(),
       addEdge: vi.fn(),
       updateEdge: vi.fn(),
-      updateTextNode: vi.fn(),
+      updateTextBox: vi.fn(),
       moveNodeLive: vi.fn(),
       beginLiveChange: vi.fn(),
       endLiveChange: vi.fn(),

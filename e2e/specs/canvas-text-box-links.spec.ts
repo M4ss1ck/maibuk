@@ -4,7 +4,7 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// A resting Text Node's Links (issue #716, stage 2): the node's Link entries in
+// A resting Text Box's Links (issue #716, stage 2): the node's Link entries in
 // its Item Menu, and the editing paths that must keep the editor's menu and the
 // selection bubble. Pointer activation stays with the Vitest suites.
 
@@ -31,8 +31,8 @@ async function startEditingStorm(page: Page) {
   await expect(textEditor(page)).toBeFocused();
 }
 
-test.describe("Text Node links @wf:canvas-text-node-links", () => {
-  test("Shift+F10 on a resting Text Node lists its Link and opens the dialog", async ({ page }) => {
+test.describe("Text Box links @wf:canvas-text-box-links", () => {
+  test("Shift+F10 on a resting Text Box lists its Link and opens the dialog", async ({ page }) => {
     await openMap(page);
     await tabTo(page, flowNode(page, "text-storm"), { max: 60 });
     await page.keyboard.press("Shift+F10");
@@ -44,14 +44,14 @@ test.describe("Text Node links @wf:canvas-text-node-links", () => {
     // The keyboard gesture never landed on a Link, so it offers the single
     // Link's entry and no Copy URL.
     await expect(menu.getByRole("menuitem", { name: "Copy URL" })).toHaveCount(0);
-    await capture(page, "canvas-text-node-menu");
+    await capture(page, "canvas-text-box-menu");
 
     await pressUntilFocused(page, "ArrowDown", openLink, { max: 5 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Open Link" })).toBeVisible();
   });
 
-  test("Shift+F10 in an editing Text Node opens the editor menu", async ({ page }) => {
+  test("Shift+F10 in an editing Text Box opens the editor menu", async ({ page }) => {
     await openMap(page);
     await startEditingStorm(page);
 
@@ -74,14 +74,12 @@ test.describe("Text Node links @wf:canvas-text-node-links", () => {
       .poll(async () => (await menu.boundingBox())?.y)
       .toBeLessThanOrEqual(nodeBox!.y + nodeBox!.height + 48);
 
-    await capture(page, "canvas-text-node-editor-menu");
+    await capture(page, "canvas-text-box-editor-menu");
     await page.keyboard.press("Escape");
     await expect(textEditor(page)).toBeFocused();
   });
 
-  test("selecting text by keyboard in a Text Node shows the formatting bubble", async ({
-    page,
-  }) => {
+  test("selecting text by keyboard in a Text Box shows the formatting bubble", async ({ page }) => {
     await openMap(page);
     await startEditingStorm(page);
 
@@ -91,7 +89,7 @@ test.describe("Text Node links @wf:canvas-text-node-links", () => {
     await page.keyboard.up("Shift");
 
     await expect(page.getByRole("button", { name: "Bold" })).toBeVisible();
-    await capture(page, "canvas-text-node-format-bubble");
+    await capture(page, "canvas-text-box-format-bubble");
   });
 
   test("Alt+F10 moves focus into the formatting bubble, and Escape returns it to the text", async ({

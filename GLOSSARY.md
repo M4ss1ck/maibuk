@@ -17,7 +17,7 @@ The browsable list of an author's Books, Notes, or Canvases.
 _Avoid_: dashboard, home (for the Book Gallery)
 
 **Item Menu**:
-The actions for one Book, Note, Chapter, Text Node, Canvas Reference, Symbol in the picker, or Task List, opened from its ⋯ button (lists, Task Lists, and Gallery cards on touch), a long-press on touch, or a right click. On a Task List, a long-press or right click shows them inside the editor's own menu.
+The actions for one Book, Note, Chapter, Text Box, Canvas Reference, Symbol in the picker, or Task List, opened from its ⋯ button (lists, Task Lists, and Gallery cards on touch), a long-press on touch, or a right click. On a Task List, a long-press or right click shows them inside the editor's own menu.
 _Avoid_: context menu, kebab menu, overflow menu
 
 **Tutorial**:
@@ -155,11 +155,11 @@ _UI_: en "Task List" / es "Lista de Tareas"
 _Avoid_: checklist, todo list
 
 **Link**:
-A pointer from a Note, Chapter, or Text Node to a Book, Chapter, Note, heading, or web address that opens what it points to.
+A pointer from a Note, Chapter, or Text Box to a Book, Chapter, Note, heading, or web address that opens what it points to.
 _Avoid_: mention, reference (reserved for Canvas Reference)
 
 **Backlink**:
-A Link from one Note to another, seen from the Note it points to; Links from Chapters and Text Nodes have no Backlink.
+A Link from one Note to another, seen from the Note it points to; Links from Chapters and Text Boxes have no Backlink.
 _UI_: en "Linked from" / es "Enlazado desde"
 
 **Link Preview**:
@@ -173,16 +173,17 @@ _Avoid_: scratchpad, scratch editor, draft
 ## Canvas
 
 **Canvas**:
-An infinite surface where an author lays out Text Nodes, Canvas References, Canvas Images, Canvas Widgets, Connections, and Drawings.
+An infinite surface where an author lays out Text Boxes, Canvas References, Canvas Images, Canvas Widgets, Connections, and Drawings.
 _UI_: es "Lienzos" for the Gallery, "Lienzo sin título" for an untitled Canvas
 _Avoid_: mind map, board, and "canvas" for the Cover Designer
 
-**Text Node**:
+**Text Box**:
 A block of rich text placed on a Canvas.
-_Avoid_: lightweight node, idea, card
+_UI_: en "Text box" / es "Cuadro de texto"
+_Avoid_: Text Node (its former name), lightweight node, idea, card
 
 **Node Colors**:
-The text and background color of a whole Text Node, set from its Item Menu. A text color set inside the Text Node colors only the selected text and shows over the Node Colors.
+The text and background color of a whole Text Box, set from its Item Menu. A text color set inside the Text Box colors only the selected text and shows over the Node Colors.
 _UI_: en "Node colors" / es "Colores del nodo"
 
 **Canvas Reference**:
@@ -195,7 +196,7 @@ A Canvas Reference whose target no longer exists; it stays on the Canvas.
 _UI_: en "Missing note" / es "Nota no disponible" when no title was kept
 
 **Canvas Image**:
-A picture placed on a Canvas as its own item, as opposed to an image inside a Text Node.
+A picture placed on a Canvas as its own item, as opposed to an image inside a Text Box.
 _UI_: en "Image" / es "Imagen"
 _Avoid_: picture, photo, image node
 
@@ -735,7 +736,7 @@ A Custom Shortcut or custom Voice Command under `plugin.<pluginId>.` kept on thi
 - A **Library** holds many **Books**, **Notes**, and **Canvases**.
 - A **Book** has ordered **Chapters**, one **Cover**, and many **Versions**.
 - A **Note** belongs to zero or one **Book**: a **Book Note** or an **Unfiled Note**.
-- A **Canvas** holds **Text Nodes**, **Canvas References**, **Canvas Images**, **Connections**, and **Drawings**; a **Canvas Reference** points at one **Note**, **Book**, **Chapter**, **Canvas**, or Plugin item.
+- A **Canvas** holds **Text Boxes**, **Canvas References**, **Canvas Images**, **Connections**, and **Drawings**; a **Canvas Reference** points at one **Note**, **Book**, **Chapter**, **Canvas**, or Plugin item.
 - A **Version** saves one **Book**; a **Backup** saves the whole **Library**.
 - A **Database File** is not a **Backup**, and loading one is not a **Restore**.
 - **Books**, **Notes**, and **Canvases** are **Synced Items**; each has one **Sync Base** per device.

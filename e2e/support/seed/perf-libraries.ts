@@ -1,7 +1,7 @@
 // Perf seed Libraries for the frame-rate lane (issue #372), built through the
 // real per-entity write paths like every other seed. Their size is the point:
 // a long Chapter that makes typing and scrolling work for their frames, and a
-// dense Canvas whose pan and zoom move hundreds of Text Nodes and Connections,
+// dense Canvas whose pan and zoom move hundreds of Text Boxes and Connections,
 // and a Widget map whose pan moves twenty live Widget iframes.
 // Content is generated from a fixed seed, so every build is byte-for-byte the
 // same input and two runs measure the same document.
@@ -43,7 +43,7 @@ async function perfLongChapter(): Promise<void> {
   await updateBookWordCountRow(book.id, words);
 }
 
-/** A grid of Text Nodes, each connected to its right and lower neighbors. */
+/** A grid of Text Boxes, each connected to its right and lower neighbors. */
 export function denseCanvasDoc(): CanvasDoc {
   const next = random(1372);
   const { columns, rows } = PERF_SIZES.canvasGrid;

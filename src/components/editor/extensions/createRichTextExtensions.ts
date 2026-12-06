@@ -54,7 +54,7 @@ export interface RichTextExtensionsOptions {
 
 /**
  * Canonical rich-text schema and authoring behavior shared by the main editor,
- * Quick Note, and the canvas text nodes. Document- and runtime-only extensions
+ * Quick Note, and the Canvas Text Boxes. Document- and runtime-only extensions
  * (Placeholder, CharacterCount, SearchReplace, MetricsObserver, …) stay with the
  * consumers that need them.
  */

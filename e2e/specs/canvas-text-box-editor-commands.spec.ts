@@ -4,7 +4,7 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// The editor Commands a Canvas Text Node and a Quick Note share with the
+// The editor Commands a Canvas Text Box and a Quick Note share with the
 // Chapter editor (issue #717): Find and Replace docked to each surface's own
 // viewport and the Link dialog from the text. The pointers, and the Commands
 // that reach a page rather than a bar, stay with the Vitest suites.
@@ -67,8 +67,8 @@ async function openBookPanel(page: Page) {
   await expect(panelTab(page, "Notes")).toBeFocused();
 }
 
-test.describe("Text Node editor Commands @wf:canvas-text-node-editor-commands", () => {
-  test("@wf:canvas-text-node-editor-commands @sc:canvas.editTextNode @sc:common.find @sc:common.zoomIn Mod+F docks Find and Replace at the top of the Canvas, and Escape returns to the text then leaves the node", async ({
+test.describe("Text Box editor Commands @wf:canvas-text-box-editor-commands", () => {
+  test("@wf:canvas-text-box-editor-commands @sc:canvas.editTextNode @sc:common.find @sc:common.zoomIn Mod+F docks Find and Replace at the top of the Canvas, and Escape returns to the text then leaves the node", async ({
     page,
   }) => {
     await openMap(page);
@@ -90,7 +90,7 @@ test.describe("Text Node editor Commands @wf:canvas-text-node-editor-commands", 
     expect(closeBox && toolsBox && closeBox.x + closeBox.width).toBeLessThanOrEqual(
       toolsBox?.x ?? 0
     );
-    await capture(page, "canvas-text-node-find-bar", { around: [find, close, textEditor(page)] });
+    await capture(page, "canvas-text-box-find-bar", { around: [find, close, textEditor(page)] });
 
     // Zoom with the bar open. The zoom shortcut is suppressed in a text field,
     // so focus steps onto the bar's own first switch, where the Canvas still
@@ -122,7 +122,7 @@ test.describe("Text Node editor Commands @wf:canvas-text-node-editor-commands", 
     await expect(flowNode(page, "text-storm")).toContainText("Storm watch");
   });
 
-  test("@wf:canvas-text-node-editor-commands @sc:canvas.editTextNode @sc:editor.insertLink Mod+K opens the Link dialog, and Escape returns to the caret with the node still editing", async ({
+  test("@wf:canvas-text-box-editor-commands @sc:canvas.editTextNode @sc:editor.insertLink Mod+K opens the Link dialog, and Escape returns to the caret with the node still editing", async ({
     page,
   }) => {
     await openMap(page);
@@ -143,10 +143,10 @@ test.describe("Text Node editor Commands @wf:canvas-text-node-editor-commands", 
   });
 });
 
-test.describe("Quick Note editor Commands @wf:canvas-text-node-editor-commands", () => {
+test.describe("Quick Note editor Commands @wf:canvas-text-box-editor-commands", () => {
   test.use({ library: "oneBookThreeChapters" });
 
-  test("@wf:canvas-text-node-editor-commands @sc:common.find Mod+F docks the Find bar at the top of the Quick Note, and Escape returns to the note", async ({
+  test("@wf:canvas-text-box-editor-commands @sc:common.find Mod+F docks the Find bar at the top of the Quick Note, and Escape returns to the note", async ({
     page,
   }) => {
     await openBookPanel(page);

@@ -24,7 +24,7 @@ const MENU_FALLBACK_HEIGHT = 240;
 const VIEWPORT_PADDING = 8;
 
 /**
- * Compact "More" menu for canvas text nodes that exposes table, image, and
+ * Compact "More" menu for canvas text boxes that exposes table, image, and
  * footnote insertion. The menu and its dialogs render through a document-body
  * portal and report their open state so the active node editor does not commit
  * or unmount while an overlay is in play.

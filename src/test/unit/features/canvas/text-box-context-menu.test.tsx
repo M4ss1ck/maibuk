@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   useEditor: vi.fn(),
-  updateTextNode: vi.fn(),
+  updateTextBox: vi.fn(),
   beginNodeEdit: vi.fn(),
   endNodeEdit: vi.fn(),
   state: {} as Record<string, unknown>,
@@ -88,7 +88,7 @@ vi.mock("react-router-dom", () => ({
 
 const { LightweightNode } = await import("@/features/canvas/nodes/LightweightNode");
 
-function textNode() {
+function textBox() {
   return {
     id: "node",
     kind: "text",
@@ -112,7 +112,7 @@ function renderEditingNode() {
       {...({
         selected: false,
         data: {
-          node: textNode(),
+          node: textBox(),
           canvasId: "canvas",
           canvasTitle: "Map",
           connectedSides: connectedSides(),
@@ -207,13 +207,13 @@ async function nextFrame() {
   );
 }
 
-describe("Text Node context menu while editing", () => {
+describe("Text Box context menu while editing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // deprecated-api: stubs the Copy path EditorContextMenu calls; jsdom has none.
     document.execCommand = vi.fn(() => true);
     mocks.state = {
-      updateTextNode: mocks.updateTextNode,
+      updateTextBox: mocks.updateTextBox,
       selectNode: vi.fn(),
       editorReadOnly: false,
       interactivityLocked: false,
@@ -242,7 +242,7 @@ describe("Text Node context menu while editing", () => {
     expect(event.defaultPrevented).toBe(true);
     await screen.findByRole("menu");
     // The menu took focus from the text: that blur must not commit the node.
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
 
     const copy = screen.getByRole("menuitem", { name: "Copy" });
     act(() => copy.focus());
@@ -251,13 +251,13 @@ describe("Text Node context menu while editing", () => {
     await nextFrame();
 
     // The action closed the menu and the text holds focus again: still editing.
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
 
     // With the menu gone, leaving the text commits as it always did.
     editor.isFocused = false;
     fireEvent.focusOut(screen.getByTestId("editor-content"));
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
   });
 
   it("keeps the node editing when Escape closes the editor menu", async () => {
@@ -289,11 +289,11 @@ describe("Text Node context menu while editing", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     await nextFrame();
 
-    // The Text Node decides in the frame the menu closes whether to keep
+    // The Text Box decides in the frame the menu closes whether to keep
     // editing; focus must already be back by then.
     expect(editor.isFocused).toBe(true);
     expect(document.activeElement).toBe(dom);
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
   });
 
@@ -325,7 +325,7 @@ describe("Text Node context menu while editing", () => {
     act(() => trigger.focus());
     await nextFrame();
 
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
   });
 
@@ -357,7 +357,7 @@ describe("Text Node context menu while editing", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     await nextFrame();
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
   });
 
   it("keeps editing when focus moves into the node's selection bubble", () => {
@@ -368,11 +368,11 @@ describe("Text Node context menu while editing", () => {
     act(() => dom.focus());
     act(() => screen.getByRole("button", { name: "Format selection" }).focus());
 
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
   });
 
-  it("prevents the browser menu on a right click on the Text Node padding", () => {
+  it("prevents the browser menu on a right click on the Text Box padding", () => {
     const { editor } = fakeEditor();
     mocks.useEditor.mockReturnValue(editor);
     renderEditingNode();
@@ -384,10 +384,10 @@ describe("Text Node context menu while editing", () => {
 
     expect(event.defaultPrevented).toBe(true);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
   });
 
-  it("anchors a right-clicked Text Node's Item Menu at the pointer", async () => {
+  it("anchors a right-clicked Text Box's Item Menu at the pointer", async () => {
     const user = userEvent.setup();
     mocks.state.editingNodeId = null;
     renderEditingNode();
@@ -410,7 +410,7 @@ describe("Text Node context menu while editing", () => {
     expect(document.body.querySelector('span[aria-hidden="true"][style*="fixed"]')).toBeNull();
   });
 
-  it("keeps the node anchor when Shift+F10 opens a Text Node's Item Menu", async () => {
+  it("keeps the node anchor when Shift+F10 opens a Text Box's Item Menu", async () => {
     const user = userEvent.setup();
     mocks.state.editingNodeId = null;
     const { container } = renderEditingNode();

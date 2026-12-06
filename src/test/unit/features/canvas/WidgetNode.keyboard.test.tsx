@@ -105,7 +105,7 @@ beforeEach(() => {
     interactivityLocked: false,
     selectedNodeId: null,
     selectedEdgeId: null,
-    pristineTextNode: null,
+    pristineTextBox: null,
     colorPreview: null,
     imageDialog: null,
     widgetConsole: {},

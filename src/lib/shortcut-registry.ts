@@ -1217,7 +1217,7 @@ export const COMMANDS = {
     defaults: [["e"]],
     voice: { phrases: { en: ["eraser tool"], es: ["herramienta de borrador"] } },
   },
-  "canvas.addTextNode": { labelKey: "canvas.addTextNode", contexts: ["canvas"], defaults: [["t"]] },
+  "canvas.addTextNode": { labelKey: "canvas.addTextBox", contexts: ["canvas"], defaults: [["t"]] },
   "canvas.addReference": {
     labelKey: "canvas.addReference",
     contexts: ["canvas"],
@@ -1244,7 +1244,7 @@ export const COMMANDS = {
     sealed: true,
   },
   "canvas.editTextNode": {
-    labelKey: "canvas.editTextNode",
+    labelKey: "canvas.editTextBox",
     contexts: ["canvas"],
     defaults: [["F2"]],
   },

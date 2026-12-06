@@ -11,7 +11,7 @@ import { useItemCommands } from "@/hooks/useItemCommands";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 import { useCanvasStore } from "@/features/canvas/store";
 
-/** A Link in a Text Node, offered by its Item Menu. */
+/** A Link in a Text Box, offered by its Item Menu. */
 export interface CanvasNodeLink {
   href: string;
   text: string;
@@ -84,7 +84,7 @@ function linkActions(
 /**
  * Long-press (touch) or right click on a Canvas node opens its Item Menu: a
  * right click opens it at the cursor, while a keyboard or touch gesture keeps
- * the node as its anchor. No ⋯ button on every node. A Text Node also lists
+ * the node as its anchor. No ⋯ button on every node. A Text Box also lists
  * its Links, the keyboard and touch route to a Link that has no pointer.
  */
 export function useCanvasNodeMenu(
@@ -154,7 +154,7 @@ export function useCanvasNodeMenu(
     ...(isDisabled ? [] : nodeActions),
   ];
   const { itemProps, setOwnerRef } = useItemContextMenu({
-    // Without an action there is nothing to show: a read-only Text Node with no
+    // Without an action there is nothing to show: a read-only Text Box with no
     // Links still swallows the browser menu, but opens none of its own.
     isDisabled: actions.length === 0,
     anchorRef,
