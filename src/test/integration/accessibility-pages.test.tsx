@@ -276,6 +276,11 @@ vi.mock("@xyflow/react", () => ({
     getZoom: () => 1,
   }),
   ViewportPortal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useStoreApi: () => ({
+    getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+  }),
+  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+    selector({ transform: [0, 0, 1] }),
 }));
 
 // ── Canvas sub-component mocks ──────────────────────────────────────────

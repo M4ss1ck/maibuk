@@ -14,6 +14,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { CANVAS_TEXT_NODE_MIN_WIDTH } from "@/constants";
+import { clearSnapGuides, useCanvasSnap } from "@/features/canvas/canvasSnap";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
@@ -373,6 +374,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
   const beginLiveChange = useCanvasStore((state) => state.beginLiveChange);
   const resizeNodeLive = useCanvasStore((state) => state.resizeNodeLive);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
+  const { snapResize } = useCanvasSnap();
   const editingNodeId = useCanvasStore((state) => state.editingNodeId);
   const beginNodeEdit = useCanvasStore((state) => state.beginNodeEdit);
   const endNodeEdit = useCanvasStore((state) => state.endNodeEdit);
@@ -496,13 +498,21 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
               selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             }`}
             onResizeStart={beginLiveChange}
-            onResize={(_event, params) =>
+            onResize={(_event, params) => {
+              const box = snapResize(
+                node.id,
+                { x: params.x, y: params.y, width: params.width, height: params.height },
+                { edgesX: [side === "left" ? "start" : "end"] }
+              );
               resizeNodeLive(node.id, {
-                position: { x: params.x, y: params.y },
-                width: params.width,
-              })
-            }
-            onResizeEnd={endLiveChange}
+                position: { x: box.x, y: box.y },
+                width: box.width,
+              });
+            }}
+            onResizeEnd={() => {
+              clearSnapGuides();
+              endLiveChange();
+            }}
           />
         ))}
       {editing ? (
