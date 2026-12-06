@@ -5,6 +5,7 @@ import {
   LABEL_LINE_HEIGHT,
   MIN_LABEL_WIDTH,
   browserLabelMeasure,
+  labelBendPath,
   layoutLabel,
 } from "@/lib/label-layout";
 
@@ -89,5 +90,19 @@ describe("host Label layout", () => {
   it("falls back to half an em per character when the canvas has no 2d context", () => {
     const measured = browserLabelMeasure({ font: "Georgia", size: 10, weight: "normal" });
     expect(measured("abcd")).toBe(20);
+  });
+});
+
+describe("Label bend path", () => {
+  it("draws the baseline as a quadratic bowed by its bend", () => {
+    expect(labelBendPath(40, 0, 30)).toBe("M 0 30 Q 20 30 40 30");
+    // A bend of 8 lifts the apex 8 units above the chord, so the control point,
+    // which a quadratic only reaches half way to, sits 16 units above it.
+    expect(labelBendPath(40, 8, 30)).toBe("M 0 30 Q 20 14 40 30");
+    expect(labelBendPath(40, -3, 30)).toBe("M 0 30 Q 20 36 40 30");
+  });
+
+  it("rounds path coordinates to hundredths", () => {
+    expect(labelBendPath(10, 1 / 3, 0)).toBe("M 0 0 Q 5 -0.67 10 0");
   });
 });

@@ -130,3 +130,22 @@ export function browserLabelMeasure(type: {
     return ctx.measureText(line).width;
   };
 }
+
+/** A coordinate for an SVG path, with two decimals at most. */
+function roundedPathCoordinate(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/**
+ * The baseline a Canvas Label's text follows, as one quadratic SVG path in the
+ * Label box's own coordinates: no rotation is applied, because the node is
+ * turned by CSS. A quadratic reaches only half way to its control point, so the
+ * control sits twice the bend off the chord and the apex sits `bend` units
+ * above it. A positive bend bows toward the top; a bend of 0 leaves the control
+ * on the chord, which draws straight.
+ */
+export function labelBendPath(width: number, bend: number, baseline: number): string {
+  const controlX = width / 2;
+  const controlY = baseline - 2 * bend;
+  return `M ${roundedPathCoordinate(0)} ${roundedPathCoordinate(baseline)} Q ${roundedPathCoordinate(controlX)} ${roundedPathCoordinate(controlY)} ${roundedPathCoordinate(width)} ${roundedPathCoordinate(baseline)}`;
+}
