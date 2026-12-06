@@ -39,14 +39,14 @@ import {
   type CreateCanvasInput,
   type EdgeColorPreview,
   type LightweightCanvasNode,
-  type PristineTextNode,
+  type PristineTextBox,
   type ReorderCanvasItem,
   type UpdateCanvasInput,
   type UpdateEdgePatch,
-  type ResizeTextNodeInput,
+  type ResizeTextBoxInput,
   type UpdateImageNodePatch,
   type UpdateReferenceNodePatch,
-  type UpdateTextNodePatch,
+  type UpdateTextBoxPatch,
   type WidgetCanvasNode,
   type WidgetConsoleEntry,
 } from "@/features/canvas/types";
@@ -222,20 +222,20 @@ function docWithoutNode(doc: CanvasDoc, id: string): CanvasDoc {
 }
 
 /**
- * The patch that drops a Text Node that has never had text. Placing it never
+ * The patch that drops a Text Box that has never had text. Placing it never
  * entered history or the save session, so it leaves nothing behind unless a
  * commit carried it to the session meanwhile; then its removal must follow.
  */
-function discardPristineTextNode(state: {
+function discardPristineTextBox(state: {
   doc: CanvasDoc;
   revision: number;
-  pristineTextNode: PristineTextNode | null;
+  pristineTextBox: PristineTextBox | null;
 }) {
-  const pristine = state.pristineTextNode;
+  const pristine = state.pristineTextBox;
   if (!pristine) return {};
   return {
     doc: docWithoutNode(state.doc, pristine.id),
-    pristineTextNode: null,
+    pristineTextBox: null,
     ...(state.revision === pristine.revision ? {} : { dirty: true, revision: state.revision + 1 }),
   };
 }
@@ -254,7 +254,7 @@ function editorResetState() {
     selectedEdgeId: null,
     edgeColorPreview: null,
     editingNodeId: null,
-    pristineTextNode: null as PristineTextNode | null,
+    pristineTextBox: null as PristineTextBox | null,
     loadState: "idle" as CanvasLoadState,
     saveState: "idle" as CanvasSaveState,
     editorError: null,
@@ -284,7 +284,7 @@ export interface CanvasStoreState {
   doc: CanvasDoc;
   selectedNodeId: string | null;
   colorPreview:
-    | ({ nodeId: string } & Pick<UpdateTextNodePatch, "textColor" | "backgroundColor">)
+    | ({ nodeId: string } & Pick<UpdateTextBoxPatch, "textColor" | "backgroundColor">)
     | null;
   /** The Widget whose code view is open, if any. */
   widgetCodeNodeId: string | null;
@@ -298,7 +298,7 @@ export interface CanvasStoreState {
   widgetConsoleLog: boolean;
   previewNodeColor: (
     nodeId: string,
-    patch: Pick<UpdateTextNodePatch, "textColor" | "backgroundColor"> | null
+    patch: Pick<UpdateTextBoxPatch, "textColor" | "backgroundColor"> | null
   ) => void;
   openWidgetCode: (id: string, tab?: "settings") => void;
   closeWidgetCode: () => void;
@@ -313,10 +313,10 @@ export interface CanvasStoreState {
   selectedEdgeId: string | null;
   edgeColorPreview: EdgeColorPreview | null;
   previewEdgeColor: (edgeId: string, color: string | null) => void;
-  /** The Text Node whose rich-text editor is open, if any (keyboard F2 or a double click). */
+  /** The Text Box whose rich-text editor is open, if any (keyboard F2 or a double click). */
   editingNodeId: string | null;
-  /** The just-placed Text Node, while it is open and has never had text. */
-  pristineTextNode: PristineTextNode | null;
+  /** The just-placed Text Box, while it is open and has never had text. */
+  pristineTextBox: PristineTextBox | null;
   loadState: CanvasLoadState;
   saveState: CanvasSaveState;
   editorError: string | null;
@@ -369,15 +369,15 @@ export interface CanvasStoreState {
   redo: () => void;
   beginLiveChange: () => void;
   moveNodeLive: (id: string, position: CanvasPosition) => void;
-  resizeNodeLive: (id: string, input: ResizeTextNodeInput) => void;
+  resizeNodeLive: (id: string, input: ResizeTextBoxInput) => void;
   endLiveChange: () => void;
   addNode: (node: CanvasNode) => void;
   /** Add several nodes in one history step, so a single undo removes them all. */
   addNodes: (nodes: CanvasNode[]) => void;
-  /** Add an empty Text Node, open it, and return to Select. It enters history with its first text. */
-  placeTextNode: (node: LightweightCanvasNode) => void;
-  updateTextNode: (id: string, patch: UpdateTextNodePatch) => void;
-  resizeTextNode: (id: string, input: ResizeTextNodeInput) => void;
+  /** Add an empty Text Box, open it, and return to Select. It enters history with its first text. */
+  placeTextBox: (node: LightweightCanvasNode) => void;
+  updateTextBox: (id: string, patch: UpdateTextBoxPatch) => void;
+  resizeTextBox: (id: string, input: ResizeTextBoxInput) => void;
   updateImageNode: (id: string, patch: UpdateImageNodePatch) => void;
   resizeImageNodeLive: (
     id: string,
@@ -399,7 +399,7 @@ export interface CanvasStoreState {
   removeEdge: (id: string) => void;
   selectNode: (id: string | null) => void;
   selectEdge: (id: string | null) => void;
-  /** Open the Text Node's editor (the keyboard path to the double-click action). */
+  /** Open the Text Box's editor (the keyboard path to the double-click action). */
   beginNodeEdit: (id: string) => void;
   endNodeEdit: () => void;
   clearSelection: () => void;
@@ -529,7 +529,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       doc,
       current: currentState.current ? { ...currentState.current, ...stored, doc } : null,
       externalDocNonce: currentState.externalDocNonce + 1,
-      pristineTextNode: null,
+      pristineTextBox: null,
     }));
   },
 
@@ -656,8 +656,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     if (state.editorReadOnly || next === state.doc) return;
     // A pristine node is not history yet: undoing to it would bring back a node
     // the author never wrote in.
-    const base = state.pristineTextNode
-      ? docWithoutNode(state.doc, state.pristineTextNode.id)
+    const base = state.pristineTextBox
+      ? docWithoutNode(state.doc, state.pristineTextBox.id)
       : state.doc;
     const past = capHistory([...state.past, cloneDoc(base)]);
     set({
@@ -675,7 +675,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   undo: () => {
     const state = get();
     // With a pristine node open, undo takes back the placement and nothing more.
-    if (state.pristineTextNode) {
+    if (state.pristineTextBox) {
       get().endNodeEdit();
       return;
     }
@@ -694,7 +694,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   },
 
   redo: () => {
-    if (get().pristineTextNode) get().endNodeEdit();
+    if (get().pristineTextBox) get().endNodeEdit();
     const state = get();
     if (state.editorReadOnly || state.future.length === 0) return;
     const next = cloneDoc(state.future[0]);
@@ -810,15 +810,15 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     get().commit({ ...state.doc, nodes: [...state.doc.nodes, ...added] });
   },
 
-  placeTextNode: (node) => {
+  placeTextBox: (node) => {
     const state = get();
     if (state.editorReadOnly || state.interactivityLocked) return;
-    const doc = state.pristineTextNode
-      ? docWithoutNode(state.doc, state.pristineTextNode.id)
+    const doc = state.pristineTextBox
+      ? docWithoutNode(state.doc, state.pristineTextBox.id)
       : state.doc;
     set({
       doc: { ...doc, nodes: [...doc.nodes, node] },
-      pristineTextNode: { id: node.id, revision: state.revision },
+      pristineTextBox: { id: node.id, revision: state.revision },
       toolMode: "select",
       selectedNodeId: node.id,
       selectedEdgeId: null,
@@ -826,20 +826,20 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     });
   },
 
-  updateTextNode: (id, patch) => {
+  updateTextBox: (id, patch) => {
     const state = get();
     const node = state.doc.nodes.find((candidate) => candidate.id === id);
     if (!node || node.kind !== "text") return;
     // The editor saw text, so the node is real now, even if it is blank again:
     // this commit is what enters it into history and the save session.
-    if (state.pristineTextNode?.id === id && patch.html !== undefined) {
+    if (state.pristineTextBox?.id === id && patch.html !== undefined) {
       get().commit({
         ...state.doc,
         nodes: state.doc.nodes.map((candidate) =>
           candidate.id === id ? { ...node, ...patch } : candidate
         ),
       });
-      set({ pristineTextNode: null });
+      set({ pristineTextBox: null });
       return;
     }
     const textColor = patch.textColor === undefined ? node.textColor : patch.textColor || undefined;
@@ -863,7 +863,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     });
   },
 
-  resizeTextNode: (id, input) => {
+  resizeTextBox: (id, input) => {
     const state = get();
     if (state.editorReadOnly) return;
     const node = state.doc.nodes.find((candidate) => candidate.id === id);
@@ -1050,7 +1050,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   removeNode: (id) => {
     const state = get();
     if (!state.doc.nodes.some((node) => node.id === id)) return;
-    if (state.pristineTextNode?.id === id) {
+    if (state.pristineTextBox?.id === id) {
       get().endNodeEdit();
       return;
     }
@@ -1228,7 +1228,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
 
   selectNode: (id) =>
     set((state) => ({
-      ...(state.pristineTextNode?.id === id ? {} : discardPristineTextNode(state)),
+      ...(state.pristineTextBox?.id === id ? {} : discardPristineTextBox(state)),
       selectedNodeId: id,
       selectedEdgeId: null,
       // Editing follows selection: choosing another node (or nothing) closes the editor.
@@ -1236,7 +1236,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     })),
   selectEdge: (id) =>
     set((state) => ({
-      ...discardPristineTextNode(state),
+      ...discardPristineTextBox(state),
       selectedEdgeId: id,
       selectedNodeId: null,
       editingNodeId: null,
@@ -1251,13 +1251,13 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     }),
   endNodeEdit: () =>
     set((state) => ({
-      ...discardPristineTextNode(state),
-      selectedNodeId: state.pristineTextNode ? null : state.selectedNodeId,
+      ...discardPristineTextBox(state),
+      selectedNodeId: state.pristineTextBox ? null : state.selectedNodeId,
       editingNodeId: null,
     })),
   clearSelection: () =>
     set((state) => ({
-      ...discardPristineTextNode(state),
+      ...discardPristineTextBox(state),
       selectedNodeId: null,
       selectedEdgeId: null,
       editingNodeId: null,

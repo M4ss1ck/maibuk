@@ -33,7 +33,7 @@ import { NodeFormatBubble } from "@/features/canvas/nodes/NodeFormatBubble";
 import { useCanvasNodeMenu, type CanvasNodeLink } from "@/features/canvas/nodes/CanvasNodeMenu";
 import {
   canvasLinkAnchors,
-  isBlankTextNodeHtml,
+  isBlankTextBoxHtml,
   prepareStaticCanvasHtml,
 } from "@/features/canvas/nodes/staticRichText";
 import {
@@ -55,8 +55,8 @@ function textColorStyle(color: string | undefined) {
   return color ? { color } : undefined;
 }
 
-/** The Links a Text Node shows at rest, in document order. */
-function textNodeLinks(html: string | null): CanvasNodeLink[] {
+/** The Links a Text Box shows at rest, in document order. */
+function textBoxLinks(html: string | null): CanvasNodeLink[] {
   if (!html) return [];
   return canvasLinkAnchors(html).map(({ href, text }, index) => ({ href, text, index }));
 }
@@ -72,7 +72,7 @@ function ActiveNodeEditor({
   onExit: () => void;
 }) {
   const { t } = useTranslation();
-  const updateTextNode = useCanvasStore((state) => state.updateTextNode);
+  const updateTextBox = useCanvasStore((state) => state.updateTextBox);
   const colorPreview = useNodeColorPreview(node.id);
   const spellCheckEnabled = useSettingsStore((state) => state.spellCheckEnabled);
   const language = useSettingsStore((state) => state.language);
@@ -97,9 +97,9 @@ function ActiveNodeEditor({
   // Writes the editor's HTML under the same pristine rule as leaving: a node
   // that has never had text stays uncommitted.
   const save = (html: string) => {
-    const pristine = useCanvasStore.getState().pristineTextNode?.id === node.id;
-    if (!pristine || hadText.current || !isBlankTextNodeHtml(html)) {
-      updateTextNode(node.id, { html });
+    const pristine = useCanvasStore.getState().pristineTextBox?.id === node.id;
+    if (!pristine || hadText.current || !isBlankTextBoxHtml(html)) {
+      updateTextBox(node.id, { html });
     }
   };
 
@@ -116,7 +116,7 @@ function ActiveNodeEditor({
         nameHeadingsOnOpen: false,
       }),
       Placeholder.configure({
-        placeholder: t("canvas.textNodePlaceholder"),
+        placeholder: t("canvas.textBoxPlaceholder"),
         emptyEditorClass: "is-editor-empty",
       }),
       // The shared Find bar searches this node's document and marks the matches.
@@ -269,7 +269,7 @@ function ActiveNodeEditor({
               return;
             }
             // A combobox's list is portaled out of the bubble, and pressing an
-            // item there still acts on this Text Node's selection.
+            // item there still acts on this Text Box's selection.
             if (
               event.relatedTarget instanceof Element &&
               event.relatedTarget.closest('[role="listbox"]')
@@ -376,9 +376,9 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
   const editingNodeId = useCanvasStore((state) => state.editingNodeId);
   const beginNodeEdit = useCanvasStore((state) => state.beginNodeEdit);
   const endNodeEdit = useCanvasStore((state) => state.endNodeEdit);
-  const updateTextNode = useCanvasStore((state) => state.updateTextNode);
+  const updateTextBox = useCanvasStore((state) => state.updateTextBox);
   const editing = editingNodeId === node.id;
-  const pristine = useCanvasStore((state) => state.pristineTextNode?.id === node.id);
+  const pristine = useCanvasStore((state) => state.pristineTextBox?.id === node.id);
   const activateLink = useLinkActivation();
   const [openLink, setOpenLink] = useState<{ href: string; index: number } | null>(null);
   // The Link under the pointer at a right click. Only a pointer gesture reads
@@ -387,7 +387,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
   const contentRef = useRef<HTMLDivElement>(null);
   const linkPointerStart = useRef<{ x: number; y: number } | null>(null);
   const html = node.kind === "text" ? node.html : null;
-  const links = useMemo(() => textNodeLinks(html), [html]);
+  const links = useMemo(() => textBoxLinks(html), [html]);
   const nodeMenu = useCanvasNodeMenu(node.id, {
     isDisabled: editorReadOnly || interactivityLocked || editing,
     // While editing, the editor's own menu owns the right click.
@@ -405,7 +405,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
     () => ({ __html: html === null ? "" : prepareStaticCanvasHtml(html) }),
     [html]
   );
-  const blank = useMemo(() => html !== null && isBlankTextNodeHtml(html), [html]);
+  const blank = useMemo(() => html !== null && isBlankTextBoxHtml(html), [html]);
 
   if (node.kind !== "text") return null;
 
@@ -447,7 +447,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
       const { anchor } = link;
       const body = anchor.ownerDocument.body;
       anchor.replaceWith(...Array.from(anchor.childNodes));
-      updateTextNode(node.id, { html: body.innerHTML });
+      updateTextBox(node.id, { html: body.innerHTML });
     }
     setOpenLink(null);
   };
@@ -476,7 +476,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
             ? { href: anchor.getAttribute("href") ?? "", text: anchor.textContent ?? "", index }
             : null;
         nodeMenu.itemProps.onContextMenu?.(event);
-        // The browser menu never appears on a Text Node: while editing the
+        // The browser menu never appears on a Text Box: while editing the
         // editor's own menu owns the gesture, at rest the node's menu (or, in a
         // read-only Canvas, its Link entries) is the only one.
         event.preventDefault();
@@ -519,7 +519,7 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
         />
       ) : blank ? (
         <div className="canvas-node-content max-w-none text-muted-foreground">
-          {t("canvas.textNodePlaceholder")}
+          {t("canvas.textBoxPlaceholder")}
         </div>
       ) : (
         // biome-ignore lint/a11y/useKeyWithClickEvents: a Link at rest follows a pointer click; its keyboard route is the node's Shift+F10 menu, which lists the Links.

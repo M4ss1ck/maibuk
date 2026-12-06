@@ -46,7 +46,7 @@ function nodeProps(node: LightweightCanvasNode) {
   } as Parameters<typeof LightweightNode>[0];
 }
 
-function textNode(id: string): LightweightCanvasNode {
+function textBox(id: string): LightweightCanvasNode {
   return { id, kind: "text", html: `<p>${id}</p>`, position: { x: 0, y: 0 } };
 }
 
@@ -60,7 +60,7 @@ function FlowNode({ id }: { id: string }) {
     // biome-ignore lint/a11y/useSemanticElements: a Canvas node wrapper is a div, as React Flow renders it.
     // biome-ignore lint/a11y/noNoninteractiveTabindex: React Flow makes that wrapper focusable so the keyboard drives the node.
     <div className="react-flow__node" role="group" tabIndex={0} aria-label={`flow node ${id}`}>
-      <LightweightNode {...nodeProps(textNode(id))} />
+      <LightweightNode {...nodeProps(textBox(id))} />
     </div>
   );
 }
@@ -85,14 +85,14 @@ beforeEach(() => {
     },
   });
   useCanvasStore.setState({
-    doc: { ...createDefaultCanvasDoc(), nodes: [textNode("first"), textNode("second")] },
+    doc: { ...createDefaultCanvasDoc(), nodes: [textBox("first"), textBox("second")] },
     current: null,
     editorReadOnly: false,
     interactivityLocked: false,
     editingNodeId: null,
     selectedNodeId: null,
     selectedEdgeId: null,
-    pristineTextNode: null,
+    pristineTextBox: null,
     colorPreview: null,
   });
 });

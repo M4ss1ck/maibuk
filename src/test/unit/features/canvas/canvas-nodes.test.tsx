@@ -20,8 +20,8 @@ function renderNode(ui: Parameters<typeof render>[0]) {
 }
 
 const mocks = vi.hoisted(() => ({
-  updateTextNode: vi.fn(),
-  resizeTextNode: vi.fn(),
+  updateTextBox: vi.fn(),
+  resizeTextBox: vi.fn(),
   selectNode: vi.fn(),
   removeNode: vi.fn(),
   openConnectPicker: vi.fn(),
@@ -59,8 +59,8 @@ vi.mock("@xyflow/react", () => ({
 vi.mock("../../../../features/canvas/store", () => ({
   useCanvasStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
-      updateTextNode: mocks.updateTextNode,
-      resizeTextNode: mocks.resizeTextNode,
+      updateTextBox: mocks.updateTextBox,
+      resizeTextBox: mocks.resizeTextBox,
       selectNode: mocks.selectNode,
       removeNode: mocks.removeNode,
       openConnectPicker: mocks.openConnectPicker,
@@ -198,7 +198,7 @@ describe("Canvas custom nodes", () => {
     useNoteStore.setState({ notes: [] });
   });
 
-  const textNodeData = (overrides: Record<string, unknown> = {}) => ({
+  const textBoxData = (overrides: Record<string, unknown> = {}) => ({
     node: {
       id: "node",
       kind: "text",
@@ -219,7 +219,7 @@ describe("Canvas custom nodes", () => {
   it("renders horizontal resize controls on both sides of a selected writable node", () => {
     renderNode(
       <LightweightNode
-        {...({ selected: true, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: true, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     expect(screen.getByTestId("resize-left")).toHaveAttribute("data-direction", "horizontal");
@@ -229,7 +229,7 @@ describe("Canvas custom nodes", () => {
   it("reveals resize controls on hover when unselected", () => {
     renderNode(
       <LightweightNode
-        {...({ selected: false, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: false, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     const control = screen.getByTestId("resize-left");
@@ -241,7 +241,7 @@ describe("Canvas custom nodes", () => {
     mocks.editorReadOnly = true;
     renderNode(
       <LightweightNode
-        {...({ selected: true, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: true, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     expect(screen.queryByTestId("resize-left")).toBeNull();
@@ -251,7 +251,7 @@ describe("Canvas custom nodes", () => {
   it("keeps connection handles above resize controls", () => {
     renderNode(
       <LightweightNode
-        {...({ selected: true, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: true, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     const handles = screen.getAllByTestId("handle");
@@ -264,7 +264,7 @@ describe("Canvas custom nodes", () => {
   it("shows the connection ports of a selected node on touch screens, larger", () => {
     renderNode(
       <LightweightNode
-        {...({ selected: true, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: true, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     for (const handle of screen.getAllByTestId("handle")) {
@@ -278,7 +278,7 @@ describe("Canvas custom nodes", () => {
   it("keeps the ports of an unselected node for hover only", () => {
     renderNode(
       <LightweightNode
-        {...({ selected: false, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: false, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     const handle = screen.getAllByTestId("handle")[0];
@@ -290,7 +290,7 @@ describe("Canvas custom nodes", () => {
     mocks.interactivityLocked = true;
     renderNode(
       <LightweightNode
-        {...({ selected: true, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+        {...({ selected: true, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
       />
     );
     expect(screen.queryAllByTestId("handle")).toHaveLength(0);
@@ -318,16 +318,14 @@ describe("Canvas custom nodes", () => {
       const { container } = render(
         kind === "text" ? (
           <LightweightNode
-            {...({ selected: false, data: textNodeData() } as Parameters<
-              typeof LightweightNode
-            >[0])}
+            {...({ selected: false, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
           />
         ) : (
           <ReferenceNode
             {...({
               selected: false,
               data: {
-                ...textNodeData(),
+                ...textBoxData(),
                 node: {
                   id: "ref",
                   kind: "reference",
@@ -360,15 +358,13 @@ describe("Canvas custom nodes", () => {
       render(
         <>
           <LightweightNode
-            {...({ selected: false, data: textNodeData() } as Parameters<
-              typeof LightweightNode
-            >[0])}
+            {...({ selected: false, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
           />
           <ReferenceNode
             {...({
               selected: false,
               data: {
-                ...textNodeData(),
+                ...textBoxData(),
                 node: {
                   id: "ref",
                   kind: "reference",
@@ -397,7 +393,7 @@ describe("Canvas custom nodes", () => {
       vi.useFakeTimers();
       renderNode(
         <LightweightNode
-          {...({ selected: false, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+          {...({ selected: false, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
         />
       );
 
@@ -415,7 +411,7 @@ describe("Canvas custom nodes", () => {
           {...({
             selected: false,
             data: {
-              ...textNodeData(),
+              ...textBoxData(),
               node: {
                 id: "ref",
                 kind: "reference",
@@ -449,7 +445,7 @@ describe("Canvas custom nodes", () => {
       mocks.interactivityLocked = true;
       renderNode(
         <LightweightNode
-          {...({ selected: false, data: textNodeData() } as Parameters<typeof LightweightNode>[0])}
+          {...({ selected: false, data: textBoxData() } as Parameters<typeof LightweightNode>[0])}
         />
       );
 
@@ -566,7 +562,7 @@ describe("Canvas custom nodes", () => {
       <LightweightNode
         {...({
           selected: false,
-          data: textNodeData({
+          data: textBoxData({
             html:
               '<table class="editor-table"><tbody><tr><td>Cell</td></tr></tbody></table>' +
               '<figure class="editor-image-figure"><img src="data:image/png;base64,AAA" alt="x"></figure>' +

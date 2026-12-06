@@ -21,7 +21,7 @@ async function insertCanvas(
   );
 }
 
-const textNode = (id: string, x = 0) => ({
+const textBox = (id: string, x = 0) => ({
   id,
   kind: "text" as const,
   html: `<p>${id}</p>`,
@@ -135,7 +135,7 @@ describe("useCanvasStore", () => {
   });
 
   it("loads parsed JSON and resets stale editor state", async () => {
-    const doc = { ...createDefaultCanvasDoc(), nodes: [textNode("fresh")] };
+    const doc = { ...createDefaultCanvasDoc(), nodes: [textBox("fresh")] };
     await insertCanvas("canvas", JSON.stringify(doc));
     useCanvasStore.setState({
       selectedNodeId: "stale",
@@ -203,7 +203,7 @@ describe("useCanvasStore", () => {
 
   it("previews a node color without a revision or undo entry", () => {
     useCanvasStore.setState({ loadState: "ready" });
-    useCanvasStore.getState().addNode(textNode("a"));
+    useCanvasStore.getState().addNode(textBox("a"));
     const before = useCanvasStore.getState();
     before.previewNodeColor("a", { backgroundColor: "#FF5500" });
     expect(useCanvasStore.getState().colorPreview).toEqual({
@@ -212,14 +212,14 @@ describe("useCanvasStore", () => {
     });
     expect(useCanvasStore.getState().revision).toBe(before.revision);
     expect(useCanvasStore.getState().past).toHaveLength(before.past.length);
-    before.updateTextNode("a", { backgroundColor: "#FF5500" });
+    before.updateTextBox("a", { backgroundColor: "#FF5500" });
     expect(useCanvasStore.getState().colorPreview).toBeNull();
     expect(useCanvasStore.getState().past).toHaveLength(before.past.length + 1);
   });
 
   it("commits node edits with one history entry and a revision", () => {
     useCanvasStore.setState({ loadState: "ready" });
-    useCanvasStore.getState().addNode(textNode("a"));
+    useCanvasStore.getState().addNode(textBox("a"));
     const state = useCanvasStore.getState();
     expect(state.doc.nodes).toHaveLength(1);
     expect(state.past).toHaveLength(1);
@@ -237,7 +237,7 @@ describe("useCanvasStore", () => {
       position: { x: 0, y: 0 },
     });
     const revision = useCanvasStore.getState().revision;
-    useCanvasStore.getState().updateTextNode("ref", { html: "<p>wrong</p>" });
+    useCanvasStore.getState().updateTextBox("ref", { html: "<p>wrong</p>" });
     expect(useCanvasStore.getState().revision).toBe(revision);
     expect(useCanvasStore.getState().doc.nodes[0]).not.toHaveProperty("html");
   });
@@ -290,7 +290,7 @@ describe("useCanvasStore", () => {
       html: "<p>a</p>",
       position: { x: 0, y: 0 },
     });
-    store.updateTextNode("t1", { html: "<p>b</p>" });
+    store.updateTextBox("t1", { html: "<p>b</p>" });
     const node = useCanvasStore.getState().doc.nodes.find((n) => n.id === "t1");
     expect(node?.kind === "text" && node.html).toBe("<p>b</p>");
   });
@@ -304,15 +304,15 @@ describe("useCanvasStore", () => {
       position: { x: 0, y: 0 },
     });
 
-    store.updateTextNode("t1", { textColor: "#ef4444", backgroundColor: "#f59e0b" });
+    store.updateTextBox("t1", { textColor: "#ef4444", backgroundColor: "#f59e0b" });
     let node = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === "t1");
     expect(node).toMatchObject({ textColor: "#ef4444", backgroundColor: "#f59e0b" });
 
-    store.updateTextNode("t1", { textColor: "" });
+    store.updateTextBox("t1", { textColor: "" });
     node = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === "t1");
     expect(node).toMatchObject({ textColor: undefined, backgroundColor: "#f59e0b" });
 
-    store.updateTextNode("t1", { backgroundColor: "" });
+    store.updateTextBox("t1", { backgroundColor: "" });
     node = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === "t1");
     expect(node).toMatchObject({ textColor: undefined, backgroundColor: undefined });
   });
@@ -320,8 +320,8 @@ describe("useCanvasStore", () => {
   it("erases strokes, nodes, and edges in a single undoable step", () => {
     useCanvasStore.setState({ loadState: "ready" });
     const store = useCanvasStore.getState();
-    store.addNode(textNode("a"));
-    store.addNode(textNode("b"));
+    store.addNode(textBox("a"));
+    store.addNode(textBox("b"));
     store.addEdge({ id: "edge", source: "a", target: "b" });
     store.addStroke({
       id: "s1",
@@ -367,8 +367,8 @@ describe("useCanvasStore", () => {
   it("eraseElements removes edges attached to erased nodes even if not listed", () => {
     useCanvasStore.setState({ loadState: "ready" });
     const store = useCanvasStore.getState();
-    store.addNode(textNode("a"));
-    store.addNode(textNode("b"));
+    store.addNode(textBox("a"));
+    store.addNode(textBox("b"));
     store.addEdge({ id: "edge", source: "a", target: "b" });
     store.eraseElements([], ["a"], []);
     expect(useCanvasStore.getState().doc.edges).toEqual([]);
@@ -378,7 +378,7 @@ describe("useCanvasStore", () => {
   it("eraseElements is a no-op when editor is read-only", () => {
     useCanvasStore.setState({ loadState: "ready" });
     const store = useCanvasStore.getState();
-    store.addNode(textNode("a"));
+    store.addNode(textBox("a"));
     const revision = useCanvasStore.getState().revision;
     useCanvasStore.setState({ editorReadOnly: true });
     store.eraseElements([], ["a"], []);
@@ -395,7 +395,7 @@ describe("useCanvasStore", () => {
       position: { x: 0, y: 20 },
     });
     const beforeRevision = useCanvasStore.getState().revision;
-    useCanvasStore.getState().resizeTextNode("t1", {
+    useCanvasStore.getState().resizeTextBox("t1", {
       position: { x: 40, y: 20 },
       width: 360,
     });
@@ -408,7 +408,7 @@ describe("useCanvasStore", () => {
     expect(restored).not.toHaveProperty("width");
   });
 
-  it("ignores resizeTextNode for non-text nodes and widths below 160", () => {
+  it("ignores resizeTextBox for non-text nodes and widths below 160", () => {
     useCanvasStore.setState({ loadState: "ready" });
     useCanvasStore.getState().addNode({
       id: "ref",
@@ -424,8 +424,8 @@ describe("useCanvasStore", () => {
       position: { x: 0, y: 0 },
     });
     const revision = useCanvasStore.getState().revision;
-    useCanvasStore.getState().resizeTextNode("ref", { position: { x: 5, y: 5 }, width: 360 });
-    useCanvasStore.getState().resizeTextNode("t1", { position: { x: 5, y: 5 }, width: 100 });
+    useCanvasStore.getState().resizeTextBox("ref", { position: { x: 5, y: 5 }, width: 360 });
+    useCanvasStore.getState().resizeTextBox("t1", { position: { x: 5, y: 5 }, width: 100 });
     expect(useCanvasStore.getState().revision).toBe(revision);
   });
 
@@ -450,8 +450,8 @@ describe("useCanvasStore", () => {
 
   it("validates edges, preserves handles, and prevents duplicate connections", () => {
     useCanvasStore.setState({ loadState: "ready" });
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({
       id: "edge",
       source: "a",
@@ -476,8 +476,8 @@ describe("useCanvasStore", () => {
   it("connects two nodes from the picker through facing sides, once", () => {
     useCanvasStore.setState({ loadState: "ready" });
     const store = useCanvasStore.getState();
-    store.addNode(textNode("a", 0));
-    store.addNode(textNode("b", 400));
+    store.addNode(textBox("a", 0));
+    store.addNode(textBox("b", 400));
 
     useCanvasStore.getState().openConnectPicker("a");
     expect(useCanvasStore.getState()).toMatchObject({
@@ -507,8 +507,8 @@ describe("useCanvasStore", () => {
   it("deletes a node and connected edges in one undoable step", () => {
     useCanvasStore.setState({ loadState: "ready" });
     const store = useCanvasStore.getState();
-    store.addNode(textNode("a"));
-    store.addNode(textNode("b"));
+    store.addNode(textBox("a"));
+    store.addNode(textBox("b"));
     store.addEdge({ id: "edge", source: "a", target: "b" });
     const historyBefore = useCanvasStore.getState().past.length;
     useCanvasStore.getState().removeNode("a");
@@ -525,14 +525,14 @@ describe("useCanvasStore", () => {
   it("caps history at 100 snapshots", () => {
     useCanvasStore.setState({ loadState: "ready" });
     for (let index = 0; index < 105; index++) {
-      useCanvasStore.getState().addNode(textNode(String(index)));
+      useCanvasStore.getState().addNode(textBox(String(index)));
     }
     expect(useCanvasStore.getState().past).toHaveLength(100);
   });
 
   it("creates exactly one undo step for a live drag", () => {
     useCanvasStore.setState({ loadState: "ready" });
-    useCanvasStore.getState().addNode(textNode("a"));
+    useCanvasStore.getState().addNode(textBox("a"));
     const before = useCanvasStore.getState().past.length;
     useCanvasStore.getState().beginLiveChange();
     useCanvasStore.getState().moveNodeLive("a", { x: 1, y: 0 });
@@ -544,7 +544,7 @@ describe("useCanvasStore", () => {
 
   it("does not create history for a live drag with no movement", () => {
     useCanvasStore.setState({ loadState: "ready" });
-    useCanvasStore.getState().addNode(textNode("a"));
+    useCanvasStore.getState().addNode(textBox("a"));
     const before = useCanvasStore.getState().past.length;
     useCanvasStore.getState().beginLiveChange();
     useCanvasStore.getState().endLiveChange();
@@ -588,8 +588,8 @@ describe("useCanvasStore", () => {
   });
 
   it("keeps selection exclusive and deletes through deleteSelection", () => {
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({ id: "edge", source: "a", target: "b" });
     useCanvasStore.getState().selectNode("a");
     expect(useCanvasStore.getState().selectedEdgeId).toBeNull();
@@ -601,8 +601,8 @@ describe("useCanvasStore", () => {
   });
 
   it("updates an edge label and directed flag", () => {
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({ id: "edge", source: "a", target: "b" });
     useCanvasStore.getState().updateEdge("edge", { label: "Leads to", directed: true });
     expect(useCanvasStore.getState().doc.edges[0]).toMatchObject({
@@ -614,8 +614,8 @@ describe("useCanvasStore", () => {
   });
 
   it("updates an edge style and undoes it in one step", () => {
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({ id: "edge", source: "a", target: "b" });
     useCanvasStore.getState().updateEdge("edge", {
       color: "#FF5500",
@@ -635,8 +635,8 @@ describe("useCanvasStore", () => {
   });
 
   it("clears edge style fields with an empty color, the default width, and a solid line", () => {
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({
       id: "edge",
       source: "a",
@@ -653,8 +653,8 @@ describe("useCanvasStore", () => {
   });
 
   it("commits nothing when an edge style update matches the current values", () => {
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({ id: "edge", source: "a", target: "b" });
     useCanvasStore.getState().updateEdge("edge", {
       color: "#FF5500",
@@ -682,8 +682,8 @@ describe("useCanvasStore", () => {
 
   it("previews an edge color without a revision or undo entry", () => {
     useCanvasStore.setState({ loadState: "ready" });
-    useCanvasStore.getState().addNode(textNode("a"));
-    useCanvasStore.getState().addNode(textNode("b"));
+    useCanvasStore.getState().addNode(textBox("a"));
+    useCanvasStore.getState().addNode(textBox("b"));
     useCanvasStore.getState().addEdge({ id: "edge", source: "a", target: "b" });
     const before = useCanvasStore.getState();
     const docBefore = before.doc;
@@ -702,7 +702,7 @@ describe("useCanvasStore", () => {
   it("writes JSON and marks only the matching revision saved", async () => {
     const canvas = await useCanvasStore.getState().createCanvas();
     await useCanvasStore.getState().loadCanvas(canvas.id);
-    useCanvasStore.getState().addNode(textNode("a"));
+    useCanvasStore.getState().addNode(textBox("a"));
     await useCanvasStore.getState().persistCurrent();
     const state = useCanvasStore.getState();
     expect(state.dirty).toBe(false);
@@ -717,7 +717,7 @@ describe("useCanvasStore", () => {
     const a = await useCanvasStore.getState().createCanvas({ title: "A" });
     const b = await useCanvasStore.getState().createCanvas({ title: "B" });
     await useCanvasStore.getState().loadCanvas(b.id);
-    const snapshot = { ...createDefaultCanvasDoc(), nodes: [textNode("from-a")] };
+    const snapshot = { ...createDefaultCanvasDoc(), nodes: [textBox("from-a")] };
     await useCanvasStore.getState().persistCanvas(a.id, snapshot, 1);
     const rows = await testDb.select<{ id: string; doc: string }[]>(
       "SELECT id, doc FROM canvases ORDER BY title"
@@ -728,7 +728,7 @@ describe("useCanvasStore", () => {
   it("leaves dirty state and exposes an error after a write failure", async () => {
     const canvas = await useCanvasStore.getState().createCanvas();
     await useCanvasStore.getState().loadCanvas(canvas.id);
-    useCanvasStore.getState().addNode(textNode("a"));
+    useCanvasStore.getState().addNode(textBox("a"));
     vi.spyOn(testDb, "executeAtomic").mockRejectedValueOnce(new Error("disk full"));
     await useCanvasStore.getState().persistCurrent();
     expect(useCanvasStore.getState()).toMatchObject({ dirty: true, saveState: "error" });
@@ -815,7 +815,7 @@ describe("useCanvasStore", () => {
     });
 
     it("drops an open read a later Canvas load superseded", async () => {
-      const doc = (node: string) => ({ ...createDefaultCanvasDoc(), nodes: [textNode(node)] });
+      const doc = (node: string) => ({ ...createDefaultCanvasDoc(), nodes: [textBox(node)] });
       await insertCanvas("a", JSON.stringify(doc("from-a")));
       await insertCanvas("b", JSON.stringify(doc("from-b")));
 
@@ -864,14 +864,14 @@ describe("placing with armed tools (#696)", () => {
   beforeEach(() => {
     useCanvasStore.getState().closeCanvas();
     useCanvasStore.setState({
-      doc: { ...createDefaultCanvasDoc(), nodes: [textNode("existing")] },
+      doc: { ...createDefaultCanvasDoc(), nodes: [textBox("existing")] },
     });
   });
 
   it("returns to Select and opens the node after placing, from any tool", () => {
-    for (const tool of ["textNode", "pen", "eraser"] as const) {
+    for (const tool of ["textBox", "pen", "eraser"] as const) {
       useCanvasStore.getState().setToolMode(tool);
-      useCanvasStore.getState().placeTextNode(placed(tool));
+      useCanvasStore.getState().placeTextBox(placed(tool));
       const state = useCanvasStore.getState();
       expect(state.toolMode).toBe("select");
       expect(state.editingNodeId).toBe(tool);
@@ -880,7 +880,7 @@ describe("placing with armed tools (#696)", () => {
   });
 
   it("keeps an empty placed node out of history and the save session", () => {
-    useCanvasStore.getState().placeTextNode(placed());
+    useCanvasStore.getState().placeTextBox(placed());
     const state = useCanvasStore.getState();
     expect(ids()).toEqual(["existing", "placed"]);
     expect(state.past).toEqual([]);
@@ -890,12 +890,12 @@ describe("placing with armed tools (#696)", () => {
 
   it("removes an abandoned node without touching undo or redo", () => {
     const store = useCanvasStore.getState();
-    store.addNode(textNode("second"));
+    store.addNode(textBox("second"));
     store.undo();
     const { past, future } = useCanvasStore.getState();
     expect(future).toHaveLength(1);
 
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     store.endNodeEdit();
 
     const state = useCanvasStore.getState();
@@ -909,20 +909,20 @@ describe("placing with armed tools (#696)", () => {
 
   it("drops the node when another selection or a clear ends the edit", () => {
     const store = useCanvasStore.getState();
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     store.selectNode("existing");
     expect(ids()).toEqual(["existing"]);
     expect(useCanvasStore.getState().selectedNodeId).toBe("existing");
 
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     store.clearSelection();
     expect(ids()).toEqual(["existing"]);
   });
 
   it("makes the first text and the placement one undo step, and redo restores the text", () => {
     const store = useCanvasStore.getState();
-    store.placeTextNode(placed());
-    store.updateTextNode("placed", { html: "<p>Hello</p>" });
+    store.placeTextBox(placed());
+    store.updateTextBox("placed", { html: "<p>Hello</p>" });
     store.endNodeEdit();
     expect(ids()).toEqual(["existing", "placed"]);
     expect(useCanvasStore.getState().revision).toBe(1);
@@ -936,9 +936,9 @@ describe("placing with armed tools (#696)", () => {
 
   it("keeps a node whose text was typed and then cleared", () => {
     const store = useCanvasStore.getState();
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     // The editor reports it once it has seen text, even if the html is blank again.
-    store.updateTextNode("placed", { html: "<p></p>" });
+    store.updateTextBox("placed", { html: "<p></p>" });
     store.endNodeEdit();
     expect(ids()).toEqual(["existing", "placed"]);
     expect(useCanvasStore.getState().revision).toBe(1);
@@ -946,10 +946,10 @@ describe("placing with armed tools (#696)", () => {
 
   it("never deletes a cleared node that already had text, and keeps its Connections", () => {
     const store = useCanvasStore.getState();
-    store.addNode(textNode("other"));
+    store.addNode(textBox("other"));
     store.addEdge({ id: "edge", source: "existing", target: "other" });
     store.beginNodeEdit("existing");
-    store.updateTextNode("existing", { html: "<p></p>" });
+    store.updateTextBox("existing", { html: "<p></p>" });
     store.endNodeEdit();
     const state = useCanvasStore.getState();
     expect(ids()).toEqual(["existing", "other"]);
@@ -958,8 +958,8 @@ describe("placing with armed tools (#696)", () => {
 
   it("does not let undo bring back a node abandoned after a commit made during its edit", () => {
     const store = useCanvasStore.getState();
-    store.placeTextNode(placed());
-    store.updateTextNode("placed", { backgroundColor: "#123456" });
+    store.placeTextBox(placed());
+    store.updateTextBox("placed", { backgroundColor: "#123456" });
     store.endNodeEdit();
     expect(ids()).toEqual(["existing"]);
     // The commit reached the session with the node in it, so the removal must too.
@@ -970,8 +970,8 @@ describe("placing with armed tools (#696)", () => {
 
   it("discards the node instead of undoing past it while it is open", () => {
     const store = useCanvasStore.getState();
-    store.addNode(textNode("second"));
-    store.placeTextNode(placed());
+    store.addNode(textBox("second"));
+    store.placeTextBox(placed());
     store.undo();
     expect(ids()).toEqual(["existing", "second"]);
     expect(useCanvasStore.getState().editingNodeId).toBeNull();
@@ -983,26 +983,26 @@ describe("placing with armed tools (#696)", () => {
     store.toggleInteractivityLocked();
     expect(useCanvasStore.getState().toolMode).toBe("select");
 
-    store.setToolMode("textNode");
+    store.setToolMode("textBox");
     expect(useCanvasStore.getState().toolMode).toBe("select");
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     expect(ids()).toEqual(["existing"]);
     store.toggleInteractivityLocked();
 
     useCanvasStore.setState({ editorReadOnly: true });
     store.setToolMode("reference");
     expect(useCanvasStore.getState().toolMode).toBe("select");
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     expect(ids()).toEqual(["existing"]);
   });
 
   it("leaves nothing behind when the author leaves the Canvas while editing", () => {
     const store = useCanvasStore.getState();
-    store.placeTextNode(placed());
+    store.placeTextBox(placed());
     store.closeCanvas();
     const state = useCanvasStore.getState();
     expect(state.doc.nodes).toEqual([]);
-    expect(state.pristineTextNode).toBeNull();
+    expect(state.pristineTextBox).toBeNull();
     expect(state.editingNodeId).toBeNull();
     expect(state.toolMode).toBe("select");
   });
@@ -1010,7 +1010,7 @@ describe("placing with armed tools (#696)", () => {
   it("deselects an Edge on arming, so its inspector cannot take Enter or Escape", () => {
     const store = useCanvasStore.getState();
     store.selectEdge("edge");
-    store.setToolMode("textNode");
+    store.setToolMode("textBox");
     expect(useCanvasStore.getState().selectedEdgeId).toBeNull();
 
     store.setToolMode("select");
@@ -1162,7 +1162,7 @@ describe("canvas images (#813)", () => {
   it("erases an image node and its Connections in one undoable step", () => {
     const store = useCanvasStore.getState();
     store.addNode(imageNode("img"));
-    store.addNode(textNode("text", 400));
+    store.addNode(textBox("text", 400));
     store.addEdge({ id: "edge", source: "img", target: "text" });
     const beforeHistory = useCanvasStore.getState().past.length;
 
@@ -1198,8 +1198,8 @@ describe("canvas images (#813)", () => {
     store.addNode(imageNode("img"));
     const revision = useCanvasStore.getState().revision;
 
-    store.updateTextNode("img", { html: "<p>wrong</p>" });
-    store.resizeTextNode("img", { position: { x: 5, y: 5 }, width: 360 });
+    store.updateTextBox("img", { html: "<p>wrong</p>" });
+    store.resizeTextBox("img", { position: { x: 5, y: 5 }, width: 360 });
     store.updateReferenceNode("img", { targetId: "wrong" });
 
     expect(useCanvasStore.getState().revision).toBe(revision);
@@ -1258,7 +1258,7 @@ describe("widget code view (#1056)", () => {
     const store = useCanvasStore.getState();
     store.addNode(widgetNode("w1"));
     store.addNode(widgetNode("w2"));
-    store.addNode(textNode("t1"));
+    store.addNode(textBox("t1"));
 
     store.openWidgetCode("t1");
     expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
@@ -1315,7 +1315,7 @@ describe("widget code view (#1056)", () => {
   it("adds no history for unchanged html, another kind, a missing node, or read-only", () => {
     const store = useCanvasStore.getState();
     store.addNode(widgetNode("w1"));
-    store.addNode(textNode("t1"));
+    store.addNode(textBox("t1"));
     const revision = useCanvasStore.getState().revision;
     const history = useCanvasStore.getState().past.length;
 
@@ -1557,7 +1557,7 @@ describe("widget settings (#1058)", () => {
   it("ignores a missing node, a non-widget node, and read-only", () => {
     const store = useCanvasStore.getState();
     store.addNode(widgetNode("w1"));
-    store.addNode(textNode("t1"));
+    store.addNode(textBox("t1"));
     const revision = useCanvasStore.getState().revision;
     const past = useCanvasStore.getState().past.length;
 
@@ -1658,7 +1658,7 @@ describe("widget storage (#1060)", () => {
   it("ignores a read-only editor, a missing id, and a non-widget node", () => {
     const store = useCanvasStore.getState();
     store.addNode(widgetNode("w1"));
-    store.addNode(textNode("t1"));
+    store.addNode(textBox("t1"));
     const revision = useCanvasStore.getState().revision;
     const past = useCanvasStore.getState().past.length;
 

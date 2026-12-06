@@ -89,7 +89,7 @@ beforeEach(() => {
     interactivityLocked: false,
     selectedNodeId: null,
     selectedEdgeId: null,
-    pristineTextNode: null,
+    pristineTextBox: null,
     colorPreview: null,
     imageDialog: null,
     widgetCodeNodeId: null,
@@ -474,7 +474,7 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("leaves Enter to the armed tool instead of activating", async () => {
     const user = userEvent.setup();
     const { node, frame } = await renderWidgetFlow();
-    useCanvasStore.setState({ toolMode: "textNode" });
+    useCanvasStore.setState({ toolMode: "textBox" });
 
     await user.tab();
     expect(node).toHaveFocus();

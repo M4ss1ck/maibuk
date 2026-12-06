@@ -306,7 +306,7 @@ function CanvasEditor() {
   );
   const addNode = useCanvasStore((state) => state.addNode);
   const addNodes = useCanvasStore((state) => state.addNodes);
-  const placeTextNode = useCanvasStore((state) => state.placeTextNode);
+  const placeTextBox = useCanvasStore((state) => state.placeTextBox);
   const addEdge = useCanvasStore((state) => state.addEdge);
   const updateEdge = useCanvasStore((state) => state.updateEdge);
   const moveNodeLive = useCanvasStore((state) => state.moveNodeLive);
@@ -321,7 +321,7 @@ function CanvasEditor() {
   const undo = useCanvasStore((state) => state.undo);
   const redo = useCanvasStore((state) => state.redo);
   const renameCanvas = useCanvasStore((state) => state.renameCanvas);
-  // A Text Node's Link dialog offers Notes, Canvas References or not.
+  // A Text Box's Link dialog offers Notes, Canvas References or not.
   const loadNotes = useNoteStore((state) => state.loadNotes);
   const loadBooks = useBookStore((state) => state.loadBooks);
   const theme = useThemeStore((state) => state.theme);
@@ -503,7 +503,7 @@ function CanvasEditor() {
   // A paste over the Canvas that brings an image places a Canvas Image at the
   // pointer, or at the viewport center; a full HTML document becomes a Widget
   // there. Everything else on the clipboard is left to its own handler, and a
-  // Text Node being edited keeps its inline paste.
+  // Text Box being edited keeps its inline paste.
   useEffect(() => {
     if (loadState !== "ready" || editorReadOnly) return;
     // An encode that finishes after this Canvas closed (or turned read-only)
@@ -566,7 +566,7 @@ function CanvasEditor() {
     };
     // Capture phase: the decision is made before any editor sees the event. On
     // WebKitGTK ProseMirror's capturePaste moves focus while the paste is still
-    // dispatching, so the Text Node blurs and stops editing before the event
+    // dispatching, so the Text Box blurs and stops editing before the event
     // would bubble here, and the paste would look like one onto the Canvas.
     document.addEventListener("paste", handlePaste, true);
     return () => {
@@ -576,7 +576,7 @@ function CanvasEditor() {
   }, [addNode, editorReadOnly, loadState, reactFlow, selectNode, t, viewportCenter]);
 
   // Files dropped onto the Canvas become Canvas Images at the drop point. On the
-  // web the drop is captured before a Text Node's editor can inline the file; on
+  // web the drop is captured before a Text Box's editor can inline the file; on
   // Tauri the webview reports the drop itself, with paths this side reads.
   useEffect(() => {
     if (loadState !== "ready" || editorReadOnly) return;
@@ -609,7 +609,7 @@ function CanvasEditor() {
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
       };
-      // Capture phase: the drop is claimed before a Text Node's editor inlines
+      // Capture phase: the drop is claimed before a Text Box's editor inlines
       // the file into its own content.
       const handleDrop = (event: DragEvent) => {
         if (!onSurface(event)) return;
@@ -690,7 +690,7 @@ function CanvasEditor() {
     };
   }, [addNodes, editorReadOnly, loadState, reactFlow, selectNode, t]);
 
-  const placeTextNodeAt = (position: CanvasPosition, width?: number) => {
+  const placeTextBoxAt = (position: CanvasPosition, width?: number) => {
     // The store lives outside React's event system (the T shortcut is a native
     // listener), so without a synchronous flush the node's editor mounts after
     // the key event returns. In WebKit the next keystroke then arrives first and
@@ -699,7 +699,7 @@ function CanvasEditor() {
     flushSync(() => {
       // The new node opens straight into its editor, so the letters that follow
       // the shortcut type text instead of switching tools.
-      placeTextNode({
+      placeTextBox({
         id: crypto.randomUUID(),
         kind: "text",
         html: "<p></p>",
@@ -710,8 +710,8 @@ function CanvasEditor() {
   };
 
   const handlePlace = (position: CanvasPosition, width?: number) => {
-    if (useCanvasStore.getState().toolMode === "textNode") {
-      placeTextNodeAt(position, width);
+    if (useCanvasStore.getState().toolMode === "textBox") {
+      placeTextBoxAt(position, width);
       return;
     }
     if (useCanvasStore.getState().toolMode === "image") {
@@ -768,7 +768,7 @@ function CanvasEditor() {
   const handleSurfaceDoubleClick = (event: ReactMouseEvent) => {
     if (toolMode !== "select" || interactivityLocked || editorReadOnly) return;
     if (!(event.target as Element).classList?.contains("react-flow__pane")) return;
-    placeTextNodeAt(reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+    placeTextBoxAt(reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   };
 
   // A Canvas can turn read-only while a tool is armed (a failed write, say).
@@ -903,7 +903,7 @@ function CanvasEditor() {
       { id: "canvas.toolSelect", onTrigger: () => setToolMode("select") },
       { id: "canvas.toolPen", onTrigger: () => setToolMode("pen") },
       { id: "canvas.toolEraser", onTrigger: () => setToolMode("eraser") },
-      { id: "canvas.addTextNode", onTrigger: () => setToolMode("textNode") },
+      { id: "canvas.addTextNode", onTrigger: () => setToolMode("textBox") },
       { id: "canvas.addReference", onTrigger: () => setToolMode("reference") },
       { id: "canvas.addImage", onTrigger: () => setToolMode("image") },
       { id: "canvas.addWidget", onTrigger: () => setToolMode("widget") },
@@ -1102,7 +1102,7 @@ function CanvasEditor() {
             elementsSelectable={!interactivityLocked && toolMode === "select"}
             zoomOnScroll={!interactivityLocked}
             zoomOnPinch={!interactivityLocked}
-            // A double click on the empty Canvas creates a Text Node instead.
+            // A double click on the empty Canvas creates a Text Box instead.
             zoomOnDoubleClick={false}
             onDoubleClick={handleSurfaceDoubleClick}
             defaultViewport={doc.viewport}
@@ -1113,7 +1113,7 @@ function CanvasEditor() {
           </ReactFlow>
           <DrawingCaptureOverlay surfaceRef={surfaceRef} />
           <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />
-          {/* An editing Text Node's Find bar: at the top of the viewport, outside
+          {/* An editing Text Box's Find bar: at the top of the viewport, outside
               the zoom transform, and clear of the tool column on the right. */}
           <div
             data-canvas-find-slot

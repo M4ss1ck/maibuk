@@ -20,11 +20,11 @@ const mocks = vi.hoisted(() => {
     replaceCorruptDocWithDefault: vi.fn().mockResolvedValue(undefined),
     addNode: vi.fn(),
     addNodes: vi.fn(),
-    placeTextNode: vi.fn(),
+    placeTextBox: vi.fn(),
     addEdge: vi.fn(),
     updateEdge: vi.fn(),
     previewEdgeColor: vi.fn(),
-    updateTextNode: vi.fn(),
+    updateTextBox: vi.fn(),
     moveNodeLive: vi.fn(),
     beginLiveChange: vi.fn(),
     endLiveChange: vi.fn(),
@@ -311,7 +311,7 @@ describe("Canvas page", () => {
   });
 
   it("lists the canvas tool shortcuts as bound once the canvas is ready", () => {
-    Object.assign(mocks.state, { toolMode: "textNode" });
+    Object.assign(mocks.state, { toolMode: "textBox" });
     renderCanvas();
 
     expect(boundIds()).toEqual(
@@ -363,10 +363,10 @@ describe("Canvas page", () => {
 
   it("arms the Text Node tool from the floating panel without placing anything", () => {
     renderCanvas();
-    fireEvent.click(screen.getByRole("button", { name: "canvas.addTextNode" }));
+    fireEvent.click(screen.getByRole("button", { name: "canvas.addTextBox" }));
 
-    expect(mocks.actions.setToolMode).toHaveBeenCalledWith("textNode");
-    expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+    expect(mocks.actions.setToolMode).toHaveBeenCalledWith("textBox");
+    expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     expect(mocks.actions.addNode).not.toHaveBeenCalled();
   });
 
@@ -422,7 +422,7 @@ describe("Canvas page", () => {
 
   describe("placement tools", () => {
     // The mocked store has no reducer, so the tool a key sets is read back from the mocked state.
-    function armTool(toolMode: "textNode" | "reference" | "image" | "widget") {
+    function armTool(toolMode: "textBox" | "reference" | "image" | "widget") {
       Object.assign(mocks.state, { toolMode });
     }
 
@@ -452,7 +452,7 @@ describe("Canvas page", () => {
       renderCanvas();
 
       await user.keyboard("t");
-      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("textNode");
+      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("textBox");
 
       await user.keyboard("n");
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("reference");
@@ -481,7 +481,7 @@ describe("Canvas page", () => {
       expect(mocks.state.imageDialog).toEqual({ kind: "place", position: { x: 24, y: 24 } });
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("places nothing when the image dialog is dismissed with Escape", async () => {
@@ -500,13 +500,13 @@ describe("Canvas page", () => {
 
     it("places an armed Text Node at the view center with the second Enter", async () => {
       const user = userEvent.setup();
-      armTool("textNode");
+      armTool("textBox");
       renderCanvas();
 
       await user.keyboard("{Enter}");
 
-      expect(mocks.actions.placeTextNode).toHaveBeenCalledTimes(1);
-      const placed = mocks.actions.placeTextNode.mock.calls[0][0];
+      expect(mocks.actions.placeTextBox).toHaveBeenCalledTimes(1);
+      const placed = mocks.actions.placeTextBox.mock.calls[0][0];
       expect(placed).toEqual(
         expect.objectContaining({
           id: expect.any(String),
@@ -521,19 +521,19 @@ describe("Canvas page", () => {
 
     it("leaves Enter to a focused toolbar button while a tool is armed", async () => {
       const user = userEvent.setup();
-      armTool("textNode");
+      armTool("textBox");
       renderCanvas();
 
       screen.getByRole("button", { name: "canvas.zoomIn" }).focus();
       await user.keyboard("{Enter}");
 
       expect(mocks.flowActions.zoomIn).toHaveBeenCalledTimes(1);
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("leaves Enter to a focused control the Canvas does not know about", async () => {
       const user = userEvent.setup();
-      armTool("textNode");
+      armTool("textBox");
       renderCanvas();
       const tab = document.createElement("div");
       tab.setAttribute("role", "tab");
@@ -544,7 +544,7 @@ describe("Canvas page", () => {
       await user.keyboard("{Enter}");
       tab.remove();
 
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("does nothing on Enter while Select is active", async () => {
@@ -553,12 +553,12 @@ describe("Canvas page", () => {
 
       await user.keyboard("{Enter}");
 
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("cancels an armed tool with Escape and keeps the selection", async () => {
       const user = userEvent.setup();
-      armTool("textNode");
+      armTool("textBox");
       renderCanvas();
 
       await user.keyboard("{Escape}");
@@ -581,8 +581,8 @@ describe("Canvas page", () => {
 
       doubleClickSurface(paneElement(), 40, 60);
 
-      expect(mocks.actions.placeTextNode).toHaveBeenCalledTimes(1);
-      const placed = mocks.actions.placeTextNode.mock.calls[0][0];
+      expect(mocks.actions.placeTextBox).toHaveBeenCalledTimes(1);
+      const placed = mocks.actions.placeTextBox.mock.calls[0][0];
       expect(placed).toEqual(
         expect.objectContaining({ kind: "text", html: "<p></p>", position: { x: 40, y: 60 } })
       );
@@ -594,7 +594,7 @@ describe("Canvas page", () => {
 
       doubleClickSurface(document.createElement("div"));
 
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -606,7 +606,7 @@ describe("Canvas page", () => {
 
       doubleClickSurface(paneElement());
 
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("ignores a pane double click while the canvas is locked", () => {
@@ -615,7 +615,7 @@ describe("Canvas page", () => {
 
       doubleClickSurface(paneElement());
 
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("ignores a pane double click while the canvas is read-only", () => {
@@ -624,11 +624,11 @@ describe("Canvas page", () => {
 
       doubleClickSurface(paneElement());
 
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
     it("drops back to Select when the canvas turns read-only with a tool armed", () => {
-      Object.assign(mocks.state, { toolMode: "textNode", editorReadOnly: true });
+      Object.assign(mocks.state, { toolMode: "textBox", editorReadOnly: true });
       renderCanvas();
 
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
@@ -666,7 +666,7 @@ describe("Canvas page", () => {
       );
       const added = mocks.actions.addNode.mock.calls[0][0];
       expect(mocks.actions.selectNode).toHaveBeenCalledWith(added.id);
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
       expect(debug).toHaveBeenCalledWith("[canvas] reference placed", {
         source: "note",
         result: "placed",
@@ -694,7 +694,7 @@ describe("Canvas page", () => {
         ).not.toBeInTheDocument()
       );
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
-      expect(mocks.actions.placeTextNode).not.toHaveBeenCalled();
+      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
       vi.restoreAllMocks();
     });

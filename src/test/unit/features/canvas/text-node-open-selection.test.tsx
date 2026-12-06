@@ -10,7 +10,7 @@ import type { Editor } from "@tiptap/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  updateTextNode: vi.fn(),
+  updateTextBox: vi.fn(),
   selectNode: vi.fn(),
   removeNode: vi.fn(),
   openConnectPicker: vi.fn(),
@@ -89,7 +89,7 @@ function connectedSides() {
 }
 
 /** Renders a Text Node already open for editing, the way F2 opens it. */
-function renderOpenTextNode(html = "<p>Idea</p>") {
+function renderOpenTextBox(html = "<p>Idea</p>") {
   return render(
     <LightweightNode
       {...({
@@ -106,7 +106,7 @@ function renderOpenTextNode(html = "<p>Idea</p>") {
 }
 
 /** The TipTap editor of the open Text Node, through the view's DOM element. */
-function openTextNodeEditor(): Editor {
+function openTextBoxEditor(): Editor {
   const dom = document.querySelector<HTMLElement>(".ProseMirror");
   const editor = (dom as (HTMLElement & { editor?: Editor }) | null)?.editor;
   if (!editor) throw new Error("the Text Node's editor never mounted");
@@ -119,7 +119,7 @@ beforeEach(() => {
   useSettingsStore.setState({ spellCheckEnabled: false });
   mocks.getClipboard.mockResolvedValue({ readText: vi.fn(), writeText: vi.fn() });
   mocks.state = {
-    updateTextNode: mocks.updateTextNode,
+    updateTextBox: mocks.updateTextBox,
     selectNode: mocks.selectNode,
     removeNode: mocks.removeNode,
     openConnectPicker: mocks.openConnectPicker,
@@ -128,15 +128,15 @@ beforeEach(() => {
     editingNodeId: "node",
     editorReadOnly: false,
     interactivityLocked: false,
-    pristineTextNode: null,
+    pristineTextBox: null,
   };
 });
 
 describe("opening a Text Node", () => {
   it("places the caret at the end of its text during the commit that opens it", () => {
-    renderOpenTextNode();
+    renderOpenTextBox();
 
-    const editor = openTextNodeEditor();
+    const editor = openTextBoxEditor();
 
     expect(editor.state.doc.textContent).toBe("Idea");
     expect(editor.state.selection.empty).toBe(true);
@@ -144,9 +144,9 @@ describe("opening a Text Node", () => {
   });
 
   it("keeps a selection the author makes right after the Text Node opens", async () => {
-    renderOpenTextNode();
+    renderOpenTextBox();
 
-    const editor = openTextNodeEditor();
+    const editor = openTextBoxEditor();
     // The author presses Shift+ArrowRight a few frames after F2, before TipTap's
     // deferred focus would have run.
     act(() => {
@@ -165,9 +165,9 @@ describe("opening a Text Node", () => {
   });
 
   it("keeps the caret the browser moves to the start right after the Text Node opens (F2 then Home)", () => {
-    renderOpenTextNode();
+    renderOpenTextBox();
 
-    const editor = openTextNodeEditor();
+    const editor = openTextBoxEditor();
     // F2 then Home: the browser moves the caret to the start of the line. The
     // keystroke arrives in the frame the node opened, so nothing waits here
     // either. For 200ms after a focus ProseMirror reads a caret at the start of

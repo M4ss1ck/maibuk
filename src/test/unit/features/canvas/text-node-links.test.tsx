@@ -7,7 +7,7 @@ import { installPointerEvent } from "@/test/support/pointer-events";
 installPointerEvent();
 
 const mocks = vi.hoisted(() => ({
-  updateTextNode: vi.fn(),
+  updateTextBox: vi.fn(),
   selectNode: vi.fn(),
   removeNode: vi.fn(),
   openConnectPicker: vi.fn(),
@@ -66,7 +66,7 @@ function connectedSides() {
   };
 }
 
-function renderTextNode(html: string) {
+function renderTextBox(html: string) {
   return render(
     <LightweightNode
       {...({
@@ -123,7 +123,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getClipboard.mockResolvedValue({ readText: vi.fn(), writeText: mocks.writeText });
   mocks.state = {
-    updateTextNode: mocks.updateTextNode,
+    updateTextBox: mocks.updateTextBox,
     selectNode: mocks.selectNode,
     removeNode: mocks.removeNode,
     openConnectPicker: mocks.openConnectPicker,
@@ -132,13 +132,13 @@ beforeEach(() => {
     editingNodeId: null,
     editorReadOnly: false,
     interactivityLocked: false,
-    pristineTextNode: null,
+    pristineTextBox: null,
   };
 });
 
 describe("resting Text Node links", () => {
   it("opens the Link dialog when a Link is activated, and never navigates", () => {
-    renderTextNode(linkedHtml);
+    renderTextBox(linkedHtml);
     const link = screen.getByRole("link", { name: "notes" });
 
     // fireEvent returns false when the default action (browser navigation) was prevented.
@@ -147,7 +147,7 @@ describe("resting Text Node links", () => {
   });
 
   it("ignores the click that ends a drag across the Link, so the node can move", () => {
-    renderTextNode(linkedHtml);
+    renderTextBox(linkedHtml);
     const link = screen.getByRole("link", { name: "notes" });
 
     fireEvent.pointerDown(link, { clientX: 10, clientY: 10 });
@@ -157,7 +157,7 @@ describe("resting Text Node links", () => {
   });
 
   it("keeps a text selection instead of opening the Link", () => {
-    renderTextNode(linkedHtml);
+    renderTextBox(linkedHtml);
     const link = screen.getByRole("link", { name: "notes" });
     const range = document.createRange();
     range.selectNodeContents(link);
@@ -174,12 +174,12 @@ describe("resting Text Node links", () => {
 
   it("removes the clicked Link and saves the Text Node's HTML", async () => {
     const user = userEvent.setup();
-    renderTextNode(linkedHtml);
+    renderTextBox(linkedHtml);
 
     fireEvent.click(screen.getByRole("link", { name: "notes" }));
     await user.click(screen.getByRole("button", { name: "editor.removeLink" }));
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", {
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", {
       html: "<p>Read notes</p>",
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -218,14 +218,14 @@ describe("resting Text Node links", () => {
 
   it("saves the stored HTML untouched by the resting view when a Link is removed", async () => {
     const user = userEvent.setup();
-    renderTextNode(
+    renderTextBox(
       '<p><a href="https://example.com/a">a</a> <a href="https://example.com/b">b</a></p>'
     );
 
     fireEvent.click(screen.getByRole("link", { name: "a" }));
     await user.click(screen.getByRole("button", { name: "editor.removeLink" }));
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", {
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", {
       html: '<p>a <a href="https://example.com/b">b</a></p>',
     });
   });
@@ -235,7 +235,7 @@ describe("resting Text Node links", () => {
     ["locked", { interactivityLocked: true }],
   ])("hides Remove while the Canvas is %s", (_label, canvasState) => {
     Object.assign(mocks.state, canvasState);
-    renderTextNode(linkedHtml);
+    renderTextBox(linkedHtml);
 
     fireEvent.click(screen.getByRole("link", { name: "notes" }));
 
@@ -278,7 +278,7 @@ describe("resting Text Node links", () => {
   });
 
   it("opens Open link and Copy URL for the Link a right click landed on", async () => {
-    const { container } = renderTextNode(linkedHtml);
+    const { container } = renderTextBox(linkedHtml);
     mockItemMenuLayout(container);
 
     fireEvent.contextMenu(screen.getByRole("link", { name: "notes" }));
@@ -295,7 +295,7 @@ describe("resting Text Node links", () => {
 
   it("copies a Link's URL through the clipboard adapter", async () => {
     const user = userEvent.setup();
-    const { container } = renderTextNode(linkedHtml);
+    const { container } = renderTextBox(linkedHtml);
     mockItemMenuLayout(container);
 
     fireEvent.contextMenu(screen.getByRole("link", { name: "notes" }));
@@ -305,7 +305,7 @@ describe("resting Text Node links", () => {
   });
 
   it("opens one named entry per Link when the menu opens off a Link", async () => {
-    const { container } = renderTextNode(
+    const { container } = renderTextBox(
       '<p><a href="https://example.com/read">Read</a> and <a href="https://example.com/write">Write</a></p>'
     );
     mockItemMenuLayout(container);
@@ -322,7 +322,7 @@ describe("resting Text Node links", () => {
   });
 
   it("shows a single Open link entry when the Text Node holds one Link", async () => {
-    const { container } = renderTextNode(linkedHtml);
+    const { container } = renderTextBox(linkedHtml);
     mockItemMenuLayout(container);
 
     fireEvent.contextMenu(screen.getByText("Read").closest("p") as HTMLParagraphElement);
@@ -334,7 +334,7 @@ describe("resting Text Node links", () => {
 
   it("in a read-only Canvas keeps only the Link entries in the resting menu", async () => {
     mocks.state.editorReadOnly = true;
-    const { container } = renderTextNode(linkedHtml);
+    const { container } = renderTextBox(linkedHtml);
     mockItemMenuLayout(container);
 
     fireEvent.contextMenu(screen.getByText("Read").closest("p") as HTMLParagraphElement);
@@ -348,7 +348,7 @@ describe("resting Text Node links", () => {
 
   it("in a read-only Canvas with no Links prevents the browser menu and opens nothing", () => {
     mocks.state.editorReadOnly = true;
-    renderTextNode("<p>No links here</p>");
+    renderTextBox("<p>No links here</p>");
 
     const prevented = !fireEvent.contextMenu(screen.getByText("No links here"));
 
@@ -357,7 +357,7 @@ describe("resting Text Node links", () => {
   });
 
   it("lists only the Links the node shows, skipping one the sanitizer rejects", async () => {
-    const { container } = renderTextNode(rejectedThenLiveHtml);
+    const { container } = renderTextBox(rejectedThenLiveHtml);
     mockItemMenuLayout(container);
 
     // The node renders only B as a Link: the rejected href is not one.
@@ -375,12 +375,12 @@ describe("resting Text Node links", () => {
 
   it("removes the Link the node showed, leaving an anchor the sanitizer rejects untouched", async () => {
     const user = userEvent.setup();
-    renderTextNode(rejectedThenLiveHtml);
+    renderTextBox(rejectedThenLiveHtml);
 
     fireEvent.click(screen.getByRole("link", { name: "B" }));
     await user.click(screen.getByRole("button", { name: "editor.removeLink" }));
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", {
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", {
       html: '<p><a href="javascript:alert(1)">A</a>B</p>',
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -388,7 +388,7 @@ describe("resting Text Node links", () => {
 
   it("removes the Link a right click landed on when two Links share href and text", async () => {
     const user = userEvent.setup();
-    const { container } = renderTextNode(
+    const { container } = renderTextBox(
       '<p><a href="https://example.com/same">Same</a> <a href="https://example.com/same">Same</a></p>'
     );
     mockItemMenuLayout(container);
@@ -401,7 +401,7 @@ describe("resting Text Node links", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "editor.openLink" }));
     await user.click(screen.getByRole("button", { name: "editor.removeLink" }));
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", {
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", {
       html: '<p><a href="https://example.com/same">Same</a> Same</p>',
     });
   });

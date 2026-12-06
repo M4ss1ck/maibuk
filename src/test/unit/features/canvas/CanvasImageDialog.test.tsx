@@ -42,7 +42,7 @@ function seed(nodes: CanvasNode[] = []) {
     selectedEdgeId: null,
     imageDialog: null,
     editorReadOnly: false,
-    pristineTextNode: null,
+    pristineTextBox: null,
   });
 }
 

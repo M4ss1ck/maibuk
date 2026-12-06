@@ -9,12 +9,12 @@ const BLANK_TEXT_TAGS = new Set(
 );
 
 /**
- * Whether Text Node HTML holds nothing an author could see: no text beyond
+ * Whether Text Box HTML holds nothing an author could see: no text beyond
  * whitespace, and only elements that show nothing on their own. An element not
  * on the list (an image, a rule, a table) counts as content, so a node is never
  * treated as empty by mistake.
  */
-export function isBlankTextNodeHtml(html: string): boolean {
+export function isBlankTextBoxHtml(html: string): boolean {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   if (body.textContent?.trim()) return false;
   return Array.from(body.querySelectorAll("*")).every((element) =>
@@ -39,7 +39,7 @@ function sanitizedAnchor(anchor: HTMLAnchorElement): HTMLAnchorElement | null {
   return doc.querySelector<HTMLAnchorElement>("a[href]");
 }
 
-/** A Link a resting Text Node shows, with the anchor stored HTML holds it in. */
+/** A Link a resting Text Box shows, with the anchor stored HTML holds it in. */
 export interface CanvasLinkAnchor {
   /** The anchor in the stored HTML, for edits that keep the rest of it as it was. */
   anchor: HTMLAnchorElement;
@@ -48,7 +48,7 @@ export interface CanvasLinkAnchor {
 }
 
 /**
- * The Links a resting Text Node shows, in document order, read through the
+ * The Links a resting Text Box shows, in document order, read through the
  * same sanitizer that renders them (`prepareStaticCanvasHtml`): an anchor whose
  * href the policy rejects is neither listed nor opened, and removing one by
  * this order removes the Link the author saw.

@@ -5,11 +5,11 @@ import { Schema } from "@tiptap/pm/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSettingsStore } from "@/features/settings/store";
-import { isBlankTextNodeHtml } from "@/features/canvas/nodes/staticRichText";
+import { isBlankTextBoxHtml } from "@/features/canvas/nodes/staticRichText";
 
 const mocks = vi.hoisted(() => ({
   useEditor: vi.fn(),
-  updateTextNode: vi.fn(),
+  updateTextBox: vi.fn(),
   beginNodeEdit: vi.fn(),
   endNodeEdit: vi.fn(),
   state: {} as Record<string, unknown>,
@@ -64,7 +64,7 @@ vi.mock("react-router-dom", () => ({
 
 const { LightweightNode } = await import("@/features/canvas/nodes/LightweightNode");
 
-function textNode(overrides: Record<string, unknown> = {}) {
+function textBox(overrides: Record<string, unknown> = {}) {
   return {
     id: "node",
     kind: "text",
@@ -83,7 +83,7 @@ function connectedSides() {
   };
 }
 
-function nodeElement(node: Record<string, unknown> = textNode()) {
+function nodeElement(node: Record<string, unknown> = textBox()) {
   return (
     <LightweightNode
       {...({
@@ -94,7 +94,7 @@ function nodeElement(node: Record<string, unknown> = textNode()) {
   );
 }
 
-function renderNode(node: Record<string, unknown> = textNode()) {
+function renderNode(node: Record<string, unknown> = textBox()) {
   return render(nodeElement(node));
 }
 
@@ -131,7 +131,7 @@ describe("LightweightNode editor lifecycle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.state = {
-      updateTextNode: mocks.updateTextNode,
+      updateTextBox: mocks.updateTextBox,
       editorReadOnly: false,
       interactivityLocked: false,
       editingNodeId: null,
@@ -173,7 +173,7 @@ describe("LightweightNode editor lifecycle", () => {
   });
 
   it("shows the placeholder in an idle Text Node with no text", () => {
-    renderNode(textNode({ html: "<p></p>" }));
+    renderNode(textBox({ html: "<p></p>" }));
 
     // The real i18n loads here, so the placeholder shows its English copy (en.json).
     expect(screen.getByText("Type something…")).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe("LightweightNode editor lifecycle", () => {
       off: vi.fn(),
       getHTML: vi.fn(() => "<p>Idea</p>"),
     });
-    renderNode(textNode({ textColor: "#ef4444", backgroundColor: "#f59e0b" }));
+    renderNode(textBox({ textColor: "#ef4444", backgroundColor: "#f59e0b" }));
 
     await waitFor(() => expect(mocks.useEditor).toHaveBeenCalled());
     // The TipTap root must not carry the content scope class (avoids nested scopes).
@@ -350,7 +350,7 @@ describe("LightweightNode editor lifecycle", () => {
 
     // Tab indents inside the editor and a keyboard-only author cannot blur, so
     // Escape is the commit path: without it the typed text would be lost.
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", { html: "<p>Idea edited</p>" });
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p>Idea edited</p>" });
     expect(mocks.endNodeEdit).toHaveBeenCalled();
   });
 
@@ -364,7 +364,7 @@ describe("LightweightNode editor lifecycle", () => {
 
     fireEvent.focusOut(screen.getByTestId("prosemirror"), { relatedTarget: outside });
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
     expect(mocks.endNodeEdit).toHaveBeenCalled();
     outside.remove();
   });
@@ -382,13 +382,13 @@ describe("LightweightNode editor lifecycle", () => {
 
     fireEvent.focusOut(screen.getByTestId("prosemirror"), { relatedTarget: captureField });
 
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
   });
 
   it("drops a just-placed Text Node that is still blank when it is left", async () => {
     mocks.state.editingNodeId = "node";
-    mocks.state.pristineTextNode = { id: "node", revision: 0 };
+    mocks.state.pristineTextBox = { id: "node", revision: 0 };
     mocks.useEditor.mockReturnValue({
       commands: { focus: vi.fn(), clearSearchHighlights: vi.fn() },
       getAttributes: () => ({}),
@@ -396,18 +396,18 @@ describe("LightweightNode editor lifecycle", () => {
       off: vi.fn(),
       getHTML: vi.fn(() => "<p></p>"),
     });
-    renderNode(textNode({ html: "<p></p>" }));
+    renderNode(textBox({ html: "<p></p>" }));
     await waitFor(() => expect(mocks.useEditor).toHaveBeenCalled());
 
     fireEvent.keyDown(screen.getByTestId("editor-content"), { key: "Escape" });
 
-    expect(mocks.updateTextNode).not.toHaveBeenCalled();
+    expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).toHaveBeenCalled();
   });
 
   it("writes a blank Text Node that is not just placed when it is left", async () => {
     mocks.state.editingNodeId = "node";
-    mocks.state.pristineTextNode = null;
+    mocks.state.pristineTextBox = null;
     mocks.useEditor.mockReturnValue({
       commands: { focus: vi.fn(), clearSearchHighlights: vi.fn() },
       getAttributes: () => ({}),
@@ -415,19 +415,19 @@ describe("LightweightNode editor lifecycle", () => {
       off: vi.fn(),
       getHTML: vi.fn(() => "<p></p>"),
     });
-    renderNode(textNode({ html: "<p></p>" }));
+    renderNode(textBox({ html: "<p></p>" }));
     await waitFor(() => expect(mocks.useEditor).toHaveBeenCalled());
 
     fireEvent.keyDown(screen.getByTestId("editor-content"), { key: "Escape" });
 
-    expect(mocks.updateTextNode).toHaveBeenCalledWith("node", { html: "<p></p>" });
+    expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p></p>" });
     expect(mocks.endNodeEdit).toHaveBeenCalled();
   });
 });
 
-describe("isBlankTextNodeHtml", () => {
+describe("isBlankTextBoxHtml", () => {
   it.each(["<p></p>", "<p>   </p>", "<p><br></p>", "<h1></h1>"])("treats %s as blank", (html) => {
-    expect(isBlankTextNodeHtml(html)).toBe(true);
+    expect(isBlankTextBoxHtml(html)).toBe(true);
   });
 
   it.each([
@@ -436,6 +436,6 @@ describe("isBlankTextNodeHtml", () => {
     "<hr>",
     "<table></table>",
   ])("treats %s as content", (html) => {
-    expect(isBlankTextNodeHtml(html)).toBe(false);
+    expect(isBlankTextBoxHtml(html)).toBe(false);
   });
 });
