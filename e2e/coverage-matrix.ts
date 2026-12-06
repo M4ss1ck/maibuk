@@ -1740,11 +1740,12 @@ export const ROWS: MatrixRow[] = [
     id: "canvas-label",
     area: "canvas",
     workflow:
-      "Label tool arms, Enter places it at the view center (a click or tap on the pane places it there), typing writes its text, Enter inserts a line and Escape commits and keeps it (an empty Label is removed); F2 or Enter on the focused Label node, or a double click, reopens it; the Label card sets font, size, weight and alignment, each one undo step; asserts: Label node text and card style; persists: yes",
+      "Label tool arms, Enter places it at the view center (a click or tap on the pane places it there), typing writes its text, Enter inserts a line and Escape commits and keeps it (an empty Label is removed); F2 or Enter on the focused Label node, or a double click, reopens it; the Label card sets font, size, weight and alignment, each one undo step; with the Label focused . and , turn 15 degrees clockwise and back, Shift+. and Shift+, turn one degree, ] and [ scale the font size by 1.1 each way, and one undo reverts the last scale; on a phone the rotate, side and corner handles turn the Label, set a fixed width and grow the font by touch; asserts: Label node text, rotation, inline width and font size, and card style; persists: yes",
     edges: [
-      "Phone: a tap arms the Label tool and a tap on the pane places it, then typing and a tap elsewhere keep the text (@touch, canvas-label.spec.ts)",
+      "Phone: a tap arms the Label tool and a tap on the pane places it, then typing and a tap elsewhere keep the text (@touch, canvas-label.spec.ts); the rotate, side and corner handles turn, fix the width and grow the font by touch (@touch, canvas-label-touch.spec.ts)",
       "A double click on empty Canvas surface still makes a Text Box, and a double click on the Label node is pointer input: owned by the Vitest Canvas page suite",
       "The card's font, color, focus entry, Tab containment and Escape paths are owned by the Vitest LabelInspectorCard.keyboard suite",
+      "Pointer drag math and snapping (rotate angle, side and corner resize, fixed width, right-angle stick) are owned by the Vitest LabelTransformHandles and canvas-snap suites; the phone spec only proves the handles change the DOM",
     ],
     terms: ["Canvas Label"],
     shortcuts: [

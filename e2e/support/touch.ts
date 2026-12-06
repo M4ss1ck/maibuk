@@ -76,3 +76,30 @@ export async function swipe(page: Page, from: Locator, to: Locator): Promise<voi
   }
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
+
+/** Drags `target` by `by` screen pixels with one finger, in `steps` moves */
+export async function touchDrag(
+  page: Page,
+  target: Locator,
+  by: { x: number; y: number },
+  steps = 8
+): Promise<void> {
+  const session = await cdp(page);
+  const start = await center(target);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [point(start)],
+  });
+  for (let i = 1; i <= steps; i++) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        point({
+          x: start.x + (by.x * i) / steps,
+          y: start.y + (by.y * i) / steps,
+        }),
+      ],
+    });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}

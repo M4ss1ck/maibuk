@@ -161,6 +161,7 @@ vi.mock("@xyflow/react", () => ({
     getZoom: () => 1,
   }),
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
+  useUpdateNodeInternals: () => () => {},
   useStoreApi: () => ({ getState: () => mocks.flowState }),
   useStore: (selector: (state: typeof mocks.flowState) => unknown) => selector(mocks.flowState),
 }));
