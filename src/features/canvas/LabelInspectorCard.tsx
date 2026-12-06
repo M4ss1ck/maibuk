@@ -118,7 +118,8 @@ export function LabelInspectorCard({
         <ColorPickerControl
           label={t("canvas.labelColor")}
           value={label.color ?? ""}
-          fallbackColor="#000000"
+          // An unset color draws in the theme's text color, so the swatch shows that.
+          fallbackColor={readThemeColor("--color-foreground") || "#000000"}
           presets={CANVAS_COLOR_PRESETS}
           onCommit={(color) => onStyleChange({ color })}
           contrastAgainst={() => readThemeColor("--color-background")}

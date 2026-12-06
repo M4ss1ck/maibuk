@@ -148,7 +148,7 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
           <textarea
             ref={textareaRef}
             aria-label={t("canvas.labelText")}
-            className="relative nodrag nopan nowheel placeholder:text-transparent"
+            className="relative nodrag nopan nowheel outline-none placeholder:text-transparent"
             placeholder={placeholder}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
