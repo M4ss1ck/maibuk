@@ -23,6 +23,8 @@ import {
 } from "@/features/canvas/widget";
 import { CANVAS_TEXT_NODE_MIN_WIDTH } from "@/constants";
 import { CANVAS_IMAGE_MIN_EDGE } from "@/features/canvas/imageEncoding";
+import { MIN_LABEL_WIDTH } from "@/lib/label-layout";
+import { normalizeDegrees } from "@/lib/label-transform";
 import {
   createDefaultCanvasDoc,
   DEFAULT_CONNECTION_WIDTH,
@@ -40,6 +42,7 @@ import {
   type EdgeColorPreview,
   type LabelCanvasNode,
   type LabelStylePatch,
+  type LabelTransformPatch,
   type LightweightCanvasNode,
   type PristineTextBox,
   type ReorderCanvasItem,
@@ -76,6 +79,39 @@ export const canvasWriteQueue = createAsyncQueue();
 
 function cloneDoc(doc: CanvasDoc): CanvasDoc {
   return structuredClone(doc);
+}
+
+/** The Label a transform patch asks for, or null when it is invalid or changes nothing. */
+function transformedLabel(
+  node: LabelCanvasNode,
+  patch: LabelTransformPatch
+): LabelCanvasNode | null {
+  if (
+    (patch.width !== undefined && !Number.isFinite(patch.width)) ||
+    (patch.size !== undefined && !Number.isFinite(patch.size)) ||
+    (patch.rotation !== undefined && !Number.isFinite(patch.rotation)) ||
+    (patch.position !== undefined && !isFinitePosition(patch.position))
+  ) {
+    return null;
+  }
+  const width = patch.width === undefined ? node.width : Math.max(MIN_LABEL_WIDTH, patch.width);
+  // A drag or a scale step lands on hundredths, so the card shows a readable size.
+  const size =
+    patch.size === undefined ? node.size : Math.max(1, Math.round(patch.size * 100) / 100);
+  const rotation = patch.rotation === undefined ? node.rotation : normalizeDegrees(patch.rotation);
+  const position = patch.position === undefined ? node.position : patch.position;
+  const sizing = patch.width === undefined ? node.sizing : "fixed";
+  if (
+    width === node.width &&
+    size === node.size &&
+    rotation === node.rotation &&
+    position.x === node.position.x &&
+    position.y === node.position.y &&
+    sizing === node.sizing
+  ) {
+    return null;
+  }
+  return { ...node, width, size, rotation, position: { ...position }, sizing };
 }
 
 /**
@@ -406,6 +442,10 @@ export interface CanvasStoreState {
   /** End a Label's edit with its text; blank text removes the Label. */
   commitLabelText: (id: string, text: string) => void;
   updateLabel: (id: string, patch: LabelStylePatch) => void;
+  /** Write a Label transform during a live gesture, without committing history. */
+  transformLabelLive: (id: string, patch: LabelTransformPatch) => void;
+  /** Commit a Label transform in one history step. */
+  transformLabel: (id: string, patch: LabelTransformPatch) => void;
   updateTextBox: (id: string, patch: UpdateTextBoxPatch) => void;
   resizeTextBox: (id: string, input: ResizeTextBoxInput) => void;
   updateImageNode: (id: string, patch: UpdateImageNodePatch) => void;
@@ -797,6 +837,23 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     });
   },
 
+  transformLabelLive: (id, patch) => {
+    const state = get();
+    if (state.editorReadOnly || !state.liveBaseDoc) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "label" || node.locked) return;
+    const transformed = transformedLabel(node, patch);
+    if (!transformed) return;
+    set({
+      doc: {
+        ...state.doc,
+        nodes: state.doc.nodes.map((candidate) => (candidate.id === id ? transformed : candidate)),
+      },
+      dirty: true,
+      revision: state.revision + 1,
+    });
+  },
+
   endLiveChange: () => {
     const state = get();
     if (!state.liveBaseDoc) return;
@@ -810,6 +867,15 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
         return (
           baseNode.kind === "image" &&
           (baseNode.width !== node.width || baseNode.height !== node.height)
+        );
+      }
+      if (node.kind === "label") {
+        return (
+          baseNode.kind === "label" &&
+          (baseNode.width !== node.width ||
+            baseNode.sizing !== node.sizing ||
+            baseNode.size !== node.size ||
+            baseNode.rotation !== node.rotation)
         );
       }
       if (node.kind !== "text") return false;
@@ -878,7 +944,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       (patch.size !== undefined && patch.size !== node.size) ||
       color !== node.color ||
       (patch.weight !== undefined && patch.weight !== node.weight) ||
-      (patch.align !== undefined && patch.align !== node.align);
+      (patch.align !== undefined && patch.align !== node.align) ||
+      (patch.sizing !== undefined && patch.sizing !== node.sizing);
     if (!changed) {
       if (patch.font !== undefined) set({ lastLabelFont: patch.font });
       return;
@@ -895,6 +962,19 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     }
     get().commit({ ...state.doc, nodes });
     if (patch.font !== undefined) set({ lastLabelFont: patch.font });
+  },
+
+  transformLabel: (id, patch) => {
+    const state = get();
+    if (state.editorReadOnly) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.kind !== "label" || node.locked) return;
+    const transformed = transformedLabel(node, patch);
+    if (!transformed) return;
+    get().commit({
+      ...state.doc,
+      nodes: state.doc.nodes.map((candidate) => (candidate.id === id ? transformed : candidate)),
+    });
   },
 
   updateTextBox: (id, patch) => {

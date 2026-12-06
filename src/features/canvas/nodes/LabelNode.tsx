@@ -7,13 +7,17 @@ import {
   type CSSProperties,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { Node, NodeProps } from "@xyflow/react";
+import { Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
+import { useUpdateNodeInternals, type Node, type NodeProps } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
 import type { LabelCanvasNode } from "@/features/canvas/types";
 import { CanvasNodeHandles } from "@/features/canvas/nodes/CanvasNodeHandles";
+import { LabelTransformHandles } from "@/features/canvas/nodes/LabelTransformHandles";
 import { useCanvasNodeMenu } from "@/features/canvas/nodes/CanvasNodeMenu";
+import type { ItemAction } from "@/components/ui";
 import { browserLabelMeasure, layoutLabel, LABEL_LINE_HEIGHT } from "@/lib/label-layout";
+import { SCALE_STEP, TURN_FINE_STEP_DEGREES, TURN_STEP_DEGREES } from "@/lib/label-transform";
 
 type LabelFlowNode = Node<CanvasFlowNodeData, "label">;
 
@@ -38,8 +42,79 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   const beginNodeEdit = useCanvasStore((state) => state.beginNodeEdit);
   const endNodeEdit = useCanvasStore((state) => state.endNodeEdit);
   const commitLabelText = useCanvasStore((state) => state.commitLabelText);
+  const transformLabel = useCanvasStore((state) => state.transformLabel);
+  const updateNodeInternals = useUpdateNodeInternals();
+  // The node menu is a hook, so it is set up before the guard below narrows the
+  // node: a Canvas Label lists these between Connect and Delete. The four turns
+  // share a submenu; `useItemCommands` binds the children's Commands too.
+  const extraActions: ItemAction[] = label
+    ? [
+        {
+          id: "turn",
+          label: t("canvas.turn"),
+          icon: RotateCw,
+          children: [
+            {
+              id: "turn-clockwise",
+              label: t("canvas.labelTurnClockwise"),
+              icon: RotateCw,
+              commandId: "canvasNode.labelTurnClockwise",
+              onAction: () =>
+                transformLabel(label.id, { rotation: label.rotation + TURN_STEP_DEGREES }),
+            },
+            {
+              id: "turn-counter-clockwise",
+              label: t("canvas.labelTurnCounterClockwise"),
+              icon: RotateCcw,
+              commandId: "canvasNode.labelTurnCounterClockwise",
+              onAction: () =>
+                transformLabel(label.id, { rotation: label.rotation - TURN_STEP_DEGREES }),
+            },
+            {
+              id: "turn-clockwise-fine",
+              label: t("canvas.labelTurnClockwiseFine"),
+              icon: RotateCw,
+              commandId: "canvasNode.labelTurnClockwiseFine",
+              onAction: () =>
+                transformLabel(label.id, { rotation: label.rotation + TURN_FINE_STEP_DEGREES }),
+            },
+            {
+              id: "turn-counter-clockwise-fine",
+              label: t("canvas.labelTurnCounterClockwiseFine"),
+              icon: RotateCcw,
+              commandId: "canvasNode.labelTurnCounterClockwiseFine",
+              onAction: () =>
+                transformLabel(label.id, { rotation: label.rotation - TURN_FINE_STEP_DEGREES }),
+            },
+          ],
+        },
+        {
+          id: "label-larger",
+          label: t("canvas.labelLarger"),
+          icon: Plus,
+          commandId: "canvasNode.labelLarger",
+          onAction: () =>
+            transformLabel(label.id, {
+              size: label.size * (1 + SCALE_STEP),
+              ...(label.sizing === "fixed" ? { width: label.width * (1 + SCALE_STEP) } : {}),
+            }),
+        },
+        {
+          id: "label-smaller",
+          label: t("canvas.labelSmaller"),
+          icon: Minus,
+          commandId: "canvasNode.labelSmaller",
+          onAction: () =>
+            transformLabel(label.id, {
+              size: label.size / (1 + SCALE_STEP),
+              ...(label.sizing === "fixed" ? { width: label.width / (1 + SCALE_STEP) } : {}),
+            }),
+        },
+      ]
+    : [];
   const nodeMenu = useCanvasNodeMenu(node.id, {
     isDisabled: editorReadOnly || interactivityLocked,
+    extraActions,
   });
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -70,6 +145,12 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     measure,
     editing ? placeholder : undefined
   );
+
+  // A CSS turn does not change the box React Flow measures. Remeasure after
+  // each turn or size change so Connections leave the drawn edges.
+  useEffect(() => {
+    updateNodeInternals(node.id);
+  }, [node.id, updateNodeInternals, label?.rotation, layout.width, layout.height]);
 
   // React Flow puts keyboard focus on its node wrapper, an ancestor of this
   // div. Listen there so Enter and F2 reach a keyboard-focused Label.
@@ -123,10 +204,18 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
       className={`group relative text-foreground pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
         selected ? "ring-2 ring-primary/40" : ""
       }`}
-      style={{ width: layout.width }}
+      style={{
+        width: layout.width,
+        ...(label.rotation === 0
+          ? {}
+          : { transform: `rotate(${label.rotation}deg)`, transformOrigin: "center" }),
+      }}
       onDoubleClick={() => !editorReadOnly && beginNodeEdit(label.id)}
     >
       <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
+      {selected && !editing && !label.locked && !editorReadOnly && !interactivityLocked && (
+        <LabelTransformHandles label={label} width={layout.width} height={layout.height} />
+      )}
       {nodeMenu.menu}
       {editing ? (
         <>

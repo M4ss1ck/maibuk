@@ -183,7 +183,7 @@ _UI_: en "Text box" / es "Cuadro de texto"
 _Avoid_: Text Node (its former name), lightweight node, idea, card
 
 **Canvas Label**:
-Free-standing plain text placed on a Canvas, in one font, size, color, weight, and alignment for the whole Label. It is written in place, is Auto width (as wide as its longest line) when placed, and behaves as a Map Label does.
+Free-standing plain text placed on a Canvas, in one font, size, color, weight, and alignment for the whole Label. It is written in place, is Auto width (as wide as its longest line) when placed, becomes Fixed width (its text wraps) when a side handle sets its width, turns about its center, and behaves as a Map Label does.
 _UI_: en "Label" / es "Etiqueta"
 _Avoid_: Text Box (rich text in a block), caption, title, Map Label (the Maps Plugin's term)
 
