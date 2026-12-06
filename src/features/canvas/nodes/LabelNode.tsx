@@ -13,6 +13,7 @@ import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
 import type { LabelCanvasNode } from "@/features/canvas/types";
 import { CanvasNodeHandles } from "@/features/canvas/nodes/CanvasNodeHandles";
+import { LabelTransformHandles } from "@/features/canvas/nodes/LabelTransformHandles";
 import { useCanvasNodeMenu } from "@/features/canvas/nodes/CanvasNodeMenu";
 import type { ItemAction } from "@/components/ui";
 import { browserLabelMeasure, layoutLabel, LABEL_LINE_HEIGHT } from "@/lib/label-layout";
@@ -212,6 +213,9 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
       onDoubleClick={() => !editorReadOnly && beginNodeEdit(label.id)}
     >
       <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
+      {selected && !editing && !label.locked && !editorReadOnly && !interactivityLocked && (
+        <LabelTransformHandles label={label} width={layout.width} height={layout.height} />
+      )}
       {nodeMenu.menu}
       {editing ? (
         <>
