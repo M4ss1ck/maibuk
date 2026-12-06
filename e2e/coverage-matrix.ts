@@ -1796,6 +1796,22 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-item-duplicate",
+    area: "canvas",
+    workflow:
+      "Mod+d on a focused, selected Canvas node, or Duplicate in its Shift+F10 Item Menu, copies it with a new id 20 Canvas units down and right, selects the copy and leaves the original and its connections alone; Control+z removes the copy in one undo step; asserts: node count, copy selection and offset, unchanged edge count; persists: yes",
+    edges: [
+      'The copy rules (new id, +20/+20 offset, unlock, Reference/Widget/Label fields, connections not copied, one undo step) are owned by the Vitest canvas-store suite "duplicate item (#1090)"',
+      "The keyboard Mod+d and Item Menu Duplicate paths are owned by the Vitest CanvasNodeCommands.keyboard and ImageNode.keyboard suites",
+    ],
+    terms: [],
+    shortcuts: ["canvasNode.duplicate"],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "canvas-image",
     area: "canvas",
     workflow:
