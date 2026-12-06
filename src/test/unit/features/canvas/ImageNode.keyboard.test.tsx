@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasStore } from "@/features/canvas/store";
@@ -102,14 +102,18 @@ async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
   return menu;
 }
 
-async function chooseMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await openItemMenu(user);
+async function pickMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
   const item = screen.getByRole("menuitem", { name });
   for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
     await user.keyboard("{ArrowDown}");
   }
   expect(item).toHaveFocus();
   await user.keyboard("{Enter}");
+}
+
+async function chooseMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await openItemMenu(user);
+  await pickMenuItem(user, name);
 }
 
 beforeEach(() => {
@@ -186,6 +190,26 @@ describe("a Canvas Image's Item Menu from the keyboard", () => {
     await chooseMenuItem(user, "canvas.replaceImage");
 
     expect(useCanvasStore.getState().imageDialog).toEqual({ kind: "replace", nodeId: "image" });
+  });
+});
+
+describe("item lock", () => {
+  it("locks the focused node, hides Delete, then unlocks it from the keyboard", async () => {
+    const user = userEvent.setup();
+    render(<FlowNode node={imageNode()} />);
+    await focusNode(user);
+
+    await chooseMenuItem(user, "canvas.lockItem");
+    expect(storedImage().locked).toBe(true);
+
+    const lockedMenu = await openItemMenu(user);
+    expect(within(lockedMenu).queryByRole("menuitem", { name: "common.delete" })).toBeNull();
+    expect(
+      within(lockedMenu).getByRole("menuitem", { name: "canvas.unlockItem" })
+    ).toBeInTheDocument();
+
+    await pickMenuItem(user, "canvas.unlockItem");
+    expect(storedImage().locked).toBeUndefined();
   });
 });
 

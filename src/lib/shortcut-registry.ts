@@ -1108,6 +1108,17 @@ export const COMMANDS = {
   },
 
   "canvasNode.connect": { labelKey: "canvas.connectTo", contexts: ["canvasNode"], defaults: [] },
+  "canvasNode.toggleLock": {
+    labelKey: "canvas.toggleItemLock",
+    contexts: ["canvasNode"],
+    defaults: [],
+    voice: {
+      phrases: {
+        en: ["lock item", "unlock item"],
+        es: ["bloquear elemento", "desbloquear elemento"],
+      },
+    },
+  },
   "canvasNode.activateWidget": {
     labelKey: "canvas.activateWidget",
     contexts: ["canvasNode"],

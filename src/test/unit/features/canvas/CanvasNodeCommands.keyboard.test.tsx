@@ -74,6 +74,10 @@ function nodeIds(): string[] {
   return useCanvasStore.getState().doc.nodes.map((node) => node.id);
 }
 
+function nodeLocked(id: string): true | undefined {
+  return useCanvasStore.getState().doc.nodes.find((node) => node.id === id)?.locked;
+}
+
 beforeEach(() => {
   // `canvasNode.delete` and `canvasNode.connect` ship no default key
   // (src/lib/shortcut-registry.ts), so the author assigns one: the Custom
@@ -84,6 +88,7 @@ beforeEach(() => {
       custom: {
         "canvasNode.delete": [["Mod+Shift+x"]],
         "canvasNode.connect": [["Mod+Shift+c"]],
+        "canvasNode.toggleLock": [["Mod+Shift+l"]],
       },
       voice: {},
       singleKeyEnabled: true,
@@ -117,6 +122,24 @@ describe("a Canvas node's Commands from the keyboard", () => {
     await user.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
 
     expect(nodeIds()).toEqual(["second"]);
+  });
+
+  it("toggles the focused node's lock with Mod+Shift+l", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FlowNode id="first" />
+      </MemoryRouter>
+    );
+
+    await user.tab();
+    expect(screen.getByLabelText("flow node first")).toHaveFocus();
+
+    await user.keyboard("{Control>}{Shift>}L{/Shift}{/Control}");
+    expect(nodeLocked("first")).toBe(true);
+
+    await user.keyboard("{Control>}{Shift>}L{/Shift}{/Control}");
+    expect(nodeLocked("first")).toBeUndefined();
   });
 
   it("starts the Connect picker for the focused node when the wrapper holds focus", async () => {

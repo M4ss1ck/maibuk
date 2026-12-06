@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Copy, ExternalLink, Spline, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Lock, LockOpen, Spline, Trash2 } from "lucide-react";
 import { ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
 import { copyLinkToClipboard } from "@/components/editor/LinkClickHandler";
@@ -122,6 +122,10 @@ export function useCanvasNodeMenu(
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const selectNode = useCanvasStore((state) => state.selectNode);
   const removeNode = useCanvasStore((state) => state.removeNode);
+  const toggleNodeLock = useCanvasStore((state) => state.toggleNodeLock);
+  const locked = useCanvasStore(
+    (state) => state.doc.nodes.find((node) => node.id === nodeId)?.locked === true
+  );
   const openConnectPicker = useCanvasStore((state) => state.openConnectPicker);
   const buildPluginActions = usePluginItemMenuActions("canvasNode");
   const openMenu = (link: CanvasNodeLink | null, at: { x: number; y: number } | null) => {
@@ -140,13 +144,24 @@ export function useCanvasNodeMenu(
     },
     ...extraActions,
     {
-      id: "delete",
-      label: t("common.delete"),
-      icon: Trash2,
-      isDestructive: true,
-      commandId: "canvasNode.delete",
-      onAction: () => removeNode(nodeId),
+      id: "lock",
+      label: t(locked ? "canvas.unlockItem" : "canvas.lockItem"),
+      icon: locked ? LockOpen : Lock,
+      commandId: "canvasNode.toggleLock",
+      onAction: () => toggleNodeLock(nodeId),
     },
+    ...(locked
+      ? []
+      : [
+          {
+            id: "delete",
+            label: t("common.delete"),
+            icon: Trash2,
+            isDestructive: true,
+            commandId: "canvasNode.delete" as const,
+            onAction: () => removeNode(nodeId),
+          },
+        ]),
     ...buildPluginActions({ kind: "canvasNode", id: nodeId }),
   ];
   const actions = [
