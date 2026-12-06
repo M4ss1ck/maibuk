@@ -10,6 +10,7 @@ import {
   type EdgeColorPreview,
   type WidgetCanvasNode,
 } from "@/features/canvas/types";
+import { LABEL_LINE_HEIGHT } from "@/lib/label-layout";
 
 export type Side = "top" | "right" | "bottom" | "left";
 export type SideConnection = {
@@ -95,6 +96,13 @@ function initialNodeSize(node: CanvasNode): { initialWidth?: number; initialHeig
     return {
       initialWidth: node.width ?? CANVAS_TEXT_NODE_DEFAULT_WIDTH,
       initialHeight: CANVAS_TEXT_NODE_MIN_HEIGHT,
+    };
+  }
+  if (node.kind === "label") {
+    // The textarea must be visible to take focus when the Label opens.
+    return {
+      initialWidth: Math.max(node.width, node.size),
+      initialHeight: node.size * LABEL_LINE_HEIGHT,
     };
   }
   if (node.kind === "image" || node.kind === "widget") {

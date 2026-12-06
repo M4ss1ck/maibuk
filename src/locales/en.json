@@ -322,6 +322,8 @@
     "empty": "No canvases yet",
     "emptyDescription": "Create a canvas to map notes, ideas, and relationships.",
     "addTextBox": "Add text box",
+    "labelText": "Label text",
+    "labelPlaceholder": "Type a label",
     "addReference": "Add reference",
     "referenceSources": {
       "note": "Notes",
