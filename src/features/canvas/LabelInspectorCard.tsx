@@ -160,6 +160,11 @@ export function LabelInspectorCard({
           </RadioField>
         ))}
       </RadioGroup>
+      {label.sizing === "fixed" && (
+        <Button variant="secondary" size="sm" onClick={() => onStyleChange({ sizing: "auto" })}>
+          {t("canvas.labelAutoWidth")}
+        </Button>
+      )}
       <Button variant="destructive" size="sm" onClick={onDelete}>
         {t("common.delete")}
       </Button>

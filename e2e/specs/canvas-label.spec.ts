@@ -158,6 +158,48 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
   });
 });
 
+test.describe("Canvas Label turn and scale @wf:canvas-label @sc:canvasNode.labelTurnClockwise @sc:canvasNode.labelTurnCounterClockwise @sc:canvasNode.labelTurnClockwiseFine @sc:canvasNode.labelTurnCounterClockwiseFine @sc:canvasNode.labelLarger @sc:canvasNode.labelSmaller", () => {
+  test("a focused Label turns by 15 and 1 degrees, scales with ] and [, and one undo reverts only the last scale", async ({
+    page,
+  }) => {
+    await openMap(page);
+    const label = await placeLabel(page, "Compass");
+    // Escape committed the text and left focus on the node, so keys reach its Commands.
+    await expect(label).toBeFocused();
+    const drawn = label.locator(":scope > div").first();
+    const styledText = label.getByText("Compass", { exact: true }).locator("xpath=..");
+
+    const fontSize = async () => {
+      const style = (await styledText.getAttribute("style")) ?? "";
+      const match = /font-size:\s*([\d.]+)px/.exec(style);
+      if (!match) throw new Error(`Label text has no font size: ${style}`);
+      return Number(match[1]);
+    };
+    const startSize = await fontSize();
+
+    await page.keyboard.press(".");
+    await expect(drawn).toHaveAttribute("style", /rotate\(15deg\)/);
+    await capture(page, "canvas-label-turned", { around: [label] });
+    await page.keyboard.press("Shift+.");
+    await expect(drawn).toHaveAttribute("style", /rotate\(16deg\)/);
+    await page.keyboard.press(",");
+    await page.keyboard.press(",");
+    await expect(drawn).toHaveAttribute("style", /rotate\(346deg\)/);
+    await page.keyboard.press("Shift+,");
+    await expect(drawn).toHaveAttribute("style", /rotate\(345deg\)/);
+
+    await page.keyboard.press("]");
+    await expect.poll(fontSize).toBeCloseTo(startSize * 1.1);
+    await page.keyboard.press("[");
+    await expect.poll(fontSize).toBeCloseTo(startSize);
+
+    // Scaling was the last step, so one undo restores it and keeps the turn.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(fontSize).toBeCloseTo(startSize * 1.1);
+    await expect(drawn).toHaveAttribute("style", /rotate\(345deg\)/);
+  });
+});
+
 test.describe("phone Label placement @touch @wf:canvas-label @sc:canvas.addLabel @sc:canvas.placeArmedTool", () => {
   test("a tap arms Label, a tap on the pane places it, and typing survives a tap elsewhere @touch", async ({
     page,

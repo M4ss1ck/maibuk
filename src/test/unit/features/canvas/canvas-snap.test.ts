@@ -1,12 +1,38 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SNAP_THRESHOLD_PX,
   canvasSnapTargets,
   snapMovePosition,
   snapResizeBox,
+  useCanvasSnap,
+  useSnapGuides,
   type SnapNode,
 } from "@/features/canvas/canvasSnap";
 import type { SnapBox } from "@/lib/snap";
+
+const { flowState } = vi.hoisted(() => ({
+  flowState: {
+    transform: [0, 0, 1] as [number, number, number],
+    width: 1000,
+    height: 800,
+    nodeLookup: new Map<
+      string,
+      {
+        id: string;
+        type?: string;
+        data?: Record<string, unknown>;
+        measured: { width?: number; height?: number };
+        internals: { positionAbsolute: { x: number; y: number } };
+      }
+    >(),
+  },
+}));
+
+vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => flowState }),
+}));
 
 const box = (x: number, y: number, width: number, height: number): SnapBox => ({
   x,
@@ -15,18 +41,19 @@ const box = (x: number, y: number, width: number, height: number): SnapBox => ({
   height,
 });
 
+const view = box(0, 0, 500, 400);
+
 const node = (
   id: string,
   type: string | undefined,
   x: number,
   y: number,
   width: number,
-  height: number
-): SnapNode => ({ id, type, x, y, width, height });
+  height: number,
+  rotation?: number
+): SnapNode => ({ id, type, x, y, width, height, ...(rotation === undefined ? {} : { rotation }) });
 
 describe("canvasSnapTargets()", () => {
-  const view = box(0, 0, 500, 400);
-
   it("keeps measured nodes of the snappable types with their boxes", () => {
     const nodes = [
       node("text", "text", 10, 10, 50, 30),
@@ -64,6 +91,12 @@ describe("canvasSnapTargets()", () => {
       node("negative-height", "image", 190, 10, 50, -2),
     ];
     expect(canvasSnapTargets(nodes, "moving", view)).toEqual([]);
+  });
+
+  it("turns a Canvas Label into its axis-aligned bounds", () => {
+    expect(canvasSnapTargets([node("label", "label", 0, 0, 100, 20, 90)], "moving", view)).toEqual([
+      box(40, -40, 20, 100),
+    ]);
   });
 
   it("excludes off-screen nodes but keeps one that only touches the view edge", () => {
@@ -148,8 +181,99 @@ describe("snapMovePosition()", () => {
     });
   });
 
+  it("snaps a turned Canvas Label by its turned bounds, returning its unturned position", () => {
+    expect(
+      snapMovePosition({ ...box(66, 0, 100, 20), rotation: 90 }, [box(100, 100, 100, 100)], 1)
+    ).toEqual({ position: { x: 60, y: 0 }, guideX: 100, guideY: null });
+  });
+
+  it("keeps the keyboard-nudge direction rule for a turned Canvas Label", () => {
+    const moving = { ...box(66, 0, 100, 20), rotation: 90 };
+    const targets = [box(100, 100, 100, 100)];
+    expect(snapMovePosition(moving, targets, 1, { x: 70, y: 0 })).toEqual({
+      position: { x: 60, y: 0 },
+      guideX: 100,
+      guideY: null,
+    });
+    expect(snapMovePosition(moving, targets, 1, { x: 62, y: 0 })).toEqual({
+      position: { x: 66, y: 0 },
+      guideX: null,
+      guideY: null,
+    });
+  });
+
+  it("keeps zero rotation identical to an unturned box", () => {
+    const targets = [box(100, 100, 200, 500)];
+    expect(snapMovePosition({ ...box(104, 200, 100, 50), rotation: 0 }, targets, 1)).toEqual(
+      snapMovePosition(box(104, 200, 100, 50), targets, 1)
+    );
+    expect(canvasSnapTargets([node("label", "label", 70, 70, 40, 40, 0)], "moving", view)).toEqual([
+      box(70, 70, 40, 40),
+    ]);
+  });
+
   it("uses the exported threshold constant", () => {
     expect(SNAP_THRESHOLD_PX).toBe(8);
+  });
+});
+
+describe("useCanvasSnap()", () => {
+  beforeEach(() => {
+    useSnapGuides.setState({ guideX: null, guideY: null, altHeld: false });
+  });
+
+  it("turns a target Canvas Label using the node in its React Flow data", () => {
+    flowState.nodeLookup = new Map([
+      [
+        "moving",
+        {
+          id: "moving",
+          type: "text",
+          data: { node: { kind: "text" } },
+          measured: { width: 100, height: 50 },
+          internals: { positionAbsolute: { x: 64, y: 100 } },
+        },
+      ],
+      [
+        "label",
+        {
+          id: "label",
+          type: "label",
+          data: { node: { kind: "label", rotation: 90 } },
+          measured: { width: 100, height: 20 },
+          internals: { positionAbsolute: { x: 0, y: 0 } },
+        },
+      ],
+    ]);
+    const { result } = renderHook(() => useCanvasSnap());
+    expect(result.current.snapMove("moving", { x: 64, y: 100 })).toEqual({ x: 60, y: 100 });
+  });
+
+  it("turns the moving Canvas Label using the node in its React Flow data", () => {
+    flowState.nodeLookup = new Map([
+      [
+        "moving",
+        {
+          id: "moving",
+          type: "label",
+          data: { node: { kind: "label", rotation: 90 } },
+          measured: { width: 100, height: 20 },
+          internals: { positionAbsolute: { x: 66, y: 0 } },
+        },
+      ],
+      [
+        "target",
+        {
+          id: "target",
+          type: "text",
+          data: { node: { kind: "text" } },
+          measured: { width: 100, height: 100 },
+          internals: { positionAbsolute: { x: 100, y: 100 } },
+        },
+      ],
+    ]);
+    const { result } = renderHook(() => useCanvasSnap());
+    expect(result.current.snapMove("moving", { x: 66, y: 0 })).toEqual({ x: 60, y: 0 });
   });
 });
 

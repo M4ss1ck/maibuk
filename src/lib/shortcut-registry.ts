@@ -1155,6 +1155,57 @@ export const COMMANDS = {
     defaults: [["-"]],
     voice: { phrases: { en: ["make image smaller"], es: ["achicar imagen"] } },
   },
+  "canvasNode.labelTurnClockwise": {
+    labelKey: "canvas.labelTurnClockwise",
+    contexts: ["canvasNode"],
+    defaults: [["."]],
+    voice: { phrases: { en: ["turn label clockwise"], es: ["girar etiqueta en sentido horario"] } },
+  },
+  "canvasNode.labelTurnCounterClockwise": {
+    labelKey: "canvas.labelTurnCounterClockwise",
+    contexts: ["canvasNode"],
+    defaults: [[","]],
+    voice: {
+      phrases: {
+        en: ["turn label counter-clockwise"],
+        es: ["girar etiqueta en sentido antihorario"],
+      },
+    },
+  },
+  "canvasNode.labelTurnClockwiseFine": {
+    labelKey: "canvas.labelTurnClockwiseFine",
+    contexts: ["canvasNode"],
+    defaults: [["Shift+."]],
+    voice: {
+      phrases: {
+        en: ["turn label clockwise one degree"],
+        es: ["girar etiqueta un grado en sentido horario"],
+      },
+    },
+  },
+  "canvasNode.labelTurnCounterClockwiseFine": {
+    labelKey: "canvas.labelTurnCounterClockwiseFine",
+    contexts: ["canvasNode"],
+    defaults: [["Shift+,"]],
+    voice: {
+      phrases: {
+        en: ["turn label counter-clockwise one degree"],
+        es: ["girar etiqueta un grado en sentido antihorario"],
+      },
+    },
+  },
+  "canvasNode.labelLarger": {
+    labelKey: "canvas.labelLarger",
+    contexts: ["canvasNode"],
+    defaults: [["]"]],
+    voice: { phrases: { en: ["make label larger"], es: ["agrandar etiqueta"] } },
+  },
+  "canvasNode.labelSmaller": {
+    labelKey: "canvas.labelSmaller",
+    contexts: ["canvasNode"],
+    defaults: [["["]],
+    voice: { phrases: { en: ["make label smaller"], es: ["achicar etiqueta"] } },
+  },
   "canvasNode.delete": {
     labelKey: "common.delete",
     contexts: ["canvasNode"],

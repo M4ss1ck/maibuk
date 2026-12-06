@@ -1,15 +1,18 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type LabelCanvasNode } from "@/features/canvas/types";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 
+const { mockUpdateNodeInternals } = vi.hoisted(() => ({ mockUpdateNodeInternals: vi.fn() }));
+
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
   NodeResizeControl: () => null,
   ResizeControlVariant: { Line: "line", Handle: "handle" },
+  useUpdateNodeInternals: () => mockUpdateNodeInternals,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -98,7 +101,10 @@ beforeEach(() => {
     editingNodeId: null,
     pristineTextBox: null,
     colorPreview: null,
+    past: [],
+    future: [],
   });
+  mockUpdateNodeInternals.mockClear();
 });
 
 describe("a Canvas Label on the surface", () => {
@@ -204,5 +210,117 @@ describe("a Canvas Label on the surface", () => {
 
     expect(storedLabel()?.text).toBe("Blurred text");
     expect(useCanvasStore.getState().editingNodeId).toBe("label");
+  });
+});
+
+describe("a focused Canvas Label's turn and scale Commands", () => {
+  function renderFocused(node: LabelCanvasNode) {
+    useCanvasStore.setState({ doc: { ...createDefaultCanvasDoc(), nodes: [node] } });
+    const user = userEvent.setup();
+    const view = render(<FlowNode node={node} />);
+    return { user, rerender: view.rerender };
+  }
+
+  it("turns 15° with . and draws the turn with its handles inside the rotated Label", async () => {
+    const { user, rerender } = renderFocused(labelNode());
+    await focusNode(user);
+    expect(
+      (screen.getByLabelText("flow node label").firstElementChild as HTMLElement).style.transform
+    ).toBe("");
+
+    mockUpdateNodeInternals.mockClear();
+    await user.keyboard(".");
+
+    expect(storedLabel()?.rotation).toBe(15);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    // React Flow feeds the committed node back as data on the next render.
+    rerender(<FlowNode node={storedLabel()!} />);
+    const drawn = screen.getByLabelText("flow node label").firstElementChild as HTMLElement;
+    expect(drawn.style.transform).toBe("rotate(15deg)");
+    expect(drawn.style.transformOrigin).toBe("center");
+    expect(mockUpdateNodeInternals).toHaveBeenCalledWith("label");
+  });
+
+  it("turns from 0 to 345 with ,", async () => {
+    const { user } = renderFocused(labelNode());
+    await focusNode(user);
+
+    await user.keyboard(",");
+
+    expect(storedLabel()?.rotation).toBe(345);
+  });
+
+  it("turns 1° with Shift+.", async () => {
+    const { user } = renderFocused(labelNode());
+    await focusNode(user);
+
+    await user.keyboard("{Shift>}.{/Shift}");
+
+    expect(storedLabel()?.rotation).toBe(1);
+  });
+
+  it("turns from 0 to 359 with Shift+,", async () => {
+    const { user } = renderFocused(labelNode());
+    await focusNode(user);
+
+    await user.keyboard("{Shift>},{/Shift}");
+
+    expect(storedLabel()?.rotation).toBe(359);
+  });
+
+  it("grows font size 10% with ] and leaves an Auto width Label's width alone", async () => {
+    const { user } = renderFocused(labelNode());
+    await focusNode(user);
+
+    await user.keyboard("]");
+
+    expect(storedLabel()?.size).toBeCloseTo(26.4);
+    expect(storedLabel()?.width).toBe(200);
+    expect(storedLabel()?.sizing).toBe("auto");
+  });
+
+  it("shrinks font size and fixed width 10% with [", async () => {
+    const { user } = renderFocused(labelNode({ sizing: "fixed" }));
+    await focusNode(user);
+
+    // user-event escapes a literal [ by doubling it.
+    await user.keyboard("[[");
+
+    expect(storedLabel()?.size).toBeCloseTo(24 / 1.1);
+    expect(storedLabel()?.width).toBeCloseTo(200 / 1.1);
+    expect(storedLabel()?.sizing).toBe("fixed");
+  });
+
+  it("does not turn a locked Label with .", async () => {
+    const { user } = renderFocused(labelNode({ locked: true }));
+    await focusNode(user);
+
+    await user.keyboard(".");
+
+    expect(storedLabel()?.rotation).toBe(0);
+    expect(useCanvasStore.getState().past).toHaveLength(0);
+  });
+
+  it("restores the turn with one undo", async () => {
+    const { user } = renderFocused(labelNode());
+    await focusNode(user);
+
+    await user.keyboard(".");
+    expect(storedLabel()?.rotation).toBe(15);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+
+    act(() => useCanvasStore.getState().undo());
+
+    expect(storedLabel()?.rotation).toBe(0);
+    expect(useCanvasStore.getState().past).toHaveLength(0);
+  });
+
+  it("lists the four turns under one Turn entry in the keyboard-opened Item Menu", async () => {
+    const { user } = renderFocused(labelNode());
+    await focusNode(user);
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+
+    await screen.findByRole("menuitem", { name: "canvas.turn" });
   });
 });

@@ -1,6 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { LabelCanvasNode } from "@/features/canvas/types";
+import { useCanvasStore } from "@/features/canvas/store";
+import {
+  createDefaultCanvasDoc,
+  type LabelCanvasNode,
+  type LabelStylePatch,
+} from "@/features/canvas/types";
 import { FONT_FAMILIES } from "@/lib/fonts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,29 +34,58 @@ vi.mock("react-i18next", async (importOriginal) => {
 
 const { LabelInspectorCard } = await import("@/features/canvas/LabelInspectorCard");
 
-function renderCard(overrides: Partial<LabelCanvasNode> = {}) {
-  render(
+function labelNode(overrides: Partial<LabelCanvasNode> = {}): LabelCanvasNode {
+  return {
+    id: "label",
+    kind: "label",
+    text: "Title",
+    font: FONT_FAMILIES[0],
+    size: 32,
+    weight: "normal",
+    align: "left",
+    sizing: "auto",
+    width: 200,
+    bend: 0,
+    rotation: 0,
+    position: { x: 0, y: 0 },
+    ...overrides,
+  };
+}
+
+function card(
+  overrides: Partial<LabelCanvasNode> = {},
+  onStyleChange: (patch: LabelStylePatch) => void = mocks.onStyleChange
+) {
+  return (
     <LabelInspectorCard
-      label={{
-        id: "label",
-        kind: "label",
-        text: "Title",
-        font: FONT_FAMILIES[0],
-        size: 32,
-        weight: "normal",
-        align: "left",
-        sizing: "auto",
-        width: 200,
-        bend: 0,
-        rotation: 0,
-        position: { x: 0, y: 0 },
-        ...overrides,
-      }}
-      onStyleChange={mocks.onStyleChange}
+      label={labelNode(overrides)}
+      onStyleChange={onStyleChange}
       onDelete={mocks.onDelete}
       onClose={mocks.onClose}
     />
   );
+}
+
+function renderCard(
+  overrides: Partial<LabelCanvasNode> = {},
+  onStyleChange: (patch: LabelStylePatch) => void = mocks.onStyleChange
+) {
+  return render(card(overrides, onStyleChange));
+}
+
+function storeLabel(sizing: "auto" | "fixed") {
+  useCanvasStore.setState({
+    doc: { ...createDefaultCanvasDoc(), nodes: [labelNode({ sizing })] },
+    editorReadOnly: false,
+    pristineTextBox: null,
+    past: [],
+    future: [],
+  });
+}
+
+function storedLabel(): LabelCanvasNode | undefined {
+  const node = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === "label");
+  return node?.kind === "label" ? node : undefined;
 }
 
 function fontTrigger() {
@@ -225,5 +259,36 @@ describe("LabelInspectorCard keyboard controls", () => {
     await user.keyboard("{Enter}");
 
     expect(mocks.onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("tabs to Auto width and makes a fixed Label Auto width in one undo step", async () => {
+    const user = userEvent.setup();
+    const onStyleChange = vi.fn((patch: LabelStylePatch) =>
+      useCanvasStore.getState().updateLabel("label", patch)
+    );
+    storeLabel("fixed");
+    renderCard({ sizing: "fixed" }, onStyleChange);
+
+    // Close, font, size and its two steppers, color, the two radio groups, then Auto width.
+    for (let tab = 0; tab < 9; tab++) await user.tab();
+    const autoWidth = screen.getByRole("button", { name: "Auto width" });
+    expect(autoWidth).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+
+    expect(onStyleChange).toHaveBeenCalledTimes(1);
+    expect(onStyleChange).toHaveBeenCalledWith({ sizing: "auto" });
+    expect(storedLabel()?.sizing).toBe("auto");
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    act(() => useCanvasStore.getState().undo());
+    expect(storedLabel()?.sizing).toBe("fixed");
+  });
+
+  it("offers Auto width only while the Label is fixed", () => {
+    const { rerender } = renderCard({ sizing: "fixed" });
+    expect(screen.getByRole("button", { name: "Auto width" })).toBeInTheDocument();
+
+    rerender(card({ sizing: "auto" }));
+    expect(screen.queryByRole("button", { name: "Auto width" })).not.toBeInTheDocument();
   });
 });

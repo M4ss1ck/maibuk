@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { useStoreApi } from "@xyflow/react";
 import { create } from "zustand";
+import { rotatedBounds } from "@/lib/label-transform";
 import { snapBox, type SnapBox, type SnapEdge } from "@/lib/snap";
+import type { CanvasFlowNodeData } from "./reactFlowAdapter";
 import type { CanvasPosition } from "./types";
 
 /** Screen-pixel distance within which a Canvas item snaps to a guide. */
@@ -15,9 +17,32 @@ export interface SnapNode {
   y: number;
   width: number;
   height: number;
+  /** Degrees clockwise about the box's centre, for a turned Canvas Label. */
+  rotation?: number;
 }
 
 const SNAP_TARGET_TYPES = new Set(["text", "reference", "image", "widget", "label"]);
+
+/** The bounds a box draws at, when a Canvas Label is turned about its centre. */
+function turnedBox(box: SnapBox, rotation: number | undefined): SnapBox {
+  if (!rotation) return box;
+  return rotatedBounds({
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+    width: box.width,
+    height: box.height,
+    rotation,
+  });
+}
+
+/** React Flow measures a Label's unturned box, so its turn comes from the Canvas node. */
+function flowNodeRotation(
+  node: { type?: string; data?: Record<string, unknown> } | undefined
+): number | undefined {
+  if (node?.type !== "label") return undefined;
+  const canvasNode = (node.data as CanvasFlowNodeData | undefined)?.node;
+  return canvasNode?.kind === "label" ? canvasNode.rotation : undefined;
+}
 
 /** Measured, visible nodes that can guide a move, excluding the node being moved. */
 export function canvasSnapTargets(nodes: SnapNode[], movingId: string, view: SnapBox): SnapBox[] {
@@ -28,23 +53,26 @@ export function canvasSnapTargets(nodes: SnapNode[], movingId: string, view: Sna
         node.type !== undefined &&
         SNAP_TARGET_TYPES.has(node.type) &&
         node.width > 0 &&
-        node.height > 0 &&
-        node.x <= view.x + view.width &&
-        node.x + node.width >= view.x &&
-        node.y <= view.y + view.height &&
-        node.y + node.height >= view.y
+        node.height > 0
     )
-    .map(({ x, y, width, height }) => ({ x, y, width, height }));
+    .map(({ x, y, width, height, rotation }) => turnedBox({ x, y, width, height }, rotation))
+    .filter(
+      (bounds) =>
+        bounds.x <= view.x + view.width &&
+        bounds.x + bounds.width >= view.x &&
+        bounds.y <= view.y + view.height &&
+        bounds.y + bounds.height >= view.y
+    );
 }
 
 /** Snap a moved box, dropping keyboard-nudge snaps that halt or reverse the move. */
 export function snapMovePosition(
-  moving: SnapBox,
+  moving: SnapBox & { rotation?: number },
   targets: SnapBox[],
   zoom: number,
   from?: CanvasPosition
 ): { position: CanvasPosition; guideX: number | null; guideY: number | null } {
-  const { dx, dy, guideX, guideY } = snapBox(moving, targets, {
+  const { dx, dy, guideX, guideY } = snapBox(turnedBox(moving, moving.rotation), targets, {
     thresholdPx: SNAP_THRESHOLD_PX,
     zoom,
   });
@@ -168,6 +196,7 @@ export function useCanvasSnap(): {
         y: node.internals.positionAbsolute.y,
         width: node.measured.width ?? 0,
         height: node.measured.height ?? 0,
+        rotation: flowNodeRotation(node),
       }));
       const view = {
         x: -tx / zoom,
@@ -184,7 +213,8 @@ export function useCanvasSnap(): {
           clearSnapGuides();
           return position;
         }
-        const measured = storeApi.getState().nodeLookup.get(id)?.measured;
+        const node = storeApi.getState().nodeLookup.get(id);
+        const measured = node?.measured;
         if (!measured?.width || !measured.height) return position;
         const { targets, zoom } = targetsFor(id);
         const snapped = snapMovePosition(
@@ -193,6 +223,7 @@ export function useCanvasSnap(): {
             y: position.y,
             width: measured.width,
             height: measured.height,
+            rotation: flowNodeRotation(node),
           },
           targets,
           zoom,
