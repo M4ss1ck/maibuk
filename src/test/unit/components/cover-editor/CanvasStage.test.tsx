@@ -48,7 +48,7 @@ vi.mock("../../../../components/cover-editor/render/overlays", () => ({
   buildOverlays: vi.fn(() => []),
 }));
 
-vi.mock("../../../../features/covers/scene/snap", () => ({
+vi.mock("../../../../lib/snap", () => ({
   snapAxis: vi.fn(() => null),
 }));
 
