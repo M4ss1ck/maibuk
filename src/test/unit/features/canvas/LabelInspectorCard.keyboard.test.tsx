@@ -96,6 +96,10 @@ function sizeField() {
   return screen.getByRole("spinbutton", { name: "Size" });
 }
 
+function bendField() {
+  return screen.getByRole("spinbutton", { name: "Bend" });
+}
+
 function weightOption(name: string) {
   return within(screen.getByRole("radiogroup", { name: "Weight" })).getByRole("radio", { name });
 }
@@ -169,6 +173,49 @@ describe("LabelInspectorCard keyboard controls", () => {
     expect(sizeField()).toHaveValue(32);
 
     expect(mocks.onStyleChange).not.toHaveBeenCalled();
+  });
+
+  it("commits a typed bend once on Enter", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    bendField().focus();
+    await user.clear(bendField());
+    await user.keyboard("-12{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ bend: -12 });
+  });
+
+  it("steps the bend with ArrowUp and commits it on blur", async () => {
+    const user = userEvent.setup();
+    renderCard({ bend: 0 });
+
+    bendField().focus();
+    await user.keyboard("{ArrowUp}");
+    await user.tab();
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ bend: 1 });
+  });
+
+  it("commits a bend of 0 to straighten a Label", async () => {
+    const user = userEvent.setup();
+    renderCard({ bend: 8 });
+
+    bendField().focus();
+    await user.clear(bendField());
+    await user.keyboard("0{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ bend: 0 });
+  });
+
+  it("disables Bend for a Label of several lines and says why", () => {
+    renderCard({ text: "North\nSea" });
+
+    expect(bendField()).toBeDisabled();
+    expect(bendField()).toHaveAccessibleDescription("Only a one-line Label bends.");
   });
 
   it("makes the Label bold with an arrow key", async () => {
@@ -269,8 +316,9 @@ describe("LabelInspectorCard keyboard controls", () => {
     storeLabel("fixed");
     renderCard({ sizing: "fixed" }, onStyleChange);
 
-    // Close, font, size and its two steppers, color, the two radio groups, then Auto width.
-    for (let tab = 0; tab < 9; tab++) await user.tab();
+    // Close, font, size and its two steppers, bend and its two steppers, color,
+    // the two radio groups, then Auto width.
+    for (let tab = 0; tab < 12; tab++) await user.tab();
     const autoWidth = screen.getByRole("button", { name: "Auto width" });
     expect(autoWidth).toHaveFocus();
 

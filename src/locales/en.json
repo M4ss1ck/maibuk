@@ -328,6 +328,8 @@
     "labelCard": "Label",
     "labelFont": "Font",
     "labelSize": "Size",
+    "labelBend": "Bend",
+    "labelBendOneLine": "Only a one-line Label bends.",
     "labelColor": "Color",
     "labelThemeColor": "Theme text color",
     "labelWeight": "Weight",
