@@ -119,9 +119,16 @@ if (typeof window !== "undefined") {
       }) as MediaQueryList;
   }
 
-  // Ensure DOM is cleaned up between tests (React Testing Library auto-cleanup)
-  afterEach(() => {
+  // TipTap's useEditor queues destroy with setTimeout(..., 1) on unmount
+  // (#1105). Let that timer run before the next test or file teardown drops
+  // jsdom. Under fake timers the destroy stays on the fake clock and cannot
+  // run on its own, so there is nothing to flush; the test owns that timer.
+  afterEach(async () => {
+    const hadEditor = document.querySelector(".ProseMirror") !== null;
     cleanup();
+    if (hadEditor && !vi.isFakeTimers()) {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
   });
 
   // React Aria keeps the page's one keyboard drag in a module variable, and
