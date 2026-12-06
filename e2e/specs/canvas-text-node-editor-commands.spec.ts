@@ -4,7 +4,7 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// The editor Commands a Canvas Text Node and a Quick Note share with the
+// The editor Commands a Canvas Text Box and a Quick Note share with the
 // Chapter editor (issue #717): Find and Replace docked to each surface's own
 // viewport and the Link dialog from the text. The pointers, and the Commands
 // that reach a page rather than a bar, stay with the Vitest suites.
@@ -67,7 +67,7 @@ async function openBookPanel(page: Page) {
   await expect(panelTab(page, "Notes")).toBeFocused();
 }
 
-test.describe("Text Node editor Commands @wf:canvas-text-node-editor-commands", () => {
+test.describe("Text Box editor Commands @wf:canvas-text-node-editor-commands", () => {
   test("@wf:canvas-text-node-editor-commands @sc:canvas.editTextNode @sc:common.find @sc:common.zoomIn Mod+F docks Find and Replace at the top of the Canvas, and Escape returns to the text then leaves the node", async ({
     page,
   }) => {

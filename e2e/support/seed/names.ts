@@ -103,7 +103,7 @@ export const PERF_BOOK = {
   longChapter: "The Long Night",
 } as const;
 
-/** `perfDenseCanvas`: a grid of Text Nodes, each connected right and down. */
+/** `perfDenseCanvas`: a grid of Text Boxes, each connected right and down. */
 export const PERF_CANVAS = {
   title: "Dense map",
   nodePrefix: "Station",
@@ -132,7 +132,7 @@ export const PERF_SIZES = {
   /** About 13,000 words: a long Chapter, not a pathological one. */
   longChapterParagraphs: LONG_CHAPTER_PARAGRAPHS,
   shortChapters: 20,
-  /** 240 Text Nodes and 458 Connections. */
+  /** 240 Text Boxes and 458 Connections. */
   canvasGrid: { columns: 20, rows: 12 },
   /** Enough Notes to make the Notes list scroll and virtualize. */
   manyNotes: 500,

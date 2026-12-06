@@ -28,7 +28,7 @@ import {
   widgetStorageItem,
 } from "../support/widget-frame";
 
-// The Canvas editor (issue #210): tools, Text Nodes, Canvas References, Canvas
+// The Canvas editor (issue #210): tools, Text Boxes, Canvas References, Canvas
 // Images, moving and connecting nodes, node colors, delete/undo, zoom/lock,
 // Save Status, rename/back, and the missing/corrupt paths — all by keyboard
 // alone, over the seeded `canvasWithNodes` Library.
@@ -167,7 +167,7 @@ test.describe("tools @wf:canvas-tools @sc:canvas.toolSelect @sc:canvas.toolPen @
 });
 
 test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.addReference @sc:canvas.placeArmedTool", () => {
-  test("T arms a Text Node and Enter places it, whose editor takes the keys, so letters type text", async ({
+  test("T arms a Text Box and Enter places it, whose editor takes the keys, so letters type text", async ({
     page,
   }) => {
     await openMap(page);
@@ -221,7 +221,7 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     await expect(references(page)).toHaveCount(3);
   });
 
-  test("Enter places an armed Text Node at the view's center, and a second one steps 24px away from a taken spot @sc:canvas.placeArmedTool", async ({
+  test("Enter places an armed Text Box at the view's center, and a second one steps 24px away from a taken spot @sc:canvas.placeArmedTool", async ({
     page,
   }) => {
     await openMap(page);
@@ -242,7 +242,7 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     const surface = await page.getByRole("main").boundingBox();
     const first = await textNodes(page).filter({ hasText: "Lumen" }).boundingBox();
     const second = await textNodes(page).filter({ hasText: "Quill" }).boundingBox();
-    if (!surface || !first || !second) throw new Error("placed Text Nodes are not visible");
+    if (!surface || !first || !second) throw new Error("placed Text Boxes are not visible");
 
     // Placed with its top-left at the center of the view, within 3px.
     expect(Math.abs(first.x - (surface.x + surface.width / 2))).toBeLessThanOrEqual(3);
@@ -256,13 +256,13 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     expect(Math.abs(second.y - first.y - 24 * zoom)).toBeLessThanOrEqual(3);
   });
 
-  test("Escape cancels an armed Text Node: the tool returns to Select and Enter places nothing @sc:canvas.clearSelection", async ({
+  test("Escape cancels an armed Text Box: the tool returns to Select and Enter places nothing @sc:canvas.clearSelection", async ({
     page,
   }) => {
     await openMap(page);
     await expect(textNodes(page)).toHaveCount(2);
     const select = page.getByRole("button", { name: "Select", exact: true });
-    const addText = page.getByRole("button", { name: "Add text node", exact: true });
+    const addText = page.getByRole("button", { name: "Add text box", exact: true });
 
     await page.keyboard.press("t");
     await expect(addText).toHaveAttribute("aria-pressed", "true");
@@ -274,7 +274,7 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     await expect(textNodes(page)).toHaveCount(2);
   });
 
-  test("L while a Text Node is armed returns the tool to Select and places nothing @sc:canvas.lock", async ({
+  test("L while a Text Box is armed returns the tool to Select and places nothing @sc:canvas.lock", async ({
     page,
   }) => {
     await openMap(page);
@@ -289,7 +289,7 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     await expect(textNodes(page)).toHaveCount(2);
   });
 
-  test("an armed Text Node left empty removes itself, and Control+z does not bring it back @sc:common.undo", async ({
+  test("an armed Text Box left empty removes itself, and Control+z does not bring it back @sc:common.undo", async ({
     page,
   }) => {
     await openMap(page);
@@ -1011,7 +1011,7 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
     await expect(imageNodes(page).getByRole("img")).toHaveAttribute("src", /^data:image\//);
   });
 
-  test("a picture pasted into a Text Node keeps its own size, at the left", async ({ page }) => {
+  test("a picture pasted into a Text Box keeps its own size, at the left", async ({ page }) => {
     await openMap(page);
     await expect(textNodes(page)).toHaveCount(2);
     await page.keyboard.press("t");
@@ -1044,7 +1044,7 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
 
 test.describe("pasting an HTML document onto the Canvas @wf:canvas-widget @chromium-only", () => {
   // A full HTML document on the clipboard becomes a Widget through Canvas's
-  // paste handler, but only when no Text Node editor owns the paste. Chromium
+  // paste handler, but only when no Text Box editor owns the paste. Chromium
   // grants the clipboard permissions a real paste needs.
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -1057,7 +1057,7 @@ test.describe("pasting an HTML document onto the Canvas @wf:canvas-widget @chrom
     await writeClipboard(page, {
       text: "<!doctype html><html><head><title>Pasted</title></head><body>Hi</body></html>",
     });
-    // Focus rests on the bare pane, not a Text Node editor, as in the image
+    // Focus rests on the bare pane, not a Text Box editor, as in the image
     // paste test: the Canvas paste handler owns this keystroke.
     await page.keyboard.press("ControlOrMeta+v");
 
@@ -1120,8 +1120,8 @@ test.describe("dropping Canvas Images @wf:canvas-image-drop", () => {
   });
 });
 
-test.describe("Text Node @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.placeArmedTool", () => {
-  test("T arms a Text Node, Enter places it, typing persists through Escape, and F2 reopens it", async ({
+test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.placeArmedTool", () => {
+  test("T arms a Text Box, Enter places it, typing persists through Escape, and F2 reopens it", async ({
     page,
   }) => {
     await openMap(page);
@@ -1156,7 +1156,7 @@ test.describe("Text Node @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas
     await expect(page.getByText("Fresh idea")).toBeVisible();
   });
 
-  test("clearing a Text Node leaves an empty node in place", async ({ page }) => {
+  test("clearing a Text Box leaves an empty node in place", async ({ page }) => {
     await openMap(page);
     const storm = flowNode(page, "text-storm");
     await tabTo(page, storm, { max: 60 });
@@ -1169,7 +1169,7 @@ test.describe("Text Node @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas
     await expect(storm).not.toContainText("Storm watch");
   });
 
-  test("a Text Node that once had text stays when cleared, and shows its placeholder @sc:canvas.editTextNode", async ({
+  test("a Text Box that once had text stays when cleared, and shows its placeholder @sc:canvas.editTextNode", async ({
     page,
   }) => {
     await openMap(page);
@@ -1904,7 +1904,7 @@ test.describe("no connect targets @wf:canvas-connect", () => {
     await page.keyboard.press("Enter");
     await expectCanvasReady(page);
 
-    // One Text Node with text, so it stays and is the selected node to connect from.
+    // One Text Box with text, so it stays and is the selected node to connect from.
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Lone");

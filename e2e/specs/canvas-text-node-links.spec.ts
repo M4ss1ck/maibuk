@@ -4,7 +4,7 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// A resting Text Node's Links (issue #716, stage 2): the node's Link entries in
+// A resting Text Box's Links (issue #716, stage 2): the node's Link entries in
 // its Item Menu, and the editing paths that must keep the editor's menu and the
 // selection bubble. Pointer activation stays with the Vitest suites.
 
@@ -31,8 +31,8 @@ async function startEditingStorm(page: Page) {
   await expect(textEditor(page)).toBeFocused();
 }
 
-test.describe("Text Node links @wf:canvas-text-node-links", () => {
-  test("Shift+F10 on a resting Text Node lists its Link and opens the dialog", async ({ page }) => {
+test.describe("Text Box links @wf:canvas-text-node-links", () => {
+  test("Shift+F10 on a resting Text Box lists its Link and opens the dialog", async ({ page }) => {
     await openMap(page);
     await tabTo(page, flowNode(page, "text-storm"), { max: 60 });
     await page.keyboard.press("Shift+F10");
@@ -51,7 +51,7 @@ test.describe("Text Node links @wf:canvas-text-node-links", () => {
     await expect(page.getByRole("dialog", { name: "Open Link" })).toBeVisible();
   });
 
-  test("Shift+F10 in an editing Text Node opens the editor menu", async ({ page }) => {
+  test("Shift+F10 in an editing Text Box opens the editor menu", async ({ page }) => {
     await openMap(page);
     await startEditingStorm(page);
 
@@ -79,9 +79,7 @@ test.describe("Text Node links @wf:canvas-text-node-links", () => {
     await expect(textEditor(page)).toBeFocused();
   });
 
-  test("selecting text by keyboard in a Text Node shows the formatting bubble", async ({
-    page,
-  }) => {
+  test("selecting text by keyboard in a Text Box shows the formatting bubble", async ({ page }) => {
     await openMap(page);
     await startEditingStorm(page);
 

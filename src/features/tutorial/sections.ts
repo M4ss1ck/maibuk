@@ -128,7 +128,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
     nameKey: "tutorial.sections.canvas",
     steps: [
       step("canvas.surface", ["Canvas", "Connection"]),
-      step("canvas.text-node", ["Text Node"]),
+      step("canvas.text-node", ["Text Box"]),
       step("canvas.note-ref", ["Canvas Reference", "Missing Canvas Reference"]),
       step("canvas.pen", ["Drawing"]),
     ],
@@ -222,7 +222,7 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Shortcut Context": "internal: it decides which Shortcuts conflict and has no control of its own",
   "Shortcut Conflict": "appears only while recording a Shortcut inside the Shortcut Editor",
   "Shortcut File": "its buttons are inside the Shortcut Editor, which the Tutorial does not open",
-  "Node Colors": "set from a Text Node's Item Menu, which the Tutorial does not open",
+  "Node Colors": "set from a Text Box's Item Menu, which the Tutorial does not open",
   "Canvas Image":
     "placed from a Canvas tool the Tutorial does not demonstrate yet; the tool carries its data-tutorial hook",
   "Canvas Widget":

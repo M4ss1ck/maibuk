@@ -321,7 +321,7 @@
     "untitled": "Untitled canvas",
     "empty": "No canvases yet",
     "emptyDescription": "Create a canvas to map notes, ideas, and relationships.",
-    "addTextNode": "Add text node",
+    "addTextNode": "Add text box",
     "addReference": "Add reference",
     "referenceSources": {
       "note": "Notes",
@@ -414,7 +414,7 @@
     "widgetNetworkBody": "With Network on, this widget's code can send and receive data over the internet, including anything you type into it. Only turn it on for widgets from sources you trust.",
     "dropSkipped_one": "{{count}} file skipped: it couldn't be opened as an image",
     "dropSkipped_other": "{{count}} files skipped: they couldn't be opened as images",
-    "editTextNode": "Edit text node",
+    "editTextNode": "Edit text box",
     "searchPlaceholder": "Search canvases…",
     "missingCanvas": "Canvas not found",
     "referenceUntitled": "Untitled",
@@ -452,7 +452,7 @@
     "connectFrom": "Connect “{{title}}” to…",
     "searchNodesPlaceholder": "Search this canvas…",
     "noConnectTargets": "Nothing else on this canvas to connect to",
-    "emptyTextNode": "Empty text node",
+    "emptyTextNode": "Empty text box",
     "nodeActions": "Node actions",
     "openLinkNamed": "Open Link: {{text}}",
     "undo": "Undo",
@@ -2027,8 +2027,8 @@
           "body": "Drag to move around and zoom to see more. A Connection joins two items, with an optional direction and caption."
         },
         "text-node": {
-          "title": "Text Nodes",
-          "body": "Add a Text Node, then click where it goes, or drag to set its width. Double-clicking the empty Canvas also makes one. It's a block of rich text you can place anywhere."
+          "title": "Text Boxes",
+          "body": "Add a Text Box, then click where it goes, or drag to set its width. Double-clicking the empty Canvas also makes one. It's a block of rich text you can place anywhere."
         },
         "note-ref": {
           "title": "Canvas References",

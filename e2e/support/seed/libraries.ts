@@ -251,7 +251,7 @@ async function paletteLibrary(): Promise<void> {
   );
 }
 
-// A Canvas library with two Text Nodes connected, a Note Reference, a dangling
+// A Canvas library with two Text Boxes connected, a Note Reference, a dangling
 // Note Reference that reads Missing ("This item no longer exists"), a second Canvas, and a Canvas whose
 // stored doc cannot be parsed (the recovery path's seed).
 export async function canvasWithNodes(): Promise<void> {
