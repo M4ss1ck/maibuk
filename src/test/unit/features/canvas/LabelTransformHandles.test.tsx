@@ -312,7 +312,9 @@ describe("a Canvas Label's transform handles", () => {
     expect(bend).toHaveStyle({
       touchAction: "none",
       left: "80px",
-      top: "16px",
+      // The drawn line is one line height (24 x 1.2) tall, not the cap-size
+      // box, so its middle is 14.4 and the apex sits 8 above it.
+      top: "6.4px",
       width: "10px",
       height: "10px",
       transform: "translate(-50%, -50%)",
@@ -334,9 +336,9 @@ describe("a Canvas Label's transform handles", () => {
   it("bends a Label from its handle in one undo step", () => {
     renderHandles(labelNode(), 200, 48, 100);
 
-    // The chord's middle is the box centre (200, 124); lifting the pointer 8
-    // units asks for a bend of 8.
-    drag("bend", [200, 124], [200, 116]);
+    // The chord's middle is the middle of the drawn line (200, 114.4), one
+    // line height tall; lifting the pointer 8 units asks for a bend of 8.
+    drag("bend", [200, 114.4], [200, 106.4]);
 
     expect(storedLabel()?.bend).toBe(8);
     expect(useCanvasStore.getState().past).toHaveLength(1);
@@ -349,9 +351,9 @@ describe("a Canvas Label's transform handles", () => {
   it("reads a bend drag from the line's middle after a turn", () => {
     renderHandles(labelNode({ rotation: 90 }), 200, 48, 80);
 
-    // A quarter turn carries the line's middle (20 units left of the box
-    // centre) to (200, 104); moving right 8 units is a bend of 8 in its frame.
-    drag("bend", [200, 104], [208, 104]);
+    // A quarter turn carries the line's middle (20 units left of the drawn
+    // centre) to (200, 94.4); moving right 8 units is a bend of 8 in its frame.
+    drag("bend", [200, 94.4], [208, 94.4]);
 
     expect(storedLabel()?.bend).toBe(8);
   });
@@ -360,8 +362,8 @@ describe("a Canvas Label's transform handles", () => {
     renderSelectedLabel(labelNode({ text: "Label", sizing: "fixed", position: { x: 0, y: 0 } }));
 
     // The 60-unit line sits at the left of the 200-unit box, so its middle is
-    // (30, 12), not the box centre (100, 12).
-    drag("bend", [30, 12], [30, 4]);
+    // (30, 14.4), not the box centre (100, 14.4).
+    drag("bend", [30, 14.4], [30, 6.4]);
 
     expect(storedLabel()?.bend).toBe(8);
   });
@@ -369,13 +371,13 @@ describe("a Canvas Label's transform handles", () => {
   it("places a selected Label's bend handle at the middle of its line, by alignment", () => {
     const left = renderSelectedLabel(labelNode({ text: "Label", sizing: "fixed" }));
     // A 60-unit line in a 200-unit box: left middle is x = 30.
-    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "30px", top: "12px" });
+    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "30px", top: "14.4px" });
     left.unmount();
 
     const center = renderSelectedLabel(
       labelNode({ text: "Label", sizing: "fixed", align: "center", bend: 6 })
     );
-    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "100px", top: "6px" });
+    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "100px", top: "8.4px" });
     center.unmount();
 
     const right = renderSelectedLabel(

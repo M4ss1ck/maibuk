@@ -2,7 +2,7 @@ import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } fr
 import { useReactFlow } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasLabelSizing, LabelCanvasNode } from "@/features/canvas/types";
-import { bendFromPoint, MIN_LABEL_WIDTH } from "@/lib/label-layout";
+import { bendFromPoint, LABEL_LINE_HEIGHT, MIN_LABEL_WIDTH } from "@/lib/label-layout";
 import {
   transformBox,
   type Point,
@@ -67,6 +67,8 @@ export function LabelTransformHandles({
   const transformLabelLive = useCanvasStore((state) => state.transformLabelLive);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
   const gesture = useRef<Gesture | null>(null);
+  // The middle of a one-line Label's drawn line, where its chord runs.
+  const lineMiddle = (label.size * LABEL_LINE_HEIGHT) / 2;
 
   const toPoint = (event: ReactPointerEvent<HTMLDivElement>): Point => {
     const flow = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -103,13 +105,16 @@ export function LabelTransformHandles({
     if (handle === "bend") {
       // The chord runs through the middle of the line, not the box: an aligned
       // line's apex is off-centre, and a turn carries that offset with it.
+      // The drawn line is one line height tall, taller than the cap-size box,
+      // and it turns about its own centre, which is where the chord runs.
       const angle = (box.rotation * Math.PI) / 180;
       const offset = (active.bendX ?? width / 2) - width / 2;
+      const middleY = label.position.y + lineMiddle;
       transformLabelLive(label.id, {
         bend: bendFromPoint(
           {
             x: box.x + offset * Math.cos(angle),
-            y: box.y + offset * Math.sin(angle),
+            y: middleY + offset * Math.sin(angle),
             rotation: box.rotation,
           },
           toPoint(event)
@@ -240,9 +245,9 @@ export function LabelTransformHandles({
             "z-30 rounded-full pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]",
             {
               left: bendX,
-              // For one line the baseline is the box middle; the apex is one
-              // bend above it.
-              top: height / 2 - label.bend,
+              // The chord runs through the middle of the drawn line; the apex
+              // is one bend above it.
+              top: lineMiddle - label.bend,
               width: 10,
               height: 10,
               transform: "translate(-50%, -50%)",
