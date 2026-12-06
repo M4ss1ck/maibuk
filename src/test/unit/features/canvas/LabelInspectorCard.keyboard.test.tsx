@@ -199,6 +199,18 @@ describe("LabelInspectorCard keyboard controls", () => {
     expect(mocks.onStyleChange).toHaveBeenCalledWith({ bend: 1 });
   });
 
+  it("steps the bend down with ArrowDown and commits it on blur", async () => {
+    const user = userEvent.setup();
+    renderCard({ bend: 0 });
+
+    bendField().focus();
+    await user.keyboard("{ArrowDown}");
+    await user.tab();
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ bend: -1 });
+  });
+
   it("commits a bend of 0 to straighten a Label", async () => {
     const user = userEvent.setup();
     renderCard({ bend: 8 });

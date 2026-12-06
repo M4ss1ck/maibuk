@@ -166,35 +166,40 @@ describe("a Canvas Label on the surface", () => {
     expect(d).toBe(labelBendPath(Number(width), 10, (node.size * LABEL_LINE_HEIGHT) / 2));
   });
 
-  it("centers an Auto width Label on its arc and keeps a Fixed width Label's alignment", () => {
-    const auto = labelNode({ text: "North", bend: 10, align: "left" });
-    const { container, unmount } = render(<FlowNode node={auto} />);
-    expect(container.querySelector("text")?.getAttribute("text-anchor")).toBe("middle");
-    expect(container.querySelector("textPath")?.getAttribute("startOffset")).toBe("50%");
-    unmount();
-
-    const fixed = labelNode({
+  it("arches a Fixed width Label over its own text, placed by alignment", () => {
+    const node = labelNode({
       text: "North",
       bend: 10,
-      align: "right",
       sizing: "fixed",
       width: 400,
+      align: "right",
     });
-    const { container: fixedContainer } = render(<FlowNode node={fixed} />);
-    expect(fixedContainer.querySelector("text")?.getAttribute("text-anchor")).toBe("end");
-    expect(fixedContainer.querySelector("textPath")?.getAttribute("startOffset")).toBe("100%");
+    const { container } = render(<FlowNode node={node} />);
+
+    const width = Number(container.querySelector("svg")?.getAttribute("width"));
+    expect(width).toBeLessThan(400);
+
+    const d = container.querySelector("path")?.getAttribute("d") ?? "";
+    const [, , , , , endX] = d.match(/^M (\S+) (\S+) Q (\S+) (\S+) (\S+) (\S+)$/) ?? [];
+    expect(Number(endX)).toBeCloseTo(width, 2);
+
+    expect(container.querySelector("textPath")?.textContent).toBe("North");
+    expect(container.querySelector("textPath")?.getAttribute("startOffset")).toBe("50%");
+    expect(container.querySelector("text")?.getAttribute("text-anchor")).toBe("middle");
   });
 
   it("draws a Label of several lines straight and keeps its bend", () => {
     const node = labelNode({ text: "North\nSea", bend: 10 });
     useCanvasStore.setState({ doc: { ...createDefaultCanvasDoc(), nodes: [node] } });
-    const { container } = render(<FlowNode node={node} />);
+    const { container, rerender } = render(<FlowNode node={node} />);
 
     expect(container.querySelector("textPath")).toBeNull();
     expect(container.querySelector("svg")).toBeNull();
     expect(screen.getByText("North")).toBeInTheDocument();
     expect(screen.getByText("Sea")).toBeInTheDocument();
-    expect(storedLabel()?.bend).toBe(10);
+
+    rerender(<FlowNode node={labelNode({ text: "North", bend: 10 })} />);
+    expect(container.querySelector("textPath")?.textContent).toBe("North");
   });
 
   it("draws a bendless one-line Label without an svg", () => {

@@ -38,12 +38,6 @@ function textStyle(node: LabelCanvasNode): CSSProperties {
   };
 }
 
-const BEND_TEXT_PLACEMENT = {
-  left: { textAnchor: "start", startOffset: "0%" },
-  center: { textAnchor: "middle", startOffset: "50%" },
-  right: { textAnchor: "end", startOffset: "100%" },
-} as const;
-
 export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   const { t } = useTranslation();
   const node = data.node;
@@ -130,7 +124,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   });
 
   const pathId = useId();
-  const bendPlacement = BEND_TEXT_PLACEMENT[label?.sizing === "fixed" ? label.align : "center"];
   const rootRef = useRef<HTMLDivElement>(null);
   const setRootRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -202,6 +195,8 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   }, [editing, label?.id]);
 
   if (!label) return null;
+
+  const lineWidth = Math.min(measure(layout.lines[0]), layout.width);
 
   const onEscape = (text: string) => {
     commitLabelText(label.id, text);
@@ -281,27 +276,23 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
         </>
       ) : layout.lines.length === 1 && label.bend !== 0 ? (
         // Only a one-line Label bends; several lines draw straight and keep the bend.
-        // An arc is longer than its chord, so an Auto width Label, whose box is
-        // its line, centers on it; a Fixed width one keeps its alignment.
+        // The arc spans the line itself, centered on it, and the box alignment
+        // places it left, center or right.
         <div style={{ ...textStyle(label), height: layout.lineHeight }}>
           <svg
-            width={layout.width}
+            width={lineWidth}
             height={layout.lineHeight}
-            style={{ display: "block", overflow: "visible" }}
+            style={{ display: "inline-block", verticalAlign: "top", overflow: "visible" }}
             role="img"
             aria-label={layout.lines[0]}
           >
             <path
               id={pathId}
-              d={labelBendPath(layout.width, label.bend, layout.lineHeight / 2)}
+              d={labelBendPath(lineWidth, label.bend, layout.lineHeight / 2)}
               fill="none"
             />
-            <text
-              fill="currentColor"
-              dominantBaseline="central"
-              textAnchor={bendPlacement.textAnchor}
-            >
-              <textPath href={`#${pathId}`} startOffset={bendPlacement.startOffset}>
+            <text fill="currentColor" dominantBaseline="central" textAnchor="middle">
+              <textPath href={`#${pathId}`} startOffset="50%">
                 {layout.lines[0]}
               </textPath>
             </text>
