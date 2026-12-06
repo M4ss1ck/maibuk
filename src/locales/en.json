@@ -329,6 +329,7 @@
     "labelFont": "Font",
     "labelSize": "Size",
     "labelColor": "Color",
+    "labelThemeColor": "Theme text color",
     "labelWeight": "Weight",
     "labelWeightNormal": "Normal",
     "labelWeightBold": "Bold",

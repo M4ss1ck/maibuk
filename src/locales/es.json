@@ -329,6 +329,7 @@
     "labelFont": "Fuente",
     "labelSize": "Tamaño",
     "labelColor": "Color",
+    "labelThemeColor": "Color de texto del tema",
     "labelWeight": "Grosor",
     "labelWeightNormal": "Normal",
     "labelWeightBold": "Negrita",

@@ -177,6 +177,20 @@ describe("LabelInspectorCard keyboard controls", () => {
     expect(mocks.onStyleChange).toHaveBeenCalledWith({ color: "#EF4444" });
   });
 
+  it("clears the color back to the theme's text color from the keyboard", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    screen.getByRole("button", { name: "Color" }).focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Color" });
+    within(dialog).getByRole("button", { name: "Theme text color" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ color: "" });
+  });
+
   it("closes with Escape from a control inside the card", async () => {
     const user = userEvent.setup();
     renderCard();

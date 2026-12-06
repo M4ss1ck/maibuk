@@ -122,6 +122,8 @@ export function LabelInspectorCard({
           fallbackColor={readThemeColor("--color-foreground") || "#000000"}
           presets={CANVAS_COLOR_PRESETS}
           onCommit={(color) => onStyleChange({ color })}
+          onClear={() => onStyleChange({ color: "" })}
+          clearLabel={t("canvas.labelThemeColor")}
           contrastAgainst={() => readThemeColor("--color-background")}
           contrastKind="text"
         />
