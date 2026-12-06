@@ -90,6 +90,10 @@ test("Shift+F10 locks a Canvas node and it survives the toolbar lock and a reloa
   await capture(page, "canvas-item-locked");
 
   await selectNode(page, node);
+  // The store refuses a color change on a locked Text Box, so Node Colors is
+  // disabled rather than opening a popover whose picks are never saved (#1099).
+  await expect(page.getByRole("button", { name: "Node colors", exact: true })).toBeDisabled();
+  await capture(page, "canvas-item-locked-selected");
   const lockedX = await xOf(node);
   await page.keyboard.press("ArrowRight");
   expect(

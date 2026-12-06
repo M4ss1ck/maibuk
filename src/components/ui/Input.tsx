@@ -86,7 +86,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
                 : "border-border focus:border-primary focus:ring-primary"
             }
             focus:outline-none focus:ring-2 focus:ring-offset-0
-            placeholder:text-muted-foreground
+            placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50
             ${endAdornment ? "pr-10" : ""}
             ${
               showNumberControls

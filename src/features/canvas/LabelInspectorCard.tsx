@@ -61,7 +61,7 @@ const LABEL_ALIGNS = [
 ] as const;
 
 const OPTION_CLASSES =
-  "inline-flex min-h-8 cursor-pointer items-center rounded-lg border-2 border-transparent px-1.5 py-1 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground data-focus-visible:ring-2 data-focus-visible:ring-primary data-focus-visible:ring-offset-1";
+  "inline-flex min-h-8 cursor-pointer items-center rounded-lg border-2 border-transparent px-1.5 py-1 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground data-focus-visible:ring-2 data-focus-visible:ring-primary data-focus-visible:ring-offset-1 data-disabled:cursor-not-allowed data-disabled:opacity-50";
 
 export function LabelInspectorCard({
   label,
