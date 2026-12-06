@@ -45,7 +45,6 @@ export function LabelInspectorCard({
   // A size committed on Enter must not be sent again when the field later blurs.
   const committedDraftRef = useRef<string | null>(null);
 
-
   // An edit elsewhere changes the stored size; keep the field in step with it.
   useEffect(() => {
     setSizeDraft(String(label.size));
