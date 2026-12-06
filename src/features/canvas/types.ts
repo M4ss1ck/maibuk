@@ -120,11 +120,12 @@ export type LabelStylePatch = Partial<
   Pick<LabelCanvasNode, "font" | "size" | "color" | "weight" | "align" | "sizing" | "bend">
 >;
 
-/** Geometry a Label transform handle writes: its position, wrap width, scale, or turn. */
+/** Geometry a Label transform handle writes: its position, wrap width, scale, bend, or turn. */
 export type LabelTransformPatch = {
   position?: CanvasPosition;
   width?: number;
   size?: number;
+  bend?: number;
   rotation?: number;
 };
 

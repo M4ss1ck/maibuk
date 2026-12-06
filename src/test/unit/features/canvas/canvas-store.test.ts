@@ -1250,6 +1250,27 @@ describe("Canvas Label", () => {
     expect(labelNode("title")).toMatchObject({ sizing: "auto", width: 200 });
   });
 
+  it("drags a Label bend live and commits it in one undo step", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+
+    store.beginLiveChange();
+    store.transformLabelLive("title", { bend: 5 });
+    store.transformLabelLive("title", { bend: 12 });
+    store.endLiveChange();
+
+    expect(labelNode("title")?.bend).toBe(12);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.undo();
+    expect(labelNode("title")?.bend).toBe(0);
+
+    store.beginLiveChange();
+    store.transformLabelLive("title", { bend: Number.NaN });
+    store.endLiveChange();
+    expect(labelNode("title")?.bend).toBe(0);
+    expect(useCanvasStore.getState().past).toHaveLength(0);
+  });
+
   it("turns a Label in one undo step and normalizes its rotation", () => {
     useCanvasStore.setState({ doc: storedLabelDoc() });
     const store = useCanvasStore.getState();
