@@ -117,7 +117,7 @@ export type LabelCanvasNode = BaseCanvasNode & {
 };
 
 export type LabelStylePatch = Partial<
-  Pick<LabelCanvasNode, "font" | "size" | "color" | "weight" | "align" | "sizing">
+  Pick<LabelCanvasNode, "font" | "size" | "color" | "weight" | "align" | "sizing" | "bend">
 >;
 
 /** Geometry a Label transform handle writes: its position, wrap width, scale, or turn. */

@@ -945,7 +945,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       color !== node.color ||
       (patch.weight !== undefined && patch.weight !== node.weight) ||
       (patch.align !== undefined && patch.align !== node.align) ||
-      (patch.sizing !== undefined && patch.sizing !== node.sizing);
+      (patch.sizing !== undefined && patch.sizing !== node.sizing) ||
+      (patch.bend !== undefined && patch.bend !== node.bend);
     if (!changed) {
       if (patch.font !== undefined) set({ lastLabelFont: patch.font });
       return;
