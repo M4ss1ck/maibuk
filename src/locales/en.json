@@ -337,6 +337,13 @@
     "labelAlignLeft": "Left",
     "labelAlignCenter": "Center",
     "labelAlignRight": "Right",
+    "turn": "Turn",
+    "labelTurnClockwise": "Turn clockwise",
+    "labelTurnCounterClockwise": "Turn counter-clockwise",
+    "labelTurnClockwiseFine": "Turn clockwise 1°",
+    "labelTurnCounterClockwiseFine": "Turn counter-clockwise 1°",
+    "labelLarger": "Enlarge label",
+    "labelSmaller": "Shrink label",
     "addReference": "Add reference",
     "referenceSources": {
       "note": "Notes",

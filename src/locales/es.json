@@ -337,6 +337,13 @@
     "labelAlignLeft": "Izquierda",
     "labelAlignCenter": "Centro",
     "labelAlignRight": "Derecha",
+    "turn": "Girar",
+    "labelTurnClockwise": "Girar en sentido horario",
+    "labelTurnCounterClockwise": "Girar en sentido antihorario",
+    "labelTurnClockwiseFine": "Girar 1° en sentido horario",
+    "labelTurnCounterClockwiseFine": "Girar 1° en sentido antihorario",
+    "labelLarger": "Agrandar etiqueta",
+    "labelSmaller": "Achicar etiqueta",
     "addReference": "Añadir referencia",
     "referenceSources": {
       "note": "Notas",
