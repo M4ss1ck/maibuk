@@ -197,6 +197,15 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   if (!label) return null;
 
   const lineWidth = Math.min(measure(layout.lines[0]), layout.width);
+  // The arc spans the laid-out line, which alignment places inside the box;
+  // only one line has a single chord to bend.
+  const lineLeft =
+    label.align === "left"
+      ? 0
+      : label.align === "center"
+        ? (layout.width - lineWidth) / 2
+        : layout.width - lineWidth;
+  const bendX = layout.lines.length === 1 ? lineLeft + lineWidth / 2 : null;
 
   const onEscape = (text: string) => {
     commitLabelText(label.id, text);
@@ -223,7 +232,12 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     >
       <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
       {selected && !editing && !label.locked && !editorReadOnly && !interactivityLocked && (
-        <LabelTransformHandles label={label} width={layout.width} height={layout.height} />
+        <LabelTransformHandles
+          label={label}
+          width={layout.width}
+          height={layout.height}
+          bendX={bendX}
+        />
       )}
       {nodeMenu.menu}
       {editing ? (

@@ -2,7 +2,7 @@ import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } fr
 import { useReactFlow } from "@xyflow/react";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasLabelSizing, LabelCanvasNode } from "@/features/canvas/types";
-import { MIN_LABEL_WIDTH } from "@/lib/label-layout";
+import { bendFromPoint, MIN_LABEL_WIDTH } from "@/lib/label-layout";
 import {
   transformBox,
   type Point,
@@ -10,14 +10,18 @@ import {
   type TransformHandle,
 } from "@/lib/label-transform";
 
+type HandleName = TransformHandle | "bend";
+
 interface Gesture {
-  handle: TransformHandle;
+  handle: HandleName;
   box: TransformBox;
   start: Point;
   /** Label values at the press, read again on every move so scaling stays steady. */
   size: number;
   width: number;
   sizing: CanvasLabelSizing;
+  /** The unturned x of the bent line's middle, for the bend handle's chord. */
+  bendX: number | null;
 }
 
 const CORNERS = ["nw", "ne", "se", "sw"] as const;
@@ -31,6 +35,16 @@ const TURN_ARROW =
 const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='-2 -2 28 28' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='5'>${TURN_ARROW}</g><g stroke='black' stroke-width='2'>${TURN_ARROW}</g></svg>`
 )}") 12 12, grab`;
+/**
+ * CSS has no bend cursor, so the bend handle draws an up-and-down arrow (two
+ * stacked heads), dark with a light outline to read on both themes; fall back
+ * to the native vertical resize where the image is refused.
+ */
+const BEND_ARROWS =
+  "<path d='M12 2v19'/><path d='m7.5 6.5 4.5-4.5 4.5 4.5'/><path d='m7.5 16.5 4.5 4.5 4.5-4.5'/>";
+const BEND_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='-2 -2 28 28' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='5'>${BEND_ARROWS}</g><g stroke='black' stroke-width='2'>${BEND_ARROWS}</g></svg>`
+)}") 12 12, ns-resize`;
 // The drawn mark is the content box (bg-clip-content); the padding around it
 // widens the hit area, most on coarse pointers, without covering the text.
 const HANDLE_CLASS = "nodrag nopan touch-none absolute bg-primary bg-clip-content";
@@ -39,11 +53,14 @@ export function LabelTransformHandles({
   label,
   width,
   height,
+  bendX,
 }: {
   label: LabelCanvasNode;
   /** The unturned box size from LabelLayout, in Canvas units. */
   width: number;
   height: number;
+  /** The unturned x of the one line's middle, or null when the Label cannot bend. */
+  bendX: number | null;
 }) {
   const { screenToFlowPosition } = useReactFlow();
   const beginLiveChange = useCanvasStore((state) => state.beginLiveChange);
@@ -56,7 +73,7 @@ export function LabelTransformHandles({
     return [flow.x, flow.y];
   };
 
-  const onPointerDown = (handle: TransformHandle) => (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (handle: HandleName) => (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -73,6 +90,7 @@ export function LabelTransformHandles({
       size: label.size,
       width: label.width,
       sizing: label.sizing,
+      bendX,
     };
     beginLiveChange();
   };
@@ -82,6 +100,23 @@ export function LabelTransformHandles({
     if (!active) return;
     event.stopPropagation();
     const { box, handle } = active;
+    if (handle === "bend") {
+      // The chord runs through the middle of the line, not the box: an aligned
+      // line's apex is off-centre, and a turn carries that offset with it.
+      const angle = (box.rotation * Math.PI) / 180;
+      const offset = (active.bendX ?? width / 2) - width / 2;
+      transformLabelLive(label.id, {
+        bend: bendFromPoint(
+          {
+            x: box.x + offset * Math.cos(angle),
+            y: box.y + offset * Math.sin(angle),
+            rotation: box.rotation,
+          },
+          toPoint(event)
+        ),
+      });
+      return;
+    }
     const result = transformBox({
       box,
       handle,
@@ -116,7 +151,7 @@ export function LabelTransformHandles({
     endLiveChange();
   };
 
-  const handleProps = (name: TransformHandle, className: string, style: CSSProperties) => ({
+  const handleProps = (name: HandleName, className: string, style: CSSProperties) => ({
     "data-testid": `label-handle-${name}`,
     "aria-hidden": true,
     // Focusable by pointer only: Chrome moves a touch to the nearest element it
@@ -198,6 +233,24 @@ export function LabelTransformHandles({
           }
         )}
       />
+      {bendX !== null && (
+        <div
+          {...handleProps(
+            "bend",
+            "z-30 rounded-full pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]",
+            {
+              left: bendX,
+              // For one line the baseline is the box middle; the apex is one
+              // bend above it.
+              top: height / 2 - label.bend,
+              width: 10,
+              height: 10,
+              transform: "translate(-50%, -50%)",
+              cursor: BEND_CURSOR,
+            }
+          )}
+        />
+      )}
     </>
   );
 }
