@@ -217,6 +217,54 @@ describe("Backup restore and Canvases", () => {
     expect(rows.map((row) => JSON.parse(row.doc))).toEqual([JSON.parse(doc)]);
   });
 
+  it("brings back a Canvas holding a Canvas Label and a locked node", async () => {
+    const label = {
+      id: "label-1",
+      kind: "label",
+      position: { x: 5, y: 6 },
+      text: "Two\nlines",
+      font: "Garamond",
+      size: 48,
+      color: "#123456",
+      weight: "bold",
+      align: "left",
+      sizing: "fixed",
+      width: 300,
+      bend: 12,
+      rotation: 30,
+    };
+    const locked = {
+      id: "locked-1",
+      kind: "text",
+      position: { x: 7, y: 8 },
+      html: "<p>Locked</p>",
+      locked: true,
+    };
+    const doc = JSON.stringify({
+      schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+      nodes: [label, locked],
+      edges: [],
+      strokes: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    await insertBook(db, "book-1", "Novel");
+    await db.execute(
+      'INSERT INTO canvases (id, title, doc, pinned, "order", created_at, updated_at, content_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ["canvas-label", "Label map", doc, 0, 0, 1000, 1000, 1000]
+    );
+    const filename = await service.createBackup("manual");
+
+    await db.execute("DELETE FROM canvases");
+
+    await service.restoreBackup(filename);
+
+    expect(await canvasTitles(db)).toEqual(["Label map"]);
+    const rows = await db.select<{ doc: string }[]>("SELECT doc FROM canvases");
+    // Restore normalizes current-version docs, so compare the parsed shape,
+    // not the stored key order.
+    expect(rows.map((row) => JSON.parse(row.doc))).toEqual([JSON.parse(doc)]);
+  });
+
   it("keeps this device's Canvases when restoring a Backup made before Canvases were backed up", async () => {
     await insertBook(db, "book-now", "Book on this device");
     await insertCanvas(db, "canvas-1", "Plot map");
