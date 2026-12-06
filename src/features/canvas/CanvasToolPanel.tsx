@@ -5,6 +5,7 @@ import {
   AppWindow,
   FilePlus2,
   Image as ImageIcon,
+  LetterText,
   Link2,
   Lock,
   Maximize,
@@ -135,6 +136,16 @@ export function CanvasToolPanel({
               data-tutorial="canvas.text-node"
             >
               <FilePlus2 className="size-4" aria-hidden="true" />
+            </ToolbarButton>
+          </Tooltip>
+          <Tooltip content={t("canvas.addLabel")} shortcut="canvas.addLabel">
+            <ToolbarButton
+              active={toolMode === "label"}
+              onClick={handlePlacementToolClick("label")}
+              aria-label={t("canvas.addLabel")}
+              data-tutorial="canvas.label"
+            >
+              <LetterText className="size-4" aria-hidden="true" />
             </ToolbarButton>
           </Tooltip>
           <Tooltip content={t("canvas.addReference")} shortcut="canvas.addReference">

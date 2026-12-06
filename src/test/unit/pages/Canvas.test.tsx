@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "@/components/ui";
 import { WIDGET_TEMPLATES } from "@/features/canvas/widgetTemplates";
 import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
+import { LabelNode } from "@/features/canvas/nodes/LabelNode";
+import type { LabelCanvasNode } from "@/features/canvas/types";
+import { FONT_FAMILIES } from "@/lib/fonts";
 import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import { noteReferenceSource } from "@/features/canvas/noteReferenceSource";
 import { useSettingsStore } from "@/features/settings/store";
@@ -21,6 +24,8 @@ const mocks = vi.hoisted(() => {
     addNode: vi.fn(),
     addNodes: vi.fn(),
     placeTextBox: vi.fn(),
+    placeLabel: vi.fn(),
+    commitLabelText: vi.fn(),
     addEdge: vi.fn(),
     updateEdge: vi.fn(),
     previewEdgeColor: vi.fn(),
@@ -31,6 +36,7 @@ const mocks = vi.hoisted(() => {
     selectNode: vi.fn(),
     selectEdge: vi.fn(),
     beginNodeEdit: vi.fn(),
+    endNodeEdit: vi.fn(),
     clearSelection: vi.fn(),
     deleteSelection: vi.fn(),
     setViewport: vi.fn(),
@@ -112,6 +118,8 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 vi.mock("@xyflow/react", () => ({
   ConnectionMode: { Loose: "loose" },
   MarkerType: { ArrowClosed: "arrowclosed" },
+  Handle: () => null,
+  Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => children,
   ReactFlow: (props: Record<string, unknown>) => {
     mocks.flowProps.current = props;
@@ -194,6 +202,7 @@ function readyState() {
     selectedNodeId: null,
     selectedEdgeId: "edge",
     toolMode: "select",
+    lastLabelFont: null,
     penWidth: 3,
     penColor: "#ef4444",
     interactivityLocked: false,
@@ -217,6 +226,34 @@ function renderCanvas(
       </Routes>
     </MemoryRouter>
   );
+}
+
+/** The page mocks `nodeTypes`, so the placed Label is rendered here on its own. */
+function labelFlowNode(node: LabelCanvasNode) {
+  const sides = { connected: false, incoming: false, outgoing: false };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: React Flow wraps a node in a focusable div.
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: React Flow makes that wrapper keyboard reachable.
+    <div className="react-flow__node" role="group" tabIndex={0} aria-label={`flow node ${node.id}`}>
+      <LabelNode
+        {...({
+          selected: false,
+          data: {
+            node,
+            canvasId: "canvas-1",
+            canvasTitle: "Map",
+            connectedSides: { top: sides, right: sides, bottom: sides, left: sides },
+          },
+        } as Parameters<typeof LabelNode>[0])}
+      />
+    </div>
+  );
+}
+
+function storedLabel(id: string) {
+  const doc = mocks.state.doc as { nodes: LabelCanvasNode[] };
+  const node = doc.nodes.find((candidate) => candidate.id === id);
+  return node?.kind === "label" ? node : undefined;
 }
 
 function boundIds() {
@@ -320,6 +357,7 @@ describe("Canvas page", () => {
         "canvas.toolPen",
         "canvas.toolEraser",
         "canvas.addTextNode",
+        "canvas.addLabel",
         "canvas.addReference",
         "canvas.placeArmedTool",
         "canvas.editTextNode",
@@ -517,6 +555,81 @@ describe("Canvas page", () => {
         })
       );
       expect(placed).not.toHaveProperty("width");
+    });
+
+    it("places an armed Label at the view center and types straight into it", async () => {
+      const user = userEvent.setup();
+      // The mocked store has no reducer: these two actions mirror the store's
+      // placement and text commit so the Label's own editor can be exercised.
+      mocks.actions.placeLabel.mockImplementation((node: LabelCanvasNode) => {
+        const doc = mocks.state.doc as { nodes: LabelCanvasNode[] };
+        Object.assign(mocks.state, {
+          doc: { ...doc, nodes: [...doc.nodes, node] },
+          editingNodeId: node.id,
+          toolMode: "select",
+        });
+      });
+      mocks.actions.commitLabelText.mockImplementation((id: string, text: string) => {
+        const doc = mocks.state.doc as { nodes: LabelCanvasNode[] };
+        const nodes = text.trim()
+          ? doc.nodes.map((node) => (node.id === id ? { ...node, text } : node))
+          : doc.nodes.filter((node) => node.id !== id);
+        Object.assign(mocks.state, { doc: { ...doc, nodes } });
+      });
+      const { unmount } = renderCanvas();
+
+      await user.click(screen.getByRole("button", { name: "canvas.addLabel" }));
+      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("label");
+
+      // The mocked store has no reducer or subscription. Remount with the
+      // armed mode so the page's Enter binding sees it.
+      unmount();
+      Object.assign(mocks.state, { toolMode: "label" });
+      renderCanvas();
+
+      await user.keyboard("{Enter}");
+
+      expect(mocks.actions.placeLabel).toHaveBeenCalledTimes(1);
+      const placed = mocks.actions.placeLabel.mock.calls[0][0] as LabelCanvasNode;
+      expect(placed).toEqual({
+        id: expect.any(String),
+        kind: "label",
+        text: "",
+        font: FONT_FAMILIES[0],
+        size: 32,
+        weight: "normal",
+        align: "left",
+        sizing: "auto",
+        width: 1,
+        bend: 0,
+        rotation: 0,
+        position: { x: 24, y: 24 },
+      });
+      expect(storedLabel(placed.id)).toEqual(placed);
+      expect(mocks.state.editingNodeId).toBe(placed.id);
+
+      render(labelFlowNode(placed));
+      const textbox = screen.getByRole("textbox", { name: "canvas.labelText" });
+      expect(textbox).toHaveFocus();
+
+      await user.keyboard("Title");
+      expect(textbox).toHaveValue("Title");
+
+      await user.keyboard("{Escape}");
+      expect(storedLabel(placed.id)?.text).toBe("Title");
+    });
+
+    it("uses the last picked font for a placed Label", async () => {
+      const user = userEvent.setup();
+      Object.assign(mocks.state, { toolMode: "label", lastLabelFont: "Garamond" });
+      renderCanvas();
+
+      await user.keyboard("{Enter}");
+
+      expect(mocks.actions.placeLabel).toHaveBeenCalledTimes(1);
+      expect(mocks.actions.placeLabel.mock.calls[0][0]).toEqual(
+        expect.objectContaining({ kind: "label", font: "Garamond" })
+      );
     });
 
     it("leaves Enter to a focused toolbar button while a tool is armed", async () => {
