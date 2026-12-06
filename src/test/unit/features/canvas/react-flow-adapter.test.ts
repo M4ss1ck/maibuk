@@ -63,6 +63,18 @@ describe("Canvas React Flow adapter", () => {
     });
   });
 
+  it("makes a locked node undraggable without changing unlocked nodes", () => {
+    const nodes = toFlowNodes([{ ...widgetNode, locked: true }, widgetNode], {
+      selectedNodeId: null,
+      canvasId: "canvas",
+      canvasTitle: "Map",
+      edges: [],
+      widgetAriaLabel: () => "widget",
+    });
+    expect(nodes[0].draggable).toBe(false);
+    expect(nodes[1].draggable).toBeUndefined();
+  });
+
   it("passes a persisted width as a node style and omits style otherwise", () => {
     const nodes = toFlowNodes(
       [

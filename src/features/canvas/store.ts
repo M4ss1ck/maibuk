@@ -467,6 +467,8 @@ export interface CanvasStoreState {
   /** Save a Widget's localStorage bag. Not an undo step. */
   saveWidgetStorage: (id: string, storage: Record<string, string>) => void;
   removeNode: (id: string) => void;
+  /** Flip one item's lock; the flag is stored only while true. */
+  toggleNodeLock: (id: string) => void;
   addEdge: (edge: CanvasEdge) => void;
   updateEdge: (id: string, patch: UpdateEdgePatch) => void;
   removeEdge: (id: string) => void;
@@ -507,7 +509,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
   openWidgetCode: (id, tab) =>
     set((state) => {
       const node = state.doc.nodes.find((candidate) => candidate.id === id);
-      if (state.editorReadOnly || !node || node.kind !== "widget") return {};
+      if (state.editorReadOnly || !node || node.kind !== "widget" || node.locked) return {};
       const existing = state.widgetConsole[id];
       return {
         widgetCodeNodeId: id,
@@ -793,7 +795,13 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     const state = get();
     if (state.editorReadOnly || !state.liveBaseDoc) return;
     const node = state.doc.nodes.find((candidate) => candidate.id === id);
-    if (!node || (node.position.x === position.x && node.position.y === position.y)) return;
+    if (
+      !node ||
+      node.locked ||
+      (node.position.x === position.x && node.position.y === position.y)
+    ) {
+      return;
+    }
     set({
       doc: {
         ...state.doc,
@@ -818,7 +826,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       return;
     }
     const node = state.doc.nodes.find((candidate) => candidate.id === id);
-    if (!node || node.kind !== "text") return;
+    if (!node || node.kind !== "text" || node.locked) return;
     if (
       node.width === input.width &&
       node.position.x === input.position.x &&
@@ -1023,7 +1031,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     const state = get();
     if (state.editorReadOnly) return;
     const node = state.doc.nodes.find((candidate) => candidate.id === id);
-    if (!node || node.kind !== "text") return;
+    if (!node || node.kind !== "text" || node.locked) return;
     if (!isFinitePosition(input.position)) return;
     if (typeof input.width !== "number" || !Number.isFinite(input.width) || input.width < 160) {
       return;
@@ -1079,7 +1087,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     if (!isFinitePosition(input.position)) return;
     if (!isUsableImageSize(input.width, input.height)) return;
     const node = state.doc.nodes.find((candidate) => candidate.id === id);
-    if (!node || node.kind !== "image") return;
+    if (!node || node.kind !== "image" || node.locked) return;
     if (
       node.width === input.width &&
       node.height === input.height &&
@@ -1205,7 +1213,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
 
   removeNode: (id) => {
     const state = get();
-    if (!state.doc.nodes.some((node) => node.id === id)) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node || node.locked) return;
     if (state.pristineTextBox?.id === id) {
       get().endNodeEdit();
       return;
@@ -1227,6 +1236,20 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
         state.selectedEdgeId && removedEdgeIds.has(state.selectedEdgeId)
           ? null
           : state.selectedEdgeId,
+    });
+  },
+
+  toggleNodeLock: (id) => {
+    const state = get();
+    if (state.editorReadOnly || state.interactivityLocked) return;
+    const node = state.doc.nodes.find((candidate) => candidate.id === id);
+    if (!node) return;
+    const next = { ...node };
+    if (node.locked) delete next.locked;
+    else next.locked = true;
+    get().commit({
+      ...state.doc,
+      nodes: state.doc.nodes.map((candidate) => (candidate.id === id ? next : candidate)),
     });
   },
 
@@ -1273,7 +1296,10 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     const state = get();
     if (state.editorReadOnly) return;
     const strokeIdSet = new Set(strokeIds);
-    const nodeIdSet = new Set(nodeIds);
+    const lockedNodeIds = new Set(
+      state.doc.nodes.filter((node) => node.locked).map((node) => node.id)
+    );
+    const nodeIdSet = new Set(nodeIds.filter((id) => !lockedNodeIds.has(id)));
     const edgeIdSet = new Set(edgeIds);
     if (strokeIdSet.size === 0 && nodeIdSet.size === 0 && edgeIdSet.size === 0) return;
 
