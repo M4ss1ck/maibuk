@@ -79,7 +79,9 @@ export function CanvasNodeHandles({
           role="img"
           aria-label={t("canvas.itemLocked")}
           className={`pointer-events-none absolute right-1 top-1 z-10 rounded-full border border-border bg-background p-0.5 transition-opacity ${
-            selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
+            selected
+              ? "opacity-100"
+              : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"
           }`}
         >
           <Lock aria-hidden="true" className="size-3" />
