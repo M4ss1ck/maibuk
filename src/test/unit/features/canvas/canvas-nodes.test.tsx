@@ -14,7 +14,7 @@ installPointerEvent();
 /** Two frames of jsdom's 16 ms loop: the span a fake clock needs to drain a frame. */
 const TWO_FRAMES_MS = 32;
 
-/** A Text Node uses Link navigation, so it needs the Router the app provides. */
+/** A Text Box uses Link navigation, so it needs the Router the app provides. */
 function renderNode(ui: Parameters<typeof render>[0]) {
   return render(ui, { wrapper: MemoryRouter });
 }
@@ -353,7 +353,7 @@ describe("Canvas custom nodes", () => {
       expect(cursorAnchor).toHaveStyle({ left: "400px", top: "250px" });
     });
 
-    it("hands off a Text Node's Item Menu to a Note Reference", async () => {
+    it("hands off a Text Box's Item Menu to a Note Reference", async () => {
       const user = userEvent.setup();
       render(
         <>
@@ -455,7 +455,7 @@ describe("Canvas custom nodes", () => {
     });
   });
 
-  it("renders text node html without a card border/background and shows a connected stub", () => {
+  it("renders Text Box html without a card border/background and shows a connected stub", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     renderNode(
       <LightweightNode

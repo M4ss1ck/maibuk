@@ -253,7 +253,7 @@ option {
   word-break: break-word;
 }
 
-/* Canvas text nodes use this in both editable and idle modes. */
+/* Canvas Text Boxes use this in both editable and idle modes. */
 .canvas-node-content {
   line-height: 1.5;
   overflow-wrap: anywhere;

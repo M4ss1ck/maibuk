@@ -75,7 +75,7 @@ export function bookFieldBlocks(book: {
 }
 
 /**
- * Canvas card text: every text node's HTML, one row per block. The block
+ * Canvas card text: every Text Box's HTML, one row per block. The block
  * ordinal runs across the whole Canvas so unit 2 can map a match back to the
  * card it came from. Note references and edges carry no body text.
  */

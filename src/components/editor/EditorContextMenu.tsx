@@ -409,7 +409,7 @@ export function EditorContextMenu({
             requestAnimationFrame(() => {
               if (editor.isDestroyed) return;
               const active = document.activeElement;
-              // Focus the view synchronously: a Text Node decides in a frame of
+              // Focus the view synchronously: a Text Box decides in a frame of
               // its own, scheduled when the menu closes, whether to keep
               // editing, and it must see a focused editor. TipTap's focus
               // command defers to the next frame.

@@ -36,7 +36,7 @@ describe("prepareStaticCanvasHtml", () => {
     expect(result).not.toContain("javascript:");
   });
 
-  it("keeps anchors in document order so a Text Node's Link index matches", () => {
+  it("keeps anchors in document order so a Text Box's Link index matches", () => {
     const html =
       '<p><a href="https://example.com/a">A</a><a href="maibuk://note/n1">Note</a></p>' +
       '<p><a href="https://example.com/c">C</a></p>';

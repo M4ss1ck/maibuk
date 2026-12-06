@@ -71,7 +71,7 @@ export const FRAME_SCENARIOS: readonly FrameScenario[] = [
     id: "canvas",
     title: "Canvas pan and zoom on a dense Canvas",
     seed: "perfDenseCanvas",
-    warmUp: "Open the dense Canvas and wait for its first Text Node to render.",
+    warmUp: "Open the dense Canvas and wait for its first Text Box to render.",
     measured: "Drag the pane to pan and back at 125 Hz, then wheel-zoom out and back in.",
     repetitions: 3,
     recordsInput: false,

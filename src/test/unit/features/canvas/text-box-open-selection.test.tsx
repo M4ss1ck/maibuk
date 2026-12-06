@@ -1,4 +1,4 @@
-// Regression test for #725: opening a Text Node (F2) reset the selection the
+// Regression test for #725: opening a Text Box (F2) reset the selection the
 // author made a few frames later. TipTap's `autofocus` runs its
 // `commands.focus("end")` from a timeout after mount, which dispatches
 // `setSelection(end)` and overwrote that selection. This suite uses the real
@@ -88,7 +88,7 @@ function connectedSides() {
   };
 }
 
-/** Renders a Text Node already open for editing, the way F2 opens it. */
+/** Renders a Text Box already open for editing, the way F2 opens it. */
 function renderOpenTextBox(html = "<p>Idea</p>") {
   return render(
     <LightweightNode
@@ -105,11 +105,11 @@ function renderOpenTextBox(html = "<p>Idea</p>") {
   );
 }
 
-/** The TipTap editor of the open Text Node, through the view's DOM element. */
+/** The TipTap editor of the open Text Box, through the view's DOM element. */
 function openTextBoxEditor(): Editor {
   const dom = document.querySelector<HTMLElement>(".ProseMirror");
   const editor = (dom as (HTMLElement & { editor?: Editor }) | null)?.editor;
-  if (!editor) throw new Error("the Text Node's editor never mounted");
+  if (!editor) throw new Error("the Text Box's editor never mounted");
   return editor;
 }
 
@@ -132,7 +132,7 @@ beforeEach(() => {
   };
 });
 
-describe("opening a Text Node", () => {
+describe("opening a Text Box", () => {
   it("places the caret at the end of its text during the commit that opens it", () => {
     renderOpenTextBox();
 
@@ -143,7 +143,7 @@ describe("opening a Text Node", () => {
     expect(editor.state.selection.from).toBe(editor.state.doc.content.size - 1);
   });
 
-  it("keeps a selection the author makes right after the Text Node opens", async () => {
+  it("keeps a selection the author makes right after the Text Box opens", async () => {
     renderOpenTextBox();
 
     const editor = openTextBoxEditor();
@@ -164,7 +164,7 @@ describe("opening a Text Node", () => {
     expect(editor.state.selection.to).toBe(3);
   });
 
-  it("keeps the caret the browser moves to the start right after the Text Node opens (F2 then Home)", () => {
+  it("keeps the caret the browser moves to the start right after the Text Box opens (F2 then Home)", () => {
     renderOpenTextBox();
 
     const editor = openTextBoxEditor();

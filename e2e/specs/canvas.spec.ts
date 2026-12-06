@@ -40,7 +40,7 @@ test.use({ library: "canvasWithNodes" });
 // located by its id. The type class locates the node sets the same way.
 const flowNode = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`);
 const nodeBody = (page: Page, id: string) => flowNode(page, id).locator(":scope > div").first();
-const textNodes = (page: Page) => page.locator(".react-flow__node-text");
+const textBoxs = (page: Page) => page.locator(".react-flow__node-text");
 const references = (page: Page) => page.locator(".react-flow__node-reference");
 const imageNodes = (page: Page) => page.locator(".react-flow__node-image");
 
@@ -171,17 +171,17 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
 
     await page.keyboard.press("t");
     await capture(page, "canvas-text-tool-armed");
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("Enter");
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
 
     const editor = page.locator(".react-flow__node-text .ProseMirror");
     await expect(editor).toBeFocused();
-    await capture(page, "canvas-new-text-node");
+    await capture(page, "canvas-new-text-box");
     // "pen" would switch tools anywhere else; inside the node it is text.
     await page.keyboard.type("pen");
     await expect(editor).toContainText("pen");
@@ -225,23 +225,23 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
 
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Lumen");
     await page.keyboard.press("Escape");
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
 
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Quill");
     await page.keyboard.press("Escape");
-    await expect(textNodes(page)).toHaveCount(4);
+    await expect(textBoxs(page)).toHaveCount(4);
 
     const surface = await page.getByRole("main").boundingBox();
-    const first = await textNodes(page).filter({ hasText: "Lumen" }).boundingBox();
-    const second = await textNodes(page).filter({ hasText: "Quill" }).boundingBox();
+    const first = await textBoxs(page).filter({ hasText: "Lumen" }).boundingBox();
+    const second = await textBoxs(page).filter({ hasText: "Quill" }).boundingBox();
     if (!surface || !first || !second) throw new Error("placed Text Boxes are not visible");
 
     // Placed with its top-left at the center of the view, within 3px.
@@ -260,7 +260,7 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     const select = page.getByRole("button", { name: "Select", exact: true });
     const addText = page.getByRole("button", { name: "Add text box", exact: true });
 
@@ -271,14 +271,14 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     await expect(addText).toHaveAttribute("aria-pressed", "false");
 
     await page.keyboard.press("Enter");
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
   });
 
   test("L while a Text Box is armed returns the tool to Select and places nothing @sc:canvas.lock", async ({
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("t");
     await page.keyboard.press("l");
     await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute(
@@ -286,23 +286,23 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
       "true"
     );
     await page.keyboard.press("Enter");
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
   });
 
   test("an armed Text Box left empty removes itself, and Control+z does not bring it back @sc:common.undo", async ({
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
 
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
     await page.keyboard.press("Escape");
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
 
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
   });
 });
 
@@ -335,7 +335,7 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
   }) => {
     await openMap(page);
     // The Canvas shortcuts bind only once the stored doc has loaded.
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(imageNodes(page)).toHaveCount(0);
     await capture(page, "canvas-image-toolbar");
 
@@ -373,7 +373,7 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
 
   test("Escape in the image dialog places nothing @sc:canvas.clearSelection", async ({ page }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("i");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add image" });
@@ -392,7 +392,7 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await insertImage(page, "A lighthouse");
 
     const node = imageNodes(page);
@@ -450,7 +450,7 @@ async function placeWidget(
 ) {
   await openMap(page);
   // The Canvas shortcuts bind only once the stored doc has loaded.
-  await expect(textNodes(page)).toHaveCount(2);
+  await expect(textBoxs(page)).toHaveCount(2);
   const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
   // The Canvas toolbar is one vertical Tab stop; arrows move inside it.
   const selectTool = page.getByRole("button", { name: "Select", exact: true });
@@ -530,7 +530,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
 
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(widgetNodes(page)).toHaveCount(1);
     // Every insert goes through the picker; "Don't show again" persists, so
     // the second insert places without the notice.
@@ -620,7 +620,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await expect(widgetNodes(page).first()).toBeFocused();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(tape()).toContainText("7 + 5 =");
   });
 
@@ -987,7 +987,7 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
   test("Ctrl+V places a Canvas Image at the view center, and it persists", async ({ page }) => {
     await openMap(page);
     // The Canvas paste listener binds only once the stored doc has loaded.
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(imageNodes(page)).toHaveCount(0);
 
     await writeClipboard(page, { image: { width: 96, height: 60 } });
@@ -1013,7 +1013,7 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
 
   test("a picture pasted into a Text Box keeps its own size, at the left", async ({ page }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
     const editor = page.locator(".react-flow__node-text .ProseMirror");
@@ -1028,12 +1028,12 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
     await expect(figure).toHaveCount(1);
     // A stretched picture would span the node's text width; a 64px one stays
     // well inside it, at any zoom, while editing and once the node rests.
-    const node = textNodes(page).last();
+    const node = textBoxs(page).last();
     const textWidth = async () => (await node.locator("p").first().boundingBox())?.width ?? 0;
     const pictureWidth = async () => (await node.locator("img").boundingBox())?.width ?? 0;
     expect(await pictureWidth()).toBeLessThan((await textWidth()) / 2);
     await expect(figure).toHaveAttribute("data-alignment", "left");
-    await capture(page, "canvas-text-node-image-pasted");
+    await capture(page, "canvas-text-box-image-pasted");
 
     await page.keyboard.press("Escape");
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toHaveCount(0);
@@ -1051,7 +1051,7 @@ test.describe("pasting an HTML document onto the Canvas @wf:canvas-widget @chrom
   test("Ctrl+V of a full HTML document on the bare pane places a Widget", async ({ page }) => {
     await openMap(page);
     // The Canvas paste listener binds only once the stored doc has loaded.
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(widgetNodes(page)).toHaveCount(0);
 
     await writeClipboard(page, {
@@ -1079,7 +1079,7 @@ test.describe("dropping Canvas Images @wf:canvas-image-drop", () => {
   }) => {
     await openMap(page);
     // The drop listener binds only once the stored doc has loaded.
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(imageNodes(page)).toHaveCount(0);
 
     await dropFiles(page.locator(".react-flow__pane"), [
@@ -1120,7 +1120,7 @@ test.describe("dropping Canvas Images @wf:canvas-image-drop", () => {
   });
 });
 
-test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.placeArmedTool", () => {
+test.describe("Text Box @wf:canvas-text-box @sc:canvas.editTextNode @sc:canvas.placeArmedTool", () => {
   test("T arms a Text Box, Enter places it, typing persists through Escape, and F2 reopens it", async ({
     page,
   }) => {
@@ -1128,10 +1128,10 @@ test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.
     // The Canvas shortcuts bind only once the stored doc has loaded; wait for
     // the seeded nodes to render so T is not pressed during the loading state
     // and silently dropped.
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
 
     const editor = page.locator(".react-flow__node-text .ProseMirror");
     await expect(editor).toBeFocused();
@@ -1140,7 +1140,7 @@ test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.
 
     // Escape commits and leaves editing; the node stays selected.
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toHaveCount(0);
-    await expect(textNodes(page).last()).toContainText("Fresh idea");
+    await expect(textBoxs(page).last()).toContainText("Fresh idea");
     await expect(page.locator(".react-flow__node-text.selected")).toHaveCount(1);
 
     // F2 re-edits the node that currently has focus.
@@ -1152,7 +1152,7 @@ test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.
 
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
     await expect(page.getByText("Fresh idea")).toBeVisible();
   });
 
@@ -1165,7 +1165,7 @@ test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Escape");
 
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await expect(storm).not.toContainText("Storm watch");
   });
 
@@ -1173,22 +1173,22 @@ test.describe("Text Box @wf:canvas-text-node @sc:canvas.editTextNode @sc:canvas.
     page,
   }) => {
     await openMap(page);
-    await expect(textNodes(page)).toHaveCount(2);
+    await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Draft");
     await page.keyboard.press("Escape");
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
 
     // Tab to the new node (its id is random, so it is found by its text), then F2.
-    await tabTo(page, textNodes(page).filter({ hasText: "Draft" }), { max: 60 });
+    await tabTo(page, textBoxs(page).filter({ hasText: "Draft" }), { max: 60 });
     await page.keyboard.press("F2");
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toBeFocused();
     await page.keyboard.press("Control+a");
     await page.keyboard.press("Backspace");
     await page.keyboard.press("Escape");
 
-    await expect(textNodes(page)).toHaveCount(3);
+    await expect(textBoxs(page)).toHaveCount(3);
     await expect(page.getByText("Type something…", { exact: true })).toBeVisible();
   });
 });

@@ -152,7 +152,7 @@ describe("PlacementCaptureOverlay", () => {
     vi.useRealTimers();
   });
 
-  it("places a Text Node at a click with no width", () => {
+  it("places a Text Box at a click with no width", () => {
     renderOverlay();
 
     press({ clientX: 100, clientY: 50 });
@@ -163,7 +163,7 @@ describe("PlacementCaptureOverlay", () => {
     expect(onPlace).toHaveBeenCalledWith({ x: 100, y: 50 });
   });
 
-  it("sets the width of a Text Node from a drag, with the preview shown only while dragging", () => {
+  it("sets the width of a Text Box from a drag, with the preview shown only while dragging", () => {
     renderOverlay();
 
     press({ clientX: 100, clientY: 50 });

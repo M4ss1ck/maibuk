@@ -1,5 +1,5 @@
 // The box an Image figure draws: shared by the editor's ImageView and the
-// static render of a resting Canvas Text Node, so a picture keeps its size and
+// static render of a resting Canvas Text Box, so a picture keeps its size and
 // side when the node stops editing.
 
 export type ImageAlignment = "left" | "center" | "right";

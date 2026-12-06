@@ -130,7 +130,7 @@ beforeEach(() => {
   if (focused) forgetEditor(focused);
 });
 
-describe("a Text Node's shared editor surface", () => {
+describe("a Text Box's shared editor surface", () => {
   it("runs the palette's formatting Commands against its own document", async () => {
     const { container } = renderNode();
     const editor = await findEditor(container);
@@ -283,7 +283,7 @@ describe("a Text Node's shared editor surface", () => {
     "editor.exportPdf",
     "editor.viewHtml",
     "editor.toolbarSettings",
-  ] as const)("reports %s as unavailable in a Text Node", async (id) => {
+  ] as const)("reports %s as unavailable in a Text Box", async (id) => {
     const { container } = renderNode();
     await findEditor(container);
 

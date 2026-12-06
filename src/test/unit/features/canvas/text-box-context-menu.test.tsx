@@ -207,7 +207,7 @@ async function nextFrame() {
   );
 }
 
-describe("Text Node context menu while editing", () => {
+describe("Text Box context menu while editing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // deprecated-api: stubs the Copy path EditorContextMenu calls; jsdom has none.
@@ -289,7 +289,7 @@ describe("Text Node context menu while editing", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     await nextFrame();
 
-    // The Text Node decides in the frame the menu closes whether to keep
+    // The Text Box decides in the frame the menu closes whether to keep
     // editing; focus must already be back by then.
     expect(editor.isFocused).toBe(true);
     expect(document.activeElement).toBe(dom);
@@ -372,7 +372,7 @@ describe("Text Node context menu while editing", () => {
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
   });
 
-  it("prevents the browser menu on a right click on the Text Node padding", () => {
+  it("prevents the browser menu on a right click on the Text Box padding", () => {
     const { editor } = fakeEditor();
     mocks.useEditor.mockReturnValue(editor);
     renderEditingNode();
@@ -387,7 +387,7 @@ describe("Text Node context menu while editing", () => {
     expect(mocks.updateTextBox).not.toHaveBeenCalled();
   });
 
-  it("anchors a right-clicked Text Node's Item Menu at the pointer", async () => {
+  it("anchors a right-clicked Text Box's Item Menu at the pointer", async () => {
     const user = userEvent.setup();
     mocks.state.editingNodeId = null;
     renderEditingNode();
@@ -410,7 +410,7 @@ describe("Text Node context menu while editing", () => {
     expect(document.body.querySelector('span[aria-hidden="true"][style*="fixed"]')).toBeNull();
   });
 
-  it("keeps the node anchor when Shift+F10 opens a Text Node's Item Menu", async () => {
+  it("keeps the node anchor when Shift+F10 opens a Text Box's Item Menu", async () => {
     const user = userEvent.setup();
     mocks.state.editingNodeId = null;
     const { container } = renderEditingNode();

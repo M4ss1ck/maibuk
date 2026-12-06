@@ -276,7 +276,7 @@ describe("a Canvas Widget in a real React Flow", () => {
     expect(within(menu).queryByRole("menuitem", { name: /canvas\.activateWidget/ })).toBeNull();
   });
 
-  it("activates on a double-click without asking the Canvas to place a Text Node", async () => {
+  it("activates on a double-click without asking the Canvas to place a Text Box", async () => {
     const { frame, onNodesChange } = await renderWidgetFlow();
     const root = frame.parentElement as HTMLElement;
 

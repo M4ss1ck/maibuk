@@ -194,7 +194,7 @@ describe("NodeFormatBubble keyboard operation", () => {
     expect(editor.state.selection.to).toBe(6);
   });
 
-  it("colors the selection from a swatch picked by keyboard, and the Text Node stays editing", async () => {
+  it("colors the selection from a swatch picked by keyboard, and the Text Box stays editing", async () => {
     deferAnimationFrames();
     const user = userEvent.setup();
     useSettingsStore.setState({
@@ -224,7 +224,7 @@ describe("NodeFormatBubble keyboard operation", () => {
     expect(editor.getHTML()).toContain("rgb(239, 68, 68)");
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
-    // A Text Node shows its bubble only while it is being edited: the bubble
+    // A Text Box shows its bubble only while it is being edited: the bubble
     // and the editor it edits are both still mounted.
     expect(toolbar()).toBeInTheDocument();
     expect(editor.isDestroyed).toBe(false);
@@ -288,7 +288,7 @@ describe("NodeFormatBubble with the Font and Line Height fields", () => {
     expect(editor.state.selection.to).toBe(6);
   });
 
-  it("presses a list item without leaving the Text Node, and applies the pick", async () => {
+  it("presses a list item without leaving the Text Box, and applies the pick", async () => {
     const user = userEvent.setup();
     useSettingsStore.setState({ toolbarConfig: fieldsConfig() });
     const editor = mountBubble();

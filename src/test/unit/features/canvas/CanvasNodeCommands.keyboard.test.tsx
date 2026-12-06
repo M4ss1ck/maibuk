@@ -51,7 +51,7 @@ function textBox(id: string): LightweightCanvasNode {
 }
 
 /**
- * A Text Node inside the wrapper React Flow gives every node: `.react-flow__node`
+ * A Text Box inside the wrapper React Flow gives every node: `.react-flow__node`
  * is the element React Flow focuses for keyboard selection, and it is an
  * ancestor of the div the node's Item Menu is anchored to.
  */

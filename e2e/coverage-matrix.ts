@@ -1831,7 +1831,7 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
-    id: "canvas-text-node",
+    id: "canvas-text-box",
     area: "canvas",
     workflow:
       "T arms Text Box, Enter places it; type rich text with formatting shortcuts; Esc leaves text editing, node stays selected; asserts: Node focus; persists: yes",
@@ -1849,14 +1849,14 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
-    id: "canvas-text-node-links",
+    id: "canvas-text-box-links",
     area: "canvas",
     workflow:
       "A resting Text Box's Shift+F10 menu lists its Link, and Open link opens its Link dialog; F2 keeps the editor menu and the selection bubble; Alt+F10 moves focus into the bubble and Escape returns it to the text; asserts: Dialog, menu entry, bubble; persists: no",
     edges: [
-      "A Link right click offers Open link and Copy URL for that Link (pointer-only; the Vitest text-node-links suite owns it)",
-      "A read-only Canvas keeps only the Link entries in the resting menu (Vitest text-node-links)",
-      "A Text Box with no Links opens no resting menu (Vitest text-node-links)",
+      "A Link right click offers Open link and Copy URL for that Link (pointer-only; the Vitest text-box-links suite owns it)",
+      "A read-only Canvas keeps only the Link entries in the resting menu (Vitest text-box-links)",
+      "A Text Box with no Links opens no resting menu (Vitest text-box-links)",
       "A phone long press opens the same menu with its Open Link entry (@touch: canvas-placement-touch)",
     ],
     terms: ["Text Box", "Canvas", "Link"],
@@ -1867,10 +1867,10 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
-    id: "canvas-text-node-editor-commands",
+    id: "canvas-text-box-editor-commands",
     area: "canvas",
     workflow:
-      "An editing Text Box opens Find and Replace with Mod+F, fixed at the top of the Canvas viewport and staying there while the Canvas zooms; Escape closes it and returns to the text, a second Escape leaves the node with its text saved; Ctrl+K opens the Link dialog and Escape returns to the caret with the node still editing; a Quick Note's Mod+F docks its Find bar at the top of its editor and Escape returns to the note; the Text Box's other shared surface Commands (formatting, Footnote, Symbols, dictionary) stay with the Vitest suites (src/test/unit/features/canvas/canvas-text-node-surface.test.tsx, CanvasNodeCommands.keyboard.test.tsx, and QuickNoteEditor.test.tsx); asserts: focus, bar position, Dialog, node editing; persists: yes",
+      "An editing Text Box opens Find and Replace with Mod+F, fixed at the top of the Canvas viewport and staying there while the Canvas zooms; Escape closes it and returns to the text, a second Escape leaves the node with its text saved; Ctrl+K opens the Link dialog and Escape returns to the caret with the node still editing; a Quick Note's Mod+F docks its Find bar at the top of its editor and Escape returns to the note; the Text Box's other shared surface Commands (formatting, Footnote, Symbols, dictionary) stay with the Vitest suites (src/test/unit/features/canvas/canvas-text-box-surface.test.tsx, CanvasNodeCommands.keyboard.test.tsx, and QuickNoteEditor.test.tsx); asserts: focus, bar position, Dialog, node editing; persists: yes",
     edges: [
       "Quick Note: Mod+F docks the Find bar at the top of the Quick Note editor, the Chapter editor opens none, and Escape returns to the note (book side panel; same spec)",
     ],

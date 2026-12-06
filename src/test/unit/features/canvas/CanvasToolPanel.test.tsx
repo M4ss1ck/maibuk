@@ -109,7 +109,7 @@ describe("CanvasToolPanel", () => {
     );
   });
 
-  it("shows the Text Node tool as pressed only while it is armed", () => {
+  it("shows the Text Box tool as pressed only while it is armed", () => {
     useCanvasStore.setState({ toolMode: "textBox" });
     render(<CanvasToolPanel {...callbacks()} />);
 

@@ -77,7 +77,7 @@ export function useEditorCommandSource(editor: Editor | null): void {
     const unregister = registerCommandSource(getBindings);
     const onFocus = () => noteEditorFocused(editor);
     editor.on("focus", onFocus);
-    // A host that focused the editor in a layout effect (a Text Node) did so
+    // A host that focused the editor in a layout effect (a Text Box) did so
     // before this subscription, so no focus event will follow.
     if (editor.isFocused) noteEditorFocused(editor);
     const unsubscribePalette = useCommandPaletteStore.subscribe((state, previous) => {

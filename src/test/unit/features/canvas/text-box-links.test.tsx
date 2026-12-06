@@ -136,7 +136,7 @@ beforeEach(() => {
   };
 });
 
-describe("resting Text Node links", () => {
+describe("resting Text Box links", () => {
   it("opens the Link dialog when a Link is activated, and never navigates", () => {
     renderTextBox(linkedHtml);
     const link = screen.getByRole("link", { name: "notes" });
@@ -172,7 +172,7 @@ describe("resting Text Node links", () => {
     selection?.removeAllRanges();
   });
 
-  it("removes the clicked Link and saves the Text Node's HTML", async () => {
+  it("removes the clicked Link and saves the Text Box's HTML", async () => {
     const user = userEvent.setup();
     renderTextBox(linkedHtml);
 
@@ -321,7 +321,7 @@ describe("resting Text Node links", () => {
     expect(screen.queryByRole("menuitem", { name: "editor.copyUrl" })).not.toBeInTheDocument();
   });
 
-  it("shows a single Open link entry when the Text Node holds one Link", async () => {
+  it("shows a single Open link entry when the Text Box holds one Link", async () => {
     const { container } = renderTextBox(linkedHtml);
     mockItemMenuLayout(container);
 

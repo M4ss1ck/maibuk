@@ -172,7 +172,7 @@ describe("LightweightNode editor lifecycle", () => {
     expect(mocks.useEditor).not.toHaveBeenCalled();
   });
 
-  it("shows the placeholder in an idle Text Node with no text", () => {
+  it("shows the placeholder in an idle Text Box with no text", () => {
     renderNode(textBox({ html: "<p></p>" }));
 
     // The real i18n loads here, so the placeholder shows its English copy (en.json).
@@ -180,7 +180,7 @@ describe("LightweightNode editor lifecycle", () => {
     expect(mocks.useEditor).not.toHaveBeenCalled();
   });
 
-  it("does not show the placeholder once the Text Node has text", () => {
+  it("does not show the placeholder once the Text Box has text", () => {
     renderNode();
 
     expect(screen.queryByText("Type something…")).not.toBeInTheDocument();
@@ -386,7 +386,7 @@ describe("LightweightNode editor lifecycle", () => {
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
   });
 
-  it("drops a just-placed Text Node that is still blank when it is left", async () => {
+  it("drops a just-placed Text Box that is still blank when it is left", async () => {
     mocks.state.editingNodeId = "node";
     mocks.state.pristineTextBox = { id: "node", revision: 0 };
     mocks.useEditor.mockReturnValue({
@@ -405,7 +405,7 @@ describe("LightweightNode editor lifecycle", () => {
     expect(mocks.endNodeEdit).toHaveBeenCalled();
   });
 
-  it("writes a blank Text Node that is not just placed when it is left", async () => {
+  it("writes a blank Text Box that is not just placed when it is left", async () => {
     mocks.state.editingNodeId = "node";
     mocks.state.pristineTextBox = null;
     mocks.useEditor.mockReturnValue({

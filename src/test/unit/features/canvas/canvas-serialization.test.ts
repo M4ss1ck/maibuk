@@ -168,7 +168,7 @@ describe("canvas document serialization", () => {
     expect(serializeCanvasDoc(createDefaultCanvasDoc())).toBe(DEFAULT_CANVAS_DOC_JSON);
   });
 
-  it("keeps valid text-node widths and drops invalid ones", () => {
+  it("keeps valid Text Box widths and drops invalid ones", () => {
     const result = normalizeParsedCanvasDoc({
       schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
       nodes: [
@@ -230,7 +230,7 @@ describe("a Canvas saved before the Text Box rename (#1083)", () => {
 });
 
 describe("canvas schema v1 -> v2 migration", () => {
-  it("migrates v1 text nodes to html and adds an empty strokes array", () => {
+  it("migrates v1 Text Boxes to html and adds an empty strokes array", () => {
     const result = normalizeParsedCanvasDoc({
       schemaVersion: 1,
       nodes: [

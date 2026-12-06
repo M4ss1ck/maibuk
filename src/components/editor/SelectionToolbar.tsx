@@ -233,7 +233,7 @@ export function useSelectionToolbarKeyboard({
       if (target?.closest('input, textarea, [role="listbox"], [aria-haspopup="listbox"]')) {
         fieldPressRef.current = true;
         // The text's blur arrives before the field's focus, in separate browser
-        // events: a Text Node's bubble must already count as focused then, or it
+        // events: a Text Box's bubble must already count as focused then, or it
         // unmounts under the press and focus falls to the page.
         onFocusChangeRef.current?.(true);
       }

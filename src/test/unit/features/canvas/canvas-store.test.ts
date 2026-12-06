@@ -282,7 +282,7 @@ describe("useCanvasStore", () => {
     expect(useCanvasStore.getState().interactivityLocked).toBe(false);
   });
 
-  it("updates a text node's html", () => {
+  it("updates a Text Box's html", () => {
     const store = useCanvasStore.getState();
     store.addNode({
       id: "t1",
@@ -295,7 +295,7 @@ describe("useCanvasStore", () => {
     expect(node?.kind === "text" && node.html).toBe("<p>b</p>");
   });
 
-  it("updates and clears a text node's text and background colors", () => {
+  it("updates and clears a Text Box's text and background colors", () => {
     const store = useCanvasStore.getState();
     store.addNode({
       id: "t1",
@@ -386,7 +386,7 @@ describe("useCanvasStore", () => {
     expect(useCanvasStore.getState().doc.nodes).toHaveLength(1);
   });
 
-  it("resizes a text node's position and width atomically with one undo", () => {
+  it("resizes a Text Box's position and width atomically with one undo", () => {
     useCanvasStore.setState({ loadState: "ready" });
     useCanvasStore.getState().addNode({
       id: "t1",
@@ -408,7 +408,7 @@ describe("useCanvasStore", () => {
     expect(restored).not.toHaveProperty("width");
   });
 
-  it("ignores resizeTextBox for non-text nodes and widths below 160", () => {
+  it("ignores resizeTextBox for non-Text Boxes and widths below 160", () => {
     useCanvasStore.setState({ loadState: "ready" });
     useCanvasStore.getState().addNode({
       id: "ref",

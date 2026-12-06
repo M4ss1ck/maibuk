@@ -235,7 +235,7 @@ describe("Canvas page", () => {
   it("loads the books and Notes the canvas page shares with the Library", () => {
     renderCanvas();
     expect(mocks.actions.loadBooks).toHaveBeenCalledTimes(1);
-    // A Text Node's Link dialog offers Notes even on a Canvas with no references.
+    // A Text Box's Link dialog offers Notes even on a Canvas with no references.
     expect(mocks.actions.loadNotes).toHaveBeenCalledTimes(1);
   });
 
@@ -361,7 +361,7 @@ describe("Canvas page", () => {
     expect(mocks.actions.selectEdge).not.toHaveBeenCalled();
   });
 
-  it("arms the Text Node tool from the floating panel without placing anything", () => {
+  it("arms the Text Box tool from the floating panel without placing anything", () => {
     renderCanvas();
     fireEvent.click(screen.getByRole("button", { name: "canvas.addTextBox" }));
 
@@ -405,7 +405,7 @@ describe("Canvas page", () => {
     expect(mocks.actions.moveNodeLive).toHaveBeenCalledWith("node", { x: 30, y: 0 });
   });
 
-  it("opens the focused Text Node for editing from the F2 shortcut", () => {
+  it("opens the focused Text Box for editing from the F2 shortcut", () => {
     renderCanvas();
     const node = document.createElement("div");
     node.className = "react-flow__node react-flow__node-text";
@@ -447,7 +447,7 @@ describe("Canvas page", () => {
       act(() => onDoubleClick({ target, clientX, clientY }));
     }
 
-    it("arms Text Node with T and Note Reference with N from the keyboard", async () => {
+    it("arms Text Box with T and Note Reference with N from the keyboard", async () => {
       const user = userEvent.setup();
       renderCanvas();
 
@@ -498,7 +498,7 @@ describe("Canvas page", () => {
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
     });
 
-    it("places an armed Text Node at the view center with the second Enter", async () => {
+    it("places an armed Text Box at the view center with the second Enter", async () => {
       const user = userEvent.setup();
       armTool("textBox");
       renderCanvas();
@@ -576,7 +576,7 @@ describe("Canvas page", () => {
       expect(mocks.actions.clearSelection).toHaveBeenCalledTimes(1);
     });
 
-    it("places a Text Node where the pane is double clicked in Select", () => {
+    it("places a Text Box where the pane is double clicked in Select", () => {
       renderCanvas();
 
       doubleClickSurface(paneElement(), 40, 60);
@@ -937,10 +937,10 @@ describe("Canvas page", () => {
       toastError.mockRestore();
     });
 
-    it("leaves a paste that began in a Text Node even after the editor ends editing mid-event", async () => {
+    it("leaves a paste that began in a Text Box even after the editor ends editing mid-event", async () => {
       // WebKitGTK: the event carries only text/uri-list, so ProseMirror's
       // capturePaste moves focus out of the editor while the paste is still
-      // being dispatched; the Text Node blurs, commits, and stops editing
+      // being dispatched; the Text Box blurs, commits, and stops editing
       // before the event bubbles up to the document.
       mockReadCopiedImageFile.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
       Object.assign(mocks.state, { editingNodeId: "node" });
@@ -951,7 +951,7 @@ describe("Canvas page", () => {
       editor.append(trailingBreak);
       document.body.append(editor);
       editor.focus();
-      // The Text Node commits on that blur and its editor view is destroyed,
+      // The Text Box commits on that blur and its editor view is destroyed,
       // which strips contenteditable and detaches the DOM the event targets.
       editor.addEventListener("paste", () => {
         Object.assign(mocks.state, { editingNodeId: null });
@@ -972,7 +972,7 @@ describe("Canvas page", () => {
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
     });
 
-    it("places nothing while a Text Node is being edited", async () => {
+    it("places nothing while a Text Box is being edited", async () => {
       const user = userEvent.setup();
       Object.assign(mocks.state, { editingNodeId: "node" });
       renderCanvas();
@@ -1045,7 +1045,7 @@ describe("Canvas page", () => {
       expect(mocks.actions.selectNode).not.toHaveBeenCalled();
     });
 
-    it("adds no Widget while a Text Node is being edited", async () => {
+    it("adds no Widget while a Text Box is being edited", async () => {
       const user = userEvent.setup();
       Object.assign(mocks.state, { editingNodeId: "node" });
       renderCanvas();
@@ -1150,10 +1150,10 @@ describe("Canvas page", () => {
       expect(mocks.actions.selectNode).not.toHaveBeenCalled();
     });
 
-    it("claims a drop onto a Text Node's editor, so the editor never inlines it", async () => {
+    it("claims a drop onto a Text Box's editor, so the editor never inlines it", async () => {
       mockEncode.mockResolvedValue({ src: "data:image/png;base64,DROP", width: 640, height: 320 });
       renderCanvas();
-      // Stands in for ProseMirror's own drop handler on a Text Node.
+      // Stands in for ProseMirror's own drop handler on a Text Box.
       const editor = document.createElement("div");
       editor.setAttribute("contenteditable", "true");
       const editorDrop = vi.fn();
@@ -1437,7 +1437,7 @@ describe("Canvas page", () => {
     expect(mocks.flowProps.current?.zoomOnPinch).toBe(false);
   });
 
-  it("keeps React Flow's own double-click zoom off so a double click can add a Text Node", () => {
+  it("keeps React Flow's own double-click zoom off so a double click can add a Text Box", () => {
     renderCanvas();
     expect(mocks.flowProps.current?.zoomOnDoubleClick).toBe(false);
   });
