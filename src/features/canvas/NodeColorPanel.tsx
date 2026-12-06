@@ -45,7 +45,8 @@ export function NodeColorPanel() {
       <Tooltip content={t("canvas.nodeColors")}>
         <Button
           aria-label={t("canvas.nodeColors")}
-          className="flex size-8 items-center justify-center rounded-lg border border-border bg-card/95 text-foreground shadow-sm backdrop-blur outline-none transition-colors hover:bg-muted data-pressed:border-primary data-pressed:bg-primary/10 data-pressed:text-primary focus-visible:ring-2 focus-visible:ring-primary"
+          isDisabled={selectedNode.locked === true}
+          className="flex size-8 items-center justify-center rounded-lg border border-border bg-card/95 text-foreground shadow-sm backdrop-blur outline-none transition-colors hover:bg-muted data-pressed:border-primary data-pressed:bg-primary/10 data-pressed:text-primary focus-visible:ring-2 focus-visible:ring-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
         >
           <Palette className="size-4" aria-hidden="true" />
         </Button>
