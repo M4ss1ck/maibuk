@@ -17,6 +17,7 @@ import {
   dragWidgetFrame,
   rightClickWidgetFrame,
   dragWidgetStrip,
+  dragWidgetStripAhead,
   installWidgetInput,
   panCanvas,
   probeWidgetIsolation,
@@ -633,6 +634,13 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
 
     const placed = await node.boundingBox();
     if (placed === null) throw new Error("the placed Widget has no box");
+    await capture(page, "canvas-widget-drag-strip", { around: [node] });
+    // The strip overlays the card, so the frame fills the node box: snapping
+    // and the selection ring follow the visible card, not a hidden bar above it.
+    const frameBox = await iframe.boundingBox();
+    if (frameBox === null) throw new Error("the placed Widget frame has no box");
+    expect(Math.abs(frameBox.y - placed.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(frameBox.height - placed.height)).toBeLessThanOrEqual(1);
     await dragWidgetStrip(node, 80, 40);
     const moved = await node.boundingBox();
     if (moved === null) throw new Error("the dragged Widget has no box");
@@ -663,6 +671,21 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     expect(await viewportScale(page)).toBeGreaterThan(beforeZoom);
 
     await panCanvas(page, 20, 10);
+  });
+
+  test("a Live widget keeps up with a drag whose pointer gets ahead of its strip", async ({
+    page,
+  }) => {
+    // A Live frame takes the pointer. Mid-drag it must not: a pointer that runs
+    // onto the frame (a snap hold, a slow frame) would stop reaching the drag.
+    await placeWidget(page, { template: "Calculator" });
+    const node = widgetNodes(page).first();
+    const placed = await node.boundingBox();
+    if (placed === null) throw new Error("the placed Widget has no box");
+    await dragWidgetStripAhead(node, 60);
+    const moved = await node.boundingBox();
+    if (moved === null) throw new Error("the dragged Widget has no box");
+    expect(moved.y - placed.y).toBeGreaterThan(50);
   });
 
   test("Network on lets fetch reach https:, Fit to content measures, Live toggles", async ({

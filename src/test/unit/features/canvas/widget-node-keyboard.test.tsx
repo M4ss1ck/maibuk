@@ -491,7 +491,7 @@ describe("a Canvas Widget in a real React Flow", () => {
     expect(strip).not.toBeNull();
     expect(strip).toHaveAttribute("aria-hidden", "true");
     expect(strip).not.toHaveClass("nodrag");
-    expect(strip).toHaveClass("h-3", "cursor-grab", "active:cursor-grabbing", "bg-muted");
+    expect(strip).toHaveClass("h-3", "cursor-grab", "active:cursor-grabbing");
   });
 
   it("ignores the pointer while the Canvas viewport moves", async () => {

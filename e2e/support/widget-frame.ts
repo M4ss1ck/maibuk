@@ -136,6 +136,23 @@ export async function dragWidgetStrip(node: Locator, dx: number, dy: number): Pr
   await page.mouse.up();
 }
 
+/**
+ * Drags the strip, then jumps the pointer `dy` down in one move, so it lands on
+ * the frame before the card catches up, as a snap hold or a slow frame leaves it.
+ */
+export async function dragWidgetStripAhead(node: Locator, dy: number): Promise<void> {
+  const page = node.page();
+  const over = await center(node);
+  await page.mouse.move(over.x, over.y);
+  const from = await center(node.locator("[data-widget-drag-strip]"));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 3, { steps: 3 });
+  await page.mouse.move(from.x, from.y + dy);
+  await page.mouse.move(from.x, from.y + dy + 1);
+  await page.mouse.up();
+}
+
 /** Drags the Widget frame's centre by (dx, dy). */
 export async function dragWidgetFrame(iframe: Locator, dx: number, dy: number): Promise<void> {
   const page = iframe.page();

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ImageIcon, Minus, Plus, Type } from "lucide-react";
 import { NodeResizeControl, type Node, type NodeProps } from "@xyflow/react";
+import { clearSnapGuides, useCanvasSnap } from "@/features/canvas/canvasSnap";
 import { useCanvasStore } from "@/features/canvas/store";
 import { CANVAS_IMAGE_MIN_EDGE, scaleCanvasImageSize } from "@/features/canvas/imageEncoding";
 import type { CanvasFlowNodeData } from "@/features/canvas/reactFlowAdapter";
@@ -27,6 +28,7 @@ export function ImageNode({ data, selected }: NodeProps<ImageFlowNode>) {
   const beginLiveChange = useCanvasStore((state) => state.beginLiveChange);
   const resizeImageNodeLive = useCanvasStore((state) => state.resizeImageNodeLive);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
+  const { snapResize } = useCanvasSnap();
   const updateImageNode = useCanvasStore((state) => state.updateImageNode);
   const openImageDialog = useCanvasStore((state) => state.openImageDialog);
   // The src whose data did not decode. Stored data that no longer decodes
@@ -122,14 +124,26 @@ export function ImageNode({ data, selected }: NodeProps<ImageFlowNode>) {
               selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             }`}
             onResizeStart={beginLiveChange}
-            onResize={(_event, params) =>
+            onResize={(_event, params) => {
+              const box = snapResize(
+                node.id,
+                { x: params.x, y: params.y, width: params.width, height: params.height },
+                {
+                  edgesX: [position.endsWith("left") ? "start" : "end"],
+                  edgesY: [position.startsWith("top") ? "start" : "end"],
+                  keepAspectRatio: true,
+                }
+              );
               resizeImageNodeLive(node.id, {
-                position: { x: params.x, y: params.y },
-                width: params.width,
-                height: params.height,
-              })
-            }
-            onResizeEnd={endLiveChange}
+                position: { x: box.x, y: box.y },
+                width: box.width,
+                height: box.height,
+              });
+            }}
+            onResizeEnd={() => {
+              clearSnapGuides();
+              endLiveChange();
+            }}
           />
         ))}
     </div>

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { toast } from "@/components/ui";
 import { WIDGET_TEMPLATES } from "@/features/canvas/widgetTemplates";
+import { useSnapGuides } from "@/features/canvas/canvasSnap";
 import { WIDGET_DEFAULT_SIZE, WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import { LabelNode } from "@/features/canvas/nodes/LabelNode";
 import type { LabelCanvasNode } from "@/features/canvas/types";
@@ -65,10 +66,36 @@ const mocks = vi.hoisted(() => {
     zoomOut: vi.fn(),
   };
   const state: Record<string, unknown> = {};
+  const flowState = {
+    transform: [0, 0, 1] as [number, number, number],
+    width: 1000,
+    height: 800,
+    nodeLookup: new Map([
+      [
+        "node",
+        {
+          id: "node",
+          type: "text",
+          measured: { width: 100, height: 50 },
+          internals: { positionAbsolute: { x: 0, y: 0 } },
+        },
+      ],
+      [
+        "b",
+        {
+          id: "b",
+          type: "text",
+          measured: { width: 100, height: 50 },
+          internals: { positionAbsolute: { x: 200, y: 0 } },
+        },
+      ],
+    ]),
+  };
   return {
     actions,
     flowActions,
     state,
+    flowState,
     notes: [] as Array<{ id: string; title: string }>,
     flowProps: { current: null as Record<string, unknown> | null },
   };
@@ -134,6 +161,8 @@ vi.mock("@xyflow/react", () => ({
     getZoom: () => 1,
   }),
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
+  useStoreApi: () => ({ getState: () => mocks.flowState }),
+  useStore: (selector: (state: typeof mocks.flowState) => unknown) => selector(mocks.flowState),
 }));
 
 // The real keys, so a test can assert the options a key is asked for.
@@ -423,6 +452,45 @@ describe("Canvas page", () => {
     expect(mocks.actions.beginLiveChange).toHaveBeenCalledTimes(1);
     expect(mocks.actions.moveNodeLive).toHaveBeenCalledWith("node", { x: 5, y: 0 });
     expect(mocks.actions.endLiveChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("snaps a drag to a nearby node and drops the guide on drag stop", () => {
+    renderCanvas();
+    mocks.state.liveBaseDoc = { nodes: [] };
+    act(() => useSnapGuides.setState({ guideX: null, guideY: null, altHeld: false }));
+
+    act(() => {
+      const onNodesChange = mocks.flowProps.current?.onNodesChange as (
+        changes: Record<string, unknown>[]
+      ) => void;
+      onNodesChange([{ type: "position", id: "node", position: { x: 97, y: 0 }, dragging: true }]);
+    });
+
+    // The dragged node's end edge at 197 lands on the target's start edge at 200.
+    expect(mocks.actions.moveNodeLive).toHaveBeenCalledWith("node", { x: 100, y: 0 });
+    // The ReactFlow mock renders no children, so the guide store stands in for the DOM line.
+    expect(useSnapGuides.getState().guideX).toBe(200);
+
+    act(() => {
+      const onNodeDragStop = mocks.flowProps.current?.onNodeDragStop as () => void;
+      onNodeDragStop();
+    });
+
+    expect(useSnapGuides.getState().guideX).toBeNull();
+    expect(useSnapGuides.getState().guideY).toBeNull();
+    expect(screen.queryAllByTestId("canvas-snap-guide")).toHaveLength(0);
+  });
+
+  it("marks the surface moving for a node drag, so Widget frames ignore the pointer", () => {
+    const { container } = renderCanvas();
+    const surface = () => container.querySelector("[data-canvas-moving]");
+    expect(surface()).toBeNull();
+
+    act(() => (mocks.flowProps.current?.onNodeDragStart as () => void)());
+    expect(surface()).not.toBeNull();
+
+    act(() => (mocks.flowProps.current?.onNodeDragStop as () => void)());
+    expect(surface()).toBeNull();
   });
 
   it("leaves a pointer drag bracketed by its own begin and end", () => {

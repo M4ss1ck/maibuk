@@ -41,6 +41,9 @@ vi.mock("@xyflow/react", () => ({
   ResizeControlVariant: { Line: "line", Handle: "handle" },
   useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
     selector({ transform: [0, 0, 1] }),
+  useStoreApi: () => ({
+    getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+  }),
 }));
 
 vi.mock("../../../../features/canvas/nodes/NodeFormatBubble", () => ({

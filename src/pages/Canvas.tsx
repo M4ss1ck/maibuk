@@ -37,6 +37,8 @@ import { useNoteStore } from "@/features/notes";
 import { useBookStore } from "@/features/books/store";
 import { CanvasToolPanel } from "@/features/canvas/CanvasToolPanel";
 import { CanvasImageDialog } from "@/features/canvas/CanvasImageDialog";
+import { CanvasSnapGuides } from "@/features/canvas/CanvasSnapGuides";
+import { clearSnapGuides, useCanvasSnap } from "@/features/canvas/canvasSnap";
 import { CanvasReferencePicker } from "@/features/canvas/CanvasReferencePicker";
 import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { WidgetTemplatePicker } from "@/features/canvas/WidgetTemplatePicker";
@@ -319,6 +321,7 @@ function CanvasEditor() {
   const moveNodeLive = useCanvasStore((state) => state.moveNodeLive);
   const beginLiveChange = useCanvasStore((state) => state.beginLiveChange);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
+  const { snapMove } = useCanvasSnap();
   const selectNode = useCanvasStore((state) => state.selectNode);
   const selectEdge = useCanvasStore((state) => state.selectEdge);
   const beginNodeEdit = useCanvasStore((state) => state.beginNodeEdit);
@@ -344,6 +347,10 @@ function CanvasEditor() {
   const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [viewportMoving, setViewportMoving] = useState(false);
+  // A node drag also stops Widget frames taking the pointer: a pointer that
+  // runs ahead of the card (a snap hold, a slow frame) onto a Live frame would
+  // stop reaching the drag, and the card would freeze until it left the frame.
+  const [nodeDragging, setNodeDragging] = useState(false);
 
   // What each Canvas Reference shows comes from its source, asked on open and
   // again whenever the source says it changed: the answers stay in memory.
@@ -854,16 +861,30 @@ function CanvasEditor() {
           // it as a single history step so arrow keys move and persist, too.
           if (!useCanvasStore.getState().liveBaseDoc) {
             beginLiveChange();
-            moveNodeLive(change.id, change.position);
+            const from = useCanvasStore
+              .getState()
+              .doc.nodes.find((n) => n.id === change.id)?.position;
+            moveNodeLive(change.id, snapMove(change.id, change.position, from));
             endLiveChange();
             continue;
           }
-          moveNodeLive(change.id, change.position);
+          moveNodeLive(change.id, snapMove(change.id, change.position));
         }
       }
     },
-    [beginLiveChange, clearSelection, endLiveChange, moveNodeLive, selectNode]
+    [beginLiveChange, clearSelection, endLiveChange, moveNodeLive, selectNode, snapMove]
   );
+
+  const handleNodeDragStart = useCallback(() => {
+    setNodeDragging(true);
+    beginLiveChange();
+  }, [beginLiveChange]);
+
+  const handleNodeDragStop = useCallback(() => {
+    setNodeDragging(false);
+    clearSnapGuides();
+    endLiveChange();
+  }, [endLiveChange]);
 
   const handleNodeClick = useCallback(
     (_event: ReactMouseEvent, node: Node) => {
@@ -1094,7 +1115,7 @@ function CanvasEditor() {
         <main
           ref={surfaceRef}
           className="relative min-h-0 flex-1 overflow-hidden"
-          data-canvas-moving={viewportMoving ? "" : undefined}
+          data-canvas-moving={viewportMoving || nodeDragging ? "" : undefined}
           data-tutorial="canvas.surface"
           onPointerMove={(event) => {
             pointerRef.current = { x: event.clientX, y: event.clientY };
@@ -1125,8 +1146,8 @@ function CanvasEditor() {
             onConnect={handleConnect}
             onConnectStart={handleConnectStart}
             onConnectEnd={handleConnectEnd}
-            onNodeDragStart={beginLiveChange}
-            onNodeDragStop={endLiveChange}
+            onNodeDragStart={handleNodeDragStart}
+            onNodeDragStop={handleNodeDragStop}
             onMoveStart={handleMoveStart}
             onMoveEnd={handleMoveEnd}
             deleteKeyCode={null}
@@ -1143,6 +1164,7 @@ function CanvasEditor() {
           >
             <CanvasBackground />
             <CanvasDrawingLayer />
+            <CanvasSnapGuides />
           </ReactFlow>
           <DrawingCaptureOverlay surfaceRef={surfaceRef} />
           <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />

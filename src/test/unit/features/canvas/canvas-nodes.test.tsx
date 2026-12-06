@@ -54,6 +54,11 @@ vi.mock("@xyflow/react", () => ({
     />
   ),
   ResizeControlVariant: { Line: "line", Handle: "handle" },
+  useStoreApi: () => ({
+    getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+  }),
+  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+    selector({ transform: [0, 0, 1] }),
 }));
 
 vi.mock("../../../../features/canvas/store", () => ({

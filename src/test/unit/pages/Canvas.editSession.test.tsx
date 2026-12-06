@@ -34,6 +34,9 @@ vi.mock("@xyflow/react", async (importOriginal) => {
     }),
     useStore: (selector: (state: { transform: number[] }) => unknown) =>
       selector({ transform: [0, 0, 1] }),
+    useStoreApi: () => ({
+      getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+    }),
   };
 });
 

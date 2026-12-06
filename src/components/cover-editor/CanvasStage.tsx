@@ -3,7 +3,7 @@ import { Canvas, type FabricObject, IText } from "fabric";
 import { useCoverStore } from "@/features/covers/store";
 import { applyBackground, buildObject } from "@/components/cover-editor/render/toFabric";
 import { buildGuideLine, buildOverlays } from "@/components/cover-editor/render/overlays";
-import { snapAxis } from "@/features/covers/scene/snap";
+import { snapAxis } from "@/lib/snap";
 import { collectFonts, ensureFontsLoaded } from "@/features/covers/scene/fonts";
 
 interface CanvasStageProps {

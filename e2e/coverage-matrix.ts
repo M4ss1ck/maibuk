@@ -1754,6 +1754,21 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-snapping",
+    area: "canvas",
+    workflow:
+      "An ArrowRight nudge moves a focused, selected Canvas node in fixed steps and snaps forward when one of its x lines lands within 8 screen px of another on-screen node's x line; holding Alt suspends snapping; keyboard nudges draw no guides; asserts: a step jumps, an x line coincides with a target, no guide; persists: no stored guides",
+    edges: [
+      "Pointer drag guides, resize snapping (Text Box sides, Canvas Image corners), the zoom-scaled threshold and excluded kinds (Drawings, Connections) are owned by the Vitest canvas-snap and canvas-snap-guides.keyboard suites; pointer input cannot be expressed in a spec",
+    ],
+    terms: [],
+    shortcuts: [],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "canvas-image",
     area: "canvas",
     workflow:
