@@ -2319,3 +2319,135 @@ describe("duplicate item (#1090)", () => {
     expect(useCanvasStore.getState().revision).toBe(revision);
   });
 });
+
+describe("stacking order (#1091)", () => {
+  const ids = () => useCanvasStore.getState().doc.nodes.map((node) => node.id);
+
+  const threeNodes = () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("a"));
+    store.addNode(textBox("b"));
+    store.addNode(textBox("c"));
+    expect(ids()).toEqual(["a", "b", "c"]);
+    return store;
+  };
+
+  beforeEach(() => {
+    useCanvasStore.getState().resetEditorState();
+    useCanvasStore.setState({ loadState: "ready" });
+  });
+
+  it("'forward' swaps a middle node with the next one", () => {
+    threeNodes().reorderNode("b", "forward");
+    expect(ids()).toEqual(["a", "c", "b"]);
+  });
+
+  it("'backward' swaps a middle node with the previous one", () => {
+    threeNodes().reorderNode("b", "backward");
+    expect(ids()).toEqual(["b", "a", "c"]);
+  });
+
+  it("'front' moves a middle node to the end", () => {
+    threeNodes().reorderNode("b", "front");
+    expect(ids()).toEqual(["a", "c", "b"]);
+  });
+
+  it("'back' moves a middle node to index 0", () => {
+    threeNodes().reorderNode("b", "back");
+    expect(ids()).toEqual(["b", "a", "c"]);
+  });
+
+  it("'forward' and 'front' do nothing at the end, without a history entry", () => {
+    const store = threeNodes();
+    const doc = useCanvasStore.getState().doc;
+    const past = useCanvasStore.getState().past;
+    const revision = useCanvasStore.getState().revision;
+
+    store.reorderNode("c", "forward");
+    store.reorderNode("c", "front");
+
+    expect(useCanvasStore.getState().doc).toEqual(doc);
+    expect(useCanvasStore.getState().past).toEqual(past);
+    expect(useCanvasStore.getState().revision).toBe(revision);
+  });
+
+  it("'backward' and 'back' do nothing at the start, without a history entry", () => {
+    const store = threeNodes();
+    const doc = useCanvasStore.getState().doc;
+    const past = useCanvasStore.getState().past;
+    const revision = useCanvasStore.getState().revision;
+
+    store.reorderNode("a", "backward");
+    store.reorderNode("a", "back");
+
+    expect(useCanvasStore.getState().doc).toEqual(doc);
+    expect(useCanvasStore.getState().past).toEqual(past);
+    expect(useCanvasStore.getState().revision).toBe(revision);
+  });
+
+  it("is one undo step: undo restores the previous order and redo re-applies it", () => {
+    const store = threeNodes();
+    const past = useCanvasStore.getState().past.length;
+    const revision = useCanvasStore.getState().revision;
+
+    store.reorderNode("b", "forward");
+    expect(ids()).toEqual(["a", "c", "b"]);
+    expect(useCanvasStore.getState().past).toHaveLength(past + 1);
+    expect(useCanvasStore.getState().revision).toBe(revision + 1);
+
+    store.undo();
+    expect(ids()).toEqual(["a", "b", "c"]);
+
+    store.redo();
+    expect(ids()).toEqual(["a", "c", "b"]);
+  });
+
+  it("leaves edges and strokes untouched", () => {
+    const store = threeNodes();
+    store.addEdge({ id: "edge", source: "a", target: "c" });
+    store.addStroke({ id: "stroke", points: [{ x: 0, y: 0 }], color: "#000", width: 2 });
+    const { edges, strokes } = useCanvasStore.getState().doc;
+
+    store.reorderNode("b", "forward");
+
+    expect(useCanvasStore.getState().doc.edges).toEqual(edges);
+    expect(useCanvasStore.getState().doc.strokes).toEqual(strokes);
+  });
+
+  it("refuses read-only, interactivity-locked, pristine, and unknown ids without a history entry", () => {
+    const store = threeNodes();
+    const doc = useCanvasStore.getState().doc;
+    const past = useCanvasStore.getState().past.length;
+    const revision = useCanvasStore.getState().revision;
+
+    useCanvasStore.setState({ editorReadOnly: true });
+    store.reorderNode("b", "forward");
+    useCanvasStore.setState({ editorReadOnly: false, interactivityLocked: true });
+    store.reorderNode("b", "forward");
+    useCanvasStore.setState({
+      interactivityLocked: false,
+      pristineTextBox: { id: "b", revision: 0 },
+    });
+    store.reorderNode("b", "forward");
+    useCanvasStore.setState({ pristineTextBox: null });
+    store.reorderNode("missing", "forward");
+
+    expect(useCanvasStore.getState().doc).toEqual(doc);
+    expect(useCanvasStore.getState().past).toHaveLength(past);
+    expect(useCanvasStore.getState().revision).toBe(revision);
+  });
+
+  it("reorders a locked item", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(textBox("a"));
+    store.addNode({ ...textBox("b"), locked: true });
+    store.addNode(textBox("c"));
+
+    store.reorderNode("b", "forward");
+
+    expect(ids()).toEqual(["a", "c", "b"]);
+    expect(useCanvasStore.getState().doc.nodes.find((node) => node.id === "b")).toMatchObject({
+      locked: true,
+    });
+  });
+});
