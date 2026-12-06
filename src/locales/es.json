@@ -322,6 +322,21 @@
     "empty": "Aún no hay lienzos",
     "emptyDescription": "Crea un lienzo para conectar notas, ideas y relaciones.",
     "addTextBox": "Añadir cuadro de texto",
+    "addLabel": "Etiqueta",
+    "labelText": "Texto de la etiqueta",
+    "labelPlaceholder": "Escribe una etiqueta",
+    "labelCard": "Etiqueta",
+    "labelFont": "Fuente",
+    "labelSize": "Tamaño",
+    "labelColor": "Color",
+    "labelThemeColor": "Color de texto del tema",
+    "labelWeight": "Grosor",
+    "labelWeightNormal": "Normal",
+    "labelWeightBold": "Negrita",
+    "labelAlign": "Alineación",
+    "labelAlignLeft": "Izquierda",
+    "labelAlignCenter": "Centro",
+    "labelAlignRight": "Derecha",
     "addReference": "Añadir referencia",
     "referenceSources": {
       "note": "Notas",
@@ -2041,6 +2056,10 @@
         "text-node": {
           "title": "Cuadros de texto",
           "body": "Añade un cuadro de texto, luego haz clic donde irá o arrastra para fijar su ancho. Al hacer doble clic en el Lienzo vacío también se crea uno. Es un bloque de texto enriquecido que puedes colocar en cualquier parte del Lienzo."
+        },
+        "label": {
+          "title": "Etiquetas del lienzo",
+          "body": "Añade una etiqueta, haz clic donde va o pulsa Intro para colocarla en el centro de la vista, y empieza a escribir. Pulsa Escape al terminar. La tarjeta de la etiqueta a la derecha ajusta su fuente, tamaño, color, grosor y alineación."
         },
         "note-ref": {
           "title": "Referencias del Lienzo",

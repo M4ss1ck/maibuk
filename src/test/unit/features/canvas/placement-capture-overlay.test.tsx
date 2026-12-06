@@ -152,6 +152,21 @@ describe("PlacementCaptureOverlay", () => {
     vi.useRealTimers();
   });
 
+  it("cancels a tap's press so its later mouse events cannot pull focus from a new Label", () => {
+    setTool("label");
+    renderOverlay();
+
+    const notCanceled = fireEvent.pointerDown(overlay(), {
+      button: 0,
+      pointerId: 1,
+      pointerType: "touch",
+      clientX: 10,
+      clientY: 10,
+    });
+
+    expect(notCanceled).toBe(false);
+  });
+
   it("places a Text Box at a click with no width", () => {
     renderOverlay();
 

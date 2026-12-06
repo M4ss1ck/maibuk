@@ -322,6 +322,21 @@
     "empty": "No canvases yet",
     "emptyDescription": "Create a canvas to map notes, ideas, and relationships.",
     "addTextBox": "Add text box",
+    "addLabel": "Label",
+    "labelText": "Label text",
+    "labelPlaceholder": "Type a label",
+    "labelCard": "Label",
+    "labelFont": "Font",
+    "labelSize": "Size",
+    "labelColor": "Color",
+    "labelThemeColor": "Theme text color",
+    "labelWeight": "Weight",
+    "labelWeightNormal": "Normal",
+    "labelWeightBold": "Bold",
+    "labelAlign": "Alignment",
+    "labelAlignLeft": "Left",
+    "labelAlignCenter": "Center",
+    "labelAlignRight": "Right",
     "addReference": "Add reference",
     "referenceSources": {
       "note": "Notes",
@@ -2029,6 +2044,10 @@
         "text-node": {
           "title": "Text Boxes",
           "body": "Add a Text Box, then click where it goes, or drag to set its width. Double-clicking the empty Canvas also makes one. It's a block of rich text you can place anywhere."
+        },
+        "label": {
+          "title": "Canvas Labels",
+          "body": "Add a Label, then click where it goes, or press Enter to place it in the middle of the view, and start typing. Press Escape when you're done. The Label card on the right sets its font, size, color, weight, and alignment."
         },
         "note-ref": {
           "title": "Canvas References",

@@ -1218,6 +1218,12 @@ export const COMMANDS = {
     voice: { phrases: { en: ["eraser tool"], es: ["herramienta de borrador"] } },
   },
   "canvas.addTextNode": { labelKey: "canvas.addTextBox", contexts: ["canvas"], defaults: [["t"]] },
+  "canvas.addLabel": {
+    labelKey: "canvas.addLabel",
+    contexts: ["canvas"],
+    defaults: [],
+    voice: { phrases: { en: ["add label to canvas"], es: ["añadir etiqueta al lienzo"] } },
+  },
   "canvas.addReference": {
     labelKey: "canvas.addReference",
     contexts: ["canvas"],

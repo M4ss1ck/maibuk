@@ -1,0 +1,229 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { LabelCanvasNode } from "@/features/canvas/types";
+import { FONT_FAMILIES } from "@/lib/fonts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  onStyleChange: vi.fn(),
+  onDelete: vi.fn(),
+  onClose: vi.fn(),
+}));
+
+// The real strings: the controls' accessible names are part of what is asserted.
+vi.mock("react-i18next", async (importOriginal) => {
+  const { default: en } = await import("@/locales/en.json");
+  const lookup = (key: string): unknown =>
+    key
+      .split(".")
+      .reduce<unknown>(
+        (node, part) =>
+          node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined,
+        en
+      );
+  return {
+    ...(await importOriginal<typeof import("react-i18next")>()),
+    useTranslation: () => ({ t: (key: string) => lookup(key) ?? key }),
+  };
+});
+
+const { LabelInspectorCard } = await import("@/features/canvas/LabelInspectorCard");
+
+function renderCard(overrides: Partial<LabelCanvasNode> = {}) {
+  render(
+    <LabelInspectorCard
+      label={{
+        id: "label",
+        kind: "label",
+        text: "Title",
+        font: FONT_FAMILIES[0],
+        size: 32,
+        weight: "normal",
+        align: "left",
+        sizing: "auto",
+        width: 200,
+        bend: 0,
+        rotation: 0,
+        position: { x: 0, y: 0 },
+        ...overrides,
+      }}
+      onStyleChange={mocks.onStyleChange}
+      onDelete={mocks.onDelete}
+      onClose={mocks.onClose}
+    />
+  );
+}
+
+function fontTrigger() {
+  return screen.getByRole("button", { name: /Font/ });
+}
+
+function sizeField() {
+  return screen.getByRole("spinbutton", { name: "Size" });
+}
+
+function weightOption(name: string) {
+  return within(screen.getByRole("radiogroup", { name: "Weight" })).getByRole("radio", { name });
+}
+
+function alignOption(name: string) {
+  return within(screen.getByRole("radiogroup", { name: "Alignment" })).getByRole("radio", {
+    name,
+  });
+}
+
+describe("LabelInspectorCard keyboard controls", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("opens the font Select with Tab and commits the next font with the arrow keys", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    // The card never takes focus on its own (a Label being written keeps it),
+    // so Tab walks in: Close first, then the font Select.
+    await user.tab();
+    await user.tab();
+    expect(fontTrigger()).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ font: FONT_FAMILIES[1] });
+  });
+
+  it("commits a typed size once on Enter", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    sizeField().focus();
+    await user.clear(sizeField());
+    await user.keyboard("48{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ size: 48 });
+  });
+
+  it("commits a typed size once on blur", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    sizeField().focus();
+    await user.clear(sizeField());
+    await user.keyboard("56");
+    await user.tab();
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ size: 56 });
+  });
+
+  it("reverts an invalid size without committing", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    sizeField().focus();
+    await user.clear(sizeField());
+    await user.keyboard("0{Enter}");
+    expect(sizeField()).toHaveValue(32);
+
+    await user.clear(sizeField());
+    await user.keyboard("abc");
+    await user.tab();
+    expect(sizeField()).toHaveValue(32);
+
+    expect(mocks.onStyleChange).not.toHaveBeenCalled();
+  });
+
+  it("makes the Label bold with an arrow key", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    expect(weightOption("Normal")).toBeChecked();
+    weightOption("Normal").focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ weight: "bold" });
+  });
+
+  it("centers the Label with an arrow key", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    expect(alignOption("Left")).toBeChecked();
+    alignOption("Left").focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ align: "center" });
+  });
+
+  it("commits a color picked from the keyboard once", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    screen.getByRole("button", { name: "Color" }).focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Color" });
+
+    // The first preset is #ef4444; every swatch shares one unresolved mock
+    // label, so it is picked by its place in the list.
+    const swatch = within(dialog).getAllByRole("option")[0];
+    swatch.focus();
+    await user.keyboard("{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ color: "#EF4444" });
+  });
+
+  it("clears the color back to the theme's text color from the keyboard", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    screen.getByRole("button", { name: "Color" }).focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Color" });
+    within(dialog).getByRole("button", { name: "Theme text color" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(mocks.onStyleChange).toHaveBeenCalledTimes(1);
+    expect(mocks.onStyleChange).toHaveBeenCalledWith({ color: "" });
+  });
+
+  it("closes with Escape from a control inside the card", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    sizeField().focus();
+    await user.keyboard("{Escape}");
+
+    expect(mocks.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves focus where it was when it mounts", () => {
+    renderCard();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("closes from the focused close button with Enter", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(mocks.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes with the focused delete button", async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    screen.getByRole("button", { name: "Delete" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(mocks.onDelete).toHaveBeenCalledTimes(1);
+  });
+});

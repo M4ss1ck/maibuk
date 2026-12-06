@@ -173,7 +173,7 @@ _Avoid_: scratchpad, scratch editor, draft
 ## Canvas
 
 **Canvas**:
-An infinite surface where an author lays out Text Boxes, Canvas References, Canvas Images, Canvas Widgets, Connections, and Drawings.
+An infinite surface where an author lays out Text Boxes, Canvas Labels, Canvas References, Canvas Images, Canvas Widgets, Connections, and Drawings.
 _UI_: es "Lienzos" for the Gallery, "Lienzo sin título" for an untitled Canvas
 _Avoid_: mind map, board, and "canvas" for the Cover Designer
 
@@ -181,6 +181,11 @@ _Avoid_: mind map, board, and "canvas" for the Cover Designer
 A block of rich text placed on a Canvas.
 _UI_: en "Text box" / es "Cuadro de texto"
 _Avoid_: Text Node (its former name), lightweight node, idea, card
+
+**Canvas Label**:
+Free-standing plain text placed on a Canvas, in one font, size, color, weight, and alignment for the whole Label. It is written in place, is Auto width (as wide as its longest line) when placed, and behaves as a Map Label does.
+_UI_: en "Label" / es "Etiqueta"
+_Avoid_: Text Box (rich text in a block), caption, title, Map Label (the Maps Plugin's term)
 
 **Node Colors**:
 The text and background color of a whole Text Box, set from its Item Menu. A text color set inside the Text Box colors only the selected text and shows over the Node Colors.

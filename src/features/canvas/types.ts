@@ -116,6 +116,10 @@ export type LabelCanvasNode = BaseCanvasNode & {
   rotation: number;
 };
 
+export type LabelStylePatch = Partial<
+  Pick<LabelCanvasNode, "font" | "size" | "color" | "weight" | "align">
+>;
+
 export type CanvasNode =
   | LightweightCanvasNode
   | ReferenceCanvasNode
@@ -128,13 +132,20 @@ export type CanvasToolMode =
   | "pen"
   | "eraser"
   | "textBox"
+  | "label"
   | "reference"
   | "image"
   | "widget";
 
 /** The tools that place one item and then return to Select. */
 export function isPlacementTool(mode: CanvasToolMode): boolean {
-  return mode === "textBox" || mode === "reference" || mode === "image" || mode === "widget";
+  return (
+    mode === "textBox" ||
+    mode === "label" ||
+    mode === "reference" ||
+    mode === "image" ||
+    mode === "widget"
+  );
 }
 
 /** A just-placed Text Box, and the revision it was placed at. */

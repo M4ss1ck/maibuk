@@ -45,6 +45,7 @@ import { isHtmlDocument, routeCanvasPaste } from "@/features/canvas/canvasPaste"
 import { droppedImageNodes, imageMimeFromPath } from "@/features/canvas/canvasDrop";
 import { ConnectToDialog } from "@/features/canvas/ConnectToDialog";
 import { EdgeInspectorCard } from "@/features/canvas/EdgeInspectorCard";
+import { LabelInspectorCard } from "@/features/canvas/LabelInspectorCard";
 import { encodeCanvasImage } from "@/features/canvas/encodeCanvasImage";
 import { fitCanvasImageSize } from "@/features/canvas/imageEncoding";
 import { NodeColorPanel } from "@/features/canvas/NodeColorPanel";
@@ -70,11 +71,15 @@ import { useThemeStore } from "@/features/theme";
 import { CANVAS_TEXT_NODE_DEFAULT_WIDTH } from "@/constants";
 import { isPlacementTool, type CanvasPosition } from "@/features/canvas/types";
 import { claimPastedImage } from "@/lib/pasted-image";
+import { FONT_FAMILIES } from "@/lib/fonts";
 import { IS_TAURI, getFileSystem } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { useShortcuts } from "@/lib/shortcuts";
 
 const DEFAULT_SESSION_VIEWPORT = { x: 0, y: 0, zoom: 1 };
+
+// The starting font size of a Canvas Label, in Canvas units.
+const CANVAS_LABEL_DEFAULT_SIZE = 32;
 
 /** The doc as the Edit Session sees it: content only, viewport neutralized. */
 /** Resolved per theme by React Flow's own stylesheet. */
@@ -307,8 +312,10 @@ function CanvasEditor() {
   const addNode = useCanvasStore((state) => state.addNode);
   const addNodes = useCanvasStore((state) => state.addNodes);
   const placeTextBox = useCanvasStore((state) => state.placeTextBox);
+  const placeLabel = useCanvasStore((state) => state.placeLabel);
   const addEdge = useCanvasStore((state) => state.addEdge);
   const updateEdge = useCanvasStore((state) => state.updateEdge);
+  const updateLabel = useCanvasStore((state) => state.updateLabel);
   const moveNodeLive = useCanvasStore((state) => state.moveNodeLive);
   const beginLiveChange = useCanvasStore((state) => state.beginLiveChange);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
@@ -709,9 +716,34 @@ function CanvasEditor() {
     });
   };
 
+  const placeLabelAt = (position: CanvasPosition) => {
+    // Same as a Text Box: the store is outside React's event system, so the
+    // keyboard's next keystroke must reach the Label's editor, not the Canvas.
+    flushSync(() => {
+      placeLabel({
+        id: crypto.randomUUID(),
+        kind: "label",
+        text: "",
+        font: useCanvasStore.getState().lastLabelFont ?? FONT_FAMILIES[0],
+        size: CANVAS_LABEL_DEFAULT_SIZE,
+        weight: "normal",
+        align: "left",
+        sizing: "auto",
+        width: 1,
+        bend: 0,
+        rotation: 0,
+        position,
+      });
+    });
+  };
+
   const handlePlace = (position: CanvasPosition, width?: number) => {
     if (useCanvasStore.getState().toolMode === "textBox") {
       placeTextBoxAt(position, width);
+      return;
+    }
+    if (useCanvasStore.getState().toolMode === "label") {
+      placeLabelAt(position);
       return;
     }
     if (useCanvasStore.getState().toolMode === "image") {
@@ -904,6 +936,7 @@ function CanvasEditor() {
       { id: "canvas.toolPen", onTrigger: () => setToolMode("pen") },
       { id: "canvas.toolEraser", onTrigger: () => setToolMode("eraser") },
       { id: "canvas.addTextNode", onTrigger: () => setToolMode("textBox") },
+      { id: "canvas.addLabel", onTrigger: () => setToolMode("label") },
       { id: "canvas.addReference", onTrigger: () => setToolMode("reference") },
       { id: "canvas.addImage", onTrigger: () => setToolMode("image") },
       { id: "canvas.addWidget", onTrigger: () => setToolMode("widget") },
@@ -1147,6 +1180,16 @@ function CanvasEditor() {
                   onDirectedChange={(directed) => updateEdge(selectedEdge.id, { directed })}
                   onStyleChange={(patch) => updateEdge(selectedEdge.id, patch)}
                   onColorPreview={(color) => previewEdgeColor(selectedEdge.id, color)}
+                  onDelete={deleteSelection}
+                  onClose={clearSelection}
+                />
+              </div>
+            )}
+            {selectedNode?.kind === "label" && !editorReadOnly && (
+              <div className="mt-2 shrink-0">
+                <LabelInspectorCard
+                  label={selectedNode}
+                  onStyleChange={(patch) => updateLabel(selectedNode.id, patch)}
                   onDelete={deleteSelection}
                   onClose={clearSelection}
                 />

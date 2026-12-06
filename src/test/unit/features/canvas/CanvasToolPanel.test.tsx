@@ -48,6 +48,11 @@ describe("CanvasToolPanel", () => {
         "{Enter}",
         () => expect(useCanvasStore.getState().toolMode).toBe("eraser"),
       ],
+      [
+        "canvas.addLabel",
+        "{Enter}",
+        () => expect(useCanvasStore.getState().toolMode).toBe("label"),
+      ],
       ["canvas.addTextBox", " ", () => expect(useCanvasStore.getState().toolMode).toBe("textBox")],
       [
         "canvas.addReference",
@@ -123,6 +128,24 @@ describe("CanvasToolPanel", () => {
     );
   });
 
+  it("shows the Label tool as pressed only while it is armed and arms it on click", async () => {
+    const user = userEvent.setup();
+    render(<CanvasToolPanel {...callbacks()} />);
+
+    const label = screen.getByRole("button", { name: "canvas.addLabel" });
+    expect(label).toHaveAttribute("aria-pressed", "false");
+    expect(label).toHaveAttribute("data-tutorial", "canvas.label");
+
+    await user.click(label);
+
+    expect(useCanvasStore.getState().toolMode).toBe("label");
+    expect(label).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "canvas.addTextBox" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+  });
+
   it("shows the Image tool as pressed only while it is armed", () => {
     useCanvasStore.setState({ toolMode: "image" });
     render(<CanvasToolPanel {...callbacks()} />);
@@ -160,6 +183,7 @@ describe("CanvasToolPanel", () => {
 
   describe.each([
     ["canvas.addTextBox", "textBox"],
+    ["canvas.addLabel", "label"],
     ["canvas.addReference", "reference"],
     ["canvas.addImage", "image"],
     ["canvas.addWidget", "widget"],

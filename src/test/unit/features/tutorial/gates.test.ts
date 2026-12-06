@@ -106,7 +106,7 @@ describe("step definitions", () => {
   });
 
   it("keeps a single-section run inside its section", () => {
-    expect(nextPosition({ section: "canvas", step: 3 }, "canvas")).toBeNull();
+    expect(nextPosition({ section: "canvas", step: 4 }, "canvas")).toBeNull();
     expect(previousPosition({ section: "canvas", step: 0 }, "canvas")).toBeNull();
   });
 
