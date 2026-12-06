@@ -4,6 +4,7 @@
 // (a double click on the empty Canvas) stay with the Vitest Canvas page suite.
 
 import type { Page } from "@playwright/test";
+import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
@@ -63,6 +64,7 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await page.keyboard.press("Enter");
     await page.keyboard.type("Coast");
     await expect(labelText(page)).toHaveValue("Gulf\nCoast");
+    await capture(page, "canvas-label-writing");
     await page.keyboard.press("Escape");
 
     const label = labels(page).filter({ hasText: "Gulf" });
@@ -144,6 +146,7 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await expect(drawn).toHaveCSS("font-size", "48px");
     await expect(drawn).toHaveCSS("font-weight", "700");
     await expect(drawn).toHaveCSS("text-align", "center");
+    await capture(page, "canvas-label-card");
 
     // Escape closes the card so the undo key reaches the Canvas, not the field.
     await page.keyboard.press("Escape");
