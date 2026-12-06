@@ -48,12 +48,12 @@ describe("CanvasToolPanel", () => {
         "{Enter}",
         () => expect(useCanvasStore.getState().toolMode).toBe("eraser"),
       ],
-      ["canvas.addTextBox", " ", () => expect(useCanvasStore.getState().toolMode).toBe("textBox")],
       [
         "canvas.addLabel",
         "{Enter}",
         () => expect(useCanvasStore.getState().toolMode).toBe("label"),
       ],
+      ["canvas.addTextBox", " ", () => expect(useCanvasStore.getState().toolMode).toBe("textBox")],
       [
         "canvas.addReference",
         "{Enter}",

@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Toolbar } from "react-aria-components/Toolbar";
 import {
   AppWindow,
-  FilePlus2,
   Image as ImageIcon,
   LetterText,
   Link2,
@@ -51,6 +50,29 @@ function ToolbarGroup({ children }: { children: React.ReactNode }) {
 
 function ToolbarDivider() {
   return <div className="h-px w-full bg-border" />;
+}
+
+/**
+ * A plain capital A for the Label tool, drawn on lucide's grid and stroke so it
+ * sits with the other tool icons: lucide has no single-letter A.
+ */
+function CapitalAIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M5 20 12 4l7 16" />
+      <path d="M7.7 14h8.6" />
+    </svg>
+  );
 }
 
 export function CanvasToolPanel({
@@ -128,22 +150,22 @@ export function CanvasToolPanel({
         <ToolbarDivider />
 
         <ToolbarGroup>
-          <Tooltip content={t("canvas.addTextBox")} shortcut="canvas.addTextNode">
-            <ToolbarButton
-              active={toolMode === "textBox"}
-              onClick={handlePlacementToolClick("textBox")}
-              aria-label={t("canvas.addTextBox")}
-              data-tutorial="canvas.text-node"
-            >
-              <FilePlus2 className="size-4" aria-hidden="true" />
-            </ToolbarButton>
-          </Tooltip>
           <Tooltip content={t("canvas.addLabel")} shortcut="canvas.addLabel">
             <ToolbarButton
               active={toolMode === "label"}
               onClick={handlePlacementToolClick("label")}
               aria-label={t("canvas.addLabel")}
               data-tutorial="canvas.label"
+            >
+              <CapitalAIcon className="size-4" />
+            </ToolbarButton>
+          </Tooltip>
+          <Tooltip content={t("canvas.addTextBox")} shortcut="canvas.addTextNode">
+            <ToolbarButton
+              active={toolMode === "textBox"}
+              onClick={handlePlacementToolClick("textBox")}
+              aria-label={t("canvas.addTextBox")}
+              data-tutorial="canvas.text-node"
             >
               <LetterText className="size-4" aria-hidden="true" />
             </ToolbarButton>
