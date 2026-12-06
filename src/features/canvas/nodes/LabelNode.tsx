@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,7 +17,12 @@ import { CanvasNodeHandles } from "@/features/canvas/nodes/CanvasNodeHandles";
 import { LabelTransformHandles } from "@/features/canvas/nodes/LabelTransformHandles";
 import { useCanvasNodeMenu } from "@/features/canvas/nodes/CanvasNodeMenu";
 import type { ItemAction } from "@/components/ui";
-import { browserLabelMeasure, layoutLabel, LABEL_LINE_HEIGHT } from "@/lib/label-layout";
+import {
+  browserLabelMeasure,
+  labelBendPath,
+  layoutLabel,
+  LABEL_LINE_HEIGHT,
+} from "@/lib/label-layout";
 import { SCALE_STEP, TURN_FINE_STEP_DEGREES, TURN_STEP_DEGREES } from "@/lib/label-transform";
 
 type LabelFlowNode = Node<CanvasFlowNodeData, "label">;
@@ -31,6 +37,12 @@ function textStyle(node: LabelCanvasNode): CSSProperties {
     lineHeight: LABEL_LINE_HEIGHT,
   };
 }
+
+const BEND_TEXT_PLACEMENT = {
+  left: { textAnchor: "start", startOffset: "0%" },
+  center: { textAnchor: "middle", startOffset: "50%" },
+  right: { textAnchor: "end", startOffset: "100%" },
+} as const;
 
 export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   const { t } = useTranslation();
@@ -117,6 +129,7 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     extraActions,
   });
 
+  const pathId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const setRootRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -265,6 +278,35 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
             }}
           />
         </>
+      ) : layout.lines.length === 1 && label.bend !== 0 ? (
+        // Only a one-line Label bends; several lines draw straight and keep the bend.
+        <div style={{ ...textStyle(label), height: layout.lineHeight }}>
+          <svg
+            width={layout.width}
+            height={layout.lineHeight}
+            style={{ display: "block", overflow: "visible" }}
+            role="img"
+            aria-label={layout.lines[0]}
+          >
+            <path
+              id={pathId}
+              d={labelBendPath(layout.width, label.bend, layout.lineHeight / 2)}
+              fill="none"
+            />
+            <text
+              fill="currentColor"
+              dominantBaseline="central"
+              textAnchor={BEND_TEXT_PLACEMENT[label.align].textAnchor}
+            >
+              <textPath
+                href={`#${pathId}`}
+                startOffset={BEND_TEXT_PLACEMENT[label.align].startOffset}
+              >
+                {layout.lines[0]}
+              </textPath>
+            </text>
+          </svg>
+        </div>
       ) : (
         <div style={textStyle(label)}>
           {layout.lines.map((line, index) => (
