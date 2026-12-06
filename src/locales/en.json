@@ -337,6 +337,7 @@
     "labelAlignLeft": "Left",
     "labelAlignCenter": "Center",
     "labelAlignRight": "Right",
+    "labelAutoWidth": "Auto width",
     "turn": "Turn",
     "labelTurnClockwise": "Turn clockwise",
     "labelTurnCounterClockwise": "Turn counter-clockwise",
