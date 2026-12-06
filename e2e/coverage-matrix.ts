@@ -1812,6 +1812,27 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-item-stacking",
+    area: "canvas",
+    workflow:
+      "] / [ / Mod+] / Mod+[ on a focused, selected Canvas node, or Bring to front in its Shift+F10 Item Menu, moves it in the stacking order (the node list order); Control+z restores the order in one undo step; asserts: rendered node order; persists: yes",
+    edges: [
+      'The store reorder rules (ends no-op, one undo step, strokes and edges untouched) are owned by the Vitest canvas-store suite "stacking order (#1091)"',
+      "The keyboard keys, the Label's [ ] scale yield and the Item Menu are owned by the Vitest CanvasNodeCommands.keyboard and LabelNode.keyboard suites",
+    ],
+    terms: [],
+    shortcuts: [
+      "canvasNode.bringForward",
+      "canvasNode.sendBackward",
+      "canvasNode.bringToFront",
+      "canvasNode.sendToBack",
+    ],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "canvas-image",
     area: "canvas",
     workflow:
