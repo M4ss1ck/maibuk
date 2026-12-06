@@ -1600,14 +1600,15 @@ describe("Canvas page", () => {
     expect(mocks.actions.clearSelection).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the floating tool column scrollable above the edge inspector", () => {
+  it("keeps the floating tool column and the edge inspector each scrollable in short heights", () => {
     const { rerender } = renderCanvas();
     const toolbar = screen.getByRole("toolbar", { name: "canvas.tools" });
     const toolArea = toolbar.parentElement?.parentElement;
     const column = toolArea?.parentElement;
     expect(column?.className).toContain("inset-y-4");
     expect(column?.className).toContain("flex-col");
-    expect(toolArea?.className).toContain("min-h-0");
+    // Two tools' room survives a tall card; the card's slot scrolls instead.
+    expect(toolArea?.className).toContain("min-h-24");
     expect(toolArea?.className).toContain("flex-1");
     expect(toolArea?.className).toContain("overflow-y-auto");
 
@@ -1615,7 +1616,8 @@ describe("Canvas page", () => {
     const inspector = closeButton.parentElement?.parentElement;
     expect(inspector?.className).toContain("w-56");
     expect(inspector?.className).not.toContain("absolute");
-    expect(inspector?.parentElement?.className).toContain("shrink-0");
+    expect(inspector?.parentElement?.className).toContain("min-h-0");
+    expect(inspector?.parentElement?.className).toContain("overflow-y-auto");
     expect(inspector?.parentElement?.parentElement).toBe(column);
 
     Object.assign(mocks.state, { selectedEdgeId: null });

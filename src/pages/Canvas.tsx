@@ -1174,12 +1174,12 @@ function CanvasEditor() {
             data-canvas-find-slot
             className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
           />
-          {/* Right-side column bounded by the canvas edges: the tool stack scrolls
-              in short landscape heights while the edge inspector stays visible
-              below it (shrink-0), so the two never overlap. The Dictation Bar
-              docks at the bottom of the column, so the cards never sit under it. */}
+          {/* Right-side column bounded by the canvas edges. The Dictation Bar docks
+              at its bottom, so no card sits under it. The tool stack scrolls in
+              short heights, down to two tools' room; a card taller than what is
+              left scrolls in its own slot, so it stays inside the window. */}
           <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-24 flex-1 overflow-y-auto">
               <div className="flex flex-col items-end gap-2">
                 <CanvasToolPanel
                   onPlaceAtCenter={placeAtViewportCenter}
@@ -1194,7 +1194,7 @@ function CanvasEditor() {
               </div>
             </div>
             {selectedEdge && (
-              <div className="mt-2 shrink-0">
+              <div className="mt-2 min-h-0 overflow-y-auto">
                 <EdgeInspectorCard
                   edge={selectedEdge}
                   labelDraft={edgeLabelDraft}
@@ -1209,7 +1209,7 @@ function CanvasEditor() {
               </div>
             )}
             {selectedNode?.kind === "label" && !editorReadOnly && (
-              <div className="mt-2 shrink-0">
+              <div className="mt-2 min-h-0 overflow-y-auto">
                 <LabelInspectorCard
                   label={selectedNode}
                   onStyleChange={(patch) => updateLabel(selectedNode.id, patch)}
