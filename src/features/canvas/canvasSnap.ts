@@ -1,3 +1,6 @@
+import { useMemo } from "react";
+import { useStoreApi } from "@xyflow/react";
+import { create } from "zustand";
 import { snapBox, type SnapBox, type SnapEdge } from "@/lib/snap";
 import type { CanvasPosition } from "./types";
 
@@ -129,4 +132,89 @@ export function snapResizeBox(
     guideX: snapToX,
     guideY: snapToY,
   };
+}
+
+/** Guide lines for the gesture in progress, in Canvas flow units. Never persisted. */
+export const useSnapGuides = create<{
+  guideX: number | null;
+  guideY: number | null;
+  altHeld: boolean;
+}>(() => ({ guideX: null, guideY: null, altHeld: false }));
+
+/** Drop both guide lines when a gesture ends without a final line to show. */
+export function clearSnapGuides() {
+  useSnapGuides.setState({ guideX: null, guideY: null });
+}
+
+/** Live move and resize snappers bound to the Canvas currently on screen. */
+export function useCanvasSnap(): {
+  snapMove(id: string, position: CanvasPosition, from?: CanvasPosition): CanvasPosition;
+  snapResize(
+    id: string,
+    box: SnapBox,
+    options: { edgesX?: SnapEdge[]; edgesY?: SnapEdge[]; keepAspectRatio?: boolean }
+  ): SnapBox;
+} {
+  const storeApi = useStoreApi();
+
+  return useMemo(() => {
+    const targetsFor = (id: string) => {
+      const { transform, width, height, nodeLookup } = storeApi.getState();
+      const [tx, ty, zoom] = transform;
+      const nodes: SnapNode[] = [...nodeLookup.values()].map((node) => ({
+        id: node.id,
+        type: node.type,
+        x: node.internals.positionAbsolute.x,
+        y: node.internals.positionAbsolute.y,
+        width: node.measured.width ?? 0,
+        height: node.measured.height ?? 0,
+      }));
+      const view = {
+        x: -tx / zoom,
+        y: -ty / zoom,
+        width: width / zoom,
+        height: height / zoom,
+      };
+      return { targets: canvasSnapTargets(nodes, id, view), zoom };
+    };
+
+    return {
+      snapMove(id, position, from) {
+        if (useSnapGuides.getState().altHeld) {
+          clearSnapGuides();
+          return position;
+        }
+        const measured = storeApi.getState().nodeLookup.get(id)?.measured;
+        if (!measured?.width || !measured.height) return position;
+        const { targets, zoom } = targetsFor(id);
+        const snapped = snapMovePosition(
+          {
+            x: position.x,
+            y: position.y,
+            width: measured.width,
+            height: measured.height,
+          },
+          targets,
+          zoom,
+          from
+        );
+        if (from) {
+          clearSnapGuides();
+        } else {
+          useSnapGuides.setState({ guideX: snapped.guideX, guideY: snapped.guideY });
+        }
+        return snapped.position;
+      },
+      snapResize(id, box, options) {
+        if (useSnapGuides.getState().altHeld) {
+          clearSnapGuides();
+          return box;
+        }
+        const { targets, zoom } = targetsFor(id);
+        const snapped = snapResizeBox(box, targets, zoom, options);
+        useSnapGuides.setState({ guideX: snapped.guideX, guideY: snapped.guideY });
+        return snapped.box;
+      },
+    };
+  }, [storeApi]);
 }
