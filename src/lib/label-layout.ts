@@ -149,3 +149,26 @@ export function labelBendPath(width: number, bend: number, baseline: number): st
   const controlY = baseline - 2 * bend;
   return `M ${roundedPathCoordinate(0)} ${roundedPathCoordinate(baseline)} Q ${roundedPathCoordinate(controlX)} ${roundedPathCoordinate(controlY)} ${roundedPathCoordinate(width)} ${roundedPathCoordinate(baseline)}`;
 }
+
+/** Under this bend, a dragged bend snaps straight. */
+export const BEND_SNAP = 0.5;
+
+/**
+ * The inverse of `labelBendPath`: the bend a pointer at `point` asks for, as
+ * the distance from the chord's line toward the Label's top. `(x, y)` is the
+ * middle of the chord in Canvas coordinates, `rotation` is in degrees clockwise,
+ * and the bend is rounded to a tenth, snapping under `BEND_SNAP` to straight.
+ */
+export function bendFromPoint(
+  chord: { x: number; y: number; rotation: number },
+  point: [number, number]
+): number {
+  const angle = (chord.rotation * Math.PI) / 180;
+  const dx = point[0] - chord.x;
+  const dy = point[1] - chord.y;
+  // The Label's own frame turns clockwise with the page, so the distance toward
+  // its top is the page offset projected on that turned normal.
+  const bend = dx * Math.sin(angle) - dy * Math.cos(angle);
+  const rounded = Math.round(bend * 10) / 10;
+  return Math.abs(rounded) < BEND_SNAP ? 0 : rounded;
+}
