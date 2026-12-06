@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
-import { tabTo } from "../support/keyboard";
+import { pressUntilFocused, tabTo, tabToEither } from "../support/keyboard";
 import { expect, test } from "../support/test";
 import {
   dictationStatus,
@@ -43,6 +43,61 @@ async function pickSize(page: Page, size: (typeof SIZES)[number]) {
 async function reachBar(page: Page, target: ReturnType<Page["getByRole"]>) {
   await page.keyboard.press("Escape");
   await tabTo(page, target, { backwards: true, max: 120 });
+}
+
+// Canvas Label helpers, as in canvas-label.spec.ts: keyboard only, on the
+// seeded `canvasWithNodes` Library.
+const canvasLabels = (page: Page) => page.locator(".react-flow__node-label");
+const labelTool = (page: Page) => page.getByRole("button", { name: "Label", exact: true });
+const labelText = (page: Page) => page.getByRole("textbox", { name: "Label text" });
+
+async function openMap(page: Page) {
+  await page.goto("/canvas");
+  const grid = page.getByRole("grid", { name: "Canvases" });
+  const row = grid.getByRole("row", { name: /Map/ });
+  await expect(row).toBeVisible();
+  await tabTo(page, grid.getByRole("row").first(), { max: 40 });
+  await page.keyboard.press("Home");
+  await pressUntilFocused(page, "ArrowRight", row, { max: 12 });
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/canvas\/[\w-]+$/);
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeVisible();
+  await expect(canvasLabels(page)).toHaveCount(0);
+}
+
+async function placeLabel(page: Page, text: string) {
+  await tabTo(page, page.getByRole("button", { name: "Select", exact: true }), { max: 60 });
+  await pressUntilFocused(page, "ArrowDown", labelTool(page), { max: 12 });
+  await expect(labelTool(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(labelTool(page)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
+  await expect(labelText(page)).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  const label = canvasLabels(page).filter({ hasText: text });
+  await expect(label).toHaveCount(1);
+  return label;
+}
+
+/** Space on the focused node selects it, which shows its inspector card. */
+async function selectLabel(page: Page, label: Locator) {
+  const heading = page.getByRole("heading", { name: "Label", exact: true });
+  if ((await heading.count()) === 0) {
+    await tabTo(page, label, { max: 120 });
+    await page.keyboard.press(" ");
+  }
+  await expect(heading).toBeVisible();
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const intersects = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`No bounding box for ${locator}`);
+  return box;
 }
 
 test.describe("@wf:dictation-bar-size @sc:dictation.toggleBar @chromium-only", () => {
@@ -119,5 +174,86 @@ test.describe("@wf:dictation-bar-size @sc:dictation.toggleBar @chromium-only", (
     await page.keyboard.press("Escape");
     await expect(dictationStatus(page)).toHaveText("Dictation off");
     await expect(mic(page)).toHaveCount(0);
+  });
+});
+
+test.describe("@wf:dictation-bar-size @chromium-only", () => {
+  test.use({ library: "canvasWithNodes" });
+
+  const VIEWPORTS = [
+    { width: 1280, height: 800 },
+    { width: 900, height: 480 },
+    { width: 390, height: 844 },
+  ];
+  const VISIBLE_SIZES = ["Full", "Compact"] as const;
+  const TEXT = "Beacon";
+
+  test("on the Canvas the Label card stays clear of the bar at every size, collapsed or expanded", async ({
+    page,
+  }) => {
+    await downloadEnglishFast(page);
+    await openMap(page);
+    const canvasUrl = page.url();
+    await placeLabel(page, TEXT);
+    await selectLabel(page, canvasLabels(page).filter({ hasText: TEXT }));
+    // The Edit Session saves on a debounce; leaving for Settings before it lands
+    // would drop the new Label, so wait for the app's own saved signal.
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+    const collapse = page.getByRole("button", { name: "Collapse dictation bar" });
+    const expand = page.getByRole("button", { name: "Expand dictation bar" });
+
+    for (const size of VISIBLE_SIZES) {
+      await pickSize(page, size);
+      await page.goto(canvasUrl);
+      await expect(page.getByRole("toolbar", { name: "Tools" })).toBeVisible();
+      const label = canvasLabels(page).filter({ hasText: TEXT });
+      await expect(label).toHaveCount(1);
+      await selectLabel(page, label);
+
+      const heading = page.getByRole("heading", { name: "Label", exact: true });
+      const card = heading.locator("xpath=../..");
+      const deleteButton = card.getByRole("button", { name: "Delete", exact: true });
+      // The card's slot in the right column scrolls when the card is taller than the room left.
+      const slot = card.locator("xpath=..");
+      const frame = page.locator('[data-bar-part="frame"]');
+
+      for (const viewport of VIEWPORTS) {
+        await page.setViewportSize(viewport);
+        for (const isCollapsed of [false, true]) {
+          if (isCollapsed) {
+            await tabToEither(page, collapse, { max: 120 });
+            await page.keyboard.press("Enter");
+            await expect(expand).toBeVisible();
+          } else if ((await expand.count()) > 0) {
+            await tabToEither(page, expand, { max: 120 });
+            await page.keyboard.press("Enter");
+            await expect(collapse).toBeVisible();
+          }
+
+          await expect(card).toBeVisible();
+          // Captured before the checks, so the base's failing run still shows the overlap.
+          if (size === "Full" && viewport.width === 1280 && !isCollapsed) {
+            await capture(page, "canvas-label-card-dictation-bar", { around: [card, frame] });
+          }
+          await deleteButton.scrollIntoViewIfNeeded();
+          const slotBox = await boxOf(slot);
+          const frameBox = await boxOf(frame);
+          const deleteBox = await boxOf(deleteButton);
+          const detail = `${size} ${viewport.width}x${viewport.height} collapsed=${isCollapsed} slot=${JSON.stringify(slotBox)} frame=${JSON.stringify(frameBox)} delete=${JSON.stringify(deleteBox)}`;
+          expect(intersects(slotBox, frameBox), detail).toBe(false);
+          expect(slotBox.y >= 0 && slotBox.y + slotBox.height <= viewport.height, detail).toBe(
+            true
+          );
+          expect(intersects(deleteBox, frameBox), detail).toBe(false);
+          expect(
+            deleteBox.y >= slotBox.y &&
+              deleteBox.y + deleteBox.height <= slotBox.y + slotBox.height &&
+              deleteBox.x + deleteBox.width <= viewport.width,
+            detail
+          ).toBe(true);
+        }
+      }
+    }
   });
 });
