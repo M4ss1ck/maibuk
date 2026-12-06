@@ -130,3 +130,45 @@ export function browserLabelMeasure(type: {
     return ctx.measureText(line).width;
   };
 }
+
+/** A coordinate for an SVG path, with two decimals at most. */
+function roundedPathCoordinate(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/**
+ * The baseline a Canvas Label's text follows, as one quadratic SVG path in the
+ * Label box's own coordinates: no rotation is applied, because the node is
+ * turned by CSS. A quadratic reaches only half way to its control point, so the
+ * control sits twice the bend off the chord and the apex sits `bend` units
+ * above it. A positive bend bows toward the top; a bend of 0 leaves the control
+ * on the chord, which draws straight.
+ */
+export function labelBendPath(width: number, bend: number, baseline: number): string {
+  const controlX = width / 2;
+  const controlY = baseline - 2 * bend;
+  return `M ${roundedPathCoordinate(0)} ${roundedPathCoordinate(baseline)} Q ${roundedPathCoordinate(controlX)} ${roundedPathCoordinate(controlY)} ${roundedPathCoordinate(width)} ${roundedPathCoordinate(baseline)}`;
+}
+
+/** Under this bend, a dragged bend snaps straight. */
+export const BEND_SNAP = 0.5;
+
+/**
+ * The inverse of `labelBendPath`: the bend a pointer at `point` asks for, as
+ * the distance from the chord's line toward the Label's top. `(x, y)` is the
+ * middle of the chord in Canvas coordinates, `rotation` is in degrees clockwise,
+ * and the bend is rounded to a tenth, snapping under `BEND_SNAP` to straight.
+ */
+export function bendFromPoint(
+  chord: { x: number; y: number; rotation: number },
+  point: [number, number]
+): number {
+  const angle = (chord.rotation * Math.PI) / 180;
+  const dx = point[0] - chord.x;
+  const dy = point[1] - chord.y;
+  // The Label's own frame turns clockwise with the page, so the distance toward
+  // its top is the page offset projected on that turned normal.
+  const bend = dx * Math.sin(angle) - dy * Math.cos(angle);
+  const rounded = Math.round(bend * 10) / 10;
+  return Math.abs(rounded) < BEND_SNAP ? 0 : rounded;
+}

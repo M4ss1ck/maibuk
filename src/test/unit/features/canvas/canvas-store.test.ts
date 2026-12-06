@@ -1154,6 +1154,25 @@ describe("Canvas Label", () => {
     expect(labelNode("title")?.size).toBe(24);
   });
 
+  it("bends a Label in one undo step and ignores the same bend", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+
+    store.updateLabel("title", { bend: 12 });
+    expect(labelNode("title")?.bend).toBe(12);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.updateLabel("title", { bend: 12 });
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+
+    store.updateLabel("title", { bend: -4 });
+    expect(labelNode("title")?.bend).toBe(-4);
+    expect(useCanvasStore.getState().past).toHaveLength(2);
+    store.undo();
+    expect(labelNode("title")?.bend).toBe(12);
+    store.undo();
+    expect(labelNode("title")?.bend).toBe(0);
+  });
+
   it("keeps a pristine Label's style out of history until its text commits", () => {
     const store = useCanvasStore.getState();
     store.placeLabel(label("title"));
@@ -1229,6 +1248,27 @@ describe("Canvas Label", () => {
     expect(useCanvasStore.getState().past).toHaveLength(before + 1);
     store.undo();
     expect(labelNode("title")).toMatchObject({ sizing: "auto", width: 200 });
+  });
+
+  it("drags a Label bend live and commits it in one undo step", () => {
+    useCanvasStore.setState({ doc: storedLabelDoc() });
+    const store = useCanvasStore.getState();
+
+    store.beginLiveChange();
+    store.transformLabelLive("title", { bend: 5 });
+    store.transformLabelLive("title", { bend: 12 });
+    store.endLiveChange();
+
+    expect(labelNode("title")?.bend).toBe(12);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+    store.undo();
+    expect(labelNode("title")?.bend).toBe(0);
+
+    store.beginLiveChange();
+    store.transformLabelLive("title", { bend: Number.NaN });
+    store.endLiveChange();
+    expect(labelNode("title")?.bend).toBe(0);
+    expect(useCanvasStore.getState().past).toHaveLength(0);
   });
 
   it("turns a Label in one undo step and normalizes its rotation", () => {

@@ -13,7 +13,41 @@ import {
 } from "@/features/canvas/types";
 import { readThemeColor } from "@/lib/color";
 import { FONT_FAMILIES } from "@/lib/fonts";
+import { browserLabelMeasure, layoutLabel } from "@/lib/label-layout";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
+
+/** One numeric field's draft: edit freely, commit once on Enter or blur. */
+function useNumberDraft(
+  value: number,
+  isValid: (candidate: number) => boolean,
+  commit: (candidate: number) => void
+) {
+  const [draft, setDraft] = useState(String(value));
+  // A value committed on Enter must not be sent again when the field later blurs.
+  const committedDraftRef = useRef<string | null>(null);
+
+  // An edit elsewhere changes the stored value; keep the field in step with it.
+  useEffect(() => {
+    setDraft(String(value));
+    committedDraftRef.current = null;
+  }, [value]);
+
+  const commitDraft = () => {
+    const text = draft.trim();
+    const candidate = Number(text);
+    if (!text || !isValid(candidate)) {
+      setDraft(String(value));
+      committedDraftRef.current = null;
+      return;
+    }
+    if (candidate === value || committedDraftRef.current === text) return;
+    committedDraftRef.current = text;
+    setDraft(String(candidate));
+    commit(candidate);
+  };
+
+  return { draft, setDraft, commitDraft };
+}
 
 const LABEL_WEIGHTS = [
   { value: "normal", labelKey: "canvas.labelWeightNormal" },
@@ -41,29 +75,20 @@ export function LabelInspectorCard({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [sizeDraft, setSizeDraft] = useState(String(label.size));
-  // A size committed on Enter must not be sent again when the field later blurs.
-  const committedDraftRef = useRef<string | null>(null);
+  const sizeDraft = useNumberDraft(
+    label.size,
+    (size) => Number.isFinite(size) && size > 0,
+    (size) => onStyleChange({ size })
+  );
+  const bendDraft = useNumberDraft(label.bend, Number.isFinite, (bend) => onStyleChange({ bend }));
 
-  // An edit elsewhere changes the stored size; keep the field in step with it.
-  useEffect(() => {
-    setSizeDraft(String(label.size));
-    committedDraftRef.current = null;
-  }, [label.size]);
-
-  const commitSize = () => {
-    const draft = sizeDraft.trim();
-    const size = Number(draft);
-    if (!draft || !Number.isFinite(size) || size <= 0) {
-      setSizeDraft(String(label.size));
-      committedDraftRef.current = null;
-      return;
-    }
-    if (size === label.size || committedDraftRef.current === draft) return;
-    committedDraftRef.current = draft;
-    setSizeDraft(String(size));
-    onStyleChange({ size });
-  };
+  // Only a one-line Label has one baseline to bend.
+  const oneLine =
+    layoutLabel(
+      label,
+      browserLabelMeasure({ font: label.font, size: label.size, weight: label.weight })
+    ).lines.length === 1;
+  const bendHintId = "canvas-label-bend-hint";
 
   return (
     <div
@@ -103,16 +128,49 @@ export function LabelInspectorCard({
         label={t("canvas.labelSize")}
         type="number"
         min={1}
-        value={sizeDraft}
-        onChange={(event) => setSizeDraft(event.target.value)}
-        onBlur={commitSize}
+        value={sizeDraft.draft}
+        onChange={(event) => sizeDraft.setDraft(event.target.value)}
+        onBlur={sizeDraft.commitDraft}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent)) {
             event.preventDefault();
-            commitSize();
+            sizeDraft.commitDraft();
           }
         }}
       />
+      <div className="flex flex-col gap-1">
+        <Input
+          id="canvas-label-bend"
+          label={t("canvas.labelBend")}
+          type="number"
+          step={1}
+          value={bendDraft.draft}
+          disabled={!oneLine}
+          aria-describedby={oneLine ? undefined : bendHintId}
+          onChange={(event) => bendDraft.setDraft(event.target.value)}
+          onBlur={bendDraft.commitDraft}
+          onKeyDown={(event) => {
+            // Step in one place so a step is the same in every webview and in jsdom.
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              const input = event.currentTarget;
+              if (event.key === "ArrowUp") input.stepUp();
+              else input.stepDown();
+              bendDraft.setDraft(input.value);
+              return;
+            }
+            if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent)) {
+              event.preventDefault();
+              bendDraft.commitDraft();
+            }
+          }}
+        />
+        {!oneLine && (
+          <p id={bendHintId} className="text-xs text-muted-foreground">
+            {t("canvas.labelBendOneLine")}
+          </p>
+        )}
+      </div>
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{t("canvas.labelColor")}</span>
         <ColorPickerControl

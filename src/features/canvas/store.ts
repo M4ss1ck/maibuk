@@ -89,6 +89,7 @@ function transformedLabel(
   if (
     (patch.width !== undefined && !Number.isFinite(patch.width)) ||
     (patch.size !== undefined && !Number.isFinite(patch.size)) ||
+    (patch.bend !== undefined && !Number.isFinite(patch.bend)) ||
     (patch.rotation !== undefined && !Number.isFinite(patch.rotation)) ||
     (patch.position !== undefined && !isFinitePosition(patch.position))
   ) {
@@ -98,12 +99,14 @@ function transformedLabel(
   // A drag or a scale step lands on hundredths, so the card shows a readable size.
   const size =
     patch.size === undefined ? node.size : Math.max(1, Math.round(patch.size * 100) / 100);
+  const bend = patch.bend === undefined ? node.bend : patch.bend;
   const rotation = patch.rotation === undefined ? node.rotation : normalizeDegrees(patch.rotation);
   const position = patch.position === undefined ? node.position : patch.position;
   const sizing = patch.width === undefined ? node.sizing : "fixed";
   if (
     width === node.width &&
     size === node.size &&
+    bend === node.bend &&
     rotation === node.rotation &&
     position.x === node.position.x &&
     position.y === node.position.y &&
@@ -111,7 +114,7 @@ function transformedLabel(
   ) {
     return null;
   }
-  return { ...node, width, size, rotation, position: { ...position }, sizing };
+  return { ...node, width, size, bend, rotation, position: { ...position }, sizing };
 }
 
 /**
@@ -875,6 +878,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
           (baseNode.width !== node.width ||
             baseNode.sizing !== node.sizing ||
             baseNode.size !== node.size ||
+            baseNode.bend !== node.bend ||
             baseNode.rotation !== node.rotation)
         );
       }
@@ -945,7 +949,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       color !== node.color ||
       (patch.weight !== undefined && patch.weight !== node.weight) ||
       (patch.align !== undefined && patch.align !== node.align) ||
-      (patch.sizing !== undefined && patch.sizing !== node.sizing);
+      (patch.sizing !== undefined && patch.sizing !== node.sizing) ||
+      (patch.bend !== undefined && patch.bend !== node.bend);
     if (!changed) {
       if (patch.font !== undefined) set({ lastLabelFont: patch.font });
       return;

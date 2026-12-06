@@ -156,6 +156,34 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await expect(drawn).toHaveCSS("font-weight", "700");
     await expect(drawn).toHaveCSS("text-align", "center");
   });
+
+  test("the Label card bends a one-line Label, and one undo straightens it", async ({ page }) => {
+    await openMap(page);
+    const label = await placeLabel(page, "Beacon");
+    await tabTo(page, label, { max: 60 });
+    await page.keyboard.press(" ");
+
+    const heading = page.getByRole("heading", { name: "Label", exact: true });
+    await expect(heading).toBeVisible();
+
+    const bend = page.getByRole("spinbutton", { name: "Bend" });
+    await tabTo(page, bend, { max: 60 });
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("20");
+    await page.keyboard.press("Enter");
+
+    const arc = label.locator("textPath");
+    await expect(arc).toHaveCount(1);
+    await expect(arc).toHaveText("Beacon");
+    await capture(page, "canvas-label-bend");
+
+    // Escape closes the card so the undo key reaches the Canvas, not the field.
+    await page.keyboard.press("Escape");
+    await expect(heading).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(arc).toHaveCount(0);
+    await expect(label.getByText("Beacon", { exact: true })).toBeVisible();
+  });
 });
 
 test.describe("Canvas Label turn and scale @wf:canvas-label @sc:canvasNode.labelTurnClockwise @sc:canvasNode.labelTurnCounterClockwise @sc:canvasNode.labelTurnClockwiseFine @sc:canvasNode.labelTurnCounterClockwiseFine @sc:canvasNode.labelLarger @sc:canvasNode.labelSmaller", () => {

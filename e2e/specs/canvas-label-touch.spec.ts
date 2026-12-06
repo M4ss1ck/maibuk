@@ -23,7 +23,7 @@ async function styledNumber(target: Locator, property: string): Promise<number> 
 }
 
 test.describe("phone Canvas Label transforms @touch @wf:canvas-label", () => {
-  test("the rotate, side and corner handles turn, fix the width and grow the font by touch @touch", async ({
+  test("the rotate, side, corner and bend handles turn, fix the width, grow the font and bend by touch @touch", async ({
     page,
   }) => {
     await page.goto("/canvas");
@@ -59,6 +59,9 @@ test.describe("phone Canvas Label transforms @touch @wf:canvas-label", () => {
 
     await touchDrag(page, label.getByTestId("label-handle-se"), { x: 16, y: 16 });
     await expect.poll(async () => styledNumber(styledText, "font-size")).toBeGreaterThan(startSize);
+
+    await touchDrag(page, label.getByTestId("label-handle-bend"), { x: 0, y: -30 });
+    await expect(label.locator("textPath")).toHaveCount(1);
 
     // Turned last: a side or corner drag works in the turned frame.
     await expect(label.getByTestId("label-handle-rotate")).toBeVisible();

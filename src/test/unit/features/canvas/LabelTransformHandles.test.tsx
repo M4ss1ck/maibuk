@@ -52,7 +52,12 @@ function storedLabel(): LabelCanvasNode | undefined {
   return node?.kind === "label" ? node : undefined;
 }
 
-function renderHandles(node: LabelCanvasNode, width = 200, height = 48) {
+function renderHandles(
+  node: LabelCanvasNode,
+  width = 200,
+  height = 48,
+  bendX: number | null = null
+) {
   useCanvasStore.setState({
     doc: { ...createDefaultCanvasDoc(), nodes: [node] },
     current: null,
@@ -69,7 +74,40 @@ function renderHandles(node: LabelCanvasNode, width = 200, height = 48) {
   });
   return render(
     <ReactFlowProvider>
-      <LabelTransformHandles label={node} width={width} height={height} />
+      <LabelTransformHandles label={node} width={width} height={height} bendX={bendX} />
+    </ReactFlowProvider>
+  );
+}
+
+function renderSelectedLabel(node: LabelCanvasNode) {
+  useCanvasStore.setState({
+    doc: { ...createDefaultCanvasDoc(), nodes: [node] },
+    selectedNodeId: "label",
+    editingNodeId: null,
+    editorReadOnly: false,
+    interactivityLocked: false,
+    past: [],
+    future: [],
+    liveBaseDoc: null,
+  });
+  return render(
+    <ReactFlowProvider>
+      <LabelNode
+        {...({
+          selected: true,
+          data: {
+            node,
+            canvasId: "canvas",
+            canvasTitle: "Map",
+            connectedSides: {
+              top: { connected: false, incoming: false, outgoing: false },
+              right: { connected: false, incoming: false, outgoing: false },
+              bottom: { connected: false, incoming: false, outgoing: false },
+              left: { connected: false, incoming: false, outgoing: false },
+            },
+          },
+        } as Parameters<typeof LabelNode>[0])}
+      />
     </ReactFlowProvider>
   );
 }
@@ -259,5 +297,99 @@ describe("a Canvas Label's transform handles", () => {
       </ReactFlowProvider>
     );
     expect(screen.queryByTestId("label-handle-e")).not.toBeInTheDocument();
+  });
+
+  it("draws a round bend handle at the apex of a one-line Label's arc", () => {
+    renderHandles(labelNode({ bend: 8 }), 200, 48, 80);
+
+    const bend = screen.getByTestId("label-handle-bend");
+    expect(bend).toHaveAttribute("aria-hidden", "true");
+    expect(bend.className).toContain("nodrag");
+    expect(bend.className).toContain("nopan");
+    expect(bend.className).toContain("z-30");
+    expect(bend.className).toContain("rounded-full");
+    expect(bend.className).toContain("pointer-coarse:h-6!");
+    expect(bend).toHaveStyle({
+      touchAction: "none",
+      left: "80px",
+      // The drawn line is one line height (24 x 1.2) tall, not the cap-size
+      // box, so its middle is 14.4 and the apex sits 8 above it.
+      top: "6.4px",
+      width: "10px",
+      height: "10px",
+      transform: "translate(-50%, -50%)",
+    });
+    // A drawn up-and-down arrow cursor, falling back to the native one.
+    expect(bend.style.cursor).toMatch(/^url\(.+\) 12 12, ns-resize$/);
+    const svg = bend.style.cursor.match(/url\("data:image\/svg\+xml,([^"]+)"\)/)?.[1] ?? "";
+    expect(decodeURIComponent(svg)).toContain("<path d='M12 2v19'/>");
+    expect(decodeURIComponent(svg)).toContain("stroke='white'");
+    expect(decodeURIComponent(svg)).toContain("stroke='black'");
+  });
+
+  it("draws no bend handle when the Label cannot bend", () => {
+    renderHandles(labelNode(), 200, 48, null);
+
+    expect(screen.queryByTestId("label-handle-bend")).not.toBeInTheDocument();
+  });
+
+  it("bends a Label from its handle in one undo step", () => {
+    renderHandles(labelNode(), 200, 48, 100);
+
+    // The chord's middle is the middle of the drawn line (200, 114.4), one
+    // line height tall; lifting the pointer 8 units asks for a bend of 8.
+    drag("bend", [200, 114.4], [200, 106.4]);
+
+    expect(storedLabel()?.bend).toBe(8);
+    expect(useCanvasStore.getState().past).toHaveLength(1);
+
+    act(() => useCanvasStore.getState().undo());
+
+    expect(storedLabel()?.bend).toBe(0);
+  });
+
+  it("reads a bend drag from the line's middle after a turn", () => {
+    renderHandles(labelNode({ rotation: 90 }), 200, 48, 80);
+
+    // A quarter turn carries the line's middle (20 units left of the drawn
+    // centre) to (200, 94.4); moving right 8 units is a bend of 8 in its frame.
+    drag("bend", [200, 94.4], [208, 94.4]);
+
+    expect(storedLabel()?.bend).toBe(8);
+  });
+
+  it("bends an aligned line from its own chord, not the box centre", () => {
+    renderSelectedLabel(labelNode({ text: "Label", sizing: "fixed", position: { x: 0, y: 0 } }));
+
+    // The 60-unit line sits at the left of the 200-unit box, so its middle is
+    // (30, 14.4), not the box centre (100, 14.4).
+    drag("bend", [30, 14.4], [30, 6.4]);
+
+    expect(storedLabel()?.bend).toBe(8);
+  });
+
+  it("places a selected Label's bend handle at the middle of its line, by alignment", () => {
+    const left = renderSelectedLabel(labelNode({ text: "Label", sizing: "fixed" }));
+    // A 60-unit line in a 200-unit box: left middle is x = 30.
+    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "30px", top: "14.4px" });
+    left.unmount();
+
+    const center = renderSelectedLabel(
+      labelNode({ text: "Label", sizing: "fixed", align: "center", bend: 6 })
+    );
+    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "100px", top: "8.4px" });
+    center.unmount();
+
+    const right = renderSelectedLabel(
+      labelNode({ text: "Label", sizing: "fixed", align: "right" })
+    );
+    expect(screen.getByTestId("label-handle-bend")).toHaveStyle({ left: "170px" });
+    right.unmount();
+  });
+
+  it("draws no bend handle on a selected Label of several lines", () => {
+    renderSelectedLabel(labelNode({ text: "North\nSea" }));
+
+    expect(screen.queryByTestId("label-handle-bend")).not.toBeInTheDocument();
   });
 });

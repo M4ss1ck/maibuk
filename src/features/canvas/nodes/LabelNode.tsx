@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,7 +17,12 @@ import { CanvasNodeHandles } from "@/features/canvas/nodes/CanvasNodeHandles";
 import { LabelTransformHandles } from "@/features/canvas/nodes/LabelTransformHandles";
 import { useCanvasNodeMenu } from "@/features/canvas/nodes/CanvasNodeMenu";
 import type { ItemAction } from "@/components/ui";
-import { browserLabelMeasure, layoutLabel, LABEL_LINE_HEIGHT } from "@/lib/label-layout";
+import {
+  browserLabelMeasure,
+  labelBendPath,
+  layoutLabel,
+  LABEL_LINE_HEIGHT,
+} from "@/lib/label-layout";
 import { SCALE_STEP, TURN_FINE_STEP_DEGREES, TURN_STEP_DEGREES } from "@/lib/label-transform";
 
 type LabelFlowNode = Node<CanvasFlowNodeData, "label">;
@@ -117,6 +123,7 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     extraActions,
   });
 
+  const pathId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const setRootRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -189,6 +196,17 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
 
   if (!label) return null;
 
+  const lineWidth = Math.min(measure(layout.lines[0]), layout.width);
+  // The arc spans the laid-out line, which alignment places inside the box;
+  // only one line has a single chord to bend.
+  const lineLeft =
+    label.align === "left"
+      ? 0
+      : label.align === "center"
+        ? (layout.width - lineWidth) / 2
+        : layout.width - lineWidth;
+  const bendX = layout.lines.length === 1 ? lineLeft + lineWidth / 2 : null;
+
   const onEscape = (text: string) => {
     commitLabelText(label.id, text);
     endNodeEdit();
@@ -214,7 +232,12 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     >
       <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
       {selected && !editing && !label.locked && !editorReadOnly && !interactivityLocked && (
-        <LabelTransformHandles label={label} width={layout.width} height={layout.height} />
+        <LabelTransformHandles
+          label={label}
+          width={layout.width}
+          height={layout.height}
+          bendX={bendX}
+        />
       )}
       {nodeMenu.menu}
       {editing ? (
@@ -265,6 +288,30 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
             }}
           />
         </>
+      ) : layout.lines.length === 1 && label.bend !== 0 ? (
+        // Only a one-line Label bends; several lines draw straight and keep the bend.
+        // The arc spans the line itself, centered on it, and the box alignment
+        // places it left, center or right.
+        <div style={{ ...textStyle(label), height: layout.lineHeight }}>
+          <svg
+            width={lineWidth}
+            height={layout.lineHeight}
+            style={{ display: "inline-block", verticalAlign: "top", overflow: "visible" }}
+            role="img"
+            aria-label={layout.lines[0]}
+          >
+            <path
+              id={pathId}
+              d={labelBendPath(lineWidth, label.bend, layout.lineHeight / 2)}
+              fill="none"
+            />
+            <text fill="currentColor" dominantBaseline="central" textAnchor="middle">
+              <textPath href={`#${pathId}`} startOffset="50%">
+                {layout.lines[0]}
+              </textPath>
+            </text>
+          </svg>
+        </div>
       ) : (
         <div style={textStyle(label)}>
           {layout.lines.map((line, index) => (

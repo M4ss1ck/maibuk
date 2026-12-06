@@ -328,6 +328,8 @@
     "labelCard": "Etiqueta",
     "labelFont": "Fuente",
     "labelSize": "Tamaño",
+    "labelBend": "Curvatura",
+    "labelBendOneLine": "Solo se curva una etiqueta de una sola línea.",
     "labelColor": "Color",
     "labelThemeColor": "Color de texto del tema",
     "labelWeight": "Grosor",
