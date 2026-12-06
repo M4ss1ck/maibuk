@@ -137,7 +137,7 @@ function WidgetFrame({
     settingsAction,
     ...(node.live ? [] : [activateAction]),
   ];
-  const nodeMenu = useCanvasNodeMenu(node.id, {
+  const nodeMenu = useCanvasNodeMenu(node, {
     isDisabled: editorReadOnly || interactivityLocked,
     extraActions,
   });
@@ -372,7 +372,12 @@ function WidgetFrame({
         deactivate();
       }}
     >
-      <CanvasNodeHandles connectedSides={data.connectedSides} variant="text" selected={selected} />
+      <CanvasNodeHandles
+        connectedSides={data.connectedSides}
+        variant="text"
+        selected={selected}
+        locked={node.locked === true}
+      />
       {nodeMenu.menu}
 
       {/* No nodrag: React Flow drags the node from this strip. It overlays the

@@ -10,6 +10,7 @@ import { useItemContextMenu } from "@/hooks/useItemContextMenu";
 import { useItemCommands } from "@/hooks/useItemCommands";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 import { useCanvasStore } from "@/features/canvas/store";
+import type { CanvasNode } from "@/features/canvas/types";
 
 /** A Link in a Text Box, offered by its Item Menu. */
 export interface CanvasNodeLink {
@@ -88,7 +89,7 @@ function linkActions(
  * its Links, the keyboard and touch route to a Link that has no pointer.
  */
 export function useCanvasNodeMenu(
-  nodeId: string,
+  node: CanvasNode,
   {
     isDisabled,
     links = [],
@@ -98,6 +99,8 @@ export function useCanvasNodeMenu(
   }: CanvasNodeMenuOptions
 ) {
   const { t } = useTranslation();
+  const nodeId = node.id;
+  const locked = node.locked === true;
   const anchorRef = useRef<HTMLDivElement>(null);
   // React Flow puts keyboard focus on the `.react-flow__node` wrapper, an
   // ancestor of the element this menu is anchored to. Resolving to that
@@ -123,9 +126,6 @@ export function useCanvasNodeMenu(
   const selectNode = useCanvasStore((state) => state.selectNode);
   const removeNode = useCanvasStore((state) => state.removeNode);
   const toggleNodeLock = useCanvasStore((state) => state.toggleNodeLock);
-  const locked = useCanvasStore(
-    (state) => state.doc.nodes.find((node) => node.id === nodeId)?.locked === true
-  );
   const openConnectPicker = useCanvasStore((state) => state.openConnectPicker);
   const buildPluginActions = usePluginItemMenuActions("canvasNode");
   const openMenu = (link: CanvasNodeLink | null, at: { x: number; y: number } | null) => {

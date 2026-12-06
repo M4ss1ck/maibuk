@@ -8,7 +8,9 @@ import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
-  NodeResizeControl: () => null,
+  NodeResizeControl: ({ position }: { position?: string }) => (
+    <span data-testid={`resize-${position}`} />
+  ),
   ResizeControlVariant: { Line: "line", Handle: "handle" },
   useStoreApi: () => ({
     getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
@@ -19,7 +21,9 @@ vi.mock("@xyflow/react", () => ({
 
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => (key === "canvas.itemLocked" ? "Locked" : key),
+  }),
 }));
 
 vi.mock("@/lib/platform/detect", async (importOriginal) => ({
@@ -194,13 +198,29 @@ describe("a Canvas Image's Item Menu from the keyboard", () => {
 });
 
 describe("item lock", () => {
+  it("shows a Lock badge and no resize handle on a locked Image", () => {
+    render(<FlowNode node={imageNode({ locked: true })} />);
+
+    expect(screen.getByRole("img", { name: "Locked" })).toBeInTheDocument();
+    expect(screen.queryByTestId("resize-top-left")).toBeNull();
+  });
+
+  it("shows no Lock badge and keeps resize handles on an unlocked Image", () => {
+    render(<FlowNode node={imageNode()} />);
+
+    expect(screen.queryByRole("img", { name: "Locked" })).toBeNull();
+    expect(screen.getByTestId("resize-top-left")).toBeInTheDocument();
+  });
+
   it("locks the focused node, hides Delete, then unlocks it from the keyboard", async () => {
     const user = userEvent.setup();
-    render(<FlowNode node={imageNode()} />);
+    const { rerender } = render(<FlowNode node={imageNode()} />);
     await focusNode(user);
 
     await chooseMenuItem(user, "canvas.lockItem");
     expect(storedImage().locked).toBe(true);
+    // React Flow hands the node its new data after a store change.
+    rerender(<FlowNode node={storedImage()} />);
 
     const lockedMenu = await openItemMenu(user);
     expect(within(lockedMenu).queryByRole("menuitem", { name: "common.delete" })).toBeNull();
