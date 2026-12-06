@@ -286,6 +286,35 @@ describe("a focused Canvas Label's turn and scale Commands", () => {
     return { user, rerender: view.rerender };
   }
 
+  function nodeIds(): string[] {
+    return useCanvasStore.getState().doc.nodes.map((node) => node.id);
+  }
+
+  /** Three nodes, Label in the middle, so stacking has somewhere to move it. */
+  function renderThreeNodes() {
+    const nodes = [
+      labelNode({ id: "first" }),
+      labelNode({ id: "label" }),
+      labelNode({ id: "last" }),
+    ];
+    useCanvasStore.setState({ doc: { ...createDefaultCanvasDoc(), nodes } });
+    const user = userEvent.setup();
+    render(
+      <>
+        <FlowNode node={nodes[0]} />
+        <FlowNode node={nodes[1]} />
+        <FlowNode node={nodes[2]} />
+      </>
+    );
+    return user;
+  }
+
+  async function focusMiddle(user: ReturnType<typeof userEvent.setup>) {
+    await user.tab();
+    await user.tab();
+    expect(screen.getByLabelText("flow node label")).toHaveFocus();
+  }
+
   it("turns 15° with . and draws the turn with its handles inside the rotated Label", async () => {
     const { user, rerender } = renderFocused(labelNode());
     await focusNode(user);
@@ -354,6 +383,35 @@ describe("a focused Canvas Label's turn and scale Commands", () => {
     expect(storedLabel()?.size).toBeCloseTo(24 / 1.1);
     expect(storedLabel()?.width).toBeCloseTo(200 / 1.1);
     expect(storedLabel()?.sizing).toBe("fixed");
+  });
+
+  it("grows a middle Label with ] without changing the node order", async () => {
+    const user = renderThreeNodes();
+    await focusMiddle(user);
+
+    await user.keyboard("]");
+
+    expect(storedLabel()?.size).toBeCloseTo(26.4);
+    expect(nodeIds()).toEqual(["first", "label", "last"]);
+  });
+
+  it("brings a middle Label to the front with Control+]", async () => {
+    const user = renderThreeNodes();
+    await focusMiddle(user);
+
+    await user.keyboard("{Control>}]{/Control}");
+
+    expect(nodeIds()).toEqual(["first", "last", "label"]);
+  });
+
+  it("sends a middle Label to the back with Control+[", async () => {
+    const user = renderThreeNodes();
+    await focusMiddle(user);
+
+    // user-event escapes a literal [ by doubling it.
+    await user.keyboard("{Control>}[[{/Control}");
+
+    expect(nodeIds()).toEqual(["label", "first", "last"]);
   });
 
   it("does not turn a locked Label with .", async () => {

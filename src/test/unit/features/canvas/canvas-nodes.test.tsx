@@ -437,7 +437,7 @@ describe("Canvas custom nodes", () => {
       // Focus moves into the menu (the menu or its first item, by input modality).
       await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
       const deleteItem = screen.getByRole("menuitem", { name: "common.delete" });
-      for (let step = 0; step < 3 && document.activeElement !== deleteItem; step++) {
+      for (let step = 0; step < 7 && document.activeElement !== deleteItem; step++) {
         await user.keyboard("{ArrowDown}");
       }
       expect(deleteItem).toHaveFocus();

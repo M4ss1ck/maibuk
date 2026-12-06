@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -164,6 +164,89 @@ describe("a Canvas node's Commands from the keyboard", () => {
     expect(copyId).toBeDefined();
     expect(useCanvasStore.getState().selectedNodeId).toBe(copyId);
     expect(useCanvasStore.getState().selectedNodeId).not.toBe("first");
+  });
+
+  /** Three Text Boxes, with the middle one focused for the stacking keys. */
+  function renderThreeTextBoxes() {
+    useCanvasStore.setState({
+      doc: {
+        ...createDefaultCanvasDoc(),
+        nodes: [textBox("first"), textBox("middle"), textBox("last")],
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FlowNode id="first" />
+        <FlowNode id="middle" />
+        <FlowNode id="last" />
+      </MemoryRouter>
+    );
+    return user;
+  }
+
+  async function focusMiddle(user: ReturnType<typeof userEvent.setup>) {
+    await user.tab();
+    await user.tab();
+    expect(screen.getByLabelText("flow node middle")).toHaveFocus();
+  }
+
+  it("moves the focused middle node forward with ]", async () => {
+    const user = renderThreeTextBoxes();
+    await focusMiddle(user);
+
+    await user.keyboard("]");
+
+    expect(nodeIds()).toEqual(["first", "last", "middle"]);
+  });
+
+  it("moves the focused middle node backward with [", async () => {
+    const user = renderThreeTextBoxes();
+    await focusMiddle(user);
+
+    // user-event escapes a literal [ by doubling it.
+    await user.keyboard("[[");
+
+    expect(nodeIds()).toEqual(["middle", "first", "last"]);
+  });
+
+  it("brings the focused middle node to the front with Control+]", async () => {
+    const user = renderThreeTextBoxes();
+    await focusMiddle(user);
+
+    await user.keyboard("{Control>}]{/Control}");
+
+    expect(nodeIds()).toEqual(["first", "last", "middle"]);
+  });
+
+  it("sends the focused middle node to the back with Control+[", async () => {
+    const user = renderThreeTextBoxes();
+    await focusMiddle(user);
+
+    // user-event escapes a literal [ by doubling it.
+    await user.keyboard("{Control>}[[{/Control}");
+
+    expect(nodeIds()).toEqual(["middle", "first", "last"]);
+  });
+
+  it("sends the focused node to back from the keyboard-opened Item Menu", async () => {
+    const user = renderThreeTextBoxes();
+    await focusMiddle(user);
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+
+    // A menu entry with a Shortcut appends its hint to the accessible name, so
+    // match the label as a literal substring rather than requiring an exact name.
+    const item = screen.getByRole("menuitem", { name: /canvas\.sendToBack/ });
+    for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(item).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(nodeIds()).toEqual(["middle", "first", "last"]);
   });
 
   it("starts the Connect picker for the focused node when the wrapper holds focus", async () => {
