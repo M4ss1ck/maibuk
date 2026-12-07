@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Radio, RadioGroup } from "react-aria-components";
+import { RadioButton, RadioField, RadioGroup } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
@@ -111,18 +111,16 @@ export function CoverTemplatePicker({
             className="grid grid-cols-3 gap-3"
           >
             {previews.map((template) => (
-              <Radio
-                key={template.id}
-                value={template.id}
-                className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-border bg-card p-2 text-center text-sm text-foreground outline-none data-selected:border-primary data-selected:bg-primary/10 data-focus-visible:ring-2 data-focus-visible:ring-primary"
-              >
-                <img
-                  src={template.src}
-                  alt=""
-                  className="aspect-2/3 w-full rounded border border-border object-contain"
-                />
-                <span>{template.name}</span>
-              </Radio>
+              <RadioField key={template.id} value={template.id} className="contents">
+                <RadioButton className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-border bg-card p-2 text-center text-sm text-foreground outline-none data-selected:border-primary data-selected:bg-primary/10 data-focus-visible:ring-2 data-focus-visible:ring-primary">
+                  <img
+                    src={template.src}
+                    alt=""
+                    className="aspect-2/3 w-full rounded border border-border object-contain"
+                  />
+                  <span>{template.name}</span>
+                </RadioButton>
+              </RadioField>
             ))}
           </RadioGroup>
         </div>
