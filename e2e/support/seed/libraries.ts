@@ -8,6 +8,12 @@ import { createChapterRow, updateChapterRow } from "@/features/chapters/write";
 import { createNoteRow, updateNoteRow } from "@/features/notes/write";
 import { createCanvasRow, updateCanvasDocRow } from "@/features/canvas/write";
 import { CURRENT_CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/features/canvas/types";
+import {
+  createDefaultScene,
+  createImageLayer,
+  createTextLayer,
+} from "@/features/covers/scene/defaults";
+import type { CoverScene } from "@/features/covers/scene/schema";
 import { setPluginStorageValue } from "@/features/plugins/storage";
 import { backupsPresent } from "./backups-present";
 import {
@@ -22,6 +28,7 @@ import {
   LANGUAGE_BOOKS,
   PALETTE_CANVAS,
   PORTUGUESE_BOOK,
+  SVG_COVER_LAYERS,
 } from "./names";
 import { checkpointHistory } from "./checkpoint-history";
 import { checkpointBacklog } from "./checkpoint-backlog";
@@ -43,6 +50,51 @@ async function oneBookThreeChapters(): Promise<void> {
   // The Book's total is derived; the editor's store recomputes it the same way.
   await updateBookWordCountRow(book.id, words);
   await updateBookRow(book.id, { status: "in-progress" }, "local");
+}
+
+// An 8x8 opaque PNG, the same bytes as `DOT_PNG` in `support/fixtures/images.ts`.
+// Inlined because the seed builder runs in Node and the fixture module exports
+// only the file name, not its bytes.
+const SVG_COVER_DOT =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFElEQVR4nGP8z8Dwn4EIwESMolGFAB0kAgH02W5zAAAAAElFTkSuQmCC";
+
+/**
+ * The SVG designer's seed: a Book with a v1 Cover scene holding two Cover
+ * Labels and a Cover Picture, so both kinds reach the Layers card without the
+ * author having to add them.
+ */
+async function oneBookSvgCover(): Promise<void> {
+  const book = await createBookRow({ ...SEED_BOOK }, "local");
+  const scene = createDefaultScene("6x9");
+  const { width, height } = scene.doc;
+  const title = createTextLayer({
+    role: "title",
+    text: SVG_COVER_LAYERS.title,
+    docWidth: width,
+    docHeight: height,
+  });
+  const author = createTextLayer({
+    role: "author",
+    text: SVG_COVER_LAYERS.author,
+    docWidth: width,
+    docHeight: height,
+  });
+  const picture = createImageLayer({
+    src: SVG_COVER_DOT,
+    naturalWidth: 8,
+    naturalHeight: 8,
+    docWidth: width,
+    docHeight: height,
+  });
+  const cover: CoverScene = {
+    ...scene,
+    layers: [
+      { ...picture, name: SVG_COVER_LAYERS.picture },
+      { ...title, name: SVG_COVER_LAYERS.title },
+      { ...author, name: SVG_COVER_LAYERS.author },
+    ],
+  };
+  await updateBookRow(book.id, { coverData: JSON.stringify(cover) }, "local");
 }
 
 // Opening Marks act on Spanish text only, so the specs need a Book in each language.
@@ -480,6 +532,7 @@ async function echoesLargeBook(): Promise<void> {
 export const SEED_LIBRARIES = {
   empty: async () => {},
   oneBookThreeChapters,
+  oneBookSvgCover,
   oneBookTwoChapters,
   spanishAndEnglishBooks,
   portugueseBook,
