@@ -2129,6 +2129,18 @@
           "title": "Tamaño de portada",
           "body": "Elige un tamaño predefinido: un formato de impresión o las medidas de una tienda de ebooks."
         },
+        "layers": {
+          "title": "Capas de la portada",
+          "body": "La tarjeta de Capas lista cada Capa de portada de arriba abajo, cada una con su propio tipo. Selecciona una fila para trabajar en esa Capa."
+        },
+        "labels": {
+          "title": "Etiquetas de portada",
+          "body": "Una Etiqueta de portada es texto colocado en la portada, como el título o el nombre del autor. Selecciónala desde su fila en Capas para editarla."
+        },
+        "pictures": {
+          "title": "Imágenes de portada",
+          "body": "Una Imagen de portada es una Capa con una imagen. Añádela con la herramienta Insertar imagen."
+        },
         "export": {
           "title": "Exportar la portada",
           "body": "Guarda la portada como imagen, lista para una imprenta o una tienda de ebooks."

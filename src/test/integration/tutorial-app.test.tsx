@@ -485,7 +485,7 @@ describe("running the Tutorial again", () => {
     await user.keyboard("{Enter}");
 
     const dialog = await findCard("cover-designer.templates");
-    expect(dialog).toHaveTextContent(en("tutorial.card.progress", { current: 1, total: 3 }));
+    expect(dialog).toHaveTextContent(en("tutorial.card.progress", { current: 1, total: 6 }));
     await pressCardButton(user, en("tutorial.card.next"));
     await findCard("cover-designer.size");
     // Back stays inside a single-section run's first step.
@@ -494,6 +494,12 @@ describe("running the Tutorial again", () => {
     expect(within(first).queryByRole("button", { name: en("tutorial.card.back") })).toBeNull();
     await pressCardButton(user, en("tutorial.card.next"));
     await findCard("cover-designer.size");
+    await pressCardButton(user, en("tutorial.card.next"));
+    await findCard("cover-designer.layers");
+    await pressCardButton(user, en("tutorial.card.next"));
+    await findCard("cover-designer.labels");
+    await pressCardButton(user, en("tutorial.card.next"));
+    await findCard("cover-designer.pictures");
     await pressCardButton(user, en("tutorial.card.next"));
     await findCard("cover-designer.export");
     await pressCardButton(user, en("tutorial.card.finish"));

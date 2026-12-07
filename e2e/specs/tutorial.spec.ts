@@ -165,7 +165,7 @@ test.describe("Tutorial full run @wf:tutorial-full-run", () => {
 
     // One step was walked with Space above; walkTutorial carries the rest.
     const rest = await walkTutorial(page);
-    expect(rest + 1).toBe(54);
+    expect(rest + 1).toBe(57);
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeFocused();
@@ -244,7 +244,7 @@ test.describe("Tutorial from Settings @wf:tutorial-settings-start-all", () => {
 
     await expect(page).toHaveURL(/\/settings$/);
     await expect(startAll).toBeFocused();
-    expect(steps).toBe(54);
+    expect(steps).toBe(57);
     expect(await readLibraryBytes(page)).toBe(before);
 
     // Persisted: every section reads Done after a reload.
@@ -270,10 +270,10 @@ test.describe("Tutorial single section @wf:tutorial-settings-section", () => {
     await startSection(page, "Cover Designer");
     await card(page).waitFor({ state: "visible", timeout: 20_000 });
     await expect(card(page)).toHaveAccessibleName("Cover Templates");
-    await expect(card(page)).toContainText("Step 1 of 3");
+    await expect(card(page)).toContainText("Step 1 of 6");
 
     const steps = await walkTutorial(page);
-    expect(steps).toBe(3);
+    expect(steps).toBe(6);
 
     await expect(page).toHaveURL(/\/settings$/);
     await expect(sectionRow(page, "Cover Designer")).toContainText("Done");
@@ -396,7 +396,7 @@ test.describe("Tutorial restart a done section @wf:tutorial-settings-restart-don
     await page.keyboard.press("Enter");
     await card(page).waitFor({ state: "visible", timeout: 20_000 });
     await expect(card(page)).toHaveAccessibleName("Cover Templates");
-    await expect(card(page)).toContainText("Step 1 of 3");
+    await expect(card(page)).toContainText("Step 1 of 6");
 
     await page.keyboard.press("Escape");
     await expect(card(page)).toHaveCount(0);

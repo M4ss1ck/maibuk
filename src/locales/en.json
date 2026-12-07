@@ -2117,6 +2117,18 @@
           "title": "Cover size",
           "body": "Pick a Cover Size Preset: a print trim size or an ebook store's dimensions."
         },
+        "layers": {
+          "title": "Cover layers",
+          "body": "The Layers card lists every Cover Layer from top to bottom, each with its own kind. Select a row to work on that Layer."
+        },
+        "labels": {
+          "title": "Cover labels",
+          "body": "A Cover Label is text placed on the Cover, such as the title or the author's name. Select it from its Layers row to edit it."
+        },
+        "pictures": {
+          "title": "Cover pictures",
+          "body": "A Cover Picture is an image Layer. Add one with the Insert image tool."
+        },
         "export": {
           "title": "Export the Cover",
           "body": "Save the Cover as an image, ready for a printer or an ebook store."

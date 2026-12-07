@@ -90,6 +90,7 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
     <section
       className="flex flex-col rounded-lg border border-border bg-card"
       aria-label={t("cover.svg.layers.title")}
+      data-tutorial="cover-designer.layers cover-designer.labels cover-designer.pictures"
     >
       <h2 className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {t("cover.svg.layers.title")}
