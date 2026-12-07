@@ -1388,6 +1388,11 @@ export const COMMANDS = {
     navigates: true,
   },
 
+  "coverDesigner.templates": {
+    labelKey: "cover.svg.openTemplates",
+    contexts: ["coverDesigner"],
+    defaults: [],
+  },
   "coverDesigner.duplicate": {
     labelKey: "cover.duplicate",
     contexts: ["coverDesigner"],
@@ -1693,6 +1698,11 @@ export const COMMANDS = {
   },
   "coverDesigner.toggleSnapping": {
     labelKey: "cover.toggleSnapping",
+    contexts: ["coverDesigner"],
+    defaults: [],
+  },
+  "coverDesigner.export": {
+    labelKey: "cover.svg.exportCover",
     contexts: ["coverDesigner"],
     defaults: [],
   },

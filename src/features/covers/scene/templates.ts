@@ -5,6 +5,8 @@ import {
   type TextLayer,
 } from "@/features/covers/scene/schema";
 import { createTextLayer, getPreset } from "@/features/covers/scene/defaults";
+import { sceneToV2 } from "@/features/covers/scene/migrate-v2";
+import type { CoverSceneV2 } from "@/features/covers/scene/v2";
 
 export interface TemplateArgs {
   title: string;
@@ -115,5 +117,26 @@ export function buildTemplateScene(templateId: string, args: TemplateArgs): Cove
     },
     background,
     layers,
+  };
+}
+
+/** Build a complete v2 scene for a template id, sized to the given preset. */
+export function buildTemplateSceneV2(templateId: string, args: TemplateArgs): CoverSceneV2 {
+  return sceneToV2(buildTemplateScene(templateId, args));
+}
+
+/** Apply a preset's doc size, keeping bleed and every scene asset untouched. Pure. */
+export function withCoverPreset(scene: CoverSceneV2, presetId: string): CoverSceneV2 {
+  const p = getPreset(presetId);
+  return {
+    ...scene,
+    doc: {
+      width: p.width,
+      height: p.height,
+      dpi: p.dpi,
+      bleed: scene.doc.bleed,
+      safeMargin: Math.round(p.width * 0.05),
+      presetId: p.id,
+    },
   };
 }

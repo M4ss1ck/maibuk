@@ -93,6 +93,22 @@ function num(value: number): string {
   return String(Math.round(value * 10000) / 10000);
 }
 
+/** The generic family a Cover font falls back to when the system font is absent. */
+export function coverFontFallback(family: string): "serif" | "sans-serif" | "monospace" {
+  switch (family) {
+    case "Courier New":
+      return "monospace";
+    case "Arial":
+    case "Helvetica":
+    case "Verdana":
+    case "Trebuchet MS":
+    case "Impact":
+      return "sans-serif";
+    default:
+      return "serif";
+  }
+}
+
 /** A definitions id belonging to one Layer, so two Layers never share a def. */
 function layerId(layer: CoverLayer, part: string): string {
   return `cover-${layer.id}-${part}`;
@@ -168,7 +184,7 @@ function labelSvg(label: CoverLabel, measure: CoverMeasure): string {
   const paint = paintAttrs(label.fill, layerId(label, "paint"));
   const defs = [...paint.defs];
   const style = [
-    `font-family="${escapeXml(label.font)}"`,
+    `font-family="'${escapeXml(label.font)}', ${coverFontFallback(label.font)}"`,
     `font-size="${num(label.size)}"`,
     `font-weight="${label.weight}"`,
     `font-style="${label.italic ? "italic" : "normal"}"`,
@@ -439,14 +455,15 @@ const entities: Record<string, string> = {
   apos: "'",
 };
 
-/** The family names written into the SVG, ready for the FontFace API. */
+/** The bare family names written into the SVG, ready for the FontFace API. */
 function svgFontFamilies(svg: string): string[] {
   const seen = new Set<string>();
   for (const match of svg.matchAll(/font-family="([^"]*)"/g)) {
-    const family = match[1].replace(
-      /&(amp|lt|gt|quot|apos);/g,
-      (_all, name: string) => entities[name]
-    );
+    const family = match[1]
+      .split(",")[0]
+      .trim()
+      .replace(/^['"]|['"]$/g, "")
+      .replace(/&(amp|lt|gt|quot|apos);/g, (_all, name: string) => entities[name]);
     if (family !== "") seen.add(family);
   }
   return [...seen];
@@ -461,11 +478,12 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Rasterize a Cover SVG to a PNG data URL, loading its fonts before drawing. */
+/** Rasterize a Cover SVG to an image data URL, loading its fonts before drawing. */
 export async function rasterizeCoverSvg(
   svg: string,
   width: number,
-  height: number
+  height: number,
+  options: { type?: "image/png" | "image/jpeg"; quality?: number } = {}
 ): Promise<string> {
   await ensureFontsLoaded(svgFontFamilies(svg));
   const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
@@ -477,7 +495,10 @@ export async function rasterizeCoverSvg(
     const ctx = canvas.getContext("2d");
     if (ctx === null) throw new Error("Canvas 2D context is unavailable");
     ctx.drawImage(image, 0, 0, width, height);
-    return canvas.toDataURL("image/png");
+    const type = options.type ?? "image/png";
+    return options.quality === undefined
+      ? canvas.toDataURL(type)
+      : canvas.toDataURL(type, options.quality);
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
