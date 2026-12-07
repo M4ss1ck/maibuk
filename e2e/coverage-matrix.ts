@@ -3237,7 +3237,7 @@ export const ROWS: MatrixRow[] = [
     ],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3255,7 +3255,7 @@ export const ROWS: MatrixRow[] = [
     shortcuts: ["plugin.maibuk-maps.pencilTool", "plugin.maibuk-maps.handTool"],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3317,7 +3317,7 @@ export const ROWS: MatrixRow[] = [
     ],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3339,7 +3339,7 @@ export const ROWS: MatrixRow[] = [
     ],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3356,7 +3356,7 @@ export const ROWS: MatrixRow[] = [
     shortcuts: ["plugin.maibuk-maps.bucketTool"],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3378,7 +3378,7 @@ export const ROWS: MatrixRow[] = [
     ],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3423,7 +3423,7 @@ export const ROWS: MatrixRow[] = [
     shortcuts: ["plugin.maibuk-maps.textTool", "plugin.maibuk-maps.selectTool"],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3497,7 +3497,7 @@ export const ROWS: MatrixRow[] = [
     ],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3528,7 +3528,7 @@ export const ROWS: MatrixRow[] = [
     ],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {
@@ -3545,7 +3545,7 @@ export const ROWS: MatrixRow[] = [
     shortcuts: ["plugin.maibuk-maps.areaTool", "plugin.maibuk-maps.roughen"],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "bookShelf",
-    tags: ["sandbox"],
+    tags: ["sandbox", "pointer"],
     status: "accepted",
   },
   {

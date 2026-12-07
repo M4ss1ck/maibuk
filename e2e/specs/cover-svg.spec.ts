@@ -63,7 +63,7 @@ async function openProperties(page: Page, name: string): Promise<void> {
   await tabTo(page, stage(page), { max: 60 });
 }
 
-test.describe("SVG Cover Designer @wf:cover-svg-designer", () => {
+test.describe("SVG Cover Designer @pointer @wf:cover-svg-designer", () => {
   test("the page opens from the Book Editor and the Layers card lists Cover Labels and a Cover Picture @wf:cover-select-layer", async ({
     page,
   }) => {
@@ -165,7 +165,7 @@ test.describe("SVG Cover Designer @wf:cover-svg-designer", () => {
 // Drawing and erasing are pointer gestures by nature, so the stage drags and
 // the Bucket click go through the support helpers the Maps specs use
 // (e2e/support/frame-stroke.ts), keeping pointer APIs out of the spec itself.
-test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
+test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", () => {
   const lineRow = (page: Page) => layerRow(page, "Line", "Line");
   const toolButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 

@@ -99,7 +99,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps pointer view @wf:plugins-maps-pointer-view @sc:plugin.maibuk-maps.pencilTool @sc:plugin.maibuk-maps.handTool @sandbox", () => {
+test.describe("Maps pointer view @pointer @wf:plugins-maps-pointer-view @sc:plugin.maibuk-maps.pencilTool @sc:plugin.maibuk-maps.handTool @sandbox", () => {
   test("zooms around the pointer on a Ctrl+wheel", async ({ page }) => {
     await openCoastline(page);
     await focusFrame(page);

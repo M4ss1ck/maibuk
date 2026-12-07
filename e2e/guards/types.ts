@@ -32,6 +32,7 @@ export type RowTag =
   | "chromium-only"
   | "mac-platform"
   | "touch"
+  | "pointer"
   | "sandbox"
   | "clock"
   | "download"

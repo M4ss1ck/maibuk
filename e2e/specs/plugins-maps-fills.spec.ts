@@ -127,7 +127,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Bucket and Fills @wf:plugins-maps-fills @sc:plugin.maibuk-maps.bucketTool @sandbox", () => {
+test.describe("Maps Bucket and Fills @pointer @wf:plugins-maps-fills @sc:plugin.maibuk-maps.bucketTool @sandbox", () => {
   test("the Bucket pours a Fill into a placed Rectangle, which the Elements list lists and the Frame draws filled", async ({
     page,
   }) => {

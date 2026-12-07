@@ -226,7 +226,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Area tool and Area Fill @wf:plugins-maps-area @sc:plugin.maibuk-maps.areaTool @sc:plugin.maibuk-maps.roughen @sandbox", () => {
+test.describe("Maps Area tool and Area Fill @pointer @wf:plugins-maps-area @sc:plugin.maibuk-maps.areaTool @sc:plugin.maibuk-maps.roughen @sandbox", () => {
   test("a drag in the Frame with the Area tool encloses the stroke as a Fill the Elements list lists", async ({
     page,
   }) => {
@@ -305,7 +305,7 @@ test.describe("Maps Area tool and Area Fill @wf:plugins-maps-area @sc:plugin.mai
   });
 });
 
-test.describe("Maps Soft Edge and Fill content @wf:plugins-maps-fill-content @sc:plugin.maibuk-maps.areaTool @sandbox", () => {
+test.describe("Maps Soft Edge and Fill content @pointer @wf:plugins-maps-fill-content @sc:plugin.maibuk-maps.areaTool @sandbox", () => {
   test("Soft Edge turns on from the properties panel and the Frame draws the fade, which the amount slider deepens", async ({
     page,
   }) => {

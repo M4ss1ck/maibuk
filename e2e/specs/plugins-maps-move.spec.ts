@@ -162,7 +162,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Select drag @wf:plugins-maps-move @sc:plugin.maibuk-maps.selectTool @sc:plugin.maibuk-maps.rectangleTool @sc:plugin.maibuk-maps.bucketTool @sc:plugin.maibuk-maps.insertTool @sc:plugin.maibuk-maps.moveRightFar @sandbox", () => {
+test.describe("Maps Select drag @pointer @wf:plugins-maps-move @sc:plugin.maibuk-maps.selectTool @sc:plugin.maibuk-maps.rectangleTool @sc:plugin.maibuk-maps.bucketTool @sc:plugin.maibuk-maps.insertTool @sc:plugin.maibuk-maps.moveRightFar @sandbox", () => {
   test("a Select drag moves a Rectangle and the Fill poured into it, and Mod+Z puts both back in one step", async ({
     page,
   }) => {

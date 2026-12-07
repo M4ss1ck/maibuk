@@ -194,7 +194,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps transform handles and scale and turn Commands @wf:plugins-maps-transform @sc:plugin.maibuk-maps.insertTool @sc:plugin.maibuk-maps.selectTool @sc:plugin.maibuk-maps.scaleUp @sc:plugin.maibuk-maps.scaleDown @sc:plugin.maibuk-maps.scaleUpFine @sc:plugin.maibuk-maps.scaleDownFine @sc:plugin.maibuk-maps.rotateClockwise @sc:plugin.maibuk-maps.rotateCounterClockwise @sc:plugin.maibuk-maps.rotateClockwiseFine @sc:plugin.maibuk-maps.rotateCounterClockwiseFine @sc:plugin.maibuk-maps.undo @sandbox", () => {
+test.describe("Maps transform handles and scale and turn Commands @pointer @wf:plugins-maps-transform @sc:plugin.maibuk-maps.insertTool @sc:plugin.maibuk-maps.selectTool @sc:plugin.maibuk-maps.scaleUp @sc:plugin.maibuk-maps.scaleDown @sc:plugin.maibuk-maps.scaleUpFine @sc:plugin.maibuk-maps.scaleDownFine @sc:plugin.maibuk-maps.rotateClockwise @sc:plugin.maibuk-maps.rotateCounterClockwise @sc:plugin.maibuk-maps.rotateClockwiseFine @sc:plugin.maibuk-maps.rotateCounterClockwiseFine @sc:plugin.maibuk-maps.undo @sandbox", () => {
   test("a corner drag resizes the Stamp, the panel follows, and Mod+Z puts it back", async ({
     page,
   }) => {

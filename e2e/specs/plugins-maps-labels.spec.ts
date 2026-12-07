@@ -251,7 +251,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Map Labels @wf:plugins-maps-labels @sc:plugin.maibuk-maps.textTool @sc:plugin.maibuk-maps.selectTool @sandbox", () => {
+test.describe("Maps Map Labels @pointer @wf:plugins-maps-labels @sc:plugin.maibuk-maps.textTool @sc:plugin.maibuk-maps.selectTool @sandbox", () => {
   test("Place Map Label adds a label at the view centre, listed, selected, and drawn along its straight baseline", async ({
     page,
   }) => {
@@ -547,7 +547,7 @@ async function pickSelectInFrame(page: Page): Promise<void> {
   await expect(mapFrame(page).locator('svg[data-tool="select"]')).toBeVisible();
 }
 
-test.describe("Maps Map Label text box @wf:plugins-maps-labels @sc:plugin.maibuk-maps.textTool @sc:plugin.maibuk-maps.selectTool @sandbox", () => {
+test.describe("Maps Map Label text box @pointer @wf:plugins-maps-labels @sc:plugin.maibuk-maps.textTool @sc:plugin.maibuk-maps.selectTool @sandbox", () => {
   const POINT = [114.3, 76.2] as const;
   /** Words that fit the clear page between the Layers card and Properties on one line. */
   const WORDS = "Gulf of the Seven Isles";

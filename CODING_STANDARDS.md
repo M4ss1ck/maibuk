@@ -407,7 +407,17 @@ shortcuts only. No spec uses `click`, `dblclick`, `hover`, `tap`, `dragTo`,
 `touchscreen`, `dispatchEvent`, `evaluate`, or any other pointer or programmatic
 API; the pre-run guard fails a spec that does. The one exception is touch:
 `@touch` specs run only in the `phone` project and may `tap`, use
-`touchscreen`, and import `e2e/support/touch.ts`; nothing else may. Locate elements by role and
+`touchscreen`, and import `e2e/support/touch.ts`; nothing else may. The other
+is a drawing surface's mouse gestures: a test tagged `@pointer` may call the
+pointer helpers (`e2e/support/pointer.ts` for the Cover stage,
+`e2e/support/frame-stroke.ts` for the Maps Frame), which hold the mouse calls
+and the geometry reads, and a matrix row tagged `pointer` needs at least one
+`@pointer` test. Every canvas editor (the Cover Designer, Maps) carries one:
+its keyboard specs never reach hit testing, pointer capture, or painting, and
+#1113 shipped a Cover stage that passed every keyboard spec and failed with a
+mouse. A `@pointer` test asserts geometry the browser laid out (outline box
+equals drawn box, a dragged Layer moved by the pointer's offset), not only that
+a row exists. Locate elements by role and
 accessible name, and assert the focused element and visible outcomes, never
 component internals or store state. Every dialog spec asserts focus entry, Tab
 containment (tabbing past the last control stays inside), Escape dismissal, and

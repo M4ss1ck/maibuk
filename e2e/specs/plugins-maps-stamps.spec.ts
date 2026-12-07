@@ -162,7 +162,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Insert tool and Stamps @wf:plugins-maps-stamps @sc:plugin.maibuk-maps.insertTool @sc:plugin.maibuk-maps.moveRight @sc:plugin.maibuk-maps.deleteElement @sandbox", () => {
+test.describe("Maps Insert tool and Stamps @pointer @wf:plugins-maps-stamps @sc:plugin.maibuk-maps.insertTool @sc:plugin.maibuk-maps.moveRight @sc:plugin.maibuk-maps.deleteElement @sandbox", () => {
   test("the Insert tool picks a Stamp by keyboard, places it, moves it 1 mm, and deletes it", async ({
     page,
   }) => {

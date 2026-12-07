@@ -236,7 +236,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Pen, Eraser, line styles, and Roughen @wf:plugins-maps-pen @sc:plugin.maibuk-maps.penTool @sc:plugin.maibuk-maps.eraserTool @sc:plugin.maibuk-maps.roughen @sandbox", () => {
+test.describe("Maps Pen, Eraser, line styles, and Roughen @pointer @wf:plugins-maps-pen @sc:plugin.maibuk-maps.penTool @sc:plugin.maibuk-maps.eraserTool @sc:plugin.maibuk-maps.roughen @sandbox", () => {
   test("the keyboard pen draws a closed outline the Elements list lists as a Map Line", async ({
     page,
   }) => {
