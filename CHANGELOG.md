@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.1] - 2026-12-06
+
+### Added
+- Canvas Labels let you write directly on the Canvas and style font, size, color, weight, and alignment
+- Canvas Labels can be resized, scaled, and turned with handles or the keyboard; their card can restore automatic width
+- A one-line Canvas Label can bend along a curve with its Bend field or bend handle
+- Canvas items snap to nearby items with alignment guides while moving or resizing; hold Alt to turn snapping off
+- Stacking controls move Canvas items forward, backward, to front, or to back from the item menu or shortcuts
+- Canvas items can be duplicated from the item menu or shortcut; the copy is selected and offset
+- Canvas items lock and unlock from the item menu; locked items show a lock badge and cannot be moved, resized, deleted, or edited
+
+### Changed
+- The Canvas text item is now called Text Box in the app and Tutorial
+
+### Fixed
+- A locked Canvas stays locked after you leave and reopen it
+- Locked Label and Text Box controls now appear disabled and do not accept edits
+- The dictation bar now sits in the Canvas right column and no longer covers inspector cards
+- Tall inspector cards scroll so their buttons stay reachable
+- The Widget drag strip is hidden on a locked Canvas
+
 ## [0.29.0] - 2026-12-05
 
 ### Added

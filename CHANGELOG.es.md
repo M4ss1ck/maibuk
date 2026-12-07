@@ -5,6 +5,27 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.1] - 2026-12-06
+
+### Added
+- Las etiquetas del lienzo te permiten escribir directamente en el lienzo y dar estilo a la fuente, el tamaño, el color, el grosor y la alineación
+- Las etiquetas del lienzo se pueden redimensionar, escalar y girar con manejadores o el teclado; su tarjeta puede restaurar el ancho automático
+- Una etiqueta del lienzo de una línea puede curvarse a lo largo de una curva con su campo Curvar o su manejador de curvatura
+- Los elementos del lienzo se ajustan a los elementos cercanos con guías de alineación mientras los mueves o cambias de tamaño; mantén pulsado Alt para desactivar el ajuste
+- Los controles de apilamiento mueven los elementos del lienzo hacia delante, hacia atrás, al frente o al fondo desde el menú del elemento o los atajos
+- Los elementos del lienzo se pueden duplicar desde el menú del elemento o con un atajo; la copia queda seleccionada y desplazada
+- Los elementos del lienzo se bloquean y desbloquean desde el menú del elemento; los elementos bloqueados muestran una insignia de bloqueo y no se pueden mover, cambiar de tamaño, eliminar ni editar
+
+### Changed
+- El elemento de texto del lienzo ahora se llama Cuadro de texto en la aplicación y el Tutorial
+
+### Fixed
+- Un lienzo bloqueado permanece bloqueado después de salir y volver a abrirlo
+- Los controles de etiqueta y cuadro de texto bloqueados ahora aparecen deshabilitados y no aceptan ediciones
+- La barra de dictado ahora se encuentra en la columna derecha del lienzo y ya no cubre las tarjetas del inspector
+- Las tarjetas altas del inspector se desplazan para que sus botones sigan siendo accesibles
+- La franja de arrastre del widget se oculta en un lienzo bloqueado
+
 ## [0.29.0] - 2026-12-05
 
 ### Added
