@@ -6,7 +6,7 @@
 import { crc32, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 // The @/ alias maps to src/, so e2e/ is out of reach; a relative path it is.
-import { DOT_PNG_BASE64 } from "../../../e2e/support/fixtures/images";
+import { DOT_PNG_BASE64, WIDE_PNG_BASE64 } from "../../../e2e/support/fixtures/images";
 
 interface Chunk {
   type: string;
@@ -46,5 +46,17 @@ describe("E2E image fixtures", () => {
     // Colour type 2 (RGB, 3 bytes) at bit depth 8: each row is a filter byte plus 8 pixels.
     expect(header.data[9]).toBe(2);
     expect(inflateSync(data.data)).toHaveLength(8 * (1 + 8 * 3));
+  });
+
+  it("wide.png is a well-formed 400x250 PNG every engine decodes", () => {
+    const png = Buffer.from(WIDE_PNG_BASE64, "base64");
+    const chunks = pngChunks(png);
+    expect(chunks.map((chunk) => chunk.type)).toEqual(["IHDR", "IDAT", "IEND"]);
+    expect(chunks.every((chunk) => chunk.crcOk)).toBe(true);
+    const [header, data] = chunks;
+    expect(header.data.readUInt32BE(0)).toBe(400);
+    expect(header.data.readUInt32BE(4)).toBe(250);
+    expect(header.data[9]).toBe(2);
+    expect(inflateSync(data.data)).toHaveLength(250 * (1 + 400 * 3));
   });
 });
