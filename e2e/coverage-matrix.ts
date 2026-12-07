@@ -2363,6 +2363,28 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "cover-svg-templates-export",
+    area: "cover",
+    workflow:
+      "With the maibuk:coverDesigner developer switch on, an empty Cover opens the Templates dialog; pick the second Template and a Cover Size Preset by keyboard and Apply so the Layers card lists the Book's title and author as Cover Labels; reopen Templates from the top pill, where Apply asks to Replace your Layers? and Cancel keeps the Layers; the Export dialog downloads a PNG at a chosen DPI, and choosing SVG hides the Resolution (DPI) field",
+    edges: [],
+    terms: [
+      "Cover",
+      "Cover Designer",
+      "Cover Template",
+      "Cover Size Preset",
+      "Cover Layer",
+      "Cover Label",
+    ],
+    // Both Commands ship with no default key, so there is no @sc: shortcut to
+    // press; their buttons are driven by Tab and Enter instead.
+    shortcuts: [],
+    routes: ["/book/:bookId", "/book/:bookId/cover"],
+    fixture: "oneBookTwoChapters",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "versions-save-named",
     area: "history",
     workflow:
