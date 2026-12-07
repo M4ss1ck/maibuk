@@ -25,6 +25,7 @@ import type {
   ElementHandleSet,
   FrameSceneElement,
   LineShape,
+  MarkupShape,
 } from "@/features/covers/stage/frame-protocol";
 
 const doc = { width: 1200, height: 1800, dpi: 300, bleed: 0, safeMargin: 0 };
@@ -166,6 +167,95 @@ function elementOf(message: ReturnType<typeof coverFrameScene>, id: string): Fra
   return element;
 }
 
+function markupOf(message: ReturnType<typeof coverFrameScene>, id: string): MarkupShape {
+  const shape = elementOf(message, id).shapes[1];
+  if (shape === undefined || !("svg" in shape)) throw new Error(`${id} has no markup`);
+  return shape;
+}
+
+/** The x and y an export markup writes to its `<image>` tag. */
+function imageXY(svg: string): [number, number] {
+  const tag = svg.match(/<image [^>]*>/)?.[0];
+  const x = tag?.match(/\bx="(-?[\d.]+)"/)?.[1];
+  const y = tag?.match(/\by="(-?[\d.]+)"/)?.[1];
+  if (x === undefined || y === undefined) throw new Error("markup has no positioned image");
+  return [Number(x), Number(y)];
+}
+
+/** The angle and centre of a group's box-centre rotation. */
+function rotationOf(svg: string): [number, number, number] {
+  const match = svg.match(/rotate\((-?[\d.]+) (-?[\d.]+) (-?[\d.]+)\)/);
+  if (match === null) throw new Error("markup has no rotation");
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function offsetOf(shape: MarkupShape): [number, number] {
+  if (shape.offset === undefined) throw new Error("markup has no offset");
+  return shape.offset;
+}
+
+describe("position-independent box markup (#1113)", () => {
+  const boxes: Array<[string, () => Extract<CoverLayer, { kind: "label" | "picture" | "shape" }>]> =
+    [
+      ["picture", () => picture()],
+      ["label", () => label()],
+      ["shape", () => shape()],
+    ];
+
+  it("moves a box Layer by changing only its offset, never its markup", () => {
+    for (const [id, build] of boxes) {
+      const original = build();
+      const moved = { ...original, x: original.x + 137, y: original.y - 62 };
+      const first = markupOf(coverFrameScene(scene([original]), view(), strings, measure), id);
+      const second = markupOf(coverFrameScene(scene([moved]), view(), strings, measure), id);
+
+      expect(second.svg).toBe(first.svg);
+      expect(offsetOf(first)).toEqual([original.x, original.y]);
+      expect(offsetOf(second)).toEqual([moved.x, moved.y]);
+      expect(second).toEqual({ ...first, offset: offsetOf(second) });
+    }
+  });
+
+  it("keeps a Line's markup absolute and free of an offset", () => {
+    const original = line();
+    const moved = line({
+      points: [
+        [50, 60],
+        [350, 360],
+      ],
+    });
+    const first = markupOf(coverFrameScene(scene([original]), view(), strings, measure), "line");
+    const second = markupOf(coverFrameScene(scene([moved]), view(), strings, measure), "line");
+
+    expect(first.offset).toBeUndefined();
+    expect(second.offset).toBeUndefined();
+    expect(second.svg).not.toBe(first.svg);
+    expect(second.svg).toBe(coverLayerSvg(moved, measure, scene([moved]).images));
+  });
+
+  it("draws a Picture's origin markup at its offset exactly where absolute markup draws it", () => {
+    const layer = picture({ x: 37.5, y: -12.25, rotation: 20 });
+    const images = scene([layer]).images;
+    const absolute = coverLayerSvg(layer, measure, images);
+    const origin = coverLayerSvg({ ...layer, x: 0, y: 0 }, measure, images);
+    const shapeMarkup = markupOf(
+      coverFrameScene(scene([layer]), view(), strings, measure),
+      "picture"
+    );
+    const offset = offsetOf(shapeMarkup);
+    const [originX, originY] = imageXY(origin);
+    const [absoluteX, absoluteY] = imageXY(absolute);
+    const [, originCx, originCy] = rotationOf(origin);
+    const [, absoluteCx, absoluteCy] = rotationOf(absolute);
+
+    expect(shapeMarkup.svg).toBe(origin);
+    expect(originX + offset[0]).toBe(absoluteX);
+    expect(originY + offset[1]).toBe(absoluteY);
+    expect(originCx + offset[0]).toBeCloseTo(absoluteCx, 4);
+    expect(originCy + offset[1]).toBeCloseTo(absoluteCy, 4);
+  });
+});
+
 describe("pxToMm / mmToPx", () => {
   it("converts both ways at 300 dpi", () => {
     expect(pxToMm(300, 300)).toBeCloseTo(25.4, 10);
@@ -186,8 +276,13 @@ describe("coverFrameScene()", () => {
     const markup = message.elements[0]?.shapes[1];
     expect(markup).toEqual({
       kind: "markup",
-      svg: coverLayerSvg(sceneOne.layers[0] as CoverLabel, measure, sceneOne.images),
+      svg: coverLayerSvg(
+        { ...(sceneOne.layers[0] as CoverLabel), x: 0, y: 0 },
+        measure,
+        sceneOne.images
+      ),
       scale: 25.4 / 300,
+      offset: [100, 200],
     });
   });
 

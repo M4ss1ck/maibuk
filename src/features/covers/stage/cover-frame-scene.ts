@@ -115,8 +115,16 @@ function hitShape(d: string, area: boolean): LineShape {
   };
 }
 
-function markupShape(svg: string, scale: number): MarkupShape {
-  return { kind: "markup", svg, scale };
+function markupShape(svg: string, scale: number, offset?: [number, number]): MarkupShape {
+  return offset === undefined
+    ? { kind: "markup", svg, scale }
+    : { kind: "markup", svg, scale, offset };
+}
+
+type BoxLayer = Extract<CoverLayer, { kind: "label" | "picture" | "shape" }>;
+
+function isBoxLayer(layer: CoverLayer): layer is BoxLayer {
+  return layer.kind === "label" || layer.kind === "picture" || layer.kind === "shape";
 }
 
 /** A gradient's text colour is the first stop the export draws, by offset. */
@@ -297,11 +305,24 @@ export function coverFrameScene(
   const elements = scene.layers.map((layer): FrameSceneElement => {
     const transform =
       layer.id === view.selectedId ? elementTransform(layer, measure, dpi, placeholder) : undefined;
+    // A box Layer's export writes every coordinate from x/y: its picture or
+    // text position, its box-centre rotation, and its own local defs and
+    // filters. Drawing it at the origin and translating by (x, y) inside the
+    // scale is therefore pixel-identical, and a move changes only the offset,
+    // never the markup string the surface keeps as inner HTML (#1113).
+    const art =
+      isBoxLayer(layer) && !layer.hidden
+        ? markupShape(
+            coverLayerSvg({ ...layer, x: 0, y: 0 }, measure, scene.images, faces),
+            scale,
+            [layer.x, layer.y]
+          )
+        : markupShape(coverLayerSvg(layer, measure, scene.images, faces), scale);
     return {
       id: layer.id,
       shapes: [
         hitShape(hitPath(layer, measure, faces, dpi, placeholder), layer.kind !== "line"),
-        markupShape(coverLayerSvg(layer, measure, scene.images, faces), scale),
+        art,
       ],
       filter: null,
       hidden: layer.hidden,

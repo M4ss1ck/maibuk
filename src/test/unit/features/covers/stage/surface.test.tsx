@@ -4061,6 +4061,56 @@ describe("a Cover Layer's markup (#1113)", () => {
     expect(markup().querySelector("image")).toBe(image);
   });
 
+  it("applies a markup offset as a translation inside the scale", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        picture({
+          shapes: [pictureHit(), { kind: "markup", svg: PICTURE, scale: 0.2, offset: [12.5, -3] }],
+        }),
+      ],
+    });
+
+    expect(markup().getAttribute("transform")).toBe("scale(0.2) translate(12.5 -3)");
+  });
+
+  it("keeps the same <image> when a second scene only changes the offset", () => {
+    frame = loadFrame();
+    const at = (dx: number, dy: number) =>
+      picture({
+        shapes: [pictureHit(), { kind: "markup", svg: PICTURE, scale: 0.2, offset: [dx, dy] }],
+      });
+    frame.scene({ elements: [at(10, 20)] });
+    const group = markup();
+    const image = group.querySelector("image");
+    expect(image).not.toBeNull();
+    const watch = watchAdded();
+    try {
+      frame.scene({ elements: [at(35, -5)] });
+
+      expect(markup()).toBe(group);
+      expect(markup().querySelector("image")).toBe(image);
+      expect(markup().getAttribute("transform")).toBe("scale(0.2) translate(35 -5)");
+      expect(watch.images()).toEqual([]);
+    } finally {
+      watch.stop();
+    }
+  });
+
+  it("ignores a malformed markup offset", () => {
+    frame = loadFrame();
+    for (const offset of [[1, 2, 3], [1], ["1", 2], [Number.NaN, 2], [1, Infinity], null]) {
+      frame.scene({
+        elements: [
+          picture({
+            shapes: [pictureHit(), { kind: "markup", svg: PICTURE, scale: 0.2, offset }],
+          }),
+        ],
+      });
+      expect(markup().getAttribute("transform")).toBe("scale(0.2)");
+    }
+  });
+
   it("keeps the scene's definitions in place across a drag", () => {
     frame = loadFrame();
     const defs = ['<linearGradient id="sky"><stop offset="0" stop-color="#fff"/></linearGradient>'];

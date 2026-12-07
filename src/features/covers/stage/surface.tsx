@@ -252,17 +252,30 @@ function n6(value: number): string {
 }
 
 /**
- * One Layer's export markup, scaled from doc px into page millimetres (#1113).
- * React compares `dangerouslySetInnerHTML` by the object it is handed, so a
- * fresh `{ __html }` on every draw would parse the markup again and rebuild
- * every `<image>` in it, which blinks a picture under a drag. Memoized on the
- * string, an unchanged Layer never touches the DOM.
+ * One Layer's export markup, scaled from doc px into page millimetres and
+ * placed by its offset (#1113). React compares `dangerouslySetInnerHTML` by
+ * the object it is handed, so a fresh `{ __html }` on every draw would parse
+ * the markup again and rebuild every `<image>` in it, which blinks a picture
+ * under a drag. The HTML object keeps memoized on the string, so a move only
+ * writes the group's transform and leaves the picture's DOM nodes in place.
  */
-const MarkupArt = memo(function MarkupArt({ svg, scale }: { svg: string; scale: number }) {
+const MarkupArt = memo(function MarkupArt({
+  svg,
+  scale,
+  offset,
+}: {
+  svg: string;
+  scale: number;
+  offset?: [number, number];
+}) {
   const html = useMemo(() => ({ __html: svg }), [svg]);
+  const transform =
+    offset === undefined
+      ? `scale(${n6(scale)})`
+      : `scale(${n6(scale)}) translate(${n6(offset[0])} ${n6(offset[1])})`;
   return (
     // biome-ignore lint/security/noDangerouslySetInnerHtml: the controller writes this markup with the export's own serializer (`scene/svg.ts`), never from raw input.
-    <g className="cover-markup" transform={`scale(${n6(scale)})`} dangerouslySetInnerHTML={html} />
+    <g className="cover-markup" transform={transform} dangerouslySetInnerHTML={html} />
   );
 });
 
@@ -705,12 +718,24 @@ export function createStageSurface(
   /**
    * Reads one Layer's export markup (#1113), or null when it cannot be drawn:
    * no markup, or no scale to bring its doc px into page millimetres, would
-   * paint nothing or paint it at the wrong size.
+   * paint nothing or paint it at the wrong size. An offset only counts when it
+   * is a pair of finite numbers; a malformed one leaves the markup where it
+   * was written.
    */
   function readMarkupShape(shape: Record<string, unknown>): MarkupShape | null {
     if (typeof shape.svg !== "string" || shape.svg === "") return null;
     if (!isNumber(shape.scale) || shape.scale <= 0) return null;
-    return { kind: "markup", svg: shape.svg, scale: shape.scale };
+    const raw = shape.offset;
+    const offset =
+      Array.isArray(raw) && raw.length === 2 && raw.every(isNumber)
+        ? ([raw[0], raw[1]] as [number, number])
+        : undefined;
+    return {
+      kind: "markup",
+      svg: shape.svg,
+      scale: shape.scale,
+      ...(offset === undefined ? {} : { offset }),
+    };
   }
 
   /**
@@ -1255,7 +1280,8 @@ export function createStageSurface(
           ),
           (shape) => {
             if (isTextShape(shape)) return textNodes(shape);
-            if (isMarkupShape(shape)) return <MarkupArt svg={shape.svg} scale={shape.scale} />;
+            if (isMarkupShape(shape))
+              return <MarkupArt svg={shape.svg} scale={shape.scale} offset={shape.offset} />;
             return (
               <path
                 className="cover-line"

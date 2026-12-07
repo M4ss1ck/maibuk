@@ -95,6 +95,15 @@ export interface MarkupShape {
   svg: string;
   /** Page millimetres per doc px. */
   scale: number;
+  /**
+   * A box Layer's doc-px translation, applied inside the scale: the surface
+   * draws the markup at `scale(k) translate(dx dy)`. A box Layer's markup is
+   * written with the Layer at the origin and placed by this offset, so a move
+   * changes only the offset and never the markup string, which would make the
+   * surface re-create its `<image>` (#1113). Lines, Fills and the background
+   * keep absolute markup and send no offset.
+   */
+  offset?: [number, number];
 }
 
 export type SceneShape = LineShape | TextShape | MarkupShape;
