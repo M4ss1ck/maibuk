@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { coverI18nState, navigateMock } = vi.hoisted(() => ({
@@ -126,11 +126,11 @@ beforeEach(() => {
 describe("CoverDesigner back button", () => {
   function renderCover() {
     return render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
   }
 

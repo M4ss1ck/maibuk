@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "@/App";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppSettingsProvider } from "@/features/settings";
@@ -21,15 +21,24 @@ seedPluginSidebarFromSnapshot();
 // the first LoadingScreen resumes it instead of restarting it under React.
 captureStartupScreen();
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <BrowserRouter>
+// A data router, so screens can block navigation (useBlocker) while they hold
+// unsaved changes. One splat route hands every URL to App's own <Routes>.
+const router = createBrowserRouter([
+  {
+    path: "*",
+    element: (
       <ThemeProvider>
         <AppSettingsProvider>
           <App />
         </AppSettingsProvider>
       </ThemeProvider>
-    </BrowserRouter>
+    ),
+  },
+]);
+
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+  <React.StrictMode>
+    <RouterProvider router={router} />
   </React.StrictMode>
 );
 

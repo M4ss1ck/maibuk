@@ -1,7 +1,7 @@
 // Shared setup and helpers for the Command Palette tests (#851).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
@@ -271,10 +271,22 @@ function LocationProbe() {
 export function renderApp(initialPath = "/") {
   path = initialPath;
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <App />
-      <LocationProbe />
-    </MemoryRouter>
+    <RouterProvider
+      router={createMemoryRouter(
+        [
+          {
+            path: "*",
+            element: (
+              <>
+                <App />
+                <LocationProbe />
+              </>
+            ),
+          },
+        ],
+        { initialEntries: [initialPath] }
+      )}
+    />
   );
 }
 

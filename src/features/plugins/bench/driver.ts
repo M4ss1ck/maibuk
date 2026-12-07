@@ -8,7 +8,7 @@
  * approvals written (`seed.ts`) and after the Plugin lifecycle was installed.
  *
  * There is no Playwright here, so the interplay is synthetic: navigation goes
- * through `history.pushState` (the app uses `BrowserRouter`, which reacts to
+ * through `history.pushState` (the app's browser data router reacts to
  * `popstate`), a Shortcut is a dispatched `KeyboardEvent`, and typing is a
  * `keydown` plus a native-setter value write plus an `input` event plus
  * `keyup` — the same things Playwright would do. Every sample posts to the
@@ -61,7 +61,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Navigates the app the way `BrowserRouter` observes (pushState + popstate). */
+/** Navigates the app the way the browser data router observes (pushState + popstate). */
 function navigateTo(to: string): void {
   window.history.pushState({}, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));

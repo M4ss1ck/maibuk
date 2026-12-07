@@ -45,6 +45,9 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
+    "discard": "Discard",
+    "unsavedChangesTitle": "Save your changes?",
+    "unsavedChangesBody": "You have changes you have not saved. Save them before leaving, or discard them.",
     "update": "Update",
     "insert": "Insert",
     "delete": "Delete",
@@ -1266,6 +1269,7 @@
     "custom": "Custom",
     "saveCover": "Save Cover",
     "saved": "Saved",
+    "newerVersionReadOnly": "This cover was made with a newer version of Maibuk. It opens read-only here; update Maibuk to edit it.",
     "upload": "Upload Background Image",
     "export": "Export",
     "pngExport": "Export as PNG",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { loadScene } from "@/features/covers/scene/migrate";
+import { isNewerScene, loadScene } from "@/features/covers/scene/migrate";
+import { COVER_SCHEMA_VERSION } from "@/features/covers/scene/schema";
 import { createDefaultScene } from "@/features/covers/scene/defaults";
 
 const fallback = createDefaultScene("6x9").doc;
@@ -88,5 +89,20 @@ describe("loadScene", () => {
     const v1 = JSON.stringify(loadScene(legacy, fallback));
     const again = loadScene(v1, fallback);
     expect(again.layers).toHaveLength(2);
+  });
+
+  it("keeps a scene from a newer Maibuk unchanged and flags it", () => {
+    const future = {
+      ...JSON.parse(JSON.stringify(loadScene(legacy, fallback))),
+      schemaVersion: COVER_SCHEMA_VERSION + 1,
+      extra: { kept: true },
+    };
+    const s = loadScene(JSON.stringify(future), fallback);
+    expect(s).toEqual(future);
+    expect(isNewerScene(s)).toBe(true);
+  });
+
+  it("does not flag a scene at the known version", () => {
+    expect(isNewerScene(loadScene(legacy, fallback))).toBe(false);
   });
 });

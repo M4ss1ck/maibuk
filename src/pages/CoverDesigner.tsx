@@ -11,6 +11,7 @@ import { createDefaultScene, createTextLayer } from "@/features/covers/scene/def
 import { loadScene } from "@/features/covers/scene/migrate";
 import { dataUrlToBytes, exportScene, exportScenePdf } from "@/features/covers/export";
 import { Button, Modal } from "@/components/ui";
+import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { BackIcon } from "@/components/icons";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -46,6 +47,7 @@ export function CoverDesigner() {
 
   const { currentBook, loadBook, updateBook } = useBookStore();
   const dirty = useCoverStore((s) => s.dirty);
+  const readOnly = useCoverStore((s) => s.readOnly);
   const [isSaving, setIsSaving] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [propsOpen, setPropsOpen] = useState(false);
@@ -125,8 +127,8 @@ export function CoverDesigner() {
     [currentBook?.title]
   );
 
-  const handleSave = useCallback(async () => {
-    if (!bookId) return;
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    if (readOnly || !bookId) return false;
     setIsSaving(true);
     try {
       const scene = useCoverStore.getState().scene;
@@ -134,12 +136,14 @@ export function CoverDesigner() {
       const coverImagePath = await exportScene(scene, { format: "png", targetDpi: scene.doc.dpi });
       await updateBook(bookId, { coverData, coverImagePath });
       useCoverStore.getState().markSaved();
+      return true;
     } catch (error) {
       console.error("Failed to save cover:", error);
+      return false;
     } finally {
       setIsSaving(false);
     }
-  }, [bookId, updateBook]);
+  }, [bookId, updateBook, readOnly]);
 
   const handleBack = useCallback(() => {
     navigate(`/book/${bookId}`);
@@ -271,12 +275,21 @@ export function CoverDesigner() {
           variant="secondary"
           size="sm"
           onClick={handleSave}
-          disabled={!dirty || isSaving}
+          disabled={!dirty || isSaving || readOnly}
           className="text-xs sm:text-sm"
         >
           {isSaving ? t("common.loading") : dirty ? t("cover.saveCover") : t("cover.saved")}
         </Button>
       </div>
+
+      {readOnly && (
+        <div
+          role="status"
+          className="px-4 py-2 text-sm bg-muted text-muted-foreground border-b border-border"
+        >
+          {t("cover.newerVersionReadOnly")}
+        </div>
+      )}
 
       {/* Toolbar */}
       <Toolbar
@@ -319,6 +332,7 @@ export function CoverDesigner() {
           <PropertiesPanel />
         </div>
       </Modal>
+      <UnsavedChangesGuard dirty={dirty} onSave={handleSave} />
     </div>
   );
 }

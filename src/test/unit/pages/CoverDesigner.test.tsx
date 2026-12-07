@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { navigateMock } = vi.hoisted(() => ({
@@ -70,6 +70,7 @@ vi.mock("@/features/books/store", () => {
 vi.mock("@/features/covers/store", () => {
   const store = {
     dirty: false,
+    readOnly: false,
     scene: { layers: [], doc: { width: 400, height: 600 } },
     selectedId: null,
     setScene: vi.fn(),
@@ -113,20 +114,25 @@ vi.mock("@/lib/shortcuts", () => ({
 }));
 
 import { CoverDesigner } from "@/pages/CoverDesigner";
+import { useBookStore } from "@/features/books/store";
+import { useCoverStore } from "@/features/covers/store";
+import { useShortcuts } from "@/lib/shortcuts";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useCoverStore.getState().readOnly = false;
+  useCoverStore.getState().dirty = false;
 });
 
 describe("CoverDesigner mobile panels", () => {
   it("opens and closes Layers and Properties sheets by keyboard", async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
 
     const layersTrigger = screen.getByRole("button", { name: "cover.layers.title" });
@@ -152,11 +158,11 @@ describe("CoverDesigner mobile panels", () => {
 
   it("keeps Back, Layers, Properties, and Save reachable at narrow widths", () => {
     render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
 
     expect(screen.getByRole("button", { name: "common.back" })).toBeInTheDocument();
@@ -169,5 +175,48 @@ describe("CoverDesigner mobile panels", () => {
     expect(properties.querySelector("svg")).not.toBeNull();
     expect(layers.querySelector("span")).toHaveClass("hidden", "sm:inline");
     expect(properties.querySelector("span")).toHaveClass("hidden", "sm:inline");
+  });
+});
+
+describe("CoverDesigner read-only for newer covers", () => {
+  function renderDesigner() {
+    return render(
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
+    );
+  }
+
+  function triggerSaveShortcut() {
+    const calls = vi.mocked(useShortcuts).mock.calls;
+    const registered = calls[calls.length - 1]?.[0] ?? [];
+    const save = registered.find((binding) => binding.id === "common.save");
+    expect(save).toBeDefined();
+    save?.onTrigger();
+  }
+
+  it("shows the banner, disables Save, and blocks the save shortcut when read-only", () => {
+    useCoverStore.getState().readOnly = true;
+    renderDesigner();
+
+    expect(screen.getByRole("status")).toHaveTextContent("cover.newerVersionReadOnly");
+    expect(screen.getByRole("button", { name: "cover.saved" })).toBeDisabled();
+
+    triggerSaveShortcut();
+    expect(useBookStore.getState().updateBook).not.toHaveBeenCalled();
+  });
+
+  it("still saves through the shortcut when editable and dirty", async () => {
+    useCoverStore.getState().readOnly = false;
+    useCoverStore.getState().dirty = true;
+    renderDesigner();
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "cover.saveCover" })).toBeEnabled();
+
+    triggerSaveShortcut();
+    await waitFor(() => expect(useBookStore.getState().updateBook).toHaveBeenCalled());
   });
 });
