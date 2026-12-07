@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { docToScreen, type StageView } from "@/features/covers/editor/stage-view";
-import { browserCoverMeasure, coverLabelLayout } from "@/features/covers/scene/svg";
+import {
+  browserCoverMeasure,
+  coverFontFallback,
+  coverLabelLayout,
+} from "@/features/covers/scene/svg";
 import type { CoverLabel } from "@/features/covers/scene/v2";
 
 export interface CoverLabelEditorProps {
@@ -68,7 +72,7 @@ export function CoverLabelEditor({
         top: topLeft[1],
         width: width + 2,
         height: height + 2,
-        fontFamily: label.font,
+        fontFamily: `"${label.font}", ${coverFontFallback(label.font)}`,
         fontSize: label.size * view.zoom,
         fontWeight: label.weight,
         fontStyle: label.italic ? "italic" : "normal",

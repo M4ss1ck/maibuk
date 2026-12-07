@@ -38,12 +38,17 @@ function canvasContext(): CanvasRenderingContext2D | null {
   return context;
 }
 
-/** Measures a Cover Label on the browser's canvas, adding its per-character letter spacing. */
+/**
+ * Measures a Cover Label on the browser's canvas, adding its per-character
+ * letter spacing. The font names the same generic fallback the SVG draws with,
+ * so a missing system font is measured in the family that is actually drawn.
+ */
 export const browserCoverMeasure: CoverMeasure = (label) => {
   const ctx = canvasContext();
   if (ctx === null) return (line) => line.length * (label.size * 0.5 + label.letterSpacing);
+  const font = `${label.italic ? "italic " : ""}${label.weight} ${label.size}px "${label.font}", ${coverFontFallback(label.font)}`;
   return (line) => {
-    ctx.font = `${label.italic ? "italic " : ""}${label.weight} ${label.size}px "${label.font}"`;
+    ctx.font = font;
     return ctx.measureText(line).width + line.length * label.letterSpacing;
   };
 };

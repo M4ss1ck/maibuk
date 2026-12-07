@@ -525,6 +525,14 @@ describe("CoverStage", () => {
     expect(textarea).toHaveValue("Existing");
     expect(document.activeElement).toBe(textarea);
   });
+
+  it("types in the same fallback family the Label is measured and drawn in", () => {
+    const editor = createCoverEditor(sceneOf(label({ font: "Impact" })));
+    const stage = mount(editor);
+    fireEvent.doubleClick(stage.querySelector("[data-layer-id='label']") as Element);
+    const textarea = screen.getByLabelText("cover.svg.labelText") as HTMLTextAreaElement;
+    expect(textarea.style.fontFamily).toBe("Impact, sans-serif");
+  });
 });
 
 describe("CoverStage drawing gestures", () => {
