@@ -21,6 +21,7 @@ import { useBookStore } from "@/features/books/store";
 import {
   createCoverEditor,
   type CoverAction,
+  type CoverAlignEdge,
   type CoverEditor,
   type CoverEditorSnapshot,
 } from "@/features/covers/editor/cover-editor";
@@ -37,11 +38,21 @@ import {
 import { createDefaultScene } from "@/features/covers/scene/defaults";
 import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
 import { browserCoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
+import type { CommandId } from "@/lib/shortcut-registry";
 import { useShortcuts } from "@/lib/shortcuts";
 
 const DEFAULT_PRESET = "6x9";
 const FALLBACK_DOC = createDefaultScene(DEFAULT_PRESET).doc;
 const EMPTY_SNAPSHOT = createCoverEditor(loadSceneV2(null, FALLBACK_DOC)).getSnapshot();
+
+const ALIGN_COMMANDS = [
+  ["coverDesigner.alignLeft", "left"],
+  ["coverDesigner.alignHCenter", "hcenter"],
+  ["coverDesigner.alignRight", "right"],
+  ["coverDesigner.alignTop", "top"],
+  ["coverDesigner.alignVCenter", "vcenter"],
+  ["coverDesigner.alignBottom", "bottom"],
+] as const satisfies readonly (readonly [CommandId, CoverAlignEdge])[];
 
 function subscribeNoop(): () => void {
   return () => {};
@@ -260,6 +271,11 @@ export function CoverDesignerSvg() {
       id: "coverDesigner.toolHand",
       onTrigger: () => setTool("hand"),
     },
+    ...ALIGN_COMMANDS.map(([id, edge]) => ({
+      id,
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge }),
+    })),
   ]);
 
   if (!currentBook) {

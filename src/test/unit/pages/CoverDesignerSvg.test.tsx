@@ -61,6 +61,7 @@ vi.mock("@/features/covers/scene/svg", async (importOriginal) => {
 });
 
 import { CoverDesignerSvg } from "@/pages/CoverDesignerSvg";
+import { runCommand } from "@/lib/command-runner";
 import { createDefaultScene, createTextLayer } from "@/features/covers/scene/defaults";
 import type { CoverScene } from "@/features/covers/scene/schema";
 import { sceneToV2 } from "@/features/covers/scene/migrate-v2";
@@ -290,6 +291,28 @@ describe("CoverDesignerSvg", () => {
     await waitFor(() => expect(propertyValue("cover.svg.properties.rotation")).toBe("15"));
     await user.keyboard(",");
     await waitFor(() => expect(propertyValue("cover.svg.properties.rotation")).toBe("0"));
+  });
+
+  it("aligns the selected Layer through the align Commands, as voice runs them", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await selectAndOpenProperties(user, "author");
+
+    await act(async () => {
+      expect(await runCommand("coverDesigner.alignLeft", { source: "voice" })).toBe("ran");
+    });
+    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("0"));
+    await act(async () => {
+      expect(await runCommand("coverDesigner.alignTop", { source: "voice" })).toBe("ran");
+    });
+    await waitFor(() => expect(propertyValue("cover.svg.properties.y")).toBe("0"));
+  });
+
+  it("refuses the align Commands with no Layer selected", async () => {
+    renderPage();
+    await waitFor(() => expect(within(layerList()).getAllByRole("listitem")).toHaveLength(2));
+
+    expect(await runCommand("coverDesigner.alignLeft", { source: "voice" })).not.toBe("ran");
   });
 
   it("duplicates the selected Layer with Mod+D", async () => {
