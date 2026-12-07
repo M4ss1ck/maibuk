@@ -133,12 +133,14 @@ function Harness({
   view = VIEW,
   tool = "select",
   readOnly = false,
+  bucketColor = "#4a6fa5",
   onViewChange = vi.fn(),
 }: {
   editor: CoverEditor;
   view?: StageView;
   tool?: CoverTool;
   readOnly?: boolean;
+  bucketColor?: string;
   onViewChange?: (next: StageView) => void;
 }) {
   const snapshot = useSyncExternalStore(editor.subscribe, () => editor.getSnapshot());
@@ -150,6 +152,7 @@ function Harness({
       onViewChange={onViewChange}
       tool={tool}
       readOnly={readOnly}
+      bucketColor={bucketColor}
     />
   );
 }
@@ -660,5 +663,195 @@ describe("CoverStage drawing gestures", () => {
 
     act(() => editor.dispatch({ type: "undo" }));
     expect(linesOf(editor)).toEqual([before]);
+  });
+});
+
+function clickAt(stage: HTMLElement, x: number, y: number, shiftKey = false) {
+  fireEvent.pointerDown(stage, {
+    clientX: x,
+    clientY: y,
+    button: 0,
+    pointerId: 1,
+    pointerType: "mouse",
+    shiftKey,
+  });
+  fireEvent.pointerUp(stage, {
+    clientX: x,
+    clientY: y,
+    button: 0,
+    pointerId: 1,
+    pointerType: "mouse",
+    shiftKey,
+  });
+}
+
+function crosshairOf(stage: HTMLElement): [number, number] | null {
+  const element = stage.querySelector("[data-testid='cover-crosshair']");
+  if (element === null) return null;
+  const match = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(element.getAttribute("transform") ?? "");
+  if (match === null) throw new Error(`crosshair has no translation: ${element.outerHTML}`);
+  return [Number(match[1]), Number(match[2])];
+}
+
+function ring(): CoverLine {
+  return line({
+    id: "ring",
+    points: [
+      [100, 100],
+      [300, 100],
+      [300, 300],
+      [100, 300],
+    ],
+    closed: true,
+    curves: [false, false, false, false],
+  });
+}
+
+describe("CoverStage Pen and Bucket", () => {
+  const MM_PX = DOC.dpi / 25.4;
+
+  it("closes a three-click Pen line on the first point with the Pencil's stroke", () => {
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "pen" });
+
+    clickAt(stage, 100, 100);
+    clickAt(stage, 200, 100, true);
+    expect(editor.getSnapshot().scene.layers).toHaveLength(1); // the draft preview
+    clickAt(stage, 200, 200);
+    clickAt(stage, 100, 100);
+
+    const drawn = linesOf(editor);
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].points).toEqual([
+      [100, 100],
+      [200, 100],
+      [200, 200],
+    ]);
+    expect(drawn[0].curves).toEqual([true, false, false]);
+    expect(drawn[0].closed).toBe(true);
+    expect(drawn[0].stroke).toEqual({ color: "#000000", width: Math.round((300 / 72) * 2) });
+    expect(editor.getSnapshot().scene.layers).toHaveLength(1);
+  });
+
+  it("aims the Pen with the keyboard crosshair and closes it on the first point", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "pen" });
+    stage.focus();
+
+    expect(crosshairOf(stage)).toEqual([200, 300]);
+    await user.keyboard("{Enter}");
+    await user.keyboard("{ArrowRight}{ArrowRight}{Enter}");
+    expect(crosshairOf(stage)?.[0]).toBeCloseTo(200 + 2 * MM_PX);
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(crosshairOf(stage)?.[1]).toBeCloseTo(300 + 2 * MM_PX);
+    await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowUp}{ArrowUp}");
+    expect(crosshairOf(stage)?.[0]).toBeCloseTo(200);
+    expect(crosshairOf(stage)?.[1]).toBeCloseTo(300);
+    await user.keyboard("{Enter}");
+
+    const drawn = linesOf(editor);
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].points).toHaveLength(3);
+    expect(drawn[0].closed).toBe(true);
+    expect(drawn[0].curves).toEqual([false, false, false]);
+  });
+
+  it("moves the crosshair ten millimetres with Shift and resets it on tool change", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness editor={createCoverEditor(sceneOf())} tool="pen" />);
+    const stage = screen.getByTestId("cover-stage");
+    setSize(stage, 800, 600);
+    stage.focus();
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(crosshairOf(stage)?.[0]).toBeCloseTo(200 + 10 * MM_PX);
+
+    rerender(<Harness editor={createCoverEditor(sceneOf())} tool="bucket" />);
+    expect(crosshairOf(stage)).toEqual([200, 300]);
+    rerender(<Harness editor={createCoverEditor(sceneOf())} tool="select" />);
+    expect(crosshairOf(stage)).toBeNull();
+  });
+
+  it("keeps an open Pen line on Escape, as the Map Pen does", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "pen" });
+    stage.focus();
+
+    clickAt(stage, 100, 100);
+    clickAt(stage, 200, 100);
+    await user.keyboard("{Escape}");
+
+    const [line] = linesOf(editor);
+    expect(linesOf(editor)).toHaveLength(1);
+    expect(line?.closed).toBe(false);
+    expect(line?.points).toHaveLength(2);
+  });
+
+  it("drops a one-point Pen draft on Escape and removes the last point on Backspace", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "pen" });
+    stage.focus();
+
+    clickAt(stage, 100, 100);
+    clickAt(stage, 200, 100);
+    await user.keyboard("{Backspace}{Escape}");
+
+    expect(editor.getSnapshot().scene.layers).toHaveLength(0);
+    expect(editor.getSnapshot().canUndo).toBe(false);
+  });
+
+  it("pours the Bucket colour into a closed Line on click", () => {
+    const editor = createCoverEditor(sceneOf(ring()));
+    const stage = mount(editor, { tool: "bucket", bucketColor: "#123456" });
+
+    clickAt(stage, 200, 200);
+
+    const fills = editor.scene.layers.filter((layer) => layer.kind === "fill");
+    expect(fills).toHaveLength(1);
+    expect(fills[0].color).toBe("#123456");
+    expect(fills[0].anchor[0]).toBeCloseTo(200, 1);
+    expect(fills[0].anchor[1]).toBeCloseTo(200, 1);
+  });
+
+  it("pours at the crosshair when the Bucket has keyboard focus", async () => {
+    const user = userEvent.setup();
+    const nearRing = ring();
+    nearRing.points = [
+      [210, 200],
+      [400, 200],
+      [400, 400],
+      [210, 400],
+    ];
+    // The crosshair starts just outside the ring; the arrows aim it into the face.
+    const editor = createCoverEditor(sceneOf(nearRing));
+    const stage = mount(editor, { tool: "bucket", bucketColor: "#abcdef" });
+    stage.focus();
+
+    await user.keyboard("{ArrowRight}{ArrowRight}{Enter}");
+
+    const fills = editor.scene.layers.filter((layer) => layer.kind === "fill");
+    expect(fills).toHaveLength(1);
+    expect(fills[0].color).toBe("#abcdef");
+    expect(fills[0].anchor[1]).toBeCloseTo(300, 1);
+  });
+
+  it("does not nudge a selected Layer when arrows aim the Pen", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf(shape()));
+    const { rerender } = render(<Harness editor={editor} tool="select" />);
+    const stage = screen.getByTestId("cover-stage");
+    setSize(stage, 800, 600);
+    selectLayer(stage, "a");
+    expect(editor.selectedId).toBe("a");
+
+    rerender(<Harness editor={editor} tool="pen" />);
+    stage.focus();
+    await user.keyboard("{ArrowRight}{ArrowDown}{Shift>}{ArrowRight}{/Shift}");
+
+    expect(layerOf(editor).x).toBe(100);
+    expect(layerOf(editor).y).toBe(100);
+    expect(editor.getSnapshot().canUndo).toBe(false);
   });
 });

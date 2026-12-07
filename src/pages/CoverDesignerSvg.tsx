@@ -87,6 +87,7 @@ export function CoverDesignerSvg() {
   const [view, setView] = useState<StageView>({ zoom: 1, panX: 0, panY: 0 });
   const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
   const [tool, setTool] = useState<CoverTool>("select");
+  const [bucketColor, setBucketColor] = useState("#4a6fa5");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
@@ -366,6 +367,7 @@ export function CoverDesignerSvg() {
             onViewChange={changeView}
             tool={tool}
             readOnly={readOnly}
+            bucketColor={bucketColor}
           />
         )}
       </div>
@@ -519,6 +521,15 @@ export function CoverDesignerSvg() {
         >
           <PaintBucket className="h-4 w-4" aria-hidden="true" />
         </Button>
+        {tool === "bucket" && (
+          <input
+            type="color"
+            aria-label={t("cover.svg.bucketColor")}
+            value={bucketColor}
+            onChange={(event) => setBucketColor(event.target.value)}
+            className="h-7 w-8 cursor-pointer rounded-lg border border-border bg-card p-0.5"
+          />
+        )}
         <Button
           variant="ghost"
           size="sm"

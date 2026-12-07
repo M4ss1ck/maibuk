@@ -1265,6 +1265,8 @@
     "title": "Cover Designer",
     "svg": {
       "stageLabel": "Cover",
+      "crosshair": "Pen and Bucket crosshair: arrow keys move it, Enter places a point or pours a fill",
+      "bucketColor": "Bucket color",
       "labelText": "Cover label text",
       "labelBend": "Bend cover label",
       "toolBelt": "Cover tools",

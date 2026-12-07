@@ -53,7 +53,12 @@ export interface CoverStageProps {
   onViewChange: (next: StageView) => void;
   tool: CoverTool;
   readOnly: boolean;
+  bucketColor?: string;
 }
+
+const BUCKET_COLOR_FALLBACK = "#4a6fa5";
+const CROSSHAIR_ARM_PX = 6;
+const CROSSHAIR_HELP_ID = "cover-crosshair-help";
 
 type Point = [number, number];
 type CoverHandle = TransformHandle | "bend";
@@ -276,6 +281,7 @@ export function CoverStage({
   onViewChange,
   tool,
   readOnly,
+  bucketColor = BUCKET_COLOR_FALLBACK,
 }: CoverStageProps) {
   const { t } = useTranslation();
   const scene = snapshot.scene;
@@ -299,7 +305,7 @@ export function CoverStage({
   // The native wheel listener is installed once; read live props through a ref.
   const latestRef = useRef({ view, scene, onViewChange, size });
   latestRef.current = { view, scene, onViewChange, size };
-  const draw = useCoverDrawGestures({ editor, scene, view, tool, readOnly });
+  const draw = useCoverDrawGestures({ editor, scene, view, tool, readOnly, bucketColor });
 
   useEffect(() => {
     const element = rootRef.current;
@@ -730,6 +736,7 @@ export function CoverStage({
     if (event.target instanceof Element && event.target.closest("[data-cover-label-editor]"))
       return;
     if (editingRef.current !== null) return;
+    if (draw.onKeyDown(event)) return;
     if (tool === "text" && !readOnly && event.key === "Enter") {
       event.preventDefault();
       const viewport = viewportNow();
@@ -791,6 +798,7 @@ export function CoverStage({
     bendChord === null || selected?.kind !== "label"
       ? null
       : docToScreen(view, bendApex(bendChord, selected.bend));
+  const crosshairScreen = draw.crosshair === null ? null : docToScreen(view, draw.crosshair);
 
   return (
     <div
@@ -800,6 +808,7 @@ export function CoverStage({
       tabIndex={0}
       role="application"
       aria-label={t("cover.svg.stageLabel")}
+      aria-describedby={crosshairScreen === null ? undefined : CROSSHAIR_HELP_ID}
       className={`relative h-full w-full touch-none overflow-hidden outline-none ${
         tool === "hand" ? "cursor-grab" : ""
       }`}
@@ -957,8 +966,25 @@ export function CoverStage({
               )}
             </>
           )}
+          {crosshairScreen !== null && (
+            <g
+              data-testid="cover-crosshair"
+              transform={`translate(${crosshairScreen[0]} ${crosshairScreen[1]})`}
+            >
+              <path
+                className="pointer-events-none stroke-primary"
+                strokeWidth={1}
+                d={`M ${-CROSSHAIR_ARM_PX} 0 H ${CROSSHAIR_ARM_PX} M 0 ${-CROSSHAIR_ARM_PX} V ${CROSSHAIR_ARM_PX}`}
+              />
+            </g>
+          )}
         </g>
       </svg>
+      {crosshairScreen !== null && (
+        <span id={CROSSHAIR_HELP_ID} className="sr-only">
+          {t("cover.svg.crosshair")}
+        </span>
+      )}
       {edited !== undefined && (
         <CoverLabelEditor
           key={edited.id}

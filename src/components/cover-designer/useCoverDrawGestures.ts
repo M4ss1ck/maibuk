@@ -4,7 +4,7 @@
  * never lands in history. All geometry is doc px at the scene's dpi.
  */
 
-import { useRef } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { CoverEditor, CoverTool } from "@/features/covers/editor/cover-editor";
 import { shapeOutline } from "@/features/covers/editor/geometry";
 import {
@@ -12,6 +12,7 @@ import {
   eraseCoverLines,
   smoothCoverStroke,
 } from "@/features/covers/editor/map-bridge";
+import { addPoint, closesAt, finish, type PenDraft } from "@/features/covers/editor/pen";
 import type { MapShape } from "@/features/covers/editor/map-types";
 import { screenToDoc, type StageView } from "@/features/covers/editor/stage-view";
 import type { CoverLine, CoverLineShape, CoverSceneV2 } from "@/features/covers/scene/v2";
@@ -21,6 +22,10 @@ const ERASER_RADIUS_MM = 2;
 /** CSS px per inch: the Eraser's reach is measured on screen, not on the printed Cover. */
 const CSS_DPI = 96;
 const PREVIEW_ID = "cover-draw-preview";
+/** A Pen click this close to its first point, in screen px, closes the line. */
+const CLOSE_DISTANCE_PX = 8;
+const CROSSHAIR_STEP_MM = 1;
+const CROSSHAIR_FAR_STEP_MM = 10;
 
 type Point = [number, number];
 type ShapeKind = CoverLineShape["kind"];
@@ -44,16 +49,29 @@ interface ShapeGesture extends GestureBase {
   constrain: boolean;
 }
 
-type DrawGesture = PathGesture | ShapeGesture;
+/** A Pen or Bucket click: the action happens on pointerdown, capture keeps drag off it. */
+interface ClickGesture extends GestureBase {
+  kind: "click";
+}
+
+type DrawGesture = PathGesture | ShapeGesture | ClickGesture;
 
 function isPathGesture(gesture: DrawGesture): gesture is PathGesture {
   return gesture.kind === "pencil" || gesture.kind === "eraser";
+}
+
+function aimsWithCrosshair(tool: CoverTool): boolean {
+  return tool === "pen" || tool === "bucket";
 }
 
 export interface CoverDrawGestures {
   begin(screen: Point, pointerId: number, button: number, shiftKey: boolean): boolean;
   move(screen: Point, pointerId: number, shiftKey: boolean): boolean;
   end(pointerId: number, commit: boolean): boolean;
+  /** The Pen's and Bucket's keyboard aim, in doc px, or null for other tools. */
+  crosshair: Point | null;
+  /** Returns true when the key aimed, added a point, poured, or cancelled a draft. */
+  onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): boolean;
 }
 
 interface DrawGestureOptions {
@@ -62,6 +80,7 @@ interface DrawGestureOptions {
   view: StageView;
   tool: CoverTool;
   readOnly: boolean;
+  bucketColor: string;
 }
 
 function kindOf(tool: CoverTool): DrawGesture["kind"] | null {
@@ -139,8 +158,160 @@ export function useCoverDrawGestures({
   view,
   tool,
   readOnly,
+  bucketColor,
 }: DrawGestureOptions): CoverDrawGestures {
   const active = useRef<DrawGesture | null>(null);
+  const draftRef = useRef<PenDraft | null>(null);
+  /** The pointer's hover position replaces the crosshair in the draft preview. */
+  const pointerRef = useRef<Point | null>(null);
+  const [crosshair, setCrosshair] = useState<Point | null>(null);
+  // The key handler reads the ref, so rapid arrows cannot act on a stale render.
+  const crosshairRef = useRef<Point | null>(null);
+
+  const setAimPoint = (next: Point | null) => {
+    crosshairRef.current = next;
+    setCrosshair(next);
+  };
+
+  useEffect(() => {
+    if (draftRef.current !== null || pointerRef.current !== null) editor.preview(null);
+    draftRef.current = null;
+    pointerRef.current = null;
+    setAimPoint(
+      aimsWithCrosshair(tool) && !readOnly ? [scene.doc.width / 2, scene.doc.height / 2] : null
+    );
+  }, [editor, tool, readOnly, scene.doc.width, scene.doc.height]);
+
+  /** Previews the draft, with one extra segment to the pointer or crosshair. */
+  const previewDraft = (aim: Point | null) => {
+    const draft = draftRef.current;
+    if (draft === null) {
+      editor.preview(null);
+      return;
+    }
+    const points = [...draft.points];
+    const curves = [...draft.curves];
+    const last = points[points.length - 1];
+    if (aim !== null && (last === undefined || aim[0] !== last[0] || aim[1] !== last[1])) {
+      points.push([aim[0], aim[1]]);
+      curves.push(false);
+    }
+    if (points.length < 2) {
+      editor.preview(null);
+      return;
+    }
+    // `editor.scene` shows the last preview, so drop its line before drawing
+    // the next one; otherwise a draft accumulates one ghost Line per key.
+    const shown = editor.scene;
+    editor.preview({
+      ...shown,
+      layers: [
+        ...shown.layers.filter((layer) => layer.id !== PREVIEW_ID),
+        newLine(shown.doc.dpi, points, curves, false, undefined, PREVIEW_ID),
+      ],
+    });
+  };
+
+  const cancelPen = () => {
+    draftRef.current = null;
+    pointerRef.current = null;
+    editor.preview(null);
+  };
+
+  const commitLine = (done: { points: Point[]; curves: boolean[]; closed: boolean }) => {
+    editor.dispatch({
+      type: "add",
+      layer: newLine(
+        scene.doc.dpi,
+        done.points,
+        done.curves,
+        done.closed,
+        undefined,
+        crypto.randomUUID()
+      ),
+    });
+  };
+
+  const addPenPoint = (point: Point, curved: boolean) => {
+    const draft = draftRef.current;
+    const tolerance = CLOSE_DISTANCE_PX / (view.zoom > 0 ? view.zoom : 1);
+    if (closesAt(draft, point, tolerance)) {
+      const done = finish(draft, true);
+      cancelPen();
+      if (done !== null) commitLine(done);
+      return;
+    }
+    draftRef.current = addPoint(draft, point, curved);
+    pointerRef.current = [point[0], point[1]];
+    previewDraft(pointerRef.current);
+  };
+
+  const pour = (point: Point) => {
+    editor.dispatch({ type: "pour", point: [point[0], point[1]], color: bucketColor });
+  };
+
+  const moveCrosshair = (dx: number, dy: number) => {
+    const current = crosshairRef.current;
+    if (current === null) return;
+    const next: Point = [current[0] + dx, current[1] + dy];
+    setAimPoint(next);
+    pointerRef.current = null;
+    if (tool === "pen") previewDraft(next);
+  };
+
+  const onKeyDown: CoverDrawGestures["onKeyDown"] = (event) => {
+    const aim = crosshairRef.current;
+    if (readOnly || !aimsWithCrosshair(tool) || aim === null) return false;
+    const stepMm = event.shiftKey ? CROSSHAIR_FAR_STEP_MM : CROSSHAIR_STEP_MM;
+    const step = (stepMm * scene.doc.dpi) / MM_PER_INCH;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      moveCrosshair(-step, 0);
+      return true;
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      moveCrosshair(step, 0);
+      return true;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveCrosshair(0, -step);
+      return true;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveCrosshair(0, step);
+      return true;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      pointerRef.current = null;
+      if (tool === "bucket") pour(aim);
+      else addPenPoint(aim, event.shiftKey);
+      return true;
+    }
+    if (event.key === "Backspace" && tool === "pen" && draftRef.current !== null) {
+      event.preventDefault();
+      const draft = draftRef.current;
+      draftRef.current =
+        draft.points.length <= 1
+          ? null
+          : { points: draft.points.slice(0, -1), curves: draft.curves.slice(0, -1) };
+      if (draftRef.current === null) cancelPen();
+      else previewDraft(pointerRef.current);
+      return true;
+    }
+    // Escape keeps the open line, as the Map Pen does; a one-point draft draws nothing.
+    if (event.key === "Escape" && tool === "pen" && draftRef.current !== null) {
+      event.preventDefault();
+      const done = finish(draftRef.current, false);
+      cancelPen();
+      if (done !== null) commitLine(done);
+      return true;
+    }
+    return false;
+  };
 
   const previewPath = (gesture: PathGesture) => {
     if (gesture.kind === "pencil") {
@@ -198,8 +369,24 @@ export function useCoverDrawGestures({
   };
 
   const begin: CoverDrawGestures["begin"] = (screen, pointerId, button, shiftKey) => {
+    if (readOnly || button !== 0) return false;
+    // A click gesture from a missed pointerup must not block the next point.
+    if (active.current !== null && active.current.kind !== "click") return false;
+    const point = screenToDoc(view, screen);
+    if (aimsWithCrosshair(tool)) {
+      active.current = {
+        kind: "click",
+        pointerId,
+        scene,
+        dpi: scene.doc.dpi,
+        zoom: view.zoom,
+      };
+      if (tool === "pen") addPenPoint(point, shiftKey);
+      else pour(point);
+      return true;
+    }
     const kind = kindOf(tool);
-    if (readOnly || kind === null || button !== 0 || active.current !== null) return false;
+    if (kind === null) return false;
     const base: GestureBase = {
       pointerId,
       scene,
@@ -208,12 +395,12 @@ export function useCoverDrawGestures({
     };
     active.current =
       kind === "pencil" || kind === "eraser"
-        ? { ...base, kind, points: [screenToDoc(view, screen)] }
+        ? { ...base, kind, points: [point] }
         : {
             ...base,
             kind,
-            start: screenToDoc(view, screen),
-            end: screenToDoc(view, screen),
+            start: point,
+            end: point,
             constrain: shiftKey,
           };
     return true;
@@ -221,7 +408,21 @@ export function useCoverDrawGestures({
 
   const move: CoverDrawGestures["move"] = (screen, pointerId, shiftKey) => {
     const gesture = active.current;
-    if (gesture === null || gesture.pointerId !== pointerId) return false;
+    if (gesture?.kind === "click") {
+      if (tool === "pen" && !readOnly) {
+        pointerRef.current = screenToDoc(view, screen);
+        previewDraft(pointerRef.current);
+      }
+      return true;
+    }
+    if (gesture === null) {
+      if (tool === "pen" && !readOnly) {
+        pointerRef.current = screenToDoc(view, screen);
+        previewDraft(pointerRef.current);
+      }
+      return false;
+    }
+    if (gesture.pointerId !== pointerId) return false;
     const point = screenToDoc(view, screen);
     if (isPathGesture(gesture)) {
       const last = gesture.points[gesture.points.length - 1];
@@ -241,6 +442,7 @@ export function useCoverDrawGestures({
     const gesture = active.current;
     if (gesture === null || gesture.pointerId !== pointerId) return false;
     active.current = null;
+    if (gesture.kind === "click") return true;
     editor.preview(null);
     if (!commit) return true;
 
@@ -285,5 +487,5 @@ export function useCoverDrawGestures({
     return true;
   };
 
-  return { begin, move, end };
+  return { begin, move, end, crosshair, onKeyDown };
 }
