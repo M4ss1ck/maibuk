@@ -1535,7 +1535,10 @@ export const COMMANDS = {
     labelKey: "cover.toolSelect",
     contexts: ["coverDesigner"],
     defaults: [["v"]],
-    voice: { phrases: { en: ["select tool"], es: ["herramienta de selección"] } },
+    // "select tool" is the Canvas Command's; voice phrases are unique across contexts.
+    voice: {
+      phrases: { en: ["cover select tool"], es: ["herramienta de selección de portada"] },
+    },
   },
   "coverDesigner.toolHand": {
     labelKey: "cover.toolHand",
