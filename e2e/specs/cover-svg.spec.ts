@@ -4,6 +4,7 @@
 // and Properties cards and the zoom percent beside the zoom buttons.
 
 import type { Page } from "@playwright/test";
+import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SVG_COVER_LAYERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
@@ -38,6 +39,10 @@ async function openSvgCover(page: Page): Promise<void> {
   });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
+  // Both designers list the seeded Picture by name once the Cover is drawn, so
+  // the capture below shows the same Cover in Fabric (base) and SVG (branch).
+  await expect(page.getByText(SVG_COVER_LAYERS.picture).first()).toBeVisible();
+  await capture(page, "cover-svg-designer");
   await expect(layers(page)).toBeVisible();
 }
 
