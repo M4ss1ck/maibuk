@@ -6,6 +6,7 @@ import {
   Eraser,
   Hand,
   ImagePlus,
+  LayoutTemplate,
   Maximize2,
   MousePointer2,
   PaintBucket,
@@ -20,10 +21,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 import { BackIcon } from "@/components/icons";
 import { CoverStage } from "@/components/cover-designer/CoverStage";
+import { CoverTemplatePicker } from "@/components/cover-designer/CoverTemplatePicker";
 import { LayersCard } from "@/components/cover-designer/LayersCard";
 import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
 import { useBookStore } from "@/features/books/store";
@@ -47,8 +49,9 @@ import {
   type StageView,
   type Viewport,
 } from "@/features/covers/editor/stage-view";
-import { createDefaultScene } from "@/features/covers/scene/defaults";
+import { createDefaultScene, PRESETS } from "@/features/covers/scene/defaults";
 import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
+import { withCoverPreset } from "@/features/covers/scene/templates";
 import { browserCoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
 import type { CommandId } from "@/lib/shortcut-registry";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -89,6 +92,7 @@ export function CoverDesignerSvg() {
   const [tool, setTool] = useState<CoverTool>("select");
   const [bucketColor, setBucketColor] = useState("#4a6fa5");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
   const stageAreaRef = useRef<HTMLDivElement>(null);
@@ -106,7 +110,9 @@ export function CoverDesignerSvg() {
 
   useEffect(() => {
     if (!currentBook || editor !== null) return;
-    setEditor(createCoverEditor(loadSceneV2(currentBook.coverData, FALLBACK_DOC)));
+    const scene = loadSceneV2(currentBook.coverData, FALLBACK_DOC);
+    if (scene.layers.length === 0 && !isNewerSceneV2(scene)) setPickerOpen(true);
+    setEditor(createCoverEditor(scene));
   }, [currentBook, editor]);
 
   useEffect(() => {
@@ -167,6 +173,10 @@ export function CoverDesignerSvg() {
     insertInputRef.current?.click();
   }, []);
 
+  const openTemplates = useCallback(() => {
+    if (!readOnly) setPickerOpen(true);
+  }, [readOnly]);
+
   const handleInsertFile = useCallback(
     async (file: File) => {
       try {
@@ -182,6 +192,10 @@ export function CoverDesignerSvg() {
   );
 
   useShortcuts([
+    {
+      id: "coverDesigner.templates",
+      onTrigger: openTemplates,
+    },
     {
       id: "common.save",
       onTrigger: () => void handleSave(),
@@ -395,6 +409,25 @@ export function CoverDesignerSvg() {
           <BackIcon className="h-5 w-5" aria-hidden="true" />
         </Button>
         <span className="max-w-40 truncate px-1 text-sm font-medium">{currentBook.title}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.templates")}
+          disabled={readOnly}
+          onClick={openTemplates}
+        >
+          <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Select
+          variant="chip"
+          ariaLabel={t("cover.sizePreset")}
+          value={doc.presetId ?? DEFAULT_PRESET}
+          onChange={(id) =>
+            dispatch({ type: "replace", scene: withCoverPreset(snapshot.scene, id) })
+          }
+          options={PRESETS.map((preset) => ({ value: preset.id, label: preset.name }))}
+          isDisabled={readOnly}
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -612,6 +645,16 @@ export function CoverDesignerSvg() {
           <Maximize2 className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
+
+      <CoverTemplatePicker
+        isOpen={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        presetId={doc.presetId ?? DEFAULT_PRESET}
+        title={currentBook.title}
+        author={currentBook.authorName ?? ""}
+        hasLayers={snapshot.scene.layers.length > 0}
+        onApply={(scene) => dispatch({ type: "replace", scene })}
+      />
 
       <UnsavedChangesGuard dirty={snapshot.dirty} onSave={handleSave} />
     </div>

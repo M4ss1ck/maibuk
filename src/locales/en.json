@@ -1265,6 +1265,10 @@
     "title": "Cover Designer",
     "svg": {
       "stageLabel": "Cover",
+      "applyTemplate": "Apply",
+      "replaceLayersTitle": "Replace your Layers?",
+      "replaceLayersBody": "This Template replaces every Layer on the Cover. You can undo it.",
+      "replaceLayers": "Replace",
       "crosshair": "Pen and Bucket crosshair: arrow keys move it, Enter places a point or pours a fill",
       "bucketColor": "Bucket color",
       "labelText": "Cover label text",

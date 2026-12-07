@@ -1388,6 +1388,11 @@ export const COMMANDS = {
     navigates: true,
   },
 
+  "coverDesigner.templates": {
+    labelKey: "cover.templates",
+    contexts: ["coverDesigner"],
+    defaults: [],
+  },
   "coverDesigner.duplicate": {
     labelKey: "cover.duplicate",
     contexts: ["coverDesigner"],

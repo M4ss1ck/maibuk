@@ -1271,6 +1271,10 @@
     "title": "Diseñador de Portada",
     "svg": {
       "stageLabel": "Portada",
+      "applyTemplate": "Aplicar",
+      "replaceLayersTitle": "¿Reemplazar tus capas?",
+      "replaceLayersBody": "Esta plantilla reemplaza todas las capas de la portada. Puedes deshacerlo.",
+      "replaceLayers": "Reemplazar",
       "crosshair": "Retícula de pluma y cubo: las flechas la mueven y Enter coloca un punto o vierte un relleno",
       "bucketColor": "Color del cubo",
       "labelText": "Texto de la etiqueta de portada",
