@@ -1269,6 +1269,9 @@
   },
   "cover": {
     "title": "Diseñador de Portada",
+    "svg": {
+      "stageLabel": "Portada"
+    },
     "addText": "Añadir Texto",
     "addImage": "Añadir Imagen",
     "background": "Fondo",

@@ -1263,6 +1263,9 @@
   },
   "cover": {
     "title": "Cover Designer",
+    "svg": {
+      "stageLabel": "Cover"
+    },
     "addText": "Add Text",
     "addImage": "Add Image",
     "background": "Background",
