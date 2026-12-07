@@ -39,12 +39,21 @@ export function createFileDropCaretPlugin(): Plugin<number | null> {
   });
 }
 
+// Replaces any caret plugin still registered instead of adding a second one.
+// React can re-run the effect after a cleanup whose unregister did not reach
+// the editor state, and ProseMirror throws on two instances of a keyed plugin.
+export function registerFileDropCaretPlugin(editor: TiptapEditor): void {
+  editor.registerPlugin(createFileDropCaretPlugin(), (plugin, plugins) => [
+    ...plugins.filter((existing) => existing.spec.key !== fileDropCaretKey),
+    plugin,
+  ]);
+}
+
 export function useEditorFileDrop(editor: TiptapEditor | null, enabled: boolean): void {
   useEffect(() => {
     if (!IS_TAURI || !editor || !enabled) return;
 
-    const plugin = createFileDropCaretPlugin();
-    editor.registerPlugin(plugin);
+    registerFileDropCaretPlugin(editor);
 
     const setCaret = (pos: number | null) => {
       const { state, dispatch } = editor.view;
