@@ -329,7 +329,7 @@ function shapeSvg(shape: Extract<CoverLayer, { kind: "shape" }>): string {
 }
 
 /** A Face ring as one closed SVG subpath, in doc px. */
-function ringSvg(ring: readonly [number, number][]): string {
+export function ringSvg(ring: readonly [number, number][]): string {
   if (ring.length === 0) return "";
   return `M ${ring.map(([x, y]) => `${num(x)} ${num(y)}`).join(" L ")} Z`;
 }
