@@ -103,6 +103,7 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
             name: layer.name,
           });
           const actions: ItemAction[] = [
+            // command-exempt: acts on this row's Layer, which need not be selected
             {
               id: "rename",
               label: t("cover.svg.layers.rename"),
@@ -111,16 +112,19 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
             },
             {
               id: "moveUp",
+              commandId: "coverDesigner.bringForward",
               label: t("cover.svg.layers.moveUp"),
               isDisabled: readOnly || index === 0,
               onAction: () => editor.dispatch({ type: "moveUp", id: layer.id }),
             },
             {
               id: "moveDown",
+              commandId: "coverDesigner.sendBackward",
               label: t("cover.svg.layers.moveDown"),
               isDisabled: readOnly || index === ordered.length - 1,
               onAction: () => editor.dispatch({ type: "moveDown", id: layer.id }),
             },
+            // command-exempt: acts on this row's Layer, which need not be selected
             {
               id: "hide",
               label: t(
@@ -129,6 +133,7 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
               isDisabled: readOnly,
               onAction: () => editor.dispatch({ type: "toggleHidden", id: layer.id }),
             },
+            // command-exempt: acts on this row's Layer, which need not be selected
             {
               id: "lock",
               label: t(
@@ -139,11 +144,13 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
             },
             {
               id: "delete",
+              commandId: "common.delete",
               label: t("cover.svg.layers.delete"),
               isDestructive: true,
               isDisabled: readOnly,
               onAction: () => editor.dispatch({ type: "remove", id: layer.id }),
             },
+            // command-exempt: acts on this row's Layer, which need not be selected
             {
               id: "properties",
               label: t("cover.svg.layers.properties"),

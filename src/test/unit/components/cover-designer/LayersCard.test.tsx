@@ -129,8 +129,13 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, row: HTMLEleme
   return { trigger, menu };
 }
 
+// A menu item with a Command shows its shortcut hint, which joins the accessible name.
+function startsWith(name: string) {
+  return (accessibleName: string) => accessibleName.startsWith(name);
+}
+
 async function choose(user: ReturnType<typeof userEvent.setup>, menu: HTMLElement, name: string) {
-  const item = within(menu).getByRole("menuitem", { name });
+  const item = within(menu).getByRole("menuitem", { name: startsWith(name) });
   item.focus();
   await user.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
@@ -223,7 +228,7 @@ describe("LayersCard", () => {
 
     const atTop = await openMenu(user, rows()[0]);
     const moveUp = within(atTop.menu).getByRole("menuitem", {
-      name: "cover.svg.layers.moveUp",
+      name: /^cover\.svg\.layers\.moveUp/,
     });
     expect(moveUp).toHaveAttribute("aria-disabled", "true");
     await user.click(moveUp);
@@ -232,7 +237,7 @@ describe("LayersCard", () => {
 
     const atBottom = await openMenu(user, rows()[2]);
     const moveDown = within(atBottom.menu).getByRole("menuitem", {
-      name: "cover.svg.layers.moveDown",
+      name: /^cover\.svg\.layers\.moveDown/,
     });
     expect(moveDown).toHaveAttribute("aria-disabled", "true");
     await user.click(moveDown);
@@ -292,10 +297,10 @@ describe("LayersCard", () => {
       "cover.svg.layers.lockAction",
       "cover.svg.layers.delete",
     ]) {
-      const item = within(menu).getByRole("menuitem", { name });
+      const item = within(menu).getByRole("menuitem", { name: startsWith(name) });
       expect(item).toHaveAttribute("aria-disabled", "true");
     }
-    await user.click(within(menu).getByRole("menuitem", { name: "cover.svg.layers.delete" }));
+    await user.click(within(menu).getByRole("menuitem", { name: /^cover\.svg\.layers\.delete/ }));
     expect(editor.getSnapshot().scene).toBe(before);
   });
 });

@@ -1271,6 +1271,14 @@
     "title": "Diseñador de Portada",
     "svg": {
       "stageLabel": "Portada",
+      "toolBelt": "Herramientas de portada",
+      "toolSelect": "Herramienta de selección",
+      "toolHand": "Herramienta de mano",
+      "closeProperties": "Cerrar propiedades",
+      "zoomIn": "Acercar vista",
+      "zoomOut": "Alejar vista",
+      "zoomFit": "Ajustar portada a la vista",
+      "zoomPercent": "{{percent}}%",
       "layers": {
         "title": "Capas",
         "empty": "Aún no hay capas",

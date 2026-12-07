@@ -1265,6 +1265,14 @@
     "title": "Cover Designer",
     "svg": {
       "stageLabel": "Cover",
+      "toolBelt": "Cover tools",
+      "toolSelect": "Select tool",
+      "toolHand": "Hand tool",
+      "closeProperties": "Close properties",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "zoomFit": "Fit cover in view",
+      "zoomPercent": "{{percent}}%",
       "layers": {
         "title": "Layers",
         "empty": "No layers yet",
