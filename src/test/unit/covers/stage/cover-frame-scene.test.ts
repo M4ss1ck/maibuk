@@ -279,6 +279,36 @@ describe("coverFrameScene()", () => {
     }
   });
 
+  it("centres a bent Label's baseline whatever its alignment, as the export draws it", () => {
+    for (const align of ["left", "center", "right"] as const) {
+      const message = coverFrameScene(
+        scene([label({ align, bend: 30 })]),
+        view(),
+        strings,
+        measure
+      );
+      const layout = message.elements[0]?.label;
+      expect(layout?.align).toBe("center");
+      expect(layout?.x).toBeCloseTo(pxToMm(400, 300), 3);
+    }
+  });
+
+  it("picks box Layers and Fills by area and Lines along their stroke", () => {
+    const message = coverFrameScene(
+      scene([label(), picture(), shape(), line(), fill()]),
+      view(),
+      strings,
+      measure
+    );
+    expect(message.elements.map((element) => hit(element).fill)).toEqual([
+      "transparent",
+      "transparent",
+      "transparent",
+      null,
+      "transparent",
+    ]);
+  });
+
   it("uses the first gradient stop as a Label's plain fill colour", () => {
     const message = coverFrameScene(
       scene([

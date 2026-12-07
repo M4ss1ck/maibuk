@@ -97,8 +97,22 @@ function boxPath(box: CoverBox, dpi: number): string {
 }
 
 /** The picking outline one Layer carries: no ink, only a path the surface can hit. */
-function hitShape(d: string): LineShape {
-  return { d, stroke: null, strokeWidth: 0, dash: null, fill: null, opacity: 1, hitOnly: true };
+/**
+ * The surface picks a hit path by a 12 px band along it, or by its whole area
+ * when it has a fill (`.cover-hit[data-fill]`). A box Layer and a Fill are
+ * picked anywhere inside, so they take a transparent fill; a Line keeps none
+ * and is picked along its stroke, as a Map Line is.
+ */
+function hitShape(d: string, area: boolean): LineShape {
+  return {
+    d,
+    stroke: null,
+    strokeWidth: 0,
+    dash: null,
+    fill: area ? "transparent" : null,
+    opacity: 1,
+    hitOnly: true,
+  };
 }
 
 function markupShape(svg: string, scale: number): MarkupShape {
@@ -169,13 +183,11 @@ function frameLabelLayout(
   const centre: [number, number] = [layer.x + layout.width / 2, layer.y + layout.height / 2];
   // The baseline's x follows the alignment, and the whole point turns with the
   // box about its centre, so a right-aligned Label keeps its text against the
-  // side the export draws it on.
-  const x =
-    layer.align === "left"
-      ? layer.x
-      : layer.align === "center"
-        ? centre[0]
-        : layer.x + layout.width;
+  // side the export draws it on. A bent Label is one line centred on its arc
+  // whatever its alignment (the export anchors its textPath at 50%), and the
+  // surface's bend geometry takes `x` as the chord's centre, so it is centred.
+  const align = layer.bend === 0 ? layer.align : "center";
+  const x = align === "left" ? layer.x : align === "center" ? centre[0] : layer.x + layout.width;
   const y = layer.y + FABRIC_BASELINE_FACTOR * layer.size;
   const [rotatedX, rotatedY] = rotateAbout([x, y], centre, layer.rotation);
   return {
@@ -197,7 +209,7 @@ function frameLabelLayout(
     // line at 1.13 em, so those fractions seat the text box on the drawn text.
     ascent: FABRIC_BASELINE_FACTOR,
     descent: FABRIC_LINE_HEIGHT_FACTOR - FABRIC_BASELINE_FACTOR,
-    align: layer.align,
+    align,
     weight: layer.weight,
     italic: layer.italic,
   };
@@ -288,7 +300,7 @@ export function coverFrameScene(
     return {
       id: layer.id,
       shapes: [
-        hitShape(hitPath(layer, measure, faces, dpi, placeholder)),
+        hitShape(hitPath(layer, measure, faces, dpi, placeholder), layer.kind !== "line"),
         markupShape(coverLayerSvg(layer, measure, scene.images, faces), scale),
       ],
       filter: null,
