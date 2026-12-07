@@ -404,7 +404,7 @@ The span from opening one Chapter, Note, or Canvas for editing to leaving it, du
 _Avoid_: editor state, autosave
 
 **Reading Position**:
-Where the author was on this device: which page of Maibuk they were on, so Maibuk reopens there; caret and scroll in a Chapter or Note; pan and zoom on a Canvas; and the spot a Plugin's reading view returns to.
+Where the author was on this device: which page of Maibuk they were on, so Maibuk reopens there; caret and scroll in a Chapter or Note; pan, zoom, and whether interactivity is locked on a Canvas; and the spot a Plugin's reading view returns to.
 _Avoid_: bookmark, cursor position, session location, last path
 
 **Last Opened Chapter**:

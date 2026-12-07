@@ -24,18 +24,34 @@ describe("useReadingPositionStore", () => {
   });
 
   it("keeps no Reading Position while the Tutorial Library is active", () => {
-    useReadingPositionStore.setState({ positions: {}, canvasViewports: {} });
+    useReadingPositionStore.setState({ positions: {}, canvasViewports: {}, canvasLocks: {} });
     activateTutorialDatabase({} as never);
     try {
-      const { savePosition, saveCanvasViewport } = useReadingPositionStore.getState();
+      const { savePosition, saveCanvasViewport, saveCanvasLock } =
+        useReadingPositionStore.getState();
       savePosition("chapter:tutorial-chapter-one", { caret: 5, top: 3 });
       saveCanvasViewport("tutorial-canvas-plot", { x: 1, y: 2, zoom: 1 });
+      saveCanvasLock("tutorial-canvas-plot", true);
     } finally {
       resetLibrarySwitchForTests();
     }
 
     expect(useReadingPositionStore.getState().positions).toEqual({});
     expect(useReadingPositionStore.getState().canvasViewports).toEqual({});
+    expect(useReadingPositionStore.getState().canvasLocks).toEqual({});
+  });
+
+  it("remembers a canvas lock per canvas and forgets it on unlock", () => {
+    useReadingPositionStore.setState({ canvasLocks: {} });
+    const { saveCanvasLock, isCanvasLocked } = useReadingPositionStore.getState();
+    saveCanvasLock("a", true);
+
+    expect(isCanvasLocked("a")).toBe(true);
+    expect(isCanvasLocked("b")).toBe(false);
+
+    saveCanvasLock("a", false);
+    expect(isCanvasLocked("a")).toBe(false);
+    expect(useReadingPositionStore.getState().canvasLocks).toEqual({});
   });
 
   it("returns undefined for an unknown key", () => {

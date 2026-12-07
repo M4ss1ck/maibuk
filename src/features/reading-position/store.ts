@@ -36,6 +36,10 @@ interface ReadingPositionStore {
   canvasViewports: Record<string, CanvasViewport>;
   getCanvasViewport: (canvasId: string) => CanvasViewport | undefined;
   saveCanvasViewport: (canvasId: string, viewport: CanvasViewport) => void;
+  /** Canvases locked against interaction on this device. Never synced. */
+  canvasLocks: Record<string, true>;
+  isCanvasLocked: (canvasId: string) => boolean;
+  saveCanvasLock: (canvasId: string, locked: boolean) => void;
 }
 
 export const useReadingPositionStore = create<ReadingPositionStore>()(
@@ -75,6 +79,18 @@ export const useReadingPositionStore = create<ReadingPositionStore>()(
             [canvasId]: { x: viewport.x, y: viewport.y, zoom: viewport.zoom },
           },
         }));
+      },
+      canvasLocks: {},
+      isCanvasLocked: (canvasId) => get().canvasLocks[canvasId] === true,
+      saveCanvasLock: (canvasId, locked) => {
+        if (isTutorialLibraryActive()) return;
+        set((state) => {
+          if ((state.canvasLocks[canvasId] === true) === locked) return {};
+          const canvasLocks = { ...state.canvasLocks };
+          if (locked) canvasLocks[canvasId] = true;
+          else delete canvasLocks[canvasId];
+          return { canvasLocks };
+        });
       },
     }),
     { name: "maibuk-reading-position" }
