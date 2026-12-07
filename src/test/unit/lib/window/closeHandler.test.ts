@@ -13,6 +13,8 @@ vi.mock("@/lib/platform", () => ({
   },
 }));
 
+const { mockRunShutdown } = vi.hoisted(() => ({ mockRunShutdown: vi.fn() }));
+
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     hide: mockHide,
@@ -42,6 +44,7 @@ describe("installWindowCloseHandler", () => {
   beforeEach(() => {
     mockHide.mockClear();
     mockExit.mockClear();
+    mockRunShutdown.mockClear();
     flushNow.mockReset().mockResolvedValue(undefined);
     captured = null;
     platformState.isDesktop = true;
@@ -51,7 +54,14 @@ describe("installWindowCloseHandler", () => {
   });
 
   async function installFresh(): Promise<void> {
-    const { installWindowCloseHandler } = await import("@/lib/window/closeHandler");
+    const shutdown = await import("@/lib/window/shutdown");
+    const realRunShutdown = shutdown.runShutdown;
+    vi.spyOn(shutdown, "runShutdown").mockImplementation((...args) => {
+      mockRunShutdown(...args);
+      return realRunShutdown(...args);
+    });
+    const { installWindowCloseHandler, setCloseGuard } = await import("@/lib/window/closeHandler");
+    setCloseGuard(null);
     await installWindowCloseHandler();
   }
 
@@ -98,5 +108,54 @@ describe("installWindowCloseHandler", () => {
     expect(activeDuringFlush).toBe(false);
     expect(librarySwitch.isTutorialLibraryActive()).toBe(false);
     expect(mockExit).toHaveBeenCalledWith(0);
+  });
+
+  it("does not shut down when the close guard vetoes", async () => {
+    closeToTrayRef.value = false;
+    await installFresh();
+    const { setCloseGuard } = await import("@/lib/window/closeHandler");
+    setCloseGuard(async () => false);
+
+    await captured!({ preventDefault: vi.fn() });
+
+    expect(mockRunShutdown).not.toHaveBeenCalled();
+    expect(mockExit).not.toHaveBeenCalled();
+  });
+
+  it("shuts down when the close guard allows it", async () => {
+    closeToTrayRef.value = false;
+    await installFresh();
+    const { setCloseGuard } = await import("@/lib/window/closeHandler");
+    setCloseGuard(async () => true);
+
+    await captured!({ preventDefault: vi.fn() });
+
+    expect(mockRunShutdown).toHaveBeenCalledWith("exit");
+  });
+
+  it("hides to tray without asking the close guard", async () => {
+    closeToTrayRef.value = true;
+    await installFresh();
+    const guard = vi.fn(async () => false);
+    const { setCloseGuard } = await import("@/lib/window/closeHandler");
+    setCloseGuard(guard);
+
+    await captured!({ preventDefault: vi.fn() });
+
+    expect(mockHide).toHaveBeenCalledOnce();
+    expect(guard).not.toHaveBeenCalled();
+    expect(mockRunShutdown).not.toHaveBeenCalled();
+  });
+
+  it("shuts down plainly after the guard is cleared", async () => {
+    closeToTrayRef.value = false;
+    await installFresh();
+    const { setCloseGuard } = await import("@/lib/window/closeHandler");
+    setCloseGuard(async () => false);
+    setCloseGuard(null);
+
+    await captured!({ preventDefault: vi.fn() });
+
+    expect(mockRunShutdown).toHaveBeenCalledWith("exit");
   });
 });
