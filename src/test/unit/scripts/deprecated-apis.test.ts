@@ -31,7 +31,7 @@ describe("isGatedFile()", () => {
 
   it("leaves out dependencies, vendored code, and files outside the roots", () => {
     for (const file of [
-      "node_modules/fabric/dist/index.d.ts",
+      "node_modules/zod/index.d.ts",
       "plugins/echoes/vendor/lib.js",
       "vendor/moonshine/wasm/dist/index.d.ts",
       "vite.config.ts",
@@ -44,7 +44,7 @@ describe("isGatedFile()", () => {
 
 describe("deprecationProblems()", () => {
   it("reports a deprecated use with its file, line, and column", () => {
-    const source = 'import { Line } from "fabric";\nnew Line([0, 0, 1, 0]);\n';
+    const source = 'import { Line } from "drawing";\nnew Line([0, 0, 1, 0]);\n';
     const diagnostic = at("src/a.ts", source, "Line([");
     expect(
       problems({ "src/a.ts": source }, [{ ...diagnostic, text: "'Line' is deprecated." }])

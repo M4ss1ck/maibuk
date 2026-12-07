@@ -1,43 +1,84 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Layers, SlidersHorizontal } from "lucide-react";
-import { IS_WEB, getDialog, getFileSystem } from "@/lib/platform";
-import { CanvasStage, LayersPanel, PropertiesPanel, Toolbar } from "@/components/cover-editor";
-import type { ExportChoice } from "@/components/cover-editor/Toolbar";
-import { useBookStore } from "@/features/books/store";
-import { useCoverStore } from "@/features/covers/store";
-import { createDefaultScene, createTextLayer } from "@/features/covers/scene/defaults";
-import { loadScene } from "@/features/covers/scene/migrate";
-import { dataUrlToBytes, exportScene, exportScenePdf } from "@/features/covers/export";
-import { Button, Modal } from "@/components/ui";
+import {
+  Circle,
+  Download,
+  Eraser,
+  Hand,
+  ImagePlus,
+  LayoutTemplate,
+  Maximize2,
+  MousePointer2,
+  PaintBucket,
+  PenLine,
+  Pentagon,
+  Pencil,
+  SlidersHorizontal,
+  Square,
+  Type,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { Button, Select } from "@/components/ui";
 import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
-import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { BackIcon } from "@/components/icons";
+import { CoverExportDialog } from "@/components/cover-designer/CoverExportDialog";
+import { CoverStage } from "@/components/cover-designer/CoverStage";
+import { CoverTemplatePicker } from "@/components/cover-designer/CoverTemplatePicker";
+import { LayersCard } from "@/components/cover-designer/LayersCard";
+import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
+import { useBookStore } from "@/features/books/store";
+import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
+import {
+  createCoverEditor,
+  type CoverAction,
+  type CoverAlignEdge,
+  type CoverEditor,
+  type CoverEditorSnapshot,
+  type CoverTool,
+} from "@/features/covers/editor/cover-editor";
+import type { CoverExportFormat } from "@/features/covers/export-v2";
+import { ingestCoverImage, pruneImages } from "@/features/covers/image-ingest";
+import {
+  PAN_STEP_PX,
+  ZOOM_STEP,
+  fitView,
+  fitZoom,
+  panBy,
+  zoomBy,
+  type StageView,
+  type Viewport,
+} from "@/features/covers/editor/stage-view";
+import { createDefaultScene, PRESETS } from "@/features/covers/scene/defaults";
+import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
+import { withCoverPreset } from "@/features/covers/scene/templates";
+import { browserCoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
+import { IS_WEB, getDialog, getFileSystem } from "@/lib/platform";
+import type { CommandId } from "@/lib/shortcut-registry";
 import { useShortcuts } from "@/lib/shortcuts";
 
 const DEFAULT_PRESET = "6x9";
+const FALLBACK_DOC = createDefaultScene(DEFAULT_PRESET).doc;
+const EMPTY_SNAPSHOT = createCoverEditor(loadSceneV2(null, FALLBACK_DOC)).getSnapshot();
 
-/** Whether the Layers sidebar is docked (`md:` breakpoint). Below it Layers
- * is a sheet, so the sidebar footer (and its palette button) is not rendered
- * and the toolbar carries the entry point instead. */
-const WIDE_LAYERS_QUERY = "(min-width: 768px)";
+const ALIGN_COMMANDS = [
+  ["coverDesigner.alignLeft", "left"],
+  ["coverDesigner.alignHCenter", "hcenter"],
+  ["coverDesigner.alignRight", "right"],
+  ["coverDesigner.alignTop", "top"],
+  ["coverDesigner.alignVCenter", "vcenter"],
+  ["coverDesigner.alignBottom", "bottom"],
+] as const satisfies readonly (readonly [CommandId, CoverAlignEdge])[];
 
-function useWideLayers(): boolean {
-  const [wide, setWide] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia(WIDE_LAYERS_QUERY).matches
-      : true
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia(WIDE_LAYERS_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setWide(event.matches);
-    query.addEventListener("change", onChange);
-    setWide(query.matches);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-  return wide;
+function subscribeNoop(): () => void {
+  return () => {};
+}
+
+function getEmptySnapshot(): CoverEditorSnapshot {
+  return EMPTY_SNAPSHOT;
 }
 
 export function CoverDesigner() {
@@ -45,97 +86,79 @@ export function CoverDesigner() {
   const { bookId } = useParams<{ bookId: string }>();
   const navigate = useNavigate();
 
-  const { currentBook, loadBook, updateBook } = useBookStore();
-  const dirty = useCoverStore((s) => s.dirty);
-  const readOnly = useCoverStore((s) => s.readOnly);
+  const { currentBook: storeBook, loadBook, updateBook } = useBookStore();
+  // The store can still hold the Book opened before this route until loadBook resolves.
+  const currentBook = storeBook?.id === bookId ? storeBook : null;
+  const bookLoaded = currentBook !== null;
+  const [editor, setEditor] = useState<CoverEditor | null>(null);
+  const [view, setView] = useState<StageView>({ zoom: 1, panX: 0, panY: 0 });
+  const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
+  const [tool, setTool] = useState<CoverTool>("select");
+  const [bucketColor, setBucketColor] = useState("#4a6fa5");
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
-  const [propsOpen, setPropsOpen] = useState(false);
-  const wideLayers = useWideLayers();
-  const coverLoadedRef = useRef(false);
+  const [insertError, setInsertError] = useState<string | null>(null);
+  const stageAreaRef = useRef<HTMLDivElement>(null);
+  const insertInputRef = useRef<HTMLInputElement>(null);
+
+  const snapshot = useSyncExternalStore(
+    editor?.subscribe ?? subscribeNoop,
+    editor?.getSnapshot ?? getEmptySnapshot
+  );
+  const readOnly = isNewerSceneV2(snapshot.scene);
 
   useEffect(() => {
-    if (bookId) loadBook(bookId);
+    if (bookId) void loadBook(bookId);
   }, [bookId, loadBook]);
 
-  // Load (and migrate) the cover scene once the book is available.
   useEffect(() => {
-    if (!currentBook || coverLoadedRef.current) return;
-    coverLoadedRef.current = true;
-    const store = useCoverStore.getState();
-    const fallbackDoc = createDefaultScene(DEFAULT_PRESET).doc;
-    const scene = loadScene(currentBook.coverData, fallbackDoc);
+    if (!currentBook || editor !== null) return;
+    const scene = loadSceneV2(currentBook.coverData, FALLBACK_DOC);
+    if (scene.layers.length === 0 && !isNewerSceneV2(scene)) setPickerOpen(true);
+    setEditor(createCoverEditor(scene));
+  }, [currentBook, editor]);
 
-    if (!currentBook.coverData && scene.layers.length === 0) {
-      // Seed a fresh cover from the book metadata.
-      store.setScene(scene);
-      store.addLayer(
-        createTextLayer({
-          role: "title",
-          text: currentBook.title,
-          docWidth: scene.doc.width,
-          docHeight: scene.doc.height,
-        })
-      );
-      store.addLayer(
-        createTextLayer({
-          role: "author",
-          text: currentBook.authorName,
-          docWidth: scene.doc.width,
-          docHeight: scene.doc.height,
-        })
-      );
-      store.markSaved();
-    } else {
-      store.setScene(scene);
-    }
-  }, [currentBook]);
+  useEffect(() => {
+    const element = stageAreaRef.current;
+    if (element === null) return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[entries.length - 1]?.contentRect;
+      if (rect !== undefined && rect.width > 0 && rect.height > 0) {
+        setViewport({ width: rect.width, height: rect.height });
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+    // The stage area mounts only after the loading screen, so measure again once the Book is in.
+  }, [bookLoaded]);
 
-  const exportAndSave = useCallback(
-    async (format: ExportChoice) => {
-      const scene = useCoverStore.getState().scene;
-      let bytes: Uint8Array;
-      let ext: string;
-      let mimeType: string;
-      if (format === "pdf") {
-        bytes = await exportScenePdf(scene);
-        ext = "pdf";
-        mimeType = "application/pdf";
-      } else {
-        const dataUrl = await exportScene(scene, { format, targetDpi: scene.doc.dpi });
-        bytes = dataUrlToBytes(dataUrl);
-        ext = format === "jpeg" ? "jpg" : "png";
-        mimeType = format === "png" ? "image/png" : "image/jpeg";
-      }
-      const filename = `${currentBook?.title || "cover"}.${ext}`;
+  const doc = snapshot.scene.doc;
+  const fit = viewport.width > 0 && viewport.height > 0 ? fitZoom(doc, viewport) : 0;
+  const zoomPercent = fit > 0 ? Math.round((view.zoom / fit) * 100) : Math.round(view.zoom * 100);
 
-      if (IS_WEB) {
-        const fs = await getFileSystem();
-        fs.downloadFile(filename, bytes, mimeType);
-        return;
-      }
-      const dialog = await getDialog();
-      const filePath = await dialog.save({
-        defaultPath: filename,
-        filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
-      });
-      if (filePath) {
-        const fs = await getFileSystem();
-        await fs.writeFile(filePath, bytes);
-      }
+  const dispatch = useCallback(
+    (action: CoverAction) => {
+      if (editor === null || readOnly) return;
+      editor.dispatch(action);
     },
-    [currentBook?.title]
+    [editor, readOnly]
   );
 
   const handleSave = useCallback(async (): Promise<boolean> => {
-    if (readOnly || !bookId) return false;
+    if (readOnly || bookId === undefined || editor === null) return false;
     setIsSaving(true);
     try {
-      const scene = useCoverStore.getState().scene;
+      const scene = pruneImages(editor.getSnapshot().scene);
       const coverData = JSON.stringify(scene);
-      const coverImagePath = await exportScene(scene, { format: "png", targetDpi: scene.doc.dpi });
+      const coverImagePath = await rasterizeCoverSvg(
+        coverSceneSvg(scene, browserCoverMeasure),
+        scene.doc.width,
+        scene.doc.height
+      );
       await updateBook(bookId, { coverData, coverImagePath });
-      useCoverStore.getState().markSaved();
+      editor.markSaved();
       return true;
     } catch (error) {
       console.error("Failed to save cover:", error);
@@ -143,196 +166,557 @@ export function CoverDesigner() {
     } finally {
       setIsSaving(false);
     }
-  }, [bookId, updateBook, readOnly]);
+  }, [bookId, updateBook, readOnly, editor]);
+
+  const handleExport = useCallback(
+    async (format: CoverExportFormat, dpi: number) => {
+      if (editor === null) throw new Error("The Cover editor is not ready");
+      // The export core is lazy so its rasterizers stay out of the editor chunk.
+      const { exportCover } = await import("@/features/covers/export-v2");
+      const result = await exportCover(
+        pruneImages(editor.getSnapshot().scene),
+        { format, dpi },
+        browserCoverMeasure
+      );
+      const filename = `${currentBook?.title || "cover"}.${result.ext}`;
+
+      if (IS_WEB) {
+        const fs = await getFileSystem();
+        fs.downloadFile(filename, result.bytes, result.mimeType);
+        return;
+      }
+      const dialog = await getDialog();
+      const filePath = await dialog.save({
+        defaultPath: filename,
+        filters: [{ name: result.ext.toUpperCase(), extensions: [result.ext] }],
+      });
+      if (filePath) {
+        const fs = await getFileSystem();
+        await fs.writeFile(filePath, result.bytes);
+      }
+    },
+    [editor, currentBook?.title]
+  );
 
   const handleBack = useCallback(() => {
     navigate(`/book/${bookId}`);
   }, [navigate, bookId]);
 
+  const changeView = useCallback((next: StageView) => setView(next), []);
+
+  const openInsertPicker = useCallback(() => {
+    insertInputRef.current?.click();
+  }, []);
+
+  const openTemplates = useCallback(() => {
+    if (!readOnly) setPickerOpen(true);
+  }, [readOnly]);
+
+  const openExport = useCallback(() => setExportOpen(true), []);
+
+  const handleInsertFile = useCallback(
+    async (file: File) => {
+      try {
+        const image = await ingestCoverImage(file, doc);
+        setInsertError(null);
+        dispatch({ type: "addPicture", ...image });
+      } catch (error) {
+        if (!(error instanceof CanvasImageError)) throw error;
+        setInsertError(t("cover.svg.insertFailed"));
+      }
+    },
+    [dispatch, doc, t]
+  );
+
   useShortcuts([
     {
-      id: "common.delete",
-      onTrigger: () => {
-        const { selectedId, removeLayer } = useCoverStore.getState();
-        if (selectedId) removeLayer(selectedId);
-      },
+      id: "coverDesigner.templates",
+      onTrigger: openTemplates,
     },
     {
       id: "common.save",
-      onTrigger: () => handleSave(),
+      onTrigger: () => void handleSave(),
       allowInInput: true,
     },
     {
+      id: "coverDesigner.export",
+      onTrigger: openExport,
+    },
+    {
       id: "common.undo",
-      onTrigger: () => useCoverStore.getState().undo(),
+      onTrigger: () => dispatch({ type: "undo" }),
     },
     {
       id: "common.redo",
-      onTrigger: () => useCoverStore.getState().redo(),
+      onTrigger: () => dispatch({ type: "redo" }),
+    },
+    {
+      id: "common.delete",
+      onTrigger: () => {
+        const id = snapshot.selectedId;
+        if (id !== null) dispatch({ type: "remove", id });
+      },
     },
     {
       id: "coverDesigner.duplicate",
-      onTrigger: () => useCoverStore.getState().duplicateSelected(),
+      onTrigger: () => {
+        const id = snapshot.selectedId;
+        if (id !== null) dispatch({ type: "duplicate", id });
+      },
       preventDefault: true,
     },
     {
       id: "coverDesigner.nudgeUp",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(0, -1),
+      onTrigger: () => dispatch({ type: "nudge", dx: 0, dy: -1 }),
     },
     {
       id: "coverDesigner.nudgeDown",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(0, 1),
+      onTrigger: () => dispatch({ type: "nudge", dx: 0, dy: 1 }),
     },
     {
       id: "coverDesigner.nudgeLeft",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(-1, 0),
+      onTrigger: () => dispatch({ type: "nudge", dx: -1, dy: 0 }),
     },
     {
       id: "coverDesigner.nudgeRight",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(1, 0),
+      onTrigger: () => dispatch({ type: "nudge", dx: 1, dy: 0 }),
     },
     {
       id: "coverDesigner.nudgeUpFar",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(0, -10),
+      onTrigger: () => dispatch({ type: "nudge", dx: 0, dy: -10 }),
     },
     {
       id: "coverDesigner.nudgeDownFar",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(0, 10),
+      onTrigger: () => dispatch({ type: "nudge", dx: 0, dy: 10 }),
     },
     {
       id: "coverDesigner.nudgeLeftFar",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(-10, 0),
+      onTrigger: () => dispatch({ type: "nudge", dx: -10, dy: 0 }),
     },
     {
       id: "coverDesigner.nudgeRightFar",
-      onTrigger: () => useCoverStore.getState().nudgeSelected(10, 0),
+      onTrigger: () => dispatch({ type: "nudge", dx: 10, dy: 0 }),
     },
     {
       id: "coverDesigner.sendBackward",
       onTrigger: () => {
-        const { selectedId, sendBackward } = useCoverStore.getState();
-        if (selectedId) sendBackward(selectedId);
+        const id = snapshot.selectedId;
+        if (id !== null) dispatch({ type: "moveDown", id });
       },
     },
     {
       id: "coverDesigner.bringForward",
       onTrigger: () => {
-        const { selectedId, bringForward } = useCoverStore.getState();
-        if (selectedId) bringForward(selectedId);
+        const id = snapshot.selectedId;
+        if (id !== null) dispatch({ type: "moveUp", id });
       },
     },
     {
       id: "coverDesigner.clearSelection",
-      onTrigger: () => useCoverStore.getState().select(null),
+      onTrigger: () => dispatch({ type: "select", id: null }),
     },
+    {
+      id: "common.zoomIn",
+      onTrigger: () => setView((current) => zoomBy(current, ZOOM_STEP, doc, viewport)),
+    },
+    {
+      id: "common.zoomOut",
+      onTrigger: () => setView((current) => zoomBy(current, 1 / ZOOM_STEP, doc, viewport)),
+    },
+    {
+      id: "coverDesigner.zoomFit",
+      onTrigger: () => setView(fitView(doc, viewport)),
+    },
+    {
+      id: "coverDesigner.panLeft",
+      onTrigger: () => setView((current) => panBy(current, PAN_STEP_PX, 0)),
+    },
+    {
+      id: "coverDesigner.panRight",
+      onTrigger: () => setView((current) => panBy(current, -PAN_STEP_PX, 0)),
+    },
+    {
+      id: "coverDesigner.panUp",
+      onTrigger: () => setView((current) => panBy(current, 0, PAN_STEP_PX)),
+    },
+    {
+      id: "coverDesigner.panDown",
+      onTrigger: () => setView((current) => panBy(current, 0, -PAN_STEP_PX)),
+    },
+    {
+      id: "coverDesigner.turnLeft",
+      onTrigger: () => dispatch({ type: "turnBy", degrees: -15 }),
+    },
+    {
+      id: "coverDesigner.turnRight",
+      onTrigger: () => dispatch({ type: "turnBy", degrees: 15 }),
+    },
+    {
+      id: "coverDesigner.toolSelect",
+      onTrigger: () => setTool("select"),
+    },
+    {
+      id: "coverDesigner.toolHand",
+      onTrigger: () => setTool("hand"),
+    },
+    {
+      id: "coverDesigner.toolText",
+      onTrigger: () => setTool("text"),
+    },
+    {
+      id: "coverDesigner.toolPencil",
+      onTrigger: () => setTool("pencil"),
+    },
+    {
+      id: "coverDesigner.toolPen",
+      onTrigger: () => setTool("pen"),
+    },
+    {
+      id: "coverDesigner.toolEllipse",
+      onTrigger: () => setTool("ellipse"),
+    },
+    {
+      id: "coverDesigner.toolRectangle",
+      onTrigger: () => setTool("rectangle"),
+    },
+    {
+      id: "coverDesigner.toolPolygon",
+      onTrigger: () => setTool("polygon"),
+    },
+    {
+      id: "coverDesigner.toolEraser",
+      onTrigger: () => setTool("eraser"),
+    },
+    {
+      id: "coverDesigner.toolBucket",
+      onTrigger: () => setTool("bucket"),
+    },
+    {
+      id: "coverDesigner.toolInsert",
+      onTrigger: openInsertPicker,
+    },
+    ...ALIGN_COMMANDS.map(([id, edge]) => ({
+      id,
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge }),
+    })),
   ]);
 
   if (!currentBook) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center">
-          <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4" />
-          <p className="text-muted-foreground">{t("common.loading")}</p>
-        </div>
+      <div className="flex h-full items-center justify-center">
+        <p className="text-muted-foreground">{t("common.loading")}</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="h-12 border-b border-border flex items-center px-2 sm:px-4 gap-2 sm:gap-4">
-        <Button variant="ghost" size="sm" onClick={handleBack} aria-label={t("common.back")}>
-          <BackIcon className="w-5 h-5" aria-hidden="true" />
-        </Button>
-        <div className="flex-1 min-w-0">
-          <h1 data-route-heading className="font-medium text-sm sm:text-base truncate">
-            {t("cover.title")}
-          </h1>
-          <p className="text-xs text-muted-foreground truncate">{currentBook.title}</p>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="md:hidden"
-          onClick={() => setLayersOpen(true)}
-          aria-label={t("cover.layers.title")}
-        >
-          <Layers className="w-4 h-4" aria-hidden="true" />
-          <span className="hidden sm:inline">{t("cover.layers.title")}</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="lg:hidden"
-          onClick={() => setPropsOpen(true)}
-          aria-label={t("cover.props.title")}
-        >
-          <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-          <span className="hidden sm:inline">{t("cover.props.title")}</span>
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleSave}
-          disabled={!dirty || isSaving || readOnly}
-          className="text-xs sm:text-sm"
-        >
-          {isSaving ? t("common.loading") : dirty ? t("cover.saveCover") : t("cover.saved")}
-        </Button>
+    <div data-owns-arrows className="relative h-full min-h-0 w-full overflow-hidden @container">
+      <div ref={stageAreaRef} className="absolute inset-0">
+        {/* The stage fits the page on its first measure, so it waits for the real Cover. */}
+        {editor !== null && (
+          <CoverStage
+            editor={editor}
+            snapshot={snapshot}
+            view={view}
+            onViewChange={changeView}
+            tool={tool}
+            readOnly={readOnly}
+            bucketColor={bucketColor}
+          />
+        )}
       </div>
 
       {readOnly && (
         <div
           role="status"
-          className="px-4 py-2 text-sm bg-muted text-muted-foreground border-b border-border"
+          className="absolute left-1/2 top-14 z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground shadow-lg"
         >
           {t("cover.newerVersionReadOnly")}
         </div>
       )}
 
-      {/* Toolbar */}
-      <Toolbar
-        onExport={exportAndSave}
-        bookTitle={currentBook.title}
-        bookAuthor={currentBook.authorName}
-        trailing={!wideLayers ? <CommandPaletteButton size="sm" /> : undefined}
+      {insertError !== null && (
+        <div
+          role="alert"
+          className="absolute left-1/2 top-14 z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 rounded-lg border border-destructive bg-card px-3 py-2 text-sm text-destructive shadow-lg"
+        >
+          {insertError}
+        </div>
+      )}
+
+      <div className="absolute left-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
+        <Button variant="ghost" size="sm" aria-label={t("common.back")} onClick={handleBack}>
+          <BackIcon className="h-5 w-5" aria-hidden="true" />
+        </Button>
+        <span className="max-w-40 truncate px-1 text-sm font-medium">{currentBook.title}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.templates")}
+          disabled={readOnly}
+          onClick={openTemplates}
+          data-tutorial="cover-designer.templates"
+        >
+          <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <div data-tutorial="cover-designer.size">
+          <Select
+            variant="chip"
+            ariaLabel={t("cover.sizePreset")}
+            value={doc.presetId ?? DEFAULT_PRESET}
+            onChange={(id) =>
+              dispatch({ type: "replace", scene: withCoverPreset(snapshot.scene, id) })
+            }
+            options={PRESETS.map((preset) => ({ value: preset.id, label: preset.name }))}
+            isDisabled={readOnly}
+          />
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.undo")}
+          disabled={!snapshot.canUndo || readOnly}
+          onClick={() => dispatch({ type: "undo" })}
+        >
+          <Undo2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.redo")}
+          disabled={!snapshot.canRedo || readOnly}
+          onClick={() => dispatch({ type: "redo" })}
+        >
+          <Redo2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.export")}
+          onClick={openExport}
+          data-tutorial="cover-designer.export"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!snapshot.dirty || isSaving || readOnly}
+          onClick={() => void handleSave()}
+        >
+          {isSaving
+            ? t("common.loading")
+            : snapshot.dirty
+              ? t("cover.saveCover")
+              : t("cover.saved")}
+        </Button>
+      </div>
+
+      <fieldset
+        aria-label={t("cover.svg.toolBelt")}
+        className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:top-auto max-sm:bottom-3 max-sm:flex-row max-sm:translate-y-0"
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolSelect")}
+          aria-pressed={tool === "select"}
+          onClick={() => setTool("select")}
+        >
+          <MousePointer2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolHand")}
+          aria-pressed={tool === "hand"}
+          onClick={() => setTool("hand")}
+        >
+          <Hand className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolText")}
+          aria-pressed={tool === "text"}
+          onClick={() => setTool("text")}
+        >
+          <Type className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolPencil")}
+          aria-pressed={tool === "pencil"}
+          onClick={() => setTool("pencil")}
+        >
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolPen")}
+          aria-pressed={tool === "pen"}
+          onClick={() => setTool("pen")}
+        >
+          <PenLine className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolEllipse")}
+          aria-pressed={tool === "ellipse"}
+          onClick={() => setTool("ellipse")}
+        >
+          <Circle className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolRectangle")}
+          aria-pressed={tool === "rectangle"}
+          onClick={() => setTool("rectangle")}
+        >
+          <Square className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolPolygon")}
+          aria-pressed={tool === "polygon"}
+          onClick={() => setTool("polygon")}
+        >
+          <Pentagon className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolEraser")}
+          aria-pressed={tool === "eraser"}
+          onClick={() => setTool("eraser")}
+        >
+          <Eraser className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolBucket")}
+          aria-pressed={tool === "bucket"}
+          onClick={() => setTool("bucket")}
+        >
+          <PaintBucket className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        {tool === "bucket" && (
+          <input
+            type="color"
+            aria-label={t("cover.svg.bucketColor")}
+            value={bucketColor}
+            onChange={(event) => setBucketColor(event.target.value)}
+            className="h-7 w-8 cursor-pointer rounded-lg border border-border bg-card p-0.5"
+          />
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolInsert")}
+          aria-pressed={false}
+          onClick={openInsertPicker}
+        >
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </fieldset>
+
+      <input
+        ref={insertInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void handleInsertFile(file);
+        }}
       />
 
-      {/* Main area: layers | canvas | properties */}
-      <main className="flex-1 flex min-h-0">
-        <div className="w-56 border-r border-border hidden md:flex md:flex-col">
-          <div className="flex-1 min-h-0">
-            <LayersPanel />
+      <div className="absolute right-3 top-14 z-20 flex max-h-[calc(100%-7rem)] w-64 flex-col gap-2 overflow-y-auto max-sm:left-2 max-sm:right-2 max-sm:w-auto">
+        {editor !== null && (
+          <LayersCard
+            editor={editor}
+            snapshot={snapshot}
+            readOnly={readOnly}
+            onOpenProperties={() => setPropertiesOpen(true)}
+          />
+        )}
+        {editor !== null && propertiesOpen && (
+          <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("cover.svg.closeProperties")}
+              onClick={() => setPropertiesOpen(false)}
+              className="self-end"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span className="text-xs">{t("cover.svg.closeProperties")}</span>
+            </Button>
+            <PropertiesCard editor={editor} snapshot={snapshot} readOnly={readOnly} />
           </div>
-          {wideLayers && (
-            <div className="flex items-center gap-2 border-t border-border p-2">
-              <span className="flex-1" />
-              <CommandPaletteButton size="sm" />
-            </div>
-          )}
-        </div>
-        <CanvasStage className="flex-1" />
-        <div className="w-64 border-l border-border overflow-y-auto hidden lg:block">
-          <PropertiesPanel />
-        </div>
-      </main>
+        )}
+      </div>
 
-      <Modal
-        isOpen={layersOpen}
-        onClose={() => setLayersOpen(false)}
-        title={t("cover.layers.title")}
-      >
-        <div data-testid="cover-layers-sheet">
-          <LayersPanel />
-        </div>
-      </Modal>
-      <Modal isOpen={propsOpen} onClose={() => setPropsOpen(false)} title={t("cover.props.title")}>
-        <div data-testid="cover-properties-sheet">
-          <PropertiesPanel />
-        </div>
-      </Modal>
-      <UnsavedChangesGuard dirty={dirty} onSave={handleSave} />
+      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.zoomOut")}
+          onClick={() => setView((current) => zoomBy(current, 1 / ZOOM_STEP, doc, viewport))}
+        >
+          <ZoomOut className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <span
+          data-testid="cover-svg-zoom-percent"
+          className="min-w-12 text-center text-xs tabular-nums"
+        >
+          {t("cover.svg.zoomPercent", { percent: zoomPercent })}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.zoomIn")}
+          onClick={() => setView((current) => zoomBy(current, ZOOM_STEP, doc, viewport))}
+        >
+          <ZoomIn className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.zoomFit")}
+          onClick={() => setView(fitView(doc, viewport))}
+        >
+          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
+
+      <CoverExportDialog
+        isOpen={exportOpen}
+        onClose={() => setExportOpen(false)}
+        doc={doc}
+        onExport={handleExport}
+      />
+
+      <CoverTemplatePicker
+        isOpen={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        presetId={doc.presetId ?? DEFAULT_PRESET}
+        title={currentBook.title}
+        author={currentBook.authorName ?? ""}
+        hasLayers={snapshot.scene.layers.length > 0}
+        onApply={(scene) => dispatch({ type: "replace", scene })}
+      />
+
+      <UnsavedChangesGuard dirty={snapshot.dirty} onSave={handleSave} />
     </div>
   );
 }

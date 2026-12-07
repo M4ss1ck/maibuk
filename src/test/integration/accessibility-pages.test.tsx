@@ -56,6 +56,7 @@ vi.mock("@/lib/platform", () => ({
 
 vi.mock("@/lib/platform/detect", () => ({
   isMac: () => txs.isMac,
+  isIOS: () => false,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -296,29 +297,6 @@ vi.mock("@/features/canvas/drawing/DrawingCaptureOverlay", () => ({
   DrawingCaptureOverlay: () => null,
 }));
 
-// ── Cover designer sub-component mocks ──────────────────────────────────
-
-vi.mock("@/components/cover-editor", async () => {
-  const [{ Toolbar }, { LayersPanel }, { PropertiesPanel }] = await Promise.all([
-    vi.importActual<typeof import("@/components/cover-editor/Toolbar")>(
-      "@/components/cover-editor/Toolbar"
-    ),
-    vi.importActual<typeof import("@/components/cover-editor/panels/LayersPanel")>(
-      "@/components/cover-editor/panels/LayersPanel"
-    ),
-    vi.importActual<typeof import("@/components/cover-editor/panels/PropertiesPanel")>(
-      "@/components/cover-editor/panels/PropertiesPanel"
-    ),
-  ]);
-
-  return {
-    CanvasStage: () => <div data-testid="cover-canvas-stage" />,
-    Toolbar,
-    LayersPanel,
-    PropertiesPanel,
-  };
-});
-
 // ── Version store mock ──────────────────────────────────────────────────
 
 vi.mock("@/features/versions/store", () => {
@@ -336,7 +314,6 @@ import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { useChapterStore } from "@/features/chapters/store";
 import { useThemeStore } from "@/features/theme/store";
-import { useCoverStore } from "@/features/covers/store";
 
 // ── Fixture helpers ─────────────────────────────────────────────────────
 
@@ -433,7 +410,6 @@ beforeEach(() => {
     },
   } as never);
   useThemeStore.setState({ theme: "system" });
-  useCoverStore.setState({ dirty: false } as never);
   document.documentElement.classList.remove("dark");
 });
 
@@ -775,11 +751,6 @@ describe("CoverDesigner page", () => {
       isLoading: false,
       loadBook: vi.fn().mockResolvedValue(undefined),
     } as never);
-    useCoverStore.setState({
-      dirty: false,
-      setScene: vi.fn(),
-      addLayer: vi.fn(),
-    } as never);
     const { CoverDesigner } = await import("@/pages/CoverDesigner");
     const { container } = render(
       <RouterProvider
@@ -789,7 +760,7 @@ describe("CoverDesigner page", () => {
       />
     );
     await waitFor(() => {
-      expect(screen.queryByTestId("cover-canvas-stage")).toBeInTheDocument();
+      expect(screen.queryByTestId("cover-stage")).toBeInTheDocument();
     });
     await expectNoAxeViolations(container);
   });

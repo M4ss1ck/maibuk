@@ -141,10 +141,6 @@ vi.mock("@/components/settings/BackupSection", () => ({
 vi.mock("@/components/settings/AsciiBanner", () => ({ AsciiBanner: () => null }));
 vi.mock("@/components/settings/AsciiFieldBackground", () => ({ AsciiFieldBackground: () => null }));
 
-vi.mock("@/components/cover-editor/CanvasStage", () => ({
-  CanvasStage: () => <div data-testid="cover-stage" />,
-}));
-
 vi.mock("@xyflow/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@xyflow/react")>()),
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => children,

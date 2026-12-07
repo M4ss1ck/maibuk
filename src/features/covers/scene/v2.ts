@@ -1,6 +1,6 @@
 // Cover scene version 2 (ADR 0044): the scene the SVG Cover Designer draws and
-// edits. Version 1 (`schema.ts`) stays for the Fabric designer while the switch
-// is off; `migrate-v2.ts` brings every older Cover forward on read.
+// edits. Version 1 (`schema.ts`) stays so older stored Covers can still be read;
+// `migrate-v2.ts` brings every one of them forward on read.
 //
 // Coordinates are doc px at `doc.dpi`, top-left origin. A boxed Layer turns
 // about its box centre, unlike v1, which Fabric turned about the top-left.

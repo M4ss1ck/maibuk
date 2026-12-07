@@ -8,9 +8,9 @@ import { createTestDatabase } from "@/test/support/db-test-context";
 import { mockVirtualizerLayout } from "@/test/support/virtualizer-layout";
 
 // The palette dialog over the real app on a real in-memory Library, driven
-// with real keys. Only what jsdom cannot run is stubbed: the Fabric cover
-// stage, React Flow's canvas surface, the metrics worker, Dictation, and the
-// update check. Prior art: tutorial-app.test.tsx, navigating-commands.test.tsx.
+// with real keys. Only what jsdom cannot run is stubbed: React Flow's canvas
+// surface, the metrics worker, Dictation, and the update check. Prior art:
+// tutorial-app.test.tsx, navigating-commands.test.tsx.
 const hoisted = vi.hoisted(() => ({
   authorDb: { current: null as DatabaseAdapter | null },
   platform: { desktop: true },
@@ -128,10 +128,6 @@ dictationRuntime.getDictation.mockImplementation(async () => ({
       voiceCommandRefusedCount: 0,
     }),
   },
-}));
-
-vi.mock("@/components/cover-editor/CanvasStage", () => ({
-  CanvasStage: () => <div data-testid="cover-stage" />,
 }));
 
 vi.mock("@xyflow/react", async (importOriginal) => ({

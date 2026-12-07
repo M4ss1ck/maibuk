@@ -37,11 +37,10 @@ import { installAndroidLifecycleHandler } from "@/lib/window/androidLifecycle";
 import { installWindowCloseHandler } from "@/lib/window/closeHandler";
 import { installAlwaysOnTopReapply } from "@/lib/window/alwaysOnTop";
 import { installFocusReturn } from "@/lib/window/focusReturn";
-import { isSvgCoverDesigner } from "@/features/covers/designer-switch";
 
 /**
  * Every screen but Home loads when it is first visited, so launch parses and
- * holds only the Library's code: the Cover Designer's Fabric, the Canvas's
+ * holds only the Library's code: the Cover Designer's SVG stage, the Canvas's
  * React Flow, and the editor's extensions stay out of memory until used. React
  * Router runs navigations in a transition, so the current screen stays up while
  * the next one's chunk loads; there is no fallback flash between screens.
@@ -51,9 +50,6 @@ const BookEditor = lazy(() =>
 );
 const CoverDesigner = lazy(() =>
   import("@/pages/CoverDesigner").then((m) => ({ default: m.CoverDesigner }))
-);
-const CoverDesignerSvg = lazy(() =>
-  import("@/pages/CoverDesignerSvg").then((m) => ({ default: m.CoverDesignerSvg }))
 );
 const Settings = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
 const Metrics = lazy(() => import("@/pages/Metrics").then((m) => ({ default: m.Metrics })));
@@ -179,10 +175,7 @@ function App() {
                 <Route path="notes/:noteId" element={<Notes />} />
                 <Route path="canvas/:canvasId" element={<Canvas />} />
                 <Route path="book/:bookId" element={<BookEditor />} />
-                <Route
-                  path="book/:bookId/cover"
-                  element={isSvgCoverDesigner() ? <CoverDesignerSvg /> : <CoverDesigner />}
-                />
+                <Route path="book/:bookId/cover" element={<CoverDesigner />} />
               </Route>
             </Routes>
           </Suspense>
