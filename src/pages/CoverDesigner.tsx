@@ -10,7 +10,7 @@ import { useCoverStore } from "@/features/covers/store";
 import { createDefaultScene, createTextLayer } from "@/features/covers/scene/defaults";
 import { loadScene } from "@/features/covers/scene/migrate";
 import { dataUrlToBytes, exportScene, exportScenePdf } from "@/features/covers/export";
-import { Button, Modal } from "@/components/ui";
+import { Button, Modal, UnsavedChangesGuard } from "@/components/ui";
 import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { BackIcon } from "@/components/icons";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -126,8 +126,8 @@ export function CoverDesigner() {
     [currentBook?.title]
   );
 
-  const handleSave = useCallback(async () => {
-    if (readOnly || !bookId) return;
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    if (readOnly || !bookId) return false;
     setIsSaving(true);
     try {
       const scene = useCoverStore.getState().scene;
@@ -135,8 +135,10 @@ export function CoverDesigner() {
       const coverImagePath = await exportScene(scene, { format: "png", targetDpi: scene.doc.dpi });
       await updateBook(bookId, { coverData, coverImagePath });
       useCoverStore.getState().markSaved();
+      return true;
     } catch (error) {
       console.error("Failed to save cover:", error);
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -329,6 +331,7 @@ export function CoverDesigner() {
           <PropertiesPanel />
         </div>
       </Modal>
+      <UnsavedChangesGuard dirty={dirty} onSave={handleSave} />
     </div>
   );
 }

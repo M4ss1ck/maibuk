@@ -45,6 +45,9 @@
   "common": {
     "save": "Guardar",
     "cancel": "Cancelar",
+    "discard": "Descartar",
+    "unsavedChangesTitle": "¿Guardar los cambios?",
+    "unsavedChangesBody": "Tienes cambios sin guardar. Guárdalos antes de salir o descártalos.",
     "update": "Actualizar",
     "insert": "Insertar",
     "delete": "Eliminar",

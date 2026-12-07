@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Book } from "@/features/books/types";
 import type { Note } from "@/features/notes";
@@ -118,6 +118,7 @@ vi.mock("@/features/sync/useSyncFlow", () => ({
 
 vi.mock("@/lib/window/closeHandler", () => ({
   installWindowCloseHandler: vi.fn().mockResolvedValue(undefined),
+  setCloseGuard: vi.fn(),
 }));
 
 vi.mock("@/lib/window/alwaysOnTop", () => ({
@@ -781,11 +782,11 @@ describe("CoverDesigner page", () => {
     } as never);
     const { CoverDesigner } = await import("@/pages/CoverDesigner");
     const { container } = render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
     await waitFor(() => {
       expect(screen.queryByTestId("cover-canvas-stage")).toBeInTheDocument();

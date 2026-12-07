@@ -16,6 +16,7 @@ export { SortSelect } from "@/components/ui/SortSelect";
 export type { SortSelectOption } from "@/components/ui/SortSelect";
 export { Switch } from "@/components/ui/Switch";
 export { ToastViewport, toast } from "@/components/ui/Toast";
+export { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 export { ReorderHandle } from "@/components/ui/ReorderHandle";
 export { ResizeHandle } from "@/components/ui/ResizeHandle";
 export { Tooltip, TooltipGroup } from "@/components/ui/Tooltip";

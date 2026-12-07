@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { navigateMock } = vi.hoisted(() => ({
@@ -128,11 +128,11 @@ describe("CoverDesigner mobile panels", () => {
   it("opens and closes Layers and Properties sheets by keyboard", async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
 
     const layersTrigger = screen.getByRole("button", { name: "cover.layers.title" });
@@ -158,11 +158,11 @@ describe("CoverDesigner mobile panels", () => {
 
   it("keeps Back, Layers, Properties, and Save reachable at narrow widths", () => {
     render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
 
     expect(screen.getByRole("button", { name: "common.back" })).toBeInTheDocument();
@@ -181,11 +181,11 @@ describe("CoverDesigner mobile panels", () => {
 describe("CoverDesigner read-only for newer covers", () => {
   function renderDesigner() {
     return render(
-      <MemoryRouter initialEntries={["/book/book-1/cover"]}>
-        <Routes>
-          <Route path="/book/:bookId/cover" element={<CoverDesigner />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
     );
   }
 
