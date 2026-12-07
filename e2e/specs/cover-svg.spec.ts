@@ -1,7 +1,7 @@
-// The SVG Cover Designer (issue #1110), reached only with the ADR 0044
-// developer switch. The seed holds a v1 Cover with two Cover Labels and a Cover
-// Picture; every step is driven by keyboard, and the outcomes are the Layers
-// and Properties cards and the zoom percent beside the zoom buttons.
+// The SVG Cover Designer (issue #1110), now the only Cover Designer. The seed
+// holds a v1 Cover with two Cover Labels and a Cover Picture; every step is
+// driven by keyboard, and the outcomes are the Layers and Properties cards and
+// the zoom percent beside the zoom buttons.
 
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
@@ -11,7 +11,7 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SVG_COVER_LAYERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-test.use({ library: "oneBookSvgCover", svgCoverDesigner: true });
+test.use({ library: "oneBookSvgCover" });
 
 const stage = (page: Page) => page.getByRole("application", { name: "Cover" });
 const layers = (page: Page) => page.getByRole("region", { name: "Layers" });
@@ -44,8 +44,7 @@ async function openSvgCover(page: Page): Promise<void> {
   });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
-  // Both designers list the seeded Picture by name once the Cover is drawn, so
-  // the capture below shows the same Cover in Fabric (base) and SVG (branch).
+  // The seeded Picture is drawn on the stage and named in the Layers card.
   await expect(page.getByText(SVG_COVER_LAYERS.picture).first()).toBeVisible();
   await capture(page, "cover-svg-designer");
   await expect(layers(page)).toBeVisible();
@@ -65,12 +64,13 @@ async function openProperties(page: Page, name: string): Promise<void> {
 }
 
 test.describe("SVG Cover Designer @wf:cover-svg-designer", () => {
-  test("the developer switch opens the SVG page and the Layers card lists Cover Labels and a Cover Picture", async ({
+  test("the page opens from the Book Editor and the Layers card lists Cover Labels and a Cover Picture @wf:cover-select-layer", async ({
     page,
   }) => {
     await openSvgCover(page);
-    // Unlike the Fabric designer, this page has no "Cover Designer" h1.
-    await expect(page.getByRole("heading", { name: "Cover Designer", level: 1 })).toHaveCount(0);
+    // The route heading is visually hidden, so the Layers region is the
+    // landmark an author actually lands on; assert it instead of the h1.
+    await expect(layers(page)).toBeVisible();
     await expect(layers(page).getByRole("heading", { name: "Layers" })).toBeVisible();
     for (const name of [SVG_COVER_LAYERS.title, SVG_COVER_LAYERS.author]) {
       await expect(layerRow(page, name, "Cover Label")).toContainText("Cover Label");
@@ -80,7 +80,7 @@ test.describe("SVG Cover Designer @wf:cover-svg-designer", () => {
     );
   });
 
-  test("Enter on a Layers card row selects the Layer and opens its Properties", async ({
+  test("Enter on a Layers card row selects the Layer and opens its Properties @wf:cover-select-layer", async ({
     page,
   }) => {
     await openSvgCover(page);
@@ -92,7 +92,7 @@ test.describe("SVG Cover Designer @wf:cover-svg-designer", () => {
     await expect(page.getByRole("spinbutton", { name: "Rotation" })).toHaveValue("0");
   });
 
-  test("period and comma turn the selected Layer and the Rotation field follows @sc:coverDesigner.turnRight @sc:coverDesigner.turnLeft", async ({
+  test("period and comma turn the selected Layer and the Rotation field follows @wf:cover-properties @sc:coverDesigner.turnRight @sc:coverDesigner.turnLeft", async ({
     page,
   }) => {
     await openSvgCover(page);
@@ -169,7 +169,7 @@ test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
   const lineRow = (page: Page) => layerRow(page, "Line", "Line");
   const toolButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-  test("t and Enter place a Label at the view centre, typing Hello then Escape adds a Label row @sc:coverDesigner.toolText", async ({
+  test("t and Enter place a Label at the view centre, typing Hello then Escape adds a Label row @wf:cover-add-objects @sc:coverDesigner.toolText", async ({
     page,
   }) => {
     await openSvgCover(page);
@@ -187,7 +187,7 @@ test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
     await expect(layerRow(page, "Label", "Cover Label")).toHaveCount(1);
   });
 
-  test("r, o and s each drag a closed Line onto the Cover @sc:coverDesigner.toolRectangle @sc:coverDesigner.toolEllipse @sc:coverDesigner.toolPolygon", async ({
+  test("r, o and s each drag a closed Line onto the Cover @wf:cover-add-objects @sc:coverDesigner.toolRectangle @sc:coverDesigner.toolEllipse @sc:coverDesigner.toolPolygon", async ({
     page,
   }) => {
     await openSvgCover(page);
@@ -257,7 +257,7 @@ test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
     await expect(toolButton(page, "Undo")).toBeEnabled();
   });
 
-  test("i opens the file chooser and a Cover Picture row appears @sc:coverDesigner.toolInsert", async ({
+  test("i opens the file chooser and a Cover Picture row appears @wf:cover-add-objects @sc:coverDesigner.toolInsert", async ({
     page,
   }) => {
     await openSvgCover(page);

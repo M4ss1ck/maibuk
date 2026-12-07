@@ -599,17 +599,6 @@ export async function seedSettings(
   );
 }
 
-/**
- * Turns on the SVG Cover Designer developer switch (ADR 0044) before the app
- * boots. The default is the Fabric designer; a spec opts in through the
- * `svgCoverDesigner` test option, and only this helper writes the key.
- */
-export async function seedSvgCoverDesigner(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    localStorage.setItem("maibuk:coverDesigner", "svg");
-  });
-}
-
 /** Persists a Paste Cleanup preset so paste rows do not have to walk Settings. */
 export async function seedPasteCleanupPreset(
   page: Page,

@@ -10,9 +10,11 @@ export const IMAGE_FIXTURE_DIR = resolve(import.meta.dirname, "../../.output/fix
 
 export const DOT_PNG = "dot.png";
 
-// 8x8 opaque red square.
-const DOT_PNG_BASE64 =
-  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFElEQVR4nGP8z8Dwn4EIwESMolGFAB0kAgH02W5zAAAAAElFTkSuQmCC";
+// 8x8 opaque red square (RGB). Every chunk's CRC is checked by
+// src/test/unit/e2e-image-fixtures.test.ts: WebKit refuses a PNG Chromium
+// forgives, so a broken fixture only failed the WebKit lane.
+export const DOT_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP4z8CAFTEMLQkAKP8/wc53yE8AAAAASUVORK5CYII=";
 
 export async function writeImageFixtures(): Promise<void> {
   await mkdir(IMAGE_FIXTURE_DIR, { recursive: true });
