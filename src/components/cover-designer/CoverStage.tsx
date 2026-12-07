@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { CoverLabelEditor } from "@/components/cover-designer/CoverLabelEditor";
+import { useCoverDrawGestures } from "@/components/cover-designer/useCoverDrawGestures";
 import {
   fromTransformBox,
   layerBounds,
@@ -298,6 +299,7 @@ export function CoverStage({
   // The native wheel listener is installed once; read live props through a ref.
   const latestRef = useRef({ view, scene, onViewChange, size });
   latestRef.current = { view, scene, onViewChange, size };
+  const draw = useCoverDrawGestures({ editor, scene, view, tool, readOnly });
 
   useEffect(() => {
     const element = rootRef.current;
@@ -499,6 +501,11 @@ export function CoverStage({
       return;
     }
 
+    if (draw.begin(point, event.pointerId, event.button, event.shiftKey)) {
+      capture(event.pointerId);
+      return;
+    }
+
     if (!readOnly) {
       const handle = target.closest("[data-cover-handle]")?.getAttribute("data-cover-handle") as
         | CoverHandle
@@ -546,6 +553,7 @@ export function CoverStage({
     const point = pointOf(event);
     const touch = touchesRef.current.get(event.pointerId);
     if (touch !== undefined) touchesRef.current.set(event.pointerId, { ...touch, point });
+    if (draw.move(point, event.pointerId, event.shiftKey)) return;
     const gesture = gestureRef.current;
     if (gesture === null) return;
 
@@ -708,11 +716,13 @@ export function CoverStage({
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") touchesRef.current.delete(event.pointerId);
+    if (draw.end(event.pointerId, true)) return;
     endGesture(event.pointerId, true);
   };
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") touchesRef.current.delete(event.pointerId);
+    if (draw.end(event.pointerId, false)) return;
     endGesture(event.pointerId, false);
   };
 

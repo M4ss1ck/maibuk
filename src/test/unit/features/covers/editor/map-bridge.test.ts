@@ -7,9 +7,11 @@
 import { describe, expect, it } from "vitest";
 import {
   coverFillFaces,
+  coverShapeFromDrag,
   eraseCoverLines,
   pourCoverFill,
   reconcileCoverFills,
+  smoothCoverStroke,
 } from "@/features/covers/editor/map-bridge";
 import type {
   CoverFill,
@@ -311,5 +313,74 @@ describe("coverFillFaces()", () => {
   it("omits Fills whose anchors lie outside every face", () => {
     const before = scene(300, [square("ring", 0, 0, 100), fill("out", [300, 300], "#ff0000")]);
     expect(coverFillFaces(before).size).toBe(0);
+  });
+});
+
+describe("smoothCoverStroke()", () => {
+  it("returns no points for a click and drops near-duplicate points", () => {
+    expect(smoothCoverStroke([[100, 100]], 300)).toEqual([]);
+    // 0.05mm is 0.59px at 300 dpi; 0.1px is the same spot to the hand.
+    const result = smoothCoverStroke(
+      [
+        [100, 100],
+        [100.1, 100],
+        [140, 100],
+        [140, 120],
+      ],
+      300
+    );
+    expect(result).toHaveLength(3);
+    near(result[0][0], 100, 0.001);
+    near(result[1][0], 140, 0.001);
+    near(result[2][1], 120, 0.001);
+  });
+
+  for (const dpi of [300, 72]) {
+    it(`simplifies by 0.5mm, not by pixels, at ${dpi} dpi`, () => {
+      const mm = (x: number, y: number): [number, number] => [(x * dpi) / 25.4, (y * dpi) / 25.4];
+      const straight = [
+        [0, 0],
+        [10, 0],
+        [20, 0.1],
+        [30, 0],
+        [40, 0],
+      ].map(([x, y]) => mm(x, y));
+      const straightResult = smoothCoverStroke(straight, dpi);
+      expect(straightResult).toHaveLength(2);
+      near(straightResult[0][0], 0, 0.001);
+      near(straightResult[1][0], mm(40, 0)[0], 0.001);
+
+      const bent = [
+        [0, 0],
+        [20, 2],
+        [40, 0],
+      ].map(([x, y]) => mm(x, y));
+      const bentResult = smoothCoverStroke(bent, dpi);
+      expect(bentResult).toHaveLength(3);
+      near(bentResult[1][1], mm(0, 2)[1], 0.001);
+    });
+  }
+});
+
+describe("coverShapeFromDrag()", () => {
+  it("turns doc-px corners into a Shape in doc px", () => {
+    const shape = coverShapeFromDrag("rectangle", [100, 200], [240, 260], false, 300);
+    expect(shape?.kind).toBe("rectangle");
+    expect(shape?.cx).toBeCloseTo(170);
+    expect(shape?.cy).toBeCloseTo(230);
+    expect(shape?.width).toBeCloseTo(140);
+    expect(shape?.height).toBeCloseTo(60);
+    expect(shape?.rotation).toBe(0);
+    expect(shape?.sides).toBe(6);
+    expect(shape?.cornerRadius).toBe(0);
+  });
+
+  it("squares on Shift and refuses a drag under 1mm on either side", () => {
+    const squared = coverShapeFromDrag("polygon", [100, 100], [240, 160], true, 300);
+    expect(squared?.width).toBeCloseTo(140);
+    expect(squared?.height).toBeCloseTo(140);
+    expect(squared?.kind).toBe("polygon");
+    expect(coverShapeFromDrag("rectangle", [0, 0], [10, 10], false, 300)).toBeNull();
+    expect(coverShapeFromDrag("ellipse", [0, 0], [10, 10], false, 72)).not.toBeNull();
   });
 });

@@ -202,6 +202,43 @@ function drag(stage: HTMLElement, target: Element, fromX: number, toX: number, a
   });
 }
 
+function drawDrag(stage: HTMLElement, points: [number, number][], shiftKey = false) {
+  const [first] = points;
+  const last = points[points.length - 1];
+  fireEvent.pointerDown(stage, {
+    clientX: first[0],
+    clientY: first[1],
+    button: 0,
+    pointerId: 1,
+    pointerType: "mouse",
+    shiftKey,
+  });
+  for (const [x, y] of points.slice(1)) {
+    fireEvent.pointerMove(stage, {
+      clientX: x,
+      clientY: y,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+      shiftKey,
+    });
+  }
+  fireEvent.pointerUp(stage, {
+    clientX: last[0],
+    clientY: last[1],
+    button: 0,
+    pointerId: 1,
+    pointerType: "mouse",
+    shiftKey,
+  });
+}
+
+function linesOf(editor: CoverEditor): CoverLine[] {
+  return editor
+    .getSnapshot()
+    .scene.layers.filter((layer): layer is CoverLine => layer.kind === "line");
+}
+
 beforeEach(() => {
   CapturingResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", CapturingResizeObserver);
@@ -484,5 +521,144 @@ describe("CoverStage", () => {
     const textarea = screen.getByLabelText("cover.svg.labelText");
     expect(textarea).toHaveValue("Existing");
     expect(document.activeElement).toBe(textarea);
+  });
+});
+
+describe("CoverStage drawing gestures", () => {
+  it("previews and commits one smoothed, curved pencil Line per drag, and none for a click", () => {
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "pencil" });
+
+    fireEvent.pointerDown(stage, {
+      clientX: 50,
+      clientY: 50,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerMove(stage, {
+      clientX: 150,
+      clientY: 50,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    expect(editor.getSnapshot().scene.layers).toHaveLength(1);
+    expect(editor.getSnapshot().canUndo).toBe(false);
+    fireEvent.pointerMove(stage, {
+      clientX: 250,
+      clientY: 50,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerUp(stage, {
+      clientX: 250,
+      clientY: 50,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+
+    const drawn = linesOf(editor);
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].name).toBe("Line");
+    expect(drawn[0].points).toEqual([
+      [50, 50],
+      [250, 50],
+    ]);
+    expect(drawn[0].curves).toEqual([true]);
+    expect(drawn[0].closed).toBe(false);
+    expect(drawn[0].stroke).toEqual({ color: "#000000", width: Math.round((300 / 72) * 2) });
+    expect(editor.getSnapshot().canUndo).toBe(true);
+
+    act(() => editor.dispatch({ type: "undo" }));
+    expect(linesOf(editor)).toHaveLength(0);
+
+    drawDrag(stage, [
+      [120, 120],
+      [120, 120],
+    ]);
+    expect(linesOf(editor)).toHaveLength(0);
+    expect(editor.getSnapshot().canUndo).toBe(false);
+  });
+
+  it("adds a closed rectangle Shape from a drag and squares it with Shift", () => {
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "rectangle" });
+
+    drawDrag(stage, [
+      [100, 200],
+      [170, 230],
+      [240, 260],
+    ]);
+    const drawn = linesOf(editor);
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].closed).toBe(true);
+    expect(drawn[0].shape?.kind).toBe("rectangle");
+    expect(drawn[0].shape?.width).toBeCloseTo(140);
+    expect(drawn[0].shape?.height).toBeCloseTo(60);
+    expect(drawn[0].points.length).toBeGreaterThan(2);
+    expect(drawn[0].curves).toEqual(drawn[0].points.map(() => false));
+    expect(drawn[0].stroke).toEqual({ color: "#000000", width: Math.round((300 / 72) * 2) });
+
+    act(() => editor.dispatch({ type: "undo" }));
+    expect(linesOf(editor)).toHaveLength(0);
+
+    drawDrag(
+      stage,
+      [
+        [100, 200],
+        [240, 260],
+      ],
+      true
+    );
+    const squared = linesOf(editor)[0];
+    expect(squared.shape?.width).toBeCloseTo(140);
+    expect(squared.shape?.height).toBeCloseTo(140);
+
+    act(() => editor.dispatch({ type: "undo" }));
+    expect(linesOf(editor)).toHaveLength(0);
+  });
+
+  for (const kind of ["ellipse", "polygon"] as const) {
+    it(`adds a closed ${kind} Shape from a drag`, () => {
+      const editor = createCoverEditor(sceneOf());
+      const stage = mount(editor, { tool: kind });
+
+      drawDrag(stage, [
+        [100, 200],
+        [240, 260],
+      ]);
+
+      const drawn = linesOf(editor);
+      expect(drawn).toHaveLength(1);
+      expect(drawn[0].shape?.kind).toBe(kind);
+      expect(drawn[0].closed).toBe(true);
+
+      act(() => editor.dispatch({ type: "undo" }));
+      expect(linesOf(editor)).toHaveLength(0);
+    });
+  }
+
+  it("cuts a Line in two with an eraser drag, and undo restores it", () => {
+    const before = line();
+    const editor = createCoverEditor(sceneOf(before));
+    const stage = mount(editor, { tool: "eraser" });
+
+    drawDrag(stage, [
+      [150, 270],
+      [150, 300],
+      [150, 330],
+    ]);
+
+    const pieces = linesOf(editor);
+    expect(pieces).toHaveLength(2);
+    expect(pieces.every((piece) => piece.points.length >= 2 && !piece.closed)).toBe(true);
+    expect(pieces[0].id).toBe("line");
+    expect(editor.getSnapshot().canUndo).toBe(true);
+
+    act(() => editor.dispatch({ type: "undo" }));
+    expect(linesOf(editor)).toEqual([before]);
   });
 });

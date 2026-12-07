@@ -7,13 +7,14 @@
 
 import { faceAt, findFaces, type Face } from "@/features/covers/editor/faces";
 import { pourFill, reconcileFills } from "@/features/covers/editor/fills";
-import { eraseLines } from "@/features/covers/editor/geometry";
+import { eraseLines, shapeFromCorners } from "@/features/covers/editor/geometry";
 import type {
   MapElement,
   MapFillElement,
   MapLineElement,
   MapPoint,
   MapShape,
+  ShapeKind,
 } from "@/features/covers/editor/map-types";
 import type {
   CoverFill,
@@ -24,6 +25,10 @@ import type {
 } from "@/features/covers/scene/v2";
 
 const MM_PER_INCH = 25.4;
+/** A Pencil point closer than this to the previous one is the same point, in mm. */
+const DUPLICATE_DISTANCE_MM = 0.05;
+/** Ramer-Douglas-Peucker tolerance for a Pencil stroke, in mm. */
+const SMOOTH_TOLERANCE_MM = 0.5;
 
 type Point = [number, number];
 type Offset = Point | { dx: number; dy: number };
@@ -64,6 +69,98 @@ function shapeFromMap(shape: MapShape, scale: number): CoverLineShape {
     sides: shape.sides,
     cornerRadius: shape.cornerRadius / scale,
   };
+}
+
+function distance(a: MapPoint, b: MapPoint): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+/** The squared distance from `point` to the nearest spot on segment `a`-`b`. */
+function squaredSegmentDistance(point: MapPoint, a: MapPoint, b: MapPoint): number {
+  let x = a[0];
+  let y = a[1];
+  const dx = b[0] - x;
+  const dy = b[1] - y;
+  if (dx !== 0 || dy !== 0) {
+    const t = ((point[0] - x) * dx + (point[1] - y) * dy) / (dx * dx + dy * dy);
+    if (t > 1) {
+      x = b[0];
+      y = b[1];
+    } else if (t > 0) {
+      x += dx * t;
+      y += dy * t;
+    }
+  }
+  const px = point[0] - x;
+  const py = point[1] - y;
+  return px * px + py * py;
+}
+
+/** Drops each point that sits on the same spot as the point before it. */
+function dropNearDuplicates(points: readonly MapPoint[]): MapPoint[] {
+  const kept: MapPoint[] = [];
+  for (const point of points) {
+    const last = kept[kept.length - 1];
+    if (last === undefined || distance(point, last) >= DUPLICATE_DISTANCE_MM) {
+      kept.push([point[0], point[1]]);
+    }
+  }
+  return kept;
+}
+
+/** Ramer-Douglas-Peucker, without recursion, so a long stroke cannot overflow the stack. */
+function simplify(points: readonly MapPoint[], tolerance: number): MapPoint[] {
+  if (points.length <= 2) return points.map((point) => [point[0], point[1]]);
+
+  const toleranceSquared = tolerance * tolerance;
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+
+  const segments: [number, number][] = [[0, points.length - 1]];
+  while (segments.length > 0) {
+    const [start, end] = segments.pop() as [number, number];
+    let farthest = 0;
+    let farthestIndex = -1;
+    for (let index = start + 1; index < end; index++) {
+      const squared = squaredSegmentDistance(points[index], points[start], points[end]);
+      if (squared > farthest) {
+        farthest = squared;
+        farthestIndex = index;
+      }
+    }
+    if (farthest > toleranceSquared && farthestIndex !== -1) {
+      keep[farthestIndex] = 1;
+      segments.push([start, farthestIndex], [farthestIndex, end]);
+    }
+  }
+
+  return points.filter((_point, index) => keep[index] === 1).map((point) => [point[0], point[1]]);
+}
+
+/**
+ * Turns a raw Cover Pencil stroke into the points a Line keeps: the Map
+ * tolerance applies in page millimetres, so dpi never changes what the hand
+ * meant as a straight stretch. A click without movement returns no points.
+ */
+export function smoothCoverStroke(raw: readonly Point[], dpi: number): Point[] {
+  const scale = MM_PER_INCH / dpi;
+  const deduped = dropNearDuplicates(raw.map((point) => toMm(point, scale)));
+  if (deduped.length < 2) return [];
+  return simplify(deduped, SMOOTH_TOLERANCE_MM).map((point) => toPx(point, scale));
+}
+
+/** The Shape a Cover drag from `start` to `end` draws, with Shift squaring its box. */
+export function coverShapeFromDrag(
+  kind: ShapeKind,
+  start: Point,
+  end: Point,
+  constrain: boolean,
+  dpi: number
+): CoverLineShape | null {
+  const scale = MM_PER_INCH / dpi;
+  const shape = shapeFromCorners(kind, toMm(start, scale), toMm(end, scale), constrain);
+  return shape === null ? null : shapeFromMap(shape, scale);
 }
 
 function lineToMap(layer: CoverLine, scale: number): MapLineElement {
