@@ -3,7 +3,7 @@
 // half of the sweep runs in its own file.
 import { render, waitFor } from "@testing-library/react";
 import { useLayoutEffect } from "react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { createMemoryRouter, RouterProvider, useLocation, useNavigate } from "react-router-dom";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
@@ -201,10 +201,22 @@ function LocationProbe() {
 function renderApp(initialPath = "/") {
   path = initialPath;
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <App />
-      <LocationProbe />
-    </MemoryRouter>
+    <RouterProvider
+      router={createMemoryRouter(
+        [
+          {
+            path: "*",
+            element: (
+              <>
+                <App />
+                <LocationProbe />
+              </>
+            ),
+          },
+        ],
+        { initialEntries: [initialPath] }
+      )}
+    />
   );
 }
 
