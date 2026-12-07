@@ -43,6 +43,13 @@ export const PORTUGUESE_BOOK = {
   text: "O barco a deixou nas pedras ao anoitecer.",
 } as const;
 
+/** `oneBookSvgCover`: the visible names of the seeded Cover's three Layers. */
+export const SVG_COVER_LAYERS = {
+  title: SEED_BOOK.title,
+  author: SEED_BOOK.authorName,
+  picture: "Lighthouse at dusk",
+} as const;
+
 /** `bookShelf`: the seed Book above plus one Book per other Book Status. */
 export const SHELF_BOOKS = [
   { title: "Salt and Iron", authorName: "Ada Marsh", status: "draft" },

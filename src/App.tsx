@@ -37,6 +37,7 @@ import { installAndroidLifecycleHandler } from "@/lib/window/androidLifecycle";
 import { installWindowCloseHandler } from "@/lib/window/closeHandler";
 import { installAlwaysOnTopReapply } from "@/lib/window/alwaysOnTop";
 import { installFocusReturn } from "@/lib/window/focusReturn";
+import { isSvgCoverDesigner } from "@/features/covers/designer-switch";
 
 /**
  * Every screen but Home loads when it is first visited, so launch parses and
@@ -50,6 +51,9 @@ const BookEditor = lazy(() =>
 );
 const CoverDesigner = lazy(() =>
   import("@/pages/CoverDesigner").then((m) => ({ default: m.CoverDesigner }))
+);
+const CoverDesignerSvg = lazy(() =>
+  import("@/pages/CoverDesignerSvg").then((m) => ({ default: m.CoverDesignerSvg }))
 );
 const Settings = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
 const Metrics = lazy(() => import("@/pages/Metrics").then((m) => ({ default: m.Metrics })));
@@ -175,7 +179,10 @@ function App() {
                 <Route path="notes/:noteId" element={<Notes />} />
                 <Route path="canvas/:canvasId" element={<Canvas />} />
                 <Route path="book/:bookId" element={<BookEditor />} />
-                <Route path="book/:bookId/cover" element={<CoverDesigner />} />
+                <Route
+                  path="book/:bookId/cover"
+                  element={isSvgCoverDesigner() ? <CoverDesignerSvg /> : <CoverDesigner />}
+                />
               </Route>
             </Routes>
           </Suspense>

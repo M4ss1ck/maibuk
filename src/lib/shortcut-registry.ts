@@ -472,13 +472,13 @@ export const COMMANDS = {
   },
   "common.zoomIn": {
     labelKey: "shortcuts.zoomIn",
-    contexts: ["editor", "canvas"],
+    contexts: ["editor", "coverDesigner", "canvas"],
     defaults: [["Mod++"], ["Mod+="]],
     voice: { phrases: { en: ["zoom in"], es: ["acercar vista"] } },
   },
   "common.zoomOut": {
     labelKey: "shortcuts.zoomOut",
-    contexts: ["editor", "canvas"],
+    contexts: ["editor", "coverDesigner", "canvas"],
     defaults: [["Mod+-"]],
     voice: { phrases: { en: ["zoom out"], es: ["alejar vista"] } },
   },
@@ -1467,6 +1467,84 @@ export const COMMANDS = {
     defaults: [],
     fixed: [["Shift+ArrowRight"]],
     fixedReasonKey: FIXED_NAVIGATION,
+  },
+
+  "coverDesigner.zoomFit": {
+    labelKey: "cover.zoomFit",
+    contexts: ["coverDesigner"],
+    defaults: [["Mod+0"]],
+    voice: { phrases: { en: ["fit cover in view"], es: ["ajustar portada a la vista"] } },
+  },
+  "coverDesigner.panLeft": {
+    labelKey: "cover.panLeft",
+    contexts: ["coverDesigner"],
+    defaults: [["Alt+ArrowLeft"]],
+    voice: {
+      phrases: {
+        en: ["pan cover left"],
+        es: ["desplazar portada a la izquierda"],
+      },
+    },
+  },
+  "coverDesigner.panRight": {
+    labelKey: "cover.panRight",
+    contexts: ["coverDesigner"],
+    defaults: [["Alt+ArrowRight"]],
+    voice: {
+      phrases: {
+        en: ["pan cover right"],
+        es: ["desplazar portada a la derecha"],
+      },
+    },
+  },
+  "coverDesigner.panUp": {
+    labelKey: "cover.panUp",
+    contexts: ["coverDesigner"],
+    defaults: [["Alt+ArrowUp"]],
+    voice: { phrases: { en: ["pan cover up"], es: ["desplazar portada arriba"] } },
+  },
+  "coverDesigner.panDown": {
+    labelKey: "cover.panDown",
+    contexts: ["coverDesigner"],
+    defaults: [["Alt+ArrowDown"]],
+    voice: { phrases: { en: ["pan cover down"], es: ["desplazar portada abajo"] } },
+  },
+  "coverDesigner.turnLeft": {
+    labelKey: "cover.turnLeft",
+    contexts: ["coverDesigner"],
+    defaults: [[","]],
+    voice: {
+      phrases: {
+        en: ["turn layer counter-clockwise"],
+        es: ["girar capa en sentido antihorario"],
+      },
+    },
+  },
+  "coverDesigner.turnRight": {
+    labelKey: "cover.turnRight",
+    contexts: ["coverDesigner"],
+    defaults: [["."]],
+    voice: {
+      phrases: {
+        en: ["turn layer clockwise"],
+        es: ["girar capa en sentido horario"],
+      },
+    },
+  },
+  "coverDesigner.toolSelect": {
+    labelKey: "cover.toolSelect",
+    contexts: ["coverDesigner"],
+    defaults: [["v"]],
+    // "select tool" is the Canvas Command's; voice phrases are unique across contexts.
+    voice: {
+      phrases: { en: ["cover select tool"], es: ["herramienta de selección de portada"] },
+    },
+  },
+  "coverDesigner.toolHand": {
+    labelKey: "cover.toolHand",
+    contexts: ["coverDesigner"],
+    defaults: [["h"]],
+    voice: { phrases: { en: ["hand tool"], es: ["herramienta de mano"] } },
   },
 
   "coverDesigner.addTextTitle": {

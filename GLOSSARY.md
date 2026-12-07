@@ -105,6 +105,20 @@ _Avoid_: template (for a size)
 The place where an author builds a Book's Cover.
 _Avoid_: canvas, cover editor
 
+**Cover Layer**:
+One thing placed on a Cover: a Cover Label, a Cover Picture, a Shape, or a Line. Cover Layers stack in order, and each can be named, hidden, locked, moved, resized, and turned.
+_Avoid_: object, element
+
+**Cover Label**:
+A Cover Layer that holds text, such as the Book's title or the Author Name, straight or along a curve.
+_UI_: en "Cover Label" / es "Etiqueta de portada"
+_Avoid_: text box, Map Label (a Maps term)
+
+**Cover Picture**:
+A Cover Layer that shows an image the author added, with its own filters and shadow.
+_UI_: en "Cover Picture" / es "Imagen de portada"
+_Avoid_: image layer, photo
+
 ## Notes
 
 **Note**:

@@ -206,12 +206,18 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
   },
 ];
 
+const SVG_COVER_DESIGNER_ONLY =
+  "only the SVG Cover Designer behind the developer switch (ADR 0044) shows it; the Tutorial teaches it once that designer is the default";
+
 /**
  * Glossary terms no step teaches, each with the reason. With the step terms
  * above this accounts for every term in GLOSSARY.md: the coverage gate fails
  * when a new term appears in neither place.
  */
 export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
+  "Cover Layer": SVG_COVER_DESIGNER_ONLY,
+  "Cover Label": SVG_COVER_DESIGNER_ONLY,
+  "Cover Picture": SVG_COVER_DESIGNER_ONLY,
   "Outline rail":
     "appears by itself beside the text once it has two headings; the Outline step already teaches heading jumps",
   "Default Shortcut":

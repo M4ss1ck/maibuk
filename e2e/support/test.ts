@@ -12,6 +12,7 @@ import { REPO_ROOT } from "./seed/seeds";
 import {
   needsPersistentContext,
   prepareDevice,
+  seedSvgCoverDesigner,
   type BuiltInPluginSeed,
   type LibrarySeed,
   type PluginApprovalSeed,
@@ -43,6 +44,8 @@ interface Options {
   persistentContext: boolean;
   /** Set by the mac-platform project. */
   macPlatform: boolean;
+  /** Sets the developer switch that routes /cover to the SVG designer. */
+  svgCoverDesigner: boolean;
 }
 
 interface Fixtures {
@@ -100,6 +103,7 @@ export const test = base.extend<Options & Fixtures>({
   usesPluginDirectory: [false, { option: true }],
   persistentContext: [false, { option: true }],
   macPlatform: [false, { option: true }],
+  svgCoverDesigner: [false, { option: true }],
 
   mod: async ({ macPlatform }, use) => {
     await use(macPlatform ? "Meta" : "ControlOrMeta");
@@ -153,10 +157,14 @@ export const test = base.extend<Options & Fixtures>({
       pluginApprovals,
       builtInPlugins,
       macPlatform,
+      svgCoverDesigner,
     },
     use
   ) => {
     await makeHermetic(page.context());
+    if (svgCoverDesigner) {
+      await seedSvgCoverDesigner(page);
+    }
     if (macPlatform) {
       // isMac() prefers userAgentData.platform; TipTap reads navigator.platform.
       await page.addInitScript(() => {

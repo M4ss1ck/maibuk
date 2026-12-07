@@ -2310,6 +2310,36 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "cover-svg-designer",
+    area: "cover",
+    workflow:
+      "With the maibuk:coverDesigner developer switch on, open the Book's Cover by URL-free keyboard path from the Book Editor and assert the Layers region instead of a Cover Designer h1; the Layers card lists the Cover Label and Cover Picture rows with their kind names; select a Layer from the card by keyboard; . and , turn it and the Properties Rotation field follows; v and h switch tools and flip aria-pressed on Select tool / Hand tool; Alt+Arrows move the page on screen and Mod+0 fits, with the zoom percent beside Zoom in / Zoom out reading 100% after Mod+0 following a Mod+= zoom in",
+    edges: [
+      "The switch on routes Design Cover to the SVG page: the Layers region lists the seeded title and author Cover Labels and the Cover Picture with their kind names",
+      "Enter on a Layers card row selects that Layer (aria-current) and its Properties card opens with the Rotation field",
+      "Comma and period turn the selected Layer: Rotation goes 0 to 15 and back to 0",
+      "v and h switch tools: aria-pressed moves between Select tool and Hand tool",
+      "Mod+= zooms to 125% and Mod+0 fits back to 100%",
+      "Alt+Arrows pan: the page moves on screen by one pan step each way and the zoom percent stays at 100%",
+    ],
+    terms: ["Cover", "Cover Designer", "Cover Layer", "Cover Label", "Cover Picture"],
+    shortcuts: [
+      "coverDesigner.zoomFit",
+      "coverDesigner.panLeft",
+      "coverDesigner.panRight",
+      "coverDesigner.panUp",
+      "coverDesigner.panDown",
+      "coverDesigner.turnLeft",
+      "coverDesigner.turnRight",
+      "coverDesigner.toolSelect",
+      "coverDesigner.toolHand",
+    ],
+    routes: ["/book/:bookId", "/book/:bookId/cover"],
+    fixture: "oneBookSvgCover",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "versions-save-named",
     area: "history",
     workflow:
