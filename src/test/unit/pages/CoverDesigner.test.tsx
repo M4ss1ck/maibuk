@@ -140,7 +140,7 @@ async function selectAndOpenProperties(user: ReturnType<typeof userEvent.setup>,
   await screen.findByRole("region", { name: "cover.svg.properties.title" });
   // React Aria hands focus back to a menu trigger that the re-render replaced.
   // Move it to the stage so the next key press is delivered to the document.
-  screen.getByTestId("cover-stage").focus();
+  screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
 }
 
 function propertyValue(label: string): string {
@@ -278,9 +278,9 @@ describe("CoverDesigner", () => {
     // A colour input takes no typing; the change event is what a pick sends.
     fireEvent.change(picker, { target: { value: "#ff0000" } });
 
-    const surface = document.querySelector("[data-cover-surface]") as HTMLElement;
-    surface.tabIndex = 0;
+    const surface = screen.getByRole("application", { name: "cover.svg.stageLabel" });
     surface.focus();
+    expect(document.activeElement).toBe(surface);
     await user.keyboard("{ArrowRight}{Enter}");
 
     await waitFor(() =>
@@ -310,7 +310,7 @@ describe("CoverDesigner", () => {
       document.querySelector('[data-testid="cover-page"]')?.closest("svg")?.getAttribute("viewBox");
 
     expect(viewBox()).toBe("0 0 152.4 228.6");
-    screen.getByTestId("cover-stage").focus();
+    screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
 
     await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
     await waitFor(() => expect(viewBox()).toBe("20 0 152.4 228.6"));
@@ -345,7 +345,7 @@ describe("CoverDesigner", () => {
     const item = row("title");
     within(item).getAllByRole("button")[0].focus();
     await user.keyboard("{Enter}");
-    screen.getByTestId("cover-stage").focus();
+    screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
     await user.keyboard("]");
     await waitFor(() => expect(first()).toContain("title"));
     await user.keyboard("[[");
@@ -426,7 +426,7 @@ describe("CoverDesigner", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId("cover-stage");
-    screen.getByTestId("cover-stage").focus();
+    screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
 
     await user.keyboard(key);
 
@@ -446,7 +446,7 @@ describe("CoverDesigner", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId("cover-stage");
-    screen.getByTestId("cover-stage").focus();
+    screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input).not.toBeNull();
     expect(input.accept).toBe("image/*");

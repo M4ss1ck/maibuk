@@ -123,9 +123,11 @@ afterEach(() => {
 describe("CoverStage", () => {
   it("mounts one surface and paints the page once the first scene arrives", async () => {
     mount();
+    // The surface element is the named, focusable stage, as #surface is in Maps.
     const stage = screen.getByRole("application", { name: "cover.svg.stageLabel" });
-    expect(stage).toBe(screen.getByTestId("cover-stage"));
-    expect(stage.querySelectorAll("[data-cover-surface]")).toHaveLength(1);
+    expect(screen.getByTestId("cover-stage").querySelectorAll("[data-cover-surface]")).toEqual(
+      expect.objectContaining({ length: 1, 0: stage })
+    );
 
     const page = await firstScene();
     expect(page.getAttribute("fill")).toBe("#ffffff");
@@ -206,10 +208,11 @@ describe("CoverStage", () => {
     // The page owns the active tool; the host only relays the scene it is given.
     act(() => controller.setTool("bucket"));
 
-    const surface = document.querySelector("[data-cover-surface]") as HTMLElement;
-    surface.tabIndex = 0;
-    surface.focus();
+    // Tab reaches the stage, and its own keys work from there: nothing is
+    // focused by hand, so a key the host swallowed would fail here.
     const user = userEvent.setup();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("application"));
     await user.keyboard("{ArrowRight}{Enter}");
 
     await waitFor(() => expect(editor.scene.background).toMatchObject({ color: "#4a6fa5" }));

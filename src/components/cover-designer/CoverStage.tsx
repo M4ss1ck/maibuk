@@ -50,16 +50,26 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
   // language change must not rebuild it: the new wording is read from here.
   const stringsRef = useRef(strings);
   stringsRef.current = strings;
+  const stageLabelRef = useRef(t("cover.svg.stageLabel"));
+  stageLabelRef.current = t("cover.svg.stageLabel");
+  const surfaceRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const host = hostRef.current;
     if (host === null) return;
     // A StrictMode remount gets a fresh element: the surface clears and owns
     // whatever it is handed, and reusing a ref'd node loses the first root.
+    // The surface element is the stage itself, as `#surface` is in map.html:
+    // it takes focus, carries the name, and hears every key the surface
+    // handles (arrows, Enter, Escape, Space), so it, not the host, is the
+    // focusable application.
     const child = document.createElement("div");
     child.setAttribute("data-cover-surface", "");
-    child.setAttribute("aria-label", t("cover.svg.stageLabel"));
+    child.setAttribute("role", "application");
+    child.setAttribute("tabindex", "0");
+    child.setAttribute("aria-label", stageLabelRef.current);
     host.appendChild(child);
+    surfaceRef.current = child;
 
     const port: StagePort = {
       onmessage: null,
@@ -97,23 +107,18 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
       pushRef.current = () => {};
       cleanup();
       child.remove();
+      surfaceRef.current = null;
     };
   }, [editor, controller]);
 
   useEffect(() => {
+    // The surface restores this name after a Pen draft, so it is set while idle.
+    surfaceRef.current?.setAttribute("aria-label", stageLabelRef.current);
     queueMicrotask(() => pushRef.current());
   }, [i18n.language]);
 
   return (
-    <div
-      ref={hostRef}
-      className="relative h-full w-full"
-      role="application"
-      aria-label={t("cover.svg.stageLabel")}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the stage takes focus so its keyboard Commands and drawing keys reach it
-      tabIndex={0}
-      data-testid="cover-stage"
-    >
+    <div ref={hostRef} className="relative h-full w-full" data-testid="cover-stage">
       {/* The surface's stylesheet, map.html's in Maps: it sizes the svg to the
           stage and sets which paths take the pointer. The surface's own element
           is appended beside it in the effect. */}

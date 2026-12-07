@@ -1994,7 +1994,9 @@ export function createStageSurface(
         {transformReadout()}
         {drawing === null ? null : <path className="cover-live" d={polyline(drawing.points)} />}
         {penDraft === null ? null : <path className="cover-live" d={penDraftPath()} />}
-        {crosshair === null ? null : <path className="cover-crosshair" d={crosshairPath()} />}
+        {crosshair === null ? null : (
+          <path className="cover-crosshair" data-testid="cover-crosshair" d={crosshairPath()} />
+        )}
         {erasing === null ? null : <path className="cover-live" d={polyline(erasing.points)} />}
         {shapeDraft === null ? null : (
           <path className="cover-shape-preview" d={shapePreviewPath()} />

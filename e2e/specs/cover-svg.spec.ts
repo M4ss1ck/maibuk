@@ -17,16 +17,21 @@ const stage = (page: Page) => page.getByRole("application", { name: "Cover" });
 const layers = (page: Page) => page.getByRole("region", { name: "Layers" });
 // Every row has three more buttons whose labels also contain the Layer name
 // (Hide, Lock, More actions), so the row button needs its full name and kind.
+// A RegExp name matches the number nextLineName gives each new Line by kind.
 const layerRow = (
   page: Page,
-  name: string,
+  name: string | RegExp,
   kind: "Cover Label" | "Cover Picture" | "Line" | "Fill"
-) => layers(page).getByRole("button", { name: `${name} ${kind}`, exact: true });
+) =>
+  layers(page).getByRole("button", {
+    name: typeof name === "string" ? `${name} ${kind}` : new RegExp(`^${name.source} ${kind}$`),
+    exact: typeof name === "string",
+  });
 // The percent is a dynamic span with no role or accessible name; the zoom
 // buttons beside it are the only labelled controls in that toolbar.
 const zoomPercent = (page: Page) => page.getByText(/^\d+%$/);
 // The page is drawn inside an aria-hidden svg, so it can have no accessible name.
-const pageShadow = (page: Page) => page.getByTestId("cover-page-shadow");
+const coverPage = (page: Page) => page.getByTestId("cover-page");
 
 async function openSvgCover(page: Page): Promise<void> {
   await page.goto("/");
@@ -143,21 +148,25 @@ test.describe("SVG Cover Designer @pointer @wf:cover-svg-designer", () => {
     await openSvgCover(page);
     await tabTo(page, stage(page), { max: 60 });
     const box = async () => {
-      const rect = await pageShadow(page).boundingBox();
+      const rect = await coverPage(page).boundingBox();
       if (rect === null) throw new Error("the Cover page is not on screen");
       return { x: Math.round(rect.x), y: Math.round(rect.y) };
     };
     const start = await box();
-    // PAN_STEP_PX (stage-view.ts): the view moves, so the page moves the other way.
-    for (const [key, dx, dy] of [
-      ["Alt+ArrowLeft", 80, 0],
-      ["Alt+ArrowRight", 0, 0],
-      ["Alt+ArrowUp", 0, 80],
-      ["Alt+ArrowDown", 0, 0],
-    ] as const) {
-      await page.keyboard.press(key);
-      await expect.poll(box).toEqual({ x: start.x + dx, y: start.y + dy });
-    }
+    // PAN_STEP_MM (CoverDesigner.tsx) is in page units; the page rect sits in
+    // the zoomed svg, so read one step's screen size from the first press.
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect.poll(box).not.toEqual(start);
+    const left = await box();
+    const step = left.x - start.x;
+    expect(step).toBeGreaterThan(0);
+    expect(left.y).toBe(start.y);
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect.poll(box).toEqual(start);
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect.poll(box).toEqual({ x: start.x, y: start.y + step });
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect.poll(box).toEqual(start);
     await expect(zoomPercent(page)).toHaveText("100%");
   });
 });
@@ -166,7 +175,8 @@ test.describe("SVG Cover Designer @pointer @wf:cover-svg-designer", () => {
 // the Bucket click go through the support helpers the Maps specs use
 // (e2e/support/frame-stroke.ts), keeping pointer APIs out of the spec itself.
 test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", () => {
-  const lineRow = (page: Page) => layerRow(page, "Line", "Line");
+  // nextLineName numbers every Line by its kind: "Line 1", "Rectangle 1", ...
+  const lineRow = (page: Page) => layerRow(page, /(?:Line|Rectangle|Ellipse|Polygon) \d+/, "Line");
   const toolButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
   test("t and Enter place a Label at the view centre, typing Hello then Escape adds a Label row @wf:cover-add-objects @sc:coverDesigner.toolText", async ({
@@ -177,7 +187,9 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
     await page.keyboard.press("t");
     await expect(toolButton(page, "Text tool")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Enter");
-    const text = page.getByRole("textbox", { name: "Cover label text" });
+    const text = page.getByRole("textbox", {
+      name: "Cover Label text. Enter starts a new line, Escape finishes.",
+    });
     await expect(text).toBeFocused();
     await page.keyboard.type("Hello");
     await expect(text).toHaveValue("Hello");
@@ -193,15 +205,17 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
     await openSvgCover(page);
     await tabTo(page, stage(page), { max: 60 });
     let count = 0;
-    for (const [key, tool] of [
-      ["r", "Rectangle tool"],
-      ["o", "Ellipse tool"],
-      ["s", "Polygon tool"],
+    for (const [key, tool, name] of [
+      ["r", "Rectangle tool", /^Rectangle \d+/],
+      ["o", "Ellipse tool", /^Ellipse \d+/],
+      ["s", "Polygon tool", /^Polygon \d+/],
     ] as const) {
       await page.keyboard.press(key);
       await expect(toolButton(page, tool)).toHaveAttribute("aria-pressed", "true");
       await dragShape(page, stage(page));
       count += 1;
+      // A Shape is a Line with its own kind in the name, one per drag.
+      await expect(layerRow(page, name, "Line")).toHaveCount(1);
       await expect(lineRow(page)).toHaveCount(count);
     }
   });
