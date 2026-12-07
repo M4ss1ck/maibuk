@@ -100,6 +100,10 @@ describe("DPI limits", () => {
     expect(clampCoverDpi(doc, 299.4)).toBe(299);
   });
 
+  it("reads an empty DPI field (NaN) as the lowest DPI", () => {
+    expect(clampCoverDpi(doc, Number.NaN)).toBe(MIN_EXPORT_DPI);
+  });
+
   it("caps a huge document so the next DPI breaks a canvas limit", () => {
     const huge: CoverDoc = { ...doc, width: 100_000, height: 100_000, dpi: 72 };
     const max = maxCoverDpi(huge);

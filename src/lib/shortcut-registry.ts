@@ -1701,6 +1701,11 @@ export const COMMANDS = {
     contexts: ["coverDesigner"],
     defaults: [],
   },
+  "coverDesigner.export": {
+    labelKey: "cover.export",
+    contexts: ["coverDesigner"],
+    defaults: [],
+  },
   "coverDesigner.exportPng": {
     labelKey: "cover.pngExport",
     contexts: ["coverDesigner"],

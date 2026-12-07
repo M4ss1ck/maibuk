@@ -37,8 +37,9 @@ export function maxCoverDpi(doc: CoverDoc): number {
   return Math.min(MAX_EXPORT_DPI, Math.max(1, Math.floor(limit)));
 }
 
-/** A requested DPI rounded and kept inside the exportable range. */
+/** A requested DPI rounded and kept inside the exportable range; an empty field (NaN) is the lowest. */
 export function clampCoverDpi(doc: CoverDoc, dpi: number): number {
+  if (Number.isNaN(dpi)) return MIN_EXPORT_DPI;
   return Math.min(Math.max(Math.round(dpi), MIN_EXPORT_DPI), maxCoverDpi(doc));
 }
 

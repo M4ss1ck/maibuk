@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Circle,
+  Download,
   Eraser,
   Hand,
   ImagePlus,
@@ -24,6 +25,7 @@ import {
 import { Button, Select } from "@/components/ui";
 import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 import { BackIcon } from "@/components/icons";
+import { CoverExportDialog } from "@/components/cover-designer/CoverExportDialog";
 import { CoverStage } from "@/components/cover-designer/CoverStage";
 import { CoverTemplatePicker } from "@/components/cover-designer/CoverTemplatePicker";
 import { LayersCard } from "@/components/cover-designer/LayersCard";
@@ -38,6 +40,7 @@ import {
   type CoverEditorSnapshot,
   type CoverTool,
 } from "@/features/covers/editor/cover-editor";
+import type { CoverExportFormat } from "@/features/covers/export-v2";
 import { ingestCoverImage, pruneImages } from "@/features/covers/image-ingest";
 import {
   PAN_STEP_PX,
@@ -53,6 +56,7 @@ import { createDefaultScene, PRESETS } from "@/features/covers/scene/defaults";
 import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
 import { withCoverPreset } from "@/features/covers/scene/templates";
 import { browserCoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
+import { IS_WEB, getDialog, getFileSystem } from "@/lib/platform";
 import type { CommandId } from "@/lib/shortcut-registry";
 import { useShortcuts } from "@/lib/shortcuts";
 
@@ -93,6 +97,7 @@ export function CoverDesignerSvg() {
   const [bucketColor, setBucketColor] = useState("#4a6fa5");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
   const stageAreaRef = useRef<HTMLDivElement>(null);
@@ -163,6 +168,36 @@ export function CoverDesignerSvg() {
     }
   }, [bookId, updateBook, readOnly, editor]);
 
+  const handleExport = useCallback(
+    async (format: CoverExportFormat, dpi: number) => {
+      if (editor === null) throw new Error("The Cover editor is not ready");
+      // export.ts pulls in fabric; the SVG designer never loads it until export.
+      const { exportCover } = await import("@/features/covers/export-v2");
+      const result = await exportCover(
+        pruneImages(editor.getSnapshot().scene),
+        { format, dpi },
+        browserCoverMeasure
+      );
+      const filename = `${currentBook?.title || "cover"}.${result.ext}`;
+
+      if (IS_WEB) {
+        const fs = await getFileSystem();
+        fs.downloadFile(filename, result.bytes, result.mimeType);
+        return;
+      }
+      const dialog = await getDialog();
+      const filePath = await dialog.save({
+        defaultPath: filename,
+        filters: [{ name: result.ext.toUpperCase(), extensions: [result.ext] }],
+      });
+      if (filePath) {
+        const fs = await getFileSystem();
+        await fs.writeFile(filePath, result.bytes);
+      }
+    },
+    [editor, currentBook?.title]
+  );
+
   const handleBack = useCallback(() => {
     navigate(`/book/${bookId}`);
   }, [navigate, bookId]);
@@ -176,6 +211,8 @@ export function CoverDesignerSvg() {
   const openTemplates = useCallback(() => {
     if (!readOnly) setPickerOpen(true);
   }, [readOnly]);
+
+  const openExport = useCallback(() => setExportOpen(true), []);
 
   const handleInsertFile = useCallback(
     async (file: File) => {
@@ -200,6 +237,10 @@ export function CoverDesignerSvg() {
       id: "common.save",
       onTrigger: () => void handleSave(),
       allowInInput: true,
+    },
+    {
+      id: "coverDesigner.export",
+      onTrigger: openExport,
     },
     {
       id: "common.undo",
@@ -446,6 +487,9 @@ export function CoverDesignerSvg() {
         >
           <Redo2 className="h-4 w-4" aria-hidden="true" />
         </Button>
+        <Button variant="ghost" size="sm" aria-label={t("cover.export")} onClick={openExport}>
+          <Download className="h-4 w-4" aria-hidden="true" />
+        </Button>
         <Button
           variant="secondary"
           size="sm"
@@ -645,6 +689,13 @@ export function CoverDesignerSvg() {
           <Maximize2 className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
+
+      <CoverExportDialog
+        isOpen={exportOpen}
+        onClose={() => setExportOpen(false)}
+        doc={doc}
+        onExport={handleExport}
+      />
 
       <CoverTemplatePicker
         isOpen={pickerOpen}
