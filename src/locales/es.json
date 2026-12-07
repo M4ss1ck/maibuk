@@ -1325,6 +1325,22 @@
         "height": "Alto",
         "rotation": "Rotación",
         "opacity": "Opacidad (%)"
+      },
+      "props": {
+        "bold": "Negrita",
+        "alignLeft": "Izquierda",
+        "alignCenter": "Centro",
+        "alignRight": "Derecha",
+        "shadowColor": "Color de la sombra",
+        "shadowBlur": "Desenfoque de la sombra",
+        "shadowOffsetX": "Desplazamiento X de la sombra",
+        "shadowOffsetY": "Desplazamiento Y de la sombra",
+        "strokeWidth": "Grosor del contorno",
+        "sides": "Lados",
+        "backgroundColor": "Color del fondo",
+        "backgroundFit": "Ajuste del fondo",
+        "choosePicture": "Elegir imagen",
+        "removePicture": "Quitar imagen"
       }
     },
     "addText": "Añadir Texto",

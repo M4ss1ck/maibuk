@@ -1319,6 +1319,22 @@
         "height": "Height",
         "rotation": "Rotation",
         "opacity": "Opacity (%)"
+      },
+      "props": {
+        "bold": "Bold",
+        "alignLeft": "Left",
+        "alignCenter": "Center",
+        "alignRight": "Right",
+        "shadowColor": "Shadow color",
+        "shadowBlur": "Shadow blur",
+        "shadowOffsetX": "Shadow X offset",
+        "shadowOffsetY": "Shadow Y offset",
+        "strokeWidth": "Stroke width",
+        "sides": "Sides",
+        "backgroundColor": "Background color",
+        "backgroundFit": "Background fit",
+        "choosePicture": "Choose picture",
+        "removePicture": "Remove picture"
       }
     },
     "addText": "Add Text",

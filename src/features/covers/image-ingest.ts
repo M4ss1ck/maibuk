@@ -1,5 +1,6 @@
 import { encodeCanvasImage, type EncodedCanvasImage } from "@/features/canvas/encodeCanvasImage";
 import type { CoverDoc } from "@/features/covers/scene/schema";
+import type { CoverSceneV2 } from "@/features/covers/scene/v2";
 
 /** Longest edge, in doc px, a Cover Picture may keep. */
 export function coverImageCap(doc: CoverDoc): number {
@@ -24,4 +25,20 @@ export function addToImagePool(
   if (existing) return { images, id: existing[0] };
   const id = makeId();
   return { images: { ...images, [id]: src }, id };
+}
+
+/** Drops pool entries no Picture Layer or image Background still points at, before a save. */
+export function pruneImages(scene: CoverSceneV2): CoverSceneV2 {
+  const refs = new Set<string>();
+  for (const layer of scene.layers) {
+    if (layer.kind === "picture") refs.add(layer.image);
+  }
+  if (scene.background.type === "image") refs.add(scene.background.image);
+  const ids = Object.keys(scene.images);
+  if (ids.every((id) => refs.has(id))) return scene;
+  const images: Record<string, string> = {};
+  for (const id of ids) {
+    if (refs.has(id)) images[id] = scene.images[id];
+  }
+  return { ...scene, images };
 }

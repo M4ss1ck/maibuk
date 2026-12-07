@@ -36,7 +36,7 @@ import {
   type CoverEditorSnapshot,
   type CoverTool,
 } from "@/features/covers/editor/cover-editor";
-import { ingestCoverImage } from "@/features/covers/image-ingest";
+import { ingestCoverImage, pruneImages } from "@/features/covers/image-ingest";
 import {
   PAN_STEP_PX,
   ZOOM_STEP,
@@ -139,7 +139,7 @@ export function CoverDesignerSvg() {
     if (readOnly || bookId === undefined || editor === null) return false;
     setIsSaving(true);
     try {
-      const scene = editor.getSnapshot().scene;
+      const scene = pruneImages(editor.getSnapshot().scene);
       const coverData = JSON.stringify(scene);
       const coverImagePath = await rasterizeCoverSvg(
         coverSceneSvg(scene, browserCoverMeasure),

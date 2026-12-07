@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_IMAGE_JPEG_QUALITY } from "@/features/canvas/imageEncoding";
-import { addToImagePool, coverImageCap, ingestCoverImage } from "@/features/covers/image-ingest";
+import {
+  addToImagePool,
+  coverImageCap,
+  ingestCoverImage,
+  pruneImages,
+} from "@/features/covers/image-ingest";
 import type { CoverDoc } from "@/features/covers/scene/schema";
+import type { CoverPicture, CoverSceneV2 } from "@/features/covers/scene/v2";
 
 const DOC: CoverDoc = { width: 1800, height: 2700, dpi: 300, bleed: 0, safeMargin: 24 };
 const PASSTHROUGH_SRC = "data:image/jpeg;base64,SGk=";
@@ -107,6 +113,70 @@ describe("ingestCoverImage", () => {
     expect(result.src).toBe("data:image/jpeg;base64,RASTER");
     expect(result.width).toBe(4000);
     expect(result.height).toBe(6000);
+  });
+});
+
+describe("pruneImages", () => {
+  function picture(image: string): CoverPicture {
+    return {
+      id: `picture-${image}`,
+      name: "Picture",
+      opacity: 1,
+      locked: false,
+      hidden: false,
+      kind: "picture",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      image,
+    };
+  }
+
+  function sceneOf(
+    images: Record<string, string>,
+    layers: CoverPicture[],
+    background: CoverSceneV2["background"] = { type: "solid", color: "#1a1a2e" }
+  ): CoverSceneV2 {
+    return { schemaVersion: 2, doc: DOC, images, background, layers };
+  }
+
+  it("keeps images referenced by a picture and by an image background", () => {
+    const scene = sceneOf(
+      { layer: "data:image/png;base64,AA", page: "data:image/png;base64,BB" },
+      [picture("layer")],
+      { type: "image", image: "page", fit: "contain", opacity: 1 }
+    );
+
+    const pruned = pruneImages(scene);
+
+    expect(pruned).toBe(scene);
+    expect(pruned.images).toEqual(scene.images);
+  });
+
+  it("drops pool entries no picture or background references", () => {
+    const scene = sceneOf(
+      {
+        layer: "data:image/png;base64,AA",
+        page: "data:image/png;base64,BB",
+        orphan: "data:image/png;base64,CC",
+      },
+      [picture("layer")],
+      { type: "image", image: "page", fit: "cover", opacity: 1 }
+    );
+
+    const pruned = pruneImages(scene);
+
+    expect(pruned.images).toEqual({ layer: scene.images.layer, page: scene.images.page });
+    expect(scene.images).toHaveProperty("orphan");
+    expect(pruned.layers).toBe(scene.layers);
+  });
+
+  it("empties the pool when the Cover has no picture and a solid background", () => {
+    const scene = sceneOf({ orphan: "data:image/png;base64,AA" }, []);
+
+    expect(pruneImages(scene).images).toEqual({});
   });
 });
 
