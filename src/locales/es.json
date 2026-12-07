@@ -1350,6 +1350,22 @@
         "removePicture": "Quitar imagen"
       }
     },
+    "stage": {
+      "penLabel": {
+        "one": "Línea de pluma, {{count}} punto",
+        "other": "Línea de pluma, {{count}} puntos"
+      },
+      "readout": {
+        "size": "{{value}} mm",
+        "angle": "{{value}}°",
+        "shape": "{{width}} × {{height}} mm",
+        "label": "Tamaño {{size}} mm · {{width}} mm"
+      },
+      "labelEditor": {
+        "label": "Texto de la etiqueta de portada. Intro empieza una línea nueva, Escape termina.",
+        "placeholder": "Escribe una etiqueta"
+      }
+    },
     "addText": "Añadir Texto",
     "addImage": "Añadir Imagen",
     "background": "Fondo",

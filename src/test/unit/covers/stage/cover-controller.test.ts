@@ -110,7 +110,6 @@ function ring(over: Partial<CoverLine> = {}): CoverLine {
 function setup(...layers: CoverLayer[]): { editor: CoverEditor; controller: CoverController } {
   const editor = createCoverEditor(sceneOf(...layers));
   const controller = createCoverController(editor, {
-    labelPlaceholder: "Untitled",
     strokeColor: () => STROKE_COLOR,
     fillColor: () => FILL_COLOR,
   });
@@ -120,6 +119,38 @@ function setup(...layers: CoverLayer[]): { editor: CoverEditor; controller: Cove
 function close(actual: number, expected: number): void {
   expect(actual).toBeCloseTo(expected, 5);
 }
+
+describe("createCoverController() editor subscription", () => {
+  it("listens to the editor only while it has listeners of its own", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const subscribe = vi.spyOn(editor, "subscribe");
+    const controller = createCoverController(editor, {
+      strokeColor: () => STROKE_COLOR,
+      fillColor: () => FILL_COLOR,
+    });
+    expect(subscribe).not.toHaveBeenCalled();
+
+    const listener = vi.fn();
+    const stop = controller.subscribe(listener);
+    const stopSecond = controller.subscribe(() => {});
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    editor.dispatch({ type: "select", id: "title" });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    stop();
+    stopSecond();
+    editor.dispatch({ type: "select", id: null });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a selection made while nobody listened, as one stable view", () => {
+    const { editor, controller } = setup(label());
+    editor.dispatch({ type: "select", id: "title" });
+    const first = controller.view();
+    expect(first.selectedId).toBe("title");
+    expect(controller.view()).toBe(first);
+  });
+});
 
 describe("createCoverController()", () => {
   it("selects a Layer, clears the selection, and ignores an unknown id", () => {
@@ -416,5 +447,64 @@ describe("createCoverController()", () => {
     unsubscribe();
     controller.setTool("select");
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("zooms by a factor about the page centre and clamps like the zoom message", () => {
+    const { controller } = setup();
+    const listener = vi.fn();
+    controller.subscribe(listener);
+
+    controller.zoomBy(1.25);
+    close(controller.view().zoom, 1.25);
+    close(controller.view().panX, 0);
+    close(controller.view().panY, 0);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    controller.handle({ kind: "pan", dx: 4, dy: -2 });
+    controller.zoomBy(2);
+    close(controller.view().zoom, 2.5);
+    // Pan is measured from the page centre, so a centre zoom scales it.
+    close(controller.view().panX, 2);
+    close(controller.view().panY, -1);
+
+    controller.zoomBy(100);
+    expect(controller.view().zoom).toBe(4);
+    const atMax = controller.view();
+    controller.zoomBy(10);
+    expect(controller.view()).toEqual(atMax);
+    controller.zoomBy(0.001);
+    expect(controller.view().zoom).toBe(0.25);
+    const atMin = controller.view();
+    controller.zoomBy(0.1);
+    expect(controller.view()).toEqual(atMin);
+  });
+
+  it("fits to zoom 1 with no pan and publishes once", () => {
+    const { controller } = setup();
+    const listener = vi.fn();
+    controller.subscribe(listener);
+    controller.handle({ kind: "pan", dx: 5, dy: 7 });
+    controller.zoomBy(2);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    controller.fit();
+    expect(controller.view()).toMatchObject({ zoom: 1, panX: 0, panY: 0 });
+    expect(listener).toHaveBeenCalledTimes(3);
+    controller.fit();
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it("pans by millimetres from the page, notifying only on a real move", () => {
+    const { controller } = setup();
+    const listener = vi.fn();
+    controller.subscribe(listener);
+
+    controller.panBy(20, -10);
+    expect(controller.view()).toMatchObject({ panX: 20, panY: -10 });
+    expect(listener).toHaveBeenCalledTimes(1);
+    controller.panBy(Number.NaN, 1);
+    controller.panBy(1, Number.POSITIVE_INFINITY);
+    expect(controller.view()).toMatchObject({ panX: 20, panY: -10 });
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

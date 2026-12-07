@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -269,6 +269,25 @@ describe("CoverDesigner", () => {
     await screen.findByRole("button", { name: "cover.saved" });
   });
 
+  it("pours the Bucket colour picked after the Cover opened", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("cover-page");
+    await user.keyboard("b");
+    const picker = await screen.findByLabelText("cover.svg.bucketColor");
+    // A colour input takes no typing; the change event is what a pick sends.
+    fireEvent.change(picker, { target: { value: "#ff0000" } });
+
+    const surface = document.querySelector("[data-cover-surface]") as HTMLElement;
+    surface.tabIndex = 0;
+    surface.focus();
+    await user.keyboard("{ArrowRight}{Enter}");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("cover-page").getAttribute("fill")).toBe("#ff0000")
+    );
+  });
+
   it("changes the shown zoom with zoom in, zoom out and fit keys", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -281,6 +300,26 @@ describe("CoverDesigner", () => {
     await waitFor(() => expect(percent()).toBe("100%"));
     await user.keyboard("{Control>}0{/Control}");
     await waitFor(() => expect(percent()).toBe("100%"));
+  });
+
+  it("pans the view by millimetres with the pan keys and restores it with fit", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("cover-page");
+    const viewBox = () =>
+      document.querySelector('[data-testid="cover-page"]')?.closest("svg")?.getAttribute("viewBox");
+
+    expect(viewBox()).toBe("0 0 152.4 228.6");
+    screen.getByTestId("cover-stage").focus();
+
+    await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    await waitFor(() => expect(viewBox()).toBe("20 0 152.4 228.6"));
+    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await waitFor(() => expect(viewBox()).toBe("20 -20 152.4 228.6"));
+
+    await user.keyboard("{Control>}0{/Control}");
+    await waitFor(() => expect(viewBox()).toBe("0 0 152.4 228.6"));
+    expect(screen.getByTestId("cover-svg-zoom-percent").textContent).toBe("100%");
   });
 
   it("nudges the selected Layer by 1 and by 10 doc px", async () => {

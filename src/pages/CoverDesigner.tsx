@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -41,17 +41,10 @@ import {
   type CoverTool,
 } from "@/features/covers/editor/cover-editor";
 import type { CoverExportFormat } from "@/features/covers/export-v2";
+import { createCoverController } from "@/features/covers/stage/cover-controller";
+import type { CoverStageView } from "@/features/covers/stage/cover-frame-scene";
 import { ingestCoverImage, pruneImages } from "@/features/covers/image-ingest";
-import {
-  PAN_STEP_PX,
-  ZOOM_STEP,
-  fitView,
-  fitZoom,
-  panBy,
-  zoomBy,
-  type StageView,
-  type Viewport,
-} from "@/features/covers/editor/stage-view";
+import { ZOOM_STEP } from "@/features/covers/editor/stage-view";
 import { createDefaultScene, PRESETS } from "@/features/covers/scene/defaults";
 import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
 import { withCoverPreset } from "@/features/covers/scene/templates";
@@ -62,6 +55,9 @@ import { useShortcuts } from "@/lib/shortcuts";
 const DEFAULT_PRESET = "6x9";
 const FALLBACK_DOC = createDefaultScene(DEFAULT_PRESET).doc;
 const EMPTY_SNAPSHOT = createCoverEditor(loadSceneV2(null, FALLBACK_DOC)).getSnapshot();
+const BUCKET_COLOR_FALLBACK = "#4a6fa5";
+/** The Maps keyboard pan step, in page millimetres. */
+const PAN_STEP_MM = 20;
 
 function subscribeNoop(): () => void {
   return () => {};
@@ -69,6 +65,18 @@ function subscribeNoop(): () => void {
 
 function getEmptySnapshot(): CoverEditorSnapshot {
   return EMPTY_SNAPSHOT;
+}
+
+const EMPTY_VIEW: CoverStageView = {
+  selectedId: null,
+  tool: "select",
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+};
+
+function getEmptyView(): CoverStageView {
+  return EMPTY_VIEW;
 }
 
 export function CoverDesigner() {
@@ -79,10 +87,7 @@ export function CoverDesigner() {
   const { currentBook: storeBook, loadBook, updateBook } = useBookStore();
   // The store can still hold the Book opened before this route until loadBook resolves.
   const currentBook = storeBook?.id === bookId ? storeBook : null;
-  const bookLoaded = currentBook !== null;
   const [editor, setEditor] = useState<CoverEditor | null>(null);
-  const [view, setView] = useState<StageView>({ zoom: 1, panX: 0, panY: 0 });
-  const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
   const [tool, setTool] = useState<CoverTool>("select");
   const [bucketColor, setBucketColor] = useState("#4a6fa5");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
@@ -90,8 +95,27 @@ export function CoverDesigner() {
   const [exportOpen, setExportOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
-  const stageAreaRef = useRef<HTMLDivElement>(null);
   const insertInputRef = useRef<HTMLInputElement>(null);
+
+  // The controller lives as long as its editor: it owns the view, so a new one
+  // would drop the zoom, pan and tool. It reads the Bucket colour through a ref
+  // so a colour picked later is the one a pour uses.
+  const bucketColorRef = useRef(bucketColor);
+  bucketColorRef.current = bucketColor;
+  const controller = useMemo(
+    () =>
+      editor === null
+        ? null
+        : createCoverController(editor, {
+            strokeColor: () => "#000000",
+            fillColor: () => bucketColorRef.current ?? BUCKET_COLOR_FALLBACK,
+          }),
+    [editor]
+  );
+  const view = useSyncExternalStore(
+    controller?.subscribe ?? subscribeNoop,
+    controller?.view ?? getEmptyView
+  );
 
   const snapshot = useSyncExternalStore(
     editor?.subscribe ?? subscribeNoop,
@@ -111,22 +135,11 @@ export function CoverDesigner() {
   }, [currentBook, editor]);
 
   useEffect(() => {
-    const element = stageAreaRef.current;
-    if (element === null) return;
-    const observer = new ResizeObserver((entries) => {
-      const rect = entries[entries.length - 1]?.contentRect;
-      if (rect !== undefined && rect.width > 0 && rect.height > 0) {
-        setViewport({ width: rect.width, height: rect.height });
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-    // The stage area mounts only after the loading screen, so measure again once the Book is in.
-  }, [bookLoaded]);
+    controller?.setTool(tool);
+  }, [controller, tool]);
 
   const doc = snapshot.scene.doc;
-  const fit = viewport.width > 0 && viewport.height > 0 ? fitZoom(doc, viewport) : 0;
-  const zoomPercent = fit > 0 ? Math.round((view.zoom / fit) * 100) : Math.round(view.zoom * 100);
+  const zoomPercent = Math.round(view.zoom * 100);
 
   const dispatch = useCallback(
     (action: CoverAction) => {
@@ -191,8 +204,6 @@ export function CoverDesigner() {
   const handleBack = useCallback(() => {
     navigate(`/book/${bookId}`);
   }, [navigate, bookId]);
-
-  const changeView = useCallback((next: StageView) => setView(next), []);
 
   const openInsertPicker = useCallback(() => {
     insertInputRef.current?.click();
@@ -307,31 +318,31 @@ export function CoverDesigner() {
     },
     {
       id: "common.zoomIn",
-      onTrigger: () => setView((current) => zoomBy(current, ZOOM_STEP, doc, viewport)),
+      onTrigger: () => controller?.zoomBy(ZOOM_STEP),
     },
     {
       id: "common.zoomOut",
-      onTrigger: () => setView((current) => zoomBy(current, 1 / ZOOM_STEP, doc, viewport)),
+      onTrigger: () => controller?.zoomBy(1 / ZOOM_STEP),
     },
     {
       id: "coverDesigner.zoomFit",
-      onTrigger: () => setView(fitView(doc, viewport)),
+      onTrigger: () => controller?.fit(),
     },
     {
       id: "coverDesigner.panLeft",
-      onTrigger: () => setView((current) => panBy(current, PAN_STEP_PX, 0)),
+      onTrigger: () => controller?.panBy(-PAN_STEP_MM, 0),
     },
     {
       id: "coverDesigner.panRight",
-      onTrigger: () => setView((current) => panBy(current, -PAN_STEP_PX, 0)),
+      onTrigger: () => controller?.panBy(PAN_STEP_MM, 0),
     },
     {
       id: "coverDesigner.panUp",
-      onTrigger: () => setView((current) => panBy(current, 0, PAN_STEP_PX)),
+      onTrigger: () => controller?.panBy(0, -PAN_STEP_MM),
     },
     {
       id: "coverDesigner.panDown",
-      onTrigger: () => setView((current) => panBy(current, 0, -PAN_STEP_PX)),
+      onTrigger: () => controller?.panBy(0, PAN_STEP_MM),
     },
     {
       id: "coverDesigner.turnLeft",
@@ -430,18 +441,9 @@ export function CoverDesigner() {
       <h1 data-route-heading className="sr-only">
         {t("cover.title")}
       </h1>
-      <div ref={stageAreaRef} className="absolute inset-0">
-        {/* The stage fits the page on its first measure, so it waits for the real Cover. */}
-        {editor !== null && (
-          <CoverStage
-            editor={editor}
-            snapshot={snapshot}
-            view={view}
-            onViewChange={changeView}
-            tool={tool}
-            readOnly={readOnly}
-            bucketColor={bucketColor}
-          />
+      <div className="absolute inset-0">
+        {editor !== null && controller !== null && (
+          <CoverStage editor={editor} controller={controller} readOnly={readOnly} />
         )}
       </div>
 
@@ -695,7 +697,7 @@ export function CoverDesigner() {
           variant="ghost"
           size="sm"
           aria-label={t("cover.svg.zoomOut")}
-          onClick={() => setView((current) => zoomBy(current, 1 / ZOOM_STEP, doc, viewport))}
+          onClick={() => controller?.zoomBy(1 / ZOOM_STEP)}
         >
           <ZoomOut className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -709,7 +711,7 @@ export function CoverDesigner() {
           variant="ghost"
           size="sm"
           aria-label={t("cover.svg.zoomIn")}
-          onClick={() => setView((current) => zoomBy(current, ZOOM_STEP, doc, viewport))}
+          onClick={() => controller?.zoomBy(ZOOM_STEP)}
         >
           <ZoomIn className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -717,7 +719,7 @@ export function CoverDesigner() {
           variant="ghost"
           size="sm"
           aria-label={t("cover.svg.zoomFit")}
-          onClick={() => setView(fitView(doc, viewport))}
+          onClick={() => controller?.fit()}
         >
           <Maximize2 className="h-4 w-4" aria-hidden="true" />
         </Button>

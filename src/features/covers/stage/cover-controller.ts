@@ -35,6 +35,12 @@ export interface CoverController {
   handle(message: FrameToControllerMessage): void;
   view(): CoverStageView;
   setTool(tool: StageTool): void;
+  /** Zooms about the page centre, as the keyboard and zoom buttons do. */
+  zoomBy(factor: number): void;
+  /** Restores zoom 1 and a pan of 0,0. */
+  fit(): void;
+  /** Slides the view by an offset in page millimetres. */
+  panBy(dxMm: number, dyMm: number): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -49,7 +55,6 @@ function toPx(point: StagePoint, dpi: number): [number, number] {
 export function createCoverController(
   editor: CoverEditor,
   options: {
-    labelPlaceholder: string;
     strokeColor: () => string;
     fillColor: () => string;
   }
@@ -61,14 +66,17 @@ export function createCoverController(
   let editLabel: string | null = null;
   const listeners = new Set<() => void>();
 
-  function view(): CoverStageView {
+  function snapshot(): CoverStageView {
     return { selectedId: editor.selectedId, tool, zoom, panX, panY, editLabel };
   }
 
-  let lastView = view();
+  // useSyncExternalStore reads this on every render, so the view is a stable
+  // object until something in it changes rather than a fresh one per read.
+  let lastView = snapshot();
 
-  function publish(): void {
-    const next = view();
+  /** Brings `lastView` up to date; true when it changed. */
+  function refresh(): boolean {
+    const next = snapshot();
     const previous = lastView;
     if (
       next.selectedId === previous.selectedId &&
@@ -78,15 +86,27 @@ export function createCoverController(
       next.panY === previous.panY &&
       next.editLabel === previous.editLabel
     ) {
-      return;
+      return false;
     }
     lastView = next;
-    for (const listener of [...listeners]) listener();
+    return true;
+  }
+
+  // Read fresh, so a selection made while nobody listened is still current.
+  function view(): CoverStageView {
+    refresh();
+    return lastView;
+  }
+
+  function publish(): void {
+    if (refresh()) for (const listener of [...listeners]) listener();
   }
 
   // An edit elsewhere (a Layers card selection, an undo) changes the view's
-  // selectedId too, so it goes through the same publish as a Frame message.
-  editor.subscribe(publish);
+  // selectedId too, so it publishes like a Frame message. The controller only
+  // listens to the editor while someone listens to it: a controller the page
+  // dropped (a new editor, a StrictMode remount) then holds no subscription.
+  let stopEditor: (() => void) | null = null;
 
   function layerById(id: string): CoverLayer | undefined {
     return editor.scene.layers.find((layer) => layer.id === id);
@@ -128,6 +148,25 @@ export function createCoverController(
       if (match?.[1] !== undefined) highest = Math.max(highest, Number(match[1]));
     }
     return `${kind} ${highest + 1}`;
+  }
+
+  /** The shared zoom rule: a refused limit never drifts the point being zoomed. */
+  function zoomAtPoint(factor: number, point: StagePoint): void {
+    if (!Number.isFinite(factor)) return;
+    const next = clamp(zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    if (next === zoom) return;
+    const reached = next / zoom;
+    const centreX = pxToMm(editor.scene.doc.width, editor.scene.doc.dpi) / 2;
+    const centreY = pxToMm(editor.scene.doc.height, editor.scene.doc.dpi) / 2;
+    panX = point[0] - centreX - (point[0] - centreX - panX) / reached;
+    panY = point[1] - centreY - (point[1] - centreY - panY) / reached;
+    zoom = next;
+  }
+
+  function panByMm(dx: number, dy: number): void {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    panX += dx;
+    panY += dy;
   }
 
   function handle(message: FrameToControllerMessage): void {
@@ -272,23 +311,11 @@ export function createCoverController(
         break;
       }
       case "zoom": {
-        if (!Number.isFinite(message.factor)) return;
-        const next = clamp(zoom * message.factor, MIN_ZOOM, MAX_ZOOM);
-        // A zoom the limits refuse moves nothing: sliding the crop for a zoom
-        // that did not happen would drift the point instead.
-        if (next === zoom) return;
-        const reached = next / zoom;
-        const centreX = pxToMm(editor.scene.doc.width, dpi) / 2;
-        const centreY = pxToMm(editor.scene.doc.height, dpi) / 2;
-        panX = message.point[0] - centreX - (message.point[0] - centreX - panX) / reached;
-        panY = message.point[1] - centreY - (message.point[1] - centreY - panY) / reached;
-        zoom = next;
+        zoomAtPoint(message.factor, message.point);
         break;
       }
       case "pan": {
-        if (!Number.isFinite(message.dx) || !Number.isFinite(message.dy)) return;
-        panX += message.dx;
-        panY += message.dy;
+        panByMm(message.dx, message.dy);
         break;
       }
     }
@@ -305,10 +332,32 @@ export function createCoverController(
       if (next !== "select") editor.dispatch({ type: "select", id: null });
       publish();
     },
+    zoomBy(factor) {
+      zoomAtPoint(factor, [
+        pxToMm(editor.scene.doc.width, editor.scene.doc.dpi) / 2,
+        pxToMm(editor.scene.doc.height, editor.scene.doc.dpi) / 2,
+      ]);
+      publish();
+    },
+    fit() {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      publish();
+    },
+    panBy(dxMm, dyMm) {
+      panByMm(dxMm, dyMm);
+      publish();
+    },
     subscribe(listener) {
       listeners.add(listener);
+      stopEditor ??= editor.subscribe(publish);
       return () => {
         listeners.delete(listener);
+        if (listeners.size === 0) {
+          stopEditor?.();
+          stopEditor = null;
+        }
       };
     },
   };

@@ -1344,6 +1344,22 @@
         "removePicture": "Remove picture"
       }
     },
+    "stage": {
+      "penLabel": {
+        "one": "Pen line, {{count}} point",
+        "other": "Pen line, {{count}} points"
+      },
+      "readout": {
+        "size": "{{value}} mm",
+        "angle": "{{value}}°",
+        "shape": "{{width}} × {{height}} mm",
+        "label": "Cap {{size}} mm · {{width}} mm"
+      },
+      "labelEditor": {
+        "label": "Cover Label text. Enter starts a new line, Escape finishes.",
+        "placeholder": "Type a label"
+      }
+    },
     "addText": "Add Text",
     "addImage": "Add Image",
     "background": "Background",
