@@ -1,24 +1,31 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { CoverLabelEditor } from "@/components/cover-designer/CoverLabelEditor";
+import { useCoverDrawGestures } from "@/components/cover-designer/useCoverDrawGestures";
 import {
   fromTransformBox,
   layerBounds,
+  newCoverLabel,
   snapMove,
   toTransformBox,
   type CoverEditor,
   type CoverEditorSnapshot,
+  type CoverTool,
 } from "@/features/covers/editor/cover-editor";
 import {
   transformBox,
   type TransformBox,
   type TransformHandle,
 } from "@/features/covers/editor/geometry";
+import { coverFillFaces } from "@/features/covers/editor/map-bridge";
 import {
   docToScreen,
   fitView,
@@ -36,18 +43,32 @@ import {
   coverBackgroundSvg,
   coverLayerSvg,
 } from "@/features/covers/scene/svg";
-import type { CoverBox, CoverLayer, CoverSceneV2 } from "@/features/covers/scene/v2";
+import type { CoverBox, CoverLabel, CoverLayer, CoverSceneV2 } from "@/features/covers/scene/v2";
+import { bendFromPoint } from "@/lib/label-layout";
 
 export interface CoverStageProps {
   editor: CoverEditor;
   snapshot: CoverEditorSnapshot;
   view: StageView;
   onViewChange: (next: StageView) => void;
-  tool: "select" | "hand";
+  tool: CoverTool;
   readOnly: boolean;
+  bucketColor?: string;
 }
 
+const BUCKET_COLOR_FALLBACK = "#4a6fa5";
+const CROSSHAIR_ARM_PX = 6;
+const CROSSHAIR_HELP_ID = "cover-crosshair-help";
+
 type Point = [number, number];
+type CoverHandle = TransformHandle | "bend";
+
+/** The chord a one-line Label's bend is measured from, in doc px. */
+interface BendChord {
+  x: number;
+  y: number;
+  rotation: number;
+}
 
 interface MoveGesture {
   kind: "move";
@@ -67,10 +88,13 @@ interface TransformGestureState {
   id: string;
   layer: CoverLayer;
   scene: CoverSceneV2;
-  handle: TransformHandle;
+  handle: CoverHandle;
   box: TransformBox;
   start: Point;
   lastBox: TransformBox | null;
+  /** The bend gesture's fixed chord, so a preview's bend never feeds itself. */
+  bendChord?: BendChord;
+  lastBend: number | null;
 }
 
 interface PanGesture {
@@ -136,6 +160,8 @@ const HIT_SIZE = 24;
 const TURN_STEM_PX = 24;
 /** How far the page's subtle shadow sits behind the clipped Cover, in doc px. */
 const PAGE_SHADOW_PX = 4;
+/** Where labelSvg puts a straight bend chord: this many font sizes below the box top. */
+const BEND_CHORD_FACTOR = 0.35;
 
 // CSS has no turn cursor; the clockwise arrow is copied from LabelTransformHandles.
 const TURN_ARROW =
@@ -152,9 +178,59 @@ function replaceLayer(scene: CoverSceneV2, id: string, next: CoverLayer): CoverS
   return { ...scene, layers };
 }
 
+/** A draft edit is a preview of one Label's text, never a history entry. */
+function withLabelText(scene: CoverSceneV2, id: string, text: string): CoverSceneV2 {
+  const layer = scene.layers.find((candidate) => candidate.id === id);
+  if (layer?.kind !== "label") return scene;
+  return replaceLayer(scene, id, { ...layer, text });
+}
+
+/**
+ * The chord at zero bend, turned with the Label about its box centre. The bend
+ * handle measures against this fixed chord so a preview cannot ratchet it.
+ */
+function bendChordOf(label: CoverLabel): BendChord {
+  const centre: Point = [label.x + label.width / 2, label.y + label.height / 2];
+  const localY = label.y + BEND_CHORD_FACTOR * label.size - centre[1];
+  const radians = (label.rotation * Math.PI) / 180;
+  return {
+    x: centre[0] - localY * Math.sin(radians),
+    y: centre[1] + localY * Math.cos(radians),
+    rotation: label.rotation,
+  };
+}
+
+/** A point `bend` toward a Label's top from its chord, in doc px. */
+function bendApex(chord: BendChord, bend: number): Point {
+  const radians = (chord.rotation * Math.PI) / 180;
+  return [chord.x + bend * Math.sin(radians), chord.y - bend * Math.cos(radians)];
+}
+
+/** A Label's live transform preview: a corner scales its font, a side fixes width. */
+function previewLabel(
+  layer: CoverLayer,
+  startBox: TransformBox,
+  next: TransformBox,
+  handle: TransformHandle
+): CoverLayer {
+  if (layer.kind !== "label" || handle === "rotate") return boxedLayer(layer, next);
+  const box = fromTransformBox(next);
+  if (handle === "w" || handle === "e") return { ...layer, ...box, sizing: "fixed" };
+  const factor = startBox.width > 0 ? next.width / startBox.width : 1;
+  return {
+    ...layer,
+    ...box,
+    width: layer.width * factor,
+    height: layer.height * factor,
+    size: layer.size * factor,
+  };
+}
+
 /** The top-left box a Layer's handles work on; Lines use their measured bounds. */
 function layerBox(layer: CoverLayer): CoverBox {
-  if (layer.kind === "line") return { ...layerBounds(layer), rotation: 0 };
+  if (layer.kind === "line" || layer.kind === "fill") {
+    return { ...layerBounds(layer), rotation: 0 };
+  }
   return {
     x: layer.x,
     y: layer.y,
@@ -166,6 +242,9 @@ function layerBox(layer: CoverLayer): CoverBox {
 
 function movedLayer(layer: CoverLayer, dx: number, dy: number): CoverLayer {
   if (dx === 0 && dy === 0) return layer;
+  if (layer.kind === "fill") {
+    return { ...layer, anchor: [layer.anchor[0] + dx, layer.anchor[1] + dy] as Point };
+  }
   if (layer.kind === "line") {
     return {
       ...layer,
@@ -176,7 +255,7 @@ function movedLayer(layer: CoverLayer, dx: number, dy: number): CoverLayer {
 }
 
 function boxedLayer(layer: CoverLayer, box: TransformBox): CoverLayer {
-  if (layer.kind === "line") return layer;
+  if (layer.kind === "line" || layer.kind === "fill") return layer;
   return { ...layer, ...fromTransformBox(box) };
 }
 
@@ -202,9 +281,11 @@ export function CoverStage({
   onViewChange,
   tool,
   readOnly,
+  bucketColor = BUCKET_COLOR_FALLBACK,
 }: CoverStageProps) {
   const { t } = useTranslation();
   const scene = snapshot.scene;
+  const faces = useMemo(() => coverFillFaces(scene), [scene]);
   const selectedId = snapshot.selectedId;
   const rootRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture>(null);
@@ -216,9 +297,15 @@ export function CoverStage({
     x: null,
     y: null,
   });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  // The guard against a second commit (blur after Escape) lives in a ref, so it
+  // sees the same session even before React flushes the state update.
+  const editingRef = useRef<string | null>(null);
   // The native wheel listener is installed once; read live props through a ref.
   const latestRef = useRef({ view, scene, onViewChange, size });
   latestRef.current = { view, scene, onViewChange, size };
+  const draw = useCoverDrawGestures({ editor, scene, view, tool, readOnly, bucketColor });
 
   useEffect(() => {
     const element = rootRef.current;
@@ -295,6 +382,50 @@ export function CoverStage({
     return () => element.removeEventListener("wheel", onWheel);
   }, []);
 
+  const placeLabel = (at: Point) => {
+    const label = newCoverLabel(at, scene.doc);
+    editor.dispatch({ type: "add", layer: label });
+    editingRef.current = label.id;
+    setDraft("");
+    setEditingId(label.id);
+  };
+
+  const beginEdit = (id: string) => {
+    const layer = scene.layers.find((candidate) => candidate.id === id);
+    if (layer?.kind !== "label" || layer.locked || readOnly) return;
+    editingRef.current = id;
+    setDraft(layer.text);
+    setEditingId(id);
+  };
+
+  const finishEdit = (restoreFocus = false) => {
+    const id = editingRef.current;
+    if (id === null) return;
+    editingRef.current = null;
+    setEditingId(null);
+    editor.preview(null);
+    if (draft.trim() === "") {
+      editor.dispatch({ type: "remove", id });
+    } else {
+      editor.dispatch({ type: "update", id, patch: { text: draft } });
+    }
+    if (restoreFocus) rootRef.current?.focus();
+  };
+
+  const onDraftChange = (text: string) => {
+    const id = editingRef.current;
+    if (id === null) return;
+    setDraft(text);
+    editor.preview(withLabelText(scene, id, text));
+  };
+
+  useEffect(() => {
+    if (editingId !== null && !scene.layers.some((layer) => layer.id === editingId)) {
+      editingRef.current = null;
+      setEditingId(null);
+    }
+  }, [editingId, scene.layers]);
+
   const pointOf = (event: { clientX: number; clientY: number }): Point => {
     const rect = rootRef.current?.getBoundingClientRect();
     return [event.clientX - (rect?.left ?? 0), event.clientY - (rect?.top ?? 0)];
@@ -321,6 +452,12 @@ export function CoverStage({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const target = event.target as Element;
     const point = pointOf(event);
+    // A caret placement inside the overlay is not a gesture or a finish.
+    if (target.closest("[data-cover-label-editor]")) return;
+    if (editingRef.current !== null) {
+      finishEdit();
+      return;
+    }
     if (event.pointerType === "touch") {
       const layerId = target.closest("[data-layer-id]")?.getAttribute("data-layer-id") ?? null;
       touchesRef.current.set(event.pointerId, { point, layerId });
@@ -335,6 +472,7 @@ export function CoverStage({
         if (
           layer !== undefined &&
           layer.kind !== "line" &&
+          layer.kind !== "fill" &&
           !layer.locked &&
           !readOnly &&
           first.layerId === selectedId &&
@@ -364,9 +502,19 @@ export function CoverStage({
       return;
     }
 
+    if (tool === "text" && !readOnly && event.button === 0) {
+      placeLabel(screenToDoc(view, point));
+      return;
+    }
+
+    if (draw.begin(point, event.pointerId, event.button, event.shiftKey)) {
+      capture(event.pointerId);
+      return;
+    }
+
     if (!readOnly) {
       const handle = target.closest("[data-cover-handle]")?.getAttribute("data-cover-handle") as
-        | TransformHandle
+        | CoverHandle
         | null
         | undefined;
       const layer = scene.layers.find((candidate) => candidate.id === selectedId);
@@ -381,6 +529,8 @@ export function CoverStage({
           box: toTransformBox(layerBox(layer)),
           start: screenToDoc(view, point),
           lastBox: null,
+          lastBend: null,
+          ...(handle === "bend" && layer.kind === "label" ? { bendChord: bendChordOf(layer) } : {}),
         };
         capture(event.pointerId);
         return;
@@ -409,6 +559,7 @@ export function CoverStage({
     const point = pointOf(event);
     const touch = touchesRef.current.get(event.pointerId);
     if (touch !== undefined) touchesRef.current.set(event.pointerId, { ...touch, point });
+    if (draw.move(point, event.pointerId, event.shiftKey)) return;
     const gesture = gestureRef.current;
     if (gesture === null) return;
 
@@ -469,8 +620,20 @@ export function CoverStage({
       return;
     }
 
+    if (gesture.handle === "bend") {
+      const chord = gesture.bendChord;
+      if (chord !== undefined && gesture.layer.kind === "label") {
+        const bend = bendFromPoint(chord, screenToDoc(view, point));
+        gesture.lastBend = bend;
+        editor.preview(replaceLayer(gesture.scene, gesture.id, { ...gesture.layer, bend }));
+      }
+      return;
+    }
+
     const aspect =
-      gesture.layer.kind === "picture" || (event.shiftKey && CORNERS.includes(gesture.handle));
+      gesture.layer.kind === "picture" ||
+      gesture.layer.kind === "label" ||
+      (event.shiftKey && (CORNERS as readonly string[]).includes(gesture.handle));
     const next = transformBox({
       box: gesture.box,
       handle: gesture.handle,
@@ -483,7 +646,13 @@ export function CoverStage({
       minHeight: 1,
     });
     gesture.lastBox = next;
-    editor.preview(replaceLayer(scene, gesture.id, boxedLayer(gesture.layer, next)));
+    editor.preview(
+      replaceLayer(
+        gesture.scene,
+        gesture.id,
+        previewLabel(gesture.layer, gesture.box, next, gesture.handle)
+      )
+    );
   };
 
   const endGesture = (pointerId: number, commit: boolean) => {
@@ -493,13 +662,20 @@ export function CoverStage({
     release(pointerId);
     setGuides({ x: null, y: null });
     if (gesture.kind === "pan" || gesture.kind === "pinch") return;
+    if (gesture.kind === "transform" && gesture.handle === "bend") {
+      editor.preview(null);
+      if (gesture.lastBend !== null) {
+        editor.dispatch({ type: "update", id: gesture.id, patch: { bend: gesture.lastBend } });
+      }
+      return;
+    }
     if (!commit || gesture.lastBox === null) {
       editor.preview(null);
       return;
     }
     editor.preview(null);
     if (gesture.kind === "move") {
-      if (gesture.layer.kind === "line") {
+      if (gesture.layer.kind === "line" || gesture.layer.kind === "fill") {
         editor.dispatch({
           type: "moveBy",
           id: gesture.id,
@@ -511,26 +687,82 @@ export function CoverStage({
       }
       return;
     }
+    if (
+      gesture.kind === "transform" &&
+      gesture.layer.kind === "label" &&
+      gesture.handle !== "rotate"
+    ) {
+      const label = gesture.layer;
+      const box = fromTransformBox(gesture.lastBox);
+      if (gesture.handle === "w" || gesture.handle === "e") {
+        editor.dispatch({
+          type: "update",
+          id: gesture.id,
+          patch: { x: box.x, width: gesture.lastBox.width, sizing: "fixed" },
+        });
+        return;
+      }
+      const factor = gesture.box.width > 0 ? gesture.lastBox.width / gesture.box.width : 1;
+      editor.dispatch({
+        type: "update",
+        id: gesture.id,
+        patch: {
+          x: box.x,
+          y: box.y,
+          rotation: box.rotation,
+          size: label.size * factor,
+          sizing: label.sizing,
+          ...(label.sizing === "fixed" ? { width: label.width * factor } : {}),
+        },
+      });
+      return;
+    }
     editor.dispatch({ type: "setBox", id: gesture.id, box: fromTransformBox(gesture.lastBox) });
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") touchesRef.current.delete(event.pointerId);
+    if (draw.end(event.pointerId, true)) return;
     endGesture(event.pointerId, true);
   };
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") touchesRef.current.delete(event.pointerId);
+    if (draw.end(event.pointerId, false)) return;
     endGesture(event.pointerId, false);
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.target instanceof Element && event.target.closest("[data-cover-label-editor]"))
+      return;
+    if (editingRef.current !== null) return;
+    if (draw.onKeyDown(event)) return;
+    if (tool === "text" && !readOnly && event.key === "Enter") {
+      event.preventDefault();
+      const viewport = viewportNow();
+      placeLabel(screenToDoc(view, [viewport.width / 2, viewport.height / 2]));
+      return;
+    }
     if (event.key === "Escape") editor.dispatch({ type: "select", id: null });
+  };
+
+  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (tool !== "select" || readOnly || editingRef.current !== null) return;
+    const target = event.target as Element;
+    // The two clicks can land on different nodes when a selection repaint
+    // replaces a Layer's SVG; the common ancestor still sits in the layer tree.
+    const inLayers = target.closest("[data-testid='cover-layers']") !== null;
+    const id =
+      target.closest("[data-layer-id]")?.getAttribute("data-layer-id") ??
+      (inLayers ? selectedId : null);
+    if (id !== null) beginEdit(id);
   };
 
   const selected = selectedId === null ? undefined : scene.layers.find((l) => l.id === selectedId);
   const selectedBox =
-    selected !== undefined && selected.kind !== "line" ? layerBox(selected) : null;
+    selected !== undefined && selected.kind !== "line" && selected.kind !== "fill"
+      ? layerBox(selected)
+      : null;
   const lineBounds = selected?.kind === "line" ? layerBounds(selected) : null;
   const centre = selectedBox === null ? null : docToScreen(view, [selectedBox.x, selectedBox.y]);
   const halfWidth = ((selectedBox?.width ?? 0) * view.zoom) / 2;
@@ -556,6 +788,18 @@ export function CoverStage({
   const turnPoint = centre === null ? null : handlePoint("rotate");
   const showHandles = centre !== null && selected !== undefined && !selected.locked && !readOnly;
 
+  const editingLabel =
+    editingId === null ? undefined : scene.layers.find((layer) => layer.id === editingId);
+  const edited = editingLabel?.kind === "label" ? editingLabel : undefined;
+
+  const bendChord =
+    selected?.kind === "label" && !selected.text.includes("\n") ? bendChordOf(selected) : null;
+  const bendPoint =
+    bendChord === null || selected?.kind !== "label"
+      ? null
+      : docToScreen(view, bendApex(bendChord, selected.bend));
+  const crosshairScreen = draw.crosshair === null ? null : docToScreen(view, draw.crosshair);
+
   return (
     <div
       ref={rootRef}
@@ -564,6 +808,7 @@ export function CoverStage({
       tabIndex={0}
       role="application"
       aria-label={t("cover.svg.stageLabel")}
+      aria-describedby={crosshairScreen === null ? undefined : CROSSHAIR_HELP_ID}
       className={`relative h-full w-full touch-none overflow-hidden outline-none ${
         tool === "hand" ? "cursor-grab" : ""
       }`}
@@ -572,6 +817,7 @@ export function CoverStage({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       onKeyDown={onKeyDown}
+      onDoubleClick={onDoubleClick}
     >
       <svg className="absolute inset-0 h-full w-full" aria-hidden="true">
         <defs>
@@ -599,7 +845,9 @@ export function CoverStage({
                 <g
                   key={layer.id}
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: coverLayerSvg escapes all values
-                  dangerouslySetInnerHTML={{ __html: coverLayerSvg(layer, browserCoverMeasure) }}
+                  dangerouslySetInnerHTML={{
+                    __html: coverLayerSvg(layer, browserCoverMeasure, scene.images, faces),
+                  }}
                 />
               )
             )}
@@ -693,10 +941,60 @@ export function CoverStage({
                   </g>
                 );
               })}
+              {bendPoint !== null && (
+                <g>
+                  <rect
+                    data-cover-handle="bend"
+                    data-testid="cover-handle-bend"
+                    aria-label={t("cover.svg.labelBend")}
+                    className="fill-primary stroke-background cursor-ns-resize"
+                    strokeWidth={1}
+                    x={bendPoint[0] - HANDLE_SIZE / 2}
+                    y={bendPoint[1] - HANDLE_SIZE / 2}
+                    width={HANDLE_SIZE}
+                    height={HANDLE_SIZE}
+                  />
+                  <rect
+                    data-cover-handle="bend"
+                    className="pointer-events-none fill-transparent pointer-coarse:pointer-events-auto"
+                    x={bendPoint[0] - HIT_SIZE / 2}
+                    y={bendPoint[1] - HIT_SIZE / 2}
+                    width={HIT_SIZE}
+                    height={HIT_SIZE}
+                  />
+                </g>
+              )}
             </>
+          )}
+          {crosshairScreen !== null && (
+            <g
+              data-testid="cover-crosshair"
+              transform={`translate(${crosshairScreen[0]} ${crosshairScreen[1]})`}
+            >
+              <path
+                className="pointer-events-none stroke-primary"
+                strokeWidth={1}
+                d={`M ${-CROSSHAIR_ARM_PX} 0 H ${CROSSHAIR_ARM_PX} M 0 ${-CROSSHAIR_ARM_PX} V ${CROSSHAIR_ARM_PX}`}
+              />
+            </g>
           )}
         </g>
       </svg>
+      {crosshairScreen !== null && (
+        <span id={CROSSHAIR_HELP_ID} className="sr-only">
+          {t("cover.svg.crosshair")}
+        </span>
+      )}
+      {edited !== undefined && (
+        <CoverLabelEditor
+          key={edited.id}
+          label={edited}
+          draft={draft}
+          view={view}
+          onChange={onDraftChange}
+          onFinish={finishEdit}
+        />
+      )}
     </div>
   );
 }

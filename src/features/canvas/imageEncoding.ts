@@ -22,6 +22,12 @@ export type ImageEncodingInput = {
   hasAlpha: boolean;
 };
 
+/** Caller overrides for the maximum edge and when an image may pass through. */
+export type ImageEncodingOptions = {
+  maxEdge?: number;
+  passthroughUnderCap?: boolean;
+};
+
 /** How a Canvas Image should be stored: embedded unchanged or rasterized. */
 export type ImageEncodingPlan =
   | { kind: "passthrough" }
@@ -34,7 +40,15 @@ export type ImageEncodingPlan =
     };
 
 /** Decides whether an image is embedded unchanged or rasterized, and at what size. */
-export function planImageEncoding(input: ImageEncodingInput): ImageEncodingPlan {
+export function planImageEncoding(
+  input: ImageEncodingInput,
+  options?: ImageEncodingOptions
+): ImageEncodingPlan {
+  const maxEdge = options?.maxEdge ?? CANVAS_IMAGE_MAX_EDGE;
+  if (options?.passthroughUnderCap && Math.max(input.width, input.height) <= maxEdge) {
+    return { kind: "passthrough" };
+  }
+
   const isPassthroughCandidate =
     input.mimeType === "image/gif" || input.mimeType === "image/svg+xml";
 
@@ -42,7 +56,7 @@ export function planImageEncoding(input: ImageEncodingInput): ImageEncodingPlan 
     return { kind: "passthrough" };
   }
 
-  const size = capImageSize(input.width, input.height);
+  const size = capImageSize(input.width, input.height, maxEdge);
 
   if (input.hasAlpha) {
     return { kind: "raster", mimeType: "image/png", ...size };
@@ -94,12 +108,16 @@ export function scaleCanvasImageSize(
   };
 }
 
-function capImageSize(width: number, height: number): { width: number; height: number } {
+function capImageSize(
+  width: number,
+  height: number,
+  maxEdge: number = CANVAS_IMAGE_MAX_EDGE
+): { width: number; height: number } {
   const longEdge = Math.max(width, height);
-  if (longEdge <= CANVAS_IMAGE_MAX_EDGE) {
+  if (longEdge <= maxEdge) {
     return { width, height };
   }
-  const factor = CANVAS_IMAGE_MAX_EDGE / longEdge;
+  const factor = maxEdge / longEdge;
   return {
     width: Math.max(1, Math.round(width * factor)),
     height: Math.max(1, Math.round(height * factor)),

@@ -1,4 +1,4 @@
-import { planImageEncoding } from "@/features/canvas/imageEncoding";
+import { planImageEncoding, type ImageEncodingOptions } from "@/features/canvas/imageEncoding";
 
 /** An image ready to store in a Canvas Image, with its natural pixel size. */
 export type EncodedCanvasImage = { src: string; width: number; height: number };
@@ -47,7 +47,10 @@ function hasTransparentPixel(context: CanvasRenderingContext2D, width: number, h
  * cap stay as they are, everything else is redrawn at no more than the size cap
  * as JPEG, or PNG when it has transparency. Never hotlinks.
  */
-export async function encodeCanvasImage(source: string | Blob): Promise<EncodedCanvasImage> {
+export async function encodeCanvasImage(
+  source: string | Blob,
+  options?: ImageEncodingOptions
+): Promise<EncodedCanvasImage> {
   let blob: Blob;
   if (typeof source === "string") {
     try {
@@ -73,7 +76,7 @@ export async function encodeCanvasImage(source: string | Blob): Promise<EncodedC
   if (!width || !height) throw new CanvasImageError("unsupported");
 
   const input = { mimeType: blob.type, byteLength: blob.size, width, height, hasAlpha: false };
-  const plan = planImageEncoding(input);
+  const plan = planImageEncoding(input, options);
   if (plan.kind === "passthrough") return { src: await blobToDataUrl(blob), width, height };
 
   const canvas = document.createElement("canvas");
@@ -85,7 +88,7 @@ export async function encodeCanvasImage(source: string | Blob): Promise<EncodedC
   // Transparency is only known once drawn, so the format is planned again with it.
   const hasAlpha =
     blob.type !== "image/jpeg" && hasTransparentPixel(context, plan.width, plan.height);
-  const output = planImageEncoding({ ...input, hasAlpha });
+  const output = planImageEncoding({ ...input, hasAlpha }, options);
   if (output.kind === "passthrough") throw new CanvasImageError("unsupported");
   return { src: canvas.toDataURL(output.mimeType, output.quality), width, height };
 }

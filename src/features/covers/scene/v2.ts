@@ -12,9 +12,30 @@ export const COVER_V2_SCHEMA_VERSION = 2;
 export interface CoverSceneV2 {
   schemaVersion: number; // = COVER_V2_SCHEMA_VERSION
   doc: CoverDoc;
-  background: Background;
+  background: CoverBackground;
+  /** Picture pool: image id -> data URL. Layers point to one entry instead of each holding the URL. */
+  images: Record<string, string>;
   layers: CoverLayer[]; // bottom-to-top paint order
 }
+
+/** The picture adjustments Fabric applies, chained in one SVG filter. */
+export interface CoverPictureFilters {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  blur: number;
+}
+
+/** v2's background: v1's solid and gradients, plus an image picked from `images`. */
+export type CoverBackground =
+  | Exclude<Background, { type: "image" }>
+  | {
+      type: "image";
+      image: string;
+      fit: "cover" | "contain" | "stretch";
+      opacity: number;
+      filters?: CoverPictureFilters;
+    };
 
 export interface CoverStroke {
   color: string;
@@ -72,8 +93,8 @@ export interface CoverLabel extends CoverLayerBase, CoverBox {
 /** A Cover Picture: an image the author can move, resize, and turn. */
 export interface CoverPicture extends CoverLayerBase, CoverBox {
   kind: "picture";
-  src: string; // data URL
-  filters?: { brightness: number; contrast: number; saturation: number; blur: number };
+  image: string; // key into `scene.images`
+  filters?: CoverPictureFilters;
 }
 
 export interface CoverShape extends CoverLayerBase, CoverBox {
@@ -84,12 +105,35 @@ export interface CoverShape extends CoverLayerBase, CoverBox {
   stroke?: CoverStroke;
 }
 
-/** A plain line through `points` (doc px). */
+/** The exact Shape a line still is, in doc px, turned about (cx, cy). */
+export interface CoverLineShape {
+  kind: "ellipse" | "rectangle" | "polygon";
+  cx: number;
+  cy: number;
+  width: number;
+  height: number;
+  rotation: number;
+  sides: number;
+  cornerRadius: number;
+}
+
+/** A plain line through `points` (doc px), closed and curved where its flags say. */
 export interface CoverLine extends CoverLayerBase {
   kind: "line";
   points: [number, number][];
+  closed: boolean;
+  curves: boolean[]; // one flag per segment
+  shape?: CoverLineShape;
+  convertedFrom?: "ellipse" | "rectangle" | "polygon";
   stroke: CoverStroke;
 }
 
-export type CoverLayer = CoverLabel | CoverPicture | CoverShape | CoverLine;
+/** A Bucket Fill: one solid colour poured into the face its anchor sits in. */
+export interface CoverFill extends CoverLayerBase {
+  kind: "fill";
+  anchor: [number, number];
+  color: string;
+}
+
+export type CoverLayer = CoverLabel | CoverPicture | CoverShape | CoverLine | CoverFill;
 export type CoverLayerKind = CoverLayer["kind"];

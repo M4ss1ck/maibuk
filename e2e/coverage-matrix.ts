@@ -2340,6 +2340,29 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "cover-svg-map-tools",
+    area: "cover",
+    workflow:
+      "With the maibuk:coverDesigner developer switch on, open the SVG Cover from the Book Editor; t and Enter place a Label at the view centre and Escape keeps its text; r, o and s each drag a closed Line onto the Cover; b pours a Fill into the drawn rectangle; n with the crosshair's arrows and Enter places three Pen points and Escape commits a Line; p draws a Line and e drags across it; i opens the file chooser and inserts a Cover Picture",
+    edges: [],
+    terms: ["Cover", "Cover Designer", "Cover Layer", "Cover Label", "Cover Picture"],
+    shortcuts: [
+      "coverDesigner.toolText",
+      "coverDesigner.toolPencil",
+      "coverDesigner.toolPen",
+      "coverDesigner.toolEllipse",
+      "coverDesigner.toolRectangle",
+      "coverDesigner.toolPolygon",
+      "coverDesigner.toolEraser",
+      "coverDesigner.toolBucket",
+      "coverDesigner.toolInsert",
+    ],
+    routes: ["/book/:bookId", "/book/:bookId/cover"],
+    fixture: "oneBookSvgCover",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "versions-save-named",
     area: "history",
     workflow:

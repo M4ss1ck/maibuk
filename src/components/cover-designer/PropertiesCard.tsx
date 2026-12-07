@@ -1,87 +1,27 @@
-import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input } from "@/components/ui/Input";
+import {
+  BackgroundFields,
+  ColorControl,
+  FilterFields,
+  NumberField,
+  ShadowFields,
+  paintColor,
+} from "@/components/cover-designer/BackgroundFields";
+import { Select } from "@/components/ui/Select";
 import type {
   CoverAlignEdge,
   CoverEditor,
   CoverEditorSnapshot,
+  CoverLayerPatch,
 } from "@/features/covers/editor/cover-editor";
 import { layerBounds } from "@/features/covers/editor/cover-editor";
-import type { CoverBox, CoverLayer } from "@/features/covers/scene/v2";
-import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
+import { DEFAULT_FILTERS, FONT_FAMILIES } from "@/features/covers/scene/defaults";
+import type { CoverBox, CoverLayer, CoverLineShape } from "@/features/covers/scene/v2";
 
 export interface PropertiesCardProps {
   editor: CoverEditor;
   snapshot: CoverEditorSnapshot;
   readOnly: boolean;
-}
-
-/** Edit freely in a local draft; commit once on Enter or blur, like the Canvas cards. */
-function useNumberDraft(
-  value: number,
-  isValid: (candidate: number) => boolean,
-  commit: (candidate: number) => void
-) {
-  const [draft, setDraft] = useState(String(value));
-  const committedDraft = useRef<string | null>(null);
-
-  useEffect(() => {
-    setDraft(String(value));
-    committedDraft.current = null;
-  }, [value]);
-
-  const commitDraft = () => {
-    const text = draft.trim();
-    const candidate = Number(text);
-    if (!text || !isValid(candidate)) {
-      setDraft(String(value));
-      committedDraft.current = null;
-      return;
-    }
-    if (candidate === value || committedDraft.current === text) return;
-    committedDraft.current = text;
-    setDraft(String(candidate));
-    commit(candidate);
-  };
-
-  return { draft, setDraft, commitDraft };
-}
-
-function NumberField({
-  label,
-  value,
-  isValid,
-  onCommit,
-  disabled,
-}: {
-  label: string;
-  value: number;
-  isValid: (candidate: number) => boolean;
-  onCommit: (candidate: number) => void;
-  disabled: boolean;
-}) {
-  const { draft, setDraft, commitDraft } = useNumberDraft(value, isValid, onCommit);
-  return (
-    <Input
-      label={label}
-      type="number"
-      value={draft}
-      disabled={disabled}
-      className="px-2 py-1 text-right text-sm"
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commitDraft}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent)) {
-          event.preventDefault();
-          commitDraft();
-        }
-        if (event.key === "Escape") {
-          event.preventDefault();
-          setDraft(String(value));
-        }
-      }}
-    />
-  );
 }
 
 const ALIGN_EDGES: readonly CoverAlignEdge[] = [
@@ -93,12 +33,28 @@ const ALIGN_EDGES: readonly CoverAlignEdge[] = [
   "bottom",
 ];
 
+const ALIGNMENTS = [
+  ["left", "alignLeft"],
+  ["center", "alignCenter"],
+  ["right", "alignRight"],
+] as const;
+
 export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardProps) {
   const { t } = useTranslation();
   const layer: CoverLayer | undefined = snapshot.scene.layers.find(
     (candidate) => candidate.id === snapshot.selectedId
   );
   const disabled = readOnly || layer?.locked === true;
+  const { scene } = snapshot;
+
+  function update(patch: CoverLayerPatch) {
+    if (layer) editor.dispatch({ type: "update", id: layer.id, patch });
+  }
+
+  function setShape(patch: Partial<CoverLineShape>) {
+    if (layer?.kind !== "line" || layer.shape === undefined) return;
+    update({ shape: { ...layer.shape, ...patch } });
+  }
 
   const fields = !layer ? null : layer.kind === "line" ? (
     <>
@@ -124,7 +80,83 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
           editor.dispatch({ type: "moveBy", id: layer.id, dx: 0, dy: y - bounds.y });
         }}
       />
+      <NumberField
+        key={`${layer.id}-stroke-width`}
+        label={t("cover.svg.props.strokeWidth")}
+        value={layer.stroke.width}
+        min={0.5}
+        step={0.5}
+        isValid={(width) => Number.isFinite(width) && width >= 0.5}
+        disabled={disabled}
+        onCommit={(width) => update({ stroke: { ...layer.stroke, width } })}
+      />
+      <ColorControl
+        label={t("cover.props.strokeColor")}
+        color={layer.stroke.color}
+        solid
+        disabled={disabled}
+        onCommit={(color) => update({ stroke: { ...layer.stroke, color } })}
+      />
+      {layer.shape && (
+        <>
+          <NumberField
+            key={`${layer.id}-shape-width`}
+            label={t("cover.svg.properties.width")}
+            value={layer.shape.width}
+            isValid={(width) => Number.isFinite(width) && width > 0}
+            disabled={disabled}
+            onCommit={(width) => setShape({ width })}
+          />
+          <NumberField
+            key={`${layer.id}-shape-height`}
+            label={t("cover.svg.properties.height")}
+            value={layer.shape.height}
+            isValid={(height) => Number.isFinite(height) && height > 0}
+            disabled={disabled}
+            onCommit={(height) => setShape({ height })}
+          />
+          <NumberField
+            key={`${layer.id}-shape-rotation`}
+            label={t("cover.svg.properties.rotation")}
+            value={layer.shape.rotation}
+            isValid={Number.isFinite}
+            disabled={disabled}
+            onCommit={(rotation) => setShape({ rotation })}
+          />
+          {layer.shape.kind === "rectangle" && (
+            <NumberField
+              key={`${layer.id}-shape-radius`}
+              label={t("cover.props.radius")}
+              value={layer.shape.cornerRadius}
+              min={0}
+              isValid={(radius) => Number.isFinite(radius) && radius >= 0}
+              disabled={disabled}
+              onCommit={(cornerRadius) => setShape({ cornerRadius })}
+            />
+          )}
+          {layer.shape.kind === "polygon" && (
+            <NumberField
+              key={`${layer.id}-shape-sides`}
+              label={t("cover.svg.props.sides")}
+              value={layer.shape.sides}
+              min={3}
+              max={12}
+              isValid={(sides) => Number.isInteger(sides) && sides >= 3 && sides <= 12}
+              disabled={disabled}
+              onCommit={(sides) => setShape({ sides })}
+            />
+          )}
+        </>
+      )}
     </>
+  ) : layer.kind === "fill" ? (
+    <ColorControl
+      label={t("cover.props.fill")}
+      color={layer.color}
+      solid
+      disabled={disabled}
+      onCommit={(color) => update({ color })}
+    />
   ) : (
     <>
       <NumberField
@@ -177,10 +209,104 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
           editor.dispatch({ type: "setOpacity", id: layer.id, opacity: opacity / 100 })
         }
       />
+      {layer.kind === "label" && (
+        <>
+          <Select
+            ariaLabel={t("cover.props.fontFamily")}
+            value={layer.font}
+            onChange={(font) => update({ font })}
+            options={FONT_FAMILIES.map((font) => ({ value: font, label: font }))}
+            isDisabled={disabled}
+            className="w-full"
+            minWidth="none"
+          />
+          <NumberField
+            key={`${layer.id}-size`}
+            label={t("cover.props.size")}
+            value={layer.size}
+            min={1}
+            isValid={(size) => Number.isFinite(size) && size >= 1}
+            disabled={disabled}
+            onCommit={(size) => update({ size })}
+          />
+          <NumberField
+            key={`${layer.id}-letter-spacing`}
+            label={t("cover.props.letterSpacing")}
+            value={layer.letterSpacing}
+            step={0.5}
+            isValid={Number.isFinite}
+            disabled={disabled}
+            onCommit={(letterSpacing) => update({ letterSpacing })}
+          />
+          <ColorControl
+            label={t("cover.props.fill")}
+            color={paintColor(layer.fill)}
+            solid={layer.fill.type === "solid"}
+            disabled={disabled}
+            onCommit={(color) => update({ fill: { type: "solid", color } })}
+          />
+          <button
+            type="button"
+            aria-label={t("cover.svg.props.bold")}
+            aria-pressed={layer.weight === "bold"}
+            disabled={disabled}
+            className="rounded border border-border px-2 py-1 text-sm font-bold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => update({ weight: layer.weight === "bold" ? "normal" : "bold" })}
+          >
+            {t("cover.svg.props.bold")}
+          </button>
+          {ALIGNMENTS.map(([align, label]) => (
+            <button
+              key={align}
+              type="button"
+              aria-label={t(`cover.svg.props.${label}`)}
+              aria-pressed={layer.align === align}
+              disabled={disabled}
+              className="rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => update({ align })}
+            >
+              {t(`cover.svg.props.${label}`)}
+            </button>
+          ))}
+          <label className="flex items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">{t("cover.props.shadow")}</span>
+            <input
+              type="checkbox"
+              checked={layer.shadow !== undefined}
+              disabled={disabled}
+              onChange={(event) =>
+                update({
+                  shadow: event.target.checked
+                    ? { color: "#000000", blur: 8, offsetX: 2, offsetY: 2 }
+                    : undefined,
+                })
+              }
+            />
+          </label>
+          {layer.shadow && (
+            <ShadowFields
+              shadow={layer.shadow}
+              disabled={disabled}
+              onCommit={(shadow) => update({ shadow })}
+            />
+          )}
+        </>
+      )}
+      {layer.kind === "picture" && (
+        <FilterFields
+          filters={layer.filters ?? DEFAULT_FILTERS}
+          disabled={disabled}
+          onChange={(patch) =>
+            update({
+              filters: { ...(layer.filters ?? DEFAULT_FILTERS), ...patch },
+            })
+          }
+        />
+      )}
     </>
   );
 
-  function setBox(layer: Exclude<CoverLayer, { kind: "line" }>, patch: Partial<CoverBox>) {
+  function setBox(layer: Exclude<CoverLayer, { kind: "line" | "fill" }>, patch: Partial<CoverBox>) {
     const box: CoverBox = {
       x: layer.x,
       y: layer.y,
@@ -201,7 +327,7 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
         {t("cover.svg.properties.title")}
       </h2>
       {!layer ? (
-        <p className="text-sm text-muted-foreground">{t("cover.svg.properties.noSelection")}</p>
+        <BackgroundFields scene={scene} editor={editor} readOnly={readOnly} />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">{fields}</div>

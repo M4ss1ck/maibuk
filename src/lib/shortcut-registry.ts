@@ -1546,6 +1546,78 @@ export const COMMANDS = {
     defaults: [["h"]],
     voice: { phrases: { en: ["hand tool"], es: ["herramienta de mano"] } },
   },
+  "coverDesigner.toolText": {
+    labelKey: "cover.toolText",
+    contexts: ["coverDesigner"],
+    defaults: [["t"]],
+    voice: {
+      phrases: { en: ["cover text tool"], es: ["herramienta de texto de portada"] },
+    },
+  },
+  "coverDesigner.toolPencil": {
+    labelKey: "cover.toolPencil",
+    contexts: ["coverDesigner"],
+    defaults: [["p"]],
+    voice: {
+      phrases: { en: ["cover pencil tool"], es: ["herramienta de lápiz de portada"] },
+    },
+  },
+  "coverDesigner.toolPen": {
+    labelKey: "cover.toolPen",
+    contexts: ["coverDesigner"],
+    defaults: [["n"]],
+    voice: {
+      phrases: { en: ["cover pen tool"], es: ["herramienta de pluma de portada"] },
+    },
+  },
+  "coverDesigner.toolEllipse": {
+    labelKey: "cover.toolEllipse",
+    contexts: ["coverDesigner"],
+    defaults: [["o"]],
+    voice: {
+      phrases: { en: ["cover ellipse tool"], es: ["herramienta de elipse de portada"] },
+    },
+  },
+  "coverDesigner.toolRectangle": {
+    labelKey: "cover.toolRectangle",
+    contexts: ["coverDesigner"],
+    defaults: [["r"]],
+    voice: {
+      phrases: { en: ["cover rectangle tool"], es: ["herramienta de rectángulo de portada"] },
+    },
+  },
+  "coverDesigner.toolPolygon": {
+    labelKey: "cover.toolPolygon",
+    contexts: ["coverDesigner"],
+    defaults: [["s"]],
+    voice: {
+      phrases: { en: ["cover polygon tool"], es: ["herramienta de polígono de portada"] },
+    },
+  },
+  "coverDesigner.toolEraser": {
+    labelKey: "cover.toolEraser",
+    contexts: ["coverDesigner"],
+    defaults: [["e"]],
+    voice: {
+      phrases: { en: ["cover eraser tool"], es: ["herramienta de borrador de portada"] },
+    },
+  },
+  "coverDesigner.toolBucket": {
+    labelKey: "cover.toolBucket",
+    contexts: ["coverDesigner"],
+    defaults: [["b"]],
+    voice: {
+      phrases: { en: ["cover bucket tool"], es: ["herramienta de cubo de portada"] },
+    },
+  },
+  "coverDesigner.toolInsert": {
+    labelKey: "cover.toolInsert",
+    contexts: ["coverDesigner"],
+    defaults: [["i"]],
+    voice: {
+      phrases: { en: ["cover insert tool"], es: ["herramienta de insertar de portada"] },
+    },
+  },
 
   "coverDesigner.addTextTitle": {
     labelKey: "commands.coverDesigner.addTextTitle",

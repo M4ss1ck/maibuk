@@ -171,6 +171,99 @@ describe("planImageEncoding", () => {
     });
     expect(plan).toMatchObject({ kind: "raster", width: CANVAS_IMAGE_MAX_EDGE, height: 1 });
   });
+
+  it("caps to a caller-supplied max edge", () => {
+    expect(
+      planImageEncoding(
+        {
+          mimeType: "image/jpeg",
+          byteLength: 4 * MB,
+          width: 4000,
+          height: 2000,
+          hasAlpha: false,
+        },
+        { maxEdge: 2700 }
+      )
+    ).toEqual({
+      kind: "raster",
+      mimeType: "image/jpeg",
+      quality: CANVAS_IMAGE_JPEG_QUALITY,
+      width: 2700,
+      height: 1350,
+    });
+  });
+
+  it("does not upscale to a max edge larger than the image", () => {
+    expect(
+      planImageEncoding(
+        {
+          mimeType: "image/jpeg",
+          byteLength: 100 * KB,
+          width: 800,
+          height: 600,
+          hasAlpha: false,
+        },
+        { maxEdge: 2700 }
+      )
+    ).toEqual({
+      kind: "raster",
+      mimeType: "image/jpeg",
+      quality: CANVAS_IMAGE_JPEG_QUALITY,
+      width: 800,
+      height: 600,
+    });
+  });
+
+  it("passes any type through under the caller-supplied cap when asked", () => {
+    expect(
+      planImageEncoding(
+        {
+          mimeType: "image/jpeg",
+          byteLength: 4 * MB,
+          width: 1800,
+          height: 2700,
+          hasAlpha: false,
+        },
+        { maxEdge: 2700, passthroughUnderCap: true }
+      )
+    ).toEqual({ kind: "passthrough" });
+  });
+
+  it("passes a GIF past the byte cap through under the caller-supplied cap", () => {
+    expect(
+      planImageEncoding(
+        {
+          mimeType: "image/gif",
+          byteLength: CANVAS_IMAGE_PASSTHROUGH_MAX_BYTES + 1,
+          width: 1000,
+          height: 1000,
+          hasAlpha: true,
+        },
+        { maxEdge: 2700, passthroughUnderCap: true }
+      )
+    ).toEqual({ kind: "passthrough" });
+  });
+
+  it("still rasterizes above the caller-supplied cap with passthroughUnderCap", () => {
+    expect(
+      planImageEncoding(
+        {
+          mimeType: "image/jpeg",
+          byteLength: 4 * MB,
+          width: 4000,
+          height: 6000,
+          hasAlpha: false,
+        },
+        { maxEdge: 2700, passthroughUnderCap: true }
+      )
+    ).toEqual({
+      kind: "raster",
+      mimeType: "image/jpeg",
+      quality: CANVAS_IMAGE_JPEG_QUALITY,
+      width: 1800,
+      height: 2700,
+    });
+  });
 });
 
 describe("fitCanvasImageSize", () => {

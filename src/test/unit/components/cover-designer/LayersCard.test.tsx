@@ -1,9 +1,13 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { LayersCard } from "@/components/cover-designer/LayersCard";
-import { createCoverEditor, type CoverEditor } from "@/features/covers/editor/cover-editor";
+import {
+  COVER_DRAFT_ID,
+  createCoverEditor,
+  type CoverEditor,
+} from "@/features/covers/editor/cover-editor";
 import type { CoverDoc } from "@/features/covers/scene/schema";
 import type {
   CoverLabel,
@@ -60,7 +64,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
     width: 120,
     height: 60,
     rotation: 0,
-    src: "data:image/png;base64,AA",
+    image: "img-1",
     ...over,
   };
 }
@@ -77,13 +81,21 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
       [100, 300],
       [200, 300],
     ],
+    closed: false,
+    curves: [false],
     stroke: { color: "#000000", width: 2 },
     ...over,
   };
 }
 
 function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
-  return { schemaVersion: 2, doc: DOC, background: { type: "solid", color: "#ffffff" }, layers };
+  return {
+    schemaVersion: 2,
+    doc: DOC,
+    background: { type: "solid", color: "#ffffff" },
+    images: { "img-1": "data:image/png;base64,AA" },
+    layers,
+  };
 }
 
 function Harness({
@@ -150,6 +162,25 @@ describe("LayersCard", () => {
     expect(within(rows()[0]).getByText("cover.svg.layers.kindLabel")).toBeInTheDocument();
     expect(within(rows()[1]).getByText("cover.svg.layers.kindLine")).toBeInTheDocument();
     expect(within(rows()[2]).getByText("cover.svg.layers.kindPicture")).toBeInTheDocument();
+  });
+
+  it("leaves a drawing draft out of the list until it is committed", () => {
+    const editor = createCoverEditor(sceneOf(picture()));
+    const { rows } = mount(editor);
+    const scene = editor.getSnapshot().scene;
+
+    act(() => {
+      editor.preview({ ...scene, layers: [...scene.layers, line({ id: COVER_DRAFT_ID })] });
+    });
+    expect(rows()).toHaveLength(1);
+
+    act(() => {
+      editor.preview({
+        ...scene,
+        layers: [...scene.layers, line({ id: `${COVER_DRAFT_ID}-cut` })],
+      });
+    });
+    expect(rows()).toHaveLength(1);
   });
 
   it("selects a row button with Tab and Enter, and with Space", async () => {

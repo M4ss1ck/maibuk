@@ -4,28 +4,37 @@ import {
   createCoverEditor,
   fromTransformBox,
   layerBounds,
+  newCoverLabel,
   snapMove,
   toTransformBox,
 } from "@/features/covers/editor/cover-editor";
+import { shapeOutline } from "@/features/covers/editor/geometry";
 import { HISTORY_LIMIT } from "@/features/covers/editor/history";
+import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/covers/scene/migrate-v2";
 import type { CoverDoc } from "@/features/covers/scene/schema";
 import type {
+  CoverBackground,
   CoverBox,
+  CoverFill,
   CoverLabel,
   CoverLayer,
   CoverLine,
+  CoverLineShape,
   CoverPicture,
   CoverSceneV2,
   CoverShape,
 } from "@/features/covers/scene/v2";
+import { MIN_LABEL_WIDTH } from "@/lib/label-layout";
 
 const DOC: CoverDoc = { width: 1000, height: 1600, dpi: 300, bleed: 0, safeMargin: 100 };
+const IMAGES: Record<string, string> = { "img-1": "data:image/png;base64,AAAA" };
 
 function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
   return {
     schemaVersion: 2,
     doc: DOC,
     background: { type: "solid", color: "#ffffff" },
+    images: { ...IMAGES },
     layers,
   };
 }
@@ -71,7 +80,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
     width: 120,
     height: 40,
     rotation: 0,
-    src: "data:image/png;base64,AAAA",
+    image: "img-1",
     ...over,
   };
 }
@@ -109,9 +118,67 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
       [220, 200],
       [220, 240],
     ],
+    closed: false,
+    curves: [false, false, false],
     stroke: { color: "#000000", width: 2 },
     ...over,
   };
+}
+
+function baseFill(over: Partial<CoverFill> = {}): CoverFill {
+  return {
+    id: "a",
+    name: "A",
+    opacity: 1,
+    locked: false,
+    hidden: false,
+    kind: "fill",
+    anchor: [100, 200],
+    color: "#ff0000",
+    ...over,
+  };
+}
+
+function square(id: string, x: number, y: number, size: number): CoverLine {
+  return line({
+    id,
+    name: id,
+    points: [
+      [x, y],
+      [x + size, y],
+      [x + size, y + size],
+      [x, y + size],
+    ],
+    closed: true,
+    curves: [false, false, false, false],
+  });
+}
+
+function shaped(over: Partial<CoverLineShape> = {}): CoverLine {
+  const shape: CoverLineShape = {
+    kind: "rectangle",
+    cx: 300,
+    cy: 400,
+    width: 200,
+    height: 100,
+    rotation: 0,
+    sides: 6,
+    cornerRadius: 0,
+    ...over,
+  };
+  const outline = shapeOutline(shape);
+  return line({
+    id: "shape-line",
+    name: "Shape",
+    shape,
+    points: outline.points.map(([x, y]) => [x, y] as [number, number]),
+    curves: [...outline.curves],
+    closed: true,
+  });
+}
+
+function fillsOf(scene: CoverSceneV2): CoverFill[] {
+  return scene.layers.filter((layer): layer is CoverFill => layer.kind === "fill");
 }
 
 const KINDS = ["label", "picture", "shape", "line"] as const;
@@ -165,6 +232,14 @@ describe("layerBounds()", () => {
       height: 90,
     });
   });
+
+  it("has no bounds for a fill layer, the way a line without points has none", () => {
+    const empty: CoverFill = {
+      ...baseFill(),
+    };
+    expect(layerBounds(empty)).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+    expect(layerBounds(line({ points: [] }))).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+  });
 });
 
 describe("transform box conversion", () => {
@@ -192,7 +267,7 @@ describe("moveBy", () => {
         [235, 175],
         [235, 215],
       ]);
-    } else {
+    } else if (layer.kind !== "fill") {
       expect([layer.x, layer.y]).toEqual([115, 175]);
     }
   });
@@ -370,12 +445,29 @@ describe("duplicate", () => {
     expect(copy.name).toBe(source.name);
     if (copy.kind === "line" && source.kind === "line") {
       expect(copy.points).toEqual(source.points.map(([x, y]) => [x + 20, y + 20]));
-    } else if (copy.kind !== "line" && source.kind !== "line") {
+    } else if (
+      copy.kind !== "line" &&
+      source.kind !== "line" &&
+      copy.kind !== "fill" &&
+      source.kind !== "fill"
+    ) {
       expect([copy.x, copy.y]).toEqual([source.x + 20, source.y + 20]);
     }
     expect(editor.selectedId).toBe(copy.id);
     editor.dispatch({ type: "undo" });
     expect(editor.scene.layers).toEqual([source]);
+  });
+
+  it("reuses the same image id when a picture is duplicated", () => {
+    const editor = createCoverEditor(sceneOf(picture()));
+    editor.dispatch({ type: "duplicate", id: "a" });
+    const [source, copy] = editor.scene.layers;
+    expect(copy.kind).toBe("picture");
+    expect(source.kind).toBe("picture");
+    if (copy.kind !== "picture" || source.kind !== "picture") return;
+    expect(copy.image).toBe(source.image);
+    expect(copy.x).toBe(source.x + 20);
+    expect(Object.keys(editor.scene.images)).toEqual([source.image]);
   });
 
   it("is a no-op for an unknown id", () => {
@@ -529,6 +621,328 @@ describe("snapMove()", () => {
   });
 });
 
+describe("add and update", () => {
+  it("places a fresh label centred at the click and types, fixes width, scales and bends it", () => {
+    const editor = createCoverEditor(sceneOf());
+    const fresh = newCoverLabel([500, 800], DOC);
+    expect(fresh).toMatchObject({
+      kind: "label",
+      text: "",
+      sizing: "auto",
+      bend: 0,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      hidden: false,
+      font: "Georgia",
+      size: 40,
+      align: "center",
+      fill: { type: "solid", color: "#ffffff" },
+    });
+    expect(fresh.lineHeight).toBeCloseTo(1.2 * FABRIC_LINE_HEIGHT_FACTOR);
+    expect(fresh.height).toBe(fresh.size * fresh.lineHeight);
+    expect(fresh.x + fresh.width / 2).toBe(500);
+    expect(fresh.y + fresh.height / 2).toBe(800);
+
+    const initial = editor.scene;
+    editor.dispatch({ type: "add", layer: fresh });
+    expect(editor.scene.layers).toEqual([fresh]);
+    expect(editor.selectedId).toBe(fresh.id);
+    const added = editor.scene;
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+    editor.dispatch({ type: "redo" });
+    expect(editor.scene).toBe(added);
+
+    const beforeTyping = editor.scene;
+    editor.dispatch({ type: "update", id: fresh.id, patch: { text: "Hello" } });
+    expect((editor.scene.layers[0] as CoverLabel).text).toBe("Hello");
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(beforeTyping);
+
+    const beforeWidth = editor.scene;
+    editor.dispatch({ type: "update", id: fresh.id, patch: { width: 240 } });
+    expect(editor.scene.layers[0]).toMatchObject({ width: 240, sizing: "fixed" });
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(beforeWidth);
+
+    editor.dispatch({ type: "update", id: fresh.id, patch: { size: 32.126 } });
+    expect((editor.scene.layers[0] as CoverLabel).size).toBe(32.13);
+    editor.dispatch({ type: "update", id: fresh.id, patch: { size: 0 } });
+    expect((editor.scene.layers[0] as CoverLabel).size).toBe(1);
+    editor.dispatch({ type: "update", id: fresh.id, patch: { width: -5 } });
+    expect(editor.scene.layers[0]).toMatchObject({ width: MIN_LABEL_WIDTH, sizing: "fixed" });
+
+    const beforeBend = editor.scene;
+    editor.dispatch({ type: "update", id: fresh.id, patch: { bend: 12 } });
+    expect((editor.scene.layers[0] as CoverLabel).bend).toBe(12);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(beforeBend);
+  });
+
+  it("commits nothing for a no-change patch or a locked layer", () => {
+    const editor = createCoverEditor(sceneOf(label({ id: "locked", locked: true })));
+    const before = editor.getSnapshot();
+    editor.dispatch({ type: "update", id: "locked", patch: { name: "A" } });
+    editor.dispatch({ type: "update", id: "locked", patch: { text: "Nope" } });
+    expect(editor.getSnapshot()).toBe(before);
+
+    const unlocked = createCoverEditor(sceneOf(label()));
+    const unchanged = unlocked.getSnapshot();
+    unlocked.dispatch({ type: "update", id: "a", patch: { name: "A" } });
+    expect(unlocked.getSnapshot()).toBe(unchanged);
+  });
+});
+
+describe("addPicture", () => {
+  it("fits inside the Cover, pools one src once, and takes a box transform", () => {
+    const src = "data:image/png;base64,NEW";
+    const editor = createCoverEditor(sceneOf());
+    const initial = editor.scene;
+    editor.dispatch({ type: "addPicture", src, width: 2000, height: 1000 });
+    const picture = editor.scene.layers[0] as CoverPicture;
+    expect(picture).toMatchObject({
+      kind: "picture",
+      width: 1000,
+      height: 500,
+      x: 0,
+      y: 550,
+      rotation: 0,
+    });
+    expect(editor.scene.images[picture.image]).toBe(src);
+    expect(editor.selectedId).toBe(picture.id);
+    const added = editor.scene;
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+    editor.dispatch({ type: "redo" });
+    expect(editor.scene).toBe(added);
+
+    editor.dispatch({ type: "addPicture", src, width: 2000, height: 1000 });
+    expect(Object.keys(editor.scene.images)).toHaveLength(2);
+    expect((editor.scene.layers[0] as CoverPicture).image).toBe(picture.image);
+
+    editor.dispatch({
+      type: "addPicture",
+      src: "data:image/png;base64,SMALL",
+      width: 100,
+      height: 50,
+    });
+    const small = editor.scene.layers[editor.scene.layers.length - 1] as CoverPicture;
+    expect([small.width, small.height, small.x, small.y]).toEqual([100, 50, 450, 775]);
+
+    const beforeBox = editor.scene;
+    editor.dispatch({
+      type: "setBox",
+      id: editor.selectedId as string,
+      box: { x: 100, y: 200, width: 200, height: 100, rotation: 30 },
+    });
+    expect(editor.scene.layers.find((layer) => layer.id === editor.selectedId)).toMatchObject({
+      x: 100,
+      y: 200,
+      width: 200,
+      height: 100,
+      rotation: 30,
+    });
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(beforeBox);
+  });
+});
+
+describe("add a line", () => {
+  it("appends a pencil line on top, selected, as one step", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const pen = line({
+      id: "pen",
+      name: "Pencil",
+      points: [
+        [10, 20],
+        [30, 40],
+        [50, 20],
+      ],
+      curves: [true, false],
+    });
+    const initial = editor.scene;
+    editor.dispatch({ type: "add", layer: pen });
+    expect(editor.scene.layers[1]).toBe(pen);
+    expect(editor.selectedId).toBe("pen");
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+  });
+
+  it("appends a shape line and recomputes its outline on a cornerRadius or sides update", () => {
+    const editor = createCoverEditor(sceneOf());
+    const initial = editor.scene;
+    editor.dispatch({ type: "add", layer: shaped() });
+    expect(editor.selectedId).toBe("shape-line");
+    const added = editor.scene;
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+    editor.dispatch({ type: "redo" });
+    expect(editor.scene).toBe(added);
+
+    const base = (editor.scene.layers[0] as CoverLine).shape as CoverLineShape;
+    const beforeRadius = editor.scene;
+    editor.dispatch({
+      type: "update",
+      id: "shape-line",
+      patch: { shape: { cornerRadius: 20 } },
+    });
+    const rounded = (editor.scene.layers[0] as CoverLine).shape as CoverLineShape;
+    expect(rounded).toEqual({ ...base, cornerRadius: 20 });
+    expect((editor.scene.layers[0] as CoverLine).points).toEqual(shapeOutline(rounded).points);
+    expect((editor.scene.layers[0] as CoverLine).curves).toEqual(shapeOutline(rounded).curves);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(beforeRadius);
+
+    editor.dispatch({
+      type: "update",
+      id: "shape-line",
+      patch: { shape: { kind: "polygon", sides: 5, cornerRadius: 0 } },
+    });
+    const polygon = (editor.scene.layers[0] as CoverLine).shape as CoverLineShape;
+    expect(polygon.kind).toBe("polygon");
+    expect((editor.scene.layers[0] as CoverLine).points).toEqual(shapeOutline(polygon).points);
+
+    editor.dispatch({ type: "update", id: "shape-line", patch: { shape: { sides: 30 } } });
+    const wide = (editor.scene.layers[0] as CoverLine).shape as CoverLineShape;
+    expect(wide.sides).toBe(12);
+    expect((editor.scene.layers[0] as CoverLine).points).toHaveLength(12);
+    editor.dispatch({ type: "update", id: "shape-line", patch: { shape: { sides: 1 } } });
+    expect((editor.scene.layers[0] as CoverLine).shape?.sides).toBe(3);
+    expect((editor.scene.layers[0] as CoverLine).points).toHaveLength(3);
+    editor.dispatch({
+      type: "update",
+      id: "shape-line",
+      patch: { shape: { cornerRadius: 9999 } },
+    });
+    expect((editor.scene.layers[0] as CoverLine).shape?.cornerRadius).toBe(50);
+  });
+});
+
+describe("background", () => {
+  it("sets a background as one step", () => {
+    const editor = createCoverEditor(sceneOf());
+    const background: CoverBackground = {
+      type: "linear-gradient",
+      angle: 45,
+      stops: [
+        { offset: 0, color: "#000000" },
+        { offset: 1, color: "#ffffff" },
+      ],
+    };
+    const initial = editor.scene;
+    editor.dispatch({ type: "setBackground", background });
+    expect(editor.scene.background).toBe(background);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+  });
+
+  it("pools a background image and keeps existing filters", () => {
+    const filters = { brightness: 1.2, contrast: 0.9, saturation: 1, blur: 2 };
+    const background: CoverBackground = {
+      type: "image",
+      image: "img-1",
+      fit: "contain",
+      opacity: 0.5,
+      filters,
+    };
+    const editor = createCoverEditor({ ...sceneOf(), background });
+    const initial = editor.scene;
+    const src = "data:image/png;base64,BG";
+    editor.dispatch({ type: "setBackgroundImage", src });
+    const set = editor.scene.background;
+    expect(set).toMatchObject({ type: "image", fit: "cover", opacity: 1, filters });
+    expect(set.type === "image" && editor.scene.images[set.image]).toBe(src);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+
+    editor.dispatch({ type: "setBackgroundImage", src });
+    const again = editor.scene.background;
+    expect(again.type === "image" && editor.scene.images[again.image]).toBe(src);
+    expect(Object.keys(editor.scene.images)).toHaveLength(2);
+  });
+});
+
+describe("Map tools", () => {
+  it("cuts a line with erase and restores it on undo", () => {
+    const editor = createCoverEditor(
+      sceneOf(
+        line({
+          id: "open",
+          points: [
+            [0, 50],
+            [200, 50],
+          ],
+        })
+      )
+    );
+    const initial = editor.scene;
+    editor.dispatch({ type: "erase", path: [[100, 50]], radius: 5 });
+    const pieces = editor.scene.layers as CoverLine[];
+    expect(pieces.map((piece) => piece.id)).toEqual(["open", expect.any(String)]);
+    expect(pieces[0].points[1][0]).toBeCloseTo(95);
+    expect(pieces[1].points[0][0]).toBeCloseTo(105);
+    expect(pieces.every((piece) => piece.closed === false)).toBe(true);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+  });
+
+  it("pours a Fill, recolours it on a second pour, and keeps selection alone", () => {
+    const editor = createCoverEditor(sceneOf(square("ring", 0, 0, 120)));
+    editor.dispatch({ type: "select", id: "ring" });
+    const initial = editor.scene;
+    editor.dispatch({ type: "pour", point: [60, 60], color: "#ff0000" });
+    const poured = editor.scene;
+    expect(fillsOf(poured)).toHaveLength(1);
+    expect(fillsOf(poured)[0].color).toBe("#ff0000");
+    expect(editor.selectedId).toBe("ring");
+
+    editor.dispatch({ type: "pour", point: [60, 60], color: "#0000ff" });
+    expect(fillsOf(editor.scene)).toHaveLength(1);
+    expect(fillsOf(editor.scene)[0].color).toBe("#0000ff");
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(poured);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+  });
+
+  it("carries a Fill when a closed line moves by moveBy", () => {
+    const fill = baseFill({ id: "f", anchor: [60, 60] });
+    const editor = createCoverEditor(sceneOf(square("ring", 0, 0, 120), fill));
+    const initial = editor.scene;
+    editor.dispatch({ type: "moveBy", id: "ring", dx: 200, dy: 0 });
+    expect((editor.scene.layers[0] as CoverLine).points[0]).toEqual([200, 0]);
+    expect(fillsOf(editor.scene)[0].anchor[0]).toBeCloseTo(260, 0);
+    expect(fillsOf(editor.scene)[0].anchor[1]).toBeCloseTo(60, 0);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+  });
+
+  it("reconciles Fills when a line is updated or removed", () => {
+    const editor = createCoverEditor(
+      sceneOf(
+        shaped({ cx: 60, cy: 60, width: 120, height: 120 }),
+        baseFill({ id: "f", anchor: [60, 60] })
+      )
+    );
+    const initial = editor.scene;
+    editor.dispatch({
+      type: "update",
+      id: "shape-line",
+      patch: { shape: { cx: 260 } },
+    });
+    // The moved face no longer holds the anchor, so reconciliation drops its Fill.
+    expect(fillsOf(editor.scene)).toHaveLength(0);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+
+    editor.dispatch({ type: "remove", id: "shape-line" });
+    expect(fillsOf(editor.scene)).toHaveLength(0);
+    editor.dispatch({ type: "undo" });
+    expect(editor.scene).toBe(initial);
+  });
+});
+
 const committingActions: { name: string; action: CoverAction; selected?: string }[] = [
   { name: "setBox", action: { type: "setBox", id: "a", box } },
   { name: "moveBy", action: { type: "moveBy", id: "a", dx: 10, dy: 20 } },
@@ -543,6 +957,20 @@ const committingActions: { name: string; action: CoverAction; selected?: string 
   { name: "moveUp", action: { type: "moveUp", id: "a" } },
   { name: "moveDown", action: { type: "moveDown", id: "b" } },
   { name: "align", action: { type: "align", edge: "left" }, selected: "a" },
+  { name: "add", action: { type: "add", layer: label({ id: "new" }) } },
+  { name: "update", action: { type: "update", id: "a", patch: { name: "Renamed" } } },
+  {
+    name: "addPicture",
+    action: { type: "addPicture", src: "data:image/png;base64,ADD", width: 100, height: 100 },
+  },
+  {
+    name: "setBackground",
+    action: { type: "setBackground", background: { type: "solid", color: "#000000" } },
+  },
+  {
+    name: "setBackgroundImage",
+    action: { type: "setBackgroundImage", src: "data:image/png;base64,BG" },
+  },
   { name: "replace", action: { type: "replace", scene: sceneOf(label({ id: "z" })) } },
 ];
 
@@ -613,6 +1041,7 @@ describe("no-op actions", () => {
     ["an unchanged opacity", { type: "setOpacity", id: "a", opacity: 1 }],
     ["an unchanged name", { type: "rename", id: "a", name: "A" }],
     ["a full turn", { type: "turnBy", degrees: 360 }],
+    ["an unchanged update", { type: "update", id: "a", patch: { name: "A" } }],
     ["an unknown remove", { type: "remove", id: "missing" }],
   ] as const)("commit nothing for %s", (_description, action) => {
     const editor = createCoverEditor(sceneOf(label()));
@@ -652,6 +1081,17 @@ describe("preview and dirty state", () => {
     expect((editor.scene.layers[0] as CoverLabel).x).toBe(101);
     editor.dispatch({ type: "undo" });
     expect((editor.scene.layers[0] as CoverLabel).x).toBe(100);
+  });
+
+  it("keeps Fills on their faces in an undo-free frame", () => {
+    const fill = baseFill({ id: "f", anchor: [60, 60] });
+    const editor = createCoverEditor(sceneOf(square("ring", 0, 0, 120), fill));
+    editor.preview(sceneOf(square("ring", 300, 0, 120), fill));
+    expect(fillsOf(editor.scene)).toHaveLength(0);
+    expect(editor.canUndo).toBe(false);
+    expect(editor.dirty).toBe(false);
+    editor.preview(null);
+    expect(fillsOf(editor.scene)).toHaveLength(1);
   });
 
   it("tracks dirty by scene reference and clears it on markSaved", () => {
