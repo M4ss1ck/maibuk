@@ -28,6 +28,10 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
   await page.getByRole("button", { name: "More", exact: true }).tap();
   await page.getByRole("button", { name: "Design Cover", exact: true }).tap();
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
+  // Both designers draw a Back button once the Cover is loaded, so the narrow
+  // capture shows the same Cover on the base (Fabric) and this branch (SVG).
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await capture(page, "cover-phone-open");
 
   const authorRow = layers(page).getByRole("button", {
     name: `${SVG_COVER_LAYERS.author} Cover Label`,
