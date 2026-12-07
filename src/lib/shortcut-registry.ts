@@ -1624,41 +1624,6 @@ export const COMMANDS = {
     },
   },
 
-  "coverDesigner.addTextTitle": {
-    labelKey: "commands.coverDesigner.addTextTitle",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.addTextSubtitle": {
-    labelKey: "commands.coverDesigner.addTextSubtitle",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.addTextAuthor": {
-    labelKey: "commands.coverDesigner.addTextAuthor",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.addImage": {
-    labelKey: "cover.addImage",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.addShapeRect": {
-    labelKey: "commands.coverDesigner.addShapeRect",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.addShapeEllipse": {
-    labelKey: "commands.coverDesigner.addShapeEllipse",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.addShapeLine": {
-    labelKey: "commands.coverDesigner.addShapeLine",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
   "coverDesigner.alignLeft": {
     labelKey: "cover.align.left",
     contexts: ["coverDesigner"],
@@ -1691,33 +1656,8 @@ export const COMMANDS = {
     contexts: ["coverDesigner"],
     defaults: [],
   },
-  "coverDesigner.toggleOverlays": {
-    labelKey: "cover.toggleOverlays",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.toggleSnapping": {
-    labelKey: "cover.toggleSnapping",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
   "coverDesigner.export": {
     labelKey: "cover.svg.exportCover",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.exportPng": {
-    labelKey: "cover.pngExport",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.exportJpeg": {
-    labelKey: "cover.jpgExport",
-    contexts: ["coverDesigner"],
-    defaults: [],
-  },
-  "coverDesigner.exportPdf": {
-    labelKey: "cover.pdfExport",
     contexts: ["coverDesigner"],
     defaults: [],
   },

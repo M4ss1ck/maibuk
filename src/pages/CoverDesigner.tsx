@@ -35,7 +35,6 @@ import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import {
   createCoverEditor,
   type CoverAction,
-  type CoverAlignEdge,
   type CoverEditor,
   type CoverEditorSnapshot,
   type CoverTool,
@@ -57,21 +56,11 @@ import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2"
 import { withCoverPreset } from "@/features/covers/scene/templates";
 import { browserCoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
 import { IS_WEB, getDialog, getFileSystem } from "@/lib/platform";
-import type { CommandId } from "@/lib/shortcut-registry";
 import { useShortcuts } from "@/lib/shortcuts";
 
 const DEFAULT_PRESET = "6x9";
 const FALLBACK_DOC = createDefaultScene(DEFAULT_PRESET).doc;
 const EMPTY_SNAPSHOT = createCoverEditor(loadSceneV2(null, FALLBACK_DOC)).getSnapshot();
-
-const ALIGN_COMMANDS = [
-  ["coverDesigner.alignLeft", "left"],
-  ["coverDesigner.alignHCenter", "hcenter"],
-  ["coverDesigner.alignRight", "right"],
-  ["coverDesigner.alignTop", "top"],
-  ["coverDesigner.alignVCenter", "vcenter"],
-  ["coverDesigner.alignBottom", "bottom"],
-] as const satisfies readonly (readonly [CommandId, CoverAlignEdge])[];
 
 function subscribeNoop(): () => void {
   return () => {};
@@ -395,11 +384,36 @@ export function CoverDesigner() {
       id: "coverDesigner.toolInsert",
       onTrigger: openInsertPicker,
     },
-    ...ALIGN_COMMANDS.map(([id, edge]) => ({
-      id,
+    {
+      id: "coverDesigner.alignLeft",
       enabled: snapshot.selectedId !== null,
-      onTrigger: () => dispatch({ type: "align", edge }),
-    })),
+      onTrigger: () => dispatch({ type: "align", edge: "left" }),
+    },
+    {
+      id: "coverDesigner.alignHCenter",
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge: "hcenter" }),
+    },
+    {
+      id: "coverDesigner.alignRight",
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge: "right" }),
+    },
+    {
+      id: "coverDesigner.alignTop",
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge: "top" }),
+    },
+    {
+      id: "coverDesigner.alignVCenter",
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge: "vcenter" }),
+    },
+    {
+      id: "coverDesigner.alignBottom",
+      enabled: snapshot.selectedId !== null,
+      onTrigger: () => dispatch({ type: "align", edge: "bottom" }),
+    },
   ]);
 
   if (!currentBook) {
@@ -411,7 +425,8 @@ export function CoverDesigner() {
   }
 
   return (
-    <div data-owns-arrows className="relative h-full min-h-0 w-full overflow-hidden @container">
+    <main data-owns-arrows className="relative h-full min-h-0 w-full overflow-hidden @container">
+      <h1 data-route-heading className="sr-only">{t("cover.title")}</h1>
       <div ref={stageAreaRef} className="absolute inset-0">
         {/* The stage fits the page on its first measure, so it waits for the real Cover. */}
         {editor !== null && (
@@ -717,6 +732,6 @@ export function CoverDesigner() {
       />
 
       <UnsavedChangesGuard dirty={snapshot.dirty} onSave={handleSave} />
-    </div>
+    </main>
   );
 }

@@ -26,14 +26,6 @@
     },
     "editor": {
       "toggleOutlineRail": "Alternar la barra del esquema"
-    },
-    "coverDesigner": {
-      "addTextTitle": "Añadir texto: título",
-      "addTextSubtitle": "Añadir texto: subtítulo",
-      "addTextAuthor": "Añadir texto: autor",
-      "addShapeRect": "Añadir forma: rectángulo",
-      "addShapeEllipse": "Añadir forma: elipse",
-      "addShapeLine": "Añadir forma: línea"
     }
   },
   "dropImport": {

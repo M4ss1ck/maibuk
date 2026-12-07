@@ -26,14 +26,6 @@
     },
     "editor": {
       "toggleOutlineRail": "Toggle outline rail"
-    },
-    "coverDesigner": {
-      "addTextTitle": "Add text: title",
-      "addTextSubtitle": "Add text: subtitle",
-      "addTextAuthor": "Add text: author",
-      "addShapeRect": "Add shape: rectangle",
-      "addShapeEllipse": "Add shape: ellipse",
-      "addShapeLine": "Add shape: line"
     }
   },
   "dropImport": {
