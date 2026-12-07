@@ -181,6 +181,7 @@ test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
     await expect(text).toBeFocused();
     await page.keyboard.type("Hello");
     await expect(text).toHaveValue("Hello");
+    await capture(page, "cover-svg-label-typing");
     await page.keyboard.press("Escape");
     await expect(text).toHaveCount(0);
     await expect(layerRow(page, "Label", "Cover Label")).toHaveCount(1);
@@ -218,6 +219,7 @@ test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
     // The pour happens on pointerdown, which is the helper's first point.
     await drawArea(page, stage(page));
     await expect(layerRow(page, "Fill", "Fill")).toHaveCount(1);
+    await capture(page, "cover-svg-bucket-fill");
   });
 
   test("n with arrows and Enter places three Pen points and Escape commits a Line @sc:coverDesigner.toolPen", async ({
