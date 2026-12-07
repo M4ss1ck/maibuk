@@ -10,14 +10,17 @@ interface TestBook {
   coverData: string | null;
 }
 
-const { mockRasterize, mockUpdateBook, mockLoadBook, bookState } = vi.hoisted(() => ({
-  mockRasterize: vi.fn().mockResolvedValue("data:image/png;base64,AAA"),
-  mockUpdateBook: vi.fn().mockResolvedValue(undefined),
-  mockLoadBook: vi.fn().mockResolvedValue(undefined),
-  bookState: {
-    currentBook: null as TestBook | null,
-  },
-}));
+const { mockRasterize, mockUpdateBook, mockLoadBook, mockIngestCoverImage, bookState } = vi.hoisted(
+  () => ({
+    mockRasterize: vi.fn().mockResolvedValue("data:image/png;base64,AAA"),
+    mockUpdateBook: vi.fn().mockResolvedValue(undefined),
+    mockLoadBook: vi.fn().mockResolvedValue(undefined),
+    mockIngestCoverImage: vi.fn(),
+    bookState: {
+      currentBook: null as TestBook | null,
+    },
+  })
+);
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -60,8 +63,14 @@ vi.mock("@/features/covers/scene/svg", async (importOriginal) => {
   return { ...actual, rasterizeCoverSvg: mockRasterize };
 });
 
+vi.mock("@/features/covers/image-ingest", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/covers/image-ingest")>();
+  return { ...actual, ingestCoverImage: mockIngestCoverImage };
+});
+
 import { CoverDesignerSvg } from "@/pages/CoverDesignerSvg";
 import { runCommand } from "@/lib/command-runner";
+import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import { createDefaultScene, createTextLayer } from "@/features/covers/scene/defaults";
 import type { CoverScene } from "@/features/covers/scene/schema";
 import { sceneToV2 } from "@/features/covers/scene/migrate-v2";
@@ -142,6 +151,11 @@ const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockIngestCoverImage.mockResolvedValue({
+    src: "data:image/png;base64,AAAA",
+    width: 2,
+    height: 2,
+  });
   bookState.currentBook = null;
   globalThis.ResizeObserver = class {
     constructor(private readonly callback: ResizeObserverCallback) {}
@@ -160,6 +174,24 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.ResizeObserver = originalResizeObserver;
 });
+
+const TOOL_KEYS = [
+  ["cover.svg.toolSelect", "v"],
+  ["cover.svg.toolHand", "h"],
+  ["cover.svg.toolText", "t"],
+  ["cover.svg.toolPencil", "p"],
+  ["cover.svg.toolPen", "n"],
+  ["cover.svg.toolEllipse", "o"],
+  ["cover.svg.toolRectangle", "r"],
+  ["cover.svg.toolPolygon", "s"],
+  ["cover.svg.toolEraser", "e"],
+  ["cover.svg.toolBucket", "b"],
+] as const;
+
+/** A tiny PNG header is enough: the ingest is mocked, so no decoder runs. */
+function pngFile(): File {
+  return new File([Uint8Array.from([137, 80, 78, 71])], "tiny.png", { type: "image/png" });
+}
 
 describe("CoverDesignerSvg", () => {
   it("opens a v1 Cover and shows its Layers", async () => {
@@ -349,5 +381,75 @@ describe("CoverDesignerSvg", () => {
     const user = userEvent.setup();
     await user.keyboard("{Control>}s{/Control}");
     expect(mockUpdateBook).not.toHaveBeenCalled();
+  });
+
+  it.each(TOOL_KEYS)("activates the %s belt button with its key", async (name, key) => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("cover-stage");
+    screen.getByTestId("cover-stage").focus();
+
+    await user.keyboard(key);
+
+    const button = screen.getByRole("button", { name });
+    await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "true"));
+    for (const [other] of TOOL_KEYS) {
+      if (other !== name) {
+        expect(screen.getByRole("button", { name: other })).toHaveAttribute(
+          "aria-pressed",
+          "false"
+        );
+      }
+    }
+  });
+
+  it("opens the file chooser with Insert and adds a Picture from an uploaded PNG", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("cover-stage");
+    screen.getByTestId("cover-stage").focus();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    expect(input.accept).toBe("image/*");
+    const click = vi.spyOn(input, "click");
+
+    try {
+      await user.keyboard("i");
+      expect(click).toHaveBeenCalledTimes(1);
+
+      await user.upload(input, pngFile());
+      await waitFor(() =>
+        expect(mockIngestCoverImage).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "image/png" }),
+          expect.objectContaining({ width: expect.any(Number) })
+        )
+      );
+      await waitFor(() => expect(within(layerList()).getAllByRole("listitem")).toHaveLength(3));
+      expect(
+        within(layerList())
+          .getAllByRole("listitem")
+          .some((item) => item.textContent?.includes("Picture"))
+      ).toBe(true);
+      // Insert opens a chooser; it does not become the active tool.
+      expect(screen.getByRole("button", { name: "cover.svg.toolSelect" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+    } finally {
+      click.mockRestore();
+    }
+  });
+
+  it("shows a localized error when an inserted image cannot be read", async () => {
+    mockIngestCoverImage.mockRejectedValueOnce(new CanvasImageError("unsupported"));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("cover-stage");
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+
+    await user.upload(input, pngFile());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("cover.svg.insertFailed");
+    expect(within(layerList()).getAllByRole("listitem")).toHaveLength(2);
   });
 });

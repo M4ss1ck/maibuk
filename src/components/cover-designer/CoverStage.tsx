@@ -14,6 +14,7 @@ import {
   toTransformBox,
   type CoverEditor,
   type CoverEditorSnapshot,
+  type CoverTool,
 } from "@/features/covers/editor/cover-editor";
 import {
   transformBox,
@@ -45,7 +46,7 @@ export interface CoverStageProps {
   snapshot: CoverEditorSnapshot;
   view: StageView;
   onViewChange: (next: StageView) => void;
-  tool: "select" | "hand";
+  tool: CoverTool;
   readOnly: boolean;
 }
 

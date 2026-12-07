@@ -35,6 +35,18 @@ export interface CoverBounds {
 
 export type CoverAlignEdge = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
 
+export type CoverTool =
+  | "select"
+  | "hand"
+  | "text"
+  | "pencil"
+  | "pen"
+  | "ellipse"
+  | "rectangle"
+  | "polygon"
+  | "eraser"
+  | "bucket";
+
 type LayerPatch<T extends CoverLayer> = Partial<Omit<T, "id" | "kind">>;
 
 /** A kind's own fields, minus its identity; a line's Shape may be patched in part. */

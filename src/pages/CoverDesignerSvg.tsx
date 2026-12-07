@@ -2,10 +2,19 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  Circle,
+  Eraser,
   Hand,
+  ImagePlus,
   Maximize2,
   MousePointer2,
+  PaintBucket,
+  PenLine,
+  Pentagon,
+  Pencil,
   SlidersHorizontal,
+  Square,
+  Type,
   Undo2,
   Redo2,
   ZoomIn,
@@ -18,13 +27,16 @@ import { CoverStage } from "@/components/cover-designer/CoverStage";
 import { LayersCard } from "@/components/cover-designer/LayersCard";
 import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
 import { useBookStore } from "@/features/books/store";
+import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import {
   createCoverEditor,
   type CoverAction,
   type CoverAlignEdge,
   type CoverEditor,
   type CoverEditorSnapshot,
+  type CoverTool,
 } from "@/features/covers/editor/cover-editor";
+import { ingestCoverImage } from "@/features/covers/image-ingest";
 import {
   PAN_STEP_PX,
   ZOOM_STEP,
@@ -74,10 +86,12 @@ export function CoverDesignerSvg() {
   const [editor, setEditor] = useState<CoverEditor | null>(null);
   const [view, setView] = useState<StageView>({ zoom: 1, panX: 0, panY: 0 });
   const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
-  const [tool, setTool] = useState<"select" | "hand">("select");
+  const [tool, setTool] = useState<CoverTool>("select");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [insertError, setInsertError] = useState<string | null>(null);
   const stageAreaRef = useRef<HTMLDivElement>(null);
+  const insertInputRef = useRef<HTMLInputElement>(null);
 
   const snapshot = useSyncExternalStore(
     editor?.subscribe ?? subscribeNoop,
@@ -147,6 +161,24 @@ export function CoverDesignerSvg() {
   }, [navigate, bookId]);
 
   const changeView = useCallback((next: StageView) => setView(next), []);
+
+  const openInsertPicker = useCallback(() => {
+    insertInputRef.current?.click();
+  }, []);
+
+  const handleInsertFile = useCallback(
+    async (file: File) => {
+      try {
+        const image = await ingestCoverImage(file, doc);
+        setInsertError(null);
+        dispatch({ type: "addPicture", ...image });
+      } catch (error) {
+        if (!(error instanceof CanvasImageError)) throw error;
+        setInsertError(t("cover.svg.insertFailed"));
+      }
+    },
+    [dispatch, doc, t]
+  );
 
   useShortcuts([
     {
@@ -271,6 +303,42 @@ export function CoverDesignerSvg() {
       id: "coverDesigner.toolHand",
       onTrigger: () => setTool("hand"),
     },
+    {
+      id: "coverDesigner.toolText",
+      onTrigger: () => setTool("text"),
+    },
+    {
+      id: "coverDesigner.toolPencil",
+      onTrigger: () => setTool("pencil"),
+    },
+    {
+      id: "coverDesigner.toolPen",
+      onTrigger: () => setTool("pen"),
+    },
+    {
+      id: "coverDesigner.toolEllipse",
+      onTrigger: () => setTool("ellipse"),
+    },
+    {
+      id: "coverDesigner.toolRectangle",
+      onTrigger: () => setTool("rectangle"),
+    },
+    {
+      id: "coverDesigner.toolPolygon",
+      onTrigger: () => setTool("polygon"),
+    },
+    {
+      id: "coverDesigner.toolEraser",
+      onTrigger: () => setTool("eraser"),
+    },
+    {
+      id: "coverDesigner.toolBucket",
+      onTrigger: () => setTool("bucket"),
+    },
+    {
+      id: "coverDesigner.toolInsert",
+      onTrigger: openInsertPicker,
+    },
     ...ALIGN_COMMANDS.map(([id, edge]) => ({
       id,
       enabled: snapshot.selectedId !== null,
@@ -308,6 +376,15 @@ export function CoverDesignerSvg() {
           className="absolute left-1/2 top-14 z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground shadow-lg"
         >
           {t("cover.newerVersionReadOnly")}
+        </div>
+      )}
+
+      {insertError !== null && (
+        <div
+          role="alert"
+          className="absolute left-1/2 top-14 z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 rounded-lg border border-destructive bg-card px-3 py-2 text-sm text-destructive shadow-lg"
+        >
+          {insertError}
         </div>
       )}
 
@@ -370,7 +447,101 @@ export function CoverDesignerSvg() {
         >
           <Hand className="h-4 w-4" aria-hidden="true" />
         </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolText")}
+          aria-pressed={tool === "text"}
+          onClick={() => setTool("text")}
+        >
+          <Type className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolPencil")}
+          aria-pressed={tool === "pencil"}
+          onClick={() => setTool("pencil")}
+        >
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolPen")}
+          aria-pressed={tool === "pen"}
+          onClick={() => setTool("pen")}
+        >
+          <PenLine className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolEllipse")}
+          aria-pressed={tool === "ellipse"}
+          onClick={() => setTool("ellipse")}
+        >
+          <Circle className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolRectangle")}
+          aria-pressed={tool === "rectangle"}
+          onClick={() => setTool("rectangle")}
+        >
+          <Square className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolPolygon")}
+          aria-pressed={tool === "polygon"}
+          onClick={() => setTool("polygon")}
+        >
+          <Pentagon className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolEraser")}
+          aria-pressed={tool === "eraser"}
+          onClick={() => setTool("eraser")}
+        >
+          <Eraser className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolBucket")}
+          aria-pressed={tool === "bucket"}
+          onClick={() => setTool("bucket")}
+        >
+          <PaintBucket className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t("cover.svg.toolInsert")}
+          aria-pressed={false}
+          onClick={openInsertPicker}
+        >
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </fieldset>
+
+      <input
+        ref={insertInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void handleInsertFile(file);
+        }}
+      />
 
       <div className="absolute right-3 top-14 z-20 flex max-h-[calc(100%-7rem)] w-64 flex-col gap-2 overflow-y-auto max-sm:left-2 max-sm:right-2 max-sm:w-auto">
         {editor !== null && (
