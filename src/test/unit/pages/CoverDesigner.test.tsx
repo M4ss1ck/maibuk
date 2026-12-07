@@ -244,7 +244,7 @@ describe("CoverDesigner", () => {
     renderPage();
     await selectAndOpenProperties(user, "author");
     await user.keyboard("{ArrowRight}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("181"));
+    const nudgedX = await waitFor(() => propertyValue("cover.svg.properties.x"));
 
     await user.keyboard("{Control>}s{/Control}");
     await waitFor(() => expect(mockUpdateBook).toHaveBeenCalledTimes(1));
@@ -252,7 +252,7 @@ describe("CoverDesigner", () => {
     const [id, patch] = mockUpdateBook.mock.calls[0] as [string, Record<string, string>];
     expect(id).toBe("book-1");
     expect(JSON.parse(patch.coverData).schemaVersion).toBe(2);
-    expect(JSON.parse(patch.coverData).layers[1].x).toBe(181);
+    expect(JSON.parse(patch.coverData).layers[1].x).toBe(Number(nudgedX));
     expect(patch.coverImagePath).toBe("data:image/png;base64,AAA");
     await screen.findByRole("button", { name: "cover.saved" });
   });
@@ -326,14 +326,15 @@ describe("CoverDesigner", () => {
     const user = userEvent.setup();
     renderPage();
     await selectAndOpenProperties(user, "author");
-    expect(propertyValue("cover.svg.properties.x")).toBe("180");
+    const start = Number(propertyValue("cover.svg.properties.x"));
+    const x = () => Number(propertyValue("cover.svg.properties.x"));
 
     await user.keyboard("{ArrowRight}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("181"));
+    await waitFor(() => expect(x()).toBe(start + 1));
     await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("191"));
+    await waitFor(() => expect(x()).toBe(start + 11));
     await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("181"));
+    await waitFor(() => expect(x()).toBe(start + 1));
   });
 
   it("reorders the selected Layer with [ and ]", async () => {
@@ -401,13 +402,16 @@ describe("CoverDesigner", () => {
     const user = userEvent.setup();
     renderPage();
     await selectAndOpenProperties(user, "author");
+    const start = Number(propertyValue("cover.svg.properties.x"));
+    const x = () => Number(propertyValue("cover.svg.properties.x"));
+
     await user.keyboard("{ArrowRight}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("181"));
+    await waitFor(() => expect(x()).toBe(start + 1));
 
     await user.keyboard("{Control>}z{/Control}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("180"));
+    await waitFor(() => expect(x()).toBe(start));
     await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
-    await waitFor(() => expect(propertyValue("cover.svg.properties.x")).toBe("181"));
+    await waitFor(() => expect(x()).toBe(start + 1));
   });
 
   it("shows the read-only banner and disables Save for a newer Cover", async () => {

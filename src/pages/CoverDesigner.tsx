@@ -46,6 +46,7 @@ import type { CoverStageView } from "@/features/covers/stage/cover-frame-scene";
 import { ingestCoverImage, pruneImages } from "@/features/covers/image-ingest";
 import { ZOOM_STEP } from "@/features/covers/editor/stage-view";
 import { createDefaultScene, PRESETS } from "@/features/covers/scene/defaults";
+import { openCoverScene } from "@/features/covers/scene/fit-labels";
 import { isNewerSceneV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
 import { withCoverPreset } from "@/features/covers/scene/templates";
 import { browserCoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
@@ -129,7 +130,7 @@ export function CoverDesigner() {
 
   useEffect(() => {
     if (!currentBook || editor !== null) return;
-    const scene = loadSceneV2(currentBook.coverData, FALLBACK_DOC);
+    const scene = openCoverScene(currentBook.coverData, FALLBACK_DOC, browserCoverMeasure);
     if (scene.layers.length === 0 && !isNewerSceneV2(scene)) setPickerOpen(true);
     setEditor(createCoverEditor(scene));
   }, [currentBook, editor]);
