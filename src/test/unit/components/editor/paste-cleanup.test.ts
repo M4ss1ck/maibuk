@@ -158,11 +158,11 @@ describe("cleanPastedHtml() — keepAll preset", () => {
     expect(p?.style.marginBottom).toBe("8px");
   });
 
-  it("moves a paragraph's padding-left to margin-left", () => {
+  it("keeps a paragraph's padding-left as pasted", () => {
     const out = clean('<p style="padding-left:2em">x</p>', settings());
     const p = out.querySelector<HTMLElement>("p");
-    expect(p?.style.marginLeft).toBe("2em");
-    expect(p?.style.paddingLeft).toBe("");
+    expect(p?.style.paddingLeft).toBe("2em");
+    expect(p?.style.marginLeft).toBe("");
   });
 
   it("leaves an inline mark's padding alone", () => {
@@ -219,6 +219,23 @@ describe("cleanPastedHtml() — strippedProperties", () => {
     );
     expect(out.querySelector("mark")).toBeNull();
     expect(out.querySelector("p")?.textContent).toBe("x");
+  });
+
+  it("keeps a bare mark when background-color is stripped, since it had no color", () => {
+    const out = clean(
+      "<p><mark>x</mark></p>",
+      withOptions({ strippedProperties: ["background-color"] })
+    );
+    expect(out.querySelector("mark")).not.toBeNull();
+  });
+
+  it("keeps the rest of a mark's styling when its highlight color is stripped", () => {
+    const out = clean(
+      '<p><mark style="background-color: yellow; color: red">x</mark></p>',
+      withOptions({ strippedProperties: ["background-color"] })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector<HTMLElement>("span")?.style.color).toBe("red");
   });
 });
 
@@ -466,6 +483,60 @@ describe("cleanPastedHtml() — custom rules", () => {
     );
     expect(out.querySelector("mark")).toBeNull();
     expect(out.textContent).toBe("x");
+  });
+
+  it("keeps a mark's styling the declaration rule does not name", () => {
+    const out = clean(
+      `<p><mark data-color="rgb(255, 255, 255)" style="background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px; color: red;">x</mark></p>`,
+      settings({
+        rules: [
+          rule({ target: "styleDeclaration", value: HIGHLIGHT_MARK_RULE, action: "removeStyle" }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    const span = out.querySelector<HTMLElement>("span");
+    expect(span?.getAttribute("style")).toBe("color: red;");
+  });
+
+  it("matches a declaration value whole, never as a substring", () => {
+    const out = clean(
+      '<span style="color: darkred">a</span><span style="padding: 0.1em 0px">b</span>',
+      settings({
+        rules: [
+          rule({ target: "styleDeclaration", value: "color: red;", action: "removeStyle" }),
+          rule({ target: "styleDeclaration", value: "padding: 0.1em;", action: "removeStyle" }),
+        ],
+      })
+    );
+    const spans = out.querySelectorAll<HTMLElement>("span");
+    expect(spans[0]?.style.color).toBe("darkred");
+    expect(spans[1]?.style.padding).toBe("0.1em 0px");
+  });
+
+  it("applies a tag block only to declarations set on that tag", () => {
+    const out = clean(
+      '<p style="color: red"><span style="font-size: 14px">x</span></p>',
+      settings({
+        rules: [
+          rule({
+            target: "styleDeclaration",
+            value: "span { color: red; font-size: 12px; }",
+            action: "removeStyle",
+          }),
+        ],
+      })
+    );
+    expect(out.querySelector<HTMLElement>("p")?.style.color).toBe("red");
+    expect(out.querySelector<HTMLElement>("span")?.style.fontSize).toBe("14px");
+  });
+
+  it("matches a color rule's value whole, never as a substring", () => {
+    const out = clean(
+      '<span style="color: darkred">x</span>',
+      settings({ rules: [rule({ target: "textColor", value: "red", action: "removeStyle" })] })
+    );
+    expect(out.querySelector<HTMLElement>("span")?.style.color).toBe("darkred");
   });
 
   it("clears data-color on a surviving element for a Highlight color rule", () => {

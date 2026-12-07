@@ -10,9 +10,11 @@ import type {
  * Pure paste-cleanup engine. Given raw pasted HTML and the author's cleanup
  * settings, returns cleaned HTML in four stages:
  *   1. Hygiene — always on (Google Docs / Word junk, empty tags, heading levels,
- *      highlight mirroring, margin/indent normalisation)
+ *      highlight mirroring, margin caps)
  *   2. Category cleanup — strip the configured CSS properties + structural ops
- *   3. Custom rules — applied in array order, each guarded so a bad rule is skipped
+ *   3. Custom rules — applied in array order, each guarded so a bad rule is skipped.
+ *      A rule removes exactly the code it names: values match whole, and a
+ *      `tag { … }` block only touches declarations set on that tag itself.
  *   4. Bare-tag cleanup — unwrap attributeless <span>/<font> left behind
  */
 export function cleanPastedHtml(html: string, settings: PasteCleanupSettings): string {
@@ -41,7 +43,6 @@ function applyHygiene(body: HTMLElement): void {
   normalizeHeadingLevels(body);
   mirrorHighlightColors(body);
   capParagraphMargins(body);
-  normalizeIndentation(body);
 }
 
 function unwrapGoogleDocsWrapper(body: HTMLElement): void {
@@ -129,33 +130,6 @@ function capParagraphMargins(body: HTMLElement): void {
     if (p.style.marginTop) p.style.marginTop = capMargin(p.style.marginTop);
     if (p.style.marginBottom) {
       p.style.marginBottom = capMargin(p.style.marginBottom);
-    }
-  }
-}
-
-// Indentation is a paragraph concern. Applying it to inline elements moves a
-// highlight's inner padding out to its margin, and it breaks shorthand matching
-// for paste rules that target `padding` (a shorthand only serializes while all
-// its longhands exist).
-const INDENTABLE_TAGS = new Set([
-  "p",
-  "div",
-  "li",
-  "blockquote",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-]);
-
-function normalizeIndentation(body: HTMLElement): void {
-  for (const el of Array.from(body.querySelectorAll<HTMLElement>("[style]"))) {
-    if (!INDENTABLE_TAGS.has(el.tagName.toLowerCase())) continue;
-    if (!el.style.marginLeft && el.style.paddingLeft) {
-      el.style.marginLeft = el.style.paddingLeft;
-      el.style.removeProperty("padding-left");
     }
   }
 }
@@ -280,14 +254,11 @@ function applyStyleDeclarationRule(
 
       let removedBackground = false;
       for (const declaration of matchingDeclarations) {
-        el.style.removeProperty(declaration.property);
-        if (declaration.property === "background-color") {
-          el.removeAttribute("data-color");
-          removedBackground = true;
-        }
+        if (declaration.property === "background-color") removedBackground = true;
+        else el.style.removeProperty(declaration.property);
       }
-      if (!el.getAttribute("style")) el.removeAttribute("style");
-      if (removedBackground) unwrapColorlessMark(el);
+      if (removedBackground) removeHighlightColor(el);
+      else if (!el.getAttribute("style")) el.removeAttribute("style");
     }
   }
 }
@@ -329,7 +300,7 @@ function parseStyleDeclarations(value: string): StyleDeclaration[] {
 function styleDeclarationMatches(el: HTMLElement, declaration: StyleDeclaration): boolean {
   const actual = normalizeStyleValue(el.style.getPropertyValue(declaration.property));
   const expected = normalizeStyleValue(declaration.value);
-  return actual !== "" && expected !== "" && actual.includes(expected);
+  return actual !== "" && actual === expected;
 }
 
 function matchByStyle(
@@ -340,7 +311,7 @@ function matchByStyle(
   const needle = normalizeStyleValue(value);
   return Array.from(body.querySelectorAll<HTMLElement>("[style]")).filter((el) => {
     const actual = normalizeStyleValue(el.style[prop]);
-    return actual !== "" && actual.includes(needle);
+    return actual !== "" && actual === needle;
   });
 }
 
@@ -361,14 +332,11 @@ function applyRuleAction(el: Element, target: PasteRuleTarget, action: PasteRule
   }
   // removeStyle
   const styleProp = STYLE_TARGET_PROP[target];
-  if (styleProp && el instanceof HTMLElement) {
+  if (target === "backgroundColor" && el instanceof HTMLElement) {
+    removeHighlightColor(el);
+  } else if (styleProp && el instanceof HTMLElement) {
     el.style.removeProperty(styleProp);
-    if (target === "backgroundColor") {
-      // The highlight color lives in data-color as well as the style.
-      el.removeAttribute("data-color");
-    }
     if (!el.getAttribute("style")) el.removeAttribute("style");
-    if (target === "backgroundColor") unwrapColorlessMark(el);
   } else {
     el.removeAttribute("style");
   }
@@ -385,33 +353,29 @@ function unwrapBareInlineTags(body: HTMLElement): void {
 // --- Shared helpers -------------------------------------------------------
 
 function removeStyleProperty(body: HTMLElement, prop: string): void {
+  if (prop === "background-color") {
+    for (const el of Array.from(body.querySelectorAll<HTMLElement>("[style], [data-color]"))) {
+      removeHighlightColor(el);
+    }
+    return;
+  }
   for (const el of Array.from(body.querySelectorAll<HTMLElement>("[style]"))) {
     el.style.removeProperty(prop);
     if (!el.getAttribute("style")) el.removeAttribute("style");
   }
-  // Stripping a highlight also drops the mirrored data-color attribute and the
-  // mark itself: a colorless <mark> is still parsed as a highlight and gets the
-  // editor's default color back.
-  if (prop === "background-color") {
-    for (const el of Array.from(body.querySelectorAll("[data-color]"))) {
-      el.removeAttribute("data-color");
-    }
-    for (const el of Array.from(body.querySelectorAll<HTMLElement>("mark"))) {
-      unwrapColorlessMark(el);
-    }
-  }
 }
 
-/**
- * Drop a <mark> whose highlight color is gone. A bare mark is still a
- * highlight to the editor, so it would come back painted with the default
- * color; when a cleanup step removed the color, the mark goes with it.
- */
-function unwrapColorlessMark(el: Element): void {
-  if (!el.matches("mark")) return;
-  if (el.getAttribute("data-color")) return;
-  if ((el as HTMLElement).style.backgroundColor) return;
-  unwrapElement(el);
+// The Highlight extension reads the color from data-color as well as the
+// style, and parses any <mark> as a highlight, painting a colorless one with
+// the default color. So once a mark's color is removed it becomes a <span>
+// that keeps its other attributes; stage 4 unwraps it when none are left.
+// A mark that never had a color is the author's default highlight and stays.
+function removeHighlightColor(el: HTMLElement): void {
+  const hadColor = el.style.backgroundColor !== "" || el.hasAttribute("data-color");
+  el.style.removeProperty("background-color");
+  el.removeAttribute("data-color");
+  if (!el.getAttribute("style")) el.removeAttribute("style");
+  if (hadColor && el.matches("mark")) renameElement(el, "span");
 }
 
 function unwrapAll(body: HTMLElement, selector: string): void {
