@@ -463,11 +463,15 @@ export function CoverDesigner() {
         </div>
       )}
 
-      <div className="absolute left-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
+      {/* On a phone the bar is wider than the screen: it scrolls sideways (Tab
+          scrolls the focused button into view) rather than clipping Save. */}
+      <div className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1 shadow-lg *:shrink-0">
         <Button variant="ghost" size="sm" aria-label={t("common.back")} onClick={handleBack}>
           <BackIcon className="h-5 w-5" aria-hidden="true" />
         </Button>
-        <span className="max-w-40 truncate px-1 text-sm font-medium">{currentBook.title}</span>
+        <span className="max-w-40 truncate px-1 text-sm font-medium max-sm:hidden">
+          {currentBook.title}
+        </span>
         <Button
           variant="ghost"
           size="sm"
@@ -534,7 +538,7 @@ export function CoverDesigner() {
 
       <fieldset
         aria-label={t("cover.svg.toolBelt")}
-        className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:top-auto max-sm:bottom-3 max-sm:flex-row max-sm:translate-y-0"
+        className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:top-auto max-sm:bottom-3 max-sm:max-w-[calc(100%-1.5rem)] max-sm:min-w-0 max-sm:flex-row max-sm:translate-y-0 max-sm:overflow-x-auto max-sm:*:shrink-0"
       >
         <Button
           variant="ghost"
@@ -659,7 +663,7 @@ export function CoverDesigner() {
         }}
       />
 
-      <div className="absolute right-3 top-14 z-20 flex max-h-[calc(100%-7rem)] w-64 flex-col gap-2 overflow-y-auto max-sm:left-2 max-sm:right-2 max-sm:w-auto">
+      <div className="absolute right-3 top-14 z-20 flex max-h-[calc(100%-7rem)] w-64 flex-col gap-2 overflow-y-auto max-sm:left-2 max-sm:right-2 max-sm:max-h-[calc(100%-10rem)] max-sm:w-auto">
         {editor !== null && (
           <LayersCard
             editor={editor}
@@ -685,7 +689,8 @@ export function CoverDesigner() {
         )}
       </div>
 
-      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
+      {/* On a phone the tool belt runs along the bottom, so zoom sits above it. */}
+      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:bottom-16">
         <Button
           variant="ghost"
           size="sm"
