@@ -206,7 +206,7 @@ test.describe("SVG Cover Designer Map tools @wf:cover-svg-map-tools", () => {
     }
   });
 
-  test("b pours a Fill into a rectangle drawn with r @sc:coverDesigner.toolRectangle @sc:coverDesigner.toolBucket", async ({
+  test("b pours a Fill into a rectangle drawn with r @wf:cover-add-objects @sc:coverDesigner.toolRectangle @sc:coverDesigner.toolBucket", async ({
     page,
   }) => {
     await openSvgCover(page);

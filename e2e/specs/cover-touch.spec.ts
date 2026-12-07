@@ -1,6 +1,6 @@
 // Phone-only Cover Designer gestures (issue #1113). The phone project is the
-// only one that runs @touch specs; a finger opens the Cover from the More menu
-// and taps the author Layer, then the two-finger helpers pinch the stage and
+// only one that runs @touch specs; the Book opens by keyboard, a finger opens
+// the Cover from the More menu and taps the author Layer, then the two-finger helpers pinch the stage and
 // twist the selected Layer. The 24 px transparent handle rects are the coarse
 // hit targets the phone actually touches.
 
@@ -28,10 +28,30 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
   await page.getByRole("button", { name: "More", exact: true }).tap();
   await page.getByRole("button", { name: "Design Cover", exact: true }).tap();
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
-  // Both designers draw a Back button once the Cover is loaded, so the narrow
-  // capture shows the same Cover on the base (Fabric) and this branch (SVG).
+  // `pnpm screenshots` also runs this on the merge-base, where /cover is still
+  // the Fabric designer; both draw a Back button once the Cover is loaded, so
+  // the narrow before/after pair shows the same Cover.
   await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
   await capture(page, "cover-phone-open");
+
+  // The top bar and tool belt fit the phone (they scroll sideways), and the
+  // zoom controls sit clear of the tool belt.
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  const topBar = page.getByRole("button", { name: "Back", exact: true }).locator("..");
+  const toolBelt = page.getByRole("group", { name: "Cover tools" });
+  const zoomBar = page.getByTestId("cover-svg-zoom-percent").locator("..");
+  for (const bar of [topBar, toolBelt]) {
+    const box = await bar.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= viewportWidth).toBe(true);
+  }
+  const [belt, zoomBox] = [await toolBelt.boundingBox(), await zoomBar.boundingBox()];
+  expect(belt && zoomBox && zoomBox.y + zoomBox.height <= belt.y).toBe(true);
+  // Save and the Command Palette, past the bar's edge, are a tap away.
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeAttached();
+  await page.getByRole("button", { name: "Open command palette", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
 
   const authorRow = layers(page).getByRole("button", {
     name: `${SVG_COVER_LAYERS.author} Cover Label`,
@@ -56,7 +76,12 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
   const before = await label.getAttribute("transform");
   await touchTwist(page, label, 30);
   await expect.poll(() => label.getAttribute("transform")).not.toBe(before);
-  await expect.poll(() => label.getAttribute("transform")).toMatch(/rotate\(-?[1-9]/);
+  // touchTwist turns the fingers 30 degrees clockwise; the Label follows.
+  const turned = Number((await label.getAttribute("transform"))?.match(/rotate\((-?[\d.]+)/)?.[1]);
+  // The stored angle may wrap (-330 is +30), so compare it modulo a turn.
+  const clockwise = ((turned % 360) + 360) % 360;
+  expect(clockwise).toBeGreaterThan(25);
+  expect(clockwise).toBeLessThan(35);
 
   // The visible handle is 10 px; the transparent rect beside it is the 24 px
   // coarse hit target (HIT_SIZE in src/components/cover-designer/CoverStage.tsx).
