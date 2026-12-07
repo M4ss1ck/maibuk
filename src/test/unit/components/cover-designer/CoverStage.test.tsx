@@ -12,6 +12,7 @@ import {
 } from "@/features/covers/stage/cover-controller";
 import type { CoverStageStrings } from "@/features/covers/stage/cover-frame-scene";
 import type { StagePort } from "@/features/covers/stage/frame-protocol";
+import { STAGE_CSS } from "@/features/covers/stage/surface";
 
 const { capturedPort, capturedStrings } = vi.hoisted(() => ({
   capturedPort: { current: null as StagePort | null },
@@ -129,6 +130,13 @@ describe("CoverStage", () => {
     const page = await firstScene();
     expect(page.getAttribute("fill")).toBe("#ffffff");
     expect(document.querySelector('[data-layer-id="a"]')).not.toBeNull();
+  });
+
+  it("mounts the surface's stylesheet with the stage, as map.html carries it in Maps", async () => {
+    mount();
+    await firstScene();
+    const styles = [...screen.getByTestId("cover-stage").querySelectorAll("style")];
+    expect(styles.map((style) => style.textContent)).toContain(STAGE_CSS);
   });
 
   it("hands the surface its templates unfilled, for it to write the count and sizes into", async () => {

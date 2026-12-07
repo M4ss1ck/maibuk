@@ -6,7 +6,7 @@ import { coverFrameScene } from "@/features/covers/stage/cover-frame-scene";
 import type { CoverStageStrings } from "@/features/covers/stage/cover-frame-scene";
 import type { StagePort } from "@/features/covers/stage/frame-protocol";
 import { browserCoverMeasure } from "@/features/covers/scene/svg";
-import { createStageSurface } from "@/features/covers/stage/surface";
+import { createStageSurface, STAGE_CSS } from "@/features/covers/stage/surface";
 
 export interface CoverStageProps {
   editor: CoverEditor;
@@ -113,6 +113,11 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the stage takes focus so its keyboard Commands and drawing keys reach it
       tabIndex={0}
       data-testid="cover-stage"
-    />
+    >
+      {/* The surface's stylesheet, map.html's in Maps: it sizes the svg to the
+          stage and sets which paths take the pointer. The surface's own element
+          is appended beside it in the effect. */}
+      <style>{STAGE_CSS}</style>
+    </div>
   );
 }
