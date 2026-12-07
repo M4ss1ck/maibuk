@@ -67,7 +67,7 @@ export interface CoverEditor {
 type BoxedLayer = CoverLabel | CoverPicture | CoverShape;
 
 function isBoxed(layer: CoverLayer): layer is BoxedLayer {
-  return layer.kind !== "line";
+  return layer.kind !== "line" && layer.kind !== "fill";
 }
 
 /** The axis-aligned bounds of a Layer. A box turns about its centre; a line uses its points. */
@@ -75,6 +75,8 @@ export function layerBounds(
   layer: CoverLayer,
   measureHeight?: (label: CoverLabel) => number
 ): CoverBounds {
+  // A Fill has no box, the way a Line with no points has no bounds.
+  if (layer.kind === "fill") return { x: 0, y: 0, width: 0, height: 0 };
   if (layer.kind === "line") {
     if (layer.points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
     const xs = layer.points.map(([x]) => x);
@@ -150,6 +152,7 @@ function fitLine(line: CoverLine, box: CoverBox): CoverLine {
 
 function withBox(layer: CoverLayer, box: CoverBox): CoverLayer {
   if (layer.kind === "line") return fitLine(layer, box);
+  if (layer.kind === "fill") return layer;
   if (
     layer.x === box.x &&
     layer.y === box.y &&
@@ -164,6 +167,9 @@ function withBox(layer: CoverLayer, box: CoverBox): CoverLayer {
 
 function moved(layer: CoverLayer, dx: number, dy: number): CoverLayer {
   if (dx === 0 && dy === 0) return layer;
+  if (layer.kind === "fill") {
+    return { ...layer, anchor: [layer.anchor[0] + dx, layer.anchor[1] + dy] };
+  }
   if (layer.kind === "line") {
     return {
       ...layer,
@@ -199,6 +205,7 @@ function normalizedTurn(degrees: number): number {
 }
 
 function aligned(layer: CoverLayer, edge: CoverAlignEdge, doc: CoverDoc): CoverLayer {
+  if (layer.kind === "fill") return layer;
   const bounds = layerBounds(layer);
   let dx = 0;
   let dy = 0;
@@ -248,7 +255,7 @@ export function snapMove(
   options: { thresholdPx?: number } = {}
 ): { box: CoverBox; guideX: number | null; guideY: number | null } {
   const layer = scene.layers.find((candidate) => candidate.id === id);
-  if (!layer) return { box: proposed, guideX: null, guideY: null };
+  if (!layer || layer.kind === "fill") return { box: proposed, guideX: null, guideY: null };
   const moving = layer.kind === "line" ? fitLine(layer, proposed) : withBox(layer, proposed);
   const { width: pageWidth, height: pageHeight, safeMargin } = scene.doc;
   // The page box's start, centre and end lines include the page centre lines.
@@ -262,7 +269,7 @@ export function snapMove(
     },
   ];
   for (const other of scene.layers) {
-    if (other.id === id || other.hidden) continue;
+    if (other.id === id || other.hidden || other.kind === "fill") continue;
     targets.push(layerBounds(other));
   }
   const snap = snapBox(layerBounds(moving), targets, {
@@ -415,7 +422,14 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
                 id,
                 points: source.points.map(([x, y]) => [x + 20, y + 20] as [number, number]),
               }
-            : { ...source, id, x: source.x + 20, y: source.y + 20 };
+            : source.kind === "fill"
+              ? {
+                  ...source,
+                  id,
+                  anchor: [source.anchor[0] + 20, source.anchor[1] + 20] as [number, number],
+                }
+              : // A picture copy points at the same image pool entry as its source.
+                { ...source, id, x: source.x + 20, y: source.y + 20 };
         const layers = scene.layers.slice();
         layers.splice(index + 1, 0, copy);
         commit({ ...scene, layers });

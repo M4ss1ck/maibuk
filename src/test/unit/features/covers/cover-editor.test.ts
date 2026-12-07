@@ -11,6 +11,7 @@ import { HISTORY_LIMIT } from "@/features/covers/editor/history";
 import type { CoverDoc } from "@/features/covers/scene/schema";
 import type {
   CoverBox,
+  CoverFill,
   CoverLabel,
   CoverLayer,
   CoverLine,
@@ -20,12 +21,14 @@ import type {
 } from "@/features/covers/scene/v2";
 
 const DOC: CoverDoc = { width: 1000, height: 1600, dpi: 300, bleed: 0, safeMargin: 100 };
+const IMAGES: Record<string, string> = { "img-1": "data:image/png;base64,AAAA" };
 
 function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
   return {
     schemaVersion: 2,
     doc: DOC,
     background: { type: "solid", color: "#ffffff" },
+    images: { ...IMAGES },
     layers,
   };
 }
@@ -71,7 +74,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
     width: 120,
     height: 40,
     rotation: 0,
-    src: "data:image/png;base64,AAAA",
+    image: "img-1",
     ...over,
   };
 }
@@ -109,7 +112,23 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
       [220, 200],
       [220, 240],
     ],
+    closed: false,
+    curves: [false, false, false],
     stroke: { color: "#000000", width: 2 },
+    ...over,
+  };
+}
+
+function baseFill(over: Partial<CoverFill> = {}): CoverFill {
+  return {
+    id: "a",
+    name: "A",
+    opacity: 1,
+    locked: false,
+    hidden: false,
+    kind: "fill",
+    anchor: [100, 200],
+    color: "#ff0000",
     ...over,
   };
 }
@@ -165,6 +184,14 @@ describe("layerBounds()", () => {
       height: 90,
     });
   });
+
+  it("has no bounds for a fill layer, the way a line without points has none", () => {
+    const empty: CoverFill = {
+      ...baseFill(),
+    };
+    expect(layerBounds(empty)).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+    expect(layerBounds(line({ points: [] }))).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+  });
 });
 
 describe("transform box conversion", () => {
@@ -192,7 +219,7 @@ describe("moveBy", () => {
         [235, 175],
         [235, 215],
       ]);
-    } else {
+    } else if (layer.kind !== "fill") {
       expect([layer.x, layer.y]).toEqual([115, 175]);
     }
   });
@@ -370,12 +397,29 @@ describe("duplicate", () => {
     expect(copy.name).toBe(source.name);
     if (copy.kind === "line" && source.kind === "line") {
       expect(copy.points).toEqual(source.points.map(([x, y]) => [x + 20, y + 20]));
-    } else if (copy.kind !== "line" && source.kind !== "line") {
+    } else if (
+      copy.kind !== "line" &&
+      source.kind !== "line" &&
+      copy.kind !== "fill" &&
+      source.kind !== "fill"
+    ) {
       expect([copy.x, copy.y]).toEqual([source.x + 20, source.y + 20]);
     }
     expect(editor.selectedId).toBe(copy.id);
     editor.dispatch({ type: "undo" });
     expect(editor.scene.layers).toEqual([source]);
+  });
+
+  it("reuses the same image id when a picture is duplicated", () => {
+    const editor = createCoverEditor(sceneOf(picture()));
+    editor.dispatch({ type: "duplicate", id: "a" });
+    const [source, copy] = editor.scene.layers;
+    expect(copy.kind).toBe("picture");
+    expect(source.kind).toBe("picture");
+    if (copy.kind !== "picture" || source.kind !== "picture") return;
+    expect(copy.image).toBe(source.image);
+    expect(copy.x).toBe(source.x + 20);
+    expect(Object.keys(editor.scene.images)).toEqual([source.image]);
   });
 
   it("is a no-op for an unknown id", () => {

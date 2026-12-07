@@ -21,6 +21,7 @@ const KIND_KEYS = {
   picture: "cover.svg.layers.kindPicture",
   shape: "cover.svg.layers.kindShape",
   line: "cover.svg.layers.kindLine",
+  fill: "cover.svg.layers.kindFill",
 } as const;
 
 function NameEditor({

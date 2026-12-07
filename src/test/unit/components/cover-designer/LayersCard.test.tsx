@@ -60,7 +60,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
     width: 120,
     height: 60,
     rotation: 0,
-    src: "data:image/png;base64,AA",
+    image: "img-1",
     ...over,
   };
 }
@@ -77,13 +77,21 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
       [100, 300],
       [200, 300],
     ],
+    closed: false,
+    curves: [false],
     stroke: { color: "#000000", width: 2 },
     ...over,
   };
 }
 
 function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
-  return { schemaVersion: 2, doc: DOC, background: { type: "solid", color: "#ffffff" }, layers };
+  return {
+    schemaVersion: 2,
+    doc: DOC,
+    background: { type: "solid", color: "#ffffff" },
+    images: { "img-1": "data:image/png;base64,AA" },
+    layers,
+  };
 }
 
 function Harness({

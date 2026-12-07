@@ -47,13 +47,21 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
       [100, 300],
       [200, 300],
     ],
+    closed: false,
+    curves: [false],
     stroke: { color: "#000000", width: 2 },
     ...over,
   };
 }
 
 function sceneOf(...layers: (CoverShape | CoverLine)[]): CoverSceneV2 {
-  return { schemaVersion: 2, doc: DOC, background: { type: "solid", color: "#ffffff" }, layers };
+  return {
+    schemaVersion: 2,
+    doc: DOC,
+    background: { type: "solid", color: "#ffffff" },
+    images: {},
+    layers,
+  };
 }
 
 function Harness({ editor, readOnly = false }: { editor: CoverEditor; readOnly?: boolean }) {

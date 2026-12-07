@@ -1285,6 +1285,7 @@
         "kindLabel": "Etiqueta de portada",
         "kindPicture": "Imagen de portada",
         "kindShape": "Forma",
+        "kindFill": "Relleno",
         "kindLine": "Línea",
         "hide": "Ocultar {{name}}",
         "show": "Mostrar {{name}}",

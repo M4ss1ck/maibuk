@@ -72,6 +72,8 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
       [100, 300],
       [200, 300],
     ],
+    closed: false,
+    curves: [false],
     stroke: { color: "#000000", width: 2 },
     ...over,
   };
@@ -82,6 +84,7 @@ function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
     schemaVersion: 2,
     doc: DOC,
     background: { type: "solid", color: "#ffffff" },
+    images: {},
     layers,
   };
 }

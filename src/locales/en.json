@@ -1279,6 +1279,7 @@
         "kindLabel": "Cover Label",
         "kindPicture": "Cover Picture",
         "kindShape": "Shape",
+        "kindFill": "Fill",
         "kindLine": "Line",
         "hide": "Hide {{name}}",
         "show": "Show {{name}}",

@@ -12,7 +12,7 @@ import {
   sceneToV2,
 } from "@/features/covers/scene/migrate-v2";
 import type { ImageLayer, ShapeLayer, TextLayer } from "@/features/covers/scene/schema";
-import { COVER_V2_SCHEMA_VERSION } from "@/features/covers/scene/v2";
+import { COVER_V2_SCHEMA_VERSION, type CoverSceneV2 } from "@/features/covers/scene/v2";
 
 const fallback = createDefaultScene("6x9").doc;
 
@@ -112,6 +112,43 @@ describe("sceneToV2()", () => {
     expect(v2.layers.map((l) => l.opacity)).toEqual([0.5, 1]);
     expect(v2.layers.map((l) => l.locked)).toEqual([true, false]);
     expect(v2.layers.map((l) => l.hidden)).toEqual([true, false]);
+  });
+
+  it("puts a picture and an image background into one image pool", () => {
+    const v1: CoverScene = {
+      ...scene([image({ id: "i" })]),
+      background: {
+        type: "image",
+        src: "data:image/png;base64,BG",
+        fit: "cover",
+        opacity: 0.5,
+      },
+    };
+
+    const v2 = sceneToV2(v1);
+    const picture = v2.layers[0];
+    expect(picture.kind).toBe("picture");
+    if (picture.kind !== "picture") return;
+    expect(Object.values(v2.images).sort()).toEqual([
+      "data:image/png;base64,AAA",
+      "data:image/png;base64,BG",
+    ]);
+    expect(v2.images[picture.image]).toBe("data:image/png;base64,AAA");
+    expect(v2.background.type).toBe("image");
+    if (v2.background.type === "image") {
+      expect(v2.images[v2.background.image]).toBe("data:image/png;base64,BG");
+      expect(v2.background).not.toHaveProperty("src");
+    }
+  });
+
+  it("shares one pool entry between pictures with the same src", () => {
+    const v2 = sceneToV2(scene([image({ id: "a" }), image({ id: "b" })]));
+    const [first, second] = v2.layers;
+    expect(first.kind).toBe("picture");
+    expect(second.kind).toBe("picture");
+    if (first.kind !== "picture" || second.kind !== "picture") return;
+    expect(first.image).toBe(second.image);
+    expect(Object.keys(v2.images)).toEqual([first.image]);
   });
 
   it("maps every v1 layer kind to its v2 kind", () => {
@@ -269,7 +306,7 @@ describe("sceneToV2()", () => {
     const picture = v2.layers[0];
     expect(picture.kind).toBe("picture");
     if (picture.kind !== "picture") return;
-    expect(picture.src).toBe("data:image/jpeg;base64,BBB");
+    expect(v2.images[picture.image]).toBe("data:image/jpeg;base64,BBB");
     expect(picture.filters).toEqual(filters);
     expect(picture).not.toHaveProperty("crop");
     expect(picture.width).toBe(400);
@@ -329,6 +366,8 @@ describe("sceneToV2()", () => {
     expect(line.points[1][0]).toBeCloseTo(60, 4);
     expect(line.points[1][1]).toBeCloseTo(106.60254, 4);
     expect(line.stroke).toEqual({ color: "#00ff00", width: 2 });
+    expect(line.closed).toBe(false);
+    expect(line.curves).toEqual([false]);
     expect(line).not.toHaveProperty("x");
     expect(line).not.toHaveProperty("rotation");
   });
@@ -360,6 +399,14 @@ describe("sceneToV2()", () => {
 });
 
 describe("loadSceneV2()", () => {
+  it("adds an empty image pool to a v2 scene saved without one", () => {
+    const saved = { ...sceneToV2(scene([])) };
+    delete (saved as Partial<CoverSceneV2>).images;
+    const loaded = loadSceneV2(JSON.stringify(saved), fallback);
+    expect(loaded.images).toEqual({});
+    expect(loaded.layers).toEqual([]);
+  });
+
   it("passes a v2 scene through unchanged", () => {
     const v2 = sceneToV2(
       scene([text(), image({ filters: { brightness: 1, contrast: 2, saturation: 3, blur: 4 } })])
@@ -442,7 +489,7 @@ describe("loadSceneV2()", () => {
     }
     const picture = loaded.layers[1];
     if (picture.kind === "picture") {
-      expect(picture.src).toBe("data:image/png;base64,AAA");
+      expect(loaded.images[picture.image]).toBe("data:image/png;base64,AAA");
       expect(picture.width).toBe(200);
       expect(picture.x).toBe(100);
     }

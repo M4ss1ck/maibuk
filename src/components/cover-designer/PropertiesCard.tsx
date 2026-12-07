@@ -125,7 +125,7 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
         }}
       />
     </>
-  ) : (
+  ) : layer.kind === "fill" ? null : (
     <>
       <NumberField
         key={`${layer.id}-x`}
@@ -180,7 +180,7 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
     </>
   );
 
-  function setBox(layer: Exclude<CoverLayer, { kind: "line" }>, patch: Partial<CoverBox>) {
+  function setBox(layer: Exclude<CoverLayer, { kind: "line" | "fill" }>, patch: Partial<CoverBox>) {
     const box: CoverBox = {
       x: layer.x,
       y: layer.y,

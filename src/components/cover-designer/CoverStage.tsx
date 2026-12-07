@@ -154,7 +154,9 @@ function replaceLayer(scene: CoverSceneV2, id: string, next: CoverLayer): CoverS
 
 /** The top-left box a Layer's handles work on; Lines use their measured bounds. */
 function layerBox(layer: CoverLayer): CoverBox {
-  if (layer.kind === "line") return { ...layerBounds(layer), rotation: 0 };
+  if (layer.kind === "line" || layer.kind === "fill") {
+    return { ...layerBounds(layer), rotation: 0 };
+  }
   return {
     x: layer.x,
     y: layer.y,
@@ -166,6 +168,9 @@ function layerBox(layer: CoverLayer): CoverBox {
 
 function movedLayer(layer: CoverLayer, dx: number, dy: number): CoverLayer {
   if (dx === 0 && dy === 0) return layer;
+  if (layer.kind === "fill") {
+    return { ...layer, anchor: [layer.anchor[0] + dx, layer.anchor[1] + dy] as Point };
+  }
   if (layer.kind === "line") {
     return {
       ...layer,
@@ -176,7 +181,7 @@ function movedLayer(layer: CoverLayer, dx: number, dy: number): CoverLayer {
 }
 
 function boxedLayer(layer: CoverLayer, box: TransformBox): CoverLayer {
-  if (layer.kind === "line") return layer;
+  if (layer.kind === "line" || layer.kind === "fill") return layer;
   return { ...layer, ...fromTransformBox(box) };
 }
 
@@ -335,6 +340,7 @@ export function CoverStage({
         if (
           layer !== undefined &&
           layer.kind !== "line" &&
+          layer.kind !== "fill" &&
           !layer.locked &&
           !readOnly &&
           first.layerId === selectedId &&
@@ -499,7 +505,7 @@ export function CoverStage({
     }
     editor.preview(null);
     if (gesture.kind === "move") {
-      if (gesture.layer.kind === "line") {
+      if (gesture.layer.kind === "line" || gesture.layer.kind === "fill") {
         editor.dispatch({
           type: "moveBy",
           id: gesture.id,
@@ -530,7 +536,9 @@ export function CoverStage({
 
   const selected = selectedId === null ? undefined : scene.layers.find((l) => l.id === selectedId);
   const selectedBox =
-    selected !== undefined && selected.kind !== "line" ? layerBox(selected) : null;
+    selected !== undefined && selected.kind !== "line" && selected.kind !== "fill"
+      ? layerBox(selected)
+      : null;
   const lineBounds = selected?.kind === "line" ? layerBounds(selected) : null;
   const centre = selectedBox === null ? null : docToScreen(view, [selectedBox.x, selectedBox.y]);
   const halfWidth = ((selectedBox?.width ?? 0) * view.zoom) / 2;
@@ -599,7 +607,9 @@ export function CoverStage({
                 <g
                   key={layer.id}
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: coverLayerSvg escapes all values
-                  dangerouslySetInnerHTML={{ __html: coverLayerSvg(layer, browserCoverMeasure) }}
+                  dangerouslySetInnerHTML={{
+                    __html: coverLayerSvg(layer, browserCoverMeasure, scene.images),
+                  }}
                 />
               )
             )}

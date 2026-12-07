@@ -2,14 +2,16 @@
 // The geometry and paint mirror the Fabric designer: the same stops, fills,
 // strokes, filters, and Fabric's text baselines and box-centre rotations.
 
+import { linePath } from "@/features/covers/editor/geometry";
 import { ensureFontsLoaded } from "@/features/covers/scene/fonts";
 import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/covers/scene/migrate-v2";
 import { linearGradientCoords, sortStops } from "@/features/covers/scene/paint";
-import type { Background, Paint } from "@/features/covers/scene/schema";
+import type { Paint } from "@/features/covers/scene/schema";
 import {
   type CoverLabel,
   type CoverLayer,
   type CoverPicture,
+  type CoverPictureFilters,
   type CoverSceneV2,
 } from "@/features/covers/scene/v2";
 import { layoutLabel, labelBendPath, type LabelMeasure } from "@/lib/label-layout";
@@ -149,7 +151,7 @@ function layerGroup(
 ): string {
   const attrs = [`data-layer-id="${escapeXml(layer.id)}"`];
   if (layer.opacity < 1) attrs.push(`opacity="${num(layer.opacity)}"`);
-  if (layer.kind !== "line") {
+  if (layer.kind !== "line" && layer.kind !== "fill") {
     const cx = layer.x + layer.width / 2;
     const cy = layer.y + layer.height / 2;
     attrs.push(`transform="rotate(${num(layer.rotation)} ${num(cx)} ${num(cy)})"`);
@@ -224,9 +226,8 @@ function labelSvg(label: CoverLabel, measure: CoverMeasure): string {
   return layerGroup(label, defs, [], text);
 }
 
-/** The picture filters Fabric applies, chained in one SVG filter. */
-function pictureFilterSvg(picture: CoverPicture, id: string): string {
-  const filters = picture.filters;
+/** The picture filters Fabric applies, chained in one SVG filter. `size` scales the blur. */
+function filtersSvg(filters: CoverPictureFilters | undefined, id: string, size: number): string {
   if (filters === undefined) return "";
   const primitives: string[] = [];
   const channels = (body: (channel: string) => string): string =>
@@ -254,7 +255,7 @@ function pictureFilterSvg(picture: CoverPicture, id: string): string {
     primitives.push(`<feColorMatrix type="saturate" values="${num(1 + filters.saturation)}"/>`);
   }
   if (filters.blur) {
-    const deviation = (filters.blur * Math.max(picture.width, picture.height)) / 20;
+    const deviation = (filters.blur * size) / 20;
     primitives.push(`<feGaussianBlur stdDeviation="${num(deviation)}"/>`);
   }
   if (primitives.length === 0) return "";
@@ -263,13 +264,18 @@ function pictureFilterSvg(picture: CoverPicture, id: string): string {
   )}" color-interpolation-filters="sRGB">${primitives.join("")}</filter>`;
 }
 
-function pictureSvg(picture: CoverPicture): string {
-  if (picture.src === "") return "";
+function pictureSvg(picture: CoverPicture, images: CoverSceneV2["images"]): string {
+  const src = images[picture.image];
+  if (src === undefined || src === "") return "";
   const defs: string[] = [];
-  const filter = pictureFilterSvg(picture, layerId(picture, "filter"));
+  const filter = filtersSvg(
+    picture.filters,
+    layerId(picture, "filter"),
+    Math.max(picture.width, picture.height)
+  );
   if (filter !== "") defs.push(filter);
   const attrs = [
-    `href="${escapeXml(picture.src)}"`,
+    `href="${escapeXml(src)}"`,
     `x="${num(picture.x)}"`,
     `y="${num(picture.y)}"`,
     `width="${num(picture.width)}"`,
@@ -299,30 +305,36 @@ function shapeSvg(shape: Extract<CoverLayer, { kind: "shape" }>): string {
 }
 
 /** One visible Layer as a group, with its own defs; a hidden one writes nothing. */
-export function coverLayerSvg(layer: CoverLayer, measure: CoverMeasure): string {
+export function coverLayerSvg(
+  layer: CoverLayer,
+  measure: CoverMeasure,
+  images: CoverSceneV2["images"] = {}
+): string {
   if (layer.hidden) return "";
   switch (layer.kind) {
     case "label":
       return labelSvg(layer, measure);
     case "picture":
-      return pictureSvg(layer);
+      return pictureSvg(layer, images);
     case "shape":
       return shapeSvg(layer);
     case "line": {
-      const points = layer.points.map(([x, y]) => `${num(x)},${num(y)}`).join(" ");
-      const polyline = `<polyline points="${escapeXml(
-        points
+      const path = `<path d="${escapeXml(
+        linePath(layer)
       )}" fill="none" stroke="${escapeXml(layer.stroke.color)}" stroke-width="${num(
         layer.stroke.width
       )}" stroke-linecap="round"/>`;
-      return layerGroup(layer, [], [], polyline);
+      return layerGroup(layer, [], [], path);
     }
+    case "fill":
+      // Drawn by the Bucket Fill unit, which owns the face-finding step.
+      return "";
   }
 }
 
 /** A background gradient in document pixel space, as Fabric draws canvas backgrounds. */
 function backgroundGradient(
-  bg: Extract<Background, { type: "linear-gradient" | "radial-gradient" }>,
+  bg: Extract<CoverSceneV2["background"], { type: "linear-gradient" | "radial-gradient" }>,
   width: number,
   height: number
 ): string {
@@ -352,13 +364,23 @@ export function coverBackgroundSvg(scene: CoverSceneV2): string {
     `<rect x="0" y="0" width="${num(width)}" height="${num(height)}" fill="${escapeXml(color)}"/>`;
   if (bg.type === "solid") return rect(bg.color);
   if (bg.type === "image") {
+    const src = scene.images[bg.image];
     // Fabric falls back to its default fill when an image background has no src.
-    if (bg.src === "") return rect("#1a1a2e");
+    if (src === undefined || src === "") return rect("#1a1a2e");
     const ratio =
       bg.fit === "cover" ? "xMinYMin slice" : bg.fit === "contain" ? "xMinYMin meet" : "none";
-    return `<image href="${escapeXml(bg.src)}" x="0" y="0" width="${num(
-      width
-    )}" height="${num(height)}" preserveAspectRatio="${ratio}" opacity="${num(bg.opacity)}"/>`;
+    const filter = filtersSvg(bg.filters, "cover-background-filter", Math.max(width, height));
+    const attrs = [
+      `href="${escapeXml(src)}"`,
+      'x="0"',
+      'y="0"',
+      `width="${num(width)}"`,
+      `height="${num(height)}"`,
+      `preserveAspectRatio="${ratio}"`,
+      `opacity="${num(bg.opacity)}"`,
+    ];
+    if (filter !== "") attrs.push('filter="url(#cover-background-filter)"');
+    return `${filter === "" ? "" : `<defs>${filter}</defs>`}<image ${attrs.join(" ")}/>`;
   }
   return `${backgroundGradient(bg, width, height)}${rect(url("cover-background-gradient"))}`;
 }
@@ -371,7 +393,7 @@ export function coverSceneSvg(scene: CoverSceneV2, measure: CoverMeasure): strin
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
     coverBackgroundSvg(scene),
-    ...scene.layers.map((layer) => coverLayerSvg(layer, measure)),
+    ...scene.layers.map((layer) => coverLayerSvg(layer, measure, scene.images)),
     "</svg>",
   ].join("");
 }

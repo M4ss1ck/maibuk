@@ -4,6 +4,7 @@
 
 import { loadScene } from "@/features/covers/scene/migrate";
 import type {
+  Background,
   CoverDoc,
   CoverScene,
   ImageLayer,
@@ -13,6 +14,7 @@ import type {
 } from "@/features/covers/scene/schema";
 import {
   COVER_V2_SCHEMA_VERSION,
+  type CoverBackground,
   type CoverBox,
   type CoverLabel,
   type CoverLayer,
@@ -28,6 +30,23 @@ import {
 export const FABRIC_LINE_HEIGHT_FACTOR = 1.13;
 
 const DEG_TO_RAD = Math.PI / 180;
+
+type ImagePool = CoverSceneV2["images"];
+
+/** The same fresh-id helper v1 uses for the layers it creates while migrating. */
+function genId(): string {
+  return crypto.randomUUID();
+}
+
+/** Store a data URL once, sharing its id between every Layer and Background that uses it. */
+function internImage(images: ImagePool, src: string): string {
+  if (src === "") return "";
+  const existing = Object.entries(images).find(([, value]) => value === src)?.[0];
+  if (existing !== undefined) return existing;
+  const id = genId();
+  images[id] = src;
+  return id;
+}
 
 function layerBase(layer: Layer): CoverLayerBase {
   return {
@@ -84,14 +103,20 @@ function labelFrom(layer: TextLayer): CoverLabel {
   };
 }
 
-function pictureFrom(layer: ImageLayer): CoverPicture {
+function pictureFrom(layer: ImageLayer, images: ImagePool): CoverPicture {
   return {
     ...layerBase(layer),
     kind: "picture",
     ...boxFrom(layer),
-    src: layer.src,
+    image: internImage(images, layer.src),
     ...(layer.filters ? { filters: layer.filters } : {}),
   };
+}
+
+function backgroundFrom(background: Background, images: ImagePool): CoverBackground {
+  if (background.type !== "image") return background;
+  const { src, ...rest } = background;
+  return { ...rest, image: internImage(images, src) };
 }
 
 function lineStroke(layer: ShapeLayer): CoverStroke {
@@ -104,13 +129,16 @@ function lineStroke(layer: ShapeLayer): CoverStroke {
 function shapeFrom(layer: ShapeLayer): CoverShape | CoverLine {
   if (layer.shape === "line") {
     const t = layer.rotation * DEG_TO_RAD;
+    const points: [number, number][] = [
+      [layer.x, layer.y],
+      [layer.x + layer.width * Math.cos(t), layer.y + layer.width * Math.sin(t)],
+    ];
     return {
       ...layerBase(layer),
       kind: "line",
-      points: [
-        [layer.x, layer.y],
-        [layer.x + layer.width * Math.cos(t), layer.y + layer.width * Math.sin(t)],
-      ],
+      points,
+      closed: false,
+      curves: points.slice(1).map(() => false),
       stroke: lineStroke(layer),
     };
   }
@@ -126,19 +154,21 @@ function shapeFrom(layer: ShapeLayer): CoverShape | CoverLine {
   };
 }
 
-function layerToV2(layer: Layer): CoverLayer {
+function layerToV2(layer: Layer, images: ImagePool): CoverLayer {
   if (layer.type === "text") return labelFrom(layer);
-  if (layer.type === "image") return pictureFrom(layer);
+  if (layer.type === "image") return pictureFrom(layer, images);
   return shapeFrom(layer);
 }
 
 /** Migrate a v1 Cover scene to v2. Pure: the input scene is never changed. */
 export function sceneToV2(scene: CoverScene): CoverSceneV2 {
+  const images: ImagePool = {};
   return {
     schemaVersion: COVER_V2_SCHEMA_VERSION,
     doc: { ...scene.doc },
-    background: scene.background,
-    layers: scene.layers.map(layerToV2),
+    background: backgroundFrom(scene.background, images),
+    images,
+    layers: scene.layers.map((layer) => layerToV2(layer, images)),
   };
 }
 
@@ -157,7 +187,10 @@ export function loadSceneV2(raw: string | null | undefined, fallbackDoc: CoverDo
     } catch {
       parsed = null;
     }
-    if (isV2OrNewer(parsed)) return parsed;
+    if (isV2OrNewer(parsed)) {
+      const scene = parsed as CoverSceneV2 & { images?: ImagePool };
+      return scene.images === undefined ? { ...scene, images: {} } : scene;
+    }
   }
   return sceneToV2(loadScene(raw, fallbackDoc));
 }
