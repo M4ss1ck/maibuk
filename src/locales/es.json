@@ -1270,7 +1270,39 @@
   "cover": {
     "title": "Diseñador de Portada",
     "svg": {
-      "stageLabel": "Portada"
+      "stageLabel": "Portada",
+      "layers": {
+        "title": "Capas",
+        "empty": "Aún no hay capas",
+        "kindLabel": "Etiqueta de portada",
+        "kindPicture": "Imagen de portada",
+        "kindShape": "Forma",
+        "kindLine": "Línea",
+        "hide": "Ocultar {{name}}",
+        "show": "Mostrar {{name}}",
+        "lock": "Bloquear {{name}}",
+        "unlock": "Desbloquear {{name}}",
+        "menu": "Más acciones para {{name}}",
+        "rename": "Renombrar",
+        "moveUp": "Subir",
+        "moveDown": "Bajar",
+        "hideAction": "Ocultar",
+        "showAction": "Mostrar",
+        "lockAction": "Bloquear",
+        "unlockAction": "Desbloquear",
+        "delete": "Eliminar",
+        "properties": "Propiedades"
+      },
+      "properties": {
+        "title": "Propiedades",
+        "noSelection": "Selecciona una capa para ver su posición y tamaño.",
+        "x": "X",
+        "y": "Y",
+        "width": "Ancho",
+        "height": "Alto",
+        "rotation": "Rotación",
+        "opacity": "Opacidad (%)"
+      }
     },
     "addText": "Añadir Texto",
     "addImage": "Añadir Imagen",

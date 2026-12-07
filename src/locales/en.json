@@ -1264,7 +1264,39 @@
   "cover": {
     "title": "Cover Designer",
     "svg": {
-      "stageLabel": "Cover"
+      "stageLabel": "Cover",
+      "layers": {
+        "title": "Layers",
+        "empty": "No layers yet",
+        "kindLabel": "Cover Label",
+        "kindPicture": "Cover Picture",
+        "kindShape": "Shape",
+        "kindLine": "Line",
+        "hide": "Hide {{name}}",
+        "show": "Show {{name}}",
+        "lock": "Lock {{name}}",
+        "unlock": "Unlock {{name}}",
+        "menu": "More actions for {{name}}",
+        "rename": "Rename",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "hideAction": "Hide",
+        "showAction": "Show",
+        "lockAction": "Lock",
+        "unlockAction": "Unlock",
+        "delete": "Delete",
+        "properties": "Properties"
+      },
+      "properties": {
+        "title": "Properties",
+        "noSelection": "Select a Layer to see its position and size.",
+        "x": "X",
+        "y": "Y",
+        "width": "Width",
+        "height": "Height",
+        "rotation": "Rotation",
+        "opacity": "Opacity (%)"
+      }
     },
     "addText": "Add Text",
     "addImage": "Add Image",
