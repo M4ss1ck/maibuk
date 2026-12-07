@@ -22,6 +22,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { Button, Select } from "@/components/ui";
 import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 import { BackIcon } from "@/components/icons";
@@ -528,6 +529,7 @@ export function CoverDesigner() {
               ? t("cover.saveCover")
               : t("cover.saved")}
         </Button>
+        <CommandPaletteButton size="sm" />
       </div>
 
       <fieldset
