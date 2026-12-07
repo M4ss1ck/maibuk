@@ -6,6 +6,7 @@ import {
   type CoverMeasure,
   FABRIC_BASELINE_FACTOR,
   FABRIC_LINE_HEIGHT_FACTOR,
+  coverFontFallback,
   coverFontFamilies,
   coverLabelLayout,
   coverLayerSvg,
@@ -213,7 +214,7 @@ describe("coverLayerSvg() labels", () => {
     const item = label({ text: "one\ntwo", size: 40, lineHeight: 1.2, align: "center" });
     const parsed = parseFragment(coverLayerSvg(item, measure, images));
     const text = one(parsed, "text");
-    expect(text.getAttribute("font-family")).toBe("Georgia");
+    expect(text.getAttribute("font-family")).toBe("'Georgia', serif");
     expect(text.getAttribute("font-size")).toBe("40");
     expect(text.getAttribute("font-weight")).toBe("normal");
     expect(text.getAttribute("font-style")).toBe("normal");
@@ -230,6 +231,25 @@ describe("coverLayerSvg() labels", () => {
     // Baseline sits below the box top, the way Fabric's text does.
     expect(FABRIC_BASELINE_FACTOR).toBeGreaterThan(0);
     expect(FABRIC_BASELINE_FACTOR).toBeLessThan(1);
+  });
+
+  it("quotes each family and appends its generic fallback", () => {
+    const cases = [
+      ["Georgia", "serif"],
+      ["Times New Roman", "serif"],
+      ["Garamond", "serif"],
+      ["Arial", "sans-serif"],
+      ["Helvetica", "sans-serif"],
+      ["Verdana", "sans-serif"],
+      ["Trebuchet MS", "sans-serif"],
+      ["Impact", "sans-serif"],
+      ["Courier New", "monospace"],
+    ] as const;
+    for (const [font, fallback] of cases) {
+      expect(coverFontFallback(font)).toBe(fallback);
+      const text = one(parseFragment(coverLayerSvg(label({ font }), measure, images)), "text");
+      expect(text.getAttribute("font-family")).toBe(`'${font}', ${fallback}`);
+    }
   });
 
   it("anchors and places text by align", () => {
@@ -791,6 +811,36 @@ describe("rasterizeCoverSvg()", () => {
     await rasterizeCoverSvg(svg, 10, 10);
     expect(mockEnsureFontsLoaded).toHaveBeenCalledWith(["A & B", "Georgia"]);
     expect(revoke).toHaveBeenCalledWith("blob:cover");
+  });
+
+  it("loads the bare family out of a quoted fallback stack", async () => {
+    vi.stubGlobal("Image", FakeImage);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:cover");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation(((tagName: string) =>
+      tagName === "canvas"
+        ? (canvas as unknown as HTMLCanvasElement)
+        : createElement(tagName)) as typeof document.createElement);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><text font-family="'Courier New', monospace">Hi</text><text font-family="'A &amp; B', serif">Yo</text></svg>`;
+
+    await rasterizeCoverSvg(svg, 10, 10);
+    expect(mockEnsureFontsLoaded).toHaveBeenCalledWith(["Courier New", "A & B"]);
+    expect(revoke).toHaveBeenCalledWith("blob:cover");
+  });
+
+  it("passes an explicit image type and quality to the canvas encoder", async () => {
+    vi.stubGlobal("Image", FakeImage);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:cover");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation(((tagName: string) =>
+      tagName === "canvas"
+        ? (canvas as unknown as HTMLCanvasElement)
+        : createElement(tagName)) as typeof document.createElement);
+
+    await rasterizeCoverSvg("<svg/>", 10, 10, { type: "image/jpeg", quality: 0.92 });
+    expect(toDataURL).toHaveBeenCalledWith("image/jpeg", 0.92);
   });
 
   it("rejects and revokes the object URL when the image fails to load", async () => {
