@@ -1300,6 +1300,8 @@
       "exportSize": "{{width}} × {{height}} px",
       "exportSave": "Export",
       "exportFailed": "The Cover could not be exported.",
+      "openTemplates": "Open Cover Templates",
+      "exportCover": "Export the Cover",
       "layers": {
         "title": "Layers",
         "empty": "No layers yet",

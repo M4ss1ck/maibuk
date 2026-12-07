@@ -1389,7 +1389,7 @@ export const COMMANDS = {
   },
 
   "coverDesigner.templates": {
-    labelKey: "cover.templates",
+    labelKey: "cover.svg.openTemplates",
     contexts: ["coverDesigner"],
     defaults: [],
   },
@@ -1702,7 +1702,7 @@ export const COMMANDS = {
     defaults: [],
   },
   "coverDesigner.export": {
-    labelKey: "cover.export",
+    labelKey: "cover.svg.exportCover",
     contexts: ["coverDesigner"],
     defaults: [],
   },

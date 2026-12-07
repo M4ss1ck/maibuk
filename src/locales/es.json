@@ -1306,6 +1306,8 @@
       "exportSize": "{{width}} × {{height}} px",
       "exportSave": "Exportar",
       "exportFailed": "No se pudo exportar la portada.",
+      "openTemplates": "Abrir plantillas de portada",
+      "exportCover": "Exportar la portada",
       "layers": {
         "title": "Capas",
         "empty": "Aún no hay capas",
