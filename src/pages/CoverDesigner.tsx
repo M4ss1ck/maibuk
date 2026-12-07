@@ -426,7 +426,9 @@ export function CoverDesigner() {
 
   return (
     <main data-owns-arrows className="relative h-full min-h-0 w-full overflow-hidden @container">
-      <h1 data-route-heading className="sr-only">{t("cover.title")}</h1>
+      <h1 data-route-heading className="sr-only">
+        {t("cover.title")}
+      </h1>
       <div ref={stageAreaRef} className="absolute inset-0">
         {/* The stage fits the page on its first measure, so it waits for the real Cover. */}
         {editor !== null && (
