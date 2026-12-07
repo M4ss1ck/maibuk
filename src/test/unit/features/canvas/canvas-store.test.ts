@@ -277,13 +277,46 @@ describe("useCanvasStore", () => {
     expect(s.revision).toBe(before);
   });
 
-  it("toggles canvas interactivity lock and resets it on close", () => {
+  it("toggles canvas interactivity lock and clears it on close", () => {
     useCanvasStore.getState().toggleInteractivityLocked();
     expect(useCanvasStore.getState().interactivityLocked).toBe(true);
     useCanvasStore.getState().toggleInteractivityLocked();
     expect(useCanvasStore.getState().interactivityLocked).toBe(false);
     useCanvasStore.getState().toggleInteractivityLocked();
     useCanvasStore.getState().closeCanvas();
+    expect(useCanvasStore.getState().interactivityLocked).toBe(false);
+  });
+
+  it("keeps a canvas locked after leaving and reopening it, per canvas, without a write", async () => {
+    const { useReadingPositionStore } = await import("@/features/reading-position/store");
+    useReadingPositionStore.setState({ canvasLocks: {} });
+    const a = await useCanvasStore.getState().createCanvas({ title: "A" });
+    const b = await useCanvasStore.getState().createCanvas({ title: "B" });
+    await useCanvasStore.getState().loadCanvas(a.id);
+    const storedBefore = await testDb.select<{ updated_at: number }[]>(
+      "SELECT updated_at FROM canvases WHERE id = ?",
+      [a.id]
+    );
+
+    useCanvasStore.getState().toggleInteractivityLocked();
+    expect(useCanvasStore.getState()).toMatchObject({ dirty: false, revision: 0 });
+    useCanvasStore.getState().closeCanvas();
+
+    await useCanvasStore.getState().loadCanvas(b.id);
+    expect(useCanvasStore.getState().interactivityLocked).toBe(false);
+    useCanvasStore.getState().closeCanvas();
+
+    await useCanvasStore.getState().loadCanvas(a.id);
+    expect(useCanvasStore.getState().interactivityLocked).toBe(true);
+    const storedAfter = await testDb.select<{ updated_at: number }[]>(
+      "SELECT updated_at FROM canvases WHERE id = ?",
+      [a.id]
+    );
+    expect(storedAfter[0].updated_at).toBe(storedBefore[0].updated_at);
+
+    useCanvasStore.getState().toggleInteractivityLocked();
+    useCanvasStore.getState().closeCanvas();
+    await useCanvasStore.getState().loadCanvas(a.id);
     expect(useCanvasStore.getState().interactivityLocked).toBe(false);
   });
 

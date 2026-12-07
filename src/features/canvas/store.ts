@@ -718,7 +718,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
         return;
       }
       const doc = { ...result.doc, viewport: viewportForCanvas(current.id, result.doc.viewport) };
-      set({ current: { ...current, doc }, doc, loadState: "ready" });
+      const interactivityLocked = useReadingPositionStore.getState().isCanvasLocked(current.id);
+      set({ current: { ...current, doc }, doc, loadState: "ready", interactivityLocked });
     } catch (error) {
       if (ticket !== openTicket) return;
       set({ loadState: "error", editorError: String(error), editorReadOnly: true });
@@ -1392,11 +1393,18 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     }),
   setPenWidth: (penWidth) => set({ penWidth }),
   setPenColor: (penColor) => set({ penColor }),
-  toggleInteractivityLocked: () =>
-    set((state) => ({
-      interactivityLocked: !state.interactivityLocked,
+  toggleInteractivityLocked: () => {
+    const state = get();
+    const interactivityLocked = !state.interactivityLocked;
+    // Like the viewport, the lock is this device's view of the canvas (ADR 0004).
+    if (state.current) {
+      useReadingPositionStore.getState().saveCanvasLock(state.current.id, interactivityLocked);
+    }
+    set({
+      interactivityLocked,
       toolMode: isPlacementTool(state.toolMode) ? "select" : state.toolMode,
-    })),
+    });
+  },
 
   openConnectPicker: (nodeId) =>
     set({ connectSourceNodeId: nodeId, selectedNodeId: nodeId, selectedEdgeId: null }),
