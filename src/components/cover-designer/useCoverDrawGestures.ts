@@ -5,7 +5,11 @@
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { CoverEditor, CoverTool } from "@/features/covers/editor/cover-editor";
+import {
+  COVER_DRAFT_ID,
+  type CoverEditor,
+  type CoverTool,
+} from "@/features/covers/editor/cover-editor";
 import { shapeOutline } from "@/features/covers/editor/geometry";
 import {
   coverShapeFromDrag,
@@ -21,7 +25,6 @@ const MM_PER_INCH = 25.4;
 const ERASER_RADIUS_MM = 2;
 /** CSS px per inch: the Eraser's reach is measured on screen, not on the printed Cover. */
 const CSS_DPI = 96;
-const PREVIEW_ID = "cover-draw-preview";
 /** A Pen click this close to its first point, in screen px, closes the line. */
 const CLOSE_DISTANCE_PX = 8;
 const CROSSHAIR_STEP_MM = 1;
@@ -206,8 +209,8 @@ export function useCoverDrawGestures({
     editor.preview({
       ...shown,
       layers: [
-        ...shown.layers.filter((layer) => layer.id !== PREVIEW_ID),
-        newLine(shown.doc.dpi, points, curves, false, undefined, PREVIEW_ID),
+        ...shown.layers.filter((layer) => layer.id !== COVER_DRAFT_ID),
+        newLine(shown.doc.dpi, points, curves, false, undefined, COVER_DRAFT_ID),
       ],
     });
   };
@@ -329,7 +332,7 @@ export function useCoverDrawGestures({
                   points.slice(1).map(() => true),
                   false,
                   undefined,
-                  PREVIEW_ID
+                  COVER_DRAFT_ID
                 ),
               ],
             }
@@ -345,7 +348,7 @@ export function useCoverDrawGestures({
         gesture.scene,
         gesture.points,
         eraserRadius(gesture.zoom),
-        () => `${PREVIEW_ID}-cut`
+        () => `${COVER_DRAFT_ID}-cut`
       )
     );
   };
@@ -363,7 +366,7 @@ export function useCoverDrawGestures({
         ? null
         : {
             ...gesture.scene,
-            layers: [...gesture.scene.layers, shapeLine(shape, gesture.dpi, PREVIEW_ID)],
+            layers: [...gesture.scene.layers, shapeLine(shape, gesture.dpi, COVER_DRAFT_ID)],
           }
     );
   };

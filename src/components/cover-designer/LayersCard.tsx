@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ItemActionsMenu, type ItemAction } from "@/components/ui/ItemActionsMenu";
 import { Tooltip } from "@/components/ui/Tooltip";
-import type { CoverEditor, CoverEditorSnapshot } from "@/features/covers/editor/cover-editor";
+import {
+  COVER_DRAFT_ID,
+  type CoverEditor,
+  type CoverEditorSnapshot,
+} from "@/features/covers/editor/cover-editor";
 import type { CoverLayer } from "@/features/covers/scene/v2";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
@@ -77,7 +81,10 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   // The scene stores bottom-to-top paint order; the card reads top-to-bottom.
-  const ordered = [...snapshot.scene.layers].reverse();
+  // A drawing draft is a preview, not a Layer yet.
+  const ordered = snapshot.scene.layers
+    .filter((layer) => !layer.id.startsWith(COVER_DRAFT_ID))
+    .reverse();
 
   return (
     <section

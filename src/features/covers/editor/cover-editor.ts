@@ -83,6 +83,12 @@ export type CoverAction =
   | { type: "undo" }
   | { type: "redo" };
 
+/**
+ * The id a drawing draft carries while it is only a preview: the Layers card
+ * skips it, and every piece an Eraser preview cuts starts with it.
+ */
+export const COVER_DRAFT_ID = "cover-draw-preview";
+
 export interface CoverEditorSnapshot {
   readonly scene: CoverSceneV2;
   readonly selectedId: string | null;
