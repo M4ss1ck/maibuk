@@ -459,7 +459,11 @@ export function CoverStage({
       return;
     }
     if (event.pointerType === "touch") {
-      const layerId = target.closest("[data-layer-id]")?.getAttribute("data-layer-id") ?? null;
+      // A handle belongs to the selected Layer: on a phone its 24 px coarse hit
+      // target covers much of a small Label, and a finger there is on that Label.
+      const layerId = target.closest("[data-cover-handle]")
+        ? selectedId
+        : (target.closest("[data-layer-id]")?.getAttribute("data-layer-id") ?? null);
       touchesRef.current.set(event.pointerId, { point, layerId });
       if (touchesRef.current.size >= 2) {
         if (gestureRef.current !== null) {

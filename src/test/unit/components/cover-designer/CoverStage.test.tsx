@@ -526,6 +526,41 @@ describe("CoverStage", () => {
     expect(document.activeElement).toBe(textarea);
   });
 
+  // Two fingers turned 30 degrees clockwise about (200, 120); `second` is the
+  // element the second finger lands on.
+  function twist(stage: HTMLElement, first: Element, second: Element) {
+    const touch = { pointerType: "touch", button: 0 };
+    fireEvent.pointerDown(first, { ...touch, pointerId: 11, clientX: 150, clientY: 120 });
+    fireEvent.pointerDown(second, { ...touch, pointerId: 12, clientX: 250, clientY: 120 });
+    const [dx, dy] = [50 * Math.cos(Math.PI / 6), 50 * Math.sin(Math.PI / 6)];
+    fireEvent.pointerMove(stage, { ...touch, pointerId: 11, clientX: 200 - dx, clientY: 120 - dy });
+    fireEvent.pointerMove(stage, { ...touch, pointerId: 12, clientX: 200 + dx, clientY: 120 + dy });
+    fireEvent.pointerUp(stage, { ...touch, pointerId: 11, clientX: 200 - dx, clientY: 120 - dy });
+    fireEvent.pointerUp(stage, { ...touch, pointerId: 12, clientX: 200 + dx, clientY: 120 + dy });
+  }
+
+  it("turns the selected Label with two fingers on it", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const stage = mount(editor);
+    selectLayer(stage, "label");
+    const body = stage.querySelector("[data-layer-id='label']") as Element;
+    twist(stage, body, body);
+    expect(labelOf(editor).rotation).toBeCloseTo(30, 0);
+  });
+
+  it("turns the selected Label when a finger lands on one of its handles", () => {
+    // A phone's 24 px coarse bend target sits mid-Label and covers most of a
+    // small one at fit zoom; a finger there is still on the selected Label.
+    const editor = createCoverEditor(sceneOf(label()));
+    const stage = mount(editor);
+    selectLayer(stage, "label");
+    const body = stage.querySelector("[data-layer-id='label']") as Element;
+    const bend = stage.querySelector("[data-cover-handle='bend']") as Element;
+    expect(bend).not.toBeNull();
+    twist(stage, body, bend);
+    expect(labelOf(editor).rotation).toBeCloseTo(30, 0);
+  });
+
   it("types in the same fallback family the Label is measured and drawn in", () => {
     const editor = createCoverEditor(sceneOf(label({ font: "Impact" })));
     const stage = mount(editor);
