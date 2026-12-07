@@ -25,8 +25,15 @@ function freshScene(doc: CoverDoc): CoverScene {
  * future vN -> vN+1 steps compose here, ordered by source version.
  */
 function migrateForward(scene: CoverScene): CoverScene {
+  // A scene saved by a newer Maibuk is returned as read, never relabelled.
+  if (isNewerScene(scene)) return scene;
   // No migrations beyond v1 yet.
   return { ...scene, schemaVersion: COVER_SCHEMA_VERSION };
+}
+
+/** True when the scene was saved by a newer Maibuk; it must open read-only. */
+export function isNewerScene(scene: CoverScene): boolean {
+  return scene.schemaVersion > COVER_SCHEMA_VERSION;
 }
 
 type LegacyObject = Record<string, unknown> & {
