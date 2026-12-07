@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
+import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { cleanPastedHtml } from "@/components/editor/paste-cleanup";
 import { PASTE_CLEANUP_PRESETS } from "@/features/settings/types";
 import type {
@@ -48,6 +50,22 @@ function parse(html: string): HTMLElement {
 function clean(html: string, s: PasteCleanupSettings): HTMLElement {
   return parse(cleanPastedHtml(html, s));
 }
+
+// An author highlight as the editor serializes it: the color in both places the
+// Highlight extension reads, and its own inline style with a padding shorthand.
+const HIGHLIGHT_MARK =
+  '<mark data-color="rgb(255, 255, 255)" style="background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px;">x</mark>';
+const HIGHLIGHT_MARK_RULE =
+  "mark { background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px; }";
+
+// #1117: element styles copied verbatim from a web page's clipboard HTML. The
+// page puts the white background on each text span, not on a <mark>.
+const SOURCE_STYLE =
+  "color: rgba(0, 0, 0, 0.9); font-family: system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Ubuntu, Oxygen, Cantarell, &quot;Fira Sans&quot;, &quot;Droid Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;; font-size: 14px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: pre-wrap; background-color: rgb(255, 255, 255); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial;";
+const SOURCE_SPAN = (text: string) =>
+  `<span style="${SOURCE_STYLE} display: inline !important; float: none;">${text}</span>`;
+const SOURCE_BR = `<br style="box-sizing: border-box; ${SOURCE_STYLE}">`;
+const SOURCE_PASTE_1117 = `${SOURCE_SPAN("Take a look at every code comment in &lt;my codebase | this section of the code&gt;.")}${SOURCE_BR}${SOURCE_BR}${SOURCE_SPAN("Categorise each comment as:")}${SOURCE_BR}${SOURCE_SPAN("- Tautology: simply repeats what is already visible from the code")}`;
 
 // --- Group 1: hygiene (runs under every preset) ---
 
@@ -151,9 +169,46 @@ describe("cleanPastedHtml() — keepAll preset", () => {
     expect(p?.style.marginBottom).toBe("8px");
   });
 
-  it("mirrors span background-color as data-color for the Highlight extension", () => {
-    const out = clean('<span style="background-color:rgb(255,255,0)">hl</span>', settings());
-    expect(out.querySelector("span")?.getAttribute("data-color")).toBe("rgb(255, 255, 0)");
+  it("keeps a paragraph's padding-left as pasted", () => {
+    const out = clean('<p style="padding-left:2em">x</p>', settings());
+    const p = out.querySelector<HTMLElement>("p");
+    expect(p?.style.paddingLeft).toBe("2em");
+    expect(p?.style.marginLeft).toBe("");
+  });
+
+  it("leaves an inline mark's padding alone", () => {
+    const out = clean('<p><mark style="padding-left:0.5em">x</mark></p>', settings());
+    const mark = out.querySelector<HTMLElement>("mark");
+    expect(mark?.style.paddingLeft).toBe("0.5em");
+    expect(mark?.style.marginLeft).toBe("");
+  });
+
+  it("gives a span's background color its own mark, as the editor shows it", () => {
+    const out = clean(
+      '<span style="color: red; background-color:rgb(255,255,0)">hl</span>',
+      settings()
+    );
+    const span = out.querySelector<HTMLElement>("span");
+    expect(span?.getAttribute("style")).toBe("color: red;");
+    const mark = span?.querySelector<HTMLElement>("mark");
+    expect(mark?.getAttribute("data-color")).toBe("rgb(255, 255, 0)");
+    expect(mark?.style.backgroundColor).toBe("rgb(255, 255, 0)");
+    expect(mark?.textContent).toBe("hl");
+  });
+
+  it("imports the same editor document with or without the highlight split (#1117)", () => {
+    const toJson = (html: string) => {
+      const editor = new Editor({ extensions: createRichTextExtensions(), content: html });
+      const json = JSON.stringify(editor.getJSON());
+      editor.destroy();
+      return json;
+    };
+    expect(toJson(cleanPastedHtml(SOURCE_PASTE_1117, settings()))).toBe(toJson(SOURCE_PASTE_1117));
+  });
+
+  it("keeps a bare mark, which is the editor's default highlight", () => {
+    const out = clean("<p><mark>x</mark></p>", settings());
+    expect(out.querySelector("mark")).not.toBeNull();
   });
 });
 
@@ -184,6 +239,32 @@ describe("cleanPastedHtml() — strippedProperties", () => {
     const span = out.querySelector<HTMLSpanElement>("span.keep");
     expect(span?.style.backgroundColor).toBe("");
     expect(span?.hasAttribute("data-color")).toBe(false);
+  });
+
+  it("unwraps a mark whose highlight color is stripped", () => {
+    const out = clean(
+      `<p>${HIGHLIGHT_MARK}</p>`,
+      withOptions({ strippedProperties: ["background-color"] })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector("p")?.textContent).toBe("x");
+  });
+
+  it("keeps a bare mark when background-color is stripped, since it had no color", () => {
+    const out = clean(
+      "<p><mark>x</mark></p>",
+      withOptions({ strippedProperties: ["background-color"] })
+    );
+    expect(out.querySelector("mark")).not.toBeNull();
+  });
+
+  it("keeps the rest of a mark's styling when its highlight color is stripped", () => {
+    const out = clean(
+      '<p><mark style="background-color: yellow; color: red">x</mark></p>',
+      withOptions({ strippedProperties: ["background-color"] })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector<HTMLElement>("span")?.style.color).toBe("red");
   });
 });
 
@@ -397,6 +478,126 @@ describe("cleanPastedHtml() — custom rules", () => {
     expect(spans[0]?.style.fontWeight).toBe("700");
     expect(spans[1]?.style.fontSize).toBe("");
     expect(spans[1]?.style.color).toBe("red");
+  });
+
+  it("strips a mark highlight's whole declaration block, padding shorthand included", () => {
+    const out = clean(
+      `<p>${HIGHLIGHT_MARK}</p>`,
+      settings({
+        rules: [
+          rule({
+            target: "styleDeclaration",
+            value: HIGHLIGHT_MARK_RULE,
+            action: "removeStyle",
+          }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector("p")?.textContent).toBe("x");
+  });
+
+  it("clears data-color and unwraps a mark for a Highlight color rule", () => {
+    const out = clean(
+      `<p>${HIGHLIGHT_MARK}</p>`,
+      settings({
+        rules: [
+          rule({
+            target: "backgroundColor",
+            value: "rgb(255, 255, 255)",
+            action: "removeStyle",
+          }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.textContent).toBe("x");
+  });
+
+  it("applies a mark rule from the HTML view to the source paste's highlight spans (#1117)", () => {
+    const out = clean(
+      SOURCE_PASTE_1117,
+      settings({
+        rules: [
+          rule({ target: "styleDeclaration", value: HIGHLIGHT_MARK_RULE, action: "removeStyle" }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector("[data-color]")).toBeNull();
+    const spans = Array.from(out.querySelectorAll<HTMLElement>("span"));
+    expect(spans).toHaveLength(3);
+    for (const span of spans) {
+      expect(span.style.backgroundColor).toBe("");
+      expect(span.style.color).toBe("rgba(0, 0, 0, 0.9)");
+    }
+    expect(spans[1]?.textContent).toBe("Categorise each comment as:");
+  });
+
+  it("keeps a mark's styling the declaration rule does not name", () => {
+    const out = clean(
+      `<p><mark data-color="rgb(255, 255, 255)" style="background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px; color: red;">x</mark></p>`,
+      settings({
+        rules: [
+          rule({ target: "styleDeclaration", value: HIGHLIGHT_MARK_RULE, action: "removeStyle" }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    const span = out.querySelector<HTMLElement>("span");
+    expect(span?.getAttribute("style")).toBe("color: red;");
+  });
+
+  it("matches a declaration value whole, never as a substring", () => {
+    const out = clean(
+      '<span style="color: darkred">a</span><span style="padding: 0.1em 0px">b</span>',
+      settings({
+        rules: [
+          rule({ target: "styleDeclaration", value: "color: red;", action: "removeStyle" }),
+          rule({ target: "styleDeclaration", value: "padding: 0.1em;", action: "removeStyle" }),
+        ],
+      })
+    );
+    const spans = out.querySelectorAll<HTMLElement>("span");
+    expect(spans[0]?.style.color).toBe("darkred");
+    expect(spans[1]?.style.padding).toBe("0.1em 0px");
+  });
+
+  it("applies a tag block only to declarations set on that tag", () => {
+    const out = clean(
+      '<p style="color: red"><span style="font-size: 14px">x</span></p>',
+      settings({
+        rules: [
+          rule({
+            target: "styleDeclaration",
+            value: "span { color: red; font-size: 12px; }",
+            action: "removeStyle",
+          }),
+        ],
+      })
+    );
+    expect(out.querySelector<HTMLElement>("p")?.style.color).toBe("red");
+    expect(out.querySelector<HTMLElement>("span")?.style.fontSize).toBe("14px");
+  });
+
+  it("matches a color rule's value whole, never as a substring", () => {
+    const out = clean(
+      '<span style="color: darkred">x</span>',
+      settings({ rules: [rule({ target: "textColor", value: "red", action: "removeStyle" })] })
+    );
+    expect(out.querySelector<HTMLElement>("span")?.style.color).toBe("darkred");
+  });
+
+  it("clears data-color on a surviving element for a Highlight color rule", () => {
+    const out = clean(
+      '<span class="keep" data-color="red" style="background-color:red">x</span>',
+      settings({
+        rules: [rule({ target: "backgroundColor", value: "red", action: "removeStyle" })],
+      })
+    );
+    const span = out.querySelector("span");
+    expect(span?.hasAttribute("data-color")).toBe(false);
+    expect(span?.hasAttribute("style")).toBe(false);
   });
 
   it("clears only the selected -webkit-standard font family", () => {
