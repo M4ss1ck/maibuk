@@ -181,7 +181,7 @@ test.describe("Cover editing", () => {
       await page.keyboard.press("Enter");
     };
 
-    await press("Align left", 60);
+    await press("Align left", 90);
     await expect.poll(async () => Number(await x.inputValue())).toBeCloseTo(0, 0);
     await press("Center horizontally");
     await expect.poll(async () => Number(await x.inputValue())).toBeCloseTo((1800 - width) / 2, 0);
