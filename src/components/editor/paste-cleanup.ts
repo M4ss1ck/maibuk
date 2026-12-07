@@ -10,7 +10,7 @@ import type {
  * Pure paste-cleanup engine. Given raw pasted HTML and the author's cleanup
  * settings, returns cleaned HTML in four stages:
  *   1. Hygiene — always on (Google Docs / Word junk, empty tags, heading levels,
- *      highlight mirroring, margin caps)
+ *      highlight spans split into marks, margin caps)
  *   2. Category cleanup — strip the configured CSS properties + structural ops
  *   3. Custom rules — applied in array order, each guarded so a bad rule is skipped.
  *      A rule removes exactly the code it names: values match whole, and a
@@ -41,7 +41,7 @@ function applyHygiene(body: HTMLElement): void {
   cleanupSourceAttributes(body);
   removeEmptyInlineTags(body);
   normalizeHeadingLevels(body);
-  mirrorHighlightColors(body);
+  splitHighlightSpans(body);
   capParagraphMargins(body);
 }
 
@@ -116,12 +116,22 @@ function normalizeHeadingLevels(body: HTMLElement): void {
   }
 }
 
-function mirrorHighlightColors(body: HTMLElement): void {
+// The editor imports a span's background color as a highlight and shows it as
+// its own <mark> in the HTML view, so rules copied from there name `mark`.
+// Giving the color its own <mark> here lets those rules match the source paste
+// too, without changing what the editor imports.
+function splitHighlightSpans(body: HTMLElement): void {
   for (const span of Array.from(body.querySelectorAll<HTMLElement>("span"))) {
     const bg = span.style.backgroundColor;
-    if (bg && bg !== "transparent" && bg !== "inherit") {
-      span.setAttribute("data-color", bg);
-    }
+    if (!bg || bg === "transparent" || bg === "inherit") continue;
+    const mark = span.ownerDocument.createElement("mark");
+    mark.setAttribute("data-color", bg);
+    mark.style.backgroundColor = bg;
+    while (span.firstChild) mark.appendChild(span.firstChild);
+    span.appendChild(mark);
+    span.style.removeProperty("background-color");
+    span.removeAttribute("data-color");
+    if (!span.getAttribute("style")) span.removeAttribute("style");
   }
 }
 

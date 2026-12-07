@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
+import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { cleanPastedHtml } from "@/components/editor/paste-cleanup";
 import { PASTE_CLEANUP_PRESETS } from "@/features/settings/types";
 import type {
@@ -55,6 +57,15 @@ const HIGHLIGHT_MARK =
   '<mark data-color="rgb(255, 255, 255)" style="background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px;">x</mark>';
 const HIGHLIGHT_MARK_RULE =
   "mark { background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px; }";
+
+// #1117: element styles copied verbatim from a web page's clipboard HTML. The
+// page puts the white background on each text span, not on a <mark>.
+const SOURCE_STYLE =
+  "color: rgba(0, 0, 0, 0.9); font-family: system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Ubuntu, Oxygen, Cantarell, &quot;Fira Sans&quot;, &quot;Droid Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;; font-size: 14px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: pre-wrap; background-color: rgb(255, 255, 255); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial;";
+const SOURCE_SPAN = (text: string) =>
+  `<span style="${SOURCE_STYLE} display: inline !important; float: none;">${text}</span>`;
+const SOURCE_BR = `<br style="box-sizing: border-box; ${SOURCE_STYLE}">`;
+const SOURCE_PASTE_1117 = `${SOURCE_SPAN("Take a look at every code comment in &lt;my codebase | this section of the code&gt;.")}${SOURCE_BR}${SOURCE_BR}${SOURCE_SPAN("Categorise each comment as:")}${SOURCE_BR}${SOURCE_SPAN("- Tautology: simply repeats what is already visible from the code")}`;
 
 // --- Group 1: hygiene (runs under every preset) ---
 
@@ -172,9 +183,27 @@ describe("cleanPastedHtml() — keepAll preset", () => {
     expect(mark?.style.marginLeft).toBe("");
   });
 
-  it("mirrors span background-color as data-color for the Highlight extension", () => {
-    const out = clean('<span style="background-color:rgb(255,255,0)">hl</span>', settings());
-    expect(out.querySelector("span")?.getAttribute("data-color")).toBe("rgb(255, 255, 0)");
+  it("gives a span's background color its own mark, as the editor shows it", () => {
+    const out = clean(
+      '<span style="color: red; background-color:rgb(255,255,0)">hl</span>',
+      settings()
+    );
+    const span = out.querySelector<HTMLElement>("span");
+    expect(span?.getAttribute("style")).toBe("color: red;");
+    const mark = span?.querySelector<HTMLElement>("mark");
+    expect(mark?.getAttribute("data-color")).toBe("rgb(255, 255, 0)");
+    expect(mark?.style.backgroundColor).toBe("rgb(255, 255, 0)");
+    expect(mark?.textContent).toBe("hl");
+  });
+
+  it("imports the same editor document with or without the highlight split (#1117)", () => {
+    const toJson = (html: string) => {
+      const editor = new Editor({ extensions: createRichTextExtensions(), content: html });
+      const json = JSON.stringify(editor.getJSON());
+      editor.destroy();
+      return json;
+    };
+    expect(toJson(cleanPastedHtml(SOURCE_PASTE_1117, settings()))).toBe(toJson(SOURCE_PASTE_1117));
   });
 
   it("keeps a bare mark, which is the editor's default highlight", () => {
@@ -483,6 +512,26 @@ describe("cleanPastedHtml() — custom rules", () => {
     );
     expect(out.querySelector("mark")).toBeNull();
     expect(out.textContent).toBe("x");
+  });
+
+  it("applies a mark rule from the HTML view to the source paste's highlight spans (#1117)", () => {
+    const out = clean(
+      SOURCE_PASTE_1117,
+      settings({
+        rules: [
+          rule({ target: "styleDeclaration", value: HIGHLIGHT_MARK_RULE, action: "removeStyle" }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector("[data-color]")).toBeNull();
+    const spans = Array.from(out.querySelectorAll<HTMLElement>("span"));
+    expect(spans).toHaveLength(3);
+    for (const span of spans) {
+      expect(span.style.backgroundColor).toBe("");
+      expect(span.style.color).toBe("rgba(0, 0, 0, 0.9)");
+    }
+    expect(spans[1]?.textContent).toBe("Categorise each comment as:");
   });
 
   it("keeps a mark's styling the declaration rule does not name", () => {
