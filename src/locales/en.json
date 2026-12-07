@@ -1265,6 +1265,8 @@
     "title": "Cover Designer",
     "svg": {
       "stageLabel": "Cover",
+      "labelText": "Cover label text",
+      "labelBend": "Bend cover label",
       "toolBelt": "Cover tools",
       "toolSelect": "Select tool",
       "toolHand": "Hand tool",

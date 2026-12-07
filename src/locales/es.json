@@ -1271,6 +1271,8 @@
     "title": "Diseñador de Portada",
     "svg": {
       "stageLabel": "Portada",
+      "labelText": "Texto de la etiqueta de portada",
+      "labelBend": "Curvar la etiqueta de portada",
       "toolBelt": "Herramientas de portada",
       "toolSelect": "Herramienta de selección",
       "toolHand": "Herramienta de mano",

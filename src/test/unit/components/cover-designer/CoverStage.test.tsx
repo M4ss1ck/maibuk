@@ -1,11 +1,22 @@
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CoverStage } from "@/components/cover-designer/CoverStage";
-import { createCoverEditor, type CoverEditor } from "@/features/covers/editor/cover-editor";
+import {
+  createCoverEditor,
+  type CoverEditor,
+  type CoverTool,
+} from "@/features/covers/editor/cover-editor";
 import type { StageView } from "@/features/covers/editor/stage-view";
 import type { CoverDoc } from "@/features/covers/scene/schema";
-import type { CoverLayer, CoverLine, CoverSceneV2, CoverShape } from "@/features/covers/scene/v2";
+import type {
+  CoverLabel,
+  CoverLayer,
+  CoverLine,
+  CoverSceneV2,
+  CoverShape,
+} from "@/features/covers/scene/v2";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
@@ -60,6 +71,34 @@ function shape(over: Partial<CoverShape> = {}): CoverShape {
   };
 }
 
+function label(over: Partial<CoverLabel> = {}): CoverLabel {
+  return {
+    id: "label",
+    name: "Label",
+    opacity: 1,
+    locked: false,
+    hidden: false,
+    kind: "label",
+    x: 100,
+    y: 95,
+    width: 200,
+    height: 50,
+    rotation: 0,
+    text: "Existing",
+    font: "Georgia",
+    size: 40,
+    weight: "normal",
+    italic: false,
+    align: "center",
+    letterSpacing: 0,
+    lineHeight: 1.2,
+    sizing: "auto",
+    bend: 0,
+    fill: { type: "solid", color: "#ffffff" },
+    ...over,
+  };
+}
+
 function line(over: Partial<CoverLine> = {}): CoverLine {
   return {
     id: "line",
@@ -98,7 +137,7 @@ function Harness({
 }: {
   editor: CoverEditor;
   view?: StageView;
-  tool?: "select" | "hand";
+  tool?: CoverTool;
   readOnly?: boolean;
   onViewChange?: (next: StageView) => void;
 }) {
@@ -124,6 +163,16 @@ function mount(editor: CoverEditor, props: Partial<Parameters<typeof Harness>[0]
 
 function layerOf(editor: CoverEditor, id = "a"): CoverShape {
   return editor.getSnapshot().scene.layers.find((layer) => layer.id === id) as CoverShape;
+}
+
+function labelOf(editor: CoverEditor, id = "label"): CoverLabel {
+  return editor.getSnapshot().scene.layers.find((layer) => layer.id === id) as CoverLabel;
+}
+
+function selectLayer(stage: HTMLElement, id: string) {
+  const layer = stage.querySelector(`[data-layer-id='${id}']`) as Element;
+  fireEvent.pointerDown(layer, { clientX: 120, clientY: 120, button: 0, pointerId: 1 });
+  fireEvent.pointerUp(stage, { clientX: 120, clientY: 120, button: 0, pointerId: 1 });
 }
 
 function drag(stage: HTMLElement, target: Element, fromX: number, toX: number, altKey = false) {
@@ -324,5 +373,116 @@ describe("CoverStage", () => {
     expect(layerOf(editor).x).toBe(100);
     expect(editor.getSnapshot().canUndo).toBe(false);
     expect(screen.queryByTestId("cover-handle-e")).toBeNull();
+  });
+
+  it("places a Label at the view centre on Enter with the Text tool and focuses its editor", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "text" });
+    stage.focus();
+    await user.keyboard("{Enter}");
+    expect(editor.scene.layers).toHaveLength(1);
+    const placed = editor.scene.layers[0] as CoverLabel;
+    expect(placed.kind).toBe("label");
+    expect(placed.x + placed.width / 2).toBeCloseTo(400);
+    expect(placed.y + placed.height / 2).toBeCloseTo(300);
+    expect(document.activeElement).toBe(screen.getByLabelText("cover.svg.labelText"));
+  });
+
+  it("places a Label at the pointer with the Text tool and keeps the tool", () => {
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "text" });
+    fireEvent.pointerDown(stage, {
+      clientX: 200,
+      clientY: 100,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    const placed = editor.scene.layers[0] as CoverLabel;
+    expect(placed.x + placed.width / 2).toBeCloseTo(200);
+    expect(placed.y + placed.height / 2).toBeCloseTo(100);
+    expect(editor.selectedId).toBe(placed.id);
+    expect(screen.getByLabelText("cover.svg.labelText")).not.toBeNull();
+  });
+
+  it("commits typed text on Escape", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "text" });
+    stage.focus();
+    await user.keyboard("{Enter}");
+    await user.type(screen.getByLabelText("cover.svg.labelText"), "Title");
+    await user.keyboard("{Escape}");
+    expect((editor.scene.layers[0] as CoverLabel).text).toBe("Title");
+    expect(screen.queryByLabelText("cover.svg.labelText")).toBeNull();
+  });
+
+  it("removes a new Label left empty on Escape", async () => {
+    const user = userEvent.setup();
+    const editor = createCoverEditor(sceneOf());
+    const stage = mount(editor, { tool: "text" });
+    stage.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Escape}");
+    expect(editor.scene.layers).toHaveLength(0);
+    expect(screen.queryByLabelText("cover.svg.labelText")).toBeNull();
+  });
+
+  it("doubles a Label's font size on a corner drag without fixing its width", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const stage = mount(editor);
+    selectLayer(stage, "label");
+    drag(stage, screen.getByTestId("cover-handle-se"), 300, 500);
+    expect(labelOf(editor).size).toBe(80);
+    expect(labelOf(editor).sizing).toBe("auto");
+    expect(editor.getSnapshot().canUndo).toBe(true);
+  });
+
+  it("fixes a Label's width on a side drag", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const stage = mount(editor);
+    selectLayer(stage, "label");
+    drag(stage, screen.getByTestId("cover-handle-e"), 300, 400);
+    expect(labelOf(editor).width).toBeCloseTo(300);
+    expect(labelOf(editor).sizing).toBe("fixed");
+  });
+
+  it("bends a one-line Label with its bend handle", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const stage = mount(editor);
+    selectLayer(stage, "label");
+    const handle = screen.getByTestId("cover-handle-bend");
+    fireEvent.pointerDown(handle, {
+      clientX: 200,
+      clientY: 109,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerMove(stage, {
+      clientX: 200,
+      clientY: 99,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerUp(stage, {
+      clientX: 200,
+      clientY: 99,
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    expect(labelOf(editor).bend).toBe(10);
+  });
+
+  it("edits a Label in place on double-click with the Select tool", () => {
+    const editor = createCoverEditor(sceneOf(label()));
+    const stage = mount(editor);
+    fireEvent.doubleClick(stage.querySelector("[data-layer-id='label']") as Element);
+    const textarea = screen.getByLabelText("cover.svg.labelText");
+    expect(textarea).toHaveValue("Existing");
+    expect(document.activeElement).toBe(textarea);
   });
 });
