@@ -49,6 +49,13 @@ function clean(html: string, s: PasteCleanupSettings): HTMLElement {
   return parse(cleanPastedHtml(html, s));
 }
 
+// An author highlight as the editor serializes it: the color in both places the
+// Highlight extension reads, and its own inline style with a padding shorthand.
+const HIGHLIGHT_MARK =
+  '<mark data-color="rgb(255, 255, 255)" style="background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px;">x</mark>';
+const HIGHLIGHT_MARK_RULE =
+  "mark { background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px; }";
+
 // --- Group 1: hygiene (runs under every preset) ---
 
 describe("cleanPastedHtml() — hygiene", () => {
@@ -151,9 +158,28 @@ describe("cleanPastedHtml() — keepAll preset", () => {
     expect(p?.style.marginBottom).toBe("8px");
   });
 
+  it("moves a paragraph's padding-left to margin-left", () => {
+    const out = clean('<p style="padding-left:2em">x</p>', settings());
+    const p = out.querySelector<HTMLElement>("p");
+    expect(p?.style.marginLeft).toBe("2em");
+    expect(p?.style.paddingLeft).toBe("");
+  });
+
+  it("leaves an inline mark's padding alone", () => {
+    const out = clean('<p><mark style="padding-left:0.5em">x</mark></p>', settings());
+    const mark = out.querySelector<HTMLElement>("mark");
+    expect(mark?.style.paddingLeft).toBe("0.5em");
+    expect(mark?.style.marginLeft).toBe("");
+  });
+
   it("mirrors span background-color as data-color for the Highlight extension", () => {
     const out = clean('<span style="background-color:rgb(255,255,0)">hl</span>', settings());
     expect(out.querySelector("span")?.getAttribute("data-color")).toBe("rgb(255, 255, 0)");
+  });
+
+  it("keeps a bare mark, which is the editor's default highlight", () => {
+    const out = clean("<p><mark>x</mark></p>", settings());
+    expect(out.querySelector("mark")).not.toBeNull();
   });
 });
 
@@ -184,6 +210,15 @@ describe("cleanPastedHtml() — strippedProperties", () => {
     const span = out.querySelector<HTMLSpanElement>("span.keep");
     expect(span?.style.backgroundColor).toBe("");
     expect(span?.hasAttribute("data-color")).toBe(false);
+  });
+
+  it("unwraps a mark whose highlight color is stripped", () => {
+    const out = clean(
+      `<p>${HIGHLIGHT_MARK}</p>`,
+      withOptions({ strippedProperties: ["background-color"] })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector("p")?.textContent).toBe("x");
   });
 });
 
@@ -397,6 +432,52 @@ describe("cleanPastedHtml() — custom rules", () => {
     expect(spans[0]?.style.fontWeight).toBe("700");
     expect(spans[1]?.style.fontSize).toBe("");
     expect(spans[1]?.style.color).toBe("red");
+  });
+
+  it("strips a mark highlight's whole declaration block, padding shorthand included", () => {
+    const out = clean(
+      `<p>${HIGHLIGHT_MARK}</p>`,
+      settings({
+        rules: [
+          rule({
+            target: "styleDeclaration",
+            value: HIGHLIGHT_MARK_RULE,
+            action: "removeStyle",
+          }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.querySelector("p")?.textContent).toBe("x");
+  });
+
+  it("clears data-color and unwraps a mark for a Highlight color rule", () => {
+    const out = clean(
+      `<p>${HIGHLIGHT_MARK}</p>`,
+      settings({
+        rules: [
+          rule({
+            target: "backgroundColor",
+            value: "rgb(255, 255, 255)",
+            action: "removeStyle",
+          }),
+        ],
+      })
+    );
+    expect(out.querySelector("mark")).toBeNull();
+    expect(out.textContent).toBe("x");
+  });
+
+  it("clears data-color on a surviving element for a Highlight color rule", () => {
+    const out = clean(
+      '<span class="keep" data-color="red" style="background-color:red">x</span>',
+      settings({
+        rules: [rule({ target: "backgroundColor", value: "red", action: "removeStyle" })],
+      })
+    );
+    const span = out.querySelector("span");
+    expect(span?.hasAttribute("data-color")).toBe(false);
+    expect(span?.hasAttribute("style")).toBe(false);
   });
 
   it("clears only the selected -webkit-standard font family", () => {

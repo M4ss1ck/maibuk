@@ -133,8 +133,26 @@ function capParagraphMargins(body: HTMLElement): void {
   }
 }
 
+// Indentation is a paragraph concern. Applying it to inline elements moves a
+// highlight's inner padding out to its margin, and it breaks shorthand matching
+// for paste rules that target `padding` (a shorthand only serializes while all
+// its longhands exist).
+const INDENTABLE_TAGS = new Set([
+  "p",
+  "div",
+  "li",
+  "blockquote",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+]);
+
 function normalizeIndentation(body: HTMLElement): void {
   for (const el of Array.from(body.querySelectorAll<HTMLElement>("[style]"))) {
+    if (!INDENTABLE_TAGS.has(el.tagName.toLowerCase())) continue;
     if (!el.style.marginLeft && el.style.paddingLeft) {
       el.style.marginLeft = el.style.paddingLeft;
       el.style.removeProperty("padding-left");
@@ -260,13 +278,16 @@ function applyStyleDeclarationRule(
         continue;
       }
 
+      let removedBackground = false;
       for (const declaration of matchingDeclarations) {
         el.style.removeProperty(declaration.property);
         if (declaration.property === "background-color") {
           el.removeAttribute("data-color");
+          removedBackground = true;
         }
       }
       if (!el.getAttribute("style")) el.removeAttribute("style");
+      if (removedBackground) unwrapColorlessMark(el);
     }
   }
 }
@@ -342,7 +363,12 @@ function applyRuleAction(el: Element, target: PasteRuleTarget, action: PasteRule
   const styleProp = STYLE_TARGET_PROP[target];
   if (styleProp && el instanceof HTMLElement) {
     el.style.removeProperty(styleProp);
+    if (target === "backgroundColor") {
+      // The highlight color lives in data-color as well as the style.
+      el.removeAttribute("data-color");
+    }
     if (!el.getAttribute("style")) el.removeAttribute("style");
+    if (target === "backgroundColor") unwrapColorlessMark(el);
   } else {
     el.removeAttribute("style");
   }
@@ -363,12 +389,29 @@ function removeStyleProperty(body: HTMLElement, prop: string): void {
     el.style.removeProperty(prop);
     if (!el.getAttribute("style")) el.removeAttribute("style");
   }
-  // Stripping a highlight also drops the mirrored data-color attribute.
+  // Stripping a highlight also drops the mirrored data-color attribute and the
+  // mark itself: a colorless <mark> is still parsed as a highlight and gets the
+  // editor's default color back.
   if (prop === "background-color") {
     for (const el of Array.from(body.querySelectorAll("[data-color]"))) {
       el.removeAttribute("data-color");
     }
+    for (const el of Array.from(body.querySelectorAll<HTMLElement>("mark"))) {
+      unwrapColorlessMark(el);
+    }
   }
+}
+
+/**
+ * Drop a <mark> whose highlight color is gone. A bare mark is still a
+ * highlight to the editor, so it would come back painted with the default
+ * color; when a cleanup step removed the color, the mark goes with it.
+ */
+function unwrapColorlessMark(el: Element): void {
+  if (!el.matches("mark")) return;
+  if (el.getAttribute("data-color")) return;
+  if ((el as HTMLElement).style.backgroundColor) return;
+  unwrapElement(el);
 }
 
 function unwrapAll(body: HTMLElement, selector: string): void {
