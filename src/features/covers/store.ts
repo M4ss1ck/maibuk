@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Background, CoverDoc, CoverScene, Layer } from "@/features/covers/scene/schema";
+import { isNewerScene } from "@/features/covers/scene/migrate";
 
 const HISTORY_LIMIT = 100;
 
@@ -24,6 +25,7 @@ interface CoverStore {
   previewColorScene: (scene: CoverScene | null) => void;
   selectedId: string | null;
   dirty: boolean;
+  readOnly: boolean;
   past: CoverScene[];
   future: CoverScene[];
   // Transient editor preferences (not part of the scene/history).
@@ -64,6 +66,7 @@ const EMPTY_SCENE: CoverScene = {
 export const useCoverStore = create<CoverStore>((set, get) => {
   /** Push current scene onto history, set the next scene, mark dirty. */
   function commit(next: CoverScene): void {
+    if (get().readOnly) return;
     const { scene, past } = get();
     const trimmed =
       past.length >= HISTORY_LIMIT ? past.slice(past.length - HISTORY_LIMIT + 1) : past;
@@ -81,6 +84,7 @@ export const useCoverStore = create<CoverStore>((set, get) => {
     previewColorScene: (previewScene) => set({ previewScene }),
     selectedId: null,
     dirty: false,
+    readOnly: false,
     past: [],
     future: [],
     overlays: true,
@@ -108,7 +112,15 @@ export const useCoverStore = create<CoverStore>((set, get) => {
     },
 
     setScene: (scene) =>
-      set({ scene, previewScene: null, selectedId: null, dirty: false, past: [], future: [] }),
+      set({
+        scene,
+        previewScene: null,
+        selectedId: null,
+        dirty: false,
+        past: [],
+        future: [],
+        readOnly: isNewerScene(scene),
+      }),
 
     select: (id) => set({ selectedId: id }),
 
@@ -187,6 +199,7 @@ export const useCoverStore = create<CoverStore>((set, get) => {
     },
 
     undo: () => {
+      if (get().readOnly) return;
       const { past, scene, future } = get();
       if (past.length === 0) return;
       const previous = past[past.length - 1];
@@ -200,6 +213,7 @@ export const useCoverStore = create<CoverStore>((set, get) => {
     },
 
     redo: () => {
+      if (get().readOnly) return;
       const { future, scene, past } = get();
       if (future.length === 0) return;
       const next = future[0];

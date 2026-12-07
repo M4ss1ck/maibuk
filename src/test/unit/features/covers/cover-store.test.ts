@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { useCoverStore } from "@/features/covers/store";
 import { createDefaultScene, createTextLayer } from "@/features/covers/scene/defaults";
+import { COVER_SCHEMA_VERSION } from "@/features/covers/scene/schema";
 
 const freshTitle = () =>
   createTextLayer({ role: "title", text: "T", docWidth: 1800, docHeight: 2700 });
@@ -194,5 +195,38 @@ describe("useCoverStore", () => {
     st.markSaved();
     expect(useCoverStore.getState().dirty).toBe(false);
     expect(useCoverStore.getState().scene.layers).toHaveLength(1);
+  });
+
+  it("opens a newer-version scene read-only and ignores all scene mutations", () => {
+    const layer = freshTitle();
+    const newer = {
+      ...createDefaultScene("6x9"),
+      schemaVersion: COVER_SCHEMA_VERSION + 1,
+      layers: [layer],
+    };
+    const st = useCoverStore.getState();
+    st.setScene(newer);
+    const before = useCoverStore.getState().scene;
+    expect(useCoverStore.getState().readOnly).toBe(true);
+
+    st.addLayer(freshTitle());
+    st.updateLayer(layer.id, { opacity: 0.25 });
+    st.setBackground({ type: "solid", color: "#123456" });
+    st.undo();
+    st.redo();
+
+    const after = useCoverStore.getState();
+    expect(after.scene).toBe(before);
+    expect(after.scene).toEqual(newer);
+    expect(after.dirty).toBe(false);
+  });
+
+  it("edits work normally after loading a current-version scene", () => {
+    const st = useCoverStore.getState();
+    st.setScene(createDefaultScene("6x9"));
+    expect(useCoverStore.getState().readOnly).toBe(false);
+    st.addLayer(freshTitle());
+    expect(useCoverStore.getState().scene.layers).toHaveLength(1);
+    expect(useCoverStore.getState().dirty).toBe(true);
   });
 });

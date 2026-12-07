@@ -1272,6 +1272,7 @@
     "custom": "Personalizado",
     "saveCover": "Guardar Portada",
     "saved": "Guardado",
+    "newerVersionReadOnly": "Esta portada se creó con una versión más reciente de Maibuk. Aquí se abre en modo de solo lectura; actualiza Maibuk para editarla.",
     "upload": "Subir Imagen de Fondo",
     "export": "Exportar",
     "pngExport": "Exportar como PNG",

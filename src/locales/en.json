@@ -1266,6 +1266,7 @@
     "custom": "Custom",
     "saveCover": "Save Cover",
     "saved": "Saved",
+    "newerVersionReadOnly": "This cover was made with a newer version of Maibuk. It opens read-only here; update Maibuk to edit it.",
     "upload": "Upload Background Image",
     "export": "Export",
     "pngExport": "Export as PNG",
