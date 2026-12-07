@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -19,6 +20,7 @@ import {
   type TransformBox,
   type TransformHandle,
 } from "@/features/covers/editor/geometry";
+import { coverFillFaces } from "@/features/covers/editor/map-bridge";
 import {
   docToScreen,
   fitView,
@@ -210,6 +212,7 @@ export function CoverStage({
 }: CoverStageProps) {
   const { t } = useTranslation();
   const scene = snapshot.scene;
+  const faces = useMemo(() => coverFillFaces(scene), [scene]);
   const selectedId = snapshot.selectedId;
   const rootRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture>(null);
@@ -608,7 +611,7 @@ export function CoverStage({
                   key={layer.id}
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: coverLayerSvg escapes all values
                   dangerouslySetInnerHTML={{
-                    __html: coverLayerSvg(layer, browserCoverMeasure, scene.images),
+                    __html: coverLayerSvg(layer, browserCoverMeasure, scene.images, faces),
                   }}
                 />
               )

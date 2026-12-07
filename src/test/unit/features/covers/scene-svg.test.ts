@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { labelBendPath } from "@/lib/label-layout";
+import { coverFillFaces } from "@/features/covers/editor/map-bridge";
 import {
   type CoverMeasure,
   FABRIC_BASELINE_FACTOR,
@@ -127,6 +128,37 @@ function scene(overrides: Partial<CoverSceneV2> = {}): CoverSceneV2 {
     layers: [],
     ...overrides,
   };
+}
+
+/** Two nested closed lines, with a Fill in the ring between them. */
+function ringScene(): CoverSceneV2 {
+  return scene({
+    layers: [
+      line({
+        id: "outer",
+        points: [
+          [0, 0],
+          [300, 0],
+          [300, 300],
+          [0, 300],
+        ],
+        closed: true,
+        curves: [false, false, false, false],
+      }),
+      line({
+        id: "inner",
+        points: [
+          [100, 100],
+          [200, 100],
+          [200, 200],
+          [100, 200],
+        ],
+        closed: true,
+        curves: [false, false, false, false],
+      }),
+      fill({ id: "f", anchor: [50, 50], color: "#ff0000" }),
+    ],
+  });
 }
 
 /** Half an em per character, plus the label's letter spacing. */
@@ -446,12 +478,35 @@ describe("coverLayerSvg() shapes and lines", () => {
     expect(path.getAttribute("d")).toContain(" C ");
   });
 
-  it("draws nothing for a fill layer until its own unit exists", () => {
-    expect(coverLayerSvg(fill(), measure, images)).toBe("");
+  it("draws a Fill's face and holes as one evenodd path in its colour", () => {
+    const parsed = parseFragment(
+      coverLayerSvg(fill({ id: "f" }), measure, images, coverFillFaces(ringScene()))
+    );
+    const path = one(parsed, "path");
+    expect(path.getAttribute("fill")).toBe("#ff0000");
+    expect(path.getAttribute("fill-rule")).toBe("evenodd");
+    expect(path.getAttribute("d")?.match(/M/g) ?? []).toHaveLength(2);
+    expect(path.getAttribute("d")).toMatch(/ Z.* Z$/);
+    expect(one(parsed, "g").getAttribute("data-layer-id")).toBe("f");
+  });
+
+  it("draws nothing for a Fill whose anchor lies outside every face", () => {
+    expect(coverLayerSvg(fill(), measure, images, new Map())).toBe("");
+    expect(
+      coverLayerSvg(fill({ id: "missing" }), measure, images, coverFillFaces(ringScene()))
+    ).toBe("");
   });
 });
 
 describe("coverBackgroundSvg() and coverSceneSvg()", () => {
+  it("computes the faces once and draws each Fill in the scene", () => {
+    const parsed = parseSvg(coverSceneSvg(ringScene(), measure));
+    const paths = [...parsed.querySelectorAll('g[data-layer-id="f"] path')];
+    expect(paths).toHaveLength(1);
+    expect(paths[0].getAttribute("fill-rule")).toBe("evenodd");
+    expect(paths[0].getAttribute("fill")).toBe("#ff0000");
+  });
+
   it("draws a solid background as a full-page rect", () => {
     const rect = one(parseSvg(coverSceneSvg(scene(), measure)), "svg > rect");
     expect(rect.getAttribute("width")).toBe("1200");

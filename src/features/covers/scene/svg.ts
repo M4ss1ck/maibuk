@@ -2,12 +2,15 @@
 // The geometry and paint mirror the Fabric designer: the same stops, fills,
 // strokes, filters, and Fabric's text baselines and box-centre rotations.
 
+import type { Face } from "@/features/covers/editor/faces";
 import { linePath } from "@/features/covers/editor/geometry";
+import { coverFillFaces } from "@/features/covers/editor/map-bridge";
 import { ensureFontsLoaded } from "@/features/covers/scene/fonts";
 import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/covers/scene/migrate-v2";
 import { linearGradientCoords, sortStops } from "@/features/covers/scene/paint";
 import type { Paint } from "@/features/covers/scene/schema";
 import {
+  type CoverFill,
   type CoverLabel,
   type CoverLayer,
   type CoverPicture,
@@ -304,11 +307,30 @@ function shapeSvg(shape: Extract<CoverLayer, { kind: "shape" }>): string {
   return layerGroup(shape, paint.defs, [], geometry);
 }
 
+/** A Face ring as one closed SVG subpath, in doc px. */
+function ringSvg(ring: readonly [number, number][]): string {
+  if (ring.length === 0) return "";
+  return `M ${ring.map(([x, y]) => `${num(x)} ${num(y)}`).join(" L ")} Z`;
+}
+
+/** A Fill's face, its holes included, in one path with the evenodd fill rule. */
+function fillSvg(fill: CoverFill, face: Face): string {
+  const rings = [face.outer, ...face.holes]
+    .map(ringSvg)
+    .filter((ring) => ring !== "")
+    .join(" ");
+  const path = `<path d="${escapeXml(rings)}" fill="${escapeXml(
+    fill.color
+  )}" fill-rule="evenodd"/>`;
+  return layerGroup(fill, [], [], path);
+}
+
 /** One visible Layer as a group, with its own defs; a hidden one writes nothing. */
 export function coverLayerSvg(
   layer: CoverLayer,
   measure: CoverMeasure,
-  images: CoverSceneV2["images"] = {}
+  images: CoverSceneV2["images"] = {},
+  faces: ReadonlyMap<string, Face> = new Map()
 ): string {
   if (layer.hidden) return "";
   switch (layer.kind) {
@@ -326,9 +348,10 @@ export function coverLayerSvg(
       )}" stroke-linecap="round"/>`;
       return layerGroup(layer, [], [], path);
     }
-    case "fill":
-      // Drawn by the Bucket Fill unit, which owns the face-finding step.
-      return "";
+    case "fill": {
+      const face = faces.get(layer.id);
+      return face === undefined ? "" : fillSvg(layer, face);
+    }
   }
 }
 
@@ -388,12 +411,13 @@ export function coverBackgroundSvg(scene: CoverSceneV2): string {
 /** One standalone SVG: the background, then every visible Layer in paint order. */
 export function coverSceneSvg(scene: CoverSceneV2, measure: CoverMeasure): string {
   const { width, height } = scene.doc;
+  const faces = coverFillFaces(scene);
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
     coverBackgroundSvg(scene),
-    ...scene.layers.map((layer) => coverLayerSvg(layer, measure, scene.images)),
+    ...scene.layers.map((layer) => coverLayerSvg(layer, measure, scene.images, faces)),
     "</svg>",
   ].join("");
 }
