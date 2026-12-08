@@ -1927,6 +1927,54 @@ describe("the transform handles (#795)", () => {
     expect(group.querySelector("path.cover-transform-stalk")).not.toBeNull();
   });
 
+  it("hides the box and the bend handle while a Select drag moves the Label", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        selected({
+          movable: true,
+          label: {
+            x: 100,
+            y: 50,
+            rotation: 0,
+            width: 40,
+            bend: 0,
+            text: "Gulf",
+            lines: 1,
+            sizing: "auto",
+            font: "Cinzel",
+            fill: "#000000",
+            size: 6,
+            letterSpacing: 0,
+            lineHeight: 7.2,
+            ascent: 0.9,
+            descent: 0.3,
+            align: "center",
+            weight: "normal",
+            italic: false,
+          },
+        }),
+      ],
+    });
+    expect(overlay()).not.toBeNull();
+    expect(document.querySelector('[data-testid="cover-handle-bend"]')).not.toBeNull();
+
+    const art = elementGroup().querySelector("path.cover-line");
+    if (art === null) throw new Error("the Label drew no ink");
+    pointer(art, "pointerdown", 15, 15);
+    pointer(svg(), "pointermove", 25, 20);
+
+    // Only the Layer follows the pointer: its box and bend handle wait for it.
+    expect(elementGroup().getAttribute("transform")).toBe("translate(10 5)");
+    expect(document.querySelector("g.cover-transform")).toBeNull();
+    expect(document.querySelector('[data-testid="cover-selection"]')).toBeNull();
+    expect(document.querySelector('[data-testid="cover-handle-bend"]')).toBeNull();
+
+    pointer(svg(), "pointerup", 25, 20);
+    expect(overlay()).not.toBeNull();
+    expect(document.querySelector('[data-testid="cover-handle-bend"]')).not.toBeNull();
+  });
+
   it("turns the box and its grips with the Layer", () => {
     frame = loadFrame();
     frame.scene({ elements: [selected({ transform: handleBox({ rotation: 30 }) })] });
@@ -3687,8 +3735,10 @@ describe("the on-stage text box (#800)", () => {
 
   it("wraps a fixed box at the label's width", () => {
     open({ label: layout({ sizing: "fixed", width: 30 }) });
-    expect(field()?.style.whiteSpace).toBe("pre-wrap");
-    expect(field()?.style.width).toBe("120px");
+    const box = field();
+    expect(box?.style.whiteSpace).toBe("pre-wrap");
+    expect(box?.wrap).toBe("soft");
+    expect(box?.style.width).toBe("120px");
   });
 
   it("fits an empty auto box to its italic prompt, slant included, and a written one to its text", () => {
@@ -3707,6 +3757,7 @@ describe("the on-stage text box (#800)", () => {
       if (box === null) throw new Error("the surface opened no text box");
       // 20 letters of prompt, a quarter em of slant at 24 px, and the caret's 2 px.
       expect(box.style.width).toBe("208px");
+      expect(box.wrap).toBe("off");
       expect(styles).toContain("italic");
       expect(box.value).toBe("");
       expect(box.style.fontStyle).toBe("");
@@ -3719,18 +3770,27 @@ describe("the on-stage text box (#800)", () => {
     }
   });
 
-  it("measures an auto box at a width no line wraps at, even when the engine wraps early", () => {
-    // WebKitGTK ignores white-space: pre and reports only the wrapped width.
+  it("measures an auto box unwrapped, at its longest line's own width", () => {
+    // A soft-wrapping textarea reports its own box width, not the line's, so
+    // the box turns wrapping off and measures at zero: that scroll width is
+    // the longest line's own, as both Chromium and WebKitGTK report it.
+    const readAt: string[] = [];
     const scrollWidth = vi
       .spyOn(HTMLTextAreaElement.prototype, "scrollWidth", "get")
       .mockImplementation(function (this: HTMLTextAreaElement) {
+        readAt.push(this.style.width);
         const content = this.value.length * 10;
+        if (this.wrap === "off") return content;
         const box = Number.parseFloat(this.style.width) || 0;
         return Math.min(content, Math.max(box, 10));
       });
     try {
       open({ label: layout({ text: "Gulf of Mexico" }) });
-      expect(field()?.style.width).toBe("142px");
+      const box = field();
+      expect(box?.wrap).toBe("off");
+      expect(box?.style.width).toBe("142px");
+      expect(readAt.length).toBeGreaterThan(0);
+      expect(readAt.every((width) => width === "0px")).toBe(true);
     } finally {
       scrollWidth.mockRestore();
     }

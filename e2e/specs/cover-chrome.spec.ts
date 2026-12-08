@@ -129,6 +129,35 @@ test.describe("Cover chrome @wf:cover-chrome-layout", () => {
     await expect(overflow(page).getByRole("button", { name: /Cover Size Preset$/ })).toBeVisible();
     await capture(page, "cover-chrome-phone");
   });
+
+  test("the page size control keeps its value and arrow on one line", async ({ page }) => {
+    await openCover(page);
+    const size = page.getByRole("button", { name: /Cover Size Preset$/ });
+    await expect(size).toBeVisible();
+    const value = await boxOf(size.locator("span").first());
+    const arrow = await boxOf(size.locator("svg").first());
+    const control = await boxOf(size);
+    expect(value).not.toBeNull();
+    expect(arrow).not.toBeNull();
+    expect(control).not.toBeNull();
+    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+    // One row: the value and the chevron share a vertical centre.
+    expect(Math.abs(middle(value!) - middle(arrow!))).toBeLessThanOrEqual(2);
+    // And the trigger is one text line tall, not a value stacked over an arrow.
+    expect(control!.height).toBeLessThan(16);
+  });
+
+  test("the collapsed Properties button explains itself in a tooltip", async ({ page }) => {
+    await openCover(page);
+    const minimise = page.getByRole("button", { name: "Minimise Properties", exact: true });
+    await tabTo(page, minimise, { max: 80 });
+    await page.keyboard.press("Enter");
+    const restore = page.getByRole("button", { name: "Restore Properties", exact: true });
+    await expect(restore).toBeVisible();
+    // Focus alone opens a tooltip, so the collapsed icon explains itself.
+    await tabTo(page, restore, { max: 80 });
+    await expect(page.getByRole("tooltip").filter({ hasText: "Restore Properties" })).toBeVisible();
+  });
 });
 
 test.describe("Cover Layers toggle @wf:cover-layers-toggle", () => {

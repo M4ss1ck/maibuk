@@ -50,6 +50,16 @@ export const SVG_COVER_LAYERS = {
   picture: "Lighthouse at dusk",
 } as const;
 
+/**
+ * `tightFixedCover`: a Book whose one Label is a fixed box exactly as wide as
+ * the text it draws, the layout the desktop engine wraps in its text box when
+ * the box shapes text differently from the drawn Label.
+ */
+export const TIGHT_FIXED_COVER = {
+  book: "Test Book",
+  layer: "Test Book",
+} as const;
+
 /** `bookShelf`: the seed Book above plus one Book per other Book Status. */
 export const SHELF_BOOKS = [
   { title: "Salt and Iron", authorName: "Ada Marsh", status: "draft" },

@@ -338,6 +338,11 @@ function moved(layer: CoverLayer, dx: number, dy: number): CoverLayer {
     return {
       ...layer,
       points: layer.points.map(([x, y]) => [x + dx, y + dy] as [number, number]),
+      // A Shape's handle box is its stored centre, so moving only the outline
+      // would leave the box and grips at the old place.
+      ...(layer.shape === undefined
+        ? {}
+        : { shape: { ...layer.shape, cx: layer.shape.cx + dx, cy: layer.shape.cy + dy } }),
     };
   }
   return { ...layer, x: layer.x + dx, y: layer.y + dy };

@@ -54,6 +54,11 @@ export interface CoverControllerOptions {
 export interface CoverController {
   handle(message: FrameToControllerMessage): void;
   view(): CoverStageView;
+  /**
+   * Takes the text box request, or null when none is pending. A request is
+   * one-shot: the stage asks for it once, and a later scene never repeats it.
+   */
+  takeEditLabel(): string | null;
   setTool(tool: StageTool): void;
   /** Zooms about the page centre, as the keyboard and zoom buttons do. */
   zoomBy(factor: number): void;
@@ -115,6 +120,21 @@ export function createCoverController(
   function view(): CoverStageView {
     refresh();
     return lastView;
+  }
+
+  /**
+   * Hands the text box request to the stage, or null when none is pending. A
+   * request is one-shot: reading it clears it, so a later scene never reopens
+   * a box the author already closed.
+   */
+  function takeEditLabel(): string | null {
+    const id = editLabel;
+    if (id === null) return null;
+    editLabel = null;
+    // Taking the request is not a view change: the stage has it now, so the
+    // next refresh must not publish the clear as one.
+    lastView = { ...lastView, editLabel: null };
+    return id;
   }
 
   function publish(): void {
@@ -404,6 +424,7 @@ export function createCoverController(
   return {
     handle,
     view,
+    takeEditLabel,
     setTool(next) {
       if (next === tool) return;
       tool = next;

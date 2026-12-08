@@ -436,8 +436,10 @@ describe("PropertiesCard", () => {
   it("adds and removes a label shadow with one update each", async () => {
     const user = userEvent.setup();
     const { editor, dispatch } = mountLabel();
-    const toggle = screen.getByRole("checkbox", { name: "cover.props.shadow" });
+    const toggle = screen.getByRole("switch", { name: "cover.props.shadow" });
 
+    // The colour appears beside the toggle, with no visible label of its own.
+    expect(screen.queryByRole("button", { name: "cover.svg.props.shadowColor" })).toBeNull();
     await user.click(toggle);
     expect((layerOf(editor, "txt") as CoverLabel).shadow).toEqual({
       color: "#000000",
@@ -445,11 +447,20 @@ describe("PropertiesCard", () => {
       offsetX: 2,
       offsetY: 2,
     });
+    expect(screen.getByRole("button", { name: "cover.svg.props.shadowColor" })).toBeInTheDocument();
+    expect(screen.queryByText("cover.svg.props.shadowColor")).toBeNull();
     await commitField(user, "cover.svg.props.shadowBlur", "12");
     expect((layerOf(editor, "txt") as CoverLabel).shadow?.blur).toBe(12);
     await user.click(toggle);
     expect((layerOf(editor, "txt") as CoverLabel).shadow).toBeUndefined();
     expect(updateCount(dispatch)).toBe(3);
+  });
+
+  it("labels the dropdowns and colour swatches like the number fields", () => {
+    mountLabel();
+    // Every control in the grid starts with the same visible label row.
+    expect(screen.getByText("cover.props.fontFamily")).toBeInTheDocument();
+    expect(screen.getByText("cover.props.fill")).toBeInTheDocument();
   });
 
   it("edits a label's solid fill color with one update", async () => {

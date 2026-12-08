@@ -10,7 +10,7 @@
 
 import type { Page } from "@playwright/test";
 import { WIDE_PNG, IMAGE_FIXTURE_DIR } from "../support/fixtures/images";
-import { openCoverLayers } from "../support/cover";
+import { coverTextBoxMetrics, openCoverLayers } from "../support/cover";
 import { tabTo } from "../support/keyboard";
 import {
   clickBox,
@@ -29,7 +29,7 @@ import {
   tooltipFor,
   type ScreenBox,
 } from "../support/pointer";
-import { SVG_COVER_LAYERS } from "../support/seed/names";
+import { SVG_COVER_LAYERS, TIGHT_FIXED_COVER } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
 test.use({ library: "oneBookSvgCover" });
@@ -153,6 +153,31 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     await expect(field).toHaveValue(SVG_COVER_LAYERS.title);
   });
 
+  test("closing the text box and double clicking the Label opens it again", async ({ page }) => {
+    await openCover(page);
+    const field = page.getByRole("textbox", { name: /Label text|Cover Label/ });
+    await dblclickBox(page, titleClearOfAuthor(await labelInkBox(page, SVG_COVER_LAYERS.title)));
+    await expect(field).toBeFocused();
+    // Escape commits the unchanged text and closes the box without posting.
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    await dblclickBox(page, titleClearOfAuthor(await labelInkBox(page, SVG_COVER_LAYERS.title)));
+    await expect(field).toBeFocused();
+  });
+
+  test("closing the text box and nudging the Layer opens no text box", async ({ page }) => {
+    await openCover(page);
+    const field = page.getByRole("textbox", { name: /Label text|Cover Label/ });
+    await dblclickBox(page, titleClearOfAuthor(await labelInkBox(page, SVG_COVER_LAYERS.title)));
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    // A scene the selection did not change must not carry the closed request.
+    await tabTo(page, coverStage(page), { max: 80 });
+    await page.keyboard.press("ArrowRight");
+    await expect(field).toHaveCount(0);
+  });
+
   test("a Picture's outline sits on the picture, a drag moves it with the pointer, and a corner grip resizes it", async ({
     page,
   }) => {
@@ -227,6 +252,89 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     expect(after.height, boxes).toBeGreaterThan(before.height * 1.2);
   });
 
+  test("moving a Label hides its box and bend handle until release", async ({ page }) => {
+    await openCover(page);
+    const before = await labelInkBox(page, SVG_COVER_LAYERS.title);
+    const press = titleClearOfAuthor(before);
+    await clickBox(page, press);
+    await expect(coverHandle(page, "bend")).toBeVisible();
+    await expect(coverStage(page).getByTestId("cover-selection")).toBeVisible();
+
+    let during: { selection: number; bend: number } | null = null;
+    await dragBoxBy(page, press, 60, 40, async () => {
+      during = {
+        selection: await coverStage(page).getByTestId("cover-selection").count(),
+        bend: await coverHandle(page, "bend").count(),
+      };
+    });
+
+    // Only the Label follows the pointer while it moves.
+    const boxes = `mid-drag ${JSON.stringify(during)} before ${JSON.stringify(before)}`;
+    expect(during, boxes).toEqual({ selection: 0, bend: 0 });
+    expect((await labelInkBox(page, SVG_COVER_LAYERS.title)).x, boxes).toBeGreaterThan(
+      before.x + 20
+    );
+    // Release brings the box and its bend handle back at the new place.
+    await expect(coverStage(page).getByTestId("cover-selection")).toBeVisible();
+    await expect(coverHandle(page, "bend")).toBeVisible();
+  });
+
+  test("the Properties fields line up on their labels and the shadow colour sits beside its switch @wf:cover-properties", async ({
+    page,
+  }) => {
+    await openCover(page);
+    await clickBox(page, titleClearOfAuthor(await labelInkBox(page, SVG_COVER_LAYERS.title)));
+    const properties = page.getByRole("region", { name: "Properties" });
+    await expect(properties).toBeVisible();
+    const top = async (locator: ReturnType<Page["locator"]>) => {
+      const box = await locator.boundingBox();
+      expect(box).not.toBeNull();
+      return box!.y;
+    };
+
+    // A labelled select starts on the same row as the number field beside it.
+    const font = properties.getByRole("button", { name: /Font$/ });
+    const size = properties.getByRole("spinbutton", { name: "Size", exact: true });
+    expect(Math.abs((await top(font)) - (await top(size)))).toBeLessThanOrEqual(2);
+    // So does a labelled colour swatch against its neighbour.
+    const fill = properties.getByRole("button", { name: "Fill", exact: true });
+    const spacing = properties.getByRole("spinbutton", { name: "Spacing", exact: true });
+    expect(Math.abs((await top(fill)) - (await top(spacing)))).toBeLessThanOrEqual(2);
+
+    // The shadow colour has no label of its own: it sits beside its switch.
+    const shadowSwitch = properties.getByRole("switch", { name: "Shadow", exact: true });
+    await tabTo(page, shadowSwitch, { max: 80 });
+    await page.keyboard.press("Space");
+    const shadowColor = properties.getByRole("button", { name: "Shadow color", exact: true });
+    await expect(shadowColor).toBeVisible();
+    await expect(properties.getByText("Shadow color")).toHaveCount(0);
+    // A switch's role sits on its clipped input; its visible track is the label above.
+    const switchBox = await shadowSwitch.locator("xpath=../..").boundingBox();
+    const colorBox = await shadowColor.boundingBox();
+    expect(switchBox).not.toBeNull();
+    expect(colorBox).not.toBeNull();
+    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(Math.abs(middle(switchBox!) - middle(colorBox!))).toBeLessThanOrEqual(2);
+  });
+
+  test("moving a figure carries its box and handles with it", async ({ page }) => {
+    await openCover(page);
+    await pickTool(page, "r", "Rectangle");
+    await dragStage(page, [0.25, 0.55], [0.5, 0.75]);
+    // The drawing tool stays picked; Select shows the new figure's box.
+    await pickTool(page, "v", "Select");
+    await expect(coverHandle(page, "se")).toBeVisible();
+    const drawn = await selectionBox(page);
+
+    // The box's top edge is the figure's own stroke, so a press there drags it.
+    // A quarter along avoids the top-middle grip, which would resize instead.
+    const edge = { x: drawn.x + drawn.width / 4 - 2, y: drawn.y - 2, width: 4, height: 4 };
+    await dragBoxBy(page, edge, 60, 40);
+
+    const moved = await selectionBox(page);
+    expectSameBox(moved, { ...drawn, x: drawn.x + 60, y: drawn.y + 40 }, "figure and its box");
+  });
+
   test("the text box a Label is written in stays one row for a two word Label", async ({
     page,
   }) => {
@@ -246,6 +354,10 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       Math.abs((twoWords as ScreenBox).height - (oneWord as ScreenBox).height),
       boxes
     ).toBeLessThanOrEqual(EDGE_PX);
+    // The box is fitted to the line it holds, not left at a huge measuring
+    // width: a second word makes it wider, and neither is page-wide.
+    expect((oneWord as ScreenBox).width, boxes).toBeLessThan(1000);
+    expect((twoWords as ScreenBox).width, boxes).toBeGreaterThan((oneWord as ScreenBox).width);
   });
 
   test("a drawing tool stays picked after it draws", async ({ page }) => {
@@ -283,5 +395,32 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       const name = (await button.getAttribute("aria-label")) ?? "";
       expect(await tooltipFor(page, button), name).toBe(name);
     }
+  });
+});
+
+// A fixed Label whose box is exactly as wide as its text: the desktop engine
+// (WebKitGTK) shapes the text box's text differently unless the box keeps the
+// kerning the layout measured with, and a hairline difference wraps the last
+// word onto a second row (#800).
+test.describe("Cover Designer, a Label sized to its text @pointer @wf:cover-pointer", () => {
+  test.use({ library: "tightFixedCover" });
+
+  test("a fixed Label exactly as wide as its text stays one row in its text box", async ({
+    page,
+  }) => {
+    await openCover(page);
+    const ink = await labelInkBox(page, TIGHT_FIXED_COVER.layer);
+    await dblclickBox(page, ink);
+    const field = page.getByRole("textbox", { name: /Label text|Cover Label/ });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(TIGHT_FIXED_COVER.layer);
+    const metrics = await coverTextBoxMetrics(field);
+    const report = `text box ${JSON.stringify(metrics)} ink ${JSON.stringify(ink)}`;
+    // Two rows would be twice the line height; one row is one, both laid out
+    // inside the box and drawn by the box itself.
+    expect(metrics.scrollHeight, report).toBeLessThanOrEqual(metrics.lineHeight * 1.5);
+    expect(metrics.boxHeight, report).toBeLessThanOrEqual(metrics.lineHeight * 1.5);
+    // The drawn Label is one row too, so the box holds the same lines it shows.
+    expect(ink.height, report).toBeLessThan(metrics.lineHeight * 1.5);
   });
 });

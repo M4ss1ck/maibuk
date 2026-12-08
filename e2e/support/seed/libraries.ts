@@ -29,6 +29,7 @@ import {
   PALETTE_CANVAS,
   PORTUGUESE_BOOK,
   SVG_COVER_LAYERS,
+  TIGHT_FIXED_COVER,
 } from "./names";
 import { checkpointHistory } from "./checkpoint-history";
 import { checkpointBacklog } from "./checkpoint-backlog";
@@ -95,6 +96,53 @@ async function oneBookSvgCover(): Promise<void> {
     ],
   };
   await updateBookRow(book.id, { coverData: JSON.stringify(cover) }, "local");
+}
+
+/**
+ * A stored v2 Cover with one fixed Label exactly as wide as its own drawn
+ * text: Georgia bold measured 1167.78 for "Test Book" at size 239.25 on the
+ * Linux desktop engine, and the box is that width. Opening its text box used
+ * to disable kerning, which made the same text 1174.97 wide and wrapped the
+ * Label onto a second row while the page still drew one (#800).
+ */
+async function tightFixedCover(): Promise<void> {
+  const book = await createBookRow(
+    { title: TIGHT_FIXED_COVER.book, authorName: SEED_BOOK.authorName },
+    "local"
+  );
+  const scene = {
+    schemaVersion: 2,
+    doc: { width: 1800, height: 2700, dpi: 300, bleed: 0, safeMargin: 90, presetId: "6x9" },
+    background: { type: "solid", color: "#191978" },
+    images: {},
+    layers: [
+      {
+        id: "tight-fixed-title",
+        name: TIGHT_FIXED_COVER.layer,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        kind: "label",
+        x: 316.09704279359545,
+        y: 563.3900792817583,
+        width: 1167.805914412809,
+        height: 270.34842913684935,
+        rotation: 0,
+        text: TIGHT_FIXED_COVER.layer,
+        font: "Georgia",
+        size: 239.25,
+        weight: "bold",
+        italic: false,
+        align: "center",
+        letterSpacing: 0,
+        lineHeight: 1.3559999999999999,
+        sizing: "fixed",
+        bend: 0,
+        fill: { type: "solid", color: "#ffffff" },
+      },
+    ],
+  };
+  await updateBookRow(book.id, { coverData: JSON.stringify(scene) }, "local");
 }
 
 // Opening Marks act on Spanish text only, so the specs need a Book in each language.
@@ -533,6 +581,7 @@ export const SEED_LIBRARIES = {
   empty: async () => {},
   oneBookThreeChapters,
   oneBookSvgCover,
+  tightFixedCover,
   oneBookTwoChapters,
   spanishAndEnglishBooks,
   portugueseBook,

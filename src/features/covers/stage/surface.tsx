@@ -1416,6 +1416,9 @@ export function createStageSurface(
   function bendOverlay(): ReactNode {
     const target = bendTarget();
     if (target === null || target.label === undefined) return null;
+    // The handle belongs to the box, and a move hides the box: only the Layer
+    // follows the pointer until it is released.
+    if (isDragging(target.id)) return null;
     const label = target.label;
     const bend = liveBend(target);
     const geometry = bendGeometry(label, bend);
@@ -1688,6 +1691,9 @@ export function createStageSurface(
   function transformOverlay(): ReactNode {
     const target = transformTarget();
     if (target === null || target.transform === undefined) return null;
+    // A Select drag hides the box and its grips: they mark where the Layer
+    // was, and only the Layer itself follows the pointer until release.
+    if (isDragging(target.id)) return null;
     const box = liveTransformBox(target);
     const scale = screenScale();
     const sizes = scale === null ? null : handleSizes(scale);
@@ -3061,12 +3067,15 @@ export function createStageSurface(
     style.fontStyle = label.italic ? "italic" : "";
     style.textAlign = label.align;
     style.color = label.fill;
+    // An auto box grows with its longest line and never soft-wraps; a fixed one
+    // wraps at the stored width. `wrap` is the attribute engines honour, while
+    // `white-space` alone is not enough on a textarea in WebKit.
+    field.wrap = label.sizing === "auto" ? "off" : "soft";
     style.whiteSpace = label.sizing === "auto" ? "pre" : "pre-wrap";
     if (label.sizing === "auto") {
-      // Measure at a width no line can wrap at: an engine that ignores
-      // white-space: pre (WebKitGTK) would otherwise report the wrapped width,
-      // and the box would wrap a two word Label onto two rows.
-      style.width = "100000px";
+      // With no soft wrap the scroll width is the longest line's own width at
+      // any box width, so measure at zero and then fit the box around it.
+      style.width = "0px";
       const textWidth = field.value === "" ? promptWidth(field, fontPx) : field.scrollWidth;
       style.width = `${Math.max(textWidth, fontPx / 2) + 2}px`;
     } else {
@@ -3942,8 +3951,8 @@ export const STAGE_CSS = `
 /* The on-stage text box (#800): a bare textarea seated over its label,
    typing in the label's own face, size, spacing, alignment, and ink, which
    the surface sets on it. It draws no frame of its own beyond a dashed edge,
-   turns from its top-left corner, and keeps the layout's plain advances,
-   as the drawn label does. */
+   turns from its top-left corner, and shapes its text as the drawn label
+   does: kerning and ligatures stay on, since the layout measures with them. */
 .cover-label-editor {
   position: fixed;
   margin: 0;
@@ -3957,8 +3966,6 @@ export const STAGE_CSS = `
   overflow: hidden;
   text-align: center;
   overflow-wrap: anywhere;
-  font-kerning: none;
-  font-variant-ligatures: none;
   transform-origin: 0 0;
   z-index: 1;
 }

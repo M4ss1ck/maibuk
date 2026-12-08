@@ -97,10 +97,14 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
     child.addEventListener("keydown", onKeyDown);
 
     function push() {
+      // The text box request is one-shot: take it for this scene so a later
+      // scene never reopens a box the author already closed.
+      const requested = controller.takeEditLabel();
+      const view = controller.view();
       port.onmessage?.({
         data: coverFrameScene(
           editor.scene,
-          controller.view(),
+          requested === null ? view : { ...view, editLabel: requested },
           stringsRef.current,
           browserCoverMeasure
         ),

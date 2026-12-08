@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ColorPickerControl } from "@/components/ui/ColorPickerControl";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { PropertyField } from "@/components/cover-designer/PropertyField";
 import type { CoverEditor } from "@/features/covers/editor/cover-editor";
 import { ingestCoverImage } from "@/features/covers/image-ingest";
 import { DEFAULT_FILTERS } from "@/features/covers/scene/defaults";
@@ -133,14 +134,17 @@ export function ColorControl({
   solid,
   disabled,
   onCommit,
+  showLabel = true,
 }: {
   label: string;
   color: string;
   solid: boolean;
   disabled: boolean;
   onCommit: (color: string) => void;
+  /** False when the control sits beside its own text label, such as Shadow. */
+  showLabel?: boolean;
 }) {
-  return (
+  const control = (
     <ColorPickerControl
       label={label}
       value={color}
@@ -148,6 +152,7 @@ export function ColorControl({
       onCommit={onCommit}
     />
   );
+  return showLabel ? <PropertyField label={label}>{control}</PropertyField> : control;
 }
 
 export function ShadowFields({
@@ -162,13 +167,6 @@ export function ShadowFields({
   const { t } = useTranslation();
   return (
     <>
-      <ColorControl
-        label={t("cover.svg.props.shadowColor")}
-        color={shadow.color}
-        solid
-        disabled={disabled}
-        onCommit={(color) => onCommit({ ...shadow, color })}
-      />
       <NumberField
         label={t("cover.svg.props.shadowBlur")}
         value={shadow.blur}
@@ -233,17 +231,19 @@ export function BackgroundFields({
     <div className="flex flex-col gap-2">
       {background.type === "image" ? (
         <>
-          <Select
-            ariaLabel={t("cover.svg.props.backgroundFit")}
-            value={background.fit}
-            onChange={(fit) =>
-              editor.dispatch({ type: "setBackground", background: { ...background, fit } })
-            }
-            options={FITS.map((fit) => ({ value: fit, label: t(`cover.fit.${fit}`) }))}
-            isDisabled={readOnly}
-            className="w-full"
-            minWidth="none"
-          />
+          <PropertyField label={t("cover.svg.props.backgroundFit")}>
+            <Select
+              ariaLabel={t("cover.svg.props.backgroundFit")}
+              value={background.fit}
+              onChange={(fit) =>
+                editor.dispatch({ type: "setBackground", background: { ...background, fit } })
+              }
+              options={FITS.map((fit) => ({ value: fit, label: t(`cover.fit.${fit}`) }))}
+              isDisabled={readOnly}
+              className="w-full"
+              minWidth="none"
+            />
+          </PropertyField>
           <NumberField
             label={t("cover.props.opacity")}
             value={background.opacity}

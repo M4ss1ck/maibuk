@@ -383,6 +383,30 @@ describe("createCoverController()", () => {
     expect(editor.scene).toBe(scene);
   });
 
+  it("hands out each text box request once, even for an already selected Label", () => {
+    const { editor, controller } = setup(label());
+    const requests: (string | null)[] = [];
+    // The stage's push: it takes the pending request, then reads the view.
+    const push = () => {
+      requests.push(controller.takeEditLabel());
+      controller.view();
+    };
+    editor.subscribe(push);
+    controller.subscribe(push);
+
+    // The first double click selects the Label, so the editor publishes too.
+    controller.handle({ kind: "editLabel", id: "title" });
+    expect(requests).toEqual(["title"]);
+    // Closing without a text commit posts nothing, so the second double click
+    // finds the Label already selected and changes no editor scene.
+    controller.handle({ kind: "editLabel", id: "title" });
+    expect(requests).toEqual(["title", "title"]);
+
+    // A later scene carries no request: a closed box must not reopen itself.
+    controller.setTool("hand");
+    expect(requests).toEqual(["title", "title", null]);
+  });
+
   it("closes the text box before the text lands, so the next scene never reopens it", () => {
     const { editor, controller } = setup(label());
     controller.handle({ kind: "editLabel", id: "title" });
