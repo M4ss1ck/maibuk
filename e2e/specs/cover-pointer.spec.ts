@@ -10,10 +10,12 @@
 
 import type { Page } from "@playwright/test";
 import { WIDE_PNG, IMAGE_FIXTURE_DIR } from "../support/fixtures/images";
+import { openCoverLayers } from "../support/cover";
 import { tabTo } from "../support/keyboard";
 import {
   clickBox,
   clickStage,
+  coverHandle,
   coverStage,
   dblclickBox,
   dragBoxBy,
@@ -59,6 +61,7 @@ async function openCover(page: Page): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
   await expect(coverStage(page)).toBeVisible();
+  await openCoverLayers(page);
 }
 
 /** Picks a tool with its key and waits for its belt button to show pressed. */
@@ -88,6 +91,9 @@ async function insertWidePicture(page: Page): Promise<void> {
       .first()
   ).toBeVisible();
   await expect.poll(async () => (await pictureBox(page)).width).toBeGreaterThan(50);
+  // The page hands Insert's upload back to Select, and the stage redraws the
+  // transform box a frame later: wait for its grips before reading the outline.
+  await expect(coverHandle(page, "se")).toBeVisible();
 }
 
 /**

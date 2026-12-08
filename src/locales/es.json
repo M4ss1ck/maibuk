@@ -1283,6 +1283,13 @@
       "toolEraser": "Herramienta de borrador",
       "toolBucket": "Herramienta de cubo de pintura",
       "toolInsert": "Insertar imagen",
+      "uploadPicture": "Subir imagen",
+      "moreControls": "Más controles",
+      "expandLayers": "Expandir capas",
+      "closeLayers": "Cerrar capas",
+      "expandProperties": "Expandir propiedades",
+      "minimiseProperties": "Minimizar propiedades",
+      "restoreProperties": "Restaurar propiedades",
       "insertFailed": "No se pudo insertar esta imagen. Prueba con otro archivo.",
       "closeProperties": "Cerrar propiedades",
       "zoomIn": "Acercar vista",
@@ -1300,6 +1307,13 @@
       "exportFailed": "No se pudo exportar la portada.",
       "openTemplates": "Abrir plantillas de portada",
       "exportCover": "Exportar la portada",
+      "layerNames": {
+        "label": "Etiqueta",
+        "line": "Línea",
+        "ellipse": "Elipse",
+        "rectangle": "Rectángulo",
+        "polygon": "Polígono"
+      },
       "layers": {
         "title": "Capas",
         "empty": "Aún no hay capas",
@@ -1325,6 +1339,8 @@
       },
       "properties": {
         "title": "Propiedades",
+        "page": "Página",
+        "toolDefaults": "Valores de la herramienta",
         "noSelection": "Selecciona una capa para ver su posición y tamaño.",
         "x": "X",
         "y": "Y",
@@ -1345,6 +1361,7 @@
         "strokeWidth": "Grosor del contorno",
         "sides": "Lados",
         "backgroundColor": "Color del fondo",
+        "gradientBackground": "El fondo es un degradado. Elegir un color lo reemplaza por ese color sólido.",
         "backgroundFit": "Ajuste del fondo",
         "choosePicture": "Elegir imagen",
         "removePicture": "Quitar imagen"

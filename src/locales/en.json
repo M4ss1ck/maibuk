@@ -1277,6 +1277,13 @@
       "toolEraser": "Eraser tool",
       "toolBucket": "Bucket tool",
       "toolInsert": "Insert image",
+      "uploadPicture": "Upload picture",
+      "moreControls": "More controls",
+      "expandLayers": "Expand Layers",
+      "closeLayers": "Close Layers",
+      "expandProperties": "Expand Properties",
+      "minimiseProperties": "Minimise Properties",
+      "restoreProperties": "Restore Properties",
       "insertFailed": "Couldn't insert this image. Try another file.",
       "closeProperties": "Close properties",
       "zoomIn": "Zoom in",
@@ -1294,6 +1301,13 @@
       "exportFailed": "The Cover could not be exported.",
       "openTemplates": "Open Cover Templates",
       "exportCover": "Export the Cover",
+      "layerNames": {
+        "label": "Label",
+        "line": "Line",
+        "ellipse": "Ellipse",
+        "rectangle": "Rectangle",
+        "polygon": "Polygon"
+      },
       "layers": {
         "title": "Layers",
         "empty": "No layers yet",
@@ -1319,6 +1333,8 @@
       },
       "properties": {
         "title": "Properties",
+        "page": "Page",
+        "toolDefaults": "Tool defaults",
         "noSelection": "Select a Layer to see its position and size.",
         "x": "X",
         "y": "Y",
@@ -1339,6 +1355,7 @@
         "strokeWidth": "Stroke width",
         "sides": "Sides",
         "backgroundColor": "Background color",
+        "gradientBackground": "The background is a gradient. Picking a colour replaces it with that solid colour.",
         "backgroundFit": "Background fit",
         "choosePicture": "Choose picture",
         "removePicture": "Remove picture"

@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { act, useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
-import { createCoverEditor, type CoverEditor } from "@/features/covers/editor/cover-editor";
+import {
+  createCoverEditor,
+  type CoverEditor,
+  type CoverTool,
+} from "@/features/covers/editor/cover-editor";
 import type { CoverDoc } from "@/features/covers/scene/schema";
 import type {
   CoverFill,
@@ -188,9 +192,29 @@ function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
   };
 }
 
-function Harness({ editor, readOnly = false }: { editor: CoverEditor; readOnly?: boolean }) {
+function Harness({
+  editor,
+  readOnly = false,
+  tool = "select",
+}: {
+  editor: CoverEditor;
+  readOnly?: boolean;
+  tool?: CoverTool;
+}) {
   const snapshot = useSyncExternalStore(editor.subscribe, () => editor.getSnapshot());
-  return <PropertiesCard editor={editor} snapshot={snapshot} readOnly={readOnly} />;
+  return (
+    <PropertiesCard
+      editor={editor}
+      snapshot={snapshot}
+      readOnly={readOnly}
+      tool={tool}
+      defaults={{ strokeColor: "#000000", strokeWidth: 4, fillColor: "#4a6fa5" }}
+      onDefaultsChange={vi.fn()}
+      fullHeight={false}
+      onToggleFullHeight={vi.fn()}
+      onMinimise={vi.fn()}
+    />
+  );
 }
 
 function mount(editor: CoverEditor, readOnly = false) {
@@ -231,9 +255,12 @@ function pngFile(): File {
 }
 
 describe("PropertiesCard", () => {
-  it("shows a hint with no selection", () => {
+  it("shows the Page with no selection under Select", () => {
     mount(createCoverEditor(sceneOf(shape())));
-    expect(screen.getByText("cover.svg.properties.noSelection")).toBeInTheDocument();
+    expect(screen.getByText("cover.svg.properties.page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "cover.svg.props.backgroundColor" })
+    ).toBeInTheDocument();
   });
 
   it.each([

@@ -2318,7 +2318,7 @@ export const ROWS: MatrixRow[] = [
     id: "cover-svg-designer",
     area: "cover",
     workflow:
-      "Open the Book's Cover by the URL-free keyboard path from the Book Editor; the visually hidden route heading gives way to the Layers region, which lists the Cover Label and Cover Picture rows with their kind names; select a Layer from the card by keyboard; . and , turn it and the Properties Rotation field follows; v and h switch tools and flip aria-pressed on Select tool / Hand tool; Alt+Arrows move the page on screen and Mod+0 fits, with the zoom percent beside Zoom in / Zoom out reading 100% after Mod+0 following a Mod+= zoom in",
+      "Open the Book's Cover by the URL-free keyboard path from the Book Editor; the belt's Layers toggle reveals the Layers region, which lists the Cover Label and Cover Picture rows with their kind names; select a Layer from the card by keyboard; . and , turn it and the Properties Rotation field follows; v and h switch tools and flip aria-pressed on Select tool / Hand tool; Alt+Arrows move the page on screen and Mod+0 fits, with the zoom percent beside Zoom in / Zoom out reading 100% after Mod+0 following a Mod+= zoom in",
     edges: [
       "Design Cover routes to the SVG page: the Layers region lists the seeded title and author Cover Labels and the Cover Picture with their kind names",
       "Enter on a Layers card row selects that Layer (aria-current) and its Properties card opens with the Rotation field",
@@ -2348,7 +2348,7 @@ export const ROWS: MatrixRow[] = [
     id: "cover-svg-map-tools",
     area: "cover",
     workflow:
-      "Open the SVG Cover from the Book Editor; t and Enter place a Label at the view centre and Escape keeps its text; r, o and s each drag a closed Line onto the Cover; b pours a Fill into the drawn rectangle; n with the crosshair's arrows and Enter places three Pen points and Escape commits a Line; p draws a Line and e drags across it; i opens the file chooser and inserts a Cover Picture",
+      "Open the SVG Cover from the Book Editor; t and Enter place a Label at the view centre and Escape keeps its text; r, o and s each drag a closed Line onto the Cover; b pours a Fill into the drawn rectangle; n with the crosshair's arrows and Enter places three Pen points and Escape commits a Line; p draws a Line and e drags across it; i opens the Insert card and its Upload picture opens the file chooser and inserts a Cover Picture",
     edges: [],
     terms: ["Cover", "Cover Designer", "Cover Layer", "Cover Label", "Cover Picture"],
     shortcuts: [
@@ -2412,10 +2412,49 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "cover-chrome-layout",
+    area: "cover",
+    workflow:
+      "Open the Cover: the chrome keeps the Maps eight-slot layout, with Back, the Book's name, Undo and Redo in the top-left pill, every tool and the Layers toggle on the belt, the Cover-only controls in the top-right pill, and the zoom cluster bottom right; Insert is a tool whose card holds the upload; at phone width the pill folds into one overflow popover and the belt runs along the bottom",
+    edges: [],
+    terms: ["Cover", "Cover Designer", "Cover Layer"],
+    shortcuts: [],
+    routes: ["/book/:bookId/cover"],
+    fixture: "oneBookSvgCover",
+    tags: [],
+    status: "accepted",
+  },
+  {
+    id: "cover-layers-toggle",
+    area: "cover",
+    workflow:
+      "The Layers card is shut when the Cover opens; the belt's Layers toggle (aria-pressed) opens it, its Close button shuts it, and the full-height toggle shows only on a narrow page",
+    edges: [],
+    terms: ["Cover", "Cover Layer"],
+    shortcuts: [],
+    routes: ["/book/:bookId/cover"],
+    fixture: "oneBookSvgCover",
+    tags: [],
+    status: "accepted",
+  },
+  {
+    id: "cover-properties-defaults",
+    area: "cover",
+    workflow:
+      "With no Layer selected the Properties card follows the tool: under Select it shows the Page (background colour, picture, filters); a drawing tool shows its defaults, the stroke colour and a fixed 4 px stroke width, and the Bucket and Text also show the fill colour",
+    edges: [],
+    terms: ["Cover", "Cover Layer", "Cover Label"],
+    shortcuts: [],
+    routes: ["/book/:bookId/cover"],
+    fixture: "oneBookSvgCover",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "cover-touch",
     area: "cover",
     workflow:
-      "Phone (@touch): pinch zooms the page, two fingers on the selected Label twist it, and every transform handle has a 24 px coarse hit target",
+      "Phone (@touch): the belt's Layers toggle opens the card and a row selects a Label, the top-right pill folds into one overflow popover, pinch zooms the page, two fingers on the selected Label twist it, and every transform handle has a 24 px coarse hit target",
     edges: [],
     terms: ["Cover", "Cover Designer", "Cover Layer", "Cover Label"],
     shortcuts: [],

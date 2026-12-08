@@ -45,7 +45,8 @@ export type CoverTool =
   | "rectangle"
   | "polygon"
   | "eraser"
-  | "bucket";
+  | "bucket"
+  | "insert";
 
 type LayerPatch<T extends CoverLayer> = Partial<Omit<T, "id" | "kind">>;
 
@@ -258,15 +259,24 @@ function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | n
   return sameFields(layer, next) ? null : next;
 }
 
-/** A new empty Label for a click, laid out like a migrated Cover Label. */
-export function newCoverLabel(at: [number, number], doc: CoverDoc): CoverLabel {
+/**
+ * A new empty Label for a click, laid out like a migrated Cover Label.
+ * `name` is the localized base name the Layers card lists until the text names
+ * it, and `fill` is the tool default its text starts in.
+ */
+export function newCoverLabel(
+  at: [number, number],
+  doc: CoverDoc,
+  name = "Label",
+  fill = "#ffffff"
+): CoverLabel {
   const size = 40;
   const lineHeight = 1.2 * FABRIC_LINE_HEIGHT_FACTOR;
   const width = Math.max(MIN_LABEL_WIDTH, Math.round(doc.width * 0.8));
   const height = size * lineHeight;
   return {
     id: crypto.randomUUID(),
-    name: "Label",
+    name,
     opacity: 1,
     locked: false,
     hidden: false,
@@ -286,7 +296,7 @@ export function newCoverLabel(at: [number, number], doc: CoverDoc): CoverLabel {
     lineHeight,
     sizing: "auto",
     bend: 0,
-    fill: { type: "solid", color: "#ffffff" },
+    fill: { type: "solid", color: fill },
   };
 }
 

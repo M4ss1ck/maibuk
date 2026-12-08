@@ -102,10 +102,16 @@ function Harness({
   editor,
   readOnly = false,
   onOpenProperties = vi.fn(),
+  onClose = vi.fn(),
+  fullHeight = false,
+  onToggleFullHeight = vi.fn(),
 }: {
   editor: CoverEditor;
   readOnly?: boolean;
   onOpenProperties?: () => void;
+  onClose?: () => void;
+  fullHeight?: boolean;
+  onToggleFullHeight?: () => void;
 }) {
   const snapshot = useSyncExternalStore(editor.subscribe, () => editor.getSnapshot());
   return (
@@ -114,6 +120,9 @@ function Harness({
       snapshot={snapshot}
       readOnly={readOnly}
       onOpenProperties={onOpenProperties}
+      onClose={onClose}
+      fullHeight={fullHeight}
+      onToggleFullHeight={onToggleFullHeight}
     />
   );
 }
@@ -190,6 +199,9 @@ describe("LayersCard", () => {
     const first = within(rows()[0]).getByRole("button", { name: /Rule/ });
     const second = within(rows()[1]).getByRole("button", { name: /Photo/ });
 
+    // The card's header holds the expand and close buttons before the list.
+    await user.tab();
+    await user.tab();
     await user.tab();
     expect(first).toHaveFocus();
     await user.keyboard("{Enter}");

@@ -5,6 +5,7 @@
 // driven by keyboard: the Layers card, its More actions menus and Properties.
 
 import type { Page } from "@playwright/test";
+import { openCoverLayers } from "../support/cover";
 import { pressUntilFocused, tabTo, tabToEither } from "../support/keyboard";
 import { SVG_COVER_LAYERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
@@ -41,8 +42,14 @@ async function openSvgCover(page: Page): Promise<void> {
   });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
+  await openCoverLayers(page);
   await expect(page.getByText(SVG_COVER_LAYERS.picture).first()).toBeVisible();
-  await expect(layers(page)).toBeVisible();
+}
+
+/** A reload drops the chrome's open cards, so Layers is shown again. */
+async function reloadCover(page: Page): Promise<void> {
+  await page.reload();
+  await openCoverLayers(page);
 }
 
 async function selectTitle(page: Page): Promise<void> {
@@ -122,7 +129,7 @@ test.describe("Cover Layers", () => {
     await expect.poll(titleAboveAuthor).toBe(false);
 
     await saveCover(page);
-    await page.reload();
+    await reloadCover(page);
     await expect(show).toHaveAttribute("aria-pressed", "true");
     await expect(unlock).toHaveAttribute("aria-pressed", "true");
     await expect.poll(titleAboveAuthor).toBe(false);
@@ -157,7 +164,7 @@ test.describe("Cover editing", () => {
     }
 
     await saveCover(page);
-    await page.reload();
+    await reloadCover(page);
     await selectTitle(page);
     await openProperties(page, SVG_COVER_LAYERS.title);
     await expect(spin(page, "X")).toHaveValue(String(x0));
@@ -195,7 +202,7 @@ test.describe("Cover editing", () => {
     await expect.poll(async () => Number(await y.inputValue())).toBeCloseTo(2700 - height, 0);
 
     await saveCover(page);
-    await page.reload();
+    await reloadCover(page);
     await selectTitle(page);
     await openProperties(page, SVG_COVER_LAYERS.title);
     await expect
@@ -223,7 +230,7 @@ test.describe("Cover editing", () => {
     await expect(rows(page)).toHaveCount(3);
 
     await saveCover(page);
-    await page.reload();
+    await reloadCover(page);
     await expect(rows(page)).toHaveCount(3);
   });
 
@@ -248,7 +255,7 @@ test.describe("Cover editing", () => {
     await expect(opacity).toHaveValue("80");
 
     await saveCover(page);
-    await page.reload();
+    await reloadCover(page);
     await selectTitle(page);
     await openProperties(page, SVG_COVER_LAYERS.title);
     await expect(spin(page, "Rotation")).toHaveValue("30");
@@ -261,7 +268,7 @@ test.describe("Cover editing", () => {
     await openSvgCover(page);
     await openProperties(page, SVG_COVER_LAYERS.title);
     await page.keyboard.press("Escape");
-    await expect(page.getByText("Select a Layer to see its position and size.")).toBeVisible();
+    await expect(properties(page).getByRole("heading", { name: "Page" })).toBeVisible();
 
     const color = page.getByRole("button", { name: "Background color", exact: true });
     await tabTo(page, color, { max: 60 });
@@ -278,7 +285,7 @@ test.describe("Cover editing", () => {
     await expect(color.locator("span")).toHaveAttribute("style", /233, 69, 96|#E94560/i);
 
     await saveCover(page);
-    await page.reload();
+    await reloadCover(page);
     await openProperties(page, SVG_COVER_LAYERS.title);
     await page.keyboard.press("Escape");
     await expect(color.locator("span")).toHaveAttribute("style", /233, 69, 96|#E94560/i);

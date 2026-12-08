@@ -3,6 +3,8 @@ import { type CoverEditor, createCoverEditor } from "@/features/covers/editor/co
 import {
   createCoverController,
   type CoverController,
+  type CoverControllerOptions,
+  type CoverLayerNames,
 } from "@/features/covers/stage/cover-controller";
 import type {
   CoverFill,
@@ -21,6 +23,23 @@ const MM_PER_INCH = 25.4;
 const PX_PER_MM = DOC.dpi / MM_PER_INCH;
 const STROKE_COLOR = "#123456";
 const FILL_COLOR = "#00ff00";
+const LAYER_NAMES: CoverLayerNames = {
+  label: "Label",
+  line: "Line",
+  ellipse: "Ellipse",
+  rectangle: "Rectangle",
+  polygon: "Polygon",
+};
+
+function controllerOptions(over: Partial<CoverControllerOptions> = {}): CoverControllerOptions {
+  return {
+    strokeColor: () => STROKE_COLOR,
+    fillColor: () => FILL_COLOR,
+    strokeWidth: () => 4,
+    layerNames: () => LAYER_NAMES,
+    ...over,
+  };
+}
 
 function mm(pxValue: number): number {
   return pxValue / PX_PER_MM;
@@ -109,10 +128,7 @@ function ring(over: Partial<CoverLine> = {}): CoverLine {
 
 function setup(...layers: CoverLayer[]): { editor: CoverEditor; controller: CoverController } {
   const editor = createCoverEditor(sceneOf(...layers));
-  const controller = createCoverController(editor, {
-    strokeColor: () => STROKE_COLOR,
-    fillColor: () => FILL_COLOR,
-  });
+  const controller = createCoverController(editor, controllerOptions());
   return { editor, controller };
 }
 
@@ -124,10 +140,7 @@ describe("createCoverController() editor subscription", () => {
   it("listens to the editor only while it has listeners of its own", () => {
     const editor = createCoverEditor(sceneOf(label()));
     const subscribe = vi.spyOn(editor, "subscribe");
-    const controller = createCoverController(editor, {
-      strokeColor: () => STROKE_COLOR,
-      fillColor: () => FILL_COLOR,
-    });
+    const controller = createCoverController(editor, controllerOptions());
     expect(subscribe).not.toHaveBeenCalled();
 
     const listener = vi.fn();
@@ -246,8 +259,9 @@ describe("createCoverController()", () => {
     expect(editor.scene).toBe(scene);
   });
 
-  it("inserts a Label at the point, selects it, and opens its text box", () => {
+  it("inserts a Label at the point with the Text tool, selects it, and opens its text box", () => {
     const { editor, controller } = setup();
+    controller.setTool("text");
     controller.handle({ kind: "insert", point: point(300, 400) });
     expect(editor.scene.layers).toHaveLength(1);
     const layer = editor.scene.layers[0] as CoverLabel;
@@ -257,6 +271,54 @@ describe("createCoverController()", () => {
     close(layer.y, 400 - layer.height / 2);
     expect(editor.selectedId).toBe(layer.id);
     expect(controller.view().editLabel).toBe(layer.id);
+  });
+
+  it("places no Label for the Insert tool, which uploads a Picture instead", () => {
+    const { editor, controller } = setup();
+    controller.setTool("insert");
+    controller.handle({ kind: "insert", point: point(300, 400) });
+    expect(editor.scene.layers).toHaveLength(0);
+  });
+
+  it("names new Layers in the language's words and draws with the tool defaults", () => {
+    const names: CoverLayerNames = {
+      label: "Etiqueta",
+      line: "Línea",
+      ellipse: "Elipse",
+      rectangle: "Rectángulo",
+      polygon: "Polígono",
+    };
+    const editor = createCoverEditor(sceneOf());
+    const controller = createCoverController(
+      editor,
+      controllerOptions({
+        layerNames: () => names,
+        strokeWidth: () => 7,
+        strokeColor: () => "#abcdef",
+        fillColor: () => "#fedcba",
+      })
+    );
+    controller.setTool("pencil");
+    controller.handle({ kind: "stroke", points: [point(0, 0), point(30, 10)] });
+    const line = editor.scene.layers[0] as CoverLine;
+    expect(line.name).toBe("Línea 1");
+    expect(line.stroke).toEqual({ color: "#abcdef", width: 7 });
+
+    controller.setTool("rectangle");
+    controller.handle({
+      kind: "shape",
+      shape: "rectangle",
+      start: point(10, 10),
+      end: point(80, 60),
+      constrain: false,
+    });
+    expect(editor.scene.layers[1]?.name).toBe("Rectángulo 1");
+
+    controller.setTool("text");
+    controller.handle({ kind: "insert", point: point(100, 100) });
+    const label = editor.scene.layers[2] as CoverLabel;
+    expect(label.name).toBe("Etiqueta");
+    expect(label.fill).toEqual({ type: "solid", color: "#fedcba" });
   });
 
   it("edits and commits Label text; a blank commit keeps the Label", () => {
@@ -292,6 +354,7 @@ describe("createCoverController()", () => {
 
   it("names a new Label by its first line, and keeps a name the author gave", () => {
     const { editor, controller } = setup();
+    controller.setTool("text");
     controller.handle({ kind: "insert", point: [20, 20] });
     const id = editor.scene.layers[0]?.id ?? "";
     controller.handle({ kind: "labelText", id, text: "Hello Cover\nSubtitle" });

@@ -5,6 +5,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
+import { openCoverLayers } from "../support/cover";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SEED_BOOK } from "../support/seed/names";
 import { expect, test } from "../support/test";
@@ -84,7 +85,7 @@ test.describe("SVG Cover Designer Templates and Export @wf:cover-svg-templates-e
     await tabTo(page, apply, { max: 12 });
     await page.keyboard.press("Enter");
     await expect(templatesDialog(page)).toHaveCount(0);
-    await expect(layers(page)).toBeVisible();
+    await openCoverLayers(page);
     for (const [text, roleName] of bookLabels) {
       // The stage draws each Label's text, wrapped line by line; the Book's values fill them.
       for (const word of text.split(" ")) {
