@@ -215,6 +215,30 @@ describe("createCoverController()", () => {
     expect(layer.rotation).toBe(30);
   });
 
+  it("scales a Label's cap size from a transform box, and fixes a side's width", () => {
+    const { editor, controller } = setup(label());
+    controller.handle({
+      kind: "transformElement",
+      id: "title",
+      box: { x: mm(100), y: mm(200), width: mm(180), height: mm(80), rotation: 10 },
+      size: mm(64),
+    });
+    let layer = editor.scene.layers[0] as CoverLabel;
+    close(layer.size, 64);
+    expect(layer.sizing).toBe("auto");
+    expect(layer.rotation).toBe(10);
+
+    controller.handle({
+      kind: "transformElement",
+      id: "title",
+      box: { x: mm(100), y: mm(200), width: mm(90), height: mm(40), rotation: 10 },
+    });
+    layer = editor.scene.layers[0] as CoverLabel;
+    close(layer.size, 64);
+    close(layer.width, 90);
+    expect(layer.sizing).toBe("fixed");
+  });
+
   it("writes a Shape line's geometry from a transform box, recomputing its outline", () => {
     const shape: CoverLineShape = {
       kind: "rectangle",

@@ -250,6 +250,25 @@ export function createCoverController(
               },
             },
           });
+        } else if (layer.kind === "label") {
+          const size = message.size === undefined ? undefined : mmToPx(message.size, dpi);
+          if (size !== undefined && !(Number.isFinite(size) && size > 0)) return;
+          // A corner, a turn, or a pinch names the cap size it draws at, and
+          // scales the box with it: a fixed box takes the new width, an auto one
+          // follows its text. A side names none, and sets a fixed width (#800).
+          editor.dispatch({
+            type: "update",
+            id: message.id,
+            patch: {
+              x: box.x,
+              y: box.y,
+              rotation: box.rotation,
+              ...(size === undefined ? {} : { size }),
+              ...(size === undefined || layer.sizing === "fixed"
+                ? { width: box.width, height: box.height }
+                : {}),
+            },
+          });
         } else {
           editor.dispatch({ type: "setBox", id: message.id, box: fromTransformBox(box) });
         }
