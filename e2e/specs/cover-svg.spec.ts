@@ -196,7 +196,8 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
     await capture(page, "cover-svg-label-typing");
     await page.keyboard.press("Escape");
     await expect(text).toHaveCount(0);
-    await expect(layerRow(page, "Label", "Cover Label")).toHaveCount(1);
+    // A new Label is listed by its first line once it has text, as a Map Label is.
+    await expect(layerRow(page, "Hello", "Cover Label")).toHaveCount(1);
   });
 
   test("r, o and s each drag a closed Line onto the Cover @wf:cover-add-objects @sc:coverDesigner.toolRectangle @sc:coverDesigner.toolEllipse @sc:coverDesigner.toolPolygon", async ({

@@ -163,9 +163,21 @@ export async function touchPinch(page: Page, target: Locator, factor: number): P
  * screen) and lifts them. The Cover stage reads the turn of the line between
  * fingers as a rotation of the selected Layer.
  */
-export async function touchTwist(page: Page, target: Locator, degrees: number): Promise<void> {
+export async function touchTwist(
+  page: Page,
+  target: Locator,
+  degrees: number,
+  /**
+   * How far each finger sits from the target's centre, in px. By default a
+   * quarter of the target's shorter side, which on a short Label puts two
+   * fingers closer than real ones ever land, onto the Label's own grips.
+   */
+  fingerRadius?: number
+): Promise<void> {
   const session = await cdp(page);
-  const { at, radius } = await twoPointCentre(target);
+  const centre = await twoPointCentre(target);
+  const at = centre.at;
+  const radius = fingerRadius ?? centre.radius;
   const radians = (degrees * Math.PI) / 180;
   const along = (angle: number, id: number) =>
     point({ x: at.x + Math.cos(angle) * radius, y: at.y + Math.sin(angle) * radius }, id);

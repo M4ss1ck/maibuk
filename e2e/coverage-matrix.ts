@@ -2390,6 +2390,28 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "cover-pointer",
+    area: "cover",
+    workflow:
+      "Drive the Cover stage with the mouse, as the Maps editor is driven: select a Label by its ink and see the outline on it; place a Label with the Text tool and type into it; open a Label's text box with a double click; insert a Picture, drag it, and pull its corner grip; move a Picture without re-creating its image; draw twice with a Shape tool; pour the Bucket on the background; read each belt tool's tooltip",
+    edges: [
+      "Label outline matches the drawn text box",
+      "Text tool click opens a focused text box; typing writes the Label and picks no tool; the Text tool stays picked",
+      "Double click on a Label opens its text box",
+      "Picture outline matches the drawn image; a drag moves it by the pointer's travel; the SE grip resizes it from the top-left keeping its shape",
+      "A Picture drag adds no <image> element and the preview follows the pointer",
+      "A Shape tool stays picked after drawing",
+      "The Bucket off any closed shape changes the page's background",
+      "Every belt tool shows its name as a tooltip",
+    ],
+    terms: ["Cover Label", "Cover Picture"],
+    shortcuts: [],
+    routes: ["/book/:bookId/cover"],
+    fixture: "oneBookSvgCover",
+    tags: ["pointer"],
+    status: "accepted",
+  },
+  {
     id: "cover-touch",
     area: "cover",
     workflow:

@@ -269,6 +269,19 @@ describe("CoverDesigner", () => {
     await screen.findByRole("button", { name: "cover.saved" });
   });
 
+  it("names every tool on the belt in a tooltip on hover", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("cover-page");
+    for (const [name] of TOOL_KEYS) {
+      const button = screen.getByRole("button", { name });
+      await user.hover(button);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(name);
+      await user.unhover(button);
+      await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    }
+  });
+
   it("pours the Bucket colour picked after the Cover opened", async () => {
     const user = userEvent.setup();
     renderPage();

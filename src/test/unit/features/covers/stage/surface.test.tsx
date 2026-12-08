@@ -3227,9 +3227,12 @@ describe("pointer zoom and pan (#777)", () => {
     expect(frame.port.messages).toEqual([{ kind: "pan", dx: -10, dy: 0 }]);
     expect(svg().getAttribute("viewBox")).toBe("-10 0 200 100");
 
-    // Both fingers travel 5 mm down, so their average does too.
-    pointerOf("pointermove", 20, 15, 1, "touch");
-    pointerOf("pointermove", 40, 45, 2, "touch");
+    // Both fingers travel 5 mm down, a millimetre per event each, so their
+    // average does too and their spread only wobbles.
+    for (let step = 1; step <= 5; step++) {
+      pointerOf("pointermove", 20, 10 + step, 1, "touch");
+      pointerOf("pointermove", 40, 40 + step, 2, "touch");
+    }
     pointerOf("pointerup", 20, 15, 1, "touch");
     pointerOf("pointerup", 40, 45, 2, "touch");
 
@@ -3282,13 +3285,45 @@ describe("pointer zoom and pan (#777)", () => {
     // The second finger turns the gesture into a pan: the stroke under way is
     // dropped without reaching the controller.
     pointerOf("pointerdown", 40, 40, 2, "touch");
-    // Both fingers travel together, so the pan follows their average: the pair
-    // moved five millimetres right of where it began.
-    pointerOf("pointermove", 22, 10, 1, "touch");
+    // Both fingers travel together, a millimetre at a time each as real events
+    // arrive, so their spread only wobbles and the pan follows their average:
+    // the pair moved ten millimetres right of where it began.
+    for (let step = 1; step <= 10; step++) {
+      pointerOf("pointermove", 12 + step, 10, 1, "touch");
+      pointerOf("pointermove", 40 + step, 40, 2, "touch");
+    }
     pointerOf("pointerup", 22, 10, 1, "touch");
-    pointerOf("pointerup", 40, 40, 2, "touch");
+    pointerOf("pointerup", 50, 40, 2, "touch");
 
-    expect(frame.port.messages).toEqual([{ kind: "pan", dx: -5, dy: 0 }]);
+    expect(frame.port.messages).toEqual([{ kind: "pan", dx: -10, dy: 0 }]);
+  });
+
+  it("zooms the view by the fingers' spread, about the point between them (a Cover departure)", () => {
+    frame = loadFrame();
+    frame.scene({ tool: "select" });
+
+    pointerOf("pointerdown", 40, 30, 1, "touch");
+    pointerOf("pointerdown", 40, 50, 2, "touch");
+    // The fingers spread from 20 to 30 apart about the same midpoint.
+    pointerOf("pointermove", 40, 25, 1, "touch");
+    pointerOf("pointermove", 40, 55, 2, "touch");
+    pointerOf("pointerup", 40, 25, 1, "touch");
+    pointerOf("pointerup", 40, 55, 2, "touch");
+
+    const zooms = frame.port.messages.filter(
+      (message): message is Extract<typeof message, { kind: "zoom" }> => message.kind === "zoom"
+    );
+    expect(zooms).toHaveLength(2);
+    const total = zooms.reduce((product, zoom) => product * zoom.factor, 1);
+    expect(total).toBeCloseTo(30 / 20, 6);
+    expect(zooms.at(-1)?.point).toEqual([40, 40]);
+    // The midpoint wobbled as one finger moved before the other and came back,
+    // so whatever it panned nets out.
+    const pans = frame.port.messages.filter(
+      (message): message is Extract<typeof message, { kind: "pan" }> => message.kind === "pan"
+    );
+    expect(pans.reduce((sum, pan) => sum + pan.dx, 0)).toBeCloseTo(0, 6);
+    expect(pans.reduce((sum, pan) => sum + pan.dy, 0)).toBeCloseTo(0, 6);
   });
 
   it("forgets a finger that lifts off the surface, so the next tap draws", () => {
@@ -3384,6 +3419,34 @@ describe("pinching and twisting a selected Layer (#796)", () => {
     );
     frame.scene({ elements: [pinched()] });
     expect(elementGroup().getAttribute("transform")).toBeNull();
+  });
+
+  it("pinches the selection when the first finger lands on one of its grips (a Cover departure)", () => {
+    frame = loadFrame();
+    frame.scene({ elements: [pinched()] });
+    // A short Label's coarse grip targets cover most of it on a phone, so a
+    // finger meant for the Layer often lands on a grip.
+    const grip = document.querySelector<SVGElement>(
+      '.cover-transform-hit[data-cover-handle-hit]:not([data-cover-handle-hit="rotate"])'
+    );
+    expect(grip).not.toBeNull();
+
+    touch(grip as SVGElement, "pointerdown", 90, 50, 1);
+    touch(svg(), "pointerdown", 110, 50, 2);
+    touch(svg(), "pointermove", 80, 50, 1);
+    touch(svg(), "pointermove", 120, 50, 2);
+    touch(svg(), "pointerup", 80, 50, 1);
+    touch(svg(), "pointerup", 120, 50, 2);
+
+    // One pinch, not a grip drag and not a pan of the view.
+    expect(frame.port.messages.filter((message) => message.kind !== "select")).toEqual([
+      {
+        kind: "transformElement",
+        id: "e1",
+        box: { x: 100, y: 50, width: 40, height: 20, rotation: 0 },
+      },
+    ]);
+    expect(svg().getAttribute("viewBox")).toBe("0 0 200 100");
   });
 
   it("twists the Layer from the angle change, about the fingers' midpoint", () => {

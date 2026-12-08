@@ -27,6 +27,9 @@ import type {
 } from "@/features/covers/stage/frame-protocol";
 
 const MIN_ZOOM = 0.25;
+/** The name `newCoverLabel` gives a Label, until its first text names it. */
+const NEW_LABEL_NAME = "Label";
+const LABEL_NAME_LENGTH = 40;
 const MAX_ZOOM = 4;
 /** The width Cover's default Line draws with, in doc px. */
 const STROKE_WIDTH_PX = 4;
@@ -37,6 +40,8 @@ export interface CoverController {
   setTool(tool: StageTool): void;
   /** Zooms about the page centre, as the keyboard and zoom buttons do. */
   zoomBy(factor: number): void;
+  /** The Text tool's Enter: a Label at the view centre with its text box open, as Maps' `insertLabel()`. */
+  insertAtViewCentre(): void;
   /** Restores zoom 1 and a pan of 0,0. */
   fit(): void;
   /** Slides the view by an offset in page millimetres. */
@@ -107,6 +112,24 @@ export function createCoverController(
   // listens to the editor while someone listens to it: a controller the page
   // dropped (a new editor, a StrictMode remount) then holds no subscription.
   let stopEditor: (() => void) | null = null;
+
+  /** Adds an empty Label at `at` (doc px), selected, with its text box open. */
+  function insertLabel(at: [number, number]): void {
+    const layer = newCoverLabel(at, editor.scene.doc);
+    editLabel = layer.id;
+    editor.dispatch({ type: "add", layer });
+  }
+
+  /**
+   * Maps' `viewCentre`: where a keyboard placement lands, the centre of the
+   * view pulled onto the page, since the view can pan past the page edge.
+   */
+  function viewCentrePx(): [number, number] {
+    const { width, height, dpi } = editor.scene.doc;
+    const x = Math.min(width, Math.max(0, width / 2 + mmToPx(panX, dpi)));
+    const y = Math.min(height, Math.max(0, height / 2 + mmToPx(panY, dpi)));
+    return [x, y];
+  }
 
   function layerById(id: string): CoverLayer | undefined {
     return editor.scene.layers.find((layer) => layer.id === id);
@@ -224,9 +247,7 @@ export function createCoverController(
         break;
       }
       case "insert": {
-        const layer = newCoverLabel(toPx(message.point, dpi), editor.scene.doc);
-        editLabel = layer.id;
-        editor.dispatch({ type: "add", layer });
+        insertLabel(toPx(message.point, dpi));
         break;
       }
       case "editLabel": {
@@ -240,8 +261,18 @@ export function createCoverController(
         const layer = layerById(message.id);
         if (layer?.kind !== "label") return;
         const text = message.text.replace(/\r\n?/g, "\n").trim();
-        editor.dispatch({ type: "update", id: message.id, patch: { text } });
+        // Closed before the edit lands: the editor notifies at once, and a
+        // scene still naming this Label would open its text box again.
         editLabel = null;
+        // A Label still under the name it was born with is listed by its
+        // text, as a Map Label is; a name the author gave stays.
+        const firstLine = text.split("\n")[0] ?? "";
+        const named = layer.name === NEW_LABEL_NAME && firstLine !== "";
+        editor.dispatch({
+          type: "update",
+          id: message.id,
+          patch: named ? { text, name: firstLine.slice(0, LABEL_NAME_LENGTH) } : { text },
+        });
         break;
       }
       case "stroke": {
@@ -330,6 +361,10 @@ export function createCoverController(
       tool = next;
       // Only Select works on a selection; any other tool drops its outline.
       if (next !== "select") editor.dispatch({ type: "select", id: null });
+      publish();
+    },
+    insertAtViewCentre() {
+      insertLabel(viewCentrePx());
       publish();
     },
     zoomBy(factor) {

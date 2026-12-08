@@ -28,6 +28,7 @@ import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 import { BackIcon } from "@/components/icons";
 import { CoverExportDialog } from "@/components/cover-designer/CoverExportDialog";
 import { CoverStage } from "@/components/cover-designer/CoverStage";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { CoverTemplatePicker } from "@/components/cover-designer/CoverTemplatePicker";
 import { LayersCard } from "@/components/cover-designer/LayersCard";
 import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
@@ -543,96 +544,116 @@ export function CoverDesigner() {
         aria-label={t("cover.svg.toolBelt")}
         className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:top-auto max-sm:bottom-3 max-sm:max-w-[calc(100%-1.5rem)] max-sm:min-w-0 max-sm:flex-row max-sm:translate-y-0 max-sm:overflow-x-auto max-sm:*:shrink-0"
       >
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolSelect")}
-          aria-pressed={tool === "select"}
-          onClick={() => setTool("select")}
-        >
-          <MousePointer2 className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolHand")}
-          aria-pressed={tool === "hand"}
-          onClick={() => setTool("hand")}
-        >
-          <Hand className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolText")}
-          aria-pressed={tool === "text"}
-          onClick={() => setTool("text")}
-        >
-          <Type className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolPencil")}
-          aria-pressed={tool === "pencil"}
-          onClick={() => setTool("pencil")}
-        >
-          <Pencil className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolPen")}
-          aria-pressed={tool === "pen"}
-          onClick={() => setTool("pen")}
-        >
-          <PenLine className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolEllipse")}
-          aria-pressed={tool === "ellipse"}
-          onClick={() => setTool("ellipse")}
-        >
-          <Circle className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolRectangle")}
-          aria-pressed={tool === "rectangle"}
-          onClick={() => setTool("rectangle")}
-        >
-          <Square className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolPolygon")}
-          aria-pressed={tool === "polygon"}
-          onClick={() => setTool("polygon")}
-        >
-          <Pentagon className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolEraser")}
-          aria-pressed={tool === "eraser"}
-          onClick={() => setTool("eraser")}
-        >
-          <Eraser className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolBucket")}
-          aria-pressed={tool === "bucket"}
-          onClick={() => setTool("bucket")}
-        >
-          <PaintBucket className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <Tooltip content={t("cover.svg.toolSelect")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolSelect")}
+            aria-pressed={tool === "select"}
+            onClick={() => setTool("select")}
+          >
+            <MousePointer2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolHand")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolHand")}
+            aria-pressed={tool === "hand"}
+            onClick={() => setTool("hand")}
+          >
+            <Hand className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolText")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolText")}
+            aria-pressed={tool === "text"}
+            onClick={() => setTool("text")}
+          >
+            <Type className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolPencil")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolPencil")}
+            aria-pressed={tool === "pencil"}
+            onClick={() => setTool("pencil")}
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolPen")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolPen")}
+            aria-pressed={tool === "pen"}
+            onClick={() => setTool("pen")}
+          >
+            <PenLine className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolEllipse")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolEllipse")}
+            aria-pressed={tool === "ellipse"}
+            onClick={() => setTool("ellipse")}
+          >
+            <Circle className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolRectangle")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolRectangle")}
+            aria-pressed={tool === "rectangle"}
+            onClick={() => setTool("rectangle")}
+          >
+            <Square className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolPolygon")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolPolygon")}
+            aria-pressed={tool === "polygon"}
+            onClick={() => setTool("polygon")}
+          >
+            <Pentagon className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolEraser")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolEraser")}
+            aria-pressed={tool === "eraser"}
+            onClick={() => setTool("eraser")}
+          >
+            <Eraser className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t("cover.svg.toolBucket")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolBucket")}
+            aria-pressed={tool === "bucket"}
+            onClick={() => setTool("bucket")}
+          >
+            <PaintBucket className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
         {tool === "bucket" && (
           <input
             type="color"
@@ -642,15 +663,17 @@ export function CoverDesigner() {
             className="h-7 w-8 cursor-pointer rounded-lg border border-border bg-card p-0.5"
           />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.toolInsert")}
-          aria-pressed={false}
-          onClick={openInsertPicker}
-        >
-          <ImagePlus className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <Tooltip content={t("cover.svg.toolInsert")} side="right">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("cover.svg.toolInsert")}
+            aria-pressed={false}
+            onClick={openInsertPicker}
+          >
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Tooltip>
       </fieldset>
 
       <input

@@ -280,6 +280,42 @@ describe("createCoverController()", () => {
     expect(editor.scene).toBe(scene);
   });
 
+  it("closes the text box before the text lands, so the next scene never reopens it", () => {
+    const { editor, controller } = setup(label());
+    controller.handle({ kind: "editLabel", id: "title" });
+    const seen: (string | null | undefined)[] = [];
+    // The stage redraws from the editor's own notification, mid-dispatch.
+    editor.subscribe(() => seen.push(controller.view().editLabel));
+    controller.handle({ kind: "labelText", id: "title", text: "Hello" });
+    expect(seen).toEqual([null]);
+  });
+
+  it("names a new Label by its first line, and keeps a name the author gave", () => {
+    const { editor, controller } = setup();
+    controller.handle({ kind: "insert", point: [20, 20] });
+    const id = editor.scene.layers[0]?.id ?? "";
+    controller.handle({ kind: "labelText", id, text: "Hello Cover\nSubtitle" });
+    expect(editor.scene.layers[0]?.name).toBe("Hello Cover");
+
+    const named = setup(label());
+    named.controller.handle({ kind: "labelText", id: "title", text: "Other" });
+    expect(named.editor.scene.layers[0]?.name).toBe("Title");
+  });
+
+  it("places a keyboard Label at the view centre, pulled onto the page", () => {
+    const { editor, controller } = setup();
+    controller.insertAtViewCentre();
+    const placed = editor.scene.layers[0] as CoverLabel;
+    close(placed.x + placed.width / 2, DOC.width / 2);
+    expect(controller.view().editLabel).toBe(placed.id);
+    expect(controller.view().selectedId).toBe(placed.id);
+
+    controller.panBy(1000, 0);
+    controller.insertAtViewCentre();
+    const clamped = editor.scene.layers[1] as CoverLabel;
+    close(clamped.x + clamped.width / 2, DOC.width);
+  });
+
   it("makes a smoothed Pencil Line from a stroke", () => {
     const { editor, controller } = setup();
     controller.handle({

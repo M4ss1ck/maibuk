@@ -68,13 +68,19 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
   await page.keyboard.press("ControlOrMeta+0");
   await expect(zoom).toHaveText("100%");
 
-  // The Layers card's rows carry data-layer-id too; scope to the drawn SVG group.
+  // The Layers card rows and the stage's own group carry data-layer-id too; the
+  // export markup's group is the one whose transform holds the Label's turn.
   // The author Label is the top of the stack and sits over the title's middle,
   // so both fingers land on it and the stage reads a twist, not a pinch.
-  const label = page.locator("svg g[data-layer-id]").filter({ hasText: SVG_COVER_LAYERS.author });
+  const label = page
+    .locator(".cover-markup > g[data-layer-id]")
+    .filter({ hasText: SVG_COVER_LAYERS.author });
   await expect(label).toHaveCount(1);
   const before = await label.getAttribute("transform");
-  await touchTwist(page, label, 30);
+  // Fitted to its text, the author Label is a short line on a phone: its
+  // middle is its bend grip's touch target and its ends are its side grips'.
+  // Fingers 60 px apart, as real ones land, sit on the Label between them.
+  await touchTwist(page, label, 30, 30);
   await expect.poll(() => label.getAttribute("transform")).not.toBe(before);
   // touchTwist turns the fingers 30 degrees clockwise; the Label follows.
   const turned = Number((await label.getAttribute("transform"))?.match(/rotate\((-?[\d.]+)/)?.[1]);
@@ -83,13 +89,15 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
   expect(clockwise).toBeGreaterThan(25);
   expect(clockwise).toBeLessThan(35);
 
-  // The visible handle is 10 px; the transparent rect beside it is the 24 px
-  // coarse hit target (HIT_SIZE in src/components/cover-designer/CoverStage.tsx).
-  const hitTargets = page.locator('[data-cover-handle][class*="pointer-coarse"]');
+  // Each grip draws small; the transparent target over it is what a finger
+  // hits, at least 24 px on screen on a coarse pointer. The surface draws in
+  // page millimetres, so the size is read from the screen, not the attributes.
+  const hitTargets = page.locator("[data-cover-surface] rect.cover-transform-hit");
   await expect(hitTargets.first()).toBeAttached();
   for (const rect of await hitTargets.all()) {
-    expect(Number(await rect.getAttribute("width"))).toBeGreaterThanOrEqual(24);
-    expect(Number(await rect.getAttribute("height"))).toBeGreaterThanOrEqual(24);
+    const box = await rect.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
   }
 
   await capture(page, "cover-touch-phone");

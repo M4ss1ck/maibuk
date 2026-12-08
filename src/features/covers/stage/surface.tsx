@@ -218,6 +218,11 @@ interface PanDrag {
   pointers: number[];
   client: ClientPoint;
   offset: StagePoint;
+  /** How far apart a pair of fingers was at the last step, in screen px; null for one pointer. */
+  spread: number | null;
+  /** Where the spread began, and whether it has grown past a pan's wobble into a pinch. */
+  startSpread: number | null;
+  pinching: boolean;
 }
 interface PointerPlace {
   clientX: number;
@@ -470,6 +475,10 @@ export function createStageSurface(
    * event may zoom by is capped, so a fling cannot jump the view.
    */
   const WHEEL_ZOOM_RATE = 0.002;
+  /** The smallest change in finger spread, as a ratio, that zooms: smaller is a pan's jitter. */
+  const PINCH_ZOOM_EPSILON = 0.01;
+  /** How far, as a ratio, two fingers must spread or close from their landing before they zoom. */
+  const PINCH_START = 0.08;
   const MAX_WHEEL_FACTOR = 2;
   /** What one line of a wheel that counts lines rather than pixels is worth, in pixels. */
   const WHEEL_LINE_PX = 16;
@@ -2462,8 +2471,21 @@ export function createStageSurface(
    */
   function pinchElement(event: PointerEvent): PinchCandidate | null {
     if (scene === null || scene.tool !== "select") return null;
-    const target = event.target instanceof Element ? event.target.closest("[data-layer-id]") : null;
-    const id = target === null ? null : target.getAttribute("data-layer-id");
+    const pressed = event.target instanceof Element ? event.target : null;
+    // A Cover departure from Maps (#1113): a finger on one of the selection's
+    // own grips may start the pinch too. A short Label's coarse grip targets
+    // cover most of it on a phone, so otherwise it could never be twisted;
+    // the grip drag the finger began is dropped when the pinch starts.
+    // Only the box grips: the turn handle stands off the Layer, above it.
+    const onGrip =
+      pressed?.closest('.cover-transform-hit:not([data-cover-handle-hit="rotate"])') ?? null;
+    const target = pressed === null ? null : pressed.closest("[data-layer-id]");
+    const id =
+      onGrip !== null
+        ? (scene.elements.find((candidate) => candidate.selected)?.id ?? null)
+        : target === null
+          ? null
+          : target.getAttribute("data-layer-id");
     if (id === null) return null;
     const element = scene.elements.find((candidate) => candidate.id === id);
     if (
@@ -2685,6 +2707,9 @@ export function createStageSurface(
       pointers,
       client: gestureClient(pointers) ?? { clientX: event.clientX, clientY: event.clientY },
       offset: [0, 0],
+      spread: fingerSpread(pointers),
+      startSpread: fingerSpread(pointers),
+      pinching: false,
     };
     for (const id of pointers) capturePointerId(id);
     event.preventDefault();
@@ -2703,6 +2728,7 @@ export function createStageSurface(
     if (panDrag === null || !panDrag.pointers.includes(event.pointerId)) return;
     const next = gestureClient(panDrag.pointers);
     if (next === null) return;
+    followSpread(event, next);
     const from = pagePoint(panDrag.client);
     const to = pagePoint(next);
     panDrag.client = next;
@@ -2713,6 +2739,48 @@ export function createStageSurface(
     event.preventDefault();
     panDrag.offset = [panDrag.offset[0] - dx, panDrag.offset[1] - dy];
     showView();
+  }
+
+  /**
+   * The distance between a pair of fingers, in screen px, or null when the
+   * gesture is not exactly two pointers with a known place.
+   */
+  function fingerSpread(pointers: number[]): number | null {
+    if (pointers.length !== 2) return null;
+    const a = pointerClients.get(pointers[0] as number);
+    const b = pointerClients.get(pointers[1] as number);
+    if (a === undefined || b === undefined) return null;
+    const spread = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    return spread > 0 ? spread : null;
+  }
+
+  /**
+   * A Cover departure from Maps (#1113): two fingers off any Layer also zoom
+   * the view by how far they spread, about the point between them, as the
+   * Cover's own stage did, since a phone has no wheel. Maps' two fingers only
+   * pan. The pan so far is committed first, so the zoom lands on the slid view,
+   * as the wheel's does.
+   */
+  function followSpread(event: PointerEvent, mid: ClientPoint): void {
+    if (panDrag === null || panDrag.spread === null) return;
+    const spread = fingerSpread(panDrag.pointers);
+    if (spread === null) return;
+    // Two fingers panning together still wobble apart a little with each
+    // event; only a spread that strays past PINCH_START from where it began
+    // becomes a pinch, and from then on every change zooms.
+    if (!panDrag.pinching) {
+      const start = panDrag.startSpread ?? spread;
+      if (Math.abs(spread / start - 1) < PINCH_START) return;
+      panDrag.pinching = true;
+    }
+    const factor = spread / panDrag.spread;
+    if (!isNumber(factor) || Math.abs(factor - 1) < PINCH_ZOOM_EPSILON) return;
+    const point = pagePoint(mid);
+    if (point === null) return;
+    panDrag.spread = spread;
+    event.preventDefault();
+    commitPan();
+    post({ kind: "zoom", point, factor });
   }
 
   /** Points the drawn svg at the current view without redrawing what it shows. */

@@ -219,6 +219,24 @@ describe("CoverStage", () => {
     expect((await firstScene()).getAttribute("fill")).toBe("#4a6fa5");
   });
 
+  it("places a Label with the Text tool's Enter, takes the typing, and closes on Escape", async () => {
+    const { editor, controller } = mount();
+    await firstScene();
+    act(() => controller.setTool("text"));
+    const user = userEvent.setup();
+    await user.tab();
+    await user.keyboard("{Enter}");
+
+    const field = await screen.findByRole("textbox");
+    await waitFor(() => expect(field).toHaveFocus());
+    await user.keyboard("Hello Cover");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    const placed = editor.scene.layers.at(-1);
+    expect(placed).toMatchObject({ kind: "label", text: "Hello Cover", name: "Hello Cover" });
+  });
+
   it("unsubscribes and removes the surface on unmount", async () => {
     const { editor, controller } = setup();
     const editorUnsubscribe = vi.fn();

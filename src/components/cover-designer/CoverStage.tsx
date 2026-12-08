@@ -84,6 +84,18 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
     };
     const cleanup = createStageSurface(child, port);
 
+    // The Text tool's Enter places a Label at the view centre, as the Maps
+    // page's insertLabel() does: the surface keeps Enter for the crosshair
+    // tools (Pen, Bucket), and the keyboard still needs a way to add text.
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.target !== child || event.key !== "Enter") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (readOnlyRef.current || controller.view().tool !== "text") return;
+      event.preventDefault();
+      controller.insertAtViewCentre();
+    }
+    child.addEventListener("keydown", onKeyDown);
+
     function push() {
       port.onmessage?.({
         data: coverFrameScene(
@@ -102,6 +114,7 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
     queueMicrotask(push);
 
     return () => {
+      child.removeEventListener("keydown", onKeyDown);
       unsubscribeEditor();
       unsubscribeController();
       pushRef.current = () => {};
