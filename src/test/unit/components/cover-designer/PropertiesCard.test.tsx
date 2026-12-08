@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act, useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
+import { PropertiesCard, type CoverToolDefaults } from "@/components/cover-designer/PropertiesCard";
 import {
   createCoverEditor,
   type CoverEditor,
@@ -196,10 +196,12 @@ function Harness({
   editor,
   readOnly = false,
   tool = "select",
+  onDefaultsChange = vi.fn(),
 }: {
   editor: CoverEditor;
   readOnly?: boolean;
   tool?: CoverTool;
+  onDefaultsChange?: (patch: Partial<CoverToolDefaults>) => void;
 }) {
   const snapshot = useSyncExternalStore(editor.subscribe, () => editor.getSnapshot());
   return (
@@ -209,7 +211,7 @@ function Harness({
       readOnly={readOnly}
       tool={tool}
       defaults={{ strokeColor: "#000000", strokeWidth: 4, fillColor: "#4a6fa5" }}
-      onDefaultsChange={vi.fn()}
+      onDefaultsChange={onDefaultsChange}
       fullHeight={false}
       onToggleFullHeight={vi.fn()}
       onMinimise={vi.fn()}
@@ -372,6 +374,29 @@ describe("PropertiesCard", () => {
 
     expect(screen.getByRole("spinbutton", { name: "cover.svg.properties.x" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "cover.align.left" })).toBeDisabled();
+  });
+
+  it("edits the tool defaults' stroke width", async () => {
+    const user = userEvent.setup();
+    const onDefaultsChange = vi.fn();
+    render(
+      <Harness
+        editor={createCoverEditor(sceneOf(shape()))}
+        tool="pencil"
+        onDefaultsChange={onDefaultsChange}
+      />
+    );
+
+    await commitField(user, "cover.svg.props.strokeWidth", "7.5");
+
+    expect(onDefaultsChange).toHaveBeenCalledWith({ strokeWidth: 7.5 });
+  });
+
+  it("disables the tool defaults in read-only mode", () => {
+    render(<Harness editor={createCoverEditor(sceneOf(shape()))} tool="pencil" readOnly />);
+
+    expect(screen.getByRole("spinbutton", { name: "cover.svg.props.strokeWidth" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "cover.props.strokeColor" })).toBeDisabled();
   });
 
   function mountLabel() {

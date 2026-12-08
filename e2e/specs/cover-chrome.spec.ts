@@ -200,7 +200,13 @@ test.describe("Cover Properties defaults @wf:cover-properties-defaults", () => {
     await expect(properties(page).getByRole("heading", { name: "Tool defaults" })).toBeVisible();
     const width = properties(page).getByRole("spinbutton", { name: "Stroke width" });
     await expect(width).toHaveValue("4");
-    await expect(width).toBeDisabled();
+    await expect(width).toBeEnabled();
+    // The width a new Line draws with is the author's to choose, from 0.5 px.
+    await tabTo(page, width, { max: 60 });
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("7.5");
+    await page.keyboard.press("Enter");
+    await expect(width).toHaveValue("7.5");
     await expect(
       properties(page).getByRole("button", { name: "Stroke color", exact: true })
     ).toBeVisible();

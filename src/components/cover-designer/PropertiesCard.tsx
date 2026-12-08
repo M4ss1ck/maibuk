@@ -430,10 +430,11 @@ export function PropertiesCard({
           <NumberField
             label={t("cover.svg.props.strokeWidth")}
             value={defaults.strokeWidth}
-            min={1}
-            isValid={(width) => Number.isFinite(width) && width > 0}
-            disabled
-            onCommit={() => {}}
+            min={0.5}
+            step={0.5}
+            isValid={(width) => Number.isFinite(width) && width >= 0.5}
+            disabled={readOnly}
+            onCommit={(strokeWidth) => onDefaultsChange({ strokeWidth })}
           />
           {tool === "bucket" || tool === "text" ? (
             <ColorControl

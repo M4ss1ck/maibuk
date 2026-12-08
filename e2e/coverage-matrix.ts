@@ -2441,7 +2441,7 @@ export const ROWS: MatrixRow[] = [
     id: "cover-properties-defaults",
     area: "cover",
     workflow:
-      "With no Layer selected the Properties card follows the tool: under Select it shows the Page (background colour, picture, filters); a drawing tool shows its defaults, the stroke colour and a fixed 4 px stroke width, and the Bucket and Text also show the fill colour",
+      "With no Layer selected the Properties card follows the tool: under Select it shows the Page (background colour, picture, filters); a drawing tool shows its defaults, the stroke colour and an editable stroke width from 0.5 px, and the Bucket and Text also show the fill colour",
     edges: [],
     terms: ["Cover", "Cover Layer", "Cover Label"],
     shortcuts: [],
