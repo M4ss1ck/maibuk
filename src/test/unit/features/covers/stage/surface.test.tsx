@@ -3719,6 +3719,23 @@ describe("the on-stage text box (#800)", () => {
     }
   });
 
+  it("measures an auto box at a width no line wraps at, even when the engine wraps early", () => {
+    // WebKitGTK ignores white-space: pre and reports only the wrapped width.
+    const scrollWidth = vi
+      .spyOn(HTMLTextAreaElement.prototype, "scrollWidth", "get")
+      .mockImplementation(function (this: HTMLTextAreaElement) {
+        const content = this.value.length * 10;
+        const box = Number.parseFloat(this.style.width) || 0;
+        return Math.min(content, Math.max(box, 10));
+      });
+    try {
+      open({ label: layout({ text: "Gulf of Mexico" }) });
+      expect(field()?.style.width).toBe("142px");
+    } finally {
+      scrollWidth.mockRestore();
+    }
+  });
+
   it("opens no box for a locked or hidden label, or on a scene that does not ask", () => {
     open({ locked: true });
     expect(field()).toBeNull();

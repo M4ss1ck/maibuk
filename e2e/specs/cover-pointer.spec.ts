@@ -227,6 +227,27 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     expect(after.height, boxes).toBeGreaterThan(before.height * 1.2);
   });
 
+  test("the text box a Label is written in stays one row for a two word Label", async ({
+    page,
+  }) => {
+    await openCover(page);
+    await pickTool(page, "t", "Text");
+    await clickStage(page, [0.5, 0.75]);
+    const field = page.getByRole("textbox", { name: /Label text|Cover Label/ });
+    await expect(field).toBeFocused();
+    await page.keyboard.type("Two");
+    const oneWord = await field.boundingBox();
+    expect(oneWord).not.toBeNull();
+    await page.keyboard.type(" Words");
+    const twoWords = await field.boundingBox();
+    expect(twoWords).not.toBeNull();
+    const boxes = `one ${JSON.stringify(oneWord)} two ${JSON.stringify(twoWords)}`;
+    expect(
+      Math.abs((twoWords as ScreenBox).height - (oneWord as ScreenBox).height),
+      boxes
+    ).toBeLessThanOrEqual(EDGE_PX);
+  });
+
   test("a drawing tool stays picked after it draws", async ({ page }) => {
     await openCover(page);
     await pickTool(page, "r", "Rectangle");

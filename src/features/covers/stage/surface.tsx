@@ -3063,8 +3063,10 @@ export function createStageSurface(
     style.color = label.fill;
     style.whiteSpace = label.sizing === "auto" ? "pre" : "pre-wrap";
     if (label.sizing === "auto") {
-      // The box's own scroll width is its longest line, caret included.
-      style.width = "0px";
+      // Measure at a width no line can wrap at: an engine that ignores
+      // white-space: pre (WebKitGTK) would otherwise report the wrapped width,
+      // and the box would wrap a two word Label onto two rows.
+      style.width = "100000px";
       const textWidth = field.value === "" ? promptWidth(field, fontPx) : field.scrollWidth;
       style.width = `${Math.max(textWidth, fontPx / 2) + 2}px`;
     } else {
