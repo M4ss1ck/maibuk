@@ -507,7 +507,7 @@ export function CoverDesigner() {
   const sizeSelect = (
     <div data-tutorial="cover-designer.size">
       <Select
-        variant="chip"
+        variant="chip-inline"
         ariaLabel={t("cover.sizePreset")}
         value={doc.presetId ?? DEFAULT_PRESET}
         onChange={(id) => dispatch({ type: "replace", scene: withCoverPreset(snapshot.scene, id) })}
@@ -661,14 +661,16 @@ export function CoverDesigner() {
             ) : null,
           properties:
             editor === null ? null : propertiesMinimised ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t("cover.svg.restoreProperties")}
-                onClick={() => setPropertiesMinimised(false)}
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              </Button>
+              <Tooltip content={t("cover.svg.restoreProperties")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.svg.restoreProperties")}
+                  onClick={() => setPropertiesMinimised(false)}
+                >
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
             ) : (
               <PropertiesCard
                 editor={editor}

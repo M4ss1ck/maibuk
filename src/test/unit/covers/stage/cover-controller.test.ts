@@ -215,6 +215,47 @@ describe("createCoverController()", () => {
     expect(layer.rotation).toBe(30);
   });
 
+  it("scales a Label's cap size from a transform box, and fixes a side's width", () => {
+    const { editor, controller } = setup(label());
+    controller.handle({
+      kind: "transformElement",
+      id: "title",
+      box: { x: mm(100), y: mm(200), width: mm(180), height: mm(80), rotation: 10 },
+      size: mm(64),
+    });
+    let layer = editor.scene.layers[0] as CoverLabel;
+    close(layer.size, 64);
+    close(layer.width, 180);
+    close(layer.x, 10);
+    close(layer.y, 160);
+    expect(layer.sizing).toBe("fixed");
+    expect(layer.rotation).toBe(10);
+
+    controller.handle({
+      kind: "transformElement",
+      id: "title",
+      box: { x: mm(100), y: mm(200), width: mm(90), height: mm(40), rotation: 10 },
+    });
+    layer = editor.scene.layers[0] as CoverLabel;
+    close(layer.size, 64);
+    close(layer.width, 90);
+    expect(layer.sizing).toBe("fixed");
+  });
+
+  it("turns a Label without fixing its auto box", () => {
+    const { editor, controller } = setup(label());
+    controller.handle({
+      kind: "transformElement",
+      id: "title",
+      box: { x: mm(160), y: mm(220), width: mm(120), height: mm(40), rotation: 45 },
+      size: mm(32),
+    });
+    const layer = editor.scene.layers[0] as CoverLabel;
+    expect(layer.rotation).toBe(45);
+    expect(layer.sizing).toBe("auto");
+    expect(layer.width).toBe(120);
+  });
+
   it("writes a Shape line's geometry from a transform box, recomputing its outline", () => {
     const shape: CoverLineShape = {
       kind: "rectangle",
@@ -340,6 +381,30 @@ describe("createCoverController()", () => {
     const scene = editor.scene;
     controller.handle({ kind: "labelText", id: "missing", text: "x" });
     expect(editor.scene).toBe(scene);
+  });
+
+  it("hands out each text box request once, even for an already selected Label", () => {
+    const { editor, controller } = setup(label());
+    const requests: (string | null)[] = [];
+    // The stage's push: it takes the pending request, then reads the view.
+    const push = () => {
+      requests.push(controller.takeEditLabel());
+      controller.view();
+    };
+    editor.subscribe(push);
+    controller.subscribe(push);
+
+    // The first double click selects the Label, so the editor publishes too.
+    controller.handle({ kind: "editLabel", id: "title" });
+    expect(requests).toEqual(["title"]);
+    // Closing without a text commit posts nothing, so the second double click
+    // finds the Label already selected and changes no editor scene.
+    controller.handle({ kind: "editLabel", id: "title" });
+    expect(requests).toEqual(["title", "title"]);
+
+    // A later scene carries no request: a closed box must not reopen itself.
+    controller.setTool("hand");
+    expect(requests).toEqual(["title", "title", null]);
   });
 
   it("closes the text box before the text lands, so the next scene never reopens it", () => {

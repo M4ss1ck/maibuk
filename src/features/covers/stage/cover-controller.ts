@@ -54,6 +54,11 @@ export interface CoverControllerOptions {
 export interface CoverController {
   handle(message: FrameToControllerMessage): void;
   view(): CoverStageView;
+  /**
+   * Takes the text box request, or null when none is pending. A request is
+   * one-shot: the stage asks for it once, and a later scene never repeats it.
+   */
+  takeEditLabel(): string | null;
   setTool(tool: StageTool): void;
   /** Zooms about the page centre, as the keyboard and zoom buttons do. */
   zoomBy(factor: number): void;
@@ -115,6 +120,21 @@ export function createCoverController(
   function view(): CoverStageView {
     refresh();
     return lastView;
+  }
+
+  /**
+   * Hands the text box request to the stage, or null when none is pending. A
+   * request is one-shot: reading it clears it, so a later scene never reopens
+   * a box the author already closed.
+   */
+  function takeEditLabel(): string | null {
+    const id = editLabel;
+    if (id === null) return null;
+    editLabel = null;
+    // Taking the request is not a view change: the stage has it now, so the
+    // next refresh must not publish the clear as one.
+    lastView = { ...lastView, editLabel: null };
+    return id;
   }
 
   function publish(): void {
@@ -250,6 +270,32 @@ export function createCoverController(
               },
             },
           });
+        } else if (layer.kind === "label") {
+          const size = message.size === undefined ? undefined : mmToPx(message.size, dpi);
+          if (size !== undefined && !(Number.isFinite(size) && size > 0)) return;
+          // A turn only changes the angle: the box stays as it was, so an auto
+          // Label keeps following its text. Every resize writes the box the
+          // preview showed, so the text cannot jump to another place: a corner
+          // or pinch also scales the cap size, a side keeps it and fixes the
+          // wrap width (#800).
+          const turned = box.rotation !== layer.rotation;
+          const sameSize = size === undefined || Math.abs(size - layer.size) < 1e-6;
+          const next = fromTransformBox(box);
+          editor.dispatch({
+            type: "update",
+            id: message.id,
+            patch:
+              turned && sameSize
+                ? { rotation: box.rotation }
+                : {
+                    x: next.x,
+                    y: next.y,
+                    rotation: next.rotation,
+                    width: next.width,
+                    height: next.height,
+                    ...(size === undefined ? {} : { size }),
+                  },
+          });
         } else {
           editor.dispatch({ type: "setBox", id: message.id, box: fromTransformBox(box) });
         }
@@ -378,6 +424,7 @@ export function createCoverController(
   return {
     handle,
     view,
+    takeEditLabel,
     setTool(next) {
       if (next === tool) return;
       tool = next;

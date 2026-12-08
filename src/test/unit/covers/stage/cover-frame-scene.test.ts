@@ -3,6 +3,7 @@ import {
   FABRIC_BASELINE_FACTOR,
   type CoverMeasure,
   coverBackgroundSvg,
+  coverLabelLayout,
   coverLayerSvg,
 } from "@/features/covers/scene/svg";
 import type {
@@ -290,6 +291,67 @@ describe("coverFrameScene()", () => {
     const message = coverFrameScene(scene([]), view(), strings, measure);
     expect(message.background).toBe("#101010");
     expect(message.elements).toEqual([]);
+  });
+
+  describe("the box a Layer snaps by", () => {
+    it("is a Label's laid-out box, not its stored wrap limit", () => {
+      const layer = label({ x: 100, y: 200, width: 1, height: 1 });
+      const layout = coverLabelLayout(layer, measure(layer));
+      const message = coverFrameScene(scene([layer]), view(), strings, measure);
+
+      expect(elementOf(message, "label").bounds).toEqual({
+        x: pxToMm(100, 300),
+        y: pxToMm(200, 300),
+        width: pxToMm(layout.width, 300),
+        height: pxToMm(layout.height, 300),
+      });
+    });
+
+    it("is the picture's turned box flattened, as the align buttons measure it", () => {
+      // A quarter turn swaps the sides about the box's centre: cx 160, cy 85.
+      const message = coverFrameScene(scene([picture({ rotation: 90 })]), view(), strings, measure);
+      const bounds = elementOf(message, "picture").bounds;
+      expect(bounds?.x).toBeCloseTo(pxToMm(85, 300), 6);
+      expect(bounds?.y).toBeCloseTo(pxToMm(-65, 300), 6);
+      expect(bounds?.width).toBeCloseTo(pxToMm(150, 300), 6);
+      expect(bounds?.height).toBeCloseTo(pxToMm(300, 300), 6);
+    });
+
+    it("is a Shape Line's handle box", () => {
+      const turned = shapeLine({
+        shape: {
+          kind: "rectangle",
+          cx: 100,
+          cy: 100,
+          width: 200,
+          height: 80,
+          rotation: 90,
+          sides: 4,
+          cornerRadius: 0,
+        },
+      });
+      const message = coverFrameScene(scene([turned]), view(), strings, measure);
+      const bounds = elementOf(message, "shape-line").bounds;
+      expect(bounds?.x).toBeCloseTo(pxToMm(60, 300), 6);
+      expect(bounds?.y).toBeCloseTo(0, 6);
+      expect(bounds?.width).toBeCloseTo(pxToMm(80, 300), 6);
+      expect(bounds?.height).toBeCloseTo(pxToMm(200, 300), 6);
+    });
+
+    it("is a freehand Line's points", () => {
+      const message = coverFrameScene(scene([line()]), view(), strings, measure);
+      expect(elementOf(message, "line").bounds).toEqual({
+        x: 0,
+        y: 0,
+        width: pxToMm(300, 300),
+        height: pxToMm(300, 300),
+      });
+    });
+
+    it("is none for a Fill, which has nothing to align", () => {
+      const message = coverFrameScene(scene([fill()]), view(), strings, measure);
+      expect(elementOf(message, "fill").bounds).toBeUndefined();
+    });
   });
 
   it("paints a gradient as the first non-selectable, locked element", () => {

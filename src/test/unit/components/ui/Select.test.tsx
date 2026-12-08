@@ -225,5 +225,20 @@ describe("Select", () => {
       expect(onChange).toHaveBeenCalledWith("banana");
       await waitFor(() => expect(trigger).toHaveFocus());
     });
+
+    it("keeps an inline chip's value and chevron on one row", () => {
+      render(
+        <Select
+          variant="chip-inline"
+          value="6x9"
+          onChange={() => {}}
+          options={[{ value: "6x9", label: "6x9" }]}
+          ariaLabel="Cover Size Preset"
+        />
+      );
+      const trigger = screen.getByRole("button", { name: /Cover Size Preset/ });
+      expect(trigger).toHaveClass("flex", "items-center");
+      expect(trigger).not.toHaveClass("flex-col");
+    });
   });
 });

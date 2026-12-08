@@ -19,6 +19,9 @@
 // surface keeps (drag threshold, eraser reach, crosshair step) means the same
 // thing on a Cover; `cover-frame-scene.ts` converts doc px at the boundary.
 
+/** The box a move snaps to, in page millimetres, shared with the Maps editor. */
+import type { SnapBox } from "@/lib/snap";
+
 /** A point on the page, in millimetres. */
 export type StagePoint = [number, number];
 
@@ -162,6 +165,13 @@ export interface FrameSceneElement {
   locked: boolean;
   selected: boolean;
   movable: boolean;
+  /**
+   * The axis-aligned box the Layer draws in, in page millimetres, with any
+   * turn already flattened: the target and the moving box the surface snaps a
+   * Select drag to. A Layer with nothing to align (a Fill, an empty Line)
+   * sends none.
+   */
+  bounds?: SnapBox;
   label?: FrameLabelLayout;
   transform?: ElementTransform;
 }

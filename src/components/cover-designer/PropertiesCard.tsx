@@ -8,7 +8,9 @@ import {
   ShadowFields,
   paintColor,
 } from "@/components/cover-designer/BackgroundFields";
+import { PropertyField } from "@/components/cover-designer/PropertyField";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
 import type {
   CoverAlignEdge,
   CoverEditor,
@@ -237,15 +239,17 @@ export function PropertiesCard({
       />
       {layer.kind === "label" && (
         <>
-          <Select
-            ariaLabel={t("cover.props.fontFamily")}
-            value={layer.font}
-            onChange={(font) => update({ font })}
-            options={FONT_FAMILIES.map((font) => ({ value: font, label: font }))}
-            isDisabled={disabled}
-            className="w-full"
-            minWidth="none"
-          />
+          <PropertyField label={t("cover.props.fontFamily")}>
+            <Select
+              ariaLabel={t("cover.props.fontFamily")}
+              value={layer.font}
+              onChange={(font) => update({ font })}
+              options={FONT_FAMILIES.map((font) => ({ value: font, label: font }))}
+              isDisabled={disabled}
+              className="w-full"
+              minWidth="none"
+            />
+          </PropertyField>
           <NumberField
             key={`${layer.id}-size`}
             label={t("cover.props.size")}
@@ -294,21 +298,37 @@ export function PropertiesCard({
               {t(`cover.svg.props.${label}`)}
             </button>
           ))}
-          <label className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">{t("cover.props.shadow")}</span>
-            <input
-              type="checkbox"
-              checked={layer.shadow !== undefined}
-              disabled={disabled}
-              onChange={(event) =>
-                update({
-                  shadow: event.target.checked
-                    ? { color: "#000000", blur: 8, offsetX: 2, offsetY: 2 }
-                    : undefined,
-                })
-              }
-            />
-          </label>
+          <div className="col-span-2 flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t("cover.props.shadow")}</span>
+            <span className="flex items-center gap-2">
+              {layer.shadow === undefined ? null : (
+                <ColorControl
+                  label={t("cover.svg.props.shadowColor")}
+                  color={layer.shadow.color}
+                  solid
+                  disabled={disabled}
+                  showLabel={false}
+                  onCommit={(color) =>
+                    update({
+                      shadow: layer.shadow === undefined ? undefined : { ...layer.shadow, color },
+                    })
+                  }
+                />
+              )}
+              <Switch
+                checked={layer.shadow !== undefined}
+                onChange={(checked) =>
+                  update({
+                    shadow: checked
+                      ? { color: "#000000", blur: 8, offsetX: 2, offsetY: 2 }
+                      : undefined,
+                  })
+                }
+                label={t("cover.props.shadow")}
+                disabled={disabled}
+              />
+            </span>
+          </div>
           {layer.shadow && (
             <ShadowFields
               shadow={layer.shadow}
@@ -410,10 +430,11 @@ export function PropertiesCard({
           <NumberField
             label={t("cover.svg.props.strokeWidth")}
             value={defaults.strokeWidth}
-            min={1}
-            isValid={(width) => Number.isFinite(width) && width > 0}
-            disabled
-            onCommit={() => {}}
+            min={0.5}
+            step={0.5}
+            isValid={(width) => Number.isFinite(width) && width >= 0.5}
+            disabled={readOnly}
+            onCommit={(strokeWidth) => onDefaultsChange({ strokeWidth })}
           />
           {tool === "bucket" || tool === "text" ? (
             <ColorControl

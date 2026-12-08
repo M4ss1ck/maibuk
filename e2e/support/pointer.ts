@@ -96,15 +96,19 @@ export async function dragBoxBy(
   box: ScreenBox,
   dx: number,
   dy: number,
-  during?: () => Promise<void>
+  during?: () => Promise<void>,
+  options: { alt?: boolean } = {}
 ): Promise<void> {
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
+  // Alt is the drag's own bypass for snapping, as it is in the Maps editor.
+  if (options.alt === true) await page.keyboard.down("Alt");
   await page.mouse.move(x + dx, y + dy, { steps: 16 });
   if (during !== undefined) await during();
   await page.mouse.up();
+  if (options.alt === true) await page.keyboard.up("Alt");
 }
 
 /** A transform grip of the selected Layer, by name: nw, n, ne, e, se, s, sw, w, rotate, bend. */

@@ -2393,13 +2393,14 @@ export const ROWS: MatrixRow[] = [
     id: "cover-pointer",
     area: "cover",
     workflow:
-      "Drive the Cover stage with the mouse, as the Maps editor is driven: select a Label by its ink and see the outline on it; place a Label with the Text tool and type into it; open a Label's text box with a double click; insert a Picture, drag it, and pull its corner grip; move a Picture without re-creating its image; draw twice with a Shape tool; pour the Bucket on the background; read each belt tool's tooltip",
+      "Driving the Cover stage with the mouse, as the Maps editor is driven: select a Label by its ink and see the outline on it; place a Label with the Text tool and type into it; open a Label's text box with a double click; insert a Picture, drag it, and pull its corner grip; move a Picture without re-creating its image; draw twice with a Shape tool; pour the Bucket on the background; drag a Layer near the page's centre and watch it snap with guide lines; read each belt tool's tooltip",
     edges: [
       "Label outline matches the drawn text box",
       "Text tool click opens a focused text box; typing writes the Label and picks no tool; the Text tool stays picked",
       "Double click on a Label opens its text box",
       "Picture outline matches the drawn image; a drag moves it by the pointer's travel; the SE grip resizes it from the top-left keeping its shape",
       "A Picture drag adds no <image> element and the preview follows the pointer",
+      "A Layer dragged within 8 px of the page's centre or another Layer's edge snaps to it and draws a guide line, and Alt passes freely",
       "A Shape tool stays picked after drawing",
       "The Bucket off any closed shape changes the page's background",
       "Every belt tool shows its name as a tooltip",
@@ -2441,7 +2442,7 @@ export const ROWS: MatrixRow[] = [
     id: "cover-properties-defaults",
     area: "cover",
     workflow:
-      "With no Layer selected the Properties card follows the tool: under Select it shows the Page (background colour, picture, filters); a drawing tool shows its defaults, the stroke colour and a fixed 4 px stroke width, and the Bucket and Text also show the fill colour",
+      "With no Layer selected the Properties card follows the tool: under Select it shows the Page (background colour, picture, filters); a drawing tool shows its defaults, the stroke colour and an editable stroke width from 0.5 px, and the Bucket and Text also show the fill colour",
     edges: [],
     terms: ["Cover", "Cover Layer", "Cover Label"],
     shortcuts: [],

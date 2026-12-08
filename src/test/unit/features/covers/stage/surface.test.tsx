@@ -1683,6 +1683,124 @@ describe("the Select tool", () => {
     }
   });
 
+  /** The snap guide lines the surface drew, in page millimetres. */
+  const guides = (): Element[] => [
+    ...document.querySelectorAll('[data-testid="cover-snap-guide"]'),
+  ];
+
+  it("snaps a dragged Layer to the page's centre lines and draws them", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49);
+    // The drag is one page millimetre short on each axis: the Layer's centre
+    // meets the page's, and the offset carries that one millimetre.
+    expect(group().getAttribute("transform")).toBe("translate(95 45)");
+    expect(guides().map((line) => line.getAttribute("x1"))).toEqual(["100", "0"]);
+    expect(guides().map((line) => line.getAttribute("y1"))).toEqual(["0", "50"]);
+
+    pointer(svg(), "pointerup", 99, 49);
+    expect(frame.port.messages.at(-1)).toEqual({ kind: "move", id: "e1", dx: 95, dy: 45 });
+    expect(guides()).toEqual([]);
+  });
+
+  it("snaps to another Layer's edges as well as the page's", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        sceneElement({ id: "e1", movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } }),
+        sceneElement({
+          id: "e2",
+          shapes: [shape({ d: "M 60 80 L 80 90" })],
+          bounds: { x: 60, y: 80, width: 20, height: 10 },
+        }),
+      ],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 54, 74);
+    // The right edge is one millimetre short of e2's left, its bottom edge one
+    // short of e2's top, so both land on the other Layer's lines.
+    expect(group().getAttribute("transform")).toBe("translate(50 70)");
+    expect(guides().map((line) => line.getAttribute("x1"))).toEqual(["60", "0"]);
+    expect(guides().map((line) => line.getAttribute("y1"))).toEqual(["0", "80"]);
+  });
+
+  it("does not snap to a hidden Layer", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        sceneElement({ id: "e1", movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } }),
+        sceneElement({
+          id: "e2",
+          hidden: true,
+          bounds: { x: 60, y: 80, width: 20, height: 10 },
+        }),
+      ],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 54, 74);
+    expect(group().getAttribute("transform")).toBe("translate(49 69)");
+    expect(guides()).toEqual([]);
+  });
+
+  it("passes freely with Alt held, keeping no guide", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49, { altKey: true });
+    expect(group().getAttribute("transform")).toBe("translate(94 44)");
+    expect(guides()).toEqual([]);
+  });
+
+  it("snaps only the axis Shift lets move", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49, { shiftKey: true });
+    // The drag is horizontal, so the centre snaps on x and y keeps its own
+    // place: snapping y would leave the straight line Shift asks for.
+    expect(group().getAttribute("transform")).toBe("translate(95 0)");
+    expect(guides().map((line) => line.getAttribute("x1"))).toEqual(["100"]);
+  });
+
+  it("drops the guide lines when the drag is cancelled", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49);
+    expect(guides()).not.toEqual([]);
+    key("Escape");
+    expect(guides()).toEqual([]);
+    expect(group().getAttribute("transform")).toBeNull();
+    expect(frame.port.messages).toEqual([{ kind: "select", id: "e1" }]);
+  });
+
+  it("ignores a malformed box in the scene and never snaps to it", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: -1, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49);
+    expect(group().getAttribute("transform")).toBe("translate(94 44)");
+    expect(guides()).toEqual([]);
+  });
+
   it("ignores a second pointer, and drops the drag when its capture is lost", () => {
     frame = loadFrame();
     frame.scene({ elements: [sceneElement({ movable: true })] });
@@ -1925,6 +2043,54 @@ describe("the transform handles (#795)", () => {
     expect(Number(turn.getAttribute("cx"))).toBe(0);
     expect(Number(turn.getAttribute("cy"))).toBeLessThan(-10);
     expect(group.querySelector("path.cover-transform-stalk")).not.toBeNull();
+  });
+
+  it("hides the box and the bend handle while a Select drag moves the Label", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        selected({
+          movable: true,
+          label: {
+            x: 100,
+            y: 50,
+            rotation: 0,
+            width: 40,
+            bend: 0,
+            text: "Gulf",
+            lines: 1,
+            sizing: "auto",
+            font: "Cinzel",
+            fill: "#000000",
+            size: 6,
+            letterSpacing: 0,
+            lineHeight: 7.2,
+            ascent: 0.9,
+            descent: 0.3,
+            align: "center",
+            weight: "normal",
+            italic: false,
+          },
+        }),
+      ],
+    });
+    expect(overlay()).not.toBeNull();
+    expect(document.querySelector('[data-testid="cover-handle-bend"]')).not.toBeNull();
+
+    const art = elementGroup().querySelector("path.cover-line");
+    if (art === null) throw new Error("the Label drew no ink");
+    pointer(art, "pointerdown", 15, 15);
+    pointer(svg(), "pointermove", 25, 20);
+
+    // Only the Layer follows the pointer: its box and bend handle wait for it.
+    expect(elementGroup().getAttribute("transform")).toBe("translate(10 5)");
+    expect(document.querySelector("g.cover-transform")).toBeNull();
+    expect(document.querySelector('[data-testid="cover-selection"]')).toBeNull();
+    expect(document.querySelector('[data-testid="cover-handle-bend"]')).toBeNull();
+
+    pointer(svg(), "pointerup", 25, 20);
+    expect(overlay()).not.toBeNull();
+    expect(document.querySelector('[data-testid="cover-handle-bend"]')).not.toBeNull();
   });
 
   it("turns the box and its grips with the Layer", () => {
@@ -3687,8 +3853,10 @@ describe("the on-stage text box (#800)", () => {
 
   it("wraps a fixed box at the label's width", () => {
     open({ label: layout({ sizing: "fixed", width: 30 }) });
-    expect(field()?.style.whiteSpace).toBe("pre-wrap");
-    expect(field()?.style.width).toBe("120px");
+    const box = field();
+    expect(box?.style.whiteSpace).toBe("pre-wrap");
+    expect(box?.wrap).toBe("soft");
+    expect(box?.style.width).toBe("120px");
   });
 
   it("fits an empty auto box to its italic prompt, slant included, and a written one to its text", () => {
@@ -3707,6 +3875,7 @@ describe("the on-stage text box (#800)", () => {
       if (box === null) throw new Error("the surface opened no text box");
       // 20 letters of prompt, a quarter em of slant at 24 px, and the caret's 2 px.
       expect(box.style.width).toBe("208px");
+      expect(box.wrap).toBe("off");
       expect(styles).toContain("italic");
       expect(box.value).toBe("");
       expect(box.style.fontStyle).toBe("");
@@ -3714,6 +3883,32 @@ describe("the on-stage text box (#800)", () => {
       box.value = "Gulf";
       box.dispatchEvent(new Event("input"));
       expect(box.style.width).toBe("42px");
+    } finally {
+      scrollWidth.mockRestore();
+    }
+  });
+
+  it("measures an auto box unwrapped, at its longest line's own width", () => {
+    // A soft-wrapping textarea reports its own box width, not the line's, so
+    // the box turns wrapping off and measures at zero: that scroll width is
+    // the longest line's own, as both Chromium and WebKitGTK report it.
+    const readAt: string[] = [];
+    const scrollWidth = vi
+      .spyOn(HTMLTextAreaElement.prototype, "scrollWidth", "get")
+      .mockImplementation(function (this: HTMLTextAreaElement) {
+        readAt.push(this.style.width);
+        const content = this.value.length * 10;
+        if (this.wrap === "off") return content;
+        const box = Number.parseFloat(this.style.width) || 0;
+        return Math.min(content, Math.max(box, 10));
+      });
+    try {
+      open({ label: layout({ text: "Gulf of Mexico" }) });
+      const box = field();
+      expect(box?.wrap).toBe("off");
+      expect(box?.style.width).toBe("142px");
+      expect(readAt.length).toBeGreaterThan(0);
+      expect(readAt.every((width) => width === "0px")).toBe(true);
     } finally {
       scrollWidth.mockRestore();
     }

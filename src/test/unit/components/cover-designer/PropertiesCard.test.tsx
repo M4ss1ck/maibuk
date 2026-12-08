@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act, useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
+import { PropertiesCard, type CoverToolDefaults } from "@/components/cover-designer/PropertiesCard";
 import {
   createCoverEditor,
   type CoverEditor,
@@ -196,10 +196,12 @@ function Harness({
   editor,
   readOnly = false,
   tool = "select",
+  onDefaultsChange = vi.fn(),
 }: {
   editor: CoverEditor;
   readOnly?: boolean;
   tool?: CoverTool;
+  onDefaultsChange?: (patch: Partial<CoverToolDefaults>) => void;
 }) {
   const snapshot = useSyncExternalStore(editor.subscribe, () => editor.getSnapshot());
   return (
@@ -209,7 +211,7 @@ function Harness({
       readOnly={readOnly}
       tool={tool}
       defaults={{ strokeColor: "#000000", strokeWidth: 4, fillColor: "#4a6fa5" }}
-      onDefaultsChange={vi.fn()}
+      onDefaultsChange={onDefaultsChange}
       fullHeight={false}
       onToggleFullHeight={vi.fn()}
       onMinimise={vi.fn()}
@@ -281,6 +283,21 @@ describe("PropertiesCard", () => {
     expect(editor.getSnapshot().canUndo).toBe(true);
     act(() => editor.dispatch({ type: "undo" }));
     expect(layerOf(editor, "a")).toMatchObject({ x: 100, width: 120, rotation: 0 });
+  });
+
+  it("shows label values rounded to one decimal", () => {
+    const editor = createCoverEditor(
+      sceneOf(label({ x: 12.3456, rotation: 7.891, size: 14.3999, letterSpacing: 0.333 }))
+    );
+    mount(editor);
+    selected(editor, "txt");
+
+    expect(screen.getByRole("spinbutton", { name: "cover.svg.properties.x" })).toHaveValue(12.3);
+    expect(screen.getByRole("spinbutton", { name: "cover.svg.properties.rotation" })).toHaveValue(
+      7.9
+    );
+    expect(screen.getByRole("spinbutton", { name: "cover.props.size" })).toHaveValue(14.4);
+    expect(screen.getByRole("spinbutton", { name: "cover.props.letterSpacing" })).toHaveValue(0.3);
   });
 
   it("commits opacity as a fraction through setOpacity", async () => {
@@ -359,6 +376,29 @@ describe("PropertiesCard", () => {
     expect(screen.getByRole("button", { name: "cover.align.left" })).toBeDisabled();
   });
 
+  it("edits the tool defaults' stroke width", async () => {
+    const user = userEvent.setup();
+    const onDefaultsChange = vi.fn();
+    render(
+      <Harness
+        editor={createCoverEditor(sceneOf(shape()))}
+        tool="pencil"
+        onDefaultsChange={onDefaultsChange}
+      />
+    );
+
+    await commitField(user, "cover.svg.props.strokeWidth", "7.5");
+
+    expect(onDefaultsChange).toHaveBeenCalledWith({ strokeWidth: 7.5 });
+  });
+
+  it("disables the tool defaults in read-only mode", () => {
+    render(<Harness editor={createCoverEditor(sceneOf(shape()))} tool="pencil" readOnly />);
+
+    expect(screen.getByRole("spinbutton", { name: "cover.svg.props.strokeWidth" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "cover.props.strokeColor" })).toBeDisabled();
+  });
+
   function mountLabel() {
     const editor = createCoverEditor(sceneOf(label()));
     selected(editor, "txt");
@@ -421,8 +461,10 @@ describe("PropertiesCard", () => {
   it("adds and removes a label shadow with one update each", async () => {
     const user = userEvent.setup();
     const { editor, dispatch } = mountLabel();
-    const toggle = screen.getByRole("checkbox", { name: "cover.props.shadow" });
+    const toggle = screen.getByRole("switch", { name: "cover.props.shadow" });
 
+    // The colour appears beside the toggle, with no visible label of its own.
+    expect(screen.queryByRole("button", { name: "cover.svg.props.shadowColor" })).toBeNull();
     await user.click(toggle);
     expect((layerOf(editor, "txt") as CoverLabel).shadow).toEqual({
       color: "#000000",
@@ -430,11 +472,20 @@ describe("PropertiesCard", () => {
       offsetX: 2,
       offsetY: 2,
     });
+    expect(screen.getByRole("button", { name: "cover.svg.props.shadowColor" })).toBeInTheDocument();
+    expect(screen.queryByText("cover.svg.props.shadowColor")).toBeNull();
     await commitField(user, "cover.svg.props.shadowBlur", "12");
     expect((layerOf(editor, "txt") as CoverLabel).shadow?.blur).toBe(12);
     await user.click(toggle);
     expect((layerOf(editor, "txt") as CoverLabel).shadow).toBeUndefined();
     expect(updateCount(dispatch)).toBe(3);
+  });
+
+  it("labels the dropdowns and colour swatches like the number fields", () => {
+    mountLabel();
+    // Every control in the grid starts with the same visible label row.
+    expect(screen.getByText("cover.props.fontFamily")).toBeInTheDocument();
+    expect(screen.getByText("cover.props.fill")).toBeInTheDocument();
   });
 
   it("edits a label's solid fill color with one update", async () => {
