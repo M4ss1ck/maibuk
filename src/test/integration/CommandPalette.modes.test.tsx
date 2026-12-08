@@ -828,13 +828,14 @@ describe("Command Palette entry buttons", () => {
     }));
   }
 
-  // The top bar carries the one button at every width, beside Back, so a
-  // touch-only author reaches the palette whether Layers is a card or a sheet.
+  // The top-right pill carries the one button at every width, beside the
+  // overflow trigger, so a touch-only author reaches the palette whether the
+  // pill shows its controls or folds them away.
   for (const [width, wide] of [
     ["wide", true],
     ["narrow", false],
   ] as const) {
-    it(`opens from the top bar of a ${width} Cover Designer`, async () => {
+    it(`opens from the top-right pill of a ${width} Cover Designer`, async () => {
       stubLayersMedia(wide);
       try {
         const book = await createBookRow({ title: "Cover Book", authorName: "Author" }, "local");
@@ -848,8 +849,10 @@ describe("Command Palette entry buttons", () => {
 
         const buttons = visiblePaletteButtons();
         expect(buttons).toHaveLength(1);
-        const back = screen.getByRole("button", { name: "Back" });
-        expect(buttons[0].parentElement).toBe(back.parentElement);
+        // It sits in the top-right pill itself, not buried in the popover the
+        // narrow page folds the other controls into.
+        const pill = screen.getByRole("button", { name: "Templates" }).parentElement?.parentElement;
+        expect(buttons[0].parentElement).toBe(pill);
         await openFromButton(user, await tabToEntryButton(user));
       } finally {
         vi.unstubAllGlobals();

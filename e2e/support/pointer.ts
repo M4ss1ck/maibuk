@@ -171,10 +171,15 @@ export async function imagesAddedDuring(page: Page, gesture: () => Promise<void>
   });
 }
 
-/** Rests the mouse on `button` and returns the tooltip it shows, or null after a wait. */
+/**
+ * Rests the mouse on `button` and returns the tooltip it shows, or null after a
+ * wait. The tooltip is matched by the button's own name: a focused control
+ * elsewhere on the page keeps its tooltip open too, so there can be two.
+ */
 export async function tooltipFor(page: Page, button: Locator): Promise<string | null> {
+  const label = (await button.getAttribute("aria-label")) ?? "";
   await button.hover();
-  const tooltip = page.getByRole("tooltip");
+  const tooltip = page.getByRole("tooltip").filter({ hasText: label });
   try {
     await expect(tooltip).toBeVisible({ timeout: 3_000 });
   } catch {

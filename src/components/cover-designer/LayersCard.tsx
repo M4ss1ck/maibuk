@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Eye, EyeOff, Lock, Unlock } from "lucide-react";
+import { ChevronsDown, Eye, EyeOff, Lock, Unlock, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -18,6 +18,9 @@ export interface LayersCardProps {
   snapshot: CoverEditorSnapshot;
   readOnly: boolean;
   onOpenProperties: () => void;
+  onClose: () => void;
+  fullHeight: boolean;
+  onToggleFullHeight: () => void;
 }
 
 const KIND_KEYS = {
@@ -75,7 +78,15 @@ function NameEditor({
   );
 }
 
-export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: LayersCardProps) {
+export function LayersCard({
+  editor,
+  snapshot,
+  readOnly,
+  onOpenProperties,
+  onClose,
+  fullHeight,
+  onToggleFullHeight,
+}: LayersCardProps) {
   const { t } = useTranslation();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -88,17 +99,39 @@ export function LayersCard({ editor, snapshot, readOnly, onOpenProperties }: Lay
 
   return (
     <section
-      className="flex flex-col rounded-lg border border-border bg-card"
+      className="flex min-h-0 flex-col"
       aria-label={t("cover.svg.layers.title")}
+      data-cover-card="layers"
+      data-full-height={fullHeight}
       data-tutorial="cover-designer.layers cover-designer.labels cover-designer.pictures"
     >
-      <h2 className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("cover.svg.layers.title")}
-      </h2>
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-1">
+        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("cover.svg.layers.title")}
+        </h2>
+        <button
+          type="button"
+          data-cover-expand=""
+          aria-label={t("cover.svg.expandLayers")}
+          aria-pressed={fullHeight}
+          className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={onToggleFullHeight}
+        >
+          <ChevronsDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label={t("cover.svg.closeLayers")}
+          className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={onClose}
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
       <ul
         data-testid="cover-svg-layers"
         aria-label={t("cover.svg.layers.title")}
-        className="max-h-72 flex-1 overflow-y-auto py-1"
+        className="min-h-0 flex-1 overflow-y-auto py-1"
       >
         {ordered.length === 0 && (
           <li className="px-3 py-4 text-sm text-muted-foreground">{t("cover.svg.layers.empty")}</li>

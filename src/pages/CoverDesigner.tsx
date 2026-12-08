@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Button as AriaButton, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import {
   Circle,
   Download,
@@ -8,7 +9,9 @@ import {
   Hand,
   ImagePlus,
   LayoutTemplate,
+  Layers,
   Maximize2,
+  MoreHorizontal,
   MousePointer2,
   PaintBucket,
   PenLine,
@@ -26,12 +29,13 @@ import { CommandPaletteButton } from "@/components/command-palette/CommandPalett
 import { Button, Select } from "@/components/ui";
 import { UnsavedChangesGuard } from "@/components/ui/UnsavedChangesGuard";
 import { BackIcon } from "@/components/icons";
+import { CoverChrome } from "@/components/cover-designer/CoverChrome";
 import { CoverExportDialog } from "@/components/cover-designer/CoverExportDialog";
 import { CoverStage } from "@/components/cover-designer/CoverStage";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { CoverTemplatePicker } from "@/components/cover-designer/CoverTemplatePicker";
 import { LayersCard } from "@/components/cover-designer/LayersCard";
-import { PropertiesCard } from "@/components/cover-designer/PropertiesCard";
+import { PropertiesCard, type CoverToolDefaults } from "@/components/cover-designer/PropertiesCard";
 import { useBookStore } from "@/features/books/store";
 import { CanvasImageError } from "@/features/canvas/encodeCanvasImage";
 import {
@@ -58,6 +62,8 @@ const DEFAULT_PRESET = "6x9";
 const FALLBACK_DOC = createDefaultScene(DEFAULT_PRESET).doc;
 const EMPTY_SNAPSHOT = createCoverEditor(loadSceneV2(null, FALLBACK_DOC)).getSnapshot();
 const BUCKET_COLOR_FALLBACK = "#4a6fa5";
+/** The width a new Cover Line draws with, in doc px, as the tool default. */
+const DEFAULT_STROKE_WIDTH_PX = 4;
 /** The Maps keyboard pan step, in page millimetres. */
 const PAN_STEP_MM = 20;
 
@@ -91,8 +97,16 @@ export function CoverDesigner() {
   const currentBook = storeBook?.id === bookId ? storeBook : null;
   const [editor, setEditor] = useState<CoverEditor | null>(null);
   const [tool, setTool] = useState<CoverTool>("select");
-  const [bucketColor, setBucketColor] = useState("#4a6fa5");
-  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [defaults, setDefaults] = useState<CoverToolDefaults>({
+    strokeColor: "#000000",
+    strokeWidth: DEFAULT_STROKE_WIDTH_PX,
+    fillColor: BUCKET_COLOR_FALLBACK,
+  });
+  // The Layers card is shut until the belt asks for it, as in Maps.
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [layersFullHeight, setLayersFullHeight] = useState(false);
+  const [propertiesMinimised, setPropertiesMinimised] = useState(false);
+  const [propertiesFullHeight, setPropertiesFullHeight] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -100,17 +114,29 @@ export function CoverDesigner() {
   const insertInputRef = useRef<HTMLInputElement>(null);
 
   // The controller lives as long as its editor: it owns the view, so a new one
-  // would drop the zoom, pan and tool. It reads the Bucket colour through a ref
-  // so a colour picked later is the one a pour uses.
-  const bucketColorRef = useRef(bucketColor);
-  bucketColorRef.current = bucketColor;
+  // would drop the zoom, pan and tool. It reads the tool defaults and the
+  // localized Layer names through refs, so picking a colour or changing the
+  // language never rebuilds it.
+  const defaultsRef = useRef(defaults);
+  defaultsRef.current = defaults;
+  const layerNames = {
+    label: t("cover.svg.layerNames.label"),
+    line: t("cover.svg.layerNames.line"),
+    ellipse: t("cover.svg.layerNames.ellipse"),
+    rectangle: t("cover.svg.layerNames.rectangle"),
+    polygon: t("cover.svg.layerNames.polygon"),
+  };
+  const layerNamesRef = useRef(layerNames);
+  layerNamesRef.current = layerNames;
   const controller = useMemo(
     () =>
       editor === null
         ? null
         : createCoverController(editor, {
-            strokeColor: () => "#000000",
-            fillColor: () => bucketColorRef.current ?? BUCKET_COLOR_FALLBACK,
+            strokeColor: () => defaultsRef.current.strokeColor,
+            fillColor: () => defaultsRef.current.fillColor,
+            strokeWidth: () => defaultsRef.current.strokeWidth,
+            layerNames: () => layerNamesRef.current,
           }),
     [editor]
   );
@@ -211,6 +237,13 @@ export function CoverDesigner() {
     insertInputRef.current?.click();
   }, []);
 
+  // Insert is a tool with a card, and its key also opens the chooser at once,
+  // so a keyboard author adds a Picture without walking to the card.
+  const selectInsertTool = useCallback(() => {
+    setTool("insert");
+    openInsertPicker();
+  }, [openInsertPicker]);
+
   const openTemplates = useCallback(() => {
     if (!readOnly) setPickerOpen(true);
   }, [readOnly]);
@@ -223,6 +256,8 @@ export function CoverDesigner() {
         const image = await ingestCoverImage(file, doc);
         setInsertError(null);
         dispatch({ type: "addPicture", ...image });
+        // The picture is in and selected: Select is the tool that can place it.
+        setTool("select");
       } catch (error) {
         if (!(error instanceof CanvasImageError)) throw error;
         setInsertError(t("cover.svg.insertFailed"));
@@ -396,7 +431,7 @@ export function CoverDesigner() {
     },
     {
       id: "coverDesigner.toolInsert",
-      onTrigger: openInsertPicker,
+      onTrigger: selectInsertTool,
     },
     {
       id: "coverDesigner.alignLeft",
@@ -438,16 +473,78 @@ export function CoverDesigner() {
     );
   }
 
+  const tools = [
+    { id: "select", label: t("cover.svg.toolSelect"), Icon: MousePointer2 },
+    { id: "hand", label: t("cover.svg.toolHand"), Icon: Hand },
+    { id: "text", label: t("cover.svg.toolText"), Icon: Type },
+    { id: "pencil", label: t("cover.svg.toolPencil"), Icon: Pencil },
+    { id: "pen", label: t("cover.svg.toolPen"), Icon: PenLine },
+    { id: "bucket", label: t("cover.svg.toolBucket"), Icon: PaintBucket },
+    { id: "ellipse", label: t("cover.svg.toolEllipse"), Icon: Circle },
+    { id: "rectangle", label: t("cover.svg.toolRectangle"), Icon: Square },
+    { id: "polygon", label: t("cover.svg.toolPolygon"), Icon: Pentagon },
+    { id: "eraser", label: t("cover.svg.toolEraser"), Icon: Eraser },
+    { id: "insert", label: t("cover.svg.toolInsert"), Icon: ImagePlus },
+  ] satisfies { id: CoverTool; label: string; Icon: typeof MousePointer2 }[];
+
+  // The Cover-only controls live in the top-right pill, and the narrow page
+  // folds them into one overflow popover: the same elements render in both,
+  // and the stylesheet shows one copy at a time.
+  const templatesButton = (
+    <Tooltip content={t("cover.templates")}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={t("cover.templates")}
+        disabled={readOnly}
+        onClick={openTemplates}
+        data-tutorial="cover-designer.templates"
+      >
+        <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </Tooltip>
+  );
+  const sizeSelect = (
+    <div data-tutorial="cover-designer.size">
+      <Select
+        variant="chip"
+        ariaLabel={t("cover.sizePreset")}
+        value={doc.presetId ?? DEFAULT_PRESET}
+        onChange={(id) => dispatch({ type: "replace", scene: withCoverPreset(snapshot.scene, id) })}
+        options={PRESETS.map((preset) => ({ value: preset.id, label: preset.name }))}
+        isDisabled={readOnly}
+      />
+    </div>
+  );
+  const exportButton = (
+    <Tooltip content={t("cover.export")}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={t("cover.export")}
+        onClick={openExport}
+        data-tutorial="cover-designer.export"
+      >
+        <Download className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </Tooltip>
+  );
+  const saveButton = (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={!snapshot.dirty || isSaving || readOnly}
+      onClick={() => void handleSave()}
+    >
+      {isSaving ? t("common.loading") : snapshot.dirty ? t("cover.saveCover") : t("cover.saved")}
+    </Button>
+  );
+
   return (
     <main data-owns-arrows className="relative h-full min-h-0 w-full overflow-hidden @container">
       <h1 data-route-heading className="sr-only">
         {t("cover.title")}
       </h1>
-      <div className="absolute inset-0">
-        {editor !== null && controller !== null && (
-          <CoverStage editor={editor} controller={controller} readOnly={readOnly} />
-        )}
-      </div>
 
       {readOnly && (
         <div
@@ -458,228 +555,217 @@ export function CoverDesigner() {
         </div>
       )}
 
-      {insertError !== null && (
-        <div
-          role="alert"
-          className="absolute left-1/2 top-14 z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 rounded-lg border border-destructive bg-card px-3 py-2 text-sm text-destructive shadow-lg"
-        >
-          {insertError}
-        </div>
-      )}
-
-      {/* On a phone the bar is wider than the screen: it scrolls sideways (Tab
-          scrolls the focused button into view) rather than clipping Save. */}
-      <div className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1 shadow-lg *:shrink-0">
-        <Button variant="ghost" size="sm" aria-label={t("common.back")} onClick={handleBack}>
-          <BackIcon className="h-5 w-5" aria-hidden="true" />
-        </Button>
-        <span className="max-w-40 truncate px-1 text-sm font-medium max-sm:hidden">
-          {currentBook.title}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.templates")}
-          disabled={readOnly}
-          onClick={openTemplates}
-          data-tutorial="cover-designer.templates"
-        >
-          <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <div data-tutorial="cover-designer.size">
-          <Select
-            variant="chip"
-            ariaLabel={t("cover.sizePreset")}
-            value={doc.presetId ?? DEFAULT_PRESET}
-            onChange={(id) =>
-              dispatch({ type: "replace", scene: withCoverPreset(snapshot.scene, id) })
-            }
-            options={PRESETS.map((preset) => ({ value: preset.id, label: preset.name }))}
-            isDisabled={readOnly}
-          />
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.undo")}
-          disabled={!snapshot.canUndo || readOnly}
-          onClick={() => dispatch({ type: "undo" })}
-        >
-          <Undo2 className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.redo")}
-          disabled={!snapshot.canRedo || readOnly}
-          onClick={() => dispatch({ type: "redo" })}
-        >
-          <Redo2 className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.export")}
-          onClick={openExport}
-          data-tutorial="cover-designer.export"
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!snapshot.dirty || isSaving || readOnly}
-          onClick={() => void handleSave()}
-        >
-          {isSaving
-            ? t("common.loading")
-            : snapshot.dirty
-              ? t("cover.saveCover")
-              : t("cover.saved")}
-        </Button>
-        <CommandPaletteButton size="sm" />
-      </div>
-
-      <fieldset
-        aria-label={t("cover.svg.toolBelt")}
-        className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:top-auto max-sm:bottom-3 max-sm:max-w-[calc(100%-1.5rem)] max-sm:min-w-0 max-sm:flex-row max-sm:translate-y-0 max-sm:overflow-x-auto max-sm:*:shrink-0"
-      >
-        <Tooltip content={t("cover.svg.toolSelect")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolSelect")}
-            aria-pressed={tool === "select"}
-            onClick={() => setTool("select")}
-          >
-            <MousePointer2 className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolHand")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolHand")}
-            aria-pressed={tool === "hand"}
-            onClick={() => setTool("hand")}
-          >
-            <Hand className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolText")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolText")}
-            aria-pressed={tool === "text"}
-            onClick={() => setTool("text")}
-          >
-            <Type className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolPencil")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolPencil")}
-            aria-pressed={tool === "pencil"}
-            onClick={() => setTool("pencil")}
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolPen")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolPen")}
-            aria-pressed={tool === "pen"}
-            onClick={() => setTool("pen")}
-          >
-            <PenLine className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolEllipse")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolEllipse")}
-            aria-pressed={tool === "ellipse"}
-            onClick={() => setTool("ellipse")}
-          >
-            <Circle className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolRectangle")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolRectangle")}
-            aria-pressed={tool === "rectangle"}
-            onClick={() => setTool("rectangle")}
-          >
-            <Square className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolPolygon")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolPolygon")}
-            aria-pressed={tool === "polygon"}
-            onClick={() => setTool("polygon")}
-          >
-            <Pentagon className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolEraser")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolEraser")}
-            aria-pressed={tool === "eraser"}
-            onClick={() => setTool("eraser")}
-          >
-            <Eraser className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={t("cover.svg.toolBucket")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolBucket")}
-            aria-pressed={tool === "bucket"}
-            onClick={() => setTool("bucket")}
-          >
-            <PaintBucket className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        {tool === "bucket" && (
-          <input
-            type="color"
-            aria-label={t("cover.svg.bucketColor")}
-            value={bucketColor}
-            onChange={(event) => setBucketColor(event.target.value)}
-            className="h-7 w-8 cursor-pointer rounded-lg border border-border bg-card p-0.5"
-          />
-        )}
-        <Tooltip content={t("cover.svg.toolInsert")} side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("cover.svg.toolInsert")}
-            aria-pressed={false}
-            onClick={openInsertPicker}
-          >
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </Tooltip>
-      </fieldset>
+      <CoverChrome
+        slots={{
+          topLeft: (
+            <>
+              <Tooltip content={t("common.back")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("common.back")}
+                  onClick={handleBack}
+                >
+                  <BackIcon className="h-5 w-5" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+              <span
+                data-cover-title=""
+                className="max-w-40 truncate px-1 text-sm font-medium max-sm:hidden"
+              >
+                {currentBook.title}
+              </span>
+              <Tooltip content={t("cover.undo")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.undo")}
+                  disabled={!snapshot.canUndo || readOnly}
+                  onClick={() => dispatch({ type: "undo" })}
+                >
+                  <Undo2 className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+              <Tooltip content={t("cover.redo")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.redo")}
+                  disabled={!snapshot.canRedo || readOnly}
+                  onClick={() => dispatch({ type: "redo" })}
+                >
+                  <Redo2 className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </>
+          ),
+          beltLabel: t("cover.svg.toolBelt"),
+          belt: (
+            <>
+              {tools.map(({ id, label, Icon }) => (
+                <Tooltip key={id} content={label}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={label}
+                    aria-pressed={tool === id}
+                    onClick={() => (id === "insert" ? selectInsertTool() : setTool(id))}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Tooltip>
+              ))}
+              <Tooltip content={t("cover.svg.layers.title")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.svg.layers.title")}
+                  aria-pressed={layersOpen}
+                  onClick={() => setLayersOpen((open) => !open)}
+                  data-tutorial="cover-designer.layers cover-designer.labels cover-designer.pictures"
+                >
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </>
+          ),
+          insert:
+            tool === "insert" ? (
+              <>
+                <Button variant="secondary" size="sm" onClick={openInsertPicker}>
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                  {t("cover.svg.uploadPicture")}
+                </Button>
+                {insertError !== null && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {insertError}
+                  </p>
+                )}
+              </>
+            ) : null,
+          layers:
+            layersOpen && editor !== null ? (
+              <LayersCard
+                editor={editor}
+                snapshot={snapshot}
+                readOnly={readOnly}
+                onOpenProperties={() => setPropertiesMinimised(false)}
+                onClose={() => setLayersOpen(false)}
+                fullHeight={layersFullHeight}
+                onToggleFullHeight={() => setLayersFullHeight((full) => !full)}
+              />
+            ) : null,
+          stage:
+            editor !== null && controller !== null ? (
+              <CoverStage editor={editor} controller={controller} readOnly={readOnly} />
+            ) : null,
+          properties:
+            editor === null ? null : propertiesMinimised ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t("cover.svg.restoreProperties")}
+                onClick={() => setPropertiesMinimised(false)}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            ) : (
+              <PropertiesCard
+                editor={editor}
+                snapshot={snapshot}
+                readOnly={readOnly}
+                tool={tool}
+                defaults={defaults}
+                onDefaultsChange={(patch) => setDefaults((current) => ({ ...current, ...patch }))}
+                fullHeight={propertiesFullHeight}
+                onToggleFullHeight={() => setPropertiesFullHeight((full) => !full)}
+                onMinimise={() => setPropertiesMinimised(true)}
+              />
+            ),
+          topRight: (
+            <>
+              <div className="cover-pill-controls flex items-center gap-1">
+                {templatesButton}
+                {sizeSelect}
+                {exportButton}
+                {saveButton}
+              </div>
+              <div className="cover-pill-overflow">
+                <DialogTrigger>
+                  <AriaButton
+                    aria-label={t("cover.svg.moreControls")}
+                    className="inline-flex cursor-pointer items-center rounded-lg border border-border bg-card px-2 py-1.5 text-foreground outline-none transition-colors hover:bg-muted data-focus-visible:ring-2 data-focus-visible:ring-primary"
+                  >
+                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  </AriaButton>
+                  <Popover
+                    placement="bottom end"
+                    className="z-50 max-h-[80vh] w-60 overflow-y-auto rounded-lg border border-border bg-card p-3 shadow-lg"
+                  >
+                    <Dialog aria-label={t("cover.svg.moreControls")} className="outline-none">
+                      <div className="flex flex-col gap-2">
+                        {templatesButton}
+                        {sizeSelect}
+                        {exportButton}
+                        {saveButton}
+                      </div>
+                    </Dialog>
+                  </Popover>
+                </DialogTrigger>
+              </div>
+              {/* The palette keeps its own button at every width, so a
+                  touch-only author reaches it without opening the overflow. */}
+              <CommandPaletteButton size="sm" />
+            </>
+          ),
+          zoom: (
+            <>
+              <Tooltip content={t("cover.svg.zoomOut")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.svg.zoomOut")}
+                  onClick={() => controller?.zoomBy(1 / ZOOM_STEP)}
+                >
+                  <ZoomOut className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+              <span
+                data-testid="cover-svg-zoom-percent"
+                className="min-w-12 text-center text-xs tabular-nums"
+              >
+                {t("cover.svg.zoomPercent", { percent: zoomPercent })}
+              </span>
+              <Tooltip content={t("cover.svg.zoomIn")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.svg.zoomIn")}
+                  onClick={() => controller?.zoomBy(ZOOM_STEP)}
+                >
+                  <ZoomIn className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+              <Tooltip content={t("cover.svg.zoomFit")}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("cover.svg.zoomFit")}
+                  onClick={() => controller?.fit()}
+                >
+                  <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </>
+          ),
+        }}
+      />
 
       <input
         ref={insertInputRef}
         type="file"
         accept="image/*"
+        data-testid="cover-insert-input"
         className="hidden"
         tabIndex={-1}
         onChange={(event) => {
@@ -688,66 +774,6 @@ export function CoverDesigner() {
           if (file) void handleInsertFile(file);
         }}
       />
-
-      <div className="absolute right-3 top-14 z-20 flex max-h-[calc(100%-7rem)] w-64 flex-col gap-2 overflow-y-auto max-sm:left-2 max-sm:right-2 max-sm:max-h-[calc(100%-10rem)] max-sm:w-auto">
-        {editor !== null && (
-          <LayersCard
-            editor={editor}
-            snapshot={snapshot}
-            readOnly={readOnly}
-            onOpenProperties={() => setPropertiesOpen(true)}
-          />
-        )}
-        {editor !== null && propertiesOpen && (
-          <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t("cover.svg.closeProperties")}
-              onClick={() => setPropertiesOpen(false)}
-              className="self-end"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs">{t("cover.svg.closeProperties")}</span>
-            </Button>
-            <PropertiesCard editor={editor} snapshot={snapshot} readOnly={readOnly} />
-          </div>
-        )}
-      </div>
-
-      {/* On a phone the tool belt runs along the bottom, so zoom sits above it. */}
-      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg max-sm:bottom-16">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.zoomOut")}
-          onClick={() => controller?.zoomBy(1 / ZOOM_STEP)}
-        >
-          <ZoomOut className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <span
-          data-testid="cover-svg-zoom-percent"
-          className="min-w-12 text-center text-xs tabular-nums"
-        >
-          {t("cover.svg.zoomPercent", { percent: zoomPercent })}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.zoomIn")}
-          onClick={() => controller?.zoomBy(ZOOM_STEP)}
-        >
-          <ZoomIn className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t("cover.svg.zoomFit")}
-          onClick={() => controller?.fit()}
-        >
-          <Maximize2 className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </div>
 
       <CoverExportDialog
         isOpen={exportOpen}

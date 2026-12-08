@@ -6,6 +6,7 @@
 
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
+import { openCoverLayers } from "../support/cover";
 import { tabTo, tabToEither } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
@@ -42,8 +43,8 @@ test.describe("Cover lifecycle", () => {
     await page.keyboard.press("Escape");
     await expect(templatesDialog(page)).toHaveCount(0);
 
-    await expect(layers(page)).toBeVisible();
-    await tabToEither(page, back(page), { max: 8 });
+    await openCoverLayers(page);
+    await tabToEither(page, back(page), { max: 40 });
     await expect(back(page)).toBeFocused();
     await capture(page, "cover-open");
   });
@@ -57,9 +58,9 @@ test.describe("Cover lifecycle", () => {
     await tabTo(page, apply, { max: 12 });
     await page.keyboard.press("Enter");
     await expect(templatesDialog(page)).toHaveCount(0);
-    await expect(layers(page)).toBeVisible();
+    await openCoverLayers(page);
 
-    await tabToEither(page, back(page), { max: 8 });
+    await tabToEither(page, back(page), { max: 40 });
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Save your changes?" });
     await expect(dialog).toBeVisible();
@@ -73,7 +74,7 @@ test.describe("Cover lifecycle", () => {
     await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
     await expect(layers(page)).toBeVisible();
 
-    await tabToEither(page, back(page), { max: 8 });
+    await tabToEither(page, back(page), { max: 40 });
     await page.keyboard.press("Enter");
     await expect(dialog).toBeVisible();
     const discard = dialog.getByRole("button", { name: "Discard", exact: true });
@@ -91,6 +92,7 @@ test.describe("Cover lifecycle", () => {
     await capture(page, "cover-back-unsaved-reopened");
     await page.keyboard.press("Escape");
     await expect(templatesDialog(page)).toHaveCount(0);
+    await openCoverLayers(page);
     await expect(page.getByText("No layers yet")).toBeVisible();
   });
 });

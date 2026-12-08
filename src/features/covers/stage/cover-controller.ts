@@ -21,18 +21,35 @@ import type { CoverLayer, CoverLine, CoverLineShape } from "@/features/covers/sc
 import { type CoverStageView, mmToPx, pxToMm } from "@/features/covers/stage/cover-frame-scene";
 import type {
   FrameToControllerMessage,
-  ShapeKind,
   StagePoint,
   StageTool,
 } from "@/features/covers/stage/frame-protocol";
 
 const MIN_ZOOM = 0.25;
-/** The name `newCoverLabel` gives a Label, until its first text names it. */
-const NEW_LABEL_NAME = "Label";
 const LABEL_NAME_LENGTH = 40;
 const MAX_ZOOM = 4;
-/** The width Cover's default Line draws with, in doc px. */
-const STROKE_WIDTH_PX = 4;
+
+/**
+ * The localized base names new Layers get. A Layer is numbered per kind
+ * ("Rectangle 2" is the second Rectangle), and a Label is listed by this name
+ * until its first text names it.
+ */
+export interface CoverLayerNames {
+  label: string;
+  line: string;
+  ellipse: string;
+  rectangle: string;
+  polygon: string;
+}
+
+export interface CoverControllerOptions {
+  strokeColor: () => string;
+  fillColor: () => string;
+  /** The width a new Line draws with, in doc px (the tool default, 4). */
+  strokeWidth: () => number;
+  /** Read at each insert, so a language change renames the next Layer only. */
+  layerNames: () => CoverLayerNames;
+}
 
 export interface CoverController {
   handle(message: FrameToControllerMessage): void;
@@ -59,10 +76,7 @@ function toPx(point: StagePoint, dpi: number): [number, number] {
 
 export function createCoverController(
   editor: CoverEditor,
-  options: {
-    strokeColor: () => string;
-    fillColor: () => string;
-  }
+  options: CoverControllerOptions
 ): CoverController {
   let tool: StageTool = "select";
   let zoom = 1;
@@ -115,7 +129,12 @@ export function createCoverController(
 
   /** Adds an empty Label at `at` (doc px), selected, with its text box open. */
   function insertLabel(at: [number, number]): void {
-    const layer = newCoverLabel(at, editor.scene.doc);
+    const layer = newCoverLabel(
+      at,
+      editor.scene.doc,
+      options.layerNames().label,
+      options.fillColor()
+    );
     editLabel = layer.id;
     editor.dispatch({ type: "add", layer });
   }
@@ -152,7 +171,7 @@ export function createCoverController(
       points,
       closed,
       curves,
-      stroke: { color: options.strokeColor(), width: STROKE_WIDTH_PX },
+      stroke: { color: options.strokeColor(), width: options.strokeWidth() },
       ...(shape === undefined ? {} : { shape }),
     };
     editor.dispatch({ type: "add", layer: line });
@@ -247,6 +266,9 @@ export function createCoverController(
         break;
       }
       case "insert": {
+        // The surface sends this for both the Text and the Insert tools; only
+        // Text places a Label. Insert's card uploads a Picture instead.
+        if (tool !== "text") return;
         insertLabel(toPx(message.point, dpi));
         break;
       }
@@ -267,7 +289,7 @@ export function createCoverController(
         // A Label still under the name it was born with is listed by its
         // text, as a Map Label is; a name the author gave stays.
         const firstLine = text.split("\n")[0] ?? "";
-        const named = layer.name === NEW_LABEL_NAME && firstLine !== "";
+        const named = layer.name === options.layerNames().label && firstLine !== "";
         editor.dispatch({
           type: "update",
           id: message.id,
@@ -286,7 +308,7 @@ export function createCoverController(
           // One flag per segment: an open line has one fewer than its points.
           points.slice(1).map(() => false),
           false,
-          nextLineName("Line")
+          nextLineName(options.layerNames().line)
         );
         break;
       }
@@ -298,7 +320,7 @@ export function createCoverController(
           { length: segments },
           (_unused, index) => message.curves[index] === true
         );
-        addLine(points, curves, message.closed, nextLineName("Line"));
+        addLine(points, curves, message.closed, nextLineName(options.layerNames().line));
         break;
       }
       case "shape": {
@@ -315,7 +337,7 @@ export function createCoverController(
           outline.points.map(([x, y]) => [x, y]),
           outline.curves,
           true,
-          nextLineName(shapeLabel(message.shape)),
+          nextLineName(options.layerNames()[message.shape]),
           shape
         );
         break;
@@ -396,15 +418,4 @@ export function createCoverController(
       };
     },
   };
-}
-
-function shapeLabel(shape: ShapeKind): string {
-  switch (shape) {
-    case "ellipse":
-      return "Ellipse";
-    case "rectangle":
-      return "Rectangle";
-    case "polygon":
-      return "Polygon";
-  }
 }

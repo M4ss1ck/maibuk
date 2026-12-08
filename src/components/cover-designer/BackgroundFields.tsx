@@ -225,11 +225,7 @@ export function BackgroundFields({
   }
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-2">
-      <p className="text-sm text-muted-foreground">{t("cover.svg.properties.noSelection")}</p>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("cover.background")}
-      </h3>
+    <div className="flex flex-col gap-2">
       {background.type === "image" ? (
         <>
           <Select
@@ -283,15 +279,24 @@ export function BackgroundFields({
           </button>
         </>
       ) : (
-        <ColorControl
-          label={t("cover.svg.props.backgroundColor")}
-          color={paintColor(background)}
-          solid={background.type === "solid"}
-          disabled={readOnly}
-          onCommit={(color) =>
-            editor.dispatch({ type: "setBackground", background: { type: "solid", color } })
-          }
-        />
+        <>
+          {(background.type === "linear-gradient" || background.type === "radial-gradient") && (
+            <p className="text-xs text-muted-foreground">
+              {t("cover.svg.props.gradientBackground")}
+            </p>
+          )}
+          {/* A gradient shows its first stop; picking a colour replaces it
+              with that solid colour, which the note above says. */}
+          <ColorControl
+            label={t("cover.svg.props.backgroundColor")}
+            color={paintColor(background)}
+            solid
+            disabled={readOnly}
+            onCommit={(color) =>
+              editor.dispatch({ type: "setBackground", background: { type: "solid", color } })
+            }
+          />
+        </>
       )}
       <button
         type="button"

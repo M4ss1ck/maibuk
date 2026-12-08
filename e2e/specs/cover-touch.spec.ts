@@ -46,19 +46,21 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
   }
   const [belt, zoomBox] = [await toolBelt.boundingBox(), await zoomBar.boundingBox()];
   expect(belt && zoomBox && zoomBox.y + zoomBox.height <= belt.y).toBe(true);
-  // Save and the Command Palette, past the bar's edge, are a tap away.
-  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeAttached();
-  await page.getByRole("button", { name: "Open command palette", exact: true }).tap();
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
 
+  // Layers is shut when the Cover opens; the belt's toggle shows it, and its
+  // Close button puts it away again so the stage is clear for the gestures.
+  await page.getByRole("button", { name: "Layers", exact: true }).tap();
   const authorRow = layers(page).getByRole("button", {
     name: `${SVG_COVER_LAYERS.author} Cover Label`,
     exact: true,
   });
   await authorRow.tap();
   await expect(authorRow).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Close Layers", exact: true }).tap();
+  await expect(layers(page)).toHaveCount(0);
+  // Properties is a bottom region on a phone; minimised, it leaves the stage.
+  await page.getByRole("button", { name: "Minimise Properties", exact: true }).tap();
+  await expect(page.getByRole("button", { name: "Restore Properties", exact: true })).toBeVisible();
 
   const stage = page.getByRole("application", { name: "Cover" });
   const zoom = page.getByTestId("cover-svg-zoom-percent");
@@ -99,6 +101,16 @@ test("pinch zooms the page, twist rotates the selected Label, and every handle h
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
   }
+
+  // The Command Palette keeps its own button on a phone; the pill's other
+  // controls fold into one overflow popover, where Save is a tap away.
+  await page.getByRole("button", { name: "Open command palette", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
+  await page.getByRole("button", { name: "More controls", exact: true }).tap();
+  // The twist dirtied the Cover, so the button reads Save Cover, not Saved.
+  await expect(page.getByRole("button", { name: /^(Saved|Save Cover)$/ })).toBeVisible();
 
   await capture(page, "cover-touch-phone");
 });

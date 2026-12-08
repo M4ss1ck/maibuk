@@ -87,6 +87,14 @@ function setup(): { editor: CoverEditor; controller: CoverController } {
   const controller = createCoverController(editor, {
     strokeColor: () => "#000000",
     fillColor: () => "#4a6fa5",
+    strokeWidth: () => 4,
+    layerNames: () => ({
+      label: "Label",
+      line: "Line",
+      ellipse: "Ellipse",
+      rectangle: "Rectangle",
+      polygon: "Polygon",
+    }),
   });
   return { editor, controller };
 }

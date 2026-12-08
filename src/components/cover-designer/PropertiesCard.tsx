@@ -1,3 +1,4 @@
+import { ChevronsDown, Minus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   BackgroundFields,
@@ -13,15 +14,30 @@ import type {
   CoverEditor,
   CoverEditorSnapshot,
   CoverLayerPatch,
+  CoverTool,
 } from "@/features/covers/editor/cover-editor";
 import { layerBounds } from "@/features/covers/editor/cover-editor";
 import { DEFAULT_FILTERS, FONT_FAMILIES } from "@/features/covers/scene/defaults";
 import type { CoverBox, CoverLayer, CoverLineShape } from "@/features/covers/scene/v2";
 
+/** What a new Line, Label or pour takes from the tool defaults. */
+export interface CoverToolDefaults {
+  strokeColor: string;
+  strokeWidth: number;
+  fillColor: string;
+}
+
 export interface PropertiesCardProps {
   editor: CoverEditor;
   snapshot: CoverEditorSnapshot;
   readOnly: boolean;
+  /** The belt's active tool: with nothing selected it decides what the card shows. */
+  tool: CoverTool;
+  defaults: CoverToolDefaults;
+  onDefaultsChange: (patch: Partial<CoverToolDefaults>) => void;
+  fullHeight: boolean;
+  onToggleFullHeight: () => void;
+  onMinimise: () => void;
 }
 
 const ALIGN_EDGES: readonly CoverAlignEdge[] = [
@@ -39,7 +55,17 @@ const ALIGNMENTS = [
   ["right", "alignRight"],
 ] as const;
 
-export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardProps) {
+export function PropertiesCard({
+  editor,
+  snapshot,
+  readOnly,
+  tool,
+  defaults,
+  onDefaultsChange,
+  fullHeight,
+  onToggleFullHeight,
+  onMinimise,
+}: PropertiesCardProps) {
   const { t } = useTranslation();
   const layer: CoverLayer | undefined = snapshot.scene.layers.find(
     (candidate) => candidate.id === snapshot.selectedId
@@ -318,17 +344,41 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
     editor.dispatch({ type: "setBox", id: layer.id, box });
   }
 
+  const title =
+    layer?.name ??
+    (tool === "select" ? t("cover.svg.properties.page") : t("cover.svg.properties.toolDefaults"));
+
   return (
     <section
-      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3"
+      className="flex min-h-0 flex-col gap-3"
       aria-label={t("cover.svg.properties.title")}
+      data-cover-card="properties"
+      data-full-height={fullHeight}
     >
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t("cover.svg.properties.title")}
-      </h2>
-      {!layer ? (
-        <BackgroundFields scene={scene} editor={editor} readOnly={readOnly} />
-      ) : (
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-1">
+        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {title}
+        </h2>
+        <button
+          type="button"
+          data-cover-expand=""
+          aria-label={t("cover.svg.expandProperties")}
+          aria-pressed={fullHeight}
+          className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={onToggleFullHeight}
+        >
+          <ChevronsDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label={t("cover.svg.minimiseProperties")}
+          className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={onMinimise}
+        >
+          <Minus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+      {layer ? (
         <>
           <div className="grid grid-cols-2 gap-2">{fields}</div>
           <div className="grid grid-cols-3 gap-1 border-t border-border pt-2">
@@ -346,6 +396,35 @@ export function PropertiesCard({ editor, snapshot, readOnly }: PropertiesCardPro
             ))}
           </div>
         </>
+      ) : tool === "select" ? (
+        <BackgroundFields scene={scene} editor={editor} readOnly={readOnly} />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <ColorControl
+            label={t("cover.props.strokeColor")}
+            color={defaults.strokeColor}
+            solid
+            disabled={readOnly}
+            onCommit={(strokeColor) => onDefaultsChange({ strokeColor })}
+          />
+          <NumberField
+            label={t("cover.svg.props.strokeWidth")}
+            value={defaults.strokeWidth}
+            min={1}
+            isValid={(width) => Number.isFinite(width) && width > 0}
+            disabled
+            onCommit={() => {}}
+          />
+          {tool === "bucket" || tool === "text" ? (
+            <ColorControl
+              label={t("cover.props.fill")}
+              color={defaults.fillColor}
+              solid
+              disabled={readOnly}
+              onCommit={(fillColor) => onDefaultsChange({ fillColor })}
+            />
+          ) : null}
+        </div>
       )}
     </section>
   );

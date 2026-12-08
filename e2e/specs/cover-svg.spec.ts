@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { DOT_PNG, IMAGE_FIXTURE_DIR } from "../support/fixtures/images";
 import { drawArea, dragShape, drawStroke } from "../support/frame-stroke";
+import { openCoverLayers } from "../support/cover";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SVG_COVER_LAYERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
@@ -49,10 +50,10 @@ async function openSvgCover(page: Page): Promise<void> {
   });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
+  await openCoverLayers(page);
   // The seeded Picture is drawn on the stage and named in the Layers card.
   await expect(page.getByText(SVG_COVER_LAYERS.picture).first()).toBeVisible();
   await capture(page, "cover-svg-designer");
-  await expect(layers(page)).toBeVisible();
 }
 
 async function openProperties(page: Page, name: string): Promise<void> {

@@ -95,14 +95,21 @@ function openCover(cover: CoverScene | { schemaVersion: number }): void {
   };
 }
 
+/** The Layers card is shut until the belt asks for it, as in Maps. */
+function openLayers(): void {
+  fireEvent.click(screen.getByRole("button", { name: "cover.svg.layers.title" }));
+}
+
 function renderPage() {
-  return render(
+  const result = render(
     <RouterProvider
       router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
         initialEntries: ["/book/book-1/cover"],
       })}
     />
   );
+  openLayers();
+  return result;
 }
 
 /** The mocked store is not reactive: a fresh location re-renders the page with the new Book. */
@@ -194,6 +201,24 @@ function pngFile(): File {
 }
 
 describe("CoverDesigner", () => {
+  it("keeps Layers shut until the belt toggle asks for it", () => {
+    render(
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/book/:bookId/cover", element: <CoverDesigner /> }], {
+          initialEntries: ["/book/book-1/cover"],
+        })}
+      />
+    );
+    expect(screen.queryByTestId("cover-svg-layers")).toBeNull();
+    const toggle = screen.getByRole("button", { name: "cover.svg.layers.title" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("cover-svg-layers")).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId("cover-svg-layers")).toBeNull();
+  });
+
   it("opens a v1 Cover and shows its Layers", async () => {
     renderPage();
 
@@ -235,6 +260,7 @@ describe("CoverDesigner", () => {
     expect(screen.getByText("common.loading")).toBeInTheDocument();
 
     await bookArrives(router);
+    openLayers();
 
     await waitFor(() => expect(within(layerList()).getAllByRole("listitem")).toHaveLength(2));
   });
@@ -287,9 +313,14 @@ describe("CoverDesigner", () => {
     renderPage();
     await screen.findByTestId("cover-page");
     await user.keyboard("b");
-    const picker = await screen.findByLabelText("cover.svg.bucketColor");
-    // A colour input takes no typing; the change event is what a pick sends.
-    fireEvent.change(picker, { target: { value: "#ff0000" } });
+    // The Bucket's colour is a tool default, shown in Properties.
+    await user.click(await screen.findByRole("button", { name: "cover.props.fill" }));
+    const hex = await screen.findByRole("textbox", { name: "colorPicker.hexValue" });
+    await user.clear(hex);
+    await user.type(hex, "#ff0000");
+    await user.keyboard("{Enter}");
+    // Enter commits but keeps the popover open; Escape closes it.
+    await user.keyboard("{Escape}");
 
     const surface = screen.getByRole("application", { name: "cover.svg.stageLabel" });
     surface.focus();
@@ -297,7 +328,7 @@ describe("CoverDesigner", () => {
     await user.keyboard("{ArrowRight}{Enter}");
 
     await waitFor(() =>
-      expect(screen.getByTestId("cover-page").getAttribute("fill")).toBe("#ff0000")
+      expect(screen.getByTestId("cover-page").getAttribute("fill")).toBe("#FF0000")
     );
   });
 
@@ -464,14 +495,15 @@ describe("CoverDesigner", () => {
     renderPage();
     await screen.findByTestId("cover-stage");
     screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(input).not.toBeNull();
+    const input = screen.getByTestId("cover-insert-input") as HTMLInputElement;
     expect(input.accept).toBe("image/*");
     const click = vi.spyOn(input, "click");
 
     try {
       await user.keyboard("i");
+      // Insert is a tool with a card, and its key opens the chooser at once.
       expect(click).toHaveBeenCalledTimes(1);
+      await screen.findByRole("button", { name: "cover.svg.uploadPicture" });
 
       await user.upload(input, pngFile());
       await waitFor(() =>
@@ -486,10 +518,14 @@ describe("CoverDesigner", () => {
           .getAllByRole("listitem")
           .some((item) => item.textContent?.includes("Picture"))
       ).toBe(true);
-      // Insert opens a chooser; it does not become the active tool.
+      // The picture is in and selected, so the page hands the author Select.
       expect(screen.getByRole("button", { name: "cover.svg.toolSelect" })).toHaveAttribute(
         "aria-pressed",
         "true"
+      );
+      expect(screen.getByRole("button", { name: "cover.svg.toolInsert" })).toHaveAttribute(
+        "aria-pressed",
+        "false"
       );
     } finally {
       click.mockRestore();
@@ -501,7 +537,9 @@ describe("CoverDesigner", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId("cover-stage");
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const input = screen.getByTestId("cover-insert-input") as HTMLInputElement;
+    // The error shows in the Insert card, which only exists while Insert is the tool.
+    await user.keyboard("i");
 
     await user.upload(input, pngFile());
 
