@@ -226,6 +226,8 @@ describe("createCoverController()", () => {
     let layer = editor.scene.layers[0] as CoverLabel;
     close(layer.size, 64);
     close(layer.width, 180);
+    close(layer.x, 10);
+    close(layer.y, 160);
     expect(layer.sizing).toBe("fixed");
     expect(layer.rotation).toBe(10);
 

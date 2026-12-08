@@ -202,6 +202,31 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     );
   });
 
+  test("a Label resized by a corner grip keeps the anchored corner where the drag previews it", async ({
+    page,
+  }) => {
+    await openCover(page);
+    const before = await labelInkBox(page, SVG_COVER_LAYERS.title);
+    await clickBox(page, titleClearOfAuthor(before));
+    const grip = await coverHandle(page, "se").boundingBox();
+    expect(grip).not.toBeNull();
+    let during: ScreenBox | null = null;
+    await dragBoxBy(page, grip as ScreenBox, 50, 40, async () => {
+      during = await labelInkBox(page, SVG_COVER_LAYERS.title);
+    });
+    const after = await labelInkBox(page, SVG_COVER_LAYERS.title);
+    const boxes = `before ${JSON.stringify(before)} during ${JSON.stringify(during)} after ${JSON.stringify(after)}`;
+    // The nw corner is the anchor of a se drag: it must not move on release.
+    expect(Math.abs(after.x - (during as unknown as ScreenBox).x), boxes).toBeLessThanOrEqual(
+      EDGE_PX
+    );
+    expect(Math.abs(after.y - (during as unknown as ScreenBox).y), boxes).toBeLessThanOrEqual(
+      EDGE_PX
+    );
+    // The text really grew.
+    expect(after.height, boxes).toBeGreaterThan(before.height * 1.2);
+  });
+
   test("a drawing tool stays picked after it draws", async ({ page }) => {
     await openCover(page);
     await pickTool(page, "r", "Rectangle");

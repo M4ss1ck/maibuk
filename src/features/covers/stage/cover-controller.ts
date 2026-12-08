@@ -260,6 +260,7 @@ export function createCoverController(
           // wrap width (#800).
           const turned = box.rotation !== layer.rotation;
           const sameSize = size === undefined || Math.abs(size - layer.size) < 1e-6;
+          const next = fromTransformBox(box);
           editor.dispatch({
             type: "update",
             id: message.id,
@@ -267,11 +268,11 @@ export function createCoverController(
               turned && sameSize
                 ? { rotation: box.rotation }
                 : {
-                    x: box.x,
-                    y: box.y,
-                    rotation: box.rotation,
-                    width: box.width,
-                    height: box.height,
+                    x: next.x,
+                    y: next.y,
+                    rotation: next.rotation,
+                    width: next.width,
+                    height: next.height,
                     ...(size === undefined ? {} : { size }),
                   },
           });
