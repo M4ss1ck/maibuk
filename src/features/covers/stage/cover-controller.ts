@@ -253,21 +253,27 @@ export function createCoverController(
         } else if (layer.kind === "label") {
           const size = message.size === undefined ? undefined : mmToPx(message.size, dpi);
           if (size !== undefined && !(Number.isFinite(size) && size > 0)) return;
-          // A corner, a turn, or a pinch names the cap size it draws at, and
-          // scales the box with it: a fixed box takes the new width, an auto one
-          // follows its text. A side names none, and sets a fixed width (#800).
+          // A turn only changes the angle: the box stays as it was, so an auto
+          // Label keeps following its text. Every resize writes the box the
+          // preview showed, so the text cannot jump to another place: a corner
+          // or pinch also scales the cap size, a side keeps it and fixes the
+          // wrap width (#800).
+          const turned = box.rotation !== layer.rotation;
+          const sameSize = size === undefined || Math.abs(size - layer.size) < 1e-6;
           editor.dispatch({
             type: "update",
             id: message.id,
-            patch: {
-              x: box.x,
-              y: box.y,
-              rotation: box.rotation,
-              ...(size === undefined ? {} : { size }),
-              ...(size === undefined || layer.sizing === "fixed"
-                ? { width: box.width, height: box.height }
-                : {}),
-            },
+            patch:
+              turned && sameSize
+                ? { rotation: box.rotation }
+                : {
+                    x: box.x,
+                    y: box.y,
+                    rotation: box.rotation,
+                    width: box.width,
+                    height: box.height,
+                    ...(size === undefined ? {} : { size }),
+                  },
           });
         } else {
           editor.dispatch({ type: "setBox", id: message.id, box: fromTransformBox(box) });

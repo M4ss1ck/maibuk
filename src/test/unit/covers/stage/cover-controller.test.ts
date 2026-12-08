@@ -225,7 +225,8 @@ describe("createCoverController()", () => {
     });
     let layer = editor.scene.layers[0] as CoverLabel;
     close(layer.size, 64);
-    expect(layer.sizing).toBe("auto");
+    close(layer.width, 180);
+    expect(layer.sizing).toBe("fixed");
     expect(layer.rotation).toBe(10);
 
     controller.handle({
@@ -237,6 +238,20 @@ describe("createCoverController()", () => {
     close(layer.size, 64);
     close(layer.width, 90);
     expect(layer.sizing).toBe("fixed");
+  });
+
+  it("turns a Label without fixing its auto box", () => {
+    const { editor, controller } = setup(label());
+    controller.handle({
+      kind: "transformElement",
+      id: "title",
+      box: { x: mm(160), y: mm(220), width: mm(120), height: mm(40), rotation: 45 },
+      size: mm(32),
+    });
+    const layer = editor.scene.layers[0] as CoverLabel;
+    expect(layer.rotation).toBe(45);
+    expect(layer.sizing).toBe("auto");
+    expect(layer.width).toBe(120);
   });
 
   it("writes a Shape line's geometry from a transform box, recomputing its outline", () => {
