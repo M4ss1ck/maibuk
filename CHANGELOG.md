@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.2] - 2026-12-08
+
+### Added
+- Cover design now has a full drawing tool set: pencil, pen, shapes, text, fill, and eraser
+- Add pictures, fills, labels, lines, and shapes to covers, with controls for each
+- Choose a template and size preset when starting or changing a cover
+- Export covers as PNG, JPEG, PDF, or SVG with a selectable resolution
+- Drag layers on a cover and snap them to the page edges, centres, and other layers
+
+### Changed
+- The cover design screen has a new layout with easier access to tools, layers, properties, zoom, templates, export, and save
+- Covers made by a newer version now open read-only with a clear notice
+- Leaving cover design with unsaved changes now asks to save, discard, or cancel
+- The desktop app now asks before quitting when a cover has unsaved changes
+- Cover labels now fit their text more accurately, including when a chosen font is not installed
+- Cover design now fits on phones, with the top bar and tool set scrolling sideways
+- Cover tool defaults now let authors edit stroke width for new lines and shapes
+
+### Fixed
+- Pasting cleaned text no longer leaves leftover highlight styling when a highlight colour is removed
+- Custom paste-cleanup rules now remove only the exact colour values they name
+- Paste-cleanup rules for highlights now match the original pasted styling
+- The writing area no longer crashes after a file is dropped into it
+- Moved pictures stay in place on the cover, and resized labels stay where the preview shows them
+- Cover drag handles, property fields, and snap guides are more reliable
+
 ## [0.29.1] - 2026-12-06
 
 ### Added

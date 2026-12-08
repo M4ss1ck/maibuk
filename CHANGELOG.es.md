@@ -5,6 +5,32 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.2] - 2026-12-08
+
+### Added
+- El diseño de portada ahora incluye un conjunto completo de herramientas de dibujo: lápiz, pluma, formas, texto, relleno y borrador
+- Añade imágenes, rellenos, etiquetas, líneas y formas a las portadas, con controles para cada uno
+- Elige una plantilla y un preajuste de tamaño al iniciar o cambiar una portada
+- Exporta portadas como PNG, JPEG, PDF o SVG con una resolución seleccionable
+- Arrastra capas en una portada y ajústalas a los bordes de la página, a los centros y a otras capas
+
+### Changed
+- La pantalla de diseño de portada tiene una nueva disposición con acceso más fácil a herramientas, capas, propiedades, zoom, plantillas, exportación y guardado
+- Las portadas creadas por una versión más reciente ahora se abren en solo lectura con un aviso claro
+- Al salir del diseño de portada con cambios sin guardar, ahora se pregunta si guardar, descartar o cancelar
+- La aplicación de escritorio ahora pregunta antes de salir cuando una portada tiene cambios sin guardar
+- Las etiquetas de portada ahora ajustan su texto con más precisión, incluso cuando la fuente elegida no está instalada
+- El diseño de portada ahora se adapta a los teléfonos, con la barra superior y el conjunto de herramientas desplazándose horizontalmente
+- Los valores predeterminados de las herramientas de portada ahora permiten a los autores editar el grosor del trazo para nuevas líneas y formas
+
+### Fixed
+- Al pegar texto limpio, ya no quedan estilos de resaltado sobrantes cuando se elimina un color de resaltado
+- Las reglas personalizadas de limpieza al pegar ahora eliminan solo los valores de color exactos que indican
+- Las reglas de limpieza al pegar para resaltados ahora coinciden con el estilo original del texto pegado
+- El área de escritura ya no falla después de soltar un archivo en ella
+- Las imágenes movidas permanecen en su lugar en la portada, y las etiquetas redimensionadas se quedan donde las muestra la vista previa
+- Los tiradores de arrastre de la portada, los campos de propiedades y las guías de ajuste son más fiables
+
 ## [0.29.1] - 2026-12-06
 
 ### Added
