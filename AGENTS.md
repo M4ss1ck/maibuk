@@ -26,6 +26,7 @@ This file holds only what every task needs. The rest sits behind these pointers;
 | Before writing or running an E2E spec                                                                                                      | `e2e/README.md`, then `CODING_STANDARDS.md` "E2E"                                        |
 | Before writing Plugin docs, or changing the Plugin method table or the Plugin UI table                                                     | `docs/plugins/README.md`                                                                 |
 | Before creating, changing, testing, or packaging a Built-in Plugin under `plugins/`                                                        | `skills/maibuk-plugin/SKILL.md`                                                          |
+| Before auditing, deleting, or moving a comment                                                                                             | `skills/delete-comment/SKILL.md`                                                         |
 
 ## Done means
 
@@ -37,7 +38,7 @@ Each line is a completion requirement. The rule in full is in `CODING_STANDARDS.
 - **Keyboard test gate**: those paths are proven by `user-event` key presses that assert behavior, never by checking attributes. [Keyboard and accessibility test gate]
 - **E2E suite**: new interactive UI has a row in `e2e/coverage-matrix.ts` and a spec tagged `@wf:<row-id>` that passes locally; a Plugin sandbox, broker, or renderer change runs the local `@sandbox` lane (`CODING_STANDARDS.md` "E2E"). Playwright never runs in CI. [E2E]
 - **Strings**: every user-visible string goes through i18n, with keys in both `src/locales/en.json` and `src/locales/es.json`. [i18n]
-- **Gates**: `pnpm lint` (zero Biome errors, warnings, infos, and unformatted files), `pnpm typecheck`, `pnpm check:deprecated` (no `@deprecated` APIs), and `pnpm test:guards` pass, beside any narrowed test run. Vitest does not check types. [Linting and formatting]
+- **Gates**: `pnpm lint` (zero Biome errors, warnings, infos, and unformatted files, and no new comment beyond the ratchet), `pnpm typecheck`, `pnpm check:deprecated` (no `@deprecated` APIs), and `pnpm test:guards` pass, beside any narrowed test run. Vitest does not check types. [Linting and formatting]
 
 ## Where new files go
 
@@ -65,6 +66,7 @@ pnpm test:coverage    # Coverage report with thresholds
 pnpm typecheck        # tsc over src/ (tests included) and vite.config.ts
 pnpm test:guards      # tests that read the repo from disk (seconds)
 pnpm lint             # Biome lint + format, zero findings (pnpm lint:fix fixes)
+pnpm check:comments   # comment ratchet (runs inside pnpm lint)
 pnpm check:deprecated # no @deprecated APIs (CI, ~8s)
 pnpm test:e2e         # Playwright, local only (e2e/README.md)
 pnpm build:web        # Web static build

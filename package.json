@@ -22,6 +22,7 @@
     "lint": "node scripts/lint.mjs",
     "lint:fix": "biome check --write",
     "check:deprecated": "node scripts/deprecated-apis.mjs",
+    "check:comments": "node scripts/comments/check.mjs",
     "typecheck": "tsc && tsc -p tsconfig.node.json --noEmit",
     "format": "biome format",
     "format:fix": "biome format --write",
@@ -171,6 +172,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.0",
     "@biomejs/biome": "2.4.13",
     "@modelcontextprotocol/server": "2.3.1",
     "@playwright/test": "1.64.1",

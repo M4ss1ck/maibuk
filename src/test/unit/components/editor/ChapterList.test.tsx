@@ -321,7 +321,6 @@ describe("ChapterList", () => {
     await waitFor(() => expect(draggableRows()).toHaveLength(2));
   });
 
-  // ---------------------------------------------------------------------------
   describe("keyboard DnD reorder", () => {
     it("cancels keyboard reorder with Escape", async () => {
       const user = userEvent.setup();
@@ -490,7 +489,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("keyboard navigation (rows)", () => {
     it("ArrowDown/ArrowUp navigate between rows", async () => {
       const user = userEvent.setup();
@@ -542,7 +540,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("activation", () => {
     it("Enter activates the focused row", async () => {
       const user = userEvent.setup();
@@ -617,7 +614,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("Tab navigation to nested controls", () => {
     it("runs a Chapter Item Menu Command from its Shortcut while a row has focus", async () => {
       const user = userEvent.setup();
@@ -746,7 +742,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   it.each([
     "normal",
     "compact",
@@ -823,7 +818,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("import from files", () => {
     it("offers a keyboard path to import Markdown and text files", async () => {
       const user = userEvent.setup();
@@ -958,7 +952,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("inline edit", () => {
     it("submits edit on Enter via edit form Save button", async () => {
       const user = userEvent.setup();
@@ -1066,7 +1059,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("delete confirmation", () => {
     it("focuses the safe No button when the confirmation opens", async () => {
       const user = userEvent.setup();
@@ -1145,7 +1137,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("compact/normal toggle", () => {
     it("toggles to compact view", async () => {
       const user = userEvent.setup();
@@ -1167,7 +1158,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("current chapter styling", () => {
     it("highlights the active chapter row", () => {
       renderCL();
@@ -1200,7 +1190,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("outline rendering", () => {
     it("shows outline toggle only on active chapter", () => {
       renderCL({ editor: { state: {} } });
@@ -1245,7 +1234,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("external markdown file drop", () => {
     // Rows are laid out by the Virtualizer, which needs a scroll-view size under jsdom.
     // 40px rows with the 4px gap and 8px padding put row 2 at y 52-92, the band
@@ -1430,7 +1418,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("word count summary", () => {
     it("shows total word count", () => {
       renderCL();
@@ -1445,7 +1432,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("empty state", () => {
     it("shows empty message when no chapters", () => {
       renderCL({ chapters: [] });
@@ -1479,7 +1465,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("chapter type display", () => {
     it("renders localized chapter type labels", async () => {
       const user = userEvent.setup();

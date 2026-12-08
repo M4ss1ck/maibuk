@@ -37,6 +37,20 @@ function main() {
   });
   const findings = lintFindings(json.stdout);
   if (findings === 0 && json.status === 0) {
+    const comments = spawnSync(
+      process.execPath,
+      [resolve(fileURLToPath(import.meta.url), "../comments/check.mjs")],
+      {
+        cwd: resolve(fileURLToPath(import.meta.url), "../.."),
+        stdio: "inherit",
+      }
+    );
+    if (comments.status !== 0) {
+      console.error(
+        "\n[lint] comment ratchet failed; delete the new comment or add its decision to docs/adr/ (CODING_STANDARDS.md)."
+      );
+      process.exit(1);
+    }
     console.log("[lint] Biome: 0 errors, 0 warnings, 0 infos");
     return;
   }

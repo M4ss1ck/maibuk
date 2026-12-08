@@ -106,7 +106,6 @@ vi.mock("../../../../features/sync/client", () => ({
   listRemoteDeletedCanvases: mockListRemoteDeletedCanvases,
 }));
 
-// Pre-mock backup module — Task 10 will add backup imports to sync-engine.ts.
 // Without this mock, vitest would try to resolve the real backup module and fail.
 vi.mock("../../../../lib/platform", () => ({
   getOS: vi.fn().mockResolvedValue({ locale: vi.fn().mockResolvedValue("en-US") }),

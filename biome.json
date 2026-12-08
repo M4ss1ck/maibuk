@@ -12,6 +12,7 @@
       "!!**/node_modules",
       "!!**/src/features/symbols/data",
       "!src/plugin-sdk/api.generated.ts",
+      "!!scripts/comments/baseline.json",
       "!!plugins/*/vendor",
       "!!plugins/*/assets/ui/lib",
       "!!plugins/maibuk-reader/assets/ui/reader.js",

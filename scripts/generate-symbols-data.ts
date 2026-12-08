@@ -14,7 +14,6 @@ import {
 const require = createRequire(import.meta.url);
 const OUT_DIR = join(import.meta.dirname, "../src/features/symbols/data");
 
-// --- UCD adapters (field names verified against ucd-full 17.x in Task 4 Step 6) ---
 const unicodeData: { codepoint: string; name: string; category: string }[] =
   require("ucd-full/UnicodeData.json").UnicodeData;
 const blocksData: { range: string[]; block: string }[] = require("ucd-full/Blocks.json").Blocks;

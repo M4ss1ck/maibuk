@@ -200,10 +200,6 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
     '<mark style="background-color: $1">$2</mark>'
   );
 
-  // Clean up any remaining Tiptap-specific elements
-  // Remove font-family and font-size inline styles that might not render well
-  // (keep them for now, e-readers typically handle them okay)
-
   return { html: sanitized, footnotes };
 }
 

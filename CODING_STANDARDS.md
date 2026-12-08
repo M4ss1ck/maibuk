@@ -90,9 +90,9 @@ The `@/` path alias maps to `src/` and is configured in both `tsconfig.json` (pa
 
 ### Comments
 
-- Focus on **why**, not **what** — the code should be self-explanatory
-- Match existing style: the codebase has minimal comments, only where logic isn't obvious
-- Do not add JSDoc/docstrings unless the function is a public API with non-obvious parameters
+Comments are banned (`docs/adr/0045-comments-are-banned-and-the-existing-corpus-is-a-ratchet.md`). Names, types, tests, and small functions carry the meaning; a decision that spans modules or is hard to reverse goes in `docs/adr/`. A comment that excuses a hack is deleted and the hack gets an issue.
+
+The only inline comments allowed are tool directives (`@ts-expect-error`, `biome-ignore`, `@vitest-environment`, `deprecated-api:`, `time-budget:`, `command-exempt:`, `@wf:`) and the first licence header. `pnpm check:comments` (part of `pnpm lint`) blocks anything new against `scripts/comments/baseline.json`; `pnpm check:comments --update` retires deleted comments and must only shrink the ledger. Use the `delete-comment` skill to burn the corpus down in reviewable slices.
 
 ### i18n
 
