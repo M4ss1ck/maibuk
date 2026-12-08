@@ -475,6 +475,119 @@ test("taps without the tag", async ({ page }) => {
     });
   });
 
+  describe("pointer input", () => {
+    const POINTER_SPEC = `import { expect, test } from "../support/test";
+import { dragLayer, clickStage as click } from "../support/pointer";
+async function place(page) {
+  await click(page, 0.5, 0.5);
+}
+test.describe("books-create @pointer @wf:books-create @sc:home.newBook @sc:editor.save", () => {
+  test("drags", async ({ page }) => {
+    await place(page);
+    await dragLayer(page, 10, 20);
+  });
+});
+`;
+    const pointerSpec = (source: string, rows = [row()]) => ({
+      rows,
+      specs: [{ path: "e2e/specs/stage.spec.ts", source }],
+    });
+
+    it("allows the pointer helpers, aliased or not, in a spec whose every test is @pointer", () => {
+      assert.deepEqual(codes(pointerSpec(POINTER_SPEC)), []);
+    });
+
+    it("allows the Maps Frame helpers the same way", () => {
+      const spec = POINTER_SPEC.replace('"../support/pointer"', '"../support/frame-stroke"');
+      assert.deepEqual(codes(pointerSpec(spec)), []);
+    });
+
+    it("allows a pointer helper inside a @pointer test of a mixed spec", () => {
+      const spec = `import { dragLayer } from "../support/pointer";
+${GOOD_SPEC}
+test("drags @pointer", async ({ page }) => {
+  await dragLayer(page, 1, 2);
+});
+`;
+      assert.deepEqual(codes(pointerSpec(spec)), []);
+    });
+
+    it("rejects a pointer helper called from a test that is not @pointer", () => {
+      const spec = `import { dragLayer } from "../support/pointer";
+${GOOD_SPEC}
+test("drags @pointer", async ({ page }) => {
+  await dragLayer(page, 1, 2);
+});
+test("drags without the tag", async ({ page }) => {
+  await dragLayer(page, 3, 4);
+});
+`;
+      assert.deepEqual(codes(pointerSpec(spec)), ["pointer-outside-tag"]);
+    });
+
+    it("rejects a mixed spec's local wrapper that calls a pointer helper outside a @pointer test", () => {
+      const spec = `import { dragLayer } from "../support/pointer";
+async function nudge(page) {
+  await dragLayer(page, 1, 2);
+}
+${GOOD_SPEC}
+test("drags @pointer", async ({ page }) => {
+  await nudge(page);
+});
+`;
+      assert.deepEqual(codes(pointerSpec(spec)), ["pointer-outside-tag"]);
+    });
+
+    it("ignores a type-only import of the pointer helpers", () => {
+      const spec = `import type { StagePoint } from "../support/pointer";
+${GOOD_SPEC}`;
+      assert.deepEqual(codes(pointerSpec(spec)), []);
+    });
+
+    it("still rejects mouse and page script written in a @pointer spec itself", () => {
+      for (const call of ["await page.mouse.click(1, 2);", "await page.evaluate(() => 1);"]) {
+        const spec = POINTER_SPEC.replace("await dragLayer(page, 10, 20);", call);
+        const result = codes(pointerSpec(spec));
+        assert.ok(result.length > 0, call);
+        assert.ok(
+          result.every((code) => code === "keyboard-contract"),
+          `${call}: ${result.join()}`
+        );
+      }
+    });
+
+    it("requires a @pointer test carrying the row for a row tagged pointer", () => {
+      const pointerRow = row({ tags: ["pointer"] });
+      assert.deepEqual(codes(pointerSpec(GOOD_SPEC, [pointerRow])), ["row-no-pointer-spec"]);
+      assert.deepEqual(codes(pointerSpec(POINTER_SPEC, [pointerRow])), []);
+    });
+
+    it("counts a @pointer test inside a describe that carries the row", () => {
+      const spec = `import { dragLayer } from "../support/pointer";
+import { expect, test } from "../support/test";
+test.describe("books-create @wf:books-create @sc:home.newBook @sc:editor.save", () => {
+  test("types", async ({ page }) => {
+    await page.keyboard.press("Enter");
+  });
+  test("drags @pointer", async ({ page }) => {
+    await dragLayer(page, 1, 2);
+  });
+});
+`;
+      assert.deepEqual(codes(pointerSpec(spec, [row({ tags: ["pointer"] })])), []);
+    });
+
+    it("does not count a @pointer test that carries another row", () => {
+      const spec = `${GOOD_SPEC}
+test("drags @pointer @wf:other", async ({ page }) => {
+  await page.keyboard.press("Enter");
+});
+`;
+      const rows = [row({ tags: ["pointer"] }), row({ id: "other", terms: [], shortcuts: [] })];
+      assert.deepEqual(codes(pointerSpec(spec, rows)), ["row-no-pointer-spec"]);
+    });
+  });
+
   it("rejects importing @playwright/test directly in a spec", () => {
     const spec = GOOD_SPEC.replace('"../support/test"', '"@playwright/test"');
     assert.deepEqual(codes({ specs: [{ path: "e2e/specs/b.spec.ts", source: spec }] }), [

@@ -26,14 +26,6 @@
     },
     "editor": {
       "toggleOutlineRail": "Alternar la barra del esquema"
-    },
-    "coverDesigner": {
-      "addTextTitle": "Añadir texto: título",
-      "addTextSubtitle": "Añadir texto: subtítulo",
-      "addTextAuthor": "Añadir texto: autor",
-      "addShapeRect": "Añadir forma: rectángulo",
-      "addShapeEllipse": "Añadir forma: elipse",
-      "addShapeLine": "Añadir forma: línea"
     }
   },
   "dropImport": {
@@ -1358,6 +1350,22 @@
         "removePicture": "Quitar imagen"
       }
     },
+    "stage": {
+      "penLabel": {
+        "one": "Línea de pluma, {{count}} punto",
+        "other": "Línea de pluma, {{count}} puntos"
+      },
+      "readout": {
+        "size": "{{value}} mm",
+        "angle": "{{value}}°",
+        "shape": "{{width}} × {{height}} mm",
+        "label": "Tamaño {{size}} mm · {{width}} mm"
+      },
+      "labelEditor": {
+        "label": "Texto de la etiqueta de portada. Intro empieza una línea nueva, Escape termina.",
+        "placeholder": "Escribe una etiqueta"
+      }
+    },
     "addText": "Añadir Texto",
     "addImage": "Añadir Imagen",
     "background": "Fondo",
@@ -2128,6 +2136,18 @@
         "size": {
           "title": "Tamaño de portada",
           "body": "Elige un tamaño predefinido: un formato de impresión o las medidas de una tienda de ebooks."
+        },
+        "layers": {
+          "title": "Capas de la portada",
+          "body": "La tarjeta de Capas lista cada Capa de portada de arriba abajo, cada una con su propio tipo. Selecciona una fila para trabajar en esa Capa."
+        },
+        "labels": {
+          "title": "Etiquetas de portada",
+          "body": "Una Etiqueta de portada es texto colocado en la portada, como el título o el nombre del autor. Selecciónala desde su fila en Capas para editarla."
+        },
+        "pictures": {
+          "title": "Imágenes de portada",
+          "body": "Una Imagen de portada es una Capa con una imagen. Añádela con la herramienta Insertar imagen."
         },
         "export": {
           "title": "Exportar la portada",

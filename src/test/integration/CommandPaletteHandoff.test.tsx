@@ -116,10 +116,6 @@ dictationRuntime.getDictation.mockImplementation(async () => ({
   },
 }));
 
-vi.mock("@/components/cover-editor/CanvasStage", () => ({
-  CanvasStage: () => <div data-testid="cover-stage" />,
-}));
-
 vi.mock("@xyflow/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@xyflow/react")>()),
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => children,

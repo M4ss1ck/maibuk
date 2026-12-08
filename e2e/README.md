@@ -189,6 +189,9 @@ else (a comment, a variable, an annotation) covers nothing:
   CDP-only helper such as `withCpuThrottle`).
 - `@touch` runs the test only in the `phone` project, and lets it use touch
   input (see "Driving the app by touch").
+- `@pointer` lets the test drive a drawing surface with the mouse through the
+  pointer helpers (see "Driving a drawing surface with the mouse"). It runs in
+  the desktop projects like any other test.
 
 `pnpm test:e2e` runs `e2e/guards/run.ts` before anything else. It fails, naming
 the reason, when:
@@ -213,6 +216,9 @@ the reason, when:
   (`evaluate`, `addInitScript`, `$eval`, `newCDPSession`...), `retries`, or
   importing `@playwright/test` instead of `../support/test`; or touch input
   (`tap`, `touchscreen`, importing `../support/touch`) outside a `@touch` test;
+- a spec calls a pointer helper (`../support/pointer`, `../support/frame-stroke`)
+  outside a test or describe tagged `@pointer` (`pointer-outside-tag`), or a row
+  tagged `pointer` has no `@pointer` test carrying it (`row-no-pointer-spec`);
 - any e2e file other than `e2e/support/storage.ts`, `e2e/support/fault.ts` and
   `e2e/support/widget-frame.ts` (a Canvas Widget's own frame storage) touches
   IndexedDB, localStorage, or sessionStorage (`storage-outside-support`).
@@ -282,6 +288,34 @@ Emulated touch starts no HTML5 drag, so the phone project cannot reorder by
 dragging a handle. `phone-drag-handle` proves the handle owns the gesture (a
 long-press there opens no Item Menu, a swipe from the row body moves nothing);
 the drag itself stays with the Vitest suites (see the matrix exclusion).
+
+### Driving a drawing surface with the mouse
+
+A drawing surface (the Cover stage, the Maps Frame) has gestures that are
+pointer input by nature: placing with a click, dragging a Layer, pulling a
+handle, a wheel zoom. Each has a keyboard path, and the keyboard specs prove
+it, but the keyboard paths never touch hit testing, `pointer-events`, pointer
+capture, or what the browser paints, so a stage could pass every keyboard spec
+and still be unusable with a mouse (#1113 shipped exactly that).
+
+`@pointer` tests close that gap. A spec still never calls `mouse`, `click`, or
+`evaluate` itself; it calls named gestures from the pointer helpers, which hold
+the mouse calls and the geometry reads:
+
+- `e2e/support/pointer.ts`: the Cover stage (click or drag at a page point,
+  pull a handle, read the drawn box of a Layer and of its selection outline).
+- `e2e/support/frame-stroke.ts`: the Maps Frame, the same gestures inside the
+  Frame's iframe.
+
+The guard allows a call to them only inside a test or describe tagged
+`@pointer`, or anywhere in a spec whose every test is one. A matrix row tagged
+`pointer` must have at least one `@pointer` test carrying it, so a canvas
+editor row cannot lose its mouse coverage without the guard noticing.
+
+A `@pointer` test asserts what the author sees, read from the browser's own
+layout, never only that a Layers row appeared: the selection outline's box
+matches the drawn box within a pixel, a dragged Layer moved by the pointer's
+offset, the tool is still pressed after it was used.
 
 ## Sync lane
 

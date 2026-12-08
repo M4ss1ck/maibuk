@@ -230,7 +230,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps export: Place a Map in a Chapter @wf:plugins-maps-place @sc:plugin.maibuk-maps.textTool @sandbox", () => {
+test.describe("Maps export: Place a Map in a Chapter @pointer @wf:plugins-maps-place @sc:plugin.maibuk-maps.textTool @sandbox", () => {
   test("Place in a Chapter opens it with the Map's picture in its editor", async ({ page }) => {
     await forceDownloadSaves(page);
     await openEditorWithMap(page);
@@ -290,7 +290,7 @@ test.describe("Maps export: Place a Map in a Chapter @wf:plugins-maps-place @sc:
   });
 });
 
-test.describe("Maps export: save a Map as PNG or SVG @wf:plugins-maps-export @sc:plugin.maibuk-maps.textTool @sandbox", () => {
+test.describe("Maps export: save a Map as PNG or SVG @pointer @wf:plugins-maps-export @sc:plugin.maibuk-maps.textTool @sandbox", () => {
   test("Save downloads a PNG drawn at the print width and DPI the author picks", async ({
     page,
   }) => {

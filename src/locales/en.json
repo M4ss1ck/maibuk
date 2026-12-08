@@ -26,14 +26,6 @@
     },
     "editor": {
       "toggleOutlineRail": "Toggle outline rail"
-    },
-    "coverDesigner": {
-      "addTextTitle": "Add text: title",
-      "addTextSubtitle": "Add text: subtitle",
-      "addTextAuthor": "Add text: author",
-      "addShapeRect": "Add shape: rectangle",
-      "addShapeEllipse": "Add shape: ellipse",
-      "addShapeLine": "Add shape: line"
     }
   },
   "dropImport": {
@@ -1352,6 +1344,22 @@
         "removePicture": "Remove picture"
       }
     },
+    "stage": {
+      "penLabel": {
+        "one": "Pen line, {{count}} point",
+        "other": "Pen line, {{count}} points"
+      },
+      "readout": {
+        "size": "{{value}} mm",
+        "angle": "{{value}}°",
+        "shape": "{{width}} × {{height}} mm",
+        "label": "Cap {{size}} mm · {{width}} mm"
+      },
+      "labelEditor": {
+        "label": "Cover Label text. Enter starts a new line, Escape finishes.",
+        "placeholder": "Type a label"
+      }
+    },
     "addText": "Add Text",
     "addImage": "Add Image",
     "background": "Background",
@@ -2116,6 +2124,18 @@
         "size": {
           "title": "Cover size",
           "body": "Pick a Cover Size Preset: a print trim size or an ebook store's dimensions."
+        },
+        "layers": {
+          "title": "Cover layers",
+          "body": "The Layers card lists every Cover Layer from top to bottom, each with its own kind. Select a row to work on that Layer."
+        },
+        "labels": {
+          "title": "Cover labels",
+          "body": "A Cover Label is text placed on the Cover, such as the title or the author's name. Select it from its Layers row to edit it."
+        },
+        "pictures": {
+          "title": "Cover pictures",
+          "body": "A Cover Picture is an image Layer. Add one with the Insert image tool."
         },
         "export": {
           "title": "Export the Cover",

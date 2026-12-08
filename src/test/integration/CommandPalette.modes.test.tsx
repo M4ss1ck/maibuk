@@ -828,41 +828,34 @@ describe("Command Palette entry buttons", () => {
     }));
   }
 
-  it("opens from the Layers sidebar footer in a wide Cover Designer", async () => {
-    stubLayersMedia(true);
-    try {
-      const book = await createBookRow({ title: "Cover Book", authorName: "Author" }, "local");
-      const user = userEvent.setup();
-      renderApp(`/book/${book.id}/cover`);
-      await settleOn(`/book/${book.id}/cover`);
+  // The top bar carries the one button at every width, beside Back, so a
+  // touch-only author reaches the palette whether Layers is a card or a sheet.
+  for (const [width, wide] of [
+    ["wide", true],
+    ["narrow", false],
+  ] as const) {
+    it(`opens from the top bar of a ${width} Cover Designer`, async () => {
+      stubLayersMedia(wide);
+      try {
+        const book = await createBookRow({ title: "Cover Book", authorName: "Author" }, "local");
+        const user = userEvent.setup();
+        renderApp(`/book/${book.id}/cover`);
+        await settleOn(`/book/${book.id}/cover`);
+        // An empty Cover opens the Template picker first; Escape dismisses it.
+        await screen.findByRole("dialog", { name: "Templates" });
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Templates" })).toBeNull());
 
-      // The sidebar (inside main) carries the one button; the toolbar has none.
-      const buttons = visiblePaletteButtons();
-      expect(buttons).toHaveLength(1);
-      expect(buttons[0].closest("main")).not.toBeNull();
-      await openFromButton(user, await tabToEntryButton(user));
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("renders only the toolbar button in a narrow Cover Designer", async () => {
-    stubLayersMedia(false);
-    try {
-      const book = await createBookRow({ title: "Narrow Cover", authorName: "Author" }, "local");
-      const user = userEvent.setup();
-      renderApp(`/book/${book.id}/cover`);
-      await settleOn(`/book/${book.id}/cover`);
-
-      // The sidebar footer stays unrendered; the toolbar carries the one button.
-      const buttons = visiblePaletteButtons();
-      expect(buttons).toHaveLength(1);
-      expect(buttons[0].closest("main")).toBeNull();
-      await openFromButton(user, await tabToEntryButton(user));
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+        const buttons = visiblePaletteButtons();
+        expect(buttons).toHaveLength(1);
+        const back = screen.getByRole("button", { name: "Back" });
+        expect(buttons[0].parentElement).toBe(back.parentElement);
+        await openFromButton(user, await tabToEntryButton(user));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  }
 
   it("opens from the last button of the Canvas tool column", async () => {
     const canvas = await createCanvasRow({ title: "Tool Column" }, "local");

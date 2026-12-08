@@ -5,6 +5,7 @@ import { Button } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { PRESETS } from "@/features/covers/scene/defaults";
+import { fitLabelsToText } from "@/features/covers/scene/fit-labels";
 import { buildTemplateSceneV2, TEMPLATES } from "@/features/covers/scene/templates";
 import { browserCoverMeasure, coverSceneSvg } from "@/features/covers/scene/svg";
 import type { CoverSceneV2 } from "@/features/covers/scene/v2";
@@ -59,7 +60,10 @@ export function CoverTemplatePicker({
   }, [isOpen, presetId]);
 
   const apply = () => {
-    const scene = buildTemplateSceneV2(templateId, { title, author, presetId: chosenPreset });
+    const scene = fitLabelsToText(
+      buildTemplateSceneV2(templateId, { title, author, presetId: chosenPreset }),
+      browserCoverMeasure
+    );
     if (!hasLayers) {
       onApply(scene);
       onClose();

@@ -134,7 +134,7 @@ test.use({
   builtInPlugins: [{ id: "maibuk-maps" }],
 });
 
-test.describe("Maps Shape tools, Place buttons, and Shape number fields @wf:plugins-maps-shapes @sc:plugin.maibuk-maps.ellipseTool @sc:plugin.maibuk-maps.rectangleTool @sc:plugin.maibuk-maps.polygonTool @sc:plugin.maibuk-maps.roughen @sandbox", () => {
+test.describe("Maps Shape tools, Place buttons, and Shape number fields @pointer @wf:plugins-maps-shapes @sc:plugin.maibuk-maps.ellipseTool @sc:plugin.maibuk-maps.rectangleTool @sc:plugin.maibuk-maps.polygonTool @sc:plugin.maibuk-maps.roughen @sandbox", () => {
   test("a Shift+drag of the Ellipse draws a circle whose Width and Height are equal", async ({
     page,
   }) => {

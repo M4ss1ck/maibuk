@@ -178,6 +178,16 @@ function isV2OrNewer(parsed: unknown): parsed is CoverSceneV2 {
   return typeof version === "number" && version >= COVER_V2_SCHEMA_VERSION;
 }
 
+/** True when raw is a Cover already saved as v2 or newer. */
+export function isStoredV2(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    return isV2OrNewer(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
 /** Load any persisted Cover (v2+, v1, or legacy Fabric JSON) as a v2 scene. */
 export function loadSceneV2(raw: string | null | undefined, fallbackDoc: CoverDoc): CoverSceneV2 {
   if (raw) {

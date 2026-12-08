@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { labelBendPath } from "@/lib/label-layout";
 import { coverFillFaces } from "@/features/covers/editor/map-bridge";
 import {
   type CoverMeasure,
   FABRIC_BASELINE_FACTOR,
   FABRIC_LINE_HEIGHT_FACTOR,
+  browserCoverMeasure,
   coverFontFallback,
   coverFontFamilies,
   coverLabelLayout,
@@ -250,6 +251,28 @@ describe("coverLayerSvg() labels", () => {
       const text = one(parseFragment(coverLayerSvg(label({ font }), measure, images)), "text");
       expect(text.getAttribute("font-family")).toBe(`'${font}', ${fallback}`);
     }
+  });
+
+  it("measures a Label in the same fallback family the SVG draws it in", () => {
+    // Without the generic family, a missing system font measures in the canvas
+    // default (serif) while the SVG draws in sans-serif: the box came out up to
+    // 8% narrower than the drawn text in Chromium and WebKitGTK (#1113).
+    const fonts: string[] = [];
+    const ctx = {
+      set font(value: string) {
+        fonts.push(value);
+      },
+      measureText: (line: string) => ({ width: line.length * 10 }),
+    };
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    onTestFinished(() => getContext.mockRestore());
+    const width = browserCoverMeasure(
+      label({ font: "Trebuchet MS", weight: "bold", italic: true, size: 48, letterSpacing: 2 })
+    )("Harbour");
+    expect(fonts).toEqual([`italic bold 48px "Trebuchet MS", sans-serif`]);
+    expect(width).toBe(7 * 10 + 7 * 2);
   });
 
   it("anchors and places text by align", () => {

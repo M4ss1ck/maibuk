@@ -1,7 +1,7 @@
-// The SVG Cover Designer's Template picker and Export dialog (issue #1112),
-// behind the ADR 0044 developer switch. `oneBookTwoChapters` holds a Book with
-// no Cover data, so its Cover opens the picker on its own. Every step, from the
-// Books grid to the download, is driven by keyboard.
+// The SVG Cover Designer's Template picker and Export dialog (issue #1112).
+// `oneBookTwoChapters` holds a Book with no Cover data, so its Cover opens the
+// picker on its own. Every step, from the Books grid to the download, is
+// driven by keyboard.
 
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
@@ -9,7 +9,7 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { SEED_BOOK } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-test.use({ library: "oneBookTwoChapters", svgCoverDesigner: true });
+test.use({ library: "oneBookTwoChapters" });
 
 const layers = (page: Page) => page.getByRole("region", { name: "Layers" });
 const templatesDialog = (page: Page) => page.getByRole("dialog", { name: "Templates" });
@@ -62,7 +62,7 @@ async function chooseSelectOption(
   await page.keyboard.press("Enter");
 }
 
-test.describe("SVG Cover Designer Templates and Export @wf:cover-svg-templates-export", () => {
+test.describe("SVG Cover Designer Templates and Export @wf:cover-svg-templates-export @wf:cover-templates @wf:cover-size-preset @wf:cover-export", () => {
   test("an empty Cover applies a Template and preset, keeps Layers on Cancel, and exports", async ({
     page,
   }) => {

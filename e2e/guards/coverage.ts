@@ -23,7 +23,9 @@ export type ProblemCode =
   | "fail-without-issue"
   | "keyboard-contract"
   | "storage-outside-support"
-  | "orphan-tag";
+  | "orphan-tag"
+  | "pointer-outside-tag"
+  | "row-no-pointer-spec";
 
 export interface Problem {
   code: ProblemCode;
@@ -295,6 +297,80 @@ function touchScope(
   return { ranges, wholeFile: tests.length > 0 && tests.every((t) => inRange(t.start)) };
 }
 
+const POINTER_TAG = /@pointer\b/;
+
+/**
+ * The support modules that drive the mouse on a drawing surface: the Cover
+ * stage's (`pointer.ts`) and the Maps Frame's (`frame-stroke.ts`). A spec may
+ * call what it imports from them only inside a declaration tagged `@pointer`,
+ * or anywhere when every test it declares is one, as the touch helpers work.
+ */
+const POINTER_HELPER_IMPORT =
+  /\bimport\s+(?!type\b)\{([^}]*)\}\s*from\s*["'][^"']*support\/(?:pointer|frame-stroke)["']/g;
+
+/** The ranges of the declarations whose title carries @pointer, and whether they hold every test. */
+function pointerScope(
+  code: string,
+  text: string
+): { ranges: [number, number][]; wholeFile: boolean } {
+  const all = declarations(code);
+  const ranges = all
+    .filter((d) => POINTER_TAG.test(text.slice(d.titleStart, d.titleEnd)))
+    .map((d): [number, number] => [d.start, d.end]);
+  const inRange = (at: number) => ranges.some(([from, to]) => at >= from && at < to);
+  const tests = all.filter((d) => !d.isDescribe);
+  return { ranges, wholeFile: tests.length > 0 && tests.every((t) => inRange(t.start)) };
+}
+
+/** Every pointer helper call outside a @pointer scope, as the index it sits at. */
+function pointerHelperCallsOutsideScope(code: string, text: string): number[] {
+  const scope = pointerScope(code, text);
+  if (scope.wholeFile) return [];
+  const outside: number[] = [];
+  for (const m of text.matchAll(POINTER_HELPER_IMPORT)) {
+    const importEnd = (m.index ?? 0) + m[0].length;
+    const locals = m[1]
+      .split(",")
+      .map(
+        (name) =>
+          name
+            .trim()
+            .split(/\s+as\s+/)
+            .pop()
+            ?.trim() ?? ""
+      )
+      .filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
+    for (const local of locals) {
+      for (const call of code.matchAll(new RegExp(`(?<![\\w$.])${local}\\s*\\(`, "g"))) {
+        const at = call.index ?? 0;
+        if (at < importEnd) continue;
+        if (scope.ranges.some(([from, to]) => at >= from && at < to)) continue;
+        outside.push(at);
+      }
+    }
+  }
+  return outside.sort((a, b) => a - b);
+}
+
+/**
+ * The rows a @pointer test covers: a test counts when it, or a describe around
+ * it, carries @pointer, and it counts for every @wf tag on it or around it.
+ */
+function pointerRows(code: string, text: string): Set<string> {
+  const all = declarations(code);
+  const title = (d: Declaration) => text.slice(d.titleStart, d.titleEnd);
+  const rows = new Set<string>();
+  for (const test of all.filter((d) => !d.isDescribe)) {
+    const around = all.filter((d) => d.isDescribe && d.start < test.start && d.end >= test.end);
+    const scoped = [test, ...around];
+    if (!scoped.some((d) => POINTER_TAG.test(title(d)))) continue;
+    for (const d of scoped) {
+      for (const m of title(d).matchAll(TAG)) if (m[1] === "wf") rows.add(m[2]);
+    }
+  }
+  return rows;
+}
+
 /** Argument text of every `test.fail(` call, up to its body. */
 function failCalls(text: string): string[] {
   const calls: string[] = [];
@@ -413,6 +489,12 @@ export function checkCoverage(input: GuardInput): Problem[] {
         );
       }
     }
+    for (const at of pointerHelperCallsOutsideScope(code, text)) {
+      add(
+        "pointer-outside-tag",
+        `${spec.path}:${lineOf(code, at)} calls a pointer helper outside a test or describe tagged @pointer`
+      );
+    }
     for (const m of code.matchAll(
       /\b(?:test|it|describe)(?:\.describe)?(?:\.(?:serial|parallel))?\.(skip|fixme|only)\b/g
     )) {
@@ -447,6 +529,7 @@ export function checkCoverage(input: GuardInput): Problem[] {
       path: spec.path,
       wf,
       sc,
+      pointerWf: pointerRows(code, text),
       failIssues: fails.flatMap((f) => f.match(GITHUB_ISSUE_URL) ?? []),
     };
   });
@@ -492,6 +575,12 @@ export function checkCoverage(input: GuardInput): Problem[] {
           `row ${row.id} covers ${id} but no spec carrying @wf:${row.id} tags @sc:${id}`
         );
       }
+    }
+    if (row.tags.includes("pointer") && !carriers.some((s) => s.pointerWf.has(row.id))) {
+      add(
+        "row-no-pointer-spec",
+        `row ${row.id} is tagged pointer but no test tagged @pointer carries @wf:${row.id}`
+      );
     }
     if (row.status === "not-accepted") {
       if (!row.issue || !GITHUB_ISSUE_URL.test(row.issue)) {
