@@ -1683,6 +1683,124 @@ describe("the Select tool", () => {
     }
   });
 
+  /** The snap guide lines the surface drew, in page millimetres. */
+  const guides = (): Element[] => [
+    ...document.querySelectorAll('[data-testid="cover-snap-guide"]'),
+  ];
+
+  it("snaps a dragged Layer to the page's centre lines and draws them", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49);
+    // The drag is one page millimetre short on each axis: the Layer's centre
+    // meets the page's, and the offset carries that one millimetre.
+    expect(group().getAttribute("transform")).toBe("translate(95 45)");
+    expect(guides().map((line) => line.getAttribute("x1"))).toEqual(["100", "0"]);
+    expect(guides().map((line) => line.getAttribute("y1"))).toEqual(["0", "50"]);
+
+    pointer(svg(), "pointerup", 99, 49);
+    expect(frame.port.messages.at(-1)).toEqual({ kind: "move", id: "e1", dx: 95, dy: 45 });
+    expect(guides()).toEqual([]);
+  });
+
+  it("snaps to another Layer's edges as well as the page's", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        sceneElement({ id: "e1", movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } }),
+        sceneElement({
+          id: "e2",
+          shapes: [shape({ d: "M 60 80 L 80 90" })],
+          bounds: { x: 60, y: 80, width: 20, height: 10 },
+        }),
+      ],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 54, 74);
+    // The right edge is one millimetre short of e2's left, its bottom edge one
+    // short of e2's top, so both land on the other Layer's lines.
+    expect(group().getAttribute("transform")).toBe("translate(50 70)");
+    expect(guides().map((line) => line.getAttribute("x1"))).toEqual(["60", "0"]);
+    expect(guides().map((line) => line.getAttribute("y1"))).toEqual(["0", "80"]);
+  });
+
+  it("does not snap to a hidden Layer", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [
+        sceneElement({ id: "e1", movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } }),
+        sceneElement({
+          id: "e2",
+          hidden: true,
+          bounds: { x: 60, y: 80, width: 20, height: 10 },
+        }),
+      ],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 54, 74);
+    expect(group().getAttribute("transform")).toBe("translate(49 69)");
+    expect(guides()).toEqual([]);
+  });
+
+  it("passes freely with Alt held, keeping no guide", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49, { altKey: true });
+    expect(group().getAttribute("transform")).toBe("translate(94 44)");
+    expect(guides()).toEqual([]);
+  });
+
+  it("snaps only the axis Shift lets move", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49, { shiftKey: true });
+    // The drag is horizontal, so the centre snaps on x and y keeps its own
+    // place: snapping y would leave the straight line Shift asks for.
+    expect(group().getAttribute("transform")).toBe("translate(95 0)");
+    expect(guides().map((line) => line.getAttribute("x1"))).toEqual(["100"]);
+  });
+
+  it("drops the guide lines when the drag is cancelled", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: 10, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49);
+    expect(guides()).not.toEqual([]);
+    key("Escape");
+    expect(guides()).toEqual([]);
+    expect(group().getAttribute("transform")).toBeNull();
+    expect(frame.port.messages).toEqual([{ kind: "select", id: "e1" }]);
+  });
+
+  it("ignores a malformed box in the scene and never snaps to it", () => {
+    frame = loadFrame();
+    frame.scene({
+      elements: [sceneElement({ movable: true, bounds: { x: 0, y: 0, width: -1, height: 10 } })],
+    });
+
+    pointer(lineOf(), "pointerdown", 5, 5);
+    pointer(svg(), "pointermove", 99, 49);
+    expect(group().getAttribute("transform")).toBe("translate(94 44)");
+    expect(guides()).toEqual([]);
+  });
+
   it("ignores a second pointer, and drops the drag when its capture is lost", () => {
     frame = loadFrame();
     frame.scene({ elements: [sceneElement({ movable: true })] });

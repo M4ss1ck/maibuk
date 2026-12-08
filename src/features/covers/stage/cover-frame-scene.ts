@@ -4,7 +4,7 @@
 // px; everything on the wire is page mm, so pxToMm is the only boundary.
 // Copied under ADR 0044, so a fix here should be checked against the Maps copy.
 
-import { toTransformBox } from "@/features/covers/editor/cover-editor";
+import { layerBounds, toTransformBox } from "@/features/covers/editor/cover-editor";
 import type { Face } from "@/features/covers/editor/faces";
 import { linePath, type TransformBox } from "@/features/covers/editor/geometry";
 import { coverFillFaces } from "@/features/covers/editor/map-bridge";
@@ -33,6 +33,8 @@ import type {
   StageTool,
   TransformReadout,
 } from "@/features/covers/stage/frame-protocol";
+import { rotatedBounds } from "@/lib/label-transform";
+import type { SnapBox } from "@/lib/snap";
 
 /** What the surface knows of the Cover editor's view; zoom 1 fits the page. */
 export interface CoverStageView {
@@ -276,6 +278,57 @@ function elementTransform(
   }
 }
 
+/**
+ * The box a Layer draws in, in page millimetres, with any turn flattened: the
+ * surface snaps a Select drag to these lines, and a scene with no usable box
+ * sends none. A Label's box is its laid-out one, as the selection outlines it;
+ * a Shape Line is its handle box, which is centre-based; a freehand or
+ * converted Line is the bounds of its points.
+ */
+function layerBoundsMm(
+  layer: CoverLayer,
+  measure: CoverMeasure,
+  dpi: number,
+  placeholder: string
+): SnapBox | undefined {
+  let box: { x: number; y: number; width: number; height: number };
+  switch (layer.kind) {
+    case "label": {
+      const layout = labelLayout(layer, measure, placeholder);
+      box = layerBounds({ ...layer, width: layout.width, height: layout.height });
+      break;
+    }
+    case "picture":
+    case "shape":
+      box = layerBounds(layer);
+      break;
+    case "line": {
+      const shape = layer.shape;
+      // A Shape Line keeps a centre-based box; anything else is its outline.
+      box =
+        shape === undefined || layer.convertedFrom !== undefined
+          ? layerBounds(layer)
+          : rotatedBounds({
+              x: shape.cx,
+              y: shape.cy,
+              width: shape.width,
+              height: shape.height,
+              rotation: shape.rotation,
+            });
+      break;
+    }
+    case "fill":
+      return undefined;
+  }
+  if (!(box.width > 0) && !(box.height > 0)) return undefined;
+  return {
+    x: pxToMm(box.x, dpi),
+    y: pxToMm(box.y, dpi),
+    width: pxToMm(box.width, dpi),
+    height: pxToMm(box.height, dpi),
+  };
+}
+
 /** A gradient or picture background is painted as markup under every Layer. */
 function backgroundElement(scene: CoverSceneV2, scale: number): FrameSceneElement {
   return {
@@ -318,6 +371,7 @@ export function coverFrameScene(
             [layer.x, layer.y]
           )
         : markupShape(coverLayerSvg(layer, measure, scene.images, faces), scale);
+    const bounds = layerBoundsMm(layer, measure, dpi, placeholder);
     return {
       id: layer.id,
       shapes: [
@@ -330,6 +384,7 @@ export function coverFrameScene(
       selected: layer.id === view.selectedId,
       // Fills have no box to drag; their anchor stays where it was poured.
       movable: !layer.hidden && !layer.locked && layer.kind !== "fill",
+      ...(bounds === undefined ? {} : { bounds }),
       ...(layer.kind === "label"
         ? { label: frameLabelLayout(layer, measure, dpi, placeholder) }
         : {}),

@@ -207,6 +207,9 @@ test.describe("Cover Properties defaults @wf:cover-properties-defaults", () => {
     await page.keyboard.type("7.5");
     await page.keyboard.press("Enter");
     await expect(width).toHaveValue("7.5");
+    // The field keeps focus after committing; the belt's keys belong to the
+    // stage, so Tab back to it before pressing any.
+    await tabToEither(page, stage(page), { max: 60 });
     await expect(
       properties(page).getByRole("button", { name: "Stroke color", exact: true })
     ).toBeVisible();

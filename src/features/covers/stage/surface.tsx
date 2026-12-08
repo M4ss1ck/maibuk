@@ -89,6 +89,7 @@ import type {
   TextShape,
   TransformReadout,
 } from "@/features/covers/stage/frame-protocol";
+import { snapBox, type SnapBox } from "@/lib/snap";
 
 /**
  * A text shape as the surface reads it: the font is optional, as in map.js,
@@ -144,6 +145,9 @@ interface MoveDrag {
   constrain: boolean;
   moved: boolean;
   offset: StagePoint;
+  /** The target lines the snapped offset lands on, or null on that axis. */
+  guideX: number | null;
+  guideY: number | null;
 }
 interface PendingMove {
   id: string;
@@ -348,6 +352,16 @@ export function createStageSurface(
    * hand must go.
    */
   const DRAG_THRESHOLD_PX = 4;
+
+  /**
+   * How near, in screen pixels, a dragged Layer's edge or centre must come to a
+   * guide line before it snaps to it, as the Maps editor's own threshold is.
+   * Measured on screen, so a zoomed Cover feels the same.
+   */
+  const SNAP_THRESHOLD_PX = 8;
+
+  /** The guide line's width, in screen pixels, drawn in the theme's primary ink. */
+  const SNAP_GUIDE_PX = 1;
 
   /** A Shape drag is too small to keep when either side is under this, in mm. */
   const MIN_SHAPE_SIZE_MM = 1;
@@ -893,6 +907,20 @@ export function createStageSurface(
   }
 
   /**
+   * Reads the box a Layer draws in, or null when it carries none or a
+   * malformed one: a negative side is no box, and a box with no extent on
+   * either axis would pull a drag onto a line nothing is drawn on.
+   */
+  function readBounds(raw: unknown): SnapBox | null {
+    if (typeof raw !== "object" || raw === null) return null;
+    const box = raw as Record<string, unknown>;
+    if (!isNumber(box.x) || !isNumber(box.y)) return null;
+    if (!isNumber(box.width) || !isNumber(box.height)) return null;
+    if (box.width < 0 || box.height < 0) return null;
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }
+
+  /**
    * Reads one scene message, or null when it is malformed and must be dropped.
    * A message needs a positive page size; everything else falls back to a
    * usable default, because a surface with no picture is worse than one drawn
@@ -918,6 +946,7 @@ export function createStageSurface(
         }
         const label = readLabelLayout(element.label);
         const transform = readTransform(element.transform);
+        const bounds = readBounds(element.bounds);
         elements.push({
           id: element.id,
           shapes,
@@ -930,6 +959,7 @@ export function createStageSurface(
           selected: element.selected === true,
           // A locked Layer never moves, whatever else the scene says.
           movable: element.movable === true && element.locked !== true,
+          ...(bounds === null ? {} : { bounds }),
           ...(label === null ? {} : { label }),
           ...(transform === null ? {} : { transform }),
         });
@@ -2042,10 +2072,52 @@ export function createStageSurface(
         {shapeDraft === null ? null : (
           <path className="cover-shape-preview" d={shapePreviewPath()} />
         )}
+        {snapGuides()}
       </svg>
     );
     flushSync(() => target.render(tree));
     positionLabelEditor();
+  }
+
+  /**
+   * The guide lines a Select drag draws, in page millimetres: the target lines
+   * its edge or centre snapped to, spanning the page so the line reads as the
+   * page's and not the Layer's. They belong to the gesture alone, so nothing
+   * is stored and the next scene never draws one.
+   */
+  function snapGuides(): ReactNode {
+    const drag = moveDrag;
+    if (drag === null || !drag.moved || scene === null) return null;
+    if (drag.guideX === null && drag.guideY === null) return null;
+    const scale = screenScale();
+    if (scale === null || scale <= 0) return null;
+    const strokeWidth = n(SNAP_GUIDE_PX / scale);
+    return (
+      <g>
+        {drag.guideX === null ? null : (
+          <line
+            className="cover-snap-guide"
+            data-testid="cover-snap-guide"
+            x1={n(drag.guideX)}
+            y1={0}
+            x2={n(drag.guideX)}
+            y2={n(scene.heightMm)}
+            strokeWidth={strokeWidth}
+          />
+        )}
+        {drag.guideY === null ? null : (
+          <line
+            className="cover-snap-guide"
+            data-testid="cover-snap-guide"
+            x1={0}
+            y1={n(drag.guideY)}
+            x2={n(scene.widthMm)}
+            y2={n(drag.guideY)}
+            strokeWidth={strokeWidth}
+          />
+        )}
+      </g>
+    );
   }
 
   /**
@@ -2149,6 +2221,57 @@ export function createStageSurface(
   }
 
   /**
+   * The boxes a Select drag snaps to: the page, whose two edges and centre on
+   * each axis are the lines the align buttons use, and every other visible
+   * Layer's box. A hidden Layer draws nothing to line up with.
+   */
+  function snapTargets(excludeId: string): SnapBox[] {
+    if (scene === null) return [];
+    const targets: SnapBox[] = [{ x: 0, y: 0, width: scene.widthMm, height: scene.heightMm }];
+    for (const element of scene.elements) {
+      if (element.id === excludeId || element.hidden || element.bounds === undefined) continue;
+      targets.push(element.bounds);
+    }
+    return targets;
+  }
+
+  /**
+   * Snaps the Select drag's offset to the nearest guide line, keeping the guide
+   * it lands on so the surface can draw it. Snapping is worked out from the
+   * pointer's whole travel every time, never added to the last snapped offset,
+   * so leaving a line gives the pointer its own place back. A drag with Alt
+   * held passes freely, and a Shift drag, which keeps one axis, snaps only the
+   * axis it lets move.
+   */
+  function snapDrag(drag: MoveDrag, altHeld: boolean): void {
+    drag.guideX = null;
+    drag.guideY = null;
+    drag.offset = dragOffset(drag);
+    if (altHeld || scene === null) return;
+    const bounds = scene.elements.find((element) => element.id === drag.id)?.bounds;
+    const scale = screenScale();
+    if (bounds === undefined || scale === null || scale <= 0) return;
+    const [dx, dy] = drag.offset;
+    const horizontal = Math.abs(drag.travel[0]) >= Math.abs(drag.travel[1]);
+    const snapped = snapBox(
+      { x: bounds.x + dx, y: bounds.y + dy, width: bounds.width, height: bounds.height },
+      snapTargets(drag.id),
+      {
+        thresholdPx: SNAP_THRESHOLD_PX,
+        // `snapBox` divides the threshold by its zoom; one page millimetre is
+        // `scale` screen pixels, so that is the factor to divide by.
+        zoom: scale,
+        // The axis Shift keeps cannot snap: moving it would break the straight
+        // line the author asked for.
+        ...(drag.constrain ? (horizontal ? { edgesY: [] } : { edgesX: [] }) : {}),
+      }
+    );
+    drag.offset = [dx + snapped.dx, dy + snapped.dy];
+    drag.guideX = snapped.guideX;
+    drag.guideY = snapped.guideY;
+  }
+
+  /**
    * Follows the pointer with the Select drag: once the press has travelled
    * past the threshold, the Layer moves with it, live, in this surface only.
    *
@@ -2175,7 +2298,7 @@ export function createStageSurface(
       if (travelled < DRAG_THRESHOLD_PX) return;
       moveDrag.moved = true;
     }
-    moveDrag.offset = dragOffset(moveDrag);
+    snapDrag(moveDrag, event.altKey === true);
     draw();
   }
 
@@ -2183,10 +2306,10 @@ export function createStageSurface(
    * Re-applies Shift to the Select drag in progress without waiting for the
    * pointer to move, so pressing or releasing it snaps the preview at once.
    */
-  function constrainDrag(constrain: boolean): void {
+  function constrainDrag(constrain: boolean, altHeld = false): void {
     if (moveDrag === null || !moveDrag.moved || moveDrag.constrain === constrain) return;
     moveDrag.constrain = constrain;
-    moveDrag.offset = dragOffset(moveDrag);
+    snapDrag(moveDrag, altHeld);
     draw();
   }
 
@@ -3295,6 +3418,8 @@ export function createStageSurface(
       constrain: event.shiftKey === true,
       moved: false,
       offset: [0, 0],
+      guideX: null,
+      guideY: null,
     };
     capturePointer(event);
   }
@@ -3578,7 +3703,7 @@ export function createStageSurface(
       cancelPinch();
       return;
     }
-    if (event.key === "Shift") constrainDrag(true);
+    if (event.key === "Shift") constrainDrag(true, event.altKey === true);
     if (
       scene === null ||
       (scene.tool !== "pen" && scene.tool !== "bucket" && scene.tool !== "area")
@@ -3982,6 +4107,14 @@ export const STAGE_CSS = `
 .cover-line {
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The live snap guides: the page-spanning lines a dragged Layer's edge or
+   centre lands on. The theme's primary ink, the width of a hairline on screen
+   whatever the zoom, and never a target for the pointer. */
+.cover-snap-guide {
+  stroke: var(--color-primary);
+  pointer-events: none;
 }
 
 /* A Layer's export markup (#1113) is ink only: the hit-only path the

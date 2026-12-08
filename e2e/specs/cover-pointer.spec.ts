@@ -187,8 +187,9 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     expectSameBox(await selectionBox(page), drawn, "outline on the inserted picture");
 
     // A press in the middle of the picture moves it by the pointer's travel,
-    // and it keeps its size.
-    await dragBoxBy(page, drawn, 60, 40);
+    // and it keeps its size. Alt passes the snap guides freely, so the travel
+    // is exactly the pointer's.
+    await dragBoxBy(page, drawn, 60, 40, undefined, { alt: true });
     const moved = await pictureBox(page);
     expectSameBox(
       moved,
@@ -207,15 +208,59 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     expectSameBox(await selectionBox(page), grown, "outline after the resize");
   });
 
+  test("a drag near the page's centre snaps onto it and draws the guide lines", async ({
+    page,
+  }) => {
+    await openCover(page);
+    await insertWidePicture(page);
+    // The picture lands on the page's centre already, so move it well off it
+    // first: the drag back is then a real drag, not a shaky press.
+    await dragBoxBy(page, await pictureBox(page), 70, 50, undefined, { alt: true });
+    // A finished drag keeps its preview until the controller's scene lands:
+    // wait for it, so the next drag measures the Layer where it now sits.
+    await expect(coverStage(page).locator("svg > g > g[data-layer-id][transform]")).toHaveCount(0);
+
+    const drawn = await pictureBox(page);
+    const pageBox = await coverStage(page).getByTestId("cover-page").boundingBox();
+    expect(pageBox).not.toBeNull();
+    const centre = {
+      x: (pageBox as ScreenBox).x + (pageBox as ScreenBox).width / 2,
+      y: (pageBox as ScreenBox).y + (pageBox as ScreenBox).height / 2,
+    };
+    // Aim three pixels short of the page's centre on each axis: inside the
+    // snap reach, so the drag lands exactly on the centre lines.
+    const dx = centre.x - (drawn.x + drawn.width / 2) + 3;
+    const dy = centre.y - (drawn.y + drawn.height / 2) + 3;
+
+    let guides = 0;
+    await dragBoxBy(page, drawn, dx, dy, async () => {
+      guides = await coverStage(page).getByTestId("cover-snap-guide").count();
+    });
+
+    // Both axes met a line, so both guides drew, and neither outlives the drag.
+    expect(guides).toBe(2);
+    await expect(coverStage(page).getByTestId("cover-snap-guide")).toHaveCount(0);
+    const moved = await pictureBox(page);
+    expect(Math.abs(moved.x + moved.width / 2 - centre.x)).toBeLessThanOrEqual(EDGE_PX);
+    expect(Math.abs(moved.y + moved.height / 2 - centre.y)).toBeLessThanOrEqual(EDGE_PX);
+  });
+
   test("moving a Picture never re-creates its image, so it does not blink", async ({ page }) => {
     await openCover(page);
     await insertWidePicture(page);
     const drawn = await pictureBox(page);
     let midDrag: ScreenBox | null = null;
     const added = await imagesAddedDuring(page, () =>
-      dragBoxBy(page, drawn, 80, 30, async () => {
-        midDrag = await pictureBox(page);
-      })
+      dragBoxBy(
+        page,
+        drawn,
+        80,
+        30,
+        async () => {
+          midDrag = await pictureBox(page);
+        },
+        { alt: true }
+      )
     );
     expect(added).toBe(0);
     // The live preview follows the pointer while the button is still down.
@@ -329,7 +374,9 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     // The box's top edge is the figure's own stroke, so a press there drags it.
     // A quarter along avoids the top-middle grip, which would resize instead.
     const edge = { x: drawn.x + drawn.width / 4 - 2, y: drawn.y - 2, width: 4, height: 4 };
-    await dragBoxBy(page, edge, 60, 40);
+    // Alt keeps the travel exact: the figure is checked against the pointer's
+    // own 60, 40, not against whichever line it happened to pass.
+    await dragBoxBy(page, edge, 60, 40, undefined, { alt: true });
 
     const moved = await selectionBox(page);
     expectSameBox(moved, { ...drawn, x: drawn.x + 60, y: drawn.y + 40 }, "figure and its box");
