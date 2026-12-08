@@ -283,6 +283,21 @@ describe("PropertiesCard", () => {
     expect(layerOf(editor, "a")).toMatchObject({ x: 100, width: 120, rotation: 0 });
   });
 
+  it("shows label values rounded to one decimal", () => {
+    const editor = createCoverEditor(
+      sceneOf(label({ x: 12.3456, rotation: 7.891, size: 14.3999, letterSpacing: 0.333 }))
+    );
+    mount(editor);
+    selected(editor, "txt");
+
+    expect(screen.getByRole("spinbutton", { name: "cover.svg.properties.x" })).toHaveValue(12.3);
+    expect(screen.getByRole("spinbutton", { name: "cover.svg.properties.rotation" })).toHaveValue(
+      7.9
+    );
+    expect(screen.getByRole("spinbutton", { name: "cover.props.size" })).toHaveValue(14.4);
+    expect(screen.getByRole("spinbutton", { name: "cover.props.letterSpacing" })).toHaveValue(0.3);
+  });
+
   it("commits opacity as a fraction through setOpacity", async () => {
     const user = userEvent.setup();
     const editor = createCoverEditor(sceneOf(shape()));

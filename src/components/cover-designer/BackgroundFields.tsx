@@ -9,17 +9,22 @@ import { DEFAULT_FILTERS } from "@/features/covers/scene/defaults";
 import type { CoverPictureFilters, CoverSceneV2, CoverShadow } from "@/features/covers/scene/v2";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
+/** Drags and scale steps land on long fractions; the card shows one decimal. */
+function displayNumber(value: number): string {
+  return String(Math.round(value * 10) / 10);
+}
+
 /** Edit freely in a local draft; commit once on Enter or blur, like the Canvas cards. */
 function useNumberDraft(
   value: number,
   isValid: (candidate: number) => boolean,
   commit: (candidate: number) => void
 ) {
-  const [draft, setDraft] = useState(String(value));
+  const [draft, setDraft] = useState(displayNumber(value));
   const committedDraft = useRef<string | null>(null);
 
   useEffect(() => {
-    setDraft(String(value));
+    setDraft(displayNumber(value));
     committedDraft.current = null;
   }, [value]);
 
@@ -27,13 +32,13 @@ function useNumberDraft(
     const text = draft.trim();
     const candidate = Number(text);
     if (!text || !isValid(candidate)) {
-      setDraft(String(value));
+      setDraft(displayNumber(value));
       committedDraft.current = null;
       return;
     }
     if (candidate === value || committedDraft.current === text) return;
     committedDraft.current = text;
-    setDraft(String(candidate));
+    setDraft(displayNumber(candidate));
     commit(candidate);
   };
 
@@ -79,7 +84,7 @@ export function NumberField({
         }
         if (event.key === "Escape") {
           event.preventDefault();
-          setDraft(String(value));
+          setDraft(displayNumber(value));
         }
       }}
     />
