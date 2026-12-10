@@ -30,23 +30,12 @@ interface NoteListItemProps {
   moveTargets?: NoteMoveTarget[];
   onMove?: (note: Note, bookId: string | null) => void;
   draggable?: boolean;
-  /**
-   * Accessible name of a React Aria drag button (`slot="drag"`). Set only when
-   * the row sits in a GridList with drag-and-drop hooks, which gives the button
-   * its keyboard path: Enter lifts, arrows move, Enter drops, Escape cancels.
-   */
   reorderLabel?: string;
   isDragging?: boolean;
   onDragStart?: (e: DragEvent<HTMLDivElement>) => void;
   onDragOver?: (e: DragEvent<HTMLDivElement>) => void;
   onDrop?: (e: DragEvent<HTMLDivElement>) => void;
   onDragEnd?: (e: DragEvent<HTMLDivElement>) => void;
-  /**
-   * Called with true when the inline rename field opens and false when it
-   * closes or the row unmounts with it open. The list turns its row drag off
-   * meanwhile: a mouse drag in a draggable row moves the row instead of
-   * selecting the title's text.
-   */
   onEditingChange?: (isEditing: boolean) => void;
 }
 
@@ -135,11 +124,9 @@ export function NoteListItem({
       onAction: () => onDelete(note.id),
     });
   }
-  // The Plugin Item Menu entries for a Note, appended after Maibuk's own (#437).
   actions.push(...buildPluginActions({ kind: "note", id: note.id }));
   const hasActions = actions.length > 0;
   const menuAnchorRef = useRef<HTMLDivElement>(null);
-  // React Aria focuses the row around this body, so the Commands follow the row.
   const rowRef = useRef<HTMLElement | null>(null);
   const { itemProps, setOwnerRef } = useItemContextMenu({
     onOpen: () => setIsMenuOpen(true),
@@ -175,8 +162,6 @@ export function NoteListItem({
     setIsEditing(false);
   };
 
-  // Enter or Escape unmounts the focused field; hand focus back to the row.
-  // A blur commit leaves focus wherever the author moved it.
   const refocusRowAfterEdit = useRef(false);
   useEffect(() => {
     if (isEditing || !refocusRowAfterEdit.current) return;
@@ -185,8 +170,6 @@ export function NoteListItem({
   }, [isEditing]);
 
   const handleEditKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // The field keeps its keys: the list's typeahead would otherwise swallow
-    // a space typed after a letter.
     event.stopPropagation();
     if ((event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent)) || event.key === "Escape")
       refocusRowAfterEdit.current = true;
@@ -217,12 +200,10 @@ export function NoteListItem({
         isSelected ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted/50"
       } ${isDragging ? "opacity-50" : ""}`}
       onClick={(e) => {
-        // Menu items live in a portal but still bubble through React.
         if (!e.currentTarget.contains(e.target as Node)) return;
         if (!isEditing) onSelect(note);
       }}
     >
-      {/* Line 1: title + item menu */}
       <div className="flex min-w-0 items-center gap-1">
         {isEditing ? (
           <input
@@ -230,8 +211,6 @@ export function NoteListItem({
             onChange={(event) => setDraftTitle(event.target.value)}
             onBlur={commitTitle}
             onKeyDown={handleEditKeyDown}
-            // The collection takes focus inside it as a move to its focused
-            // row, which would blur this field as it mounts.
             onFocus={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
             aria-label={t("common.rename")}
@@ -241,7 +220,6 @@ export function NoteListItem({
         ) : (
           <>
             <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</h3>
-            {/* Mouse devices keep one-click actions on hover; touch gets the Item Menu. */}
             <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:hidden">
               {onRename && (
                 <Tooltip content={t("common.edit")}>
@@ -307,7 +285,6 @@ export function NoteListItem({
         )}
       </div>
 
-      {/* Line 2: description + drag handle */}
       <div className="mt-1 flex min-h-4 min-w-0 items-center gap-1">
         <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{preview}</p>
         {reorderLabel ? (
@@ -329,7 +306,6 @@ export function NoteListItem({
         )}
       </div>
 
-      {/* Line 3: tags + last-modified */}
       <div className="mt-2 min-h-4">
         <NoteTagsRow
           tags={note.tags}

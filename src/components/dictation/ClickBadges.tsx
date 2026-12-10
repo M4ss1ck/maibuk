@@ -7,12 +7,6 @@ interface BadgePosition {
   left: number;
 }
 
-/**
- * The numbered badges Click by Name shows when several controls share one
- * name. Mounted once in the app shell beside the Dictation live region; each
- * badge is plain digits at its choice's top-left, above overlays, and never
- * interactive.
- */
 export function ClickBadges() {
   const choices = useClickChoicesStore((state) => state.choices);
   const [positions, setPositions] = useState<BadgePosition[]>([]);

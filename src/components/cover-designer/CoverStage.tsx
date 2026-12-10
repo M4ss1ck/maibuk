@@ -14,11 +14,6 @@ export interface CoverStageProps {
   readOnly: boolean;
 }
 
-/**
- * The host for the ported Maps drawing surface. It owns neither gestures nor
- * the view: the surface sends intents to the controller, and the controller's
- * view plus the editor's scene become the next whole scene the surface paints.
- */
 export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -26,9 +21,6 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
 
-  // Every template goes to the surface uninterpolated: it writes `{{count}}`,
-  // `{{value}}` and the rest itself on each draft point and drag frame, so a
-  // count given here would freeze the Pen's name at that number.
   const strings = {
     penLabel: {
       one: t("cover.stage.penLabel.one"),
@@ -46,8 +38,6 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
     },
     labelPlaceholder: t("cover.stage.labelEditor.placeholder"),
   } satisfies CoverStageStrings;
-  // The surface redraws from a subscription, outside React render, so a
-  // language change must not rebuild it: the new wording is read from here.
   const stringsRef = useRef(strings);
   stringsRef.current = strings;
   const stageLabelRef = useRef(t("cover.svg.stageLabel"));
@@ -57,12 +47,6 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
   useEffect(() => {
     const host = hostRef.current;
     if (host === null) return;
-    // A StrictMode remount gets a fresh element: the surface clears and owns
-    // whatever it is handed, and reusing a ref'd node loses the first root.
-    // The surface element is the stage itself, as `#surface` is in map.html:
-    // it takes focus, carries the name, and hears every key the surface
-    // handles (arrows, Enter, Escape, Space), so it, not the host, is the
-    // focusable application.
     const child = document.createElement("div");
     child.setAttribute("data-cover-surface", "");
     child.setAttribute("role", "application");
@@ -84,9 +68,6 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
     };
     const cleanup = createStageSurface(child, port);
 
-    // The Text tool's Enter places a Label at the view centre, as the Maps
-    // page's insertLabel() does: the surface keeps Enter for the crosshair
-    // tools (Pen, Bucket), and the keyboard still needs a way to add text.
     function onKeyDown(event: KeyboardEvent): void {
       if (event.target !== child || event.key !== "Enter") return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -97,8 +78,6 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
     child.addEventListener("keydown", onKeyDown);
 
     function push() {
-      // The text box request is one-shot: take it for this scene so a later
-      // scene never reopens a box the author already closed.
       const requested = controller.takeEditLabel();
       const view = controller.view();
       port.onmessage?.({
@@ -114,7 +93,6 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
 
     const unsubscribeEditor = editor.subscribe(push);
     const unsubscribeController = controller.subscribe(push);
-    // The surface needs its first scene after it has mounted its own root.
     queueMicrotask(push);
 
     return () => {
@@ -129,16 +107,12 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
   }, [editor, controller]);
 
   useEffect(() => {
-    // The surface restores this name after a Pen draft, so it is set while idle.
     surfaceRef.current?.setAttribute("aria-label", stageLabelRef.current);
     queueMicrotask(() => pushRef.current());
   }, [i18n.language]);
 
   return (
     <div ref={hostRef} className="relative h-full w-full" data-testid="cover-stage">
-      {/* The surface's stylesheet, map.html's in Maps: it sizes the svg to the
-          stage and sets which paths take the pointer. The surface's own element
-          is appended beside it in the effect. */}
       <style>{STAGE_CSS}</style>
     </div>
   );

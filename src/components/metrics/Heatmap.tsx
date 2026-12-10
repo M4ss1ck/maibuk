@@ -36,9 +36,6 @@ export function Heatmap({ aggregate, isLoading }: HeatmapProps) {
         )}
       </div>
       <div className="overflow-x-auto">
-        {/* A React Aria grid: one tab stop, arrow keys between days. Cells are
-            laid out week-as-column but ordered by weekday so Up/Down moves
-            within a week and Left/Right moves across weeks. */}
         <GridList
           aria-label={t("metrics.heatmap")}
           layout="grid"
@@ -86,13 +83,6 @@ function buildDays(year: number, aggregate: HeatmapAggregate | null): HeatmapDay
   return result;
 }
 
-/**
- * Splits the year into week-long columns (seven days each, like the visual
- * layout) and emits the cells in weekday-major order. The React Aria keyboard
- * delegate walks items in document order for Left/Right and reads real cell
- * rectangles for Up/Down, so this ordering makes Up/Down land on the next day
- * of the week and Left/Right on the same weekday of the next week.
- */
 function placeByWeek(days: HeatmapDay[]): { placed: PlacedDay[]; weeks: number } {
   const weeks = Math.max(1, Math.ceil(days.length / 7));
   const placed: PlacedDay[] = [];

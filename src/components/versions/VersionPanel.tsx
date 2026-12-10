@@ -73,7 +73,6 @@ function formatRelativeTime(date: Date, locale: string): string {
 
 type ConfirmAction = { type: "restore" | "delete"; versionId: string } | null;
 
-/** "4.2 MB" or "380 kB" in the UI language; history is never shown in bytes. */
 function formatHistorySize(bytes: number, locale: string): string {
   const [value, unit] =
     bytes >= 1_000_000 ? [bytes / 1_000_000, "megabyte"] : [bytes / 1_000, "kilobyte"];
@@ -133,8 +132,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     [setPage, totalPages, currentPage]
   );
 
-  // The GridList owns roving focus (ADR 0025), so a row is addressed by its
-  // Version id through the list ref rather than a hand-written DOM id.
   const rowElement = useCallback(
     (index: number): HTMLElement | null => {
       const id = visibleVersions[index]?.id;
@@ -150,9 +147,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
 
   const focusRow = useCallback(
     (index: number) => {
-      // React Aria renders a GridList's rows one commit after the list mounts,
-      // so a row addressable only next frame is looked up then (ChapterList's
-      // focusChapterRow follows the same rule).
       requestAnimationFrame(() => {
         rowElement(index)?.focus();
       });
@@ -160,8 +154,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     [rowElement]
   );
 
-  // A restore or delete removes the confirm, and the row with it, from under
-  // focus; once the list has re-rendered without it, focus goes to this row.
   const pendingRowFocus = useRef<number | null>(null);
   useEffect(() => {
     if (pendingRowFocus.current === null || confirmAction || visibleVersions.length === 0) return;
@@ -171,8 +163,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     focusRow(index);
   }, [confirmAction, visibleVersions, focusRow]);
 
-  // Closes the inline confirm and hands focus back to the Version row it was
-  // opened from, so the keyboard stays on the row the author was acting on.
   const cancelConfirm = useCallback(() => {
     setConfirmAction(null);
     focusRow(focusedIndex);
@@ -213,7 +203,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
           preRestoreName: t("versions.restoredName", { name: displayName }),
         });
         toast.success(t("versions.restoreSuccess"));
-        // The reloaded list opens with the pre-restore Checkpoint on top.
         pendingRowFocus.current = 0;
         setConfirmAction(null);
       } catch {
@@ -227,7 +216,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     async (versionId: string) => {
       try {
         await deleteVersion(versionId);
-        // The next Version slides into the deleted row's place.
         pendingRowFocus.current = focusedIndex;
         setConfirmAction(null);
       } catch {
@@ -254,18 +242,12 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     [renameVersion, renameValue, t]
   );
 
-  // Row buttons stop Enter and Space from running the row (keepRowFromActing).
-  // The inline rename and confirm are small forms: Tab moves between their
-  // controls instead of out of the list (keepTabInRowForm).
   const routeRowFormKeys = (event: ReactKeyboardEvent<HTMLElement>) => {
     keepRowFromActing(event);
     keepTabInRowForm(event);
   };
-  // The click a button's Enter produces, and a mouse click, would bubble to the
-  // row as well (CanvasCard's stopRowActionClick).
   const keepRowFromClick = (event: ReactMouseEvent<HTMLElement>) => event.stopPropagation();
 
-  // Keyboard shortcuts
   useEffect(() => {
     if (!isOpen) return;
 
@@ -351,9 +333,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     cancelConfirm,
   ]);
 
-  // Opening the panel lands focus on the first Version row, so arrow keys move
-  // through the list right away. It never yanks focus once the author has moved
-  // into a row (or its actions).
   useEffect(() => {
     if (!isOpen || compare || previewSnapshot) return;
     if (visibleVersions.length === 0) return;
@@ -368,8 +347,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     focusRow(0);
   }, [isOpen, compare, previewSnapshot, visibleVersions, focusRow]);
 
-  // Preview and Compare replace the list. Focus moves onto their Back control
-  // so Escape/Tab act there, and returns to the Version row when it is closed.
   const showingSubview = Boolean(compare || previewSnapshot);
   const previousShowingSubview = useRef(false);
   useEffect(() => {
@@ -386,7 +363,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     }
   }, [isOpen, showingSubview, focusRow, focusedIndex]);
 
-  // Scroll focused row into view
   useEffect(() => {
     if (!isOpen || compare || previewSnapshot) return;
     rowElement(focusedIndex)?.scrollIntoView({ block: "nearest" });
@@ -449,10 +425,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
         <div className="text-center py-8 text-muted-foreground">{t("versions.empty")}</div>
       ) : (
         <div className="flex flex-col gap-3">
-          {/* The row with focus is the one r, Delete and F2 act on. React focus
-              events bubble through portals (a row's tooltips), so only this
-              list's rows count. GridList does not forward aria-busy, so the
-              wrapper carries it. */}
           <div
             aria-busy={isLoading}
             onFocusCapture={(event) => {
@@ -554,8 +526,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
                         </Button>
                         <Button
                           id="version-confirm"
-                          // The confirm takes focus so Enter confirms and Escape
-                          // (cancelConfirm) returns to the row.
                           autoFocus
                           variant={confirmAction?.type === "restore" ? "primary" : "destructive"}
                           size="sm"

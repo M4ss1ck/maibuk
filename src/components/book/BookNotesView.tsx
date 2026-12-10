@@ -7,7 +7,6 @@ interface BookNotesViewProps {
   notes: Note[];
   onCreateNote: (html: string) => void;
   onOpenNote: (noteId: string) => void;
-  /** The Book's language, which a new Book Note is written in. */
   bookLanguage?: string;
 }
 
@@ -33,8 +32,6 @@ export function BookNotesView({
     setEditorKey((key) => key + 1);
   };
 
-  // The Quick Note editor keeps Tab for indentation; Escape is the way out to
-  // the Add note button that follows it.
   const handleEditorEscape = () => addButtonRef.current?.focus();
 
   return (

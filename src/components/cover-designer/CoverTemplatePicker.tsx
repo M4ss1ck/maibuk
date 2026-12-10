@@ -28,7 +28,6 @@ function thumbnail(templateId: string, title: string, author: string, presetId: 
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Picks a Cover Template and size preset for an empty Cover, or replaces a Cover's Layers. */
 export function CoverTemplatePicker({
   isOpen,
   onClose,

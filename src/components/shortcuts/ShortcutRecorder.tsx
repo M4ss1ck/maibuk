@@ -19,20 +19,12 @@ export function describeShortcut(shortcut: Shortcut): string {
 
 interface ShortcutRecorderProps {
   commandLabel: string;
-  /** A reason the Shortcut cannot be used (conflict with a locked key, duplicate), or null. */
   validate: (shortcut: Shortcut) => string | null;
   onRecord: (shortcut: Shortcut) => void;
-  /** Escape, Tab, or leaving the field; nothing changes. */
   onCancel: (reason: "escape" | "blur") => void;
   announce: (message: string) => void;
 }
 
-/**
- * Records a Shortcut from key presses. It is a read-only text field so screen
- * readers pass every key to it (NVDA's browse mode would eat letters on a
- * button). Enter keeps one combo, a second combo makes a sequence, Escape
- * cancels, and Tab leaves: none of those three can be recorded bare.
- */
 export function ShortcutRecorder({
   commandLabel,
   validate,
@@ -59,7 +51,6 @@ export function ShortcutRecorder({
     const native = event.nativeEvent;
     if (isIgnoredKeyEvent(native) || native.repeat) return;
     const bare = !event.ctrlKey && !event.metaKey && !event.altKey;
-    // Tab leaves the field like anywhere else; losing focus cancels.
     if (bare && event.key === "Tab") return;
 
     event.preventDefault();

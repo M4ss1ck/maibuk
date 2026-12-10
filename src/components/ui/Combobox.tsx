@@ -19,23 +19,10 @@ interface ComboboxProps {
   inputClasses?: string;
   autoFocus?: boolean;
   ariaLabel?: string;
-  /** The field's id, so a visible `<label htmlFor>` can name it. */
   id?: string;
-  /** Disables the field: it is not focusable and keyboard cannot change it. */
   isDisabled?: boolean;
-  /** Ids of the elements describing the field, for `aria-describedby`. */
   ariaDescribedBy?: string;
-  /** Marks the field invalid, for `aria-invalid`. */
   isInvalid?: boolean;
-  /**
-   * For a field whose commit edits a document, where writing the held value back
-   * would change it (the editor's Size, Font, and Line Height fields, in every
-   * toolbar that renders them): the held
-   * value never reaches `onChange`, so React Aria's re-commit on Enter, Escape, or
-   * blur cannot write it, and only typing or the list's own triggers open the
-   * list, so resetting the typed text does not reopen it. Picking the value the
-   * field already shows is a no-op here.
-   */
   explicitCommitOnly?: boolean;
 }
 
@@ -117,10 +104,6 @@ export function Combobox({
           placeholder={placeholder}
           autoFocus={autoFocus}
           onKeyDown={handleKeyDown}
-          // An Enter that commits an IME composition stops here: React Aria's
-          // own ComboBox commit runs on this element's bubble phase and only
-          // skips `isComposing`, so Safari's keyCode-229 commit would otherwise
-          // commit the held value and wipe the typed text (#914).
           onKeyDownCapture={(e) => {
             if (e.key === "Enter" && isIgnoredKeyEvent(e.nativeEvent)) e.stopPropagation();
           }}
@@ -164,7 +147,6 @@ export function Combobox({
   );
 }
 
-/** Hands the combobox state's open to the field: it is only reachable from inside the ComboBox. */
 function OpenListBridge({ openRef }: { openRef: RefObject<(() => void) | null> }) {
   const state = useContext(ComboBoxStateContext);
   openRef.current = state ? () => state.open(null, "input") : null;

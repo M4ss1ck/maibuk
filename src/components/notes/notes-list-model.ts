@@ -13,12 +13,10 @@ import type { CreateNoteInput, Note } from "@/features/notes";
 export type NotesListViewMode = "list" | "tree";
 export type NotesTreeGroupMode = "book" | "tag" | "date";
 
-// Sort key for the notes list, encoded as `<field>-<direction>`.
 export type NotesSortOption = "date-desc" | "date-asc" | "title-asc" | "title-desc";
 
 export const DEFAULT_NOTES_SORT: NotesSortOption = "date-desc";
 
-/** A sidebar view's Sort: the Gallery's four plus the Custom Order. */
 export type NotesSidebarSort = "custom" | NotesSortOption;
 
 const NOTES_SIDEBAR_SORTS: readonly NotesSidebarSort[] = [
@@ -33,7 +31,6 @@ export function normalizeNotesSidebarSort(value: unknown): NotesSidebarSort {
   return NOTES_SIDEBAR_SORTS.find((sort) => sort === value) ?? "custom";
 }
 
-// The gallery's filter bar, persisted between visits alongside the sort order.
 export interface NotesFilters {
   search: string;
   tags: string[];
@@ -72,10 +69,6 @@ export function normalizeNotesFilters(value: unknown): NotesFilters {
 
 const TITLE_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/**
- * The Notes in the order a Sort shows them. Custom is the Custom Order; title
- * Sorts put untitled Notes first; every tie keeps the Custom Order.
- */
 export function sortNotesBy<T extends NoteWithBook>(notes: T[], option: NotesSidebarSort): T[] {
   const byCustomOrder = (a: T, b: T) => a.order - b.order;
   if (option === "custom") return [...notes].sort(byCustomOrder);
@@ -95,7 +88,6 @@ export function sortNotesBy<T extends NoteWithBook>(notes: T[], option: NotesSid
   });
 }
 
-/** The Command that picks each Sort, on whichever Notes screen is showing. */
 export const NOTES_SORT_COMMANDS: readonly { id: CommandId; sort: NotesSidebarSort }[] = [
   { id: "notes.sortCustom", sort: "custom" },
   { id: "notes.sortTitleAsc", sort: "title-asc" },
@@ -117,7 +109,6 @@ type NotesSortLabelKey =
   | "notes.sortDateNewest"
   | "notes.sortDateOldest";
 
-/** The Sort menu's options; the sidebar offers Custom, the Gallery does not. */
 export function notesSortOptions(
   t: (key: NotesSortLabelKey) => string,
   { custom }: { custom: true }
@@ -148,16 +139,10 @@ export interface NoteSection {
   notes: NoteWithBook[];
 }
 
-/** Where a moved Note lands: a section's start or end, or beside another Note. */
 export type NotePlacement =
   | { sectionId: NoteSection["id"]; at: "start" | "end" }
   | { noteId: string; placement: "before" | "after" };
 
-/**
- * The sections with `note` taken out of wherever it was and placed at
- * `where`; the section it lands in decides whether it is Pinned. Null when
- * the target is not in the sections (for example, the Note itself).
- */
 export function placeNote(
   sections: NoteSection[],
   note: NoteWithBook,
@@ -212,7 +197,6 @@ export interface NoteFilterCriteria {
   dateTo?: string;
 }
 
-/** The Note Filter alone: the criteria a screen persists, without any search text. */
 export interface NoteFilterCriteriaState {
   tags: string[];
   excludeTags: string[];
@@ -243,14 +227,8 @@ export function notePlainText(content: string): string {
   }
 }
 
-/** Longer than any preview shows: every one is clamped to a few lines by CSS. */
 const NOTE_PREVIEW_LENGTH = 400;
 
-/**
- * The start of a Note's text, for a preview. A clamped preview still lays out
- * all the text it holds, so handing it a whole Note freezes the screen on a
- * long one. HTML is walked only until the preview is full.
- */
 export function notePreviewText(content: string): string {
   if (!content.startsWith("<")) return notePlainText(content).slice(0, NOTE_PREVIEW_LENGTH);
 
@@ -270,7 +248,6 @@ export function notePreviewText(content: string): string {
       text += content.slice(open, open + NOTE_PREVIEW_LENGTH);
       break;
     }
-    // Empty paragraphs add no length, or a run of them would fill the preview.
     if (text && !text.endsWith(" ")) text += " ";
     position = close + 1;
   }
@@ -340,7 +317,6 @@ export function filterNotes(
   });
 }
 
-/** How many Note Filter criteria are set, each Tag and each date counting as one. */
 export function countFilterCriteria(criteria: NoteFilterCriteriaState): number {
   return (
     criteria.tags.length +
@@ -473,7 +449,6 @@ export function buildDateNoteGroups(
   return groups.filter((group) => group.notes.length > 0);
 }
 
-/** What Duplicate creates from a note: its content, Book, and Tags under a "(copy)" title. */
 export function duplicateNoteInput(note: Note): CreateNoteInput {
   return {
     title: `${note.title} (copy)`,

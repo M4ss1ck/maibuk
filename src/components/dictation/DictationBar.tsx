@@ -15,16 +15,10 @@ import type { FormattedShortcut } from "@/lib/shortcut-keys";
 
 const AUTO = "auto";
 
-/** The two drawn sizes; Hidden draws the Compact microphone while listening. */
 type BarLayout = "full" | "compact";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
-/**
- * Every part's classes per size. The live bar and its Settings preview both
- * read these, so the preview is the bar's real size on this pointer. Touch
- * targets stay 48px on coarse pointers at either size.
- */
 const LAYOUT = {
   full: {
     frame: "gap-1 rounded-lg p-1",
@@ -46,10 +40,8 @@ const LAYOUT = {
 
 const FRAME_CLASS = "flex items-center border border-border bg-card shadow-lg";
 
-/** The size of the color split trigger beside Text color and Highlight in the editor toolbar. */
 const COLLAPSE_CLASS = `inline-flex h-8 w-4 shrink-0 items-center justify-center rounded-r border-l border-border/50 text-foreground transition-colors hover:bg-muted/20 pointer-coarse:h-12 pointer-coarse:w-6 ${FOCUS_RING}`;
 
-/** The caret matches the other buttons' icons in color and stroke, at toolbar-caret size. */
 const CARET_ICON = "h-3.5 w-3.5 shrink-0";
 
 function buttonClass(layout: BarLayout, active = false) {
@@ -58,21 +50,13 @@ function buttonClass(layout: BarLayout, active = false) {
   }`;
 }
 
-/** A formatted shortcut as readable text for an aria-label / title. */
 function hintText(formatted: FormattedShortcut): string {
   return formatted.groups.map((chips) => chips.join("+")).join(" ");
 }
 
-/**
- * The Dictation Bar: one per editor screen, fixed to its bottom right; every
- * editor on the screen shares it. Its size comes from Settings; Hidden shows
- * only the microphone while a Dictation Session runs, so a Session is never
- * on without a visible way to stop it.
- */
 export function DictationBar({
   className = "fixed bottom-4 right-4 z-30",
 }: {
-  /** The Canvas docks the bar in its right column instead of fixing it to the viewport. */
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -97,8 +81,6 @@ export function DictationBar({
     },
   ]);
 
-  // Unsupported builds reject when the runtime cannot be built; the bar
-  // simply stays unrendered instead of throwing at mount.
   useEffect(() => {
     void getDictation().catch(() => {});
   }, []);
@@ -222,11 +204,6 @@ export function DictationBar({
   );
 }
 
-/**
- * The Dictation Bar as Settings shows it beside a size choice: the same parts
- * and classes, idle with Auto picked, drawn in place instead of fixed. Static
- * markup, so nothing inside takes focus or adds to the choice's name.
- */
 export function DictationBarPreview({ size }: { size: BarLayout }) {
   const L = LAYOUT[size];
   return (

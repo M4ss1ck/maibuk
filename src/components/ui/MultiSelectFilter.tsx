@@ -14,17 +14,13 @@ export interface MultiSelectFilterOption<T extends string> {
 }
 
 export interface MultiSelectFilterProps<T extends string> {
-  /** The control's accessible name, localized by the caller. */
   label: string;
   options: readonly MultiSelectFilterOption<T>[];
   value: readonly T[];
   counts: Record<T, number>;
   onChange: (value: T[]) => void;
-  /** The trigger's visible summary when every option is selected; defaults to `label`. */
   allLabel?: string;
-  /** The trigger's visible summary for a partial selection of more than one option. */
   countLabel?: (count: number) => string;
-  /** `data-tutorial` anchor on the trigger. */
   tutorialAnchor?: string;
   className?: string;
 }
@@ -73,8 +69,6 @@ export function MultiSelectFilter<T extends string>({
             aria-label={label}
             items={options}
             selectionMode="multiple"
-            // Without this the listbox swallows Escape to clear its selection,
-            // so the popover never closes and the filter is silently wiped.
             escapeKeyBehavior="none"
             selectedKeys={value}
             onSelectionChange={(keys) =>

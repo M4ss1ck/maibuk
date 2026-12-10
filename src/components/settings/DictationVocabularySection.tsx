@@ -11,7 +11,6 @@ import type { DictationLanguage } from "@/features/dictation/types";
 import { findVocabularyRefusal, type VocabularyRefusal } from "@/features/dictation/vocabulary";
 
 interface DictationVocabularySectionProps {
-  /** The Dictation Language of the Dictation settings tab this sits in. */
   language: DictationLanguage;
 }
 
@@ -24,11 +23,6 @@ function refusalMessage(t: TFunction, refusal: VocabularyRefusal, phrase: string
   }
 }
 
-/**
- * Settings → Dictation's Dictation Vocabulary editor: what the Dictation
- * Model hears and what to write instead, for one Dictation Language, on this
- * device (ADR 0014). The written form is inserted exactly as typed.
- */
 export function DictationVocabularySection({ language }: DictationVocabularySectionProps) {
   const { t } = useTranslation();
   const vocabulary = useDictationStore((state) => state.vocabulary);
@@ -46,12 +40,9 @@ export function DictationVocabularySection({ language }: DictationVocabularySect
   const heardRef = useRef<HTMLInputElement>(null);
   const editHeardRef = useRef<HTMLInputElement>(null);
   const editButtonRefs = useRef(new Map<number, HTMLButtonElement>());
-  /** The row whose Edit button gets focus once its form is gone. */
   const pendingEditFocus = useRef<number | null>(null);
   const addRefusalId = useId();
   const editRefusalId = useId();
-  // Phrase Recording fills the heard form only: the written form is what the
-  // author wants on the page, typed exactly.
   const addRecorder = usePhraseRecording({
     language,
     fieldRef: heardRef,
@@ -69,9 +60,6 @@ export function DictationVocabularySection({ language }: DictationVocabularySect
     },
   });
 
-  // The Edit form replaces the row's buttons: focus enters the form, and
-  // leaving it returns to the button that opened it, never to <body>. Only the
-  // index is a dependency, so typing in a field never steals the other's focus.
   useEffect(() => {
     if (editingIndex !== null) {
       editHeardRef.current?.focus();
@@ -143,7 +131,6 @@ export function DictationVocabularySection({ language }: DictationVocabularySect
 
   const removeAt = (index: number) => {
     if (editingIndex !== null) {
-      // Removing another row shifts the edited one; keep editing it.
       if (index < editingIndex) setEditingIndex(editingIndex - 1);
       editHeardRef.current?.focus();
     } else {

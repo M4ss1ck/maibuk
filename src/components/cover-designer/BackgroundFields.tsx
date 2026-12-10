@@ -10,12 +10,10 @@ import { DEFAULT_FILTERS } from "@/features/covers/scene/defaults";
 import type { CoverPictureFilters, CoverSceneV2, CoverShadow } from "@/features/covers/scene/v2";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
-/** Drags and scale steps land on long fractions; the card shows one decimal. */
 function displayNumber(value: number): string {
   return String(Math.round(value * 10) / 10);
 }
 
-/** Edit freely in a local draft; commit once on Enter or blur, like the Canvas cards. */
 function useNumberDraft(
   value: number,
   isValid: (candidate: number) => boolean,
@@ -141,7 +139,6 @@ export function ColorControl({
   solid: boolean;
   disabled: boolean;
   onCommit: (color: string) => void;
-  /** False when the control sits beside its own text label, such as Shadow. */
   showLabel?: boolean;
 }) {
   const control = (
@@ -290,8 +287,6 @@ export function BackgroundFields({
               {t("cover.svg.props.gradientBackground")}
             </p>
           )}
-          {/* A gradient shows its first stop; picking a colour replaces it
-              with that solid colour, which the note above says. */}
           <ColorControl
             label={t("cover.svg.props.backgroundColor")}
             color={paintColor(background)}

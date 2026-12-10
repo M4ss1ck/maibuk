@@ -34,13 +34,7 @@ import {
 interface QuickNoteEditorProps {
   onChange: (html: string) => void;
   placeholder?: string;
-  /**
-   * Called when Escape is pressed in the editor. The contenteditable keeps Tab
-   * for indentation, so this is the keyboard path out of it to the controls
-   * that follow (the Add note button).
-   */
   onEscape?: () => void;
-  /** The language of the Book the Note is for; the app language when absent. */
   bookLanguage?: string;
 }
 
@@ -55,8 +49,6 @@ export function QuickNoteEditor({
   const [pendingMarkdownPaste, setPendingMarkdownPaste] = useState<string | null>(null);
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
-  // The editor's keymap is created once, so the Find bar's state reaches it
-  // through refs.
   const isFindReplaceOpenRef = useRef(false);
   const closeFindReplaceRef = useRef<() => void>(() => {});
   const spellCheckEnabled = useSettingsStore((state) => state.spellCheckEnabled);
@@ -79,14 +71,12 @@ export function QuickNoteEditor({
       TaskItem.configure({ nested: true }),
       TaskListOrder,
       Placeholder.configure({ placeholder: placeholder ?? "" }),
-      // The shared Find bar searches this Note's document and marks the matches.
       SearchReplace,
     ],
     content: "",
     editorProps: {
       attributes: {
         class: "editor-content outline-none min-h-20",
-        // A bare contenteditable has no role or name for assistive tech.
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": t("bookNotes.quickNoteLabel"),
@@ -94,7 +84,6 @@ export function QuickNoteEditor({
       },
       handleKeyDown: (_view, event) => {
         if (event.key !== "Escape") return false;
-        // The Find bar owns the first Escape: close it and keep writing.
         if (isFindReplaceOpenRef.current) {
           event.stopPropagation();
           closeFindReplaceRef.current();
@@ -102,8 +91,6 @@ export function QuickNoteEditor({
         }
         const handler = onEscapeRef.current;
         if (!handler) return false;
-        // Escape is the editor's own key: stop it here so an enclosing panel
-        // does not also treat it as a dismissal.
         event.stopPropagation();
         handler();
         return true;
@@ -201,8 +188,6 @@ export function QuickNoteEditor({
           </button>
         </Tooltip>
       </div>
-      {/* The Find bar docks at the top of this wrapper, outside the scrolling
-          area, so it stays visible while the Note scrolls. */}
       <div className="relative">
         <div className="max-h-64 overflow-y-auto px-2">
           <EditorContent editor={editor} />

@@ -44,18 +44,6 @@ import { getPluginDirectory } from "@/lib/platform";
 import type { PluginDirectoryAdapter } from "@/lib/platform/types";
 import { useShortcuts } from "@/lib/shortcuts";
 
-/**
- * The Plugins Settings section: the Plugin Directory header (Add Plugin on
- * every platform, the desktop Open / Change Plugin Directory actions, the
- * folder picker where supported, and the platform explanation), a multi-select
- * status filter over the known Plugins, a Development mode switch, then one row
- * per known Plugin, from the management store, ordered by name, then any Plugin
- * that only declares Settings rows. A row carries its origin and state badges,
- * its startup error, and — expanded — its Plugin Permissions, the
- * enable/disable action, the Built-in Keep my copy / Replace actions, and the
- * Settings rows the Plugin declares. With no known Plugin it shows its empty
- * state; a filter matching nothing shows the empty-result copy.
- */
 export function PluginsSection() {
   const { t } = useTranslation();
   const plugins = usePluginManagementStore((state) => state.plugins);
@@ -79,29 +67,17 @@ export function PluginsSection() {
   const [deletingDataId, setDeletingDataId] = useState<string | null>(null);
   const [reinstallingId, setReinstallingId] = useState<string | null>(null);
   const dataSizes = usePluginManagementStore((state) => state.dataSizes);
-  // The Plugin Directory adapter, read the way the store reads it, so the
-  // header can offer the desktop actions and the folder picker only where the
-  // platform actually exposes them (#443). Filter selections are session state:
-  // every category starts selected, like the Books filter.
   const [directory, setDirectory] = useState<PluginDirectoryAdapter | null>(null);
   const [selected, setSelected] = useState<PluginFilterCategory[]>([...PLUGIN_FILTER_CATEGORIES]);
 
   const platform = currentSettingsPlatform();
   const isDesktop = platform === "desktop";
-  // The host can refuse a platform it runs no Plugin on (PLUGIN_HOST_UNSUPPORTED_PLATFORMS,
-  // empty today). Then the Add Plugin action stays visible but disabled, so the section
-  // explains itself instead of offering a Plugin that can never run (#443). Android runs
-  // Plugins that list "android" (#517), so Add Plugin is enabled there too.
   const hostRunsPlugins = pluginsRunOn(platform);
-  // The explanation paragraph below the actions is the disabled Add Plugin
-  // button's accessible description, so a screen reader hears why it is off.
   const directoryDescriptionId = useId();
   const canAddFromFolder =
     isDesktop || (platform === "web" && directory?.supportsFolderPicker === true);
   const translate = asPluginTranslate(t);
 
-  // The section is the one reader of the Plugin Directory the author reaches:
-  // refresh on mount so a copy that changed elsewhere shows its state here.
   useEffect(() => {
     void usePluginManagementStore
       .getState()
@@ -115,10 +91,7 @@ export function PluginsSection() {
       try {
         const adapter = await getPluginDirectory();
         if (active) setDirectory(adapter);
-      } catch {
-        // No Plugin Directory is reachable on this build; the header shows the
-        // Add Plugin button and the platform explanation alone.
-      }
+      } catch {}
     })();
     return () => {
       active = false;
@@ -134,10 +107,6 @@ export function PluginsSection() {
   const counts = countPluginsByCategory(entries);
   const visible = filterPluginsByCategories(entries, selected);
 
-  // A jump to a Plugin card, or to one of its Settings rows, must find the
-  // card on screen. When the current status filter hides that Plugin, reset
-  // the filter to every category so the card mounts and the reveal lands on
-  // its trigger instead of falling back to the section heading.
   useEffect(() => {
     if (pendingRowId === null) return;
     const pluginId = pluginIdOfCardRow(pendingRowId) ?? pluginIdOfSettingsRow(pendingRowId);
@@ -158,18 +127,12 @@ export function PluginsSection() {
     (entry) => entry.review.status !== "approved" || hasMissingRequired(entry)
   );
   const builtInUpdate = entries.find((entry) => entry.updateAvailable) ?? null;
-  // The single target each destructive Command acts on, matching the button it
-  // stands for: the first row that shows that button (#443).
   const removable = entries.find((entry) => entry.installed) ?? null;
-  // The first installed, enableable row (the same "first row that shows the
-  // control" rule as removable): the toggle Command acts on it, exactly as its
-  // header switch would.
   const toggleable =
     entries.find(
       (entry) => entry.installed && entry.duplicateFolders.length === 0 && !entry.unsupported
     ) ?? null;
   const reinstallable = entries.find((entry) => !entry.installed && entry.builtIn) ?? null;
-  // The first row whose Try again shows: the same Stopped Plugin read the row uses.
   const restartable =
     entries.find(
       (entry) => readStoppedPlugin(pluginLifecycle, entry.pluginId)?.action === "tryAgain"
@@ -179,7 +142,6 @@ export function PluginsSection() {
       (entry) => !entry.installed && entry.removed && (dataSizes[entry.pluginId] ?? 0) > 0
     ) ?? null;
 
-  /** Opens the review a copy needs: the changed-files diff, or the permission dialog. */
   const openReviewFor = useCallback((entry: PluginManagementEntry) => {
     useSettingsRevealStore.getState().setPluginOpen(entry.pluginId, true);
     if (entry.review.status === "review-required") {
@@ -189,8 +151,6 @@ export function PluginsSection() {
     }
   }, []);
 
-  // The changed-files notice's Review action asks for a Plugin's review here,
-  // once the section knows it (the refresh above may still be in flight).
   useEffect(() => {
     if (pendingReviewId === null) return;
     const target = plugins[pendingReviewId];
@@ -199,11 +159,6 @@ export function PluginsSection() {
     openReviewFor(target);
   }, [pendingReviewId, plugins, openReviewFor]);
 
-  /**
-   * Opens the approval flow for a Plugin an add just installed. The store
-   * refreshes the entry first, so the copy is known here; a cancelled picker
-   * (null) opens nothing (#443).
-   */
   const openAddedPlugin = useCallback(
     (pluginId: string | null) => {
       if (pluginId === null) return;
@@ -240,9 +195,7 @@ export function PluginsSection() {
     }
     try {
       await adapter?.openDirectory?.();
-    } catch {
-      // A missing file manager is not an error.
-    }
+    } catch {}
     await usePluginManagementStore
       .getState()
       .refresh()
@@ -260,9 +213,7 @@ export function PluginsSection() {
     }
     try {
       await adapter?.changeDirectory?.();
-    } catch {
-      // The author cancelled the picker.
-    }
+    } catch {}
     await usePluginManagementStore
       .getState()
       .refresh()
@@ -372,8 +323,6 @@ export function PluginsSection() {
         <Switch
           checked={pluginDevelopmentMode}
           onChange={(next) => {
-            // The watcher starts or stops with the setting, so the change is
-            // live without a reload (management store, #442).
             setPluginDevelopmentMode(next);
             void usePluginManagementStore
               .getState()

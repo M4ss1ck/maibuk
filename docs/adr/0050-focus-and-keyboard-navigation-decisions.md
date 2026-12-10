@@ -229,3 +229,27 @@ Governs: `src/components/RouteAnnouncer.tsx`
 The rename input inside a Chapter row in src/components/editor/ChapterList.tsx calls stopPropagation on every keydown. React Aria's GridList typeahead otherwise treats a space typed after a letter as part of a type-to-select search and prevents it, so the author cannot type a space in the title.
 
 Governs: `src/components/editor/ChapterList.tsx`
+
+### Opening the Book side panel focuses its active tab from a ref callback, not an effect or FocusScope autoFocus
+
+BookSidePanel in src/components/book/BookSidePanel.tsx flags a fresh open in an effect and focuses the active tab in the setActiveTabRef ref callback when that tab mounts. The trigger that opened the panel disables itself, and on a phone the More menu item that opened it unmounts in the same render (#479), so focus would otherwise fall to body. React Aria mounts collection items after the first commit, so FocusScope autoFocus or a focus call in an effect finds no tab yet; moving the focus into an effect drops keyboard focus to body.
+
+Governs: `src/components/book/BookSidePanel.tsx`
+
+### The Command Palette field continues Tab propagation so the Modal's FocusScope trap wraps it
+
+handleSearchKeyDown in src/components/command-palette/CommandPalette.tsx calls continuePropagation on Tab. React Aria stops keydown propagation by default, which keeps Tab from reaching the Modal's FocusScope trap and lets focus escape the dialog; useAutocomplete itself intends FocusScope to handle Tab when one exists. Removing the call lets Tab leave the open palette.
+
+Governs: `src/components/command-palette/CommandPalette.tsx`
+
+### Modal re-focuses a data-autofocus field or the first tabbable control after the dialog content renders
+
+In src/components/ui/Modal.tsx, FocusFirstIfOutside renders after the dialog content and focuses a [data-autofocus] element, else the first tabbable control when focus is outside the dialog. React Aria treats Enter on a native button as a virtual click, defers dialog autofocus until CSS transitions end, and drops it once the hidden page blurs the trigger, leaving focus on body; a dialog opened from a closing menu also loses its field's autofocus to the menu's focus restoration. Removing it strands keyboard and screen reader users on body when a dialog opens.
+
+Governs: `src/components/ui/Modal.tsx`
+
+### Focusing a GridList row right after the list mounts waits one animation frame
+
+In src/components/versions/VersionPanel.tsx, focusRow looks the Version row up inside requestAnimationFrame, as ChapterList's focusChapterRow does in src/components/editor/ChapterList.tsx. React Aria renders a GridList's rows one commit after the list mounts, so a synchronous lookup finds no row and focus is lost.
+
+Governs: `src/components/versions/VersionPanel.tsx`

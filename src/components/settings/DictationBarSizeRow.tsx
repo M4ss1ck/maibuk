@@ -5,10 +5,6 @@ import { SettingRow } from "@/components/settings/SettingRow";
 import { useDictationStore } from "@/features/dictation/store";
 import { DICTATION_BAR_SIZES, type DictationBarSize } from "@/features/dictation/types";
 
-/**
- * The Dictation Bar's size: Hidden as a word, Compact and Full as the bar
- * itself at the size the editor draws it, so the choice shows what it costs.
- */
 export function DictationBarSizeRow() {
   const { t } = useTranslation();
   const barSize = useDictationStore((s) => s.barSize);

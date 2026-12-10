@@ -30,18 +30,11 @@ const ROW_CONTROL =
 
 interface VoiceCommandsDialogProps {
   id: CommandId | null;
-  /** The Dictation Language the list opens on; a switch shows the other. */
   initialLanguage: DictationLanguage;
   onClose: () => void;
 }
 
-/**
- * A Command's Voice Commands in one Dictation Language (ADR 0014): add, edit,
- * remove, and reset the phrases, refused through the one phrase conflict
- * check. Opened from the Command's row in the Shortcut Editor.
- */
 export function VoiceCommandsDialog({ id, initialLanguage, onClose }: VoiceCommandsDialogProps) {
-  // A Plugin Command can vanish while its dialog is open: the Plugin stopped.
   if (id === null || !isCommandId(id)) return null;
   return (
     <VoiceCommandsDialogContent
@@ -59,7 +52,6 @@ function VoiceCommandsDialogContent({
   onClose,
 }: Omit<VoiceCommandsDialogProps, "id"> & { id: CommandId }) {
   const { t: translate, i18n } = useTranslation();
-  // Command labels are registry data, so their keys are plain strings.
   const t = translate as unknown as (key: string, options?: Record<string, unknown>) => string;
   const voice = useShortcutSettingsStore((state) => state.shortcuts.voice);
   const setVoicePhrases = useShortcutSettingsStore((state) => state.setCommandVoicePhrases);
@@ -77,8 +69,6 @@ function VoiceCommandsDialogContent({
   const [announcement, setAnnouncement] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const refusalId = useId();
-  // A recorded phrase replaces the draft (a new phrase or the one being
-  // edited); Add or Save still decides, through the conflict check.
   const recorder = usePhraseRecording({
     language,
     fieldRef: inputRef,
@@ -95,7 +85,6 @@ function VoiceCommandsDialogContent({
   const customized = voice[id]?.[language] !== undefined;
 
   const announce = (message: string) => {
-    // A repeated message must still be spoken.
     setAnnouncement("");
     queueMicrotask(() => setAnnouncement(message));
   };
@@ -138,7 +127,6 @@ function VoiceCommandsDialogContent({
       return;
     }
     const next =
-      // A new phrase goes first, so it is in view here and in the row's preview.
       editing === null
         ? [phrase, ...phrases]
         : phrases.map((existing) =>
@@ -169,13 +157,10 @@ function VoiceCommandsDialogContent({
     setRefusal(null);
     setResetRefusal(null);
     announce(t("shortcutEditor.voice.announce.removed", { phrase, command }));
-    // The focused button went with its row.
     focusField();
   };
 
   const reset = () => {
-    // A Default phrase the Reset would restore may be the newcomer next to an
-    // active Plugin phrase: prompt with the same Replace / Cancel (ADR 0024).
     const conflicts = defaultVoicePhrases(id, language).flatMap((phrase) => {
       const conflict = findPhraseConflict({
         language,
@@ -237,7 +222,6 @@ function VoiceCommandsDialogContent({
   };
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Escape leaves an edit first; a second Escape closes the dialog.
     if (event.key !== "Escape" || editing === null) return;
     event.preventDefault();
     event.stopPropagation();

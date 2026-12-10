@@ -22,26 +22,6 @@ import { usePluginItemContext } from "@/hooks/usePluginItemContext";
 import { useToolbarRegistryRevision } from "@/hooks/useToolbarRegistryRevision";
 import { commandLabel } from "@/lib/shortcut-registry";
 
-/**
- * One Plugin toolbar button: joined to the existing toolbar logic (ordering,
- * visibility, the selection toolbar) and named by its Command's label and
- * tooltip. It is disabled until its Plugin is ready, and mounted means its
- * Plugin's toolbar surface is reachable (#401).
- *
- * A Command with `targets` acts on the item the author is in (a Chapter in the
- * editor, an open Note or Canvas), resolved from the same stores the Item Menu
- * path uses (#446). It stays visible for discovery and is disabled when no
- * declared kind is in context, rather than acting on a guessed target (#395).
- *
- * A Command whose only Context is `editor` acts on the target editor (the
- * focused one, else the only one on screen), so its button is disabled while
- * there is none, such as in the Embed editor, instead of running as a silent
- * no-op.
- *
- * A Toggle Button (`toggle: true` in the manifest) shows on only while its
- * Plugin is ready and has set it on with `toolbar.setPressed`. Any other button
- * passes no pressed state, so it renders without `aria-pressed`.
- */
 export function PluginToolbarButton({
   id,
   iconSize,
@@ -87,8 +67,6 @@ export function PluginToolbarButton({
       isActive={isActive}
       onClick={() => {
         if (!lifecycle) return;
-        // Captured now, at invocation: a target that vanished since the last
-        // render never runs, and the one captured is never redirected later.
         const live =
           hasTargets && targets !== undefined
             ? resolvePluginTarget(targets, itemContextRef.current)

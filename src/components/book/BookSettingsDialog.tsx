@@ -63,8 +63,6 @@ export function BookSettingsDialog({
   const deleteConfirmMessageId = useId();
   const wasDeleteConfirmShownRef = useRef(false);
 
-  // The confirmation replaces the button that asked for it: focus the safe
-  // choice, and return to the button when the author backs out.
   useEffect(() => {
     if (showDeleteConfirm) cancelDeleteRef.current?.focus();
     else if (wasDeleteConfirmShownRef.current) deleteButtonRef.current?.focus();
@@ -144,7 +142,6 @@ export function BookSettingsDialog({
   const handleClose = useCallback(() => {
     setShowDeleteConfirm(false);
     setErrors({});
-    // Reset to original values on close
     setTitle(book.title);
     setSubtitle(book.subtitle || "");
     setAuthorName(book.authorName);
@@ -170,7 +167,6 @@ export function BookSettingsDialog({
       titleClassName="text-xl font-semibold text-foreground mb-4"
     >
       <form onSubmit={handleSubmit} noValidate>
-        {/* Book info */}
         <div className="mb-6 space-y-3">
           <div>
             <label htmlFor="book-title" className="block text-sm font-medium text-foreground mb-1">
@@ -305,7 +301,6 @@ export function BookSettingsDialog({
           </div>
         </div>
 
-        {/* Status selector */}
         <div className="mb-6">
           <p id="book-status-label" className="block text-sm font-medium text-foreground mb-2">
             {t("bookSettings.status")}
@@ -332,7 +327,6 @@ export function BookSettingsDialog({
           </fieldset>
         </div>
 
-        {/* Danger zone accordion */}
         <Disclosure className="border-t border-border pt-4 mt-4">
           {({ isExpanded }) => (
             <>
@@ -384,7 +378,6 @@ export function BookSettingsDialog({
           )}
         </Disclosure>
 
-        {/* Action buttons */}
         <div className="flex justify-end gap-2 mt-6">
           <Button variant="ghost" onClick={handleClose}>
             {t("common.cancel")}

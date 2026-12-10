@@ -22,9 +22,7 @@ import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import type { DictationLanguage, ModelSpec } from "@/features/dictation/types";
 
 interface SpokenPunctuationSectionProps {
-  /** The Dictation Language of the Dictation settings tab this sits in. */
   language: DictationLanguage;
-  /** What the picked Dictation Model of the language can do; sets the entry defaults. */
   capabilities: ModelSpec["capabilities"];
 }
 
@@ -87,16 +85,12 @@ function EntryRow({
   const enabled = isEntryEnabled(entry, settings, capabilities);
   const aliases = settings.aliases[entry.id] ?? [];
   const customized = aliases.length > 0 || settings.entries[entry.id] !== undefined;
-  // Removing an alias or resetting the entry unmounts the focused button, so
-  // focus moves to the field instead of falling to <body>.
   const focusField = () => inputRef.current?.focus();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = phrase.trim();
     if (trimmed === "") return;
-    // One check for every kind of phrase: an alias that is a Voice Command
-    // would never act, since the whole-line Command runs first.
     const nextRefusal = findPhraseConflict({
       language,
       phrase: trimmed,
@@ -243,12 +237,6 @@ function EntryRow({
   );
 }
 
-/**
- * Settings → Dictation's Spoken Punctuation list for one Dictation Language:
- * a master switch, and behind a collapsed disclosure every entry with its
- * phrases and what it inserts, a switch per entry, extra phrases, and a
- * reset. Device-local (ADR 0014).
- */
 export function SpokenPunctuationSection({
   language,
   capabilities,

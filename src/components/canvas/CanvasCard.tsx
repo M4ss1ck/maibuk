@@ -17,26 +17,15 @@ interface CanvasCardProps {
   onRename: (title: string) => void;
   onDelete: () => void;
   onTogglePinned: () => void;
-  /** The Tutorial step that points at this card, if any. */
   tutorialAnchor?: string;
 }
 
 interface CanvasCardFaceProps {
   canvas: Canvas;
-  /** The heading slot: the renaming card puts its input here instead. */
   title?: ReactNode;
-  /** The delete prompt takes the metadata's room on the fixed-height card. */
   showMetadata?: boolean;
 }
 
-/**
- * Header row and metadata shared by the Gallery Canvas card and the Canvas
- * Reference card. Display only: it renders no handlers, so each card keeps its
- * own interactions.
- *
- * `title` replaces the default heading, and `showMetadata` hides the counts and
- * date when the owning card needs their room for something else.
- */
 export function CanvasCardFace({ canvas, title, showMetadata = true }: CanvasCardFaceProps) {
   const { t, i18n } = useTranslation();
 
@@ -82,9 +71,6 @@ export function CanvasCard({
     setRenaming(false);
   };
 
-  // A card action must not read as activating the whole card: React Aria's
-  // GridListItem treats a bubbled Enter/Space (or the click it produces) as the
-  // row's action, so a nested button would navigate instead of acting.
   const stopRowActionClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
   };
@@ -120,7 +106,6 @@ export function CanvasCard({
         </div>
       ) : (
         <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={onOpen}>
-          {/* The card has a fixed height, so the delete prompt takes the metadata's room. */}
           <CanvasCardFace canvas={canvas} showMetadata={!confirmingDelete} />
         </button>
       )}

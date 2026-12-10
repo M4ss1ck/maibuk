@@ -29,7 +29,6 @@ import { ADVANCED_SECTION } from "@/components/settings/AdvancedSection.rows";
 import { ABOUT_SECTION } from "@/components/settings/AboutSection.rows";
 import { PLUGINS_SECTION } from "@/components/settings/PluginsSection.rows";
 
-/** Every Settings section in screen order. The palette reads this too. */
 export const SETTINGS_SECTIONS = [
   APPEARANCE_SECTION,
   WINDOW_SECTION,
@@ -48,12 +47,10 @@ export const SETTINGS_SECTIONS = [
 ] as const;
 
 type CoreSettingsRowId = (typeof SETTINGS_SECTIONS)[number]["rows"][number]["id"];
-/** Any Settings row: a core row, a runtime Plugin row, or a Plugin card. */
 export type SettingsRowId = CoreSettingsRowId | PluginSettingsRowId | PluginCardRowId;
 
 export type AnySettingsRow = SettingsRowDef | PluginSettingsRowDef | PluginCardRowDef;
 
-/** Whether a Plugin id is one Settings knows: a card or a legacy Settings owner. */
 function isKnownPluginCard(pluginId: string): boolean {
   if (usePluginManagementStore.getState().plugins[pluginId] !== undefined) return true;
   return getPluginSettingsOwners().some((owner) => owner.pluginId === pluginId);
@@ -74,8 +71,6 @@ export function findSettingsRow(
   if (runtime) {
     return { section: PLUGINS_SECTION as unknown as SettingsSectionDef, row: runtime.row };
   }
-  // A Plugin card resolves to the Plugins section, opening its accordion. An
-  // unknown Plugin has no card to reveal, so the id resolves to nothing.
   const pluginId = pluginIdOfCardRow(lookupId);
   if (pluginId !== null && isKnownPluginCard(pluginId)) {
     return {

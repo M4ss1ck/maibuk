@@ -5,7 +5,6 @@ import { CheckboxButton, CheckboxField } from "react-aria-components/Checkbox";
 interface CheckboxProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  /** Accessible name; the box renders no visible text. */
   label: string;
   indeterminate?: boolean;
   disabled?: boolean;
@@ -25,8 +24,6 @@ export function Checkbox({
   inputRef,
 }: CheckboxProps) {
   return (
-    // The field's wrapper div is `display: contents`, so the button label
-    // keeps the inline layout the deprecated single-element Checkbox had.
     <CheckboxField
       inputRef={inputRef}
       id={id}

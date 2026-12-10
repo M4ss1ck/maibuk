@@ -21,15 +21,11 @@ interface BookSidePanelProps {
   onTabChange: (tab: BookSidePanelTab) => void;
   onClose: () => void;
   width: number;
-  /** The clamped width the panel resizes to, by drag or arrow keys. */
   onResize: (width: number) => void;
-  // footnotes
   chapters: Chapter[];
   currentChapterId: string | null;
   onSelectChapter: (chapter: Chapter) => void;
-  /** The open Chapter's editor, through which its Footnotes are edited. */
   editor?: Editor | null;
-  // notes
   notes: Note[];
   onCreateNote: (html: string) => void;
   onOpenNote: (noteId: string) => void;
@@ -93,7 +89,6 @@ export function BookSidePanel({
     ref: mobilePanelRef,
   });
 
-  // After useDialogOverlay: its hidden-page cleanup must run before the restore.
   useRestoreFocus(isOpen, { skipWhenDialogFocused: true });
 
   useEffect(() => {
@@ -104,12 +99,6 @@ export function BookSidePanel({
     });
   }, [isMobile, isOpen, onClose]);
 
-  // Opening the panel must land focus inside it, not on <body>: the trigger
-  // that opened it disables itself while its tab is active, and on a phone the
-  // More menu item that opened it unmounts in the same render (#479). React
-  // Aria mounts its collection items after the first commit, so the mobile
-  // FocusScope's autoFocus can find nothing to focus yet; the ref callback, not
-  // an effect, is what focuses the active tab when it lands, on every screen.
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       focusActiveTabRef.current = true;
@@ -223,8 +212,6 @@ export function BookSidePanel({
       aria-label={t("panes.bookSidePanel")}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
-        // The Quick Note editor stops Escape propagation while it handles it,
-        // so reaching here means the panel itself owns the dismissal.
         event.preventDefault();
         event.stopPropagation();
         onClose();

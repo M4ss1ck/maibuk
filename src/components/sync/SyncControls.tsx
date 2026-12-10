@@ -53,8 +53,6 @@ export function SyncControls({
     [t]
   );
 
-  // Confirming a local deletion removes the server copy; confirming one made on
-  // another device removes this device's copy. Keep the two visibly apart.
   const deletionGroups = useMemo(() => {
     const local = pendingDeletions.filter((item) => !item.deletedRemotely);
     const remote = pendingDeletions.filter((item) => item.deletedRemotely);
@@ -84,9 +82,7 @@ export function SyncControls({
   const handleSync = async () => {
     try {
       await onSync({ scope, direction });
-    } catch {
-      // Error is already set in the store.
-    }
+    } catch {}
   };
 
   const handleConfirmDeletions = async () => {

@@ -15,17 +15,10 @@ interface NoteCardProps {
   note: Note;
   bookTitle?: string | null;
   onClick: () => void;
-  /** The card's Item Menu, for touch screens: long-press or the ⋯ button. */
   actions?: ItemAction[];
-  /** The Tutorial step that points at this card, if any. */
   tutorialAnchor?: string;
 }
 
-/**
- * Memoized because the virtualized Gallery re-renders its mounted rows on
- * every arrow move (#562); a card whose props are unchanged must not re-read
- * its tags and layout then.
- */
 export const NoteCard = memo(function NoteCard({
   note,
   bookTitle,

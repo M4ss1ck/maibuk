@@ -5,11 +5,6 @@ interface TruncatedTextProps extends HTMLAttributes<HTMLElement> {
   as?: ElementType;
 }
 
-/**
- * Renders text that truncates with an ellipsis (via the caller's `truncate`
- * class) and shows the full text as a native tooltip only when it actually
- * overflows the available width.
- */
 export function TruncatedText({ text, as: Tag = "span", className, ...rest }: TruncatedTextProps) {
   const ref = useRef<HTMLElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);

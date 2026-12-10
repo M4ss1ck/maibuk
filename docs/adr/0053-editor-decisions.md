@@ -445,3 +445,9 @@ Governs: `src/components/editor/useEditorFileDrop.ts`
 useCodeMirror in src/components/editor/useCodeMirror.ts maps each locked range to Decoration.replace, except a range whose from equals to, which becomes Decoration.widget. CodeMirror 6 drops an empty replace range, so an empty Canvas Widget CSS or JS body would show no read-only marker at all if every range used replace.
 
 Governs: `src/components/editor/useCodeMirror.ts`
+
+### The Quick Note editor reads Find bar state through refs because its keymap is created once
+
+QuickNoteEditor in src/components/book/QuickNoteEditor.tsx passes isFindReplaceOpenRef and closeFindReplaceRef into the editor's handleKeyDown, because the TipTap editor and its editorProps are built once on mount. Reading React state there would capture the first render's values, so Escape would never see an open Find bar and would leave the editor instead of closing the bar.
+
+Governs: `src/components/book/QuickNoteEditor.tsx`

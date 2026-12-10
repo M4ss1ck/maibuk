@@ -38,14 +38,11 @@ export function DictationSection() {
 
   const [device, setDevice] = useState<string | null>(null);
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
-  // Support is null until the runtime reports; a build failure leaves it null for good.
   const [settled, setSettled] = useState(false);
   const formatMs = (value: number) =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 }).format(value);
 
   useEffect(() => {
-    // Unsupported builds reject when the runtime cannot be built: keep the
-    // section in its explanatory state instead of surfacing an unhandled error.
     void getDictation()
       .then(async (r) => {
         setSettled(true);
@@ -86,8 +83,6 @@ export function DictationSection() {
         <SettingRow
           id="dictationEnabled"
           className="flex items-center justify-between gap-3"
-          // The declared description renders below the row, as before, not
-          // inside it; the false override only suppresses the in-row copy.
           descriptionOverride={false}
         >
           <Switch checked={enabled} onChange={setEnabled} label={t("dictation.section.title")} />
@@ -196,7 +191,6 @@ export function DictationSection() {
                                 size="sm"
                                 onClick={() => {
                                   setSelected(language, spec.id);
-                                  // The button becomes text; keep focus in the row.
                                   actionRefs.current.get(spec.id)?.focus();
                                 }}
                               >
@@ -205,8 +199,6 @@ export function DictationSection() {
                                 })}
                               </Button>
                             )}
-                            {/* One action button whose label follows the row's state
-                    (Download, Cancel, Remove), so focus stays on it. */}
                             <Button
                               key="action"
                               ref={(el) => {

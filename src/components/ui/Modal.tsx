@@ -14,17 +14,6 @@ import { useModalStore } from "@/components/ui/modal-store";
 import { useDialogOverlay, useModalScope, useRestoreFocus } from "@/hooks";
 import { registerBackDismiss } from "@/lib/platform/backDismiss";
 
-/**
- * Enter on a native <button> fires a click React Aria reads as virtual (a
- * screen reader's); for those it defers the dialog's autofocus until running
- * CSS transitions end, and drops it once the hidden page has blurred the
- * trigger, stranding focus on <body>. Rendered after the dialog content, so a
- * control the content focused itself wins; otherwise the first tabbable one.
- *
- * A field that asked for autofocus always wins: a dialog opened from a closing
- * React Aria overlay (a menu) loses that focus to the overlay's restoration and
- * to the dialog's own container focus, so the field is re-focused here.
- */
 function FocusFirstIfOutside({ containerRef }: { containerRef: RefObject<HTMLElement | null> }) {
   const focusManager = useFocusManager();
   useEffect(() => {
@@ -48,26 +37,16 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  /** Controls beside the close button in the header. */
   headerActions?: ReactNode;
-  /** "xl" is the editing-surface width (about 960px), for a dialog that previews the app. */
   size?: "md" | "lg" | "xl" | "wide";
-  /** Fills the screen on a phone, with the content scrolling between header and footer. */
   fullScreenOnPhone?: boolean;
   contentClassName?: string;
   panelClassName?: string;
   panelStyle?: CSSProperties;
   titleClassName?: string;
   unstyled?: boolean;
-  /**
-   * Where focus returns when the Modal closes, when that is not the opener
-   * (e.g. a dialog opened from another dialog). Returning null falls back to
-   * the element focused when the Modal opened.
-   */
   restoreFocusTarget?: () => HTMLElement | null;
-  /** "top" pins the panel to the top edge on every screen size, like a command bar. */
   placement?: "center" | "top";
-  /** "alertdialog" announces the dialog's urgency; a confirmation dialog uses it. */
   role?: "dialog" | "alertdialog";
 }
 
@@ -126,7 +105,6 @@ export function Modal({
     isKeyboardDismissDisabled: true,
   });
 
-  // After useDialogOverlay: its hidden-page cleanup must run before the restore.
   useRestoreFocus(isOpen, { getTarget: restoreFocusTarget });
 
   useEffect(() => {

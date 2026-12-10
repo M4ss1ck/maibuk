@@ -29,7 +29,7 @@ import { SettingRow } from "@/components/settings/SettingRow";
 import { SETTINGS_ROW_CLASS } from "@/components/settings/SettingsSection";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
-const SIZE_WARNING_THRESHOLD = 500 * 1024 * 1024; // 500MB
+const SIZE_WARNING_THRESHOLD = 500 * 1024 * 1024;
 
 export function BackupSection() {
   const { t, i18n } = useTranslation();
@@ -53,25 +53,17 @@ export function BackupSection() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
-  // The directory field shows the effective directory until the author edits
-  // it; a draft keeps typing local, so no reload runs per keystroke.
   const [directoryDraft, setDirectoryDraft] = useState<string | null>(null);
   const [defaultDirectory, setDefaultDirectory] = useState<string | null>(null);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
-  // The saved directory was never approved on this device (saved before
-  // approvals existed); Enter on the unchanged field asks for it again.
   const [directoryNeedsApproval, setDirectoryNeedsApproval] = useState(false);
-  // Bumped to reload the adapter when the directory is approved again unchanged.
   const [serviceGeneration, setServiceGeneration] = useState(0);
   const selectedCountId = useId();
   const directoryInputId = useId();
   const directoryInputRef = useRef<HTMLInputElement>(null);
-  // The native confirmation takes window focus, which blurs the field while
-  // its own commit is still waiting.
   const committingDirectoryRef = useRef(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const createButtonRef = useRef<HTMLButtonElement>(null);
-  // Set when a bulk delete removes the Delete button that had focus.
   const refocusAfterBulkDeleteRef = useRef(false);
 
   const effectiveDirectory = backupDirectory ?? defaultDirectory;
@@ -116,8 +108,6 @@ export function BackupSection() {
     const draft = directoryDraft ?? (directoryNeedsApproval ? backupDirectory : null);
     if (draft === null || committingDirectoryRef.current) return;
     const trimmed = draft.trim();
-    // Clearing the field, or typing the default back in, means "use the
-    // default" rather than a custom directory equal to it.
     if (!trimmed || (defaultDirectory !== null && isSameDirectory(trimmed, defaultDirectory))) {
       applyDirectory(null);
       return;
@@ -141,7 +131,6 @@ export function BackupSection() {
       if (await requestBackupDirectory(trimmed, i18n.language)) {
         applyDirectory(trimmed);
       } else {
-        // Declined in the native dialog: nothing changes.
         setDirectoryDraft(null);
         setDirectoryError(null);
       }
@@ -161,14 +150,10 @@ export function BackupSection() {
     t,
   ]);
 
-  // Selection covers the visible page only: a different page, page size, or
-  // folder starts empty.
   useEffect(() => {
     setSelected(new Set());
   }, [backupListPage, backupListPageSize, service]);
 
-  // A refresh can move a selected backup off this page; it must not stay
-  // selected where it cannot be seen.
   useEffect(() => {
     setSelected((previous) => {
       const onPage = new Set(backups.map((backup) => backup.filename));
@@ -292,7 +277,6 @@ export function BackupSection() {
   const handleChooseDirectory = useCallback(async () => {
     let path: string | null;
     try {
-      // A draft that has not committed yet is still where the author is looking.
       path = await pickBackupDirectory(directoryDraft?.trim() || effectiveDirectory || undefined);
     } catch (error) {
       console.error("Failed to choose the backup directory:", error);
@@ -300,7 +284,6 @@ export function BackupSection() {
       return;
     }
     if (!path) {
-      // Cancelled: the uncommitted draft is still being edited.
       if (directoryDraft !== null) directoryInputRef.current?.focus();
       return;
     }
@@ -367,7 +350,6 @@ export function BackupSection() {
           } else if (error.message === "RESTORE_INVALID") {
             setErrorMessage(t("backup.restoreInvalid"));
           } else if (error.message.startsWith("RESTORE_FAILED:")) {
-            // Show the real error detail so the user (or developer) can diagnose
             const detail = error.message.slice("RESTORE_FAILED: ".length);
             setErrorMessage(`${t("backup.restoreFailed")}\n\n${detail}`);
           } else {
@@ -413,16 +395,11 @@ export function BackupSection() {
       </SettingRow>
 
       {IS_DESKTOP && (
-        // An error below the field would pull a bottom-aligned button down
-        // with it; align the button to the field under its label instead.
         <SettingRow
           id="backupDirectory"
           labelHidden
           className={`flex flex-col gap-3 py-3 @sm:flex-row ${directoryError ? "@sm:items-start" : "@sm:items-end"}`}
           onBlur={(e) => {
-            // Moving between the field and Choose folder keeps the draft (it
-            // is the picker's start), and so does a native picker or
-            // confirmation taking window focus. Leaving the row commits it.
             if (e.currentTarget.contains(e.relatedTarget) || !document.hasFocus()) return;
             void commitDirectoryDraft();
           }}
@@ -633,7 +610,6 @@ export function BackupSection() {
         )}
       </SettingRow>
 
-      {/* Restore confirmation modal */}
       <Modal
         isOpen={confirmRestore !== null}
         onClose={() => setConfirmRestore(null)}
@@ -685,7 +661,6 @@ export function BackupSection() {
         </p>
       </Modal>
 
-      {/* Error modal — used instead of toast for error messages since toast only has a success variant */}
       <Modal
         isOpen={errorMessage !== null}
         onClose={() => setErrorMessage(null)}

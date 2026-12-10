@@ -79,29 +79,12 @@ import type {
 
 const NOTE_DND_TYPE = "note";
 
-/** Estimated height of a Note row, used only to place a row the Virtualizer has not mounted. */
 export const NOTE_ROW_ESTIMATE = 88;
 
-/** Height of a section heading: a 12px top inset (`pt-3`) above the 32px label row. */
 export const NOTE_HEADING_SIZE = 44;
 
-/**
- * Bottom inset of the GridList (`pb-3`, 12px). The list layout's negative
- * padding takes this much off the top, so the GridList restores it at the bottom.
- */
 export const NOTE_GRID_BOTTOM_INSET = 12;
 
-/**
- * React Aria layout for the list view, sections included (#550). Rows are
- * variable height, so `estimatedRowSize` only places rows that are not mounted
- * yet; mounted rows are measured.
- *
- * ListLayout gives every heading the same box, so the first label's position
- * fixes `padding`: the label must sit 8px down as on main, so the padding is
- * -4px (8 - 12, the heading inset). Keep the GridList's
- * `pb-3` in step with NOTE_GRID_BOTTOM_INSET. `gap` stays 0 because it would
- * also space the rows.
- */
 const NOTE_LIST_LAYOUT = {
   estimatedRowSize: NOTE_ROW_ESTIMATE,
   headingSize: NOTE_HEADING_SIZE,
@@ -109,17 +92,10 @@ const NOTE_LIST_LAYOUT = {
   padding: -4,
 } as const;
 
-/** Height of a tree group's header row, before its rows are measured. */
 export const NOTE_TREE_GROUP_HEADING = 40;
 
-/** Space between a tree group's header and its rows, and between rows (`space-y-1`). */
 export const NOTE_TREE_GAP = 4;
 
-/**
- * React Aria layout for the tree view (#562), the same shape as the list
- * view: one virtualized GridList sectioned by group, so expanding a group
- * with 500 Notes mounts only the rows near the viewport.
- */
 const NOTE_TREE_LAYOUT = {
   estimatedRowSize: NOTE_ROW_ESTIMATE,
   estimatedHeadingSize: NOTE_TREE_GROUP_HEADING,
@@ -135,7 +111,6 @@ interface DropTarget {
   placement: DropPlacement;
 }
 
-/** One group of the tree view, whichever mode fills it. */
 interface TreeGroup {
   id: string;
   title: string;
@@ -143,7 +118,6 @@ interface TreeGroup {
   book: Book | null;
   tag?: string;
   icon: "book" | "feather" | "tag" | "date";
-  /** Book groups with no Notes start folded. */
   defaultCollapsed: boolean;
 }
 
@@ -176,7 +150,6 @@ export function NotesList({
 }: NotesListProps) {
   const { t } = useTranslation();
   const listContainerRef = useRef<HTMLDivElement>(null);
-  // Both views are virtualized, and the GridList is what each Virtualizer scrolls.
   const gridRef = useRef<HTMLDivElement>(null);
   const newNoteButtonRef = useRef<HTMLButtonElement>(null);
   const activatedNoteIdsRef = useRef(new Set<string>());
@@ -184,7 +157,6 @@ export function NotesList({
   const [isFilterOpen, setFilterOpen] = useState(false);
   const filter = useNoteFilter(notes);
   const [draggedId, setDraggedId] = useState<string | null>(null);
-  // The Note whose title is being renamed in the list, if any.
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
@@ -194,8 +166,6 @@ export function NotesList({
   onImportFilesRef.current = onImportFiles;
   const onReorderNotesRef = useRef(onReorderNotes);
   onReorderNotesRef.current = onReorderNotes;
-  // The row a Delete was confirmed from, and the row that should take focus
-  // once it is gone (next, else previous, else the create control).
   const deleteFocusRef = useRef<{ row: HTMLElement | null; neighborId: string | null }>({
     row: null,
     neighborId: null,
@@ -203,8 +173,6 @@ export function NotesList({
   const touchDragGuard = useTouchDragFromHandle();
   const viewMode = useSettingsStore((s) => s.notesListView);
   const setViewMode = useSettingsStore((s) => s.setNotesListView);
-  // The scroll view both views virtualize: the GridList itself. Read at call
-  // time, so a drag or a reorder follows the view that is shown.
   const scrollViewRef = useMemo<RefObject<HTMLElement | null>>(
     () => ({
       get current() {
@@ -281,18 +249,12 @@ export function NotesList({
     () => filterNotes(notes, { query, tags, excludeTags, dateFrom, dateTo }),
     [notes, query, tags, excludeTags, dateFrom, dateTo]
   );
-  // Sections split the Notes already filtered, so the Library is walked once.
   const listSections = useMemo(
     () => buildListNoteSections(filtered, "", listSort),
     [filtered, listSort]
   );
   const listSectionsRef = useRef(listSections);
   listSectionsRef.current = listSections;
-  // Rows glide to the place a Sort gives them; another view or search just redraws.
-  // The glide runs on the Virtualizer's view wrapper, not the row: React Aria
-  // re-measures that wrapper's scrollHeight, which counts a transformed row's
-  // overflow. A row glided up by its own height measured 0px and was dropped
-  // from the layout (e2e notes-sidebar-sort.spec.ts "a drag while sorted").
   useFlipReorder(
     scrollViewRef,
     viewMode === "list"
@@ -306,16 +268,11 @@ export function NotesList({
   );
   const pinnedCount = notes.filter((note) => note.pinned).length;
   const isFiltering = query.length > 0 || filter.hasFilter;
-  // The list view reorders through React Aria drag-and-drop, which is also its
-  // keyboard path. Search or a Note Filter hides Notes, so an order written
-  // then would be partial.
   const canReorder = viewMode === "list" && !isFiltering && filtered.length > 0;
   const clearFilters = () => {
     filter.clear();
     setSearch("");
   };
-  // The Command reaches the search box, like the Gallery's, but never the open
-  // Note's text, and it waits while the list is hidden (a Note open below md).
   const openFilters = () => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest("[contenteditable='true']")) return;
@@ -323,8 +280,6 @@ export function NotesList({
     setFilterOpen(true);
   };
 
-  // A list Sort is a view; leaving it keeps the order it showed as the Custom
-  // Order (ADR 0028). The tree's Sort never writes.
   const applySort = (sort: NotesSidebarSort) => {
     if (viewMode === "tree") {
       setTreeSort(sort);
@@ -358,7 +313,6 @@ export function NotesList({
   );
 
   const { isDraggingFile, isImportingFiles, dropHandlers } = useTextFileDrop(listContainerRef, {
-    // React Aria owns web drops over a reorderable list (it stops dragover).
     disableWeb: canReorder,
     onImport: async (files, point) => {
       setDropTarget(null);
@@ -399,8 +353,6 @@ export function NotesList({
     autoScroll.onDragOver(e.clientY);
   };
 
-  // A section header takes a dragged Note at the section's end, which is the
-  // only way to drop into an empty section. React Aria does not see the event.
   const handleSectionDragOver = (e: DragEvent<HTMLElement>, sectionId: NoteSection["id"]) => {
     if (!draggedId) return;
     e.stopPropagation();
@@ -409,7 +361,6 @@ export function NotesList({
     setDropTarget({ sectionId, targetId: null, placement: "after" });
   };
 
-  // A drag while sorted makes the shown order, with the move, the Custom Order.
   const emitDraggedOrder = (sections: NoteSection[]) => {
     emitSectionOrder(sections);
     if (listSort !== "custom") setListSort("custom");
@@ -452,17 +403,10 @@ export function NotesList({
     },
   });
   const { dragAndDropHooks } = useDragAndDrop({
-    // Always passed to the GridList (swapping hooks on a mounted list breaks
-    // React's hook order), and off while a search hides Notes. Off too while a
-    // title is renamed: a mouse drag in a draggable row moves the row instead
-    // of selecting the title's text.
     isDisabled: !canReorder || renamingId !== null,
     dropTargetDelegate,
     getItems: (keys) => [...keys].map((key) => ({ [NOTE_DND_TYPE]: String(key) })),
     ...dragHandlers,
-    // Dropping among the Pinned Notes pins; among the rest unpins. `onMove`,
-    // not `onReorder`: React Aria limits a reorder to the dragged row's own
-    // section, and crossing sections is how a drag pins or unpins.
     onMove: (e) => {
       const key = String([...e.keys][0] ?? "");
       const sections = listSectionsRef.current;
@@ -475,7 +419,6 @@ export function NotesList({
       if (nextSections) emitDraggedOrder(nextSections);
     },
     getDropOperation: (target, types, allowedOperations) => {
-      // Notes do not nest: only the gaps between rows take a drop.
       if (target.type === "item" && target.dropPosition === "on") return "cancel";
       if (types.has(NOTE_DND_TYPE)) {
         return allowedOperations.includes("move") ? "move" : "cancel";
@@ -549,8 +492,6 @@ export function NotesList({
     onReassignNoteBook?.(noteId, targetBookId);
   };
 
-  // Pinning from the item menu reuses the drag path's ordering write, over
-  // every note rather than the search-filtered sections.
   const togglePinned = (note: NoteWithBook) => {
     const sections = placeNote(
       buildListNoteSections(notes, ""),
@@ -569,13 +510,11 @@ export function NotesList({
       : [];
   const moveNote = (note: { id: string }, bookId: string | null) =>
     onReassignNoteBook?.(note.id, bookId);
-  // A tree row's key carries its group, so find the row by the Note it shows.
   const noteRowElement = (id: string): HTMLElement | null =>
     listContainerRef.current?.querySelector<HTMLElement>(
       `[role="row"][data-note-id="${CSS.escape(id)}"], [role="row"][data-key="${CSS.escape(id)}"]`
     ) ?? null;
 
-  /** Note ids in the order they are shown: the list's sections, or the tree's rendered rows. */
   const shownNoteIds = (): string[] =>
     viewMode === "list"
       ? listSectionsRef.current.flatMap((section) => section.notes.map((note) => note.id))
@@ -587,7 +526,6 @@ export function NotesList({
           ),
         ];
 
-  /** Where the Note at `id` sits by estimate, for a row the Virtualizer has not mounted. */
   const estimatedNoteTop = (id: string): number | null => {
     if (viewMode === "tree") {
       let top = 0;
@@ -613,7 +551,6 @@ export function NotesList({
     return null;
   };
 
-  // One reveal in flight at a time; a newer one, or unmount, cancels the pending frames.
   const revealCancelRef = useRef<(() => void) | null>(null);
   const focusFramesRef = useRef(new Set<number>());
 
@@ -626,7 +563,6 @@ export function NotesList({
     };
   }, []);
 
-  /** Runs `fn` on the next frame, unless unmount cancels it first. */
   const onNextFrame = (fn: () => void) => {
     const frame = requestAnimationFrame(() => {
       focusFramesRef.current.delete(frame);
@@ -635,11 +571,6 @@ export function NotesList({
     focusFramesRef.current.add(frame);
   };
 
-  /**
-   * Runs `onRow` on the row for `id` once it is mounted, scrolling a row the
-   * Virtualizer has not mounted into place first. The order comes from the data,
-   * not the DOM. A newer reveal supersedes this one.
-   */
   const revealNoteRow = (id: string, onRow: (row: HTMLElement) => void): void => {
     revealCancelRef.current?.();
     revealCancelRef.current = revealVirtualRow({
@@ -664,9 +595,6 @@ export function NotesList({
     : undefined;
   const pendingDeleteNote = notes.find((note) => note.id === pendingDeleteId) ?? null;
 
-  // The row that opened the dialog on cancel. Once a delete is confirmed the
-  // row is gone: the neighbour if it is mounted, else the create control, and
-  // confirmDelete then reveals the neighbour.
   const getDeleteRestoreTarget = () => {
     const { row, neighborId } = deleteFocusRef.current;
     if (row?.isConnected) return row;
@@ -681,8 +609,6 @@ export function NotesList({
     const { neighborId } = deleteFocusRef.current;
     await onDeleteNote?.(id);
     setPendingDeleteId(null);
-    // The neighbour may be off-screen, so it is revealed and focused after the
-    // dialog's own focus restoration has run.
     if (neighborId) onNextFrame(() => revealNoteRow(neighborId, (row) => row.focus()));
   };
 
@@ -743,11 +669,8 @@ export function NotesList({
     </GridListItem>
   );
 
-  // Namespace group keys by mode so identical ids across book/tag/date groups
-  // (e.g. a tag named "today" and the "today" date bucket) don't share state.
   const groupKey = (id: string) => `${treeGroupMode}:${id}`;
 
-  // A Note can sit in several tag groups, so a row's key carries its group.
   const treeNoteKey = (groupId: string, noteId: string) => `${groupKey(groupId)}:${noteId}`;
 
   const toggleGroup = (id: string, defaultCollapsed = false) => {
@@ -767,8 +690,6 @@ export function NotesList({
   const treeGroups: TreeGroup[] =
     treeGroupMode === "book"
       ? buildBookNoteGroups(filtered, books, treeSort)
-          // A Note Filter or search hides Notes, so a Book with none left
-          // would only add a row of nothing to the tree.
           .filter((group) => !isFiltering || group.notes.length > 0)
           .map((group) => ({
             id: group.id,
@@ -811,7 +732,6 @@ export function NotesList({
         .map((group) => treeNoteKey(group.id, currentNoteId))
     : [];
 
-  /** The Book group a native Note drag is over, from the section under the pointer. */
   const treeGroupIdAt = (target: EventTarget | null): string | null => {
     const element = target instanceof Element ? target.closest("[data-group-id]") : null;
     return element?.getAttribute("data-group-id") ?? null;
@@ -830,8 +750,6 @@ export function NotesList({
 
   const renderTreeNote = (group: TreeGroup, note: NoteWithBook) => {
     const key = treeNoteKey(group.id, note.id);
-    // The drag feedback tints the whole group, header and rows (#562), the
-    // same as the unvirtualized group wrapper did.
     const isDropTarget = dragOverGroupId === group.id;
     return (
       <GridListItem
@@ -967,8 +885,6 @@ export function NotesList({
         </Tooltip>
       </div>
 
-      {/* Stacks over the header (z-10) above it, which would otherwise clip the
-          Filters count badge that rises past the row's top edge. */}
       <div className="relative z-10 px-3 pb-3 shrink-0">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -1037,9 +953,6 @@ export function NotesList({
             <p>{t("notes.empty")}</p>
           </div>
         ) : viewMode === "tree" ? (
-          // Native Note drops target the Book group under the pointer. The
-          // wrapper, not the GridList, carries them: React Aria's props filter
-          // its DOM events, and the file-drop handlers stay on the outer box.
           <div
             className="flex min-h-0 flex-1 flex-col"
             onDragOver={handleTreeDragOver}
@@ -1065,9 +978,6 @@ export function NotesList({
                 selectedKeys={treeSelectedKeys}
                 selectionMode="single"
                 selectionBehavior="replace"
-                // Selection is the current Note's highlight, controlled by the
-                // route, not a user toggle: a click or Space on it must not
-                // clear it, the same as the list view.
                 disallowEmptySelection
                 className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2"
               >
@@ -1152,9 +1062,6 @@ export function NotesList({
         )}
       </div>
 
-      {/* The footer always renders so the Command Palette entry point is
-          reachable from the list; the pinned count shows only in list view
-          with at least one pinned Note. */}
       <div className="p-3 border-t border-border text-xs text-muted-foreground bg-background shrink-0 flex items-center gap-2">
         <span className="flex-1 min-w-0">
           {viewMode === "list" && pinnedCount > 0

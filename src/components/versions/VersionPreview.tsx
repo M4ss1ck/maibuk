@@ -19,7 +19,6 @@ export function VersionPreview({ snapshot }: VersionPreviewProps) {
     <div className="flex flex-col gap-3 h-full min-h-0">
       <h3 className="text-sm font-semibold text-foreground shrink-0">{snapshot.book.title}</h3>
 
-      {/* Chapter list */}
       <div className="flex flex-col gap-0.5 max-h-36 overflow-auto shrink-0">
         {snapshot.chapters.map((chapter) => (
           <button
@@ -38,7 +37,6 @@ export function VersionPreview({ snapshot }: VersionPreviewProps) {
         ))}
       </div>
 
-      {/* Chapter content */}
       {selectedChapter ? (
         <div className="flex-1 min-h-0 overflow-auto border border-border rounded-lg p-3 bg-background">
           <div

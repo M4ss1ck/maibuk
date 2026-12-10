@@ -2,11 +2,6 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, Mic } from "lucide-react";
 import type { TutorialIllustrationId } from "@/features/tutorial/types";
 
-/**
- * A Tutorial card's illustration, drawn by the card from app tokens and i18n,
- * so it follows theme and locale. Only "dictation" exists today: the Dictation
- * button listening while the author speaks, and the line it writes.
- */
 export function TutorialIllustration({ id }: { id: TutorialIllustrationId }) {
   const { t } = useTranslation();
   if (id !== "dictation") return null;

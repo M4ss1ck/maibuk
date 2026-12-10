@@ -14,16 +14,10 @@ import type { SettingsSectionId } from "@/components/settings/SettingsSection";
 interface SettingsSectionMenuProps {
   present: readonly SettingsSectionId[];
   current: string | null;
-  /** 0 to 1, how far down the Settings page is scrolled. */
   progress: number;
   onJump: (section: SettingsSectionId) => void;
 }
 
-/**
- * The outline on a narrow screen: a sticky "Settings / Section" bar whose
- * section name opens a menu of every section. It never reuses the main
- * navigation's menu button.
- */
 export function SettingsSectionMenu({
   present,
   current,
@@ -37,8 +31,6 @@ export function SettingsSectionMenu({
     return section ? translate(section.labelKey) : "";
   };
 
-  // The Menu returns focus to its trigger as it closes; jump after that so
-  // focus lands on the section heading.
   const onAction = (key: Key) =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => onJump(String(key) as SettingsSectionId))
@@ -50,7 +42,6 @@ export function SettingsSectionMenu({
       className="@min-[58rem]:hidden sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-border"
     >
       <div className="flex items-center gap-1 px-4 h-11 text-sm">
-        {/* The page's h1 already says Settings; screen readers skip the echo. */}
         <span className="text-muted-foreground" aria-hidden="true">
           {t("settings.title")} /
         </span>

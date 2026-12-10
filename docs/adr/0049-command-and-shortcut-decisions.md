@@ -277,3 +277,33 @@ Governs: `src/components/editor/EditorSurface.tsx`
 src/components/editor/keymap-shortcuts.ts reads which editor-keymap Commands an editor actually handles from the keymaps of its loaded TipTap extensions, then reports the Commands' live Shortcuts. Editors load different extensions (Notes add task lists, Chapters do not), so the registry alone cannot say which shortcuts work in a given editor. Listing every editor-keymap Command from the registry shows shortcuts that do nothing in that editor.
 
 Governs: `src/components/editor/keymap-shortcuts.ts`
+
+### The Shortcut Editor's virtualized list renders section headers sticky through a custom ListLayout
+
+StickyHeaderListLayout in src/components/shortcuts/ShortcutEditorDialog.tsx marks header layout infos isSticky and sections allowOverflow, with a zIndex over the rows. React Aria's ListLayout positions every item absolutely, which defeats CSS sticky, and a section's default overflow: hidden wrapper traps the header. Dropping either override makes headers scroll away or get painted over by rows.
+
+Governs: `src/components/shortcuts/ShortcutEditorDialog.tsx`
+
+### The Shortcut Editor pins sticky header wrappers to top 0 against React Aria's offset
+
+STICKY_HEADER_TOP in src/components/shortcuts/ShortcutEditorDialog.tsx forces the sticky header wrapper's top to 0. With an overflowing section, React Aria's VirtualizerItem sets a sticky item's top to its offset in the whole list, which pins the header far down the scroll view. Removing the override breaks the sticky headers.
+
+Governs: `src/components/shortcuts/ShortcutEditorDialog.tsx`
+
+### A closed Shortcut Editor stays mounted but builds no Command catalog
+
+ShortcutEditorDialog in src/components/shortcuts/ShortcutEditorDialog.tsx stays mounted while closed to keep its query and filter, and its sections memo returns an empty list when isOpen is false. Building the catalog from every Command is expensive and its inputs change when other dialogs open; without the guard a closed editor recomputes it and stalls unrelated keypresses, as the Command Palette long frame in issue 376 showed.
+
+Governs: `src/components/shortcuts/ShortcutEditorDialog.tsx`
+
+### The Shortcut Editor list sets both scroll-padding-top and scroll-margin-top for its sticky header
+
+The Shortcut Editor list in src/components/shortcuts/ShortcutEditorDialog.tsx carries scroll-pt and its rows scroll-mt so a focused row scrolled to the top edge lands below the sticky section header. WebKit honours only one of the two on some scroll paths, so removing either one hides focused rows under the header there.
+
+Governs: `src/components/shortcuts/ShortcutEditorDialog.tsx`
+
+### ShortcutRecorder is a read-only text field, not a button
+
+ShortcutRecorder in src/components/shortcuts/ShortcutRecorder.tsx records key presses in a read-only text field. Screen readers in browse mode, such as NVDA, consume letter keys on a button, so a button-based recorder never receives them. Turning it into a button makes Shortcuts with letters unrecordable for screen reader users.
+
+Governs: `src/components/shortcuts/ShortcutRecorder.tsx`

@@ -26,7 +26,6 @@ export function NewBookDialog({ isOpen, onClose, onSuccess }: NewBookDialogProps
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate
     const newErrors: typeof errors = {};
     if (!title.trim()) {
       newErrors.title = t("errors.titleRequired");
@@ -37,8 +36,6 @@ export function NewBookDialog({ isOpen, onClose, onSuccess }: NewBookDialogProps
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      // Enter from the title field must not leave focus away from the field
-      // that needs fixing.
       (newErrors.title ? titleRef : authorNameRef).current?.focus();
       return;
     }
@@ -75,8 +72,6 @@ export function NewBookDialog({ isOpen, onClose, onSuccess }: NewBookDialogProps
           <Button variant="secondary" onClick={handleClose}>
             {t("common.cancel")}
           </Button>
-          {/* Outside the <form> in the Modal footer; `form` makes it the form's
-              submit button, which is what lets Enter in a field submit. */}
           <Button type="submit" form={formId} disabled={isLoading}>
             {isLoading ? t("common.loading") : t("books.createBook")}
           </Button>

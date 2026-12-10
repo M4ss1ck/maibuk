@@ -1,19 +1,3 @@
-/**
- * The changed-files review dialog (#442). A copy whose files changed stays off
- * until the author reviews it: this dialog shows the per-file diff the review
- * found (Added, Changed, Removed), the permission diff since the last approval
- * (Added, Removed, Now required), an "Older version" label when the installed
- * copy is behind the approved one, and `noChanges` when only the files moved.
- *
- * The required Plugin Permissions the new copy needs are checked and locked,
- * exactly as in the permission approval dialog; the optional ones are toggled
- * on by default. Approving re-pins the reviewed copy through the store's
- * `markReviewed` and starts it.
- *
- * Built on the shared React Aria `Modal`, so focus enters, Tab stays inside,
- * Escape closes, and focus returns to the action that opened it.
- */
-
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PluginPermissionList } from "@/components/plugins/PluginPermissionList";
@@ -32,13 +16,10 @@ import type {
 interface PluginReviewDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The copy under review; null while no Plugin is being reviewed. */
   entry: PluginManagementEntry | null;
-  /** Approves the reviewed copy with the chosen optional grants. */
   onApprove: (optionalGranted: PluginPermissionId[]) => void;
 }
 
-/** The i18n suffix of one permission diff row's label, or null when unchanged. */
 function changeLabelKey(
   permission: string,
   diff: { added: PluginPermissionChange[]; nowRequired: PluginPermissionChange[] }
@@ -53,8 +34,6 @@ function changeLabelKey(
 export function PluginReviewDialog({ isOpen, onClose, entry, onApprove }: PluginReviewDialogProps) {
   const { t } = useTranslation();
   const translate = t as unknown as PermissionTranslate;
-  // Null until the author changes a toggle, so an open dialog starts with every
-  // optional Plugin Permission granted; resetting on close keeps a reopen fresh.
   const [selection, setSelection] = useState<string[] | null>(null);
 
   useEffect(() => {

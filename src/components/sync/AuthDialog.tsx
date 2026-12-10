@@ -21,7 +21,6 @@ export function AuthDialog({ isOpen, onClose }: AuthDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Sync local serverUrl with store apiUrl whenever the dialog opens
   useEffect(() => {
     if (isOpen) {
       setServerUrl(apiUrl);

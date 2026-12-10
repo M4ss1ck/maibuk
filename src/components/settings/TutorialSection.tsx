@@ -10,19 +10,14 @@ import { useTutorialStore } from "@/features/tutorial/store";
 import type { TutorialSectionId } from "@/features/tutorial/types";
 
 interface TutorialSectionProps {
-  /** Where a run started here comes back to. */
   returnTo?: string;
 }
 
-/** Settings → Tutorial: start again from the beginning, or run one section. */
 export function TutorialSection({ returnTo = "/settings" }: TutorialSectionProps) {
   const { t, i18n } = useTranslation();
   const sections = useTutorialStore((state) => state.progress.sections);
-  // Section keys are composed from the section id; the locale parity test proves they exist.
   const translate = t as unknown as (key: string, options?: Record<string, unknown>) => string;
 
-  // A second request while a run is under way is refused by requestTutorial;
-  // disabling these controls would drop focus from the one that started it.
   const start = (section: TutorialSectionId | null) => {
     requestTutorial({ section, origin: "settings", returnTo });
   };

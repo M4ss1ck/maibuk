@@ -8,7 +8,6 @@ import {
 } from "react-aria-components";
 
 interface SliderProps {
-  /** Visible name of the control. */
   label: string;
   value: number;
   minValue?: number;

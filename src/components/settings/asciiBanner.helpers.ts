@@ -1,14 +1,9 @@
-// Pure helpers for AsciiBanner — no DOM, no canvas.
-
-// ASCII-only mutation pool (kept to glyphs any monospace font covers, so the
-// shimmer never renders tofu). The art's own block glyphs come from the art
-// string, not from here.
 export const CHARSET = "0123456789@#$%&*<>/\\|=+-MAIBUK".split("");
 
 export interface Grid {
   rows: number;
   cols: number;
-  cells: string[][]; // target glyph per [row][col]; " " marks an empty cell
+  cells: string[][];
 }
 
 export interface Rgb {
@@ -17,10 +12,8 @@ export interface Rgb {
   b: number;
 }
 
-/** Brand gold, used as a fallback when the theme color can't be parsed. */
 export const FALLBACK_RGB: Rgb = { r: 244, g: 172, b: 28 };
 
-/** Parse a `#rrggbb`/`#rgb` color into rgb; fall back to brand gold. */
 export function hexToRgb(hex: string): Rgb {
   const value = hex.trim().replace(/^#/, "");
   const full =
@@ -38,7 +31,6 @@ export function hexToRgb(hex: string): Rgb {
   };
 }
 
-/** Parse a figlet block into a padded rectangular grid. */
 export function parseArt(art: string): Grid {
   const lines = art.replace(/\r\n/g, "\n").split("\n");
   while (lines.length && lines[0].trim() === "") lines.shift();
@@ -48,19 +40,16 @@ export function parseArt(art: string): Grid {
   return { rows: cells.length, cols, cells };
 }
 
-/** Cursor-proximity falloff: 1 at the cursor, 0 at/after `radius`. */
 export function cellIntensity(distance: number, radius: number): number {
   if (distance >= radius) return 0;
   const t = 1 - distance / radius;
-  return t * t; // ease-in
+  return t * t;
 }
 
-/** A random glyph from the mutation pool. */
 export function randomGlyph(): string {
   return CHARSET[(Math.random() * CHARSET.length) | 0];
 }
 
-/** A rectangle in canvas coordinates. */
 export interface Rect {
   left: number;
   top: number;
@@ -68,10 +57,6 @@ export interface Rect {
   bottom: number;
 }
 
-/**
- * How much the cursor effect is held off at (x, y): 1 within `pad` px of any
- * rect, easing linearly to 0 over the next `feather` px.
- */
 export function quietness(
   rects: readonly Rect[],
   x: number,

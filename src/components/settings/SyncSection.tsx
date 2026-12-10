@@ -25,8 +25,6 @@ export function SyncSection() {
     resolveConflict,
   } = useSyncFlow();
   const [syncServerUrl, setSyncServerUrl] = useState(apiUrl);
-  // The Log In dialog sets the URL while Settings is open; a field still
-  // holding its first value would write that stale URL back on blur.
   useEffect(() => {
     setSyncServerUrl(apiUrl);
   }, [apiUrl]);
@@ -91,8 +89,6 @@ export function SyncSection() {
           <SyncControls
             layout="settings"
             onSync={async (options) => {
-              // Errors surface via syncError in the store; swallow the
-              // rejection so it isn't an uncaught promise.
               await syncAllWithSessionPassphrase(options).catch(() => {});
             }}
           />

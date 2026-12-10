@@ -7,29 +7,15 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { Button } from "@/components/ui";
 import type { WebLibraryOpenResult } from "@/lib/platform/web/library-open";
 
-/**
- * The web Library's open result decides what the author sees before any screen
- * loads (ADR 0035). A tab that does not own the Library never renders the app;
- * the in-memory fallback and a failed move render the app with a notice. The
- * desktop and Android builds never mount this.
- */
-
-/** Opens the Library and says how it opened. */
 export type OpenWebLibrary = () => Promise<WebLibraryOpenResult>;
 
 type GateState = { status: "opening" } | { status: "ready"; result: WebLibraryOpenResult | null };
 
 interface WebLibraryGateProps {
   children: ReactNode;
-  /** Test seam: the real web open by default. */
   open?: OpenWebLibrary;
 }
 
-/**
- * Opens the author's Library and reports the result the app branches on. The
- * old IndexedDB copy is only read by the web adapter, so this stays behind the
- * dynamic imports: no web module joins the desktop or Android bundle.
- */
 async function openAuthorLibrary(): Promise<WebLibraryOpenResult> {
   const { getAuthorDatabase } = await import("@/lib/db");
   try {
@@ -51,8 +37,6 @@ export function WebLibraryGate({ children, open = openAuthorLibrary }: WebLibrar
     try {
       setState({ status: "ready", result: await open() });
     } catch (error) {
-      // Every other failure is the screens' own to report (LibraryLoadError,
-      // which carries its own retry); blocking here would hide it.
       console.error("[db] the web Library could not be opened", error);
       setState({ status: "ready", result: null });
     }
@@ -73,11 +57,6 @@ export function WebLibraryGate({ children, open = openAuthorLibrary }: WebLibrar
   );
 }
 
-/**
- * A full-screen stop, not a dialog over the app: the Library was never opened
- * in this tab, so there is nothing to go back to. Focus stays on the one
- * action, and Try again re-runs the whole open sequence (including the lock).
- */
 function LockedScreen({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
@@ -109,11 +88,6 @@ type NoticeResult = Extract<
   { kind: "memory" } | { kind: "migration-failed" }
 >;
 
-/**
- * The app-wide notice for the two Library states that still let the author
- * write. It is a live region, fixed above the screen and never in the way of a
- * pointer; it stays for the session because what it says stays true.
- */
 function WebLibraryNotice({ result }: { result: NoticeResult }) {
   const { t } = useTranslation();
   const isFailure = result.kind === "migration-failed";

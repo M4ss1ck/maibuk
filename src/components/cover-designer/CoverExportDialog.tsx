@@ -31,7 +31,6 @@ const FORMATS = [
   { value: "svg", labelKey: "cover.svg.formatSvg" },
 ] as const satisfies readonly { value: CoverExportFormat; labelKey: string }[];
 
-/** Exports the SVG designer's current Cover at a DPI the canvas can encode. */
 export function CoverExportDialog({ isOpen, onClose, doc, onExport }: CoverExportDialogProps) {
   const { t } = useTranslation();
   const [format, setFormat] = useState<CoverExportFormat>("png");

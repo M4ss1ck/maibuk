@@ -1,11 +1,3 @@
-/**
- * The Plugin Permissions list shared by the approval dialog, the changed-files
- * review dialog, and PluginRow (#442). Each row shows a permission's plain
- * language title, its required/optional label, a checkbox (locked for a
- * required one), and its detail line. A caller may append a diff label, a
- * revoke control, or a different detail line.
- */
-
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,30 +6,20 @@ import {
 } from "@/components/plugins/plugin-permission-copy";
 import { Checkbox } from "@/components/ui/Checkbox";
 
-/** What a caller's detail renderer reads about one row. */
 export interface PluginPermissionRowInfo {
   isRequired: boolean;
   checked: boolean;
-  /** The permission's plain-language detail, from `pluginPermissionCopy`. */
   detail: string;
 }
 
 export interface PluginPermissionListProps {
-  /** Every declared permission, required first, in display order. */
   declared: readonly string[];
-  /** The subset that is required to enable the Plugin. */
   required: readonly string[];
-  /** Whether one permission is granted or chosen right now. */
   checked(permission: string): boolean;
-  /** Toggles an optional permission; required ones stay locked. */
   onToggle(permission: string, next: boolean): void;
-  /** Whether a row's checkbox is locked; defaults to a required permission. */
   disabled?(permission: string): boolean;
-  /** Extra text appended to a row's title (the review dialog's diff labels). */
   labelSuffix?(permission: string): string | null;
-  /** Extra control after a row's title (the row's revoke-required button). */
   renderAction?(permission: string): ReactNode;
-  /** Replaces a row's detail line; defaults to the permission's detail copy. */
   renderDetail?(permission: string, info: PluginPermissionRowInfo): ReactNode;
   className?: string;
   rowClassName?: string;

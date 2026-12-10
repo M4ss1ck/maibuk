@@ -46,13 +46,9 @@ export function PasteCleanupSection() {
   const [newProperty, setNewProperty] = useState("");
   const [focusRuleId, setFocusRuleId] = useState<string | null>(null);
   const [returnToEditorPath, setReturnToEditorPath] = useState<string | null>(null);
-  // The collapsed "advanced" block lives in the reveal store so focusing a
-  // row inside it can open it from outside this section.
   const advancedOpen = useSettingsRevealStore((state) => state.pasteCleanupAdvancedOpen);
   const setAdvancedOpen = useSettingsRevealStore((state) => state.setPasteCleanupAdvancedOpen);
 
-  // Opened via "Add cleanup rule" from the HTML source view: jump straight to
-  // the rules editor with the new rule revealed and focused.
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
@@ -66,17 +62,13 @@ export function PasteCleanupSection() {
     setRulesOpen(true);
     setFocusRuleId(state.focusPasteRuleId ?? null);
     setReturnToEditorPath(state.returnToEditorPath ?? null);
-    // Consume the navigation state so the modal does not reopen on re-render.
     navigate(location.pathname, { replace: true, state: null });
   }, [location, navigate]);
 
-  // Capture the declaratively focused rule so it can be revealed once on open.
   const focusRuleNodeRef = useRef<HTMLTextAreaElement | null>(null);
   const captureFocusRule = useCallback((node: HTMLTextAreaElement | null) => {
     focusRuleNodeRef.current = node;
   }, []);
-  // A fresh mount starts closed, like the old local state: reset on unmount
-  // so one visit's open block never leaks into the next mount.
   useEffect(() => () => setAdvancedOpen(false), [setAdvancedOpen]);
   useEffect(() => {
     if (!rulesOpen || !focusRuleId) return;
@@ -373,10 +365,6 @@ export function PasteCleanupSection() {
   );
 }
 
-/**
- * Single-line-looking textarea that grows to fit its content, so long style
- * declarations stay fully visible while editing a rule's value.
- */
 const AutoGrowTextarea = forwardRef<
   HTMLTextAreaElement,
   TextareaHTMLAttributes<HTMLTextAreaElement>

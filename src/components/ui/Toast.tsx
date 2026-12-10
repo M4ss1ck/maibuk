@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/Button";
 const DEFAULT_DURATION_MS = 2000;
 const MAX_TOASTS = 3;
 
-/** `info` is text only: a hint, not the outcome of an action. */
 type ToastVariant = "success" | "error" | "info";
 
 type ToastAction = {
@@ -19,7 +18,6 @@ type Toast = {
   id: string;
   message: string;
   variant: ToastVariant;
-  /** Kept until its close button removes it, however many toasts arrive. */
   sticky: boolean;
   action?: ToastAction;
 };
@@ -27,7 +25,6 @@ type Toast = {
 type ToastInput = {
   message: string;
   variant?: ToastVariant;
-  /** `null` keeps the toast until closed. Omitted, it dismisses after the default. */
   durationMs?: number | null;
   action?: ToastAction;
 };
@@ -44,8 +41,6 @@ const useToastStore = create<ToastStore>((set) => ({
     set((state) => {
       const next = [...state.toasts, toast];
       while (next.length > MAX_TOASTS) {
-        // A sticky toast is waiting for its close button, so the oldest timed
-        // toast goes first; only when every toast is sticky does the oldest go.
         const victim = next.findIndex((entry) => !entry.sticky);
         next.splice(victim === -1 ? 0 : victim, 1);
       }
@@ -104,15 +99,10 @@ export function forceToastError(message: string): void {
   showToast({ message, variant: "error", bypassFocusMode: true });
 }
 
-/**
- * The messages of the toasts currently showing. The conformance launch report
- * records them (#922); the store itself stays private.
- */
 export function currentToastMessages(): string[] {
   return useToastStore.getState().toasts.map((toast) => toast.message);
 }
 
-/** Mounted only by a toast with an action, so the viewport needs no Router. */
 function ToastActionButton({ id, action }: { id: string; action: ToastAction }) {
   const navigate = useNavigate();
   const removeToast = useToastStore((state) => state.removeToast);
@@ -131,7 +121,6 @@ function ToastActionButton({ id, action }: { id: string; action: ToastAction }) 
   );
 }
 
-/** Mounted only by a sticky toast, so the viewport needs no i18n provider. */
 function ToastCloseButton({ id }: { id: string }) {
   const { t } = useTranslation();
   const removeToast = useToastStore((state) => state.removeToast);
@@ -151,12 +140,6 @@ function ToastCloseButton({ id }: { id: string }) {
 export function ToastViewport() {
   const toasts = useToastStore((state) => state.toasts);
 
-  // Toasts paint above an open Modal: z-60 clears the Modal's z-50 backdrop,
-  // which is portaled after this viewport and would otherwise cover it. They
-  // also join React Aria's top layer, so the Modal leaves them visible to
-  // assistive technology, as React Aria's own toast region does. The region
-  // stays pointer-events-none; only a toast with an action or a close button
-  // catches a click or tap, so the rest pass through to what lies beneath.
   return (
     <div
       data-react-aria-top-layer

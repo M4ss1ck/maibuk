@@ -2,15 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Button, Modal } from "@/components/ui";
 
 interface DeleteNoteDialogProps {
-  /** The note awaiting confirmation; the dialog is closed while null. */
   note: { title: string } | null;
   onCancel: () => void;
   onConfirm: () => void;
-  /**
-   * Where focus returns when the dialog closes: the note's row on cancel, or
-   * the row that survived a confirmed delete. Falls back to the opener when
-   * omitted.
-   */
   restoreFocusTarget?: () => HTMLElement | null;
 }
 

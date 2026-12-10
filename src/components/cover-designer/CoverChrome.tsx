@@ -1,26 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * The Cover editor's floating chrome, ported from the Maps editor's
- * `MAP_EDITOR_CSS` (`plugins/maibuk-maps/map-page.tsx`, #1121). The root keeps
- * the same eight slots in the same order Maps keeps them:
- *
- * 1. the top-left pill
- * 2. the tool belt
- * 3. the Insert card
- * 4. the Layers card
- * 5. the drawing
- * 6. the Properties card
- * 7. the top-right pill
- * 8. the zoom cluster
- *
- * A shut card keeps its slot and empties it, so a card's place never depends
- * on another card's state and the stage's box never changes when one opens or
- * closes. The narrow page's block is a `@container` query on this root's own
- * width, so a narrow editor inside a wide window gets the narrow chrome. The
- * Cover page is host code, so where Maps styles a Plugin tree by nth-child,
- * this stylesheet also names the host elements it owns with `data-cover-*`.
- */
 export const COVER_CHROME_CSS = `
 /* The chrome root fills the route, and the surround behind the page is the
    muted host colour, as it is in the Maps frame. */
@@ -121,27 +100,17 @@ export const COVER_CHROME_CSS = `
 `;
 
 export interface CoverChromeSlots {
-  /** 1: Back, the Book's name, undo and redo. */
   topLeft: ReactNode;
-  /** 2: the tools, with the Layers toggle last. */
   belt: ReactNode;
-  /** The tool belt's accessible name. */
   beltLabel: string;
-  /** 3: the Insert card. */
   insert: ReactNode;
-  /** 4: the Layers card. */
   layers: ReactNode;
-  /** 5: the drawing. */
   stage: ReactNode;
-  /** 6: the Properties card. */
   properties: ReactNode;
-  /** 7: the Cover-only controls and their narrow overflow. */
   topRight: ReactNode;
-  /** 8: the zoom cluster. */
   zoom: ReactNode;
 }
 
-/** The eight-slot chrome around the Cover stage. */
 export function CoverChrome({ slots }: { slots: CoverChromeSlots }) {
   return (
     <>

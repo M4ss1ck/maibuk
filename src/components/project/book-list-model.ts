@@ -1,7 +1,5 @@
 import { BOOK_STATUSES, type Book, type BookStatus } from "@/features/books/types";
 
-// Archived is deliberately absent: hiding it by default is what makes
-// archiving declutter the projects page.
 export const DEFAULT_STATUS_FILTER: BookStatus[] = ["draft", "in-progress", "completed"];
 
 export function filterBooksByStatus(books: Book[], selected: BookStatus[]): Book[] {

@@ -22,7 +22,6 @@ import { layerBounds } from "@/features/covers/editor/cover-editor";
 import { DEFAULT_FILTERS, FONT_FAMILIES } from "@/features/covers/scene/defaults";
 import type { CoverBox, CoverLayer, CoverLineShape } from "@/features/covers/scene/v2";
 
-/** What a new Line, Label or pour takes from the tool defaults. */
 export interface CoverToolDefaults {
   strokeColor: string;
   strokeWidth: number;
@@ -33,7 +32,6 @@ export interface PropertiesCardProps {
   editor: CoverEditor;
   snapshot: CoverEditorSnapshot;
   readOnly: boolean;
-  /** The belt's active tool: with nothing selected it decides what the card shows. */
   tool: CoverTool;
   defaults: CoverToolDefaults;
   onDefaultsChange: (patch: Partial<CoverToolDefaults>) => void;

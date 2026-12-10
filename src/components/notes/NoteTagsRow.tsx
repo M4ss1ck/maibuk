@@ -11,7 +11,6 @@ interface NoteTagsRowProps {
   datePosition?: "left" | "right";
   action?: ReactNode;
   interactiveOverflow?: boolean;
-  /** Full date behind the date label, shown in a tooltip and linked as its description. */
   dateTooltip?: string;
 }
 
@@ -30,11 +29,6 @@ function TagChip({ tag, className = "" }: { tag: string; className?: string }) {
   );
 }
 
-/**
- * Link a hidden description to the GridList row around it. React Aria drops
- * `aria-describedby` from GridListItem and its description slot joins the
- * row's name instead, so the link is set once, when the element mounts.
- */
 function describeRow(node: HTMLElement | null) {
   const row = node?.closest<HTMLElement>('[role="row"]');
   if (!node || !row) return;
@@ -128,8 +122,6 @@ export function NoteTagsRow({
     </span>
   );
 
-  // The date span is not focusable: the tooltip opens on hover, and the row
-  // that owns focus gets the same text as its accessible description.
   const datedEl = dateTooltip ? <Tooltip content={dateTooltip}>{dateEl}</Tooltip> : dateEl;
 
   return (

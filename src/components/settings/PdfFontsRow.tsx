@@ -56,8 +56,6 @@ export function PdfFontsRow() {
                 {t("settings.pdfFontDownloadFailed")}
               </p>
             )}
-            {/* One button whose label follows the row's state, so focus stays on
-                it while a download turns into Remove. */}
             <Button
               variant={isInstalled ? "ghost" : "primary"}
               size="sm"

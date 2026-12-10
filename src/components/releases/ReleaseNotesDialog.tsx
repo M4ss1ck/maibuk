@@ -101,16 +101,6 @@ function Release({ release, isNew }: { release: ReleaseNotes; isNew: boolean }) 
   );
 }
 
-/**
- * The Release Notes: what every Release changed, newest first, in the app
- * language, as the bundled changelog of that language lists them, with any
- * newer published Releases on top. A newer Release's notes come from its
- * language's changelog file at its tag and stay English until that file
- * resolves or when it does not list them (#632). English shows until the
- * language's own file resolves, so the dialog is never empty. The footer,
- * there only when a newer Release exists, offers the Update where this install
- * can Update and the Download Page always.
- */
 export function ReleaseNotesDialog() {
   const { t, i18n } = useTranslation();
   const isOpen = useReleaseStore((state) => state.isNotesOpen);
@@ -118,14 +108,8 @@ export function ReleaseNotesDialog() {
   const newerReleases = useReleaseStore((state) => state.newerReleases);
   const localizedNewerReleases = useReleaseStore((state) => state.localizedNewerReleases);
 
-  // `useTranslation()` re-renders on `languageChanged`, so the language is
-  // read straight from the hook and the loads below follow it.
   const language = i18n.language;
 
-  // The dialog is mounted app-wide, so the language's own file loads at mount
-  // and on every language change, not when the author opens it. A loaded
-  // language renders from the parsed cache on the first render, so a
-  // non-English author never sees an English flash.
   const [bundled, setBundled] = useState<{
     language: string;
     releases: readonly ReleaseNotes[];
@@ -146,9 +130,6 @@ export function ReleaseNotesDialog() {
       ? bundled.releases
       : (cachedBundledReleaseNotes(language) ?? BUNDLED_RELEASES);
 
-  // A language switch with the dialog open reads that language's notes for the
-  // newer Releases; a language already read costs no request, and this never
-  // asks for Releases.
   useEffect(() => {
     if (!isOpen) return;
     void loadLocalizedNewerReleases(language);

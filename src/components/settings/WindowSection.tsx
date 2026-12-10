@@ -58,16 +58,12 @@ export function WindowSection() {
   );
 }
 
-// The tray's CPU, RAM, and storage total, as Rust words and pushes them. Not
-// a live region: it changes every 2 s and would talk over everything else.
 function ResourceUsageLine() {
   const [summary, setSummary] = useState<ResourceUsageSummary | null>(null);
 
   useEffect(() => {
     let active = true;
     let unlisten: (() => void) | null = null;
-    // Listen first: a push that lands while the first read is in flight
-    // must not be lost to it.
     void onResourceUsageSummary((next) => {
       if (active) setSummary(next);
     })

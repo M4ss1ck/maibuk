@@ -1,12 +1,3 @@
-/**
- * What a Stopped Plugin's page shows instead of its body (#618): why it
- * stopped, and the way forward. Try again starts it explicitly and reads
- * "Starting…" until it is ready or fails again; a refusal a retry cannot fix
- * offers Review in Settings instead, which opens a changed copy's review.
- * Plugin settings opens the Plugin's own Settings row. Both actions are
- * Commands of the `pluginPage` Context.
- */
-
 import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -27,7 +18,6 @@ export function PluginStoppedPanel({
 }: {
   pluginId: string;
   name: string;
-  /** Null while a retry is starting and nothing has stopped it again yet. */
   stopped: StoppedPlugin | null;
   starting: boolean;
   onTryAgain: () => void;
@@ -39,7 +29,6 @@ export function PluginStoppedPanel({
     if (!starting) onTryAgain();
   };
   const openSettings = () => {
-    // A changed copy opens straight into its review, like the changed-files notice.
     if (stopped?.reason.kind === "review") {
       requestPluginReview(pluginId);
       navigate("/settings#plugins");
@@ -59,7 +48,6 @@ export function PluginStoppedPanel({
       <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
         <p className="font-medium">{t("plugins.stoppedPanel.title", { name })}</p>
-        {/* An alert, so a screen reader hears the reason and any new one after a retry. */}
         <p role="alert" className="mt-1 text-sm text-muted-foreground">
           {stopped !== null && !starting
             ? pluginStoppedReasonText(stopped.reason, name, asPluginTranslate(t))
@@ -84,7 +72,6 @@ export function PluginStoppedPanel({
                 variant="secondary"
                 className="pointer-coarse:min-h-12"
                 data-command="pluginPage.tryAgain"
-                // Kept focusable while starting, so focus stays put; a press then does nothing.
                 aria-disabled={starting || undefined}
                 onClick={tryAgain}
               >

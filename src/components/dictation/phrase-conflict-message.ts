@@ -4,22 +4,15 @@ import { entriesFor } from "@/features/dictation/spoken-punctuation";
 import type { DictationLanguage } from "@/features/dictation/types";
 import { commandLabel, type CommandId } from "@/lib/shortcut-registry";
 
-/**
- * The message for a refused phrase, in the Shortcut Conflict style: what the
- * phrase already means. Shared by the Shortcut Editor's Voice Commands and
- * Settings → Dictation's Spoken Punctuation aliases.
- */
 export function phraseConflictMessage(
   t: TFunction,
   language: DictationLanguage,
   conflict: PhraseConflict,
   phrase: string,
-  /** The Command the phrase was for; names it when the Command already has it. */
   ownCommand?: CommandId
 ): string {
   const entry = (entryId: string) =>
     entriesFor(language).find((candidate) => candidate.id === entryId)?.phrases[0] ?? entryId;
-  // Command labels are registry data, so their keys are plain strings.
   const command = (id: CommandId) => commandLabel(id, t);
   switch (conflict.kind) {
     case "empty":

@@ -10,19 +10,12 @@ interface DictationLanguageTabsProps {
   languages: readonly DictationLanguage[];
   selected: DictationLanguage;
   onChange: (language: DictationLanguage) => void;
-  /** Names the tab list, e.g. "Dictation language". */
   ariaLabel: string;
-  /** Optional Tutorial anchor put on the tab list, for the Dictation section's step. */
   tutorialAnchor?: string;
-  /** The panel of the selected language; only that one is mounted. */
   children: (language: DictationLanguage) => ReactNode;
   className?: string;
 }
 
-/**
- * One tab per Dictation Language, with the selected language's panel below.
- * Arrow keys move between tabs and select as they go (React Aria Tabs).
- */
 export function DictationLanguageTabs({
   languages,
   selected,

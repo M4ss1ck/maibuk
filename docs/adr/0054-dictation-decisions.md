@@ -4,7 +4,7 @@ status: accepted
 
 # Dictation decisions
 
-Decisions in Dictation's editor side, the scratch-that history and Voice Command edits in src/components/editor/extensions/Dictation.ts and src/components/editor/editor-commands.ts. They were recovered from code comments under ADR 0045.
+Decisions in Dictation's editor side, the scratch-that history and Voice Command edits in src/components/editor/extensions/Dictation.ts and src/components/editor/editor-commands.ts, and in its Settings vocabulary editor. They were recovered from code comments under ADR 0045.
 
 ## Decisions
 
@@ -67,3 +67,9 @@ Governs: `src/components/editor/extensions/Dictation.ts`
 The Dictation plugin's decorations in src/components/editor/extensions/Dictation.ts add a node decoration with class has-dictation-partial to the textblock holding the partial widget. The Placeholder extension reads the document, and a widget is not document text, so on an empty line it keeps painting its placeholder over the partial; the class lets CSS hide it. Removing the node decoration brings the overlap back.
 
 Governs: `src/components/editor/extensions/Dictation.ts`
+
+### The Dictation Vocabulary edit focus effect depends only on the edited row index
+
+DictationVocabularySection in src/components/settings/DictationVocabularySection.tsx moves focus into the Edit form when editingIndex is set and back to the row's Edit button when it clears, never to body. The effect depends on editingIndex alone; adding the edited fields' values makes it rerun on each keystroke and pull focus to the heard field while the author types in the written one.
+
+Governs: `src/components/settings/DictationVocabularySection.tsx`

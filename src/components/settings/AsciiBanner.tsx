@@ -13,7 +13,6 @@ import { prefersReducedMotion } from "@/lib/motion";
 interface AsciiBannerProps {
   art?: string;
   label?: string;
-  /** Theme color (`#rrggbb`) the glyphs settle to. Defaults to brand gold. */
   color?: string;
 }
 
