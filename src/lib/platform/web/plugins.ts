@@ -11,10 +11,6 @@ const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 
 const OS_LITTER = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
-interface WindowWithDirectoryPicker extends Window {
-  showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle>;
-}
-
 interface RawEntry {
   path: string;
   bytes: Uint8Array;
@@ -42,10 +38,10 @@ async function collectFiles(
   for await (const entry of directory.values()) {
     const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
     if (entry.kind === "file") {
-      const file = await (entry as FileSystemFileHandle).getFile();
+      const file = await entry.getFile();
       files.push({ path, bytes: new Uint8Array(await file.arrayBuffer()) });
     } else {
-      await collectFiles(entry as FileSystemDirectoryHandle, path, files);
+      await collectFiles(entry, path, files);
     }
   }
 }
@@ -58,10 +54,10 @@ async function collectRawEntries(
   for await (const entry of directory.values()) {
     const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
     if (entry.kind === "file") {
-      const file = await (entry as FileSystemFileHandle).getFile();
+      const file = await entry.getFile();
       entries.push({ path, bytes: new Uint8Array(await file.arrayBuffer()) });
     } else {
-      await collectRawEntries(entry as FileSystemDirectoryHandle, path, entries);
+      await collectRawEntries(entry, path, entries);
     }
   }
 }
@@ -186,9 +182,7 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
   }
 
   const picker =
-    typeof window !== "undefined"
-      ? (window as WindowWithDirectoryPicker).showDirectoryPicker
-      : undefined;
+    typeof window !== "undefined" ? window.showDirectoryPicker?.bind(window) : undefined;
   const supportsFolderPicker = typeof picker === "function";
 
   const folderPicker: Pick<PluginDirectoryAdapter, "addFromFolder"> = supportsFolderPicker

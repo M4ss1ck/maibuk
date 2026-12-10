@@ -28,13 +28,19 @@ function collectingWritable(received: Uint8Array[]): WritableStream<Uint8Array> 
   }) as unknown as WritableStream<Uint8Array>;
 }
 
+function saveHandle(
+  createWritable: () => Promise<WritableStream<Uint8Array>>
+): FileSystemFileHandle {
+  return { createWritable } as unknown as FileSystemFileHandle;
+}
+
 const encoder = new TextEncoder();
 
 describe("createWebPluginFileSaver()", () => {
   it("writes the bytes through the save picker the author answered", async () => {
     const received: Uint8Array[] = [];
     const createWritable = vi.fn(async () => collectingWritable(received));
-    const showSaveFilePicker = vi.fn(async () => ({ createWritable }));
+    const showSaveFilePicker = vi.fn(async () => saveHandle(createWritable));
     const download = vi.fn();
     const saver = createWebPluginFileSaver({ showSaveFilePicker, download });
 
@@ -103,7 +109,7 @@ describe("createWebPluginFileSaver()", () => {
           },
         })
     );
-    const showSaveFilePicker = vi.fn(async () => ({ createWritable }));
+    const showSaveFilePicker = vi.fn(async () => saveHandle(createWritable));
     const download = vi.fn();
     const saver = createWebPluginFileSaver({ showSaveFilePicker, download });
 
