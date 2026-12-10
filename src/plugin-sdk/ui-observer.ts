@@ -41,6 +41,10 @@ export class PluginUiMutationObserver {
     });
   }
 
+  flush(): void {
+    this.#deliver(this.#observer.takeRecords());
+  }
+
   disconnect(): void {
     this.#observer.disconnect();
     this.#sent.clear();

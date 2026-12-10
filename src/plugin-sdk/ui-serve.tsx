@@ -41,6 +41,7 @@ export type PluginUiPages = Record<string, ComponentType>;
 
 export type PluginUiAttach = (connection: RemoteConnection) => {
   container: Element;
+  flush(): void;
   detach(): void;
 };
 
@@ -51,6 +52,9 @@ export function observeContainer(): PluginUiAttach {
     observer.observe(container);
     return {
       container,
+      flush() {
+        observer.flush();
+      },
       detach() {
         observer.disconnect();
       },
@@ -84,6 +88,7 @@ interface MountedSurface {
   connection: BatchingRemoteConnection;
   thread: ThreadMessagePort<HostConnectionImports>;
   port: MessagePort;
+  flush(): void;
   detach(): void;
   close(): void;
 }
@@ -93,12 +98,6 @@ export interface ServePluginUiOptions {
   settingsRows?: PluginUiPages;
   onHostRequest?: HostRequestHandler;
   attach?: PluginUiAttach;
-}
-
-function nextTask(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 export function servePluginUi(
@@ -152,7 +151,7 @@ export function servePluginUi(
     const connection = new BatchingRemoteConnection(hostConnection, { batch: frameBatch() });
     const budget = createMountBudget();
     watchRemovals(connection, budget);
-    const { container, detach } = attach(connection);
+    const { container, flush, detach } = attach(connection);
     const reactRoot = createRoot(container);
     renderingWithin(budget, () => flushSync(() => reactRoot.render(<Page />)));
 
@@ -162,6 +161,7 @@ export function servePluginUi(
       connection,
       thread,
       port,
+      flush,
       detach,
       close() {
         state.closed = true;
@@ -170,9 +170,9 @@ export function servePluginUi(
     return null;
   }
 
-  async function teardown(entry: MountedSurface): Promise<null> {
+  function teardown(entry: MountedSurface): null {
     entry.reactRoot.unmount();
-    await nextTask();
+    entry.flush();
     entry.connection.flush();
     entry.detach();
     entry.close();
@@ -181,7 +181,7 @@ export function servePluginUi(
     return null;
   }
 
-  function unmount({ surface }: PluginUiUnmountParams): null | Promise<null> {
+  function unmount({ surface }: PluginUiUnmountParams): null {
     const entry = mounted.get(surface);
     if (entry === undefined) return null;
     mounted.delete(surface);
