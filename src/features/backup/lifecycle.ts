@@ -43,6 +43,18 @@ async function createConfiguredBackupService(): Promise<BackupService> {
   return new BackupService(adapter);
 }
 
+export async function createPreRestoreBackupOrThrow(): Promise<void> {
+  try {
+    const service = await createConfiguredBackupService();
+    await service.createBackup("pre-restore");
+  } catch (error) {
+    if (error instanceof Error && error.message === "BACKUP_EMPTY") {
+      return;
+    }
+    throw error;
+  }
+}
+
 /**
  * Create at most one "daily" backup per calendar day (UTC).
  * If today's daily backup already exists, this is a no-op.

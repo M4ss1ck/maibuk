@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSettingsStore } from "@/features/settings";
 import { Button, Modal } from "@/components/ui";
 import { toast } from "@/components/ui/Toast";
 import { ChevronDownIcon } from "@/components/icons";
 import { exportDatabase, importDatabase, resetDatabase } from "@/lib/db";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
-import { getFileSystem, IS_TAURI, getDialog, getWebDialog, createBackup } from "@/lib/platform";
-import { BackupService } from "@/features/backup/backup-service";
+import { getFileSystem, IS_TAURI, getDialog, getWebDialog } from "@/lib/platform";
+import { createPreRestoreBackupOrThrow } from "@/features/backup/lifecycle";
 import { useSettingsRevealStore } from "@/features/settings/settings-reveal-store";
 import { resetAllSettings } from "@/features/settings/reset-all";
 import { SettingRow } from "@/components/settings/SettingRow";
@@ -87,12 +86,7 @@ export function AdvancedSection() {
 
       if (sqlContent) {
         await flushPendingEdits();
-        try {
-          const { backupDirectory } = useSettingsStore.getState();
-          const adapter = await createBackup(backupDirectory);
-          const backupService = new BackupService(adapter);
-          await backupService.createBackup("pre-restore");
-        } catch {}
+        await createPreRestoreBackupOrThrow();
         await importDatabase(sqlContent);
         window.location.reload();
       }
@@ -111,12 +105,7 @@ export function AdvancedSection() {
   const handleResetDatabase = async () => {
     setIsResetting(true);
     try {
-      try {
-        const { backupDirectory } = useSettingsStore.getState();
-        const adapter = await createBackup(backupDirectory);
-        const backupService = new BackupService(adapter);
-        await backupService.createBackup("pre-restore");
-      } catch {}
+      await createPreRestoreBackupOrThrow();
       await resetDatabase();
       setResetModalOpen(false);
       window.location.reload();

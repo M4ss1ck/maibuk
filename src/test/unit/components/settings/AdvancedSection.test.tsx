@@ -18,8 +18,25 @@ vi.mock("@/lib/db", () => ({
   resetDatabase: vi.fn().mockResolvedValue(undefined),
 }));
 
+const { mockCreateBackup, mockOpenWithData } = vi.hoisted(() => ({
+  mockCreateBackup: vi.fn(),
+  mockOpenWithData: vi.fn(),
+}));
+
+vi.mock("@/lib/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/platform")>();
+  return {
+    ...actual,
+    IS_TAURI: false,
+    createBackup: vi.fn().mockResolvedValue({}),
+    getWebDialog: vi.fn().mockResolvedValue({ openWithData: mockOpenWithData }),
+  };
+});
+
 vi.mock("@/features/backup/backup-service", () => ({
-  BackupService: vi.fn(() => ({ createBackup: vi.fn().mockResolvedValue(undefined) })),
+  BackupService: class {
+    createBackup = mockCreateBackup;
+  },
 }));
 
 vi.mock("@/features/sync/pending-edits", () => ({
@@ -39,7 +56,9 @@ const { usePluginManagementStore } = await import("@/features/plugins/management
 const { useSettingsRevealStore } = await import("@/features/settings/settings-reveal-store");
 const { useSettingsStore } = await import("@/features/settings/store");
 const { useShortcutSettingsStore } = await import("@/features/settings/shortcut-store");
-const { resetDatabase } = await import("@/lib/db");
+const { importDatabase, resetDatabase } = await import("@/lib/db");
+
+const alertMock = vi.fn<(message?: string) => void>();
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -62,10 +81,46 @@ async function openResetSettingsDialog(user: User): Promise<HTMLElement> {
   return trigger;
 }
 
+async function openAdvancedSection(user: User): Promise<void> {
+  await tabTo(user, screen.getByRole("button", { name: "Advanced" }));
+  await user.keyboard("{Enter}");
+}
+
+async function confirmResetLibrary(user: User): Promise<void> {
+  await openAdvancedSection(user);
+  await tabTo(user, screen.getByRole("button", { name: /^Reset$/ }));
+  await user.keyboard("{Enter}");
+  const confirm = within(await screen.findByRole("dialog")).getByRole("button", {
+    name: "Yes, reset everything",
+  });
+  await tabTo(user, confirm);
+  await user.keyboard("{Enter}");
+}
+
+async function activateImportButton(user: User): Promise<void> {
+  await openAdvancedSection(user);
+  await tabTo(user, screen.getByRole("button", { name: /^Import$/ }));
+  await user.keyboard("{Enter}");
+}
+
+function mockImportFile(): void {
+  mockOpenWithData.mockResolvedValue({
+    data: new TextEncoder().encode("-- maibuk dump"),
+  });
+}
+
 let refresh: Mock<() => Promise<void>>;
+let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   localStorage.clear();
+  window.alert = alertMock;
+  alertMock.mockClear();
+  consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  mockCreateBackup.mockReset();
+  mockCreateBackup.mockResolvedValue(undefined);
+  mockOpenWithData.mockReset();
+  vi.mocked(importDatabase).mockClear();
   vi.mocked(resetDatabase).mockClear();
   useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
   useSettingsRevealStore.setState({ advancedOpen: false });
@@ -88,6 +143,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  consoleErrorSpy.mockRestore();
   registerPluginSecretStore(null);
   localStorage.removeItem(PLUGIN_APPROVALS_STORAGE_KEY);
   await i18n.changeLanguage("en");
@@ -168,5 +224,59 @@ describe("AdvancedSection Reset settings", () => {
     expect(useSettingsStore.getState().appFontSize).toBe(16);
     expect(useShortcutSettingsStore.getState().shortcuts.custom).toEqual({});
     expect(listPluginApprovals()).toHaveLength(0);
+  });
+});
+
+describe("AdvancedSection pre-restore Backup (#1155)", () => {
+  it("does not reset the Library when the pre-reset Backup fails for a reason other than an empty Library", async () => {
+    const user = userEvent.setup();
+    mockCreateBackup.mockRejectedValue(new Error("disk full"));
+    render(<AdvancedSection />);
+
+    await confirmResetLibrary(user);
+
+    await waitFor(() =>
+      expect(alertMock).toHaveBeenCalledWith("Could not reset the library. Try restarting the app.")
+    );
+    expect(resetDatabase).not.toHaveBeenCalled();
+  });
+
+  it("resets the Library when the pre-reset Backup reports an empty Library", async () => {
+    const user = userEvent.setup();
+    mockCreateBackup.mockRejectedValue(new Error("BACKUP_EMPTY"));
+    render(<AdvancedSection />);
+
+    await confirmResetLibrary(user);
+
+    await waitFor(() => expect(resetDatabase).toHaveBeenCalledTimes(1));
+    expect(alertMock).not.toHaveBeenCalled();
+  });
+
+  it("does not import when the pre-import Backup fails for a reason other than an empty Library", async () => {
+    const user = userEvent.setup();
+    mockImportFile();
+    mockCreateBackup.mockRejectedValue(new Error("backup directory refused"));
+    render(<AdvancedSection />);
+
+    await activateImportButton(user);
+
+    await waitFor(() =>
+      expect(alertMock).toHaveBeenCalledWith(
+        "Import failed. Check that the file is a valid Maibuk database export."
+      )
+    );
+    expect(importDatabase).not.toHaveBeenCalled();
+  });
+
+  it("imports when the pre-import Backup reports an empty Library", async () => {
+    const user = userEvent.setup();
+    mockImportFile();
+    mockCreateBackup.mockRejectedValue(new Error("BACKUP_EMPTY"));
+    render(<AdvancedSection />);
+
+    await activateImportButton(user);
+
+    await waitFor(() => expect(importDatabase).toHaveBeenCalledTimes(1));
+    expect(alertMock).not.toHaveBeenCalled();
   });
 });
