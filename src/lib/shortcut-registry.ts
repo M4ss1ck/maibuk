@@ -134,7 +134,7 @@ export const COMMANDS = {
     navigates: true,
     voice: {
       phrases: {
-        en: ["go to ephemeral", "go to a femoral"],
+        en: ["go to ephemeral"],
       },
     },
   },
@@ -1591,7 +1591,7 @@ export const COMMANDS = {
     sealed: true,
     voice: {
       phrases: {
-        en: ["press tab", "press the tab key"],
+        en: ["press tab"],
         es: ["pulsar tab", "pulsar la tecla tab"],
       },
     },
@@ -1605,7 +1605,7 @@ export const COMMANDS = {
     sealed: true,
     voice: {
       phrases: {
-        en: ["press shift tab", "press shift tab key"],
+        en: ["press shift tab"],
         es: ["pulsar mayús tab", "pulsar mayús y tab"],
       },
     },
@@ -1667,7 +1667,7 @@ export const COMMANDS = {
     sealed: true,
     voice: {
       phrases: {
-        en: ["press enter", "press enter key"],
+        en: ["press enter"],
         es: ["pulsar intro", "pulsar la tecla intro"],
       },
     },

@@ -108,7 +108,12 @@ export const VOICE_VOCABULARY: Readonly<Record<DictationLanguage, VoiceVocabular
     fillers: ["to", "in"],
     demonstratives: ["that"],
     click: ["click"],
-    heard: {},
+    heard: {
+      "a femoral": "ephemeral",
+      "enter key": "enter",
+      "tab key": "tab",
+      "the tab key": "tab",
+    },
   },
   es: {
     verbs: {
