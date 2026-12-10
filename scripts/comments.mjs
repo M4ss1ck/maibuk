@@ -280,6 +280,39 @@ export function stripComments(source, file, shouldStrip = (comment) => !comment.
   return out;
 }
 
+export const CATEGORIES = ["tautology", "stale", "excuse", "decision", "contract"];
+
+export const CONTRACT_ROOT = "src/plugin-sdk/";
+
+const CONTRACT_TARGET =
+  /^(?:api-table|ui-table|docs\/plugins\/(?!api-reference\.md$|ui-reference\.md$)[\w-]+\.md)$/;
+
+export function classificationProblems(ids, rows) {
+  const problems = [];
+  const expected = new Set(ids);
+  const seen = new Set();
+  for (const row of rows) {
+    const where = row.id ?? "(row without id)";
+    if (!expected.has(row.id)) problems.push(`${where}: not in the slice`);
+    else if (seen.has(row.id)) problems.push(`${where}: classified twice`);
+    seen.add(row.id);
+    if (!CATEGORIES.includes(row.category)) {
+      problems.push(`${where}: unknown category ${JSON.stringify(row.category)}`);
+    } else if (row.category === "contract") {
+      if (!row.id?.startsWith(CONTRACT_ROOT)) {
+        problems.push(`${where}: contract is only for comments under ${CONTRACT_ROOT}`);
+      }
+      if (row.target !== undefined && !CONTRACT_TARGET.test(row.target)) {
+        problems.push(
+          `${where}: contract target ${JSON.stringify(row.target)} is not api-table, ui-table, or a hand-written docs/plugins page`
+        );
+      }
+    }
+  }
+  for (const id of ids) if (!seen.has(id)) problems.push(`${id}: not classified`);
+  return problems;
+}
+
 export function ratchetProblems(counts, baseline) {
   const problems = [];
   for (const [file, count] of Object.entries(counts)) {
@@ -359,6 +392,7 @@ const USAGE = `pnpm lint:comments [command]
   update              lowers the baseline to the current counts (never raises it)
   seed                writes the first baseline; refuses when one exists
   list [paths...]     every comment under paths as JSON lines: id, marker, text
+  verify <slice> <outputs...>  every slice comment classified once, contract only in src/plugin-sdk/
   strip <ids-file>    deletes the comments whose ids are listed, one per line
   strip-all [paths]   deletes every comment under paths except markers
   estimate [paths]    lines a full deletion would shed, without writing
@@ -396,6 +430,23 @@ function main() {
     writeBaseline(root, next);
     const total = (b) => Object.values(b).reduce((sum, n) => sum + n, 0);
     console.log(`[comments] baseline ${total(baseline)} -> ${total(next)} comments`);
+    return;
+  }
+  if (command === "verify") {
+    const [slicePath, ...outputs] = rest;
+    if (!slicePath || outputs.length === 0)
+      throw new Error("verify needs a slice file and outputs");
+    const ids = readFileSync(slicePath, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .filter((row) => !row.marker)
+      .map((row) => row.id);
+    const rows = outputs.flatMap((path) => JSON.parse(readFileSync(path, "utf8")));
+    const problems = classificationProblems(ids, rows);
+    for (const problem of problems) console.error(problem);
+    if (problems.length > 0) process.exit(1);
+    console.log(`[comments] ${ids.length} comments classified once each`);
     return;
   }
   if (command === "list") {

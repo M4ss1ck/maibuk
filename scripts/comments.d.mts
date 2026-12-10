@@ -31,3 +31,9 @@ export function tightenedBaseline(
 ): Record<string, number>;
 export function linesShed(before: string, after: string): number;
 export function isGenerated(source: string): boolean;
+export const CATEGORIES: string[];
+export const CONTRACT_ROOT: string;
+export function classificationProblems(
+  ids: string[],
+  rows: { id?: string; category?: string; target?: string }[]
+): string[];

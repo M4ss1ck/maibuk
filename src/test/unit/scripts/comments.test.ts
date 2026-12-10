@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  classificationProblems,
   countComments,
   excludedPatterns,
   findComments,
@@ -284,5 +285,58 @@ describe("tightenedBaseline()", () => {
         { "a.ts": 3, "b.ts": 2, "gone.ts": 9 }
       )
     ).toEqual({ "a.ts": 1, "b.ts": 2 });
+  });
+});
+
+describe("classificationProblems()", () => {
+  const ids = ["src/plugin-sdk/index.ts:3:1", "src/lib/a.ts:1:1"];
+
+  it("passes a slice classified once each", () => {
+    expect(
+      classificationProblems(ids, [
+        { id: ids[0], category: "contract", target: "docs/plugins/endpoint.md" },
+        { id: ids[1], category: "tautology" },
+      ])
+    ).toEqual([]);
+  });
+
+  it("refuses contract outside the Plugin SDK", () => {
+    expect(
+      classificationProblems(ids, [
+        { id: ids[0], category: "tautology" },
+        { id: ids[1], category: "contract", target: "api-table" },
+      ])
+    ).toEqual(["src/lib/a.ts:1:1: contract is only for comments under src/plugin-sdk/"]);
+  });
+
+  it("refuses a contract target that is generated or outside the Plugin docs", () => {
+    for (const target of ["docs/plugins/api-reference.md", "docs/adr/0001-x.md", "README.md"]) {
+      const problems = classificationProblems(
+        [ids[0]],
+        [{ id: ids[0], category: "contract", target }]
+      );
+      expect(problems, target).toHaveLength(1);
+    }
+    for (const target of ["api-table", "ui-table", "docs/plugins/host-rendered-ui.md"]) {
+      expect(
+        classificationProblems([ids[0]], [{ id: ids[0], category: "contract", target }]),
+        target
+      ).toEqual([]);
+    }
+  });
+
+  it("reports missing, duplicate, foreign, and uncategorized rows", () => {
+    expect(
+      classificationProblems(ids, [
+        { id: ids[0], category: "decision" },
+        { id: ids[0], category: "decision" },
+        { id: "src/other.ts:1:1", category: "nonsense" },
+      ])
+    ).toEqual([
+      "src/plugin-sdk/index.ts:3:1: classified twice",
+      "src/other.ts:1:1: not in the slice",
+      'src/other.ts:1:1: unknown category "nonsense"',
+      "src/lib/a.ts:1:1: not classified",
+    ]);
   });
 });

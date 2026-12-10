@@ -7,7 +7,7 @@ argument-hint: "[paths...]"
 
 # /delete-comment
 
-Code carries no comments (ADR 0045). `scripts/comments.mjs` holds the ratchet; this skill shrinks it one area at a time. Every comment in the slice ends in one of four places: deleted (tautology, stale), an issue (excuse), or an ADR (decision). The slice is done when `pnpm lint:comments list <slice>` prints only markers.
+Code carries no comments (ADR 0045). `scripts/comments.mjs` holds the ratchet; this skill shrinks it one area at a time. Every comment in the slice ends in one place: deleted (tautology, stale), an issue (excuse), an ADR (decision), or, only under `src/plugin-sdk/`, the Plugin contract docs (contract). The slice is done when `pnpm lint:comments list <slice>` prints only markers.
 
 ## 1. Pick the slice
 
@@ -30,7 +30,13 @@ Drop `"marker": true` rows. Split the rest into batches of about 200 comments, n
 
 ## 3. Classify
 
-Dispatch one subagent per batch, in parallel, with [`CLASSIFY.md`](CLASSIFY.md) as its brief and `{BATCH}` and `{OUT}` filled in. Classification done means every input id appears once in its output (check with a script).
+Dispatch one subagent per batch, in parallel, with [`CLASSIFY.md`](CLASSIFY.md) as its brief and `{BATCH}` and `{OUT}` filled in. Classification is done when this passes:
+
+```bash
+node scripts/comments.mjs verify "$SCRATCH/slice.jsonl" "$SCRATCH"/out/*.json
+```
+
+It fails on a missing, duplicated, or foreign id, an unknown category, a `contract` row outside `src/plugin-sdk/`, and a contract target that is generated or outside `docs/plugins/`. Re-run the batch that produced a failure; never edit a row to pass.
 
 ## 4. Audit
 
@@ -39,6 +45,7 @@ Read every `decision` and `excuse` row yourself against the code. Subagents over
 - **decision**: deleting the code's oddity would break something real, and no ADR already records it. Otherwise retag it tautology.
 - **excuse**: the code is the hack, and no ADR sanctions it. An ADR-sanctioned approach is a tautology.
 - **stale**: the evidence in `reason` holds when you grep for it.
+- **contract**: a Plugin author building against the SDK would get it wrong without the text, and the generated types and existing `docs/plugins/` pages do not already say it. Otherwise retag it.
 
 Spot-check 20 tautology rows per batch. If you would retag more than 2, re-run that batch.
 
@@ -46,6 +53,8 @@ Spot-check 20 tautology rows per batch. If you would retag more than 2, re-run t
 
 - **Decisions** go into one ADR per area, `docs/adr/NNNN-<area>-decisions.md` (next free number, format of ADR 0045). Before creating one, look for an existing `*-decisions.md` ADR for that area and append to it. Each decision is a `###` heading (its title), its record, and a `Governs:` line naming the file and symbol, never a line number. Merge duplicates (consecutive `//` ids share one).
 - **Excuses** file one issue per `group`, with the `needs-triage` label, following `docs/agents/issue-tracker.md`. The body names the file and symbol, what the hack is, and what a fix looks like. Check `gh issue list --search` for a duplicate first.
+
+- **Contracts** go where `target` says: a `description` in `api-table` or `ui-table`, then `pnpm generate:plugin-api` or `pnpm generate:plugin-ui` to refresh the generated types and reference pages; or a sentence in the named `docs/plugins/` page, beside the topic it belongs to. Check the Plugin docs rule in `AGENTS.md` ("Read before you work") before editing those pages.
 
 ## 6. Delete
 
@@ -69,4 +78,4 @@ Then fix what the deletion exposes:
 
 Run the gates from `AGENTS.md` "Done means": `pnpm lint`, `pnpm typecheck`, `pnpm check:deprecated`, `pnpm test:guards`, and the tests of every touched area. Deleting comments changes no behavior, so a failure means `strip` hit a pinned or generated file, or a marker it does not know: fix the cause, and add a missing marker to `MARKERS` in `scripts/comments.mjs` with a test.
 
-Report: comments per category, the ADRs written, the issues filed, and the lines shed (`git diff --shortstat`).
+Report: comments per category, the ADRs written, the issues filed, the contract text moved, and the lines shed (`git diff --shortstat`).

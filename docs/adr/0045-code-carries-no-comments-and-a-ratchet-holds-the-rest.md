@@ -20,4 +20,5 @@ Directives that a tool reads are not comments for this rule: `biome-ignore`, `@t
 
 - The ratchet runs in about two seconds over the repo, inside `pnpm lint`, so CI's lint job enforces it.
 - Decisions recovered from comments are grouped by area into ADRs that name the file and symbol they govern, never line numbers.
+- `src/plugin-sdk/` is the one place a comment can be contract: agents building Plugins read that folder as the public API, so a comment on an export that tells a Plugin author what the types do not moves into the documented contract (the API and UI tables, whose descriptions the generators turn into typed docs, or a `docs/plugins/` page), not an ADR. `node scripts/comments.mjs verify` refuses that category anywhere else, so it cannot become a way to keep comments in the rest of the code.
 - A Plugin fixture pinned by a directory hash (`e2e/fixtures/plugins/tracer`) changes hash when its comments go; its pin is regenerated in the same change.
