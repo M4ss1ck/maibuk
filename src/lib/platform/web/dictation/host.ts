@@ -6,7 +6,6 @@ import {
   type RecognizerHost,
   type SupportReport,
 } from "@/features/dictation/types";
-// Vite asset/worker specifiers must be relative for Vite to detect them.
 import workletUrl from "./capture-worklet.ts?worker&url";
 
 type Pending = { resolve: () => void; reject: (e: DictationError) => void };
@@ -131,7 +130,6 @@ export function createWebRecognizerHost(deps: { createWorker?: () => Worker } = 
       listener = null;
     },
     setContext: (text) => rpc("setContext", { text }),
-    // The browser chooses the microphone; it has no name until permission is granted.
     inputDevice: async () => null,
     async dispose() {
       await releaseAudio();

@@ -1,4 +1,3 @@
-/** Normalize a CSS RGB hex color without changing the current value on invalid input. */
 export function normalizeHexColor(input: string): string | null {
   const value = input.trim().toUpperCase();
   if (/^#[0-9A-F]{6}$/.test(value)) return value;
@@ -9,7 +8,6 @@ export function normalizeHexColor(input: string): string | null {
   return null;
 }
 
-/** A `--color-*` theme token as currently drawn on the document root, as #RRGGBB, or null when it is not a hex color. */
 export function readThemeColor(token: string): string | null {
   return normalizeHexColor(getComputedStyle(document.documentElement).getPropertyValue(token));
 }
@@ -24,7 +22,6 @@ function luminance(hex: string): number {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
-/** WCAG contrast ratio, from 1:1 through 21:1. */
 export function contrastRatio(first: string, second: string): number {
   const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
   return (lighter + 0.05) / (darker + 0.05);

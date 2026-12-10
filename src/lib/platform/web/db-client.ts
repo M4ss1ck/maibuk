@@ -1,11 +1,6 @@
 import type { DbRequest, DbRequestPayload, DbResponse } from "@/lib/db/worker-protocol";
 import { rebuildDbError } from "@/lib/db/worker-protocol";
 
-/**
- * The page's end of the Library Worker protocol: one request in flight per id,
- * failures rebuilt as real Errors, and a latched failure so nothing waits
- * forever after a Worker crash.
- */
 export interface DbWorkerTransport {
   request<T>(payload: DbRequestPayload): Promise<T>;
   terminate(): void;
@@ -45,8 +40,6 @@ export class WorkerTransport implements DbWorkerTransport {
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
       const message: DbRequest = { ...payload, id };
       try {
-        // Request bytes are cloned, not transferred: a failed migration needs
-        // the same legacy bytes again to open them in memory.
         worker.postMessage(message);
       } catch (error) {
         this.pending.delete(id);
@@ -75,7 +68,6 @@ export class WorkerTransport implements DbWorkerTransport {
         pending.reject(rebuildDbError(message.error));
       }
     };
-    // A dead Worker must reject every waiting request instead of hanging.
     worker.onerror = (event) => {
       this.fail(new Error(`The Library Worker failed: ${event.message || "unknown error"}`));
     };
@@ -93,7 +85,6 @@ export class WorkerTransport implements DbWorkerTransport {
   }
 }
 
-/** The browser Worker that owns the Library (ADR 0035). */
 export function createDbWorkerTransport(): WorkerTransport {
   return new WorkerTransport(
     () => new Worker(new URL("./db-worker.ts", import.meta.url), { type: "module" })

@@ -1,8 +1,3 @@
-// Arrow stops: which focused element owns the arrow keys, which widget it
-// belongs to, whether an arrow is at that widget's edge, and where focus
-// lands when an arrow leaves it. Edge rules follow React Aria 3.50.0
-// (useGridListItem, useToolbar); the integration test runs real React Aria
-// widgets, so an upgrade that changes their keys fails there.
 import { getFocusableTreeWalker } from "react-aria/private/focus/FocusScope";
 import { isTabbable } from "react-aria/private/utils/isFocusable";
 import { isOutsideLayer } from "@/lib/top-layer";
@@ -20,7 +15,6 @@ export const DIRECTION: Record<ArrowKey, Direction> = {
 const COMPOSITE =
   '[role="grid"], [role="listbox"], [role="tree"], [role="treegrid"], [role="toolbar"], [role="tablist"], [role="radiogroup"], [role="menubar"]';
 
-// A widget's own item holding the roving tabindex (never a button inside a row).
 const ROVING_ITEM = ["row", "option", "tab", "treeitem", "gridcell", "radio"]
   .map((role) => `[role="${role}"][tabindex="0"]`)
   .join(", ");
@@ -38,7 +32,6 @@ const NON_TEXT_INPUTS = new Set([
   "submit",
 ]);
 
-/** A control the author types in: its arrows move the caret. */
 export function isTextEntry(el: Element): boolean {
   if (el instanceof HTMLElement && el.isContentEditable) return true;
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
@@ -46,11 +39,6 @@ export function isTextEntry(el: Element): boolean {
   return el.closest('[contenteditable="true"]') !== null;
 }
 
-/**
- * True when the element keeps every arrow key for itself (ADR 0025 rule 5):
- * text entry, sliders, comboboxes, Select triggers, resize handles, anything
- * inside an open menu or popover, and surfaces marked `data-owns-arrows`.
- */
 export function ownsArrows(el: Element): boolean {
   if (isTextEntry(el)) return true;
   const role = el.getAttribute("role");
@@ -59,7 +47,6 @@ export function ownsArrows(el: Element): boolean {
   return el.closest('[data-owns-arrows], [role="menu"], [data-trigger]') !== null;
 }
 
-/** The composite widget the element belongs to, or the element itself. */
 export function widgetOf(el: Element): Element {
   return el.closest(COMPOSITE) ?? el;
 }
@@ -87,7 +74,6 @@ export function focusablesIn(root: Element, tabbable: boolean): HTMLElement[] {
   return found;
 }
 
-/** A 2D card grid: React Aria `layout="grid"`, which moves Up/Down by position. */
 function isTwoDimensional(widget: Element): boolean {
   return widget.getAttribute("data-layout") === "grid";
 }
@@ -97,14 +83,6 @@ export type ArrowOutcome =
   | { kind: "edge" }
   | { kind: "move"; to: HTMLElement };
 
-/**
- * What an arrow does from `el` (ADR 0025 rule 3). "inside": the widget moves
- * focus itself, so the key is left alone. "edge": the arrow leaves the
- * widget. "move": the module moves focus inside the widget itself, by
- * position for a wrapped toolbar's Up/Down and in DOM order for a vertical
- * toolbar nested in a row. Only the 2D grid and toolbar cross-axis cases
- * read layout.
- */
 export function arrowOutcome(el: HTMLElement, key: ArrowKey): ArrowOutcome {
   const widget = widgetOf(el);
   if (widget === el && !el.matches(COMPOSITE)) return { kind: "edge" };
@@ -142,22 +120,17 @@ export function arrowOutcome(el: HTMLElement, key: ArrowKey): ArrowOutcome {
     const expanded = row.getAttribute("aria-expanded");
     if (key === "ArrowRight") return expanded === "false" ? { kind: "inside" } : { kind: "edge" };
     const topLevel = (row.getAttribute("aria-level") ?? "1") === "1";
-    // A row its tree keeps open (the Settings section on screen) cannot
-    // collapse, so Left leaves from it as from a collapsed one.
     const collapsible = expanded === "true" && !row.hasAttribute("data-keeps-open");
     return !collapsible && topLevel && row === el ? { kind: "edge" } : { kind: "inside" };
   }
 
   if (isWrappedRow(widget)) return wrappedRowOutcome(el, widget, key);
 
-  // Grid lists and list boxes. Up/Down never leave a list or grid.
   if (vertical) return { kind: "inside" };
   if (isTwoDimensional(widget)) return gridOutcome(el, widget, key);
   if (orientation(widget) === "horizontal") return { kind: "inside" };
   const row = el.closest('[role="row"]');
   if (!row) return { kind: "edge" };
-  // React Aria wraps Left/Right inside the row: Right past the last child
-  // goes back to the row, Left from the row goes to the last child.
   if (key === "ArrowLeft") return row === el ? { kind: "edge" } : { kind: "inside" };
   const children = focusablesIn(row, false);
   return children.length === 0 || children[children.length - 1] === el
@@ -165,12 +138,6 @@ export function arrowOutcome(el: HTMLElement, key: ArrowKey): ArrowOutcome {
     : { kind: "inside" };
 }
 
-// A horizontal grid list box whose items wrap onto rows, as a toolbar does
-// (the Customize toolbar previews). React Aria's grid delegate assumes equal
-// columns, so it stops Left/Right at a row's end and has no Up/Down for a
-// horizontal grid. Left/Right follow reading order, Up/Down move by position,
-// and both leave at the widget's edge, so Down from the last row reaches the
-// widget below.
 function isWrappedRow(widget: Element): boolean {
   return (
     widget.getAttribute("role") === "listbox" &&
@@ -200,11 +167,6 @@ function wrappedRowOutcome(el: HTMLElement, widget: Element, key: ArrowKey): Arr
   return to ? { kind: "move", to } : { kind: "edge" };
 }
 
-// A vertical toolbar inside a grid-list row (the Chapter outline). React
-// Aria's row capture handler sends Up/Down from anything in the row to the
-// next row, so the module moves between the toolbar's items itself. Up from
-// the first item returns to its own row; Down from the last is left to the
-// row, which moves on to the next one. DOM order only: no layout reads.
 function nestedOutcome(
   el: HTMLElement,
   widget: Element,
@@ -218,13 +180,6 @@ function nestedOutcome(
   return forward ? { kind: "inside" } : { kind: "move", to: row };
 }
 
-// A 2D card grid moves Left/Right between cards by position and leaves at
-// its side edges, where React Aria would wrap to the next visual row. React
-// Aria Components forces "tab" navigation in `layout="grid"`, so a card's
-// own buttons are Tab stops and their arrows stay React Aria's. The card
-// beside one is its grid-order neighbor (aria-rowindex under a Virtualizer,
-// DOM order otherwise); when the two share a visual row, two rect reads move
-// focus, whatever the gallery's size.
 function gridOutcome(el: HTMLElement, widget: Element, key: ArrowKey): ArrowOutcome {
   const item = el.closest('[role="row"], [role="option"]');
   if (!item || !widget.contains(item)) return { kind: "edge" };
@@ -232,13 +187,6 @@ function gridOutcome(el: HTMLElement, widget: Element, key: ArrowKey): ArrowOutc
   const items = gridRows(widget);
   const beside = items[items.indexOf(item) + (key === "ArrowRight" ? 1 : -1)];
   if (!(beside instanceof HTMLElement)) {
-    // A virtualized grid mounts only whole visual rows near the viewport, so no
-    // mounted neighbor does not mean there is none: React Aria sets
-    // aria-rowindex (1-based) on each row and aria-rowcount on the grid
-    // (useGridRow.mjs, useGrid.mjs). When the true neighbor exists it is on the
-    // next visual row. A single-column grid keeps the arrow inside, as before
-    // (#550); a grid that also mounts a card beside this one is at the row's
-    // side edge (ADR 0025).
     if (!hasUnmountedNeighbor(widget, item, key)) return { kind: "edge" };
     return sharesVisualRow(item, items) ? { kind: "edge" } : { kind: "inside" };
   }
@@ -248,9 +196,6 @@ function gridOutcome(el: HTMLElement, widget: Element, key: ArrowKey): ArrowOutc
   return sameRow ? { kind: "move", to: beside } : { kind: "edge" };
 }
 
-// The grid's mounted items in grid order. A Virtualizer appends rows in mount
-// order, not index order, so aria-rowindex sorts them; a grid without it (not
-// virtualized) keeps DOM order, which already is grid order.
 function gridRows(widget: Element): Element[] {
   const rows = [...widget.querySelectorAll('[role="row"], [role="option"]')];
   const indexed = rows.map((row) => ({ row, index: Number(row.getAttribute("aria-rowindex")) }));
@@ -258,9 +203,6 @@ function gridRows(widget: Element): Element[] {
   return indexed.sort((a, b) => a.index - b.index).map(({ row }) => row);
 }
 
-// Whether another mounted item shares this one's visual row: exactly when the
-// grid shows more than one column. Whole rows mount together, so a missing
-// neighbor beside an item with a same-row sibling is the row's side edge.
 function sharesVisualRow(item: Element, items: Element[]): boolean {
   const from = item.getBoundingClientRect();
   return items.some((other) => {
@@ -270,10 +212,6 @@ function sharesVisualRow(item: Element, items: Element[]): boolean {
   });
 }
 
-// Whether the grid holds a row past `item` in the arrow's direction that is
-// not mounted. Rows are numbered in grid order, so the true neighbor is
-// aria-rowindex +/- 1. Without both attributes (a non-virtualized grid) there
-// is no unmounted row to find.
 function hasUnmountedNeighbor(widget: Element, item: Element, key: ArrowKey): boolean {
   const index = Number(item.getAttribute("aria-rowindex"));
   const count = Number(widget.getAttribute("aria-rowcount"));
@@ -281,8 +219,6 @@ function hasUnmountedNeighbor(widget: Element, item: Element, key: ArrowKey): bo
   return key === "ArrowRight" ? index < count : index > 1;
 }
 
-// Every element React Aria's tabbable selector can match, before its
-// visibility and inert checks: a superset.
 const TABBABLE_CANDIDATE =
   "input, select, textarea, button, a[href], area[href], summary, iframe, object, embed, audio[controls], video[controls], [contenteditable], permission, [tabindex]";
 
@@ -290,11 +226,6 @@ function isStopNode(node: Element): boolean {
   return isTabbable(node) && !isOutsideLayer(node) && !ownsArrows(node);
 }
 
-/**
- * The first element in `widget` that makes it an arrow stop, skipping
- * nested composite widgets. A list's first row button usually qualifies, so
- * the walk ends within a row or two.
- */
 function firstStopNode(widget: Element): Element | null {
   const walker = document.createTreeWalker(widget, NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) =>
@@ -310,25 +241,12 @@ function firstStopNode(widget: Element): Element | null {
   return null;
 }
 
-/**
- * The arrow stops inside `scope`: its tabbable elements, one per composite
- * widget (the widget element stands for all its items), minus arrow owners
- * and anything outside the current layer.
- *
- * A widget's subtree is never walked past its first tabbable item: a list
- * of 500 Notes holds 21,000 elements and 3,000 row buttons, and checking
- * each (React Aria's check reads computed styles) cost 70 ms per arrow. Only
- * a toolbar nests inside another widget (the Chapter outline in its row), so
- * only toolbars are looked up inside one. Arrow owners' subtrees (the editor
- * text) are skipped whole.
- */
 export function stopsIn(scope: Element): Element[] {
   const found: { stop: Element; at: Element }[] = [];
   const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
       const el = node as Element;
       if (el.matches(COMPOSITE)) {
-        // An empty list is itself the Tab stop.
         const own = isStopNode(el) ? el : firstStopNode(el);
         if (own) found.push({ stop: el, at: own });
         for (const toolbar of el.querySelectorAll('[role="toolbar"]')) {
@@ -345,22 +263,14 @@ export function stopsIn(scope: Element): Element[] {
     },
   });
   walker.nextNode();
-  // Document order of each stop's first tabbable item, as a Tab walk meets them.
   found.sort((a, b) =>
     a.at.compareDocumentPosition(b.at) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
   );
   return found.map(({ stop }) => stop);
 }
 
-/** Called once the focus target is decided, just before focus moves. */
 export type BeforeFocus = () => void;
 
-/**
- * Focuses a stop. A list, grid, or tab list lands on its roving item (the
- * one React Aria keeps at tabindex 0), else on the widget, whose own focus
- * handler picks the focused, selected, or first item. A toolbar lands on its
- * first item; React Aria's focus handler restores the last one used.
- */
 export function landOn(stop: Element, beforeFocus?: BeforeFocus): void {
   if (!(stop instanceof HTMLElement)) return;
   if (!stop.matches(COMPOSITE)) {

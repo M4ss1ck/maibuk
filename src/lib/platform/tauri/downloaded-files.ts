@@ -13,7 +13,6 @@ export function tauriDownloadedFiles(dir: string): DownloadedFiles {
           baseDir: BaseDirectory.AppConfig,
         });
       } catch {
-        // A missing file has no separate exists path in this build's scope.
         return null;
       }
     },
@@ -24,9 +23,7 @@ export function tauriDownloadedFiles(dir: string): DownloadedFiles {
     async remove(id) {
       try {
         await remove(directory(id), { baseDir: BaseDirectory.AppConfig, recursive: true });
-      } catch {
-        // Removing a folder that is already gone is the same as removing it.
-      }
+      } catch {}
     },
   };
 }

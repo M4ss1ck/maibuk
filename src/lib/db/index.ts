@@ -15,17 +15,12 @@ import { PLUGIN_DATA_VERSIONS_TABLE, PLUGIN_STORAGE_TABLE } from "@/features/plu
 let db: DatabaseAdapter | null = null;
 let dbPromise: Promise<DatabaseAdapter> | null = null;
 
-/**
- * The Library every read and write goes to: the Tutorial Library while the
- * Tutorial runs (ADR 0008), otherwise the author's own.
- */
 export async function getDatabase(): Promise<DatabaseAdapter> {
   const tutorial = getTutorialDatabase();
   if (tutorial) return tutorial;
   return getAuthorDatabase();
 }
 
-/** The author's own Library, whatever the Tutorial switch says. */
 export async function getAuthorDatabase(): Promise<DatabaseAdapter> {
   if (db) {
     return db;
@@ -33,8 +28,6 @@ export async function getAuthorDatabase(): Promise<DatabaseAdapter> {
 
   if (!dbPromise) {
     dbPromise = openAuthorDatabase().catch((error: unknown) => {
-      // A failed open must not stick: every later getDatabase() would reject
-      // for the rest of the session and the Library would look empty.
       dbPromise = null;
       throw error;
     });
@@ -43,15 +36,8 @@ export async function getAuthorDatabase(): Promise<DatabaseAdapter> {
   return dbPromise;
 }
 
-/** Delays between attempts to open the Library; a busy file usually frees up within seconds. */
 export const DATABASE_OPEN_RETRY_DELAYS_MS = [250, 1000, 3000];
 
-/**
- * Another tab holding the web Library is not a busy file: it will not free up
- * on its own, and retrying would keep the author waiting instead of showing
- * the locked screen with its Try again. The web adapter names the error, so
- * the shared opener needs no platform import.
- */
 function isLibraryLocked(error: unknown): boolean {
   return error instanceof Error && error.name === "LibraryLockedError";
 }
@@ -78,9 +64,7 @@ export async function waitForDatabaseReady(): Promise<void> {
   await getAuthorDatabase();
 }
 
-/** Creates or migrates the Library schema on any adapter (the author's or the Tutorial's). */
 export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
-  // Create books table
   await db.execute(`
     CREATE TABLE IF NOT EXISTS books (
       id TEXT PRIMARY KEY,
@@ -105,16 +89,12 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
 
   await migrateBooksContentUpdatedAt(db);
 
-  // Migration: Add last_chapter_id column for existing databases
   await db
     .execute(`
     ALTER TABLE books ADD COLUMN last_chapter_id TEXT
   `)
-    .catch(() => {
-      // Column already exists, ignore error
-    });
+    .catch(() => {});
 
-  // Create chapters table
   await db.execute(`
     CREATE TABLE IF NOT EXISTS chapters (
       id TEXT PRIMARY KEY,
@@ -133,7 +113,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Create book_versions table
   await db.execute(`
     CREATE TABLE IF NOT EXISTS book_versions (
       id TEXT PRIMARY KEY,
@@ -148,13 +127,9 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Version content (ADR 0032): a split Version's Chapters and Cover point at
-  // content-addressed text, so a Checkpoint stores only what changed.
   await db
     .execute(`ALTER TABLE book_versions ADD COLUMN format TEXT NOT NULL DEFAULT 'inline'`)
-    .catch(() => {
-      // Column already exists, ignore error
-    });
+    .catch(() => {});
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS version_blobs (
@@ -183,8 +158,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Versions deleted or renamed here whose remote copy still has to be
-  // tombstoned on the next sync (ADR 0033). Device-local: never backed up.
   await db.execute(`
     CREATE TABLE IF NOT EXISTS version_tombstones (
       version_id TEXT PRIMARY KEY,
@@ -265,7 +238,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Create notes table (standalone Notes workspace, optionally tied to a book)
   await db.execute(`
     CREATE TABLE IF NOT EXISTS notes (
       id TEXT PRIMARY KEY,
@@ -282,7 +254,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Migration: Add collapsed_headings column for existing databases
   await db
     .execute(`ALTER TABLE notes ADD COLUMN collapsed_headings TEXT DEFAULT '[]'`)
     .catch(() => {});
@@ -298,9 +269,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
       WHERE language IS NULL
     `)
     .catch(() => {});
-  // Migration: Add content_updated_at (user-facing "modified" time, bumped only
-  // by title/content edits — not by tagging, pinning, or reordering). Backfill
-  // existing rows from updated_at so their displayed date is preserved.
   await db.execute(`ALTER TABLE notes ADD COLUMN content_updated_at INTEGER`).catch(() => {});
   await db
     .execute(`UPDATE notes SET content_updated_at = updated_at WHERE content_updated_at IS NULL`)
@@ -320,7 +288,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Link index: edges extracted from note/chapter content (powers backlinks).
   await db.execute(`
     CREATE TABLE IF NOT EXISTS links (
       id TEXT PRIMARY KEY,
@@ -349,8 +316,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Per-device base of the last successful sync of each book/note (see
-  // features/sync/sync-state.ts). Deliberately not part of SQL backups.
   await db.execute(`
     CREATE TABLE IF NOT EXISTS sync_state (
       entity_type TEXT NOT NULL,
@@ -362,7 +327,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Create cover_templates table
   await db.execute(`
     CREATE TABLE IF NOT EXISTS cover_templates (
       id TEXT PRIMARY KEY,
@@ -375,7 +339,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Create settings table
   await db.execute(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
@@ -384,9 +347,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Plugin storage: each Plugin's namespace in the Library (ADR 0023). It is
-  // Library data for Backups, Restore, Reset Library, and Database Files; it
-  // is never a Synced Item.
   await db.execute(`
     CREATE TABLE IF NOT EXISTS plugin_storage (
       plugin_id TEXT NOT NULL,
@@ -405,7 +365,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Create indexes for better performance
   await db.execute(`
     CREATE INDEX IF NOT EXISTS idx_chapters_book_id ON chapters(book_id)
   `);
@@ -470,10 +429,6 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
   await ensureSearchSchema(db);
 }
 
-// Migration: add the Book Last Edited column (user-facing "modified" time,
-// bumped only by title/details/cover and chapter text edits — not by status,
-// order, or navigation stamps). Backfill existing rows from updated_at so
-// their displayed date is preserved.
 export async function migrateBooksContentUpdatedAt(
   db: Pick<DatabaseAdapter, "execute">
 ): Promise<void> {
@@ -493,17 +448,9 @@ export async function closeDatabase(): Promise<void> {
 
 export async function exportDatabase(): Promise<Uint8Array> {
   const database = await getDatabase();
-  // A dump reads page by page: inside the Version lock no Version can lose its
-  // content between the rows it has written and the content tables after them.
   return withVersionWrites(() => database.exportData());
 }
 
-/**
- * Every table a Reset Library clears, in foreign-key order. Every table is
- * created by initializeSchema (the metrics tables by ensureMetricsSchema), so
- * none can be missing. Plugin tables are Library data (ADR 0023): a Reset
- * clears them with everything else.
- */
 export const RESET_LIBRARY_TABLES = [
   "chapter_epub_meta",
   "epub_structures",
@@ -535,43 +482,24 @@ export const RESET_LIBRARY_TABLES = [
 export async function resetDatabase(): Promise<void> {
   const database = await getDatabase();
 
-  // Running Plugins stop before the Library is cleared, so no Worker holds a
-  // cached value against the emptied Library; they restart under the Reset
-  // completion signal below (#398).
   await prepareBulkReplace("resetLibrary");
 
   try {
-    // One transaction: a failure clears nothing.
     await withVersionWrites(() =>
       database.executeAtomic(RESET_LIBRARY_TABLES.map((table) => `DELETE FROM ${table}`))
     );
   } catch (error) {
-    // Nothing was cleared and no completion signal will follow; restart the
-    // Plugins that stopped so the app is not left with none.
     await cancelBulkReplace("resetLibrary");
     throw error;
   }
 
-  // The Library is empty and available; only a completed Reset announces it.
   await emitChange({ scope: "all", reason: "resetLibrary" });
 }
 
-/**
- * Matches an INSERT (with or without OR REPLACE/OR IGNORE) and captures its
- * table and column list, which every Maibuk export writes.
- */
 const INSERT_RE =
   /^INSERT\s+(?:OR\s+\w+\s+)?INTO\s+("[^"]+"|\w+)\s*\(([^)]*)\)\s*(VALUES[\s\S]*)$/i;
 const LEGACY_INSERT_RE = /^INSERT\s+(?:OR\s+\w+\s+)?INTO/i;
 
-/**
- * Turns an INSERT into an upsert that updates an existing row in place, so
- * re-importing an export neither fails on UNIQUE constraints nor deletes the
- * row. INSERT OR REPLACE deletes it first, and on desktop, where sqlx enables
- * foreign_keys, that cascades to a Book's Chapters and Checkpoints.
- * An INSERT without a column list keeps OR REPLACE; no Maibuk export writes one.
- * Non-INSERT statements are passed through unchanged.
- */
 export function normaliseToUpsert(statement: string): string {
   const match = statement.trim().match(INSERT_RE);
   if (!match) return statement.replace(LEGACY_INSERT_RE, "INSERT OR REPLACE INTO");
@@ -584,12 +512,6 @@ export function normaliseToUpsert(statement: string): string {
   return `INSERT INTO ${table} (${columns.join(", ")}) ${values.trim()} ON CONFLICT DO UPDATE SET ${updates}`;
 }
 
-/**
- * Rebuilds the search index after a bulk write replaced or merged the Library.
- * The index is derived data: the rebuild runs in the background, and its
- * failure never turns a committed load into a failure. The import is dynamic
- * because the index module reads the Library through this one.
- */
 async function rebuildSearchIndexAfterBulkWrite(): Promise<void> {
   try {
     const { requestSearchRebuild } = await import("@/features/search/rebuild");
@@ -600,41 +522,28 @@ async function rebuildSearchIndexAfterBulkWrite(): Promise<void> {
 }
 
 export async function importDatabase(sqlContent: string): Promise<void> {
-  // Pending editor text lands first; a failed save stops the load before anything changes.
-  // A newer app's dump has tables and columns this one does not know.
   if (sqlDumpFormat(sqlContent) > SQL_DUMP_FORMAT) throw new Error("DUMP_TOO_NEW");
   await flushPendingEdits();
   const database = await getDatabase();
   const statements = parseSqlStatements(sqlContent)
-    // The load is already one transaction; a dump's own BEGIN/COMMIT would split it.
     .filter((s) => !isTransactionControl(s))
     .map((s) => normaliseToUpsert(s));
 
-  // Running Plugins stop before the merged rows land, so a cached value cannot
-  // overwrite the imported state; they restart under the completion signal
-  // below (#398).
   await prepareBulkReplace("databaseLoad");
 
   try {
     await withVersionWrites(() =>
       database.executeAtomic([
         ...statements,
-        // An older dump's whole-Book row upserted over a split one: back to
-        // inline, so the upgrade converts it again instead of keeping the bloat.
         `UPDATE book_versions SET format = 'inline'
          WHERE format = 'split' AND snapshot NOT LIKE '%"chapters":[]%'`,
       ])
     );
   } catch (error) {
-    // Nothing was merged and no completion signal will follow; restart the
-    // Plugins that stopped so the app is not left with none.
     await cancelBulkReplace("databaseLoad");
     throw error;
   }
 
-  // The merged rows persisted; only a completed load announces it.
-  // The search index is derived data, like after a Restore: rebuild it from
-  // the merged rows in the background before declaring the load done.
   await rebuildSearchIndexAfterBulkWrite();
   await emitChange({ scope: "all", reason: "databaseLoad" });
 }

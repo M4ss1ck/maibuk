@@ -1,32 +1,11 @@
-// Every Command the author can run from the keyboard, and the Shortcuts it
-// ships with. Bindings name a Command by id and never carry keys: the keys
-// that fire are these defaults merged with the author's Custom Shortcuts
-// (ADR 0012), resolved in `shortcut-resolve.ts`.
-//
-// Commands contributed by Plugins are registered at runtime through
-// `registerPluginCommands`: the host derives their ids as
-// `plugin.<pluginId>.<localId>`, so a Plugin can never claim Maibuk's or
-// another Plugin's Commands (ADR 0022). They are ordinary Commands everywhere
-// else in this module and in the resolver.
 import type { DictationLanguage } from "@/features/dictation/types";
 import type { VoiceCommandSpec } from "@/features/dictation/voice-commands";
 import { collapseContributionRenames } from "@/features/plugins/ids";
 import { isRecordableStep, normalizeShortcut, shortcutKey } from "@/lib/shortcut-keys";
 
-/**
- * One key combination: modifiers then a key, joined by "+". `Mod` is Cmd on
- * macOS and Ctrl elsewhere. Letters are lowercase; Shift is written only for
- * letters and named keys, since a shifted symbol is its own key ("?", "+").
- */
 export type Step = string;
-/** A Shortcut is one Step, or a sequence of two ("g" then "p"). */
 export type Shortcut = readonly Step[];
 
-/**
- * A part of the UI whose Commands can be live together. Which Contexts a
- * screen shows is declared per route in `ROUTE_CONTEXTS`; two Shortcuts can
- * conflict only when some route shows both of their Contexts.
- */
 export const CORE_CONTEXTS = [
   "global",
   "bookList",
@@ -50,76 +29,42 @@ export const CORE_CONTEXTS = [
 
 export type CoreShortcutContext = (typeof CORE_CONTEXTS)[number];
 
-/**
- * `plugin` is reserved as a core Shortcut Context name forever: no Plugin page
- * may take it, so the namespace stays unambiguous (ADR 0022).
- */
 export const PLUGIN_CONTEXT_NAME = "plugin";
 
 export const PLUGIN_COMMAND_PREFIX = "plugin.";
 
-/** A Plugin page's own Context, derived by the host from its page id. */
 export type PluginContext = `${typeof PLUGIN_COMMAND_PREFIX}${string}`;
 
 export type ShortcutContext = CoreShortcutContext | PluginContext;
 
-/** Handled by the TipTap keymap inside the editor instead of a `useShortcuts` binding. */
 export type ShortcutSource = "editor-keymap";
 
 export interface CommandDef {
   labelKey: string;
-  /** More than one Context makes it a Shared Command. */
   contexts: readonly ShortcutContext[];
-  /** Core Commands that take this Command's Default Shortcut wherever both are bound (an item binds only the other there). The Default gate does not report the pair. */
   yieldsTo?: readonly string[];
-  /** Default Shortcuts: the author can change or remove them. */
   defaults: readonly Shortcut[];
-  /** Fixed Shortcuts: the platform or the focused control owns these keys. */
   fixed?: readonly Shortcut[];
-  /** Why the Fixed Shortcuts cannot change, shown beside the lock. */
   fixedReasonKey?: string;
-  /** A Sealed Command takes no Shortcuts beyond its Fixed ones. */
   sealed?: true;
-  /** An i18n key whose value is an array of extra search terms for the Command Palette. */
   keywordsKey?: string;
-  /** Replaces `defaults` on the web build, where the browser keeps some keys. */
   web?: readonly Shortcut[];
   source?: ShortcutSource;
-  /** Declares Voice Commands for this Command; absent means its label answers (ADR 0016). */
   voice?: VoiceCommandSpec;
-  /** The runner changes the route: with a dialog open it closes dialogs first. */
   navigates?: true;
-  /** The runner opens a dialog whose text field takes the caret: a Voice Command waits for that field like a navigating one (the Dictation hand-off window). */
   opensDialog?: true;
 }
 
-/**
- * One Command contributed by a Plugin, after the host has derived its full id.
- * It carries the ordinary `CommandDef` fields minus the core-only ones: a
- * Plugin still cannot declare Fixed or Sealed Commands, an i18n label key, or
- * an editor-keymap source (ADR 0022). The one Fixed Shortcut the host gives it
- * is a bare Arrow the host lifts from `defaults` on a Command scoped only to
- * the Plugin's own page (see `registerPluginCommands`).
- */
 export interface PluginCommandDef {
-  /** The full id: `plugin.<pluginId>.<localId>`. */
   id: PluginCommandId;
   pluginId: string;
   localId: string;
-  /** The label in the Plugin's default language. */
   label: string;
-  /** Labels per Dictation Language the Plugin supplies; UI falls back to `label`. */
   labels: Readonly<Partial<Record<DictationLanguage, string>>>;
   defaultLanguage: DictationLanguage;
-  /** Extra search terms for the Command Palette, already in the default language. */
   keywords?: readonly string[];
   contexts: readonly ShortcutContext[];
   defaults: readonly Shortcut[];
-  /**
-   * Bare Arrows the host lifted from `defaults`: on the Plugin's own page they
-   * are Fixed navigation, like the Cover Designer nudges, so the global
-   * `focus.*` Commands cannot take them there (ADR 0022).
-   */
   fixed?: readonly Shortcut[];
   web?: readonly Shortcut[];
   voice?: VoiceCommandSpec;
@@ -133,16 +78,11 @@ export function isPluginCommandDef(definition: CommandDefinition): definition is
   return "pluginId" in definition;
 }
 
-/** A Command a Plugin declares; the host derives its full id from `pluginId`. */
 export interface PluginCommandDeclaration {
-  /** The Plugin-local id: `[a-z][a-zA-Z0-9]{0,47}`, unique in the Plugin. */
   id: string;
-  /** The label in the Plugin's default language. */
   label: string;
-  /** Labels per Dictation Language; only these languages get default Voice Command phrases. */
   labels?: Readonly<Partial<Record<DictationLanguage, string>>>;
   keywords?: readonly string[];
-  /** Core Context names plus this Plugin's own page ids. */
   contexts: readonly string[];
   defaults?: readonly Shortcut[];
   web?: readonly Shortcut[];
@@ -153,11 +93,8 @@ export interface PluginCommandDeclaration {
 
 export interface PluginRegistration {
   commands: readonly PluginCommandDeclaration[];
-  /** The language of `label` and `keywords`; supplied locales override them. */
   defaultLanguage: DictationLanguage;
-  /** The Plugin's page local ids; each becomes its own Shortcut Context. */
   pages?: readonly string[];
-  /** Same-Plugin Command renames: old local id → new local id (ADR 0024). */
   commandRenames?: Readonly<Record<string, string>>;
 }
 
@@ -194,9 +131,6 @@ export const COMMANDS = {
     contexts: ["global"],
     defaults: [["g", "e"]],
     navigates: true,
-    // The English model hears "Ephemeral" as "a femoral" (measured in the E2E
-    // lane), so the Command also answers to a spelling it transcribes: "go to
-    // a femoral". Both stay listed, and the label remains the first phrase.
     voice: {
       phrases: {
         en: ["go to ephemeral", "go to a femoral"],
@@ -408,7 +342,6 @@ export const COMMANDS = {
     defaults: [["Mod+Shift+Space"]],
     keywordsKey: "shortcuts.keywords.dictationToggle",
   },
-  // Bound by the Dictation Bar, so it is live only where the bar is shown.
   "dictation.toggleBar": {
     labelKey: "dictation.bar.toggle",
     contexts: ["global"],
@@ -419,8 +352,6 @@ export const COMMANDS = {
     contexts: ["global"],
     defaults: [],
   },
-  // Live only while a phrase field holds the caret; it runs over the Voice
-  // Commands dialog because it is global and never navigates.
   "dictation.recordPhrase": {
     labelKey: "dictation.recordPhrase",
     contexts: ["global"],
@@ -447,7 +378,6 @@ export const COMMANDS = {
 
   "common.save": {
     labelKey: "shortcuts.save",
-    // canvas: the Widget code view's Save (WidgetCodePanel).
     contexts: ["bookEditor", "notes", "coverDesigner", "canvas"],
     defaults: [["Mod+s"]],
     voice: { phrases: { en: ["save now"], es: ["guardar ahora"] } },
@@ -493,18 +423,12 @@ export const COMMANDS = {
     defaults: [["Backspace"]],
     navigates: true,
   },
-  // Find in the open document, or focus the Notes search in the Notes Gallery.
   "common.find": {
     labelKey: "shortcuts.find",
     contexts: ["editor", "notes"],
     defaults: [["Mod+f"]],
     voice: { phrases: { en: ["find text"], es: ["buscar texto"] } },
   },
-  // The Library Search and Find and Replace switches: one shared state, so
-  // the palette field, the editor panel, and the Notes Gallery stay in
-  // agreement. The voice phrases come from the labels (ADR 0016). Like
-  // `commandPalette.removeRecent` they carry the palette Context for the
-  // field's own keys, so Commands mode leaves its list plain.
   "common.matchCase": {
     labelKey: "editor.matchCase",
     contexts: ["commandPalette", "editor", "notes"],
@@ -525,7 +449,6 @@ export const COMMANDS = {
     labelKey: "shortcuts.newBook",
     contexts: ["bookList"],
     defaults: [["Mod+n"]],
-    // Chromium and Firefox keep Ctrl+N for a new window in a browser tab.
     web: [["Alt+n"]],
     opensDialog: true,
   },
@@ -632,7 +555,6 @@ export const COMMANDS = {
     defaults: [],
     voice: { phrases: { en: ["toggle outline rail"], es: ["alternar barra del esquema"] } },
   },
-  // Text transforms and editor actions reachable from the toolbar and its menus.
   "editor.uppercase": {
     labelKey: "editor.uppercase",
     contexts: ["editor"],
@@ -1272,7 +1194,6 @@ export const COMMANDS = {
   },
   "notes.addNoteToBook": { labelKey: "notes.addNoteToBook", contexts: ["notes"], defaults: [] },
   "notes.clearFilters": { labelKey: "notes.clearFilters", contexts: ["notes"], defaults: [] },
-  // Each Sort, on whichever Notes screen is showing (#524); Voice Commands from the labels.
   "notes.sortCustom": { labelKey: "notes.sortCommandCustom", contexts: ["notes"], defaults: [] },
   "notes.sortTitleAsc": {
     labelKey: "notes.sortCommandTitleAsc",
@@ -1350,7 +1271,6 @@ export const COMMANDS = {
     contexts: ["canvas"],
     defaults: [["F2"]],
   },
-  // Mod+Enter runs it from inside the code editor's own keymap (WidgetCodePanel).
   "canvas.runWidgetCode": { labelKey: "canvas.runWidgetCode", contexts: ["canvas"], defaults: [] },
   "canvas.fitView": { labelKey: "canvas.fitView", contexts: ["canvas"], defaults: [["Shift+1"]] },
   "canvas.lock": { labelKey: "canvas.lockInteractivity", contexts: ["canvas"], defaults: [["l"]] },
@@ -1540,7 +1460,6 @@ export const COMMANDS = {
     labelKey: "cover.toolSelect",
     contexts: ["coverDesigner"],
     defaults: [["v"]],
-    // "select tool" is the Canvas Command's; voice phrases are unique across contexts.
     voice: {
       phrases: { en: ["cover select tool"], es: ["herramienta de selección de portada"] },
     },
@@ -1662,12 +1581,6 @@ export const COMMANDS = {
     defaults: [],
   },
 
-  // The browser's own keys, spoken as Voice Commands (ADR 0016). Never
-  // handled by `useShortcuts`: their Fixed Shortcut is the platform key
-  // itself, never intercepted.
-  // The tiny English model mishears some short keys ("Press Tab" -> "Pressed
-  // tab", "Press Enter" -> "Presenter"), so these Commands also answer to a
-  // spelling the models transcribe. The label phrase stays listed first.
   "focus.next": {
     labelKey: "shortcuts.focus.next",
     contexts: ["global"],
@@ -1751,9 +1664,6 @@ export const COMMANDS = {
     fixed: [["Enter"]],
     fixedReasonKey: FIXED_FOCUS_KEY,
     sealed: true,
-    // The models hear "Press Enter" as "Presenter" (measured in the E2E lane),
-    // so the Command also answers to a spelling they transcribe: "press enter
-    // key". Both stay listed, and the label remains the first phrase.
     voice: {
       phrases: {
         en: ["press enter", "press enter key"],
@@ -1780,7 +1690,6 @@ export const COMMANDS = {
 } as const satisfies Record<string, CommandDef>;
 
 export type CoreCommandId = keyof typeof COMMANDS;
-/** A runtime Command id: `plugin.<pluginId>.<localId>`, derived by the host. */
 export type PluginCommandId = `plugin.${string}.${string}`;
 export type CommandId = CoreCommandId | PluginCommandId;
 
@@ -1800,7 +1709,6 @@ export function isCoreContextName(value: string): value is CoreShortcutContext {
   return CORE_CONTEXT_NAMES.has(value);
 }
 
-/** A name no Plugin page may take: a core Context, or the reserved `plugin`. */
 export function isReservedContextName(value: string): boolean {
   return CORE_CONTEXT_NAMES.has(value) || value === PLUGIN_CONTEXT_NAME;
 }
@@ -1809,7 +1717,6 @@ export function isCoreCommandId(value: string): value is CoreCommandId {
   return Object.getOwnPropertyDescriptor(COMMANDS, value) !== undefined;
 }
 
-/** The shape of a Plugin Command id, whether or not that Plugin is registered. */
 export function isPluginCommandId(value: string): value is PluginCommandId {
   return PLUGIN_COMMAND_ID_PATTERN.test(value);
 }
@@ -1848,7 +1755,6 @@ export function commandRegistryRevision(): number {
   return registryRevision;
 }
 
-/** Runs after every register and unregister. Returns unregister. */
 export function onCommandRegistryChange(listener: () => void): () => void {
   registryListeners.add(listener);
   return () => {
@@ -1872,7 +1778,6 @@ function validateShortcuts(
   });
 }
 
-/** The four bare Arrows: the only keys a Plugin page may take as Fixed navigation. */
 const NAVIGATION_ARROWS: ReadonlySet<Step> = new Set([
   "ArrowUp",
   "ArrowDown",
@@ -1880,17 +1785,10 @@ const NAVIGATION_ARROWS: ReadonlySet<Step> = new Set([
   "ArrowRight",
 ]);
 
-/** A Shortcut that is one Arrow key and no modifier. */
 function isBareArrowShortcut(shortcut: Shortcut): boolean {
   return shortcut.length === 1 && NAVIGATION_ARROWS.has(shortcut[0]);
 }
 
-/**
- * The conflict ranks of a registration's Commands and declared bindings. A
- * Command or binding that existed in the previous registration of the same
- * Plugin keeps its rank (a rename keeps it too); anything new is ranked after
- * every existing binding, so an update cannot take an active key (ADR 0024).
- */
 function bindingRanksFor(
   previous: RegisteredPlugin | undefined,
   defs: readonly PluginCommandDef[],
@@ -1926,19 +1824,6 @@ function bindingRanksFor(
   return { commandRanks, bindingRanks };
 }
 
-/**
- * Admits a Plugin's Commands into the shared registry. `pluginId` names the
- * owner; the host derives every full id as `plugin.<pluginId>.<localId>`, so a
- * declaration can never name another owner's Command. Refuses what a Plugin
- * Command may not be: Fixed, Sealed, a label key, or an editor-keymap source.
- * A bare Arrow in `defaults` of a Command scoped only to the Plugin's own page
- * ids is the one exception: the host lifts it into a Fixed navigation Shortcut,
- * as the Cover Designer nudges do, so it wins over the global `focus.*` arrows
- * on that page. On a Command that also names a core Context it stays an
- * ordinary Default, which the conflict guard reports inactive. Registering the
- * same Plugin again updates it in place, keeping its place in the conflict
- * order. Returns unregister.
- */
 export function registerPluginCommands(
   pluginId: string,
   registration: PluginRegistration
@@ -1958,11 +1843,6 @@ export function registerPluginCommands(
   }
 
   const declared = new Set<string>();
-  // The bare Arrows already lifted by an earlier Command of this Plugin, per
-  // page Context. Two Commands claiming the same Arrow in overlapping page
-  // Contexts would both fire on one press; the first keeps the Fixed Arrow and
-  // the later keeps an ordinary Default, which the conflict guard reports
-  // inactive (ADR 0024).
   const liftedArrows = new Map<string, Set<string>>();
   const defs: PluginCommandDef[] = [];
   for (const declaration of registration.commands) {
@@ -1988,11 +1868,6 @@ export function registerPluginCommands(
       throw new Error(`Plugin Command "${declaration.id}" declares unknown Context "${context}"`);
     });
 
-    // A Command scoped only to its own page contexts may take a bare Arrow as
-    // Fixed navigation: on that page the arrow belongs to the page, exactly as
-    // `coverDesigner.nudge*` own the arrows in the Cover Designer. Every other
-    // Plugin Command keeps the arrow as an ordinary Default, which loses to the
-    // sealed global `focus.*` Command and is reported inactive (ADR 0024).
     const pageOnly = contexts.every((context) => !isCoreContextName(context));
     const fixed: Shortcut[] = [];
     const defaults: Shortcut[] = [];
@@ -2067,7 +1942,6 @@ function registeredPlugins(): RegisteredPlugin[] {
   return [...plugins.values()].sort((a, b) => a.order - b.order);
 }
 
-/** Every live Command: the core registry in order, then each Plugin in turn. */
 export function commandIds(): CommandId[] {
   const ids: CommandId[] = [...COMMAND_IDS];
   for (const plugin of registeredPlugins()) {
@@ -2094,11 +1968,6 @@ export function isCommandId(value: string): value is CommandId {
   return pluginId !== null && plugins.get(pluginId)?.byId.has(value as PluginCommandId) === true;
 }
 
-/**
- * Applies a registered Plugin's rename map to a stored id. A Plugin that is
- * absent keeps its stored ids as they are: the preference is retained for its
- * return (ADR 0024).
- */
 export function resolvePluginCommandRename(value: string): string {
   const pluginId = pluginIdOfCommand(value);
   if (pluginId === null) return value;
@@ -2107,16 +1976,10 @@ export function resolvePluginCommandRename(value: string): string {
   return renamed === undefined ? value : `${PLUGIN_COMMAND_PREFIX}${pluginId}.${renamed}`;
 }
 
-/** The rename maps of every registered Plugin, for settings migration. */
 export function pluginCommandRenames(): ReadonlyMap<string, Readonly<Record<string, string>>> {
   return new Map(registeredPlugins().map((plugin) => [plugin.pluginId, plugin.renames]));
 }
 
-/**
- * The conflict rank of one Plugin binding; lower runs first. A key the
- * registration does not declare keeps its Command's rank, which is the rank of
- * the binding the Command already held.
- */
 export function pluginBindingRank(id: PluginCommandId, shortcut: Shortcut): number {
   const pluginId = pluginIdOfCommand(id);
   const localId = localIdOfCommand(id);
@@ -2126,23 +1989,12 @@ export function pluginBindingRank(id: PluginCommandId, shortcut: Shortcut): numb
   return declared ?? plugin.commandRanks.get(localId) ?? Number.MAX_SAFE_INTEGER;
 }
 
-/**
- * A stored id to the Command it names today, or null when it names nothing.
- * Unknown ids under `plugin.` are kept as they are (ADR 0024), and everything
- * else unknown is dropped (ADR 0012).
- */
 export function resolveStoredCommandId(rawId: string): CommandId | null {
   const renamed = resolvePluginCommandRename(COMMAND_RENAMES[rawId] ?? rawId);
   if (isCommandId(renamed)) return renamed;
   return isPluginCommandId(renamed) ? renamed : null;
 }
 
-/**
- * A Command's label: core Commands through i18n, Plugin Commands through their
- * labels. `translate` is the caller's i18next `t`; its overloaded type sends
- * TypeScript into TS2589 when it is checked against a plain signature, so it
- * is taken as unknown and guarded here.
- */
 export function commandLabel(
   id: CommandId,
   translate: unknown,
@@ -2160,20 +2012,10 @@ export function commandLabel(
   return definition.label;
 }
 
-/**
- * A Command's Fixed Shortcuts: the core ones it declares, or the bare Arrows the
- * host lifted from a page-scoped Plugin Command's `defaults` (ADR 0022).
- */
 export function fixedShortcuts(id: CommandId): readonly Shortcut[] {
   return getCommand(id).fixed ?? [];
 }
 
-/**
- * The i18n key explaining why a Command's Fixed Shortcuts cannot change, or
- * null. A Plugin Command's only Fixed Shortcuts are the bare Arrows the host
- * lifted for its page, so they carry the same navigation reason as the Cover
- * Designer nudges.
- */
 export function fixedReasonKey(id: CommandId): string | null {
   const definition = getCommand(id);
   if (!isPluginCommandDef(definition)) return definition.fixedReasonKey ?? null;
@@ -2181,7 +2023,6 @@ export function fixedReasonKey(id: CommandId): string | null {
 }
 
 export function isSealedCommand(id: CommandId): boolean {
-  // A retained preference for an absent Plugin names no live Command.
   if (isPluginCommandId(id) && !isCommandId(id)) return false;
   const definition = getCommand(id);
   return !isPluginCommandDef(definition) && definition.sealed === true;
@@ -2197,10 +2038,6 @@ export function isNavigatingCommand(id: CommandId): boolean {
   return definition.navigates === true || definition.opensDialog === true;
 }
 
-/**
- * The Contexts each route shows, keyed by the path in `src/App.tsx`. Global
- * is on every route and not listed. A new screen adds one line here.
- */
 export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>> = {
   "/": ["bookList", "commandPalette"],
   "/notes": ["notes", "noteItem", "commandPalette"],
@@ -2219,9 +2056,6 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
   "/ephemeral": ["ephemeral", "editor", "image", "footnoteItem", "symbolItem", "commandPalette"],
   "/metrics": ["commandPalette"],
   "/settings": ["settings", "commandPalette"],
-  // A Plugin page also shows the host Context "pluginPage", which holds the
-  // Stopped Plugin panel Commands; the page's own Context stays runtime-derived
-  // (`plugin.<id>.<page>`), and `contextsOverlap` compares it by name.
   "/plugin/:pluginId/:pageId": ["pluginPage", "commandPalette"],
   "/embed": [],
   "/book/:bookId": [
@@ -2238,7 +2072,6 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
 };
 
-/** The Shortcut Editor and the shortcut help list Commands in these sections, in order. */
 export const SHORTCUT_SECTIONS = [
   { id: "common", labelKey: "shortcuts.sections.common", contexts: [] },
   { id: "global", labelKey: "shortcuts.sections.global", contexts: ["global"] },
@@ -2278,10 +2111,6 @@ export const SHORTCUT_SECTIONS = [
 
 export type ShortcutSectionId = (typeof SHORTCUT_SECTIONS)[number]["id"];
 
-/**
- * A Shared Command lives in "common", any other core Command in its Context's
- * section, and every Plugin Command in "plugins".
- */
 export function commandSection(id: CommandId): ShortcutSectionId {
   if (isPluginCommandId(id)) return "plugins";
   if (id.startsWith("focus.")) return "focus";
@@ -2294,10 +2123,6 @@ export function commandSection(id: CommandId): ShortcutSectionId {
   return section.id;
 }
 
-/**
- * Old Command id to its current id, so Custom Shortcuts stored under an old
- * id survive a rename (ADR 0012). Add an entry whenever a Command id changes.
- */
 export const COMMAND_RENAMES: Readonly<Record<string, CommandId>> = {
   "canvas.addNoteRef": "canvas.addReference",
 };

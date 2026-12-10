@@ -1,5 +1,3 @@
-// Dictation Models on the web live in the Cache API, one entry per file plus
-// a completion marker written last. Readable from the dictation worker.
 import { createCrc32c } from "@/features/dictation/crc32c";
 import { DictationError, type ModelFiles, type ModelSpec } from "@/features/dictation/types";
 
@@ -87,7 +85,6 @@ export const cacheModelFiles: ModelFiles = {
   remove: removeAll,
 };
 
-/** Verified bytes for a load: marker present and every file its catalog size. */
 export async function readModelFiles(spec: ModelSpec): Promise<Map<string, Uint8Array>> {
   const cache = await caches.open(CACHE_NAME);
   if (!(await cache.match(marker(spec.id))))

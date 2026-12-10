@@ -1,4 +1,3 @@
-/** Pixel tolerance for edge comparisons. */
 const EPS = 1;
 
 export type Direction = "up" | "down" | "left" | "right";
@@ -82,10 +81,6 @@ function pick<T>(origin: Rect, focus: Rect, candidates: Candidate<T>[], dir: Dir
   return best ? best.id : null;
 }
 
-/**
- * Picks the candidate nearest to `from` in `dir`, preferring candidates whose
- * cross-axis interval overlaps `from` over merely offset ones.
- */
 export function pickInDirection<T>(
   from: Rect,
   candidates: Candidate<T>[],
@@ -94,10 +89,6 @@ export function pickInDirection<T>(
   return pick(from, from, candidates, dir);
 }
 
-/**
- * Picks the pane to move into when `dir` leaves the pane holding focus:
- * eligibility and distance come from `fromPane`, cross-axis alignment from `from`.
- */
 export function pickPane<T>(
   from: Rect,
   fromPane: Rect,

@@ -6,14 +6,9 @@ import { prefersReducedMotion } from "@/lib/motion";
 const DEFAULT_SELECTOR = "[data-key]";
 const MIN_MOVE_PX = 0.5;
 
-/** The attribute a selector like `[data-flip-key]` names, or null if it is not a bare attribute selector. */
 const keyAttributeOf = (selector: string): string | null =>
   /^\[([^\]=]+)\]$/.exec(selector)?.[1] ?? null;
 
-/**
- * The vertical offset a running glide adds to the row's box. Layout tops leave
- * it out, so a re-sort mid-glide starts from where the row shows.
- */
 function glideOffset(row: HTMLElement): number {
   const transform = getComputedStyle(row).transform;
   const values = /^matrix(3d)?\((.+)\)$/.exec(transform)?.[2]?.split(",").map(Number);
@@ -25,19 +20,6 @@ function glideOffset(row: HTMLElement): number {
 const signatureOf = (order: readonly string[]) => order.join("\u0000");
 const SCOPE_SEPARATOR = "\u0001";
 
-/**
- * FLIP-animates rows that change place when `order` changes. Each row is an
- * element inside `containerRef` matching `selector` (default `[data-key]`),
- * keyed by the attribute the selector names. A row whose top moved glides from
- * its old offset to its new place over the outline motion curve. Only measures
- * the container; it never sets its scroll position. `skipKey` names a row that
- * should snap instead of gliding. A change of `scope` (another view, or a
- * search) moves rows without gliding: only a reorder within one scope glides. Reduced motion and environments without
- * `Element.animate` skip the animation. `target` names the element that glides
- * for a row (default: the row itself). A caller whose layout measures the
- * element around each row must glide that element instead, because a running
- * transform on a measured subtree changes the size the measurement reads.
- */
 export function useFlipReorder(
   containerRef: RefObject<HTMLElement | null>,
   order: readonly string[],

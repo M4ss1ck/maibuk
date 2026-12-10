@@ -1,10 +1,8 @@
 import type { AtomicStatement } from "@/lib/platform/types";
 
-/** One statement of an atomic load failed, or the load itself could not run. */
 export class AtomicStatementError extends Error {
   readonly index: number | null;
   readonly detail: string;
-  /** How many statements the load had, so a rebuilt error reads the same. */
   readonly total: number;
 
   constructor(index: number | null, detail: string, total: number) {
@@ -20,18 +18,10 @@ export class AtomicStatementError extends Error {
   }
 }
 
-// The web engine has no authorizer, and SQLite allows ATTACH inside a
-// transaction, so the web load refuses it up front the way desktop's
-// authorizer does (#196).
 const ATTACH_RE = /^ATTACH\b/i;
 
 const TRANSACTION_CONTROL_RE = /^(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
 
-/**
- * Whether the statement is transaction control (BEGIN/COMMIT/END/ROLLBACK/
- * SAVEPOINT/RELEASE as a whole word). Such statements would split the single
- * transaction an atomic load runs in, so they are refused or dropped.
- */
 export function isTransactionControl(statement: string): boolean {
   return TRANSACTION_CONTROL_RE.test(statement.trimStart());
 }
@@ -40,16 +30,10 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The one surface an atomic load needs from a database engine. */
 export interface AtomicDatabase {
   run(sql: string, params?: readonly (string | number | null)[]): void;
 }
 
-/**
- * Runs every statement inside one transaction, or none. Synchronous on
- * purpose: the engine is single-threaded and in-process, so nothing else can
- * interleave with it mid-load.
- */
 export function runAtomic(db: AtomicDatabase, statements: readonly AtomicStatement[]): void {
   const total = statements.length;
   const normalised = statements.map((statement) =>
@@ -79,9 +63,7 @@ export function runAtomic(db: AtomicDatabase, statements: readonly AtomicStateme
     } catch (error) {
       try {
         db.run("ROLLBACK");
-      } catch {
-        // SQLite already rolled back on some errors; the statement's error is what matters.
-      }
+      } catch {}
       throw new AtomicStatementError(index, errorMessage(error), total);
     }
   }
@@ -91,9 +73,7 @@ export function runAtomic(db: AtomicDatabase, statements: readonly AtomicStateme
   } catch (error) {
     try {
       db.run("ROLLBACK");
-    } catch {
-      // Ignore: the commit failure is what the caller must see.
-    }
+    } catch {}
     throw new AtomicStatementError(null, errorMessage(error), total);
   }
 }

@@ -1,5 +1,3 @@
-// AudioWorklet: batches ~100 ms of mono PCM and posts it straight to the
-// dictation worker over the port it is handed; the page never touches audio.
 declare const sampleRate: number;
 declare function registerProcessor(name: string, ctor: unknown): void;
 declare class AudioWorkletProcessor {

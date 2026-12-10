@@ -1,15 +1,6 @@
-/**
- * The desktop Plugin secret store: the OS keychain (Linux Secret Service,
- * Windows Credential Manager) through the Rust commands (ADR 0023). Values are
- * scoped by Plugin id; `listNames` never returns one, and `read` is host-only,
- * for network header injection. A failing keychain rejects with the Rust
- * message, so Reset settings and Plugin removal can report it.
- */
-
 import { invoke } from "@tauri-apps/api/core";
 import type { PluginSecretStore } from "@/features/plugins/secret-store";
 
-/** The OS keychain-backed store the app registers on desktop. */
 export function createKeychainPluginSecretStore(): PluginSecretStore {
   return {
     async set(pluginId: string, name: string, value: string): Promise<void> {

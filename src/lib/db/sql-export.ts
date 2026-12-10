@@ -10,14 +10,8 @@ import type {
   SqlExportResponse,
 } from "@/lib/db/sql-export-format";
 
-// Bounded page size for export reads. Rows are fetched sequentially with
-// LIMIT/OFFSET and sent one page at a time, so at most one page is cloned
-// in flight; the assembled dump string itself necessarily grows with the
-// database.
 const EXPORT_PAGE_SIZE = 100;
 
-// Optional worker factory (used by tests to inject a fake). There are
-// intentionally no other options.
 export interface SqlExportOptions {
   createWorker?: () => Worker;
 }
@@ -54,8 +48,6 @@ async function readTablePages(
       await onPage(rows);
     }
     if (rows.length < EXPORT_PAGE_SIZE) break;
-    // Yield between pages so large exports don't block the main thread
-    // while the worker formats the previous page.
     await yieldToEventLoop();
     const nextRowId = page[page.length - 1]?.[ROW_ID_ALIAS];
     if (typeof nextRowId !== "number") {
@@ -65,9 +57,6 @@ async function readTablePages(
   }
 }
 
-// Formats the whole dump in the current thread. The Worker that owns the
-// Library calls this directly, because its rows cannot be pulled from another
-// context; it is also the fallback when the Worker API is unavailable.
 export async function formatSqlDump(
   adapter: SqlExportReader,
   exportedAt: string
@@ -95,9 +84,6 @@ type PendingResult = {
   reject: (error: Error) => void;
 };
 
-// Worker path: rows are read on the main thread in bounded pages while the
-// worker owns SQL formatting and final encoding. Each send awaits its
-// acknowledgement, so only one page is ever in flight.
 async function exportViaWorker(
   adapter: SqlExportReader,
   exportedAt: string,
@@ -109,9 +95,6 @@ async function exportViaWorker(
     const active = worker;
 
     let pending: PendingAck | PendingResult | null = null;
-    // Latched on the first fatal worker failure, including failures that
-    // arrive while no request is pending (e.g. during a page read). The
-    // next request rejects immediately instead of waiting forever.
     let workerFailed: Error | null = null;
     const fail = (error: Error): void => {
       if (!workerFailed) workerFailed = error;
@@ -135,8 +118,6 @@ async function exportViaWorker(
         current.reject(new Error("Unexpected message from sql-export worker"));
       }
     };
-    // Worker failures must reject so a safety backup fails loudly instead
-    // of hanging with no acknowledgement.
     active.onerror = (event: Event | string) => {
       const detail = typeof event === "string" ? event : "worker error";
       fail(new Error(`sql-export worker failed: ${detail}`));
@@ -204,8 +185,6 @@ export async function exportSqlDump(
 ): Promise<Uint8Array> {
   const exportedAt = new Date().toISOString();
   const createWorker = options?.createWorker ?? defaultCreateWorker();
-  // Fallback applies only when the Worker API itself is unavailable. A
-  // created worker that later errors rejects instead of falling back.
   if (!createWorker) return formatSqlDump(adapter, exportedAt);
   return exportViaWorker(adapter, exportedAt, createWorker);
 }

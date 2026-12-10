@@ -1,6 +1,3 @@
-// Android document pickers return content:// (or file://) URIs, not
-// slash-separated filesystem paths. These helpers avoid deriving user-facing
-// names/extensions from an opaque URI tail.
 export function isContentUri(value: string): boolean {
   return value.startsWith("content://") || value.startsWith("file://");
 }

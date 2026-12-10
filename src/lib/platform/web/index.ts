@@ -1,4 +1,3 @@
-// Web platform adapters barrel export
 export {
   createWebDatabase,
   getWebLibraryOpenResult,

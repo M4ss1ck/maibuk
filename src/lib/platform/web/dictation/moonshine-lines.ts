@@ -1,5 +1,3 @@
-// Moonshine reports one mutable line at a time until it completes; the
-// protocol wants partials and immutable finals. Line ids stay in here.
 import type { EngineEvent } from "@/lib/platform/web/dictation/speech-engine";
 
 export interface MoonshineLine {

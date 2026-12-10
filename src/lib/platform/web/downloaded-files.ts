@@ -1,5 +1,3 @@
-// Downloaded files on the web live in the Cache API, one entry per file. The
-// install marker written last is what makes a complete set.
 import type { DownloadedFiles } from "@/lib/verified-download";
 
 export function webDownloadedFiles(cacheName: string, prefix: string): DownloadedFiles {

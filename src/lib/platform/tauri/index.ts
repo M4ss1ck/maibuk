@@ -1,4 +1,3 @@
-// Tauri platform adapters barrel export
 export { createTauriDatabase } from "@/lib/platform/tauri/database";
 export { tauriFileSystem } from "@/lib/platform/tauri/filesystem";
 export { tauriDialog } from "@/lib/platform/tauri/dialog";

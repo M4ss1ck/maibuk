@@ -4,11 +4,6 @@ import type { RefObject } from "react";
 const EDGE_SIZE = 48;
 const MAX_SPEED = 14;
 
-/**
- * Auto-scrolls a container while a drag pointer hovers near its top/bottom edge.
- * Reusable across native-DnD lists. Call `onDragOver(clientY)` from a dragover
- * handler and `stop()` from drop/dragend.
- */
 export function useDragAutoScroll(containerRef: RefObject<HTMLElement | null>) {
   const frameRef = useRef<number | null>(null);
   const speedRef = useRef(0);
@@ -23,9 +18,6 @@ export function useDragAutoScroll(containerRef: RefObject<HTMLElement | null>) {
   }, []);
 
   const tick = useCallback(() => {
-    // Guard against re-entrancy: a requestAnimationFrame implementation that
-    // invokes its callback synchronously (e.g. in tests) would otherwise
-    // recurse infinitely. Each tick scrolls at most once per call.
     if (runningRef.current) return;
     runningRef.current = true;
     frameRef.current = null;

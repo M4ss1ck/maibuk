@@ -6,15 +6,10 @@ let unlisten: (() => void) | null = null;
 
 let closeGuard: (() => Promise<boolean>) | null = null;
 
-/** Set the close guard; it returns true to let the app quit, false to veto it. */
 export function setCloseGuard(guard: (() => Promise<boolean>) | null): void {
   closeGuard = guard;
 }
 
-// The single window-close handler. Installed once at app startup (independent
-// of metrics initialization) so close-to-tray works on a fresh launch and when
-// metrics are disabled. When close-to-tray is on the window is hidden to the
-// tray; otherwise the shutdown routine runs and the process exits.
 export async function installWindowCloseHandler(): Promise<void> {
   if (
     !IS_DESKTOP ||
@@ -38,7 +33,5 @@ export async function installWindowCloseHandler(): Promise<void> {
       }
       await runShutdown("exit");
     });
-  } catch {
-    // Not running inside a Tauri webview; nothing to install.
-  }
+  } catch {}
 }

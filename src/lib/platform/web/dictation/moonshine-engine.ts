@@ -5,10 +5,6 @@ import type { ModelSpec } from "@/features/dictation/types";
 import { createLineMapper } from "@/lib/platform/web/dictation/moonshine-lines";
 import type { SpeechEngine } from "@/lib/platform/web/dictation/speech-engine";
 
-// Moonshine's own worker (SttWorkerHost) does not survive Vite: its worker is
-// copied raw, its base URL is inlined as a data: URL, and its pthread spawn is
-// rewritten. So the Emscripten glue loads from its own ?url asset and is
-// handed to Emscripten as mainScriptUrlOrBlob, so pthreads load the same file.
 const absolute = (url: string) => new URL(url, self.location.href).href;
 
 const ARCH: Record<string, ModelArch> = {
@@ -44,8 +40,6 @@ export function createMoonshineEngine(): SpeechEngine {
       if (!transcriber) throw new Error("load() first");
       stream?.close();
       mapper = createLineMapper();
-      // The JS stream gates passes on its own interval, separate from the
-      // core's transcription_interval; both must be 0.2 s for first words in ~0.6 s.
       stream = transcriber.createStream({ updateInterval: 0.2 });
       stream.addListener({
         onLineTextChanged: ({ line }) => mapper.onTextChanged(line),
@@ -62,12 +56,10 @@ export function createMoonshineEngine(): SpeechEngine {
     },
     finish() {
       if (!stream) return [];
-      stream.stop(); // completes the active line
+      stream.stop();
       try {
         stream.transcribe();
-      } catch {
-        // A stopped stream may refuse another pass; stop() already flushed.
-      }
+      } catch {}
       const events = mapper.drain();
       stream.close();
       stream = null;

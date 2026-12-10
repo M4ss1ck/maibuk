@@ -21,7 +21,6 @@ interface StoredBackup {
   checksum: string;
 }
 
-/** Rows written before the dump was carried as bytes still store SQL text. */
 type LegacyStoredBackup = Omit<StoredBackup, "sql"> & { sql: Uint8Array | string };
 
 const STORAGE_FULL_MESSAGE =
@@ -96,11 +95,9 @@ class WebBackupAdapter implements BackupAdapter {
           })
       );
     } catch (error) {
-      // Handle IndexedDB quota exceeded — auto-prune oldest eligible backup and retry once
       if (error instanceof DOMException && error.name === "QuotaExceededError") {
         const backups = await this.listBackups();
         const oldest = [...backups].reverse().find((b) => {
-          // Respect per-trigger minimums (don't delete if pre-sync/pre-restore has ≤2)
           const count = backups.filter((x) => x.trigger === b.trigger).length;
           if ((b.trigger === "pre-sync" || b.trigger === "pre-restore") && count <= 2) return false;
           return true;
@@ -109,7 +106,6 @@ class WebBackupAdapter implements BackupAdapter {
           throw new Error(STORAGE_FULL_MESSAGE);
         }
         await this.deleteBackup(oldest.filename);
-        // Retry once
         try {
           await withDB(
             (db) =>
@@ -137,7 +133,6 @@ class WebBackupAdapter implements BackupAdapter {
           const request = tx.objectStore(STORE_NAME).getAll();
           request.onsuccess = () => {
             const entries = (request.result as StoredBackup[]).map(toBackupEntry);
-            // Sort newest first
             entries.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
             resolve(entries);
           };

@@ -1,15 +1,8 @@
 export interface SnapResult {
-  /** Amount to add to the moving object's coordinate to align it to `line`. */
   delta: number;
-  /** The target guide line the object snapped to. */
   line: number;
 }
 
-/**
- * Find the smallest adjustment that aligns any of `positions` (candidate edges
- * or centers of the moving object) to any of `targets` (guide lines), provided
- * it is within `threshold`. Returns null when nothing is close enough.
- */
 export function snapAxis(
   positions: number[],
   targets: number[],
@@ -30,7 +23,6 @@ export function snapAxis(
   return best;
 }
 
-/** The position and size of a box to snap, in flow units. */
 export interface SnapBox {
   x: number;
   y: number;
@@ -38,10 +30,8 @@ export interface SnapBox {
   height: number;
 }
 
-/** Which edges of a box take part in snapping on one axis. */
 export type SnapEdge = "start" | "center" | "end";
 
-/** The adjustment to apply and the guide line matched on each axis. */
 export interface BoxSnap {
   dx: number;
   dy: number;
@@ -59,10 +49,6 @@ function edgePositions(box: SnapBox, axis: "x" | "y", edges: SnapEdge[]): number
   });
 }
 
-/**
- * Snap a moving box to the start, center, and end lines of the target boxes.
- * Each axis is independent, and the threshold is screen pixels divided by zoom.
- */
 export function snapBox(
   moving: SnapBox,
   targets: SnapBox[],

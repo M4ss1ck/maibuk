@@ -1,6 +1,3 @@
-// LIFO registry of "back dismissers". The topmost UI surface (modal, menu,
-// mobile sidebar) registers a dismisser; the Android back handler runs them
-// newest-first and stops at the first one that reports it handled the press.
 type Dismisser = () => boolean;
 
 const stack: Dismisser[] = [];

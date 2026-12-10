@@ -1,7 +1,4 @@
 import { useEffect } from "react";
-// React Aria's own Tab order, not a hand-rolled tabindex walk. A private
-// export path; the focus-commands unit test guards the import so a React
-// Aria upgrade that moves it fails loudly instead of silently reordering Tab.
 import { getFocusableTreeWalker } from "react-aria/private/focus/FocusScope";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
 import { registerCommandSource, type RunnableBinding } from "@/lib/command-runner";
@@ -22,11 +19,6 @@ function codeFor(key: FocusPressKey): string {
   return key === " " ? "Space" : key;
 }
 
-// Presses a browser key the way the platform would: a keydown then its
-// keyup on the focused element, so the focused control's own handler runs.
-// A synthetic key runs no default action, so when nothing prevented the
-// keydown an Enter or Space that would activate the control clicks it once,
-// and an Enter in a form field submits its form.
 export function pressKey(key: FocusPressKey): void {
   const target = document.activeElement ?? document.body;
   const code = codeFor(key);
@@ -72,9 +64,6 @@ const NO_IMPLICIT_SUBMISSION = new Set([
   "submit",
 ]);
 
-// A synthetic Enter never triggers the browser's implicit submission, so a
-// voice "press enter" in a form field does it here the way the HTML spec
-// does: press the form's default button, or submit a form that has none.
 function submitImplicitly(field: HTMLInputElement): void {
   const form = field.form;
   if (!form || field.disabled || NO_IMPLICIT_SUBMISSION.has(field.type)) return;
@@ -91,10 +80,6 @@ function submitImplicitly(field: HTMLInputElement): void {
   form.requestSubmit();
 }
 
-// Moves focus one tabbable stop in `direction`, wrapping at the ends. The
-// order is React Aria's walker over the topmost layer, skipping anything
-// outside it (an inert subtree never takes voice focus). A dialog's own
-// focus containment keeps this inside while it is open.
 export function moveFocus(direction: 1 | -1): void {
   const root = topmostLayer();
   const walker = getFocusableTreeWalker(root, { tabbable: true });
@@ -145,10 +130,6 @@ export function focusCommandBindings(): RunnableBinding[] {
   ];
 }
 
-// The browser owns these keys, so no `useShortcuts` binding ever handles
-// them; they stay Bound Shortcuts through the bound-ids declaration and run
-// by voice (or palette) through the command source. Mounted once in the app
-// shell, above the Tutorial boundary, so they work while a run is under way.
 export function useFocusCommands(): void {
   useBoundShortcutIds(FOCUS_COMMAND_IDS);
   useEffect(() => registerCommandSource(() => focusCommandBindings()), []);

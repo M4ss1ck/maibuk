@@ -34,7 +34,8 @@ docs/superpowers/
 .serena/
 .kilo/
 .agents/
-.claude/
+.claude/*
+!.claude/skills/
 
 # Playwright E2E output (traces, screenshots, report, seeds, web build)
 e2e/.output/

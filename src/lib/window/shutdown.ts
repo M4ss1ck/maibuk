@@ -4,18 +4,15 @@ import { flushPendingEdits } from "@/features/sync/pending-edits";
 import { deactivateTutorialDatabase } from "@/features/tutorial/library-switch";
 import { metricsService } from "@/lib/metrics/MetricsService";
 
-/** `install` is Windows Restart to update: the installer quits and relaunches the app. */
 export type ShutdownMode = "exit" | "restart" | "install";
 
 export interface ShutdownSteps {
   leaveTutorial(): void;
   flushEdits(): Promise<void>;
-  /** Resolves when no Backup or Sync is running. May take as long as it likes; the routine cuts it off. */
   settleBackgroundWork(): Promise<void>;
   flushMetrics(): Promise<void>;
   exit(): Promise<void>;
   restart(): Promise<void>;
-  /** Runs the downloaded installer; the caller supplies it (the Update store's adapter). */
   install(): Promise<void>;
   settleLimitMs: number;
 }
@@ -52,8 +49,6 @@ const defaultSteps: ShutdownSteps = {
     await metricsService.flushNow();
   },
   async exit() {
-    // exit() terminates the process cleanly even with the tray icon present;
-    // do not destroy() first or this context tears down before exit can run.
     const { exit } = await import("@tauri-apps/plugin-process");
     await exit(0);
   },
@@ -67,17 +62,6 @@ const defaultSteps: ShutdownSteps = {
   settleLimitMs: SETTLE_LIMIT_MS,
 };
 
-/**
- * The one way the app ends: window close (close-to-tray off), Restart now,
- * and Restart to update.
- * Leaves the Tutorial Library first so the work below lands in the author's
- * Library, Flushes the open Edit Session, gives a running Backup or Sync a
- * bounded moment, Flushes metrics, then exits, restarts, or installs.
- *
- * On close, a Flush that fails does not trap the window open. On restart and
- * install it stops everything, so the author keeps writing in the editor that
- * still holds the text.
- */
 export async function runShutdown(
   mode: ShutdownMode,
   overrides: Partial<ShutdownSteps> = {}

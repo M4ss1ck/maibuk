@@ -16,12 +16,9 @@ class TauriDatabaseAdapter implements DatabaseAdapter {
     return this.db.select(sql, params) as Promise<T>;
   }
 
-  async close(): Promise<void> {
-    // The webview is not allowed to close the app-owned Library pool (ADR 0017).
-  }
+  async close(): Promise<void> {}
 
   async exportData(): Promise<Uint8Array> {
-    // Exported through the shared worker-backed dump helper.
     return exportSqlDump(this);
   }
 

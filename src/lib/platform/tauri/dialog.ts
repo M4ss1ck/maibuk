@@ -12,7 +12,6 @@ export const tauriDialog: DialogAdapter = {
       multiple: options.multiple,
       filters: options.filters,
     });
-    // open() returns string | string[] | null depending on multiple option
     if (Array.isArray(result)) {
       return result[0] || null;
     }

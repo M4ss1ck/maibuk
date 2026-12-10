@@ -1,30 +1,16 @@
-/**
- * The host-held deadlines behind a System Notification the OS cannot hold
- * (ADR 0042). They fire only while Maibuk runs and do not survive a restart, so
- * a caller that needs a closed app uses the OS instead.
- *
- * Reads the clock through `Date.now`, so a test can drive the deadlines with
- * fake timers.
- */
-
 export interface NotificationDeadline {
   tag: string;
   title: string;
   body: string;
-  /** Milliseconds since the epoch. */
   at: number;
 }
 
 export interface NotificationDeadlines {
-  /** Arms or re-arms the deadline for the notification's tag. */
   schedule(notification: NotificationDeadline): void;
-  /** Drops the deadline for `tag`, if there is one. */
   cancel(tag: string): void;
-  /** Drops every deadline whose tag starts with `prefix`. */
   cancelAll(prefix: string): void;
 }
 
-/** `setTimeout`'s maximum delay, a 32-bit signed millisecond count (about 24.8 days). */
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 interface Entry {
@@ -37,10 +23,6 @@ export function createNotificationDeadlines(
 ): NotificationDeadlines {
   const entries = new Map<string, Entry>();
 
-  /**
-   * Arms the entry's timer, stepping a deadline past the timer maximum, which
-   * would otherwise fire at once.
-   */
   function arm(entry: Entry): void {
     const remaining = entry.notification.at - Date.now();
     if (remaining > MAX_TIMER_DELAY_MS) {

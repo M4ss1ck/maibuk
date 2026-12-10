@@ -3,12 +3,6 @@ import { useSettingsStore } from "@/features/settings/store";
 import { countFilterCriteria } from "@/components/notes/notes-list-model";
 import type { NoteWithBook } from "@/components/notes/notes-list-model";
 
-/**
- * The Note Filter shared by the Notes Gallery and the Notes list (GLOSSARY.md):
- * the Tags a Note must have, the Tags it must not have, and the Last Edited
- * range, persisted per device. Search is not part of it: each place keeps its
- * own search text.
- */
 export function useNoteFilter(notes: NoteWithBook[]) {
   const tags = useSettingsStore((s) => s.notesFilters.tags);
   const excludeTags = useSettingsStore((s) => s.notesFilters.excludeTags);
@@ -45,8 +39,6 @@ export function useNoteFilter(notes: NoteWithBook[]) {
     return [...allTags].sort((a, b) => a.localeCompare(b));
   }, [notes]);
 
-  // A tag can only mean one thing at a time, so each list drops what the other
-  // already claims rather than resolving a contradiction after the fact.
   const includeTagOptions = useMemo(
     () => tagOptions.filter((tag) => !excludeTags.includes(tag)),
     [tagOptions, excludeTags]

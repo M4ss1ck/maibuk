@@ -11,12 +11,8 @@ function closestFrom(target: EventTarget | null, selector: string): Element | nu
 
 type AnyHandler = (event: { nativeEvent?: Event; pointerType?: string }) => void;
 
-/** How an Item Menu opened, so a caller can scope the gesture's data. */
 export type ItemMenuOpenSource = "pointer" | "keyboard" | "long-press";
 
-// usePress (inside useLongPress) cancels the surrounding press when its timer
-// fires, which would break slow mouse clicks and keyboard activation of the
-// row. Only touch pointer events reach it, so long-press stays a touch gesture.
 function touchOnly(props: object): Record<string, unknown> {
   const gated: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(props)) {
@@ -33,33 +29,11 @@ function touchOnly(props: object): Record<string, unknown> {
 }
 
 interface UseItemContextMenuOptions {
-  /**
-   * `source` says which gesture opened the menu, for data only that gesture
-   * knows. `at` is the pointer's viewport position, only for `source === "pointer"`.
-   */
   onOpen: (source: ItemMenuOpenSource, at?: { x: number; y: number }) => void;
   isDisabled?: boolean;
-  /**
-   * The item's visible element, kept for positioning the menu's popover. When
-   * set, its focusable row (or the element itself when no row wraps it) also
-   * opens the menu on the keyboard Context Menu gesture: the Context Menu key
-   * and Shift+F10. React Aria puts focus on the row, so the handler must live
-   * there; the inner element's onContextMenu never sees a keyboard contextmenu
-   * event.
-   */
   anchorRef?: RefObject<HTMLElement | null>;
 }
 
-/**
- * Opens an item's action menu on touch long-press and on the context-menu
- * gesture (right click, the Context Menu key, Shift+F10). Long-presses that
- * start on a drag handle are left to drag-and-drop, and the click that ends a
- * long-press is swallowed so the item is not also opened.
- *
- * The returned `setOwnerRef` is the item element's `ref`; React Aria mounts
- * collection rows after the first effect, so a state callback ref is what
- * reliably tells us when the focusable row exists.
- */
 export function useItemContextMenu({
   onOpen,
   isDisabled = false,
@@ -70,7 +44,6 @@ export function useItemContextMenu({
   const [owner, setOwner] = useState<HTMLElement | null>(null);
   const suppressClickRef = useRef(false);
   const lastPointerTypeRef = useRef<string | null>(null);
-  // usePress reports the pressed element, not where the finger landed.
   const pressOriginRef = useRef<EventTarget | null>(null);
 
   const setOwnerRef = useCallback(
@@ -82,8 +55,6 @@ export function useItemContextMenu({
   );
 
   useEffect(() => {
-    // The element that holds focus owns the keyboard gesture: a collection row,
-    // or the Canvas node wrapper React Flow makes focusable around the item.
     const row =
       owner?.closest<HTMLElement>('[role="row"]') ??
       owner?.closest<HTMLElement>(".react-flow__node") ??
@@ -94,8 +65,6 @@ export function useItemContextMenu({
     const openFromKeyboard = (event: Event) => {
       if (isDisabled) return;
       if (event.target instanceof Element && closestFrom(event.target, EDITABLE_SELECTOR)) return;
-      // A drag handle owns its own gesture: a native contextmenu bubbling out
-      // of it (touch long-press or right click) must not open the item menu.
       if (event.target instanceof Element && closestFrom(event.target, DRAG_HANDLE_SELECTOR))
         return;
       event.preventDefault();
@@ -130,8 +99,6 @@ export function useItemContextMenu({
     const gated = touchOnly(longPressProps);
     return {
       ...gated,
-      // Capture phase: nested buttons (drag handles, the ⋯ button) stop
-      // pointerdown propagation, but the gesture still has to know where it began.
       onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
         lastPointerTypeRef.current = event.pointerType;
         pressOriginRef.current = event.target;
@@ -141,8 +108,6 @@ export function useItemContextMenu({
         if (isDisabled) return;
         if (!event.currentTarget.contains(event.target as Node)) return;
         if (closestFrom(event.target, EDITABLE_SELECTOR)) return;
-        // Android fires contextmenu at the end of a long-press; the long-press
-        // handler owns touch, so only swallow the native menu here.
         if (lastPointerTypeRef.current === "touch") {
           event.preventDefault();
           return;
@@ -162,12 +127,6 @@ export function useItemContextMenu({
   return { itemProps, setOwnerRef };
 }
 
-/**
- * Container props that keep a touch long-press on an item's body from turning
- * into a native drag: on touch, dragging starts only from a `data-drag-handle`
- * element, leaving the long-press on the body for the item menu. Mouse drags
- * are untouched.
- */
 export function useTouchDragFromHandle() {
   const touchOriginRef = useRef<"handle" | "body" | null>(null);
 

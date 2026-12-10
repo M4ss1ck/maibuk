@@ -90,9 +90,7 @@ The `@/` path alias maps to `src/` and is configured in both `tsconfig.json` (pa
 
 ### Comments
 
-- Focus on **why**, not **what** — the code should be self-explanatory
-- Match existing style: the codebase has minimal comments, only where logic isn't obvious
-- Do not add JSDoc/docstrings unless the function is a public API with non-obvious parameters
+Code carries no comments (ADR 0045). Say it in names, types, and tests. A non-obvious decision goes in an ADR that names the file and symbol; a hack gets an issue and a fix. `pnpm lint` fails a file that gains a comment, through the ratchet in `scripts/comment-baseline.json`; after deleting comments, `pnpm lint:comments update` lowers it. Tool directives stay (`biome-ignore`, `@ts-expect-error`, `deprecated-api:`, `command-exempt:`, `time-budget:`, and the rest listed in ADR 0045). `/delete-comment` sweeps an area.
 
 ### i18n
 
@@ -285,7 +283,7 @@ act(() => {
 });
 ```
 
-**Testing unexported helpers** — when a function is private (e.g., `hexToRgb`, `compareVersions`), replicate the logic in the test file and add a comment noting to switch to direct import if the function is ever exported.
+**Testing unexported helpers** — when a function is private (e.g., `hexToRgb`, `compareVersions`), replicate the logic in the test file, and switch to a direct import if the function is ever exported.
 
 ### Phased rollout plan
 
@@ -423,7 +421,7 @@ component internals or store state. Every dialog spec asserts focus entry, Tab
 containment (tabbing past the last control stays inside), Escape dismissal, and
 focus restored to the trigger. Collection, menu, and toolbar specs assert that
 the focused element changes on arrow keys. `data-testid` is allowed only where no
-accessible name can exist, with a comment saying why. Press `ControlOrMeta` for
+accessible name can exist, and the PR says why. Press `ControlOrMeta` for
 Mod; a spec that also runs in `mac-platform` presses the `mod` fixture.
 
 **Adding a matrix row.** `e2e/coverage-matrix.ts` is the frozen minimum: one row

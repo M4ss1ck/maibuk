@@ -20,15 +20,12 @@ export const tauriFileSystem: FileSystemAdapter = {
     for (const attempt of attempts) {
       try {
         return await attempt();
-      } catch {
-        // The file is missing or the scope refuses this location; try the next.
-      }
+      } catch {}
     }
     return null;
   },
 
   downloadFile(_filename: string, _data: Uint8Array, _mimeType: string): void {
-    // Not used in Tauri - use writeFile with save dialog instead
     throw new Error("downloadFile is not supported in Tauri. Use save dialog + writeFile instead.");
   },
 };

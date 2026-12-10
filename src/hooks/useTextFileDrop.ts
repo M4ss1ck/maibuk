@@ -10,25 +10,6 @@ import {
 import i18n from "@/i18n";
 import { IS_TAURI, getDialog, getFileSystem, getWebDialog } from "@/lib/platform";
 
-/**
- * Drag-and-drop support for importing text files (.md/.markdown/.txt) onto a
- * container.
- *
- * Web build: native HTML5 drag events on the container handle the drop (unless
- * `disableWeb`, for containers whose web drops are owned elsewhere, e.g.
- * react-aria GridLists).
- *
- * Tauri build: the OS file drop is captured by the webview (it never reaches
- * the DOM), so we listen to Tauri's `onDragDropEvent` and hit-test the drop
- * position against the container's bounding box. Dropped files are read from
- * disk by path.
- *
- * `isDraggingFile` drives a visual highlight; `onDragMove` reports the hover
- * position (for insertion indicators); `onImport` receives all supported files
- * in one batch plus the drop point. Unsupported-only drops and unreadable
- * files surface as toasts — never silent.
- */
-
 export interface DroppedTextFile {
   text: string;
   stem: string;
@@ -212,8 +193,6 @@ export function useTextFileDrop(
   };
 }
 
-/** Reads browser File objects in order; toasts per read failure and when a
- * file-bearing drop contains nothing supported. */
 export async function readDroppedWebFiles(all: File[]): Promise<DroppedTextFile[]> {
   const supported = all.filter((file) => textDropExtension(file.name) !== null);
   if (supported.length === 0) {
@@ -237,7 +216,6 @@ export async function readDroppedWebFiles(all: File[]): Promise<DroppedTextFile[
   return results;
 }
 
-/** Reads supported text files out of react-aria drop items, preserving order. */
 export async function readDroppedItems(items: DropItem[]): Promise<DroppedTextFile[]> {
   const files: File[] = [];
   for (const item of items) {
@@ -247,7 +225,6 @@ export async function readDroppedItems(items: DropItem[]): Promise<DroppedTextFi
   return readDroppedWebFiles(files);
 }
 
-/** Reads Tauri file paths from disk in order; same toast rules as the web reader. */
 export async function readDroppedTauriPaths(paths: string[]): Promise<DroppedTextFile[]> {
   const supported = paths.filter((path) => textDropExtension(path) !== null);
   if (supported.length === 0) {
@@ -274,11 +251,6 @@ export async function readDroppedTauriPaths(paths: string[]): Promise<DroppedTex
   return results;
 }
 
-/**
- * The keyboard path to the same import a drop does: a file picker for
- * Markdown and text files, read with the drop readers (same toasts for
- * unsupported or unreadable files). Resolves with [] when cancelled.
- */
 export async function pickTextFiles(): Promise<DroppedTextFile[]> {
   const filters = [
     { name: "Text", extensions: TEXT_DROP_EXTENSIONS.map((extension) => extension.slice(1)) },
