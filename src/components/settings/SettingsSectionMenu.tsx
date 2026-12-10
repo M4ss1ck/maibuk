@@ -25,10 +25,9 @@ export function SettingsSectionMenu({
   onJump,
 }: SettingsSectionMenuProps) {
   const { t } = useTranslation();
-  const translate = t as unknown as (key: string) => string;
   const label = (id: string | null) => {
     const section = SETTINGS_SECTIONS.find((candidate) => candidate.id === id);
-    return section ? translate(section.labelKey) : "";
+    return section ? t(section.labelKey) : "";
   };
 
   const onAction = (key: Key) =>

@@ -7,6 +7,7 @@ import {
   type SettingsSectionDef,
 } from "@/features/settings/rows";
 import type { Language } from "@/features/settings/types";
+import type { StringTranslate } from "@/lib/locale-keys";
 import { localizedPluginManifest, usePluginManagementStore } from "@/features/plugins/management";
 
 /**
@@ -78,7 +79,7 @@ export function buildOutline(
   options: {
     present: readonly string[];
     platform: SettingsPlatform;
-    translate: (key: string) => string;
+    translate: StringTranslate;
     query: string;
     openSection: string | null;
     /** The Plugins section's cards, in the order the screen renders them. */

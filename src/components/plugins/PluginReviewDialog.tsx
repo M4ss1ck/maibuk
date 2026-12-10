@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PluginPermissionList } from "@/components/plugins/PluginPermissionList";
-import {
-  pluginPermissionCopy,
-  type PermissionTranslate,
-} from "@/components/plugins/plugin-permission-copy";
+import { pluginPermissionCopy } from "@/components/plugins/plugin-permission-copy";
+import { asStringTranslate, type LocaleStringKey } from "@/lib/locale-keys";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import type {
@@ -23,7 +21,7 @@ interface PluginReviewDialogProps {
 function changeLabelKey(
   permission: string,
   diff: { added: PluginPermissionChange[]; nowRequired: PluginPermissionChange[] }
-): string | null {
+): LocaleStringKey | null {
   if (diff.nowRequired.some((change) => change.permission === permission)) {
     return "plugins.nowRequired";
   }
@@ -33,7 +31,7 @@ function changeLabelKey(
 
 export function PluginReviewDialog({ isOpen, onClose, entry, onApprove }: PluginReviewDialogProps) {
   const { t } = useTranslation();
-  const translate = t as unknown as PermissionTranslate;
+  const translate = asStringTranslate(t);
   const [selection, setSelection] = useState<string[] | null>(null);
 
   useEffect(() => {

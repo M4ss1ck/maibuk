@@ -10,13 +10,14 @@ import type {
   TutorialSection,
   TutorialSectionId,
   TutorialStep,
+  TutorialStepId,
 } from "@/features/tutorial/types";
 
 const NOVEL_ROUTE = `/book/${SAMPLE_IDS.novel}`;
 const NOTE_ROUTE = `/notes/${SAMPLE_IDS.noteResearch}`;
 
 function step(
-  id: string,
+  id: TutorialStepId,
   terms: readonly string[],
   extra: Partial<Pick<TutorialStep, "route" | "image" | "illustration" | "link">> = {}
 ): TutorialStep {

@@ -14,28 +14,49 @@ import type { SettingsSectionDef } from "@/features/settings/rows";
 const SECTIONS: SettingsSectionDef[] = [
   {
     id: "appearance",
-    labelKey: "Appearance",
+    labelKey: "settings.appearance",
     rows: [
-      { id: "theme", labelKey: "Theme" },
-      { id: "fontSize", labelKey: "Font Size" },
+      { id: "theme", labelKey: "settings.theme" },
+      { id: "fontSize", labelKey: "settings.fontSize" },
     ],
   },
   {
     id: "general",
-    labelKey: "General",
+    labelKey: "settings.general",
     rows: [
-      { id: "autoSave", labelKey: "Auto-save" },
-      { id: "alwaysOnTop", labelKey: "Always on top", platforms: ["desktop"] },
+      { id: "autoSave", labelKey: "settings.autoSave" },
+      { id: "alwaysOnTop", labelKey: "settings.alwaysOnTop", platforms: ["desktop"] },
     ],
   },
-  { id: "metrics", labelKey: "Métricas", rows: [{ id: "writing", labelKey: "Volumen" }] },
-  { id: "window", labelKey: "Window", rows: [{ id: "tray", labelKey: "Close to tray" }] },
+  {
+    id: "metrics",
+    labelKey: "settings.metrics.title",
+    rows: [{ id: "writing", labelKey: "settings.metrics.writing.label" }],
+  },
+  {
+    id: "window",
+    labelKey: "settings.window",
+    rows: [{ id: "tray", labelKey: "settings.closeToTray" }],
+  },
 ];
+
+const LABELS: Record<string, string> = {
+  "settings.appearance": "Appearance",
+  "settings.theme": "Theme",
+  "settings.fontSize": "Font Size",
+  "settings.general": "General",
+  "settings.autoSave": "Auto-save",
+  "settings.alwaysOnTop": "Always on top",
+  "settings.metrics.title": "Métricas",
+  "settings.metrics.writing.label": "Volumen",
+  "settings.window": "Window",
+  "settings.closeToTray": "Close to tray",
+};
 
 const base = {
   present: ["appearance", "general", "metrics"],
   platform: "web" as const,
-  translate: (key: string) => key,
+  translate: (key: string) => LABELS[key] ?? key,
   query: "",
   openSection: null as string | null,
 };

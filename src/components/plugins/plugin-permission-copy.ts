@@ -1,6 +1,8 @@
-export type PermissionTranslate = (key: string, options?: Record<string, unknown>) => string;
+import type { StringTranslate } from "@/lib/locale-keys";
 
-const PERMISSION_COPY_KEYS: Record<string, string> = {
+export type PermissionTranslate = StringTranslate;
+
+const PERMISSION_COPY_KEYS = {
   "library:read": "read",
   "library:write": "libraryWrite",
   "editor:read": "editorRead",
@@ -13,7 +15,9 @@ const PERMISSION_COPY_KEYS: Record<string, string> = {
   "files:pick": "filesPick",
   "files:save": "filesSave",
   "system-notifications": "systemNotifications",
-};
+} as const;
+
+type PermissionCopySuffix = (typeof PERMISSION_COPY_KEYS)[keyof typeof PERMISSION_COPY_KEYS];
 
 export function pluginPermissionCopy(
   permission: string,
@@ -25,7 +29,9 @@ export function pluginPermissionCopy(
       detail: t("plugins.permissions.networkDetail"),
     };
   }
-  const key = PERMISSION_COPY_KEYS[permission];
+  const key: PermissionCopySuffix | undefined = (
+    PERMISSION_COPY_KEYS as Record<string, PermissionCopySuffix | undefined>
+  )[permission];
   if (key === undefined) return { title: permission, detail: "" };
   return {
     title: t(`plugins.permissions.${key}`),

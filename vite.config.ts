@@ -197,6 +197,7 @@ export default defineConfig(() => ({
         "src/features/export/epub-generator.ts",
         "src/features/sync/crypto.ts",
         "src/i18n.ts",
+        "src/lib/locale-keys.ts",
         "src/constants.ts",
         // Phase 2: Stores + hooks
         "src/features/books/store.ts",

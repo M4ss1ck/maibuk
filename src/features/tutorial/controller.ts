@@ -35,10 +35,7 @@ export interface StartTutorialOptions {
 
 /** `tutorial.sample.*` strings in the author's current language. */
 export function sampleTextFor(language: string): SampleText {
-  // Sample keys are composed at runtime, so they bypass the typed key union;
-  // the locale parity test proves each one exists in both languages.
-  const translate = i18n.t as unknown as (key: string, options: { lng: string }) => string;
-  return (key) => translate(`tutorial.sample.${key}`, { lng: language });
+  return (key) => i18n.t(`tutorial.sample.${key}`, { lng: language });
 }
 
 function currentLanguage(): string {

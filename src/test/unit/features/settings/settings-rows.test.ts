@@ -68,7 +68,7 @@ describe("settings rows", () => {
   });
 
   it("shows rows on their platforms only", () => {
-    const everywhere = { id: "x", labelKey: "settings.title" };
+    const everywhere = { id: "x", labelKey: "settings.title" } as const satisfies SettingsRowDef;
     expect(rowOnPlatform(everywhere, "web")).toBe(true);
     expect(rowOnPlatform(everywhere, "desktop")).toBe(true);
     expect(rowOnPlatform(everywhere, "android")).toBe(true);

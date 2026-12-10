@@ -184,7 +184,7 @@ const fakeRows = [
 
 const fakeSource: CanvasReferenceSource = {
   id: "fake",
-  label: "canvas.referenceSources.fake",
+  label: "canvas.referenceSources.book",
   icon: StickyNote,
   card: "note",
   async list(query) {

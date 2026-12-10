@@ -32,6 +32,7 @@ import {
   OUTLINE_MOTION_MS,
   useOutlineMotion,
 } from "@/components/settings/useOutlineMotion";
+import { asStringTranslate } from "@/lib/locale-keys";
 
 interface SettingsOutlineProps {
   present: readonly SettingsSectionId[];
@@ -44,7 +45,7 @@ const rowKey = (section: string, row: string) => `row:${section}:${row}`;
 
 export function SettingsOutline({ present, selection, onJump }: SettingsOutlineProps) {
   const { t, i18n } = useTranslation();
-  const translate = t as unknown as (key: string) => string;
+  const translate = useMemo(() => asStringTranslate(t), [t]);
   const [query, setQuery] = useState("");
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setOpened(new Set()), [selection.section]);

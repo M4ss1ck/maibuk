@@ -9,6 +9,7 @@ import {
   type SettingsRowDef,
 } from "@/features/settings/rows";
 import type { Language } from "@/features/settings/types";
+import type { LocaleArrayKey, LocaleStringKey } from "@/lib/locale-keys";
 import { currentUILanguage } from "@/features/plugins/contributions-registry";
 
 export interface BuildSettingsItemsOptions {
@@ -19,13 +20,13 @@ export interface BuildSettingsItemsOptions {
   language?: Language;
 }
 
-function keywordsOf(t: PaletteTranslate, key: string): string[] {
+function keywordsOf(t: PaletteTranslate, key: LocaleArrayKey): string[] {
   const raw = t(key, { returnObjects: true });
   if (!Array.isArray(raw)) return [];
   return raw.filter((entry): entry is string => typeof entry === "string");
 }
 
-function labelOf(t: PaletteTranslate, key: string, fallback: string): string {
+function labelOf(t: PaletteTranslate, key: LocaleStringKey, fallback: string): string {
   const label = t(key);
   return typeof label === "string" && label !== "" ? label : fallback;
 }

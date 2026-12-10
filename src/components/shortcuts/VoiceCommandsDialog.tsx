@@ -51,8 +51,7 @@ function VoiceCommandsDialogContent({
   initialLanguage,
   onClose,
 }: Omit<VoiceCommandsDialogProps, "id"> & { id: CommandId }) {
-  const { t: translate, i18n } = useTranslation();
-  const t = translate as unknown as (key: string, options?: Record<string, unknown>) => string;
+  const { t, i18n } = useTranslation();
   const voice = useShortcutSettingsStore((state) => state.shortcuts.voice);
   const setVoicePhrases = useShortcutSettingsStore((state) => state.setCommandVoicePhrases);
   const resetVoicePhrases = useShortcutSettingsStore((state) => state.resetCommandVoicePhrases);
@@ -358,7 +357,7 @@ function VoiceCommandsDialogContent({
                   role="alert"
                   className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-foreground"
                 >
-                  {phraseConflictMessage(translate, language, refusal.conflict, refusal.phrase, id)}
+                  {phraseConflictMessage(t, language, refusal.conflict, refusal.phrase, id)}
                 </div>
               )}
 
@@ -369,7 +368,7 @@ function VoiceCommandsDialogContent({
                 >
                   <span>
                     {phraseConflictMessage(
-                      translate,
+                      t,
                       language,
                       {
                         kind: "voiceCommand",

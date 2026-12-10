@@ -52,6 +52,7 @@ import {
   editableShortcuts,
   findConflicts,
   findResetConflicts,
+  droppedBindingKey,
   isBindingActive,
   parseShortcutFile,
   type Conflict,
@@ -129,8 +130,7 @@ interface ShortcutEditorDialogProps {
 }
 
 export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogProps) {
-  const { t: translate, i18n } = useTranslation();
-  const t = translate as unknown as (key: string, options?: Record<string, unknown>) => string;
+  const { t, i18n } = useTranslation();
   const settings = useShortcutSettingsStore((state) => state.shortcuts);
   const setCommandShortcuts = useShortcutSettingsStore((state) => state.setCommandShortcuts);
   const resetCommandShortcuts = useShortcutSettingsStore((state) => state.resetCommandShortcuts);
@@ -155,7 +155,11 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
 
   const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
   const label = (id: CommandId) => commandLabel(id, t, dictationLanguageFor(null, i18n?.language));
-  const fixedReason = (id: CommandId): string | null => fixedReasonKey(id);
+  const fixedReason = (id: CommandId) => fixedReasonKey(id);
+  const fixedReasonText = (id: CommandId): string => {
+    const reason = fixedReason(id);
+    return reason === null ? "" : t(reason);
+  };
 
   const customizedCount = new Set([...Object.keys(settings.custom), ...Object.keys(settings.voice)])
     .size;
@@ -717,9 +721,7 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
                           <div className="min-w-0">
                             <p className="truncate text-sm text-foreground">{label(id)}</p>
                             {fixedReason(id) && (
-                              <p className="text-xs text-muted-foreground">
-                                {t(fixedReason(id) ?? "")}
-                              </p>
+                              <p className="text-xs text-muted-foreground">{fixedReasonText(id)}</p>
                             )}
                           </div>
                           {chips(id)}
@@ -803,19 +805,14 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
                 <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
                   {loaded.dropped.map((item, index) => (
                     <li key={`${item.id}-${index}`}>
-                      {t(
-                        item.language
-                          ? `shortcutEditor.file.droppedVoice.${item.reason}`
-                          : `shortcutEditor.file.dropped.${item.reason}`,
-                        {
-                          command: isCommandId(item.id) ? label(item.id) : item.id,
-                          keys: item.shortcut ? item.shortcut.join(" ") : "",
-                          phrase: item.phrase ?? "",
-                          language: item.language
-                            ? t(`dictation.languageNames.${item.language}`)
-                            : "",
-                        }
-                      )}
+                      {t(droppedBindingKey(item), {
+                        command: isCommandId(item.id) ? label(item.id) : item.id,
+                        keys: item.shortcut ? item.shortcut.join(" ") : "",
+                        phrase: item.phrase ?? "",
+                        language: item.language
+                          ? t(`dictation.languageNames.${item.language}`)
+                          : "",
+                      })}
                     </li>
                   ))}
                 </ul>
