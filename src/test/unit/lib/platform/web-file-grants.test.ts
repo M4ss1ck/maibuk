@@ -803,9 +803,16 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
       remove(): void;
     }
 
-    /** A `<input type="file">` stand-in: the dialog answers with `files`, or cancels. */
-    function stubFileInput(answer: File[] | "cancel"): FakeFileInput[] {
-      const inputs: FakeFileInput[] = [];
+    type StubbedInputs = FakeFileInput[] & { fireFocus(): void };
+
+    /**
+     * A `<input type="file">` stand-in: the dialog answers with `files`, cancels,
+     * or stays open (`"manual"`) until the test fires its listeners by hand.
+     */
+    function stubFileInput(answer: File[] | "cancel" | "manual"): StubbedInputs {
+      const inputs: StubbedInputs = Object.assign([] as FakeFileInput[], {
+        fireFocus: () => {},
+      });
       vi.stubGlobal("showOpenFilePicker", undefined);
       vi.stubGlobal("document", {
         createElement: () => {
@@ -820,6 +827,7 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
               this.listeners.set(type, listener);
             },
             click() {
+              if (answer === "manual") return;
               if (answer === "cancel") {
                 this.listeners.get("cancel")?.();
                 return;
@@ -834,7 +842,15 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
         },
         body: { append() {} },
       });
-      vi.stubGlobal("window", { addEventListener() {} });
+      const focusListeners: (() => void)[] = [];
+      vi.stubGlobal("window", {
+        addEventListener(type: string, listener: () => void) {
+          if (type === "focus") focusListeners.push(listener);
+        },
+      });
+      inputs.fireFocus = () => {
+        for (const listener of focusListeners) listener();
+      };
       return inputs;
     }
 
@@ -899,6 +915,67 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
       });
 
       await expect(store.pickMany("reader", ["pdf"])).resolves.toBeNull();
+    });
+
+    it("does not settle when window focus returns before change, and grants the late choice", async () => {
+      vi.useFakeTimers();
+      try {
+        const inputs = stubFileInput("manual");
+        const store = createWebPluginFileGrantStore({
+          indexedDB: new IDBFactory(),
+          randomId: sequentialIds(),
+        });
+        let settled = false;
+        const result = store.pickMany("reader", ["pdf"]).then((grants) => {
+          settled = true;
+          return grants;
+        });
+        const input = inputs[0];
+        if (!input) throw new Error("The fallback input was not created");
+
+        inputs.fireFocus();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(settled).toBe(false);
+
+        input.files = [pickedFile("a.pdf", "one")];
+        input.listeners.get("change")?.();
+
+        await expect(result).resolves.toEqual([{ grant: "grant-1", name: "a.pdf", size: 3 }]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("reads an empty folder change as an empty folder pick, not a cancel", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.stubGlobal("showDirectoryPicker", undefined);
+        const inputs = stubFileInput("manual");
+        const store = createWebPluginFileGrantStore({
+          indexedDB: new IDBFactory(),
+          randomId: sequentialIds(),
+        });
+        let settled = false;
+        const result = store.pickFolder("reader", ["epub"]).then((folder) => {
+          settled = true;
+          return folder;
+        });
+        const input = inputs[0];
+        if (!input) throw new Error("The fallback input was not created");
+
+        inputs.fireFocus();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(settled).toBe(false);
+
+        input.files = [];
+        input.listeners.get("change")?.();
+
+        await expect(result).resolves.toEqual({ folder: "", grants: [] });
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

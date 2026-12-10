@@ -6,6 +6,7 @@ import type {
   PluginFileStat,
   PluginFolderPick,
 } from "@/lib/platform/types";
+import { pickFilesWithFileInput } from "@/lib/platform/web/file-picker";
 import { PluginApiError } from "@/plugin-sdk/protocol";
 
 const DB_NAME = "maibuk-plugin-file-grants";
@@ -83,77 +84,19 @@ function windowDirectoryPicker(): typeof showDirectoryPicker | null {
   return typeof picker === "function" ? picker.bind(globalThis) : null;
 }
 
-function pickFilesWithFileInput(
-  extensions: readonly string[],
-  multiple: boolean
-): Promise<File[] | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = extensions.map((extension) => `.${extension}`).join(",");
-    input.multiple = multiple;
-    input.style.display = "none";
-    document.body.append(input);
-
-    let settled = false;
-    const finish = (files: File[] | null): void => {
-      if (settled) return;
-      settled = true;
-      input.remove();
-      resolve(files);
-    };
-    const chosen = (): File[] => Array.from(input.files ?? []);
-
-    input.addEventListener("change", () => finish(chosen().length > 0 ? chosen() : null), {
-      once: true,
-    });
-    input.addEventListener("cancel", () => finish(null), { once: true });
-    window.addEventListener(
-      "focus",
-      () => {
-        setTimeout(() => finish(chosen().length > 0 ? chosen() : null), 0);
-      },
-      { once: true }
-    );
-    input.click();
-  });
+function pickFiles(extensions: readonly string[], multiple: boolean): Promise<File[] | null> {
+  return pickFilesWithFileInput({
+    accept: extensions.map((extension) => `.${extension}`).join(","),
+    multiple,
+  }).then((files) => (files && files.length > 0 ? files : null));
 }
 
 function pickWithFileInput(extensions: readonly string[]): Promise<File | null> {
-  return pickFilesWithFileInput(extensions, false).then((files) => files?.[0] ?? null);
+  return pickFiles(extensions, false).then((files) => files?.[0] ?? null);
 }
 
 function pickFolderWithFileInput(): Promise<File[] | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.webkitdirectory = true;
-    input.multiple = true;
-    input.style.display = "none";
-    document.body.append(input);
-
-    let settled = false;
-    const finish = (files: File[] | null): void => {
-      if (settled) return;
-      settled = true;
-      input.remove();
-      resolve(files);
-    };
-
-    input.addEventListener("change", () => finish(Array.from(input.files ?? [])), { once: true });
-    input.addEventListener("cancel", () => finish(null), { once: true });
-    window.addEventListener(
-      "focus",
-      () => {
-        setTimeout(() => {
-          const files = Array.from(input.files ?? []);
-          finish(files.length > 0 ? files : null);
-        }, 0);
-      },
-      { once: true }
-    );
-    input.click();
-  });
+  return pickFilesWithFileInput({ multiple: true, directory: true });
 }
 
 function isPersistedGrant(value: unknown): value is PersistedGrant {
@@ -174,8 +117,7 @@ export function createWebPluginFileGrantStore(
   const session = new Map<string, SessionGrant>();
   const randomId = deps.randomId ?? (() => crypto.randomUUID());
   const pickWithInput = deps.pickWithInput ?? pickWithFileInput;
-  const pickManyWithInput =
-    deps.pickManyWithInput ?? ((extensions) => pickFilesWithFileInput(extensions, true));
+  const pickManyWithInput = deps.pickManyWithInput ?? ((extensions) => pickFiles(extensions, true));
   const pickFolderWithInput = deps.pickFolderWithInput ?? pickFolderWithFileInput;
 
   function factory(): IDBFactory | undefined {
