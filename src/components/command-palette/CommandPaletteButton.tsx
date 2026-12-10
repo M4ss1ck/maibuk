@@ -2,6 +2,10 @@ import { useTranslation } from "react-i18next";
 import { Command } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
+import {
+  CANVAS_TOOL_BUTTON_BASE_CLASS,
+  CANVAS_TOOL_BUTTON_INACTIVE_CLASS,
+} from "@/features/canvas/toolButtonClass";
 import { useCommandPaletteStore } from "@/features/command-palette/store";
 
 interface CommandPaletteButtonProps {
@@ -9,9 +13,6 @@ interface CommandPaletteButtonProps {
   size?: "sm" | "md";
   variant?: "default" | "toolColumn";
 }
-
-const TOOL_COLUMN_CLASS =
-  "inline-flex size-9 md:size-7 items-center justify-center rounded-md border text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40 border-border bg-card hover:bg-muted";
 
 export function CommandPaletteButton({
   className = "",
@@ -29,7 +30,7 @@ export function CommandPaletteButton({
           aria-label={label}
           data-command="global.openCommandPalette"
           onClick={() => useCommandPaletteStore.getState().open()}
-          className={`${TOOL_COLUMN_CLASS} ${className}`}
+          className={`${CANVAS_TOOL_BUTTON_BASE_CLASS} ${CANVAS_TOOL_BUTTON_INACTIVE_CLASS} ${className}`}
         >
           <Command className="size-4" aria-hidden="true" />
         </button>

@@ -16,6 +16,11 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useCanvasStore } from "@/features/canvas/store";
+import {
+  CANVAS_TOOL_BUTTON_ACTIVE_CLASS,
+  CANVAS_TOOL_BUTTON_BASE_CLASS,
+  CANVAS_TOOL_BUTTON_INACTIVE_CLASS,
+} from "@/features/canvas/toolButtonClass";
 import type { CanvasToolMode } from "@/features/canvas/types";
 import { Tooltip, TooltipGroup } from "@/components/ui";
 import type { CommandId } from "@/lib/shortcut-registry";
@@ -31,10 +36,8 @@ const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
       type="button"
       // Only the toggle tools (and lock) carry it; plain actions must not.
       aria-pressed={active}
-      className={`inline-flex size-9 md:size-7 items-center justify-center rounded-md border text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40 ${
-        active
-          ? "border-primary bg-primary/10 text-primary"
-          : "border-border bg-card hover:bg-muted"
+      className={`${CANVAS_TOOL_BUTTON_BASE_CLASS} ${
+        active ? CANVAS_TOOL_BUTTON_ACTIVE_CLASS : CANVAS_TOOL_BUTTON_INACTIVE_CLASS
       } ${className}`}
       {...props}
     >

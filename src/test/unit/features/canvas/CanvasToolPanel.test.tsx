@@ -89,7 +89,19 @@ describe("CanvasToolPanel", () => {
     render(<CanvasToolPanel {...callbacks()} />);
 
     const selectButton = screen.getByRole("button", { name: "canvas.toolSelect" });
-    expect(selectButton).toHaveClass("size-9", "md:size-7");
+    expect(selectButton).toHaveClass(
+      "size-9",
+      "md:size-7",
+      "border-border",
+      "bg-card",
+      "hover:bg-muted"
+    );
+    expect(selectButton).not.toHaveClass("bg-primary/10");
+    expect(screen.getByRole("button", { name: "canvas.toolPen" })).toHaveClass(
+      "border-primary",
+      "bg-primary/10",
+      "text-primary"
+    );
     expect(selectButton.parentElement?.parentElement).toHaveClass("w-11", "md:w-9");
   });
 
