@@ -5,6 +5,7 @@ import Image from "@tiptap/extension-image";
 import StarterKit from "@tiptap/starter-kit";
 import { PasteHandler } from "@/components/editor/extensions/PasteHandler";
 import { useSettingsStore } from "@/features/settings/store";
+import { toast } from "@/components/ui/Toast";
 
 const { mockReadCopiedImageFile, runtime } = vi.hoisted(() => ({
   mockReadCopiedImageFile: vi.fn(),
@@ -94,6 +95,10 @@ function imageSrcs(editor: Editor): string[] {
   return srcs;
 }
 
+function spyToastError() {
+  return vi.spyOn(toast, "error").mockImplementation(() => {});
+}
+
 beforeEach(() => {
   mockReadCopiedImageFile.mockReset();
   runtime.desktop = true;
@@ -134,6 +139,57 @@ describe("PasteHandler image paste", () => {
     await vi.waitFor(() => expect(mockReadCopiedImageFile).toHaveBeenCalledTimes(1));
     expect(imageSrcs(editor)).toEqual([]);
     expect(editor.getHTML()).toBe("<p>Before</p>");
+  });
+
+  it("inserts nothing and reports nothing when the copied file is too large", async () => {
+    const toastError = spyToastError();
+    mockReadCopiedImageFile.mockRejectedValue("too large");
+    const editor = makeEditor();
+
+    paste(editor, { "text/uri-list": "" });
+
+    await vi.waitFor(() => expect(mockReadCopiedImageFile).toHaveBeenCalledTimes(1));
+    expect(imageSrcs(editor)).toEqual([]);
+    expect(editor.getHTML()).toBe("<p>Before</p>");
+    expect(toastError).not.toHaveBeenCalled();
+    toastError.mockRestore();
+  });
+
+  it("reports a copied image that fails to read instead of swallowing the error", async () => {
+    const toastError = spyToastError();
+    mockReadCopiedImageFile.mockRejectedValue(new Error("clipboard read exploded"));
+    const editor = makeEditor();
+
+    paste(editor, { "text/uri-list": "" });
+
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith("Couldn't insert the image"));
+    expect(imageSrcs(editor)).toEqual([]);
+    expect(editor.getHTML()).toBe("<p>Before</p>");
+    toastError.mockRestore();
+  });
+
+  it("reports an image whose data cannot be read", async () => {
+    const toastError = spyToastError();
+    vi.stubGlobal(
+      "FileReader",
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        result: string | null = null;
+        error = new Error("read failed");
+        readAsDataURL() {
+          this.onerror?.();
+        }
+      }
+    );
+    const editor = makeEditor();
+
+    paste(editor, {}, [new File(["png"], "cat.png", { type: "image/png" })]);
+
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith("Couldn't insert the image"));
+    expect(imageSrcs(editor)).toEqual([]);
+    vi.unstubAllGlobals();
+    toastError.mockRestore();
   });
 
   it("pastes text as before", () => {

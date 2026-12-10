@@ -8,6 +8,8 @@ import { looksLikeMarkdown } from "@/features/markdown";
 import { shouldPromptMarkdownPaste } from "@/components/editor/extensions/paste-markdown-guard";
 import { hasRichFormatting } from "@/components/editor/clipboard";
 import { claimPastedImage } from "@/lib/pasted-image";
+import i18n from "@/i18n";
+import { toast } from "@/components/ui/Toast";
 
 export interface PasteHandlerOptions {
   onMarkdownPaste: ((text: string) => void) | null;
@@ -39,7 +41,12 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
 
             const pastedImage = claimPastedImage(event, { capture: false });
             if (pastedImage) {
-              pastedImage.then((image) => image && readImageAsDataUrl(image, view)).catch(() => {});
+              pastedImage
+                .then((image) => image && readImageAsDataUrl(image, view))
+                .catch((error: unknown) => {
+                  if (error === "too large") return;
+                  reportPastedImageFailure();
+                });
               return true;
             }
 
@@ -154,11 +161,21 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
   },
 });
 
+function reportPastedImageFailure(): void {
+  toast.error(i18n.t("editor.imageInsertFailed"));
+}
+
 function readImageAsDataUrl(file: Blob, view: EditorView, dropEvent?: DragEvent): void {
   const reader = new FileReader();
+  reader.onerror = () => {
+    reportPastedImageFailure();
+  };
   reader.onload = () => {
     const src = typeof reader.result === "string" ? reader.result : null;
-    if (!src) return;
+    if (!src) {
+      reportPastedImageFailure();
+      return;
+    }
 
     const imageType = view.state.schema.nodes.image;
     if (!imageType) return;

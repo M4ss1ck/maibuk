@@ -788,6 +788,7 @@
     "markdownDetectedBody": "Esto parece Markdown. ¿Convertirlo a texto con formato?",
     "convert": "Convertir",
     "pasteAsIs": "Pegar tal cual",
+    "imageInsertFailed": "No se pudo insertar la imagen",
     "exportMarkdownSuccess": "Exportado como Markdown",
     "exportMarkdownFailed": "Error al exportar Markdown",
     "exportPdf": "Exportar como PDF",
