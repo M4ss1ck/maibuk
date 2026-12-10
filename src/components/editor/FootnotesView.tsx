@@ -32,15 +32,14 @@ interface FootnoteEntry extends FootnoteGridItem {
   chapterId: string;
 }
 
-type PendingChange = FootnoteTarget & {
-  chapterId: string;
-  requestedIn: Editor | null;
-} & ({ kind: "edit"; content: string } | { kind: "delete" });
-
-type PendingScroll = FootnoteTarget & {
+type PendingTarget = FootnoteTarget & {
   chapterId: string;
   requestedIn: Editor | null;
 };
+
+type PendingChange = PendingTarget & ({ kind: "edit"; content: string } | { kind: "delete" });
+
+type PendingScroll = PendingTarget;
 
 function scrollToRef(id: string): boolean {
   const element = document.getElementById(`fnref-${id}`);
@@ -186,12 +185,7 @@ export function FootnotesView({
     const chapter = chapters.find((c) => c.id === item.chapterId);
     if (!chapter) return;
     reachedPendingScrollChapterRef.current = false;
-    setPendingScroll({
-      id: item.id,
-      index: item.index,
-      chapterId: item.chapterId,
-      requestedIn: editor,
-    });
+    setPendingScroll(target(item));
     onSelectChapter(chapter);
   };
 
