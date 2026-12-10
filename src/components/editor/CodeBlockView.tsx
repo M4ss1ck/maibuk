@@ -3,7 +3,8 @@ import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy } from "lucide-react";
-import { Tooltip } from "@/components/ui";
+import { Tooltip, toast } from "@/components/ui";
+import { getClipboard } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
 export function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
@@ -34,12 +35,17 @@ export function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(node.textContent);
+      const clipboard = await getClipboard();
+      await clipboard.writeText(node.textContent);
       setCopied(true);
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => setCopied(false), 2000);
-    } catch {}
-  }, [node.textContent]);
+    } catch {
+      setCopied(false);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      toast.error(t("editor.copyCodeFailed"));
+    }
+  }, [node.textContent, t]);
 
   const saveLanguage = useCallback(() => {
     const nextLanguage = languageDraft
