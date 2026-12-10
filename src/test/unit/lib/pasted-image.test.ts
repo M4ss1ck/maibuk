@@ -127,11 +127,16 @@ describe("claimPastedImage", () => {
       sink.append(img);
     }
 
+    function stubImageFetch(picture: Blob) {
+      const fetchMock = vi.fn(async () => ({ blob: async () => picture }));
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    }
+
     it("lets the paste land natively in a hidden field and reads its image", async () => {
       vi.useFakeTimers();
       const picture = new Blob(["png"], { type: "image/png" });
-      const fetchMock = vi.fn(async () => ({ blob: async () => picture }));
-      vi.stubGlobal("fetch", fetchMock);
+      const fetchMock = stubImageFetch(picture);
       const button = document.createElement("button");
       document.body.append(button);
       button.focus();
@@ -149,6 +154,31 @@ describe("claimPastedImage", () => {
       expect(fetchMock).toHaveBeenCalledWith("blob:http://localhost/1");
       expect(document.querySelector("[contenteditable]")).toBeNull();
       expect(document.activeElement).toBe(button);
+    });
+
+    it("resolves as soon as the image lands, without waiting out the fallback", async () => {
+      vi.useFakeTimers();
+      const picture = new Blob(["png"], { type: "image/png" });
+      stubImageFetch(picture);
+
+      const claim = claimPastedImage(pasteEvent(), { capture: true });
+      nativePaste("blob:http://localhost/1");
+
+      await expect(claim).resolves.toBe(picture);
+      expect(document.querySelector("[contenteditable]")).toBeNull();
+    });
+
+    it("captures an image whose native paste lands late", async () => {
+      vi.useFakeTimers();
+      const picture = new Blob(["png"], { type: "image/png" });
+      stubImageFetch(picture);
+
+      const claim = claimPastedImage(pasteEvent(), { capture: true });
+      await vi.advanceTimersByTimeAsync(200);
+      nativePaste("blob:http://localhost/slow");
+
+      await expect(claim).resolves.toBe(picture);
+      expect(document.querySelector("[contenteditable]")).toBeNull();
     });
 
     it("resolves null when the native paste brings no image", async () => {

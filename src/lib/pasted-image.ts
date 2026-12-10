@@ -1,6 +1,26 @@
 import { IS_DESKTOP, getClipboard } from "@/lib/platform";
 
-const NATIVE_PASTE_SETTLE_MS = 50;
+const NATIVE_PASTE_FALLBACK_MS = 1000;
+
+function waitForPastedImage(sink: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (sink.querySelector("img")?.getAttribute("src")) settle();
+    });
+    const timer = setTimeout(settle, NATIVE_PASTE_FALLBACK_MS);
+    function settle() {
+      clearTimeout(timer);
+      observer.disconnect();
+      resolve();
+    }
+    observer.observe(sink, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["src"],
+    });
+  });
+}
 
 function imageFileOn(data: DataTransfer): File | null {
   const file = Array.from(data.files).find((candidate) => candidate.type.startsWith("image/"));
@@ -25,9 +45,10 @@ async function captureNativePaste(): Promise<Blob | null> {
   sink.style.cssText =
     "position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;overflow:hidden";
   document.body.append(sink);
+  const landed = waitForPastedImage(sink);
   sink.focus({ preventScroll: true });
 
-  await new Promise((resolve) => setTimeout(resolve, NATIVE_PASTE_SETTLE_MS));
+  await landed;
   const src = sink.querySelector("img")?.getAttribute("src");
   sink.remove();
   if (previous instanceof HTMLElement && previous.isConnected && previous !== document.body) {
