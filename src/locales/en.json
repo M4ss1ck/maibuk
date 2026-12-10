@@ -788,6 +788,7 @@
     "markdownDetectedBody": "This looks like Markdown. Convert it to formatted text?",
     "convert": "Convert",
     "pasteAsIs": "Paste as-is",
+    "imageInsertFailed": "Couldn't insert the image",
     "exportMarkdownSuccess": "Exported as Markdown",
     "exportMarkdownFailed": "Markdown export failed",
     "exportPdf": "Export as PDF",
