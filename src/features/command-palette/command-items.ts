@@ -49,7 +49,14 @@ export function buildCommandItems({
     } else if (definition.keywordsKey) {
       for (const term of keywordsOf(t, definition.keywordsKey)) terms.push(term);
     }
-    const label = commandLabel(id, t, language);
+    const label = commandLabel(
+      id,
+      (key: string) => {
+        const translated = t(key);
+        return typeof translated === "string" ? translated : key;
+      },
+      language
+    );
     items.push({
       key: `command:${id}`,
       kind: "command",
