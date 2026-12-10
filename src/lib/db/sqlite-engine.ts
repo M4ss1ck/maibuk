@@ -11,12 +11,8 @@ function isNodeRuntime(): boolean {
   return runtime.process?.versions?.node !== undefined;
 }
 
-const initSqlite3 = sqlite3InitModule as unknown as (options?: {
-  locateFile?: () => string;
-}) => Promise<Sqlite3Static>;
-
 export function loadSqlite3(): Promise<Sqlite3Static> {
-  sqlite3 ??= initSqlite3(isNodeRuntime() ? {} : { locateFile: () => sqlite3WasmUrl }).catch(
+  sqlite3 ??= sqlite3InitModule(isNodeRuntime() ? {} : { locateFile: () => sqlite3WasmUrl }).catch(
     (error: unknown) => {
       sqlite3 = null;
       throw error;
