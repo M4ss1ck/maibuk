@@ -1,5 +1,6 @@
-import { Extension } from "@tiptap/core";
-import { Plugin, TextSelection } from "@tiptap/pm/state";
+import { combineTransactionSteps, Extension, getChangedRanges } from "@tiptap/core";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { quotesFor } from "@/components/editor/extensions/WritingQuotes";
 
@@ -70,14 +71,42 @@ function tryAutoclose(
   return true;
 }
 
-function completeComposedQuote(view: EditorView, getLanguage: () => string): void {
-  const { state } = view;
+interface ComposedQuoteState {
+  pending: boolean;
+  quoteEnd: number | null;
+}
+
+const autoClosePluginKey = new PluginKey("autoClose");
+
+function pendingMeta(tr: Transaction): boolean | undefined {
+  const meta = tr.getMeta(autoClosePluginKey);
+  return typeof meta === "boolean" ? meta : undefined;
+}
+
+function isCompositionTr(tr: Transaction): boolean {
+  return tr.getMeta("composition") !== undefined;
+}
+
+function landedQuoteEnd(
+  oldState: EditorState,
+  newState: EditorState,
+  tr: Transaction
+): number | null {
+  const transform = combineTransactionSteps(oldState.doc, [tr]);
+  for (const { newRange } of getChangedRanges(transform)) {
+    if (newRange.to <= newRange.from) continue;
+    if (newState.doc.textBetween(newRange.to - 1, newRange.to) === '"') return newRange.to;
+  }
+  return null;
+}
+
+function composedQuotePairTr(state: EditorState, getLanguage: () => string): Transaction | null {
   const { $from, empty, from } = state.selection;
 
-  if (!empty || from <= 1) return;
+  if (!empty || from <= 1) return null;
 
   for (let depth = $from.depth; depth >= 0; depth -= 1) {
-    if ($from.node(depth).type.spec.code) return;
+    if ($from.node(depth).type.spec.code) return null;
   }
 
   const quotes = quotesFor(getLanguage());
@@ -88,11 +117,11 @@ function completeComposedQuote(view: EditorView, getLanguage: () => string): voi
     from,
     Math.min(from + quotes.close.length, state.doc.content.size)
   );
-  if (before !== '"' || escaped || after === quotes.close) return;
+  if (before !== '"' || escaped || after === quotes.close) return null;
 
   const tr = state.tr.insertText(quotes.open + quotes.close, from - 1, from);
   tr.setSelection(TextSelection.near(tr.doc.resolve(from - 1 + quotes.open.length)));
-  view.dispatch(tr);
+  return tr;
 }
 
 export const AutoClose = Extension.create<{
@@ -108,16 +137,69 @@ export const AutoClose = Extension.create<{
     const { getLanguage } = this.options;
     return [
       new Plugin({
+        key: autoClosePluginKey,
+        state: {
+          init: (): ComposedQuoteState => ({ pending: false, quoteEnd: null }),
+          apply(tr, value: ComposedQuoteState, oldState, newState) {
+            const meta = pendingMeta(tr);
+            if (meta === false) return { pending: false, quoteEnd: null };
+
+            let quoteEnd = value.quoteEnd;
+            if (quoteEnd !== null && tr.docChanged) quoteEnd = tr.mapping.map(quoteEnd, -1);
+            if (isCompositionTr(tr) && tr.docChanged) {
+              quoteEnd = landedQuoteEnd(oldState, newState, tr) ?? quoteEnd;
+            }
+
+            return { pending: meta ?? value.pending, quoteEnd };
+          },
+        },
+
+        appendTransaction(transactions, _oldState, newState) {
+          const pluginState = autoClosePluginKey.getState(newState);
+          if (!pluginState?.pending) return null;
+
+          const announcementInBatch = transactions.some((tr) => pendingMeta(tr) === true);
+          const { quoteEnd } = pluginState;
+          const { empty, from } = newState.selection;
+
+          if (quoteEnd !== null && empty && from === quoteEnd) {
+            const tr = composedQuotePairTr(newState, getLanguage);
+            return (tr ?? newState.tr).setMeta(autoClosePluginKey, false);
+          }
+
+          if (
+            !announcementInBatch &&
+            quoteEnd === null &&
+            transactions.some((tr) => isCompositionTr(tr) && tr.docChanged)
+          ) {
+            return newState.tr.setMeta(autoClosePluginKey, false);
+          }
+
+          return null;
+        },
+
         props: {
           handleTextInput(view, from, to, text) {
-            return tryAutoclose(view, from, to, text, getLanguage);
+            const handled = tryAutoclose(view, from, to, text, getLanguage);
+            if (handled && text === '"' && autoClosePluginKey.getState(view.state)?.pending) {
+              view.dispatch(view.state.tr.setMeta(autoClosePluginKey, false));
+            }
+            return handled;
           },
 
           handleDOMEvents: {
+            compositionstart(view) {
+              const pluginState = autoClosePluginKey.getState(view.state);
+              if (pluginState?.pending || pluginState?.quoteEnd !== null) {
+                view.dispatch(view.state.tr.setMeta(autoClosePluginKey, false));
+              }
+              return false;
+            },
+
             compositionend(view, event) {
               if ((event as CompositionEvent).data !== '"') return false;
 
-              queueMicrotask(() => queueMicrotask(() => completeComposedQuote(view, getLanguage)));
+              view.dispatch(view.state.tr.setMeta(autoClosePluginKey, true));
               return false;
             },
 

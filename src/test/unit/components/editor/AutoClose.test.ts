@@ -2,7 +2,8 @@
 import { Editor } from "@tiptap/core";
 import Typography from "@tiptap/extension-typography";
 import StarterKit from "@tiptap/starter-kit";
-import { describe, expect, it, vi } from "vitest";
+import { TextSelection } from "@tiptap/pm/state";
+import { describe, expect, it } from "vitest";
 
 import { AutoClose } from "@/components/editor/extensions/AutoClose";
 
@@ -19,6 +20,15 @@ function type(editor: Editor, text: string) {
   });
   if (!handled) editor.view.dispatch(editor.state.tr.insertText(text, from, to));
   return handled;
+}
+
+function dispatchComposition(editor: Editor, type: string, data?: string) {
+  const el = editor.view.dom as HTMLElement;
+  el.dispatchEvent(new CompositionEvent(type, { bubbles: true, data }));
+}
+
+function commitComposedQuote(editor: Editor, at: number) {
+  editor.view.dispatch(editor.state.tr.insertText('"', at, at).setMeta("composition", 1));
 }
 
 describe("AutoClose", () => {
@@ -181,21 +191,131 @@ describe("AutoClose", () => {
     editor.destroy();
   });
 
-  it("upgrades a composed double quote into a curly pair", async () => {
+  it("upgrades a composed double quote into a curly pair", () => {
     const editor = makeEditor();
-    const el = editor.view.dom as HTMLElement;
 
-    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: '"' }));
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+    commitComposedQuote(editor, 1);
 
-    // ProseMirror reconciles the browser-committed straight opener after compositionend.
-    editor.view.dispatch(editor.state.tr.insertText('"', 1, 1));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(editor.getText()).toBe("“”");
+    expect(editor.getText()).toBe("\u201C\u201D");
     expect(editor.state.selection.from).toBe(2);
     expect(editor.state.selection.empty).toBe(true);
+    editor.destroy();
+  });
+
+  it("does not upgrade a composed quote before the commit lands", () => {
+    const editor = makeEditor();
+
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+
+    expect(editor.getText()).toBe("");
+    editor.destroy();
+  });
+
+  it("upgrades a composed quote already in state at compositionend", () => {
+    const editor = makeEditor();
+
+    dispatchComposition(editor, "compositionstart");
+    commitComposedQuote(editor, 1);
+    dispatchComposition(editor, "compositionend", '"');
+
+    expect(editor.getText()).toBe("\u201C\u201D");
+    expect(editor.state.selection.from).toBe(2);
+    editor.destroy();
+  });
+
+  it("upgrades when the commit lands as a selection-only transaction", () => {
+    const editor = makeEditor();
+
+    dispatchComposition(editor, "compositionstart");
+    commitComposedQuote(editor, 1);
+    editor.commands.setTextSelection(1);
+    dispatchComposition(editor, "compositionend", '"');
+
+    expect(editor.getText()).toBe('"');
+
+    editor.view.dispatch(
+      editor.state.tr
+        .setSelection(TextSelection.near(editor.state.doc.resolve(2)))
+        .setMeta("composition", 2)
+    );
+
+    expect(editor.getText()).toBe("\u201C\u201D");
+    expect(editor.state.selection.from).toBe(2);
+    editor.destroy();
+  });
+
+  it("does not convert an older quote at the caret before the commit lands", () => {
+    const editor = makeEditor('<p>"</p>');
+    editor.commands.setTextSelection(2);
+
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+
+    expect(editor.getText()).toBe('"');
+
+    commitComposedQuote(editor, 2);
+
+    expect(editor.getText()).toBe('"\u201C\u201D');
+    expect(editor.state.selection.from).toBe(3);
+    editor.destroy();
+  });
+
+  it("leaves a straight double quote inserted outside composition literal", () => {
+    const editor = makeEditor();
+
+    editor.view.dispatch(editor.state.tr.insertText('"', 1, 1));
+
+    expect(editor.getText()).toBe('"');
+    editor.destroy();
+  });
+
+  it("does not upgrade when compositionend carries other data", () => {
+    const editor = makeEditor();
+
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", "a");
+    commitComposedQuote(editor, 1);
+
+    expect(editor.getText()).toBe('"');
+    editor.destroy();
+  });
+
+  it("does not let a pending composed quote survive the next composition", () => {
+    const editor = makeEditor();
+
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+    dispatchComposition(editor, "compositionstart");
+    commitComposedQuote(editor, 1);
+
+    expect(editor.getText()).toBe('"');
+    editor.destroy();
+  });
+
+  it("leaves an escaped composed quote literal", () => {
+    const editor = makeEditor("<p>\\</p>");
+    editor.commands.setTextSelection(2);
+
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+    commitComposedQuote(editor, 2);
+
+    expect(editor.getText()).toBe('\\"');
+    editor.destroy();
+  });
+
+  it("leaves a composed quote inside a code block literal", () => {
+    const editor = makeEditor("<pre><code></code></pre>");
+    editor.commands.setTextSelection(1);
+
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+    commitComposedQuote(editor, 1);
+
+    expect(editor.getHTML()).toBe('<pre><code>"</code></pre><p></p>');
     editor.destroy();
   });
 
@@ -277,17 +397,14 @@ describe("AutoClose double quotes in the writing language", () => {
   it.each([
     ["fr", "\u00AB\u00A0|\u00A0\u00BB"],
     ["de", "\u201E|\u201C"],
-  ])("upgrades a composed quote into the %s pair", async (language, expected) => {
+  ])("upgrades a composed quote into the %s pair", (language, expected) => {
     const editor = makeLanguageEditor(language);
-    const el = editor.view.dom as HTMLElement;
 
-    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: '"' }));
+    dispatchComposition(editor, "compositionstart");
+    dispatchComposition(editor, "compositionend", '"');
+    commitComposedQuote(editor, 1);
 
-    // ProseMirror reconciles the browser-committed straight opener after compositionend.
-    editor.view.dispatch(editor.state.tr.insertText('"', 1, 1));
-
-    await vi.waitFor(() => expect(textWithCaret(editor)).toBe(expected));
+    expect(textWithCaret(editor)).toBe(expected);
     editor.destroy();
   });
 
