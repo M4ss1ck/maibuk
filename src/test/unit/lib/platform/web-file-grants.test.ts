@@ -67,13 +67,13 @@ class TestHandle {
 }
 
 /** A picker queued with the handles its next calls answer, one call per pick. */
-function pickerFor(...picks: (TestHandle[] | Error | DOMException)[]) {
+function pickerFor(...picks: (TestHandle[] | Error | DOMException)[]): typeof showOpenFilePicker {
   return vi.fn(async () => {
     const next = picks.shift();
     if (next === undefined) return [];
     if (next instanceof Error || next instanceof DOMException) throw next;
     return next;
-  });
+  }) as unknown as typeof showOpenFilePicker;
 }
 
 /** Grant ids a test can name: grant-1, grant-2, ... */
@@ -109,6 +109,10 @@ class TestDirectory {
   async *values(): AsyncGenerator<TestHandle | TestDirectory> {
     for (const entry of this.entries) yield entry;
   }
+}
+
+function directoryPicker(root: TestDirectory): typeof showDirectoryPicker {
+  return vi.fn(async () => root) as unknown as typeof showDirectoryPicker;
 }
 
 /** A file the input fallback hands over for a folder pick: its path under the picked folder. */
@@ -552,7 +556,7 @@ describe("createWebPluginFileGrantStore(): folder picks", () => {
       new TestHandle({ name: "cover.jpg", bytes: "img" }),
       new TestHandle({ name: "notes.txt", bytes: "x" }),
     ]);
-    const showDirectoryPicker = vi.fn(async () => root);
+    const showDirectoryPicker = directoryPicker(root);
     const store = createWebPluginFileGrantStore({
       indexedDB: new IDBFactory(),
       showDirectoryPicker,
@@ -603,7 +607,7 @@ describe("createWebPluginFileGrantStore(): folder picks", () => {
     ]);
     const store = createWebPluginFileGrantStore({
       indexedDB: new IDBFactory(),
-      showDirectoryPicker: vi.fn(async () => root),
+      showDirectoryPicker: directoryPicker(root),
       randomId: sequentialIds(),
     });
     const folder = await store.pickFolder("reader", ["epub"]);
@@ -630,11 +634,10 @@ describe("createWebPluginFileGrantStore(): folder picks", () => {
       showOpenFilePicker: pickerFor([
         new TestHandle({ name: "a.epub", bytes: "hello", entry: "entry-1" }),
       ]),
-      showDirectoryPicker: vi.fn(
-        async () =>
-          new TestDirectory("Library", [
-            new TestHandle({ name: "a.epub", bytes: "hello", entry: "entry-1" }),
-          ])
+      showDirectoryPicker: directoryPicker(
+        new TestDirectory("Library", [
+          new TestHandle({ name: "a.epub", bytes: "hello", entry: "entry-1" }),
+        ])
       ),
       randomId: sequentialIds(),
     });
@@ -649,14 +652,13 @@ describe("createWebPluginFileGrantStore(): folder picks", () => {
   it("lists each grant once when a folder names the same file entry twice", async () => {
     const store = createWebPluginFileGrantStore({
       indexedDB: new IDBFactory(),
-      showDirectoryPicker: vi.fn(
-        async () =>
-          new TestDirectory("Library", [
+      showDirectoryPicker: directoryPicker(
+        new TestDirectory("Library", [
+          new TestHandle({ name: "a.epub", bytes: "hello", entry: "entry-1" }),
+          new TestDirectory("Copy", [
             new TestHandle({ name: "a.epub", bytes: "hello", entry: "entry-1" }),
-            new TestDirectory("Copy", [
-              new TestHandle({ name: "a.epub", bytes: "hello", entry: "entry-1" }),
-            ]),
-          ])
+          ]),
+        ])
       ),
       randomId: sequentialIds(),
     });

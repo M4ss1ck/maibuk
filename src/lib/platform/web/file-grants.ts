@@ -11,38 +11,9 @@ import { PluginApiError } from "@/plugin-sdk/protocol";
 const DB_NAME = "maibuk-plugin-file-grants";
 const STORE_NAME = "grants";
 
-type GrantPermission = "denied" | "granted" | "prompt";
-
-interface StoredFileGrant {
-  readonly kind: "file";
-  readonly name: string;
-  getFile(): Promise<File>;
-  isSameEntry(other: StoredFileGrant): Promise<boolean>;
-  queryPermission?(descriptor: { mode: "read" }): Promise<GrantPermission>;
-  requestPermission?(descriptor: { mode: "read" }): Promise<GrantPermission>;
-}
-
-interface OpenFilePickerOptions {
-  multiple: boolean;
-  excludeAcceptAllOption: boolean;
-  types: {
-    description: string;
-    accept: Record<string, string[]>;
-  }[];
-}
-
-interface StoredDirectoryHandle {
-  readonly kind: "directory";
-  readonly name: string;
-  values(): AsyncIterable<StoredFileGrant | StoredDirectoryHandle>;
-}
-
-type ShowOpenFilePicker = (options: OpenFilePickerOptions) => Promise<StoredFileGrant[]>;
-type ShowDirectoryPicker = (options: { mode: "read" }) => Promise<StoredDirectoryHandle>;
-
 export interface WebPluginFileGrantDeps {
-  showOpenFilePicker?: ShowOpenFilePicker;
-  showDirectoryPicker?: ShowDirectoryPicker;
+  showOpenFilePicker?: typeof showOpenFilePicker;
+  showDirectoryPicker?: typeof showDirectoryPicker;
   indexedDB?: IDBFactory;
   pickWithInput?: (extensions: readonly string[]) => Promise<File | null>;
   pickManyWithInput?: (extensions: readonly string[]) => Promise<File[] | null>;
@@ -54,7 +25,7 @@ interface PersistedGrant {
   pluginId: string;
   grant: string;
   name: string;
-  handle: StoredFileGrant;
+  handle: FileSystemFileHandle;
 }
 
 interface SessionGrant {
@@ -102,14 +73,14 @@ function grantKey(pluginId: string, grant: string): string {
   return `${pluginId}\u0000${grant}`;
 }
 
-function windowPicker(): ShowOpenFilePicker | null {
-  const picker = (globalThis as { showOpenFilePicker?: unknown }).showOpenFilePicker;
-  return typeof picker === "function" ? (picker as ShowOpenFilePicker).bind(globalThis) : null;
+function windowPicker(): typeof showOpenFilePicker | null {
+  const picker = globalThis.showOpenFilePicker;
+  return typeof picker === "function" ? picker.bind(globalThis) : null;
 }
 
-function windowDirectoryPicker(): ShowDirectoryPicker | null {
-  const picker = (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker;
-  return typeof picker === "function" ? (picker as ShowDirectoryPicker).bind(globalThis) : null;
+function windowDirectoryPicker(): typeof showDirectoryPicker | null {
+  const picker = globalThis.showDirectoryPicker;
+  return typeof picker === "function" ? picker.bind(globalThis) : null;
 }
 
 function pickFilesWithFileInput(
@@ -280,7 +251,7 @@ export function createWebPluginFileGrantStore(
 
   async function findSameEntry(
     pluginId: string,
-    handle: StoredFileGrant
+    handle: FileSystemFileHandle
   ): Promise<PersistedGrant | null> {
     for (const record of await recordsOf(pluginId)) {
       try {
@@ -290,7 +261,7 @@ export function createWebPluginFileGrantStore(
     return null;
   }
 
-  async function fileSize(handle: StoredFileGrant): Promise<number> {
+  async function fileSize(handle: FileSystemFileHandle): Promise<number> {
     try {
       return (await handle.getFile()).size;
     } catch {
@@ -298,7 +269,7 @@ export function createWebPluginFileGrantStore(
     }
   }
 
-  async function permittedSize(handle: StoredFileGrant): Promise<number> {
+  async function permittedSize(handle: FileSystemFileHandle): Promise<number> {
     if (typeof handle.queryPermission === "function") {
       try {
         if ((await handle.queryPermission({ mode: "read" })) !== "granted") return 0;
@@ -309,9 +280,9 @@ export function createWebPluginFileGrantStore(
     return fileSize(handle);
   }
 
-  async function fileFromHandle(handle: StoredFileGrant): Promise<File> {
+  async function fileFromHandle(handle: FileSystemFileHandle): Promise<File> {
     if (typeof handle.queryPermission === "function") {
-      let permission: GrantPermission = "granted";
+      let permission: PermissionState = "granted";
       try {
         permission = await handle.queryPermission({ mode: "read" });
       } catch {}
@@ -335,7 +306,7 @@ export function createWebPluginFileGrantStore(
   async function rememberSessionFile(
     pluginId: string,
     grant: string,
-    handle: StoredFileGrant
+    handle: FileSystemFileHandle
   ): Promise<void> {
     try {
       const file = await handle.getFile();
@@ -343,7 +314,10 @@ export function createWebPluginFileGrantStore(
     } catch {}
   }
 
-  async function grantHandle(pluginId: string, handle: StoredFileGrant): Promise<PluginFileGrant> {
+  async function grantHandle(
+    pluginId: string,
+    handle: FileSystemFileHandle
+  ): Promise<PluginFileGrant> {
     const size = await fileSize(handle);
     const existing = await findSameEntry(pluginId, handle);
     if (existing) return { grant: existing.grant, name: existing.name, size };
@@ -373,18 +347,20 @@ export function createWebPluginFileGrantStore(
 
   async function pickHandles(
     extensions: readonly string[],
-    showOpenFilePicker: ShowOpenFilePicker,
+    picker: typeof showOpenFilePicker,
     multiple: boolean
-  ): Promise<StoredFileGrant[] | null> {
+  ): Promise<FileSystemFileHandle[] | null> {
     try {
-      return await showOpenFilePicker({
+      return await picker({
         multiple,
         excludeAcceptAllOption: false,
         types: [
           {
             description: "Documents",
             accept: {
-              "application/octet-stream": extensions.map((extension) => `.${extension}`),
+              "application/octet-stream": extensions.map(
+                (extension): FileExtension => `.${extension}`
+              ),
             },
           },
         ],
@@ -399,9 +375,9 @@ export function createWebPluginFileGrantStore(
   async function pickHandle(
     pluginId: string,
     extensions: readonly string[],
-    showOpenFilePicker: ShowOpenFilePicker
+    picker: typeof showOpenFilePicker
   ): Promise<PluginFileGrant | null> {
-    const handles = await pickHandles(extensions, showOpenFilePicker, false);
+    const handles = await pickHandles(extensions, picker, false);
     const handle = handles?.[0];
     if (!handle) return null;
 
@@ -411,9 +387,9 @@ export function createWebPluginFileGrantStore(
   async function pickHandleMany(
     pluginId: string,
     extensions: readonly string[],
-    showOpenFilePicker: ShowOpenFilePicker
+    picker: typeof showOpenFilePicker
   ): Promise<PluginFileGrant[] | null> {
-    const handles = await pickHandles(extensions, showOpenFilePicker, true);
+    const handles = await pickHandles(extensions, picker, true);
     if (!handles || handles.length === 0) return null;
 
     const grants: PluginFileGrant[] = [];
@@ -423,7 +399,7 @@ export function createWebPluginFileGrantStore(
 
   async function grantFolderEntry(
     pluginId: string,
-    entry: StoredFileGrant
+    entry: FileSystemFileHandle
   ): Promise<PluginFileGrant> {
     try {
       return await grantHandle(pluginId, entry);
@@ -435,7 +411,7 @@ export function createWebPluginFileGrantStore(
   async function grantFolderFiles(
     pluginId: string,
     extensions: readonly string[],
-    directory: StoredDirectoryHandle,
+    directory: FileSystemDirectoryHandle,
     grants: PluginFileGrant[]
   ): Promise<void> {
     for await (const entry of directory.values()) {
@@ -451,11 +427,11 @@ export function createWebPluginFileGrantStore(
   async function pickDirectory(
     pluginId: string,
     extensions: readonly string[],
-    showDirectoryPicker: ShowDirectoryPicker
+    picker: typeof showDirectoryPicker
   ): Promise<PluginFolderPick | null> {
-    let directory: StoredDirectoryHandle;
+    let directory: FileSystemDirectoryHandle;
     try {
-      directory = await showDirectoryPicker({ mode: "read" });
+      directory = await picker({ mode: "read" });
     } catch (error) {
       if (errorName(error) === "AbortError") return null;
       if (errorName(error) === "NotAllowedError") throw userActionRequired();
@@ -528,7 +504,7 @@ export function createWebPluginFileGrantStore(
         const handle = entry.handle === null ? null : await entry.handle.catch(() => null);
         if (handle?.kind === "file") {
           try {
-            grants.push(await grantHandle(pluginId, handle as unknown as StoredFileGrant));
+            grants.push(await grantHandle(pluginId, handle as FileSystemFileHandle));
             continue;
           } catch {}
         }

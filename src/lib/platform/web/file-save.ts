@@ -1,18 +1,7 @@
 import type { PluginFileSaver } from "@/lib/platform/types";
 
-interface SaveFilePickerOptions {
-  suggestedName: string;
-  types: { accept: Record<string, string[]> }[];
-}
-
-interface WritableFileHandle {
-  createWritable(): Promise<WritableStream<Uint8Array>>;
-}
-
-type ShowSaveFilePicker = (options: SaveFilePickerOptions) => Promise<WritableFileHandle>;
-
 export interface WebPluginFileSaveDeps {
-  showSaveFilePicker?: ShowSaveFilePicker;
+  showSaveFilePicker?: typeof showSaveFilePicker;
   download?: (blob: Blob, name: string) => void;
 }
 
@@ -22,15 +11,18 @@ function errorName(error: unknown): string {
     : "";
 }
 
-function windowPicker(): ShowSaveFilePicker | null {
-  const picker = (globalThis as { showSaveFilePicker?: unknown }).showSaveFilePicker;
-  return typeof picker === "function" ? (picker as ShowSaveFilePicker).bind(globalThis) : null;
+function windowPicker(): typeof showSaveFilePicker | null {
+  const picker = globalThis.showSaveFilePicker;
+  return typeof picker === "function" ? picker.bind(globalThis) : null;
 }
 
-function saveTypes(name: string, mimeType: string): SaveFilePickerOptions["types"] {
+function saveTypes(name: string, mimeType: string): FilePickerAcceptType[] {
   const dot = name.lastIndexOf(".");
   if (dot <= 0) return [];
-  return [{ accept: { [mimeType || "application/octet-stream"]: [name.slice(dot)] } }];
+  const extension = name.slice(dot);
+  if (extension.includes("/")) return [];
+  const mime = (mimeType.includes("/") ? mimeType : "application/octet-stream") as MIMEType;
+  return [{ accept: { [mime]: [extension as FileExtension] } }];
 }
 
 function downloadBlob(blob: Blob, name: string): void {
@@ -53,7 +45,7 @@ export function createWebPluginFileSaver(deps: WebPluginFileSaveDeps = {}): Plug
         return "saved";
       }
 
-      let handle: WritableFileHandle;
+      let handle: FileSystemFileHandle;
       try {
         handle = await picker({ suggestedName: name, types: saveTypes(name, mimeType) });
       } catch (error) {
