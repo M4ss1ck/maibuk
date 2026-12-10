@@ -322,6 +322,183 @@ describe("FootnotesView", () => {
     expect(texts(later)).toEqual(["Other chapter", "Another"]);
   });
 
+  it("scrolls to another Chapter's Footnote only once that Chapter's editor holds it", async () => {
+    const user = userEvent.setup();
+    const openEditor = makeEditor(`<p>A${fn("a", "Saved first")}</p>`);
+    const onSelectChapter = vi.fn();
+    const reference = document.createElement("button");
+    reference.id = "fnref-b";
+    reference.scrollIntoView = vi.fn();
+    document.body.appendChild(reference);
+    try {
+      const { rerender } = render(
+        <FootnotesView
+          chapters={[one, two]}
+          currentChapterId="c1"
+          onSelectChapter={onSelectChapter}
+          editor={openEditor}
+        />
+      );
+
+      await user.click(
+        within(row("Other chapter")).getByRole("button", { name: "editor.goToReference" })
+      );
+
+      expect(onSelectChapter).toHaveBeenCalledWith(two);
+      expect(reference.scrollIntoView).not.toHaveBeenCalled();
+
+      rerender(
+        <FootnotesView
+          chapters={[one, two]}
+          currentChapterId="c2"
+          onSelectChapter={onSelectChapter}
+          editor={openEditor}
+        />
+      );
+      const chapterTwoEditor = makeEditor("<p></p>");
+      rerender(
+        <FootnotesView
+          chapters={[one, two]}
+          currentChapterId="c2"
+          onSelectChapter={onSelectChapter}
+          editor={chapterTwoEditor}
+        />
+      );
+      expect(reference.scrollIntoView).not.toHaveBeenCalled();
+
+      act(() => {
+        chapterTwoEditor.commands.setContent(two.content ?? "", { emitUpdate: true });
+      });
+
+      expect(reference.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(reference.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth" });
+
+      act(() => {
+        chapterTwoEditor.commands.setContent(two.content ?? "", { emitUpdate: true });
+      });
+      expect(reference.scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      reference.remove();
+    }
+  });
+
+  it("scrolls once the reference element mounts in the new Chapter, even with no further editor update", async () => {
+    const user = userEvent.setup();
+    const onSelectChapter = vi.fn();
+    const { rerender } = render(
+      <FootnotesView
+        chapters={[one, two]}
+        currentChapterId="c1"
+        onSelectChapter={onSelectChapter}
+      />
+    );
+    await user.click(
+      within(row("Other chapter")).getByRole("button", { name: "editor.goToReference" })
+    );
+
+    const chapterTwoEditor = makeEditor(two.content ?? "");
+    rerender(
+      <FootnotesView
+        chapters={[one, two]}
+        currentChapterId="c2"
+        onSelectChapter={onSelectChapter}
+        editor={chapterTwoEditor}
+      />
+    );
+
+    const reference = document.createElement("button");
+    reference.id = "fnref-b";
+    reference.scrollIntoView = vi.fn();
+    document.body.appendChild(reference);
+    try {
+      await waitFor(() =>
+        expect(reference.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth" })
+      );
+      expect(reference.scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      reference.remove();
+    }
+  });
+
+  it("drops a queued scroll when the author opens yet another Chapter before the editor is ready", async () => {
+    const user = userEvent.setup();
+    const onSelectChapter = vi.fn();
+    const reference = document.createElement("button");
+    reference.id = "fnref-b";
+    reference.scrollIntoView = vi.fn();
+    document.body.appendChild(reference);
+    try {
+      const { rerender } = render(
+        <FootnotesView
+          chapters={[one, two, three]}
+          currentChapterId="c1"
+          onSelectChapter={onSelectChapter}
+        />
+      );
+      await user.click(
+        within(row("Other chapter")).getByRole("button", { name: "editor.goToReference" })
+      );
+
+      const loading = makeEditor("<p></p>");
+      rerender(
+        <FootnotesView
+          chapters={[one, two, three]}
+          currentChapterId="c2"
+          onSelectChapter={onSelectChapter}
+          editor={loading}
+        />
+      );
+      rerender(
+        <FootnotesView
+          chapters={[one, two, three]}
+          currentChapterId="c3"
+          onSelectChapter={onSelectChapter}
+          editor={loading}
+        />
+      );
+      const later = makeEditor(two.content ?? "");
+      rerender(
+        <FootnotesView
+          chapters={[one, two, three]}
+          currentChapterId="c2"
+          onSelectChapter={onSelectChapter}
+          editor={later}
+        />
+      );
+
+      expect(reference.scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      reference.remove();
+    }
+  });
+
+  it("scrolls to a Footnote in the open Chapter at once", async () => {
+    const user = userEvent.setup();
+    const onSelectChapter = vi.fn();
+    const reference = document.createElement("button");
+    reference.id = "fnref-a";
+    reference.scrollIntoView = vi.fn();
+    document.body.appendChild(reference);
+    try {
+      render(
+        <FootnotesView
+          chapters={[one, two]}
+          currentChapterId="c1"
+          onSelectChapter={onSelectChapter}
+        />
+      );
+
+      await user.click(
+        within(row("Saved first")).getByRole("button", { name: "editor.goToReference" })
+      );
+
+      expect(onSelectChapter).not.toHaveBeenCalled();
+      expect(reference.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth" });
+    } finally {
+      reference.remove();
+    }
+  });
+
   it("calls onEmptied when a Delete removes the Book's last Footnote", async () => {
     const user = userEvent.setup();
     const editor = makeEditor(`<p>A${fn("a", "Saved first")}</p>`);
