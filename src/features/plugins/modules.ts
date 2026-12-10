@@ -1,12 +1,3 @@
-/**
- * Plugin module loading. Planning (lexing, import checks, dependency order)
- * lives in module-plan.ts and runs in a one-shot Worker so es-module-lexer's
- * WebAssembly memory is released when the plan is done. This file rewrites the
- * accepted imports to the `blob:` URLs the sandbox frame creates, in dependency
- * order, because a module Worker started from a `blob:` URL cannot resolve
- * relative specifiers itself.
- */
-
 import type {
   PluginFolderFile,
   PluginImportSite,
@@ -17,8 +8,6 @@ import type {
   PluginModulePlanResponse,
 } from "@/features/plugins/module-plan";
 
-// Optional worker factory (used by tests to inject a fake). There are
-// intentionally no other options.
 export interface PluginModulePlanOptions {
   createWorker?: () => Worker;
 }
@@ -28,10 +17,6 @@ function defaultCreateWorker(): (() => Worker) | undefined {
   return () => new Worker(new URL("./modules.worker.ts", import.meta.url), { type: "module" });
 }
 
-// Worker path: the lexer runs in the module Worker, which is terminated once
-// it has replied, whatever the outcome. The file bytes are sent with
-// structured clone (no transfer list) because callers keep reusing
-// files[].bytes after planning.
 async function planViaWorker(
   files: readonly PluginFolderFile[],
   entry: string,
@@ -41,7 +26,6 @@ async function planViaWorker(
   try {
     worker = createWorker();
     const active = worker;
-    // `return await` keeps the terminate in `finally` after the reply, not before.
     return await new Promise<PluginModulePlan>((resolve, reject) => {
       active.onmessage = (event: MessageEvent) => {
         const message = event.data as PluginModulePlanResponse;
@@ -53,7 +37,6 @@ async function planViaWorker(
           reject(new Error("Unexpected message from plugin module-plan worker"));
         }
       };
-      // A failed Worker rejects; it never falls back to the main thread.
       active.onerror = (event: Event | string) => {
         const detail =
           typeof event === "string"
@@ -72,7 +55,6 @@ async function planViaWorker(
         entry,
       };
       try {
-        // No transfer list: a transferred buffer would be detached on the caller's side.
         active.postMessage(request);
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
@@ -83,12 +65,6 @@ async function planViaWorker(
   }
 }
 
-/**
- * Plans a Plugin's entry and every module it reaches. Runs in a one-shot
- * module Worker when the Worker API exists; falls back to a dynamic import of
- * module-plan.ts (which keeps the lexer off the main chunk) only when it does
- * not. A created Worker that fails rejects instead of falling back.
- */
 export async function planPluginModules(
   files: readonly PluginFolderFile[],
   entry: string,
@@ -102,7 +78,6 @@ export async function planPluginModules(
   return planViaWorker(files, entry, createWorker);
 }
 
-/** Replaces every import site with the `blob:` URL of the module it names. */
 export function rewritePluginImports(
   source: string,
   sites: readonly PluginImportSite[],

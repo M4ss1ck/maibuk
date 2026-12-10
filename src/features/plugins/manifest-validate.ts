@@ -1,14 +1,3 @@
-/**
- * Runtime validation for a Plugin folder's `manifest.json` and its
- * `locales/<lang>.json` files (ADR 0022). Structural rules come from the Zod
- * schema, so the shipped `manifest.schema.json` cannot drift from what the app
- * accepts; the rules JSON Schema cannot express (references between
- * contributions, permission hosts, rename maps, icon names, caps) run here and
- * report every problem with the field path that caused it.
- *
- * Validation returns the manifest with its rename maps collapsed (a→b, b→c
- * becomes a→c), so consumers never re-derive chains.
- */
 import { z } from "zod";
 import { normalizeVoicePhraseList } from "@/features/dictation/voice-commands";
 import { PluginRenameError, collapseContributionRenames } from "@/features/plugins/ids";
@@ -41,14 +30,8 @@ import {
   normalizeStep,
 } from "@/lib/shortcut-keys";
 
-// The locale application is pure and Zod-free; it lives in `manifest-constants`
-// so the Settings card can localize a manifest name without this module. It is
-// re-exported here so the feature's existing importers keep one path (#437).
 export { applyPluginLocale } from "@/features/plugins/manifest-constants";
 
-/** Caps that protect the host from a hostile or runaway manifest. The budget
- * decision (#401) froze runtime limits but no manifest numbers; these are this
- * slice's proposal, kept in one place so they are easy to tune. */
 export const MAX_MANIFEST_BYTES = 64 * 1024;
 export const MAX_LOCALE_BYTES = 64 * 1024;
 export const CONTRIBUTION_LIMITS = {
@@ -63,7 +46,6 @@ export const CONTRIBUTION_LIMITS = {
 
 const LUCIDE_ICON_NAMES_SET: ReadonlySet<string> = new Set(LUCIDE_ICON_NAMES);
 
-/** The twelve exact Plugin Permission strings; `network:<host>` is the thirteenth. */
 export const PLUGIN_PERMISSION_NAMES = [
   "library:read",
   "library:write",
@@ -81,8 +63,6 @@ export const PLUGIN_PERMISSION_NAMES = [
 
 const PERMISSION_NAMES: ReadonlySet<string> = new Set(PLUGIN_PERMISSION_NAMES);
 const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
-// A leading `*.` must cover at least two labels: `*.example.com` is a host,
-// `*.com` is a whole top-level domain.
 const NETWORK_HOST_PATTERN = new RegExp(
   `^(?:\\*\\.${HOST_LABEL}\\.${HOST_LABEL}(?:\\.${HOST_LABEL})*|${HOST_LABEL}(?:\\.${HOST_LABEL})*)$`
 );
@@ -132,11 +112,6 @@ function permissionProblem(permission: string): string | null {
   return `"${permission}" is not a known Plugin Permission`;
 }
 
-/**
- * The shape rules a Plugin-folder-relative path must follow, as a predicate
- * phrase (`must be ...`), or null. One description for every Plugin path — the
- * manifest's `entry`, `icon`, and page `frame` — so they agree.
- */
 function relativePathShapeProblem(value: string): string | null {
   if (value.includes("\\")) return "must use forward slashes";
   if (value.includes("://")) return "must be a relative path, not a URL";
@@ -150,17 +125,11 @@ function relativePathShapeProblem(value: string): string | null {
   return null;
 }
 
-/** The rules a Plugin-folder-relative path must follow; `subject` names it. */
 function relativePathProblem(value: string, subject: string): string | null {
   const problem = relativePathShapeProblem(value);
   return problem === null ? null : `${subject} ${problem}`;
 }
 
-/**
- * The rules a Plugin-folder-relative path to a file with `extension` (`.html`)
- * must follow, as a predicate phrase, or null. Shared by a page's `frame` path
- * and the kit's `Frame` `src` (`src/features/plugins/remote-ui/validate.ts`).
- */
 export function relativeFileProblem(value: string, extension: string): string | null {
   const shape = relativePathShapeProblem(value);
   if (shape !== null) return shape;
@@ -169,7 +138,6 @@ export function relativeFileProblem(value: string, extension: string): string | 
   return null;
 }
 
-/** A page's `frame`: a relative `.html` path inside the Plugin folder. */
 function frameProblem(frame: string): string | null {
   const problem = relativeFileProblem(frame, ".html");
   return problem === null ? null : `frame ${problem}`;
@@ -282,14 +250,6 @@ function checkContributionPlatforms(
   if (new Set(platforms).size !== platforms.length) add(path, "must not list a platform twice");
 }
 
-/**
- * A contribution's effective platforms (its own, otherwise the Plugin's) must
- * be a subset of the effective platforms of what it references — its Command,
- * or for a sidebar entry its page. Anything else is a surface the host would
- * register while the Command or page it points at is filtered out on the same
- * platform, which crashes the shell (#482). `host` names the reference in the
- * message ("Command" or "page").
- */
 function checkReferencePlatforms(
   platforms: readonly string[] | undefined,
   hostPlatforms: readonly string[] | undefined,
@@ -325,7 +285,6 @@ function collapseRenames(
     manifest[mapName] = { ...collapsed };
   } catch (error) {
     if (error instanceof PluginRenameError) {
-      // A cycle spans several ids, so it belongs to the map, not one entry.
       add(error.problem === "cycle" ? mapName : `${mapName}.${error.from}`, error.message);
       return;
     }
@@ -628,14 +587,11 @@ function collectProblems(
     add
   );
 
-  // The decision's "default 1": consumers read the validated manifest, not the
-  // authored file, so the absent field becomes explicit here.
   if (manifest.dataVersion === undefined) manifest.dataVersion = 1;
 
   return problems;
 }
 
-/** Validates an already-parsed manifest value. Rename maps come back collapsed. */
 export function validateManifestValue(
   value: unknown,
   options: ManifestValidationOptions = {}
@@ -651,7 +607,6 @@ export function validateManifestValue(
   return { ok: true, manifest };
 }
 
-/** Validates the text of `manifest.json`: the size cap, JSON, and every rule. */
 export function parsePluginManifest(
   text: string,
   options: ManifestValidationOptions = {}
@@ -681,11 +636,6 @@ export function parsePluginManifest(
   return validateManifestValue(value, options);
 }
 
-/**
- * Validates one `locales/<lang>.json` file against its manifest. Every key is a
- * field path into the manifest (`commands.showReport.label`); a path to a
- * field that does not exist there, or a value of the wrong kind, is refused.
- */
 export function parsePluginLocale(
   text: string,
   language: string,

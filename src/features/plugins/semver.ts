@@ -1,14 +1,3 @@
-/**
- * The small semver subset the Plugin API needs: concrete versions (Plugin
- * `version`, `minAppVersion`, the host's API version) and the range syntaxes an
- * author writes for `apiVersion` — `*`, exact, partial (`1.2`, `1.x`), caret,
- * tilde, comparator sets, and `||` unions. Hyphen ranges are not supported; a
- * manifest that uses one fails validation with a clear message. A comparator
- * may carry a prerelease (`>=0.4.0-beta.1`, `^0.4.0-rc.1`); a prerelease
- * candidate satisfies a range only when a comparator names a prerelease at its
- * own x.y.z, so a Plugin cannot ride a prerelease API by accident.
- */
-
 import type { RangeRelation, Semver } from "@/features/plugins/types";
 
 interface PartialVersion {
@@ -29,11 +18,6 @@ const NUMERIC_SOURCE = "(?:0|[1-9]\\d*)";
 const PRERELEASE_IDENTIFIER_SOURCE = "(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)";
 const BUILD_SOURCE = "[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*";
 
-/**
- * The concrete-version grammar (no anchors, no leading `v`), shared with the
- * manifest schema so the JSON Schema and this parser cannot disagree on what a
- * version is. Numeric identifiers carry no leading zeros.
- */
 export const SEMVER_SOURCE = `${NUMERIC_SOURCE}\\.${NUMERIC_SOURCE}\\.${NUMERIC_SOURCE}(?:-${PRERELEASE_IDENTIFIER_SOURCE}(?:\\.${PRERELEASE_IDENTIFIER_SOURCE})*)?(?:\\+${BUILD_SOURCE})?`;
 
 const VERSION_PATTERN = new RegExp(
@@ -81,7 +65,6 @@ function comparePrerelease(a: readonly string[], b: readonly string[]): number {
   return 0;
 }
 
-/** Negative when `a` is older, positive when newer; semver precedence. */
 export function compareSemver(a: Semver, b: Semver): number {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
@@ -92,7 +75,6 @@ export function compareSemver(a: Semver, b: Semver): number {
 function parsePartial(text: string): PartialVersion | null {
   const match = PARTIAL_PATTERN.exec(text);
   if (match === null) return null;
-  // An absent component is null, exactly like a wildcard: `1.2` has no patch.
   const read = (wildcard: string | undefined, number: string | undefined): number | null => {
     if (wildcard !== undefined) return null;
     return number === undefined ? null : Number(number);
@@ -101,7 +83,6 @@ function parsePartial(text: string): PartialVersion | null {
   const minor = major === null ? null : read(match[3], match[4]);
   const patch = minor === null ? null : read(match[5], match[6]);
   const prerelease = match[7] === undefined ? [] : match[7].split(".");
-  // A prerelease belongs to a full x.y.z; `1.2-beta` is a typo, not a range.
   if (prerelease.length > 0 && patch === null) return null;
   return { major, minor, patch, prerelease };
 }
@@ -144,7 +125,6 @@ function boundsFor(op: string, partial: PartialVersion): Bounds {
     return { lower: filled(partial), lowerInclusive: true, upper: null, upperInclusive: true };
   }
   if (op === "<") {
-    // A patch pins the bound exactly: `<0.3.5` is below 0.3.5, not below 0.3.0.
     const upper =
       patch !== null
         ? filled(partial)
@@ -160,7 +140,6 @@ function boundsFor(op: string, partial: PartialVersion): Bounds {
     const upper = minor === null ? version(major + 1, 0, 0) : version(major, minor + 1, 0);
     return { lower: null, lowerInclusive: true, upper, upperInclusive: false };
   }
-  // Exact, including a partial exact (`1.2`, `1.x`).
   if (patch !== null) {
     const exact = filled(partial);
     return { lower: exact, lowerInclusive: true, upper: exact, upperInclusive: true };
@@ -188,7 +167,6 @@ function parseComparator(text: string): Bounds | null {
   if (match[2] === "") return null;
   const partial = parsePartial(match[2]);
   if (partial === null) return null;
-  // `*`, `x`, and `X` stand alone as "any"; `^x` or `>=x` is a typo.
   if (op !== "" && partial.major === null) return null;
   return boundsFor(op, partial);
 }
@@ -237,17 +215,10 @@ function boundsSatisfied(bounds: Bounds, candidate: Semver): boolean {
   return true;
 }
 
-/** One `||` alternative: the comparators a version must all satisfy. */
 interface RangeMember {
   readonly bounds: readonly Bounds[];
 }
 
-/**
- * A prerelease candidate needs a comparator in the same member that names a
- * prerelease at its own x.y.z; a release candidate always passes. The check
- * spans the member, not one comparator, so `>=0.4.0-beta.1 <0.5.0` admits
- * 0.4.0-beta.2.
- */
 function memberAllowsPrerelease(bounds: readonly Bounds[], candidate: Semver): boolean {
   if (candidate.prerelease.length === 0) return true;
   const tuple = `${candidate.major}.${candidate.minor}.${candidate.patch}`;
@@ -309,12 +280,6 @@ function memberBounds(member: RangeMember): Bounds {
   return bounds;
 }
 
-/**
- * How one host version stands against a range. `wants-newer` means every
- * version the range admits is above this one; `wants-older` means this version
- * has moved past what the range admits (a union that spans past this version
- * also counts here).
- */
 export function rangeRelation(range: string, candidate: Semver): RangeRelation {
   const members = parseRange(range);
   if (members === null) return "wants-older";

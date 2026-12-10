@@ -1,24 +1,3 @@
-/**
- * The Library reads the Plugin API serves (ADR 0022): Books, Chapters by Book,
- * Notes, Canvases, and Library Search (#641). Every read goes to the Library directly; nothing is
- * published to a store, and nothing but plain text and sanitized HTML crosses
- * the API. Chapters report their containing Book as their Change entity, so a
- * reader that wants Chapter edits subscribes to `library.changed` and pulls.
- *
- * Here too are the `library:write` rows (#452, #588): a Book details update and
- * a Checkpoint, a Chapter content update, Chapter create/delete/reorder/update,
- * and Note create/update/delete, each through the entity's own narrow write path
- * (ADR 0005) with Origin "local", so the write Flushes open editors,
- * normalizes, emits on the Change Feed, and refuses sample ids. The Chapter
- * and Note deletes take the author's own Delete path (`deleteChapterRow`,
- * `deleteNoteRow`), so sync and Deletion Review carry them like theirs: a
- * Chapter has no tombstone of its own, so what another device pulls is its
- * Book's snapshot without the Chapter, while a Note records its own tombstone.
- *
- * Timestamps are Unix seconds in the Library and milliseconds since the epoch
- * in the API, the one shape every Plugin sees.
- */
-
 import DOMPurify from "dompurify";
 import { htmlToPlainText } from "@/components/editor/html-to-text";
 import { plainTextToEditorHtml } from "@/components/editor/plain-text-html";
@@ -53,19 +32,14 @@ import { PluginApiError } from "@/plugin-sdk/protocol";
 
 type Row = Record<string, unknown>;
 
-/** Sanitized HTML: scripts, event handlers, and anything unsafe never cross the API. */
 export function sanitizePluginHtml(html: string | null | undefined): string {
   if (!html) return "";
   return DOMPurify.sanitize(html);
 }
 
-// The plain-text helper lives with the editor schema it mirrors (#396), so the
-// Library reads and #441's selection/reveal share one coordinate system.
 export { htmlToPlainText };
 
 function pluginContent(html: string | null | undefined): PluginContent {
-  // Plain text comes from the sanitized HTML, so a script's own text never
-  // reaches a Plugin as if it were content.
   const safe = sanitizePluginHtml(html);
   return { text: htmlToPlainText(safe), html: safe };
 }
@@ -84,7 +58,6 @@ function toBook(row: Row): PluginBook {
     language: (row.language as string | null) ?? "en",
     wordCount: (row.word_count as number) ?? 0,
     targetWordCount: (row.target_word_count as number | null) ?? null,
-    // The column defaults to "draft"; a row from before it existed reads as one.
     status: (row.status as BookStatus | null) ?? "draft",
     updatedAt: toMillis(row.updated_at),
   };
@@ -98,7 +71,6 @@ function toChapterSummary(row: Row): PluginChapterSummary {
     order: row.order as number,
     parentId: (row.parent_id as string | null) ?? null,
     wordCount: (row.word_count as number) ?? 0,
-    // Both columns have a default; a row without one reads as the default.
     chapterType: (row.chapter_type as ChapterType | null) ?? "chapter",
     status: (row.status as ChapterStatus | null) ?? "draft",
     updatedAt: toMillis(row.updated_at),
@@ -131,8 +103,6 @@ function toNoteSummary(row: Row): PluginNoteSummary {
 
 function toCanvasSummary(row: Row): PluginCanvasSummary {
   return {
-    // Canvases carry no Book association in the Library; the API keeps the
-    // field so a future association does not change the shape.
     id: row.id as string,
     bookId: null,
     title: row.title as string,
@@ -140,21 +110,18 @@ function toCanvasSummary(row: Row): PluginCanvasSummary {
   };
 }
 
-/** Every Book, most recently updated first. */
 export async function listPluginBooks(): Promise<PluginBook[]> {
   const db = await getDatabase();
   const rows = await db.select<Row[]>("SELECT * FROM books ORDER BY updated_at DESC");
   return rows.map(toBook);
 }
 
-/** One Book's details, or null when it does not exist. */
 export async function getPluginBook(bookId: string): Promise<PluginBook | null> {
   const db = await getDatabase();
   const rows = await db.select<Row[]>("SELECT * FROM books WHERE id = ?", [bookId]);
   return rows.length > 0 ? toBook(rows[0]) : null;
 }
 
-/** A Book's Chapters in order, without their content. */
 export async function listPluginChapters(bookId: string): Promise<PluginChapterSummary[]> {
   const db = await getDatabase();
   const rows = await db.select<Row[]>(
@@ -164,7 +131,6 @@ export async function listPluginChapters(bookId: string): Promise<PluginChapterS
   return rows.map(toChapterSummary);
 }
 
-/** One Chapter with its content, or null when it does not exist. */
 export async function getPluginChapter(
   chapterId: string
 ): Promise<(PluginChapterSummary & { content: PluginContent }) | null> {
@@ -174,7 +140,6 @@ export async function getPluginChapter(
   return { ...toChapterSummary(rows[0]), content: pluginContent(rows[0].content as string | null) };
 }
 
-/** Notes, all of them or one Book's, without their content. */
 export async function listPluginNotes(bookId?: string): Promise<PluginNoteSummary[]> {
   const db = await getDatabase();
   const rows =
@@ -189,7 +154,6 @@ export async function listPluginNotes(bookId?: string): Promise<PluginNoteSummar
   return rows.map(toNoteSummary);
 }
 
-/** One Note with its content, or null when it does not exist. */
 export async function getPluginNote(
   noteId: string
 ): Promise<(PluginNoteSummary & { content: PluginContent }) | null> {
@@ -199,9 +163,7 @@ export async function getPluginNote(
   return { ...toNoteSummary(rows[0]), content: pluginContent(rows[0].content as string | null) };
 }
 
-/** Canvases with their metadata. Canvas content is not part of the API. */
 export async function listPluginCanvases(bookId?: string): Promise<PluginCanvasSummary[]> {
-  // No Canvas carries a Book association today, so a Book filter matches none.
   if (bookId !== undefined) return [];
   const db = await getDatabase();
   const rows = await db.select<Row[]>(
@@ -210,20 +172,17 @@ export async function listPluginCanvases(bookId?: string): Promise<PluginCanvasS
   return rows.map(toCanvasSummary);
 }
 
-/** One Canvas's metadata, or null when it does not exist. */
 export async function getPluginCanvas(canvasId: string): Promise<PluginCanvasSummary | null> {
   const db = await getDatabase();
   const rows = await db.select<Row[]>("SELECT * FROM canvases WHERE id = ?", [canvasId]);
   return rows.length > 0 ? toCanvasSummary(rows[0]) : null;
 }
 
-/** One `library.search` row, with the reference the matching get call takes. */
 type PluginSearchResult = Extract<
   PluginApiOutput<"library.search">,
   { results: Array<unknown> }
 >["results"][number];
 
-/** A search hit as the `library.search` row serves it: snippet offsets as ranges. */
 function toPluginSearchResult(result: SearchResult): PluginSearchResult {
   const snippet = {
     text: result.snippet.text,
@@ -239,8 +198,6 @@ function toPluginSearchResult(result: SearchResult): PluginSearchResult {
     case "book":
       return { kind: "book", bookId: result.ids.itemId, ...base };
     case "chapter": {
-      // Chapters always belong to a Book; a null here means the index row is
-      // corrupt, and the Plugin sees a host failure rather than a bare id.
       if (result.ids.bookId === null) {
         throw new PluginApiError({
           code: "internal-error",
@@ -261,14 +218,6 @@ function toPluginSearchResult(result: SearchResult): PluginSearchResult {
   }
 }
 
-/**
- * Searches the Library's text for the `library.search` row (#641): the same
- * query and switches as Library Search, through its one public function, with
- * item references the matching `library.*.get` call takes. An invalid Regex
- * comes back as the search module's error result, never a host throw. A
- * `bookId` filter is applied inside Library Search, so the page and its
- * `nextCursor` already cover only that Book's items.
- */
 export async function searchPluginLibrary(
   input: PluginApiInput<"library.search">
 ): Promise<PluginApiOutput<"library.search">> {
@@ -291,40 +240,21 @@ export async function searchPluginLibrary(
   };
 }
 
-// Library writes (#452). A fragment is plain text or an HTML fragment the host
-// sanitizes; both become the HTML the entity's write path normalizes.
-
-/** A content fragment a Plugin writes: plain text, or HTML the host sanitizes. */
 export type PluginContentFragment = { text: string } | { html: string };
 
-/**
- * The HTML a fragment becomes before a write path normalizes it. HTML passes
- * through the same sanitizer every read uses; plain text is escaped into
- * paragraphs, and an empty fragment becomes empty content.
- */
 export function fragmentToHtml(fragment: PluginContentFragment): string {
   if ("html" in fragment) return sanitizePluginHtml(fragment.html);
   return fragment.text === "" ? "" : plainTextToEditorHtml(fragment.text);
 }
 
-/** A write against an id the Library does not hold; the Plugin sees a refusal. */
 function notFound(entity: "Book" | "Chapter" | "Note", id: string): PluginApiError {
   return new PluginApiError({ code: "invalid-params", message: `${entity} ${id} does not exist` });
 }
 
-/** The word count of a fragment's final HTML, counted the way the editor counts. */
 function contentWordCount(html: string): number {
   return countWords(htmlToPlainText(html));
 }
 
-/**
- * One `library:write` handler's shared refusal mapping. The write paths signal
- * two recoverable failures with their own error types: a Flush that could not
- * save an open editor (`PendingEditsFlushError`) means nothing was written and
- * the author's edits are still open, and a Tutorial sample id means the write
- * targets a read-only Library. Both become `library-unavailable` so a Plugin
- * can retry or tell the author; every other error rethrows unchanged.
- */
 async function libraryWrite<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
@@ -345,12 +275,6 @@ async function libraryWrite<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * Updates a Book's title, Author Name, Genre, Book Status, or Target Word
- * Count through the Book write path. Every field is optional but at least one
- * must be given, so a call never becomes a bare sync-clock bump; a null Genre
- * or Target Word Count clears it, and a missing id is refused.
- */
 export async function updatePluginBook(input: {
   bookId: string;
   title?: string;
@@ -362,7 +286,6 @@ export async function updatePluginBook(input: {
   const changes = {
     ...(input.title === undefined ? {} : { title: input.title }),
     ...(input.authorName === undefined ? {} : { authorName: input.authorName }),
-    // The row writer stores what it is given; a null clears the column.
     ...(input.genre === undefined ? {} : { genre: input.genre }),
     ...(input.status === undefined ? {} : { status: input.status }),
     ...(input.targetWordCount === undefined ? {} : { targetWordCount: input.targetWordCount }),
@@ -380,13 +303,6 @@ export async function updatePluginBook(input: {
   });
 }
 
-/**
- * Takes a Checkpoint of a Book through the normal Version path (#588). Open
- * editors flush first, the way the close and pre-sync triggers do, so the
- * Checkpoint holds what the author already typed; the Version Trigger is
- * "plugin" and the label becomes the Version's name. `createVersion` dedups by
- * checksum, so an unchanged Book comes back as a null versionId.
- */
 export async function checkpointPluginBook(input: {
   bookId: string;
   label: string;
@@ -405,7 +321,6 @@ export async function checkpointPluginBook(input: {
   });
 }
 
-/** The stored content and sync-clock of one Chapter or Note, or null when it does not exist. */
 async function readContentRow(
   table: "chapters" | "notes",
   id: string
@@ -421,19 +336,6 @@ async function readContentRow(
   };
 }
 
-/**
- * Replaces a Chapter's content through the Chapter write path. When
- * `expectedUpdatedAt` is given — the `updatedAt` the Plugin read — the write is
- * optimistic: the row is read before the open editors flush and again after it,
- * in the same write. The Chapter changed since the Plugin read it when the
- * stored content moved (the author's typing the flush just saved) or when
- * `updated_at` differs from the one read; either way nothing is written and the
- * call is refused with `conflict`.
- *
- * The content comparison is what catches typing flushed in the same second: the
- * Library stores `updated_at` in Unix seconds, so a read and the flush a few
- * milliseconds later share one timestamp.
- */
 export async function updatePluginChapterContent(
   chapterId: string,
   fragment: PluginContentFragment,
@@ -465,22 +367,10 @@ export async function updatePluginChapterContent(
   });
 }
 
-/** The ids of a Book's Chapters in stored order. */
 async function chapterOrder(bookId: string): Promise<string[]> {
   return (await listPluginChapters(bookId)).map((chapter) => chapter.id);
 }
 
-/**
- * Creates a Chapter through the Chapter write path (#588) and returns its id.
- * The row is appended, then the Book is reordered to the requested 0-based
- * position, the same create-then-reorder pair the UI uses to insert one. A
- * content fragment lands through the same path as updateContent, which
- * sanitizes, normalizes, and recounts the words; position is checked against
- * the Book's Chapter count before anything is written, so a refused position
- * leaves no row behind. The fragment is turned into HTML before the insert too,
- * and a failure after the insert deletes the new row, so a Plugin never sees a
- * half-created Chapter.
- */
 export async function createPluginChapter(input: {
   bookId: string;
   title: string;
@@ -505,8 +395,6 @@ export async function createPluginChapter(input: {
         await updateChapterRow(chapter.id, { content }, "local");
       }
       if (input.position !== undefined) {
-        // Read the order back after the write: a Chapter added meanwhile belongs
-        // in the list too, and the new one is appended last.
         const ids = await chapterOrder(input.bookId);
         const from = ids.indexOf(chapter.id);
         if (from !== -1 && from !== input.position) {
@@ -516,25 +404,15 @@ export async function createPluginChapter(input: {
         }
       }
     } catch (error) {
-      // Never leave a partial Chapter behind: undo the insert, then surface the
-      // failure to the Plugin. The delete's own failure must not mask the cause.
       try {
         await deleteChapterRow(chapter.id, "local");
-      } catch {
-        // The original error is the one the Plugin needs.
-      }
+      } catch {}
       throw error;
     }
     return { chapterId: chapter.id };
   });
 }
 
-/**
- * Deletes a Chapter through the normal Delete path (#588): the same
- * `deleteChapterRow` call the author's delete makes, so the Book's snapshot
- * loses the Chapter and the Change Feed carries it as a local content Change.
- * A missing id is refused; the row writer itself would no-op.
- */
 export async function deletePluginChapter(chapterId: string): Promise<null> {
   return libraryWrite(async () => {
     if (!(await getPluginChapter(chapterId))) throw notFound("Chapter", chapterId);
@@ -543,12 +421,6 @@ export async function deletePluginChapter(chapterId: string): Promise<null> {
   });
 }
 
-/**
- * Reorders a Book's Chapters to the given ids through the Chapter write path.
- * The list must be exactly the Book's Chapters — no missing, extra, or
- * duplicate id — so a Plugin can never move another Book's Chapter or drop
- * one out of the order by omission.
- */
 export async function reorderPluginChapters(input: {
   bookId: string;
   chapterIds: string[];
@@ -572,11 +444,6 @@ export async function reorderPluginChapters(input: {
   });
 }
 
-/**
- * Updates a Chapter's title, Chapter Type, or Chapter Status through the
- * Chapter write path. Every field is optional but at least one must be given,
- * the same rule as a Book update; a missing id comes back as a refusal.
- */
 export async function updatePluginChapter(input: {
   chapterId: string;
   title?: string;
@@ -601,10 +468,6 @@ export async function updatePluginChapter(input: {
   });
 }
 
-/**
- * Creates a Note through the Note write path and returns its id. Tags are
- * normalized the way the Note UI stores them and land with the create.
- */
 export async function createPluginNote(input: {
   title: string;
   bookId?: string | null;
@@ -626,25 +489,6 @@ export async function createPluginNote(input: {
   });
 }
 
-/**
- * Updates a Note's title, content, Tags, or Book through the Note write path
- * (#588). `updateNoteRow` merges the given fields onto the stored row, so an
- * omitted field is left as stored, and a missing id is refused. Tags are
- * normalized the way the Note UI stores them; a bookId of null moves the Note
- * to Unfiled, and a bookId naming no Book is refused before anything is
- * written.
- *
- * When `expectedUpdatedAt` is given — the `updatedAt` the Plugin read — the
- * write is optimistic, the same rule as Chapter content: the row is read before
- * the open editors flush and again after it, in the same write. The Note
- * changed since the Plugin read it when the stored content moved (the author's
- * typing the flush just saved) or when `updated_at` differs from the one read;
- * either way nothing is written and the call is refused with `conflict`.
- *
- * The content comparison is what catches typing flushed in the same second: the
- * Library stores `updated_at` in Unix seconds, so a read and the flush a few
- * milliseconds later share one timestamp.
- */
 export async function updatePluginNote(input: {
   noteId: string;
   title?: string;
@@ -679,7 +523,6 @@ export async function updatePluginNote(input: {
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(content === undefined ? {} : { content, wordCount: contentWordCount(content) }),
         ...(input.tags === undefined ? {} : { tags: normalizeNoteTags(input.tags) }),
-        // `undefined` keeps the stored Book; null is Unfiled.
         ...(input.bookId === undefined ? {} : { bookId: input.bookId }),
       },
       "local"
@@ -689,12 +532,6 @@ export async function updatePluginNote(input: {
   });
 }
 
-/**
- * Deletes a Note through the normal Delete path (#588): the same
- * `deleteNoteRow` call the author's delete makes, so sync records the same
- * tombstone and the Change Feed carries a local content Change, which is what
- * Deletion Review queues and pushes. A missing id is refused.
- */
 export async function deletePluginNote(noteId: string): Promise<null> {
   return libraryWrite(async () => {
     if (!(await getPluginNote(noteId))) throw notFound("Note", noteId);

@@ -1,17 +1,3 @@
-/**
- * Starting one Plugin (ADR 0019): the host reads the folder, verifies the
- * pinned `h1:` hash before anything else exists, validates the manifest,
- * plans the module graph, then creates the sandbox frame. The frame turns the
- * verified module sources into `blob:` URLs and starts the Worker, whose fixed
- * prelude imports the entry; the Plugin is ready when its setup finished and
- * it answers the host's first health check over the one MessagePort. Only then
- * is its broker live.
- *
- * A refusal never leaves a frame or a Worker behind: every failing path stops
- * the frame it created. The pinned-hash check runs before the frame factory is
- * called, so a folder changed after approval never reaches a Worker.
- */
-
 import { PluginDirectoryHashError, hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import { planPluginModules, rewritePluginImports } from "@/features/plugins/modules";
@@ -36,22 +22,12 @@ import {
 } from "@/plugin-sdk/protocol";
 import { createPluginBroker } from "@/features/plugins/broker";
 
-/** The folder's manifest file name (ADR 0020). */
 export const MANIFEST_FILE = "manifest.json";
 
-/**
- * The startup limit from the performance budget (#401): frame creation to
- * ready. The lifecycle slice (#436) owns the state machine around it.
- */
 export const STARTUP_TIMEOUT_MS = 10_000;
 
 type StartupOutcome = { ok: true } | { ok: false; refusal: PluginStartRefusal };
 
-/**
- * Reads and validates the folder's manifest without starting anything: the
- * launch scan uses it to learn a Plugin's lifecycle and contributions (#436,
- * #437) before any frame exists.
- */
 export function readPluginManifest(
   folder: PluginFolder,
   options: ManifestValidationOptions = {}
@@ -186,14 +162,10 @@ export async function startPlugin(options: PluginStartOptions): Promise<PluginSt
 
   const frame = (options.createFrame ?? createPluginFrame)(document, manifest);
   const channel = new MessageChannel();
-  // A provider is read on every broker call, so a revocation applies to the
-  // next call without restarting the Plugin (#442); an array is read once.
   const granted = options.granted;
   const broker = createPluginBroker({
     pluginId: manifest.id,
     port: channel.port1,
-    // The manifest validator proved every permission is an exact name or a
-    // `network:<host>`; the schema types them as strings.
     declared: [
       ...manifest.permissions.required,
       ...manifest.permissions.optional,
@@ -203,8 +175,6 @@ export async function startPlugin(options: PluginStartOptions): Promise<PluginSt
     isLibraryAvailable: options.isLibraryAvailable,
     trackLibraryWork: options.trackLibraryWork,
     eventSnapshot: options.eventSnapshot,
-    // The broker stopping itself (sustained throttling) must reach the
-    // lifecycle; `runtime.stop()` below is filtered by the caller's state.
     onStop: options.onBrokerStop,
     onCall: options.onCall,
   });
@@ -217,11 +187,6 @@ export async function startPlugin(options: PluginStartOptions): Promise<PluginSt
     frame.stop();
   };
 
-  // Announce the activation on the Plugin's port as the init message, before
-  // any other host message (the health check), so a Plugin reads the reason it
-  // was started for — a Restore or a Reset apart from a plain launch (#400,
-  // #445). A raw-wire Plugin ignores the message; the SDK exposes it as
-  // `client.activation`.
   channel.port1.postMessage(
     options.startReason === undefined
       ? { kind: PLUGIN_INIT_MESSAGE.kind }
@@ -252,21 +217,13 @@ export async function startPlugin(options: PluginStartOptions): Promise<PluginSt
     stop();
     return { ok: false, refusal: outcome.refusal };
   }
-  // From here on a Worker error means the running Plugin crashed or was
-  // killed (an OOM included); startup errors were refusals above.
   frame.onWorkerError((message) => options.onWorkerError?.(message));
   return {
     ok: true,
-    // `folder.files` are the bytes the pinned `h1:` covered above, so a Frame
-    // built from them never re-reads an unverified folder (#454, D1).
     plugin: {
       manifest,
       broker,
       files: folder.files,
-      // The Frame port rides the Plugin's own MessagePort as a reserved
-      // envelope (D1, decision: broker port, not the Worker's self channel), so
-      // the SDK sees it before RPC dispatch and the host never parses the
-      // Frame<->Worker traffic that follows.
       sendFrame: (frameId, src, port) => {
         if (stopped) return;
         channel.port1.postMessage({ kind: PLUGIN_FRAME_MESSAGE.kind, frameId, src }, [port]);

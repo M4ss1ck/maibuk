@@ -1,13 +1,3 @@
-/**
- * The compatibility verdict and the permission review diff (ADR 0022, #399).
- *
- * The Plugin API has its own semver, independent of Maibuk's Release number.
- * Before API 1.0 a minor is breaking, so `^0.3` pins 0.3.x. A Plugin the host
- * cannot run stays listed and off with a plain explanation; its data is kept.
- * The permission diff compares the old and new required/optional sets per
- * string, so a permission moving optional → required is flagged even though
- * its name is unchanged.
- */
 import { compareSemver, parseSemver, rangeRelation } from "@/features/plugins/semver";
 import type {
   PluginCompatibility,
@@ -58,10 +48,6 @@ export function checkPluginCompatibility(
   return { verdict: "ok" };
 }
 
-/**
- * The review diff between two manifests' Plugin Permissions. A fresh install
- * passes `previous: null`, which lists every permission as added.
- */
 export function diffPluginPermissions(
   previous: PluginPermissions | null,
   next: PluginPermissions

@@ -1,29 +1,3 @@
-/**
- * The runtime state machine for every Plugin (ADR 0019, #401, #436).
- *
- * The launch scan registers every enabled Plugin's contributions right away,
- * so the sidebar, palette, and menus never wait on a sync. A persistent Plugin
- * starts after the first route render, after the Library opens, and after the
- * launch Auto Sync and the launch Backup settled; starts run one at a time in
- * idle time. An on-demand Plugin starts when one of its
- * surfaces becomes reachable and stops after five minutes with neither a
- * reachable surface nor a call. A Plugin is ready when its setup finished, it
- * answered the startup health check, and the dataVersion gate passed; only
- * then are its contributions usable. A one-second heartbeat then watches it:
- * one miss makes the Plugin unavailable, five stop it.
- *
- * A Plugin that declares `warmStart: "intent"` is not warmed by its sidebar
- * entry or by a Command's Context being on screen (ADR 0019, 2026-10-29): only
- * its page, an intent (`intend`), or running one of its Commands warms it. It
- * stops `INTENT_IDLE_STOP_MS` after its last page closes, unless the host still
- * waits on it (a Command run, a request, or a Plugin call not yet answered).
- *
- * Every stop carries a reason. A persistent Plugin stopped by a limit gets one
- * automatic restart per session; an on-demand Plugin stopped by a limit is not
- * warm-started again in that session, though an explicit start still works. A
- * limit stop toasts the reason, localized and naming the Plugin.
- */
-
 import { hasLaunchAutoSyncSettled, onLaunchAutoSyncSettled } from "@/features/sync/auto-sync";
 import { hasLaunchBackupSettled, onLaunchBackupSettled } from "@/features/backup/lifecycle";
 import {
@@ -110,27 +84,12 @@ import { waitForDatabaseReady } from "@/lib/db";
 import { getPluginDirectory } from "@/lib/platform";
 import { PLUGIN_MIGRATE_DATA_REQUEST } from "@/plugin-sdk/protocol";
 
-/** Heartbeat period; one missed beat makes the Plugin's contributions unusable. */
 export const HEARTBEAT_INTERVAL_MS = 1_000;
-/** Consecutive missed beats that stop the Plugin. */
 export const HEARTBEAT_MISS_LIMIT = 5;
-/** An on-demand Plugin with no reachable surface and no calls stops after this. */
 export const IDLE_STOP_MS = 5 * 60_000;
-/**
- * An intent Plugin (`warmStart: "intent"`) with no page, no Command run, and no
- * other open host work stops this long after its last page closes (or after
- * its hover-only warm). Reopening warms it again (ADR 0019, amendment 2026-10-29).
- */
 export const INTENT_IDLE_STOP_MS = 3_000;
-/** Delay before a persistent Plugin's one automatic restart per session. */
 export const RESTART_DELAY_MS = 1_000;
 
-/**
- * The stop toast per reason, in the current language. `requested` and `idle`
- * are normal lifecycle events and stay silent. The reason-to-key map lives in
- * the leaf `stop-messages.ts` so Settings can reuse it without this module's
- * heavy graph; it is re-exported here for the existing callers.
- */
 export { PLUGIN_STOP_MESSAGE_KEYS } from "@/features/plugins/stop-messages";
 
 export function pluginStoppedMessage(
@@ -141,22 +100,17 @@ export function pluginStoppedMessage(
   return key === null ? null : i18n.t(key, { name });
 }
 
-/** True for every reason a limit or a crash can produce; `requested` and `idle` are not limits. */
 function isLimitStop(reason: PluginLifecycleStopReason): boolean {
   return reason !== "requested" && reason !== "idle";
 }
 
-/** An OOM reaches the host as a plain Worker error; the message is the only signal. */
 function workerStopReason(message: string): PluginLifecycleStopReason {
-  // The Worker's own element limit (#516): the same stop the host raises for an
-  // oversized interface, matched on the fixed marker, never on loose text.
   if (message.includes(PLUGIN_UI_NODE_LIMIT_MARKER)) return "remote-ui-limit";
   return /out[- ]of[- ]memory|allocation failed|not enough memory/i.test(message)
     ? "out-of-memory"
     : "crashed";
 }
 
-/** The stop a failed startup refusal stands for, or null when nothing ever ran. */
 function refusalStopReason(refusal: PluginStartRefusal): PluginLifecycleStopReason | null {
   switch (refusal.code) {
     case "startup-timeout":
@@ -174,12 +128,6 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * User Timing marks for one activation's host-side work (the #401 per-start
- * budget). A devtools Performance profile or the production `bench:plugins`
- * build (`VITE_PLUGIN_BENCH=1`) shows them; a shipped build and an engine
- * without User Timing emit nothing. See `benchMarksEnabled()`.
- */
 function benchMark(name: string): void {
   if (!benchMarksEnabled()) return;
   if (typeof performance === "undefined" || typeof performance.mark !== "function") return;
@@ -191,19 +139,11 @@ function benchMeasure(name: string, startMark: string, endMark: string): void {
   if (typeof performance === "undefined" || typeof performance.measure !== "function") return;
   try {
     performance.measure(name, startMark, endMark);
-  } catch {
-    // A missing start mark leaves nothing to measure; never break a start over timing.
-  }
+  } catch {}
 }
 
-/** Returned when work did not fit in what remained of the startup budget. */
 const STARTUP_DEADLINE_EXCEEDED = Symbol("startup-deadline-exceeded");
 
-/**
- * Races work against the startup deadline. The 10 s startup limit covers the
- * handshake and the dataVersion gate (#436), so the gate gets the remaining
- * budget after `startPlugin`, never a fresh one.
- */
 async function withinStartupBudget<T>(
   work: Promise<T>,
   deadline: number
@@ -221,20 +161,8 @@ async function withinStartupBudget<T>(
   }
 }
 
-/**
- * How long a persistent start waits for a launch Auto Sync that cannot begin.
- * The launch run starts once the session check verifies; a check that failed
- * on the network leaves the device signed in but unverified, and that run
- * would otherwise never come.
- */
 export const LAUNCH_AUTO_SYNC_START_GRACE_MS = 15_000;
 
-/**
- * Resolves once the launch Auto Sync is behind us or is not coming: it ran,
- * automatic sync is off or signed out (re-read on every sync store change, so
- * a logout mid-wait counts), the device is offline, or the grace period passed
- * with no verified session. A verified session's run is always waited for.
- */
 function whenLaunchAutoSyncSettled(): Promise<void> {
   return new Promise<void>((resolve) => {
     const offs: Array<() => void> = [];
@@ -259,7 +187,6 @@ function whenLaunchAutoSyncSettled(): Promise<void> {
   });
 }
 
-/** The default gate before the first persistent start (#436). */
 export async function whenPluginLaunchSettled(): Promise<void> {
   await waitForDatabaseReady();
   await whenLaunchAutoSyncSettled();
@@ -282,28 +209,17 @@ interface Entry {
   installed: InstalledPlugin;
   state: PluginLifecycleState;
   runtime: PluginRuntime | null;
-  /** Removes this Plugin's contributions from the shared registries (#437). */
   unregisterContributions: (() => void) | null;
-  /** Reachable surfaces, by whatever id the wire caller uses (#437). */
   surfaces: Set<string>;
   heartbeat: ReturnType<typeof setInterval> | null;
   beatInFlight: boolean;
-  /** When the last heartbeat tick ran, so a late tick can be blamed on the host (#923). */
   lastTick: number;
   misses: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
   restartTimer: ReturnType<typeof setTimeout> | null;
-  /** The one automatic restart per session a persistent Plugin gets. */
   autoRestarted: boolean;
-  /** An on-demand Plugin stopped by a limit is not warm-started again this session. */
   limitStopped: boolean;
-  /** Invalidates in-flight work when a stop or a new start supersedes it. */
   generation: number;
-  /**
-   * The start in flight while the review gate reads the folder, before the
-   * state turns "starting": a concurrent start joins it instead of bumping
-   * the generation and failing the first caller (#442).
-   */
   pendingStart: Promise<PluginActivationResult> | null;
 }
 
@@ -317,53 +233,29 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
   const stopMessage = options.stopMessage ?? pluginStoppedMessage;
   const reportActivity = options.reportActivity ?? reportPluginActivity;
   const handlers = options.handlers ?? createPluginHandlers;
-  // A broker call that reads or writes the Library must refuse while the
-  // Tutorial Library is active (ADR 0008), like every other background job.
   const isLibraryAvailable = options.isLibraryAvailable ?? (() => !isTutorialLibraryActive());
-  // Accepted Library work is registered with the Tutorial switch, so entering
-  // the Tutorial waits for it and no call finishes against the sample Library
-  // (ADR 0008, #398).
   const trackLibraryWork = options.trackLibraryWork ?? trackAuthorLibraryWork;
-  // Accepted Library/storage work registered through `trackLibraryWork` is
-  // awaited here before a bulk Library replacement, so a write that began in
-  // one Library can never finish in the replaced one (#398).
   const settleLibraryWork = options.settleLibraryWork ?? settleAuthorLibraryWork;
   const builtInSource = options.builtInSource ?? createBuiltInPluginSource();
   const entries = new Map<string, Entry>();
   const listeners = new Set<(change: PluginLifecycleChange) => void>();
   let disposed = false;
   let launched = false;
-  // The launch scan's own signal: surfaces that read the contributions
-  // registries (a Plugin page) stay in loading copy until it settles.
   let scanned = false;
   const scanListeners = new Set<() => void>();
-  // The Plugins a prepared bulk Library replacement (Restore, Reset Library,
-  // Database File load) stopped, with the operation's reason. The matching
-  // completion signal restarts them under that reason; an abandoned
-  // replacement restarts them under a plain restart. See the seam
-  // registration below.
   let pendingBulkReplace: { reason: BulkReason; pluginIds: string[] } | null = null;
 
-  // Saves the sidebar for the next launch's first frame once the scan settled.
   let stopSidebarSnapshot: (() => void) | null = null;
-  // Why the launch scan refused each enabled Plugin it could not read (#618):
-  // those Plugins have no entry, and a Stopped Plugin's surfaces read this.
   const launchRefusals = new Map<string, PluginStartRefusal>();
 
   function markScanned(): void {
     if (scanned) return;
     scanned = true;
-    // The registry now holds what this launch found: a seeded entry the scan
-    // did not replace belongs to a Plugin that is gone, off, or changed. A
-    // Plugin the scan refused keeps its entry, marked Stopped, so it does not
-    // vanish without a word (#618).
     dropSeededPluginContributions((pluginId) => launchRefusals.has(pluginId));
     if (!disposed) stopSidebarSnapshot = persistPluginSidebarSnapshot();
     for (const listener of [...scanListeners]) listener();
   }
 
-  // Reachable surfaces are tracked per Plugin id even before the launch scan
-  // registers it, so a surface mounted during launch still warm-starts it.
   const reachable = new Map<string, Set<string>>();
 
   function surfacesOf(pluginId: string): Set<string> {
@@ -375,12 +267,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     return set;
   }
 
-  /**
-   * Whether a reached surface warms its Plugin or keeps it warm. An intent
-   * Plugin is not warmed or kept warm by its sidebar entry or by a Command's
-   * Context being on screen: those are present at launch, not an intent. Its
-   * page and its explicit intents still count.
-   */
   function isWarmingSurface(entry: Entry, surface: string): boolean {
     if (entry.installed.manifest.warmStart !== "intent") return true;
     return surface !== "context" && !surface.startsWith("sidebar:");
@@ -404,7 +290,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
 
   function setState(entry: Entry, state: PluginLifecycleState): void {
     entry.state = state;
-    // A Plugin that is no longer ready cannot have its Toggle Buttons showing on.
     if (state.status !== "ready") clearToolbarPressed(entry.installed.pluginId);
     notify(entry);
   }
@@ -439,9 +324,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.idleTimer = setTimeout(
       () => {
         entry.idleTimer = null;
-        // The host still waits on an intent Plugin (a Command run, a request, or
-        // a call not yet answered): it is working for the author, so the grace
-        // window starts again. Surface Plugins never take this branch.
         if (intent && entry.runtime?.broker.hasOpenWork()) {
           armIdle(entry);
           return;
@@ -452,10 +334,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     );
   }
 
-  /**
-   * The policy every stop shares: the toast, the on-demand warm-start ban, and
-   * the persistent Plugin's one automatic restart per session.
-   */
   function applyStopPolicy(entry: Entry, reason: PluginLifecycleStopReason): void {
     const message = stopMessage(entry.installed.manifest.name, reason);
     if (message !== null) toast.error(message);
@@ -474,8 +352,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
 
   function stopEntry(entry: Entry, reason: PluginLifecycleStopReason): void {
     if (entry.state.status === "stopped") return;
-    // The state is set before the runtime stops so the broker's own `requested`
-    // stop (from `runtime.stop()`) is ignored by the stop watcher.
     const wasStarting = entry.state.status === "starting";
     const runtime = entry.runtime;
     entry.runtime = null;
@@ -495,7 +371,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     setState(entry, { status: "stopped", reason: null, refusal });
   }
 
-  /** A startup that ran into a limit: recorded and treated like any other stop. */
   function failStart(
     entry: Entry,
     refusal: PluginActivationRefusal,
@@ -509,36 +384,29 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     applyStopPolicy(entry, reason);
   }
 
-  /** A Worker error, crash or OOM, after the handshake (readiness included). */
   function workerError(entry: Entry, message: string): void {
     const status = entry.state.status;
     if (status !== "ready" && status !== "unavailable" && status !== "starting") return;
     const reason = workerStopReason(message);
     stopEntry(entry, reason);
-    // A crash after the handshake but before ready is still a run that began,
-    // so the toast and the restart-once policy apply like any other crash.
     if (status === "starting") applyStopPolicy(entry, reason);
   }
 
-  /** The broker stopped itself (sustained throttling); `requested` stops are ignored. */
   function brokerStopped(entry: Entry, reason: PluginStopReason): void {
     if (entry.state.status !== "ready" && entry.state.status !== "unavailable") return;
     stopEntry(entry, reason);
   }
 
-  /** A call from the Plugin is activity: the idle window restarts. */
   function noteCall(entry: Entry): void {
     if (entry.state.status !== "ready" && entry.state.status !== "unavailable") return;
     armIdle(entry);
     noteActivity(entry);
   }
 
-  /** Reports Plugin activity for the Android death record (#926). */
   function noteActivity(entry: Entry): void {
     reportActivity(entry.installed.pluginId, entry.installed.manifest.version);
   }
 
-  /** An open Plugin page (and any Frame on it); sidebar, toolbar, and Settings entries are not activity. */
   function hasOpenPage(entry: Entry): boolean {
     for (const surface of entry.surfaces) {
       if (surface.startsWith("page:")) return true;
@@ -555,9 +423,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       const tickLate = now - entry.lastTick >= HEARTBEAT_INTERVAL_MS * 1.5;
       entry.lastTick = now;
       if (entry.beatInFlight) {
-        // A tick this late means the host main thread stalled, so the unanswered beat is not the Plugin's: count no miss and give it another interval (#923).
         if (tickLate) return;
-        // Only a counted miss is marked, so a perf lane can count them (#925).
         benchMark(pluginHeartbeatMissMarkName(entry.installed.pluginId));
         entry.misses += 1;
         if (entry.misses >= HEARTBEAT_MISS_LIMIT) {
@@ -575,7 +441,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       }
       const broker = entry.runtime?.broker;
       if (!broker) return;
-      // Open work or an open page or Frame is activity for the death record (#926).
       if (broker.hasOpenWork() || hasOpenPage(entry)) noteActivity(entry);
       entry.beatInFlight = true;
       const answered = () => {
@@ -585,16 +450,10 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
           setState(entry, { status: "ready", startReason: entry.state.startReason });
         }
       };
-      // A refused health check still proves the message loop answers.
       void broker.request("health.check", {}).then(answered, answered);
     }, HEARTBEAT_INTERVAL_MS);
   }
 
-  /**
-   * Starts a stopped on-demand Plugin that a reached surface or an intent
-   * warms, unless the Plugin is refused, stopped by a limit this session, or
-   * stopped on the author's request.
-   */
   function warmStopped(entry: Entry): void {
     if (entry.state.status !== "stopped") return;
     if (entry.installed.manifest.lifecycle !== "on-demand") return;
@@ -620,25 +479,16 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     const { pluginId, manifest, folder } = entry.installed;
     if (disposed) return { ok: false, refusal: { code: "not-installed" } };
     if (entry.state.status !== "stopped") {
-      // Already starting, ready, or unavailable: nothing to do.
       return { ok: true, startReason: entry.state.startReason };
     }
     entry.limitStopped = false;
     const generation = ++entry.generation;
-    // Readiness is the handshake plus the dataVersion gate, so one budget
-    // covers both (#436).
     const deadline = Date.now() + STARTUP_TIMEOUT_MS;
     const startMark = `plugin.start:${pluginId}:begin`;
     const handshakeMark = `plugin.start:${pluginId}:handshake`;
 
-    // The review gate (#442): only the copy the author approved starts. It runs
-    // before the state turns "starting" and before any frame, in addition to
-    // `startPlugin`'s own pinned-hash check, so a changed copy is refused
-    // without ever being reported as starting. The live record is read so a
-    // re-review (markReviewed) takes effect on the next start.
     const liveApproval = getPluginApproval(pluginId);
     let review: PluginReview | null = null;
-    // One hash pass over the folder: the review and `startPlugin` both use it.
     let knownHash: string | undefined;
     try {
       const digests = await pluginFileDigests(folder.files);
@@ -650,8 +500,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         manifest,
       });
     } catch {
-      // A folder the hash scheme refuses is reported by `startPlugin`'s own
-      // check; the review cannot be computed, so the start falls through.
       review = null;
       knownHash = undefined;
     }
@@ -673,8 +521,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     benchMark(startMark);
     setState(entry, { status: "starting", startReason: reason });
 
-    // An incompatible manifest stays listed and off (#436): the check runs
-    // before the dataVersion read and before any frame exists.
     const compatibility = checkPluginCompatibility(manifest, {
       apiVersion: PLUGIN_API_VERSION,
       appVersion: APP_VERSION,
@@ -699,7 +545,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     }
     if (entry.generation !== generation) return { ok: false, refusal: { code: "not-installed" } };
     if (stored !== null && stored > manifestVersion) {
-      // Data from a newer release: preserved, activation refused (ADR 0023).
       const refusal: PluginActivationRefusal = {
         code: "data-newer",
         stored,
@@ -715,14 +560,8 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         folder,
         pinnedHash: (liveApproval ?? entry.installed.approval).pinnedHash,
         knownHash,
-        // A Built-in id parses under the Built-in schema in `startPlugin` too.
         builtIn: entry.installed.builtIn,
-        // Why this activation happened; delivered to the Worker on the init
-        // message so a Plugin learns a Restore or a Reset from a plain launch
-        // (#400, #445).
         startReason: reason,
-        // Read the live record on every broker call, so revoking an optional
-        // grant refuses the next call without restarting the Plugin (#442).
         granted: () => getPluginApproval(pluginId)?.granted ?? [],
         handlers,
         createFrame: options.createFrame,
@@ -742,7 +581,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
           }
           return undefined;
         },
-        // The remaining budget, so the handshake cannot grant itself a fresh 10 s.
         timeoutMs: Math.max(0, deadline - Date.now()),
         onWorkerError: (message) => workerError(entry, message),
         onBrokerStop: (brokerReason) => brokerStopped(entry, brokerReason),
@@ -774,9 +612,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     benchMark(handshakeMark);
     benchMeasure(`plugin.start.host:${pluginId}`, startMark, handshakeMark);
 
-    // The dataVersion gate runs before ready (ADR 0023). Data at an older
-    // version is migrated by the Plugin's own migrateData, once; a throw
-    // leaves the data and its version record untouched and refuses activation.
     if (stored !== null && stored < manifestVersion) {
       try {
         const migration = await withinStartupBudget(
@@ -802,9 +637,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         };
       }
     } else if (stored === null) {
-      // The namespace starts at the manifest's version, so a later release
-      // knows what wrote it. A storage failure stops the runtime it already
-      // created and refuses, never escaping startEntry.
       try {
         await dataVersions.set(pluginId, manifestVersion);
       } catch (error) {
@@ -822,7 +654,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       result.plugin.stop();
       return { ok: false, refusal: { code: "not-installed" } };
     }
-    // A clean start ends a recorded refusal: the Plugin is no longer stopped.
     clearStartupError(pluginId);
     setState(entry, { status: "ready", startReason: reason });
     startHeartbeat(entry);
@@ -858,12 +689,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     return new Promise((resolve) => scheduleIdle(resolve));
   }
 
-  /**
-   * Restarts the Plugins a prepared bulk replacement stopped, under
-   * `startReason`, then forgets them. A Plugin the replacement left uninstalled
-   * is skipped. Restart goes through normal activation, so the dataVersion gate
-   * runs against the replaced state.
-   */
   function restartAfterBulkReplace(startReason: PluginStartReason): void {
     const pending = pendingBulkReplace;
     pendingBulkReplace = null;
@@ -875,53 +700,26 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     }
   }
 
-  // A bulk Library replacement stops every running or starting Plugin before
-  // the data is replaced, so no Worker holds a cached value or an in-flight
-  // call against the Library that is going away (decision #398). It then waits
-  // for any Library/storage write a Plugin had already been accepted to settle,
-  // so that write cannot land on the replaced Library. The ids and the reason
-  // wait for the completion signal, which restarts them under that reason; an
-  // abandoned replacement restarts them under a plain restart.
   const offBeforeBulkReplace = onBeforeBulkReplace(async (reason) => {
     const pluginIds: string[] = [];
     for (const entry of entries.values()) {
       const status = entry.state.status;
       if (status !== "ready" && status !== "unavailable" && status !== "starting") continue;
-      // The stop reason is `requested`: it is a normal lifecycle event, so it
-      // toasts nothing and grants no automatic restart. Built-ins have no
-      // exemption.
       stopEntry(entry, "requested");
-      // A stop drops the Plugin's editor highlights, exactly as an explicit
-      // stop does, so a mark accepted against the Library that is going away
-      // never surfaces on its replacement.
       clearPluginHighlights(entry.installed.pluginId);
       pluginIds.push(entry.installed.pluginId);
     }
     pendingBulkReplace = { reason, pluginIds };
-    // `settleAuthorLibraryWork` never rejects, so this handler stays
-    // non-throwing and never blocks the replacement.
     await settleLibraryWork();
   });
   const offBulkReplaceCancelled = onBulkReplaceCancelled(() => {
     restartAfterBulkReplace("restart");
   });
 
-  // Every running Plugin hears the Library's own signals (#430) and the app
-  // language. Only a ready runtime has a broker, and a stopped one is gone, so
-  // no event is delivered to a Plugin that is not running; each subscription
-  // dies with its broker. While the Library is unavailable (the Tutorial) no
-  // content signal reaches a Plugin — its rows refuse — but the availability
-  // signal itself still does, so a Plugin can stop calling. At that boundary
-  // every Plugin's editor work is invalidated first (ADR 0008, #398): a
-  // highlight or a reveal accepted against the Library that is going away can
-  // never surface on its replacement, and no event is queued for the exit.
   const offChange = onChange((signal) => {
     if (isLibraryAvailability(signal)) {
       invalidatePluginEditorWork();
     }
-    // A completed bulk replacement restarts the Plugins it stopped. The
-    // restart starts now (asynchronously), so the just-restarted Worker is not
-    // the one that receives this bulk event: a stopped Plugin gets no replay.
     if (isBulkSignal(signal) && pendingBulkReplace?.reason === signal.reason) {
       restartAfterBulkReplace(signal.reason);
     }
@@ -952,23 +750,14 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       entry.runtime?.broker.emit("language.changed", { language });
     }
   });
-  // E-ink Mode and the resolved color scheme reach every running Plugin the
-  // way language does: the source reads the classes ThemeProvider applies, so
-  // a Frame and a Plugin never disagree (#942).
   const offAppearance = onPluginAppearanceChange((appearance) => {
     for (const entry of entries.values()) {
       entry.runtime?.broker.emit("appearance.changed", appearance);
     }
   });
-  // A shown page's return target belongs to that one Plugin (#786): only its
-  // own page can show one, so only its own broker hears the change.
   const offReturnTarget = onShownPluginReturnTargetChange((pluginId, label) => {
     entries.get(pluginId)?.runtime?.broker.emit("navigation.returnTargetChanged", { label });
   });
-  // The Plugin Endpoint's port belongs to Maibuk and can move (#587): each
-  // running Plugin hears its own address only when the bound port changes, so
-  // recording the same port again costs no event. The broker drops it for a
-  // Plugin that is not subscribed or does not hold `serve`.
   let boundPort = boundEndpointPort(usePluginManagementStore.getState().endpoint);
   const offEndpointAddress = usePluginManagementStore.subscribe((state) => {
     const port = boundEndpointPort(state.endpoint);
@@ -980,9 +769,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       });
     }
   });
-  // The focused editor's content and focus changes reach subscribed Plugins the
-  // same way Library changes do; while the Library is unavailable (the
-  // Tutorial) no editor content signal reaches a Plugin.
   const offEditorContent = onEditorContentChanged((entity) => {
     if (!isLibraryAvailable()) return;
     for (const entry of entries.values()) {
@@ -1001,25 +787,13 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       if (launched || disposed) return;
       launched = true;
       try {
-        // The death record is applied before the copy, the scan, or any start,
-        // so no Plugin warm-starts ahead of it (#927).
         applyDeathRecord();
-        // Copy the shipped Built-in Plugins into the Plugin Directory before
-        // the scan and before the management store first classifies Plugins:
-        // a missing copy is installed and an untouched copy is replaced on an
-        // app update, so it is never mis-shown as Modified (#444). It never
-        // throws, so a failure leaves the launch working with whatever is
-        // installed.
-        // One read view for both steps: the sync's read of an enabled Built-in
-        // folder serves the scan too (issue #653, gate 1).
         const directory = launchReads(options.directory ?? (await getPluginDirectory()));
         await syncBuiltInPlugins({
           directory,
           builtInSource,
         });
         if (disposed) return;
-        // The scan reads the Plugin Directory only, so it never waits for the
-        // Library or a sync: contributions register within seconds of launch.
         const scan = await scanApprovedPlugins({
           directory,
           builtInSource,
@@ -1032,35 +806,23 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         }
         for (const plugin of scan.plugins) {
           const entry = createEntry(plugin);
-          // Only an enabled Plugin reaches this scan (#442): its Commands,
-          // pages, Settings rows, toolbar buttons, and Item Menu entries are
-          // discoverable now, before any Worker exists (#437). A disabled
-          // Plugin stays installed but is never scanned, so it is off.
           try {
             entry.unregisterContributions = registerPluginContributions({
               manifest: plugin.manifest,
               folder: plugin.folder,
             });
           } catch (error) {
-            // One Plugin's bad contributions must never skip the next one.
             console.error(`Plugin ${plugin.pluginId} contributions failed to register`, error);
             continue;
           }
           entries.set(plugin.pluginId, entry);
         }
-        // The scan and every contribution it registers are in; surfaces may
-        // leave their loading copy even while the persistent starts are
-        // still queued.
         markScanned();
-        // A surface mounted while the scan ran warm-starts its Plugin now.
         for (const plugin of scan.plugins) {
           if (plugin.manifest.lifecycle !== "on-demand") continue;
           const entry = entries.get(plugin.pluginId);
           if (entry && hasWarmSurface(entry)) void startEntry(entry, "warmStart");
         }
-        // Persistent Plugins start one at a time in idle time, never ahead of
-        // the Library, the launch Auto Sync, or the launch Backup; on-demand
-        // Plugins wait for a surface and disabled ones never registered.
         await whenLaunchSettled();
         if (disposed) return;
         for (const plugin of scan.plugins) {
@@ -1071,12 +833,9 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
           if (!entry) continue;
           try {
             const result = await startEntry(entry, "launch");
-            // A launch failure is a startup error the row shows until the next
-            // successful start clears it (#442, item 5).
             if (result.ok) clearStartupError(plugin.pluginId);
             else recordStartupError(plugin.pluginId, result.refusal);
           } catch (error) {
-            // One Plugin's failure must never skip the next one.
             console.error(`Plugin ${plugin.pluginId} failed to start`, error);
           }
         }
@@ -1105,7 +864,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       surfacesOf(pluginId).add(surface);
       const entry = entries.get(pluginId);
       if (!entry) return;
-      // An opened page is activity for the death record (#926).
       if (
         surface.startsWith("page:") &&
         (entry.state.status === "ready" || entry.state.status === "unavailable")
@@ -1118,8 +876,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
           entry.idleTimer = null;
         }
       } else if (entry.idleTimer === null) {
-        // A launch-time surface of an intent Plugin keeps nothing alive: its
-        // idle window runs as if it were never reached.
         armIdle(entry);
       }
       if (!hasWarmSurface(entry)) return;
@@ -1128,8 +884,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
 
     intend(pluginId: string): void {
       const entry = entries.get(pluginId);
-      // A surface-warmed Plugin already starts from its surfaces; an intent is
-      // a no-op for it, so existing Plugins keep their behavior.
       if (!entry || entry.installed.manifest.warmStart !== "intent") return;
       warmStopped(entry);
     },
@@ -1154,22 +908,14 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         return { ok: false, refusal: { code: "not-installed" } };
       }
       const directory = options.directory ?? (await getPluginDirectory());
-      // The host runs no Plugin on a platform it does not support (none today,
-      // see PLUGIN_HOST_UNSUPPORTED_PLATFORMS): an explicit enable can never start
-      // a Worker there.
       if (!pluginsRunOn(directory.kind)) return { ok: false, refusal: { code: "not-installed" } };
       const folder = await directory.readFolder(pluginId);
       if (!folder) return { ok: false, refusal: { code: "not-installed" } };
-      // A reserved `maibuk-` id the shipped Built-in source lists parses under
-      // the Built-in schema; a third-party folder stays under the other one
-      // (#442), so a Built-in is not refused at start.
       const builtInIds = new Set((await builtInSource.list()).map((entry) => entry.id));
       const read = readPluginManifest(folder, { builtIn: builtInIds.has(pluginId) });
       if (!read.ok) {
         return { ok: false, refusal: { code: "manifest-invalid", problems: read.problems } };
       }
-      // The Plugin Platforms rule (#517): a manifest that does not list this
-      // device's platform never starts here, whatever the explicit enable says.
       if (
         !manifestRunsOn(read.manifest.platforms as readonly string[] | undefined, directory.kind)
       ) {
@@ -1192,22 +938,17 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
             folder,
           });
         } catch (error) {
-          // One Plugin's bad contributions must never leave a half entry.
           console.error(`Plugin ${pluginId} contributions failed to register`, error);
           return { ok: false, refusal: { code: "module-refused", problems: [] } };
         }
         entries.set(pluginId, entry);
       } else {
-        // A re-review refreshes what the entry was scanned with, and clears a
-        // stale refusal or limit-stop so a later warm start works.
         entry.installed = installed;
         entry.limitStopped = false;
         if (entry.state.status === "stopped" && entry.state.refusal !== null) {
           entry.state = { status: "stopped", reason: null, refusal: null };
         }
       }
-      // The normal warm-start rules: an on-demand Plugin waits for a surface; a
-      // persistent one starts now.
       if (installed.manifest.lifecycle === "on-demand" && !hasWarmSurface(entry)) {
         return { ok: true, startReason: reason };
       }
@@ -1216,7 +957,6 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
 
     uninstall(pluginId: string): void {
       if (launchRefusals.delete(pluginId)) {
-        // The kept, marked sidebar entry goes with the Plugin.
         dropSeededPluginContributions((seeded) => seeded !== pluginId);
       }
       const entry = entries.get(pluginId);
@@ -1237,11 +977,8 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     stop(pluginId: string, reason: PluginLifecycleStopReason = "requested"): void {
       const entry = entries.get(pluginId);
       if (!entry) return;
-      // A disabled Plugin loses its editor highlights; other Plugins' stay.
       clearPluginHighlights(pluginId);
       if (entry.state.status === "stopped") {
-        // An explicit stop wins over a pending automatic restart: cancel it
-        // and record the author's intent.
         if (entry.restartTimer === null) return;
         clearTimeout(entry.restartTimer);
         entry.restartTimer = null;
@@ -1284,11 +1021,8 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       offEditorFocus();
       pendingBulkReplace = null;
       launchRefusals.clear();
-      // Clearing the registry below is not the author turning Plugins off, so
-      // the snapshot keeps what the next launch should show.
       stopSidebarSnapshot?.();
       stopSidebarSnapshot = null;
-      // A lifecycle stopped mid-launch must not leave loading surfaces behind.
       markScanned();
       scanListeners.clear();
       for (const entry of entries.values()) {
@@ -1311,18 +1045,9 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
   };
 }
 
-/**
- * The app's one lifecycle. Called from `main.tsx` in idle time after the first
- * render; the launch inside waits for the Library, the launch Auto Sync, and
- * the launch Backup before the first persistent start. The singleton itself
- * lives in `lifecycle-instance.ts`, which is the single source of truth, so
- * the UI reads it without loading this module.
- */
 export function installPluginLifecycle(options: PluginLifecycleOptions = {}): PluginLifecycle {
   const existing = getPluginLifecycle();
   if (existing) return existing;
-  // The Endpoint supervisor is a host service beside the lifecycle: it starts
-  // once the instance is in place (it reads runtimes from it) and stops with it.
   let stopEndpoint: (() => void) | null = null;
   const lifecycle = createPluginLifecycle({
     ...options,
@@ -1335,11 +1060,6 @@ export function installPluginLifecycle(options: PluginLifecycleOptions = {}): Pl
   setPluginLifecycleInstance(lifecycle);
   stopEndpoint = startPluginEndpoint();
   void lifecycle.launch().then(() => {
-    // Development mode at launch: a copy whose files changed while the app was
-    // closed must go through the dev reload policy, and the folder watcher must
-    // subscribe now, not only when Settings mounts (#442, plan decision 6). The
-    // management store's refresh does both; it stays behind this dynamic
-    // lifecycle import so the manifest validator never reaches the entry chunk.
     if (!useSettingsStore.getState().pluginDevelopmentMode) return;
     return usePluginManagementStore.getState().refresh();
   });

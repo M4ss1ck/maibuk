@@ -1,29 +1,11 @@
-/**
- * The seam a Plugin File Saver fills (ADR 0040). A Plugin hands the host one
- * file, as a cloned `Blob`, and the host writes it where the author chooses:
- * this module owns the name the dialog is prefilled with, the extensions the
- * host refuses, and the registry the `files.save` handler reads. The bytes never
- * reach a Plugin again, and a save creates no File Grant.
- *
- * The app registers a platform saver at startup (the Tauri saver on desktop and
- * Android, the browser saver on the web); until one is registered a
- * `files.save` call refuses `not-implemented`. The memory saver records what it
- * was handed, so a Plugin's own test can assert the bytes the host received.
- */
-
 import type { PluginFileSaveRecord } from "@/features/plugins/types";
 import type { PluginFileSaver } from "@/lib/platform/types";
 import { PluginApiError, utf8ByteLength } from "@/plugin-sdk/protocol";
 
 export type { PluginFileSaver } from "@/lib/platform/types";
 
-/** Longest file name the host keeps, in UTF-8 bytes, extension included. */
 export const MAX_SAVE_NAME_BYTES = 255;
 
-/**
- * Extensions the host refuses: an author's click on a save dialog must never
- * write a program or an installer. Compared case-insensitively.
- */
 export const SAVE_EXTENSION_BLOCKLIST: ReadonlySet<string> = new Set([
   "exe",
   "msi",
@@ -48,29 +30,19 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
 
 let installedSaver: PluginFileSaver | null = null;
 
-/** Registers the saver `files.save` writes through; null clears it. */
 export function registerPluginFileSaver(saver: PluginFileSaver | null): void {
   installedSaver = saver;
 }
 
-/** The registered saver, or null when this device cannot save yet. */
 export function getPluginFileSaver(): PluginFileSaver | null {
   return installedSaver;
 }
 
-/** The memory saver, with the test-only hooks a Plugin test drives it with. */
 export interface MemoryPluginFileSaver extends PluginFileSaver {
-  /** Every save this saver wrote, in order, with the bytes it received. */
   readonly saves: ReadonlyArray<PluginFileSaveRecord>;
-  /** Queues a cancel: the next `save` reports `cancelled` and records nothing. */
   queueCancel(): void;
 }
 
-/**
- * The default test saver: it keeps every file the host writes in memory, so a
- * Plugin test asserts the bytes and the name the host received instead of
- * opening a dialog. `queueCancel()` plays the author closing that dialog.
- */
 export function createMemoryPluginFileSaver(): MemoryPluginFileSaver {
   const saves: PluginFileSaveRecord[] = [];
   const cancels: boolean[] = [];
@@ -88,7 +60,6 @@ export function createMemoryPluginFileSaver(): MemoryPluginFileSaver {
   };
 }
 
-/** Cuts `text` to at most `bytes` UTF-8 bytes without splitting a code point. */
 function cutToBytes(text: string, bytes: number): string {
   let out = "";
   let used = 0;
@@ -101,11 +72,6 @@ function cutToBytes(text: string, bytes: number): string {
   return out;
 }
 
-/**
- * The one name the host keeps from what a Plugin asked for: the base name only
- * (no folder part), no control characters, no leading dots (never a hidden
- * file), trimmed, and at most 255 UTF-8 bytes with its extension kept whole.
- */
 export function cleanSaveName(name: string): string {
   const base = name.slice(Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1);
   const withoutControls = base.replace(CONTROL_CHARACTERS, "").trim();
@@ -120,11 +86,6 @@ export function cleanSaveName(name: string): string {
   return `${cutToBytes(stem, MAX_SAVE_NAME_BYTES - extensionBytes)}${extension}`;
 }
 
-/**
- * Why a cleaned name may not be saved, or null when it may: the host refuses a
- * name with no extension, and one whose extension is on the executable
- * blocklist. `html` and `svg` are allowed.
- */
 export function saveNameError(cleaned: string): string | null {
   const dot = cleaned.lastIndexOf(".");
   if (dot <= 0 || dot === cleaned.length - 1) {
@@ -137,12 +98,6 @@ export function saveNameError(cleaned: string): string | null {
   return null;
 }
 
-/**
- * The whole `files.save` flow the handler and the test kit share: the saver has
- * to exist (else `not-implemented`), the name has to clean up to something the
- * host may write (else `invalid-params`), and a saver failure reaches the Plugin
- * as `internal-error` carrying its message.
- */
 export async function savePluginFile(
   saver: PluginFileSaver | null,
   request: { name: string; mimeType: string; blob: Blob | undefined }

@@ -1,24 +1,3 @@
-/**
- * Turns a validated manifest's `contributes` into live Maibuk surfaces without
- * running the Worker: the shared Command registry (`registerPluginCommands`),
- * the Settings rows registry, the toolbar button registry, and the page,
- * sidebar-entry, and Item Menu registries in `contributions-registry.ts`.
- * Registering is metadata only, so the Command Palette, Settings search, the
- * toolbar arrangement, and the sidebar all discover an installed Plugin before
- * it is ready (ADR 0022).
- *
- * Contributions are filtered by platform and localized: the manifest's literal
- * strings are its `defaultLanguage`, and `locales/<lang>.json` overrides them
- * per field path. Command labels keep every language, so the palette and Voice
- * Commands resolve the current one; the other surfaces use the current UI
- * language and re-register in place when it changes.
- *
- * This is the write side, and the only module that parses a manifest. It is
- * reached from `lifecycle.ts`, which `main.tsx` dynamic-imports in idle time;
- * the read side lives in the zod-free `contributions-registry.ts` so the entry
- * chunk never ships the manifest validator (#437).
- */
-
 import i18n from "@/i18n";
 import { PLUGIN_PREFIX } from "@/features/plugins/ids";
 import { manifestRunsOn } from "@/features/plugins/host-platform";
@@ -63,8 +42,6 @@ import {
   type PluginCommandId,
 } from "@/lib/shortcut-registry";
 
-// The read side of the registry, re-exported so existing callers keep one
-// import path. New UI code imports `contributions-registry.ts` directly.
 export {
   currentUILanguage,
   getPluginCanvasReferenceSources,
@@ -87,13 +64,6 @@ export type {
   PluginTarget,
 };
 
-/**
- * The Shortcut Contexts of one declared Command, as the shared registry derives
- * them: a core name passes through, one of this Plugin's page ids becomes the
- * page's `plugin.<pluginId>.<pageId>` Context. The manifest validator already
- * refused any other name, so an unknown one keeps its literal (and can only
- * have arrived from an invalid bypass of the validator).
- */
 function deriveCommandContexts(
   pluginId: string,
   contexts: readonly string[],
@@ -108,11 +78,6 @@ function deriveCommandContexts(
 
 const LOCALE_FILE_PATTERN = /^locales\/([a-z]+)\.json$/;
 
-/**
- * Reads every `locales/<lang>.json` in the folder. A file that fails
- * validation is ignored with a warning, so one bad locale cannot refuse an
- * otherwise valid Plugin.
- */
 export function readPluginLocales(
   folder: PluginFolder,
   manifest: PluginManifest
@@ -158,24 +123,12 @@ export interface PluginContributionsSource {
   folder: PluginFolder;
 }
 
-/**
- * Admits a manifest's contributions and returns the unregister for all of
- * them. Re-registers in place when the UI language changes, so the localized
- * page titles, sidebar labels, and Settings rows follow the author's language
- * without reloading. A Plugin that does not run on this platform registers
- * nothing.
- */
 export function registerPluginContributions(source: PluginContributionsSource): () => void {
   const { manifest, folder } = source;
   const locales = readPluginLocales(folder, manifest);
   let unregisters: Array<() => void> = [];
 
   const apply = (): void => {
-    // A failed apply must not leave a partial registration behind. Undo
-    // newest-first: what this apply stored so far, then what the previous
-    // registration still owns (its closures sit in `unregisters` until the
-    // new ones replace them on success, and they are token-checked, so the
-    // two passes neither double-run nor miss an interleaved replacement).
     const rollback = (): void => {
       for (const unregister of next.slice().reverse()) unregister();
       for (const unregister of unregisters.slice().reverse()) unregister();
@@ -185,9 +138,6 @@ export function registerPluginContributions(source: PluginContributionsSource): 
     const next: Array<() => void> = [];
     try {
       const platform = currentSettingsPlatform();
-      // The Plugin Platforms rule (#517): a manifest that does not run on this
-      // device contributes no Command, page, Settings row, toolbar button, or
-      // Item Menu entry, whatever else it declares.
       if (!manifestRunsOn(manifest.platforms as readonly string[] | undefined, platform)) {
         unregisters = [];
         return;
@@ -198,18 +148,9 @@ export function registerPluginContributions(source: PluginContributionsSource): 
         item: T
       ): boolean => item.platforms === undefined || item.platforms.includes(platform);
 
-      // Two views of the same declarations: the localized manifest's labels are
-      // the on-screen strings for the current UI language (item menus, page
-      // titles), the raw manifest's are the default-language literals that stay
-      // stable across languages because the shared Command registry keeps them
-      // plus every locale's label.
       const localizedCommands = (contributes.commands ?? []).filter(onPlatform);
       const defaultLanguageCommands = (manifest.contributes?.commands ?? []).filter(onPlatform);
       const commandById = new Map(localizedCommands.map((command) => [command.id, command]));
-      // A page or toolbar button is registered only while the Command it
-      // points at survived the same platform filter. Otherwise the surface
-      // would reach the shell naming a Command the shared registry never got,
-      // and reading its label or Shortcut would throw (#482).
       const pages = (contributes.pages ?? []).filter(
         (page) => onPlatform(page) && commandById.has(page.command)
       );
@@ -221,9 +162,6 @@ export function registerPluginContributions(source: PluginContributionsSource): 
       const itemMenuEntries = (contributes.itemMenuEntries ?? []).filter(onPlatform);
       const canvasReferenceSources = contributes.canvasReferenceSources ?? [];
 
-      // Every registry below replaces its entries by Plugin id on re-register,
-      // so a re-apply (a language change) updates in place instead of stacking
-      // copies, and the unregister from this apply covers all of them.
       if (defaultLanguageCommands.length > 0) {
         const declarations: PluginCommandDeclaration[] = defaultLanguageCommands.map((command) => ({
           id: command.id,
@@ -291,7 +229,6 @@ export function registerPluginContributions(source: PluginContributionsSource): 
         localId: page.id,
         id: `${PLUGIN_PREFIX}${manifest.id}.${page.id}` as PluginContributionId,
         title: page.title,
-        // A page that declares `frame` is a whole-page Frame (D2).
         ...(page.frame !== undefined ? { frame: page.frame } : {}),
         ...(page.hideTitle === true ? { hideTitle: true as const } : {}),
         ...(page.hideBack === true ? { hideBack: true as const } : {}),
@@ -321,9 +258,6 @@ export function registerPluginContributions(source: PluginContributionsSource): 
           targets: command.targets,
         });
       }
-      // The stored Contexts are the derived names the shared registry keeps, so
-      // `getPluginCommands` and `getCommand` agree on one Command's Contexts:
-      // the page's own Commands bind on that page and nowhere else.
       const pageLocalIds = new Set(pageDefs.map((page) => page.localId));
       const commandDefs: PluginCommandDef[] = defaultLanguageCommands.map((command) => {
         const fullId = `${PLUGIN_COMMAND_PREFIX}${manifest.id}.${command.id}` as PluginCommandId;
@@ -392,8 +326,6 @@ export function registerPluginContributions(source: PluginContributionsSource): 
     try {
       apply();
     } catch (error) {
-      // The re-apply rolled its partial work back already; a throw must not
-      // reach i18next, so the Plugin is logged out of every registry instead.
       console.error(
         `Plugin ${manifest.id} contributions failed to re-register after a language change and were removed`,
         error

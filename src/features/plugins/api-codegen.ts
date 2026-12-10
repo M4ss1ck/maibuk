@@ -1,13 +1,3 @@
-/**
- * Renders the Plugin API method and event tables into the SDK's TypeScript
- * types and the API reference stub. `pnpm generate:plugin-api` writes both files; a gate test
- * fails when either is stale.
- *
- * The JSON Schema to TypeScript step covers the subset Zod emits for the
- * table and throws on anything else, so a row that needs a new keyword fails
- * here instead of shipping a wrong type.
- */
-
 import {
   ARRAY_BUFFER_SCHEMA_DESCRIPTION,
   BLOB_BYTES_SCHEMA_DESCRIPTION,
@@ -26,7 +16,6 @@ import { PLUGIN_API_ERROR_CODES } from "@/plugin-sdk/protocol";
 
 type JsonSchema = Record<string, unknown>;
 
-// Validation-only keywords: they narrow values but do not change the type.
 const IGNORED_KEYWORDS = new Set([
   "$schema",
   "description",
@@ -57,7 +46,6 @@ const TYPE_KEYWORDS = new Set([
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-/** The SDK input type of the bytes an `acceptsBlob` method takes (ADR 0040). */
 const BLOB_BYTES_TYPE = "Uint8Array | Blob | AsyncIterable<Uint8Array>";
 
 function docComment(text: string, indent: string): string {
@@ -72,11 +60,6 @@ function needsParens(type: string): boolean {
   return type.includes(" | ") && !type.startsWith("{");
 }
 
-/**
- * Whether a schema is itself a union: its TypeScript always joins with a
- * top-level ` | `, even when it starts with `{` (a union of objects), so an
- * array of it needs parens where the string heuristic stays silent.
- */
 function isUnionSchema(schema: JsonSchema): boolean {
   return Array.isArray(schema.anyOf) || Array.isArray(schema.oneOf) || Array.isArray(schema.type);
 }
@@ -105,20 +88,13 @@ function objectType(schema: JsonSchema, indent: string): string {
   return `{\n${lines.join("\n")}\n${indent}}`;
 }
 
-/** One JSON Schema as a TypeScript type expression, nested lines indented from `indent`. */
 export function jsonSchemaToTypeScript(schema: JsonSchema, indent: string): string {
-  // `files.read` hands back bytes, which JSON Schema has no type for: the
-  // emitter writes the marker object this description names.
   if (schema.type === "object" && schema.description === ARRAY_BUFFER_SCHEMA_DESCRIPTION) {
     return "ArrayBuffer";
   }
-  // `fonts.read` hands back bytes the same way, kept as a typed array the
-  // Plugin can pass straight to a FontFace.
   if (schema.type === "object" && schema.description === UINT8_ARRAY_SCHEMA_DESCRIPTION) {
     return "Uint8Array";
   }
-  // `files.save` takes bytes the SDK folds into one Blob, which JSON Schema has
-  // no type for either (ADR 0040).
   if (schema.description === BLOB_BYTES_SCHEMA_DESCRIPTION) return BLOB_BYTES_TYPE;
   for (const keyword of Object.keys(schema)) {
     if (!IGNORED_KEYWORDS.has(keyword) && !TYPE_KEYWORDS.has(keyword)) {
@@ -165,12 +141,6 @@ function hasRequiredInput(row: PluginApiRow): boolean {
   return Array.isArray(required) && required.length > 0;
 }
 
-/**
- * A row's SDK input type. A row with `acceptsBlob` also takes `bytes`, which
- * never appears in the wire schema: the SDK folds it into one Blob (or one
- * Uint8Array where the engine has no Blob) and sends it right after the call
- * (ADR 0040).
- */
 function inputTypeOf(row: PluginApiRow, indent: string): string {
   const schema = inputJsonSchema(row);
   if (row.acceptsBlob !== true) return jsonSchemaToTypeScript(schema, indent);
@@ -221,9 +191,6 @@ function renderClientNode(node: NamespaceNode, indent: string): string {
       const listener = row.chunk ? `, listener?: PluginStreamListener<${method}["chunk"]>` : "";
       const byFlag = row.outputByFlag;
       if (byFlag) {
-        // Typed overloads: a flag set to true picks its output, in the order
-        // the flags are listed; with none set the unset output applies. The
-        // last signature takes flags whose values are only known at run time.
         const typeOf = (schema: PluginApiRow["output"]) =>
           jsonSchemaToTypeScript(outputSchemaOf(schema), indent);
         const docs = docComment(row.description, indent);
@@ -257,10 +224,6 @@ function idList(ids: readonly string[]): string {
   return ids.map((id) => `  ${JSON.stringify(id)},`).join("\n");
 }
 
-/**
- * The SDK's `api.generated.ts`: method and event ids, per-method input,
- * output, and chunk types, event payloads, and the client shape.
- */
 export function renderPluginApiTypes(
   table: readonly PluginApiRow[],
   events: readonly PluginApiEventRow[] = PLUGIN_API_EVENTS
@@ -348,7 +311,6 @@ function renderEventDocs(events: readonly PluginApiEventRow[]): string {
     .join("\n\n");
 }
 
-/** The API reference stub in `docs/plugins/api-reference.md`. */
 export function renderPluginApiDocs(
   table: readonly PluginApiRow[],
   events: readonly PluginApiEventRow[] = PLUGIN_API_EVENTS

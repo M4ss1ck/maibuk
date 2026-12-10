@@ -1,11 +1,3 @@
-// The Plugins feature's public API. Three kinds of caller import leaf files
-// instead. `src/lib/db/` and the Backup service import `tables.ts`, because
-// this barrel reaches `storage.ts`, which imports the database: a cycle. The
-// shortcut registry imports `ids.ts`, because `manifest-validate.ts` imports
-// the registry: a cycle. The Settings rows and toolbar config import `ids.ts`
-// so that they do not load the database through `storage.ts`.
-// `api-codegen.ts` is build tooling for `pnpm generate:plugin-api`.
-
 export {
   LOCAL_ID_PATTERN,
   PLUGIN_ID_PATTERN,

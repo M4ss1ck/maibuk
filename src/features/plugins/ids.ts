@@ -1,12 +1,3 @@
-/**
- * The shared Plugin identity namespace both contribution registries build on.
- * A Plugin id is a lowercase slug; a local id is camelCase unique within its
- * Plugin and contribution kind. The host derives every full contribution id
- * as `plugin.<pluginId>.<localId>`, so a declaration can never name another
- * owner's contribution. Renames are local-only maps collapsed the same way
- * everywhere.
- */
-
 import type { PluginContributionId, PluginRenameProblem } from "@/features/plugins/types";
 
 export const PLUGIN_PREFIX = "plugin.";
@@ -19,7 +10,6 @@ export const LOCAL_ID_PATTERN = new RegExp(`^${LOCAL_ID_SOURCE}$`);
 
 const FULL_ID_PATTERN = new RegExp(`^plugin\\.(${PLUGIN_ID_SOURCE})\\.(${LOCAL_ID_SOURCE})$`);
 
-/** The shape of a derived Plugin contribution id, registered or not. */
 export function isPluginContributionId(value: string): value is PluginContributionId {
   return FULL_ID_PATTERN.test(value);
 }
@@ -32,7 +22,6 @@ export function localIdOfContribution(value: string): string | null {
   return FULL_ID_PATTERN.exec(value)?.[2] ?? null;
 }
 
-/** A refused rename map, carrying the offending ids for callers to locate. */
 export class PluginRenameError extends Error {
   readonly problem: PluginRenameProblem;
   readonly from: string;
@@ -47,14 +36,6 @@ export class PluginRenameError extends Error {
   }
 }
 
-/**
- * Collapses a Plugin's rename chains (a→b, b→c becomes a→c) and refuses what a
- * manifest cannot express: a target outside the Plugin, a source that is still
- * declared, a chain that does not end at a declared contribution, and cycles.
- * An intermediate id needs no declaration of its own: it is an old name that
- * was renamed again in a later release. `kind` names the contribution in
- * errors ("button", "row").
- */
 export function collapseContributionRenames(
   renames: Readonly<Record<string, string>>,
   declared: ReadonlySet<string>,

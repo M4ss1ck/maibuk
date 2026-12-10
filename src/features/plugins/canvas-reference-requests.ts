@@ -1,13 +1,3 @@
-/**
- * Sends the three host requests a Plugin answers for one of its Canvas
- * Reference sources: `canvasReference.list`, `canvasReference.resolve`, and
- * `canvasReference.open` (#836). The source answers through the ready Plugin's
- * broker, so a stopped warm-start-capable Plugin is warm-started first, exactly
- * like a Command run from an intent Plugin (`runPluginCommandWarm`). What a
- * source answers is untrusted: the rows and text are capped and a malformed
- * entry is dropped rather than guessed at.
- */
-
 import type {
   CanvasReferenceOpenResult,
   CanvasReferenceResolution,
@@ -21,32 +11,20 @@ import {
   PLUGIN_CANVAS_REFERENCE_RESOLVE_REQUEST,
 } from "@/plugin-sdk/protocol";
 
-/** How long one Canvas Reference request may take before the Plugin counts as silent. */
 export const CANVAS_REFERENCE_REQUEST_TIMEOUT_MS = 5000;
 
-/** The most rows one listing keeps, whatever the Plugin answered. */
 export const CANVAS_REFERENCE_MAX_ROWS = 200;
 
-/** The most characters one title or subtitle keeps, whatever the Plugin answered. */
 export const CANVAS_REFERENCE_MAX_TEXT = 200;
 
-/** The most characters a present answer's image data URL keeps, whatever the Plugin answered. */
 export const CANVAS_REFERENCE_MAX_IMAGE = 1024 * 1024;
 
-/**
- * Keeps an image the host can draw: a png, jpeg, webp, or svg+xml data URL
- * within the image cap; anything else is dropped.
- */
 function keptImage(image: unknown): string | undefined {
   if (typeof image !== "string") return undefined;
   if (image.length > CANVAS_REFERENCE_MAX_IMAGE) return undefined;
   return /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(image) ? image : undefined;
 }
 
-/**
- * Cuts `text` to the text limit by code point, so an emoji is never split in
- * half; the UI renders the result as plain text.
- */
 function capText(text: string): string {
   const chars = Array.from(text);
   return chars.length > CANVAS_REFERENCE_MAX_TEXT
@@ -54,10 +32,6 @@ function capText(text: string): string {
     : text;
 }
 
-/**
- * Starts the Plugin when it is not ready and sends one request to its broker,
- * rejecting when it does not answer within the timeout.
- */
 async function requestCanvasReference(
   lifecycle: PluginLifecycle | null,
   def: PluginCanvasReferenceSourceDef,
@@ -89,10 +63,6 @@ async function requestCanvasReference(
   }
 }
 
-/**
- * Lists one Plugin source's rows for the picker. Rows without an id or a title
- * are dropped, the text is capped, and the list is cut to the row cap.
- */
 export async function listPluginCanvasReferences(
   lifecycle: PluginLifecycle | null,
   def: PluginCanvasReferenceSourceDef,
@@ -124,12 +94,6 @@ export async function listPluginCanvasReferences(
   return listed;
 }
 
-/**
- * Resolves the asked ids against one Plugin source. Only asked ids are kept;
- * a `present` answer keeps its title (capped), and its subtitle (capped) and
- * image when they pass their checks, a `missing` one is kept as missing, and
- * anything else is dropped as unresolved.
- */
 export async function resolvePluginCanvasReferences(
   lifecycle: PluginLifecycle | null,
   def: PluginCanvasReferenceSourceDef,
@@ -173,7 +137,6 @@ export async function resolvePluginCanvasReferences(
   return answers;
 }
 
-/** Opens one Plugin source's target; only `opened` and `missing` are accepted. */
 export async function openPluginCanvasReference(
   lifecycle: PluginLifecycle | null,
   def: PluginCanvasReferenceSourceDef,

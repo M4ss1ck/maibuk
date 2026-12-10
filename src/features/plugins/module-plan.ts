@@ -1,19 +1,3 @@
-/**
- * Lexing for a Plugin's ES modules. The entry and every module it reaches is
- * lexed; only relative specifiers that resolve to a file already in the hashed
- * folder are allowed. Bare specifiers, URLs, non-module targets, non-literal
- * dynamic imports, and import cycles are refused before anything runs.
- *
- * A cycle is refused rather than reordered: a blob URL cannot be created
- * before the module it contains is final, and the module's final source names
- * its targets' URLs. A cycle therefore has no creation order.
- *
- * es-module-lexer keeps its WebAssembly memory for as long as the module is
- * loaded, so this file runs in a one-shot Worker (modules.worker.ts). The only
- * other caller is a dynamic import in modules.ts, used when no Worker API
- * exists. Nothing else imports the lexer.
- */
-
 import { ImportType, init, parse } from "es-module-lexer";
 import type {
   PluginFolderFile,
@@ -27,7 +11,6 @@ const MODULE_PATTERN = /\.(?:js|mjs)$/;
 const SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-// Resolves a specifier against a folder-relative path; null when it escapes the folder.
 function resolvePath(fromPath: string, specifier: string): string | null {
   const segments = fromPath === "" ? [] : fromPath.split("/").slice(0, -1);
   for (const part of specifier.split("/")) {
@@ -179,14 +162,12 @@ export async function computePluginModulePlan(
   return problems.length > 0 ? { ok: false, problems } : { ok: true, modules };
 }
 
-/** Main-thread request to plan one Plugin folder in the module Worker. */
 export interface PluginModulePlanRequest {
   type: "plan";
   files: PluginFolderFile[];
   entry: string;
 }
 
-/** The module Worker's single reply to a request. */
 export type PluginModulePlanResponse =
   | { type: "result"; plan: PluginModulePlan }
   | { type: "error"; message: string };
