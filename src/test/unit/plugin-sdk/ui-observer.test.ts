@@ -79,6 +79,24 @@ describe("PluginUiMutationObserver", () => {
     observer.disconnect();
   });
 
+  it("delivers a pending removal synchronously when flushed, and only once", async () => {
+    const { receiver, container, observer } = observed();
+    const [a, b, c] = elements(3);
+    container.append(a, b, c);
+    await synced(receiver, container);
+
+    b.remove();
+    observer.flush();
+
+    expect(hostTree(receiver.root)).toEqual(domTree(container));
+    await synced(receiver, container);
+    expect(hostTree(receiver.root)).toEqual([
+      [remoteId(a), []],
+      [remoteId(c), []],
+    ]);
+    observer.disconnect();
+  });
+
   it("keeps children added under a new parent in the same tick", async () => {
     const { receiver, container, observer } = observed();
     const [header, footer] = elements(2, "div");

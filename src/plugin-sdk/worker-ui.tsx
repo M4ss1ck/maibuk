@@ -39,7 +39,7 @@ function remoteRoot(): PluginUiAttach {
     }
     const root = document.createElement("remote-root") as RemoteRootElement;
     root.connect(connection);
-    return { container: root, detach: () => {} };
+    return { container: root, flush: () => {}, detach: () => {} };
   };
 }
 

@@ -169,7 +169,7 @@ describe("servePluginUi", () => {
       expect(textOf(host.receiver, "maibuk-text")).toContain("abc");
     });
 
-    client.request("ui.unmount", { surface: "main#1" });
+    expect(client.request("ui.unmount", { surface: "main#1" })).toBeNull();
     await vi.waitFor(() => {
       expect(host.receiver.root.children).toHaveLength(0);
     });
@@ -437,11 +437,12 @@ describe("servePluginUi", () => {
       const host = createHost();
       const client = createClient();
       let connection!: RemoteConnection;
+      const flush = vi.fn();
       serveSharedPluginUi(client.client, {
         pages: { main: Page },
         attach: (next) => {
           connection = next;
-          return { container: document.createElement("div"), detach: () => {} };
+          return { container: document.createElement("div"), detach: () => {}, flush };
         },
       });
 
@@ -450,11 +451,10 @@ describe("servePluginUi", () => {
       // Watch every call the Worker's thread makes on its host imports; a flush
       // after teardown would show up here as one more call.
       const call = vi.spyOn(ThreadMessagePort.prototype, "call");
-      // Teardown waits one task (the code's own timer) before closing; the
-      // returned promise settles once the mount is closed.
-      const unmounted = client.request("ui.unmount", { surface: "main#1" }) as Promise<null>;
-      await vi.advanceTimersByTimeAsync(0);
-      await unmounted;
+      // Teardown flushes the observer and closes the mount before it answers,
+      // so the unmount is answered synchronously with no timer to advance.
+      expect(client.request("ui.unmount", { surface: "main#1" })).toBeNull();
+      expect(flush).toHaveBeenCalledTimes(1);
       const callsAtClose = call.mock.calls.length;
 
       // A stale `frameBatch` timer fires after teardown and flushes one more
