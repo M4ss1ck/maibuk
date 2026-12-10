@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { EditorView } from "@codemirror/view";
 import { render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
@@ -6,6 +7,11 @@ import { useCodeMirror, type CodeMirrorHandle } from "@/components/editor/useCod
 
 const createHtmlLinter = vi.hoisted(() => vi.fn(() => []));
 vi.mock("@/components/editor/html-schema-validator", () => ({ createHtmlLinter }));
+
+const abbreviationTracker = vi.hoisted(() =>
+  vi.fn((): import("@codemirror/state").Extension[] => [])
+);
+vi.mock("@emmetio/codemirror6-plugin", () => ({ abbreviationTracker }));
 
 function Host({ lint, onReady }: { lint?: boolean; onReady: () => void }) {
   const { containerRef, handle } = useCodeMirror({
@@ -106,6 +112,31 @@ async function mountEditor(props: EditorHostProps) {
   await waitFor(() => expect(holder.handle).toBeDefined());
   return { ...result, handle: holder.handle! };
 }
+
+describe("useCodeMirror Emmet option", () => {
+  beforeEach(() => {
+    abbreviationTracker.mockClear();
+  });
+
+  it("loads Emmet in html mode and registers its extension", async () => {
+    const onUpdate = vi.fn();
+    abbreviationTracker.mockImplementationOnce(() => [EditorView.updateListener.of(onUpdate)]);
+    const { handle } = await mountEditor({ initialContent: "<p>x</p>" });
+    expect(abbreviationTracker).toHaveBeenCalledOnce();
+    handle.setContent("<p>y</p>");
+    expect(onUpdate).toHaveBeenCalled();
+  });
+
+  it("loads Emmet in css mode", async () => {
+    await mountEditor({ initialContent: "a{color:red}", language: "css" });
+    expect(abbreviationTracker).toHaveBeenCalledOnce();
+  });
+
+  it("does not load Emmet in javascript mode", async () => {
+    await mountEditor({ initialContent: "const a=1", language: "javascript" });
+    expect(abbreviationTracker).not.toHaveBeenCalled();
+  });
+});
 
 describe("useCodeMirror language option", () => {
   it("prettifies CSS with the css parser", async () => {
