@@ -4,6 +4,7 @@ import { Editor } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import StarterKit from "@tiptap/starter-kit";
 import { PasteHandler } from "@/components/editor/extensions/PasteHandler";
+import { useSettingsStore } from "@/features/settings/store";
 
 const { mockReadCopiedImageFile, runtime } = vi.hoisted(() => ({
   mockReadCopiedImageFile: vi.fn(),
@@ -24,12 +25,12 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 
 const editors: Editor[] = [];
 
-function makeEditor() {
+function makeEditor(onMarkdownPaste: ((text: string) => void) | null = null) {
   const element = document.createElement("div");
   document.body.append(element);
   const editor = new Editor({
     element,
-    extensions: [StarterKit, Image, PasteHandler],
+    extensions: [StarterKit, Image, PasteHandler.configure({ onMarkdownPaste })],
     content: "<p>Before</p>",
   });
   editors.push(editor);
@@ -37,7 +38,7 @@ function makeEditor() {
 }
 
 // jsdom has no DataTransfer: this keeps the shapes the paste path reads.
-function paste(editor: Editor, data: Record<string, string>, files: File[] = []): Event {
+function makePasteEvent(data: Record<string, string>, files: File[] = []): ClipboardEvent {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
     value: {
@@ -47,8 +48,42 @@ function paste(editor: Editor, data: Record<string, string>, files: File[] = [])
       getData: (type: string) => data[type] ?? "",
     },
   });
+  return event as ClipboardEvent;
+}
+
+function paste(editor: Editor, data: Record<string, string>, files: File[] = []): Event {
+  const event = makePasteEvent(data, files);
   editor.view.dom.dispatchEvent(event);
   return event;
+}
+
+function pasteWithoutFormattingChord(editor: Editor): void {
+  const keydown = new KeyboardEvent("keydown", {
+    key: "V",
+    ctrlKey: true,
+    shiftKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(keydown, "keyCode", { value: 86 });
+  editor.view.dom.dispatchEvent(keydown);
+}
+
+function pasteWithShiftInsertChord(editor: Editor): void {
+  const keydown = new KeyboardEvent("keydown", {
+    key: "Insert",
+    shiftKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(keydown, "keyCode", { value: 45 });
+  editor.view.dom.dispatchEvent(keydown);
+}
+
+function releaseShift(editor: Editor): void {
+  const keyup = new KeyboardEvent("keyup", { key: "Shift", bubbles: true, cancelable: true });
+  Object.defineProperty(keyup, "keyCode", { value: 16 });
+  editor.view.dom.dispatchEvent(keyup);
 }
 
 function imageSrcs(editor: Editor): string[] {
@@ -121,5 +156,81 @@ describe("PasteHandler image paste", () => {
     expect(mockReadCopiedImageFile).not.toHaveBeenCalled();
     expect(imageSrcs(editor)).toEqual([]);
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe("PasteHandler Markdown paste prompt", () => {
+  const markdown = "# Heading one\n\nSome **bold** words";
+
+  function makeMarkdownEditor() {
+    const onMarkdownPaste = vi.fn();
+    useSettingsStore.setState({ promptMarkdownOnPaste: true });
+    const editor = makeEditor(onMarkdownPaste);
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    return { editor, onMarkdownPaste };
+  }
+
+  afterEach(() => {
+    useSettingsStore.setState({ promptMarkdownOnPaste: false });
+  });
+
+  it("prompts to convert a normal paste of Markdown text", () => {
+    const { editor, onMarkdownPaste } = makeMarkdownEditor();
+
+    paste(editor, { "text/plain": markdown });
+
+    expect(onMarkdownPaste).toHaveBeenCalledTimes(1);
+    expect(onMarkdownPaste).toHaveBeenCalledWith(markdown);
+    expect(editor.getText()).toBe("Before");
+  });
+
+  it("does not prompt for a paste without formatting", () => {
+    const { editor, onMarkdownPaste } = makeMarkdownEditor();
+
+    pasteWithoutFormattingChord(editor);
+    paste(editor, { "text/plain": markdown });
+
+    expect(onMarkdownPaste).not.toHaveBeenCalled();
+    expect(editor.getText()).toContain("# Heading one");
+  });
+
+  it("does not prompt for a plain-text paste through the public pasteText API", () => {
+    const { editor, onMarkdownPaste } = makeMarkdownEditor();
+
+    editor.view.pasteText(markdown, makePasteEvent({ "text/plain": markdown }));
+
+    expect(onMarkdownPaste).not.toHaveBeenCalled();
+    expect(editor.getText()).toContain("# Heading one");
+  });
+
+  it("prompts again on the next normal paste after a paste without formatting", () => {
+    const { editor, onMarkdownPaste } = makeMarkdownEditor();
+
+    pasteWithoutFormattingChord(editor);
+    paste(editor, { "text/plain": markdown });
+    releaseShift(editor);
+    paste(editor, { "text/plain": markdown });
+
+    expect(onMarkdownPaste).toHaveBeenCalledTimes(1);
+    expect(onMarkdownPaste).toHaveBeenCalledWith(markdown);
+  });
+
+  it("prompts when the clipboard carries a plain HTML payload alongside Markdown text", () => {
+    const { editor, onMarkdownPaste } = makeMarkdownEditor();
+
+    paste(editor, { "text/plain": markdown, "text/html": "<p>raw</p>" });
+
+    expect(onMarkdownPaste).toHaveBeenCalledTimes(1);
+    expect(onMarkdownPaste).toHaveBeenCalledWith(markdown);
+  });
+
+  it("prompts for Shift+Insert, which ProseMirror pastes with formatting", () => {
+    const { editor, onMarkdownPaste } = makeMarkdownEditor();
+
+    pasteWithShiftInsertChord(editor);
+    paste(editor, { "text/plain": markdown });
+
+    expect(onMarkdownPaste).toHaveBeenCalledTimes(1);
+    expect(onMarkdownPaste).toHaveBeenCalledWith(markdown);
   });
 });
