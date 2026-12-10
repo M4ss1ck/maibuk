@@ -32,10 +32,21 @@ interface FootnoteEntry extends FootnoteGridItem {
   chapterId: string;
 }
 
-type PendingChange = FootnoteTarget & {
+type PendingTarget = FootnoteTarget & {
   chapterId: string;
   requestedIn: Editor | null;
-} & ({ kind: "edit"; content: string } | { kind: "delete" });
+};
+
+type PendingChange = PendingTarget & ({ kind: "edit"; content: string } | { kind: "delete" });
+
+type PendingScroll = PendingTarget;
+
+function scrollToRef(id: string): boolean {
+  const element = document.getElementById(`fnref-${id}`);
+  if (!element) return false;
+  element.scrollIntoView({ behavior: "smooth" });
+  return true;
+}
 
 const FOOTNOTE_TAG = /<sup\b[^>]*\bdata-footnote-id="[^"]*"[^>]*>/gi;
 const FOOTNOTE_ID = /\bdata-footnote-id="([^"]*)"/i;
@@ -70,7 +81,9 @@ export function FootnotesView({
 }: FootnotesViewProps) {
   const { t } = useTranslation();
   const [pending, setPending] = useState<PendingChange | null>(null);
+  const [pendingScroll, setPendingScroll] = useState<PendingScroll | null>(null);
   const reachedPendingChapterRef = useRef(false);
+  const reachedPendingScrollChapterRef = useRef(false);
 
   const liveFootnotes = useEditorState({
     editor,
@@ -100,6 +113,36 @@ export function FootnotesView({
       editor.off("update", tryApply);
     };
   }, [pending, editor, currentChapterId]);
+
+  useEffect(() => {
+    if (!pendingScroll) return;
+    if (currentChapterId !== pendingScroll.chapterId) {
+      if (reachedPendingScrollChapterRef.current) setPendingScroll(null);
+      return;
+    }
+    reachedPendingScrollChapterRef.current = true;
+    if (!editor || editor.isDestroyed || editor === pendingScroll.requestedIn) return;
+
+    let observer: MutationObserver | null = null;
+    const tryScroll = () => {
+      if (!findFootnote(editor.state.doc, pendingScroll)) return;
+      if (scrollToRef(pendingScroll.id)) {
+        observer?.disconnect();
+        setPendingScroll(null);
+        return;
+      }
+      if (!observer && typeof MutationObserver !== "undefined" && document.body) {
+        observer = new MutationObserver(tryScroll);
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    };
+    tryScroll();
+    editor.on("update", tryScroll);
+    return () => {
+      editor.off("update", tryScroll);
+      observer?.disconnect();
+    };
+  }, [pendingScroll, editor, currentChapterId, liveFootnotes]);
 
   const sorted = [...chapters].sort((a, b) => a.order - b.order);
   const sections: FootnoteGridSection<FootnoteEntry>[] = [];
@@ -134,10 +177,6 @@ export function FootnotesView({
     return <p className="text-sm text-muted-foreground px-4 py-3">{t("editor.noFootnotes")}</p>;
   }
 
-  const scrollToRef = (id: string) => {
-    document.getElementById(`fnref-${id}`)?.scrollIntoView({ behavior: "smooth" });
-  };
-
   const handleGoTo = (item: FootnoteEntry) => {
     if (item.chapterId === currentChapterId) {
       scrollToRef(item.id);
@@ -145,8 +184,9 @@ export function FootnotesView({
     }
     const chapter = chapters.find((c) => c.id === item.chapterId);
     if (!chapter) return;
+    reachedPendingScrollChapterRef.current = false;
+    setPendingScroll(target(item));
     onSelectChapter(chapter);
-    setTimeout(() => scrollToRef(item.id), 300);
   };
 
   const change = (item: FootnoteEntry, footnoteChange: PendingChange) => {
