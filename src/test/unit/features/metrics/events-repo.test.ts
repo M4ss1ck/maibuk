@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import {
@@ -39,6 +39,73 @@ describe("metrics events repository", () => {
   beforeEach(async () => {
     testDb = await createTestDatabase();
     await ensureMetricsSchema(testDb);
+  });
+
+  it("adds pushed_at to a legacy metrics_events table and is safe to run again", async () => {
+    const legacy = await createTestDatabase();
+    try {
+      await legacy.execute(`
+        CREATE TABLE metrics_events (
+          id TEXT PRIMARY KEY,
+          timestamp TEXT NOT NULL,
+          local_date TEXT NOT NULL,
+          tz_offset_min INTEGER NOT NULL,
+          device_id TEXT NOT NULL,
+          event_type TEXT NOT NULL,
+          work_id TEXT,
+          payload TEXT NOT NULL,
+          schema_version INTEGER NOT NULL
+        )
+      `);
+      await legacy.execute(`
+        CREATE TABLE metrics_event_tombstones (
+          id TEXT PRIMARY KEY,
+          deleted_at TEXT NOT NULL,
+          device_id TEXT NOT NULL,
+          reason TEXT NOT NULL
+        )
+      `);
+      await legacy.execute(`
+        CREATE TABLE metrics_cache (
+          cache_key TEXT PRIMARY KEY,
+          aggregate_version INTEGER NOT NULL,
+          source_high_watermark TEXT NOT NULL,
+          computed_at TEXT NOT NULL,
+          payload TEXT NOT NULL
+        )
+      `);
+
+      await ensureMetricsSchema(legacy);
+      await ensureMetricsSchema(legacy);
+
+      const events = await legacy.select<{ name: string }[]>("PRAGMA table_info(metrics_events)");
+      expect(events.map((row) => row.name)).toContain("pushed_at");
+      const tombstones = await legacy.select<{ name: string }[]>(
+        "PRAGMA table_info(metrics_event_tombstones)"
+      );
+      expect(tombstones.map((row) => row.name)).toContain("pushed_at");
+      const cache = await legacy.select<{ name: string }[]>("PRAGMA table_info(metrics_cache)");
+      expect(cache.map((row) => row.name)).toContain("window_start");
+    } finally {
+      await legacy.close();
+    }
+  });
+
+  it("fails when adding a missing metrics column fails, instead of swallowing the error", async () => {
+    const db = {
+      select: vi.fn(async () => []),
+      execute: vi.fn(async (sql: string) => {
+        if (/ALTER TABLE/i.test(sql)) throw new Error("database is locked");
+        return { rowsAffected: 0 };
+      }),
+      close: vi.fn(async () => {}),
+      exportData: vi.fn(async () => new Uint8Array()),
+      executeAtomic: vi.fn(async () => {}),
+    };
+
+    await expect(ensureMetricsSchema(db as unknown as DatabaseAdapter)).rejects.toThrow(
+      "database is locked"
+    );
   });
 
   it("inserts and lists events without prose in the payload", async () => {

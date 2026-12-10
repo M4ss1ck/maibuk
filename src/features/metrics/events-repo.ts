@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from "@/lib/platform/types";
+import { addMissingColumns } from "@/lib/db/columns";
 import type { AggregateKey, SnapshotMetrics } from "@/features/metrics/aggregates/types";
 import type {
   DailyAggregateMetricPayload,
@@ -59,8 +60,7 @@ export async function ensureMetricsSchema(db: DatabaseAdapter): Promise<void> {
       pushed_at TEXT
     )
   `);
-  // Additive migration for installs that predate the pushed_at column.
-  await db.execute("ALTER TABLE metrics_events ADD COLUMN pushed_at TEXT").catch(() => {});
+  await addMissingColumns(db, "metrics_events", { pushed_at: "TEXT" });
 
   await db.execute(`
     CREATE INDEX IF NOT EXISTS idx_metrics_events_local_date
@@ -88,9 +88,7 @@ export async function ensureMetricsSchema(db: DatabaseAdapter): Promise<void> {
       pushed_at TEXT
     )
   `);
-  await db
-    .execute("ALTER TABLE metrics_event_tombstones ADD COLUMN pushed_at TEXT")
-    .catch(() => {});
+  await addMissingColumns(db, "metrics_event_tombstones", { pushed_at: "TEXT" });
   await db.execute(`
     CREATE INDEX IF NOT EXISTS idx_metrics_tombstones_deleted_at
       ON metrics_event_tombstones(deleted_at)
@@ -107,8 +105,7 @@ export async function ensureMetricsSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  // Additive migration for installs that predate the window_start column.
-  await db.execute("ALTER TABLE metrics_cache ADD COLUMN window_start TEXT").catch(() => {});
+  await addMissingColumns(db, "metrics_cache", { window_start: "TEXT" });
 }
 
 export function getWindowLowerBound(key: AggregateKey): string {

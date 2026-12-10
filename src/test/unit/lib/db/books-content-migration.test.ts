@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { DatabaseAdapter } from "@/lib/platform/types";
 import { migrateBooksContentUpdatedAt } from "@/lib/db";
 import { createMemoryDatabase } from "@/lib/db/memory-database";
 
@@ -62,5 +63,38 @@ describe("books content_updated_at migration", () => {
     } finally {
       await db.close();
     }
+  });
+
+  it("fails when adding the missing column fails, instead of swallowing the error", async () => {
+    const db = {
+      select: vi.fn(async () => []),
+      execute: vi.fn(async () => {
+        throw new Error("database is locked");
+      }),
+    };
+
+    await expect(
+      migrateBooksContentUpdatedAt(db as unknown as Pick<DatabaseAdapter, "execute" | "select">)
+    ).rejects.toThrow("database is locked");
+    expect(db.execute).toHaveBeenCalledWith(
+      expect.stringContaining("ALTER TABLE books ADD COLUMN content_updated_at INTEGER")
+    );
+  });
+
+  it("fails when the backfill fails, instead of swallowing the error", async () => {
+    const db = {
+      select: vi.fn(async () => [{ name: "content_updated_at" }]),
+      execute: vi.fn(async () => {
+        throw new Error("database is locked");
+      }),
+    };
+
+    await expect(
+      migrateBooksContentUpdatedAt(db as unknown as Pick<DatabaseAdapter, "execute" | "select">)
+    ).rejects.toThrow("database is locked");
+    expect(db.execute).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE books SET content_updated_at = updated_at")
+    );
+    expect(db.execute).not.toHaveBeenCalledWith(expect.stringContaining("ALTER TABLE"));
   });
 });

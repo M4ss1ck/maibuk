@@ -3,6 +3,7 @@ import { ensureMetricsSchema } from "@/features/metrics/events-repo";
 import { ensureSearchSchema } from "@/features/search/schema";
 import { getTutorialDatabase } from "@/features/tutorial/library-switch";
 import { DEFAULT_CANVAS_DOC_JSON } from "@/lib/canvas/defaultDoc";
+import { addMissingColumns } from "@/lib/db/columns";
 import { compactLibrary } from "@/lib/db/compact";
 import { SQL_DUMP_FORMAT, sqlDumpFormat } from "@/lib/db/sql-export-format";
 import { withVersionWrites } from "@/features/versions/content-store";
@@ -89,11 +90,7 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
 
   await migrateBooksContentUpdatedAt(db);
 
-  await db
-    .execute(`
-    ALTER TABLE books ADD COLUMN last_chapter_id TEXT
-  `)
-    .catch(() => {});
+  await addMissingColumns(db, "books", { last_chapter_id: "TEXT" });
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS chapters (
@@ -127,9 +124,9 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  await db
-    .execute(`ALTER TABLE book_versions ADD COLUMN format TEXT NOT NULL DEFAULT 'inline'`)
-    .catch(() => {});
+  await addMissingColumns(db, "book_versions", {
+    format: "TEXT NOT NULL DEFAULT 'inline'",
+  });
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS version_blobs (
@@ -254,25 +251,23 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     )
   `);
 
-  await db
-    .execute(`ALTER TABLE notes ADD COLUMN collapsed_headings TEXT DEFAULT '[]'`)
-    .catch(() => {});
-  await db.execute(`ALTER TABLE notes ADD COLUMN book_id TEXT`).catch(() => {});
-  await db.execute(`ALTER TABLE notes ADD COLUMN language TEXT`).catch(() => {});
-  await db
-    .execute(`
+  await addMissingColumns(db, "notes", {
+    collapsed_headings: "TEXT DEFAULT '[]'",
+    book_id: "TEXT",
+    language: "TEXT",
+    content_updated_at: "INTEGER",
+  });
+  await db.execute(`
       UPDATE notes
       SET language = COALESCE(
         (SELECT books.language FROM books WHERE books.id = notes.book_id),
         'en'
       )
       WHERE language IS NULL
-    `)
-    .catch(() => {});
-  await db.execute(`ALTER TABLE notes ADD COLUMN content_updated_at INTEGER`).catch(() => {});
-  await db
-    .execute(`UPDATE notes SET content_updated_at = updated_at WHERE content_updated_at IS NULL`)
-    .catch(() => {});
+    `);
+  await db.execute(
+    `UPDATE notes SET content_updated_at = updated_at WHERE content_updated_at IS NULL`
+  );
 
   const escapedDefaultCanvasDoc = DEFAULT_CANVAS_DOC_JSON.split("'").join("''");
   await db.execute(`
@@ -430,12 +425,12 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
 }
 
 export async function migrateBooksContentUpdatedAt(
-  db: Pick<DatabaseAdapter, "execute">
+  db: Pick<DatabaseAdapter, "execute" | "select">
 ): Promise<void> {
-  await db.execute(`ALTER TABLE books ADD COLUMN content_updated_at INTEGER`).catch(() => {});
-  await db
-    .execute(`UPDATE books SET content_updated_at = updated_at WHERE content_updated_at IS NULL`)
-    .catch(() => {});
+  await addMissingColumns(db, "books", { content_updated_at: "INTEGER" });
+  await db.execute(
+    `UPDATE books SET content_updated_at = updated_at WHERE content_updated_at IS NULL`
+  );
 }
 
 export async function closeDatabase(): Promise<void> {
