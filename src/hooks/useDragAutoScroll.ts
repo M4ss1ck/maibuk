@@ -7,7 +7,6 @@ const MAX_SPEED = 14;
 export function useDragAutoScroll(containerRef: RefObject<HTMLElement | null>) {
   const frameRef = useRef<number | null>(null);
   const speedRef = useRef(0);
-  const runningRef = useRef(false);
 
   const stop = useCallback(() => {
     if (frameRef.current !== null) {
@@ -18,15 +17,12 @@ export function useDragAutoScroll(containerRef: RefObject<HTMLElement | null>) {
   }, []);
 
   const tick = useCallback(() => {
-    if (runningRef.current) return;
-    runningRef.current = true;
     frameRef.current = null;
     const el = containerRef.current;
     if (el && speedRef.current !== 0) {
       el.scrollTop += speedRef.current;
       frameRef.current = requestAnimationFrame(tick);
     }
-    runningRef.current = false;
   }, [containerRef]);
 
   const onDragOver = useCallback(
