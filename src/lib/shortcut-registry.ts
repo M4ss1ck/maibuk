@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { DictationLanguage } from "@/features/dictation/types";
 import type { VoiceCommandSpec } from "@/features/dictation/voice-commands";
 import { collapseContributionRenames } from "@/features/plugins/ids";
@@ -1997,13 +1998,12 @@ export function resolveStoredCommandId(rawId: string): CommandId | null {
 
 export function commandLabel(
   id: CommandId,
-  translate: unknown,
+  translate: TFunction | ((key: string) => string),
   language?: DictationLanguage
 ): string {
   const definition = getCommand(id);
   if (!isPluginCommandDef(definition)) {
-    const t = typeof translate === "function" ? (translate as (key: string) => unknown) : null;
-    const label = t?.(definition.labelKey);
+    const label = translate(definition.labelKey);
     return typeof label === "string" ? label : definition.labelKey;
   }
   if (language !== undefined && definition.labels[language] !== undefined) {
