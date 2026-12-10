@@ -1,6 +1,3 @@
-// The browser stops painting the DOM selection when focus moves to a toolbar
-// button, so the range the bubble acts on is painted by a decoration instead;
-// plugin state only, never stored, synced, or in history.
 import { Extension, type Editor } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";

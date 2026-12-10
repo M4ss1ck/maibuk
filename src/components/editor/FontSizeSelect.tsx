@@ -7,7 +7,6 @@ const FONT_SIZE_OPTIONS = ["12", "14", "16", "18", "20", "24", "28", "32", "36",
 interface FontSizeSelectProps {
   editor: Editor;
   value: string;
-  /** Set only by a floating toolbar: whether this change pulls focus into the text. The Editor Toolbar always does. */
   shouldFocusEditor?: () => boolean;
 }
 

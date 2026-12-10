@@ -38,11 +38,6 @@ interface FindReplaceProps {
   isOpen: boolean;
   onClose: () => void;
   focusSignal?: number;
-  /**
-   * A Library Search text row opened this editor: the query to search for.
-   * One-shot per object identity; the switches arrive through the shared
-   * store, applied by the destination before the panel mounts.
-   */
   handoff?: SearchHandoff | null;
 }
 
@@ -86,7 +81,6 @@ export function FindReplace({
   handoff = null,
 }: FindReplaceProps) {
   const { t } = useTranslation();
-  // Enter, Shift+Enter and Escape are handled by the find field itself.
   useBoundShortcutIds(
     ["editor.findNext", "editor.findPrevious", "editor.closeFindReplace"],
     isOpen
@@ -94,9 +88,6 @@ export function FindReplace({
 
   const [searchTerm, setSearchTerm] = useState(handoff?.query ?? "");
   const [replaceTerm, setReplaceTerm] = useState("");
-  // The switches live in the shared store with Library Search, so toggling
-  // here changes the palette's search and vice versa. The query and the
-  // replacement stay local to this panel.
   const caseSensitive = useSearchSwitchesStore((state) => state.matchCase);
   const wholeWord = useSearchSwitchesStore((state) => state.wholeWord);
   const regex = useSearchSwitchesStore((state) => state.regex);
@@ -125,8 +116,6 @@ export function FindReplace({
 
   const scrollToMatch = useCallback(
     (match: SearchMatch) => {
-      // Expand any collapsed heading section the match lives in first.
-      // Only present when the CollapsibleHeading extension is loaded.
       editor.commands.revealPosition?.(match.from);
       const { node } = editor.view.domAtPos(match.from);
       const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement);
@@ -135,8 +124,6 @@ export function FindReplace({
     [editor]
   );
 
-  // Recompute matches against the current document. `preserveIndex` keeps the
-  // active match position (clamped) instead of jumping back to the first.
   const recompute = useCallback(
     (preserveIndex: boolean): SearchMatch[] => {
       if (!searchTerm) {
@@ -167,8 +154,6 @@ export function FindReplace({
     [editor, searchTerm, options]
   );
 
-  // A Library Search handoff sets the term instead of the selection: it runs
-  // before the prefill below, and the prefill skips the open it caused.
   const appliedHandoffRef = useRef<SearchHandoff | null>(null);
   const handedOffRef = useRef(false);
   useEffect(() => {
@@ -178,7 +163,6 @@ export function FindReplace({
     setSearchTerm(handoff.query);
   }, [handoff]);
 
-  // Prefill from the current editor selection when the panel opens.
   useEffect(() => {
     if (!isOpen) return;
     if (handedOffRef.current) {
@@ -200,7 +184,6 @@ export function FindReplace({
     findInputRef.current?.select();
   }, [isOpen, focusSignal]);
 
-  // Dismiss when clicking outside the panel.
   useEffect(() => {
     if (!isOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
@@ -214,14 +197,12 @@ export function FindReplace({
     };
   }, [isOpen, onClose]);
 
-  // Re-run the search when the query or options change.
   useEffect(() => {
     if (!isOpen) return;
     const found = recompute(false);
     if (found.length > 0) scrollToMatch(found[0]);
   }, [isOpen, recompute, scrollToMatch]);
 
-  // Keep matches in sync when the document changes (typing, replacing, etc.).
   useEffect(() => {
     if (!isOpen) return;
     const handler = () => recompute(true);
@@ -231,7 +212,6 @@ export function FindReplace({
     };
   }, [isOpen, editor, recompute]);
 
-  // Push decorations whenever the match set or active match changes.
   useEffect(() => {
     if (!isOpen) return;
     if (matches.length === 0) {
@@ -241,10 +221,6 @@ export function FindReplace({
     editor.commands.setSearchHighlights({ matches, activeIndex });
   }, [isOpen, editor, matches, activeIndex]);
 
-  // Clear highlights when the panel closes. The query and the replacement
-  // stay local so they are restored on reopen; the switches live in the
-  // shared store, so they survive the panel too. A consumed handoff must not
-  // swallow the next manual open's selection prefill.
   useEffect(() => {
     if (isOpen) return;
     handedOffRef.current = false;
@@ -265,8 +241,6 @@ export function FindReplace({
   const findNext = useCallback(() => goToMatch(activeIndex + 1), [goToMatch, activeIndex]);
   const findPrev = useCallback(() => goToMatch(activeIndex - 1), [goToMatch, activeIndex]);
 
-  // Escape is a bridge back to writing: close the panel and put the caret back
-  // in the Chapter text, where the search was reading from.
   const closeAndReturnFocus = useCallback(() => {
     onClose();
     editor.commands.focus();
@@ -303,7 +277,6 @@ export function FindReplace({
   const replaceAll = useCallback(() => {
     if (matches.length === 0 || regexError) return;
     const tr = editor.state.tr;
-    // Replace from the end so earlier positions stay valid.
     for (const match of [...matches].sort((a, b) => b.from - a.from)) {
       if (replaceTerm) {
         tr.insertText(replaceTerm, match.from, match.to);
@@ -316,8 +289,6 @@ export function FindReplace({
     setActiveIndex(0);
   }, [matches, regexError, replaceTerm, editor, searchTerm, options]);
 
-  // Route editor undo/redo while focus is in the find/replace inputs, so
-  // replacements can be reverted without first clicking back into the editor.
   const handleUndoRedo = (e: KeyboardEvent<HTMLInputElement>): boolean => {
     if (!(e.ctrlKey || e.metaKey)) return false;
     const key = e.key.toLowerCase();
@@ -338,7 +309,6 @@ export function FindReplace({
   const handleFindKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (handleUndoRedo(e)) return;
     if (e.key === "Escape") {
-      // The bar owns this Escape: an enclosing panel must not also close.
       e.stopPropagation();
       closeAndReturnFocus();
     } else if (e.key === "Enter" && !isIgnoredKeyEvent(e.nativeEvent)) {
@@ -351,7 +321,6 @@ export function FindReplace({
   const handleReplaceKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (handleUndoRedo(e)) return;
     if (e.key === "Escape") {
-      // The bar owns this Escape: an enclosing panel must not also close.
       e.stopPropagation();
       closeAndReturnFocus();
     } else if (e.key === "Enter" && !isIgnoredKeyEvent(e.nativeEvent)) {
@@ -380,8 +349,6 @@ export function FindReplace({
         ref={panelRef}
         className="@container absolute top-2 right-2 z-50 flex w-[min(28rem,calc(100%_-_1rem))] flex-col gap-1 rounded-md border border-border bg-card p-1.5 shadow-lg"
       >
-        {/* Find row. In a narrow host (Quick Note's side panel) the field takes
-            its own line, so its switches never squeeze out the typing room. */}
         <div className="flex flex-wrap items-center gap-1">
           <div className="relative min-w-0 flex-1 basis-full @xs:basis-0">
             <input
@@ -452,7 +419,6 @@ export function FindReplace({
           </IconButton>
         </div>
 
-        {/* Replace row */}
         <div className="flex items-center gap-1">
           <input
             type="text"

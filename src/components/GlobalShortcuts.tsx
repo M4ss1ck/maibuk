@@ -39,19 +39,13 @@ export function GlobalShortcuts() {
   const setHideKeyboardHints = useSettingsStore((state) => state.setHideKeyboardHints);
   const alwaysOnTop = useSettingsStore((state) => state.alwaysOnTop);
   const setAlwaysOnTop = useSettingsStore((state) => state.setAlwaysOnTop);
-  // Unbound until the runtime reports support, so an unsupported device lists no Dictation shortcut.
   const dictationSupported = useDictationStore((state) => state.support?.supported === true);
   const dictationEnabled = useDictationStore((state) => state.enabled);
 
-  // The browser's own keys as voice-runnable Commands; above the Tutorial
-  // boundary, so they work while a run is under way.
   useFocusCommands();
 
-  // Arrows leave a widget at its edge, by position (ADR 0025).
   useEffect(() => installArrowNavigation(), []);
 
-  // Session notices become a toast and/or a screen-reader announcement. The
-  // runtime may not exist yet (unsupported build), so a failure is silent.
   useEffect(() => {
     let cancelled = false;
     void getDictation()
@@ -174,7 +168,6 @@ export function GlobalShortcuts() {
         if (!passphrase) return;
         const skipConflicts = async () => "cancel" as const;
 
-        // While editing, push only the current content instead of a full sync.
         const bookMatch = location.pathname.match(/^\/book\/([^/]+)$/);
         if (bookMatch) {
           store.syncSingleBook(bookMatch[1], passphrase, skipConflicts).catch(() => {});
@@ -212,8 +205,6 @@ export function GlobalShortcuts() {
       id: "global.openReleaseNotes",
       onTrigger: () => useReleaseStore.getState().openNotes(),
     },
-    // Registered only when an Update is possible, so the Command Palette
-    // hides it rather than listing it disabled (#661).
     ...(updatePossible
       ? [
           {
@@ -232,9 +223,6 @@ export function GlobalShortcuts() {
     {
       id: "global.openPluginsSettings",
       onTrigger: () => {
-        // The hash reveals the Plugins section (its heading at the top), the
-        // same way a `#<section id>` link does (#442). Navigating with the hash
-        // also re-focuses when Settings is already the current screen.
         navigate("/settings#plugins");
       },
     },

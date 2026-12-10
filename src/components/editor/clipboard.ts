@@ -69,22 +69,14 @@ async function readViaTauri(): Promise<ClipboardSnapshot> {
     const { readText, readImage } = await import("@tauri-apps/plugin-clipboard-manager");
     try {
       text = await readText();
-    } catch {
-      // no text payload
-    }
-    // The clipboard-manager image APIs are not implemented on Android; calling
-    // them there only produces noise, so text is the only plugin payload.
+    } catch {}
     if (!IS_ANDROID) {
       try {
         await readImage();
         hasImage = true;
-      } catch {
-        // no image payload
-      }
+      } catch {}
     }
-  } catch {
-    // plugin unavailable
-  }
+  } catch {}
 
   return { text, html: null, hasImage };
 }
@@ -115,9 +107,7 @@ export async function readClipboardImageDataUrl(): Promise<string | null> {
           return await blobToDataUrl(await item.getType(imageType));
         }
       }
-    } catch {
-      // fall through to Tauri
-    }
+    } catch {}
   }
 
   if (isTauriRuntime() && !IS_ANDROID) {

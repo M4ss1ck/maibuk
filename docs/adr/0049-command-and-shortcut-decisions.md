@@ -259,3 +259,21 @@ Governs: `src/lib/shortcuts.ts`
 topmostLayer in src/lib/top-layer.ts returns the last element with aria-modal="true" in document order that is not inside an inert subtree, falling back to document.body. Later siblings paint above earlier ones, so the last modal is the visible one; inert subtrees (the app under a running Tutorial) are skipped. Picking the first modal or ignoring inert lets a spoken command click controls hidden behind a dialog.
 
 Governs: `src/lib/top-layer.ts`
+
+### Chapter Status choices keep each commandId as a string literal so the command coverage scan finds it
+
+CHAPTER_STATUS_CHOICES in src/components/editor/ChapterList.tsx gives each Chapter Status its own Command (chapterItem.setStatusDraft, setStatusRevised, setStatusFinal) so a Shortcut can set a status without the menu. Each commandId is written as a literal because src/test/unit/command-coverage.test.ts scans source text for commandId on menu-style action objects; building the id dynamically hides it from the scan and fails the coverage gate.
+
+Governs: `src/components/editor/ChapterList.tsx`
+
+### The editor binds the Match case, Whole word, and Regex Commands without allowInInput, and only the open Find and Replace panel takes them in its inputs
+
+useEditorSurface in src/components/editor/EditorSurface.tsx registers common.matchCase, common.wholeWord, and common.useRegex without allowInInput, so typing in Chapter or Note text keeps the platform's own Option keys (Option+C types ç on macOS). FindReplace in src/components/editor/FindReplace.tsx registers the same Commands with allowInInput while it is open, for its own fields. Adding allowInInput to the editor binding makes those keys toggle search switches instead of typing characters.
+
+Governs: `src/components/editor/EditorSurface.tsx`
+
+### The shortcut help lists editor-keymap Commands from the editor's own loaded keymap
+
+src/components/editor/keymap-shortcuts.ts reads which editor-keymap Commands an editor actually handles from the keymaps of its loaded TipTap extensions, then reports the Commands' live Shortcuts. Editors load different extensions (Notes add task lists, Chapters do not), so the registry alone cannot say which shortcuts work in a given editor. Listing every editor-keymap Command from the registry shows shortcuts that do nothing in that editor.
+
+Governs: `src/components/editor/keymap-shortcuts.ts`

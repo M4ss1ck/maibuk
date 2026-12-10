@@ -19,9 +19,7 @@ declare module "@tiptap/core" {
 
   interface Commands<ReturnType> {
     taskListOrder: {
-      /** Moves checked items up at every level of the list at `pos` (default: where the selection starts). */
       moveCheckedToTop: (pos?: number) => ReturnType;
-      /** Moves checked items down at every level of the list at `pos` (default: where the selection starts). */
       moveCheckedToBottom: (pos?: number) => ReturnType;
     };
   }
@@ -32,11 +30,6 @@ export type CheckedOrder = "top" | "bottom";
 const TASK_LIST = "taskList";
 const TASK_ITEM = "taskItem";
 
-/**
- * The Task List an action on `pos` reorders: climbs through directly nested
- * lists, and stops at anything else, so a Task List inside a bullet list is its
- * own list.
- */
 export function outermostTaskListAt(
   doc: ProseMirrorNode,
   pos: number
@@ -56,7 +49,6 @@ export function outermostTaskListAt(
   return { node: $pos.node(depth), from: $pos.before(depth) };
 }
 
-/** The list in this order at every level; the same node when nothing would move. */
 function ordered(list: ProseMirrorNode, order: CheckedOrder): ProseMirrorNode {
   const leading: ProseMirrorNode[] = [];
   const trailing: ProseMirrorNode[] = [];
@@ -83,7 +75,6 @@ export function canMoveChecked(doc: ProseMirrorNode, pos: number, order: Checked
   return list !== null && ordered(list.node, order) !== list.node;
 }
 
-/** An item's identity across a reorder: its content, whatever order its nested lists are in. */
 function itemKey(item: ProseMirrorNode): string {
   const children: string[] = [];
   item.forEach((child) => {
@@ -106,10 +97,6 @@ interface MovedRange {
   delta: number;
 }
 
-/**
- * Pairs each item with where it landed. Identical items pair in document order,
- * which a stable reorder keeps. False when `after` is not `before` reordered.
- */
 function collectMoves(
   before: ProseMirrorNode,
   beforeStart: number,
@@ -139,7 +126,6 @@ function collectMoves(
       to: origin.pos + origin.item.nodeSize,
       delta: pos - origin.pos,
     });
-    // Children line up by index: the key holds them in order and at equal sizes.
     item.forEach((child, childOffset, childIndex) => {
       if (child.type.name !== TASK_LIST) return;
       matched &&= collectMoves(
@@ -154,7 +140,6 @@ function collectMoves(
   return matched;
 }
 
-/** Where a reorder step sends a position, or null when the step is not a reorder of one list. */
 function moveMapForStep(doc: ProseMirrorNode, step: Step): ((pos: number) => number) | null {
   if (!(step instanceof ReplaceStep)) return null;
   const { from, to, slice } = step;
@@ -176,7 +161,6 @@ function moveMapForStep(doc: ProseMirrorNode, step: Step): ((pos: number) => num
   if (!collectMoves(before, from + 1, after, from + 1, moves)) return null;
   return (pos) => {
     if (pos <= from || pos >= to) return pos;
-    // A nested item's range is listed after its parent's, and wins.
     let delta = 0;
     for (const move of moves) {
       if (pos >= move.from && pos < move.to) delta = move.delta;
@@ -185,11 +169,6 @@ function moveMapForStep(doc: ProseMirrorNode, step: Step): ((pos: number) => num
   };
 }
 
-/**
- * Where this transaction sends a position when it only reorders a Task List:
- * the move itself, its undo, or its redo. A reorder replaces the whole list, so
- * `tr.mapping` collapses every position inside it.
- */
 export function taskListMoveMap(tr: Transaction): ((pos: number) => number) | null {
   return tr.steps.length === 1 ? moveMapForStep(tr.docs[0], tr.steps[0]) : null;
 }
@@ -215,7 +194,6 @@ function moveChecked(tr: Transaction, pos: number | undefined, order: CheckedOrd
       tr.setSelection(NodeSelection.create(tr.doc, moved(selection.from)));
     }
   }
-  // One undo step, even right after typing.
   closeHistory(tr);
   return true;
 }
@@ -230,7 +208,6 @@ const taskListOrderKey = new PluginKey<TaskListDecorations>("taskListOrder");
 
 let slotCounter = 0;
 
-/** The elements the ⋯ buttons portal into (`TaskListMenus`); never part of the document. */
 export interface TaskListOrderStorage {
   slots: Set<HTMLElement>;
   onSlotsChange: Set<() => void>;
@@ -257,7 +234,6 @@ function findOutermostLists(doc: ProseMirrorNode): TaskListDecorations["lists"] 
   return lists;
 }
 
-/** The list the action at the caret would reorder; a later match is the one nested deeper. */
 function activeList(lists: TaskListDecorations["lists"], state: EditorState | Transaction): number {
   const { from } = state.selection;
   let active = -1;
@@ -282,13 +258,9 @@ function decorate(
       Decoration.node(list.from, list.to, {
         class: index === active ? "task-list-root task-list-caret" : "task-list-root",
       }),
-      // One key for all: ProseMirror keeps the slot's element across edits, so
-      // React's portal and an open menu survive them.
       Decoration.widget(
         list.from + 1,
         () => {
-          // ProseMirror can rebuild its DOM with no transaction, so the slots
-          // report themselves rather than being looked for after an update.
           const slot = createMenuSlot();
           storage.slots.add(slot);
           changed();
@@ -310,10 +282,6 @@ function decorate(
   return DecorationSet.create(doc, decorations);
 }
 
-/**
- * Moves the checked items of a Task List (a one-off rewrite of the document,
- * not a held Sort), and marks each outermost list with a slot for its ⋯ button.
- */
 export const TaskListOrder = Extension.create<Record<string, never>, TaskListOrderStorage>({
   name: "taskListOrder",
 

@@ -1,7 +1,3 @@
-// The box an Image figure draws: shared by the editor's ImageView and the
-// static render of a resting Canvas Text Box, so a picture keeps its size and
-// side when the node stops editing.
-
 export type ImageAlignment = "left" | "center" | "right";
 
 export const DEFAULT_IMAGE_ALIGNMENT: ImageAlignment = "left";
@@ -15,11 +11,6 @@ export function imageAlignment(value: unknown): ImageAlignment {
     : DEFAULT_IMAGE_ALIGNMENT;
 }
 
-/**
- * The stored width as a percent of the page, or null when the picture was
- * never resized (or holds a width the editor could not have written) and
- * draws at its own size.
- */
 export function imageWidthPercent(value: unknown): number | null {
   if (typeof value !== "string") return null;
   const match = value.match(PERCENT_WIDTH);
@@ -28,11 +19,6 @@ export function imageWidthPercent(value: unknown): number | null {
   return Number.isFinite(width) ? width : null;
 }
 
-/**
- * The figure's class and inline width. A picture with no width of its own
- * gets `natural-width`, which index.css draws at the picture's own width,
- * capped at the page.
- */
 export function imageFigureBox(attrs: { width?: unknown; alignment?: unknown }): {
   className: string;
   width: string | undefined;

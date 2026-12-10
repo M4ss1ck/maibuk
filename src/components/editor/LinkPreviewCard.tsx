@@ -7,8 +7,6 @@ import type { LinkPreviewData, LinkPreviewSnippet } from "@/features/links/types
 
 const MAX_ADDRESS_CHARS = 120;
 
-// A cover is exported at print size (megabytes for a 6x9 at 300 DPI), so a
-// Link Preview draws it once at thumbnail size and keeps the small copy.
 const MAX_COVER_THUMBNAILS = 16;
 const thumbnails = new Map<string, Promise<string | null>>();
 
@@ -36,7 +34,6 @@ function draw(src: string): Promise<string | null> {
   });
 }
 
-/** A small copy of a Book cover for a Link Preview; null when it cannot load. */
 function getCoverThumbnail(src: string): Promise<string | null> {
   const cached = thumbnails.get(src);
   if (cached) return cached;
@@ -49,7 +46,6 @@ function getCoverThumbnail(src: string): Promise<string | null> {
   return thumbnail;
 }
 
-/** The type icon, or null when the card shows the target's own content. */
 function iconFor(data: LinkPreviewData): LucideIcon | null {
   switch (data.kind) {
     case "note":
@@ -67,7 +63,6 @@ function iconFor(data: LinkPreviewData): LucideIcon | null {
   }
 }
 
-/** Long addresses keep their start and end: the domain and the page. */
 function middleTruncate(text: string): string {
   const max = MAX_ADDRESS_CHARS;
   if (text.length <= max) return text;
@@ -80,7 +75,6 @@ function snippetText(snippet: LinkPreviewSnippet): string {
   return (text ?? "").replace(/\s+/g, " ").trim();
 }
 
-/** The breadcrumb, title, and text a Link Preview shows, as one plain line. */
 export function describeLinkPreview(data: LinkPreviewData, t: TFunction): string {
   const announce = (type: string, target: string, text: string) =>
     t("linkPreview.announce", { type, target, text });
@@ -140,7 +134,6 @@ function Breadcrumb({ items }: { items: string[] }) {
 function Snippet({ snippet }: { snippet: LinkPreviewSnippet }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  // Short paragraphs or a list can outgrow the height cap without being cut.
   const [clipped, setClipped] = useState(false);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -266,13 +259,11 @@ function Body({ data }: { data: LinkPreviewData }) {
   }
 }
 
-/** What a Link points to: its type icon, then the target's own preview. */
 export function LinkPreviewCard({
   data,
   className = "w-80 max-w-[calc(100vw-2rem)] shadow-lg",
 }: {
   data: LinkPreviewData;
-  /** Width and elevation; the card floats by default. */
   className?: string;
 }) {
   const Icon = iconFor(data);
@@ -280,8 +271,6 @@ export function LinkPreviewCard({
     <div
       className={`flex gap-2.5 rounded-lg border border-border bg-card p-3 text-foreground ${className}`}
     >
-      {/* Every kind's first line is 20px tall (leading-5), so a 20px slot
-          centers the icon on it. */}
       {Icon && (
         <span className="flex h-5 shrink-0 items-center">
           <Icon aria-hidden="true" className="h-4 w-4 text-muted-foreground" />

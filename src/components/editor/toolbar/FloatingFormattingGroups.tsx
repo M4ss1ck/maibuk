@@ -8,7 +8,6 @@ import { useToolbarRegistryRevision } from "@/hooks/useToolbarRegistryRevision";
 interface FloatingFormattingGroupsProps {
   editor: Editor;
   onLinkClick: () => void;
-  /** Whether a command pulls focus into the editor; the bubble says no. */
   shouldFocusEditor?: () => boolean;
 }
 
@@ -18,7 +17,6 @@ export function FloatingFormattingGroups({
   shouldFocusEditor,
 }: FloatingFormattingGroupsProps) {
   const toolbarConfig = useSettingsStore((state) => state.toolbarConfig);
-  // Recompute entry liveness when Plugins register or unregister their buttons.
   useToolbarRegistryRevision();
   const groupIds = liveSelectionToolbarIds(toolbarConfig);
 

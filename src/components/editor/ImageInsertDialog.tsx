@@ -10,18 +10,15 @@ import { IS_WEB, getDialog, getFileSystem, getWebDialog } from "@/lib/platform";
 import { extensionFromPath } from "@/lib/platform/uri";
 
 interface ImageInsertDialogProps {
-  /** The Chapter editor the picture is inserted into; not used when `onSubmit` is set. */
   editor?: Editor;
   isOpen: boolean;
   onClose: () => void;
-  /** Takes the picture instead of the editor. The dialog stays open when it rejects. */
   onSubmit?: (image: { src: string; alt: string; fileName?: string }) => Promise<void>;
   title?: string;
 }
 
 const BASE64_CHUNK_BYTES = 0x8000;
 
-/** btoa over a whole photo in one spread overflows the call stack: chunk the bytes. */
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += BASE64_CHUNK_BYTES) {
@@ -30,7 +27,6 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The picked file's name, whichever separator the platform's path used. */
 function fileNameFromPath(path: string): string | undefined {
   return path.split(/[\\/]/).pop() || undefined;
 }
@@ -73,9 +69,6 @@ export function ImageInsertDialog({
 
     if (!editor) return;
 
-    // Leave the new image selected: Shift+F10 reaches its menu from the keyboard.
-    // Only the ranges this insertion changed are searched, so an existing image
-    // next to the caret is never picked instead.
     let firstStep = 0;
     editor
       .chain()
@@ -132,7 +125,6 @@ export function ImageInsertDialog({
 
     try {
       if (IS_WEB) {
-        // On web, use openWithData to get file contents directly
         const webDialog = await getWebDialog();
         const result = await webDialog.openWithData({
           multiple: false,
@@ -148,7 +140,6 @@ export function ImageInsertDialog({
           setFileName(result.name);
         }
       } else {
-        // On Tauri, use dialog + filesystem
         const dialog = await getDialog();
         const selected = await dialog.open({
           multiple: false,

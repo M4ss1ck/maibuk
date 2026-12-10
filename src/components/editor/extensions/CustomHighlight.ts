@@ -8,26 +8,13 @@ export interface HighlightOptions {
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     customHighlight: {
-      /**
-       * Set a highlight mark
-       */
       setHighlight: (attributes?: { color: string }) => ReturnType;
-      /**
-       * Toggle a highlight mark
-       */
       toggleHighlight: (attributes?: { color: string }) => ReturnType;
-      /**
-       * Unset a highlight mark
-       */
       unsetHighlight: () => ReturnType;
     };
   }
 }
 
-/**
- * Custom Highlight extension that properly handles pasted background colors
- * from Google Docs and other external sources.
- */
 export const CustomHighlight = Mark.create<HighlightOptions>({
   name: "highlight",
 
@@ -47,22 +34,18 @@ export const CustomHighlight = Mark.create<HighlightOptions>({
       color: {
         default: null,
         parseHTML: (element) => {
-          // Try to get color from data attribute first
           const dataColor = element.getAttribute("data-color");
           if (dataColor) {
             return dataColor;
           }
 
-          // Try to get from style background-color (Google Docs uses this)
           const bgColor = element.style.backgroundColor;
           if (bgColor && bgColor !== "transparent" && bgColor !== "inherit") {
             return bgColor;
           }
 
-          // Try to get from style background
           const bg = element.style.background;
           if (bg && !bg.includes("url") && bg !== "transparent" && bg !== "inherit") {
-            // Extract color from background shorthand
             const colorMatch = bg.match(/^(#[0-9a-f]{3,8}|rgba?\([^)]+\)|[a-z]+)/i);
             if (colorMatch) {
               return colorMatch[1];
@@ -101,7 +84,6 @@ export const CustomHighlight = Mark.create<HighlightOptions>({
           const bgColor = (element as HTMLElement).style.backgroundColor;
           const bg = (element as HTMLElement).style.background;
 
-          // Check if this span has a background color
           if (
             (bgColor && bgColor !== "transparent" && bgColor !== "inherit") ||
             (bg && !bg.includes("url") && bg !== "transparent" && bg !== "inherit")

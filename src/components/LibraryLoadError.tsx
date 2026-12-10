@@ -7,10 +7,6 @@ interface LibraryLoadErrorProps {
   onRetry: () => void;
 }
 
-/**
- * Shown in place of a Gallery's empty state when the Library could not be
- * read. An empty Gallery would tell the author their work is gone.
- */
 export function LibraryLoadError({ error, onRetry }: LibraryLoadErrorProps) {
   const { t } = useTranslation();
   return (

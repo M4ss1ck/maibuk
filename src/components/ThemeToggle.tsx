@@ -32,7 +32,6 @@ export function ThemeToggle({ variant = "inline" }: ThemeToggleProps) {
   const currentTheme = themes.find((t) => t.value === theme) || themes[0];
   const CurrentIcon = currentTheme.icon;
 
-  // Dropdown variant - single button with a menu of themes
   if (variant === "dropdown") {
     const label = t("settings.themeDropdown", { theme: currentTheme.label });
     return (
@@ -82,7 +81,6 @@ export function ThemeToggle({ variant = "inline" }: ThemeToggleProps) {
     );
   }
 
-  // Inline variant (default) - button group
   return (
     <div className="flex items-center gap-1 p-1 bg-muted rounded-lg w-fit">
       {themes.map(({ value, label, icon: Icon }) => (

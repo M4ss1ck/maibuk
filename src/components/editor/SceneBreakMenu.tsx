@@ -131,7 +131,6 @@ export function SceneBreakMenu({ editor, bookId }: SceneBreakMenuProps) {
         </button>
       </Tooltip>
 
-      {/* A React Aria popover: focus moves into the menu, Tab stays, Esc restores the trigger. */}
       <Popover
         triggerRef={optionsBtnRef}
         isOpen={open}

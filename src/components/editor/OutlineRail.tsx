@@ -20,8 +20,6 @@ import {
   type OutlineItem,
 } from "@/components/editor/outline";
 
-// Every keystroke is a document-changing transaction. Measuring on each one
-// walks the whole Outline per key, so wait for a pause in the burst instead.
 const DOC_CHANGE_DEBOUNCE_MS = 200;
 
 interface OutlineRailViewProps {
@@ -33,10 +31,6 @@ interface OutlineRailViewProps {
   onEscape: () => void;
 }
 
-/**
- * Compact outline at the editor's left margin. Presentational: the parent owns
- * the DOM measuring and passes the computed placement and viewport position.
- */
 export function OutlineRailView({
   items,
   currentIndex,
@@ -91,8 +85,6 @@ export function OutlineRailView({
       style={rootStyle}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={closeIfFocusLeft}
-      // React Aria's Toolbar filters out onFocus, so handle focus-within here;
-      // React's onFocus still bubbles from the Toolbar's buttons.
       onFocus={() => setOpen(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
@@ -155,8 +147,6 @@ export function OutlineRailView({
   );
 }
 
-// Every keystroke is a transaction: keep the rail from re-rendering when
-// nothing it shows has moved.
 function sameSnapshot(a: RailSnapshot, b: RailSnapshot): boolean {
   return (
     a.left === b.left &&
@@ -179,10 +169,6 @@ interface RailSnapshot {
   currentIndex: number;
 }
 
-/**
- * Measures the editor's page and headings, then renders the presentational rail
- * outside the scrolling element so it stays pinned while text scrolls.
- */
 export function OutlineRail({
   editor,
   scrollContainer,
@@ -281,9 +267,6 @@ export function OutlineRail({
     if (typeof editor.commands.revealPosition === "function") {
       editor.commands.revealPosition(item.pos);
     }
-    // Caret and focus first, synchronously, then the scroll. Tiptap's focus
-    // command focuses on the next frame, and in WebKit that focus cancels a
-    // smooth scroll already running: the caret moved and the page did not.
     editor.commands.setTextSelection(item.pos + 1);
     editor.view.focus();
     const dom = editor.view.nodeDOM(item.pos);

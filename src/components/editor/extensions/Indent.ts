@@ -23,10 +23,6 @@ function isInTableOrCode(editor: {
   return false;
 }
 
-/**
- * Parse an indent value string (px, pt, em, rem) and convert to pixels.
- * Handles pasted content from Google Docs, Word, etc.
- */
 function parseIndentValue(value: string): number | null {
   if (!value) return null;
 
@@ -37,14 +33,13 @@ function parseIndentValue(value: string): number | null {
 
     let pxValue: number;
     if (unit === "pt") {
-      pxValue = numValue * 1.333; // 1pt ≈ 1.333px
+      pxValue = numValue * 1.333;
     } else if (unit === "em" || unit === "rem") {
-      pxValue = numValue * 16; // Assume 16px base font size
+      pxValue = numValue * 16;
     } else {
       pxValue = numValue;
     }
 
-    // Round to nearest 40px increment for consistency
     const rounded = Math.round(pxValue / 40) * 40;
     return rounded > 0 ? rounded : null;
   }
@@ -52,10 +47,6 @@ function parseIndentValue(value: string): number | null {
   return null;
 }
 
-/**
- * Normalize text-indent values from various sources to consistent pixels.
- * Google Docs typically uses 36pt (~48px) for first-line indentation.
- */
 function normalizeTextIndent(value: string): number | null {
   if (!value || value === "0" || value === "0px") return null;
 
@@ -73,7 +64,6 @@ function normalizeTextIndent(value: string): number | null {
       pxValue = numValue;
     }
 
-    // Normalize to 40px increments
     if (pxValue > 20) {
       const level = Math.round(pxValue / 40);
       return level * 40;
@@ -86,12 +76,10 @@ function normalizeTextIndent(value: string): number | null {
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     indent: {
-      // Paragraph indent (margin-left)
       increaseIndent: () => ReturnType;
       decreaseIndent: () => ReturnType;
       setIndent: (indent: number) => ReturnType;
       unsetIndent: () => ReturnType;
-      // First-line indent (text-indent)
       increaseFirstLineIndent: () => ReturnType;
       decreaseFirstLineIndent: () => ReturnType;
       setFirstLineIndent: (indent: number) => ReturnType;
@@ -117,11 +105,9 @@ export const Indent = Extension.create<IndentOptions>({
       {
         types: this.options.types,
         attributes: {
-          // Paragraph/block indent (margin-left)
           indent: {
             default: null,
             parseHTML: (element) => {
-              // Check both margin-left and padding-left (Google Docs uses both)
               const marginLeft = element.style.marginLeft;
               const paddingLeft = element.style.paddingLeft;
               const indentValue = marginLeft || paddingLeft;
@@ -136,7 +122,6 @@ export const Indent = Extension.create<IndentOptions>({
               };
             },
           },
-          // First-line indent (text-indent)
           firstLineIndent: {
             default: null,
             parseHTML: (element) => {
@@ -159,7 +144,6 @@ export const Indent = Extension.create<IndentOptions>({
 
   addCommands() {
     return {
-      // Paragraph indent commands (margin-left)
       increaseIndent:
         () =>
         ({ tr, state, dispatch }) => {
@@ -252,7 +236,6 @@ export const Indent = Extension.create<IndentOptions>({
           return true;
         },
 
-      // First-line indent commands (text-indent)
       increaseFirstLineIndent:
         () =>
         ({ tr, state, dispatch }) => {

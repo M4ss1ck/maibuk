@@ -35,7 +35,6 @@ function clampWidthPercent(width: number): number {
   return Math.min(Math.max(width, MIN_WIDTH_PERCENT), MAX_WIDTH_PERCENT);
 }
 
-// The element whose width a percent width is measured against: the page.
 function pageOf(figureEl: HTMLElement): Element | null {
   const directParent = figureEl.parentElement;
   const fallbackParent =
@@ -43,9 +42,6 @@ function pageOf(figureEl: HTMLElement): Element | null {
   return figureEl.closest(".editor-content, .ProseMirror") || fallbackParent;
 }
 
-// How wide a picture with no width of its own is drawn, as a percent of the
-// page. Null until the picture has loaded: before that its box has no width.
-// Not clamped to the minimum, so a small picture never jumps to it.
 function drawnWidthPercent(figureEl: HTMLElement | null): number | null {
   const picture = figureEl?.querySelector("img");
   if (!figureEl || !picture?.complete || picture.naturalWidth === 0) return null;
@@ -72,7 +68,6 @@ export function ImageView({
   const updateAttributesRef = useRef(updateAttributes);
   const alignment = imageAlignment(node.attrs.alignment);
 
-  // Keep ref in sync for use in event handlers
   useEffect(() => {
     resizingWidthRef.current = resizingWidth;
   }, [resizingWidth]);
@@ -81,7 +76,6 @@ export function ImageView({
     updateAttributesRef.current = updateAttributes;
   }, [updateAttributes]);
 
-  // Migrate legacy caption attribute into node content once.
   useEffect(() => {
     const legacyCaption = node.attrs.caption as string | undefined;
     if (!legacyCaption || node.textContent.trim().length > 0) {
@@ -102,7 +96,6 @@ export function ImageView({
     editor.view.dispatch(tr);
   }, [editor, getPos, node.attrs, node.textContent]);
 
-  // Convert ephemeral blob: URLs to persistent data URLs.
   useEffect(() => {
     const src = node.attrs.src as string | null;
     if (!src || !src.startsWith("blob:")) return;
@@ -122,9 +115,7 @@ export function ImageView({
         if (!cancelled) {
           updateAttributes({ src: dataUrl });
         }
-      } catch {
-        // Blob URL is already expired — nothing we can do
-      }
+      } catch {}
     })();
 
     return () => {
@@ -133,7 +124,6 @@ export function ImageView({
   }, [node.attrs.src, updateAttributes]);
 
   const handleCaptionKeyDown = useCallback((e: React.KeyboardEvent) => {
-    // Prevent Enter from creating newlines in caption
     if (e.key === "Enter" && !isIgnoredKeyEvent(e.nativeEvent)) {
       e.preventDefault();
       e.stopPropagation();
@@ -194,7 +184,6 @@ export function ImageView({
         if (moveEvent.pointerId !== pointerId) return;
         const dx = moveEvent.clientX - startX;
         const effectiveDx = isLeft ? -dx : dx;
-        // A centered picture grows on both sides, so one side's move counts twice.
         const newWidthPx = Math.max(startWidth + effectiveDx * growth, containerWidth * 0.1);
         const newWidthPercent = Math.min(Math.round((newWidthPx / containerWidth) * 100), 100);
         const widthStr = `${newWidthPercent}%`;
@@ -253,14 +242,11 @@ export function ImageView({
     [editor, getPos]
   );
 
-  // A picture never resized has no stored width: a step starts from the size
-  // it is drawn at, so it never jumps to fill the page.
   const storedWidth = imageWidthPercent(node.attrs.width);
   const [drawnWidth, setDrawnWidth] = useState<number | null>(null);
   const measureDrawnWidth = useCallback(() => {
     setDrawnWidth(drawnWidthPercent(containerRef.current));
   }, []);
-  // The width controls show only while selected, so measure then.
   useLayoutEffect(() => {
     if (selected && storedWidth === null) measureDrawnWidth();
   }, [measureDrawnWidth, selected, storedWidth]);
@@ -286,7 +272,6 @@ export function ImageView({
       data-image=""
       data-alignment={alignment}
     >
-      {/* Floating toolbar on selection */}
       {selected && (
         <div contentEditable={false}>
           <Toolbar
@@ -359,7 +344,6 @@ export function ImageView({
         </div>
       )}
 
-      {/* Image container with resize handles */}
       <div
         className="image-view-container"
         ref={containerRef}
@@ -373,7 +357,6 @@ export function ImageView({
           onLoad={measureDrawnWidth}
         />
 
-        {/* Resize handles */}
         {selected &&
           HANDLES.map((handle) => (
             <div
@@ -384,9 +367,7 @@ export function ImageView({
           ))}
       </div>
 
-      {/* Editable caption */}
       <NodeViewContent
-        // as="figcaption"
         className="image-caption"
         data-placeholder={t("editor.imageCaptionPlaceholder")}
         data-empty={isCaptionEmpty ? "true" : "false"}

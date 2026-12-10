@@ -199,3 +199,33 @@ Governs: `src/lib/window/focusReturn.ts`
 onWindowBlur in installFocusReturn (src/lib/window/focusReturn.ts) ignores blur events whose target is a Node, because control blurs also reach the window listener. When focus moved into a Plugin iframe the iframe is document.activeElement and may never fire a focus event in the host, so the iframe is recorded as left. Using lastFocused there would reset modality on an unrelated control the author moves to.
 
 Governs: `src/lib/window/focusReturn.ts`
+
+### PaneFocusFrame reads the live modality from React Aria's private isFocusVisible, not the useFocusVisible hook state
+
+src/components/PaneFocusFrame.tsx imports isFocusVisible from react-aria/private/interactions/useFocusVisible to decide, inside its focusin handler, whether a Pane change came from the keyboard and the frame should slide. The public useFocusVisible hook's state can lag one render behind the keydown that moved focus, so using it slides the frame on pointer moves or skips a keyboard one. The private path is guarded by the PaneFocusFrame test, per ADR 0050's rule on private react-aria imports.
+
+Governs: `src/components/PaneFocusFrame.tsx`
+
+### PaneFocusFrame listens for keydown in the capture phase on window
+
+src/components/PaneFocusFrame.tsx dismisses the Pane ring on any non-navigation key through a capture-phase keydown listener on window. React Aria stops Escape when a list clears its selection, and the editor stops the keys it binds, so a bubble-phase or document listener never sees those keys and the ring stays up after the author starts working.
+
+Governs: `src/components/PaneFocusFrame.tsx`
+
+### The Pane focus ring is the sliding frame kept over the active Pane, not an outline on the Pane
+
+src/components/PaneFocusFrame.tsx draws the keyboard ring for the active Pane with its own fixed frame element, positioned from the Pane's bounding rect and kept in place by one ResizeObserver on the active Pane only. An outline on the Pane itself is painted over by its children's backgrounds; a sticky header hid its top edge. Switching back to a CSS outline loses parts of the ring.
+
+Governs: `src/components/PaneFocusFrame.tsx`
+
+### App live regions carry data-live-announcer so an open dialog never hides them
+
+src/lib/hide-outside.ts leaves elements marked data-live-announcer (the marker React Aria puts on its own announcer) visible when a dialog hides the rest of the page with aria-hidden. src/components/RouteAnnouncer.tsx and src/components/dictation/DictationLiveRegion.tsx carry that attribute so their announcements still reach screen readers while a Modal is open. Dropping the attribute makes them silent under any dialog.
+
+Governs: `src/components/RouteAnnouncer.tsx`
+
+### The inline Chapter rename field stops keydown propagation so the list's typeahead does not swallow a space
+
+The rename input inside a Chapter row in src/components/editor/ChapterList.tsx calls stopPropagation on every keydown. React Aria's GridList typeahead otherwise treats a space typed after a letter as part of a type-to-select search and prevents it, so the author cannot type a space in the title.
+
+Governs: `src/components/editor/ChapterList.tsx`

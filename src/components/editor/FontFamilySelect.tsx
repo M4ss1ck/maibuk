@@ -20,7 +20,6 @@ const FONT_FAMILY_OPTIONS = [
 interface FontFamilySelectProps {
   editor: Editor;
   value: string;
-  /** Set only by a floating toolbar: whether this change pulls focus into the text. The Editor Toolbar always does. */
   shouldFocusEditor?: () => boolean;
 }
 

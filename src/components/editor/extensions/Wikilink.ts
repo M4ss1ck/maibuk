@@ -1,11 +1,10 @@
-// src/components/editor/extensions/Wikilink.ts
 import { mergeAttributes, Node, type Editor } from "@tiptap/core";
 import Suggestion, { type SuggestionOptions } from "@tiptap/suggestion";
 import type { WikilinkCandidate } from "@/features/links/wikilink-targets";
 import { formatLinkUri } from "@/features/links/link-uri";
 
 export interface WikilinkAttrs {
-  href: string | null; // maibuk:// URI when bound; null when unresolved
+  href: string | null;
   label: string;
 }
 
@@ -15,19 +14,9 @@ export interface WikilinkSuggestionConfig {
   render: SuggestionOptions["render"];
 }
 
-// The suggestion option carries the base tiptap Suggestion fields plus the
-// wikilink-specific ones (onCreateNote, typed items/render). items/render come
-// solely from WikilinkSuggestionConfig to avoid intersecting conflicting
-// function signatures with SuggestionOptions.
 type WikilinkSuggestionOptions = Omit<Partial<SuggestionOptions>, "items" | "render"> &
   Partial<WikilinkSuggestionConfig>;
 
-/**
- * `[[` suggestions for Links. Picking one inserts a Link mark. The inline atom
- * node only remains for stored unresolved links, which render with a
- * `wikilink-broken` class and a `data-label` so the UI can offer to create a
- * note (D6); a stored bound one parses back as a Link mark.
- */
 export const Wikilink = Node.create({
   name: "wikilink",
   group: "inline",
@@ -92,13 +81,11 @@ export const Wikilink = Node.create({
       Suggestion({
         editor: this.editor,
         char: "[[",
-        // A typed "]" closes the Link by hand: the list closes, the text stays.
         allow: ({ state, range }) =>
           !state.doc.textBetween(range.from, range.to).slice(2).includes("]"),
         ...this.options.suggestion,
         command: ({ editor, range, props }) => {
           const candidate = props as WikilinkCandidate;
-          // Auto-close typed "]]" after "[["; the range ends at the caret.
           const after = editor.state.doc.textBetween(
             range.to,
             Math.min(range.to + 2, editor.state.doc.content.size)
@@ -146,8 +133,6 @@ async function insertWikilink(
     }
   }
 
-  // A Link mark, not a wikilink node: the same Link a reload parses this into,
-  // so its text selects and right click edits it. The class keeps the look.
   editor
     .chain()
     .focus()

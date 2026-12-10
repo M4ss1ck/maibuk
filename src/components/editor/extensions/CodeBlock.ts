@@ -6,12 +6,6 @@ import { lowlight } from "@/lib/lowlight";
 
 export { lowlight };
 
-/**
- * Code block with syntax highlighting and a copy-to-clipboard button that
- * appears on hover/focus. Replaces StarterKit's built-in code block (which is
- * disabled where this is registered) while keeping the same `codeBlock` node
- * name and schema.
- */
 export const CodeBlockWithCopy = CodeBlockLowlight.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
@@ -23,14 +17,6 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
 
     return {
       ...parentCommands,
-      /**
-       * Toggle a code block, but collapse a multi-line selection into a
-       * single block. The default command runs `setBlockType` per textblock,
-       * which turns N selected lines into N separate code blocks; instead we
-       * join the selected blocks' text with newlines into one code block
-       * (which is how a multi-line block is stored). Single-block selections
-       * and toggling off keep the default behavior.
-       */
       toggleCodeBlock:
         (attributes) =>
         ({ editor, state, tr, dispatch, commands }) => {

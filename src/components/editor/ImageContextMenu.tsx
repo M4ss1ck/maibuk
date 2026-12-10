@@ -28,7 +28,6 @@ interface ImageContextMenuProps {
 type MenuState = {
   pos: number;
   nodeAttrs: Record<string, unknown>;
-  /** Viewport point the popover anchors to. */
   anchor: { top: number; left: number };
 };
 
@@ -38,10 +37,6 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [altModal, setAltModal] = useState<{ pos: number; alt: string } | null>(null);
   const isOpen = !!menu;
-  // Choosing Edit Alt Text closes the menu and opens a dialog in the same
-  // interaction. Returning focus to the editor here would pull it out of the
-  // dialog before the dialog's fields settle, so the dialog's focus containment
-  // would land on its Close button instead of the Alt Text field.
   const keepFocusInDialogRef = useRef(false);
 
   const openMenu = (
@@ -50,7 +45,6 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
     anchor: { top: number; left: number }
   ) => setMenu({ pos, nodeAttrs, anchor: clampPosition(anchor.left, anchor.top) });
 
-  // Context menu handler (capture phase to run before SpellCheckPopover)
   useEffect(() => {
     const handleContextMenu = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
@@ -87,8 +81,6 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
     return () => dom.removeEventListener("contextmenu", handleContextMenu, true);
   }, [editor]);
 
-  // Keyboard context menu: Shift+F10 / the ContextMenu key opens the same menu
-  // when the selection sits on an image.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const isContextMenuKey = event.key === "ContextMenu";
@@ -116,9 +108,7 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
         try {
           const coords = editor.view.coordsAtPos(imageInfo.pos);
           anchor = { top: coords.bottom + 4, left: coords.left };
-        } catch {
-          // jsdom has no layout; the popover still opens for the keyboard.
-        }
+        } catch {}
       }
       openMenu(imageInfo.pos, imageInfo.node.attrs as Record<string, unknown>, anchor);
     };
@@ -246,18 +236,11 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
 
   return (
     <>
-      {/* A zero-size anchor at the caret/image: MenuTrigger positions the menu
-          from it, and focus returns to the editor from onOpenChange below.
-          Portaled to the body because a Canvas node sits under a CSS transform,
-          which becomes the containing block for a fixed-position element and
-          would offset the menu. */}
       <MenuTrigger
         isOpen={isOpen}
         onOpenChange={(open) => {
           if (!open) {
             closeMenu();
-            // The dialog owns focus now; restoring it to the editor would
-            // strand the dialog's own autofocus.
             if (keepFocusInDialogRef.current) {
               keepFocusInDialogRef.current = false;
             } else {
@@ -361,7 +344,6 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
         </Popover>
       </MenuTrigger>
 
-      {/* Alt text edit modal */}
       {altModal && (
         <Modal
           isOpen={true}
@@ -397,8 +379,6 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
     </>
   );
 }
-
-// --- Helpers ---
 
 async function srcToBlob(src: string): Promise<Blob> {
   if (src.startsWith("data:")) {

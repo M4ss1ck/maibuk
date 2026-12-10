@@ -33,7 +33,6 @@ export function ZoomControl() {
         </button>
       </Tooltip>
 
-      {/* A React Aria popover: focus moves into it, Tab stays, Esc closes and returns to the trigger. */}
       <Popover
         triggerRef={buttonRef}
         isOpen={showMenu}

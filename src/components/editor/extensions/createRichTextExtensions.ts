@@ -43,21 +43,12 @@ export interface RichTextExtensionsOptions {
   footnoteStartIndex?: number;
   spellCheck?: { enabled: boolean; language: WritingLanguage };
   autoClose?: boolean;
-  /** The editor's text language while Opening Marks are on, else null. Read per keystroke. */
   openingMarksLanguage?: () => string | null;
-  /** The writing language for double quotes, read per keystroke. */
   writingLanguage?: () => string;
   dropcursor?: boolean;
-  /** See `HeadingId`'s `nameOnOpen`. */
   nameHeadingsOnOpen?: boolean;
 }
 
-/**
- * Canonical rich-text schema and authoring behavior shared by the main editor,
- * Quick Note, and the Canvas Text Boxes. Document- and runtime-only extensions
- * (Placeholder, CharacterCount, SearchReplace, MetricsObserver, …) stay with the
- * consumers that need them.
- */
 export function createRichTextExtensions({
   onMarkdownPaste,
   footnoteStartIndex = 1,
@@ -93,9 +84,6 @@ export function createRichTextExtensions({
     Underline,
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     CustomHighlight.configure({ multicolor: true }),
-    // One extension owns double quotes: AutoClose inserts a pair, WritingQuotes
-    // curls each quote, and both read the writing language per keystroke. All
-    // other Typography rules stay active.
     Typography.configure({ openDoubleQuote: false, closeDoubleQuote: false }),
     TextStyle,
     FontFamily,
@@ -109,12 +97,6 @@ export function createRichTextExtensions({
     TableCell,
     TableHeader,
     ImageFigure.configure({ allowBase64: true }),
-    // TipTap makes the link mark inclusive whenever autolink is on, so the caret
-    // at a link's trailing edge keeps the mark: typing there grows the label, and
-    // the `exitable` ArrowRight escape only works at the end of a paragraph, so a
-    // link followed by ")" traps the caret. Non-inclusive, like CustomCode:
-    // typing after a link is plain text. Autolink only fires on whitespace and
-    // does not need inclusivity.
     Link.extend({ inclusive: false }).configure({
       openOnClick: false,
       protocols: ["maibuk"],

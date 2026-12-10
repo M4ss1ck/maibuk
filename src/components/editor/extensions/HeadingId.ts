@@ -1,4 +1,3 @@
-// src/components/editor/extensions/HeadingId.ts
 import { combineTransactionSteps, Extension, getChangedRanges } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
@@ -18,7 +17,6 @@ function collectHeadings(doc: ProseMirrorNode, from = 0, to = doc.content.size):
   return headings;
 }
 
-/** Stored ids stay; a heading without one gets its derived id (`deriveHeadingIds`). */
 function derivedIds(doc: ProseMirrorNode): Map<number, string> {
   const headings = collectHeadings(doc);
   const ids = deriveHeadingIds(
@@ -41,17 +39,9 @@ function setHeadingIds(tr: Transaction, ids: Map<number, string>): boolean {
 const headingIdPluginKey = new PluginKey("headingId");
 
 interface HeadingIdOptions {
-  /** Name id-less headings when content opens. Off where leaving unedited text writes it back. */
   nameOnOpen: boolean;
 }
 
-/**
- * Gives every heading a persisted `id` so it can be linked to and doubles as an
- * export anchor. Opening content names its id-less headings with the same
- * derived ids the link picker and resolver compute from the stored HTML, without
- * counting as an edit; the next save stores them. Headings an edit creates get
- * an id at once, and a split or pasted copy never keeps its original's id.
- */
 export const HeadingId = Extension.create<HeadingIdOptions>({
   name: "headingId",
 
@@ -93,8 +83,6 @@ export const HeadingId = Extension.create<HeadingIdOptions>({
         key: headingIdPluginKey,
         appendTransaction(transactions, oldState, newState) {
           if (!transactions.some((tr) => tr.docChanged)) return null;
-          // Only the changed ranges are read per keystroke; the whole document
-          // is walked only when a heading needs an id or a paste may copy one.
           const touched = new Map<number, ProseMirrorNode>();
           const transform = combineTransactionSteps(oldState.doc, [...transactions]);
           for (const { newRange } of getChangedRanges(transform)) {

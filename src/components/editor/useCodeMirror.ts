@@ -3,23 +3,14 @@ import type { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 
 export type CodeMirrorHandle = {
-  /** Get current editor content */
   getContent: () => string;
-  /** Set editor content, preserving cursor if possible */
   setContent: (html: string) => void;
-  /** Format content with Prettier */
   prettify: () => Promise<void>;
-  /** Toggle word wrap */
   toggleWrap: () => void;
-  /** Get whether word wrap is currently on */
   isWrapped: () => boolean;
-  /** Scroll to and highlight a character range */
   highlightRange: (from: number, to: number) => void;
-  /** Get the currently selected text (empty string if nothing is selected) */
   getSelection: () => string;
-  /** Get current warning count from linter */
   getWarningCount: () => number;
-  /** Apply a CodeMirror theme extension */
   setTheme: (themeExtension: Extension) => void;
 };
 
@@ -29,22 +20,13 @@ type UseCodeMirrorOptions = {
   onFocus: () => void;
   onBlur: () => void;
   onSelectionChange?: (hasSelection: boolean) => void;
-  /** Fires when the linter's diagnostic count changes. */
   onDiagnosticsChange?: (count: number) => void;
-  /**
-   * Check the markup against the Chapter schema (default true). Off for a
-   * Canvas Widget, whose `<script>` and `<input>` the schema would all flag.
-   */
   lint?: boolean;
-  /** Keys the code editor owns while it has focus, in CodeMirror notation ("Mod-Enter"). */
   keys?: readonly { key: string; run: () => void }[];
-  /** Syntax language for the editor (default "html"). */
   language?: "html" | "css" | "javascript";
-  /** Ranges of the doc shown as read-only markers. */
   lockedRanges?: (doc: string) => readonly { from: number; to: number; label: string }[];
 };
 
-/** The CodeMirror theme for a saved HTML editor theme setting; "default" inherits app CSS. */
 export async function loadCodeMirrorTheme(setting: string): Promise<Extension> {
   if (setting === "one-dark") return (await import("@uiw/codemirror-theme-atomone")).atomone;
   if (setting === "dracula") return (await import("@uiw/codemirror-theme-dracula")).dracula;
@@ -67,7 +49,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
     let destroyed = false;
 
     (async () => {
-      // Dynamic import — all CM6 code loads here
       const [
         {
           EditorView,
@@ -161,7 +142,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
             Decoration.set(
               state.field(lockedRangesField).map((range) => {
                 const widget = new LockedRangeWidget(range.label);
-                // CM6 drops an empty replace range, so use a point widget for it.
                 return range.from === range.to
                   ? Decoration.widget({ widget }).range(range.from)
                   : Decoration.replace({ widget }).range(range.from, range.to);
@@ -177,7 +157,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
               true
             )
           ),
-          // The HTML tab shows a Widget's CSS/JS bodies as read-only markers.
           EditorState.transactionFilter.of((tr) => {
             if (!tr.docChanged) return tr;
             const ranges = tr.startState.field(lockedRangesField);
@@ -193,7 +172,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         );
       }
 
-      // Compartments for dynamic reconfiguration
       const wrapCompartment = new Compartment();
       const themeCompartment = new Compartment();
       let isWrapped = true;
@@ -226,7 +204,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         }
       });
 
-      // Read at key time, so a re-render's closures are the ones that run.
       const ownKeys = (optionsRef.current.keys ?? []).map(({ key }) => ({
         key,
         run: () => {
@@ -268,20 +245,16 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         ]),
       ];
 
-      // Try loading Emmet (optional), for HTML and CSS only
       if (language === "html" || language === "css") {
         try {
           const emmetMod = await import("@emmetio/codemirror6-plugin");
-          // Plugin may export as default or as named `abbreviationTracker`
           const emmetExt = (emmetMod as any).default ?? (emmetMod as any).abbreviationTracker;
           if (typeof emmetExt === "function") {
             extensions.push(emmetExt());
           } else if (emmetExt) {
             extensions.push(emmetExt);
           }
-        } catch {
-          // Emmet not available — skip silently
-        }
+        } catch {}
       }
 
       const state = EditorState.create({
@@ -346,7 +319,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
               bracketSameLine: false,
             });
           }
-          // Apply as transaction so Ctrl+Z reverts it
           view.dispatch({
             changes: { from: 0, to: view.state.doc.length, insert: formatted },
             filter: false,
@@ -363,7 +335,6 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
         isWrapped: () => isWrapped,
 
         highlightRange: (from: number, to: number) => {
-          // Clamp to document bounds
           const docLength = view.state.doc.length;
           const clampedFrom = Math.min(from, docLength);
           const clampedTo = Math.min(to, docLength);

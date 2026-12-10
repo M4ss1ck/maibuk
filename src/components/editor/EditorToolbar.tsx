@@ -40,20 +40,9 @@ interface EditorToolbarProps {
   onExportMarkdown?: () => void;
   onExportPdf?: () => void;
   onExportImage?: () => void;
-  /** Esc inside the toolbar hands focus back to the Chapter text. */
   onExitToolbar?: () => void;
-  /** The Tutorial step that points at this toolbar, if any. */
   tutorialAnchor?: string;
-  /**
-   * A Library Search text row opened this editor: open Find and Replace with
-   * its query. One-shot per object identity, so Back/Forward (whose history
-   * entries carry no handoff) never reopens it. Reported through
-   * `onHandoffApplied`, which is when the page clears it: clearing on chapter
-   * match instead would drop a handoff that arrives before the editor (and
-   * this toolbar) has mounted.
-   */
   findHandoff?: SearchHandoff | null;
-  /** The handoff above opened Find and Replace; the page clears it now. */
   onHandoffApplied?: () => void;
 }
 
@@ -99,12 +88,10 @@ export function EditorToolbar({
 
   const handleInspect = useCallback(
     (blockIndex: number) => {
-      // Open panel if not already open
       if (!showHtmlPanelRef.current) {
         setShowHtmlPanel(true);
       }
 
-      // If handle is ready, highlight immediately; otherwise queue it for onReady
       const html = editor.getHTML();
       const range = findBlockOffsetInHtml(html, blockIndex);
       if (range && htmlPanelHandleRef.current) {
@@ -255,7 +242,6 @@ export function EditorToolbar({
           }
         />
 
-        {/* Panels and Dialogs */}
         {showHtmlPanel && (
           <HtmlViewPanel
             editor={editor}

@@ -61,3 +61,9 @@ Governs: `src/lib/search/expression.ts`
 `matchRanges` in `src/lib/search/expression.ts` advances `lastIndex` after a zero-length match to avoid an infinite loop, and steps by two units when the Regex is Unicode and the current code point is astral. Under `u`, a `lastIndex` on a trail surrogate backs up to the lead surrogate, so a one-unit step loops forever on emoji or rare CJK characters.
 
 Governs: `src/lib/search/expression.ts`
+
+### A Library Search find handoff is applied once per object identity and the page clears it only on onHandoffApplied
+
+useEditorSurface in src/components/editor/EditorSurface.tsx opens Find and Replace for a SearchHandoff once per object identity (appliedFindHandoffRef), so a Back/Forward entry, whose history state carries no handoff, never reopens it; FindReplace then sets the query from the handoff and skips the selection prefill for the open it caused. The page clears the handoff when onHandoffApplied fires. Clearing it when the open Chapter matches instead drops a handoff that arrives before the editor and its toolbar have mounted.
+
+Governs: `src/components/editor/EditorToolbar.tsx`

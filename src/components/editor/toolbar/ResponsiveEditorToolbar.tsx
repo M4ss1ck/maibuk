@@ -18,7 +18,6 @@ interface ResponsiveEditorToolbarProps {
   callbacks: ToolbarGroupCallbacks;
   fixedUtilities: ReactNode;
   utilityCluster: ReactNode;
-  /** Esc inside the toolbar hands focus back to the Chapter text. */
   onExitToolbar?: () => void;
 }
 
@@ -54,7 +53,6 @@ export function ResponsiveEditorToolbar({
   onExitToolbar,
 }: ResponsiveEditorToolbarProps) {
   const { t } = useTranslation();
-  // Recompute entry liveness when Plugins register or unregister their buttons.
   useToolbarRegistryRevision();
   const toolbarConfig = useSettingsStore((state) => state.toolbarConfig);
   const toolbarExpanded = useSettingsStore((state) => state.toolbarExpanded);
@@ -83,8 +81,6 @@ export function ResponsiveEditorToolbar({
     : "flex flex-nowrap items-center overflow-x-auto px-2 sm:px-4 py-1 sm:py-2 gap-0.5 sm:gap-1";
 
   const collapsedStartClass = "flex flex-nowrap items-center gap-0.5 sm:gap-1";
-  // Until a resize settles and the toolbar re-measures, the Start lane may hold entries that
-  // no longer fit; clipping them keeps the row from flashing a scrollbar.
   const startBlockClass = toolbarExpanded
     ? "contents"
     : `${collapsedStartClass} min-w-0 overflow-hidden`;
@@ -99,9 +95,7 @@ export function ResponsiveEditorToolbar({
         className="border-b border-border bg-background sticky top-0 z-10"
         onKeyDownCapture={(event) => {
           if (event.key !== "Escape") return;
-          // A portaled popover (color picker, menu) bubbles here through React; it owns its Escape.
           if (!event.currentTarget.contains(event.target as Node)) return;
-          // An open combobox listbox owns Escape first (and closes itself).
           const openCombo = (event.target as HTMLElement).closest(
             '[role="combobox"][aria-expanded="true"]'
           );

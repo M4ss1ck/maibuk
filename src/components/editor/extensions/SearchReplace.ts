@@ -19,7 +19,6 @@ export interface SearchMatch {
   to: number;
 }
 
-/** Scans the document for matches of `term`. Returns [] for empty or invalid input. */
 export function findMatches(
   doc: ProsemirrorNode,
   term: string,
@@ -34,14 +33,11 @@ export function findMatches(
   } catch {
     return matches;
   }
-  // A literal query compiles once; every text node folds and runs it. A null
-  // folded query (only combining marks) matches exactly, like before.
   const folded =
     options.regex || term.length === 0 ? null : buildFoldedLiteralRegExp(term, options);
 
   doc.descendants((node, pos) => {
     if (!node.isText || !node.text) return;
-    // A literal query folds accents on both sides; a Regex runs as written.
     const ranges = options.regex
       ? matchRanges(regex, node.text)
       : folded !== null

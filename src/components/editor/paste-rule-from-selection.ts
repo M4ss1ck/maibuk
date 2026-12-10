@@ -1,6 +1,5 @@
 import type { PasteRuleTarget } from "@/features/settings/types";
 
-/** Common HTML tag names that, when selected alone, should map to a `tag` rule. */
 const KNOWN_TAGS = new Set([
   "a",
   "abbr",
@@ -67,19 +66,6 @@ const KNOWN_TAGS = new Set([
 const COLOR_RE = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([^)]*\))$/i;
 const IDENTIFIER_RE = /^[a-z][\w-]*$/i;
 
-/**
- * Turn a text selection from the HTML source view into a best-guess custom
- * cleanup rule (target + value). Returns null for empty selections. The guess
- * is only a starting point — the user confirms or changes the target and picks
- * the action in the Custom Rules editor.
- *
- * Inline CSS (a `style="…"` attribute or a `prop: value; …` declaration block)
- * is turned into a valid `[style*=…]` selector that matches the selected CSS
- * property names. The paste engine's `removeStyle` action then strips the whole
- * `style` attribute. Matching property names instead of the exact declaration
- * string keeps the rule stable when browser/clipboard HTML serializes
- * declarations in a different order or with different value spacing.
- */
 export function inferPasteRuleFromSelection(
   raw: string
 ): { target: PasteRuleTarget; value: string } | null {
@@ -104,12 +90,10 @@ export function inferPasteRuleFromSelection(
     return { target: "textColor", value };
   }
 
-  // ".MsoNormal" — a single class with a leading dot.
   if (value.startsWith(".") && IDENTIFIER_RE.test(value.slice(1))) {
     return { target: "cssClass", value: value.slice(1) };
   }
 
-  // Anything with selector syntax (combinators, attribute/id/pseudo, whitespace).
   if (/[\s>+~[#:.]/.test(value)) {
     return { target: "cssSelector", value };
   }
@@ -140,13 +124,6 @@ function buildHtmlStyleRule(text: string): string | null {
   return blocks.length > 0 ? blocks.join("\n") : null;
 }
 
-/**
- * Recognise an inline-style selection and return its declaration body, or null.
- * Two unambiguous forms qualify: an explicit `style="…"` / `style='…'` attribute,
- * or a multi-declaration block (`prop: value; …`) — semicolons never appear in
- * CSS selectors, so this never swallows a real selector like
- * `span[style*="font-size"]`.
- */
 function extractInlineStyle(text: string): string | null {
   const attrMatch = text.match(/^style\s*=\s*(.*)$/is);
   if (attrMatch) {

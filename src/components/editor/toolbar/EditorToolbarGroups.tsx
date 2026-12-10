@@ -126,13 +126,11 @@ interface EditorToolbarGroupsProps {
   callbacks: ToolbarGroupCallbacks;
   iconSize?: "sm" | "md";
   wrapItems?: boolean;
-  /** Whether a command pulls focus into the editor before it runs. */
   shouldFocusEditor?: () => boolean;
 }
 
 const alwaysFocusEditor = () => true;
 
-/** Tints the selected range with an uncommitted color; index.css reads these. */
 function previewSelectionColor(editor: Editor, kind: "text" | "highlight", color: string | null) {
   const dom = editor.view?.dom;
   if (!dom) return;
@@ -162,14 +160,10 @@ export function EditorToolbarGroups({
     editor,
     selector: ({ editor: currentEditor }) => {
       const state = getEditorToolbarState(currentEditor);
-      // The first edit enables Undo. Only history controls need to render for it,
-      // including when groups are mounted in the hidden measurement lane.
       return groupIds.includes("history") ? state : { ...state, canUndo: false, canRedo: false };
     },
   });
   const icon = iconSize === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
-  // The floating selection toolbar keeps focus on its own controls: a command
-  // started from there must not pull the caret back out of the toolbar.
   const chain = () => (shouldFocusEditor() ? editor.chain().focus() : editor.chain());
   const fieldFocusDecision =
     shouldFocusEditor === alwaysFocusEditor ? undefined : shouldFocusEditor;
@@ -187,8 +181,6 @@ export function EditorToolbarGroups({
   };
 
   const renderGroup = (id: ToolbarEntryId): ReactNode => {
-    // Plugin buttons render nothing until the wiring slice (#437) binds them
-    // to their Commands; the config keeps their order meanwhile.
     if (isPluginToolbarButtonId(id)) {
       return <PluginToolbarButton id={id} iconSize={iconSize} />;
     }
@@ -325,7 +317,6 @@ export function EditorToolbarGroups({
           />
         );
       case "highlight":
-        // Color commits leave focus in the open picker; closing it returns focus to its trigger.
         return (
           <ColorPicker
             value={editorState.highlightColor}

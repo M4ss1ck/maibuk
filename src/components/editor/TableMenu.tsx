@@ -162,7 +162,6 @@ export function TableMenu({ editor, wrapItems = false }: TableMenuProps) {
         </Tooltip>
       </div>
 
-      {/* A React Aria popover: focus moves into the picker, Esc closes and returns to the trigger. */}
       <Popover
         triggerRef={buttonRef}
         isOpen={showMenu && !isInTable}

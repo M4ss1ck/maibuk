@@ -5,7 +5,6 @@ import { Toolbar } from "react-aria-components";
 import { buildOutline, type OutlineItem } from "@/components/editor/outline";
 import { Tooltip } from "@/components/ui";
 
-// The marker the caret currently sits within: the last one at or before the cursor.
 function findActivePos(editor: Editor): number | null {
   const { from } = editor.state.selection;
   let active: number | null = null;
@@ -21,10 +20,6 @@ interface ChapterOutlineProps {
   editor: Editor;
 }
 
-/**
- * Outline (headings + scene breaks) of the chapter currently open in the editor.
- * Rendered inline beneath the active chapter in the chapter list.
- */
 export function ChapterOutline({ editor }: ChapterOutlineProps) {
   const { t } = useTranslation();
   const [items, setItems] = useState<OutlineItem[]>(() =>
@@ -52,9 +47,6 @@ export function ChapterOutline({ editor }: ChapterOutlineProps) {
 
   if (items.length === 0) return null;
 
-  // The outline sits inside its Chapter's row, and React Aria turns an Enter
-  // or Space that bubbles out of a row's button, or the click it produces,
-  // into the row's action (CanvasCard's stopRowActionKey).
   const keepRowFromActing = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "Enter" || event.key === " ") event.stopPropagation();
   };
@@ -67,8 +59,6 @@ export function ChapterOutline({ editor }: ChapterOutlineProps) {
     const dom = editor.view.nodeDOM(pos);
     const el = dom instanceof HTMLElement ? dom : (dom?.parentElement ?? null);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    // Enter on an outline item is a jump, not just a scroll: the caret lands
-    // in the editor so the author keeps typing there.
     editor
       .chain()
       .focus(pos + 1)
@@ -76,9 +66,6 @@ export function ChapterOutline({ editor }: ChapterOutlineProps) {
   };
 
   return (
-    // A vertical toolbar: React Aria moves Up/Down between headings, and the
-    // arrow-navigation module keeps them inside it when it sits in a Chapter
-    // list row (ADR 0025).
     <Toolbar orientation="vertical" aria-label={t("toc.outline")} className="py-1 pr-2">
       {items.map((item) => {
         const isActive = activePos === item.pos;

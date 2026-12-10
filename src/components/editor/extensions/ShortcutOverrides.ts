@@ -22,10 +22,8 @@ const EDITOR_KEYMAP_IDS = COMMAND_IDS.filter((id) => {
 });
 
 interface Bindings {
-  /** Custom Shortcuts: the extensions' keymaps do not know these keys. */
   singles: Map<Step, CommandId>;
   sequences: Map<Step, Map<Step, CommandId>>;
-  /** Default keys the author moved away from, which must no longer reach the extensions. */
   retired: Set<Step>;
 }
 
@@ -43,7 +41,6 @@ function buildBindings(settings: ShortcutSettings): Bindings {
     for (const shortcut of liveShortcuts(id, settings)) {
       live.add(shortcutKey(shortcut));
       if (builtIn.has(shortcutKey(shortcut))) continue;
-      // A bare letter here would eat the author's typing.
       if (!isTypingSafe(shortcut)) continue;
       if (shortcut.length === 1) singles.set(shortcut[0], id);
       else {
@@ -63,12 +60,6 @@ function buildBindings(settings: ShortcutSettings): Bindings {
   return { singles, sequences, retired };
 }
 
-/**
- * Runs `editor-keymap` Commands on the author's Custom Shortcuts and retires
- * the default keys they moved away from, without re-creating the editor: the
- * keys are read from settings when a key is pressed (ADR 0012). Priority above
- * the default 100 puts this plugin ahead of every extension's own keymap.
- */
 export const ShortcutOverrides = Extension.create({
   name: "shortcutOverrides",
   priority: 1000,
@@ -122,7 +113,6 @@ export const ShortcutOverrides = Extension.create({
               }
             }
 
-            // Returning true stops the extensions' keymaps and prevents the default.
             return steps.some((step) => retired.has(step));
           },
         },

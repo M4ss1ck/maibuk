@@ -46,21 +46,15 @@ function symbolTooltip(entry: SymbolEntry): string {
 }
 
 interface SymbolOptionProps {
-  /** The glyph; React Aria reads the collection key from this prop. */
   id: string;
   label: string;
   className: string;
   onAction: () => void;
   onFocus: () => void;
-  /** Opens the Symbol's Item Menu anchored to its option; absent when it has none. */
   onOpenMenu?: (anchor: HTMLElement) => void;
   children: ReactNode;
 }
 
-/**
- * One Symbol in the grid or the Recent row. Right click, the Context Menu key,
- * Shift+F10, and a touch long-press open its Item Menu.
- */
 function SymbolOption({
   id,
   label,
@@ -118,9 +112,6 @@ export function SymbolsDialog({ editor, isOpen, onClose }: SymbolsDialogProps) {
   const [menuEntry, setMenuEntry] = useState<SymbolEntry | null>(null);
   const menuAnchorRef = useRef<HTMLElement | null>(null);
 
-  // useShortcuts pauses while this Modal is open, so the dialog matches its
-  // Symbol Commands itself (handleSymbolCommandKeyDown); the ids are declared
-  // for the shortcut help.
   useBoundShortcutIds(["symbolItem.insert", "symbolItem.copy"], isOpen);
 
   useEffect(() => {
@@ -188,7 +179,6 @@ export function SymbolsDialog({ editor, isOpen, onClose }: SymbolsDialogProps) {
     }
   };
 
-  // A pick inserts the Symbol and copies it too, so it can be pasted elsewhere.
   const insert = (entry: SymbolEntry) => {
     editor.chain().focus().insertContent(entry.glyph).run();
     void copy(entry);
@@ -201,7 +191,6 @@ export function SymbolsDialog({ editor, isOpen, onClose }: SymbolsDialogProps) {
 
   const closeMenu = () => {
     setMenuEntry(null);
-    // The menu's Popover has no trigger to return to; the Symbol takes focus back.
     menuAnchorRef.current?.focus();
   };
 

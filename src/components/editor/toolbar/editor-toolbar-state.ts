@@ -41,14 +41,9 @@ export interface EditorToolbarState {
 
 const DEFAULT_FONT_SIZE = "18";
 
-// CSS line-height inherits, so the effective value is the closest ancestor
-// block (paragraph, heading, list item) that carries one. A legacy inline span
-// can only make a line taller, so it wins only when it is larger.
 function effectiveLineHeight(editor: Editor): string {
   const { selection, doc } = editor.state;
   let $from = selection.$from;
-  // Select all (and node selections) start above any textblock, so read the
-  // first textblock the selection covers instead.
   if ($from && !$from.parent.isTextblock) {
     let firstTextblock: number | null = null;
     doc.nodesBetween(selection.from, selection.to, (node, pos) => {
@@ -81,8 +76,6 @@ function effectiveLineHeight(editor: Editor): string {
   return fallback;
 }
 
-// Visible, floating, and width-measurement groups share one calculation. Keep
-// only the latest immutable ProseMirror state, without retaining edit history.
 const snapshotCache = new WeakMap<Editor, { state: EditorState; snapshot: EditorToolbarState }>();
 
 export function getEditorToolbarState(editor: Editor): EditorToolbarState {

@@ -6,16 +6,8 @@ import { buildDropHtml } from "@/components/editor/file-drop-html";
 import { readDroppedTauriPaths } from "@/hooks/useTextFileDrop";
 import { IS_TAURI } from "@/lib/platform";
 
-/**
- * Tauri-only file drop for the editor. The webview swallows DOM drag events,
- * so Dropcursor never runs; instead we track Tauri's onDragDropEvent, draw a
- * caret decoration at the hovered document position, and insert the dropped
- * files' converted content there.
- */
-
 export const fileDropCaretKey = new PluginKey<number | null>("fileDropCaret");
 
-/** Widget decoration at the hovered position; state is the position or null. */
 export function createFileDropCaretPlugin(): Plugin<number | null> {
   return new Plugin<number | null>({
     key: fileDropCaretKey,
@@ -39,9 +31,6 @@ export function createFileDropCaretPlugin(): Plugin<number | null> {
   });
 }
 
-// Replaces any caret plugin still registered instead of adding a second one.
-// React can re-run the effect after a cleanup whose unregister did not reach
-// the editor state, and ProseMirror throws on two instances of a keyed plugin.
 export function registerFileDropCaretPlugin(editor: TiptapEditor): void {
   editor.registerPlugin(createFileDropCaretPlugin(), (plugin, plugins) => [
     ...plugins.filter((existing) => existing.spec.key !== fileDropCaretKey),

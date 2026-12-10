@@ -5,8 +5,6 @@ import type { VoiceCommandRun, VoiceOutcome } from "@/features/dictation/voice-c
 
 type EditorCommand = (editor: Editor, commands?: LooseCommands) => boolean;
 
-// `editor.commands` is typed by the extensions that declare each command; a
-// command whose extension this editor did not load is simply absent.
 type LooseCommands = Record<string, ((...args: unknown[]) => boolean) | undefined>;
 
 function run(name: string, ...args: unknown[]): EditorCommand {
@@ -31,10 +29,6 @@ function indent(direction: "increase" | "decrease"): EditorCommand {
   };
 }
 
-/**
- * What each `editor-keymap` Command does, so a Custom Shortcut can run it. The
- * extensions' own keymaps still handle the Default Shortcuts.
- */
 export const EDITOR_COMMANDS: Partial<Record<CommandId, EditorCommand>> = {
   "editor.bold": run("toggleBold"),
   "editor.italic": run("toggleItalic"),
@@ -63,7 +57,6 @@ export const EDITOR_COMMANDS: Partial<Record<CommandId, EditorCommand>> = {
   "editor.decreaseIndent": indent("decrease"),
   "common.undo": run("undo"),
   "common.redo": run("redo"),
-  // Same guard as the Dictation extension's Escape: an idle session leaves Escape to others.
   "dictation.stop": () => {
     if (!dictationHub.isListening()) return false;
     dictationHub.stop();
@@ -71,10 +64,6 @@ export const EDITOR_COMMANDS: Partial<Record<CommandId, EditorCommand>> = {
   },
 };
 
-/**
- * The TipTap mark each `that` Voice Command applies to the last dictated
- * span. Names are schema mark names.
- */
 export const VOICE_MARKS: Partial<Record<CommandId, string>> = {
   "editor.bold": "bold",
   "editor.italic": "italic",
@@ -85,7 +74,6 @@ export const VOICE_MARKS: Partial<Record<CommandId, string>> = {
 
 type VoiceRunners = { on: EditorCommand; off?: EditorCommand };
 
-/** Starts a list only when it is not already one; ends it only when it is. */
 function listRunner(kind: "bulletList" | "orderedList", mode: "start" | "end"): EditorCommand {
   return (editor) => {
     const active = editor.isActive(kind);
@@ -96,28 +84,16 @@ function listRunner(kind: "bulletList" | "orderedList", mode: "start" | "end"): 
   };
 }
 
-/**
- * Ends the list the caret is in, whichever type it is. The generic noun
- * ("lista"/"list") maps to the bullet Command, so "terminar lista" must close
- * a numbered list too; plain text is a no-op.
- */
 const endActiveList: EditorCommand = (editor) => {
   if (editor.isActive("bulletList")) return editor.commands.toggleBulletList();
   if (editor.isActive("orderedList")) return editor.commands.toggleOrderedList();
   return true;
 };
 
-/** Converts the current block and is a no-op when it already is one. */
 function setBlock(command: EditorCommand, active: (editor: Editor) => boolean): EditorCommand {
   return (editor) => (active(editor) ? true : command(editor));
 }
 
-/**
- * What a Voice Command runs, per Command. A verb with a polarity picks `on` or
- * `off`; a mark sets or unsets and never toggles, a list starts only when it is
- * not one and ends only when it is, and a block converts once, never back.
- * Commands not listed here run their own event-free runner.
- */
 export const VOICE_RUNNERS: Partial<Record<CommandId, VoiceRunners>> = {
   "editor.bold": { on: run("setBold"), off: run("unsetBold") },
   "editor.italic": { on: run("setItalic"), off: run("unsetItalic") },
@@ -152,7 +128,6 @@ export const VOICE_RUNNERS: Partial<Record<CommandId, VoiceRunners>> = {
   },
 };
 
-/** Whether the editor can apply this Command at its current selection; dry-runs through `editor.can()`. */
 export function canRunEditorCommand(editor: Editor, id: CommandId): boolean {
   if (id === "dictation.stop") return dictationHub.isListening();
   const runner = EDITOR_COMMANDS[id];
@@ -160,14 +135,12 @@ export function canRunEditorCommand(editor: Editor, id: CommandId): boolean {
   return runner(editor, editor.can() as unknown as LooseCommands);
 }
 
-/** Runs the Command the way its key does (the toggle runner), on the editor's current selection. */
 export function runEditorCommand(editor: Editor, id: CommandId): boolean {
   const runner = EDITOR_COMMANDS[id];
   if (!runner) return false;
   return runner(editor);
 }
 
-/** Runs one Voice Command's runner on this editor. */
 export function runVoiceCommand(editor: Editor, run: VoiceCommandRun): VoiceOutcome {
   const runners = VOICE_RUNNERS[run.id];
   if (runners) {
@@ -177,8 +150,6 @@ export function runVoiceCommand(editor: Editor, run: VoiceCommandRun): VoiceOutc
   const command = EDITOR_COMMANDS[run.id];
   if (!command) return "ignored";
   const ran = command(editor);
-  // Undo and redo have nothing to do on an empty history: say so instead of
-  // staying silent. The caller does not count an empty action as a run.
   if (!ran && (run.id === "common.undo" || run.id === "common.redo")) return "empty";
   return ran ? "ran" : "ignored";
 }

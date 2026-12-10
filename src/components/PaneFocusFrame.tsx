@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useFocusVisible } from "react-aria";
-// The live modality at the moment focus moves; the hook's state can lag one
-// render behind the keydown that moved it. A private export path, guarded by
-// the PaneFocusFrame test like focus-commands guards its walker import.
 import { isFocusVisible } from "react-aria/private/interactions/useFocusVisible";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "@/features/settings/store";
@@ -12,9 +9,6 @@ import { prefersReducedMotion } from "@/lib/motion";
 const SLIDE_MS = 180;
 const BADGE_MS = 1500;
 
-// Keys that move focus or only modify another key. Every other key is the
-// author working where focus already is (typing, Enter, Space, a shortcut,
-// Escape), so the ring has done its job and goes until focus moves again.
 const NAVIGATION_KEYS = new Set([
   "Tab",
   "F6",
@@ -41,8 +35,6 @@ function place(frame: HTMLElement, rect: DOMRect): void {
   frame.style.height = `${rect.height}px`;
 }
 
-// The frame travels from the old Pane's outline to the new one. Two rect
-// reads per Pane change, and only transform animates.
 function slide(frame: HTMLElement, from: HTMLElement, to: HTMLElement): void {
   if (typeof frame.animate !== "function" || prefersReducedMotion()) return;
   const fromRect = from.getBoundingClientRect();
@@ -62,19 +54,10 @@ function slide(frame: HTMLElement, from: HTMLElement, to: HTMLElement): void {
 }
 
 interface Badge {
-  /** The Pane it names; the badge goes as soon as focus leaves it. */
   pane: HTMLElement;
   name: string;
 }
 
-/**
- * Shows which Pane holds keyboard focus: a frame slides to a Pane the
- * keyboard moves into and stays over it as its ring while focus stays and the
- * modality is keyboard (the Pane carries `data-pane-active` meanwhile), and
- * F6 also names the Pane briefly. Pointer input hides the ring, and so does
- * any key that is not navigation, Escape included, until the keyboard moves
- * focus again. Mounted once beside GlobalShortcuts.
- */
 export function PaneFocusFrame() {
   const { t } = useTranslation();
   const hideKeyboardHints = useSettingsStore((state) => state.hideKeyboardHints);
@@ -92,9 +75,6 @@ export function PaneFocusFrame() {
       const next = target instanceof Element ? target.closest<HTMLElement>(PANE_SELECTOR) : null;
       const previous = paneRef.current;
       paneRef.current = next;
-      // A resize handle sits on its Pane's edge, right where the ring is drawn:
-      // it keeps its own focus ring alone. The Pane is still tracked, so the
-      // next move slides from it.
       setPane(next);
       setDismissed(false);
       setOnResizeHandle(target instanceof Element && target.matches('[role="separator"]'));
@@ -107,8 +87,6 @@ export function PaneFocusFrame() {
       paneRef.current = null;
       setPane(null);
     };
-    // Capture at the window: React Aria stops Escape when a list clears its
-    // selection, and the editor stops keys it binds.
     const onKeyDown = (event: KeyboardEvent) => {
       if (!NAVIGATION_KEYS.has(event.key)) setDismissed(true);
     };
@@ -122,9 +100,6 @@ export function PaneFocusFrame() {
     };
   }, []);
 
-  // The ring is the frame itself, kept over the active Pane: an outline on the
-  // Pane would be painted over by its own children's backgrounds (a sticky
-  // header hid its top edge). One observer, on the active Pane only.
   useEffect(() => {
     const frame = frameRef.current;
     if (!pane || !keyboardModality || onResizeHandle || dismissed || !frame) return;
@@ -168,20 +143,14 @@ export function PaneFocusFrame() {
 
   return (
     <>
-      {/* Square-ish on purpose: it traces Pane edges, which have no radius. */}
       <div
         ref={frameRef}
         aria-hidden="true"
-        // A test id because the frame is aria-hidden decoration with no name.
         data-testid="pane-frame"
         style={{ opacity: 0 }}
         className="fixed z-50 pointer-events-none rounded-sm border-2 border-primary/70 origin-top-left"
       />
       {badge && (
-        // A test id because the badge is aria-hidden: screen readers already
-        // hear the focused control, so it has no accessible name to query.
-        // It sits in one fixed caption spot, like VoiceOver's caption panel,
-        // never over the Pane's own controls where focus just landed.
         <div
           aria-hidden="true"
           data-testid="pane-badge"

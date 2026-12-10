@@ -7,11 +7,6 @@ interface HtmlInspectMenuProps {
   onInspect: (blockIndex: number) => void;
 }
 
-/**
- * Context menu item "Inspect in HTML" for the WYSIWYG editor.
- * Uses bubble phase (after ImageContextMenu's capture phase,
- * before SpellCheckPopover's bubble phase — registered first).
- */
 export function HtmlInspectMenu({ editor, onInspect }: HtmlInspectMenuProps) {
   const { t } = useTranslation();
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
@@ -20,21 +15,17 @@ export function HtmlInspectMenu({ editor, onInspect }: HtmlInspectMenuProps) {
 
   const handleContextMenu = useCallback(
     (event: MouseEvent) => {
-      // Skip if another handler already claimed this event (e.g. ImageContextMenu)
       if (event.defaultPrevented) return;
 
-      // Get the ProseMirror position from click coordinates
       const pos = editor.view.posAtCoords({
         left: event.clientX,
         top: event.clientY,
       });
       if (!pos) return;
 
-      // Walk up to nearest block node and count block index
       const resolved = editor.state.doc.resolve(pos.pos);
       let blockNode = resolved;
 
-      // Find the nearest block-level ancestor
       for (let depth = resolved.depth; depth > 0; depth--) {
         const node = resolved.node(depth);
         if (node.isBlock) {
@@ -43,13 +34,11 @@ export function HtmlInspectMenu({ editor, onInspect }: HtmlInspectMenuProps) {
         }
       }
 
-      // Count block nodes in document order up to this position
       let count = 0;
       let found = false;
       editor.state.doc.descendants((node, nodePos) => {
         if (found) return false;
         if (node.isBlock && node.isLeaf === false && node.childCount >= 0) {
-          // Count top-level and nested block nodes
           if (nodePos <= blockNode.pos) {
             count++;
           }
@@ -69,12 +58,10 @@ export function HtmlInspectMenu({ editor, onInspect }: HtmlInspectMenuProps) {
 
   useEffect(() => {
     const dom = editor.view.dom;
-    // Bubble phase — runs after ImageContextMenu (capture) but we handle it
     dom.addEventListener("contextmenu", handleContextMenu);
     return () => dom.removeEventListener("contextmenu", handleContextMenu);
   }, [editor, handleContextMenu]);
 
-  // Close menu on outside click
   useEffect(() => {
     if (!menuPos) return;
     const handleClick = () => setMenuPos(null);
@@ -110,10 +97,6 @@ export function HtmlInspectMenu({ editor, onInspect }: HtmlInspectMenuProps) {
   );
 }
 
-/**
- * Given a block index (from document order) and raw HTML string,
- * find the character offset of the corresponding tag.
- */
 export function findBlockOffsetInHtml(
   html: string,
   blockIndex: number
@@ -164,7 +147,6 @@ export function findBlockOffsetInHtml(
     if (blockTags.has(tagName)) {
       count++;
       if (count === blockIndex) {
-        // Find the end of this block (closing tag or next block)
         const closeTag = `</${tagName}>`;
         const closeIdx = html.indexOf(closeTag, match.index);
         const to = closeIdx !== -1 ? closeIdx + closeTag.length : match.index + match[0].length;

@@ -11,7 +11,6 @@ const LINE_HEIGHT_OPTIONS = ["1", "1.15", "1.5", "1.75", "2", "2.5", "3"];
 interface LineHeightSelectProps {
   editor: Editor;
   value: string;
-  /** Set only by a floating toolbar: whether this change pulls focus into the text. The Editor Toolbar always does. */
   shouldFocusEditor?: () => boolean;
 }
 
