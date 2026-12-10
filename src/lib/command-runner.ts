@@ -17,13 +17,60 @@ export interface RunnableBinding {
 }
 
 const sources: Array<() => readonly RunnableBinding[]> = [];
+const bindingListeners = new Set<() => void>();
+
+export function notifyCommandBindingsChanged(): void {
+  for (const listener of [...bindingListeners]) listener();
+}
 
 export function registerCommandSource(getBindings: () => readonly RunnableBinding[]): () => void {
   sources.push(getBindings);
+  notifyCommandBindingsChanged();
   return () => {
     const index = sources.indexOf(getBindings);
-    if (index >= 0) sources.splice(index, 1);
+    if (index >= 0) {
+      sources.splice(index, 1);
+      notifyCommandBindingsChanged();
+    }
   };
+}
+
+function subscribeCommandBindings(listener: () => void): () => void {
+  bindingListeners.add(listener);
+  return () => {
+    bindingListeners.delete(listener);
+  };
+}
+
+export function waitForCommandAvailable(id: CommandId): Promise<void> {
+  if (commandState(id) !== "hidden") return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = subscribeCommandBindings(() => {
+      if (commandState(id) === "hidden") return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+export function waitForCommandBindingOrSettle(id: CommandId): Promise<void> {
+  if (commandState(id) !== "hidden") return Promise.resolve();
+  return new Promise((resolve) => {
+    let settleQueued = false;
+    const unsubscribe = subscribeCommandBindings(() => {
+      if (commandState(id) !== "hidden") {
+        unsubscribe();
+        resolve();
+        return;
+      }
+      if (settleQueued) return;
+      settleQueued = true;
+      queueMicrotask(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  });
 }
 
 export function isTutorialRunnable(id: CommandId): boolean {

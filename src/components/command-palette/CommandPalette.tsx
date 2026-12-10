@@ -31,7 +31,7 @@ import { ChapterIcon, ProjectsIcon, SettingsIcon } from "@/components/icons";
 import { Modal } from "@/components/ui/Modal";
 import { KeyboardShortcut } from "@/components/ui/KeyboardShortcut";
 import { toast } from "@/components/ui/Toast";
-import { useModalStore } from "@/components/ui/modal-store";
+import { useModalStore, waitForModalClosed } from "@/components/ui/modal-store";
 import {
   buildCommandItems,
   buildEntityItems,
@@ -81,14 +81,16 @@ import { normalizeLanguage } from "@/features/settings/types";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
 import { pressRunsCommand, useCommandKeys } from "@/lib/command-keys";
-import { commandState, runCommand } from "@/lib/command-runner";
+import { runCommand, waitForCommandBindingOrSettle } from "@/lib/command-runner";
 import { isMac } from "@/lib/platform/detect";
 import { formatShortcut } from "@/lib/shortcut-keys";
 import type { CommandId } from "@/lib/shortcut-registry";
 
-export function restoreOpenerFocus(opener: HTMLElement | null): void {
-  if (useCommandPaletteStore.getState().isOpen) return;
-  if (opener?.isConnected) opener.focus();
+export function restoreOpenerFocus(opener: HTMLElement | null): boolean {
+  if (useCommandPaletteStore.getState().isOpen) return false;
+  if (!opener?.isConnected) return false;
+  opener.focus();
+  return document.activeElement === opener;
 }
 
 export function CommandPalette() {
@@ -502,9 +504,10 @@ function OpenCommandPalette() {
           })
         : null;
       recordRecent(recentKey);
+      const modalId = useModalStore.getState().modalIds.at(-1);
       close();
       void (async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await waitForModalClosed(modalId);
         try {
           await flushPendingEdits();
         } catch {
@@ -560,18 +563,12 @@ function OpenCommandPalette() {
       const id = item.id as CommandId;
       const opener = useCommandPaletteStore.getState().opener;
       recordRecent(item.key);
+      const modalId = useModalStore.getState().modalIds.at(-1);
       close();
       void (async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        for (let attempt = 0; attempt < 10; attempt++) {
-          if (useModalStore.getState().modalIds.length === 0) break;
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        }
-        restoreOpenerFocus(opener);
-        for (let attempt = 0; attempt < 10; attempt++) {
-          if (commandState(id) !== "hidden") break;
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        }
+        await waitForModalClosed(modalId);
+        if (restoreOpenerFocus(opener)) await waitForCommandBindingOrSettle(id);
+        if (useCommandPaletteStore.getState().isOpen) return;
         const outcome = await runCommand(id, { source: "palette" });
         if (outcome !== "ran") toast.info(t("commandPalette.unavailable"));
       })();

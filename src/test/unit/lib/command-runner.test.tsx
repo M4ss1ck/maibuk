@@ -7,7 +7,13 @@ import { Modal } from "@/components/ui/Modal";
 import { useModalStore } from "@/components/ui/modal-store";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { useItemCommands } from "@/hooks/useItemCommands";
-import { commandState, commandStates, runCommand } from "@/lib/command-runner";
+import {
+  commandState,
+  commandStates,
+  runCommand,
+  waitForCommandAvailable,
+  waitForCommandBindingOrSettle,
+} from "@/lib/command-runner";
 import { useShortcuts } from "@/lib/shortcuts";
 import type { CommandId } from "@/lib/shortcut-registry";
 
@@ -423,6 +429,100 @@ describe("commandState()", () => {
     expect(commandState("common.save")).toBe("runnable");
     unmount();
     expect(commandState("common.save")).toBe("hidden");
+  });
+});
+
+describe("waitForCommandAvailable()", () => {
+  it("resolves at once for a mounted binding, enabled or disabled", async () => {
+    render(
+      <>
+        <Binding id="common.save" onTrigger={vi.fn()} />
+        <Binding id="global.showHelp" onTrigger={vi.fn()} enabled={false} />
+      </>
+    );
+
+    await expect(waitForCommandAvailable("common.save")).resolves.toBeUndefined();
+    await expect(waitForCommandAvailable("global.showHelp")).resolves.toBeUndefined();
+  });
+
+  it("stays pending while hidden and resolves when a binding registers", async () => {
+    let resolved = false;
+    const waiting = waitForCommandAvailable("common.save").then(() => {
+      resolved = true;
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    render(<Binding id="common.save" onTrigger={vi.fn()} />);
+    await waiting;
+    expect(resolved).toBe(true);
+  });
+
+  it("resolves when focus returning to the item re-registers its binding", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <>
+        <button type="button">outside</button>
+        <Item onAction={onAction} />
+      </>
+    );
+
+    let resolved = false;
+    const waiting = waitForCommandAvailable("noteItem.delete").then(() => {
+      resolved = true;
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "inside" }));
+    await waiting;
+    expect(resolved).toBe(true);
+    expect(commandState("noteItem.delete")).toBe("runnable");
+  });
+});
+
+describe("waitForCommandBindingOrSettle()", () => {
+  it("resolves when the binding registers", async () => {
+    const waiting = waitForCommandBindingOrSettle("common.save");
+
+    render(<Binding id="common.save" onTrigger={vi.fn()} />);
+
+    await expect(waiting).resolves.toBeUndefined();
+    expect(commandState("common.save")).toBe("runnable");
+  });
+
+  it("resolves on settle when bindings change but this Command stays hidden", async () => {
+    let resolved = false;
+    const waiting = waitForCommandBindingOrSettle("common.save").then(() => {
+      resolved = true;
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    render(<Binding id="global.showHelp" onTrigger={vi.fn()} />);
+    await waiting;
+
+    expect(resolved).toBe(true);
+    expect(commandState("common.save")).toBe("hidden");
+    expect(await runCommand("common.save", { source: "palette" })).toBe("unavailable");
+  });
+
+  it("resolves when focus returning to the item re-registers its binding", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <>
+        <button type="button">outside</button>
+        <Item onAction={onAction} />
+      </>
+    );
+
+    const waiting = waitForCommandBindingOrSettle("noteItem.delete");
+    await user.click(screen.getByRole("button", { name: "inside" }));
+    await waiting;
+
+    expect(commandState("noteItem.delete")).toBe("runnable");
   });
 });
 
