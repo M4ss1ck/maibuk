@@ -88,7 +88,95 @@ describe("ImageInsertDialog", () => {
   });
 });
 
+describe("ImageInsertDialog with a blob URL", () => {
+  it("converts a live blob URL to a data URL before inserting it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        blob: async () => new Blob(["png"], { type: "image/png" }),
+      }))
+    );
+    try {
+      const user = userEvent.setup();
+      const editor = renderDialog();
+
+      await user.type(
+        screen.getByRole("textbox", { name: "editor.imageUrl" }),
+        "blob:http://localhost/live"
+      );
+      await user.click(screen.getByRole("button", { name: "common.insert" }));
+
+      await vi.waitFor(() => {
+        const srcs: string[] = [];
+        editor.state.doc.descendants((node) => {
+          if (node.type.name === "image") srcs.push(node.attrs.src as string);
+        });
+        expect(srcs).toEqual(["data:image/png;base64,cG5n"]);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses an expired blob URL instead of inserting it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("expired blob URL");
+      })
+    );
+    try {
+      const user = userEvent.setup();
+      const editor = renderDialog();
+
+      await user.type(
+        screen.getByRole("textbox", { name: "editor.imageUrl" }),
+        "blob:http://localhost/expired"
+      );
+      await user.click(screen.getByRole("button", { name: "common.insert" }));
+
+      await screen.findByText("editor.imageBlobExpired");
+      expect(editor.getHTML()).not.toContain("<img");
+      expect(screen.getByRole("button", { name: "common.insert" })).toBeEnabled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("ImageInsertDialog with a submit handler", () => {
+  it("hands a converted data URL to the handler for a blob URL", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        blob: async () => new Blob(["png"], { type: "image/png" }),
+      }))
+    );
+    try {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn(async () => {});
+      render(<ImageInsertDialog isOpen onClose={() => {}} onSubmit={onSubmit} />);
+
+      await user.type(
+        screen.getByRole("textbox", { name: "editor.imageUrl" }),
+        "blob:http://localhost/live"
+      );
+      await user.click(screen.getByRole("button", { name: "common.insert" }));
+
+      await vi.waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith({
+          src: "data:image/png;base64,cG5n",
+          alt: "",
+          fileName: undefined,
+        })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("hands the image to the handler, then closes once it resolves", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

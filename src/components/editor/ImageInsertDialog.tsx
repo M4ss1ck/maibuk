@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ImageIcon } from "@/components/icons";
 import { IS_WEB, getDialog, getFileSystem, getWebDialog } from "@/lib/platform";
 import { extensionFromPath } from "@/lib/platform/uri";
+import { blobImageToDataUrl, isBlobImageSrc } from "@/components/editor/blob-image";
 
 interface ImageInsertDialogProps {
   editor?: Editor;
@@ -51,7 +52,18 @@ export function ImageInsertDialog({
       return;
     }
 
-    const src = url.trim();
+    let src = url.trim();
+
+    if (isBlobImageSrc(src)) {
+      setSubmitting(true);
+      try {
+        src = await blobImageToDataUrl(src);
+      } catch {
+        setError(t("editor.imageBlobExpired"));
+        setSubmitting(false);
+        return;
+      }
+    }
 
     if (onSubmit) {
       setSubmitting(true);
@@ -67,7 +79,10 @@ export function ImageInsertDialog({
       return;
     }
 
-    if (!editor) return;
+    if (!editor) {
+      setSubmitting(false);
+      return;
+    }
 
     let firstStep = 0;
     editor

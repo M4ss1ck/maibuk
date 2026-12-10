@@ -707,6 +707,8 @@
     "preview": "Vista previa:",
     "failedToLoadPreview": "Error al cargar la vista previa",
     "imageUrlRequired": "La URL de la imagen es obligatoria",
+    "imageUnavailable": "Imagen no disponible",
+    "imageBlobExpired": "Este enlace de imagen caducó antes de poder guardarlo. Elige el archivo o pega la imagen de nuevo.",
     "footnoteContent": "Contenido de la Nota",
     "footnoteRequired": "El contenido de la nota es obligatorio",
     "selectTextForFootnote": "Selecciona texto para marcarlo como nota al pie",

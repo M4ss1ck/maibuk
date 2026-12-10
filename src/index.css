@@ -1127,6 +1127,22 @@ ul.task-list-caret > .task-list-menu,
   width: 100%;
 }
 
+.image-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 8em;
+  min-height: 4em;
+  padding: 1em;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5em;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  font-size: 0.875em;
+  text-align: center;
+}
+
 /* Caption */
 .image-caption {
   text-align: center;

@@ -10,6 +10,7 @@ import { hasRichFormatting } from "@/components/editor/clipboard";
 import { claimPastedImage } from "@/lib/pasted-image";
 import i18n from "@/i18n";
 import { toast } from "@/components/ui/Toast";
+import { blobImageToDataUrl } from "@/components/editor/blob-image";
 
 export interface PasteHandlerOptions {
   onMarkdownPaste: ((text: string) => void) | null;
@@ -77,16 +78,28 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
 
           handleDrop(view, event) {
             pendingPlainPaste = false;
-            if (!event.dataTransfer?.files?.length) return false;
+            const dataTransfer = event.dataTransfer;
+            if (!dataTransfer) return false;
 
-            const imageFile = Array.from(event.dataTransfer.files).find((f) =>
-              f.type.startsWith("image/")
-            );
-            if (!imageFile) return false;
+            if (dataTransfer.files?.length) {
+              const imageFile = Array.from(dataTransfer.files).find((f) =>
+                f.type.startsWith("image/")
+              );
+              if (!imageFile) return false;
 
-            event.preventDefault();
-            readImageAsDataUrl(imageFile, view, event);
-            return true;
+              event.preventDefault();
+              readImageAsDataUrl(imageFile, view, event);
+              return true;
+            }
+
+            const html = dataTransfer.getData("text/html");
+            if (html && /\bblob:/.test(html)) {
+              event.preventDefault();
+              convertBlobImagesInHtml(html, view, event);
+              return true;
+            }
+
+            return false;
           },
           transformPastedHTML(html: string) {
             pendingPlainPaste = false;
@@ -200,7 +213,11 @@ function readImageAsDataUrl(file: Blob, view: EditorView, dropEvent?: DragEvent)
   reader.readAsDataURL(file);
 }
 
-async function convertBlobImagesInHtml(html: string, view: EditorView): Promise<void> {
+async function convertBlobImagesInHtml(
+  html: string,
+  view: EditorView,
+  dropEvent?: DragEvent
+): Promise<void> {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const blobImages = Array.from(doc.querySelectorAll<HTMLImageElement>('img[src^="blob:"]'));
 
@@ -209,16 +226,9 @@ async function convertBlobImagesInHtml(html: string, view: EditorView): Promise<
   const dataUrls = await Promise.all(
     blobImages.map(async (img) => {
       try {
-        const response = await fetch(img.src);
-        const blob = await response.blob();
-        return await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => resolve("");
-          reader.readAsDataURL(blob);
-        });
+        return await blobImageToDataUrl(img.src);
       } catch {
-        return "";
+        return img.src;
       }
     })
   );
@@ -226,10 +236,25 @@ async function convertBlobImagesInHtml(html: string, view: EditorView): Promise<
   const imageType = view.state.schema.nodes.image;
   if (!imageType) return;
 
+  const nodes = dataUrls.map((src) => imageType.create({ src, alt: null, title: null }));
+
   let tr = view.state.tr;
-  for (const src of dataUrls) {
-    if (!src) continue;
-    const node = imageType.create({ src, alt: null, title: null });
+
+  if (dropEvent) {
+    let coordinates: { pos: number } | null = null;
+    try {
+      coordinates = view.posAtCoords({ left: dropEvent.clientX, top: dropEvent.clientY });
+    } catch {
+      coordinates = null;
+    }
+    if (coordinates) {
+      tr = tr.insert(coordinates.pos, Fragment.from(nodes));
+      view.dispatch(tr.setMeta("metrics:source", "paste").scrollIntoView());
+      return;
+    }
+  }
+
+  for (const node of nodes) {
     tr = tr.replaceSelectionWith(node);
   }
 

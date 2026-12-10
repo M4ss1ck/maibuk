@@ -1,4 +1,5 @@
 import { IS_ANDROID, IS_TAURI } from "@/lib/platform";
+import { blobToDataUrl } from "@/components/editor/blob-image";
 
 export interface ClipboardSnapshot {
   text: string;
@@ -86,15 +87,6 @@ export async function readClipboardSnapshot(): Promise<ClipboardSnapshot> {
   if (viaNavigator) return viaNavigator;
   if (isTauriRuntime()) return readViaTauri();
   return { text: "", html: null, hasImage: false };
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
 }
 
 export async function readClipboardImageDataUrl(): Promise<string | null> {

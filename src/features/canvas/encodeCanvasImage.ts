@@ -1,4 +1,5 @@
 import { planImageEncoding, type ImageEncodingOptions } from "@/features/canvas/imageEncoding";
+import { blobToDataUrl } from "@/components/editor/blob-image";
 
 /** An image ready to store in a Canvas Image, with its natural pixel size. */
 export type EncodedCanvasImage = { src: string; width: number; height: number };
@@ -8,15 +9,6 @@ export class CanvasImageError extends Error {
   constructor(readonly reason: "fetch" | "unsupported") {
     super(reason);
   }
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
 }
 
 async function decodeImage(blob: Blob): Promise<HTMLImageElement> {

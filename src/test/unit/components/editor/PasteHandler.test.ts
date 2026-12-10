@@ -87,6 +87,33 @@ function releaseShift(editor: Editor): void {
   editor.view.dom.dispatchEvent(keyup);
 }
 
+function dropHtml(editor: Editor, html: string): Event {
+  Object.defineProperty(document, "elementFromPoint", {
+    configurable: true,
+    value: () => editor.view.dom,
+  });
+  const event = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 0, clientY: 0 });
+  Object.defineProperty(event, "dataTransfer", {
+    value: {
+      files: [],
+      types: ["text/html"],
+      getData: (type: string) => (type === "text/html" ? html : ""),
+    },
+  });
+  editor.view.dom.dispatchEvent(event);
+  return event;
+}
+
+function stubBlobFetch() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      blob: async () => new Blob(["png"], { type: "image/png" }),
+    }))
+  );
+}
+
 function imageSrcs(editor: Editor): string[] {
   const srcs: string[] = [];
   editor.state.doc.descendants((node) => {
@@ -107,6 +134,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
   document.body.replaceChildren();
+  Reflect.deleteProperty(document, "elementFromPoint");
 });
 
 describe("PasteHandler image paste", () => {
@@ -200,6 +228,73 @@ describe("PasteHandler image paste", () => {
 
     expect(editor.getText()).toBe("Before after");
     expect(mockReadCopiedImageFile).not.toHaveBeenCalled();
+  });
+
+  it("converts a blob image in pasted HTML to a data URL before inserting it", async () => {
+    stubBlobFetch();
+    try {
+      const editor = makeEditor();
+
+      const event = paste(editor, {
+        "text/html": '<p><img src="blob:http://localhost/pasted"></p>',
+      });
+
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(imageSrcs(editor)).toEqual(["data:image/png;base64,cG5n"]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps an expired blob image in pasted HTML so the editor marks it missing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("expired blob URL");
+      })
+    );
+    try {
+      const editor = makeEditor();
+
+      paste(editor, { "text/html": '<p><img src="blob:http://localhost/expired"></p>' });
+
+      await vi.waitFor(() => expect(imageSrcs(editor)).toEqual(["blob:http://localhost/expired"]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("converts a blob image in dropped HTML to a data URL before inserting it", async () => {
+    stubBlobFetch();
+    try {
+      const editor = makeEditor();
+
+      const event = dropHtml(editor, '<p><img src="blob:http://localhost/dropped"></p>');
+
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(imageSrcs(editor)).toEqual(["data:image/png;base64,cG5n"]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps an expired blob image in dropped HTML so the editor marks it missing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("expired blob URL");
+      })
+    );
+    try {
+      const editor = makeEditor();
+
+      const event = dropHtml(editor, '<p><img src="blob:http://localhost/expired"></p>');
+
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(imageSrcs(editor)).toEqual(["blob:http://localhost/expired"]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("leaves a copied file to the page on web", () => {

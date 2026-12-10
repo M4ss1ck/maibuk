@@ -707,6 +707,8 @@
     "preview": "Preview:",
     "failedToLoadPreview": "Failed to load image preview",
     "imageUrlRequired": "Image URL is required",
+    "imageUnavailable": "Image unavailable",
+    "imageBlobExpired": "This image link expired before it could be saved. Choose the file or paste the image again.",
     "footnoteContent": "Footnote Content",
     "footnoteRequired": "Footnote content is required",
     "selectTextForFootnote": "Please select some text to mark as a footnote",

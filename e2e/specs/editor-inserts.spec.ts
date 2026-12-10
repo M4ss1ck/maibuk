@@ -8,6 +8,7 @@ import {
   tabTo,
 } from "../support/keyboard";
 import { DOT_PNG, IMAGE_FIXTURE_DIR } from "../support/fixtures/images";
+import { expiredBlobImageUrl, liveBlobImageUrl } from "../support/blob-image";
 import { capture } from "../support/capture";
 import { scrollTopAround } from "../support/layout";
 import { seedSettings } from "../support/storage";
@@ -375,6 +376,61 @@ test.describe("image insert @wf:editor-image-insert", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Insert Image" })).toBeFocused();
     await expect(editorText(page).locator("figure[data-image]")).toHaveCount(0);
+  });
+
+  test("a live blob URL is converted before insertion and survives a reload", async ({ page }) => {
+    await openEditor(page);
+    await page.keyboard.press("End");
+    const blobUrl = await liveBlobImageUrl(page);
+
+    const insertImage = page.getByRole("button", { name: "Insert Image" });
+    await focusToolbarControl(page, insertImage);
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Insert Image" });
+    await expect(dialog).toBeVisible();
+    const url = dialog.getByRole("textbox", { name: "Image URL" });
+    await tabTo(page, url);
+    await page.keyboard.type(blobUrl);
+    await tabTo(page, dialog.getByRole("button", { name: "Insert", exact: true }));
+    await page.keyboard.press("Enter");
+
+    await expect(dialog).toBeHidden();
+    const figure = editorText(page).locator("figure[data-image]");
+    await expect(figure).toHaveCount(1);
+    await expect(figure.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+
+    await saveNow(page);
+    await page.reload();
+    await expect(editorText(page).locator("figure[data-image]")).toHaveCount(1);
+    await expect(editorText(page).locator("figure[data-image] img")).toHaveAttribute(
+      "src",
+      /^data:image\/png;base64,/
+    );
+  });
+
+  test("an expired blob URL is refused with an error and inserts nothing", async ({ page }) => {
+    await openEditor(page);
+    await page.keyboard.press("End");
+    const blobUrl = await expiredBlobImageUrl(page);
+
+    const insertImage = page.getByRole("button", { name: "Insert Image" });
+    await focusToolbarControl(page, insertImage);
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Insert Image" });
+    await expect(dialog).toBeVisible();
+    const url = dialog.getByRole("textbox", { name: "Image URL" });
+    await tabTo(page, url);
+    await page.keyboard.type(blobUrl);
+    await tabTo(page, dialog.getByRole("button", { name: "Insert", exact: true }));
+    await page.keyboard.press("Enter");
+
+    await expect(dialog.getByText(/expired before it could be saved/)).toBeVisible();
+    await capture(page, "image-blob-expired");
+    await expect(dialog.getByRole("button", { name: "Insert", exact: true })).toBeEnabled();
+    await expect(editorText(page).locator("figure[data-image]")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
   });
 });
 
