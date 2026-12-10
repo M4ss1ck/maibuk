@@ -119,6 +119,8 @@ function HelloPage() {
 }
 ```
 
+Maibuk limits what one mounted page or Settings row may send, and stops a Plugin that passes a limit with `remote-ui-limit`. A mount may hold at most 10,000 nodes, where every element and every text node counts. One batch may carry at most 2,000 changes, and at most 120 batches may arrive in one second. An option or key list, such as a Select's `options`, is one prop rather than a node per entry, and holds at most 2,000 entries. The SDK splits a large batch and sends at most one batch every 16 ms, so the node count is the limit a page can reach. The SDK exports the numbers as `PLUGIN_UI_LIMITS`.
+
 ## Wiring the page and answering the host
 
 `start()` hands the host renderer the pages by id and, through `onHostRequest`, the handlers for the host's requests: the health check and this Plugin's Command run. From templates/plugin/plugin.tsx:
@@ -143,6 +145,10 @@ async function runCommand(client: PluginClient, params: unknown): Promise<null> 
   return null;
 }
 ```
+
+A Command run arrives as `command.run` (`PLUGIN_COMMAND_RUN_REQUEST`) with `{ id, target? }`. `id` is the Command's Plugin-local id. `target` is `{ kind, id }`, the item the Command was invoked on, present when the Command declares `targets`. Maibuk captures the target before it sends the request, so the Plugin receives that item even when focus moves meanwhile. When the item has changed or gone by the time the Plugin answers, Maibuk reports the run as cancelled.
+
+A Settings row's body is a component passed to `serve` in `settingsRows`, keyed by the row's Plugin-local id, beside `pages`. The two lists are separate, so a Settings row and a page may share an id.
 
 A Plugin that declares `canvasReferenceSources` answers three more requests through the same `onHostRequest`; `canvasReferenceRequests` dispatches each one to the source it names and leaves every other method to your handler. `canvasReference.list` carries `{ source, query }` and answers `{ rows }` of `{ id, title, subtitle? }`; `canvasReference.resolve` carries `{ source, ids }` and answers a map from each asked id to `{ status: "present", title, subtitle?, image? }` or `{ status: "missing" }`; `canvasReference.open` carries `{ source, id }` and answers `"opened"` or `"missing"`. From a Plugin that lists two items:
 
@@ -179,6 +185,8 @@ The Worker entry, templates/plugin/index.tsx, is the only file that imports `@ma
 ## Calling the API
 
 The whole Plugin API is namespaced, promise-based methods over the one MessagePort the host gives the Plugin, so `client.library.books.list()` sends a call to the host broker and resolves with its result, or rejects with a `PluginApiError`. Every method, its input, its output, and the Plugin Permission it needs is in [api-reference.md](api-reference.md). A Plugin reaches the Library only through its Plugin Permissions.
+
+`client.activation` is `{ startReason }`, why Maibuk started the Plugin this time, or null until the host's init message arrives. Maibuk sends that message before any other, so code that reads `activation` when the Plugin starts always sees the reason. The reasons are `enable`, `launch`, `update`, `restore`, `resetLibrary`, `databaseLoad`, `settingsReset`, `warmStart` (an on-demand Plugin a surface or a Command started), and `restart`. `client.stopped` turns true once Maibuk stops the Plugin. From then on every call and subscription rejects with `plugin-stopped`, and the SDK drops the event listeners and the Endpoint handler, so the Plugin should do no more work.
 
 ## Localization
 

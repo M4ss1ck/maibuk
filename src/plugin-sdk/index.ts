@@ -1,13 +1,3 @@
-/**
- * The Maibuk Plugin SDK client: the whole Plugin API as namespaced,
- * promise-based methods over the one MessagePort the host gives the Plugin.
- * `maibuk.library.books.list()` sends a call to the host broker and resolves
- * with its result or rejects with a `PluginApiError`. `maibuk.on(event, fn)`
- * subscribes to an event and resolves with the function that unsubscribes.
- *
- * This entry point bundles into Plugins, so it imports only `src/plugin-sdk/`.
- */
-
 import {
   PLUGIN_API_BLOB_METHODS,
   PLUGIN_API_METHODS,
@@ -51,11 +41,6 @@ export * from "@/plugin-sdk/ui";
 
 export type HostRequestHandler = (method: string, params: unknown) => unknown;
 
-/**
- * One Canvas Reference source a Plugin answers for. The host sends three
- * requests, each naming the source by the id the manifest's
- * `contributes.canvasReferenceSources[].id` declared.
- */
 export interface CanvasReferenceSourceRequests {
   list(query: string): CanvasReferenceSourceRow[] | Promise<CanvasReferenceSourceRow[]>;
   resolve(
@@ -66,17 +51,6 @@ export interface CanvasReferenceSourceRequests {
   open(id: string): "opened" | "missing" | Promise<"opened" | "missing">;
 }
 
-/**
- * Builds the `onHostRequest` handler for a Plugin's Canvas Reference sources:
- * `canvasReference.list` answers `{ rows }` from the named source's `list`,
- * `canvasReference.resolve` and `canvasReference.open` dispatch to its
- * `resolve` and `open`, and every other method goes to `next` (or throws when
- * there is none). An unknown source throws an error naming it.
- *
- * ```ts
- * client.onHostRequest(canvasReferenceRequests({ items: { list, resolve, open } }, handler));
- * ```
- */
 export function canvasReferenceRequests(
   sources: Record<string, CanvasReferenceSourceRequests>,
   next?: HostRequestHandler
@@ -103,29 +77,18 @@ export function canvasReferenceRequests(
   };
 }
 
-/**
- * One Endpoint request as the SDK hands it to an author's handler: the raw
- * request body as bytes, with `text()` for the common UTF-8 case.
- */
 export interface PluginEndpointRequest {
   method: string;
-  /** The full request path including the query, e.g. `/plugin/acme/mcp?x=1`. */
   path: string;
-  /** Request headers, names lower-cased, duplicates kept in order. */
   headers: [string, string][];
-  /** The raw request bytes. */
   body: Uint8Array;
-  /** The body decoded as UTF-8 text. */
   text(): string;
 }
 
-/** An Endpoint answer's body: bytes, text, or a stream of either. */
 export type PluginEndpointBody = string | Uint8Array | AsyncIterable<string | Uint8Array>;
 
-/** What an Endpoint handler returns. An `AsyncIterable` body streams. */
 export interface PluginEndpointAnswer {
   status: number;
-  /** Response headers; duplicates are kept when given as pairs. */
   headers?: Record<string, string> | [string, string][];
   body?: PluginEndpointBody;
 }
@@ -134,47 +97,19 @@ export type EndpointRequestHandler = (
   request: PluginEndpointRequest
 ) => PluginEndpointAnswer | Promise<PluginEndpointAnswer>;
 
-/** Why the host activated this Plugin, as the host announced it (#400, #445). */
 export interface PluginActivation {
   readonly startReason: PluginStartReason;
 }
 
 export type PluginClient = PluginApi & {
-  /** True once the host stopped this Plugin; every call then rejects `plugin-stopped`. */
   readonly stopped: boolean;
-  /**
-   * The activation context the host announced on the port as the init message,
-   * or null before it arrives (#445). The host posts it before any other host
-   * message, so a Plugin that reads it at startup always sees its reason.
-   */
   readonly activation: PluginActivation | null;
-  /** Answers the host's requests to this Plugin (health checks, migrateData, Command runs). */
   onHostRequest(handler: HostRequestHandler): void;
-  /**
-   * Answers the host's Endpoint requests: one handler for every request that
-   * reaches `/plugin/<pluginId>/…` while the Plugin holds the `serve` Plugin
-   * Permission. With no handler registered every request is answered 404.
-   * Answer with a `status`, optional `headers`, and `body`; an `AsyncIterable`
-   * body streams, and the handler then must not `await` the request's
-   * completion — the host follows the chunks with one `end`.
-   */
   onEndpointRequest(handler: EndpointRequestHandler): void;
-  /**
-   * Subscribes to an event. Rejects `permission-denied` when the event's
-   * Plugin Permission is not granted. Resolves with the unsubscribe function.
-   */
   on<E extends PluginApiEventId>(
     event: E,
     listener: (payload: PluginApiEvents[E]) => void
   ): Promise<() => Promise<void>>;
-  /**
-   * Subscribes to the Frames the host hands this Plugin (#454, D1): one call
-   * per mounted Frame, with the Frame's own MessagePort. The handoff arrives on
-   * the Plugin's MessagePort as a reserved envelope and is settled before RPC
-   * dispatch, so no RPC handler ever sees it. The Plugin relays messages
-   * between this Worker and that Frame over the port; the host never parses
-   * them. Returns the function that unsubscribes.
-   */
   onFrame(handler: (frame: PluginFrame) => void): () => void;
 };
 
@@ -191,18 +126,10 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
   const pending: PendingReplies = new Map();
   const streams = new Map<number, PluginStreamListener<unknown>>();
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
-  // The Frames the host handed this Plugin (#454). Each arrives on the Plugin's
-  // own MessagePort as a reserved envelope carrying the Frame's port in the
-  // transfer list, handled before RPC dispatch so a Plugin RPC handler never
-  // sees it; the host never parses the Frame<->Worker traffic that follows.
   const frameHandlers = new Set<(frame: PluginFrame) => void>();
   const streaming: ReadonlySet<string> = new Set(PLUGIN_API_STREAMING_METHODS);
   const blobMethods: ReadonlySet<string> = new Set(PLUGIN_API_BLOB_METHODS);
 
-  // `kind` and `id` lead, then `method` or `event`, so the broker can answer a
-  // refused message without decoding it. A `blob` method posts its bytes
-  // (`{ kind: "blob", id, blob }`) right after this JSON head, with the same id
-  // (ADR 0040). The bytes are always a `Blob`; every Plugin engine has one.
   function send(
     head:
       | { kind: "call"; method: string; params: unknown }
@@ -233,11 +160,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     });
   }
 
-  /**
-   * Folds the three accepted `bytes` shapes into what the host takes: one Blob.
-   * The host broker still accepts raw bytes (ADR 0040), but the SDK always
-   * sends a Blob now that every Plugin engine has one.
-   */
   async function foldBytes(bytes: unknown, mimeType: string, method: string): Promise<Blob> {
     if (bytes instanceof Blob) {
       return bytes.type === mimeType ? bytes : new Blob([bytes], { type: mimeType });
@@ -266,10 +188,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     });
   }
 
-  /**
-   * A call whose bytes follow as one `blob` message: the `bytes` field is folded
-   * into a Blob and stripped, so the JSON head carries only the wire shape.
-   */
   async function sendBlobCall(method: string, params: unknown): Promise<unknown> {
     const { bytes, ...head } = (params ?? {}) as { bytes?: unknown; mimeType?: unknown };
     const mimeType = typeof head.mimeType === "string" ? head.mimeType : "";
@@ -277,7 +195,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     return send({ kind: "call", method, params: head }, undefined, blob);
   }
 
-  // One host subscription per event, shared by every listener on it.
   const hostSubscriptions = new Map<string, Promise<unknown>>();
 
   async function subscribe(event: string, listener: (payload: unknown) => void) {
@@ -332,7 +249,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     return typeof body === "string" ? new TextEncoder().encode(body) : body;
   }
 
-  /** Posts one body piece as `chunk`s, none over the stream cap (the host caps each). */
   function postChunks(id: number, bytes: Uint8Array) {
     for (let offset = 0; offset < bytes.length; offset += PLUGIN_STREAM_CHUNK_MAX_BYTES) {
       const slice = bytes.subarray(offset, offset + PLUGIN_STREAM_CHUNK_MAX_BYTES);
@@ -340,12 +256,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     }
   }
 
-  /**
-   * Answers one Endpoint request. A streamed body is a `reply` saying
-   * `streaming`, then its `chunk`s and one `end`; a handler that throws fails
-   * the reply (the host answers 500), and a stream that throws still ends, so
-   * the host closes its response instead of waiting.
-   */
   async function answerEndpoint(id: number, request: EndpointRequest) {
     const handler = endpointRequestHandler;
     if (!handler) {
@@ -401,9 +311,7 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
       postAnswer(id, { status: answer.status, headers, streaming: true });
       try {
         for await (const piece of answer.body) postChunks(id, bytesOf(piece));
-      } catch {
-        // The answer is already open; ending it closes the host's response.
-      }
+      } catch {}
       port.postMessage(JSON.stringify({ kind: "end", id }));
       return;
     }
@@ -445,7 +353,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     listener.onEnd?.(error);
   }
 
-  /** Delivers one host Frame handoff to every `onFrame` subscriber. */
   function deliverFrame(event: MessageEvent): void {
     const port = event.ports[0];
     const handoff = event.data as PluginFrameMessage;
@@ -473,8 +380,6 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
       }
       return;
     }
-    // The reserved Frame handoff (#454) is settled here, before RPC dispatch,
-    // and never reaches a Plugin RPC handler or the `on` event map.
     if ((message as { kind?: unknown }).kind === PLUGIN_FRAME_MESSAGE.kind) {
       deliverFrame(event);
       return;
