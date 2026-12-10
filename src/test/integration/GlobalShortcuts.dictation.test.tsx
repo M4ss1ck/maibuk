@@ -3,13 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { toggle, setLanguage } = vi.hoisted(() => ({
-  toggle: vi.fn(async () => {}),
-  setLanguage: vi.fn(async () => {}),
-}));
-vi.mock("@/features/dictation/runtime", () => ({
-  getDictation: async () => ({ session: { toggle, setLanguage }, setNotifier: vi.fn() }),
-}));
+const { toggle, setLanguage, getDictation, setNotifier, dictationRuntime } = vi.hoisted(() => {
+  const toggle = vi.fn(async () => {});
+  const setLanguage = vi.fn(async () => {});
+  const setNotifier = vi.fn();
+  const dictationRuntime = () => ({ session: { toggle, setLanguage }, setNotifier });
+  const getDictation = vi.fn(async () => dictationRuntime());
+  return { toggle, setLanguage, getDictation, setNotifier, dictationRuntime };
+});
+vi.mock("@/features/dictation/runtime", () => ({ getDictation }));
 
 const { GlobalShortcuts } = await import("@/components/GlobalShortcuts");
 const { useBoundShortcutStore } = await import("@/lib/bound-shortcuts");
@@ -27,6 +29,9 @@ const es = MODEL_CATALOG.find((m) => m.languages[0] === "es")!.id;
 beforeEach(async () => {
   toggle.mockClear();
   setLanguage.mockClear();
+  setNotifier.mockClear();
+  getDictation.mockClear();
+  getDictation.mockImplementation(async () => dictationRuntime());
   await i18n.changeLanguage("en");
   useShortcutSettingsStore.getState().resetAllShortcuts();
   useTutorialStore.setState({ status: "idle" });
@@ -71,6 +76,53 @@ describe("dictation.toggle", () => {
     getByRole("textbox").focus();
     await user.keyboard("{Control>}{Shift>} {/Shift}{/Control}");
     expect(toggle).not.toHaveBeenCalled();
+  });
+});
+
+describe("Dictation notifier install", () => {
+  function renderWithFailingDictation(error: Error) {
+    getDictation.mockRejectedValue(error);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <MemoryRouter>
+        <GlobalShortcuts />
+      </MemoryRouter>
+    );
+    return consoleError;
+  }
+
+  it("logs a Dictation load failure instead of swallowing it", async () => {
+    const error = new Error("worker failed to load");
+    useDictationStore.setState({ support: null });
+    const consoleError = renderWithFailingDictation(error);
+
+    await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith(expect.any(String), error));
+    consoleError.mockRestore();
+    expect(setNotifier).not.toHaveBeenCalled();
+  });
+
+  it("logs a Dictation failure even when support was already reported", async () => {
+    const error = new Error("worker failed to load");
+    const consoleError = renderWithFailingDictation(error);
+
+    await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith(expect.any(String), error));
+    consoleError.mockRestore();
+    expect(setNotifier).not.toHaveBeenCalled();
+  });
+
+  it("does not build Dictation where Dictation is already unsupported", () => {
+    useDictationStore.setState({ support: { supported: false, reason: "platform" } });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(
+      <MemoryRouter>
+        <GlobalShortcuts />
+      </MemoryRouter>
+    );
+
+    expect(getDictation).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
 
