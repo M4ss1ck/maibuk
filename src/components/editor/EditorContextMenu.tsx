@@ -230,11 +230,8 @@ export function EditorContextMenu({
 
       event.preventDefault();
       const pos = editor.state.selection.from;
-      let position = { top: 0, left: 0 };
-      try {
-        const coords = editor.view.coordsAtPos(pos);
-        position = { top: coords.bottom + 4, left: coords.left };
-      } catch {}
+      const coords = editor.view.coordsAtPos(pos);
+      const position = { top: coords.bottom + 4, left: coords.left };
       openMenuAt(pos, position, probeClipboard);
     };
 

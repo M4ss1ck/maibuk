@@ -103,6 +103,26 @@ describe("EditorContextMenu", () => {
     await waitFor(() => expect(document.activeElement).toBe(editor.view.dom));
   });
 
+  it("does not open the menu when caret coordinates cannot be read", async () => {
+    const user = userEvent.setup();
+    const editor = renderRealEditor("<p>Plain text</p>");
+    editor.view.coordsAtPos = () => {
+      throw new Error("coordsAtPos unavailable");
+    };
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.message);
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    window.removeEventListener("error", onError);
+
+    expect(errors).toContain("coordsAtPos unavailable");
+    expect(screen.queryByRole("menu", { name: "editor.contextMenu" })).not.toBeInTheDocument();
+  });
+
   it("replaces a misspelled word from the keyboard", async () => {
     const { spellCheckService } = await import("@/lib/spellcheck");
     vi.mocked(spellCheckService.suggest).mockResolvedValue(["receive"]);
