@@ -1,3 +1,4 @@
+import { pickFilesWithFileInput } from "@/lib/platform/web/file-picker";
 import type {
   WebDialogAdapter,
   SaveDialogOptions,
@@ -22,28 +23,8 @@ export const webDialog: WebDialogAdapter = {
       return null;
     }
 
-    return new Promise((resolve) => {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = getAcceptString(options.filters);
-
-      input.onchange = () => {
-        const file = input.files?.[0];
-        resolve(file ? file.name : null);
-      };
-
-      const handleFocus = () => {
-        setTimeout(() => {
-          if (!input.files?.length) {
-            resolve(null);
-          }
-          window.removeEventListener("focus", handleFocus);
-        }, 300);
-      };
-      window.addEventListener("focus", handleFocus);
-
-      input.click();
-    });
+    const files = await pickFilesWithFileInput({ accept: getAcceptString(options.filters) });
+    return files?.[0]?.name ?? null;
   },
 
   async openMany(): Promise<string[]> {
@@ -52,52 +33,27 @@ export const webDialog: WebDialogAdapter = {
   },
 
   async openFiles(options: OpenDialogOptions): Promise<File[]> {
-    return new Promise((resolve) => {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.multiple = true;
-      input.accept = getAcceptString(options.filters);
-      input.addEventListener("change", () => resolve([...(input.files ?? [])]), { once: true });
-      input.addEventListener("cancel", () => resolve([]), { once: true });
-      input.click();
+    const files = await pickFilesWithFileInput({
+      accept: getAcceptString(options.filters),
+      multiple: true,
     });
+    return files ?? [];
   },
 
   async openWithData(options: OpenDialogOptions): Promise<FileWithData | null> {
-    return new Promise((resolve) => {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = getAcceptString(options.filters);
+    const files = await pickFilesWithFileInput({ accept: getAcceptString(options.filters) });
+    const file = files?.[0];
+    if (!file) return null;
 
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (file) {
-          try {
-            const buffer = await file.arrayBuffer();
-            resolve({
-              name: file.name,
-              data: new Uint8Array(buffer),
-            });
-          } catch (error) {
-            console.error("Failed to read file:", error);
-            resolve(null);
-          }
-        } else {
-          resolve(null);
-        }
+    try {
+      const buffer = await file.arrayBuffer();
+      return {
+        name: file.name,
+        data: new Uint8Array(buffer),
       };
-
-      const handleFocus = () => {
-        setTimeout(() => {
-          if (!input.files?.length) {
-            resolve(null);
-          }
-          window.removeEventListener("focus", handleFocus);
-        }, 300);
-      };
-      window.addEventListener("focus", handleFocus);
-
-      input.click();
-    });
+    } catch (error) {
+      console.error("Failed to read file:", error);
+      return null;
+    }
   },
 };
