@@ -92,6 +92,12 @@ In src/lib/pasted-image.ts claimPastedImage calls preventDefault on a file-manag
 
 Governs: `src/lib/pasted-image.ts`
 
+### getDeepLinkBootstrap settles with the plugin call, not a fixed timeout race
+
+`StartupRedirect` awaits `getDeepLinkBootstrap()` directly (#1139). The bridge in `src/features/deep-link/bridge.ts` resolves null when `getCurrent` reports no cold link and rejects with the plugin error when a plugin call fails, while still settling its transport state and draining buffered warm batches on that failure, so a failed bootstrap continues startup at the saved path instead of wedging the queue. Racing the call against a fixed 3000 ms timeout lost cold links on slow devices; bringing the race back reintroduces the loss.
+
+Governs: `src/features/deep-link/bridge.ts`, `src/components/StartupRedirect.tsx`
+
 ### isIOS treats a Mac platform with more than one touch point as an iPad
 
 src/lib/platform/detect.ts isIOS checks navigator.maxTouchPoints when the platform reports a Mac, because an iPad requesting desktop sites reports `MacIntel`. Dropping the touch check classifies those iPads as macOS.

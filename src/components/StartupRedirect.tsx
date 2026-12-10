@@ -45,10 +45,7 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
       try {
         if (location.pathname === "/") {
           try {
-            const bootstrap = await Promise.race([
-              getDeepLinkBootstrap(),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
-            ]);
+            const bootstrap = await getDeepLinkBootstrap();
             if (bootstrap && bootstrap.length > 0) {
               const outcome = await resolveBatch(bootstrap);
               if (outcome) {
@@ -67,7 +64,9 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
                 }
               }
             }
-          } catch {}
+          } catch (error) {
+            console.error("Failed to resolve cold deep link:", error);
+          }
         }
 
         if (!lastPath || lastPath === "/") {

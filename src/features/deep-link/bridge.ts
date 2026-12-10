@@ -4,6 +4,7 @@ import { IS_TAURI } from "@/lib/platform";
 let installed = false;
 let transportInitPromise: Promise<void> | null = null;
 let bootstrapUrls: string[] | null = null;
+let bootstrapFailure: { error: unknown } | null = null;
 let bootstrapSettled = false;
 let bootstrapConsumed = false;
 let pendingBuffer: string[][] = [];
@@ -36,8 +37,8 @@ async function ensureTransportInitialized(): Promise<void> {
         queue.push(batch);
         void processQueue();
       });
-    } catch {
-      // plugin unavailable
+    } catch (error) {
+      if (!bootstrapFailure) bootstrapFailure = { error };
     }
 
     try {
@@ -48,8 +49,9 @@ async function ensureTransportInitialized(): Promise<void> {
       } else {
         bootstrapUrls = null;
       }
-    } catch {
+    } catch (error) {
       bootstrapUrls = null;
+      bootstrapFailure = { error };
     }
     bootstrapSettled = true;
 
@@ -71,6 +73,7 @@ async function ensureTransportInitialized(): Promise<void> {
 export async function getDeepLinkBootstrap(): Promise<string[] | null> {
   if (!IS_TAURI) return null;
   await ensureTransportInitialized();
+  if (bootstrapFailure) throw bootstrapFailure.error;
   bootstrapConsumed = true;
   return bootstrapUrls;
 }
