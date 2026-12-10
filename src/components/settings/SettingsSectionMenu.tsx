@@ -51,7 +51,7 @@ export function SettingsSectionMenu({
   return (
     <div
       data-settings-navigation
-      className="@min-[58rem]:hidden sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-border"
+      className="sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-border"
     >
       <div className="flex items-center gap-1 px-4 h-11 text-sm">
         <span className="text-muted-foreground" aria-hidden="true">

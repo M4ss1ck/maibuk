@@ -282,11 +282,41 @@ describe("Settings outline", () => {
 });
 
 describe("Settings section menu (narrow screens)", () => {
+  const resizeCallbacks: ResizeObserverCallback[] = [];
+  let originalResizeObserver: typeof ResizeObserver;
+
+  beforeEach(() => {
+    originalResizeObserver = globalThis.ResizeObserver;
+    resizeCallbacks.length = 0;
+    globalThis.ResizeObserver = class ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  async function renderSettingsNarrow() {
+    renderSettings();
+    const scroller = document.querySelector<HTMLElement>(".overflow-auto")!;
+    Object.defineProperty(scroller, "clientWidth", { value: 400, configurable: true });
+    act(() => {
+      for (const callback of resizeCallbacks) callback([], {} as ResizeObserver);
+    });
+    return screen.findByRole("button", { name: /^settings\.outline\.jumpTo/ });
+  }
+
   it("jumps to a section from the keyboard and names the current one", async () => {
     const user = userEvent.setup();
-    renderSettings();
 
-    const trigger = screen.getByRole("button", { name: /^settings\.outline\.jumpTo/ });
+    const trigger = await renderSettingsNarrow();
+    expect(screen.queryByRole("navigation", { name: "settings.outline.label" })).toBeNull();
     trigger.focus();
     await user.keyboard("{Enter}");
     const menu = await screen.findByRole("menu");
@@ -303,8 +333,7 @@ describe("Settings section menu (narrow screens)", () => {
 
   it("closes on Escape and returns focus to its button", async () => {
     const user = userEvent.setup();
-    renderSettings();
-    const trigger = screen.getByRole("button", { name: /^settings\.outline\.jumpTo/ });
+    const trigger = await renderSettingsNarrow();
     trigger.focus();
     await user.keyboard("{Enter}");
     await screen.findByRole("menu");

@@ -129,7 +129,7 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
       aria-label={t("settings.outline.label")}
       data-ascii-quiet
       data-settings-navigation
-      className="hidden @min-[58rem]:flex flex-col sticky top-8 mt-8 mx-auto w-64 shrink-0 max-h-[calc(100vh-4rem)]"
+      className="flex flex-col sticky top-8 mt-8 mx-auto w-64 shrink-0 max-h-[calc(100vh-4rem)]"
     >
       <SearchField
         aria-label={t("settings.outline.searchLabel")}

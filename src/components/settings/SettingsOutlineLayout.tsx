@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type ReactNode, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import { SettingsOutline } from "@/components/settings/SettingsOutline";
 import { SettingsSectionMenu } from "@/components/settings/SettingsSectionMenu";
 import { useSettingsOutline } from "@/components/settings/useSettingsOutline";
@@ -7,15 +7,22 @@ const WIDE_REM = 58;
 const MENU_BAR_PX = 46;
 const MemoizedSettingsOutline = memo(SettingsOutline);
 
+function measureIsWide(scroller: HTMLElement) {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return scroller.clientWidth >= WIDE_REM * rem;
+}
+
 function useIsWide(scrollerRef: RefObject<HTMLElement | null>) {
   const [wide, setWide] = useState(true);
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || scroller.clientWidth === 0) return;
+    setWide(measureIsWide(scroller));
+  }, [scrollerRef]);
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    const observer = new ResizeObserver(() => {
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      setWide(scroller.clientWidth >= WIDE_REM * rem);
-    });
+    const observer = new ResizeObserver(() => setWide(measureIsWide(scroller)));
     observer.observe(scroller);
     return () => observer.disconnect();
   }, [scrollerRef]);
@@ -37,15 +44,19 @@ export function SettingsOutlineLayout({
 
   return (
     <>
-      <SettingsSectionMenu
-        present={present}
-        current={selection.section}
-        progress={progress}
-        onJump={(section) => jumpTo(section)}
-      />
+      {!isWide && (
+        <SettingsSectionMenu
+          present={present}
+          current={selection.section}
+          progress={progress}
+          onJump={(section) => jumpTo(section)}
+        />
+      )}
       <div className="relative z-10 flex items-start">
         {children}
-        <MemoizedSettingsOutline present={present} selection={selection} onJump={jumpTo} />
+        {isWide && (
+          <MemoizedSettingsOutline present={present} selection={selection} onJump={jumpTo} />
+        )}
       </div>
     </>
   );
