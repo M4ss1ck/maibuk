@@ -35,8 +35,6 @@ export interface DictationPluginState {
   history: DictatedRange[];
 }
 
-export { MAX_DICTATED_SENTENCES };
-
 export const dictationPluginKey = new PluginKey<DictationPluginState>("dictation");
 
 type DictationMeta =

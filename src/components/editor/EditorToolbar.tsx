@@ -6,7 +6,7 @@ import {
 } from "@/components/editor/LinkDialog";
 import { HtmlViewPanel } from "@/components/editor/HtmlViewPanel";
 import { EditorContextMenu } from "@/components/editor/EditorContextMenu";
-import { findBlockOffsetInHtml } from "@/components/editor/HtmlInspectMenu";
+import { findBlockOffsetInHtml } from "@/components/editor/html-block-offset";
 import { TooltipGroup } from "@/components/ui";
 import { ShortcutsHelpDialog } from "@/components/ShortcutsHelpDialog";
 import { ShortcutEditorDialog } from "@/components/shortcuts/ShortcutEditorDialog";
