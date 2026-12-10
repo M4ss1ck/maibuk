@@ -424,8 +424,8 @@ test.describe("image insert @wf:editor-image-insert", () => {
     await tabTo(page, dialog.getByRole("button", { name: "Insert", exact: true }));
     await page.keyboard.press("Enter");
 
-    await expect(dialog.getByText(/expired before it could be saved/)).toBeVisible();
     await capture(page, "image-blob-expired");
+    await expect(dialog.getByText(/expired before it could be saved/)).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Insert", exact: true })).toBeEnabled();
     await expect(editorText(page).locator("figure[data-image]")).toHaveCount(0);
 
