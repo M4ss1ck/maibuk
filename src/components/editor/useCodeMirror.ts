@@ -247,14 +247,11 @@ export function useCodeMirror(options: UseCodeMirrorOptions) {
 
       if (language === "html" || language === "css") {
         try {
-          const emmetMod = await import("@emmetio/codemirror6-plugin");
-          const emmetExt = (emmetMod as any).default ?? (emmetMod as any).abbreviationTracker;
-          if (typeof emmetExt === "function") {
-            extensions.push(emmetExt());
-          } else if (emmetExt) {
-            extensions.push(emmetExt);
-          }
-        } catch {}
+          const { abbreviationTracker } = await import("@emmetio/codemirror6-plugin");
+          extensions.push(abbreviationTracker());
+        } catch (error) {
+          console.error("Failed to load Emmet abbreviationTracker:", error);
+        }
       }
 
       const state = EditorState.create({
