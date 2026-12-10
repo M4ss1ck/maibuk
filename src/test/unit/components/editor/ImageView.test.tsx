@@ -284,6 +284,73 @@ describe("ImageView", () => {
     expect(left).not.toHaveFocus();
   });
 
+  it("marks the image missing when its blob URL has expired", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("expired blob URL");
+      })
+    );
+    try {
+      const props = createProps({
+        node: {
+          attrs: { src: "blob:http://localhost/expired", width: "50%", alignment: "center" },
+          textContent: "",
+        } as unknown as NodeViewProps["node"],
+      });
+      renderImage(props);
+
+      const placeholder = await screen.findByRole("img", { name: "editor.imageUnavailable" });
+      expect(placeholder).toHaveTextContent("editor.imageUnavailable");
+      expect(document.querySelector("img")).toBeNull();
+      expect(props.updateAttributes).not.toHaveBeenCalledWith(
+        expect.objectContaining({ src: expect.stringMatching(/^data:/) })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("converts a live blob URL to a data URL", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        blob: async () => new Blob(["png"], { type: "image/png" }),
+      }))
+    );
+    try {
+      const props = createProps({
+        node: {
+          attrs: { src: "blob:http://localhost/live", width: "50%", alignment: "center" },
+          textContent: "",
+        } as unknown as NodeViewProps["node"],
+      });
+      renderImage(props);
+
+      await vi.waitFor(() =>
+        expect(props.updateAttributes).toHaveBeenCalledWith({
+          src: "data:image/png;base64,cG5n",
+        })
+      );
+      expect(screen.queryByRole("img", { name: "editor.imageUnavailable" })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("marks the image missing when the picture fails to load", async () => {
+    renderImage();
+    const picture = document.querySelector("img");
+    if (!picture) throw new Error("Missing picture");
+
+    fireEvent.error(picture);
+
+    const placeholder = await screen.findByRole("img", { name: "editor.imageUnavailable" });
+    expect(placeholder).toHaveTextContent("editor.imageUnavailable");
+    expect(document.querySelector("img")).toBeNull();
+  });
+
   it.each([
     ["10%", "editor.decreaseImageWidth"],
     ["100%", "editor.increaseImageWidth"],

@@ -12,6 +12,7 @@ import {
   imageFigureBox,
   imageWidthPercent,
 } from "@/components/editor/image-figure-box";
+import { blobImageToDataUrl, isBlobImageSrc } from "@/components/editor/blob-image";
 
 const HANDLES = ["nw", "ne", "sw", "se"] as const;
 const MIN_WIDTH_PERCENT = 10;
@@ -66,6 +67,7 @@ export function ImageView({
   const resizeSessionRef = useRef<ResizeSession | null>(null);
   const resizeOwnerRef = useRef(Symbol("image-resize"));
   const updateAttributesRef = useRef(updateAttributes);
+  const [missingSrc, setMissingSrc] = useState<string | null>(null);
   const alignment = imageAlignment(node.attrs.alignment);
 
   useEffect(() => {
@@ -98,25 +100,21 @@ export function ImageView({
 
   useEffect(() => {
     const src = node.attrs.src as string | null;
-    if (!src || !src.startsWith("blob:")) return;
+    if (!isBlobImageSrc(src)) return;
 
     let cancelled = false;
 
-    (async () => {
-      try {
-        const response = await fetch(src);
-        const blob = await response.blob();
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
+    blobImageToDataUrl(src)
+      .then((dataUrl) => {
         if (!cancelled) {
           updateAttributes({ src: dataUrl });
         }
-      } catch {}
-    })();
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMissingSrc(src);
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -262,6 +260,8 @@ export function ImageView({
   );
 
   const box = imageFigureBox({ width: resizingWidth ?? node.attrs.width, alignment });
+  const src = node.attrs.src as string | null;
+  const isMissing = src !== null && missingSrc === src;
   const isCaptionEmpty = node.textContent.trim().length === 0;
 
   return (
@@ -349,13 +349,22 @@ export function ImageView({
         ref={containerRef}
         onPointerDown={handleImagePointerDown}
       >
-        <img
-          src={node.attrs.src}
-          alt={node.attrs.alt || ""}
-          title={node.attrs.title || undefined}
-          draggable={false}
-          onLoad={measureDrawnWidth}
-        />
+        {isMissing ? (
+          <div role="img" aria-label={t("editor.imageUnavailable")} className="image-missing">
+            {t("editor.imageUnavailable")}
+          </div>
+        ) : (
+          <img
+            src={node.attrs.src}
+            alt={node.attrs.alt || ""}
+            title={node.attrs.title || undefined}
+            draggable={false}
+            onLoad={measureDrawnWidth}
+            onError={() => {
+              if (src !== null) setMissingSrc(src);
+            }}
+          />
+        )}
 
         {selected &&
           HANDLES.map((handle) => (
