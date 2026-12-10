@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from "fflate";
+import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { PLUGIN_ID_PATTERN } from "@/features/plugins/ids";
 import { webDialog } from "@/lib/platform/web/dialog";
 import type { PluginDirectoryAdapter, PluginFolder, PluginFolderFile } from "@/lib/platform/types";
@@ -10,6 +11,228 @@ const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 
 const OS_LITTER = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
+
+const NEXT_SUFFIX = ".next";
+const PREV_SUFFIX = ".prev";
+const HASH_SUFFIX = ".next.hash";
+const PREV_HASH_SUFFIX = ".prev.hash";
+const LEGACY_STAGING_PREFIX = ".install-";
+
+const textEncoder = new TextEncoder();
+
+const installsInFlight = new Set<string>();
+
+function stagedName(name: string): string {
+  return `${name}${NEXT_SUFFIX}`;
+}
+
+function backupName(name: string): string {
+  return `${name}${PREV_SUFFIX}`;
+}
+
+function stagedHashName(name: string): string {
+  return `${name}${HASH_SUFFIX}`;
+}
+
+function backupHashName(name: string): string {
+  return `${name}${PREV_HASH_SUFFIX}`;
+}
+
+function isStagedName(name: string): boolean {
+  return (
+    name.endsWith(NEXT_SUFFIX) ||
+    name.endsWith(PREV_SUFFIX) ||
+    name.startsWith(LEGACY_STAGING_PREFIX)
+  );
+}
+
+async function removeIfPresent(directory: FileSystemDirectoryHandle, name: string): Promise<void> {
+  try {
+    await directory.removeEntry(name, { recursive: true });
+  } catch {}
+}
+
+async function removeStagedSidecars(
+  directory: FileSystemDirectoryHandle,
+  name: string
+): Promise<void> {
+  await removeIfPresent(directory, stagedName(name));
+  await removeIfPresent(directory, stagedHashName(name));
+  await removeIfPresent(directory, backupName(name));
+  await removeIfPresent(directory, backupHashName(name));
+}
+
+async function existingFolder(
+  directory: FileSystemDirectoryHandle,
+  name: string
+): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    return await directory.getDirectoryHandle(name);
+  } catch {
+    return null;
+  }
+}
+
+async function collectFolder(directory: FileSystemDirectoryHandle): Promise<PluginFolderFile[]> {
+  const files: PluginFolderFile[] = [];
+  await collectFiles(directory, "", files);
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return files;
+}
+
+async function verifyFolderCopy(
+  folder: FileSystemDirectoryHandle,
+  expectedFiles: readonly PluginFolderFile[],
+  expectedHash: string
+): Promise<PluginFolderFile[]> {
+  const collected = await collectFolder(folder);
+  const expectedPaths = expectedFiles.map((file) => file.path).sort();
+  const collectedPaths = collected.map((file) => file.path);
+  const sameList =
+    expectedPaths.length === collectedPaths.length &&
+    expectedPaths.every((path, index) => path === collectedPaths[index]);
+  if (!sameList || (await hashPluginDirectory(collected)) !== expectedHash) {
+    throw new Error("A Plugin folder copy did not verify");
+  }
+  return collected;
+}
+
+async function writeFolderFiles(
+  folder: FileSystemDirectoryHandle,
+  files: readonly PluginFolderFile[]
+): Promise<void> {
+  for (const file of files) await writeFile(folder, file.path, file.bytes);
+}
+
+async function readHashFile(
+  directory: FileSystemDirectoryHandle,
+  name: string
+): Promise<string | null> {
+  try {
+    const handle = await directory.getFileHandle(name);
+    const file = await handle.getFile();
+    const hash = strFromU8(new Uint8Array(await file.arrayBuffer())).trim();
+    return hash === "" ? null : hash;
+  } catch {
+    return null;
+  }
+}
+
+async function verifiedCopy(
+  directory: FileSystemDirectoryHandle,
+  name: string,
+  expectedHash: string
+): Promise<PluginFolderFile[] | null> {
+  const folder = await existingFolder(directory, name);
+  if (!folder) return null;
+  try {
+    const collected = await collectFolder(folder);
+    return (await hashPluginDirectory(collected)) === expectedHash ? collected : null;
+  } catch {
+    return null;
+  }
+}
+
+async function placeVerifiedCopy(
+  directory: FileSystemDirectoryHandle,
+  id: string,
+  files: readonly PluginFolderFile[],
+  expectedHash: string
+): Promise<void> {
+  await removeIfPresent(directory, id);
+  try {
+    const target = await directory.getDirectoryHandle(id, { create: true });
+    await writeFolderFiles(target, files);
+    await verifyFolderCopy(target, files, expectedHash);
+  } catch (error) {
+    await removeIfPresent(directory, id);
+    notifyWebPluginChanged(id);
+    throw error;
+  }
+}
+
+async function recoverStagedFolder(
+  directory: FileSystemDirectoryHandle,
+  id: string
+): Promise<void> {
+  const expectedHash = await readHashFile(directory, stagedHashName(id));
+  const stagedFiles = expectedHash
+    ? await verifiedCopy(directory, stagedName(id), expectedHash)
+    : null;
+  if (expectedHash) {
+    const existing = await existingFolder(directory, id);
+    if (existing) {
+      try {
+        const existingHash = await hashPluginDirectory(await collectFolder(existing));
+        if (existingHash === expectedHash) {
+          await removeStagedSidecars(directory, id);
+          return;
+        }
+      } catch {}
+    }
+  }
+  const previousHash = await readHashFile(directory, backupHashName(id));
+  const previousFiles = previousHash
+    ? await verifiedCopy(directory, backupName(id), previousHash)
+    : null;
+  if (previousFiles && previousHash) {
+    await placeVerifiedCopy(directory, id, previousFiles, previousHash);
+    await removeStagedSidecars(directory, id);
+    notifyWebPluginChanged(id);
+    return;
+  }
+  if (stagedFiles && expectedHash) {
+    await placeVerifiedCopy(directory, id, stagedFiles, expectedHash);
+    await removeStagedSidecars(directory, id);
+    notifyWebPluginChanged(id);
+    return;
+  }
+  await removeStagedSidecars(directory, id);
+}
+
+async function recoverStagedFolders(directory: FileSystemDirectoryHandle): Promise<void> {
+  const directoryNames: string[] = [];
+  const fileNames: string[] = [];
+  try {
+    for await (const entry of directory.values()) {
+      if (entry.kind === "directory") directoryNames.push(entry.name);
+      else fileNames.push(entry.name);
+    }
+  } catch {
+    return;
+  }
+  const stagedIds = directoryNames
+    .filter((name) => name.endsWith(NEXT_SUFFIX))
+    .map((name) => name.slice(0, -NEXT_SUFFIX.length));
+  for (const id of stagedIds) {
+    if (installsInFlight.has(id)) continue;
+    try {
+      await recoverStagedFolder(directory, id);
+    } catch (error) {
+      console.warn(`The staged Plugin folder ${id} could not be recovered`, error);
+    }
+  }
+  for (const name of directoryNames) {
+    if (name.startsWith(LEGACY_STAGING_PREFIX)) {
+      await removeIfPresent(directory, name);
+    } else if (name.endsWith(PREV_SUFFIX)) {
+      const id = name.slice(0, -PREV_SUFFIX.length);
+      if (!stagedIds.includes(id) && !installsInFlight.has(id)) {
+        await removeIfPresent(directory, name);
+      }
+    }
+  }
+  for (const name of fileNames) {
+    const suffix = name.endsWith(HASH_SUFFIX)
+      ? HASH_SUFFIX
+      : name.endsWith(PREV_HASH_SUFFIX)
+        ? PREV_HASH_SUFFIX
+        : null;
+    if (suffix && !stagedIds.includes(name.slice(0, -suffix.length))) {
+      await removeIfPresent(directory, name);
+    }
+  }
+}
 
 interface RawEntry {
   path: string;
@@ -142,27 +365,69 @@ function preparePlugin(entries: readonly RawEntry[]): { id: string; files: Plugi
 }
 
 async function installPluginFolder(
-  base: FileSystemDirectoryHandle,
+  directory: FileSystemDirectoryHandle,
   id: string,
   files: readonly PluginFolderFile[]
 ): Promise<void> {
-  const directory = await base.getDirectoryHandle(WEB_PLUGIN_DIRECTORY_NAME, { create: true });
-  const stagingName = `.install-${id}-${Date.now()}`;
-  const staging = await directory.getDirectoryHandle(stagingName, { create: true });
+  installsInFlight.add(id);
   try {
-    for (const file of files) await writeFile(staging, file.path, file.bytes);
-    const staged: PluginFolderFile[] = [];
-    await collectFiles(staging, "", staged);
+    const next = stagedName(id);
+    const prev = backupName(id);
+    const hashName = stagedHashName(id);
+    await removeStagedSidecars(directory, id);
+    const expectedHash = await hashPluginDirectory(files);
+    let stagedFiles: PluginFolderFile[];
     try {
-      await directory.removeEntry(id, { recursive: true });
-    } catch {}
-    const target = await directory.getDirectoryHandle(id, { create: true });
-    for (const file of staged) await writeFile(target, file.path, file.bytes);
+      const staging = await directory.getDirectoryHandle(next, { create: true });
+      await writeFolderFiles(staging, files);
+      stagedFiles = await verifyFolderCopy(staging, files, expectedHash);
+      await writeFile(directory, hashName, textEncoder.encode(expectedHash));
+    } catch (error) {
+      await removeStagedSidecars(directory, id);
+      throw error;
+    }
+    let previousFiles: PluginFolderFile[] | null = null;
+    let previousHash: string | null = null;
+    try {
+      const existing = await existingFolder(directory, id);
+      if (existing) {
+        previousFiles = await collectFolder(existing);
+        previousHash = await hashPluginDirectory(previousFiles);
+        const backup = await directory.getDirectoryHandle(prev, { create: true });
+        await writeFolderFiles(backup, previousFiles);
+        await verifyFolderCopy(backup, previousFiles, previousHash);
+        await writeFile(directory, backupHashName(id), textEncoder.encode(previousHash));
+      }
+    } catch (error) {
+      await removeStagedSidecars(directory, id);
+      throw error;
+    }
+    try {
+      await removeIfPresent(directory, id);
+      const target = await directory.getDirectoryHandle(id, { create: true });
+      await writeFolderFiles(target, stagedFiles);
+      await verifyFolderCopy(target, stagedFiles, expectedHash);
+    } catch (error) {
+      await removeIfPresent(directory, id);
+      if (previousFiles && previousHash) {
+        try {
+          const restored = await directory.getDirectoryHandle(id, { create: true });
+          await writeFolderFiles(restored, previousFiles);
+          await verifyFolderCopy(restored, previousFiles, previousHash);
+          await removeStagedSidecars(directory, id);
+        } catch {
+          await removeIfPresent(directory, id);
+        }
+      } else {
+        await removeStagedSidecars(directory, id);
+      }
+      notifyWebPluginChanged(id);
+      throw error;
+    }
+    await removeStagedSidecars(directory, id);
     notifyWebPluginChanged(id);
   } finally {
-    try {
-      await directory.removeEntry(stagingName, { recursive: true });
-    } catch {}
+    installsInFlight.delete(id);
   }
 }
 
@@ -179,6 +444,38 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
 
   async function installBase(): Promise<FileSystemDirectoryHandle | null> {
     return root ?? (await opfsRoot());
+  }
+
+  let recovery: Promise<void> | null = null;
+
+  function ensureRecovered(): Promise<void> {
+    recovery ??= (async () => {
+      const base = root ?? (await opfsRoot());
+      if (!base) return;
+      let directory: FileSystemDirectoryHandle;
+      try {
+        directory = await base.getDirectoryHandle(WEB_PLUGIN_DIRECTORY_NAME);
+      } catch {
+        return;
+      }
+      await recoverStagedFolders(directory);
+    })().catch((error) => {
+      recovery = null;
+      console.warn("Staged Plugin folders could not be recovered", error);
+    });
+    return recovery;
+  }
+
+  async function installInto(
+    base: FileSystemDirectoryHandle,
+    id: string,
+    files: readonly PluginFolderFile[]
+  ): Promise<void> {
+    await ensureRecovered();
+    const directory = await base.getDirectoryHandle(WEB_PLUGIN_DIRECTORY_NAME, {
+      create: true,
+    });
+    await installPluginFolder(directory, id, files);
   }
 
   const picker =
@@ -199,7 +496,7 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
           const entries: RawEntry[] = [];
           await collectRawEntries(picked, "", entries);
           const { id, files } = preparePlugin(entries);
-          await installPluginFolder(base, id, files);
+          await installInto(base, id, files);
           return id;
         },
       }
@@ -210,16 +507,18 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
     supportsFolderPicker,
 
     async listFolders(): Promise<string[]> {
+      await ensureRecovered();
       const directory = await pluginsDirectory();
       if (!directory) return [];
       const names: string[] = [];
       for await (const entry of directory.values()) {
-        if (entry.kind === "directory") names.push(entry.name);
+        if (entry.kind === "directory" && !isStagedName(entry.name)) names.push(entry.name);
       }
       return names.sort();
     },
 
     async readFolder(name: string): Promise<PluginFolder | null> {
+      await ensureRecovered();
       const directory = await pluginsDirectory();
       if (!directory) return null;
       let folder: FileSystemDirectoryHandle;
@@ -228,9 +527,7 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
       } catch {
         return null;
       }
-      const files: PluginFolderFile[] = [];
-      await collectFiles(folder, "", files);
-      files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      const files = await collectFolder(folder);
       return { name, files };
     },
 
@@ -243,14 +540,8 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
       } catch {
         return false;
       }
-      try {
-        await directory.removeEntry(name, { recursive: true });
-      } catch {}
-      const folder = await directory.getDirectoryHandle(name, { create: true });
-      for (const file of files) {
-        await writeFile(folder, file.path, file.bytes);
-      }
-      notifyWebPluginChanged(name);
+      await ensureRecovered();
+      await installPluginFolder(directory, name, files);
       return true;
     },
 
@@ -296,18 +587,22 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
         bytes,
       }));
       const { id, files } = preparePlugin(entries);
-      await installPluginFolder(base, id, files);
+      await installInto(base, id, files);
       return id;
     },
 
     async removeFolder(name: string): Promise<boolean> {
+      await ensureRecovered();
       const directory = await pluginsDirectory();
       if (!directory) return false;
+      let removed = true;
       try {
         await directory.removeEntry(name, { recursive: true });
       } catch {
-        return false;
+        removed = false;
       }
+      await removeStagedSidecars(directory, name);
+      if (!removed) return false;
       notifyWebPluginChanged(name);
       return true;
     },
