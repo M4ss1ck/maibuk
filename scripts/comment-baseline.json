@@ -1131,7 +1131,7 @@
   "src/test/unit/components/cover-designer/LayersCard.test.tsx": 3,
   "src/test/unit/components/cover-designer/PropertiesCard.test.tsx": 2,
   "src/test/unit/components/dictation/DictationBar.test.tsx": 7,
-  "src/test/unit/components/editor/AutoClose.test.ts": 8,
+  "src/test/unit/components/editor/AutoClose.test.ts": 6,
   "src/test/unit/components/editor/ChapterList.test.tsx": 53,
   "src/test/unit/components/editor/ChapterOutline.test.tsx": 4,
   "src/test/unit/components/editor/CodeBlock.highlight.test.ts": 1,
