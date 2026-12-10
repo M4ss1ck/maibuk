@@ -26,9 +26,13 @@ import type { BookStatus } from "@/features/books/types";
 import type { ChapterType } from "@/features/chapters/types";
 import type { CanvasDoc } from "@/features/canvas/types";
 import type { MetricEvent } from "@/features/metrics/types";
+import type en from "@/locales/en.json";
+import type { StringKeyPath } from "@/lib/locale-keys";
+
+export type TutorialSampleKey = StringKeyPath<typeof en.tutorial.sample>;
 
 /** Reads one `tutorial.sample.*` string in the author's language. */
-export type SampleText = (key: string) => string;
+export type SampleText = (key: TutorialSampleKey) => string;
 
 const DAY_SECONDS = 24 * 60 * 60;
 const SAMPLE_DEVICE_ID = "tutorial-device";
@@ -319,7 +323,7 @@ export async function buildTutorialLibrary(
     "local"
   );
 
-  const tag = (key: string) => text(`tags.${key}`);
+  const tag = (key: "characters" | "research" | "ideas") => text(`tags.${key}`);
   await applySampleNote({
     id: SAMPLE_IDS.noteCharacters,
     title: text("notes.characters.title"),

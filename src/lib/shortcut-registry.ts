@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { LocaleArrayKey, LocaleStringKey } from "@/lib/locale-keys";
 import type { DictationLanguage } from "@/features/dictation/types";
 import type { VoiceCommandSpec } from "@/features/dictation/voice-commands";
 import { collapseContributionRenames } from "@/features/plugins/ids";
@@ -41,14 +42,14 @@ export type ShortcutContext = CoreShortcutContext | PluginContext;
 export type ShortcutSource = "editor-keymap";
 
 export interface CommandDef {
-  labelKey: string;
+  labelKey: LocaleStringKey;
   contexts: readonly ShortcutContext[];
   yieldsTo?: readonly string[];
   defaults: readonly Shortcut[];
   fixed?: readonly Shortcut[];
-  fixedReasonKey?: string;
+  fixedReasonKey?: LocaleStringKey;
   sealed?: true;
-  keywordsKey?: string;
+  keywordsKey?: LocaleArrayKey;
   web?: readonly Shortcut[];
   source?: ShortcutSource;
   voice?: VoiceCommandSpec;
@@ -1998,7 +1999,9 @@ export function resolveStoredCommandId(rawId: string): CommandId | null {
 
 export function commandLabel(
   id: CommandId,
-  translate: TFunction | ((key: string) => string),
+  translate:
+    | TFunction
+    | ((key: LocaleStringKey, options?: Record<string, unknown>) => string | readonly string[]),
   language?: DictationLanguage
 ): string {
   const definition = getCommand(id);
@@ -2016,7 +2019,7 @@ export function fixedShortcuts(id: CommandId): readonly Shortcut[] {
   return getCommand(id).fixed ?? [];
 }
 
-export function fixedReasonKey(id: CommandId): string | null {
+export function fixedReasonKey(id: CommandId): LocaleStringKey | null {
   const definition = getCommand(id);
   if (!isPluginCommandDef(definition)) return definition.fixedReasonKey ?? null;
   return definition.fixed !== undefined && definition.fixed.length > 0 ? FIXED_NAVIGATION : null;
@@ -2105,7 +2108,7 @@ export const SHORTCUT_SECTIONS = [
   { id: "plugins", labelKey: "shortcuts.sections.plugins", contexts: ["pluginPage"] },
 ] as const satisfies readonly {
   id: string;
-  labelKey: string;
+  labelKey: LocaleStringKey;
   contexts: readonly ShortcutContext[];
 }[];
 

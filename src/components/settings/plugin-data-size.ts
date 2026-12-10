@@ -1,4 +1,7 @@
-export type PluginDataSizeTranslate = (key: string, options: { value: string }) => string;
+export type PluginDataSizeTranslate = (
+  key: "plugins.management.units.b" | "plugins.management.units.kb" | "plugins.management.units.mb",
+  options: { value: string }
+) => string;
 
 export function formatPluginDataSize(
   bytes: number,

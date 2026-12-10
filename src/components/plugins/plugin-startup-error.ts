@@ -1,9 +1,13 @@
 import { PLUGIN_STOP_MESSAGE_KEYS } from "@/features/plugins/stop-messages";
 import type { StoppedPluginReason } from "@/features/plugins/stopped";
+import type en from "@/locales/en.json";
+import type { StringTranslate } from "@/lib/locale-keys";
 
-export type StartupErrorTranslate = (key: string, options?: Record<string, unknown>) => string;
+export type StartupErrorTranslate = StringTranslate;
 
-const STARTUP_ERROR_KEYS: Record<string, string> = {
+type StartupErrorSuffix = Extract<keyof typeof en.plugins.startupError, string>;
+
+const STARTUP_ERROR_KEYS: Record<string, StartupErrorSuffix> = {
   incompatible: "incompatible",
   "manifest-invalid": "manifestInvalid",
   "module-refused": "moduleRefused",

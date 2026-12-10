@@ -8,6 +8,7 @@ import {
   type InactiveVoicePhrase,
 } from "@/features/dictation/voice-commands";
 import type { DictationLanguage } from "@/features/dictation/types";
+import type { LocaleStringKey } from "@/lib/locale-keys";
 import {
   isRecordableStep,
   isReservedOnWeb,
@@ -437,6 +438,33 @@ export interface DroppedBinding {
   phrase?: string;
   language?: DictationLanguage;
   reason: DropReason;
+}
+
+export function droppedBindingKey(item: DroppedBinding): LocaleStringKey {
+  switch (item.reason) {
+    case "unknown":
+      return item.language
+        ? "shortcutEditor.file.droppedVoice.unknown"
+        : "shortcutEditor.file.dropped.unknown";
+    case "invalid":
+      return item.language
+        ? "shortcutEditor.file.droppedVoice.invalid"
+        : "shortcutEditor.file.dropped.invalid";
+    case "sealed":
+      return "shortcutEditor.file.dropped.sealed";
+    case "reserved":
+      return "shortcutEditor.file.dropped.reserved";
+    case "conflict":
+      return item.language
+        ? "shortcutEditor.file.droppedVoice.conflict"
+        : "shortcutEditor.file.dropped.conflict";
+    case "notVoice":
+      return "shortcutEditor.file.droppedVoice.notVoice";
+    case "tooShort":
+      return "shortcutEditor.file.droppedVoice.tooShort";
+  }
+  const exhaustive: never = item.reason;
+  throw new Error(`Unknown dropped binding reason: ${exhaustive}`);
 }
 
 export type VoicePhraseCheck = (options: {

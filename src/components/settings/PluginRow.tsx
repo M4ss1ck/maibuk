@@ -7,7 +7,6 @@ import { PluginSettingsRowBody } from "@/components/plugins/PluginSettingsRowBod
 import {
   pluginStartupErrorText,
   pluginStoppedReasonText,
-  type StartupErrorTranslate,
 } from "@/components/plugins/plugin-startup-error";
 import { PluginSurface } from "@/components/plugins/PluginSurface";
 import { SettingRow } from "@/components/settings/SettingRow";
@@ -233,10 +232,7 @@ export function PluginRow({
           ) : (
             approval?.startupError !== undefined && (
               <p className="mt-3 text-sm text-destructive">
-                {pluginStartupErrorText(
-                  approval.startupError,
-                  t as unknown as StartupErrorTranslate
-                )}
+                {pluginStartupErrorText(approval.startupError, translate)}
               </p>
             )
           )}

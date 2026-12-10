@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  pluginPermissionCopy,
-  type PermissionTranslate,
-} from "@/components/plugins/plugin-permission-copy";
+import { pluginPermissionCopy } from "@/components/plugins/plugin-permission-copy";
+import { asStringTranslate } from "@/lib/locale-keys";
 import { Checkbox } from "@/components/ui/Checkbox";
 
 export interface PluginPermissionRowInfo {
@@ -40,7 +38,7 @@ export function PluginPermissionList({
   rowFlexClassName = "flex items-start gap-2",
 }: PluginPermissionListProps) {
   const { t } = useTranslation();
-  const translate = t as unknown as PermissionTranslate;
+  const translate = asStringTranslate(t);
 
   return (
     <div className={className}>

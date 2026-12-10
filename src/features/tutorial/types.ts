@@ -1,3 +1,6 @@
+import type en from "@/locales/en.json";
+import type { LocaleStringKey } from "@/lib/locale-keys";
+
 export const TUTORIAL_SECTION_IDS = [
   "books",
   "book-editor",
@@ -11,6 +14,20 @@ export const TUTORIAL_SECTION_IDS = [
 ] as const;
 
 export type TutorialSectionId = (typeof TUTORIAL_SECTION_IDS)[number];
+
+export type TutorialSectionNameKey = `tutorial.sections.${TutorialSectionId}`;
+
+type TutorialStepSections = typeof en.tutorial.steps;
+
+export type TutorialStepId = {
+  [Section in Extract<keyof TutorialStepSections, string>]: {
+    [Step in Extract<keyof TutorialStepSections[Section], string>]: `${Section}.${Step}`;
+  }[Extract<keyof TutorialStepSections[Section], string>];
+}[Extract<keyof TutorialStepSections, string>];
+
+export type TutorialStepTitleKey = `tutorial.steps.${TutorialStepId}.title`;
+
+export type TutorialStepBodyKey = `tutorial.steps.${TutorialStepId}.body`;
 
 /**
  * A drawing the TutorialCard renders from app tokens and i18n, so it follows
@@ -26,7 +43,7 @@ export type TutorialExitReason = "finished" | "skipped" | "closed";
 
 export interface TutorialStepLink {
   href: string;
-  labelKey: string;
+  labelKey: LocaleStringKey;
 }
 
 export interface TutorialStep {
@@ -35,10 +52,10 @@ export interface TutorialStep {
   /** Screen the step is shown on; defaults to its section's route. */
   route?: string;
   /** i18n keys; `titleKey` and `bodyKey` live under `tutorial.steps`. */
-  titleKey: string;
-  bodyKey: string;
+  titleKey: TutorialStepTitleKey;
+  bodyKey: TutorialStepBodyKey;
   /** Optional image shown above the text (an app asset URL) with its localized alt text. */
-  image?: { src: string; altKey: string };
+  image?: { src: string; altKey: LocaleStringKey };
   /** Optional illustration the card draws from app tokens and i18n. */
   illustration?: TutorialIllustrationId;
   link?: TutorialStepLink;
@@ -49,7 +66,7 @@ export interface TutorialStep {
 export interface TutorialSection {
   id: TutorialSectionId;
   route: string;
-  nameKey: string;
+  nameKey: TutorialSectionNameKey;
   steps: readonly TutorialStep[];
 }
 

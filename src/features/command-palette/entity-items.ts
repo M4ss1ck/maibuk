@@ -7,6 +7,7 @@ import type {
   PalettePage,
   PaletteTranslate,
 } from "@/features/command-palette/palette-index";
+import type { LocaleStringKey } from "@/lib/locale-keys";
 
 export interface BuildEntityItemsOptions {
   books: readonly Pick<Book, "id" | "title">[];
@@ -23,7 +24,7 @@ const UNTITLED_KEY = {
   canvas: "canvas.untitled",
 } as const;
 
-function titled(title: string, untitledKey: string, t: PaletteTranslate): string {
+function titled(title: string, untitledKey: LocaleStringKey, t: PaletteTranslate): string {
   if (title.trim() !== "") return title;
   const fallback = t(untitledKey);
   return typeof fallback === "string" && fallback !== "" ? fallback : title;
@@ -97,7 +98,12 @@ export interface BuildPageItemsOptions {
 }
 
 /** The nested pages Library Search narrows to, in the order its empty list shows them. */
-const PALETTE_PAGES: readonly PalettePage[] = ["chapters", "books", "notes", "canvases"];
+const PALETTE_PAGES = [
+  "chapters",
+  "books",
+  "notes",
+  "canvases",
+] as const satisfies readonly PalettePage[];
 
 /**
  * The nested pages: each one narrows Library Search to one kind and is a root

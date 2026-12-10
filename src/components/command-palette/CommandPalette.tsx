@@ -85,6 +85,7 @@ import { runCommand, waitForCommandBindingOrSettle } from "@/lib/command-runner"
 import { isMac } from "@/lib/platform/detect";
 import { formatShortcut } from "@/lib/shortcut-keys";
 import type { CommandId } from "@/lib/shortcut-registry";
+import { asKeyTranslate } from "@/lib/locale-keys";
 
 export function restoreOpenerFocus(opener: HTMLElement | null): boolean {
   if (useCommandPaletteStore.getState().isOpen) return false;
@@ -154,7 +155,7 @@ function OpenCommandPalette() {
     if (announcementRef.current) announcementRef.current.textContent = message;
   }, []);
 
-  const translate = t as unknown as PaletteTranslate;
+  const translate: PaletteTranslate = useMemo(() => asKeyTranslate(t), [t]);
 
   const commandItems = useMemo(
     () =>

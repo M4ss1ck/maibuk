@@ -7,19 +7,20 @@ import {
 } from "@/lib/shortcut-registry";
 import { voicePhrases, type CustomVoiceCommands } from "@/features/dictation/voice-commands";
 import type { DictationLanguage } from "@/features/dictation/types";
+import type { LocaleArrayKey } from "@/lib/locale-keys";
 import type { PaletteItem, PaletteTranslate } from "@/features/command-palette/palette-index";
 
 export interface BuildCommandItemsOptions {
   /** Every bound Command and its state, read before the palette opened. */
   snapshot: ReadonlyMap<CommandId, "runnable" | "disabled">;
-  /** Labels and keyword lists; the caller's `t` cast to accept registry keys. */
+  /** Labels and keyword lists, resolved through locale keys. */
   t: PaletteTranslate;
   /** The UI language; both app languages take Voice Commands. */
   language: DictationLanguage;
   customVoice: CustomVoiceCommands;
 }
 
-function keywordsOf(t: BuildCommandItemsOptions["t"], key: string): string[] {
+function keywordsOf(t: BuildCommandItemsOptions["t"], key: LocaleArrayKey): string[] {
   const raw = t(key, { returnObjects: true });
   if (!Array.isArray(raw)) return [];
   return raw.filter((entry): entry is string => typeof entry === "string");
@@ -49,14 +50,7 @@ export function buildCommandItems({
     } else if (definition.keywordsKey) {
       for (const term of keywordsOf(t, definition.keywordsKey)) terms.push(term);
     }
-    const label = commandLabel(
-      id,
-      (key: string) => {
-        const translated = t(key);
-        return typeof translated === "string" ? translated : key;
-      },
-      language
-    );
+    const label = commandLabel(id, t, language);
     items.push({
       key: `command:${id}`,
       kind: "command",

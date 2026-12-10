@@ -16,7 +16,6 @@ interface TutorialSectionProps {
 export function TutorialSection({ returnTo = "/settings" }: TutorialSectionProps) {
   const { t, i18n } = useTranslation();
   const sections = useTutorialStore((state) => state.progress.sections);
-  const translate = t as unknown as (key: string, options?: Record<string, unknown>) => string;
 
   const start = (section: TutorialSectionId | null) => {
     requestTutorial({ section, origin: "settings", returnTo });
@@ -50,7 +49,7 @@ export function TutorialSection({ returnTo = "/settings" }: TutorialSectionProps
           className="py-3 grid gap-1 @lg:grid-cols-2"
         >
           {(section) => {
-            const name = translate(section.nameKey);
+            const name = t(section.nameKey);
             const done = sections[section.id]?.completedAt != null;
             return (
               <ListBoxItem
@@ -64,9 +63,9 @@ export function TutorialSection({ returnTo = "/settings" }: TutorialSectionProps
                 }
               >
                 <span>
-                  {translate("tutorial.settings.sectionRow", {
+                  {t("tutorial.settings.sectionRow", {
                     section: name,
-                    steps: translate("tutorial.settings.steps", { count: section.steps.length }),
+                    steps: t("tutorial.settings.steps", { count: section.steps.length }),
                   })}
                 </span>
                 {done && (

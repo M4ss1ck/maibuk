@@ -1,4 +1,4 @@
-import type { ParseKeys, TFunction } from "i18next";
+import type { TFunction } from "i18next";
 import type { ComponentType } from "react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { NavigateFunction } from "react-router-dom";
@@ -16,6 +16,7 @@ import {
   onPluginContributionsChange,
 } from "@/features/plugins/contributions-registry";
 import { pluginIdOfContribution } from "@/features/plugins/ids";
+import type { LocaleStringKey } from "@/lib/locale-keys";
 
 /**
  * Canvas References reach their targets only through a source. The picker, the
@@ -70,20 +71,13 @@ export interface CanvasReferenceOpenContext {
   navigate: NavigateFunction;
 }
 
-export interface CanvasReferenceSource {
+interface CanvasReferenceSourceBase {
   id: string;
-  /**
-   * i18n key of the picker tab label. A Plugin source (`fromPlugin`) holds
-   * already-localized text instead; `canvasReferenceSourceLabel` reads either.
-   */
-  label: string;
   /** Drawn in the picker tab; a Lucide icon or a Plugin's own icon component. */
   icon: ComponentType<{ className?: string }>;
   card: CanvasReferenceCardKind;
   /** The card image shape a Plugin source declares; only Plugin sources set it. */
   preview?: "landscape" | "portrait";
-  /** Set on a source a Plugin declares, whose `label` is already text; host sources leave it out. */
-  fromPlugin?: true;
   list(query: string, context: { canvasId: string }): Promise<CanvasReferenceRow[]>;
   /** Answers every id asked; an id left out of the answer counts as unresolved. */
   resolve(ids: readonly string[]): Promise<Record<string, CanvasReferenceResolution>>;
@@ -92,9 +86,13 @@ export interface CanvasReferenceSource {
   subscribe?(listener: () => void): () => void;
 }
 
+export type CanvasReferenceSource =
+  | (CanvasReferenceSourceBase & { label: LocaleStringKey; fromPlugin?: undefined })
+  | (CanvasReferenceSourceBase & { label: string; fromPlugin: true });
+
 /** The picker tab's text: a host source holds an i18n key, a Plugin source already-localized text. */
 export function canvasReferenceSourceLabel(source: CanvasReferenceSource, t: TFunction): string {
-  return source.fromPlugin ? source.label : t(source.label as ParseKeys);
+  return source.fromPlugin === true ? source.label : t(source.label);
 }
 
 /**

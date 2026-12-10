@@ -28,12 +28,11 @@ export function SettingRow({
   onBlur,
 }: SettingRowProps) {
   const { t } = useTranslation();
-  const translate = t as unknown as (key: string) => string;
   const found = findSettingsRow(id);
   const row = found?.row;
   const label = row
     ? "labelKey" in row && row.labelKey
-      ? translate(row.labelKey)
+      ? t(row.labelKey)
       : "label" in row && typeof row.label === "string"
         ? row.label
         : id
@@ -49,7 +48,7 @@ export function SettingRow({
         <p className="sr-only">{label}</p>
         {descriptionOverride ??
           (descriptionKey ? (
-            <p className="text-sm text-muted-foreground">{translate(descriptionKey)}</p>
+            <p className="text-sm text-muted-foreground">{t(descriptionKey)}</p>
           ) : descriptionLiteral ? (
             <p className="text-sm text-muted-foreground">{descriptionLiteral}</p>
           ) : null)}
@@ -66,7 +65,7 @@ export function SettingRow({
         <p className={hidden ?? labelClassName ?? "font-medium"}>{label}</p>
         {descriptionOverride ??
           (descriptionKey ? (
-            <p className={hidden ?? "text-sm text-muted-foreground"}>{translate(descriptionKey)}</p>
+            <p className={hidden ?? "text-sm text-muted-foreground"}>{t(descriptionKey)}</p>
           ) : descriptionLiteral ? (
             <p className={hidden ?? "text-sm text-muted-foreground"}>{descriptionLiteral}</p>
           ) : null)}

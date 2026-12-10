@@ -8,6 +8,7 @@ import {
   localIdOfContribution,
   pluginIdOfContribution,
 } from "@/features/plugins/ids";
+import type { LocaleArrayKey, LocaleStringKey } from "@/lib/locale-keys";
 
 export type SettingsPlatform = "web" | "desktop" | "android";
 
@@ -21,11 +22,11 @@ export interface SettingsRowDef {
   /** camelCase, unique across all sections. */
   id: string;
   /** i18n key of the row's visible label. */
-  labelKey: string;
+  labelKey: LocaleStringKey;
   /** i18n key of its description, when it has one. */
-  descriptionKey?: string;
+  descriptionKey?: LocaleStringKey;
   /** i18n key whose value is a string ARRAY of extra search terms. */
-  keywordsKey?: string;
+  keywordsKey?: LocaleArrayKey;
   /** Omitted = every platform. */
   platforms?: readonly SettingsPlatform[];
   /** What must open before the row's control exists. */
@@ -34,7 +35,7 @@ export interface SettingsRowDef {
 
 export interface SettingsSectionDef {
   id: string;
-  labelKey: string;
+  labelKey: LocaleStringKey;
   rows: readonly SettingsRowDef[];
 }
 

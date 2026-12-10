@@ -14,7 +14,7 @@ vi.mock("@/features/canvas/references", async (importOriginal) => {
   const { StickyNote } = await import("lucide-react");
   const sourceA: import("@/features/canvas/references").CanvasReferenceSource = {
     id: "a",
-    label: "source.a",
+    label: "canvas.referenceSources.book",
     icon: StickyNote,
     card: "note",
     list: fake.listA,
@@ -23,7 +23,7 @@ vi.mock("@/features/canvas/references", async (importOriginal) => {
   };
   const sourceB: import("@/features/canvas/references").CanvasReferenceSource = {
     id: "b",
-    label: "source.b",
+    label: "canvas.referenceSources.note",
     icon: StickyNote,
     card: "note",
     list: fake.listB,
@@ -111,7 +111,7 @@ describe("CanvasReferencePicker keyboard", () => {
     await screen.findByRole("option", { name: /^Alpha/ });
 
     await user.tab();
-    const tabA = screen.getByRole("tab", { name: "source.a" });
+    const tabA = screen.getByRole("tab", { name: "canvas.referenceSources.book" });
     expect(tabA).toHaveFocus();
 
     await user.tab({ shift: true });
@@ -137,7 +137,7 @@ describe("CanvasReferencePicker keyboard", () => {
 
     // Search field, then the tab list, then the rows.
     await user.tab();
-    expect(screen.getByRole("tab", { name: "source.a" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "canvas.referenceSources.book" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("option", { name: /^Alpha/ })).toHaveFocus();
 

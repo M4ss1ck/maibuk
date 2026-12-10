@@ -1,5 +1,6 @@
 import fuzzysort from "fuzzysort";
 import type { Prepared, Result as FuzzysortResult } from "fuzzysort";
+import type { KeyTranslate } from "@/lib/locale-keys";
 
 export type PaletteItemKind =
   | "command"
@@ -101,11 +102,8 @@ export const PALETTE_SUGGESTED_PAGE_KEYS: readonly string[] = [
   "page:canvases",
 ];
 
-/** Labels, descriptions, and keyword lists; the caller's `t` cast to accept registry keys. */
-export type PaletteTranslate = (
-  key: string,
-  options?: Record<string, unknown>
-) => string | readonly string[];
+/** Labels, descriptions, and keyword lists, resolved through locale keys. */
+export type PaletteTranslate = KeyTranslate;
 
 export interface PaletteItem {
   key: string;

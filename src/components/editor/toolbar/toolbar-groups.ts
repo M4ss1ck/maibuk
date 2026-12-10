@@ -15,6 +15,7 @@ import {
   MessageSquareText,
   Minus,
   Omega,
+  Puzzle,
   Quote,
   RemoveFormatting,
   Rows3,
@@ -27,8 +28,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import type { ParseKeys, TFunction } from "i18next";
-import { Puzzle } from "lucide-react";
+import type { TFunction } from "i18next";
 import {
   ALL_GROUP_IDS,
   FLOATING_ELIGIBLE_IDS,
@@ -37,14 +37,17 @@ import {
   type ToolbarGroupId,
 } from "@/features/settings/toolbar-config";
 import { commandLabel, isCommandId } from "@/lib/shortcut-registry";
+import type en from "@/locales/en.json";
+import type { LocaleStringKey } from "@/lib/locale-keys";
 
 export interface ToolbarGroupMeta {
   id: ToolbarGroupId;
-  labelKey: ParseKeys;
+  labelKey: LocaleStringKey;
   Icon: LucideIcon;
   floatingEligible: boolean;
-  childLabelKeys?: string[];
 }
+
+type ToolbarGroupLabelSuffix = Extract<keyof typeof en.toolbar.groups, string>;
 
 const ICONS: Record<ToolbarGroupId, LucideIcon> = {
   history: Undo2,
@@ -75,7 +78,7 @@ const ICONS: Record<ToolbarGroupId, LucideIcon> = {
   export: FileDown,
 };
 
-const LABEL_SUFFIX: Record<ToolbarGroupId, string> = {
+const LABEL_SUFFIX: Record<ToolbarGroupId, ToolbarGroupLabelSuffix> = {
   history: "history",
   font: "font",
   "basic-marks": "basicMarks",
@@ -108,7 +111,7 @@ export const TOOLBAR_GROUP_META = ALL_GROUP_IDS.reduce(
   (metaById, id) => {
     metaById[id] = {
       id,
-      labelKey: `toolbar.groups.${LABEL_SUFFIX[id]}` as ParseKeys,
+      labelKey: `toolbar.groups.${LABEL_SUFFIX[id]}`,
       Icon: ICONS[id],
       floatingEligible: FLOATING_ELIGIBLE_IDS.has(id),
     };

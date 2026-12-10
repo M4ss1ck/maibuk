@@ -40,7 +40,6 @@ export function TutorialCard({
     if (!dialog || dialog.contains(document.activeElement)) return;
     (nextRef.current ?? dialog).focus({ preventScroll: true });
   }, []);
-  const translate = t as unknown as (key: string) => string;
 
   return (
     <FocusScope contain autoFocus restoreFocus={false}>
@@ -55,7 +54,7 @@ export function TutorialCard({
           <span>{t("tutorial.card.progress", { current: stepNumber, total: stepCount })}</span>
         </p>
         <Heading slot="title" className="text-lg font-semibold tracking-tight">
-          {translate(step.titleKey)}
+          {t(step.titleKey)}
         </Heading>
         {step.illustration && (
           <div className="mt-3">
@@ -65,12 +64,12 @@ export function TutorialCard({
         {step.image && (
           <img
             src={step.image.src}
-            alt={translate(step.image.altKey)}
+            alt={t(step.image.altKey)}
             className="mt-3 max-h-40 w-full rounded-md border border-border object-contain"
           />
         )}
         <p id={bodyId} className="mt-2 text-sm leading-relaxed text-foreground/90">
-          {translate(step.bodyKey)}
+          {t(step.bodyKey)}
         </p>
         {step.link && (
           <a
@@ -79,7 +78,7 @@ export function TutorialCard({
             rel="noopener noreferrer"
             className="mt-2 inline-flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline"
           >
-            {translate(step.link.labelKey)}
+            {t(step.link.labelKey)}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         )}

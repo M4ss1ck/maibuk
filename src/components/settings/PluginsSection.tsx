@@ -118,7 +118,7 @@ export function PluginsSection() {
     () =>
       PLUGIN_FILTER_CATEGORIES.map((category) => ({
         id: category,
-        label: (t as unknown as (key: string) => string)(`plugins.management.filters.${category}`),
+        label: translate(`plugins.management.filters.${category}`),
       })),
     [t]
   );
