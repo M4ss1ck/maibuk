@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button as AriaButton,
@@ -31,10 +32,21 @@ export function SettingsSectionMenu({
     return section ? translate(section.labelKey) : "";
   };
 
-  const onAction = (key: Key) =>
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => onJump(String(key) as SettingsSectionId))
-    );
+  const [isOpen, setIsOpen] = useState(false);
+  const pendingJump = useRef<SettingsSectionId | null>(null);
+  const onJumpRef = useRef(onJump);
+  onJumpRef.current = onJump;
+
+  useEffect(() => {
+    if (isOpen || pendingJump.current === null) return;
+    const section = pendingJump.current;
+    pendingJump.current = null;
+    onJumpRef.current(section);
+  }, [isOpen]);
+
+  const onAction = (key: Key) => {
+    pendingJump.current = String(key) as SettingsSectionId;
+  };
 
   return (
     <div
@@ -45,7 +57,7 @@ export function SettingsSectionMenu({
         <span className="text-muted-foreground" aria-hidden="true">
           {t("settings.title")} /
         </span>
-        <MenuTrigger>
+        <MenuTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
           <AriaButton
             aria-label={t("settings.outline.jumpTo", { section: label(current) })}
             className="flex min-w-0 items-center gap-1 rounded-lg px-2 py-1 font-medium outline-none hover:bg-muted/10 data-[focus-visible]:ring-2 data-[focus-visible]:ring-primary"
