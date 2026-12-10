@@ -47,6 +47,7 @@ export function GlobalShortcuts() {
   useEffect(() => installArrowNavigation(), []);
 
   useEffect(() => {
+    if (useDictationStore.getState().support?.supported === false) return;
     let cancelled = false;
     void getDictation()
       .then((runtime) => {
@@ -57,7 +58,10 @@ export function GlobalShortcuts() {
           if (message.announce) useDictationStore.setState({ announcement: message.announce });
         });
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Failed to install the Dictation notifier:", error);
+      });
     return () => {
       cancelled = true;
     };
