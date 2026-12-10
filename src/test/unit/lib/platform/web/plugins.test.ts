@@ -5,10 +5,14 @@ import { zipSync } from "fflate";
 const mockOpenWithData = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/platform/web/dialog", () => ({ webDialog: { openWithData: mockOpenWithData } }));
 
+import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { createWebPluginDirectory } from "@/lib/platform/web/plugins";
+
+let failWrite: ((path: string) => void) | null = null;
 
 beforeEach(() => {
   mockOpenWithData.mockReset();
+  failWrite = null;
 });
 
 /** The slice of OPFS the adapter uses, faked in memory. */
@@ -22,27 +26,30 @@ function notFound(): DOMException {
   return new DOMException("not found", "NotFoundError");
 }
 
-function handleOf(name: string, entry: FakeEntry): unknown {
+function handleOf(name: string, entry: FakeEntry, path = name): unknown {
+  const childPath = (child: string) => (path === "" ? child : `${path}/${child}`);
   return {
     name,
     kind: entry.kind,
     getDirectoryHandle: async (child: string, options?: { create?: boolean }) => {
       const childEntry = entry.children?.get(child);
-      if (childEntry && childEntry.kind === "directory") return handleOf(child, childEntry);
+      if (childEntry && childEntry.kind === "directory")
+        return handleOf(child, childEntry, childPath(child));
       if (options?.create) {
         const created: FakeEntry = { kind: "directory", children: new Map() };
         entry.children?.set(child, created);
-        return handleOf(child, created);
+        return handleOf(child, created, childPath(child));
       }
       throw notFound();
     },
     getFileHandle: async (child: string, options?: { create?: boolean }) => {
       const childEntry = entry.children?.get(child);
-      if (childEntry && childEntry.kind === "file") return handleOf(child, childEntry);
+      if (childEntry && childEntry.kind === "file")
+        return handleOf(child, childEntry, childPath(child));
       if (options?.create) {
         const created: FakeEntry = { kind: "file", bytes: new Uint8Array() };
         entry.children?.set(child, created);
-        return handleOf(child, created);
+        return handleOf(child, created, childPath(child));
       }
       throw notFound();
     },
@@ -51,13 +58,14 @@ function handleOf(name: string, entry: FakeEntry): unknown {
     },
     createWritable: async () => ({
       write: async (data: Uint8Array | ArrayBuffer) => {
+        failWrite?.(path);
         entry.bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
       },
       close: async () => undefined,
     }),
     values: function* () {
       for (const [child, childEntry] of entry.children ?? []) {
-        yield handleOf(child, childEntry);
+        yield handleOf(child, childEntry, childPath(child));
       }
     },
     getFile: async () => {
@@ -395,5 +403,248 @@ describe("createWebPluginDirectory(): install and remove (#443)", () => {
     const adapter = createWebPluginDirectory(seededRoot());
 
     await expect(adapter.addFromFolder?.()).resolves.toBeNull();
+  });
+});
+
+describe("createWebPluginDirectory(): atomic install (#1134)", () => {
+  function failWriteOnceAt(target: string): void {
+    let failuresLeft = 1;
+    failWrite = (path) => {
+      if (path === target && failuresLeft > 0) {
+        failuresLeft -= 1;
+        throw new DOMException("quota exceeded", "QuotaExceededError");
+      }
+    };
+  }
+
+  function rootWith(plugins: Map<string, FakeEntry>): FileSystemDirectoryHandle {
+    return handleOf(
+      "",
+      directory({
+        children: new Map([["plugins", directory({ children: plugins })]]),
+      })
+    ) as FileSystemDirectoryHandle;
+  }
+
+  function oldTracer(): FakeEntry {
+    return directory({
+      children: new Map([
+        ["manifest.json", file("{}")],
+        ["index.js", file("export const old = 1;")],
+      ]),
+    });
+  }
+
+  async function newTracerHash(): Promise<string> {
+    return hashPluginDirectory([
+      { path: "index.js", bytes: encoder.encode("export const v2 = 1;") },
+      { path: "manifest.json", bytes: encoder.encode('{"id":"tracer"}') },
+    ]);
+  }
+
+  function completeNextTracer(): FakeEntry {
+    return directory({
+      children: new Map([
+        ["manifest.json", file('{"id":"tracer"}')],
+        ["index.js", file("export const v2 = 1;")],
+      ]),
+    });
+  }
+
+  it("keeps the previous install when a write fails while staging the replacement", async () => {
+    failWriteOnceAt("plugins/tracer.next/index.js");
+    mockOpenWithData.mockResolvedValue({
+      name: "tracer.zip",
+      data: zip({
+        "manifest.json": '{"id":"tracer"}',
+        "index.js": "export const v2 = 1;",
+        "extra.js": "export {}",
+      }),
+    });
+    const adapter = createWebPluginDirectory(seededRoot());
+
+    await expect(adapter.addFromZip?.()).rejects.toThrow();
+
+    const folder = await adapter.readFolder("tracer");
+    expect(folder?.files.map((entry) => entry.path)).toEqual([
+      "index.js",
+      "lib/util.js",
+      "manifest.json",
+    ]);
+    expect(new TextDecoder().decode(folder?.files[0].bytes)).toBe("export {}");
+    await expect(adapter.listFolders()).resolves.toEqual(["tracer"]);
+    await expect(adapter.readFolder("tracer.next")).resolves.toBeNull();
+  });
+
+  it("keeps the previous install when a write fails while copying the staged folder into place", async () => {
+    failWriteOnceAt("plugins/tracer/index.js");
+    mockOpenWithData.mockResolvedValue({
+      name: "tracer.zip",
+      data: zip({
+        "manifest.json": '{"id":"tracer"}',
+        "index.js": "export const v2 = 1;",
+        "extra.js": "export {}",
+      }),
+    });
+    const adapter = createWebPluginDirectory(seededRoot());
+
+    await expect(adapter.addFromZip?.()).rejects.toThrow();
+
+    const folder = await adapter.readFolder("tracer");
+    expect(folder?.files.map((entry) => entry.path)).toEqual([
+      "index.js",
+      "lib/util.js",
+      "manifest.json",
+    ]);
+    expect(new TextDecoder().decode(folder?.files[0].bytes)).toBe("export {}");
+    await expect(adapter.listFolders()).resolves.toEqual(["tracer"]);
+    await expect(adapter.readFolder("tracer.next")).resolves.toBeNull();
+  });
+
+  it("keeps the previous folder when a write fails while replacing it", async () => {
+    failWriteOnceAt("plugins/tracer.next/index.js");
+    const adapter = createWebPluginDirectory(seededRoot());
+
+    await expect(
+      adapter.replaceFolder?.("tracer", [
+        { path: "manifest.json", bytes: encoder.encode('{"id":"tracer"}') },
+        { path: "index.js", bytes: encoder.encode("export const v2 = 1;") },
+      ])
+    ).rejects.toThrow();
+
+    const folder = await adapter.readFolder("tracer");
+    expect(folder?.files.map((entry) => entry.path)).toEqual([
+      "index.js",
+      "lib/util.js",
+      "manifest.json",
+    ]);
+    await expect(adapter.listFolders()).resolves.toEqual(["tracer"]);
+  });
+
+  it("promotes a verified staged folder left behind by an interrupted install", async () => {
+    const partial = directory({
+      children: new Map([
+        ["manifest.json", file("{}")],
+        ["index.js", file("partial export const v2")],
+      ]),
+    });
+    const root = rootWith(
+      new Map([
+        ["tracer", partial],
+        ["tracer.next", completeNextTracer()],
+        ["tracer.next.hash", file(await newTracerHash())],
+      ])
+    );
+    const adapter = createWebPluginDirectory(root);
+
+    const folder = await adapter.readFolder("tracer");
+
+    expect(folder?.files.map((entry) => entry.path)).toEqual(["index.js", "manifest.json"]);
+    expect(new TextDecoder().decode(folder?.files[0].bytes)).toBe("export const v2 = 1;");
+    expect(new TextDecoder().decode(folder?.files[1].bytes)).toBe('{"id":"tracer"}');
+    await expect(adapter.listFolders()).resolves.toEqual(["tracer"]);
+  });
+
+  it("discards a staged folder that was never verified and keeps the installed copy", async () => {
+    const stale = directory({
+      children: new Map([["index.js", file("export const stale = 1;")]]),
+    });
+    const root = rootWith(
+      new Map([
+        ["tracer", oldTracer()],
+        ["tracer.next", stale],
+      ])
+    );
+    const adapter = createWebPluginDirectory(root);
+
+    const folder = await adapter.readFolder("tracer");
+
+    expect(folder?.files.map((entry) => entry.path)).toEqual(["index.js", "manifest.json"]);
+    expect(new TextDecoder().decode(folder?.files[0].bytes)).toBe("export const old = 1;");
+    await expect(adapter.listFolders()).resolves.toEqual(["tracer"]);
+  });
+
+  it("discards a staged folder whose hash does not match the verified hash", async () => {
+    const root = rootWith(
+      new Map([
+        ["tracer", oldTracer()],
+        ["tracer.next", completeNextTracer()],
+        ["tracer.next.hash", file("h1:not-the-staged-hash")],
+      ])
+    );
+    const adapter = createWebPluginDirectory(root);
+
+    const folder = await adapter.readFolder("tracer");
+
+    expect(folder?.files.map((entry) => entry.path)).toEqual(["index.js", "manifest.json"]);
+    expect(new TextDecoder().decode(folder?.files[0].bytes)).toBe("export const old = 1;");
+    await expect(adapter.listFolders()).resolves.toEqual(["tracer"]);
+  });
+
+  it("leaves no folder when a first install fails while copying the staged folder into place", async () => {
+    failWriteOnceAt("plugins/tracer/index.js");
+    mockOpenWithData.mockResolvedValue({
+      name: "tracer.zip",
+      data: zip({
+        "manifest.json": '{"id":"tracer"}',
+        "index.js": "export const v2 = 1;",
+      }),
+    });
+    const adapter = createWebPluginDirectory(rootWith(new Map()));
+
+    await expect(adapter.addFromZip?.()).rejects.toThrow();
+
+    await expect(adapter.readFolder("tracer")).resolves.toBeNull();
+    await expect(adapter.readFolder("tracer.next")).resolves.toBeNull();
+    await expect(adapter.listFolders()).resolves.toEqual([]);
+  });
+
+  it("restores the previous install on restart when copying into place and rolling back both fail", async () => {
+    failWrite = (path) => {
+      if (path === "plugins/tracer/index.js") {
+        throw new DOMException("quota exceeded", "QuotaExceededError");
+      }
+    };
+    mockOpenWithData.mockResolvedValue({
+      name: "tracer.zip",
+      data: zip({
+        "manifest.json": '{"id":"tracer"}',
+        "index.js": "export const v2 = 1;",
+      }),
+    });
+    const root = seededRoot();
+    const adapter = createWebPluginDirectory(root);
+
+    await expect(adapter.addFromZip?.()).rejects.toThrow();
+    await expect(adapter.readFolder("tracer")).resolves.toBeNull();
+
+    failWrite = null;
+    const restarted = createWebPluginDirectory(root);
+    const folder = await restarted.readFolder("tracer");
+    expect(folder?.files.map((entry) => entry.path)).toEqual([
+      "index.js",
+      "lib/util.js",
+      "manifest.json",
+    ]);
+    expect(new TextDecoder().decode(folder?.files[0].bytes)).toBe("export {}");
+    await expect(restarted.listFolders()).resolves.toEqual(["tracer"]);
+    await expect(restarted.readFolder("tracer.next")).resolves.toBeNull();
+  });
+
+  it("does not resurrect a removed Plugin from a staged folder", async () => {
+    const root = rootWith(
+      new Map([
+        ["tracer", oldTracer()],
+        ["tracer.next", completeNextTracer()],
+        ["tracer.next.hash", file(await newTracerHash())],
+      ])
+    );
+    const adapter = createWebPluginDirectory(root);
+
+    await expect(adapter.removeFolder?.("tracer")).resolves.toBe(true);
+
+    const restarted = createWebPluginDirectory(root);
+    await expect(restarted.listFolders()).resolves.toEqual([]);
+    await expect(restarted.readFolder("tracer")).resolves.toBeNull();
   });
 });

@@ -98,6 +98,14 @@ OPFS emits no change events, so in src/lib/platform/web/plugins.ts every write p
 
 Governs: `src/lib/platform/web/plugins.ts`
 
+### The web Plugin install replaces its folder through staged sidecar copies
+
+OPFS has no directory rename, so `installPluginFolder` in src/lib/platform/web/plugins.ts writes the new files to `<id>.next`, verifies that folder's file list and `h1:` directory hash against the incoming files, and records the hash in `<id>.next.hash`. It then copies any installed folder to `<id>.prev`, verifies it, and records its hash in `<id>.prev.hash`, before removing `<id>` and copying the staged files into place and verifying that copy too. Only then are the sidecars deleted. A caught failure before the swap leaves the installed folder untouched; a caught failure during or after the swap removes the partial folder and restores the verified `<id>.prev` copy when one exists.
+
+`recoverStagedFolders` runs once per web adapter before its first operation. For each leftover `<id>.next` it settles the folder in this order: if `<id>` already hashes to the `<id>.next.hash` value the swap had finished and only the sidecars are deleted; else if `<id>.prev` verifies against `<id>.prev.hash` that copy is put back, so the previous install loads; else if `<id>.next` verifies against its hash it is promoted into place; otherwise every sidecar is discarded and `<id>` is left as it was. Leftover `<id>.prev` folders and hash files are swept only when no `<id>.next` remains, and never for an id with an install in flight. Legacy `.install-<id>-<time>` staging folders from the pre-sidecar installer are discarded the same way. Recovery copy failures remove the partial folder, announce the id, and keep the verified sidecars for the next startup.
+
+Governs: `src/lib/platform/web/plugins.ts`
+
 ### The web .zip installer bounds declared sizes before inflating
 
 `addFromZip` in src/lib/platform/web/plugins.ts passes a `filter` to fflate's `unzipSync` that rejects an entry by its central-directory `originalSize` against `MAX_FILE_BYTES`, `MAX_ENTRIES`, and `MAX_TOTAL_BYTES` before any entry is inflated, the same bound Rust applies before buffering. Checking only after `unzipSync` would let a small archive inflate past the caps and hang or crash the webview; the post-inflate checks in `preparePlugin` are a second line of defence, not the first.
