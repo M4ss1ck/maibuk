@@ -87,10 +87,6 @@ async function cleanupOrphanMetaFiles(
   }
 }
 
-/**
- * The directory Backups live in: the author's custom one, or the app config
- * folder by default. Does not touch the filesystem.
- */
 export async function resolveTauriBackupDir(customDir?: string): Promise<string> {
   if (customDir) return customDir;
   const configDir = await appConfigDir();
@@ -99,9 +95,7 @@ export async function resolveTauriBackupDir(customDir?: string): Promise<string>
 
 async function getBackupDir(customDir?: string): Promise<string> {
   const dir = await resolveTauriBackupDir(customDir);
-  await mkdir(dir, { recursive: true }).catch(() => {
-    // Directory already exists, or cannot be created yet; writes surface the error.
-  });
+  await mkdir(dir, { recursive: true }).catch(() => {});
   return dir;
 }
 
@@ -111,9 +105,6 @@ function metaPath(sqlPath: string): string {
 
 const SQL_WRITE_CHUNK_BYTES = 4 * 1024 * 1024;
 
-// Android's IPC bridge materialises each message as a single Java String, so a
-// whole-database dump written in one call overflows the 256MB heap cap. Writing
-// bounded chunks keeps every IPC message small regardless of database size.
 async function writeSqlInChunks(path: string, bytes: Uint8Array): Promise<number> {
   let offset = 0;
   do {
@@ -149,8 +140,6 @@ class TauriBackupAdapter implements BackupAdapter {
 
     const meta = await buildMetaFromSql(sqlPath, safeFilename, sql, sizeBytes);
     await writeTextFile(metaPath(sqlPath), JSON.stringify(meta));
-    // The tray's Backups line (#668) re-measures now rather than within the
-    // minute. A build without a tray has no such command; the Backup stands.
     void invoke("refresh_tray_storage").catch(() => {});
   }
 
@@ -180,7 +169,6 @@ class TauriBackupAdapter implements BackupAdapter {
           checksum: meta.checksum,
         });
       } catch {
-        // Orphan .sql without .meta.json — list with "unknown" trigger
         try {
           const fileStat = await stat(sqlPath);
           entries.push({
@@ -190,9 +178,7 @@ class TauriBackupAdapter implements BackupAdapter {
             sizeBytes: fileStat.size,
             checksum: "",
           });
-        } catch {
-          // File disappeared between readDir and stat, skip
-        }
+        } catch {}
       }
     }
 
@@ -268,9 +254,7 @@ class TauriBackupAdapter implements BackupAdapter {
             sizeBytes: fileStat.size,
             checksum: "",
           });
-        } catch {
-          // File disappeared between readDir and stat, skip
-        }
+        } catch {}
       }
     }
 

@@ -5,12 +5,6 @@ import type {
   EndpointRequestMessage,
 } from "@/lib/platform/types";
 
-/**
- * The Plugin Endpoint on desktop: the Rust listener binds `127.0.0.1` and
- * pushes every inbound request over one `Channel`, keyed by the request id Rust
- * minted. Answers go back through the matching commands, so no request bytes
- * are parsed here.
- */
 export const tauriPluginEndpoint: EndpointAdapter = {
   async sync(ids, onRequest) {
     const channel = new Channel<EndpointRequestMessage>();

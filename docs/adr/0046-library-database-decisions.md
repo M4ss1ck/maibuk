@@ -1,0 +1,255 @@
+---
+status: accepted
+---
+
+# Library database decisions
+
+Decisions behind the Library's SQLite layer, its exports and Backups, and the sync bookkeeping kept beside it, recovered from code comments under ADR 0045. Each one names the code it governs.
+
+## Decisions
+
+### Web atomic loads refuse ATTACH because the web engine has no authorizer
+
+`runAtomic` in `src/lib/db/atomic.ts` rejects any statement matching `ATTACH_RE` before it opens the transaction. Desktop and Android refuse ATTACH through the SQLite authorizer installed on every pooled connection in `src-tauri/src/library_db.rs`, but the web SQLite WASM engine has no authorizer and SQLite permits ATTACH inside a transaction (#196). Removing the check lets a loaded dump attach and write to other database files on web.
+
+Governs: `src/lib/db/atomic.ts`
+
+### runAtomic runs its whole transaction synchronously
+
+`runAtomic` in `src/lib/db/atomic.ts` issues BEGIN, every statement, and COMMIT without yielding, because the engines it drives (`MemoryDatabaseAdapter`, the web Library Worker) are single-threaded and in-process. Making it async would let another caller's statement run inside the open transaction, so an unrelated write could be committed or rolled back with the load.
+
+Governs: `src/lib/db/atomic.ts`
+
+### runAtomic swallows a failing ROLLBACK so the original error surfaces
+
+`runAtomic` in `src/lib/db/atomic.ts` wraps both of its ROLLBACK calls in an empty catch. SQLite already rolls back the transaction on some errors (for example SQLITE_FULL or an interrupted COMMIT), and the explicit ROLLBACK then throws "no transaction is active"; the caller must see the statement or commit failure as an `AtomicStatementError`, not the rollback noise.
+
+Governs: `src/lib/db/atomic.ts`
+
+### The Library compacts itself on open when free pages pass a size and ratio threshold
+
+SQLite keeps deleted rows as free pages and never shrinks its file on its own; one desktop Library reached 2.8 GB while holding 77 MB of data. `compactLibrary` in `src/lib/db/compact.ts` runs VACUUM when free pages reach both `COMPACT_MIN_FREE_BYTES` (32 MB) and `COMPACT_MIN_FREE_RATIO` (25%), so small Libraries never pay the rewrite. Dropping either threshold makes every open vacuum, or lets files grow without bound.
+
+Governs: `src/lib/db/compact.ts`
+
+### Compaction runs during Library open, before any read or write, and never blocks the open
+
+`openAuthorDatabase` in `src/lib/db/index.ts` calls `compactLibrary` after `initializeSchema` and before publishing the adapter, so VACUUM never runs under a live reader or writer. `compactLibrary` catches every error and returns null: VACUUM is atomic, so a failure leaves the file unchanged, and a Library that cannot be compacted must still open. Moving compaction later or letting it throw risks VACUUM racing app writes or the author seeing an empty Library.
+
+Governs: `src/lib/db/compact.ts`
+
+### compactLibrary checkpoints the WAL with TRUNCATE after VACUUM
+
+In WAL mode VACUUM writes the rewritten pages to the WAL, and the main file only shrinks once they are checkpointed. `compactLibrary` in `src/lib/db/compact.ts` runs `PRAGMA wal_checkpoint(TRUNCATE)` right after VACUUM; removing it leaves the file at its old size (and a large WAL) until some later checkpoint.
+
+Governs: `src/lib/db/compact.ts`
+
+### The Library Worker installs the opfs-sahpool VFS once and keeps it across closes
+
+`createDbWorkerHandler` in `src/lib/db/db-worker-handler.ts` stores the `SAHPoolUtil` in `library.pool` with `??=` and never clears it in `closeLibrary`. The pool holds the OPFS access handles, so one Worker can close and reopen the Library (for example after a failed migration or an import) without installing the VFS a second time; resetting the pool on close makes the reopen try to reinstall over handles it already holds.
+
+Governs: `src/lib/db/db-worker-handler.ts`
+
+### The opfs-sahpool VFS installs with preserveOnInitFailure and clearOnInit off
+
+`open` in `src/lib/db/db-worker-handler.ts` installs the VFS with `clearOnInit: false` and `preserveOnInitFailure: true`. A second tab fails to install because the first tab holds the exclusive OPFS lock (ADR 0035); without these options the failed install can clear the pool directory and destroy the Library the other tab is using.
+
+Governs: `src/lib/db/db-worker-handler.ts`
+
+### importBytes closes the Library before replacing its OPFS file
+
+`importBytes` in `src/lib/db/db-worker-handler.ts` calls `closeLibrary` before `pool.importDb`, because the sahpool VFS overwrites the file through the same access handle an open database uses. Importing under an open connection corrupts the Library or leaves the old connection reading replaced pages.
+
+Governs: `src/lib/db/db-worker-handler.ts`
+
+### An OPFS import that is not a Maibuk Library is removed so the migration retries
+
+`importBytes` in `src/lib/db/db-worker-handler.ts` runs `PRAGMA schema_version` and `SELECT count(*) FROM books` on the imported file and unlinks it on any failure. The IndexedDB-to-OPFS move (ADR 0035) keeps the IndexedDB copy until the first successful OPFS open, so removing a bad import makes the next launch retry the move; keeping it would open an empty-looking Library and stop the retry.
+
+Governs: `src/lib/db/db-worker-handler.ts`
+
+### getAuthorDatabase drops a failed open promise so the next call retries
+
+`getAuthorDatabase` in `src/lib/db/index.ts` memoizes the open in `dbPromise` but resets it to null when the open rejects. Keeping the rejected promise would make every later `getDatabase()` reject for the rest of the session, and the Library would look empty with no way to recover short of a restart.
+
+Governs: `src/lib/db/index.ts`
+
+### Opening the Library retries a few times on a short backoff
+
+`openAuthorDatabase` in `src/lib/db/index.ts` retries a failed open after the delays in `DATABASE_OPEN_RETRY_DELAYS_MS` (250 ms, 1 s, 3 s) before giving up. A Library file held busy by a closing process or a slow first migration usually frees up within seconds, so a single attempt would show an error the author could have avoided.
+
+Governs: `src/lib/db/index.ts`
+
+### A Library locked by another tab fails fast instead of retrying
+
+`isLibraryLocked` in `src/lib/db/index.ts` makes `openAuthorDatabase` stop retrying when the web adapter throws an error named `LibraryLockedError`. Another tab holding the opfs-sahpool lock (ADR 0035) does not free up on its own, so retrying only delays the locked screen and its Try again. The check matches `error.name` instead of importing the class so the shared opener stays free of web platform imports.
+
+Governs: `src/lib/db/index.ts`
+
+### version_tombstones and sync_state are device-local and stay out of SQL backups
+
+`version_tombstones` (Versions deleted or renamed here whose remote copy still has to be tombstoned, ADR 0033) and `sync_state` (each Book's and Note's base from its last successful sync, `src/features/sync/sync-state.ts`) describe this device's sync position, so neither is listed in `SQL_EXPORT_TABLES` in `src/lib/db/sql-export-format.ts`, and a Restore clears `sync_state` (`RESTORE_DELETE_TABLES`) so the restored Library is compared afresh. Backing them up would replay another device's pending remote deletes or make sync trust bases that do not describe the restored rows.
+
+Governs: `src/lib/db/index.ts`
+
+### SQL dumps run inside the Version write lock
+
+`exportDatabase` in `src/lib/db/index.ts` wraps `exportData` in `withVersionWrites` from `src/features/versions/content-store.ts`. The dump reads page by page, writing `book_versions` before the content tables (`version_blobs`, `book_version_chapters`, `book_version_assets`), so a Version deleted or pruned mid-dump would leave rows pointing at content the dump no longer contains. Dropping the lock produces backups with split Versions that cannot be restored.
+
+Governs: `src/lib/db/index.ts`
+
+### Database File loads turn INSERTs into ON CONFLICT DO UPDATE upserts
+
+`normaliseToUpsert` in `src/lib/db/index.ts` rewrites each dump INSERT with a column list into `INSERT ... ON CONFLICT DO UPDATE SET col = excluded.col`. `INSERT OR REPLACE` deletes the existing row first, and on desktop, where sqlx enables `foreign_keys`, that delete cascades to the Book's Chapters and Checkpoints; a plain INSERT fails on UNIQUE constraints. Only INSERTs without a column list keep OR REPLACE, and no Maibuk export writes those.
+
+Governs: `src/lib/db/index.ts`
+
+### importDatabase drops a dump's transaction control statements
+
+`importDatabase` in `src/lib/db/index.ts` filters out statements for which `isTransactionControl` from `src/lib/db/atomic.ts` is true before the load. The load runs as one transaction through `executeAtomic`, which refuses BEGIN, COMMIT, END, ROLLBACK, SAVEPOINT, and RELEASE; dumps that carry their own BEGIN/COMMIT would otherwise fail to load, or split the transaction on an engine that did not refuse them.
+
+Governs: `src/lib/db/index.ts`
+
+### Loading an older dump resets overwritten split Versions to inline
+
+`importDatabase` in `src/lib/db/index.ts` appends an UPDATE that sets `book_versions.format = 'inline'` where a row is marked split but its snapshot still carries Chapters. A format-1 dump upserts its whole-Book snapshot over a split row without touching `format`, so the row would claim to be split while holding inline content; resetting it lets the split upgrade (ADR 0032) convert it again instead of keeping the duplicated text.
+
+Governs: `src/lib/db/index.ts`
+
+### MemoryDatabaseAdapter exports through the same SQL dump exporter as production
+
+`MemoryDatabaseAdapter.exportData` in `src/lib/db/memory-database.ts` calls `exportSqlDump` from `src/lib/db/sql-export.ts`, the exporter the Tauri and web adapters use. A hand-written dump here once included canvases while production dumps did not, which hid a Backup Restore that deleted every Canvas. Giving the test and Tutorial adapter its own exporter lets tests pass on dumps production never writes.
+
+Governs: `src/lib/db/memory-database.ts`
+
+### Fresh in-memory and OPFS Libraries use a 4096-byte page size
+
+`createMemoryDatabase` in `src/lib/db/memory-database.ts` and `openPooled` and `openMemory` in `src/lib/db/db-worker-handler.ts` run `PRAGMA page_size = 4096` on a new, empty Library, because the official SQLite WASM build defaults to 8192 while the engine it replaced, and the Library size checks and compaction thresholds in `src/lib/db/compact.ts`, use 4096. An imported or existing file keeps its own page size. Dropping the pragma changes the page accounting those checks and their tests were written against.
+
+Governs: `src/lib/db/memory-database.ts`
+
+### The SQL dump formatter imports nothing from client code besides the Plugin table-name constants
+
+src/lib/db/sql-export-format.ts holds the pure dump formatting (SQL_EXPORT_TABLES, formatExportInsertStatements, assembleSqlDump) that both the sql-export worker and the in-thread formatSqlDump path use, so both emit identical output for the same rows. It imports only the Plugin table-name constants from src/features/plugins/tables, which keeps the sql-export.worker.ts bundle free of client code. Importing stores or UI modules here would pull them into the worker bundle.
+
+Governs: `src/lib/db/sql-export-format.ts`
+
+### Restore detects pre-Canvas dumps by the missing Canvases section title and keeps the device's Canvases
+
+CANVASES_SECTION_TITLE in src/lib/db/sql-export-format.ts is the section header backup-service.ts looks for when restoring. Dumps made before Canvases joined the export have no such section, and restore uses its absence to keep the device's existing Canvases instead of wiping them. Renaming the title breaks that detection and loses Canvases on restore of new dumps or old ones.
+
+Governs: `src/lib/db/sql-export-format.ts`
+
+### Restore detects pre-Plugin-storage dumps by the missing Plugin section titles and keeps the device's Plugin data
+
+PLUGIN_SECTION_TITLES in src/lib/db/sql-export-format.ts are the section headers backup-service.ts looks for when restoring. Dumps made before Plugin storage joined the export have none of them, and restore uses that to keep the device's Plugin data. Renaming a title breaks the detection and wipes Plugin data on restore.
+
+Governs: `src/lib/db/sql-export-format.ts`
+
+### The SQL dump has a fixed table set and order, and new tables are appended last
+
+SQL_EXPORT_TABLES in src/lib/db/sql-export-format.ts fixes which tables a dump contains and in what order, because backups must restore across app versions. New tables (Plugin storage, Version content) are appended at the end so the sections an older app wrote keep their exact layout. Reordering or inserting in the middle changes the dump layout older readers and section-title detection rely on.
+
+Governs: `src/lib/db/sql-export-format.ts`
+
+### SQL export yields to the event loop between pages
+
+readTablePages in src/lib/db/sql-export.ts awaits a setTimeout(0) yield (yieldToEventLoop) between pages so a large export does not block the thread it runs on while the worker formats the previous page. Removing the yield makes a big backup freeze the UI on Tauri, where reads run on the main thread.
+
+Governs: `src/lib/db/sql-export.ts`
+
+### The Library Worker formats the SQL dump in its own thread with formatSqlDump
+
+formatSqlDump in src/lib/db/sql-export.ts formats the whole dump in the current thread. The web Library Worker (db-worker-handler.ts, op exportSqlDump) calls it directly because its rows cannot be pulled from another context, and exportSqlDump also falls back to it when the Worker API is unavailable. Routing the Library Worker through the sql-export worker would need the rows to leave the Worker that owns them.
+
+Governs: `src/lib/db/sql-export.ts`
+
+### The sql-export worker client latches the first worker failure and rejects every later request
+
+exportViaWorker in src/lib/db/sql-export.ts records the first fatal worker error (onerror, onmessageerror) in workerFailed, even when no request is pending, for example during a page read, and every later request rejects immediately. Worker failures must reject so a safety backup fails loudly. Without the latch a failure between requests leaves the next request waiting forever for an acknowledgement.
+
+Governs: `src/lib/db/sql-export.ts`
+
+### SQL export falls back to in-thread formatting only when the Worker API is missing, never after a worker error
+
+exportSqlDump in src/lib/db/sql-export.ts uses formatSqlDump only when no worker factory exists (typeof Worker is undefined). A created worker that later errors rejects the export instead of silently retrying in-thread, so a broken worker surfaces as a failed backup rather than being masked. Adding a catch-and-fallback would hide worker failures.
+
+Governs: `src/lib/db/sql-export.ts`
+
+### Dump section headers are read only from SQL line comments outside quoted strings
+
+parseSqlLineComments in src/lib/db/sql-parser.ts returns only the -- line comments that sit outside quoted strings, and backup-service.ts detects dump sections (CANVASES_SECTION_TITLE, PLUGIN_SECTION_TITLES) from that list. A text search over the raw dump would mistake a Chapter or Note value containing '-- Canvases' for a section header and change what restore keeps.
+
+Governs: `src/lib/db/sql-parser.ts`
+
+### Rows from the official SQLite WASM are converted to Numbers and plain objects at the engine boundary
+
+toLibraryValue and toLibraryRow in src/lib/db/sqlite-parity.ts convert every BigInt INTEGER to a Number and every null-prototype row to a plain object, because the official @sqlite.org/sqlite-wasm build returns those shapes while every store and test expects what the replaced sql.js engine returned. The Number conversion is lossy exactly where the old engine was. Removing it hands BigInts and null-prototype objects to stores that compare, spread, and JSON-encode rows.
+
+Governs: `src/lib/db/sqlite-parity.ts`
+
+### SQLite errors are stripped of the official build's result-code prefix, and the result name is kept as code
+
+toLibraryError in src/lib/db/sqlite-parity.ts removes the 'SQLITE_X: sqlite3 result code N: ' prefix the official SQLite WASM build adds to error messages, because callers and tests match on SQLite's bare message as the replaced sql.js engine threw it. The result name is kept on error.code for callers that branch on it. Dropping the strip breaks message matching; dropping the code loses constraint-type branching.
+
+Governs: `src/lib/db/sqlite-parity.ts`
+
+### Every Library Worker failure crosses postMessage as plain SerializedDbError data and is rebuilt on the page
+
+src/lib/db/worker-protocol.ts gives each DbRequest an id the DbResponse carries back, and serializeDbError turns any thrown value into plain data (name, message, AtomicStatementError index/detail/total, SQLite result code) that rebuildDbError turns back into a real Error. Structured clone of a thrown Error loses its subclass and custom fields, so sending errors as-is would lose AtomicStatementError and the code that callers branch on.
+
+Governs: `src/lib/db/worker-protocol.ts`
+
+### serializeDbError keeps the name of non-Error thrown objects such as a DOMException
+
+serializeDbError in src/lib/db/worker-protocol.ts has a branch for thrown objects that are not Error instances, because jsdom's DOMException is not an Error subclass. A storage quota failure must keep its name across the Worker boundary so the page can map it to its own error code. Dropping the branch turns a quota failure into a generic error.
+
+Governs: `src/lib/db/worker-protocol.ts`
+
+### The streak aggregate cache keys its window on today's local date
+
+src/lib/metrics/MetricsService.ts computeStreakAggregate stores today's local date as the cache entry's windowStart, so the `streak:current` cache invalidates at the local-day boundary. currentStreak and daysThisWeek/Month change with the date even when no new events arrive; keying only on the source high watermark would serve yesterday's streak.
+
+Governs: `src/lib/metrics/MetricsService.ts`
+
+### Tauri Backups write the SQL dump in bounded chunks
+
+src/lib/platform/tauri/backup.ts writeSqlInChunks appends the dump in SQL_WRITE_CHUNK_BYTES pieces because Android's IPC bridge materializes each message as one Java String, and a whole-database dump in one call overflows the 256 MB heap cap. A single writeFile call fails Backups of large Libraries on Android.
+
+Governs: `src/lib/platform/tauri/backup.ts`
+
+### Web backup reads accept legacy rows whose dump is stored as SQL text
+
+`LegacyStoredBackup` in `src/lib/platform/web/backup.ts` types the `sql` field as `Uint8Array | string`, because IndexedDB rows written before the dump was carried as bytes still store SQL text. `readBackup` must keep handling the string form; narrowing it to bytes makes those older Backups unreadable and unrestorable.
+
+Governs: `src/lib/platform/web/backup.ts`
+
+### Library Worker request bytes are cloned, not transferred
+
+`WorkerTransport.request` in `src/lib/platform/web/db-client.ts` posts messages without a transfer list, so any bytes are cloned into the Library Worker. A failed migration of legacy Library bytes must open the same bytes again in memory, and transferring the buffer would detach it on the page side and lose them.
+
+Governs: `src/lib/platform/web/db-client.ts`
+
+### The Library Worker runs requests one at a time in arrival order
+
+`src/lib/platform/web/db-worker.ts` chains every incoming request onto a single promise queue, so requests run serially. An atomic load arrives as one message, and the queue is what stops any other request from interleaving with it. Handling messages concurrently would let writes land in the middle of an atomic load or transaction and corrupt the Library.
+
+Governs: `src/lib/platform/web/db-worker.ts`
+
+### A failed read of the legacy web Library rejects instead of reading as nothing saved
+
+`loadFromIndexedDB` in src/lib/platform/web/legacy-storage.ts rejects when IndexedDB fails to read, so `loadLegacyLibraryBytes` returns null only when no Library was ever saved. Treating a failed read as nothing saved once opened an empty Library whose first write replaced the author's saved one.
+
+Governs: `src/lib/platform/web/legacy-storage.ts`
+
+### The web Library probes OPFS by attempting the VFS install
+
+`openWithLock` in src/lib/platform/web/library-open.ts decides between the `opfs-sahpool` Library and an in-memory one by trying `client.open({ mode: "opfs" })` and falling back on any failure. Feature checks such as the presence of `navigator.storage.getDirectory` report support in private windows and engines where the install still fails, so replacing the attempt with a capability check would leave those authors with no Library at all.
+
+Governs: `src/lib/platform/web/library-open.ts`
+
+### A failed web Library open releases the session lock
+
+`openWebLibrary` in src/lib/platform/web/library-open.ts releases the Web Lock (`WEB_LIBRARY_LOCK_NAME`) when `openWithLock` throws. The lock is held for the session, so leaving it held after a failure makes every retry in that tab report the Library as open in another tab.
+
+Governs: `src/lib/platform/web/library-open.ts`

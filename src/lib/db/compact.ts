@@ -1,7 +1,5 @@
 import type { DatabaseAdapter } from "@/lib/platform/types";
 
-// SQLite never shrinks its file on its own: deleted rows become free pages it
-// keeps. One desktop Library reached 2.8 GB while holding 77 MB of data.
 export const COMPACT_MIN_FREE_BYTES = 32 * 1024 * 1024;
 export const COMPACT_MIN_FREE_RATIO = 0.25;
 
@@ -50,12 +48,6 @@ export function shouldCompact(
   );
 }
 
-/**
- * Rewrites the Library without its free pages when they are worth the time.
- * Runs while the Library opens, before anything else reads or writes it.
- * VACUUM is atomic, so a failure leaves the file as it was; it never stops
- * the Library from opening.
- */
 export async function compactLibrary(
   db: DatabaseAdapter,
   thresholds: Readonly<CompactThresholds> = DEFAULT_COMPACT_THRESHOLDS
@@ -64,7 +56,6 @@ export async function compactLibrary(
     const before = await readLibrarySize(db);
     if (!shouldCompact(before, thresholds)) return null;
     await db.execute("VACUUM");
-    // In WAL mode the file shrinks only once the rewrite is checkpointed.
     await db.select("PRAGMA wal_checkpoint(TRUNCATE)");
     const after = await readLibrarySize(db);
     console.info(

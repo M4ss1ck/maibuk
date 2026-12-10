@@ -1,57 +1,27 @@
-/**
- * The web Plugin Directory (ADR 0020): a `plugins` folder in OPFS, one
- * directory per Plugin. The bytes read here are the bytes Web Crypto hashes,
- * so nothing can change between the pinned-hash check and the load. There is
- * no author-picked folder on the web; the app owns the OPFS directory. It also
- * writes a Built-in copy back (`replaceFolder`) when the author replaces a
- * modified Built-in (#442) and installs a Plugin from a `.zip`, or from a
- * folder where the browser exposes `window.showDirectoryPicker` (#443).
- *
- * The browser has no OPFS in jsdom or an engine without the File System
- * Access API: reading there reports an empty directory, never an error, so a
- * launch without Plugins stays a launch without Plugins.
- */
-
 import { strFromU8, unzipSync } from "fflate";
 import { PLUGIN_ID_PATTERN } from "@/features/plugins/ids";
 import { webDialog } from "@/lib/platform/web/dialog";
 import type { PluginDirectoryAdapter, PluginFolder, PluginFolderFile } from "@/lib/platform/types";
 
-/**
- * The OPFS folder the web Plugin Directory lives in: one directory per Plugin
- * (ADR 0020). It lives here, not in `src/constants.ts`, so the E2E seed can
- * import it without the app's build-time defines.
- */
 export const WEB_PLUGIN_DIRECTORY_NAME = "plugins";
 
-/** The archive caps the web installer mirrors from Rust (`archive::Limits::default`). */
 const MAX_ENTRIES = 4096;
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 
-/** OS litter a file manager may add; it never reaches the hashed file set (#390). */
 const OS_LITTER = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
-/** `window` with the Chromium-only directory picker, absent from the DOM types. */
 interface WindowWithDirectoryPicker extends Window {
   showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle>;
 }
 
-/** One picked file, keyed by its POSIX path relative to the Plugin root. */
 interface RawEntry {
   path: string;
   bytes: Uint8Array;
 }
 
-/**
- * The in-process change bus (development mode, #442). OPFS emits no change
- * events, so every write path here announces the folder it wrote. A watcher
- * subscribes with `watch`; a write calls {@link notifyWebPluginChanged} once
- * the write is complete, so the reader never sees a half-written folder.
- */
 const watchers = new Set<(id: string) => void>();
 
-/** Notifies every web Plugin Directory watcher that `id`'s files changed. */
 export function notifyWebPluginChanged(id: string): void {
   for (const watcher of [...watchers]) watcher(id);
 }
@@ -80,7 +50,6 @@ async function collectFiles(
   }
 }
 
-/** Reads every file under `directory` as a raw entry, keeping the picked paths. */
 async function collectRawEntries(
   directory: FileSystemDirectoryHandle,
   prefix: string,
@@ -97,12 +66,6 @@ async function collectRawEntries(
   }
 }
 
-/**
- * Whether an archive entry name is a safe POSIX path inside the Plugin: no
- * absolute path, no backslash or colon (a Windows drive or stream), no `.` or
- * `..` segment, and no empty segment (a trailing slash marks a directory and
- * is allowed). Mirrors the Rust archive's unsafe-path rule.
- */
 function isSafeEntryPath(name: string): boolean {
   if (name === "" || name.startsWith("/")) return false;
   if (name.includes("\\") || name.includes(":") || name.includes("\0")) return false;
@@ -114,11 +77,6 @@ function isSafeEntryPath(name: string): boolean {
   });
 }
 
-/**
- * The folder holding `manifest.json`: none (the Plugin root) or exactly one
- * top-level folder. Several manifests, or a manifest deeper than one folder,
- * mean the input is not one Plugin.
- */
 function manifestPrefix(entries: readonly RawEntry[]): string | null {
   let root = false;
   const folders: string[] = [];
@@ -136,13 +94,6 @@ function manifestPrefix(entries: readonly RawEntry[]): string | null {
   throw new Error("The Plugin has more than one manifest.json");
 }
 
-/**
- * Validates a picked folder or archive the same way Rust does — paths, entry
- * count, file and total sizes, one manifest, and a Plugin id — and returns the
- * installed folder name (the Plugin id) and the files to write under it. Throws
- * a short Error when the input is not one Plugin; shares its rules between the
- * `.zip` and folder install paths.
- */
 function preparePlugin(entries: readonly RawEntry[]): { id: string; files: PluginFolderFile[] } {
   if (entries.length > MAX_ENTRIES) throw new Error("The Plugin has too many files");
   const seen = new Set<string>();
@@ -194,11 +145,6 @@ function preparePlugin(entries: readonly RawEntry[]): { id: string; files: Plugi
   return { id, files };
 }
 
-/**
- * Writes a Plugin folder into OPFS under its id, replacing any folder with that
- * id: the files are staged first, then the old folder is dropped and the staged
- * files copied in, so a half-written install never becomes the installed copy.
- */
 async function installPluginFolder(
   base: FileSystemDirectoryHandle,
   id: string,
@@ -212,21 +158,15 @@ async function installPluginFolder(
     const staged: PluginFolderFile[] = [];
     await collectFiles(staging, "", staged);
     try {
-      // Drop the installed copy first, so a file the new copy dropped does not
-      // survive the replace.
       await directory.removeEntry(id, { recursive: true });
-    } catch {
-      // Not there yet; the folder is created below.
-    }
+    } catch {}
     const target = await directory.getDirectoryHandle(id, { create: true });
     for (const file of staged) await writeFile(target, file.path, file.bytes);
     notifyWebPluginChanged(id);
   } finally {
     try {
       await directory.removeEntry(stagingName, { recursive: true });
-    } catch {
-      // Already gone.
-    }
+    } catch {}
   }
 }
 
@@ -253,7 +193,6 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
 
   const folderPicker: Pick<PluginDirectoryAdapter, "addFromFolder"> = supportsFolderPicker
     ? {
-        /** Copies a folder the author picks into OPFS (Chromium only); see the interface. */
         async addFromFolder(): Promise<string | null> {
           const base = await installBase();
           if (!base) throw new Error("Plugin storage is not available");
@@ -261,7 +200,7 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
           try {
             picked = await picker!();
           } catch {
-            return null; // The author cancelled the picker.
+            return null;
           }
           const entries: RawEntry[] = [];
           await collectRawEntries(picked, "", entries);
@@ -311,12 +250,8 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
         return false;
       }
       try {
-        // Drop the installed copy first, so a file the shipped copy dropped
-        // does not survive the replace.
         await directory.removeEntry(name, { recursive: true });
-      } catch {
-        // Not there yet; the folder is created below.
-      }
+      } catch {}
       const folder = await directory.getDirectoryHandle(name, { create: true });
       for (const file of files) {
         await writeFile(folder, file.path, file.bytes);
@@ -325,13 +260,6 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
       return true;
     },
 
-    /**
-     * Installs the Plugin a `.zip` carries: the author picks the file with the
-     * web file input, this unzips it with fflate, validates the manifest, id,
-     * paths, and caps the same way the folder path does, then writes the folder
-     * into OPFS. Resolves the installed folder name, or null when the picker is
-     * cancelled; throws a short Error on an invalid `.zip`.
-     */
     async addFromZip(): Promise<string | null> {
       const base = await installBase();
       if (!base) throw new Error("Plugin storage is not available");
@@ -340,12 +268,6 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
       });
       if (!picked) return null;
       if (picked.data.length > MAX_TOTAL_BYTES) throw new Error("The Plugin .zip is too large");
-      // Bound the declared uncompressed sizes before fflate materializes any
-      // entry: a small archive that inflates past the caps would hang or crash
-      // the webview. The filter sees each entry's originalSize from the central
-      // directory, which deflate cannot exceed, so rejection here is the same
-      // bound Rust applies before buffering. The post-inflate checks in
-      // `preparePlugin` stay as the second line of defence.
       let declaredTotal = 0;
       let declaredCount = 0;
       let violation: string | null = null;
@@ -384,10 +306,6 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
       return id;
     },
 
-    /**
-     * Deletes a Plugin folder and every file in it. `true` when it was there
-     * and is now gone, `false` when it was already absent.
-     */
     async removeFolder(name: string): Promise<boolean> {
       const directory = await pluginsDirectory();
       if (!directory) return false;
@@ -400,10 +318,6 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
       return true;
     },
 
-    /**
-     * Subscribes to the in-process change bus. OPFS itself has no change
-     * events, so this is how a completed write reaches development mode (#442).
-     */
     watch(onChanged: (id: string) => void): () => void {
       watchers.add(onChanged);
       return () => {
@@ -415,7 +329,6 @@ export function createWebPluginDirectory(root?: FileSystemDirectoryHandle): Plug
   };
 }
 
-/** Writes one file into an OPFS folder, creating the folders its path names. */
 async function writeFile(
   directory: FileSystemDirectoryHandle,
   path: string,

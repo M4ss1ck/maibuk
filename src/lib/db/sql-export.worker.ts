@@ -5,9 +5,6 @@ import {
 } from "@/lib/db/sql-export-format";
 import type { SqlExportRequest, SqlExportResponse } from "@/lib/db/sql-export-format";
 
-// Dedicated module worker: owns SQL string assembly and final TextEncoder
-// output. Pages arrive via postMessage from the main thread, which keeps
-// the sole DatabaseAdapter and reads in bounded pages.
 const scope = self as unknown as {
   postMessage(message: SqlExportResponse, transfer?: Transferable[]): void;
   onmessage: ((event: MessageEvent<SqlExportRequest>) => void) | null;

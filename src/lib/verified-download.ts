@@ -1,13 +1,11 @@
 import { computeChecksum } from "@/lib/checksum";
 
-/** One pinned file: where it comes from, how big it is, and its digest. */
 export interface PinnedFile {
   url: string;
   bytes: number;
   sha256: string;
 }
 
-/** Where downloaded files live; each platform verifies what it reads. */
 export interface DownloadedFiles {
   read(id: string, name: string): Promise<Uint8Array | null>;
   write(id: string, name: string, data: Uint8Array): Promise<void>;

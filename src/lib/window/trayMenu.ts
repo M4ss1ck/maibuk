@@ -9,7 +9,6 @@ import {
 
 let installed = false;
 
-// i18next fills `{{value}}`; Rust fills the `{value}` left in its place.
 const VALUE = { value: "{value}" };
 
 export function buildTrayLabels(language: string): TrayLabels {
@@ -41,11 +40,6 @@ async function sendTrayConfig(): Promise<void> {
   });
 }
 
-// Rust cannot read the settings store, so the tray learns its language,
-// Resource Usage, and Backup Directory from here: once at startup and again
-// whenever one changes. Sends run one after another so the last state wins;
-// a failed send leaves the tray as it was and must not surface anywhere.
-// Returns the uninstall.
 export function installTrayMenu(): () => void {
   if (!IS_DESKTOP || installed) return () => {};
   installed = true;

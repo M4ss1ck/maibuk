@@ -18,7 +18,6 @@ export interface RunnableBinding {
 
 const sources: Array<() => readonly RunnableBinding[]> = [];
 
-/** Registers a source of bindings; the getter is read at run time. Returns unregister. */
 export function registerCommandSource(getBindings: () => readonly RunnableBinding[]): () => void {
   sources.push(getBindings);
   return () => {
@@ -27,7 +26,6 @@ export function registerCommandSource(getBindings: () => readonly RunnableBindin
   };
 }
 
-/** Commands runnable while a Tutorial run is under way; focus.* keys are the browser's own. */
 export function isTutorialRunnable(id: CommandId): boolean {
   return id === "tutorial.skip" || id.startsWith("focus.");
 }
@@ -43,7 +41,6 @@ function findBinding(id: CommandId): RunnableBinding | undefined {
 }
 
 export type CommandState = "runnable" | "disabled" | "hidden";
-/** Reads every registered source without running anything: an enabled binding wins, a binding with `enabled: false` only is disabled, none is hidden. */
 export function commandState(id: CommandId): CommandState {
   let seenDisabled = false;
   for (const getBindings of sources) {
@@ -55,7 +52,6 @@ export function commandState(id: CommandId): CommandState {
   }
   return seenDisabled ? "disabled" : "hidden";
 }
-/** Every id with at least one binding, and its state. */
 export function commandStates(): Map<CommandId, Exclude<CommandState, "hidden">> {
   const states = new Map<CommandId, Exclude<CommandState, "hidden">>();
   for (const getBindings of sources) {
@@ -67,7 +63,6 @@ export function commandStates(): Map<CommandId, Exclude<CommandState, "hidden">>
   return states;
 }
 
-/** Navigating Commands close open dialogs first; the rest run over them. */
 export async function runCommand(
   id: CommandId,
   _options: { source: CommandRunSource }
@@ -78,19 +73,16 @@ export async function runCommand(
   }
   if (!findBinding(id)) return "unavailable";
   if (useModalStore.getState().modalIds.length > 0) {
-    // Focus keys are the browser's own: they run inside the dialog.
     if (id.startsWith("focus.")) {
       findBinding(id)?.onTrigger();
       return "ran";
     }
     const command = getCommand(id);
     const isGlobal = command.contexts.includes("global");
-    // A non-navigating global Command runs over the open dialog.
     if (isGlobal && !command.navigates) {
       findBinding(id)?.onTrigger();
       return "ran";
     }
-    // A navigating global Command closes dialogs first, topmost first.
     if (isGlobal && command.navigates) {
       for (;;) {
         const { modalIds, closers } = useModalStore.getState();
@@ -106,7 +98,6 @@ export async function runCommand(
         }
         if (!closed) return "refused-dialog-close";
       }
-      // Re-read the live binding after closing: it may have changed.
       const binding = findBinding(id);
       if (!binding) return "unavailable";
       binding.onTrigger();

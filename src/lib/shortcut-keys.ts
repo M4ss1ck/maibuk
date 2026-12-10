@@ -14,7 +14,6 @@ export interface FormattedShortcut {
   isSequence: boolean;
 }
 
-/** `event.key` values that name a modifier rather than a key the author can bind. */
 const MODIFIER_NAMES = new Set(["shift", "control", "meta", "alt", "altgraph", "os"]);
 const DEAD_KEYS = new Set(["dead", "process", "unidentified"]);
 
@@ -50,7 +49,6 @@ for (let n = 1; n <= 24; n += 1) {
 const LETTER = /^\p{L}$/u;
 const DIGIT = /^[0-9]$/;
 
-/** A trailing "+" is the key, not a separator, so "Mod++" is Mod and key "+". */
 function tokenize(step: string): string[] {
   if (step.endsWith("+")) {
     const parts = step.slice(0, -1).split("+");
@@ -150,7 +148,6 @@ export function shortcutKey(shortcut: Shortcut): string {
   return shortcut.join(" ");
 }
 
-/** US positions of the physical keys, for layouts whose `key` is not Latin. */
 const CODE_KEYS: Record<string, string> = {
   Comma: ",",
   Period: ".",
@@ -194,13 +191,6 @@ function isSymbol(key: string): boolean {
   return key.length === 1 && !LETTER.test(key) && !DIGIT.test(key);
 }
 
-/**
- * The Steps one key press can mean, most specific first: the exact combo; the
- * typed symbol without Shift, since Shift is how a layout reaches "?" or "<";
- * and the US key at the same physical position, for layouts whose `key` is not
- * a Latin letter or digit (Cyrillic Ctrl+S) or that shift a symbol (Ctrl+Shift+,
- * types "<" on a US keyboard).
- */
 export function stepsFromEvent(event: KeyEventLike, mac: boolean): Step[] {
   const canonical = canonicalKey(event.key);
   if (canonical === null) return [];
@@ -221,7 +211,6 @@ export function stepsFromEvent(event: KeyEventLike, mac: boolean): Step[] {
   return [...new Set(candidates.filter((step): step is Step => step !== null))];
 }
 
-/** What the recorder stores for a key press: the combo as the author typed it. */
 export function recordedStepFromEvent(event: KeyEventLike, mac: boolean): Step | null {
   const canonical = canonicalKey(event.key);
   if (canonical === null) return null;
@@ -323,10 +312,6 @@ export function toAriaKeyShortcuts(shortcut: Shortcut, mac: boolean): string | n
   return parts.join("+");
 }
 
-/**
- * Whether a Shortcut can run while the author types: its first step needs Mod,
- * Ctrl, Meta or Alt, or is a function key. Anything else would type text.
- */
 export function isTypingSafe(shortcut: Shortcut): boolean {
   const parsed = shortcut.length > 0 ? parseStep(shortcut[0]) : null;
   if (parsed === null) return false;

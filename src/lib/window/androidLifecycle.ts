@@ -8,7 +8,6 @@ let installed = false;
 let inFlight: Promise<void> | null = null;
 let visibilityHandler: (() => void) | null = null;
 
-// Exported for tests: perform the background flush + throttled backup.
 export async function handleBackground(now: number = Date.now()): Promise<void> {
   if (inFlight) return inFlight;
   if (lastBackgroundAt !== null && now - lastBackgroundAt < THROTTLE_MS) return;

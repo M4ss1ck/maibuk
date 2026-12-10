@@ -43,7 +43,6 @@ export const SHORTCUT_SETTINGS_VERSION = 2;
 export interface ShortcutSettings {
   version: typeof SHORTCUT_SETTINGS_VERSION;
   custom: CustomShortcuts;
-  /** Custom Voice Commands per Command and Dictation Language (ADR 0014). */
   voice: CustomVoiceCommands;
   singleKeyEnabled: boolean;
 }
@@ -55,9 +54,7 @@ export const DEFAULT_SHORTCUT_SETTINGS: ShortcutSettings = {
   singleKeyEnabled: true,
 };
 
-/** Each step turns version `v` into `v + 1`; tested with the old shape as input. */
 const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
-  // Version 2 adds custom Voice Commands; every Custom Shortcut is kept.
   1: (raw) => ({ ...raw, version: 2, voice: {} }),
 };
 
@@ -65,12 +62,6 @@ function def(id: CommandId): CommandDefinition {
   return getCommand(id);
 }
 
-/**
- * A stored id to the Command it names today, or null when it names nothing.
- * Unknown ids under `plugin.` are kept as they are: the preference is retained
- * for its Plugin's return (ADR 0024). Everything else unknown is dropped
- * (ADR 0012).
- */
 function resolveId(rawId: string): CommandId | null {
   return resolveStoredCommandId(rawId);
 }
@@ -95,17 +86,14 @@ export function editableShortcuts(
   return defaultShortcuts(id, web);
 }
 
-/** One Plugin Shortcut a core or earlier Plugin binding already owns. */
 export interface InactiveShortcutBinding {
   kind: "shortcut";
   id: CommandId;
   shortcut: Shortcut;
   collision: CollisionKind;
-  /** The active Command whose binding owns the keys. */
   withId: CommandId;
 }
 
-/** One preference a Plugin declared but that another active binding already owns. */
 export type InactiveBinding = InactiveShortcutBinding | InactiveVoicePhrase;
 
 interface Activity {
@@ -122,22 +110,11 @@ interface BindingCandidate {
   contexts: readonly ShortcutContext[];
   shortcut: Shortcut;
   plugin: boolean;
-  /**
-   * A Plugin page's Fixed navigation Shortcut (a bare Arrow): it never yields
-   * and nothing may take its keys. Core Fixed Shortcuts arrive through the
-   * core list, which is accepted whole.
-   */
   fixed: boolean;
   rank: number;
   index: number;
 }
 
-/**
- * Every binding in conflict order: core first (their list supplied by the
- * caller), Plugin bindings by rank, equal ranks in registry and declaration
- * order. A Plugin page's Fixed navigation Arrows come before its editable
- * bindings: like the core ones they always hold their key.
- */
 function orderedCandidates(
   custom: CustomShortcuts,
   web: boolean,
@@ -176,23 +153,10 @@ function orderedCandidates(
       push(id, command.contexts, shortcut, true, false, pluginBindingRank(id, shortcut));
     }
   }
-  // Lower rank runs first; equal ranks keep registry and declaration order.
   candidates.sort((a, b) => a.rank - b.rank || a.index - b.index);
   return candidates;
 }
 
-/**
- * Which Plugin bindings are inactive right now (ADR 0024). No write path lets
- * a core binding take a key from an active Plugin binding without Replace, and
- * a core Default counts as an existing binding even when an app update added
- * it; at resolution time a core binding is therefore always the existing one
- * and wins without yielding. A Plugin page's Fixed navigation Arrow is equally
- * Fixed: it holds its key on its own page. Plugin bindings then run in their
- * conflict rank, which an update keeps for a binding the Command already held
- * and assigns fresh to a binding new in the update. A binding whose keys are
- * already owned by an active binding in an overlapping Context stays inactive
- * and does not reserve its key.
- */
 function activityFor(custom: CustomShortcuts, web: boolean): Activity {
   const revision = commandRegistryRevision();
   const cached = activityCache.get(custom);
@@ -210,8 +174,6 @@ function activityFor(custom: CustomShortcuts, web: boolean): Activity {
     shortcut: Shortcut;
   }> = [];
   for (const candidate of candidates) {
-    // A core binding is an existing active binding: it wins and never yields.
-    // A Plugin page's Fixed navigation Arrow holds its key the same way.
     if (!candidate.plugin || candidate.fixed) {
       accepted.push(candidate);
       continue;
@@ -241,7 +203,6 @@ function activityFor(custom: CustomShortcuts, web: boolean): Activity {
   return activity;
 }
 
-/** Every inactive Plugin binding right now, Shortcuts and Voice phrases. */
 export function inactiveBindings(
   custom: CustomShortcuts,
   web: boolean,
@@ -271,7 +232,6 @@ export function effectiveShortcuts(
 ): Shortcut[] {
   const editable = editableShortcuts(id, custom, web);
   if (!isPluginCommandId(id)) return [...fixedShortcuts(id), ...editable];
-  // A Fixed Arrow never goes inactive: it is the page's own navigation key.
   return [
     ...fixedShortcuts(id),
     ...editable.filter((shortcut) => isBindingActive(id, shortcut, custom, web)),
@@ -288,8 +248,6 @@ export function contextsOverlap(
   b: readonly ShortcutContext[]
 ): boolean {
   if (a.includes("global") || b.includes("global")) return true;
-  // Two Commands in the same Context are live together, Plugin page Contexts
-  // included (they are not listed in `ROUTE_CONTEXTS`).
   if (a.some((context) => b.includes(context))) return true;
   return Object.values(ROUTE_CONTEXTS).some(
     (contexts) =>
@@ -347,12 +305,6 @@ export interface DefaultConflict {
   kind: CollisionKind;
 }
 
-/**
- * The active Plugin bindings a Reset to this Command's Defaults would take
- * keys from. The Reset flow prompts with these through the same Replace /
- * Cancel as a recording (ADR 0024): Replace removes the Plugin binding, Cancel
- * stores the Defaults minus the conflicting keys as Custom Shortcuts.
- */
 export function findResetConflicts(
   id: CommandId,
   custom: CustomShortcuts,
@@ -363,19 +315,12 @@ export function findResetConflicts(
   );
 }
 
-/** A core Default that yields its keys to the other wherever both are bound. */
 function yieldsDefaultTo(a: CommandId, b: CommandId): boolean {
   if (!isCoreCommandId(a) || !isCoreCommandId(b)) return false;
   const from: CommandDef = COMMANDS[a];
   return from.yieldsTo?.includes(b) ?? false;
 }
 
-/**
- * The core registry's Default Shortcut gate: two core Commands may never ship
- * the same keys. A Command that yields its Default to the other is exempt: an
- * item binds only the other there. Plugin defaults are allowed to conflict;
- * they stay inactive (ADR 0024), so they are not checked here.
- */
 export function findDefaultConflicts(web: boolean): DefaultConflict[] {
   const conflicts: DefaultConflict[] = [];
   for (let i = 0; i < COMMAND_IDS.length; i += 1) {
@@ -399,12 +344,10 @@ export function findDefaultConflicts(web: boolean): DefaultConflict[] {
   return conflicts;
 }
 
-/** Whatever storage holds is made safe before any key reads it. */
 export function normalizeShortcuts(raw: unknown): ShortcutSettings {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return freshDefaults();
   const record = raw as Record<string, unknown>;
 
-  // A record with no version predates versioning and has the version 1 shape.
   const version = record.version ?? 1;
   if (typeof version !== "number" || !Number.isInteger(version)) return freshDefaults();
   if (version < 1 || version > SHORTCUT_SETTINGS_VERSION) return freshDefaults();
@@ -425,8 +368,6 @@ export function normalizeShortcuts(raw: unknown): ShortcutSettings {
       if (id === null) continue;
       if (isSealedCommand(id)) continue;
       if (!Array.isArray(value)) continue;
-      // The declared id's own preference wins over a renamed old entry, no
-      // matter which one storage lists first.
       if (id !== rawId && custom[id] !== undefined) continue;
 
       const shortcuts: Shortcut[] = [];
@@ -493,17 +434,11 @@ export type DropReason =
 export interface DroppedBinding {
   id: string;
   shortcut?: Shortcut;
-  /** A Voice Command phrase and its Dictation Language, for a dropped phrase. */
   phrase?: string;
   language?: DictationLanguage;
   reason: DropReason;
 }
 
-/**
- * Whether a phrase from the file clashes with a phrase of another kind: the
- * caller owns the Spoken Punctuation settings of this device, which the file
- * does not carry. `accepted` is what the file has kept so far.
- */
 export type VoicePhraseCheck = (options: {
   id: CommandId;
   language: DictationLanguage;
@@ -548,8 +483,6 @@ function parseVoiceSection(
         dropped.push({ id: rawId, language, reason: "invalid" });
         continue;
       }
-      // The Command's list starts empty, so its own defaults never count
-      // against the phrases the file brings for it.
       const own: string[] = [];
       const languages = voice[id] ?? {};
       languages[language] = own;
@@ -565,8 +498,6 @@ function parseVoiceSection(
           continue;
         }
         if (normalizeVoicePhraseList([...own, phrase]).length === own.length) continue;
-        // A Plugin phrase is kept whether or not its Plugin is running: a
-        // conflict resolves to inactive (ADR 0024). Core entries keep ADR 0012.
         if (isCoreCommandId(id) && conflicts?.({ id, language, phrase, accepted: voice })) {
           dropped.push({ id: rawId, language, phrase, reason: "conflict" });
           continue;
@@ -603,8 +534,6 @@ export function parseShortcutFile(
     return { ok: false, error: "kind" };
   }
 
-  // Loading replaces the author's Custom Shortcuts, so conflicts are checked
-  // against what this file has accepted so far, not what is already stored.
   const custom: CustomShortcuts = {};
   const dropped: DroppedBinding[] = [];
   const rawCustom = file.custom;
@@ -645,8 +574,6 @@ export function parseShortcutFile(
         }
         const key = shortcutKey(normalized);
         if (seen.has(key)) continue;
-        // A Plugin binding is kept whether or not its Plugin is running: a
-        // conflict resolves to inactive (ADR 0024). Core entries keep ADR 0012.
         if (isCoreCommandId(id) && findConflicts(id, normalized, custom, web).length > 0) {
           dropped.push({ id: rawId, shortcut: normalized, reason: "conflict" });
           continue;
@@ -660,16 +587,10 @@ export function parseShortcutFile(
     }
   }
 
-  // A version 1 file predates Voice Commands; it carries none.
   const voice = file.version === 1 ? {} : parseVoiceSection(file.voice, dropped, voiceConflicts);
   return { ok: true, custom, voice, dropped };
 }
 
-/**
- * Moves retained preferences to a registered Plugin's renamed Command ids
- * (ADR 0024). A Plugin that is absent has no rename map, so its ids stay as
- * they are. Returns the same settings object when nothing changes.
- */
 export function applyPluginRenames(settings: ShortcutSettings): ShortcutSettings {
   if (pluginCommandRenames().size === 0) return settings;
   let changed = false;
@@ -679,7 +600,6 @@ export function applyPluginRenames(settings: ShortcutSettings): ShortcutSettings
     if (list === undefined) continue;
     const next = resolvePluginCommandRename(id);
     if (next !== id) changed = true;
-    // The declared id's own preference wins over a migrated old one.
     if (next === id || custom[next] === undefined) custom[next] = list;
   }
 

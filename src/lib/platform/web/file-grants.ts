@@ -1,17 +1,3 @@
-/**
- * The web File Grant store (ADR 0036): a picked file is a browser file handle
- * kept in IndexedDB under the Plugin's id, so a reload keeps the grant and the
- * Plugin still reads ranges of bytes, never a path. Where the browser has no
- * File System Access API (Firefox, Safari) the picked `File` lives in memory
- * for the session only, and a reload forgets it.
- *
- * The browser decides when a handle is readable again: `read` refuses with
- * `file-needs-permission` while the answer is "prompt", and `requestAccess`
- * asks from inside the author's click. IndexedDB that fails (private mode, a
- * blocked upgrade, no factory at all) degrades to session grants instead of
- * breaking a Plugin's pick.
- */
-
 import { hasPluginFileExtension, uniqueGrants } from "@/lib/platform/plugin-file-extensions";
 import type {
   PluginDroppedFile,
@@ -25,10 +11,8 @@ import { PluginApiError } from "@/plugin-sdk/protocol";
 const DB_NAME = "maibuk-plugin-file-grants";
 const STORE_NAME = "grants";
 
-// The browser owns this answer; `requestPermission` is the only way to change it.
 type GrantPermission = "denied" | "granted" | "prompt";
 
-// Only the slice this store uses: the project has no @types package for the File System Access API.
 interface StoredFileGrant {
   readonly kind: "file";
   readonly name: string;
@@ -47,32 +31,22 @@ interface OpenFilePickerOptions {
   }[];
 }
 
-// A folder entry is either a file to match or a subfolder to walk.
 interface StoredDirectoryHandle {
   readonly kind: "directory";
   readonly name: string;
   values(): AsyncIterable<StoredFileGrant | StoredDirectoryHandle>;
 }
 
-// The DOM typings do not declare window.showOpenFilePicker or window.showDirectoryPicker.
 type ShowOpenFilePicker = (options: OpenFilePickerOptions) => Promise<StoredFileGrant[]>;
 type ShowDirectoryPicker = (options: { mode: "read" }) => Promise<StoredDirectoryHandle>;
 
-/** The extra arguments tests substitute; the app passes none. */
 export interface WebPluginFileGrantDeps {
-  /** `window.showOpenFilePicker`; absent means the session-only input fallback. */
   showOpenFilePicker?: ShowOpenFilePicker;
-  /** `window.showDirectoryPicker`; absent means the session-only folder input fallback. */
   showDirectoryPicker?: ShowDirectoryPicker;
-  /** The factory grants persist through; absent means session-only grants. */
   indexedDB?: IDBFactory;
-  /** The picker used where the File System Access API is missing. */
   pickWithInput?: (extensions: readonly string[]) => Promise<File | null>;
-  /** The picker used for `pickMany` where the File System Access API is missing; null means cancelled. */
   pickManyWithInput?: (extensions: readonly string[]) => Promise<File[] | null>;
-  /** The folder picker used where `showDirectoryPicker` is missing; null means cancelled. */
   pickFolderWithInput?: () => Promise<File[] | null>;
-  /** Grant id source, so a test can name them. */
   randomId?: () => string;
 }
 
@@ -83,7 +57,6 @@ interface PersistedGrant {
   handle: StoredFileGrant;
 }
 
-// A session grant holds the File itself, since there is no handle to persist.
 interface SessionGrant {
   pluginId: string;
   grant: string;
@@ -105,7 +78,6 @@ function internalError(): PluginApiError {
   });
 }
 
-// The browser shows its picker only inside a user activation.
 function userActionRequired(): PluginApiError {
   return new PluginApiError({
     code: "user-action-required",
@@ -120,14 +92,12 @@ function needsPermission(): PluginApiError {
   });
 }
 
-// DOMException is not an Error in every browser, so read `name` structurally.
 function errorName(error: unknown): string {
   return typeof error === "object" && error !== null && "name" in error
     ? String((error as { name: unknown }).name)
     : "";
 }
 
-// The NUL separator keeps one Plugin's id from ever matching another's grant.
 function grantKey(pluginId: string, grant: string): string {
   return `${pluginId}\u0000${grant}`;
 }
@@ -142,10 +112,6 @@ function windowDirectoryPicker(): ShowDirectoryPicker | null {
   return typeof picker === "function" ? (picker as ShowDirectoryPicker).bind(globalThis) : null;
 }
 
-// Browsers without the File System Access API still fire `cancel` on dismissal.
-// One that does not only reveals a cancel by focus coming back with no file chosen,
-// which is why the focus listener settles the pick as well. `multiple` lets the
-// author choose several files; a single pick reads only the first.
 function pickFilesWithFileInput(
   extensions: readonly string[],
   multiple: boolean
@@ -171,7 +137,6 @@ function pickFilesWithFileInput(
       once: true,
     });
     input.addEventListener("cancel", () => finish(null), { once: true });
-    // `change` trails the focus return on some browsers, so look on the next task.
     window.addEventListener(
       "focus",
       () => {
@@ -187,10 +152,6 @@ function pickWithFileInput(extensions: readonly string[]): Promise<File | null> 
   return pickFilesWithFileInput(extensions, false).then((files) => files?.[0] ?? null);
 }
 
-// The folder twin of `pickWithFileInput`: a `webkitdirectory` input hands over
-// every file under the chosen folder, each with its path in `webkitRelativePath`.
-// A change with no files is a picked empty folder; only a dismissal without a
-// change reads as a cancel.
 function pickFolderWithFileInput(): Promise<File[] | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
@@ -210,7 +171,6 @@ function pickFolderWithFileInput(): Promise<File[] | null> {
 
     input.addEventListener("change", () => finish(Array.from(input.files ?? [])), { once: true });
     input.addEventListener("cancel", () => finish(null), { once: true });
-    // `change` trails the focus return on some browsers, so look on the next task.
     window.addEventListener(
       "focus",
       () => {
@@ -237,7 +197,6 @@ function isPersistedGrant(value: unknown): value is PersistedGrant {
   );
 }
 
-/** The web store the app registers in a browser. */
 export function createWebPluginFileGrantStore(
   deps: WebPluginFileGrantDeps = {}
 ): PluginFileGrantStore {
@@ -248,7 +207,6 @@ export function createWebPluginFileGrantStore(
     deps.pickManyWithInput ?? ((extensions) => pickFilesWithFileInput(extensions, true));
   const pickFolderWithInput = deps.pickFolderWithInput ?? pickFolderWithFileInput;
 
-  // Read per call, so a test can swap the factory for each store.
   function factory(): IDBFactory | undefined {
     return deps.indexedDB ?? globalThis.indexedDB;
   }
@@ -303,7 +261,6 @@ export function createWebPluginFileGrantStore(
     }
   }
 
-  // Unreadable storage reads as no records.
   async function recordsOf(pluginId: string): Promise<PersistedGrant[]> {
     try {
       const all = await request<unknown[]>("readonly", (store) => store.getAll());
@@ -321,7 +278,6 @@ export function createWebPluginFileGrantStore(
     return records.find((record) => record.grant === grant) ?? null;
   }
 
-  // A re-pick of the same file entry returns the grant already held.
   async function findSameEntry(
     pluginId: string,
     handle: StoredFileGrant
@@ -329,9 +285,7 @@ export function createWebPluginFileGrantStore(
     for (const record of await recordsOf(pluginId)) {
       try {
         if (await record.handle.isSameEntry(handle)) return record;
-      } catch {
-        // A handle the browser cannot compare is not the same entry.
-      }
+      } catch {}
     }
     return null;
   }
@@ -344,7 +298,6 @@ export function createWebPluginFileGrantStore(
     }
   }
 
-  // Listing never prompts, so a grant the browser has not granted reports size 0.
   async function permittedSize(handle: StoredFileGrant): Promise<number> {
     if (typeof handle.queryPermission === "function") {
       try {
@@ -361,9 +314,7 @@ export function createWebPluginFileGrantStore(
       let permission: GrantPermission = "granted";
       try {
         permission = await handle.queryPermission({ mode: "read" });
-      } catch {
-        // A browser that cannot answer is left to `getFile`, which fails as missing.
-      }
+      } catch {}
       if (permission !== "granted") throw needsPermission();
     }
     try {
@@ -381,7 +332,6 @@ export function createWebPluginFileGrantStore(
     return fileFromHandle(record.handle);
   }
 
-  // The picked handle could not be persisted, so the session keeps the File it gave.
   async function rememberSessionFile(
     pluginId: string,
     grant: string,
@@ -390,14 +340,9 @@ export function createWebPluginFileGrantStore(
     try {
       const file = await handle.getFile();
       session.set(grantKey(pluginId, grant), { pluginId, grant, name: handle.name, file });
-    } catch {
-      // The grant is then unreadable, which `read` reports as missing.
-    }
+    } catch {}
   }
 
-  // A handle the browser handed over, whether through the picker or a drop:
-  // the entry this Plugin already holds wins, otherwise the grant is persisted
-  // and falls back to the session when IndexedDB refuses it.
   async function grantHandle(pluginId: string, handle: StoredFileGrant): Promise<PluginFileGrant> {
     const size = await fileSize(handle);
     const existing = await findSameEntry(pluginId, handle);
@@ -410,8 +355,6 @@ export function createWebPluginFileGrantStore(
     return { grant, name: handle.name, size };
   }
 
-  // A File with no handle to persist: the same File the Plugin already holds
-  // returns that grant, otherwise the session keeps it.
   function sessionGrant(pluginId: string, file: File): PluginFileGrant {
     for (const entry of session.values()) {
       if (entry.pluginId !== pluginId) continue;
@@ -428,7 +371,6 @@ export function createWebPluginFileGrantStore(
     return { grant, name: file.name, size: file.size };
   }
 
-  // The handles the browser's picker returned, or null when the author cancelled.
   async function pickHandles(
     extensions: readonly string[],
     showOpenFilePicker: ShowOpenFilePicker,
@@ -466,7 +408,6 @@ export function createWebPluginFileGrantStore(
     return grantHandle(pluginId, handle);
   }
 
-  // Every handle the browser returned, granted in dialog order, each grant once.
   async function pickHandleMany(
     pluginId: string,
     extensions: readonly string[],
@@ -480,7 +421,6 @@ export function createWebPluginFileGrantStore(
     return uniqueGrants(grants);
   }
 
-  // A folder entry the store cannot hold persistently still grants its File for the session.
   async function grantFolderEntry(
     pluginId: string,
     entry: StoredFileGrant
@@ -492,8 +432,6 @@ export function createWebPluginFileGrantStore(
     }
   }
 
-  // Walks the folder depth first in the order the browser lists it, granting every
-  // matching file into `grants`; the caller keeps the first occurrence of each grant id.
   async function grantFolderFiles(
     pluginId: string,
     extensions: readonly string[],
@@ -529,8 +467,6 @@ export function createWebPluginFileGrantStore(
     return { folder: directory.name, grants: uniqueGrants(grants) };
   }
 
-  // The input fallback names the folder after the first file's first path segment;
-  // a picked folder with no files, or files without a relative path, names it "".
   async function pickFolderSessionOnly(
     pluginId: string,
     extensions: readonly string[]
@@ -588,19 +524,13 @@ export function createWebPluginFileGrantStore(
     async drop(pluginId, files: readonly PluginDroppedFile[]): Promise<PluginFileGrant[]> {
       const grants: PluginFileGrant[] = [];
       for (const entry of files) {
-        // A path is a desktop report; the browser has no way to open one.
         if ("path" in entry) continue;
         const handle = entry.handle === null ? null : await entry.handle.catch(() => null);
         if (handle?.kind === "file") {
-          // The drop event's handle is the file entry itself, so the store can
-          // hold it exactly as a picked one and survive a reload. A handle the
-          // store cannot hold still leaves the File for this session.
           try {
             grants.push(await grantHandle(pluginId, handle as unknown as StoredFileGrant));
             continue;
-          } catch {
-            /* fall through to the session grant */
-          }
+          } catch {}
         }
         grants.push(sessionGrant(pluginId, entry.file));
       }
@@ -609,7 +539,6 @@ export function createWebPluginFileGrantStore(
 
     async read(pluginId, grant, offset, length): Promise<ArrayBuffer> {
       const file = await fileOf(pluginId, grant);
-      // A range past the end yields the bytes that exist, empty past the file.
       return file.slice(offset, offset + length).arrayBuffer();
     },
 
@@ -634,7 +563,6 @@ export function createWebPluginFileGrantStore(
     async release(pluginId, grant): Promise<void> {
       const key = grantKey(pluginId, grant);
       if (!session.has(key) && !(await findRecord(pluginId, grant))) throw fileMissing();
-      // The session copy goes even when the removal fails, so reads stop at once.
       session.delete(key);
       const removed = await write((store) => {
         store.delete(key);

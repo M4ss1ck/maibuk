@@ -13,7 +13,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /** Errors + warnings + infos in a `--reporter=json` run; Infinity if unreadable. */
 export function lintFindings(stdout) {
   try {
-    const { summary } = JSON.parse(stdout);
+    const json = stdout.slice(Math.max(0, stdout.search(/^\{/m)));
+    const { summary } = JSON.parse(json);
     if (!summary) return Number.POSITIVE_INFINITY;
     return summary.errors + summary.warnings + summary.infos;
   } catch {
@@ -29,6 +30,12 @@ function biome(args, options) {
   });
 }
 
+function commentRatchet() {
+  return spawnSync(process.execPath, [resolve(fileURLToPath(import.meta.url), "../comments.mjs")], {
+    stdio: "inherit",
+  }).status;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const json = biome(["--reporter=json", "--max-diagnostics=none", ...args], {
@@ -36,8 +43,10 @@ function main() {
     maxBuffer: 256 * 1024 * 1024,
   });
   const findings = lintFindings(json.stdout);
+  const comments = commentRatchet();
   if (findings === 0 && json.status === 0) {
     console.log("[lint] Biome: 0 errors, 0 warnings, 0 infos");
+    if (comments !== 0) process.exit(1);
     return;
   }
   biome(["--max-diagnostics=none", ...args], { stdio: "inherit" });

@@ -19,12 +19,6 @@ import { useNoteStore } from "@/features/notes/store";
 import { useInstalledPluginLifecycle, usePluginLifecycleRevision } from "@/hooks/usePluginSurface";
 import { commandLabel } from "@/lib/shortcut-registry";
 
-/**
- * Whether the item the menu was opened on still exists, read live from the
- * same source that drew the row (the store, not the render's props). This is
- * the Item Menu path's re-check: a Chapter, Note, or Canvas node deleted while
- * the broker request was pending cancels instead of acting on nothing.
- */
 export function pluginTargetIsLive(target: PluginItemTarget): boolean {
   switch (target.kind) {
     case "chapter":
@@ -37,22 +31,11 @@ export function pluginTargetIsLive(target: PluginItemTarget): boolean {
       return useBookStore.getState().books.some((book) => book.id === target.id);
     case "canvas":
       return useCanvasStore.getState().canvases.some((canvas) => canvas.id === target.id);
-    // A kind with no live store to check is never blocked: unverifiable is
-    // not the same as gone.
     default:
       return true;
   }
 }
 
-/**
- * Builds the Plugin Item Menu entries for one item kind. The returned factory
- * takes the item being acted on, so a Command invoked from the menu carries
- * its item as the target; it is disabled until the owning Plugin is ready.
- * `readTarget` re-reads the item from live state: the request still goes out
- * with the captured target, and it cancels instead of reporting ran when the
- * item is gone or was replaced between invocation and the broker's answer.
- * Maibuk's own actions come first, so callers append these.
- */
 export function usePluginItemMenuActions(
   kind: PluginTarget
 ): (target: PluginItemTarget) => ItemAction[] {
@@ -66,8 +49,6 @@ export function usePluginItemMenuActions(
   return useCallback(
     (target: PluginItemTarget): ItemAction[] =>
       entries.map((entry) => {
-        // A warm-on-intent Plugin's entry stays enabled while stopped: running it
-        // warm-starts the Plugin (ADR 0019, 2026-10-29).
         const onIntent =
           lifecycle?.installed().find((plugin) => plugin.pluginId === entry.pluginId)?.manifest
             .warmStart === "intent";

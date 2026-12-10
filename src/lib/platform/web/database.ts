@@ -14,11 +14,6 @@ import {
   loadLegacyLibraryBytes,
 } from "@/lib/platform/web/legacy-storage";
 
-/**
- * The web Library is a thin client of the Worker that owns it (ADR 0035):
- * every call is one protocol message. Durability comes from the `opfs-sahpool`
- * VFS writing changed pages, so a save never exports the whole database.
- */
 export class WebDatabaseAdapter implements LibraryClient {
   constructor(private readonly transport: DbWorkerTransport) {}
 
@@ -72,15 +67,10 @@ export class WebDatabaseAdapter implements LibraryClient {
   }
 }
 
-/** A copy that owns exactly the bytes the view holds, not the whole buffer. */
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-/**
- * Why `getAuthorDatabase()` was not allowed to open: another tab holds the
- * Library. The result getter carries the same answer for the UI (unit 3).
- */
 export class LibraryLockedError extends Error {
   constructor() {
     super("Maibuk is open in another tab.");
@@ -88,12 +78,9 @@ export class LibraryLockedError extends Error {
   }
 }
 
-/** Holds the `maibuk-library` Web Lock for as long as this page lives. */
 async function acquireSessionLock(): Promise<LibraryLock> {
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   if (!locks) {
-    // No Web Locks on this engine: the pool's own install rejection is the
-    // only guard left.
     return { held: true, release() {} };
   }
 
@@ -111,8 +98,6 @@ async function acquireSessionLock(): Promise<LibraryLock> {
         resolve(true);
         return heldForSession;
       })
-      // A failed lock request is no proof of exclusivity; the pool install
-      // still gets its chance.
       .catch(() => resolve(false));
   });
 
@@ -130,7 +115,6 @@ function defaultDeps(): LibraryOpenDeps {
 
 let webLibraryOpenResult: WebLibraryOpenResult | null = null;
 
-/** How the Library was opened, for the screen that tells the author. */
 export function getWebLibraryOpenResult(): WebLibraryOpenResult | null {
   return webLibraryOpenResult;
 }

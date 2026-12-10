@@ -14,10 +14,6 @@ import {
 } from "@/lib/shortcut-keys";
 import { effectiveShortcuts, isFixedShortcut, type ShortcutSettings } from "@/lib/shortcut-resolve";
 
-/**
- * The Shortcuts that actually fire for a Command: its effective Shortcuts
- * minus editable single-key ones while Single-key Shortcuts are off.
- */
 export function liveShortcuts(
   id: CommandId,
   settings: ShortcutSettings,
@@ -28,17 +24,10 @@ export function liveShortcuts(
   return shortcuts.filter((shortcut) => isFixedShortcut(id, shortcut) || !isSingleKey(shortcut));
 }
 
-/** Read outside React, at the moment a key is pressed or a menu opens. */
 export function getLiveShortcuts(id: CommandId): Shortcut[] {
   return liveShortcuts(id, useShortcutSettingsStore.getState().shortcuts);
 }
 
-/**
- * Whether a key press is one of a Command's live single-step Shortcuts. For
- * keys a component handles itself while `useShortcuts` is paused (inside a
- * Modal): matching the live Shortcuts keeps the author's Custom Shortcuts
- * working there. Two-step sequences never match.
- */
 export function pressRunsCommand(event: KeyboardEvent, id: CommandId): boolean {
   if (isIgnoredKeyEvent(event)) return false;
   const steps = stepsFromEvent(event, isMac());
@@ -49,13 +38,11 @@ export function pressRunsCommand(event: KeyboardEvent, id: CommandId): boolean {
   });
 }
 
-/** The live Shortcuts of a Command, re-rendering when the author changes them. */
 export function useCommandKeys(id: CommandId): Shortcut[] {
   const settings = useShortcutSettingsStore((state) => state.shortcuts);
   return useMemo(() => liveShortcuts(id, settings), [id, settings]);
 }
 
-/** The first live Shortcut, formatted for a hint; null when the Command has none. */
 export function useCommandHint(id: CommandId | undefined): {
   formatted: FormattedShortcut;
   shortcut: Shortcut;

@@ -1,39 +1,28 @@
 import DOMPurify from "dompurify";
 import { baseLanguage, type WritingLanguage } from "@/lib/writing-language";
 
-/** The base language's Wiktionary, English when the tag names none. */
 export function wiktionaryOrigin(language: WritingLanguage): string {
   return `https://${baseLanguage(language) ?? "en"}.wiktionary.org`;
 }
 
-/** A word's page on the base language's Wiktionary. */
 export function wiktionaryPageUrl(word: string, language: WritingLanguage): string {
   return `${wiktionaryOrigin(language)}/wiki/${encodeURIComponent(word)}`;
 }
 
-/**
- * Fetches the full Wiktionary article body for a word and returns sanitized
- * HTML. The original content is preserved verbatim; only inline styling is
- * stripped (the app controls presentation) and every link is rewritten to
- * point at the external Wiktionary page.
- */
 export function lookupWord(word: string, language: WritingLanguage): Promise<string | null> {
   const normalized = word.trim();
   if (!normalized) return Promise.resolve(null);
-  // Word Lookup matches on the language alone, so `es-MX` and `es` share an entry.
   const key = `${baseLanguage(language) ?? "en"}\u0000${normalized}`;
   const cached = lookupCache.get(key);
   if (cached) return cached;
   const pending = fetchDefinition(normalized, language);
   remember(key, pending);
-  // A failed request is not an answer: the next lookup tries again.
   pending.catch(() => {
     if (lookupCache.get(key) === pending) lookupCache.delete(key);
   });
   return pending;
 }
 
-/** Most recent lookups, oldest first; the editor and `lookup.word` share it. */
 const lookupCache = new Map<string, Promise<string | null>>();
 const LOOKUP_CACHE_SIZE = 100;
 
@@ -45,7 +34,6 @@ function remember(key: string, pending: Promise<string | null>) {
   }
 }
 
-/** Forgets every cached lookup (tests). */
 export function clearWordLookupCache() {
   lookupCache.clear();
 }
@@ -91,13 +79,10 @@ async function fetchParsedHtml(word: string, language: WritingLanguage): Promise
 }
 
 function cleanupBody(body: Element, pageUrl: string) {
-  // Drop editing UI and empty placeholders that are not dictionary content.
   for (const el of body.querySelectorAll(".mw-editsection, .mw-empty-elt")) {
     el.remove();
   }
 
-  // Rewrite links to absolute external URLs; leave in-page anchors (#cite_…)
-  // untouched so footnote/reference jumps still work inside the dialog.
   for (const anchor of body.querySelectorAll("a[href]")) {
     const href = anchor.getAttribute("href");
     if (!href || href.startsWith("#")) continue;
@@ -112,10 +97,6 @@ function cleanupBody(body: Element, pageUrl: string) {
     }
   }
 
-  // Wiktionary serves images and pronunciation audio with protocol-relative
-  // URLs (//thumb.wikimedia.org/…). Those resolve against the app's origin,
-  // which is tauri://localhost on desktop, so they never load. Pin them to
-  // the page's https origin.
   for (const media of body.querySelectorAll("[src]")) {
     const src = media.getAttribute("src");
     if (!src) continue;
@@ -128,7 +109,6 @@ function cleanupBody(body: Element, pageUrl: string) {
   }
 }
 
-/** Resolves each `url descriptor` candidate; a comma followed by whitespace separates them. */
 function resolveSrcset(srcset: string, pageUrl: string): string {
   return srcset
     .split(/,\s+/)

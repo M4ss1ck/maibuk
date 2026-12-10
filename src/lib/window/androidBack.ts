@@ -6,10 +6,6 @@ let backButtonListener: PluginListener | null = null;
 let installing = false;
 let upNavigator: ((to: string) => void) | null = null;
 
-// Chromium marks history entries created without user activation as skippable,
-// so the WebView reports canGoBack:false after a startup restore even though the
-// app is on a deep route. Deriving the parent from the route keeps Back working
-// there instead of exiting the app.
 export function registerBackUpNavigator(navigateTo: (to: string) => void): () => void {
   upNavigator = navigateTo;
   return () => {
@@ -26,9 +22,6 @@ export function parentRouteOf(path: string): string | null {
   return null;
 }
 
-// On Android, route the hardware back button through the LIFO dismiss registry
-// first; if nothing is dismissible, step back through router history; only when
-// at a root surface with empty history do we let the app exit.
 export async function installAndroidBackHandler(): Promise<void> {
   if (!IS_ANDROID || backButtonListener || installing || typeof window === "undefined") return;
   installing = true;
@@ -45,8 +38,6 @@ export async function installAndroidBackHandler(): Promise<void> {
         upNavigator(parent);
         return;
       }
-      // Route through the activity's finish() because std::process::exit can
-      // abort in EGL teardown on Android; plugin-process exit stays as fallback.
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("exit_app");
@@ -56,7 +47,6 @@ export async function installAndroidBackHandler(): Promise<void> {
       }
     });
   } catch {
-    // Not inside a Tauri Android webview; nothing to install.
   } finally {
     installing = false;
   }

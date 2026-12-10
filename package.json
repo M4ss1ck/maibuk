@@ -20,6 +20,7 @@
     "screenshots": "bash scripts/pr-screenshots.sh",
     "preview": "vite preview",
     "lint": "node scripts/lint.mjs",
+    "lint:comments": "node scripts/comments.mjs",
     "lint:fix": "biome check --write",
     "check:deprecated": "node scripts/deprecated-apis.mjs",
     "typecheck": "tsc && tsc -p tsconfig.node.json --noEmit",
@@ -171,6 +172,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.0",
     "@biomejs/biome": "2.4.13",
     "@modelcontextprotocol/server": "2.3.1",
     "@playwright/test": "1.64.1",

@@ -122,10 +122,6 @@ export class MetricsService {
     this.endSessionInternal(now);
   }
 
-  /**
-   * Forgets the open Writing Session without recording it. Leaving the
-   * Tutorial Library drops whatever tracking began there (ADR 0008).
-   */
   discardSession(): void {
     this.sessionTracker = null;
     this.sessionWorkId = null;
@@ -150,7 +146,6 @@ export class MetricsService {
   }
 
   async flushNow(): Promise<void> {
-    // Buffered events belong to the author's Library; they wait for it.
     if (this.isDisabled() || !this.worker || isTutorialLibraryActive()) return;
     await this.readyPromise;
 
@@ -160,8 +155,6 @@ export class MetricsService {
     const response = await responsePromise;
     if (response.type === "flushReady" && response.events.length > 0) {
       const db = await this.options.getDatabase();
-      // Route through tombstone-aware insert so the tombstone-wins invariant
-      // is enforced direction-agnostically, not only on sync pulls.
       await insertEventsRespectingTombstones(db, response.events);
       useMetricsStore.getState().setLastFlushedAt(new Date().toISOString());
     }
@@ -229,9 +222,6 @@ export class MetricsService {
   ): Promise<AggregatePayload> {
     const sourceHighWatermark = await getDailyWritingHighWatermark(db);
     const today = params.today ?? formatLocalDateUTC(new Date());
-    // Encode today into windowStart so the cache invalidates at the local-day
-    // boundary — `currentStreak` and `daysThisWeek/Month` change with the date
-    // even when no new events arrive.
     const windowStart = today;
 
     const cached = await getCacheEntry(db, "streak:current");

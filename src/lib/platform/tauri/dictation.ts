@@ -21,11 +21,7 @@ async function call<T = void>(command: string, args?: Record<string, unknown>): 
 
 export function createTauriRecognizerHost(): RecognizerHost {
   let stopped: (() => void) | null = null;
-  // Whether a start() completed and no stop() consumed it yet. A stop before
-  // start (or after a failed start) has no runner to wait for.
   let active = false;
-  // The runner can end by itself (mic lost, engine error): its `stopped`
-  // then arrives before stop() is called, and stop() must not wait for another.
   let ended = false;
   return {
     isSupported: () => call<SupportReport>("dictation_is_supported"),
@@ -56,8 +52,6 @@ export function createTauriRecognizerHost(): RecognizerHost {
         active = false;
         return;
       }
-      // Channel messages can arrive after the command resolves; the Rust side
-      // sends `stopped` after the last final, so wait for it.
       const done = new Promise<void>((resolve) => (stopped = resolve));
       await call("dictation_stop");
       await done;

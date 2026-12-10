@@ -5,7 +5,6 @@ import type { WorkerRequest, WorkerResponse } from "@/lib/spellcheck/types";
 import { getSpellCheckDictionaryFiles } from "@/lib/platform";
 import { baseLanguage, type WritingLanguage } from "@/lib/writing-language";
 
-// Vite recognizes `new URL(..., import.meta.url)` and emits these as assets
 const DICTIONARY_URLS: Record<"en" | "es", { aff: string; dic: string }> = {
   en: {
     aff: new URL("../../../node_modules/dictionary-en/index.aff", import.meta.url).href,
@@ -17,10 +16,8 @@ const DICTIONARY_URLS: Record<"en" | "es", { aff: string; dic: string }> = {
   },
 };
 
-/** The two files a Spell Check Worker mounts, already fetched. */
 export type DictionaryBytes = { aff: Uint8Array; dic: Uint8Array };
 
-/** The bundled dictionary for a language, or null when it has none. */
 async function loadBundledDictionary(lang: string): Promise<DictionaryBytes | null> {
   if (lang !== "en" && lang !== "es") return null;
 
@@ -32,7 +29,6 @@ async function loadBundledDictionary(lang: string): Promise<DictionaryBytes | nu
   return { aff: new Uint8Array(aff), dic: new Uint8Array(dic) };
 }
 
-/** A bundled dictionary first, then a verified one installed from the catalog. */
 async function loadDictionaryForLanguage(lang: string): Promise<DictionaryBytes | null> {
   const bundled = await loadBundledDictionary(lang);
   if (bundled !== null) return bundled;
@@ -47,12 +43,6 @@ type PendingRequest = {
   resolve: (value: WorkerResponse | null) => void;
 };
 
-/**
- * An idle Spell Check Worker is stopped after this long: a running one holds the
- * dictionary in WASM memory (86 MB peak for Spanish). The next check starts a
- * fresh one, off the main thread, with the same language and the words added
- * this session.
- */
 export const SPELLCHECK_IDLE_STOP_MS = 120_000;
 
 function defaultCreateWorker(): Worker {
@@ -79,7 +69,6 @@ export class SpellCheckService {
   async init(tag: WritingLanguage, options: { force?: boolean } = {}): Promise<void> {
     const lang = baseLanguage(tag);
 
-    // Skip if already initialized with the same language unless forced
     if (!options.force && this.lang === lang) {
       return this.ensureWorker();
     }
@@ -92,7 +81,6 @@ export class SpellCheckService {
   async check(words: string[]): Promise<string[]> {
     if (this.lang === null) return [];
     await this.ensureWorker();
-    // ensureWorker clears the language when no dictionary loaded.
     if (this.lang === null) return [];
 
     if (words.length === 0) return [];
@@ -101,8 +89,6 @@ export class SpellCheckService {
     const kept = script === null ? words : words.filter((word) => SCRIPT_WORDS[script].test(word));
     if (kept.length === 0) return [];
 
-    // Dictionaries are NFC: one copy per word goes to the Worker, and the
-    // caller's own strings come back so a decomposed accent is never flagged.
     const normalized = [...new Set(kept.map((word) => word.normalize("NFC")))];
     const response = await this.request({ type: "check", id: 0, words: normalized });
     if (response?.type === "checked") {
@@ -144,14 +130,12 @@ export class SpellCheckService {
 
   destroy(): void {
     this.stopWorker();
-    // A stopped Worker never answers, so nothing else would settle these.
     for (const pending of this.pendingRequests.values()) pending.resolve(null);
     this.pendingRequests.clear();
     this.lang = null;
     this.addedWords.clear();
   }
 
-  /** Stops the Worker when it holds `language`: a removed dictionary must stop marking. */
   releaseLanguage(language: string): void {
     if (this.lang === language) this.destroy();
   }
@@ -160,7 +144,6 @@ export class SpellCheckService {
     return this.ready;
   }
 
-  /** Starts the Worker for the current language, or returns the one starting. */
   private ensureWorker(): Promise<void> {
     if (this.readyPromise !== null) return this.readyPromise;
     if (this.lang === null) return Promise.resolve();
@@ -168,7 +151,6 @@ export class SpellCheckService {
     const lang = this.lang;
     let readyPromise: Promise<void> | null = null;
     readyPromise = this.loadDictionary(lang).then((dictionary) => {
-      // destroy() or a language change replaced this promise while it loaded.
       if (this.readyPromise !== readyPromise) return;
       if (dictionary === null) {
         this.lang = null;
@@ -181,7 +163,6 @@ export class SpellCheckService {
     return readyPromise;
   }
 
-  /** Creates the Worker and settles once it reports ready. */
   private startWorker(lang: string, dictionary: DictionaryBytes): Promise<void> {
     const worker = this.createWorker();
     this.worker = worker;
@@ -197,7 +178,6 @@ export class SpellCheckService {
         }
         if (this.worker !== worker) return resolve();
         this.ready = true;
-        // A restarted Worker gets back every word this session added.
         for (const word of this.addedWords) this.send({ type: "addWord", word });
         this.scheduleIdleStop();
         resolve();
@@ -211,7 +191,6 @@ export class SpellCheckService {
     return readyPromise;
   }
 
-  /** Sends one request; `null` when the Worker was stopped before it answered. */
   private request(
     message: Extract<WorkerRequest, { type: "check" } | { type: "suggest" }>
   ): Promise<WorkerResponse | null> {
@@ -243,7 +222,6 @@ export class SpellCheckService {
     this.cancelIdleStop();
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null;
-      // Every request cancels this timer, so nothing is pending here.
       this.stopWorker();
     }, SPELLCHECK_IDLE_STOP_MS);
   }

@@ -1,15 +1,8 @@
-/** A list row targeted by a file drag, and which side of it to insert on. */
 export interface ListDropTarget {
   id: string;
   placement: "before" | "after";
 }
 
-/**
- * Resolves which list row a pointer at `clientY` targets. Rows are the
- * elements matching `selector` inside `container`; the row id is read from
- * `idAttribute`. Inside a row, the midpoint decides before/after; outside all
- * rows, the vertically nearest row is used.
- */
 export function dropTargetFromPoint(
   container: HTMLElement,
   clientY: number,

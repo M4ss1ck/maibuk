@@ -7,7 +7,6 @@ export async function computeChecksum(data: string | Uint8Array): Promise<string
     .join("");
 }
 
-// WebCrypto rejects views over a SharedArrayBuffer, so those are copied out.
 function unshared(data: Uint8Array): Uint8Array<ArrayBuffer> {
   return isOwned(data) ? data : new Uint8Array(data);
 }

@@ -1,4 +1,3 @@
-// The web backend: port → Resampler16k → SpeechEngine → DictationEvents.
 import {
   toDictationError,
   type DictationEvent,

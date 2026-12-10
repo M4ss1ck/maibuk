@@ -3,10 +3,6 @@ interface SqlScan {
   lineComments: string[];
 }
 
-/**
- * Walk a SQL dump once, splitting statements on semicolons outside quoted
- * strings and collecting the `--` line comments that sit outside them.
- */
 function scanSql(sqlContent: string): SqlScan {
   const statements: string[] = [];
   const lineComments: string[] = [];
@@ -93,20 +89,10 @@ function scanSql(sqlContent: string): SqlScan {
   return { statements, lineComments };
 }
 
-/**
- * Parse a SQL dump into individual statements, correctly handling semicolons
- * inside single-quoted and double-quoted strings.
- * Strips SQL line comments (--) that appear outside quoted strings.
- */
 export function parseSqlStatements(sqlContent: string): string[] {
   return scanSql(sqlContent).statements;
 }
 
-/**
- * The text of every `--` line comment outside quoted strings, without the
- * leading dashes. Dump section headers are these comments, so a value that
- * merely contains "-- Canvases" is never mistaken for one.
- */
 export function parseSqlLineComments(sqlContent: string): string[] {
   return scanSql(sqlContent).lineComments;
 }

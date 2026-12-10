@@ -1,7 +1,3 @@
-// To 16 kHz mono for every engine. Downsampling averages each output
-// sample's input span (a box filter); upsampling interpolates linearly. The
-// Rust backend implements the same algorithm (shared fixture:
-// src/test/fixtures/dictation/resampler.json).
 export interface Resampler {
   push(input: Float32Array): Float32Array;
 }

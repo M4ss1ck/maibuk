@@ -9,13 +9,6 @@ import {
   type PluginItemContext,
 } from "@/features/plugins/target-context";
 
-/**
- * The item the author is in right now, for a targeted Plugin Command (#446).
- * Reads the stores that track the open Chapter, Note, Canvas, and Book (and a
- * Canvas's selected node) and narrows them to the active route through the
- * context-target resolver, so a Command's enablement updates the moment the
- * author opens or closes a Chapter.
- */
 export function usePluginItemContext(): PluginItemContext {
   const pathname = useLocation().pathname;
   const chapter = useChapterStore((state) => state.currentChapter?.id ?? null);

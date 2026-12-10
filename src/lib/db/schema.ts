@@ -1,7 +1,6 @@
 import { sqliteTable, text, integer, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { DEFAULT_CANVAS_DOC_JSON } from "@/lib/canvas/defaultDoc";
 
-// Books table
 export const books = sqliteTable("books", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
@@ -11,27 +10,20 @@ export const books = sqliteTable("books", {
   genre: text("genre"),
   language: text("language").default("en"),
 
-  // Cover data
   coverImagePath: text("cover_image_path"),
-  coverData: text("cover_data"), // Fabric.js JSON for cover design
+  coverData: text("cover_data"),
 
-  // Statistics
   wordCount: integer("word_count").default(0),
   targetWordCount: integer("target_word_count"),
 
-  // Status: draft, in-progress, completed
   status: text("status").default("draft"),
 
-  // Timestamps (stored as Unix timestamps)
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
-  // User-facing Last Edited: moves on content/title edits, not on
-  // organizational changes. Null on rows from before the column existed.
   contentUpdatedAt: integer("content_updated_at"),
   lastOpenedAt: integer("last_opened_at"),
 });
 
-// Chapters table
 export const chapters = sqliteTable("chapters", {
   id: text("id").primaryKey(),
   bookId: text("book_id")
@@ -39,65 +31,54 @@ export const chapters = sqliteTable("chapters", {
     .references(() => books.id, { onDelete: "cascade" }),
 
   title: text("title").notNull(),
-  content: text("content"), // Tiptap JSON string
+  content: text("content"),
   synopsis: text("synopsis"),
 
-  // Ordering and structure
   order: integer("order").notNull(),
   parentId: text("parent_id"),
-  // chapter, prologue, epilogue, part, frontmatter, backmatter
   chapterType: text("chapter_type").default("chapter"),
 
-  // Statistics
   wordCount: integer("word_count").default(0),
 
-  // Status: draft, revised, final
   status: text("status").default("draft"),
   isIncludedInExport: integer("is_included_in_export", { mode: "boolean" }).default(true),
 
-  // Timestamps
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
 
-// Book versions table (point-in-time snapshots)
 export const bookVersions = sqliteTable("book_versions", {
   id: text("id").primaryKey(),
   bookId: text("book_id")
     .notNull()
     .references(() => books.id, { onDelete: "cascade" }),
-  name: text("name"), // NULL = auto checkpoint, set = named milestone
-  snapshot: text("snapshot").notNull(), // serializeBook() JSON, verbatim
+  name: text("name"),
+  snapshot: text("snapshot").notNull(),
   wordCount: integer("word_count").notNull().default(0),
   checksum: text("checksum").notNull(),
   triggerType: text("trigger_type").notNull().default("manual"),
   createdAt: integer("created_at").notNull(),
   syncedAt: integer("synced_at"),
-  // "inline": the whole Book in snapshot (read forever); "split": snapshot holds
-  // the Book without Chapters or Cover, and the manifest tables below hold them.
   format: text("format").notNull().default("inline"),
 });
 
-// Content-addressed Version content (ADR 0032): Chapter HTML, Cover data.
 export const versionBlobs = sqliteTable("version_blobs", {
-  hash: text("hash").primaryKey(), // sha256 of the exact content
+  hash: text("hash").primaryKey(),
   content: text("content").notNull(),
 });
 
-// One row per Chapter of a split Version; content lives in version_blobs.
 export const bookVersionChapters = sqliteTable(
   "book_version_chapters",
   {
     versionId: text("version_id").notNull(),
     chapterId: text("chapter_id").notNull(),
     position: integer("position").notNull(),
-    contentHash: text("content_hash"), // NULL when the Chapter had no content
-    meta: text("meta").notNull(), // Chapter fields minus content, as JSON
+    contentHash: text("content_hash"),
+    meta: text("meta").notNull(),
   },
   (table) => [primaryKey({ columns: [table.versionId, table.chapterId] })]
 );
 
-// The Cover fields of a split Version (role: coverImage | coverData).
 export const bookVersionAssets = sqliteTable(
   "book_version_assets",
   {
@@ -108,15 +89,12 @@ export const bookVersionAssets = sqliteTable(
   (table) => [primaryKey({ columns: [table.versionId, table.role] })]
 );
 
-// Versions deleted or renamed on this device whose remote copy still has to
-// be tombstoned (ADR 0033). Device-local, never backed up.
 export const versionTombstones = sqliteTable("version_tombstones", {
   versionId: text("version_id").primaryKey(),
   bookId: text("book_id").notNull(),
   deletedAt: integer("deleted_at").notNull(),
 });
 
-// Project assets imported from EPUBs or created inside Maibuk.
 export const projectAssets = sqliteTable("project_assets", {
   id: text("id").primaryKey(),
   bookId: text("book_id")
@@ -134,7 +112,6 @@ export const projectAssets = sqliteTable("project_assets", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-// Rich book metadata that does not fit the core books columns.
 export const bookMetadata = sqliteTable("book_metadata", {
   id: text("id").primaryKey(),
   bookId: text("book_id")
@@ -149,7 +126,6 @@ export const bookMetadata = sqliteTable("book_metadata", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-// Imported/custom book-level CSS profiles.
 export const bookStyles = sqliteTable("book_styles", {
   id: text("id").primaryKey(),
   bookId: text("book_id")
@@ -163,7 +139,6 @@ export const bookStyles = sqliteTable("book_styles", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-// EPUB package/spine/nav model retained for project-aware import/export.
 export const epubStructures = sqliteTable("epub_structures", {
   id: text("id").primaryKey(),
   bookId: text("book_id")
@@ -179,7 +154,6 @@ export const epubStructures = sqliteTable("epub_structures", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-// Mapping from Maibuk chapters back to EPUB spine items.
 export const chapterEpubMeta = sqliteTable("chapter_epub_meta", {
   chapterId: text("chapter_id")
     .primaryKey()
@@ -195,14 +169,13 @@ export const chapterEpubMeta = sqliteTable("chapter_epub_meta", {
   capabilitiesJson: text("capabilities_json"),
 });
 
-// Notes table (separate Notes workspace, optionally associated with a book)
 export const notes = sqliteTable("notes", {
   id: text("id").primaryKey(),
   bookId: text("book_id"),
   title: text("title").notNull(),
-  content: text("content"), // Tiptap JSON string
+  content: text("content"),
   language: text("language").default("en"),
-  tags: text("tags"), // JSON array of tag names
+  tags: text("tags"),
   pinned: integer("pinned", { mode: "boolean" }).default(false),
   order: integer("order").notNull(),
   wordCount: integer("word_count").default(0),
@@ -223,13 +196,12 @@ export const canvases = sqliteTable("canvases", {
   contentUpdatedAt: integer("content_updated_at").notNull(),
 });
 
-// Link index: edges extracted from note/chapter content (powers backlinks).
 export const links = sqliteTable("links", {
   id: text("id").primaryKey(),
-  sourceType: text("source_type").notNull(), // 'note' | 'chapter'
+  sourceType: text("source_type").notNull(),
   sourceId: text("source_id").notNull(),
   sourceBookId: text("source_book_id"),
-  targetType: text("target_type").notNull(), // 'note' | 'book' | 'chapter' | 'heading'
+  targetType: text("target_type").notNull(),
   targetId: text("target_id").notNull(),
   targetHeadingId: text("target_heading_id"),
   label: text("label"),
@@ -237,8 +209,6 @@ export const links = sqliteTable("links", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-// Local deletion markers used by sync to prevent remote resurrection and to
-// require explicit confirmation before destructive remote deletes.
 export const syncTombstones = sqliteTable("sync_tombstones", {
   id: text("id").primaryKey(),
   entityType: text("entity_type").notNull(),
@@ -249,7 +219,6 @@ export const syncTombstones = sqliteTable("sync_tombstones", {
   pushedAt: integer("pushed_at"),
 });
 
-// Cover templates table
 export const coverTemplates = sqliteTable("cover_templates", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -260,16 +229,12 @@ export const coverTemplates = sqliteTable("cover_templates", {
   createdAt: integer("created_at").notNull(),
 });
 
-// Settings table (key-value store)
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
 
-// Device-local Library Search index (one row per block, plain text only). The
-// FTS5 trigram virtual table over it is created in `ensureSearchSchema()`:
-// Drizzle has no FTS5 table type. Never synced, never backed up.
 export const searchText = sqliteTable(
   "search_text",
   {
@@ -292,7 +257,6 @@ export const searchText = sqliteTable(
   ]
 );
 
-// Plugin storage (ADR 0023): one JSON value per Plugin id and storage key.
 export const pluginStorage = sqliteTable(
   "plugin_storage",
   {
@@ -304,14 +268,12 @@ export const pluginStorage = sqliteTable(
   (table) => [primaryKey({ columns: [table.pluginId, table.key] })]
 );
 
-// The dataVersion of the manifest that last wrote each Plugin's namespace.
 export const pluginDataVersions = sqliteTable("plugin_data_versions", {
   pluginId: text("plugin_id").primaryKey(),
   dataVersion: integer("data_version").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
 
-// TypeScript types derived from schema
 export type Book = typeof books.$inferSelect;
 export type NewBook = typeof books.$inferInsert;
 export type Chapter = typeof chapters.$inferSelect;

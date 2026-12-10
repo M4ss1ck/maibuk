@@ -12,8 +12,6 @@ function getAcceptString(filters?: { name: string; extensions: string[] }[]): st
 
 export const webDialog: WebDialogAdapter = {
   async save(options: SaveDialogOptions): Promise<string | null> {
-    // On web, we don't show a real save dialog - just return the suggested filename
-    // The actual download happens through FileSystemAdapter.downloadFile
     const filename = options.defaultPath || "download";
     return filename;
   },
@@ -34,9 +32,7 @@ export const webDialog: WebDialogAdapter = {
         resolve(file ? file.name : null);
       };
 
-      // Handle cancel by detecting focus return without selection
       const handleFocus = () => {
-        // Small delay to allow onchange to fire first if a file was selected
         setTimeout(() => {
           if (!input.files?.length) {
             resolve(null);
@@ -51,7 +47,6 @@ export const webDialog: WebDialogAdapter = {
   },
 
   async openMany(): Promise<string[]> {
-    // The web build cannot read a file by name; callers use openFiles.
     console.warn("[DialogAdapter] openMany is not supported on the web platform; use openFiles.");
     return [];
   },
@@ -92,7 +87,6 @@ export const webDialog: WebDialogAdapter = {
         }
       };
 
-      // Handle cancel
       const handleFocus = () => {
         setTimeout(() => {
           if (!input.files?.length) {

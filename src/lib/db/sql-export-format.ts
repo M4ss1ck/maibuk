@@ -1,7 +1,3 @@
-// Pure SQL dump formatting shared by the export worker and the fallback
-// path, so both emit identical output for the same rows. It imports only
-// the Plugin table-name constants, so the worker bundle stays free of
-// client code.
 import { PLUGIN_DATA_VERSIONS_TABLE, PLUGIN_STORAGE_TABLE } from "@/features/plugins/tables";
 
 export interface SqlExportTable {
@@ -9,12 +5,8 @@ export interface SqlExportTable {
   comment: string;
 }
 
-// Dumps made before canvases joined the export (v0.4.14 through v0.7.1) have no
-// section with this title; restore uses that to keep the device's Canvases.
 export const CANVASES_SECTION_TITLE = "Canvases";
 
-// Dumps made before Plugin storage joined the export have no section with one
-// of these titles; restore uses that to keep the device's Plugin data.
 const PLUGIN_STORAGE_SECTION_TITLE = "Plugin Storage";
 const PLUGIN_DATA_VERSIONS_SECTION_TITLE = "Plugin Data Versions";
 export const PLUGIN_SECTION_TITLES: readonly string[] = [
@@ -22,9 +14,6 @@ export const PLUGIN_SECTION_TITLES: readonly string[] = [
   PLUGIN_DATA_VERSIONS_SECTION_TITLE,
 ];
 
-// Fixed table set and order: the dump format must stay stable so backups
-// restore across versions. Plugin tables are appended last so the sections an
-// older app wrote keep their exact layout.
 export const SQL_EXPORT_TABLES: SqlExportTable[] = [
   { name: "books", comment: "-- Books" },
   { name: "chapters", comment: "-- Chapters" },
@@ -39,18 +28,14 @@ export const SQL_EXPORT_TABLES: SqlExportTable[] = [
     name: PLUGIN_DATA_VERSIONS_TABLE,
     comment: `-- ${PLUGIN_DATA_VERSIONS_SECTION_TITLE}`,
   },
-  // Version content (ADR 0032), appended last like the Plugin tables.
   { name: "version_blobs", comment: "-- Version Content" },
   { name: "book_version_chapters", comment: "-- Version Chapters" },
   { name: "book_version_assets", comment: "-- Version Covers" },
 ];
 
-// Bumped when an older app could no longer restore the dump. 2: split Versions
-// (ADR 0032). Dumps without the header line are format 1.
 export const SQL_DUMP_FORMAT = 2;
 const DUMP_FORMAT_RE = /^-- Maibuk dump format: (\d+)$/m;
 
-/** The dump format a SQL dump declares; 1 for dumps made before the header existed. */
 export function sqlDumpFormat(sql: string): number {
   const match = DUMP_FORMAT_RE.exec(sql.slice(0, 1024));
   return match ? Number(match[1]) : 1;
@@ -82,8 +67,6 @@ export function formatExportInsertStatements(
   return statements.join("\n");
 }
 
-// Assembles the final dump text with the exact legacy header format and
-// blank-line layout.
 export function assembleSqlDump(
   exportedAt: string,
   sections: Map<string, string> | Record<string, string>
