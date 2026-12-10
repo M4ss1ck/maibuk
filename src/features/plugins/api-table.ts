@@ -1,22 +1,9 @@
-/**
- * The Plugin API as data (ADR 0022). Every method a Plugin can call is one
- * row: id, description, input and output schema, the Plugin Permission it
- * needs, and whether it reads or writes. The SDK types, the API reference,
- * the MCP tool projection, and the broker's checks all come from these rows,
- * so adding a method is adding a row and running `pnpm generate:plugin-api`.
- * Events the host sends to subscribed Plugins are rows of a second table.
- *
- * Schemas are Zod so the broker validates input with the same definition the
- * JSON Schema is emitted from; nothing can drift between them.
- */
-
 import { z } from "zod";
 import { BOOK_STATUSES } from "@/features/books/types";
 import { CHAPTER_STATUSES, CHAPTER_TYPES } from "@/features/chapters/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-/** The Plugin API's own semver, separate from Maibuk's release number. */
 export const PLUGIN_API_VERSION = "0.1.21";
 
 export const PLUGIN_API_NAMESPACES = [
@@ -39,7 +26,6 @@ export const PLUGIN_API_NAMESPACES = [
   "keys",
 ] as const;
 
-/** Names held for a later effort; every call into one refuses with `not-implemented`. */
 export const PLUGIN_API_RESERVED_NAMESPACES = ["process"] as const;
 
 export function defineApiRow<
@@ -61,31 +47,22 @@ const id = z.string().min(1).max(128);
 const timestamp = z.number().describe("Milliseconds since the Unix epoch.");
 const none = z.strictObject({});
 const ok = z.null();
-/** A live File Grant as `files.pick` returns it: named and sized. */
 const pickedFileGrant = z.strictObject({
   grant: z.string().min(1),
   name: z.string(),
   size: z.int(),
 });
-/** A folder `files.pick`: the folder's name and a File Grant per matching file in it. */
 const pickedFolder = z.strictObject({
   folder: z.string().describe("The picked folder's own name, never its path."),
   grants: z.array(pickedFileGrant).describe("One File Grant per matching file, each once."),
 });
-/** A multiple `files.pick`: one File Grant per picked file, in the order the dialog returned them. */
 const pickedFiles = z.strictObject({
   grants: z
     .array(pickedFileGrant)
     .describe("One File Grant per picked file, in the order the dialog returned them, each once."),
 });
-/** The OS's answer, as the System Notification adapter reports it (ADR 0042). */
 const systemNotificationPermission = z.enum(["granted", "denied", "default"]);
 
-/**
- * The bytes `files.read` returns. JSON Schema has no byte type, so the emitter
- * turns this custom schema into an object with this description, and
- * `api-codegen` maps that description back to `ArrayBuffer` in the SDK types.
- */
 export const ARRAY_BUFFER_SCHEMA_DESCRIPTION =
   "ArrayBuffer of the requested bytes; shorter than asked at the end of the file.";
 
@@ -93,23 +70,12 @@ const arrayBuffer = z
   .custom<ArrayBuffer>((value) => value instanceof ArrayBuffer, "ArrayBuffer")
   .describe(ARRAY_BUFFER_SCHEMA_DESCRIPTION);
 
-/**
- * The bytes `fonts.read` returns. JSON Schema has no byte type either, so the
- * same emitter turns this custom schema into an object carrying this
- * description, and `api-codegen` maps that description back to `Uint8Array`.
- */
 export const UINT8_ARRAY_SCHEMA_DESCRIPTION = "Uint8Array of the font file's bytes.";
 
 const uint8Array = z
   .custom<Uint8Array>((value) => value instanceof Uint8Array, "Uint8Array")
   .describe(UINT8_ARRAY_SCHEMA_DESCRIPTION);
 
-/**
- * The file bytes an `acceptsBlob` method takes. They never travel in the JSON
- * input (the wire shape is the call head alone): the SDK folds the three
- * accepted shapes into one `Blob` right after the call, so JSON Schema has no type for them and `api-codegen`
- * adds this description's field to the SDK's input type only (ADR 0040).
- */
 export const BLOB_BYTES_SCHEMA_DESCRIPTION =
   "The file's bytes: a Uint8Array, a Blob, or an AsyncIterable of Uint8Array pieces. The SDK folds them into one Blob and sends it right after the call (ADR 0040).";
 
@@ -160,19 +126,16 @@ const canvasSummary = z.strictObject({
   updatedAt: timestamp,
 });
 
-/** Plain-text character offsets, the one coordinate system for selection and highlights. */
 const range = z.strictObject({
   from: z.int().min(0),
   to: z.int().min(0),
 });
 
-/** The text around a search hit, with the matches in it highlighted. */
 const searchSnippet = z.strictObject({
   text: z.string(),
   highlights: z.array(range).describe("[from, to) ranges inside text, in order."),
 });
 
-/** The fields every `library.search` result carries, whatever its kind. */
 const searchResultBase = {
   title: z.string(),
   snippet: searchSnippet,
@@ -183,12 +146,6 @@ const searchResultBase = {
   matchCount: z.int().min(1).describe("Total matches across every block of the item."),
 };
 
-/**
- * One `library.search` row: the item's kind with the reference the matching
- * `library.*.get` method takes (a Chapter also names its Book; a Note names
- * its Book, null when Unfiled; a Canvas names the snippet's card when the hit
- * is in a card), so a Plugin passes the reference straight to the get call.
- */
 const searchResult = z.union([
   z.strictObject({
     kind: z.literal("book"),
@@ -230,7 +187,6 @@ const entityRef = z.strictObject({
   id,
 });
 
-/** What an editor is bound to: a Library entity, or the Ephemeral (no Library row). */
 const editorEntityRef = z.strictObject({
   kind: z.enum(["book", "chapter", "note", "canvas", "ephemeral"]),
   id,
@@ -513,7 +469,6 @@ export const PLUGIN_API_TABLE = [
         z.strictObject({
           ...range.shape,
           label: z.string().max(200).optional(),
-          // Strict #rrggbb (ADR 0029, additive in 0.1.1): a tint and underline in this color.
           color: z
             .string()
             .regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb")
@@ -1084,10 +1039,6 @@ function toJsonSchema(schema: z.ZodType, io: "input" | "output"): JsonSchema {
   const { $schema: _, ...rest } = z.toJSONSchema(schema, {
     io,
     unrepresentable: (ctx) =>
-      // JSON Schema has no byte type: every custom schema in this table is a
-      // method's file bytes. The object carries the `.describe()` the schema
-      // itself sets, which is how `api-codegen` maps it back to ArrayBuffer or
-      // Uint8Array.
       ctx.zodSchema._zod.def.type === "custom" ? { type: "object" } : "throw",
   }) as JsonSchema;
   return rest;
@@ -1101,7 +1052,6 @@ export function outputJsonSchema(row: PluginApiRow): JsonSchema {
   return toJsonSchema(row.output, "output");
 }
 
-/** Any output-side schema as JSON Schema, such as an `outputByFlag` variant. */
 export function outputSchemaOf(schema: z.ZodType): JsonSchema {
   return toJsonSchema(schema, "output");
 }
@@ -1114,16 +1064,11 @@ export function payloadJsonSchema(event: PluginApiEventRow): JsonSchema {
   return toJsonSchema(event.payload, "output");
 }
 
-// MCP carries structured results as an object, so anything else becomes { result }.
 function mcpOutputSchema(schema: JsonSchema): JsonSchema {
   if (schema.type === "object") return schema;
   return { type: "object", properties: { result: schema }, required: ["result"] };
 }
 
-/**
- * The table as an MCP-style tool list. No MCP server exists; this proves the
- * table can feed one without a second list (ADR 0022).
- */
 export function projectMcpTools(table: readonly PluginApiRow[]): McpToolProjection[] {
   return table.map((row) => ({
     name: row.id,

@@ -1,15 +1,3 @@
-/**
- * The Plugin manifest as one Zod schema, and the JSON Schema generated from it
- * (`manifest.schema.json`, written by `scripts/generate-manifest-schema.ts` and
- * checked by `manifest-schema.test.ts`). Zod owns the structural rules, so the
- * shipped JSON Schema cannot drift from the runtime validator; the rules JSON
- * Schema cannot express (references between contributions, rename maps,
- * permission hosts, icon names, counts) run in `manifest-validate.ts`.
- *
- * Unknown fields are refused everywhere (a misspelled `permisions` must not
- * silently ship a Plugin with no Plugin Permissions), except `x-*` keys the
- * author's own tooling may use.
- */
 import { z } from "zod";
 import { LOCAL_ID_SOURCE, PLUGIN_ID_SOURCE } from "@/features/plugins/ids";
 import { MANIFEST_LANGUAGES, PLUGIN_TARGETS } from "@/features/plugins/manifest-constants";
@@ -19,10 +7,6 @@ import { VOICE_VOCABULARY, type VoiceVerbClass } from "@/features/dictation/voic
 
 export { MANIFEST_LANGUAGES, PLUGIN_TARGETS } from "@/features/plugins/manifest-constants";
 
-/**
- * The platforms a Plugin can declare, matching the Settings row platforms.
- * "android" is accepted, and a Plugin runs on Android only when it lists it (#517).
- */
 export const PLUGIN_PLATFORMS = [
   "desktop",
   "web",
@@ -33,13 +17,6 @@ const VOICE_VERB_CLASSES = Object.keys(VOICE_VOCABULARY.en.verbs) as readonly Vo
 
 const SEMVER_PATTERN = new RegExp(`^${SEMVER_SOURCE}$`);
 
-/**
- * A Plugin-folder-relative path to a file ending in `extension`: no leading
- * slash, backslash, empty segment, `..` segment, URL, query, or fragment.
- * `manifest-validate.ts` applies the same rules to `entry` and a page `frame`;
- * a `frameEntry` path is checked here so the shipped JSON Schema refuses an
- * escaping path too.
- */
 function relativeFilePath(extension: string): RegExp {
   return new RegExp(
     `^(?!\\/)(?!.*\\\\)(?!.*\\/\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))(?!.*[?#]).+\\.${extension}$`,
@@ -47,11 +24,6 @@ function relativeFilePath(extension: string): RegExp {
   );
 }
 
-/**
- * An object that refuses unknown fields except `x-*`, with one message per
- * offending key. The JSON Schema emitter drops refinements, so the generator
- * turns the `additionalProperties` it sees into the same rule.
- */
 function strictObject<T extends z.ZodRawShape>(shape: T) {
   const known = new Set(Object.keys(shape));
   return z
@@ -76,7 +48,6 @@ const shortcuts = z.array(shortcut);
 
 const shortcutList = (description: string) => shortcuts.describe(description).optional();
 
-/** Non-empty phrase or target lists per Dictation Language. */
 const languageListMap = strictObject({
   en: z.array(z.string().min(1)).min(1).optional(),
   es: z.array(z.string().min(1)).min(1).optional(),
@@ -303,18 +274,10 @@ export function buildPluginManifestSchema(options: { builtIn: boolean }) {
   }).describe("A Maibuk Plugin manifest (manifestVersion 1).");
 }
 
-/** The manifest schema for third-party Plugins; `maibuk-` and `tutorial-` are reserved. */
 export const pluginManifestSchema = buildPluginManifestSchema({ builtIn: false });
 
-/** The manifest schema for Built-in Plugins; only `tutorial-` stays reserved. */
 export const builtInPluginManifestSchema = buildPluginManifestSchema({ builtIn: true });
 
-/**
- * The JSON Schema an author's editor reads through `$schema`. It is generated
- * from `pluginManifestSchema`; the one transform is the unknown-key rule,
- * which Zod refinements cannot express: every `additionalProperties: {}` a
- * `catchall(z.unknown())` produced becomes `false` with `x-*` pattern keys.
- */
 export function buildPluginManifestJsonSchema(): Record<string, unknown> {
   const generated = z.toJSONSchema(pluginManifestSchema, {
     io: "input",

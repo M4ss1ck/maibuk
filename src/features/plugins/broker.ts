@@ -1,21 +1,3 @@
-/**
- * The host side of one Plugin's MessagePort (ADR 0019). Every call is checked
- * against the method table on arrival: size, call rate, method, input schema,
- * Plugin Permission (declared and granted, read again on every call so a
- * revocation applies to the next one), Library availability, and per-method
- * rate. Only then does the row's handler run. Refusals are typed errors and
- * the Plugin keeps running; only sustained throttling stops it.
- *
- * A per-method rate limit does not apply while the host is awaiting this
- * Plugin's own `command.run`: a call it makes then is answering the author,
- * not announcing on its own. See `inFlightCommandRuns`.
- *
- * Events go only to Plugins that subscribed, and only while the event's
- * Plugin Permission is still granted at the moment of delivery.
- *
- * Handlers arrive per slice: a row without one refuses with `not-implemented`.
- */
-
 import {
   PLUGIN_API_EVENTS,
   PLUGIN_API_RESERVED_NAMESPACES,
@@ -52,33 +34,13 @@ import {
 
 export const CALL_RATE_PER_SECOND = 100;
 export const CALL_BURST = 500;
-/** Throttled this long without a break stops the Plugin. */
 export const THROTTLE_STOP_MS = 30_000;
-/**
- * How long a `command.run` exempts its Plugin from `minIntervalMs`. A run left
- * unanswered past it stops counting, so a Plugin cannot hold a run open to
- * toast without limit.
- */
 export const COMMAND_RUN_EXEMPTION_MS = 10_000;
-/**
- * A break ends a throttling streak once no call was refused for as long as
- * the bucket takes to refill completely (5 s): the Plugin gave back its whole
- * burst. A shorter pause is still sustained throttling.
- */
 export const THROTTLE_GAP_MS = (CALL_BURST / CALL_RATE_PER_SECOND) * 1000;
-/**
- * How long one Endpoint request may wait for the Plugin's answer head. The
- * socket gives up at 30 s (#586), so a Plugin that never replies is answered
- * 500 here and forgotten before that: an unanswered request must not sit in the
- * map for the rest of the session.
- */
 export const ENDPOINT_ANSWER_DEADLINE_MS = 35_000;
 
-/** The heartbeat's host request: it runs every beat, so it is never open work. */
 const HEALTH_CHECK_METHOD = "health.check";
 
-// The SDK writes `kind`, `id`, then `method` or `event` first, so a refused
-// message can be answered, with the method named, without decoding it.
 const MESSAGE_HEAD =
   /^\{"kind":"(call|subscribe|unsubscribe|reply|chunk|end)","id":(\d{1,15})(?:,"(?:method|event)":"([A-Za-z0-9.]{1,128})")?/;
 
@@ -97,10 +59,6 @@ function malformedReply(): PluginApiErrorData {
   return { code: "internal-error", message: "The Plugin's reply was malformed" };
 }
 
-/**
- * Marks a `files.save` whose `blob` message was refused a rate-limit token, so
- * its waiting call fails with the same refusal instead of hanging (ADR 0040).
- */
 class RateLimitedBlob {
   constructor(readonly method: string) {}
 }
@@ -161,7 +119,6 @@ function readEndpointHeaders(value: unknown): [string, string][] | null {
   return headers;
 }
 
-/** Reads a Plugin's Endpoint answer, or null when its shape is not the wire shape. */
 function readEndpointAnswer(value: unknown): EndpointAnswer | null {
   if (typeof value !== "object" || value === null) return null;
   const answer = value as Record<string, unknown>;
@@ -183,14 +140,6 @@ function readEndpointAnswer(value: unknown): EndpointAnswer | null {
   return { status, headers, body: answer.body, streaming: false };
 }
 
-/**
- * One Endpoint request the Plugin has not finished answering. `chain` keeps
- * the sink's calls in message order even when `sink.chunk` returns a promise
- * (the Tauri sink crosses IPC). `responded` tells a stop whether the answer
- * head already went out, so it ends the stream rather than answering 500.
- * `deadline` is the host's own timer for the answer head; null once the head is
- * out or the entry is gone.
- */
 interface OpenEndpoint {
   sink: PluginEndpointSink;
   responded: boolean;
@@ -227,29 +176,9 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
   const pending: PendingReplies = new Map();
   const pendingMethods = new Map<number, string>();
   const openBodies = new Set<AsyncIterator<unknown>>();
-  /**
-   * The ids of host `command.run` requests this Plugin has not answered yet.
-   * While any is in flight the Plugin is running a Command the author picked,
-   * so a call it makes in that window is answering the author rather than
-   * announcing on its own: a method's `minIntervalMs` does not apply to it.
-   * Such a call is accepted without touching `lastAcceptedAt`, so a solicited
-   * announcement never eats into the budget for unsolicited ones and the
-   * limit the author's own call would otherwise start does not begin until
-   * the run settles. The id is dropped when the run settles (its reply, an
-   * error, or a stop), and a run older than `COMMAND_RUN_EXEMPTION_MS` no
-   * longer counts, so the exemption ends with the run or its window.
-   */
   const inFlightCommandRuns = new Map<number, number>();
-  /** Endpoint requests whose answer has not finished, by host request id. */
   const endpoints = new Map<number, OpenEndpoint>();
-  /**
-   * The `files.save` calls waiting for their one `blob` message, by the call's
-   * id (ADR 0040). A slot is registered when the call head is parsed, before the
-   * async checks, so a blob that arrives first is never lost; the slot goes when
-   * the call ends, whether it used the blob or was refused.
-   */
   const pendingBlobs = new Map<number, { resolve: (blob: unknown) => void; method: string }>();
-  /** Plugin calls whose handler (and any streamed body) has not finished. */
   let openCalls = 0;
 
   function hasRecentCommandRun(): boolean {
@@ -302,16 +231,10 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     pending.clear();
     pendingMethods.clear();
     inFlightCommandRuns.clear();
-    // A `files.save` still waiting for its bytes never reaches its handler: the
-    // resolver is dropped, so a blob arriving after the stop does nothing.
     pendingBlobs.clear();
     subscriptions.clear();
-    // Cancels each open body, so the network connection behind it closes now
-    // instead of at its next chunk.
     for (const iterator of openBodies) void iterator.return?.();
     openBodies.clear();
-    // An answer already streaming can only be ended; one still waiting for its
-    // head is answered 500, the same as a Plugin that stopped before answering.
     for (const open of endpoints.values()) {
       if (open.closed) continue;
       open.closed = true;
@@ -342,7 +265,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     return false;
   }
 
-  /** Checks the row's Plugin Permission against already-parsed params. */
   function checkPermission(row: PluginApiRow, params: unknown): PluginApiErrorData | null {
     if (row.permission === null) return null;
     if (row.permission === "network") {
@@ -407,7 +329,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     open.deadline = null;
   }
 
-  /** Takes an open answer out of the map for good: its deadline is cleared too. */
   function forgetEndpoint(id: number): OpenEndpoint | undefined {
     const open = endpoints.get(id);
     if (!open) return undefined;
@@ -416,7 +337,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     return open;
   }
 
-  /** Ends an open answer once, keeping it behind any chunk already queued. */
   function closeEndpoint(id: number) {
     const open = forgetEndpoint(id);
     if (!open || open.closed) return;
@@ -427,10 +347,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     });
   }
 
-  /**
-   * The Plugin never answered: the caller gets a 500 and the entry is dropped,
-   * so nothing later reaches a connection that is already gone.
-   */
   function expireEndpoint(id: number) {
     const open = forgetEndpoint(id);
     if (!open || open.closed) return;
@@ -450,8 +366,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     }
     if (answer.streaming) {
       open.responded = true;
-      // The head is out: the deadline was for the answer, not for a stream
-      // that is now the caller's to read.
       clearDeadline(open);
       open.sink.respond(answer.status, answer.headers, undefined, true);
       return;
@@ -463,8 +377,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
 
   function handleEndpointChunk(id: number, chunk: unknown) {
     const open = endpoints.get(id);
-    // A chunk before the answer's head, or after it closed, is dropped: the
-    // protocol says chunks follow a `reply` that said `streaming`.
     if (!open || open.closed || !open.responded) return;
     const length = typeof chunk === "string" ? base64DecodedLength(chunk) : -1;
     if (length < 0 || length > PLUGIN_STREAM_CHUNK_MAX_BYTES) {
@@ -474,8 +386,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     queueEndpoint(open, async () => {
       if (open.closed) return;
       if ((await open.sink.chunk(chunk as string)) === false) {
-        // The caller hung up: the rest of this stream is dropped, so the Plugin
-        // cannot keep writing bytes into a closed connection.
         open.closed = true;
         forgetEndpoint(id);
       }
@@ -495,18 +405,12 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     else if (message.kind === "end") handleEndpointEnd(message.id);
   }
 
-  /** Registers the slot the one `blob` message of an accepted call will fill. */
   function waitForBlob(id: number, method: string): Promise<unknown> {
     return new Promise((resolve) => {
       pendingBlobs.set(id, { resolve, method });
     });
   }
 
-  /**
-   * Hands one `blob` message to the call waiting on its id (ADR 0040). A stray
-   * one, an id no call holds, or anything that is not a `blob` object is dropped
-   * silently: the message already took a rate-limit token like every other.
-   */
   function deliverBlob(data: unknown) {
     if (typeof data !== "object" || data === null) return;
     const message = data as { kind?: unknown; id?: unknown; blob?: unknown };
@@ -517,11 +421,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     pending.resolve(message.blob);
   }
 
-  /**
-   * Refuses the call waiting on a `blob` message that found no rate-limit token
-   * (ADR 0040): the call fails with the broker's usual `rate-limited` refusal
-   * and its slot is released, so the call settles and `hasOpenWork()` is false.
-   */
   function refuseBlobForRateLimit(data: unknown) {
     if (typeof data !== "object" || data === null) return;
     const message = data as { kind?: unknown; id?: unknown };
@@ -532,12 +431,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     pending.resolve(new RateLimitedBlob(pending.method));
   }
 
-  /**
-   * The bytes one `blob` payload carries, or null when it is not bytes. A
-   * Uint8Array that crossed from another realm is still bytes, so a view is
-   * checked by its buffer slot and its tag, not `instanceof` (the message bridge
-   * and a Worker each rebuild the value in the realm that receives it).
-   */
   function blobBytesOf(payload: unknown): Uint8Array | null {
     if (ArrayBuffer.isView(payload)) {
       return Object.prototype.toString.call(payload) === "[object Uint8Array]"
@@ -550,10 +443,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     return null;
   }
 
-  /**
-   * Runs one Plugin call, and always releases its `blob` slot: a blob for a
-   * refused or finished call finds no pending entry and is dropped (ADR 0040).
-   */
   async function handleCall(
     id: number,
     method: string,
@@ -609,10 +498,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
       );
       return;
     }
-    // While the host awaits this Plugin's own `command.run`, a call with a
-    // `minIntervalMs` is answering the author: accept it, and leave
-    // `lastAcceptedAt` alone so solicited announcements do not consume the
-    // unsolicited budget (see `inFlightCommandRuns`).
     const solicited = hasRecentCommandRun();
     if (row.minIntervalMs !== undefined && !solicited) {
       const last = lastAcceptedAt.get(method);
@@ -632,10 +517,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
       fail(id, refusal("not-implemented", `${method} is not available yet`, { method }));
       return;
     }
-    // A row that takes one `blob` message waits for it here, after every check
-    // that can refuse the call: the bytes are handed to the handler only once
-    // the call is accepted, and a payload that is neither a Blob nor bytes is
-    // refused without the handler ever running (ADR 0040).
     let blob: Blob | undefined;
     if (row.acceptsBlob) {
       if (blobRequest === undefined) {
@@ -663,20 +544,12 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
           );
           return;
         }
-        // An engine with no Blob (#516) sends the
-        // bytes themselves in the same slot. They become the Blob the saver
-        // takes, typed from the call head, with the same checks as a Blob: the
-        // `blob` message is not JSON, so no size cap applies to either.
         const mimeType = (parsed.data as { mimeType?: unknown }).mimeType;
         try {
           blob = new Blob([bytes as BlobPart], {
             type: typeof mimeType === "string" ? mimeType : "",
           });
         } catch {
-          // `new Blob` throws on a view over a detached or shared buffer. The
-          // throw must answer the call: escaping here rejects the caller's
-          // fire-and-forget `handleCall`, which leaves the Plugin's promise for
-          // this id pending forever.
           fail(
             id,
             refusal("invalid-params", "blob: the call's bytes could not be read into a Blob", {
@@ -691,10 +564,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
 
     let outcome: unknown;
     try {
-      // A `requiresLibrary` handler runs against exactly one Library.
-      // Registering it lets the Tutorial switch wait for accepted calls before
-      // switching, and the re-check below keeps a late result from crossing
-      // into the replacement Library (ADR 0008, #398).
       const executed = Promise.resolve(
         (handler as (p: unknown, c: PluginHandlerContext) => unknown)(parsed.data, {
           pluginId,
@@ -720,16 +589,12 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
       return;
     }
     if (outcome instanceof ArrayBuffer) {
-      // `files.read` hands its bytes over rather than copying them, so a large
-      // range crosses the port once.
       post({ kind: "result", id, ok: true, result: outcome }, [outcome]);
       return;
     }
     post({ kind: "result", id, ok: true, result: outcome });
   }
 
-  // Whether an event would reach the Plugin now: running, subscribed, and
-  // holding the event's permission. `emit` and the host's drop routing share it.
   function accepts(event: string): boolean {
     if (stopped || !subscriptions.has(event)) return false;
     const row = events.get(event);
@@ -760,10 +625,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     }
     subscriptions.add(event);
     post({ kind: "result", id, ok: true, result: null });
-    // A replaying event delivers its current value on subscription, so a Plugin
-    // that starts after the change still learns it and no change is missed
-    // between startup and subscription. The subscription is registered and its
-    // reply posted first, so the Plugin's listener exists when this arrives.
     if (row.replays) {
       const snapshot = options.eventSnapshot?.(event);
       if (snapshot !== undefined)
@@ -796,12 +657,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     const data: unknown = event.data;
     const text = typeof data === "string" ? data : null;
     const head = text === null ? null : readHead(text);
-    // A reply the host is waiting for passes even while throttled: the host asked
-    // for it. The same goes for an Endpoint answer's `chunk`/`end`, keyed by the
-    // request the host sent. The free pass settles that request whatever the
-    // message turns out to be, so an unanswered `command.run` buys one unmetered
-    // reply. An Endpoint answer is not one message: every `chunk` of a stream the
-    // host opened passes unmetered, bounded by the stream the Plugin itself ends.
     const awaited =
       head !== null &&
       (head.kind === "reply"
@@ -819,20 +674,14 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
       if (refusable) {
         fail(refusable.id, refusal("rate-limited", "Too many calls", { method: refusable.method }));
       } else if (text === null) {
-        // A `blob` message found no token while its call waits on it: refuse
-        // that call and free its slot, or the call would hang open forever.
         refuseBlobForRateLimit(data);
       }
       return;
     }
     if (text === null) {
-      // The one non-string message a Plugin may send: the bytes of a
-      // `files.save` call (ADR 0040). It never counts as awaited work, so it
-      // took a token above like any other message.
       deliverBlob(data);
       return;
     }
-    // Cheap bound first: a UTF-16 unit is at most 3 UTF-8 bytes.
     if (
       text.length * 3 > PLUGIN_MESSAGE_MAX_BYTES &&
       utf8ByteLength(text) > PLUGIN_MESSAGE_MAX_BYTES
@@ -856,8 +705,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
     const record =
       typeof message === "object" && message !== null ? (message as Record<string, unknown>) : null;
     if (awaited !== null) {
-      // The head is read by a regex and the body by JSON.parse, which keeps the
-      // last of duplicate keys; only a body that agrees with its head counts.
       const agrees = record?.kind === awaited.kind && record.id === awaited.id;
       if (awaited.kind === "reply") {
         if (endpoints.has(awaited.id)) {
@@ -881,15 +728,10 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
       handleReply(record);
       return;
     }
-    // A chunk or end with no open endpoint request behind it (an unknown id, a
-    // duplicate, or a late one) is dropped.
     if (record.kind === "chunk" || record.kind === "end") return;
     if (typeof record.id !== "number") return;
     if (record.kind === "call" && typeof record.method === "string") {
       openCalls += 1;
-      // A call whose bytes follow as one `blob` message gets its slot here,
-      // synchronously, before the async checks run: the blob may already be in
-      // flight and must not be lost while the call is being decided (ADR 0040).
       const blobRequest = rows.get(record.method)?.acceptsBlob
         ? waitForBlob(record.id, record.method)
         : undefined;
@@ -921,8 +763,6 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
       });
     },
     requestEndpoint(request, sink) {
-      // The grant is read again here, on the one path an outside caller can
-      // reach, so a revoked `serve` stops new requests without a restart.
       if (stopped || !holds("serve")) {
         sink.respond(404, [], undefined, false);
         return;

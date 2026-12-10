@@ -1,36 +1,3 @@
-/**
- * The host-side Plugin API handlers this app wires (ADR 0022, #440):
- * `notifications.show` renders a toast naming the Plugin; the Library reads
- * serve Books, Chapters, Notes, Canvas metadata, and Library Search (#641); the Library writes
- * (#452, #588) update a Book's details or take a Checkpoint, create, delete,
- * reorder, or update a Chapter, and create, update, or delete a Note through
- * the entity's own write path; the editor writes (`editor.insert` /
- * `editor.replace`, #452) edit the focused editor as one undoable step;
- * `storage.*` reads and writes the Plugin's own
- * Library namespace; `navigation.openEntity` opens an entity through the app
- * shell;
- * `navigation.openPage` opens a Plugin page;
- * `language.get` reads the app language; `lookup.word` looks a word up through
- * Word Lookup and its cache, and `lookup.openPage` opens the word's Wiktionary
- * page; `appearance.get` reads the resolved
- * color scheme and the applied E-ink Mode; `fonts.*` lists and reads the PDF
- * Fonts installed on this device; `endpoint.address` reads this Plugin's
- * Plugin Endpoint address; `permissions.granted` lists the calling Plugin's own
- * Plugin Permissions; `secrets.*` writes the calling
- * Plugin's credentials through the registered store; `network.fetch` fetches
- * on a granted host and streams the body, injecting a named secret into a
- * declared header; `clipboard.*` reads and writes the platform clipboard;
- * `files.*` picks, reads, and releases File Grants through the registered
- * store (ADR 0036), and saves a file the Plugin hands over as one `Blob`
- * (ADR 0040); and
- * `toolbar.setPressed` sets one of the Plugin's Toggle Buttons on or off;
- * `keys.claimVolume` and `keys.releaseVolume` hold the volume keys (#952).
- * `notifications.system` and its neighbours show, withdraw, and ask about a
- * System Notification (ADR 0042).
- * The broker already enforces each row's Plugin Permission, input schema,
- * Library availability, user action, and rate limit, so a handler only does its work.
- */
-
 import { toast } from "@/components/ui/Toast";
 import { getPluginApproval } from "@/features/plugins/approvals";
 import {
@@ -96,11 +63,6 @@ import { getClipboard, getPluginFetch, getSystemNotifications, openExternal } fr
 import type { ClipboardAdapter } from "@/lib/platform/types";
 import { PluginApiError } from "@/plugin-sdk/protocol";
 
-/**
- * The registered credential store. Reset settings and removal delete through
- * the same seam, so a running app always has one; without it a `secrets.*`
- * call is a host failure, not a call the Plugin can retry.
- */
 function pluginSecretStore(): PluginSecretStore {
   const store = getPluginSecretStore();
   if (!store) {
@@ -112,10 +74,6 @@ function pluginSecretStore(): PluginSecretStore {
   return store;
 }
 
-/**
- * The registered File Grant store. The app always registers one, so without it
- * a `files.*` call is a host failure, not a call the Plugin can retry.
- */
 function pluginFileGrantStore(): PluginFileGrantStore {
   const store = getPluginFileGrantStore();
   if (!store) {
@@ -127,11 +85,6 @@ function pluginFileGrantStore(): PluginFileGrantStore {
   return store;
 }
 
-/**
- * The System Notification service (ADR 0042). Built once on first use, because
- * the platform adapter is async, and kept so one Plugin's queue and rate limit
- * survive across calls.
- */
 let pluginSystemNotifications: Promise<ReturnType<typeof createPluginSystemNotifications>> | null =
   null;
 
@@ -141,8 +94,6 @@ function systemNotifications(): Promise<ReturnType<typeof createPluginSystemNoti
       adapter,
       fallback: (text) => toast.info(text),
     });
-    // A click can arrive after a restart, so opening the page here means the
-    // Plugin hears it even before its own notification code runs.
     service.onClick((pluginId) => {
       const page = getPluginPages().find((entry) => entry.pluginId === pluginId);
       if (page !== undefined) void openPluginPage(pluginId, page.localId);
@@ -152,24 +103,12 @@ function systemNotifications(): Promise<ReturnType<typeof createPluginSystemNoti
   return pluginSystemNotifications;
 }
 
-/**
- * Withdraws every System Notification a Plugin holds, for the management
- * actions that end its access. A device that refuses is not an error for the
- * caller: the Plugin is disabled, removed, or revoked either way.
- */
 export async function cancelPluginSystemNotifications(pluginId: string): Promise<void> {
   try {
     await (await systemNotifications()).cancelPlugin(pluginId);
-  } catch {
-    // The Platform refused to build or withdraw; the Plugin is gone regardless.
-  }
+  } catch {}
 }
 
-/**
- * Runs one clipboard operation through the platform adapter. A browser
- * clipboard call rejects when the page lacks permission or focus; the Plugin
- * sees one typed refusal rather than the platform's own error.
- */
 async function runClipboard<T>(
   action: "read" | "written",
   run: (clipboard: ClipboardAdapter) => Promise<T>
@@ -185,13 +124,8 @@ async function runClipboard<T>(
   }
 }
 
-/**
- * What the handlers read from a manifest: the Plugin's id, its name for a
- * Toast, and its declared contributions for `toolbar.setPressed`.
- */
 export type PluginHandlersManifest = Pick<PluginManifest, "id" | "name" | "contributes">;
 
-/** Refuses a `keys.claimVolume` naming a Command the manifest does not declare. */
 export function assertDeclaredCommand(
   manifest: Pick<PluginManifest, "contributes">,
   command: string
@@ -201,10 +135,6 @@ export function assertDeclaredCommand(
   }
 }
 
-/**
- * Refuses a `toolbar.setPressed` the manifest cannot back: the Plugin must
- * declare a toolbar button with that id, and the button must be a Toggle Button.
- */
 export function assertToggleButton(
   manifest: Pick<PluginManifest, "contributes">,
   button: string
@@ -222,8 +152,6 @@ export function assertToggleButton(
 }
 
 export function createPluginHandlers(manifest: PluginHandlersManifest): PluginApiHandlers {
-  // Starts the service so a click on a notification the OS held across a
-  // restart is heard as soon as any Plugin starts; the build is a singleton.
   void systemNotifications().catch(() => undefined);
   return {
     "notifications.show": ({ variant, message }) => {
@@ -317,7 +245,6 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       await pluginSecretStore().delete(pluginId, name);
       return null;
     },
-    // Names only: no handler in this app ever returns a secret value to a Plugin.
     "secrets.listNames": async (_params, { pluginId }) => pluginSecretStore().listNames(pluginId),
     "network.fetch": async (params, { pluginId }) =>
       pluginFetch(params, {
@@ -342,12 +269,8 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
     "clipboard.readText": () => runClipboard("read", (clipboard) => clipboard.readText()),
     "clipboard.writeText": ({ text }) =>
       runClipboard("written", (clipboard) => clipboard.writeText(text)).then(() => null),
-    // File Grant rows resolve through the store; `async` also makes a missing
-    // store a rejected promise, the way every other host failure arrives.
     "files.pick": async (params, { pluginId }) =>
       pickPluginFiles(pluginFileGrantStore(), pluginId, params),
-    // The bytes arrived as one `blob` message the broker checked; the name the
-    // author sees is the cleaned one, never the Plugin's path or dots.
     "files.save": async ({ name, mimeType }, { blob }) => ({
       status: await savePluginFile(getPluginFileSaver(), { name, mimeType, blob }),
     }),

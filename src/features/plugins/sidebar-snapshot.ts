@@ -1,19 +1,3 @@
-/**
- * The Plugin sidebar as the last launch left it, so the first frame shows each
- * enabled Plugin's entries before the Plugin Directory scan reads a manifest.
- * The scan is async (Rust reads the folder), so without this the sidebar would
- * draw empty and fill in later.
- *
- * `main.tsx` seeds the registry from it before the first render, keeping only
- * Plugins whose approval is enabled now. The lifecycle drops what the scan did
- * not replace once it settles (an enabled Plugin it refused keeps its entry,
- * marked Stopped), and from then on saves the live entries on
- * every contribution change (enable, disable, language change). A snapshot is
- * device-local, like the approvals, and a bad one seeds nothing.
- *
- * Kept zod-free and small: it is in the entry chunk (#437).
- */
-
 import { listPluginApprovals } from "@/features/plugins/approvals";
 import {
   getPluginSidebarEntries,
@@ -58,11 +42,6 @@ function readIcon(value: unknown): PluginIconSpec | undefined | null {
   return inlineIconProblem(icon) === null ? icon : null;
 }
 
-/**
- * One stored entry, or null when any field is off. The ids must be ones a
- * manifest could declare, and the route and page id are rebuilt from them, so
- * a hand-edited snapshot can never point an entry outside its Plugin's pages.
- */
 function readEntry(value: unknown): PluginSidebarEntryDef | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
@@ -90,7 +69,6 @@ function readEntry(value: unknown): PluginSidebarEntryDef | null {
   };
 }
 
-/** The saved entries; a missing, unreadable, or foreign snapshot is empty. */
 export function readPluginSidebarSnapshot(): PluginSidebarEntryDef[] {
   try {
     const raw = localStorage.getItem(PLUGIN_SIDEBAR_SNAPSHOT_KEY);
@@ -108,7 +86,6 @@ export function readPluginSidebarSnapshot(): PluginSidebarEntryDef[] {
   }
 }
 
-/** Saves the entries' declared fields; the page fields a live entry carries stay out. */
 export function writePluginSidebarSnapshot(entries: readonly PluginSidebarEntryDef[]): void {
   const stored: StoredSnapshot = {
     version: 1,
@@ -124,12 +101,9 @@ export function writePluginSidebarSnapshot(entries: readonly PluginSidebarEntryD
   };
   try {
     localStorage.setItem(PLUGIN_SIDEBAR_SNAPSHOT_KEY, JSON.stringify(stored));
-  } catch {
-    // A full or blocked storage costs the next launch its first-frame entries only.
-  }
+  } catch {}
 }
 
-/** Seeds the registry with the saved entries of every Plugin enabled now. */
 export function seedPluginSidebarFromSnapshot(): void {
   try {
     const enabled = new Set(
@@ -142,18 +116,10 @@ export function seedPluginSidebarFromSnapshot(): void {
       readPluginSidebarSnapshot().filter((entry) => enabled.has(entry.pluginId))
     );
   } catch (error) {
-    // Never block the first render; the scan registers the entries anyway.
     console.warn("Plugin sidebar snapshot could not be seeded", error);
   }
 }
 
-/**
- * Saves the live entries now and after every contribution change; returns the
- * stop. The lifecycle starts it once the scan settled, when the only seeded
- * entries left belong to enabled Plugins the scan refused: those are saved
- * back, so a refusal that recurs keeps its marked entry next launch (#618).
- * It stops before a dispose clears the registry.
- */
 export function persistPluginSidebarSnapshot(): () => void {
   const save = (): void => {
     writePluginSidebarSnapshot(getPluginSidebarEntries());

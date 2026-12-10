@@ -1,12 +1,3 @@
-/**
- * The pure review of an installed copy (#442). It compares the copy the author
- * approved against what the Plugin Directory holds now — the pinned `h1:` hash,
- * the per-file digests, the manifest's Plugin Permissions, and its version —
- * and reports whether the copy is approved, needs review, or was never
- * approved. The state alone decides; a caller gates the lifecycle on
- * `review-required` (slice 3) and shows the diff.
- */
-
 import { diffPluginPermissions } from "@/features/plugins/manifest-compat";
 import { compareSemver, parseSemver } from "@/features/plugins/semver";
 import type { PluginFileDiff, PluginReview, PluginReviewInput } from "@/features/plugins/types";
@@ -26,7 +17,6 @@ function diffFiles(
   return { added: added.sort(), removed: removed.sort(), changed: changed.sort() };
 }
 
-/** True when the installed version is behind the one the author approved. */
 function isOlder(approvedVersion: string, currentVersion: string): boolean {
   const approved = parseSemver(approvedVersion);
   const current = parseSemver(currentVersion);

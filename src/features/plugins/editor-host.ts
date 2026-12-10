@@ -1,37 +1,3 @@
-/**
- * The editor registry the Plugin editor API reads (#441), the concept the
- * dictation hub already uses for its targets. A Chapter, Note, or Ephemeral
- * editor registers itself with its entity, its language, and its TipTap
- * instance; the host resolves "the target editor" as the last editor to take
- * focus that is still mounted, not destroyed, and not behind a modal, else,
- * when none has taken focus, the only such editor on screen (so an existing
- * Note opened and never clicked into is still addressed). Losing focus to a
- * toolbar button or a Plugin page does not clear the target; taking focus in
- * another editor moves it, and it becomes none only when the target unregisters
- * or unmounts. Reads, reveal, and highlights all address that one editor, in
- * the plain-text offsets the Library reads share (#396).
- *
- * Highlights live in a per-editor ProseMirror plugin, keyed by Plugin id and
- * kind, so each Plugin replaces only its own set of one kind, several kinds
- * coexist, and disabling one Plugin removes only its own kinds. They are
- * view-only decorations: they never enter the document, so they never become
- * saved formatting. The plugin state holds the
- * built DecorationSet and maps it through local edits, so a keystroke never
- * rebuilds the decorations; the Plugin re-highlights on editor.contentChanged.
- *
- * The writes (`editor.insert` / `editor.replace`, #452) act on that same one
- * focused editor, at its caret or at a plain-text range, as a single undoable
- * step that never merges into the author's typing on either side. They dispatch
- * an ordinary editor transaction, so the debounced save persists the change
- * through the normal save path and highlights map through as for any edit.
- *
- * Editor events are invalidation-only (`editor.contentChanged`,
- * `editor.focusChanged`); the lifecycle forwards them to subscribed Plugins.
- * `editor.focusChanged` follows the target, not DOM focus, so it also fires
- * when the only editor on screen mounts or unmounts; a language change is a
- * content change, since `editor.getContent` reports the language.
- */
-
 import {
   type Content,
   type CreateNodeFromContentOptions,
@@ -67,26 +33,14 @@ import { PluginApiError } from "@/plugin-sdk/protocol";
 import { benchMarksEnabled, pluginHighlightsMeasureName } from "@/lib/bench-marks";
 import { isOutsideLayer } from "@/lib/top-layer";
 
-/** How long a burst of keystrokes coalesces into one `editor.contentChanged`. */
 export const EDITOR_CONTENT_EVENT_MS = 300;
 
-/**
- * How long a reveal queued for an entity whose editor has not mounted stays
- * queued. A stale range must never move the caret when the author opens that
- * Chapter or Note manually later.
- */
 export const PENDING_REVEAL_TTL_MS = 5_000;
 
 export interface PluginEditorRegistration {
-  /** A stable id for one editor instance across entity changes. */
   id: string;
   editor: Editor;
   entity: PluginEditorEntity;
-  /**
-   * The language the text is written in, as `editor.getContent` reports it: a
-   * Note's own, else its Book's; a Chapter's Book's; else the editor's Spell
-   * Check language (the Ephemeral's).
-   */
   language: string;
 }
 
@@ -96,7 +50,6 @@ type HighlightMeta =
   | { type: "clearAll" };
 
 interface HighlightsState {
-  /** One Plugin's highlight set of one kind, keyed by `pluginId` + kind. */
   sets: Map<string, PluginHighlightEntry>;
   decorations: DecorationSet;
 }
@@ -106,7 +59,6 @@ interface PluginHighlightEntry {
   set: PluginHighlightSet;
 }
 
-/** The one key per (Plugin id, kind) the host keys a highlight set by. */
 function highlightSetKey(pluginId: string, kind: PluginHighlightKind): string {
   return `${pluginId}\u0000${kind}`;
 }
@@ -123,7 +75,6 @@ interface EditorEntry {
 
 interface PendingReveal {
   range: PluginRevealRange;
-  /** When it was queued, so a stale reveal can be dropped. */
   at: number;
 }
 
@@ -133,7 +84,6 @@ const contentListeners = new Set<(entity: PluginEditorEntity) => void>();
 const focusListeners = new Set<(entity: PluginEditorEntity | null) => void>();
 
 let focusedId: string | null = null;
-/** The target last announced through `editor.focusChanged`, as an entity key. */
 let lastTargetKey: string | null = null;
 let focusClearTimer: ReturnType<typeof setTimeout> | null = null;
 let announceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -142,12 +92,6 @@ function entityKey(entity: PluginEditorEntity): string {
   return `${entity.kind}:${entity.id}`;
 }
 
-/**
- * The plain-text map by document. A ProseMirror node is immutable, so the same
- * node means the same text; the host re-reads the map several times per
- * highlight update (the three kinds, a selection, a reveal) and never walks the
- * document twice for one of them (#451).
- */
 const plainTextMaps = new WeakMap<ProseMirrorNode, PlainTextMap>();
 
 function plainTextMapFor(doc: ProseMirrorNode): PlainTextMap {
@@ -163,13 +107,6 @@ function isUsable(entry: EditorEntry): boolean {
   return !entry.editor.isDestroyed && !isOutsideLayer(entry.editor.view.dom);
 }
 
-/**
- * The editor every Plugin editor call addresses: the last one to take focus,
- * else, when none has (or it unmounted), the only usable editor on screen. A
- * focused editor behind a modal is no target, even when another editor is
- * usable: the author is in the modal. Two unfocused editors are no target
- * either, since neither is the one the author is in.
- */
 function resolveTargetEditor(): EditorEntry | null {
   const focused = focusedId === null ? undefined : editors.get(focusedId);
   if (focused !== undefined) return isUsable(focused) ? focused : null;
@@ -190,7 +127,6 @@ function findEditorForEntity(entity: PluginEditorEntity): EditorEntry | null {
   return null;
 }
 
-/** Tells `editor.focusChanged` listeners when the target editor's entity changed. */
 function announceTarget(): void {
   if (announceTimer !== null) {
     clearTimeout(announceTimer);
@@ -203,10 +139,6 @@ function announceTarget(): void {
   for (const listener of [...focusListeners]) listener(entity);
 }
 
-/**
- * Announces after a tick, so an editor that unregisters and registers again in
- * the same commit (a Note switch) never reports an intermediate "none".
- */
 function scheduleAnnounce(): void {
   if (announceTimer !== null) clearTimeout(announceTimer);
   announceTimer = setTimeout(announceTarget, 0);
@@ -221,11 +153,6 @@ function setFocused(id: string | null): void {
   announceTarget();
 }
 
-/**
- * Drops the focus after a tick rather than at once, so re-registering the same
- * id in the same commit (a Note switch) keeps the target and never reports an
- * intermediate "none".
- */
 function scheduleFocusClear(): void {
   if (focusClearTimer !== null) clearTimeout(focusClearTimer);
   focusClearTimer = setTimeout(() => {
@@ -262,10 +189,6 @@ function buildHighlightDecorations(
       if (pm === null) continue;
       decorations.push(
         Decoration.inline(pm.from, pm.to, {
-          // `nodeName` forces ProseMirror to give this decoration its own
-          // nested wrapper instead of merging it with another Plugin's
-          // overlapping highlight, so each keeps its own class, role,
-          // data-plugin-highlight, and label (#395).
           nodeName: "span",
           class: `plugin-highlight plugin-highlight--${set.kind}`,
           role: "mark",
@@ -273,8 +196,6 @@ function buildHighlightDecorations(
           ...(range.label
             ? { "aria-description": range.label, "data-plugin-highlight-label": range.label }
             : {}),
-          // A colored range tints its background and colors its underline. The
-          // kind's class keeps the underline style and offset; text color is never set.
           ...(range.color ? { style: highlightColorStyle(range.color) } : {}),
         })
       );
@@ -294,9 +215,6 @@ function createHighlightsPlugin(entryId: string): {
     state: {
       init: () => ({ sets: new Map(), decorations: DecorationSet.empty }),
       apply: (tr, value) => {
-        // A local edit maps the decorations through it, keeping each highlight
-        // on the same characters until the Plugin re-highlights on
-        // editor.contentChanged (#396).
         const mapped = tr.docChanged
           ? { sets: value.sets, decorations: value.decorations.map(tr.mapping, tr.doc) }
           : value;
@@ -314,11 +232,8 @@ function createHighlightsPlugin(entryId: string): {
               changed = true;
             }
           }
-          // Nothing of this Plugin was painted: no decoration work to do.
           if (!changed) return mapped;
         } else if (meta.set.ranges.length === 0) {
-          // An empty set is the host's way to clear exactly one kind. A kind
-          // that was never set clears nothing, so the decorations stay put.
           const key = highlightSetKey(meta.pluginId, meta.set.kind);
           if (!sets.has(key)) return mapped;
           sets.delete(key);
@@ -328,7 +243,6 @@ function createHighlightsPlugin(entryId: string): {
             set: meta.set,
           });
         }
-        // One document walk per set or clear that changed something, never per transaction.
         return { sets, decorations: buildHighlightDecorations(tr.doc, sets) };
       },
     },
@@ -360,11 +274,6 @@ function consumePendingReveal(entry: EditorEntry): void {
   applyReveal(entry, pending.range);
 }
 
-/**
- * Registers one focused editor. Re-registering the same id (the entity moved,
- * a Note switch) keeps the target in place: the previous editor is replaced
- * without an intermediate "none", and the new entity is reported once.
- */
 export function registerPluginEditor(input: PluginEditorRegistration): () => void {
   const hadFocus = focusedId === input.id;
   editors.get(input.id)?.dispose();
@@ -408,11 +317,6 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
   return entry.dispose;
 }
 
-/**
- * Queues a reveal for an entity: applied now when its editor is open, or when
- * that editor registers (a Chapter or Note route mounting under it). A reveal
- * not consumed within `PENDING_REVEAL_TTL_MS` is dropped.
- */
 export function requestEditorReveal(entity: PluginEntityTarget, range: PluginRevealRange): void {
   const entry = findEditorForEntity(entity);
   if (entry) {
@@ -426,7 +330,6 @@ export function requestEditorReveal(entity: PluginEntityTarget, range: PluginRev
   pendingReveals.set(entityKey(entity), { range, at: now });
 }
 
-/** Applies a reveal queued for this editor's entity, once its content is ready. */
 export function flushPendingEditorReveal(id: string): void {
   const entry = editors.get(id);
   if (entry) consumePendingReveal(entry);
@@ -462,12 +365,6 @@ export function revealInFocusedEditor(range: PluginRevealRange): PluginEditorApp
   return { status: "applied" };
 }
 
-/**
- * The document range a Plugin range names, in the same plain-text coordinates
- * the reads and reveal share. A range outside the editor's text, or one whose
- * `from` is past its `to`, is refused rather than clamped, so a Plugin never
- * edits text it did not name (#452).
- */
 function resolvePluginRange(
   entry: EditorEntry,
   range: PluginRevealRange
@@ -483,7 +380,6 @@ function resolvePluginRange(
   return { from, to: Math.max(from, plainOffsetToPm(map, range.to, "end")) };
 }
 
-/** One line or block of plain text as schema content: newlines become hard breaks. */
 function plainTextInlineContent(text: string): JSONContent[] {
   const nodes: JSONContent[] = [];
   text.split("\n").forEach((line, index) => {
@@ -493,7 +389,6 @@ function plainTextInlineContent(text: string): JSONContent[] {
   return nodes;
 }
 
-/** JSON, HTML, or a node as schema content; a node result is wrapped in a Fragment. */
 function fragmentFromContent(
   editor: Editor,
   content: Content,
@@ -503,12 +398,6 @@ function fragmentFromContent(
   return parsed instanceof Fragment ? parsed : Fragment.from(parsed);
 }
 
-/**
- * Plain text as schema content: a single block stays inline (so inserting a
- * word at the caret does not split its paragraph), a single newline becomes a
- * hard break, and a blank line becomes a paragraph break — the shape the
- * Library reads give back through `editor.getText()`.
- */
 function plainTextContent(editor: Editor, text: string): Fragment {
   const blocks = text.split(/\n{2,}/);
   if (blocks.length <= 1)
@@ -519,12 +408,6 @@ function plainTextContent(editor: Editor, text: string): Fragment {
   );
 }
 
-/**
- * A fragment's editable content: an HTML fragment passes the host sanitizer,
- * then the editor's schema parses it (anything the schema rejects is dropped,
- * never thrown); plain text is built directly. Both keep the sanitizer every
- * read uses (#452).
- */
 function fragmentContent(editor: Editor, fragment: PluginContentFragment): Fragment {
   if ("html" in fragment) {
     return fragmentFromContent(editor, sanitizePluginHtml(fragment.html), {
@@ -534,14 +417,6 @@ function fragmentContent(editor: Editor, fragment: PluginContentFragment): Fragm
   return plainTextContent(editor, fragment.text);
 }
 
-/**
- * Applies one fragment at a document range as a single undoable step. The
- * transaction closes the current history group first, so it never merges into
- * the author's previous typing; a second, non-document-changing transaction
- * carries the same close, so the author's next keystrokes form their own step
- * instead of joining the Plugin's. `closeHistory` is what prosemirror-history
- * resets its group on.
- */
 function applyEditorFragment(
   entry: EditorEntry,
   from: number,
@@ -560,8 +435,6 @@ function applyEditorFragment(
   const tr = closeHistory(editor.state.tr);
   let start = from;
   let end = to;
-  // Inserting block content at the caret of an empty paragraph replaces that
-  // empty paragraph, the way pasting a paragraph does, rather than leaving it.
   if (start === end && onlyBlocks) {
     const { parent } = tr.doc.resolve(start);
     if (parent.isTextblock && !parent.type.spec.code && parent.childCount === 0) {
@@ -583,7 +456,6 @@ function applyEditorFragment(
   editor.view.dispatch(closeHistory(editor.state.tr));
 }
 
-/** Inserts a fragment at the caret, replacing the selection, as one undoable step. */
 export function insertInFocusedEditor(fragment: PluginContentFragment): PluginEditorApplied {
   const entry = resolveTargetEditor();
   if (!entry) return { status: "no-target" };
@@ -592,7 +464,6 @@ export function insertInFocusedEditor(fragment: PluginContentFragment): PluginEd
   return { status: "applied" };
 }
 
-/** Replaces a plain-text range with a fragment as one undoable step. */
 export function replaceInFocusedEditor(
   range: PluginRevealRange,
   fragment: PluginContentFragment
@@ -604,16 +475,12 @@ export function replaceInFocusedEditor(
   return { status: "applied" };
 }
 
-/** Replaces one Plugin's highlight set for one kind in the focused editor. */
 export function setPluginEditorHighlights(
   pluginId: string,
   input: PluginApiInput<"editor.setHighlights">
 ): PluginEditorApplied {
   const entry = resolveTargetEditor();
   if (!entry) return { status: "no-target" };
-  // The host share of one highlight update — the transaction dispatch and the
-  // decoration build it triggers — timed for the #401 Echoes main-thread budget
-  // (#451). Guarded by `benchMarksEnabled()`, so a shipped build emits nothing.
   const measured = benchMarksEnabled();
   const startedAt = measured ? performance.now() : 0;
   entry.editor.view.dispatch(
@@ -627,13 +494,6 @@ export function setPluginEditorHighlights(
   return { status: "applied" };
 }
 
-/**
- * Records one highlight update's host-side duration under
- * `plugin.highlights:<pluginId>`, the measure the `bench:plugins` lane reads for
- * its main-thread-per-update row (#451). A missing or partial User Timing API
- * never breaks a highlight update, and only ever emits when the bench gate is
- * on.
- */
 function benchHighlightMeasure(pluginId: string, startedAt: number): void {
   if (typeof performance === "undefined" || typeof performance.measure !== "function") return;
   try {
@@ -641,12 +501,9 @@ function benchHighlightMeasure(pluginId: string, startedAt: number): void {
       start: startedAt,
       end: performance.now(),
     });
-  } catch {
-    // A missing timing API must never break a highlight update.
-  }
+  } catch {}
 }
 
-/** Removes every kind of one Plugin's highlights from every open editor (disabling it). */
 export function clearPluginHighlights(pluginId: string): void {
   for (const entry of editors.values()) {
     const sets = entry.key.getState(entry.editor.state)?.sets;
@@ -664,13 +521,6 @@ function hasPluginSet(sets: Map<string, PluginHighlightEntry>, pluginId: string)
   return false;
 }
 
-/**
- * Invalidates outstanding editor work at a Library boundary (the Tutorial,
- * ADR 0008). Every Plugin's highlights are dropped from every open editor,
- * reveals queued for an editor that has not mounted yet are cancelled, and a
- * coalesced content event that has not fired yet is dropped, so work accepted
- * against the Library that is going away can never surface on its replacement.
- */
 export function invalidatePluginEditorWork(): void {
   const clearAll = { type: "clearAll" } satisfies HighlightMeta;
   for (const entry of editors.values()) {
@@ -683,11 +533,6 @@ export function invalidatePluginEditorWork(): void {
   pendingReveals.clear();
 }
 
-/**
- * Updates the language a registered editor reports, without re-registering it
- * (which would drop its highlights). A change is a content change: Plugins
- * re-read `editor.getContent`, so detection follows the author's switch.
- */
 export function setPluginEditorLanguage(id: string, language: string): void {
   const entry = editors.get(id);
   if (entry === undefined || entry.language === language) return;
@@ -695,15 +540,10 @@ export function setPluginEditorLanguage(id: string, language: string): void {
   notifyContentChanged(entry);
 }
 
-/**
- * The target editor as last announced (`kind:id`), or null when there is none;
- * a snapshot for `useSyncExternalStore` with `onEditorFocusChanged`.
- */
 export function pluginEditorTargetKey(): string | null {
   return lastTargetKey;
 }
 
-/** Runs after a registered editor's content or language changes (coalesced per burst). */
 export function onEditorContentChanged(listener: (entity: PluginEditorEntity) => void): () => void {
   contentListeners.add(listener);
   return () => {
@@ -711,7 +551,6 @@ export function onEditorContentChanged(listener: (entity: PluginEditorEntity) =>
   };
 }
 
-/** Runs when the target editor changes, including to none. */
 export function onEditorFocusChanged(
   listener: (entity: PluginEditorEntity | null) => void
 ): () => void {
@@ -721,7 +560,6 @@ export function onEditorFocusChanged(
   };
 }
 
-/** Drops every registration, queued reveal, and listener; tests use it. */
 export function resetPluginEditorHostForTests(): void {
   for (const entry of [...editors.values()]) entry.dispose();
   editors.clear();

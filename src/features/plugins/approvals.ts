@@ -1,12 +1,3 @@
-/**
- * Device-local Plugin approvals: the folder hash the author pinned, the Plugin
- * Permissions they granted, and whether the Plugin is enabled. The install and
- * permission flow (#442) writes these records; until it lands, only the E2E
- * `prepareDevice` seed writes them, so no user-reachable path installs a
- * Plugin. A v1 record (`granted` only) migrates to v2 on read; writers always
- * write v2. Approvals are device-local: never synced, never in a Backup.
- */
-
 import { startupErrorValue } from "@/features/plugins/startup-error";
 import type {
   PluginActivationRefusal,
@@ -48,7 +39,6 @@ function readApprovedPermissions(
       return { required: record.required, optional: record.optional };
     }
   }
-  // A v1 record keeps no permission snapshot: its grants were all required.
   return { required: [...granted], optional: [] };
 }
 
@@ -73,7 +63,6 @@ function readBuiltIn(value: unknown): PluginApproval["builtIn"] {
   };
 }
 
-/** Normalizes a stored record to v2; a v1 record fills its missing fields. */
 function normalizeApproval(record: Record<string, unknown>): PluginApproval {
   const granted = record.granted as string[];
   const approval: PluginApproval = {
@@ -113,7 +102,6 @@ function write(approvals: PluginApproval[]): void {
   localStorage.setItem(PLUGIN_APPROVALS_STORAGE_KEY, serializePluginApprovals(approvals));
 }
 
-/** Serializes the v2 payload both the app and the E2E seed write. */
 export function serializePluginApprovals(approvals: readonly PluginApproval[]): string {
   return JSON.stringify({ version: 2, approvals } satisfies StoredApprovals);
 }
@@ -134,20 +122,10 @@ export function removePluginApproval(pluginId: string): void {
   write(read().filter((approval) => approval.pluginId !== pluginId));
 }
 
-/**
- * Removes every stored Plugin approval: grants, enable state, and pinned
- * hashes. Reset settings (#442) clears them so a refresh re-seeds an untouched
- * Built-in from its shipped defaults while a modified copy stays for review.
- */
 export function clearPluginApprovals(): void {
   localStorage.removeItem(PLUGIN_APPROVALS_STORAGE_KEY);
 }
 
-/**
- * Builds the record for a first-time approval: every required Plugin
- * Permission granted, the chosen optional ones, the author's copy pinned and
- * enabled. `digests` is the `pluginFileDigests` output for the approved folder.
- */
 export function approvePluginCopy(
   manifest: PluginManifest,
   hash: string,
@@ -172,13 +150,6 @@ export function approvePluginCopy(
   };
 }
 
-/**
- * Builds the record for a Built-in Plugin's first sight: an untouched copy is
- * pre-granted, so every declared Plugin Permission (required and optional) is
- * granted and the shipped hash is recorded, but it starts disabled. A later
- * enable needs no review: every required grant is already present. A Built-in's
- * grants are listed and revocable like any other Plugin's (#442).
- */
 export function approveBuiltInCopy(
   manifest: PluginManifest,
   hash: string,
@@ -193,11 +164,6 @@ export function approveBuiltInCopy(
   };
 }
 
-/**
- * Removes one Plugin Permission from the grants. Revoking a required one also
- * disables the Plugin; revoking an optional one leaves it enabled, and the
- * broker refuses the Plugin's next call because it reads `granted()` per call.
- */
 export function revokePermission(
   approval: PluginApproval,
   permission: PluginPermissionId,
@@ -209,16 +175,10 @@ export function revokePermission(
   return required ? { ...approval, granted, enabled: false } : { ...approval, granted };
 }
 
-/** Turns a Plugin off; it stays installed with its grants and data. */
 export function disablePlugin(approval: PluginApproval): PluginApproval {
   return { ...approval, enabled: false };
 }
 
-/**
- * True when an approved copy no longer grants one of its required Plugin
- * Permissions, so it must be reviewed and re-approved before it can start.
- * Shared by the Settings row and the section's review wiring (#442).
- */
 export function hasMissingRequired(
   entry: Pick<PluginManagementEntry, "approval" | "manifest">
 ): boolean {
@@ -228,11 +188,6 @@ export function hasMissingRequired(
   );
 }
 
-/**
- * Records a failed activation's startup error on the approval record, so
- * Settings shows the last failure until the Plugin starts again (#442). A
- * review state or an id the lifecycle never installed stores nothing.
- */
 export function recordStartupError(pluginId: string, refusal: PluginActivationRefusal): void {
   const message = startupErrorValue(refusal);
   if (message === null) return;
@@ -241,7 +196,6 @@ export function recordStartupError(pluginId: string, refusal: PluginActivationRe
   savePluginApproval({ ...approval, startupError: message });
 }
 
-/** Clears a stale startup error now that the Plugin started (#442). */
 export function clearStartupError(pluginId: string): void {
   const approval = getPluginApproval(pluginId);
   if (!approval || approval.startupError === undefined) return;
@@ -250,11 +204,6 @@ export function clearStartupError(pluginId: string): void {
   savePluginApproval(cleared);
 }
 
-/**
- * Turns a Plugin on, but only when every required Plugin Permission is still
- * granted. Otherwise it refuses and returns the record unchanged, so a required
- * gap must be reviewed and approved before the Plugin can start.
- */
 export function enablePlugin(
   approval: PluginApproval,
   manifest: PluginManifest

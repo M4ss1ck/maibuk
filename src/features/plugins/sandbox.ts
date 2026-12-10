@@ -1,25 +1,3 @@
-/**
- * The sandbox frame (ADR 0019): a hidden, host-owned
- * `<iframe sandbox="allow-scripts" srcdoc>` with an opaque origin, never
- * `allow-same-origin`. Its document is fixed host code — a CSP that refuses
- * every network path and a bootstrap that only turns host-sent module sources
- * into `blob:` URLs, starts one Worker from a fixed host prelude, and forwards
- * messages and the one MessagePort. It never evaluates Plugin bytes and never
- * loads Plugin HTML; the gate suite enforces both.
- *
- * The bootstrap and the prelude are strings because they must be host code
- * inside the frame's own document and inside the Worker; only the entry module
- * the prelude imports is Plugin code.
- *
- * Why the Worker is classic, not a module Worker: Chromium refuses a module
- * Worker started from a `blob:` URL in an opaque-origin document (module
- * scripts fetch in CORS mode, and the blob URL store check fails for a null
- * origin), while a classic Worker from the same blob starts in Chromium,
- * Firefox, and WebKit. The prelude is therefore the Worker's own script; it
- * dynamically imports the host-verified entry module and replays the init
- * message to the Plugin's handler. Verified on all three engines.
- */
-
 import type { PluginSandboxFrame } from "@/features/plugins/types";
 import { buildCsp } from "@/lib/sandbox/csp";
 import { createSandboxElement, hostDocument } from "@/lib/sandbox/document";
@@ -30,19 +8,8 @@ import {
   PLUGIN_READY_MESSAGE,
 } from "@/plugin-sdk/protocol";
 
-/** The prelude's error report; the bootstrap turns it into a Worker error. */
 const PLUGIN_ERROR_KIND = PLUGIN_ERROR_MESSAGE.kind;
 
-/**
- * The fixed host prelude every sandbox Worker runs. It holds the boot and init
- * messages until it has both, then runs the Plugin: it imports the host-verified
- * entry module and hands the init message — its MessagePort included — to the
- * Plugin's own handler (or dispatches a fresh one for a Plugin that used
- * `addEventListener`). The first boot detaches the prelude for good: a Plugin
- * that used `addEventListener` keeps the prelude as its `onmessage`, so
- * replaying the init through a dispatch would otherwise re-enter `boot()`
- * forever.
- */
 export const PRELUDE_SOURCE = `"use strict";
 (() => {
   let entry = null;
@@ -90,14 +57,6 @@ export const PRELUDE_SOURCE = `"use strict";
 })();
 `;
 
-/**
- * `script-src` needs `blob:` for the prelude Worker and the module URLs the
- * frame creates, `'unsafe-inline'` for this bootstrap, and
- * `'wasm-unsafe-eval'` so a Plugin may load its own hashed Wasm;
- * `connect-src 'none'` is the platform-level network block. Kept as one meta
- * tag inside the fixed document `hostDocument` builds; a sandboxed frame is one
- * per Plugin.
- */
 const BOOTSTRAP_CSP = buildCsp({
   "default-src": "'none'",
   "script-src": "'unsafe-inline' blob: 'wasm-unsafe-eval'",
@@ -112,11 +71,6 @@ const BOOTSTRAP_CSP = buildCsp({
   "base-uri": "'none'",
 });
 
-/**
- * The bootstrap's fixed host script: the only code in the frame's document,
- * never Plugin bytes. It becomes a module URL for the host's `create-module`
- * and starts the one Worker from its own prelude URL.
- */
 const BOOTSTRAP_SCRIPT = `<script>
 "use strict";
 (() => {
@@ -190,18 +144,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/**
- * Creates one sandbox frame for one Plugin start. The caller must await
- * `ready` before `createModule`, and must `stop()` the frame when the Plugin
- * stops; removing the frame terminates its Worker.
- */
 export function createPluginFrame(doc: Document): PluginSandboxFrame {
   const element = createSandboxElement(doc);
   element.setAttribute("aria-hidden", "true");
   element.setAttribute("inert", "");
   element.tabIndex = -1;
-  // Invisible but loaded: `display: none` is fine in every engine, yet a
-  // zero-sized off-screen frame cannot be throttled or scrolled into view.
   element.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;border:0;visibility:hidden";
 
   let stopped = false;
@@ -301,8 +248,6 @@ export function createPluginFrame(doc: Document): PluginSandboxFrame {
       if (stopped) return;
       stopped = true;
       window.removeEventListener("message", handleFrameMessage);
-      // Removing the frame destroys its document, which terminates its
-      // Worker; no stop message is needed.
       element.remove();
       failPending(new Error("The sandbox frame is stopped"));
     },
