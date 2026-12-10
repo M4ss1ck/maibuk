@@ -74,6 +74,12 @@ src/lib/pasted-image.ts captureNativePaste focuses an offscreen contenteditable 
 
 Governs: `src/lib/pasted-image.ts`
 
+### captureNativePaste waits for the sink mutation, not a fixed settle delay
+
+In src/lib/pasted-image.ts waitForPastedImage observes the hidden sink with a MutationObserver and resolves when an `<img>` with a `src` appears; the 1000 ms timer is only the fallback for a paste that brings no image. A fixed 50 ms settle (the delay ProseMirror's capturePaste uses) lost images whose native paste landed late and charged every fast paste 50 ms. Settling null on the first non-image mutation instead would reintroduce the loss when a browser inserts content in stages, so the no-image path pays the fallback. Removing the observer brings back both failure modes.
+
+Governs: `src/lib/pasted-image.ts`
+
 ### claimPastedImage decides synchronously inside the paste event, and editors with their own native paste capture pass capture false
 
 src/lib/pasted-image.ts claimPastedImage must decide during the paste event whether to call preventDefault, so it returns null synchronously when there is no image and a promise otherwise. Editors whose paste handling already captures native pastes (ProseMirror's capturePaste) pass `capture: false` so two sinks do not race for the same paste. Making the decision async lets the browser's default paste run first.
