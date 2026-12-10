@@ -92,6 +92,8 @@ Maibuk does not authenticate the caller. The grant makes the Plugin reachable by
 
 A whole, non-streamed answer travels as one message, and a Plugin to host message is capped at 4 MB. Base64 makes bytes a third larger on the wire, so a whole answer holds about 3 MB of body, and a larger one is answered 500. A streamed answer has no total: each piece is capped at 64 KB, and the SDK splits a bigger piece for you.
 
+When a streamed body throws partway, Maibuk ends the response at that point: the status and the pieces already sent stand, so the client receives a short body rather than an error status.
+
 Stream any body that can grow, such as a long document, a page of results, or a log. A body of a few kilobytes is simpler to return whole.
 
 ## Testing

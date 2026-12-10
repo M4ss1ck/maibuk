@@ -1,18 +1,3 @@
-/**
- * The one component-definition table for host-rendered Plugin UI (ADR 0021).
- *
- * This file is the single source of truth for the UI kit: the allowed elements,
- * their documented prop subsets, events, methods, and the host component each
- * declares. It imports nothing, so the plugin-side SDK (`ui.tsx`), the host
- * renderer (`src/features/plugins/remote-ui/`), and the generated SDK types
- * (`ui.generated.ts`, via `pnpm generate:plugin-ui`) all read the same table.
- *
- * A tag is only valid if it is here; a prop or event is only valid if its
- * element declares it. The connection validator rejects anything else, so an
- * unsupported declaration fails instead of being silently ignored.
- */
-
-/** How a prop's value is typed, validated, and rendered into TypeScript. */
 export type PluginUiPropKind =
   | "string"
   | "number"
@@ -24,58 +9,29 @@ export type PluginUiPropKind =
 
 export interface PluginUiProp {
   kind: PluginUiPropKind;
-  /** The prop is required for the element to render correctly. */
   required?: boolean;
-  /** A `string` prop is capped at this many UTF-16 units, a `keys` prop at this many entries. */
   maxLength?: number;
-  /** An `enum` prop's exact allowed values. */
   values?: readonly string[];
-  /** A `number` prop's bounds. */
   minimum?: number;
   maximum?: number;
-  /** A `number` prop that must be greater than this value. */
   exclusiveMinimum?: number;
-  /** A `number` prop that must be a whole number. */
   integer?: boolean;
-  /**
-   * A `string` prop that must use this format; `data-url` keeps images offline,
-   * `url` keeps links safe, `plugin-path` keeps a Frame's `src` a relative
-   * `.html` file inside the Plugin folder (the same rules the manifest's `entry`
-   * and page `frame` paths obey), and `hex-color` makes every entry of a `keys`
-   * prop a `#rgb`/`#rrggbb` color.
-   */
   format?: "data-url" | "url" | "plugin-path" | "hex-color";
-  /**
-   * Set by the SDK, never by a Plugin; omitted from the generated public types.
-   * The validator and the host still accept it, because the SDK sends it.
-   */
   internal?: boolean;
-  /** One line for the SDK reference and generated types. */
   description?: string;
 }
 
-/** The value carried by an event's `detail`; `none` for a bare press. */
 export type PluginUiEventDetail = "string" | "number" | "boolean" | "keys" | "none";
 
-/** One event a Plugin may listen for, and the React prop that carries it. */
 export interface PluginUiEvent {
-  /** The prop the Plugin writes in JSX, e.g. `onInput`. */
   prop: string;
-  /** The remote event name on the wire, e.g. `input`. */
   event: string;
-  /** The type of the event's `detail`. */
   detail: PluginUiEventDetail;
   description?: string;
 }
 
-/**
- * A relation between two numeric props the validator refuses when both are
- * set, such as a range whose minimum must stay below its maximum.
- */
 export interface PluginUiPropRelation {
-  /** The prop whose value must be smaller. */
   smaller: string;
-  /** The prop whose value must be larger. */
   larger: string;
 }
 
@@ -89,43 +45,24 @@ export type PluginUiCategory =
   | "appearance";
 
 export interface PluginUiElement {
-  /** The remote custom element's tag name, e.g. `maibuk-button`. */
   tag: string;
-  /** The SDK component's name, e.g. `Button`. */
   component: string;
   category: PluginUiCategory;
-  /** The host component this tag maps to (the host map is exhaustive over these). */
   host: string;
-  /** True when the host component is keyboard-interactive and needs a keyboard test. */
   interactive: boolean;
   summary: string;
   props: Readonly<Record<string, PluginUiProp>>;
   events: readonly PluginUiEvent[];
-  /** Numeric props that must keep an order whenever both are set. */
   relations?: readonly PluginUiPropRelation[];
-  /** Remote methods the Plugin may call on the host element; empty in v1 part 1. */
   methods: readonly string[];
 }
 
-/**
- * The reopen contract the overlays share. The host dismisses immediately, even
- * with a stopped Worker. Once the Worker has handled the event, the Plugin's
- * `isOpen` is authoritative again: the SDK carries the host's answer in the
- * internal `openSeq` count, so a Plugin that sets `isOpen` from this handler
- * (a batched false→true included) reopens the dialog.
- */
 const REOPEN_CONTRACT =
   "Fires when the host dismisses or opens the dialog. The host closes immediately, even with a stopped Worker. Once the Worker has handled this event, the Plugin's `isOpen` is authoritative again: set it from this handler. A Plugin that ignores this event and keeps `isOpen` true reopens the dialog.";
 
-/** The kit tag for the custom-UI `Frame`; only valid with manifest `customUi`. */
 export const PLUGIN_UI_FRAME_TAG = "maibuk-frame";
 
-/**
- * The v1 kit: structure, forms, and actions (#416, #438); organization,
- * overlays, feedback, and Plugin CSS (#439); the custom-UI `Frame` (#454).
- */
 export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
-  // Structure
   {
     tag: "maibuk-view",
     component: "View",
@@ -290,7 +227,6 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     methods: [],
   },
 
-  // Forms
   {
     tag: "maibuk-text-field",
     component: "TextField",
@@ -580,7 +516,6 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     methods: [],
   },
 
-  // Actions
   {
     tag: "maibuk-button",
     component: "Button",
@@ -635,7 +570,6 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     methods: [],
   },
 
-  // Organization
   {
     tag: "maibuk-tabs",
     component: "Tabs",
@@ -827,7 +761,6 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     methods: [],
   },
 
-  // Overlays
   {
     tag: "maibuk-modal",
     component: "Modal",
@@ -963,7 +896,6 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     methods: [],
   },
 
-  // Feedback
   {
     tag: "maibuk-progress-bar",
     component: "ProgressBar",
@@ -1015,7 +947,6 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     methods: [],
   },
 
-  // Appearance
   {
     tag: "maibuk-surface",
     component: "Surface",
@@ -1066,32 +997,14 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
   },
 ];
 
-/** The element with this tag, or undefined. */
 export function getPluginUiElement(tag: string): PluginUiElement | undefined {
   return PLUGIN_UI_TABLE.find((element) => element.tag === tag);
 }
 
-/**
- * The Remote UI budget (decision 4 in #389, enforced by #436's stop reasons):
- * a Plugin that exceeds it is stopped with `remote-ui-limit`. Kept here so the
- * host validator and the documented limits share one source.
- */
 export interface PluginUiLimits {
-  /** Most nodes the host will hold for one Plugin's tree. */
   maxNodes: number;
-  /** Most mutation records accepted in one batch. */
   maxRecordsPerBatch: number;
-  /**
-   * Most mutation batches accepted in any 1 s window (#401: the SDK sends at
-   * most one flush per 16 ms window; the host allows 2x for message jitter).
-   */
   maxBatchesPerSecond: number;
-  /**
-   * Most entries in one option or key list (a Select's `options`, a Tabs'
-   * `items`, a selection's keys). Sized for a scope picker over a long Book,
-   * one entry per Chapter. A list is one prop, not a node per entry, so this
-   * cap, not `maxNodes`, is what bounds it.
-   */
   maxOptions: number;
 }
 
