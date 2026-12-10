@@ -91,8 +91,6 @@ export function LayersCard({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  // The scene stores bottom-to-top paint order; the card reads top-to-bottom.
-  // A drawing draft is a preview, not a Layer yet.
   const ordered = snapshot.scene.layers
     .filter((layer) => !layer.id.startsWith(COVER_DRAFT_ID))
     .reverse();

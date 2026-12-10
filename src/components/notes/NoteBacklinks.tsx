@@ -5,7 +5,6 @@ import { getBacklinksForNote, type BacklinkEntry } from "@/features/links/link-i
 interface NoteBacklinksProps {
   noteId: string;
   onOpen: (noteId: string) => void;
-  /** The section element, so a caller can move focus into the Backlink list. */
   ref?: Ref<HTMLDivElement>;
 }
 

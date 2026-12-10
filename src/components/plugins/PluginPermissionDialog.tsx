@@ -1,15 +1,3 @@
-/**
- * The Plugin permission approval dialog (#442). It shows every Plugin
- * Permission the manifest declares in plain language: required ones are
- * checked and locked, optional ones are toggled on by default, and the
- * author-responsibility and first-approval notices (and the custom-UI notice,
- * when the manifest declares one) frame the decision. Approving pins the
- * current copy and enables it.
- *
- * Built on the shared React Aria `Modal`, so focus enters, Tab stays inside,
- * Escape closes, and focus returns to the action that opened it.
- */
-
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PluginPermissionList } from "@/components/plugins/PluginPermissionList";
@@ -20,9 +8,7 @@ import type { PluginManifest, PluginPermissionId } from "@/features/plugins/type
 interface PluginPermissionDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The copy under review; null while no Plugin is being reviewed. */
   manifest: PluginManifest | null;
-  /** Approves the copy with the chosen optional grants. */
   onApprove: (optionalGranted: PluginPermissionId[]) => void;
 }
 
@@ -33,8 +19,6 @@ export function PluginPermissionDialog({
   onApprove,
 }: PluginPermissionDialogProps) {
   const { t } = useTranslation();
-  // Null until the author changes a toggle, so an open dialog starts with every
-  // optional Plugin Permission granted; resetting on close keeps a reopen fresh.
   const [selection, setSelection] = useState<string[] | null>(null);
   const required = manifest?.permissions.required ?? [];
   const optional = manifest?.permissions.optional ?? [];

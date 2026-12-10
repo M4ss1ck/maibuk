@@ -10,15 +10,7 @@ type SelectKey = string | number;
 interface SelectOption<T> {
   value: T;
   label: string;
-  /**
-   * The option's accessible name when it must differ from the visible label,
-   * such as a language code shown as "en" but named "English".
-   */
   accessibleName?: string;
-  /**
-   * Up to 12 `#rrggbb` colors drawn as decorative chips before the label (#533).
-   * They are hidden from assistive technology: the label is the option's name.
-   */
   swatches?: readonly string[];
 }
 
@@ -27,7 +19,6 @@ function SwatchChips({ swatches }: { swatches: readonly string[] }) {
     <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5">
       {swatches.map((color, index) => (
         <span
-          // Chips are positional: the same color can appear twice in one option.
           key={index}
           data-swatch=""
           className="inline-block h-3 w-3 rounded-sm border border-border"
@@ -45,31 +36,16 @@ interface SelectProps<T> {
   endAdornment?: ReactNode;
   minWidth?: "default" | "none";
   className?: string;
-  /** Classes for the trigger button, such as a fixed width or a larger touch target. */
   triggerClassName?: string;
   id?: string;
   ariaLabel?: string;
-  /** Shown in the trigger until a value is selected. */
   placeholder?: string;
-  /** Disables the select: it is not focusable and keyboard cannot change it. */
   isDisabled?: boolean;
-  /** Ids of the elements describing the select, for `aria-describedby`. */
   ariaDescribedBy?: string;
-  /** Marks the select invalid, for `aria-invalid`. */
   isInvalid?: boolean;
-  /**
-   * "chip" is a narrow stacked trigger (the value over a small chevron), the
-   * size of the editor toolbar's language button; "chip-inline" keeps that
-   * small trigger but keeps the value and chevron on one row. Both give their
-   * list a readable width instead of matching the trigger.
-   */
   variant?: "default" | "chip" | "chip-inline";
 }
 
-/**
- * The trigger's classes, shared with a static look-alike (a preview of a
- * control in Settings) so it is drawn at the real size.
- */
 export function selectTriggerClassName({
   variant = "default",
   minWidth = "default",
@@ -105,8 +81,6 @@ export function Select<T extends string | number>({
   const inlineChip = variant === "chip-inline";
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // React Aria drops `aria-invalid` on the trigger (its labelable allowlist
-  // excludes it), so the invalid state is applied to the button directly.
   useEffect(() => {
     const button = buttonRef.current;
     if (!button) return;

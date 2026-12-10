@@ -86,19 +86,6 @@ import { isMac } from "@/lib/platform/detect";
 import { formatShortcut } from "@/lib/shortcut-keys";
 import type { CommandId } from "@/lib/shortcut-registry";
 
-/**
- * The Command Palette dialog in its two modes: a leading `>` asks for Commands,
- * Plugin Commands, and Settings rows; its absence asks Library Search for a
- * Book, Chapter, Note, or Canvas by title. Each mode lists its own device-local
- * Recent, and an empty field suggests what to start with. Mounted once beside
- * GlobalShortcuts (so never on /embed); renders only while open, and the index
- * is prepared once per open, never per keystroke.
- */
-/**
- * Hands focus back to the element that opened the palette once a chosen
- * Command is about to run. A palette reopened in the meantime owns focus now,
- * so focusing the old opener would pull it out of the new dialog.
- */
 export function restoreOpenerFocus(opener: HTMLElement | null): void {
   if (useCommandPaletteStore.getState().isOpen) return;
   if (opener?.isConnected) opener.focus();
@@ -110,17 +97,9 @@ export function CommandPalette() {
   return <OpenCommandPalette />;
 }
 
-// A result row is exactly one 32px line on a fine pointer (`min-h-8`,
-// single-line text); a coarse pointer raises the row to 44px (`min-h-11`) for
-// touch. A fixed size is not just an estimate: the virtualizer measures
-// estimated rows with a forced layout on every mount, which WebKit cannot
-// afford per keystroke (#552). On a coarse pointer the row can grow with text
-// scaling, so it stays estimated. Padding keeps the last row's focus ring
-// inside the scroll box.
 const FINE_POINTER_LAYOUT = { rowSize: 32, estimatedHeadingSize: 22, padding: 4 };
 const COARSE_POINTER_LAYOUT = { estimatedRowSize: 44, estimatedHeadingSize: 22, padding: 4 };
 
-/** Whether the primary pointer is a finger, so the rows take their 44px size. */
 function useCoarsePointer(): boolean {
   const [coarse, setCoarse] = useState(
     () => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches === true
@@ -152,8 +131,6 @@ function OpenCommandPalette() {
   const pruneRecent = useCommandPaletteRecentStore((state) => state.prune);
   const [query, setQuery] = useState(() => useCommandPaletteStore.getState().initialQuery);
   const [page, setPage] = useState<PalettePage>("root");
-  // The search switches are one shared device state with Find and Replace:
-  // toggling here changes the editor's search and vice versa.
   const matchCase = useSearchSwitchesStore((state) => state.matchCase);
   const wholeWord = useSearchSwitchesStore((state) => state.wholeWord);
   const regex = useSearchSwitchesStore((state) => state.regex);
@@ -166,7 +143,6 @@ function OpenCommandPalette() {
   const activeKeyRef = useRef<string | null>(null);
   const removalRef = useRef(false);
   const previousCountRef = useRef(-1);
-  // Null until the first render has settled the mode the palette opened in.
   const previousModeRef = useRef<PaletteMode | null>(null);
   const mac = isMac();
   const navigate = useNavigate();
@@ -176,8 +152,6 @@ function OpenCommandPalette() {
     if (announcementRef.current) announcementRef.current.textContent = message;
   }, []);
 
-  // One typed local for the builders: they accept registry and Settings keys
-  // the i18n `t` type does not know about.
   const translate = t as unknown as PaletteTranslate;
 
   const commandItems = useMemo(
@@ -191,8 +165,6 @@ function OpenCommandPalette() {
     [snapshot, translate, i18n.language, customVoice]
   );
 
-  // Read names once per open without refreshing the app behind the dialog.
-  // Commands and Suggested appear immediately; Library rows merge in later.
   useEffect(() => {
     let cancelled = false;
     void loadPaletteEntities().then((loaded) => {
@@ -232,26 +204,15 @@ function OpenCommandPalette() {
   );
   const index = useMemo(() => preparePaletteIndex(items), [items]);
 
-  // Drop Recent entries that resolve to nothing, silently. Only once the
-  // entities are in: pruning against a Command-only index would drop a Recent
-  // Book just because the Library had not answered yet.
   const entitiesLoaded = entities !== null;
   useEffect(() => {
     if (!entitiesLoaded) return;
     pruneRecent(liveRecentKeys(index, recentKeys));
   }, [entitiesLoaded, index, pruneRecent, recentKeys]);
 
-  // The field shows every keystroke immediately; the ranked list follows in a
-  // background render, so the keystroke's frame only carries the input echo.
-  // The results are the same, one frame later; a key pressed inside that
-  // window acts on the row the author still sees (useDeferredValue, #552).
   const deferredQuery = useDeferredValue(query);
-  // The mode is the leading `>`, never a switch: the same input both says which
-  // mode and what to search for, so deleting the prefix changes the mode back.
   const mode: PaletteMode = paletteModeOf(deferredQuery);
   const searchText = paletteQueryText(deferredQuery);
-  // The switches belong to Library Search: Commands mode hides them and their
-  // keys do nothing there. Read the raw query, so a keystroke switches at once.
   const libraryField = paletteModeOf(query) === "library";
   const queryEmpty = paletteQueryText(query) === "";
   const titleSections = useMemo(
@@ -277,17 +238,7 @@ function OpenCommandPalette() {
     [index, mode, searchText, page, recentKeys, openBookId, matchCase, wholeWord, regex]
   );
 
-  // The Text section reads the search index off the keystroke's frame: the
-  // field echoes every keystroke while this runs in the background. A literal
-  // query of 3 or more characters queries immediately through the trigram
-  // index; a shorter query or a Regex waits for a pause in typing and is
-  // cancelled by the next keystroke, so a scan never lags the field. A stale
-  // response never overwrites a newer one: each run carries a sequence number
-  // and only the latest may write state.
   const [textResults, setTextResults] = useState<readonly SearchResult[]>([]);
-  // The query and switches the listed text rows were counted with, so choosing
-  // one hands the destination the exact search to reopen. Keystrokes past the
-  // deferred query the rows came from must not leak into it.
   const textHandoffRef = useRef<SearchHandoff | null>(null);
   const [textError, setTextError] = useState<string | null>(null);
   const [textCapped, setTextCapped] = useState(false);
@@ -362,8 +313,6 @@ function OpenCommandPalette() {
       regex,
       seq,
     };
-    // The scan path waits for a pause; the indexed path runs at once, and
-    // either way a pending scan is dropped by the next keystroke.
     if (isTextScanQuery(searchText, regex)) {
       debouncedTextSearch(args);
     } else {
@@ -378,14 +327,11 @@ function OpenCommandPalette() {
     matchCase,
     wholeWord,
     regex,
-    // A rebuild that ends must rerun the query: a query typed mid-rebuild may
-    // have been answered from a partial index, and nothing else would rerun it.
     indexing,
     debouncedTextSearch,
     runTextSearch,
   ]);
 
-  // The Book titles the text rows name, from the entities already loaded.
   const bookTitles = useMemo(() => {
     const map = new Map<string, string>();
     for (const book of entities?.books ?? []) map.set(book.id, book.title);
@@ -398,7 +344,6 @@ function OpenCommandPalette() {
         : buildTextResults({ results: textResults, bookTitles, t: translate }),
     [textResults, bookTitles, translate]
   );
-  // Title matches first, as now, then the Text section.
   const textSections = useMemo<PaletteSection[]>(
     () =>
       mode !== "library" || searchText.trim() === "" || textError !== null
@@ -416,13 +361,6 @@ function OpenCommandPalette() {
   const count = flatResults.length;
   const recentKeySet = useMemo(() => new Set(recentKeys), [recentKeys]);
 
-  // The count and the removal confirmation share one live region: a removal
-  // wins over the count change it causes. A removal may change no count at
-  // all (a Suggested row fills the place), so it announces itself.
-  //
-  // The text goes straight into the region: a keystroke changes the count, and
-  // storing the message in state would re-render the whole result list once
-  // more per keystroke (measured on the WebKit palette probe, #552).
   useEffect(() => {
     if (previousCountRef.current === count) return;
     previousCountRef.current = count;
@@ -430,23 +368,15 @@ function OpenCommandPalette() {
       removalRef.current = false;
       return;
     }
-    // A nested page with an empty query announces the page, not the count the
-    // deferred query is about to replace; its own results are "N results".
     if (page !== "root" && searchText === "") return;
     announce(t("commandPalette.resultCount", { count }));
   }, [count, t, page, searchText, announce]);
 
-  // Entering or leaving a nested page is announced after the count it changes,
-  // so this effect sits below the count's on purpose.
   useEffect(() => {
     if (page === "root") return;
     announce(t("commandPalette.pageAnnouncement", { page: t(`commandPalette.chips.${page}`) }));
   }, [page, t, announce]);
 
-  // A mode change changes what the list holds, so it is announced last: the
-  // author hears "Commands mode" or "Search" over the count it caused.
-  // The first mode is the one the palette opened in, already known from the
-  // Command that opened it, so only a change speaks.
   useEffect(() => {
     const previous = previousModeRef.current;
     previousModeRef.current = mode;
@@ -454,11 +384,6 @@ function OpenCommandPalette() {
     announce(t(`commandPalette.modes.${mode}`));
   }, [mode, t, announce]);
 
-  // The active result lives in React Aria's virtual focus (the caret stays in
-  // the field), so read it off the input's active descendant. Only the one
-  // fact the palette reacts to is state: whether the active row is a Recent
-  // row, which binds Shift+Delete. Tracking the key itself re-rendered the
-  // list on every arrow that moved, even though nothing visible changed.
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
@@ -475,11 +400,7 @@ function OpenCommandPalette() {
     return () => observer.disconnect();
   }, [recentKeySet]);
 
-  // useShortcuts pauses while this Modal is open, so Shift+Delete is handled
-  // on the field itself; the id is still declared for the shortcut help.
   useBoundShortcutIds(["commandPalette.removeRecent"], activeKeyIsRecent);
-  // The switch Shortcuts likewise run on the field itself while the palette
-  // is open; the ids stay declared for the help and the coverage gate.
   useBoundShortcutIds(["common.matchCase", "common.wholeWord", "common.useRegex"], libraryField);
 
   const removeByKey = useCallback(
@@ -493,10 +414,7 @@ function OpenCommandPalette() {
 
   const changeQuery = useCallback(
     (value: string) => {
-      // Typing after a removal that changed no count: the next count is news.
       removalRef.current = false;
-      // `>` always means Commands, so it also leaves a nested Library page
-      // instead of searching inside it.
       if (paletteModeOf(value) === "commands" && page !== "root") setPage("root");
       setQuery(value);
     },
@@ -514,8 +432,6 @@ function OpenCommandPalette() {
   };
 
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    // One Escape always closes the palette: the SearchField would otherwise
-    // clear a non-empty query on the first press and need a second to close.
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -526,9 +442,6 @@ function OpenCommandPalette() {
       removeActiveRecent();
       return;
     }
-    // useShortcuts pauses under the Modal, so the field matches the live
-    // Shortcuts itself (Custom Shortcuts included) and flips the shared
-    // switches. The native event is what the matcher reads (SymbolsDialog).
     const native = event.nativeEvent;
     if (libraryField && pressRunsCommand(native, "common.matchCase")) {
       event.preventDefault();
@@ -545,9 +458,6 @@ function OpenCommandPalette() {
       useSearchSwitchesStore.getState().toggleRegex();
       return;
     }
-    // Backspace on the lone `>` leaves Commands mode for Library Search with
-    // an empty field, so one keystroke walks back to where the palette started
-    // instead of closing it.
     if (event.key === "Backspace" && page === "root" && query === PALETTE_COMMAND_PREFIX) {
       const input = inputRef.current;
       const caretAfterPrefix =
@@ -558,55 +468,30 @@ function OpenCommandPalette() {
         return;
       }
     }
-    // Backspace on an empty field steps out of a nested page instead of leaving
-    // the palette: the chip says which page the results are narrowed to.
     if (event.key === "Backspace" && page !== "root" && query === "") {
       event.preventDefault();
       setPage("root");
     }
     if (event.key === "Tab") {
-      // React Spectrum stops keydown propagation by default, which would keep
-      // Tab from ever reaching the Modal's FocusScope trap and let focus
-      // escape the dialog. Opt out so the trap wraps Tab instead; this is
-      // what useAutocomplete itself intends for Tab ("We want FocusScope to
-      // handle Tab if one exists"). useShortcuts pauses while this Modal is
-      // open, so removal stays on the field handler below; the id is still
-      // declared for the shortcut help.
       (event as unknown as { continuePropagation?: () => void }).continuePropagation?.();
     }
   };
 
   const handleSearchEscapeCapture = (event: KeyboardEvent<HTMLInputElement>) => {
-    // Target phase runs before the SearchField wrapper's bubble handler, so
-    // one Escape closes even if the wrapper never sees the key.
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       close();
     }
   };
-  /** Enters a nested page: it narrows the list, it does not open anything. */
   const enterPage = useCallback((next: PalettePage) => {
     setPage(next);
     setQuery("");
   }, []);
 
-  /**
-   * Leaves the palette and lands on the entity, Settings row, or page the
-   * result named. Open editor text lands first: navigating away from a Chapter
-   * with unsaved keystrokes would lose them. A text row lands exactly where
-   * its title row would, plus the handoff its destination reopens with: a
-   * Chapter or Note row opens the editor with Find and Replace on the query
-   * and switches the matches were counted with, a Canvas row centers that
-   * card selected, and a Book row opens the Book.
-   */
   const openResult = useCallback(
     (item: PaletteItem) => {
-      // A text row records its title row's key, so Recent keeps working: the
-      // text key itself is not in the palette index and would be pruned.
       const recentKey = item.key.startsWith("text:") ? item.key.slice("text:".length) : item.key;
-      // A text row's query is the one its rows were counted with, not whatever
-      // the field holds by the time it is chosen.
       const isTextRow = item.snippet !== undefined;
       const handoff: SearchHandoff | null = isTextRow
         ? (textHandoffRef.current ?? {
@@ -619,7 +504,6 @@ function OpenCommandPalette() {
       recordRecent(recentKey);
       close();
       void (async () => {
-        // Let the Modal unmount (and lift its gate) before moving.
         await new Promise((resolve) => setTimeout(resolve, 0));
         try {
           await flushPendingEdits();
@@ -666,7 +550,6 @@ function OpenCommandPalette() {
     (item: PaletteItem) => {
       if (item.state === "disabled") return;
       if (item.kind === "page") {
-        // A page is not a destination: it narrows the list and stays open.
         if (item.targetPage) enterPage(item.targetPage);
         return;
       }
@@ -679,14 +562,12 @@ function OpenCommandPalette() {
       recordRecent(item.key);
       close();
       void (async () => {
-        // Let the Modal unmount (and lift its gate) before running anything.
         await new Promise((resolve) => setTimeout(resolve, 0));
         for (let attempt = 0; attempt < 10; attempt++) {
           if (useModalStore.getState().modalIds.length === 0) break;
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
         restoreOpenerFocus(opener);
-        // Item bindings re-register once focus is back inside the item.
         for (let attempt = 0; attempt < 10; attempt++) {
           if (commandState(id) !== "hidden") break;
           await new Promise((resolve) => setTimeout(resolve, 0));
@@ -702,7 +583,6 @@ function OpenCommandPalette() {
     () =>
       sections.map((section, sectionIndex) => (
         <ListBoxSection key={section.id} id={section.id}>
-          {/* A rule between sections, none above the first. */}
           <Header
             className={`mx-1.5 px-2 pt-0.5 text-right text-[11px] text-muted-foreground ${
               sectionIndex === 0 ? "" : "mt-1 border-t border-border"
@@ -741,16 +621,12 @@ function OpenCommandPalette() {
           onKeyDown={handleSearchKeyDown}
           className="flex shrink-0 items-center gap-2 p-1.5"
         >
-          {/* Visually the placeholder says what to type; the label names the field. */}
           <Label className="sr-only">{t("commandPalette.searchLabel")}</Label>
-          {/* The breadcrumb: which page narrowed the results. */}
           {chipLabel && (
             <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-sm text-foreground">
               {chipLabel}
             </span>
           )}
-          {/* The switches sit inside the field, at its trailing edge, as in
-              VS Code's search box. The input reserves room for them. */}
           <div className="relative min-w-0 flex-1">
             <Input
               ref={inputRef}
@@ -810,9 +686,6 @@ function OpenCommandPalette() {
             </ListBox>
           </Virtualizer>
         )}
-        {/* Status lines, never options: the invalid-Regex error replaces the
-            Text section, the refine line closes a capped one, and Indexing…
-            says the results found so far may be incomplete. */}
         {mode === "library" && searchText.trim() !== "" && textError !== null && (
           <p className="px-3 pb-3 pt-1 text-sm text-destructive">
             {t("commandPalette.textInvalidRegex")}: {textError}
@@ -838,8 +711,6 @@ function renderHighlightedLabel(label: string, result: PaletteResult): ReactNode
   if (result.highlights.length === 0) return label;
   const parts: ReactNode[] = [];
   let at = 0;
-  // Unmatched text stays plain text nodes: wrapping it in elements makes the
-  // accessible name drop the spaces at their edges.
   result.highlights.forEach(([start, end], index) => {
     if (start > at) parts.push(label.slice(at, start));
     parts.push(
@@ -873,11 +744,6 @@ function renderSnippetText(
   return parts;
 }
 
-/**
- * A text row names its item and shows the snippet around the best match.
- * The accessible name (kind, title, Book, snippet) comes from the item's
- * aria-label, so the visible separator stays out of it.
- */
 function renderTextLabel(item: PaletteItem): ReactNode {
   if (!item.snippet) return item.label;
   return (
@@ -888,7 +754,6 @@ function renderTextLabel(item: PaletteItem): ReactNode {
     </>
   );
 }
-/** The icon each kind is recognized by, where the feature has one. */
 const KIND_ICONS: Partial<Record<PaletteItemKind, ComponentType<{ className?: string }>>> = {
   book: ProjectsIcon,
   chapter: ChapterIcon,
@@ -907,11 +772,6 @@ interface SearchSwitchButtonProps {
   Icon: ComponentType<{ className?: string }>;
 }
 
-/**
- * One search switch at the right of the Library Search field: a toggle button
- * with its name, its live Shortcut while the field is empty, and a pressed
- * state the screen reader announces. Tappable at 44px on coarse pointers.
- */
 function SearchSwitchButton({
   id,
   label,
@@ -947,7 +807,6 @@ function SearchSwitchButton({
   );
 }
 
-/** A Command result's live Shortcuts; the other kinds are not Commands. */
 function PaletteShortcuts({ id, mac }: { id: CommandId; mac: boolean }) {
   const shortcuts = useCommandKeys(id);
   return (
@@ -982,14 +841,7 @@ const PaletteRow = memo(function PaletteRow({
   const item = result.item;
   const unavailable = item.state === "disabled";
   const Icon = KIND_ICONS[item.kind];
-  // A text row carries its snippet, its Book, and how many more matches the
-  // item holds; its accessible name already names the kind, title, Book, and
-  // snippet text.
   const isTextRow = item.snippet !== undefined;
-  // A disabled Command stays reachable with the arrow keys and announced as
-  // disabled. React Aria offers either skipping disabled items or never
-  // marking them, so the row stays an ordinary option and carries
-  // aria-disabled itself; choosing it does nothing (see choose()).
   const markUnavailable = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -1010,10 +862,6 @@ const PaletteRow = memo(function PaletteRow({
       }`}
     >
       {Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />}
-      {/* The label names the option; the detail and the live Shortcut are its
-          description, so they are announced after the name, not glued to it.
-          A text row's aria-label already carries kind, title, Book, and
-          snippet, so its visible label shows the title beside the snippet. */}
       <Text slot="label" className="min-w-0 flex-1 truncate">
         {isTextRow ? renderTextLabel(item) : renderHighlightedLabel(item.label, result)}
       </Text>

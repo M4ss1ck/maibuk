@@ -30,19 +30,10 @@ import type { CommandId } from "@/lib/shortcut-registry";
 
 const OPEN_DELAY = 500;
 
-/**
- * React Aria positions every Popover with an inline `z-index: 100000`
- * (`useOverlayPosition`), so a Tooltip inside one must sit above that or it
- * paints behind the Popover it explains.
- */
 export const TOOLTIP_Z_INDEX = 100001;
 
 type HastNode = ReturnType<typeof lowlight.highlight>["children"][number];
 
-/**
- * Renders lowlight's hast tree as React spans so markdown hints get the
- * same `hljs-*` token markup as a markdown code block in the editor.
- */
 function renderHastNodes(nodes: HastNode[]): ReactNode[] {
   return nodes.map((node, index) => {
     if (node.type === "text") return node.value;
@@ -113,7 +104,6 @@ export function Tooltip({
     initial: { opacity: 0, transform: "translateY(2px)" },
     open: { opacity: 1, transform: "translateY(0)" },
   });
-  // Android has no physical keyboard, so shortcut chips are noise there.
   const hint = useCommandHint(IS_ANDROID ? undefined : shortcut);
   const formattedShortcut = hint
     ? hint.formatted

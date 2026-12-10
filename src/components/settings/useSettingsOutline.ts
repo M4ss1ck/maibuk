@@ -11,10 +11,7 @@ import {
 } from "@/features/settings/outline";
 import { prefersReducedMotion } from "@/lib/motion";
 
-// Where a section lands below the visible top after a jump.
 const LANDING_GAP = 24;
-// A jump's scroll counts as finished after this long without scroll events;
-// the first wait is longer because a row jump scrolls a frame or more later.
 export const JUMP_SETTLE_MS = 150;
 const JUMP_START_MS = 400;
 
@@ -23,12 +20,6 @@ function sectionElement(id: string) {
   return { heading, card: heading?.closest<HTMLElement>("section") ?? heading };
 }
 
-/**
- * Which Settings section is current, and the jump the outline makes. The
- * current section is the first one starting inside the visible part of
- * `scrollerRef` below `topInset` (a sticky bar), until a click pins an entry;
- * a row is current only after a click.
- */
 export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, topInset: number) {
   const [present, setPresent] = useState<SettingsSectionId[]>([]);
   const [selection, setSelection] = useState<OutlineSelection>({ section: null, row: null });
@@ -95,7 +86,6 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
     };
   }, [scrollerRef, topInset, dispatch, settleAfter]);
 
-  /** Selects an entry and moves there: a row through the palette's path, a section to its heading. */
   const jumpTo = useCallback(
     (section: SettingsSectionId, row: SettingsRowId | null = null) => {
       const scroller = scrollerRef.current;
@@ -106,8 +96,6 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
       setSelection(next);
 
       if (row) {
-        // Opens a collapsed area first when the row lives in one, then
-        // scrolls the row into view and focuses its control.
         focusSettingsRow(row);
         return;
       }

@@ -14,7 +14,6 @@ interface ResponsiveToggleGroupProps<T extends string> {
   onChange: (value: T) => void;
   testId: string;
   className?: string;
-  /** The Tutorial step that points at these toggles, if any. */
   tutorialAnchor?: string;
 }
 

@@ -1,10 +1,3 @@
-/**
- * Formats a Plugin's stored data size for its Settings row (#443). Binary
- * units labelled MB/KB, matching the 50 MB warning's 1024-based threshold; the
- * number is formatted for the author's locale, so Spanish reads "4,5 MB". The
- * unit labels are locale keys (`plugins.management.units.*`), passed in as a
- * translate function so this module stays pure and out of i18n (#443 review).
- */
 export type PluginDataSizeTranslate = (key: string, options: { value: string }) => string;
 
 export function formatPluginDataSize(

@@ -5,7 +5,6 @@ import { updateProgressPercent } from "@/features/update/progress";
 import { useUpdateStore } from "@/features/update/store";
 
 interface ReleaseBadgeProps {
-  /** `sidebar` sits in the navigation footer; `about` sits on the Settings wordmark. */
   variant: "sidebar" | "about";
   className?: string;
 }
@@ -15,11 +14,6 @@ const VARIANT_CLASS = {
   about: "px-2.5 py-0.5 text-lg text-foreground",
 } as const;
 
-/**
- * The opaque "New" chip, shared by the badge and the newer Releases in the
- * dialog. While an Update downloads it shows the percent; once installed (or,
- * on Windows, downloaded) it reads as ready to restart.
- */
 export function NewReleaseChip({ className = "" }: { className?: string }) {
   const { t } = useTranslation();
   const state = useUpdateStore((store) => store.state);
@@ -39,11 +33,6 @@ export function NewReleaseChip({ className = "" }: { className?: string }) {
   );
 }
 
-/**
- * The installed Release number as a button that opens the Release Notes. When
- * a newer Release is published, the New chip rides along; the download itself
- * is offered only inside the dialog.
- */
 export function ReleaseBadge({ variant, className = "" }: ReleaseBadgeProps) {
   const { t } = useTranslation();
   const hasUpdate = useReleaseStore((state) => state.newerReleases.length > 0);

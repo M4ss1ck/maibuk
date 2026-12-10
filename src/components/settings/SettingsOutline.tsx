@@ -42,24 +42,13 @@ interface SettingsOutlineProps {
 const sectionKey = (id: string) => `section:${id}`;
 const rowKey = (section: string, row: string) => `row:${section}:${row}`;
 
-/**
- * The Settings outline beside the sections: a search field and a tree of
- * sections, the current one listing its rows. It has no backdrop; the ASCII
- * field holds its cursor effect off around it (`data-ascii-quiet`).
- */
 export function SettingsOutline({ present, selection, onJump }: SettingsOutlineProps) {
   const { t, i18n } = useTranslation();
   const translate = t as unknown as (key: string) => string;
   const [query, setQuery] = useState("");
-  // Sections the author opened from the keyboard (Right arrow). They close
-  // again when the current section changes, so the tree follows the page.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setOpened(new Set()), [selection.section]);
 
-  // One section change at a time: fold the old rows away, move the marker, grow
-  // the new rows in. A change mid-phase retargets the phase or reverses it,
-  // from wherever its rows have got to; a search or reduced motion settles at
-  // once.
   const [transition, dispatch] = useReducer(reduceOutlineTransition, INITIAL_OUTLINE_TRANSITION);
   useEffect(() => {
     dispatch({
@@ -69,22 +58,15 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
     });
   }, [selection.section, query]);
 
-  // The Plugins section lists one entry per card. The outline reads the same
-  // cards the screen renders, so a Plugin that arrives, changes name, or is
-  // registered as a legacy Settings owner re-renders the outline too: the
-  // management store and the Settings-rows registry are its dependencies.
   const plugins = usePluginManagementStore((state) => state.plugins);
   const owners = useSyncExternalStore(
     onSettingsRowsChange,
     getPluginSettingsOwners,
     getPluginSettingsOwners
   );
-  // The cards carry localized names, so a language change renames them too.
   const language = i18n.resolvedLanguage ?? i18n.language;
   const pluginCards = useMemo(
     () => pluginCardEntries(currentUILanguage()),
-    // `plugins` and `owners` are the store snapshots pluginCardEntries reads;
-    // `language` is what currentUILanguage() reads.
     [plugins, owners, language]
   );
 
@@ -113,14 +95,8 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<HTMLDivElement>(null);
-  // The marker follows the section whose rows are shown, so it stays beside the
-  // folding section until its rows have gone, and the accessible "current"
-  // follows it: the highlight moves to the new section only once its rows are
-  // the ones on screen.
   const currentSection = transition.shown ?? selection.section;
   const currentKey = transition.shown ? sectionKey(transition.shown) : null;
-  // The outline glides to the entry the page has selected, which is the new
-  // section's header while the old rows are still folding away.
   const selectedKey = selection.section ? sectionKey(selection.section) : null;
   useOutlineMotion({
     scrollerRef,
@@ -179,12 +155,6 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
           {t("settings.outline.noMatches")}
         </p>
       ) : (
-        // The scroll box is the entries' offset parent: the marker and the
-        // ghosts of closing rows share their coordinates. Sliding entries and
-        // exiting ghosts are clipped to their own boxes, so that motion never
-        // enlarges the scrollable overflow. Keep scrollbar space even when the
-        // tree fits: expanded sections can overflow in shorter windows, and
-        // inserting a scrollbar must not move the entries sideways.
         <div
           ref={scrollerRef}
           className="relative mt-4 min-h-0 overflow-y-scroll border-l border-border"
@@ -214,9 +184,6 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
                   key={section.id}
                   id={sectionKey(section.id)}
                   textValue={section.label}
-                  // The section on screen stays open, and a search keeps every
-                  // section open, so Left cannot fold it; arrow navigation then
-                  // lets Left leave the outline (ADR 0025).
                   data-keeps-open={section.open || query ? "" : undefined}
                   aria-label={
                     isCurrent && !selection.row
@@ -235,9 +202,6 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
                     {({ isExpanded }) => (
                       <span className="flex items-center gap-1">
                         <span className="min-w-0 flex-1 truncate">{section.label}</span>
-                        {/* React Aria's expand button: the one way a screen reader
-                          user opens or closes a section's rows. Out of the Tab
-                          order; ArrowRight/ArrowLeft do the same from the row. */}
                         <AriaButton
                           slot="chevron"
                           className="shrink-0 rounded p-0.5 text-muted-foreground/70 outline-none hover:text-foreground"
@@ -260,11 +224,6 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
                         aria-label={
                           rowCurrent ? `${row.label}, ${t("settings.outline.current")}` : row.label
                         }
-                        // The row's own box is the space a section change moves,
-                        // and it clips the label inside: the label keeps its size
-                        // and its padding while the row takes and gives up
-                        // height. The border box is what the fold measures and
-                        // animates, so it is stated rather than inherited.
                         className={({ isFocusVisible }) =>
                           `block overflow-hidden box-border cursor-pointer text-xs outline-none transition-colors ${
                             rowCurrent

@@ -38,8 +38,6 @@ export const DEFAULT_COLOR_PRESETS = [
 
 const NO_SWATCH = "#0000";
 
-// A split trigger is the options half of a toolbar split button: the other half
-// already shows the color, so this one only needs to read as "more".
 const TRIGGER_CLASSES = {
   swatch:
     "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background p-1",
@@ -52,19 +50,15 @@ interface ColorPickerControlProps {
   value: string;
   fallbackColor?: string;
   onCommit: (color: string) => void;
-  /** A null preview clears an uncommitted change. */
   onPreview?: (color: string | null) => void;
   presets?: readonly string[];
-  /** A color to contrast against; a function is resolved when the popover opens. */
   contrastAgainst?: string | null | (() => string | null);
   contrastKind?: "text" | "large-text" | "non-text";
   showUnknownContrast?: boolean;
-  /** `split` is the narrow options half of a split button whose other half shows the color. */
   variant?: keyof typeof TRIGGER_CLASSES;
   onClear?: () => void;
   clearLabel?: string;
   closeOnPreset?: boolean;
-  /** Disables the trigger, so the picker cannot be opened. */
   isDisabled?: boolean;
 }
 
@@ -137,8 +131,6 @@ export function ColorPickerControl({
     if (next !== normalizeHexColor(value)) onCommit(next);
   };
   const commitHex = () => commit(hexDraft);
-  // An empty stored value is automatic, so no preset is selected; otherwise the swatch
-  // matching the fallback would be selected and pressing it would never commit.
   const swatchValue = !normalizeHexColor(value) && draft === displayValue ? NO_SWATCH : draft;
   const hue = parseColor(draft).toFormat("hsb").getChannelValue("hue");
   const threshold = contrastKind === "text" ? 4.5 : 3;

@@ -67,3 +67,9 @@ Governs: `src/lib/search/expression.ts`
 useEditorSurface in src/components/editor/EditorSurface.tsx opens Find and Replace for a SearchHandoff once per object identity (appliedFindHandoffRef), so a Back/Forward entry, whose history state carries no handoff, never reopens it; FindReplace then sets the query from the handoff and skips the selection prefill for the open it caused. The page clears the handoff when onHandoffApplied fires. Clearing it when the open Chapter matches instead drops a handoff that arrives before the editor and its toolbar have mounted.
 
 Governs: `src/components/editor/EditorToolbar.tsx`
+
+### The Command Palette's text search reruns when a search index rebuild ends
+
+The text search effect in src/components/command-palette/CommandPalette.tsx lists indexing in its dependencies though it never reads it. A query typed during a rebuild may have been answered from a partial index, and nothing else reruns it; dropping the dependency leaves stale, incomplete Text results on screen after the rebuild finishes.
+
+Governs: `src/components/command-palette/CommandPalette.tsx`

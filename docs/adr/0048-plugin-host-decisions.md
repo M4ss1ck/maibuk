@@ -115,3 +115,45 @@ Governs: `src/lib/platform/windows.ts`
 `readSandboxThemeTokens` in src/lib/sandbox/theme-tokens.ts always publishes `SANDBOX_THEME_COLOR_SCHEME` (`--maibuk-color-scheme`) as `light` or `dark`, derived from the root's `.dark` class. An opaque-origin sandbox document cannot inherit `prefers-color-scheme` reliably across engines, and the author's chosen theme may differ from the OS one, so relying on the media query inside a Frame or Canvas Widget shows the wrong scheme.
 
 Governs: `src/lib/sandbox/theme-tokens.ts`
+
+### PluginCommands diffs the set of reachable Plugins instead of re-arming on every navigation
+
+PluginCommands in src/components/plugins/PluginCommands.tsx keeps the Plugin ids reached by the current lifecycle and calls surfaceReached or surfaceLeft only for ids that enter or leave the set (#401). Repeated surfaceReached calls restart a Plugin's idle window, so re-arming on every navigation would keep on-demand Plugins alive forever.
+
+Governs: `src/components/plugins/PluginCommands.tsx`
+
+### Leaving reached Plugin surfaces is bound to the lifecycle, not the pathname
+
+A separate effect in src/components/plugins/PluginCommands.tsx, keyed only on the lifecycle, calls surfaceLeft for every id reached on that lifecycle when it changes or the component unmounts. The diffing effect has no cleanup because a pathname change must not leave and re-reach Plugins that stay reachable; tying teardown to the pathname would restart idle windows on every navigation.
+
+Governs: `src/components/plugins/PluginCommands.tsx`
+
+### A Frame receives no frame-theme message until its frame-load message has gone out
+
+PluginFrame in src/components/plugins/PluginFrame.tsx keeps loadedRef false until the load handler has posted the frame-load message with the initial tokens, and the theme effect posts frame-theme only while loadedRef is true. The host shim inside the Frame starts listening only after frame-load, so a theme update sent earlier is lost or arrives before the port and initial tokens. loadedRef is reset on unmount so no post reaches a torn-down Frame.
+
+Governs: `src/components/plugins/PluginFrame.tsx`
+
+### A key forwarded from a Frame is replayed only while the Frame's iframe still holds focus
+
+PluginFrame in src/components/plugins/PluginFrame.tsx replays a FRAME_KEY_MESSAGE as a keydown dispatched on the iframe only when document.activeElement is that iframe. The message arrives at least a task after the key, later from a busy Frame, so by then Tab may have moved focus out natively or the author may be in a host control such as the Command Palette. Replaying the key there acts on that control; a late Shift+Tab once wiped the palette's query.
+
+Governs: `src/components/plugins/PluginFrame.tsx`
+
+### Focus landing on a host control tells the Frame to drop its own focused element, and a window blur sends nothing
+
+PluginFrame in src/components/plugins/PluginFrame.tsx listens for document focusin and posts FRAME_HOST_FOCUS_MESSAGE to the Frame whenever focus lands on a host element other than the iframe. Firefox otherwise restores the Frame's previously focused element on the next Tab into it and traps Shift+Tab inside the Frame. A window losing focus fires no host focusin, so a Frame field keeps its focus across an app switch; listening to blur instead would break that.
+
+Governs: `src/components/plugins/PluginFrame.tsx`
+
+### A Plugin page reads its broker's files.dropped acceptance at each drag event, never once
+
+usePluginFileDrop in src/components/plugins/usePluginFileDrop.ts looks the running broker up and calls accepts("files.dropped") inside every dragover, dragenter, and drop handler. A Plugin can stop, restart, or lose its files:pick Plugin Permission between two drags, so a value cached when the listeners attach would let a drop reach a Plugin that may no longer receive files.
+
+Governs: `src/components/plugins/usePluginFileDrop.ts`
+
+### The drag-state listeners for a Plugin page file drop run in the capture phase
+
+usePluginFileDrop in src/components/plugins/usePluginFileDrop.ts registers its document dragenter, drop, dragend, and dragleave listeners with capture true. The page element's own drop handler calls stopPropagation, so a bubble-phase document listener would miss the drop and leave draggingFile set, and the overlay would keep the pointer from returning to the Frame.
+
+Governs: `src/components/plugins/usePluginFileDrop.ts`

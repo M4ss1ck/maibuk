@@ -11,8 +11,6 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className = "", label, error, endAdornment, id, type, disabled, readOnly, ...props }, ref) => {
     const { t } = useTranslation();
-    // Without an id the <label> and error message point at nothing, and the
-    // field is announced by its placeholder instead of its label.
     const generatedId = useId();
     const inputId = id || props.name || generatedId;
     const inputRef = useRef<HTMLInputElement | null>(null);
@@ -29,8 +27,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         return;
       }
 
-      // A shared ref can pass from this Input to its replacement (a tab panel
-      // swap mounts the new one first): detaching must not clear the new node.
       if (ref && (node !== null || ref.current === previous)) {
         ref.current = node;
       }
@@ -95,11 +91,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             }
             ${className}`}
             {...props}
-            // React handles `autoFocus` itself and strips the attribute from the
-            // DOM, which leaves overlays no way to tell a field asked for focus.
-            // Mirror it as a data attribute so a dialog can re-focus the field
-            // after React Aria's own dialog autofocus or a closing overlay has
-            // moved focus elsewhere.
             data-autofocus={props.autoFocus ? "" : undefined}
             aria-invalid={error ? true : props["aria-invalid"]}
             aria-describedby={describedBy}

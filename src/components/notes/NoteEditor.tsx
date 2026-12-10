@@ -156,7 +156,6 @@ const NotesTaskDndBehavior = Extension.create({
     return [
       new Plugin({
         props: {
-          // Keep task-item DnD as move-only to avoid intermittent internal copy behavior.
           dragCopies: () => false,
           handleDrop(view, event, slice) {
             const sourcePos = activeTaskHandleDragSourcePos;
@@ -206,23 +205,12 @@ const NotesTaskDndBehavior = Extension.create({
 
 interface NoteEditorProps {
   note: Note;
-  /** Resolves with the note as stored (null or nothing when unknown). */
   onSave: (input: UpdateNoteInput) => Promise<Note | null> | Promise<void>;
   onReturnToBook?: () => void;
   returnLabel?: string;
   suppressRestore?: boolean;
-  /**
-   * A Library Search text row opened this note: open Find and Replace with
-   * its query. One-shot per object identity (see EditorToolbar).
-   */
   findHandoff?: SearchHandoff | null;
-  /** The handoff above opened Find and Replace; the page clears it now. */
   onHandoffApplied?: () => void;
-  /**
-   * Where the title bar renders. `undefined` keeps it inline (standalone use);
-   * `null` renders no title bar yet (the slot is not mounted); an element
-   * portals it there so it can span the whole app width.
-   */
   titleBarContainer?: HTMLElement | null;
 }
 
@@ -255,8 +243,6 @@ export function NoteEditor({
   const editorHandleRef = useRef<EditorHandle>(null);
   const backlinksRef = useRef<HTMLDivElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
-  // Content saves and tag or language saves share one queue: the store rewrites
-  // the whole row, so two writes to this note must never overlap.
   const [saveQueue] = useState(createAsyncQueue);
 
   const saveContent = useCallback(
@@ -288,7 +274,6 @@ export function NoteEditor({
     beforeFlush: () => editorHandleRef.current?.flush(),
     queue: saveQueue,
   });
-  // The newest text, including what is not saved yet.
   const latestContent = useCallback(
     () => sessionRef.current?.getContent() ?? note.content,
     [sessionRef, note.content]
@@ -296,7 +281,6 @@ export function NoteEditor({
 
   const { guardPdfText, pdfTextWarning } = usePdfTextWarning();
 
-  // Dismiss the tag editor popover when clicking outside of it.
   useEffect(() => {
     if (!showTagEditor) return;
 
@@ -310,8 +294,6 @@ export function NoteEditor({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showTagEditor]);
 
-  // The editor keeps the extensions it was created with, so the [[ list reads
-  // the Library when asked, not the Notes and Books of the first render.
   const wikilinkExtension = useMemo(
     () =>
       Wikilink.configure({
@@ -383,14 +365,10 @@ export function NoteEditor({
     [note, notes, latestContent]
   );
 
-  // Ctrl+S and the Save button: save now, even when nothing changed. A failure
-  // shows as Not saved.
   const saveNow = useCallback(() => {
     void sessionRef.current?.save().catch(() => {});
   }, [sessionRef]);
 
-  // Tags and language are not content: they save on their own, in order with
-  // content saves, and a failure is reported without touching Save Status.
   const saveNoteFields = useCallback(
     (fields: Omit<UpdateNoteInput, "id">) => {
       void saveQueue
@@ -425,8 +403,6 @@ export function NoteEditor({
     setWordCount(count);
   }, []);
 
-  // The Edit Session adopted an outside change (a Pull, a Restore) and the
-  // editor now shows it.
   const handleExternalContent = useCallback((_content: string, count: number) => {
     wordCountRef.current = count;
     setWordCount(count);
@@ -489,8 +465,6 @@ export function NoteEditor({
       editorRef.current = editor;
       if (!editor) return;
       const dom = editor.view.dom;
-      // A bound [[ Link is a Link mark, which LinkClickHandler follows. Only a
-      // stored unresolved one is left: clicking it creates its Note.
       const onClick = (event: MouseEvent) => {
         const broken = (event.target as HTMLElement).closest("a.wikilink-broken");
         if (!(broken instanceof HTMLAnchorElement)) return;
@@ -525,8 +499,6 @@ export function NoteEditor({
     [navigate, note.id]
   );
 
-  // Plugins detect in the language the Note is written in: its own, else its
-  // Book's, else the app language.
   const writingLanguage = resolveWritingLanguage({
     own: note.language,
     book: note.bookId ? books.find((book) => book.id === note.bookId)?.language : null,
@@ -542,11 +514,6 @@ export function NoteEditor({
 
   const collapsedHeadingsKey = note.collapsedHeadings.join(",");
 
-  // Sync persisted collapsed state into the ProseMirror plugin when
-  // the editor becomes available or the stored collapsed headings change
-  // (e.g. when switching notes).  The plugin's `init()` only runs once
-  // when `useEditor` creates the editor; this effect updates it after
-  // the fact so we don't rely on editor recreation.
   const editorRef = useRef<import("@tiptap/core").Editor | null>(null);
   useEffect(() => {
     const editor = editorRef.current;
@@ -559,7 +526,7 @@ export function NoteEditor({
     editor.view.dispatch(
       editor.state.tr.setMeta(collapsibleHeadingPluginKey, { replace: note.collapsedHeadings })
     );
-  }, [collapsedHeadingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [collapsedHeadingsKey]);
 
   const notesExtensions = useMemo(
     () => [
@@ -601,10 +568,6 @@ export function NoteEditor({
     [saveNoteFields]
   );
 
-  // The editor keeps Tab for indentation, so Escape is the keyboard way out of
-  // the writing surface. It lands on the first Backlink when other Notes link
-  // here (the content that follows the text); else on Back. Escaping the
-  // toolbar hands focus back to the text, as in the Book editor.
   const handleEditorEscape = useCallback(() => {
     if (document.activeElement?.closest?.('[role="toolbar"]')) {
       editorHandleRef.current?.focus();
@@ -721,7 +684,6 @@ export function NoteEditor({
           ? createPortal(titleBar, titleBarContainer)
           : null}
 
-      {/* Body */}
       <Editor
         ref={editorHandleRef}
         content={editorContent}

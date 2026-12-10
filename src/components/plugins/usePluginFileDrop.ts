@@ -4,25 +4,6 @@ import type { PluginLifecycle } from "@/features/plugins/types";
 import type { PluginDroppedFile } from "@/lib/platform/types";
 import { IS_TAURI } from "@/lib/platform";
 
-/**
- * Routes an OS or browser file drop on a Plugin's page to that Plugin (#828).
- *
- * Only the page under the drop point claims a file drop: it answers `dragover`
- * with `dropEffect = "copy"` and takes `drop` only while its broker
- * `accepts("files.dropped")` (subscribed and still holding `files:pick`). Over
- * anything else the events are left untouched, so a drop never reaches a Plugin
- * the author did not drop it on. No visual indicator is drawn.
- *
- * The boolean it returns says a file drag is over the window and this page
- * accepts it, so the page can let the drop through an embedded Frame instead of
- * the iframe swallowing it.
- *
- * The web build takes each dropped file's `getAsFileSystemHandle()` inside the
- * drop event, synchronously: the browser keeps that handle valid only for the
- * event's own turn, so an await before it would lose it. The desktop build
- * listens to Tauri's OS drop (the webview never delivers it to the DOM) and
- * hit-tests the point against the page.
- */
 export function usePluginFileDrop(
   lifecycle: PluginLifecycle | null,
   pluginId: string,
@@ -31,8 +12,6 @@ export function usePluginFileDrop(
 ): boolean {
   const [draggingFile, setDraggingFile] = useState(false);
 
-  // The element arrives through a state callback ref: the page's element mounts
-  // only after its loading state, so the listeners attach once it exists.
   useEffect(() => {
     if (element === null) return;
     if (IS_TAURI) {
@@ -49,8 +28,6 @@ export function usePluginFileDrop(
             const store = getPluginFileGrantStore();
             if (!broker?.accepts("files.dropped") || !store) return;
             const dpr = window.devicePixelRatio || 1;
-            // The topmost element at the point must sit inside the page, so a
-            // dialog or menu portaled over it keeps the drop from the Plugin.
             const hit = document.elementFromPoint(
               payload.position.x / dpr,
               payload.position.y / dpr
@@ -78,8 +55,6 @@ export function usePluginFileDrop(
       const transfer = event.dataTransfer;
       return transfer !== null && Array.from(transfer.types).includes("Files");
     };
-    // Read at event time, never cached: a Plugin may stop or lose `files:pick`
-    // between two drags.
     const accepts = () => lifecycle?.runtime(pluginId)?.broker.accepts("files.dropped") === true;
 
     const onDragOver = (event: DragEvent) => {
@@ -116,15 +91,11 @@ export function usePluginFileDrop(
     };
     const endDrag = () => setDraggingFile(false);
     const onDragLeave = (event: DragEvent) => {
-      // relatedTarget null means the pointer left the window, not one element
-      // for another.
       if (event.relatedTarget === null) endDrag();
     };
 
     element.addEventListener("dragover", onDragOver);
     element.addEventListener("drop", onDrop);
-    // Capture phase: the page's own drop stops propagation, and the drag state
-    // must still end so the Frame takes the pointer back.
     document.addEventListener("dragenter", onDragEnter, true);
     document.addEventListener("drop", endDrag, true);
     document.addEventListener("dragend", endDrag, true);

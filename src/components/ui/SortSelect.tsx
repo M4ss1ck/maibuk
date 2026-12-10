@@ -12,12 +12,7 @@ export interface SortSelectProps<T extends string> {
   value: T;
   options: readonly SortSelectOption<T>[];
   onChange: (value: T) => void;
-  /** Accessible name and tooltip of the trigger, naming the current option, e.g. "Sort notes: A to Z". */
   triggerLabel: string;
-  /**
-   * "icon": a square button the search field's height showing only the current option's icon.
-   * "labeled": the current option's icon, its label, and a chevron.
-   */
   look: "icon" | "labeled";
 }
 
@@ -29,7 +24,6 @@ const TRIGGER_LOOK: Record<SortSelectProps<string>["look"], string> = {
   labeled: `inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground ${TRIGGER_BASE}`,
 };
 
-/** A Select that shows the current option as a Sort control: an icon or a labeled button. */
 export function SortSelect<T extends string>({
   value,
   options,

@@ -15,11 +15,6 @@ import {
   pluginIdOfCommand,
 } from "@/lib/shortcut-registry";
 
-/**
- * The Shortcut Contexts active for a live pathname. `ROUTE_CONTEXTS` is keyed
- * by route patterns (`/book/:bookId`), so the pathname is matched against each
- * pattern with the router's own matcher instead of indexing by the live path.
- */
 export function activeRouteContexts(pathname: string): Set<string> {
   const active = new Set<string>(["global"]);
   for (const [pattern, contexts] of Object.entries(ROUTE_CONTEXTS)) {
@@ -30,9 +25,6 @@ export function activeRouteContexts(pathname: string): Set<string> {
   return active;
 }
 
-/**
- * The Plugins whose Commands live in the active Contexts, in registry order.
- */
 function pluginsOfActiveContexts(active: ReadonlySet<string>): string[] {
   const pluginIds = new Set<string>();
   for (const id of commandIds()) {
@@ -44,19 +36,6 @@ function pluginsOfActiveContexts(active: ReadonlySet<string>): string[] {
   return [...pluginIds];
 }
 
-/**
- * Wires a Plugin's Commands into the shared key handling and the Command
- * runner, and warms the Plugins whose Commands live in the current screen's
- * Shortcut Contexts. Mounted once in the app shell: it renders nothing and,
- * with no Plugins, binds nothing.
- *
- * Only the Commands whose Contexts are active here are bound, so a Plugin page
- * context stays on its page. A target Command that declares a screen Context is
- * bound here and runs against the item the resolver finds the author in; one
- * whose Contexts are all item Contexts keeps its focused row's binding through
- * `useItemCommands` instead. One key press runs the Command once even when both
- * bindings match it (#446).
- */
 export function PluginCommands() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -64,8 +43,6 @@ export function PluginCommands() {
   const revision = useCommandRegistryRevision();
   const lifecycleRevision = usePluginLifecycleRevision(lifecycle);
   const itemContext = usePluginItemContext();
-  // The bindings are rebuilt when the context changes (so enablement tracks the
-  // open Chapter); the getter reads the latest one at trigger time.
   const itemContextRef = useRef(itemContext);
   itemContextRef.current = itemContext;
 
@@ -81,19 +58,8 @@ export function PluginCommands() {
 
   useShortcuts(bindings);
 
-  // `navigation.openEntity` opens entities through the same navigator the
-  // Plugin Commands use, so a Plugin page cannot move the app without the
-  // app shell's own router.
   useEffect(() => setPluginNavigator((to, options) => navigate(to, options)), [navigate]);
 
-  // A screen whose Contexts match a Plugin Command is a reachable surface: an
-  // on-demand Plugin warm-starts, and a global Command makes it effectively
-  // persistent (#401). Membership is diffed, so navigating inside routes that
-  // keep the Plugin reachable re-arms nothing (retried `surfaceReached` calls
-  // keep restarting the idle window). The effect below has no cleanup —
-  // leaving depends on the set this lifecycle reached, which only the
-  // lifecycle change and the unmount undo (the second effect, which owns the
-  // same lifecycle).
   const reached = useRef<{ owner: PluginLifecycle | null; ids: string[] }>({
     owner: null,
     ids: [],
@@ -111,9 +77,6 @@ export function PluginCommands() {
     reached.current = { owner: lifecycle, ids: current };
   }, [lifecycle, pathname, revision]);
 
-  // Teardown bound to the lifecycle: every id reached on THIS lifecycle is
-  // left when it changes or the component unmounts, before the diff above
-  // re-reaches the current membership on a new lifecycle.
   useEffect(
     () => () => {
       if (!lifecycle) return;

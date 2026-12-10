@@ -10,11 +10,6 @@ import { canStartUpdate, useUpdateStore } from "@/features/update/store";
 import { openExternal } from "@/lib/platform";
 import { DOWNLOAD_PAGE } from "@/constants";
 
-/**
- * The What's new footer: the Update flow where this install can Update, and
- * the Download Page as the way out in every state (ADR 0037).
- */
-/** Retrying cannot help when the feed has no file for this install or the folder is read-only. */
 function isDeadEnd(state: UpdatePhase): boolean {
   return (
     state.phase === "failed" && (state.reason === "no-asset" || state.reason === "not-writable")
@@ -47,7 +42,6 @@ export function UpdateFooter({ release }: { release: ReleaseNotes }) {
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-2 text-sm text-foreground">
             <p>{t("update.downloading", { release: release.number })}</p>
-            {/* Visible percent; the status line below announces it in 25% steps. */}
             {percent !== null && (
               <span aria-hidden="true" className="tabular-nums text-muted-foreground">
                 {t("update.badgeProgress", { percent: Math.floor(percent) })}

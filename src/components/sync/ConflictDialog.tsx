@@ -20,7 +20,6 @@ export function ConflictDialog({ conflict, onResolve }: ConflictDialogProps) {
       : conflict.entityType === "canvas"
         ? t("sync.entityCanvas")
         : t("sync.entityBook");
-  // Deleted elsewhere: "push" restores this copy on the server, "pull" deletes it here.
   const deleted = conflict.remoteDeleted === true;
 
   return (

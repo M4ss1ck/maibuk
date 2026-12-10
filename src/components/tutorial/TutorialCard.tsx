@@ -10,21 +10,15 @@ import type { TutorialStep } from "@/features/tutorial/types";
 export interface TutorialCardProps {
   step: TutorialStep;
   sectionName: string;
-  /** 1-based position inside the section. */
   stepNumber: number;
   stepCount: number;
   canGoBack: boolean;
-  /** The last step of the whole run: Next reads Finish. */
   isLast: boolean;
   onBack: () => void;
   onNext: () => void;
   onSkip: () => void;
 }
 
-/**
- * One Tutorial step (ADR 0009): a React Aria dialog that takes focus when it
- * mounts and keeps Tab inside its own controls. Joyride only positions it.
- */
 export function TutorialCard({
   step,
   sectionName,
@@ -41,17 +35,11 @@ export function TutorialCard({
   const dialogRef = useRef<HTMLElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
-  // React Aria focuses a new dialog only after every CSS transition on the
-  // page ends (measured 300-500 ms between steps in Chromium), leaving focus
-  // on <body> meanwhile. The card mounts once per step, so it claims focus
-  // at once, on Next, so Enter or Space walks through the steps; FocusScope
-  // still keeps Tab inside it.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || dialog.contains(document.activeElement)) return;
     (nextRef.current ?? dialog).focus({ preventScroll: true });
   }, []);
-  // Step keys are composed from the step id; the locale parity test proves they exist.
   const translate = t as unknown as (key: string) => string;
 
   return (

@@ -45,23 +45,10 @@ import { TUTORIAL_RELAUNCH_HINT_DURATION_MS } from "@/constants";
 import { prefersReducedMotion } from "@/lib/motion";
 import { useShortcuts } from "@/lib/shortcuts";
 
-// Runs the Tutorial across screens (ADR 0009). React Joyride only draws the
-// spotlight and places the card; the card is our React Aria dialog, and this
-// runner owns navigation, pausing under Modals, Skip by Escape or the Android
-// back button, and focus restore when the run ends.
-
-/** How long a new screen gets to show a step's target before the card is centered. */
 export const TUTORIAL_TARGET_WAIT_MS = 4000;
-/** Joyride's own wait inside a screen before it reports a missing target. */
 const JOYRIDE_TARGET_WAIT_MS = 1000;
-/** The Tutorial's layer sits under Maibuk's Modals and toasts (z-50). */
 const TUTORIAL_Z_INDEX = 40;
-/** Where both Libraries have a screen: the switch happens with the author parked here. */
 const NEUTRAL_ROUTE = "/";
-/**
- * A step whose target fills most of the screen (the text, a Canvas) leaves no
- * room beside it; the card then slides over the target instead of off-screen.
- */
 const KEEP_CARD_ON_SCREEN = { middleware: [shift({ crossAxis: true, padding: 16 })] };
 
 type Phase = "idle" | "flushing" | "entering" | "running" | "leaving" | "returning";
@@ -75,8 +62,6 @@ interface ReturnTarget {
 }
 
 export function tutorialTargetSelector(stepId: string): string {
-  // A token list (`data-tutorial="a b"`) matches every id in it, so several
-  // steps can point at the same element.
   return `[data-tutorial~="${stepId}"]`;
 }
 
@@ -88,7 +73,6 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-/** Resolves once `selector` matches, or after `timeoutMs` with false. */
 function waitForElement(
   selector: string,
   timeoutMs: number,
@@ -112,7 +96,6 @@ function waitForElement(
 
 function focusElement(element: HTMLElement): boolean {
   if (!element.isConnected) return false;
-  // Headings are not focusable by default; the author lands on them anyway.
   if (element.tabIndex < 0 && !element.hasAttribute("tabindex")) {
     element.setAttribute("tabindex", "-1");
   }
@@ -149,7 +132,6 @@ interface StepData {
   index: number;
 }
 
-// Defined once so Joyride never remounts the card because its component changed.
 function JoyrideCard({ step }: TooltipRenderProps) {
   const { t } = useTranslation();
   const actions = useContext(CardActionsContext);
@@ -191,8 +173,6 @@ export function TutorialRunner() {
     typeof document === "undefined" ? null : document.createElement("div")
   );
 
-  // Joyride deletes a portal it resolved from a selector string when it
-  // unmounts, so it gets an element this runner owns (ADR 0009).
   useLayoutEffect(() => {
     if (!portal) return;
     portal.setAttribute("data-tutorial-portal", "");
@@ -214,8 +194,6 @@ export function TutorialRunner() {
     [t]
   );
 
-  // A run was requested: land what the open editors hold while they are
-  // still on screen, so a failed save keeps the author where they were.
   useEffect(() => {
     if (status !== "entering" || phase !== "idle" || !run || busyRef.current) return;
     busyRef.current = true;
@@ -234,7 +212,6 @@ export function TutorialRunner() {
     flushPendingEdits().then(
       () => {
         busyRef.current = false;
-        // Closes the soft keyboard on Android; the card takes focus next.
         (document.activeElement as HTMLElement | null)?.blur?.();
         setPhase("entering");
         navigate(NEUTRAL_ROUTE, { replace: true });
@@ -249,7 +226,6 @@ export function TutorialRunner() {
     );
   }, [status, phase, run, navigate, t]);
 
-  // The author's screens have closed: switch Libraries.
   useEffect(() => {
     if (phase !== "entering" || location.pathname !== NEUTRAL_ROUTE || busyRef.current) return;
     busyRef.current = true;
@@ -274,13 +250,11 @@ export function TutorialRunner() {
   const section = run ? getSection(run.position.section) : null;
   const route = section && run ? stepRoute(section, run.position.step) : null;
 
-  // Each step is shown on its own screen; the Tutorial moves there itself.
   useEffect(() => {
     if (phase !== "running" || !route || location.pathname === route) return;
     navigate(route, { replace: true });
   }, [phase, route, location.pathname, navigate]);
 
-  // A new screen may still be loading: wait for the step's target first.
   const currentStepId = section && run ? section.steps[run.position.step].id : null;
   useEffect(() => {
     if (phase !== "running" || !route || !currentStepId) return;
@@ -306,14 +280,11 @@ export function TutorialRunner() {
     [phase, navigate]
   );
 
-  // The Tutorial's screens have closed: switch back, then return the author.
   useEffect(() => {
     if (phase !== "leaving" || location.pathname !== NEUTRAL_ROUTE || busyRef.current) return;
     const target = returnRef.current;
     if (!target) return;
     busyRef.current = true;
-    // Returning the author comes first; a failure after the switch back
-    // leaves views stale, never the Tutorial Library active.
     void exitTutorial(target.reason ?? "closed")
       .catch((error) => console.error("Failed to leave the Tutorial Library:", error))
       .then(() => {
@@ -353,7 +324,6 @@ export function TutorialRunner() {
     },
   ]);
 
-  // The Android back button Skips, like it dismisses every other overlay.
   useEffect(() => {
     if (phase !== "running") return;
     return registerBackDismiss(() => {
@@ -385,8 +355,6 @@ export function TutorialRunner() {
   }, [section, route, centered]);
 
   const handleEvent = useCallback((data: EventData) => {
-    // A control this screen does not show right now (a collapsed sidebar, an
-    // overflow menu): the same card, centered, without a highlight.
     if (data.type === "error:target_not_found" && data.step?.id) {
       const id = String(data.step.id);
       setCentered((previous) => new Set(previous).add(id));
@@ -420,8 +388,6 @@ export function TutorialRunner() {
           blockTargetInteraction: true,
           zIndex: TUTORIAL_Z_INDEX,
           targetWaitTimeout: JOYRIDE_TARGET_WAIT_MS,
-          // Joyride skips scrolling entirely at 0 ms (measured: Settings targets
-          // stayed below the fold), so reduced motion gets an instant 1 ms jump.
           scrollDuration: reducedMotion ? 1 : 300,
           overlayColor: "rgb(0 0 0 / 0.45)",
           spotlightRadius: 8,
@@ -432,19 +398,10 @@ export function TutorialRunner() {
   );
 }
 
-/**
- * While a run is under way the app beneath the Tutorial is inert: no pointer,
- * no Tab, no screen reader. The card and any Modal live outside it.
- */
 export function TutorialBoundary({ children }: { children: ReactNode }) {
   const active = useTutorialStore((state) => state.status !== "idle");
   const ref = useRef<HTMLDivElement>(null);
 
-  // Not a JSX `inert` prop: React Aria also sets `inert` on whatever sits
-  // outside an open Modal and puts back what it found when the Modal closes.
-  // A Modal closing as a run starts (the Tutorial offer, the Command Palette)
-  // would clear React's attribute, and React never writes it again. So the
-  // boundary holds it for the whole run and restores it if anything clears it.
   useLayoutEffect(() => {
     const boundary = ref.current;
     if (!boundary || !active) return;

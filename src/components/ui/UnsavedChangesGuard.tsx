@@ -8,7 +8,6 @@ import { setCloseGuard } from "@/lib/window/closeHandler";
 
 interface UnsavedChangesGuardProps {
   dirty: boolean;
-  /** Resolves true when the changes were saved, false when saving failed. */
   onSave: () => Promise<boolean>;
 }
 

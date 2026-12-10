@@ -148,8 +148,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
 
   const isExporting = progress.status === "preparing" || progress.status === "saving";
 
-  // A busy export refuses every close path, so the download never fires after
-  // the dialog is gone and a navigating Command is refused (issue #328).
   const handleClose = useCallback(() => {
     if (isExporting) return;
     onClose();
@@ -180,7 +178,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
       panelStyle={{ maxHeight: "90dvh" }}
       titleClassName="text-lg sm:text-xl font-semibold text-foreground mb-4"
     >
-      {/* Book info */}
       <div className="mb-6 p-3 bg-info-bg rounded-lg border border-border">
         <p className="font-medium text-foreground">{book.title}</p>
         <p className="text-sm text-muted-foreground">
@@ -191,7 +188,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
         </p>
       </div>
 
-      {/* Format selector */}
       <div className="mb-6">
         <label htmlFor="export-format" className="block text-sm font-medium text-foreground mb-2">
           {t("export.format")}
@@ -222,7 +218,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
         </div>
       </div>
 
-      {/* Export options */}
       <div className="space-y-4 mb-6">
         {format === "epub" ? (
           <>
@@ -331,7 +326,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
             )}
           </>
         ) : (
-          // PDF Options
           <>
             <div className="flex items-center justify-between">
               <label htmlFor="include-toc" className="text-sm text-foreground">
@@ -420,7 +414,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
         )}
       </div>
 
-      {/* Progress / Status */}
       {progress.status !== "idle" && (
         <div
           className={`mb-4 p-3 rounded-md text-sm ${
@@ -440,7 +433,6 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
         </div>
       )}
 
-      {/* Actions */}
       <div className="flex justify-end gap-3">
         <Button variant="ghost" onClick={handleClose} disabled={isExporting}>
           {t("common.cancel")}

@@ -10,7 +10,6 @@ import {
 import { prefersReducedMotion } from "@/lib/motion";
 
 interface AsciiFieldBackgroundProps {
-  /** Theme color (`#rrggbb`) the glyphs brighten toward. Defaults to brand gold. */
   color?: string;
 }
 
@@ -23,23 +22,11 @@ const MAX_PUSH = 6;
 const MUTATE_RATE = 0.35;
 const MUTATE_INTERVAL_MS = 70;
 const FIELD_ALPHA = 0.13;
-// After the cursor stops moving, hold briefly then ease the shimmer back down
-// to the static field over FADE_MS, so it settles instead of snapping off (and
-// an idle Settings page still costs nothing once it has faded).
 const HOLD_MS = 250;
 const FADE_MS = 800;
-// Over an element marked `data-ascii-quiet` (the Settings outline) the glyphs
-// stay as they are but the cursor effect is off, so text drawn there stays
-// legible without a backdrop. The zone reaches QUIET_PAD px past the element,
-// then feathers out over QUIET_FEATHER px; a cursor inside it lights nothing.
 const QUIET_PAD = 16;
 const QUIET_FEATHER = 48;
 
-/**
- * A full-bleed shimmer of random glyphs behind the whole Settings page. Stays
- * pinned to the panel viewport (sticky) while the content scrolls over it, and
- * brightens/distorts near the cursor wherever there's empty space.
- */
 export function AsciiFieldBackground({ color }: AsciiFieldBackgroundProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -82,8 +69,6 @@ export function AsciiFieldBackground({ color }: AsciiFieldBackgroundProps) {
       return `rgba(${r},${g},${b},${a})`;
     };
 
-    // The quiet elements are sticky, so their place on the (sticky) canvas
-    // only changes when they resize or the field relays out.
     let quietRects: Rect[] = [];
     const quietObserver = new ResizeObserver(() => readQuietRects());
     const readQuietRects = () => {
@@ -161,8 +146,6 @@ export function AsciiFieldBackground({ color }: AsciiFieldBackgroundProps) {
 
           if (active && quiet < 1) {
             const distance = Math.hypot(mouse.x - cx, mouse.y - cy);
-            // Scale the cursor falloff by the fade so brightness, distortion
-            // and mutation all ease out together.
             intensity = cellIntensity(distance, RADIUS) * influence * (1 - quiet);
 
             if (intensity > 0) {
@@ -186,8 +169,6 @@ export function AsciiFieldBackground({ color }: AsciiFieldBackgroundProps) {
 
       if (doMutate) lastMutate = now;
 
-      // Keep animating through the fade; the frame where influence reaches 0
-      // has already rendered the plain static field, so we stop there.
       if (active) {
         rafId = requestAnimationFrame(draw);
       } else {
@@ -206,10 +187,7 @@ export function AsciiFieldBackground({ color }: AsciiFieldBackgroundProps) {
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
-      // Outside the field: leave `lastMove` frozen so the running loop keeps
-      // easing out from where the cursor left.
       if (!inside) return;
-      // Over the quiet zone counts as leaving the field: the glow eases out.
       if (quietAt(x, y) >= 1) return;
 
       mouse.x = x;

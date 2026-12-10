@@ -2,18 +2,11 @@ import { useTranslation } from "react-i18next";
 import { Mic } from "lucide-react";
 import type { PhraseRecording } from "@/features/dictation/usePhraseRecording";
 
-/**
- * The record button inside a phrase field (Phrase Recording), passed as the
- * `Input`'s `endAdornment`. A toggle: the name stays the same and
- * `aria-pressed` says whether it is listening. The same control on touch and
- * mouse, never revealed by hover.
- */
 export function RecordPhraseButton({
   recording,
   label,
 }: {
   recording: PhraseRecording;
-  /** The accessible name; defaults to the Command's label. Distinct per field where several share a screen. */
   label?: string;
 }) {
   const { t } = useTranslation();
@@ -38,11 +31,6 @@ export function RecordPhraseButton({
   );
 }
 
-/**
- * What a Phrase Recording says under its field: listening, what was heard, a
- * cancel, or why it could not record. The status region stays mounted so each
- * message is announced; a failure is an alert styled like a refusal.
- */
 export function PhraseRecordingStatus({
   recording,
   className = "",

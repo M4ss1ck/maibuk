@@ -6,23 +6,10 @@ import type { useNoteFilter } from "@/hooks/useNoteFilter";
 import { MultiSelectCombobox } from "@/components/ui/MultiSelectCombobox";
 import { Tooltip } from "@/components/ui/Tooltip";
 
-/**
- * The tint both Filters buttons take while the Note Filter is not empty. It is
- * important (`!`) because it overrides the Button variant's own background,
- * border, and text colors, which no class order would settle.
- */
 export const NOTE_FILTER_ACTIVE_CLASS = "border-primary/40! bg-primary/10! text-primary!";
 
-/**
- * The field labels are uppercase: caps have no descenders, so their ink sits
- * above the middle of the line box that `items-center` centers the icons on,
- * by up to 1.6px in the mono and serif App Fonts. Trimming the text box to the
- * cap height centers the icons on the letters for any font; a browser without
- * `text-box` keeps the line-box centering.
- */
 const LABEL_TEXT_CLASS = "[text-box:trim-both_cap_alphabetic]";
 
-/** How many criteria the Note Filter has, pinned to its trigger's top-right corner. */
 export function NoteFilterCountBadge({ count }: { count: number }) {
   if (count === 0) return null;
 
@@ -42,12 +29,6 @@ interface NoteFilterFieldsProps {
   tagInputRef?: Ref<HTMLInputElement>;
 }
 
-/**
- * The Note Filter's four labeled fields: the Tags a Note must have, the Tags
- * it must not have, and the Last Edited range. The parent owns the layout
- * through `className`, so the Gallery panel and the sidebar Popover show the
- * same controls.
- */
 export function NoteFilterFields({ filter, className, tagInputRef }: NoteFilterFieldsProps) {
   const { t, i18n } = useTranslation();
 
@@ -119,11 +100,6 @@ export function NoteFilterFields({ filter, className, tagInputRef }: NoteFilterF
   );
 }
 
-/**
- * The tag filters read alike but behave differently — one requires every tag,
- * the other rejects any. The label carries the explanation so it reaches
- * screen readers and keyboard users, not just hover.
- */
 function FilterHelp({ label }: { label: string }) {
   return (
     <Tooltip content={label}>
@@ -201,8 +177,6 @@ function DateFilter({
       ref={rootRef}
       className="relative"
       onKeyDown={(event) => {
-        // The calendar nests inside a Popover in the sidebar: Escape here
-        // closes only the calendar, so the Popover stays open.
         if (event.key !== "Escape" || !isOpen) return;
         event.stopPropagation();
         setIsOpen(false);

@@ -19,16 +19,10 @@ interface NoteFilterPopoverProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/**
- * The sidebar's Filters button: the shared Note Filter in a Popover, with the
- * same active tint and count badge the Gallery shows on its own Filters button.
- */
 export function NoteFilterPopover({ filter, isOpen, onOpenChange }: NoteFilterPopoverProps) {
   const { t } = useTranslation();
   const tagInputRef = useRef<HTMLInputElement>(null);
 
-  // Opening lands on the include-Tags combobox, ahead of the first chip's
-  // remove control that React Aria would focus.
   useEffect(() => {
     if (isOpen) tagInputRef.current?.focus();
   }, [isOpen]);
@@ -60,8 +54,6 @@ export function NoteFilterPopover({ filter, isOpen, onOpenChange }: NoteFilterPo
               isDisabled={!filter.hasFilter}
               onPress={() => {
                 filter.clear();
-                // The button disables itself once nothing is left to clear, so
-                // focus moves to the first field rather than falling to <body>.
                 tagInputRef.current?.focus();
               }}
               className="inline-flex w-full items-center justify-center rounded-lg bg-muted px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"

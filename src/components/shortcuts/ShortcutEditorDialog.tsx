@@ -62,29 +62,21 @@ type Filter = "all" | "customized" | "none";
 
 interface Recording {
   id: CommandId;
-  /** Which editable Shortcut is being changed; null adds one. */
   index: number | null;
 }
 
 interface PendingConflict extends Recording {
   shortcut: Shortcut;
   conflicts: Conflict[];
-  /** The pending action is a Reset to Defaults, not a recording. */
   reset?: true;
 }
 
-/** Where focus goes once a recording, a removal, or a conflict ends. */
 type FocusTarget = {
   id: CommandId;
   control: "change" | "add" | "reset" | "voice";
   index?: number;
 } | null;
 
-/**
- * Moves focus to a row's control once that row has re-rendered: the control
- * that had focus can vanish (a removed chip, a finished recording). It lives
- * inside the row because a virtualized row commits after the dialog's effects.
- */
 function RowFocus({
   id,
   target,
@@ -113,12 +105,6 @@ function focusKey(target: NonNullable<FocusTarget>): string {
     : `${target.id}:${target.control}:${target.index}`;
 }
 
-/**
- * ListLayout positions every item absolutely, which defeats CSS `sticky`. A sticky
- * layout info is rendered in normal flow inside its section instead, so each
- * section header stays on top until the next section pushes it off. The section
- * must allow overflow, or its `overflow: hidden` wrapper traps the header.
- */
 class StickyHeaderListLayout<T> extends ListLayout<T> {
   getVisibleLayoutInfos(rect: Parameters<ListLayout<T>["getVisibleLayoutInfos"]>[0]) {
     const infos = super.getVisibleLayoutInfos(rect);
@@ -126,18 +112,12 @@ class StickyHeaderListLayout<T> extends ListLayout<T> {
       if (info.type === "section") info.allowOverflow = true;
       if (info.type !== "header") continue;
       info.isSticky = true;
-      // Rows come later in the DOM; without this they paint over the header.
       info.zIndex = 1;
     }
     return infos;
   }
 }
 
-/**
- * With an overflowing section, React Aria sets a sticky item's `top` to its offset
- * in the whole list (a TODO in its VirtualizerItem), so the header's wrapper is
- * pinned back to the top of the scroll view.
- */
 const STICKY_HEADER_TOP = "[&_div:has(>[data-sticky-section-header])]:top-0!";
 
 const ROW_CONTROL =
@@ -148,13 +128,8 @@ interface ShortcutEditorDialogProps {
   onClose: () => void;
 }
 
-/**
- * The Shortcut Editor: every Command, its Fixed, Default, and Custom
- * Shortcuts, grouped in the same sections as the shortcut help (ADR 0012).
- */
 export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogProps) {
   const { t: translate, i18n } = useTranslation();
-  // Command labels and reasons are registry data, so their keys are plain strings.
   const t = translate as unknown as (key: string, options?: Record<string, unknown>) => string;
   const settings = useShortcutSettingsStore((state) => state.shortcuts);
   const setCommandShortcuts = useShortcutSettingsStore((state) => state.setCommandShortcuts);
@@ -185,12 +160,9 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
   const customizedCount = new Set([...Object.keys(settings.custom), ...Object.keys(settings.voice)])
     .size;
 
-  // A Plugin that registers or unregisters while the editor is open updates it.
   const revision = useCommandRegistryRevision();
 
   const sections = useMemo(() => {
-    // A closed editor stays mounted to retain its query and filter, but must
-    // not rebuild the Command catalog when another dialog opens (#376).
     if (!isOpen) return [];
     const needle = query.trim().toLowerCase();
     return SHORTCUT_SECTIONS.map((section) => ({
@@ -215,8 +187,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
         return haystack.includes(needle);
       }),
     })).filter((section) => section.ids.length > 0);
-    // `t` changes with the language; the list must follow it. `revision`
-    // changes with a Plugin registering or unregistering.
   }, [isOpen, query, filter, settings.custom, settings.voice, voiceLanguage, t, revision]);
 
   useEffect(() => {
@@ -227,7 +197,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
   }, [focusTarget, sections, clearFocusTarget]);
 
   const announce = (message: string) => {
-    // A repeated message must still be spoken.
     setAnnouncement("");
     queueMicrotask(() => setAnnouncement(message));
   };
@@ -358,8 +327,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
   };
 
   const reset = (id: CommandId) => {
-    // A Default the Reset would restore may be the newcomer next to an active
-    // Plugin binding: prompt with the same Replace / Cancel (ADR 0024).
     const conflicts = findResetConflicts(id, settings.custom, IS_WEB);
     if (conflicts.length > 0) {
       setPending({
@@ -406,8 +373,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
       return;
     }
     if (text === null) return;
-    // A Voice Command in the file must still mean one thing next to this
-    // device's Spoken Punctuation, which the file does not carry.
     const { spokenPunctuation } = useDictationStore.getState();
     const result = parseShortcutFile(
       text,
@@ -434,8 +399,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
     const isRecordingHere = recording?.id === id;
     const off = (shortcut: Shortcut) => !settings.singleKeyEnabled && isSingleKey(shortcut);
     const commandLabel = label(id);
-    // A Plugin binding another active binding already owns stays visible here
-    // so the author can resolve it (ADR 0024).
     const inactive = (shortcut: Shortcut) =>
       !isBindingActive(id, shortcut, settings.custom, IS_WEB);
 
@@ -655,7 +618,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
                 onChange={setSingleKeyEnabled}
                 label={t("shortcutEditor.singleKey")}
               />
-              {/* The Switch names itself for screen readers; this is the visible label. */}
               <span aria-hidden="true" className="text-sm font-medium">
                 {t("shortcutEditor.singleKey")}
               </span>
@@ -733,18 +695,11 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
             >
               <GridList
                 aria-label={t("shortcutEditor.listLabel")}
-                // scroll-pt on the list and scroll-mt on rows keep a row focused at the top edge
-                // below the sticky header: WebKit honours only one of them on some scroll paths.
                 className={`min-h-0 flex-1 overflow-auto scroll-pt-12 rounded-lg border border-border ${STICKY_HEADER_TOP}`}
                 style={{ height: "min(60dvh, 36rem)" }}
               >
                 {sections.map((section) => (
-                  <GridListSection
-                    key={section.id}
-                    id={section.id}
-                    // A sticky header can only travel inside its parent; fill the section's box.
-                    className="h-full"
-                  >
+                  <GridListSection key={section.id} id={section.id} className="h-full">
                     <GridListHeader
                       data-sticky-section-header
                       className="border-b border-border bg-card px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
@@ -787,7 +742,6 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
         isOpen={confirmResetAll}
         onClose={() => setConfirmResetAll(false)}
         title={t("shortcutEditor.resetAllTitle")}
-        // Once everything is reset, Reset all is disabled and cannot take focus back.
         restoreFocusTarget={() => (customizedCount > 0 ? null : searchRef.current)}
         footer={
           <>

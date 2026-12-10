@@ -3,23 +3,16 @@ import { useTranslation } from "react-i18next";
 import { phraseWords } from "@/features/dictation/normalize";
 import type { DictationLanguage } from "@/features/dictation/types";
 
-/** How many of a Command's Voice Commands a row shows before "+N more". */
 export const VOICE_PREVIEW_COUNT = 3;
 
 interface VoicePhraseSummaryProps {
   phrases: readonly string[];
   language: DictationLanguage;
   previewCount?: number;
-  /** The shortcut help hides Commands with no phrases instead of naming it. */
   hideWhenEmpty?: boolean;
-  /** Normalized phrases an active phrase already owns; each shows as inactive. */
   inactivePhrases?: ReadonlySet<string>;
 }
 
-/**
- * The `Voice (English): <chips>` row summary shared by the Shortcut Editor
- * and the shortcut help: the same label, chips, and "+N more" in both.
- */
 export function VoicePhraseSummary({
   phrases,
   language,

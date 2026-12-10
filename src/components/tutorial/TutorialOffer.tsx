@@ -27,18 +27,12 @@ function focusRouteHeading(): void {
   });
 }
 
-/**
- * The first-launch offer: once per launch, after StartupRedirect has restored
- * the author's place (this renders inside it), once launch Auto Sync has
- * settled and nothing else is open or syncing.
- */
 export function TutorialOffer() {
   const { t } = useTranslation();
   const location = useLocation();
   const status = useTutorialStore((state) => state.status);
   const modalOpen = useModalStore((state) => state.modalIds.length > 0);
   const syncing = useSyncStore((state) => state.syncStatus === "syncing");
-  // Re-read on each render: signing in or turning Auto Sync on changes the answer.
   useSyncStore((state) => state.authStatus);
   useSettingsStore((state) => state.autoSync);
   const [launchRunSettled, setLaunchRunSettled] = useState(false);

@@ -1,13 +1,3 @@
-/**
- * The Plugin changed-files notice (#442). The management store lists one
- * non-blocking notification per changed copy (or Built-in update); this surface
- * renders each with the two actions a toast cannot hold: Review, which opens
- * Settings > Plugins and the copy's review dialog, and Dismiss, which clears
- * it. Nothing blocks the author's work; the notice is a polite live region so a
- * screen reader hears it, and it joins React Aria's top layer so an open Modal
- * leaves it announced.
- */
-
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";

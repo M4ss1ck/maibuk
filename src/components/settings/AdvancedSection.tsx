@@ -24,8 +24,6 @@ export function AdvancedSection() {
   const [isImporting, setIsImporting] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResettingSettings, setIsResettingSettings] = useState(false);
-  // A fresh mount starts closed, like the old local state: reset on unmount
-  // so one visit's open block never leaks into the next mount.
   useEffect(() => () => setAdvancedOpen(false), [setAdvancedOpen]);
 
   useShortcuts([
@@ -88,20 +86,14 @@ export function AdvancedSection() {
       }
 
       if (sqlContent) {
-        // Before the pre-import Backup, so the Backup holds the text too; importDatabase flushes again.
         await flushPendingEdits();
-        // Create a pre-import backup before overwriting data
         try {
           const { backupDirectory } = useSettingsStore.getState();
           const adapter = await createBackup(backupDirectory);
           const backupService = new BackupService(adapter);
           await backupService.createBackup("pre-restore");
-        } catch {
-          // Empty DB has nothing to back up — safe to continue
-        }
+        } catch {}
         await importDatabase(sqlContent);
-        // importDatabase announced the completed load before returning; this
-        // full reload resets the views after that signal (ADR 0026).
         window.location.reload();
       }
     } catch (error) {
@@ -119,19 +111,14 @@ export function AdvancedSection() {
   const handleResetDatabase = async () => {
     setIsResetting(true);
     try {
-      // Create a pre-reset backup before wiping everything
       try {
         const { backupDirectory } = useSettingsStore.getState();
         const adapter = await createBackup(backupDirectory);
         const backupService = new BackupService(adapter);
         await backupService.createBackup("pre-restore");
-      } catch {
-        // Empty DB has nothing to back up — safe to continue
-      }
+      } catch {}
       await resetDatabase();
       setResetModalOpen(false);
-      // resetDatabase announced the completed Reset before returning; this
-      // full reload resets the views after that signal (ADR 0026).
       window.location.reload();
     } catch (error) {
       console.error("Failed to reset database:", error);

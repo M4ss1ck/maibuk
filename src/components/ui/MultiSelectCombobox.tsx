@@ -20,15 +20,10 @@ interface MultiSelectComboboxProps {
   chipClassName?: string;
   getChipStyle?: (value: string) => CSSProperties;
   autoFocus?: boolean;
-  /** The control's accessible name, when no visible `<label>` points at it. */
   ariaLabel?: string;
-  /** The input's id, so a visible `<label htmlFor>` can name it. */
   id?: string;
-  /** Disables the field: it is not focusable and keyboard cannot change it. */
   isDisabled?: boolean;
-  /** Ids of the elements describing the field, for `aria-describedby`. */
   ariaDescribedBy?: string;
-  /** Marks the field invalid, for `aria-invalid`. */
   isInvalid?: boolean;
 }
 
@@ -79,8 +74,6 @@ export const MultiSelectCombobox = forwardRef<HTMLInputElement, MultiSelectCombo
     const rootRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
-    // Escape in the list hands focus back to the input, whose focus would
-    // otherwise reopen the list it just closed.
     const keepClosedOnFocusRef = useRef(false);
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState("");
@@ -173,8 +166,6 @@ export const MultiSelectCombobox = forwardRef<HTMLInputElement, MultiSelectCombo
 
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
       if (isDisabled) return;
-      // An open list is the innermost layer: Escape closes it alone, so a
-      // Dialog or Popover around the field stays open for a second Escape.
       if (event.key === "Escape") {
         if (!isOpen && !query) return;
         event.stopPropagation();
@@ -204,9 +195,6 @@ export const MultiSelectCombobox = forwardRef<HTMLInputElement, MultiSelectCombo
         ref={rootRef}
         className={`relative ${className} ${isDisabled ? "opacity-50" : ""}`}
         aria-disabled={isDisabled || undefined}
-        // Tabbing past the list closes it, so it never covers the next field.
-        // A pointer press has no relatedTarget and is left to the pointerdown
-        // listener, which knows whether it landed inside.
         onBlur={(event) => {
           const next = event.relatedTarget;
           if (!isOpen || !next || rootRef.current?.contains(next as Node)) return;
@@ -284,7 +272,6 @@ export const MultiSelectCombobox = forwardRef<HTMLInputElement, MultiSelectCombo
               inputRef.current?.focus();
             }}
             disabled={isDisabled}
-            // A pointer affordance: the keyboard opens the list from the input.
             tabIndex={-1}
             className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed"
             aria-expanded={isOpen}
@@ -296,8 +283,6 @@ export const MultiSelectCombobox = forwardRef<HTMLInputElement, MultiSelectCombo
         {isOpen && (filteredOptions.length > 0 || showCustomOption) && (
           <div
             ref={listRef}
-            // The list walks its own options; the app's arrow navigation
-            // would otherwise move focus to the next region.
             data-owns-arrows
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -364,8 +349,6 @@ interface OptionRowProps {
 function OptionRow({ label, checked, onCheckboxChange, onItemClick }: OptionRowProps) {
   return (
     <div className="flex items-center rounded-md hover:bg-muted focus-within:bg-muted">
-      {/* Out of the tab order: ArrowDown reaches the options, so Tab leaves the
-          field and its list closes behind it. */}
       <input
         type="checkbox"
         tabIndex={-1}

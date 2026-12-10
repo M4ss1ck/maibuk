@@ -1,9 +1,3 @@
-/**
- * Guards a PDF export whose text the built-in fonts cannot render: the author
- * either downloads a PDF font that covers the text, exports anyway, or cancels.
- * The EPUB and Markdown exports keep every character regardless.
- */
-
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
@@ -35,13 +29,9 @@ export function usePdfTextWarning() {
       return;
     }
     void (async () => {
-      // The files are the truth: read them even when the store thinks they are
-      // installed, so web storage eviction cannot skip the warning.
       try {
         await usePdfFonts.getState().refresh();
-      } catch {
-        // Storage that cannot answer counts as nothing installed.
-      }
+      } catch {}
       if (pdfFontPlan(text, usePdfFonts.getState().installed).missing) {
         setPending({ text, run });
       } else {
@@ -88,8 +78,6 @@ export function usePdfTextWarning() {
     const hasFailed = failed.includes(font.id);
     return (
       <div key={font.id} className="mt-3 flex flex-wrap items-center gap-3">
-        {/* One button whose label follows the row's state, so focus stays on
-            it while the download runs. */}
         <Button
           variant="secondary"
           size="sm"

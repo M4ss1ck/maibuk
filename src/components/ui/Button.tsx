@@ -6,8 +6,6 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  // type defaults to "button": the HTML default, "submit", makes every Button
-  // inside a <form> something Enter in a field can press.
   (
     { className = "", variant = "primary", size = "md", type = "button", children, ...props },
     ref

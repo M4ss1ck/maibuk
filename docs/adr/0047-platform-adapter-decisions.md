@@ -367,3 +367,9 @@ Governs: `src/lib/writing-language.ts`
 In src/components/editor/clipboard.ts, readViaTauri and readClipboardImageDataUrl call the clipboard-manager readImage only when IS_ANDROID is false. The plugin's image APIs are not implemented on Android and calling them only produces errors. Removing the guard adds noise on every paste and never yields an image.
 
 Governs: `src/components/editor/clipboard.ts`
+
+### WebLibraryGate reaches the web database adapter only through dynamic imports
+
+openAuthorLibrary in src/components/library/WebLibraryGate.tsx imports @/lib/db and @/lib/platform/web/database with dynamic import(). The web adapter is the only reader of the old IndexedDB copy, and a static import would pull web-only modules into the desktop and Android bundles.
+
+Governs: `src/components/library/WebLibraryGate.tsx`

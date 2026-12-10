@@ -44,14 +44,6 @@ interface BookCardFaceProps {
   fill?: boolean;
 }
 
-/**
- * Cover and info block shared by the Library Book card and the Canvas Book card.
- * Display only: it renders no handlers, so each card keeps its own interactions.
- *
- * `statusControl` is the touch status pill from the owning card: when given, the
- * plain status badge next to it hides on touch pointers (the control replaces it).
- * `fill` stretches the face to its container instead of the cover's 2/3 ratio.
- */
 export function BookCardFace({ book, statusControl, fill = false }: BookCardFaceProps) {
   const { t, i18n } = useTranslation();
   const statusLabel = t(`common.${book.status}`);
@@ -115,8 +107,6 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
     setStatusAnchor(anchor);
     setIsStatusOpen(true);
   };
-  // The Book Item Menu holds the Plugins' Book entries (#744); with none it
-  // stays hidden and the card keeps no context-menu gesture.
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const buildPluginActions = usePluginItemMenuActions("book");
   const actions = buildPluginActions({ kind: "book", id: book.id });
@@ -228,10 +218,8 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
         <BookCardFace
           book={book}
           statusControl={
-            // Touch has no hover to reveal the corner button: the pill itself opens the menu.
             <Button
               ref={pillRef}
-              // Starts with the visible status so voice control can target it by what it shows.
               aria-label={`${statusLabel}, ${t("books.changeStatus", { title: book.title })}`}
               onPress={() => openStatus("pill")}
               className={`hidden items-center gap-1 rounded-full px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:inline-flex ${statusColors[book.status]}`}

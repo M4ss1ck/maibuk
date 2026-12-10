@@ -28,22 +28,18 @@ export interface ItemAction {
   icon?: ComponentType<{ className?: string }>;
   isDestructive?: boolean;
   isDisabled?: boolean;
-  /** Marks the current choice inside a submenu (e.g. the Book a Note is filed in). */
   isCurrent?: boolean;
   onAction?: () => void;
   children?: ItemAction[];
-  /** The Command that runs this action from a Shortcut while the item has focus (`useItemCommands`). */
   commandId?: CommandId;
 }
 
 interface ItemActionsMenuProps {
-  /** Accessible name of the ⋯ button, e.g. "More actions for Chapter 1". */
   label: string;
   actions: ItemAction[];
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   className?: string;
-  /** Visible item anchor when the ⋯ button is hidden on desktop. */
   anchorRef?: RefObject<Element | null>;
 }
 
@@ -57,15 +53,12 @@ function belongsToItemMenu(target: EventTarget | null, ownerId: string) {
   );
 }
 
-/** Non-modal Item Menus keep neighboring items reachable for another right-click. */
 function useItemMenuDismissal(isOpen: boolean, onOpenChange: (isOpen: boolean) => void) {
   const menuRef = useRef<HTMLDivElement>(null);
   const ownerId = useId();
   const onCloseRef = useRef(onOpenChange);
   onCloseRef.current = onOpenChange;
 
-  // Non-modal Popovers close on blur, but clicking an unfocusable surface
-  // need not move focus. Include the portaled submenus in the same menu.
   useInteractOutside({
     ref: menuRef,
     isDisabled: !isOpen,
@@ -82,8 +75,6 @@ function useItemMenuDismissal(isOpen: boolean, onOpenChange: (isOpen: boolean) =
       if (belongsToItemMenu(event.target, ownerId)) return;
       onCloseRef.current(false);
     };
-    // useInteractOutside deliberately ignores secondary buttons. Capture
-    // closes this menu before the next item's contextmenu handler opens its own menu.
     document?.addEventListener("pointerdown", onPointerDown, true);
     return () => document?.removeEventListener("pointerdown", onPointerDown, true);
   }, [isOpen, ownerId]);
@@ -98,7 +89,6 @@ function itemClass(action: ItemAction) {
 
 function ActionShortcut({ hint }: { hint: ReturnType<typeof useCommandHint> }) {
   if (!hint) return null;
-  // React Aria's Keyboard slot describes the menu item with its Shortcut.
   return (
     <Keyboard className="ml-4 font-sans">
       <KeyboardShortcut shortcut={hint.formatted} alwaysVisible />
@@ -194,11 +184,6 @@ function ActionItems({
   );
 }
 
-/**
- * The same action menu anchored to an existing element instead of a ⋯
- * button, for surfaces where a button on every item would be clutter (Canvas
- * nodes). Open it from `useItemContextMenu`.
- */
 export function ItemActionsPopover({
   triggerRef,
   label,
@@ -231,11 +216,6 @@ export function ItemActionsPopover({
   );
 }
 
-/**
- * ⋯ button that opens an item's actions. Pair it with `useItemContextMenu`
- * so long-press and right-click open the same menu. Supply a visible
- * `anchorRef` when CSS hides the button: display:none has no positioning box.
- */
 export function ItemActionsMenu({
   label,
   actions,

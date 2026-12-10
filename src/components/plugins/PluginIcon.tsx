@@ -8,15 +8,6 @@ import {
   isInlineIcon,
 } from "@/features/plugins/inline-icon";
 
-/**
- * A Plugin contribution's icon: a Lucide name loaded lazily, inline SVG
- * elements drawn with the app icon attributes (#531), or the generic Plugin
- * icon for a relative `.svg` path (the folder's bytes are not readable from the
- * webview without the Plugin Directory adapter) and for a name the registry
- * cannot resolve. The manifest validator has already refused an unknown Lucide
- * name and any inline element outside the allowlist, so the fallback covers
- * only the loading window.
- */
 export function PluginIcon({ icon, className }: { icon?: PluginIconSpec; className?: string }) {
   if (icon !== undefined && isInlineIcon(icon)) {
     return <InlineIconSvg icon={icon} className={className} />;
@@ -34,7 +25,6 @@ export function PluginIcon({ icon, className }: { icon?: PluginIconSpec; classNa
   return <Puzzle className={className} />;
 }
 
-// Stroke attributes match the app's own icons, so an inline icon is drawn the same way.
 function InlineIconSvg({ icon, className }: { icon: InlineIcon; className?: string }) {
   return (
     <svg
