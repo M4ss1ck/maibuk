@@ -284,6 +284,87 @@ describe("the Toolbar layout by keyboard", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("pulls a stray focus that lands right after the drop back, then leaves focus free", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    act(() => option(preview(), "toolbar.groups.font").focus());
+    await user.keyboard("{Enter}{ArrowLeft}{Enter}");
+    expect(option(preview(), "toolbar.groups.font")).toHaveFocus();
+
+    act(() => option(preview(), "toolbar.groups.history").focus());
+    await waitFor(() => expect(option(preview(), "toolbar.groups.font")).toHaveFocus());
+
+    act(() => option(preview(), "toolbar.groups.history").focus());
+    await waitFor(() => expect(option(preview(), "toolbar.groups.history")).toHaveFocus());
+  });
+
+  it("keeps focus on an option pressed right after a drop", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    act(() => option(preview(), "toolbar.groups.font").focus());
+    await user.keyboard("{Enter}{ArrowLeft}{Enter}");
+
+    const history = option(preview(), "toolbar.groups.history");
+    fireEvent.pointerDown(history);
+    act(() => history.focus());
+    await waitFor(() => expect(history).toHaveFocus());
+  });
+
+  it("cancels a carry at once when the author presses outside the layouts", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const before = startIds();
+    act(() => option(preview(), "toolbar.groups.font").focus());
+    await user.keyboard("{Enter}{ArrowLeft}");
+    expect(startIds()).not.toEqual(before);
+
+    await user.click(screen.getByRole("button", { name: "toolbar.settings.close" }));
+
+    await waitFor(() => expect(startIds()).toEqual(before));
+    await waitFor(() => expect(status()).toHaveTextContent("toolbar.settings.cancelled"));
+  });
+
+  it("cancels a carry at once when focus leaves the layouts", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const before = startIds();
+    act(() => option(preview(), "toolbar.groups.font").focus());
+    await user.keyboard("{Enter}{ArrowLeft}");
+    expect(startIds()).not.toEqual(before);
+
+    act(() => screen.getByRole("button", { name: "toolbar.settings.close" }).focus());
+
+    await waitFor(() => expect(startIds()).toEqual(before));
+    await waitFor(() => expect(status()).toHaveTextContent("toolbar.settings.cancelled"));
+  });
+
+  it("keeps carrying when focus moves to another option inside the layouts", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    act(() => option(preview(), "toolbar.groups.font").focus());
+    await user.keyboard("{Enter}{ArrowLeft}");
+    const moved = startIds();
+
+    act(() => option(preview(), "toolbar.groups.history").focus());
+    await waitFor(() => expect(option(preview(), "toolbar.groups.font")).toHaveFocus());
+
+    expect(startIds()).toEqual(moved);
+    expect(document.querySelector("[data-owns-arrows]")).not.toBeNull();
+  });
+
+  it("keeps carrying when a blur carries no related target", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    act(() => option(preview(), "toolbar.groups.font").focus());
+    await user.keyboard("{Enter}{ArrowLeft}");
+    const moved = startIds();
+
+    fireEvent.focusOut(option(preview(), "toolbar.groups.font"), { relatedTarget: null });
+
+    expect(startIds()).toEqual(moved);
+    expect(document.querySelector("[data-owns-arrows]")).not.toBeNull();
+  });
+
   it("owns the arrows only while a button is carried", async () => {
     const user = userEvent.setup();
     renderDialog();
@@ -337,7 +418,9 @@ describe("the Selection layout by keyboard", () => {
     expect(selection()).toEqual(["highlight", "basic-marks", "headings"]);
 
     const bubble = screen.getByRole("listbox", { name: "toolbar.settings.selectionPreview" });
-    act(() => option(bubble, "toolbar.groups.basicMarks").focus());
+    expect(option(bubble, "toolbar.groups.highlight")).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(option(bubble, "toolbar.groups.basicMarks")).toHaveFocus();
     await user.keyboard("{Enter}{ArrowDown}{Enter}");
     expect(selection()).toEqual(["highlight", "headings"]);
     await waitFor(() => expect(status()).toHaveTextContent("toolbar.settings.takenOut"));
