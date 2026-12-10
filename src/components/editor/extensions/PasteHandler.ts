@@ -24,12 +24,16 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
 
   addProseMirrorPlugins() {
     const options = this.options;
+    let pendingPlainPaste = false;
 
     return [
       new Plugin({
         key: new PluginKey("pasteHandler"),
         props: {
           handlePaste(view, event) {
+            const plainPaste = pendingPlainPaste;
+            pendingPlainPaste = false;
+
             const clipboardData = event.clipboardData;
             if (!clipboardData) return false;
 
@@ -43,9 +47,6 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
               const text = clipboardData.getData("text/plain");
               const htmlPayload = clipboardData.getData("text/html");
               const isPlainSource = !htmlPayload || !hasRichFormatting(htmlPayload);
-              const plainPaste = Boolean(
-                (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
-              );
               if (
                 text &&
                 isPlainSource &&
@@ -68,6 +69,7 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
           },
 
           handleDrop(view, event) {
+            pendingPlainPaste = false;
             if (!event.dataTransfer?.files?.length) return false;
 
             const imageFile = Array.from(event.dataTransfer.files).find((f) =>
@@ -80,8 +82,14 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
             return true;
           },
           transformPastedHTML(html: string) {
+            pendingPlainPaste = false;
             const settings = useSettingsStore.getState().pasteCleanup;
             return cleanPastedHtml(html, settings);
+          },
+
+          transformPastedText(text: string, plain: boolean) {
+            pendingPlainPaste = plain;
+            return text;
           },
 
           transformPasted(slice: Slice) {
