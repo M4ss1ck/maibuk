@@ -151,6 +151,10 @@ function center(el: Element | null): { x: number; y: number } {
   return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : { x: 0, y: 0 };
 }
 
+function isUserFocusable(el: Node): boolean {
+  return el instanceof HTMLElement && el.tabIndex >= 0;
+}
+
 function optionByKey(root: HTMLElement | null, key: string): HTMLElement | null {
   if (!root) return null;
   for (const el of root.querySelectorAll<HTMLElement>('[role="option"][data-key]')) {
@@ -182,13 +186,25 @@ function useMoveMode<Slot>(
   const restoreToolbarConfig = useSettingsStore((state) => state.restoreToolbarConfig);
   const config = useSettingsStore((state) => state.toolbarConfig);
   const focusKeyRef = useRef<string | null>(null);
+  const correctionQueuedRef = useRef(false);
+  const carryRef = useRef<Carry<Slot> | null>(null);
+
+  const clearPostDropFocus = () => {
+    focusKeyRef.current = null;
+    correctionQueuedRef.current = false;
+  };
   const focusManager = useFocusManager();
   const carriedKey = carry ? (adapter.carriedFocusKey?.(carry) ?? carry.id) : null;
+
+  const updateCarry = useCallback((next: Carry<Slot> | null) => {
+    carryRef.current = next;
+    setCarry(next);
+  }, []);
 
   const moveTo = (next: Carry<Slot>, at: CarryAt<Slot>) => {
     adapter.place(next, at);
     const moved = { ...next, at };
-    setCarry(moved);
+    updateCarry(moved);
     announce(adapter.describe(moved, at));
   };
 
@@ -199,7 +215,7 @@ function useMoveMode<Slot>(
       fresh,
       snapshot: useSettingsStore.getState().toolbarConfig,
     };
-    setCarry(next);
+    updateCarry(next);
     announce(
       t("toolbar.settings.pickedUp", { name: adapter.label(id), where: adapter.describe(next, at) })
     );
@@ -208,22 +224,25 @@ function useMoveMode<Slot>(
   const drop = (current: Carry<Slot>) => {
     const message = adapter.dropMessage(current);
     focusKeyRef.current = adapter.afterDrop(current);
-    setCarry(null);
+    correctionQueuedRef.current = false;
+    updateCarry(null);
     announce(message);
   };
 
   const cancel = useCallback(
     (current: Carry<Slot>) => {
+      if (carryRef.current !== current) return;
       restoreToolbarConfig(current.snapshot);
       focusKeyRef.current = current.fresh ? DIVIDER_SOURCE_KEY : current.id;
-      setCarry(null);
+      correctionQueuedRef.current = false;
+      updateCarry(null);
       announce(
         current.fresh
           ? t("toolbar.settings.cancelledDivider")
           : t("toolbar.settings.cancelled", { name: adapter.label(current.id) })
       );
     },
-    [adapter, announce, restoreToolbarConfig, t]
+    [adapter, announce, restoreToolbarConfig, t, updateCarry]
   );
 
   const moveHorizontal = (current: Carry<Slot>, step: 1 | -1) => {
@@ -244,7 +263,7 @@ function useMoveMode<Slot>(
   };
 
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!carry) focusKeyRef.current = null;
+    if (!carry) clearPostDropFocus();
     const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"][data-key]');
     if (!option || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!carry) {
@@ -283,30 +302,95 @@ function useMoveMode<Slot>(
   useEffect(() => {
     const key = carriedKey ?? focusKeyRef.current;
     if (key === null) return;
-    const target = optionByKey(rootRef.current, key);
+    const active = document.activeElement;
+    const root = rootRef.current;
+    if (
+      !carry &&
+      active &&
+      active !== document.body &&
+      !(active instanceof Node && root?.contains(active))
+    ) {
+      return;
+    }
+    const target = optionByKey(root, key);
     if (target && document.activeElement !== target) target.focus();
-    if (carry) return;
-    const settle = setTimeout(() => {
-      focusKeyRef.current = null;
-    }, 0);
-    return () => clearTimeout(settle);
-  }, [carry, carriedKey, config, rootRef]);
+    if (carry && !target && active === document.body) cancel(carry);
+  }, [carry, carriedKey, cancel, config, rootRef]);
+
+  useEffect(() => {
+    if (!carry) return;
+    const current = carry;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const root = rootRef.current;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!root || !target) return;
+      if (
+        root.contains(target) &&
+        (target.closest('[role="option"]') ||
+          target.tabIndex >= 0 ||
+          target === root ||
+          target.getAttribute("role") === "listbox")
+      ) {
+        return;
+      }
+      cancel(current);
+    };
+    const onFocusIn = (event: Event) => {
+      const root = rootRef.current;
+      if (
+        root &&
+        event.target instanceof Node &&
+        !root.contains(event.target) &&
+        isUserFocusable(event.target)
+      ) {
+        cancel(current);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("focusin", onFocusIn, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("focusin", onFocusIn, true);
+    };
+  }, [carry, cancel, rootRef]);
 
   const onFocusCapture = (event: FocusEvent<HTMLDivElement>) => {
-    const key = carriedKey ?? focusKeyRef.current;
-    if (key === null) return;
     const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"][data-key]');
+    const pendingKey = carry ? null : focusKeyRef.current;
+    if (pendingKey && option?.dataset.key === pendingKey) {
+      if (correctionQueuedRef.current) clearPostDropFocus();
+      return;
+    }
+    const key = carriedKey ?? pendingKey;
+    if (key === null) return;
     if (!option || option.dataset.key === key) return;
     const target = optionByKey(rootRef.current, key);
-    if (target) queueMicrotask(() => target.focus());
+    if (target) {
+      if (!carry) correctionQueuedRef.current = true;
+      queueMicrotask(() => {
+        const currentCarry = carryRef.current;
+        const currentKey = currentCarry
+          ? (adapter.carriedFocusKey?.(currentCarry) ?? currentCarry.id)
+          : focusKeyRef.current;
+        if (currentKey === key) target.focus();
+      });
+    }
   };
 
-  const onBlurCapture = () => {
-    if (!carry) return;
-    setTimeout(() => {
-      const root = rootRef.current;
-      if (root && !root.contains(document.activeElement)) cancel(carry);
-    }, 0);
+  const onBlurCapture = (event: FocusEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    const stayedInside = related !== null && (rootRef.current?.contains(related) ?? false);
+    const leftToFocusable = related !== null && !stayedInside && isUserFocusable(related);
+    if (!carry) {
+      if (leftToFocusable) clearPostDropFocus();
+      return;
+    }
+    if (leftToFocusable) cancel(carry);
+  };
+
+  const onPointerDownCapture = () => {
+    if (!carry) clearPostDropFocus();
   };
 
   const onKeyUpCapture = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -323,6 +407,7 @@ function useMoveMode<Slot>(
       onKeyUpCapture,
       onFocusCapture,
       onBlurCapture,
+      onPointerDownCapture,
       "data-owns-arrows": carry ? "" : undefined,
     },
   };
