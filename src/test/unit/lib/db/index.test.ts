@@ -55,6 +55,26 @@ vi.mock("@/features/versions/content-store", async (importOriginal) => {
   };
 });
 
+function mockExistingMigrationColumns(): void {
+  mockDb.select.mockImplementation((sql: string) => {
+    if (/PRAGMA table_info\(books\)/i.test(sql)) {
+      return Promise.resolve([{ name: "content_updated_at" }, { name: "last_chapter_id" }]);
+    }
+    if (/PRAGMA table_info\(book_versions\)/i.test(sql)) {
+      return Promise.resolve([{ name: "format" }]);
+    }
+    if (/PRAGMA table_info\(notes\)/i.test(sql)) {
+      return Promise.resolve([
+        { name: "collapsed_headings" },
+        { name: "book_id" },
+        { name: "language" },
+        { name: "content_updated_at" },
+      ]);
+    }
+    return Promise.resolve([]);
+  });
+}
+
 /** The DELETE statements a mocked execute call received. */
 function deletesFrom(execute: ReturnType<typeof vi.fn>): string[] {
   return execute.mock.calls
@@ -133,18 +153,39 @@ describe("src/lib/db/index.ts", () => {
       expect(db).toBe(mockDb);
     });
 
-    it("ignores migration errors when added columns already exist", async () => {
-      // ALTER TABLE ... ADD COLUMN fails on databases that already have the
-      // column; initialization must swallow that and still resolve.
-      mockDb.execute.mockImplementation((sql: string) => {
-        if (/ALTER TABLE/i.test(sql)) {
-          return Promise.reject(new Error("duplicate column name"));
-        }
-        return Promise.resolve({ rowsAffected: 0 });
-      });
+    it("skips ALTER TABLE for columns the Library already has", async () => {
+      mockExistingMigrationColumns();
       const { getDatabase } = await import("@/lib/db");
 
       await expect(getDatabase()).resolves.toBe(mockDb);
+
+      const executedSql = mockDb.execute.mock.calls.map(([sql]) => String(sql));
+      expect(executedSql.filter((sql) => /ALTER TABLE/i.test(sql))).toEqual([]);
+    });
+
+    it("fails initialization when adding a missing column fails", async () => {
+      mockDb.execute.mockImplementation((sql: string) => {
+        if (/ALTER TABLE/i.test(sql)) {
+          return Promise.reject(new Error("database is locked"));
+        }
+        return Promise.resolve({ rowsAffected: 0 });
+      });
+      const { initializeSchema } = await import("@/lib/db");
+
+      await expect(initializeSchema(mockDb)).rejects.toThrow("database is locked");
+    });
+
+    it("fails initialization when a backfill fails", async () => {
+      mockExistingMigrationColumns();
+      mockDb.execute.mockImplementation((sql: string) => {
+        if (/UPDATE notes\s+SET language/i.test(sql)) {
+          return Promise.reject(new Error("database is locked"));
+        }
+        return Promise.resolve({ rowsAffected: 0 });
+      });
+      const { initializeSchema } = await import("@/lib/db");
+
+      await expect(initializeSchema(mockDb)).rejects.toThrow("database is locked");
     });
 
     it("creates EPUB project tables and indexes during initialization", async () => {

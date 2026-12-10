@@ -286,6 +286,7 @@ export default defineConfig(() => ({
         "src/lib/db/db-worker-handler.ts",
         "src/lib/db/sqlite-parity.ts",
         "src/lib/db/index.ts",
+        "src/lib/db/columns.ts",
         "src/lib/db/compact.ts",
         "src/lib/platform/tauri/backup.ts",
         "src/lib/platform/tauri/database.ts",
