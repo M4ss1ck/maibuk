@@ -609,6 +609,7 @@
     "codeBlockLanguage": "Code block language",
     "codeBlockNoLanguage": "Plain text",
     "copyCode": "Copy code",
+    "copyCodeFailed": "Couldn't copy the code",
     "copied": "Copied",
     "editCodeBlockLanguage": "Edit code block language",
     "heading1": "Heading 1",

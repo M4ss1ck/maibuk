@@ -7,6 +7,7 @@ import { Extension, type Editor as TiptapEditor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Editor, type EditorHandle } from "@/components/editor/Editor";
+import { toast } from "@/components/ui/Toast";
 import { CollapsibleHeading } from "@/components/editor/extensions";
 import { countWords } from "@/features/metrics/word-count";
 import { useBookStore } from "@/features/books/store";
@@ -80,6 +81,15 @@ if (typeof globalThis.ClipboardEvent === "undefined") {
     }
   };
 }
+
+vi.mock("@/lib/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/platform")>()),
+  getClipboard: async () => ({
+    readText: () => navigator.clipboard.readText(),
+    writeText: (text: string) => navigator.clipboard.writeText(text),
+    readCopiedImageFile: async () => null,
+  }),
+}));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -842,6 +852,26 @@ describe("Editor", () => {
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("reports a failed code block copy instead of swallowing it", async () => {
+    const error = vi.spyOn(toast, "error").mockImplementation(() => {});
+    try {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: vi.fn().mockRejectedValue(new Error("Clipboard unavailable")),
+        },
+      });
+      render(<Editor content={"<pre><code>copy me</code></pre>"} onUpdate={vi.fn()} />);
+      const copyButton = await screen.findByRole("button", { name: "editor.copyCode" });
+      copyButton.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(error).toHaveBeenCalledWith("editor.copyCodeFailed"));
+      expect(screen.queryByRole("button", { name: "editor.copied" })).toBeNull();
+    } finally {
+      error.mockRestore();
     }
   });
 
