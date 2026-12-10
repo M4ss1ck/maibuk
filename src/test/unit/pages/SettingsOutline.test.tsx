@@ -122,6 +122,8 @@ function rowNames() {
 // section cards tops so the scroll spy has something to measure.
 function layOutSections(tops: Record<string, number>) {
   const scroller = document.querySelector<HTMLElement>(".overflow-auto")!;
+  Object.defineProperty(scroller, "scrollHeight", { value: 2400, configurable: true });
+  Object.defineProperty(scroller, "clientHeight", { value: 800, configurable: true });
   scroller.getBoundingClientRect = () =>
     ({ top: 0, bottom: 800, left: 0, right: 1200, width: 1200, height: 800 }) as DOMRect;
   for (const [id, top] of Object.entries(tops)) {
@@ -267,6 +269,236 @@ describe("Settings outline", () => {
     ).toBeInTheDocument();
 
     // Once the jump settles, the author's scroll hands back to the spy.
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("keeps a clicked section current through a jump whose scroll starts late", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", { name: "sync.title, settings.outline.current" })
+    ).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("hands a clicked section back to the spy when its jump scroll ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    act(() => {
+      scroller.dispatchEvent(new Event("scrollend"));
+    });
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", {
+        name: "shortcuts.title, settings.outline.current",
+      })
+    ).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("keeps a second clicked section current when the first jump was still settling", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({
+      appearance: -900,
+      general: -400,
+      shortcuts: 200,
+      sync: 600,
+      editor: 700,
+    });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    await user.click(within(outlineTree()).getByRole("row", { name: "settings.editor" }));
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", { name: "settings.editor, settings.outline.current" })
+    ).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("does not let a resize before the jump scrolls settle the jump", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", { name: "sync.title, settings.outline.current" })
+    ).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("does not let a scrollend from before the jump scrolls settle the jump", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    act(() => {
+      scroller.dispatchEvent(new Event("scrollend"));
+    });
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", { name: "sync.title, settings.outline.current" })
+    ).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("keeps a clicked row current through a row jump whose scroll starts late", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "settings.general" }));
+    await user.click(within(outlineTree()).getByRole("row", { name: "settings.language" }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", {
+        name: "settings.language, settings.outline.current",
+      })
+    ).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() =>
+      expect(
+        within(outlineTree()).getByRole("row", {
+          name: "shortcuts.title, settings.outline.current",
+        })
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("settles at once when a clicked section is already where the jump lands", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSettings();
+    const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 24 });
+
+    await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    act(() => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(
+      within(outlineTree()).getByRole("row", {
+        name: "shortcuts.title, settings.outline.current",
+      })
+    ).toBeInTheDocument();
+
     await act(() => vi.advanceTimersByTimeAsync(1));
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));

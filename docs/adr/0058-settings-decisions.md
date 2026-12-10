@@ -62,6 +62,12 @@ boxHeight in src/components/settings/useOutlineMotion.ts measures a row with get
 
 Governs: `src/components/settings/useOutlineMotion.ts`
 
+### The Settings outline jump settles from its scroll events, never from a timer armed at the jump
+
+jumpTo in src/components/settings/useSettingsOutline.ts arms no settle timer. A jump settles when scrollend fires (#1158), or JUMP_SETTLE_MS after the last scroll event once the jump's first scroll event has arrived, or at once when the jump itself knows it cannot move the scroller (no card, or the clamped target is the current position). A timer armed at the jump held for a fixed start wait, and a row reveal or layout shift that started scrolling after it expired handed the selection to the spy mid-jump. Row jumps settle from the same scroll signals, because the reveal scrolls the row into view; a row jump that never moves the scroller keeps its pin through the author's first scroll and settles after a full quiet window of no scrolling. Starting a jump cancels any settle timer a previous jump armed, so a stale timer cannot settle the new jump.
+
+Governs: `src/components/settings/useSettingsOutline.ts`
+
 ### Pending edits are flushed before the pre-import Backup, not only inside importDatabase
 
 AdvancedSection's database import in src/components/settings/AdvancedSection.tsx calls flushPendingEdits before creating the pre-restore Backup. importDatabase flushes again on its own, but by then the pre-import Backup has been taken; dropping the first flush as redundant leaves unsaved text out of the Backup the author would restore from.
