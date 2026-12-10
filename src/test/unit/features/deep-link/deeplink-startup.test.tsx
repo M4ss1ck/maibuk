@@ -116,10 +116,8 @@ describe("StartupRedirect deep-link cold handling", () => {
     expect(deepLinkMocks.releaseDeepLinkQueue).toHaveBeenCalled();
   });
 
-  it("hanging getDeepLinkBootstrap times out after 3000ms and continues startup", async () => {
-    deepLinkMocks.getDeepLinkBootstrap.mockImplementation(
-      () => new Promise<string[] | null>(() => {})
-    );
+  it("rejected getDeepLinkBootstrap continues startup at the saved path", async () => {
+    deepLinkMocks.getDeepLinkBootstrap.mockRejectedValue(new Error("plugin-deep-link unavailable"));
     const { StartupRedirect } = await import("@/components/StartupRedirect");
     const { useSettingsStore } = await import("@/features/settings/store");
     useSettingsStore.setState({ lastPath: "/settings" } as never);
@@ -131,11 +129,45 @@ describe("StartupRedirect deep-link cold handling", () => {
         </StartupRedirect>
       </MemoryRouter>
     );
-    // Before timeout, still showing LoadingScreen (no home)
-    expect(screen.queryByText("home")).not.toBeInTheDocument();
-    // Race timeout is 3000ms, wait for startup to continue
     await waitFor(() => expect(screen.getByText("home")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/settings"));
     expect(deepLinkMocks.releaseDeepLinkQueue).toHaveBeenCalled();
+  });
+
+  it("bootstrap settling after 3000ms is still honored, not timed out", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveBootstrap!: (urls: string[] | null) => void;
+      deepLinkMocks.getDeepLinkBootstrap.mockImplementation(
+        () =>
+          new Promise<string[] | null>((resolve) => {
+            resolveBootstrap = resolve;
+          })
+      );
+      deepLinkMocks.resolveBatch.mockResolvedValue({ to: "/notes/n1" } as never);
+      const { StartupRedirect } = await import("@/components/StartupRedirect");
+      const { useSettingsStore } = await import("@/features/settings/store");
+      const { act } = await import("@testing-library/react");
+      useSettingsStore.setState({ lastPath: "/settings" } as never);
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <StartupRedirect>
+            <div>home</div>
+            <LocationDisplay />
+          </StartupRedirect>
+        </MemoryRouter>
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(screen.queryByText("home")).not.toBeInTheDocument();
+      vi.useRealTimers();
+      resolveBootstrap(["maibuk://note/n1"]);
+      await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/notes/n1"));
+      expect(deepLinkMocks.releaseDeepLinkQueue).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("releases gate even when already checked (not at root)", async () => {

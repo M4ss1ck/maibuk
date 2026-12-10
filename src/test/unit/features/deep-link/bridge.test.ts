@@ -44,10 +44,12 @@ vi.mock("@tauri-apps/api/window", () => ({
 /** A promise the test settles by hand, so the bridge's pending state is exact, not timed. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((r, rej) => {
     resolve = r;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 /** Listeners the bridge registered through onOpenUrl, in registration order. */
@@ -80,6 +82,40 @@ describe("deep-link bridge", () => {
     vi.resetModules();
     const { getDeepLinkBootstrap } = await import("@/features/deep-link/bridge");
     await expect(getDeepLinkBootstrap()).resolves.toBeNull();
+  });
+
+  it("getCurrent failure rejects getDeepLinkBootstrap instead of resolving as no link", async () => {
+    tauriMocks.getCurrent.mockRejectedValue(new Error("plugin-deep-link unavailable"));
+    const { getDeepLinkBootstrap } = await import("@/features/deep-link/bridge");
+    await expect(getDeepLinkBootstrap()).rejects.toThrow("plugin-deep-link unavailable");
+  });
+
+  it("onOpenUrl failure rejects getDeepLinkBootstrap instead of resolving as no link", async () => {
+    tauriMocks.onOpenUrl.mockRejectedValue(new Error("plugin-deep-link unavailable"));
+    const { getDeepLinkBootstrap } = await import("@/features/deep-link/bridge");
+    await expect(getDeepLinkBootstrap()).rejects.toThrow("plugin-deep-link unavailable");
+  });
+
+  it("getCurrent failure still drains buffered warm batches after release", async () => {
+    const current = deferred<string[] | null>();
+    tauriMocks.getCurrent.mockImplementation(() => current.promise);
+    const { getDeepLinkBootstrap, installDeepLinkBridge, releaseDeepLinkQueue } = await import(
+      "@/features/deep-link/bridge"
+    );
+    const handler = vi.fn(async (_urls: string[]) => {});
+    const bootstrapAssertion = expect(getDeepLinkBootstrap()).rejects.toThrow(
+      "plugin-deep-link unavailable"
+    );
+    const emit = await openUrlListener();
+    await emit(["maibuk://note/warm-after-failure"]);
+    current.reject(new Error("plugin-deep-link unavailable"));
+    await bootstrapAssertion;
+    await installDeepLinkBridge(handler);
+    releaseDeepLinkQueue();
+    await vi.waitFor(() =>
+      expect(handler).toHaveBeenCalledWith(["maibuk://note/warm-after-failure"])
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it("install is StrictMode-safe single installer", async () => {
