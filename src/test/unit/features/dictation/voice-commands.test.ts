@@ -382,6 +382,21 @@ describe("Voice Command heard forms", () => {
     expect(matchEs("pulsar la tecla tap")).toEqual({ id: "focus.next", polarity: null });
   });
 
+  it("keeps the English mishearings out of the listed defaults but still runs their Commands", () => {
+    const enTable = buildVoiceCommandTable("en");
+    const matchEn = (line: string) => matchVoiceCommand(enTable, phraseWords(line));
+    expect(matchEn("go to a femoral")).toEqual({ id: "global.gotoEphemeral", polarity: null });
+    expect(matchEn("press enter key")).toEqual({ id: "focus.activate", polarity: null });
+    expect(matchEn("press the tab key")).toEqual({ id: "focus.next", polarity: null });
+    expect(matchEn("press shift tab key")).toEqual({ id: "focus.previous", polarity: null });
+    expect(defaultWholeLinePhrases("global.gotoEphemeral", "en")).toEqual(["go to ephemeral"]);
+    expect(defaultWholeLinePhrases("focus.activate", "en")).toEqual(["press enter"]);
+    expect(defaultWholeLinePhrases("focus.next", "en")).toEqual(["press tab"]);
+    expect(defaultWholeLinePhrases("focus.previous", "en")).toEqual(["press shift tab"]);
+    expect(matchEn("go to a femoral bone")).toBeNull();
+    expect(matchEn("the press enter key")).toBeNull();
+  });
+
   it("keeps prose prose", () => {
     expect(matchEs("estación central")).toBeNull();
     expect(matchEs("una grita fuerte")).toBeNull();
