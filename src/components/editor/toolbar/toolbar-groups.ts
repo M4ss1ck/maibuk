@@ -75,7 +75,6 @@ const ICONS: Record<ToolbarGroupId, LucideIcon> = {
   export: FileDown,
 };
 
-/** Kebab id to camel-case i18n suffix. Keep in sync with `toolbar.groups`. */
 const LABEL_SUFFIX: Record<ToolbarGroupId, string> = {
   history: "history",
   font: "font",
@@ -122,10 +121,6 @@ export const TOOLBAR_GROUP_META_LIST: ToolbarGroupMeta[] = ALL_GROUP_IDS.map(
   (id) => TOOLBAR_GROUP_META[id]
 );
 
-/**
- * A Toolbar Button's name and icon. A live Plugin button is named by its
- * Command's label (its local id until one resolves); a raw full id is never shown.
- */
 export function toolbarButtonPresentation(
   id: string,
   t: TFunction

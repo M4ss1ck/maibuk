@@ -10,7 +10,6 @@ interface DictionaryDialogProps {
   word: string;
   language: WritingLanguage;
   onClose: () => void;
-  /** Focus returns here when the dialog closes (the editor, usually). */
   restoreFocusTarget?: () => HTMLElement | null;
 }
 
@@ -55,7 +54,6 @@ export function DictionaryDialog({
 
   const wiktionaryUrl = normalizedWord ? wiktionaryPageUrl(normalizedWord, language) : "";
 
-  // Open content links in the system browser instead of navigating in-app.
   const handleContentClick = (event: MouseEvent<HTMLDivElement>) => {
     const anchor = (event.target as HTMLElement).closest("a");
     const href = anchor?.getAttribute("href");

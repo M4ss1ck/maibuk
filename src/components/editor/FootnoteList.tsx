@@ -7,10 +7,6 @@ import { type FootnoteGridItem, FootnoteGrid } from "@/components/editor/Footnot
 interface FootnoteListProps {
   editor: Editor;
   startIndex?: number;
-  /**
-   * Read-only lists (a Canvas node, which leaves editing when focus moves out
-   * of its text) show the Footnotes without an Item Menu.
-   */
   readOnly?: boolean;
 }
 
@@ -42,7 +38,6 @@ export function FootnoteList({ editor, startIndex = 1, readOnly = false }: Footn
       className="footnote-section"
       data-footnote-list=""
       aria-label={t("bookSidePanel.footnotes")}
-      // Tab stays in the text (it indents), so F6 is the keyboard way here.
       {...(readOnly
         ? {}
         : { "data-focus-pane": "footnotes", "data-focus-pane-nested": "", tabIndex: -1 })}

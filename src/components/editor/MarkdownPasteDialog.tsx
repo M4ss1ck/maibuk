@@ -10,11 +10,6 @@ interface MarkdownPasteDialogProps {
   onClose: () => void;
 }
 
-/**
- * Shared confirmation dialog shown when pasted text looks like Markdown. Offers
- * inserting the text verbatim or converting it to rich content, then refocuses
- * the editor and closes.
- */
 export function MarkdownPasteDialog({ editor, markdown, onClose }: MarkdownPasteDialogProps) {
   const { t } = useTranslation();
 
@@ -23,8 +18,6 @@ export function MarkdownPasteDialog({ editor, markdown, onClose }: MarkdownPaste
     onClose();
   };
 
-  // Escape and backdrop dismissal keep the pasted text as plain content
-  // instead of silently dropping the paste.
   const handleDismiss = () => {
     if (markdown !== null) {
       insert(plainTextToEditorHtml(markdown));

@@ -3,7 +3,6 @@ import type { NodeViewProps } from "@tiptap/react";
 import { Tooltip } from "@/components/ui";
 
 export function FootnoteView({ node, editor, getPos }: NodeViewProps) {
-  // Reactively recompute the footnote number whenever the document changes
   const number = useEditorState({
     editor,
     selector: ({ editor: e }): number => {

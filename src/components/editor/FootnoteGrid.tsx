@@ -14,19 +14,15 @@ import { useItemCommands } from "@/hooks/useItemCommands";
 import { useItemContextMenu } from "@/hooks/useItemContextMenu";
 
 export interface FootnoteGridItem {
-  /** Unique within the grid; a pasted copy that shares an id gets its own key. */
   key: string;
   id: string;
-  /** Place among its Chapter's Footnotes, from 0. */
   index: number;
-  /** The number the author sees. */
   number: number;
   content: string;
 }
 
 export interface FootnoteGridSection<Item extends FootnoteGridItem = FootnoteGridItem> {
   key: string;
-  /** Shown as a header when set (the side panel groups by Chapter). */
   title?: string;
   items: Item[];
 }
@@ -37,11 +33,9 @@ interface FootnoteGridProps<Item extends FootnoteGridItem> {
   onGoTo: (item: Item) => void;
   onSave: (item: Item, content: string) => void;
   onDelete: (item: Item) => void;
-  /** Where focus goes when a Delete removed the last entry and the grid unmounts. */
   onEmptied?: () => void;
   className?: string;
   headerClassName?: string;
-  /** DOM id of an entry, for the in-text reference to scroll to. */
   rowDomId?: (item: Item) => string;
 }
 
@@ -68,7 +62,6 @@ function FootnoteRow({
 }) {
   const { t } = useTranslation();
   const anchorRef = useRef<HTMLDivElement>(null);
-  // React Aria focuses the row around this body, so the Commands follow the row.
   const rowRef = useRef<HTMLElement | null>(null);
   const title = t("editor.footnoteNumber", { number: item.number });
   const actions: ItemAction[] = [
@@ -111,8 +104,6 @@ function FootnoteRow({
       <span className="footnote-number">{item.number}.</span>
       <span className="footnote-content">{item.content}</span>
       <span className="footnote-item-actions">
-        {/* Mouse devices keep one-click actions on hover; touch gets the Item Menu. */}
-        {/* Edit/Delete overlay the end of the entry, so they take no width from the text. */}
         <span className="pointer-events-none absolute right-6 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-background/90 opacity-0 backdrop-blur-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:hidden">
           <Tooltip content={t("editor.editFootnote")}>
             <AriaButton
@@ -156,11 +147,6 @@ function FootnoteRow({
   );
 }
 
-/**
- * A Footnotes list whose entries carry an Item Menu (Edit, Delete), shared by
- * the list after the Chapter text and the side panel's Footnotes tab. Enter
- * on an entry goes to its reference in the text.
- */
 export function FootnoteGrid<Item extends FootnoteGridItem>({
   label,
   sections,
@@ -176,7 +162,6 @@ export function FootnoteGrid<Item extends FootnoteGridItem>({
   const gridRef = useRef<HTMLDivElement>(null);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; row: HTMLElement | null }>();
-  // The entry a Delete removed, and where it sat, so focus can land on its neighbor.
   const deletedRef = useRef<{ key: string; position: number } | null>(null);
   const onEmptiedRef = useRef(onEmptied);
   onEmptiedRef.current = onEmptied;
@@ -268,7 +253,6 @@ export function FootnoteGrid<Item extends FootnoteGridItem>({
         restoreFocusTarget={() => {
           if (!editing) return null;
           if (editing.row?.isConnected) return editing.row;
-          // The row remounted (a Chapter switch re-read the list); find it by key.
           const rows = gridRef.current?.querySelectorAll<HTMLElement>('[role="row"]') ?? [];
           return Array.from(rows).find((row) => row.dataset.key === editing.item.key) ?? null;
         }}

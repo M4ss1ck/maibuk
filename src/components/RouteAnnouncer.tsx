@@ -39,7 +39,6 @@ export function RouteAnnouncer() {
   }, [pathname]);
 
   return (
-    // Kept visible under an open Modal, like React Aria's own announcer.
     <div
       role="status"
       aria-live="polite"

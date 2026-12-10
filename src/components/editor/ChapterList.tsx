@@ -51,44 +51,25 @@ interface ChapterListProps {
   onSetChapterStatus?: (id: string, status: ChapterStatus) => Promise<unknown>;
   onReorderChapters: (chapterIds: string[]) => void;
   onImportFiles?: (files: DroppedTextFile[], target: ListDropTarget | null) => void | Promise<void>;
-  /** Marks Tutorial step targets; only the list the author can see carries them. */
   tutorialAnchors?: boolean;
-  /** Opens a file picker for Markdown/text Chapters: the keyboard path to what a file drop does. */
   onImportFromFiles?: () => void;
-  /** Focus "Add Chapter" when focus was lost to <body>, e.g. a Book with no Chapters just opened. */
   autoFocusAddChapter?: boolean;
 }
 
 const CHAPTER_DND_TYPE = "chapter";
 
-/**
- * Estimated row height per density, used only to place a row the Virtualizer has
- * not mounted yet: rows are variable height (the expandable outline) and are
- * measured once mounted. 72 is a normal row, 40 a compact one.
- */
 export const CHAPTER_ROW_ESTIMATE = { normal: 72, compact: 40 } as const;
 
-/**
- * React Aria layout for the Chapter list, one entry per density. `gap` and
- * `padding` replace the former `space-y-1` and `p-2` on the list (4px between
- * rows, 8px around them).
- */
 const CHAPTER_LAYOUT_OPTIONS = {
   normal: { estimatedRowSize: CHAPTER_ROW_ESTIMATE.normal, gap: 4, padding: 8 },
   compact: { estimatedRowSize: CHAPTER_ROW_ESTIMATE.compact, gap: 4, padding: 8 },
 } as const;
 
-/** Where the Chapter at `index` sits by estimate, for a row that is not mounted. */
 function estimatedChapterTop(index: number, compact: boolean): number {
   const { estimatedRowSize, gap, padding } = CHAPTER_LAYOUT_OPTIONS[compact ? "compact" : "normal"];
   return padding + index * (estimatedRowSize + gap);
 }
 
-/**
- * The Chapter Status submenu: each value runs its own Command, so an action
- * bound to a Shortcut (the row's Item Menu commands) can set a status without
- * the menu. `commandId` stays a literal so the binding scan finds it.
- */
 const CHAPTER_STATUS_CHOICES = [
   { status: "draft", commandId: "chapterItem.setStatusDraft" },
   { status: "revised", commandId: "chapterItem.setStatusRevised" },
@@ -109,7 +90,6 @@ function ChapterItemGestures({
   children: (anchorRef: RefObject<HTMLDivElement | null>) => ReactNode;
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
-  // React Aria focuses the row around this body, so the Commands follow the row.
   const rowRef = useRef<HTMLElement | null>(null);
   const { itemProps, setOwnerRef } = useItemContextMenu({
     onOpen: onOpenMenu,
@@ -157,7 +137,6 @@ export function ChapterList({
   const setShowChapterOutline = useSettingsStore((state) => state.setShowChapterOutline);
   const buildPluginChapterActions = usePluginItemMenuActions("chapter");
   const isCompactView = chapterListView === "compact";
-  // The scroll view: the GridList itself, which the Virtualizer scrolls.
   const listContainerRef = useRef<HTMLDivElement>(null);
   const onImportFilesRef = useRef(onImportFiles);
   onImportFilesRef.current = onImportFiles;
@@ -206,9 +185,7 @@ export function ChapterList({
   const isCompactRef = useRef(isCompactView);
   isCompactRef.current = isCompactView;
 
-  // One reveal in flight at a time: a newer one, or unmount, cancels the pending frames.
   const revealCancelRef = useRef<(() => void) | null>(null);
-  // Frames for one-shot focus moves; cancelled on unmount so none focuses a gone row.
   const focusFramesRef = useRef(new Set<number>());
 
   useEffect(() => {
@@ -228,7 +205,6 @@ export function ChapterList({
     focusFramesRef.current.add(frame);
   };
 
-  /** Starts a reveal of the Chapter row for `id`; the returned fn cancels it. */
   const startChapterReveal = (
     id: string,
     onRow: (row: HTMLElement) => void,
@@ -248,13 +224,11 @@ export function ChapterList({
       onMissing,
     });
 
-  /** A focus-driven reveal supersedes the one before it. */
   const revealChapter = (id: string, onRow: (row: HTMLElement) => void, onMissing?: () => void) => {
     revealCancelRef.current?.();
     revealCancelRef.current = startChapterReveal(id, onRow, onMissing);
   };
 
-  // Bring the selected Chapter into view on open and when the selection changes.
   useEffect(() => {
     const list = listContainerRef.current;
     if (!list) return;
@@ -282,8 +256,6 @@ export function ChapterList({
 
   const { dragAndDropHooks } = useDragAndDrop({
     ...parkedSelection,
-    // A mouse drag inside a draggable row starts a row drag, never a text
-    // selection, so the rename field needs the rows still while it is open.
     isDisabled: editingId !== null,
     getItems: (keys) =>
       [...keys].map((key) => ({
@@ -373,19 +345,15 @@ export function ChapterList({
 
   const closeNewDialog = () => {
     setShowNewDialog(false);
-    // The form is inline: without this the focused input unmounts to <body>.
     onNextFrame(() => addButtonRef.current?.focus());
   };
 
-  /** Returns focus to a Chapter row after an inline form closes. */
   const focusChapterRow = (id: string) => {
     onNextFrame(() => revealChapter(id, (row) => row.focus()));
   };
 
   const openDeleteConfirm = (id: string) => {
     setDeleteConfirmId(id);
-    // The confirmation covers the row: focus its safe action, not the button
-    // it is covering.
     onNextFrame(() => cancelDeleteButtonRefs.current.get(id)?.focus());
   };
 
@@ -410,8 +378,6 @@ export function ChapterList({
 
   const cancelDelete = (id: string) => {
     setDeleteConfirmId(null);
-    // Back to whichever control started the delete: the hover icon with a mouse,
-    // the Item Menu button on touch.
     onNextFrame(() => {
       const isTouch = window.matchMedia?.("(pointer: coarse)").matches;
       revealChapter(id, (row) => {
@@ -424,8 +390,6 @@ export function ChapterList({
   };
 
   const setChapterStatus = async (chapter: Chapter, status: ChapterStatus) => {
-    // The row only changes once the store updates after persistence, so a
-    // failed write leaves the old status displayed.
     if (chapter.status === status) return;
     try {
       await onSetChapterStatus?.(chapter.id, status);
@@ -480,7 +444,6 @@ export function ChapterList({
       tabIndex={-1}
       aria-label={t("panes.chapterList")}
     >
-      {/* Sticky header */}
       <div className="p-4 pt-12 md:pt-4 border-b border-border flex items-center justify-between bg-background z-10 shrink-0">
         <h2 className="font-medium">{t("chapters.title")}</h2>
         <div className="flex items-center gap-1">
@@ -527,7 +490,6 @@ export function ChapterList({
         </div>
       </div>
 
-      {/* New chapter dialog */}
       {showNewDialog && (
         <div className="p-3 border-b border-border bg-muted/20">
           <input
@@ -572,7 +534,6 @@ export function ChapterList({
         </div>
       )}
 
-      {/* Chapter list */}
       <div
         className={`relative flex min-h-0 flex-1 flex-col ${isDraggingFile ? "ring-2 ring-inset ring-primary" : ""}`}
         {...touchDragGuard}
@@ -702,8 +663,6 @@ export function ChapterList({
                             className="w-full px-2 py-1 text-sm border border-border rounded mb-2 bg-background text-foreground"
                             autoFocus
                             onKeyDown={(e) => {
-                              // The field keeps its keys: the list's typeahead
-                              // would otherwise swallow a space typed after a letter.
                               e.stopPropagation();
                               if (e.key === "Enter" && !isIgnoredKeyEvent(e.nativeEvent))
                                 handleUpdate();
@@ -747,7 +706,6 @@ export function ChapterList({
                             <div
                               className={`flex-1 min-w-0 ${isCompactView ? "px-2 py-1.5" : "p-3"}`}
                             >
-                              {/* Title line: icon, title, hover actions (mouse), item menu (touch) */}
                               <div className="flex min-w-0 items-center gap-2 bg-inherit">
                                 <ChapterIcon
                                   className={`shrink-0 text-muted-foreground ${
@@ -763,7 +721,6 @@ export function ChapterList({
                                     {chapter.title}
                                   </span>
 
-                                  {/* Edit/Delete overlay the full-width title without causing hover reflow. */}
                                   <span className="pointer-events-none absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md bg-background/90 opacity-0 backdrop-blur-sm transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:hidden">
                                     <Tooltip content={t("chapters.editChapter")}>
                                       <AriaButton
@@ -801,11 +758,9 @@ export function ChapterList({
                                   className="hidden pointer-coarse:inline-flex"
                                 />
 
-                                {/* Compact view has no metadata line: keep the toggle here */}
                                 {isCompactView && outlineToggle}
                               </div>
 
-                              {/* Metadata line: word count, status, outline toggle */}
                               {!isCompactView && (
                                 <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground truncate">
                                   <span>
@@ -821,7 +776,6 @@ export function ChapterList({
                             </div>
                           </div>
 
-                          {/* Delete confirmation */}
                           {deleteConfirmId === chapter.id && (
                             <div
                               className="absolute inset-0 bg-background rounded flex items-center justify-center gap-2 p-2"
@@ -859,7 +813,6 @@ export function ChapterList({
         </Virtualizer>
       </div>
 
-      {/* Sticky footer - Word count summary */}
       {chapters.length > 0 && (
         <div className="p-3 border-t border-border text-xs text-muted-foreground bg-background shrink-0 flex items-center gap-2">
           <div className="flex-1 min-w-0">

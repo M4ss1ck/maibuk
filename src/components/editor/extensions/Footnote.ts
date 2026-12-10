@@ -9,11 +9,6 @@ export interface FootnoteOptions {
   startIndex: number;
 }
 
-/**
- * Names one Footnote. Ids are meant to be unique, but a pasted copy keeps its
- * id, so `index` (its place among the document's Footnotes) picks the right
- * one; a stale index falls back to the first Footnote with the id.
- */
 export interface FootnoteTarget {
   id: string;
   index?: number;
@@ -22,7 +17,6 @@ export interface FootnoteTarget {
 export interface FootnoteEntry {
   id: string;
   content: string;
-  /** Place among the document's Footnotes, from 0. */
   index: number;
   pos: number;
 }
@@ -41,7 +35,6 @@ export function collectFootnotes(doc: ProseMirrorNode): FootnoteEntry[] {
   return footnotes;
 }
 
-/** Keys that tell apart Footnotes sharing an id (a pasted copy keeps its id). */
 export function footnoteKeys(ids: readonly string[], prefix = ""): string[] {
   const seen = new Map<string, number>();
   return ids.map((id) => {
@@ -121,9 +114,6 @@ export const Footnote = Node.create<FootnoteOptions>({
     return ReactNodeViewRenderer(FootnoteView);
   },
 
-  // Each command is its own undo step: history would otherwise merge it into
-  // an edit made within 500 ms at the same place, and one undo would revert
-  // both (delete right after insert reads as nothing happening).
   addCommands() {
     return {
       insertFootnote:

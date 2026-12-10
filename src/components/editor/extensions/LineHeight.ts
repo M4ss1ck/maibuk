@@ -4,10 +4,6 @@ import type { EditorState, Transaction } from "@tiptap/pm/state";
 
 export const DEFAULT_LINE_HEIGHT = "1.75";
 
-// Canonical unitless ratio from a stored CSS value. Quotes are stripped so a
-// value that was serialized into a style attribute round-trips. Percentages
-// become ratios, and anything that is not a positive finite number (px, the
-// `normal` keyword, zero, negatives, junk) has no block line height.
 export function normalizeLineHeight(value: string | null | undefined): string | null {
   if (value == null) {
     return null;
@@ -43,9 +39,6 @@ declare module "@tiptap/core" {
   }
 }
 
-// Paragraph, heading, and list items carry the block value. The value on a
-// list item wins over its paragraphs, which is why the commands clear the
-// direct-child paragraphs of a targeted list item.
 const BLOCK_TYPES = ["paragraph", "heading", "listItem", "taskItem"];
 
 type LineHeightTarget = {
@@ -57,9 +50,6 @@ function isListItem(node: ProseMirrorNode | null | undefined): boolean {
   return node?.type.name === "listItem" || node?.type.name === "taskItem";
 }
 
-// Every textblock in the selection becomes a target. When the textblock's
-// direct parent is a list item the target is that closest list item, never an
-// outer one; otherwise the textblock must be a paragraph or heading.
 function collectTargets(state: EditorState): LineHeightTarget[] {
   const targets = new Map<number, ProseMirrorNode>();
 
@@ -92,8 +82,6 @@ function collectTargets(state: EditorState): LineHeightTarget[] {
   return Array.from(targets, ([pos, node]) => ({ pos, node }));
 }
 
-// Remove the LEGACY inline textStyle line height inside a target's content.
-// A span that carries other text style attributes keeps them.
 function clearLegacyLineHeight(
   tr: Transaction,
   targetPos: number,
@@ -164,9 +152,6 @@ export const LineHeight = Extension.create<LineHeightOptions>({
   addGlobalAttributes() {
     return [
       {
-        // LEGACY: existing documents store the value on an inline textStyle
-        // span. It is parsed and re-rendered byte-for-byte, and nothing new
-        // writes it.
         types: this.options.types,
         attributes: {
           lineHeight: {
@@ -184,8 +169,6 @@ export const LineHeight = Extension.create<LineHeightOptions>({
         },
       },
       {
-        // BLOCK: the block node carries the value. A dedicated CSS custom
-        // property drives list item spacing.
         types: BLOCK_TYPES,
         attributes: {
           lineHeight: {

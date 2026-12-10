@@ -60,7 +60,6 @@ interface LinkDialogProps {
   bookId?: string | null;
   internalTargets?: InternalTarget[];
   loadInternalTargetChildren?: InternalTargetChildrenLoader;
-  /** Focus returns here when the dialog closes (the editor, usually). */
   restoreFocusTarget?: () => HTMLElement | null;
 }
 
@@ -187,8 +186,6 @@ export function LinkDialog({
   const [childTargetsByKey, setChildTargetsByKey] = useState<Record<string, InternalTarget[]>>({});
   const [loadingTargetKeys, setLoadingTargetKeys] = useState<Set<string>>(() => new Set());
 
-  // Get current link and selection when dialog opens
-  // A touch screen has no hover, so this is where it shows a Link's target.
   const [currentPreview, setCurrentPreview] = useState<LinkPreviewData | null>(null);
   useEffect(() => {
     if (!isOpen) return;
@@ -227,7 +224,6 @@ export function LinkDialog({
       return;
     }
 
-    // Validate URL format
     let finalUrl = url.trim();
     if (
       !isInternalLink(finalUrl) &&
@@ -242,21 +238,18 @@ export function LinkDialog({
     const displayText = text.trim();
 
     if (from === to || !selectedText) {
-      // No selection or empty selection — insert text with link
       editor
         .chain()
         .focus()
         .insertContent(`<a href="${finalUrl}">${displayText || finalUrl}</a>`)
         .run();
     } else if (displayText && displayText !== selectedText) {
-      // Selection exists and display text was customized — replace with new text
       editor
         .chain()
         .focus()
         .insertContent(createLinkedTextContent(editor, finalUrl, displayText))
         .run();
     } else {
-      // Selection exists — just update the link
       editor.chain().focus().setLink({ href: finalUrl }).run();
     }
 
@@ -287,21 +280,18 @@ export function LinkDialog({
     const displayText = text.trim();
 
     if (from === to || !selectedText) {
-      // No selection or empty selection — insert linked text
       editor
         .chain()
         .focus()
         .insertContent(`<a href="${href}">${displayText || target.title}</a>`)
         .run();
     } else if (displayText && displayText !== selectedText) {
-      // Selection exists and display text was customized — replace with new text
       editor
         .chain()
         .focus()
         .insertContent(createLinkedTextContent(editor, href, displayText))
         .run();
     } else {
-      // Selection exists — just update the link
       editor.chain().focus().setLink({ href }).run();
     }
     handleClose();

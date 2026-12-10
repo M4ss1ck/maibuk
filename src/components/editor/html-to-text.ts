@@ -1,22 +1,3 @@
-/**
- * The plain text of stored editor HTML (#396). This is the single helper the
- * Plugin Library reads (#440) and the editor selection/highlight/reveal work
- * (#441) share as their one coordinate system, so it must derive text exactly
- * the way the editor does.
- *
- * The parse is TipTap's own `generateJSON` + `generateText` path: the HTML
- * goes through the app's rich-text schema, and the walk separates block nodes
- * with TipTap's default `"\n\n"` and turns a hard break into `"\n"`. Nothing is
- * trimmed beyond what the walk produces; trimming would shift the offsets
- * selection and reveal ranges are measured against.
- *
- * The schema, its parser, and the `DOMParser` are built once, not per call.
- * Rebuilding them (and a fresh `DOMParser`) for every block made a full index
- * rebuild of a 1M-word Library take a minute and leaked a document per call;
- * one cached set gives the same text, exactly, and keeps the rebuild inside
- * its budget (#639).
- */
-
 import {
   generateJSON,
   generateText,
@@ -29,8 +10,6 @@ import {
 import { DOMParser as ProseMirrorDOMParser, type Schema } from "@tiptap/pm/model";
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 
-// Resolving the schema is the expensive part; the extension list is stateless
-// configuration, so one shared instance serves every conversion.
 let extensions: Extensions | null = null;
 let schema: Schema | null = null;
 let parser: ProseMirrorDOMParser | null = null;
@@ -42,11 +21,6 @@ function editorExtensions(): Extensions {
   return extensions;
 }
 
-/**
- * TipTap's own `elementFromString` cleanup: it drops whitespace-only text
- * nodes between blocks before parsing, so the walk sees the same document
- * `generateJSON` would.
- */
 function removeWhitespaces(node: Element): void {
   for (let i = node.childNodes.length - 1; i >= 0; i -= 1) {
     const child = node.childNodes[i];
@@ -64,8 +38,6 @@ function removeWhitespaces(node: Element): void {
 
 export function htmlToPlainText(html: string | null | undefined): string {
   if (!html) return "";
-  // TipTap's helpers throw their own error without a window; keep that for a
-  // Node caller that reaches this by mistake.
   if (typeof window === "undefined") {
     return generateText(generateJSON(html, editorExtensions()), editorExtensions());
   }

@@ -22,9 +22,7 @@ import {
 interface ShortcutsHelpDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Runs this screen's Tutorial section; the dialog closes first. */
   onStartTutorial?: () => void;
-  /** Opens the shortcut editor. */
   onCustomize?: () => void;
 }
 
@@ -115,14 +113,11 @@ export function ShortcutsHelpDialog({
   const boundSet = new Set(bound);
   const settings = useShortcutSettingsStore((state) => state.shortcuts);
   const hasLive = (id: CommandId) => liveShortcuts(id, settings).length > 0;
-  // A Plugin that registers or unregisters while this dialog is open updates it.
   const revision = useCommandRegistryRevision();
   const ids = useMemo(() => commandIds(), [revision]);
 
   const thisScreen = groupsFor(ids.filter((id) => boundSet.has(id) && hasLive(id)));
 
-  // Global shortcuts are bound on every screen, so one missing here is not
-  // available on this device at all and belongs in neither list.
   const otherScreens = groupsFor(
     ids.filter((id) => !boundSet.has(id) && commandSection(id) !== "global" && hasLive(id))
   );

@@ -4,11 +4,9 @@ import { baseLanguage } from "@/lib/writing-language";
 const OPEN_FIND = /(?:^|[\s{[(<'"\u2018\u201C])(")$/;
 const CLOSE_FIND = /"$/;
 
-/** The double quotes the language puts around a quotation. */
 export function quotesFor(language: string): { open: string; close: string } {
   switch (baseLanguage(language)) {
     case "fr":
-      // « NBSP ... NBSP »
       return { open: "\u00AB\u00A0", close: "\u00A0\u00BB" };
     case "de":
       return { open: "\u201E", close: "\u201C" };
@@ -17,9 +15,7 @@ export function quotesFor(language: string): { open: string; close: string } {
   }
 }
 
-/** Curls a typed straight double quote into the writing language's quotes. */
 export const WritingQuotes = Extension.create<{
-  /** The writing language, read per keystroke. */
   getLanguage: () => string;
 }>({
   name: "writingQuotes",

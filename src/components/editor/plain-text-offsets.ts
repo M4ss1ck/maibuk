@@ -1,17 +1,5 @@
-/**
- * The plain-text coordinate system the Plugin editor API shares with the
- * Library reads (#396, #441). `buildPlainTextMap` walks a ProseMirror document
- * exactly the way `editor.getText()` does (`getTextBetween`: a `"\n\n"` block
- * separator, inline atoms and images contributing nothing), recording for every
- * text run where it sits in the plain text and where it sits in the document.
- * `plainOffsetToPm`, `pmToPlainOffset`, and `plainRangeToPmRange` convert
- * between the two, so a selection read, a highlight range, and a reveal range
- * all speak the same offsets.
- */
-
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
-/** One text run: its plain-text span and the document position it starts at. */
 export interface PlainTextSegment {
   textStart: number;
   textEnd: number;
@@ -23,19 +11,12 @@ export interface PlainTextMap {
   segments: PlainTextSegment[];
 }
 
-/**
- * Replicates `getTextBetween(doc, { from: 0, to: doc.content.size })` while
- * recording the document position behind every text run.
- */
 export function buildPlainTextMap(doc: ProseMirrorNode): PlainTextMap {
   const range = { from: 0, to: doc.content.size };
   let text = "";
   const segments: PlainTextSegment[] = [];
   doc.nodesBetween(range.from, range.to, (node, pos, parent, index) => {
     if (node.isBlock && pos > 0) text += "\n\n";
-    // A node with `renderText` contributes synthesized text that has no text
-    // node behind it (a hard break's newline, a Wikilink's `[[label]]`): it
-    // moves the offsets but no highlight can cover it.
     const serializer = node.type.spec.toText;
     if (serializer) {
       text += serializer({ node, pos, parent, index, range });
@@ -50,13 +31,6 @@ export function buildPlainTextMap(doc: ProseMirrorNode): PlainTextMap {
   return { text, segments };
 }
 
-/**
- * A document position as a plain-text offset. A position in a block gap (the
- * space between two text runs, where no character exists) resolves to the next
- * run's start; a position past the last run resolves to its end. Segments are
- * in document order and their plain-text ends ascend, so the run is found by
- * binary search.
- */
 export function pmToPlainOffset(map: PlainTextMap, pos: number): number {
   const segments = map.segments;
   if (segments.length === 0) return 0;
@@ -76,13 +50,6 @@ export function pmToPlainOffset(map: PlainTextMap, pos: number): number {
   return segment.textStart + (pos - segment.pmStart);
 }
 
-/**
- * A plain-text offset as a document position. `start` picks the position of the
- * character at the offset (an offset in a gap lands on the next run), `end`
- * picks the position just after the character before it (an offset in a gap
- * lands on the previous run's end). Runs are found by binary search, so a
- * highlight set on a long Chapter does not walk every text run per range.
- */
 export function plainOffsetToPm(map: PlainTextMap, offset: number, bias: "start" | "end"): number {
   const segments = map.segments;
   if (segments.length === 0) return 0;
@@ -121,11 +88,6 @@ export function plainOffsetToPm(map: PlainTextMap, offset: number, bias: "start"
   return previous.pmStart + (previous.textEnd - previous.textStart);
 }
 
-/**
- * A plain-text range as a document range, or null when the range covers no
- * text (an empty range, or one entirely inside a block gap). Ranges that start
- * or end in a gap are clamped to the neighbouring text.
- */
 export function plainRangeToPmRange(
   map: PlainTextMap,
   from: number,
@@ -139,7 +101,6 @@ export function plainRangeToPmRange(
   return { from: pmFrom, to: pmTo };
 }
 
-/** A document range as a plain-text range. */
 export function pmRangeToPlainRange(
   map: PlainTextMap,
   from: number,

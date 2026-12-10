@@ -30,7 +30,6 @@ export interface EditorSurfaceOptions {
   loadInternalTargetChildren?: InternalTargetChildrenLoader;
   findHandoff?: SearchHandoff | null;
   onHandoffApplied?: () => void;
-  /** Where the Find and Replace bar is portaled; rendered in place when absent. */
   findContainer?: HTMLElement | null;
 }
 
@@ -55,9 +54,7 @@ export function useEditorSurface(
   openSymbols: () => void;
   openDictionary: () => void;
   lookupWord: (word: string, language?: WritingLanguage) => void;
-  /** True while the Find bar or any of the dialogs below is open. */
   isOverlayOpen: boolean;
-  /** Find bar + Image, Footnote, Link, Dictionary, DictionaryPrompt, Symbols dialogs. */
   surface: ReactNode;
 } {
   const [showFindReplace, setShowFindReplace] = useState(false);
@@ -79,10 +76,6 @@ export function useEditorSurface(
     setFindReplaceFocusSignal((current) => current + 1);
   }, []);
 
-  // A Library Search text row opened this editor: open Find and Replace with
-  // its query. The switches arrive through the shared store, applied by the
-  // destination before this mounted. One-shot per handoff object, so a
-  // Back/Forward entry (which carries no handoff) never reopens it.
   const appliedFindHandoffRef = useRef<SearchHandoff | null>(null);
   useEffect(() => {
     if (!findHandoff || appliedFindHandoffRef.current === findHandoff) return;
@@ -146,9 +139,6 @@ export function useEditorSurface(
         allowInInput: true,
         onTrigger: openFindReplace,
       },
-      // The shared search switches, without the panel's inputs: typing in the
-      // Chapter or Note text keeps the platform keys (Option+C still types ç),
-      // while the open Find and Replace panel takes them in its own inputs.
       {
         id: "common.matchCase",
         onTrigger: () => useSearchSwitchesStore.getState().toggleMatchCase(),

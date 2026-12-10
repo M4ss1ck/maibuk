@@ -63,21 +63,8 @@ import {
 } from "@/components/editor/opening-marks-language";
 import { hasActiveSuggestion } from "@/components/editor/suggestion-state";
 
-/**
- * How long typing must rest before a burst of keystrokes coalesces into one
- * serialization. Serializing the document and counting its words costs time
- * proportional to chapter length (~10ms per keystroke on a 150k-character
- * chapter on Android), so it is a trailing debounce: a continuous burst never
- * pauses mid-word to serialize, which on WebKit ran long enough to miss a
- * vsync every few hundred milliseconds (issue #556). Every consumer of that
- * work is already debounced far longer than this: the chapter store saves
- * after 1000ms and the word counter is display-only. Explicit flush points
- * (blur, unmount, chapter switch, app hidden) drain the pending work
- * synchronously, so nothing downstream ever reads a stale document.
- */
 const EMIT_COALESCE_MS = 300;
 const EMPTY_INTERNAL_TARGETS: InternalTarget[] = [];
-// Parent statistics update while typing; toolbar state has its own subscriptions.
 const MemoizedEditorToolbar = memo(EditorToolbar);
 
 export interface EditorStats {
@@ -87,9 +74,7 @@ export interface EditorStats {
 }
 
 export interface EditorHandle {
-  /** Hand the typing burst still being coalesced to `onUpdate`, synchronously. */
   flush: () => void;
-  /** Return focus to the chapter text, keeping the current selection. */
   focus: () => void;
 }
 
@@ -99,15 +84,9 @@ export interface EditorTutorialAnchors {
 }
 
 interface EditorProps {
-  /** Lets a parent drain pending keystrokes before it saves, e.g. for a sync Flush. */
   ref?: Ref<EditorHandle>;
   content: string | null;
   onUpdate: (content: string) => void;
-  /**
-   * Fired after a genuinely external `content` change (a sync pull, a version
-   * restore) replaced the document. Parents that cache the latest HTML for
-   * saving must adopt it here, and drop any save queued for the old text.
-   */
   onExternalContent?: (content: string, wordCount: number) => void;
   onWordCountChange?: (count: number) => void;
   onStatsChange?: (stats: EditorStats) => void;
@@ -119,9 +98,7 @@ interface EditorProps {
   showInlineFootnotes?: boolean;
   bookId?: string | null;
   chapterId?: string | null;
-  /** Namespaced reading-position key, e.g. `chapter:<id>` / `note:<id>`. */
   restoreKey?: string | null;
-  /** Skip position restore when an explicit deep-link scroll is in play. */
   suppressRestore?: boolean;
   internalTargets?: InternalTarget[];
   loadInternalTargetChildren?: InternalTargetChildrenLoader;
@@ -134,34 +111,12 @@ interface EditorProps {
   onExportPdf?: () => void;
   onExportImage?: () => void;
   onEscape?: () => void;
-  /** Accessible name of the text area, e.g. "Text of Arrival". Defaults to "Text". */
   ariaLabel?: string;
-  /**
-   * Put the caret in the text on mount: `true` always (a Chapter just
-   * created), `"if-unfocused"` only when focus was lost to <body> (a screen
-   * just opened), so it never takes focus from a dialog or the Tutorial.
-   */
   autoFocus?: boolean | "if-unfocused";
-  /** Tutorial steps that point at this editor's toolbar and text, if any. */
   tutorialAnchors?: EditorTutorialAnchors;
-  /**
-   * The Chapter, Note, or Ephemeral this editor edits, so the Plugin editor API
-   * can address it (#441). Other rich-text surfaces (the Embed editor) pass
-   * nothing and are never a Plugin target.
-   */
   pluginEntity?: PluginEditorEntity | null;
-  /**
-   * A Library Search text row opened this editor: open Find and Replace with
-   * its query. One-shot per object identity (see EditorToolbar).
-   */
   findHandoff?: SearchHandoff | null;
-  /** The handoff above opened Find and Replace; the page clears it now. */
   onHandoffApplied?: () => void;
-  /**
-   * The language the text is written in, reported to Plugins with the content:
-   * a Note's own else its Book's, or a Chapter's Book's. Omitted or blank, the
-   * editor's Spell Check language stands in (the Ephemeral's case).
-   */
   pluginLanguage?: string | null;
 }
 
@@ -204,8 +159,6 @@ export function Editor({
   const { t } = useTranslation();
   const spellCheckEnabled = useSettingsStore((state) => state.spellCheckEnabled);
   const settingsLanguage = useSettingsStore((state) => state.language);
-  // A host with no language of its own still gets one source of truth: the
-  // language menu, Spell Check, and Opening Marks all read this value.
   const [pickedLanguage, setPickedLanguage] = useState<WritingLanguage | null>(null);
   const activeSpellCheckLanguage = resolveWritingLanguage({
     own: spellCheckLanguage ?? pickedLanguage,
@@ -300,16 +253,10 @@ export function Editor({
     },
     [chapters, providedLoadInternalTargetChildren]
   );
-  // The document as last emitted or applied. A `content` prop equal to it is the
-  // parent handing back what the editor already shows.
   const appliedContentRef = useRef(content);
   const editorInstanceRef = useRef<TiptapEditor | null>(null);
-  // Stable across entity changes, so re-registering (a Note switch) replaces
-  // the same focused-editor entry instead of leaking one.
   const pluginEditorIdRef = useRef<string | null>(null);
 
-  // The coalesced emitter runs from a timer, so it reads the callbacks through
-  // refs rather than capturing whichever render scheduled it.
   const onUpdateRef = useRef(onUpdate);
   const onExternalContentRef = useRef(onExternalContent);
   const onWordCountChangeRef = useRef(onWordCountChange);
@@ -323,11 +270,6 @@ export function Editor({
   const contentDirtyRef = useRef(false);
   const statsDirtyRef = useRef(false);
 
-  /**
-   * Serialize the document, count its words, and hand both to the parent. This
-   * is everything on the edit path whose cost grows with chapter length, which
-   * is why it runs once per burst instead of once per keystroke.
-   */
   const runEmit = useCallback(() => {
     if (emitTimerRef.current !== null) {
       clearTimeout(emitTimerRef.current);
@@ -340,8 +282,6 @@ export function Editor({
       return;
     }
 
-    // Counting the whole document is the expensive half; both consumers below
-    // want the same number, so it is counted at most once per burst.
     let documentWords: number | null = null;
     const documentWordCount = () => {
       documentWords ??= editor.storage.characterCount.words();
@@ -363,8 +303,6 @@ export function Editor({
         const { from, to } = editor.state.selection;
         if (from !== to) {
           const selectedText = editor.state.doc.textBetween(from, to, " ");
-          // The leaf separator matches the document count, so a hard break
-          // separates words in both.
           const words = countWords(editor.state.doc.textBetween(from, to, " ", " "));
           onStatsChange({ words, characters: selectedText.length, hasSelection: true });
         } else {
@@ -382,8 +320,6 @@ export function Editor({
     (kind: "content" | "stats") => {
       if (kind === "content") contentDirtyRef.current = true;
       statsDirtyRef.current = true;
-      // Restart the wait on every event: serializing mid-burst is what put a
-      // long Chapter's typing frames over budget on WebKit.
       if (emitTimerRef.current !== null) clearTimeout(emitTimerRef.current);
       emitTimerRef.current = setTimeout(runEmit, EMIT_COALESCE_MS);
     },
@@ -403,12 +339,8 @@ export function Editor({
     [runEmit]
   );
 
-  // Anything that reads the saved document must see the newest keystrokes, so
-  // drain the pending burst before the editor goes away or loses focus.
   useEffect(() => () => runEmit(), [runEmit]);
 
-  // Android kills backgrounded apps without warning, and coalescing would
-  // otherwise hold the last keystrokes of a burst past that point.
   useEffect(() => {
     const flushIfHidden = () => {
       if (document.visibilityState === "hidden") runEmit();
@@ -446,21 +378,14 @@ export function Editor({
     editorProps: {
       attributes: {
         class: "editor-content outline-none min-h-[500px]",
-        // A bare contenteditable has no role or name for assistive tech.
         role: "textbox",
         "aria-multiline": "true",
-        // F6 into the editor's Pane, or an arrow crossing into it, lands in
-        // the text rather than on the toolbar's first control (ADR 0025).
         "data-focus-pane-entry": "",
         lang: activeSpellCheckLanguage,
       },
       handleKeyDown: (view, event) => {
         if (event.key !== "Escape") return false;
-        // Editor props run before plugin key handlers, so an open suggestion
-        // popup (Wikilink, symbols) would never see the Escape that dismisses
-        // it. Let the plugin have it.
         if (hasActiveSuggestion(view.state)) return false;
-        // Same for the Dictation extension's Escape (dictation.stop).
         if (dictationHub.isListening()) return false;
         if (showBubbleLinkDialogRef.current || pendingMarkdownPasteRef.current) {
           return false;
@@ -497,14 +422,12 @@ export function Editor({
   editorInstanceRef.current = editor;
   useEditorCommandSource(editor);
 
-  // Formatting keys belong to TipTap; list the ones this editor's extensions bind.
   const keymapShortcutIds = useMemo(
     () => (editor ? editorKeymapShortcutIds(editor) : []),
     [editor]
   );
   useBoundShortcutIds(keymapShortcutIds, editable);
 
-  // Expose the editor instance to parents (e.g. the table-of-contents panel)
   useEffect(() => {
     onEditorReady?.(editor ?? null);
     return () => onEditorReady?.(null);
@@ -512,37 +435,23 @@ export function Editor({
 
   useEditorFileDrop(editor, editable);
 
-  // A changed `content` prop is something new to show: an outside change the
-  // parent's Edit Session adopted, or controlled state (Ephemeral) moving on. The
-  // parent decides what is an echo (ADR 0002); the editor only skips a value it
-  // already shows.
   useEffect(() => {
     if (!editor || content === null) return;
     if (appliedContentRef.current === content) return;
     if (contentDirtyRef.current) {
-      // A queued burst may already hold this exact document.
       if (editor.getHTML() === content) {
         runEmit();
         return;
       }
-      // Outside content replaces keystrokes not yet handed over; emitting them
-      // now would queue a save of the text being replaced.
       contentDirtyRef.current = false;
     }
 
     setContentSilently(editor, content);
     appliedContentRef.current = content;
-    // setContentSilently suppresses onUpdate, so tell the parent explicitly.
     onExternalContentRef.current?.(content, editor.storage.characterCount.words());
-    // A reveal queued for this entity is applied against the content just
-    // loaded, not the one it replaced.
     if (pluginEditorIdRef.current) flushPendingEditorReveal(pluginEditorIdRef.current);
   }, [editor, content, runEmit]);
 
-  // The Plugin editor API addresses the target Chapter, Note, or Ephemeral
-  // editor. The id is stable across entity changes; a changed entity
-  // re-registers, which drops the previous editor's highlights. A changed
-  // language only updates the registration, so highlights stay put.
   const pluginEntityKind = pluginEntity?.kind ?? null;
   const pluginEntityId = pluginEntity?.id ?? null;
   const pluginReportedLanguage = pluginLanguage?.trim() || activeSpellCheckLanguage;
@@ -582,7 +491,6 @@ export function Editor({
     if (!autoFocusIfUnfocused || !editor || editor.isDestroyed) return;
     const active = document.activeElement;
     if (active && active !== document.body) return;
-    // view.focus keeps the selection the Reading Position just restored.
     editor.view.focus();
   }, [editor, autoFocusIfUnfocused]);
 
@@ -596,7 +504,6 @@ export function Editor({
     editor.commands.setSpellCheckLanguage(activeSpellCheckLanguage);
   }, [editor, activeSpellCheckLanguage]);
 
-  // Update word count on initial load
   useEffect(() => {
     if (editor && onWordCountChange) {
       const words = editor.storage.characterCount.words();
@@ -604,16 +511,11 @@ export function Editor({
     }
   }, [editor, onWordCountChange]);
 
-  // A pending burst must reach the parent before anything reads the saved
-  // document, and losing focus is when exports, saves and compares happen.
   const handleEditorBlur = useCallback(() => {
     runEmit();
     onBlur?.();
   }, [runEmit, onBlur]);
 
-  // Track selection changes and update stats. Counting words over the whole
-  // document costs milliseconds on a long chapter, so it goes through the same
-  // coalescing as content emission rather than running per keystroke.
   useEffect(() => {
     if (!editor || !onStatsChange) return;
 
@@ -633,8 +535,6 @@ export function Editor({
       if (editor && target instanceof Node && editor.view.dom.contains(target)) {
         return;
       }
-      // Portaled dialogs and menus bubble through React, and the Footnotes
-      // list after the text is operated in place: neither hands focus back.
       if (!(target instanceof Node) || !event.currentTarget.contains(target)) return;
       if (target instanceof Element && target.closest("[data-footnote-list]")) return;
 
@@ -645,13 +545,6 @@ export function Editor({
 
   const [isContextMenuOpen, setIsContextMenuOpen] = useState(false);
 
-  // useEditor destroys a new editor on a 1 ms timer unless its effect has run.
-  // A time-sliced render (a lazy route's Suspense retry) lets that timer fire
-  // first, and a child's effects run before useEditor's, so one reading `view`
-  // would hit a dead editor and take the app down. The children that do mount
-  // from this layout effect, which runs useEditor's effect first and renders
-  // them synchronously before anything is painted. EditorContent stays in the
-  // first commit: a parent's effect may focus the text on open.
   const [isEditorEffectFlushed, setIsEditorEffectFlushed] = useState(false);
   useLayoutEffect(() => setIsEditorEffectFlushed(true), []);
 
@@ -718,7 +611,6 @@ export function Editor({
           <LinkPreviewLayer editor={editor} />
           <ImageContextMenu editor={editor} />
 
-          {/* Floating selection toolbar — hidden when the context menu is open */}
           {!focusMode && !isContextMenuOpen && (
             <SelectionToolbar editor={editor} onLinkClick={() => setShowBubbleLinkDialog(true)} />
           )}
@@ -728,8 +620,6 @@ export function Editor({
         editor={editor}
         isOpen={showBubbleLinkDialog}
         onClose={() => setShowBubbleLinkDialog(false)}
-        // The bubble's Link command is one step out of the text, so closing its
-        // dialog must land back on the selection it was acting on.
         restoreFocusTarget={() => editor?.view?.dom ?? null}
         bookId={bookId}
         internalTargets={internalTargets}

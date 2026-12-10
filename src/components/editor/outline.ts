@@ -11,7 +11,6 @@ export interface OutlineItem {
 
 type BuildItem = (node: ProseMirrorNode, pos: number) => OutlineItem;
 
-// Adding a kind is one new entry here; the walker below stays the same.
 const builders: Record<OutlineKind, BuildItem> = {
   heading: (node, pos) => ({
     pos,

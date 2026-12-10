@@ -24,7 +24,6 @@ export function DeepLinkHandler() {
       if (outcome.toastKey) {
         forceToastError(t(outcome.toastKey));
       }
-      // Warm link: push so Back returns
       navigate(outcome.to, { state: outcome.state });
     });
 

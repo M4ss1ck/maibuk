@@ -9,11 +9,6 @@ interface TableSizePickerProps {
 
 const SIZES = [1, 2, 3, 4, 5] as const;
 
-/**
- * Reusable 5×5 table-dimension grid with a header-row toggle. Reports the picked
- * dimensions and header-row preference through `onSelect`. A ListBox in `grid`
- * layout: arrows move between cells, Enter inserts.
- */
 export function TableSizePicker({ onSelect }: TableSizePickerProps) {
   const { t } = useTranslation();
   const [withHeaderRow, setWithHeaderRow] = useState(true);

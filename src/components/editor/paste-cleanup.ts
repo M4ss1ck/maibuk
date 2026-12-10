@@ -6,17 +6,6 @@ import type {
   PasteRuleTarget,
 } from "@/features/settings/types";
 
-/**
- * Pure paste-cleanup engine. Given raw pasted HTML and the author's cleanup
- * settings, returns cleaned HTML in four stages:
- *   1. Hygiene — always on (Google Docs / Word junk, empty tags, heading levels,
- *      highlight spans split into marks, margin caps)
- *   2. Category cleanup — strip the configured CSS properties + structural ops
- *   3. Custom rules — applied in array order, each guarded so a bad rule is skipped.
- *      A rule removes exactly the code it names: values match whole, and a
- *      `tag { … }` block only touches declarations set on that tag itself.
- *   4. Bare-tag cleanup — unwrap attributeless <span>/<font> left behind
- */
 export function cleanPastedHtml(html: string, settings: PasteCleanupSettings): string {
   if (!html) return "";
 
@@ -30,8 +19,6 @@ export function cleanPastedHtml(html: string, settings: PasteCleanupSettings): s
 
   return body.innerHTML;
 }
-
-// --- Stage 1: hygiene (always on) -----------------------------------------
 
 function applyHygiene(body: HTMLElement): void {
   unwrapGoogleDocsWrapper(body);
@@ -116,10 +103,6 @@ function normalizeHeadingLevels(body: HTMLElement): void {
   }
 }
 
-// The editor imports a span's background color as a highlight and shows it as
-// its own <mark> in the HTML view, so rules copied from there name `mark`.
-// Giving the color its own <mark> here lets those rules match the source paste
-// too, without changing what the editor imports.
 function splitHighlightSpans(body: HTMLElement): void {
   for (const span of Array.from(body.querySelectorAll<HTMLElement>("span"))) {
     const bg = span.style.backgroundColor;
@@ -143,8 +126,6 @@ function capParagraphMargins(body: HTMLElement): void {
     }
   }
 }
-
-// --- Stage 2: category cleanup --------------------------------------------
 
 const FORMATTING_TAGS = "strong, b, em, i, u, s, strike, del, mark, sub, sup, code";
 
@@ -185,8 +166,6 @@ function flattenLists(body: HTMLElement): void {
   }
 }
 
-// --- Stage 3: custom rules ------------------------------------------------
-
 function applyCustomRules(body: HTMLElement, rules: PasteCleanupRule[]): void {
   for (const rule of rules) {
     if (!rule.enabled) continue;
@@ -201,10 +180,7 @@ function applyCustomRules(body: HTMLElement, rules: PasteCleanupRule[]): void {
       for (const el of elements) {
         applyRuleAction(el, rule.target, rule.action);
       }
-    } catch {
-      // Malformed rule (e.g. an invalid CSS selector) — skip it so a single
-      // bad rule never aborts the paste.
-    }
+    } catch {}
   }
 }
 
@@ -340,7 +316,6 @@ function applyRuleAction(el: Element, target: PasteRuleTarget, action: PasteRule
     unwrapElement(el);
     return;
   }
-  // removeStyle
   const styleProp = STYLE_TARGET_PROP[target];
   if (target === "backgroundColor" && el instanceof HTMLElement) {
     removeHighlightColor(el);
@@ -352,15 +327,11 @@ function applyRuleAction(el: Element, target: PasteRuleTarget, action: PasteRule
   }
 }
 
-// --- Stage 4: bare-tag cleanup --------------------------------------------
-
 function unwrapBareInlineTags(body: HTMLElement): void {
   for (const el of Array.from(body.querySelectorAll("span, font"))) {
     if (el.attributes.length === 0) unwrapElement(el);
   }
 }
-
-// --- Shared helpers -------------------------------------------------------
 
 function removeStyleProperty(body: HTMLElement, prop: string): void {
   if (prop === "background-color") {
@@ -375,11 +346,6 @@ function removeStyleProperty(body: HTMLElement, prop: string): void {
   }
 }
 
-// The Highlight extension reads the color from data-color as well as the
-// style, and parses any <mark> as a highlight, painting a colorless one with
-// the default color. So once a mark's color is removed it becomes a <span>
-// that keeps its other attributes; stage 4 unwraps it when none are left.
-// A mark that never had a color is the author's default highlight and stays.
 function removeHighlightColor(el: HTMLElement): void {
   const hadColor = el.style.backgroundColor !== "" || el.hasAttribute("data-color");
   el.style.removeProperty("background-color");

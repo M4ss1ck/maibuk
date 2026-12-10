@@ -17,14 +17,8 @@ interface Shown {
   data: LinkPreviewData;
 }
 
-// A Link mark; [[ inserts one too. An unresolved wikilink has no target.
 const LINK_SELECTOR = "a.editor-link";
 
-/**
- * Shows a Link Preview for the Link under a resting mouse or a resting caret.
- * Typing or Escape hides a caret preview until the caret moves again; a touch
- * never opens one (a long press edits the Link instead).
- */
 export function LinkPreviewLayer({ editor }: { editor: Editor }) {
   const { t } = useTranslation();
   const tooltipId = useId();
@@ -45,7 +39,6 @@ export function LinkPreviewLayer({ editor }: { editor: Editor }) {
     const dom = editor.view.dom;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let pending: { anchor: HTMLElement; source: Source } | null = null;
-    // Set by typing and Escape; cleared once the caret moves on its own.
     let caretSuppressed = false;
     let request = 0;
 
@@ -125,11 +118,8 @@ export function LinkPreviewLayer({ editor }: { editor: Editor }) {
       hide("pointer");
     };
 
-    // Following or editing the Link takes over from its preview.
     const handlePointerDown = () => hide();
 
-    // Escape takes a visible preview away and nothing else; before the preview
-    // shows, it only cancels it and keeps its usual meaning.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || (!shownRef.current && !pending)) return;
       if (shownRef.current) {

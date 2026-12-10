@@ -55,7 +55,6 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
   const currentThemeSetting = resolvedDark ? darkTheme : lightTheme;
   const setThemeSetting = resolvedDark ? setDark : setLight;
 
-  // Use refs to avoid circular dependency with callbacks
   const cmHandleRef = useRef<CodeMirrorHandle | null>(null);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -111,18 +110,14 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     onFocus: () => {
       activeSourceRef.current = "html";
     },
-    onBlur: () => {
-      /* keep activeSource as-is until wysiwyg focuses */
-    },
+    onBlur: () => {},
     onSelectionChange: setHasSelection,
   });
 
-  // Keep ref in sync with handle state
   useEffect(() => {
     cmHandleRef.current = cmHandle;
   }, [cmHandle]);
 
-  // Expose highlightRange to parent (use ref to avoid re-firing on every render)
   useEffect(() => {
     onReadyRef.current?.(cmHandle ? { highlightRange: cmHandle.highlightRange } : null);
   }, [cmHandle]);
@@ -131,7 +126,6 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     if (!isOpen) onReadyRef.current?.(null);
   }, [isOpen]);
 
-  // Listen to TipTap updates → sync to CodeMirror
   useEffect(() => {
     if (!isOpen || !cmHandle) return;
 
@@ -147,7 +141,6 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     };
   }, [isOpen, cmHandle, editor, debouncedSyncToHtml]);
 
-  // Track WYSIWYG focus
   useEffect(() => {
     if (!isOpen) return;
     const dom = editor.view.dom;
@@ -160,7 +153,6 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     };
   }, [isOpen, editor]);
 
-  // Initialize content when panel opens
   useEffect(() => {
     if (isOpen && cmHandle) {
       cmHandle.setContent(editor.getHTML());
@@ -168,14 +160,12 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     }
   }, [isOpen, cmHandle, editor]);
 
-  // Apply editor theme
   useEffect(() => {
     if (!cmHandle) return;
 
     loadCodeMirrorTheme(currentThemeSetting).then((theme) => cmHandle.setTheme(theme));
   }, [currentThemeSetting, resolvedDark, cmHandle]);
 
-  // Resize handling
   const handleResizeStart = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
@@ -212,14 +202,11 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     <div
       className="border-t border-border bg-muted/30"
       onKeyDown={(event) => {
-        // Escape is a bridge back to writing: the panel can stay open, but the
-        // caret returns to the Chapter text.
         if (event.key !== "Escape") return;
         event.stopPropagation();
         editor.commands.focus();
       }}
     >
-      {/* Panel header */}
       <div className="flex items-center justify-between px-4 py-1.5 border-b border-border bg-background">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">{t("editor.htmlSource")}</span>
@@ -291,7 +278,6 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
         </div>
       </div>
 
-      {/* Editor area */}
       <div style={{ height: panelHeight }} className="overflow-hidden">
         {isLoading && (
           <div className="flex items-center justify-center h-full">
@@ -301,7 +287,6 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
         <div ref={containerRef} className={`h-full overflow-auto ${isLoading ? "hidden" : ""}`} />
       </div>
 
-      {/* Resize handle */}
       <div
         className="h-1 cursor-ns-resize bg-transparent hover:bg-primary/20 transition-colors"
         onMouseDown={handleResizeStart}

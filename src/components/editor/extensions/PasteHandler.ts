@@ -10,23 +10,9 @@ import { hasRichFormatting } from "@/components/editor/clipboard";
 import { claimPastedImage } from "@/lib/pasted-image";
 
 export interface PasteHandlerOptions {
-  /**
-   * Called when the user pastes plain text that looks like Markdown and the
-   * "prompt on Markdown paste" setting is enabled. Receives the raw text. When
-   * a handler is provided and chooses to intercept, the paste is swallowed and
-   * the handler is responsible for inserting content (e.g. after a dialog).
-   */
   onMarkdownPaste: ((text: string) => void) | null;
 }
 
-/**
- * PasteHandler extension for content pasted from external sources like Google
- * Docs and Microsoft Word.
- *
- * HTML cleanup (style stripping, custom rules) is delegated to the configurable
- * paste-cleanup engine. This extension also handles image/blob paste and drop,
- * and preserves indent attributes on the pasted ProseMirror slice.
- */
 export const PasteHandler = Extension.create<PasteHandlerOptions>({
   name: "pasteHandler",
 
@@ -47,26 +33,16 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
             const clipboardData = event.clipboardData;
             if (!clipboardData) return false;
 
-            // ProseMirror's own capturePaste already takes the pictures
-            // WebKitGTK only pastes natively, so the helper does not capture.
             const pastedImage = claimPastedImage(event, { capture: false });
             if (pastedImage) {
-              pastedImage
-                .then((image) => image && readImageAsDataUrl(image, view))
-                // A copied file too large or gone inserts nothing.
-                .catch(() => {});
+              pastedImage.then((image) => image && readImageAsDataUrl(image, view)).catch(() => {});
               return true;
             }
 
-            // Offer Markdown conversion when the clipboard is plain Markdown
-            // text (no rich HTML) and the author enabled the prompt.
             if (options.onMarkdownPaste) {
               const text = clipboardData.getData("text/plain");
               const htmlPayload = clipboardData.getData("text/html");
               const isPlainSource = !htmlPayload || !hasRichFormatting(htmlPayload);
-              // `view.input.shiftKey` reflects a paste-without-formatting
-              // (Ctrl/Cmd+Shift+V); never prompt for conversion there or inside
-              // code blocks.
               const plainPaste = Boolean(
                 (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey
               );
@@ -82,8 +58,6 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
               }
             }
 
-            // Handle HTML paste containing blob: URLs (e.g. screenshots in
-            // Tauri webview where image/* clipboard items aren't exposed).
             const html = clipboardData.getData("text/html");
             if (html && /\bblob:/.test(html)) {
               convertBlobImagesInHtml(html, view);
@@ -110,24 +84,14 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
             return cleanPastedHtml(html, settings);
           },
 
-          // Handle the pasted slice to preserve marks and node attributes
           transformPasted(slice: Slice) {
-            // The issue: When pasting, ProseMirror may "open" the first node to merge
-            // it with the existing paragraph at the cursor. This causes the first
-            // paragraph's attributes (like textIndent) to be lost.
-            //
-            // Solution: If the first paragraph has special attributes (indent, textIndent),
-            // we set openStart to 0 to prevent merging and preserve all formatting.
-
             const processFragment = (fragment: Fragment): Fragment => {
               const nodes: Node[] = [];
 
               fragment.forEach((node) => {
                 if (node.isText) {
-                  // Text nodes keep their marks
                   nodes.push(node);
                 } else if (node.content.size > 0) {
-                  // Recursively process child content
                   const newContent = processFragment(node.content);
                   nodes.push(node.copy(newContent));
                 } else {
@@ -155,11 +119,9 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
               return found;
             };
 
-            // Check if the first node has indent attributes that would be lost
             let newOpenStart = slice.openStart;
             let newOpenEnd = slice.openEnd;
 
-            // Prevent images from being "opened" and merged with surrounding text.
             if (containsImageNode(newContent)) {
               newOpenStart = 0;
               newOpenEnd = 0;
@@ -167,14 +129,11 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
 
             if (slice.openStart > 0 && newContent.firstChild) {
               const firstNode = newContent.firstChild;
-              // Check for indent-related attributes
               const hasIndentAttrs =
                 (firstNode.attrs.indent && firstNode.attrs.indent > 0) ||
                 (firstNode.attrs.firstLineIndent && firstNode.attrs.firstLineIndent !== null);
 
               if (hasIndentAttrs) {
-                // Set openStart to 0 to prevent merging with existing paragraph
-                // This ensures the first paragraph keeps its indentation
                 newOpenStart = 0;
               }
             }
@@ -187,10 +146,6 @@ export const PasteHandler = Extension.create<PasteHandlerOptions>({
   },
 });
 
-/**
- * Read an image as a data URL and insert it into the editor.
- * Used by both paste and drop handlers to avoid blob: URLs that don't persist.
- */
 function readImageAsDataUrl(file: Blob, view: EditorView, dropEvent?: DragEvent): void {
   const reader = new FileReader();
   reader.onload = () => {
@@ -220,11 +175,6 @@ function readImageAsDataUrl(file: Blob, view: EditorView, dropEvent?: DragEvent)
   reader.readAsDataURL(file);
 }
 
-/**
- * Fetch blob: URLs in pasted HTML, convert them to data URLs, and insert
- * the resulting image nodes.  Blob URLs are ephemeral — they don't survive
- * a page reload, so we must materialise the data before saving.
- */
 async function convertBlobImagesInHtml(html: string, view: EditorView): Promise<void> {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const blobImages = Array.from(doc.querySelectorAll<HTMLImageElement>('img[src^="blob:"]'));

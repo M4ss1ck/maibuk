@@ -56,7 +56,6 @@ const END_SLOT_KEY = "end-slot";
 const FIXED_KEY = "fixed";
 const HANDLE_GRIP =
   "z-10 flex items-center justify-center max-sm:hidden before:h-9 before:w-1 before:rounded-full before:bg-border before:content-[''] hover:before:bg-primary focus-visible:before:bg-primary";
-/** Items whose centers sit this close vertically share a row. */
 const ROW_TOLERANCE_PX = 14;
 
 const NOOP_CALLBACKS: ToolbarGroupCallbacks = {
@@ -84,7 +83,6 @@ interface Carry<Slot> {
   id: string;
   at: CarryAt<Slot>;
   snapshot: ToolbarConfig;
-  /** A divider pulled from the Divider source that has not reached the toolbar. */
   fresh: boolean;
 }
 
@@ -94,7 +92,6 @@ interface SlotRowItem<Slot> {
   after: Slot | null;
 }
 
-/** The preview's options grouped into visual rows, top to bottom. */
 function rowsOf<Slot>(items: SlotRowItem<Slot>[]): { cy: number; items: SlotRowItem<Slot>[] }[] {
   const rows: { cy: number; items: SlotRowItem<Slot>[] }[] = [];
   for (const item of items) {
@@ -128,12 +125,6 @@ function nearestSlotInRow<Slot>(
   return best?.slot ?? null;
 }
 
-/**
- * Where Up or Down takes a carried entry drawn at `from`: the nearest slot in
- * the wrapped row above or below, the tray past the last row, or null to stay.
- * A row's last slot is also the next row's first, so the slot the entry holds
- * is skipped; otherwise the arrow would land where it already is and stick.
- */
 export function verticalMoveTarget<Slot>(
   items: SlotRowItem<Slot>[],
   from: { x: number; y: number },
@@ -169,31 +160,18 @@ function optionByKey(root: HTMLElement | null, key: string): HTMLElement | null 
 }
 
 interface MoveModeAdapter<Slot> {
-  /** Every slot the carried entry may take, in reading order. */
   slots: (carriedId: string) => Slot[];
   sameSlot: (a: Slot, b: Slot) => boolean;
-  /** The preview's options without the carried one, with the slot on each side. */
   rowItems: (carriedId: string) => SlotRowItem<Slot>[];
-  /** Writes the carried entry at `at` to the store, so the preview updates live. */
   place: (carry: Carry<Slot>, at: CarryAt<Slot>) => void;
   describe: (carry: Carry<Slot>, at: CarryAt<Slot>) => string;
   dropMessage: (carry: Carry<Slot>) => string;
-  /** Called after the drop is written; returns the key focus lands on. */
   afterDrop: (carry: Carry<Slot>) => string;
   label: (id: string) => string;
-  /** The option focus stays on while carrying; the carried entry's own unless it has none there. */
   carriedFocusKey?: (carry: Carry<Slot>) => string;
-  /** What Enter on an option picks up, and from where. */
   startFrom: (key: string) => { id: string; at: CarryAt<Slot>; fresh?: boolean } | null;
 }
 
-/**
- * The keyboard move mode (#672): Enter picks a button up, arrows move it with
- * the preview updating live, Enter drops, Escape restores the snapshot. It is
- * hand-written because React Aria's keyboard drag moves between drop targets
- * without moving the button; the dialog's arrows are owned only while carrying
- * (`data-owns-arrows`), over the arrow navigation of ADR 0025.
- */
 function useMoveMode<Slot>(
   rootRef: RefObject<HTMLDivElement | null>,
   adapter: MoveModeAdapter<Slot>,
@@ -266,13 +244,10 @@ function useMoveMode<Slot>(
   };
 
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
-    // A key of the author's own ends the wait for focus to settle after a drop.
     if (!carry) focusKeyRef.current = null;
     const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"][data-key]');
     if (!option || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!carry) {
-      // Escape leaves the layout before it closes the dialog: focus goes back
-      // to where the dialog starts, and a second Escape closes it.
       if (event.key === "Escape" && focusManager) {
         event.preventDefault();
         event.stopPropagation();
@@ -280,7 +255,6 @@ function useMoveMode<Slot>(
         return;
       }
       if (event.key !== "Enter" && event.key !== " ") return;
-      // React Aria's own keyboard drag must not take Enter in these previews.
       const start = adapter.startFrom(option.dataset.key ?? "");
       if (!start) return;
       event.preventDefault();
@@ -306,24 +280,18 @@ function useMoveMode<Slot>(
     }
   };
 
-  // Focus follows the carried button as it moves between the preview and the
-  // tray, and lands where a drop or cancel left it. A passive effect, so it
-  // runs after React Aria hands focus to a list whose focused item just left.
   useEffect(() => {
     const key = carriedKey ?? focusKeyRef.current;
     if (key === null) return;
     const target = optionByKey(rootRef.current, key);
     if (target && document.activeElement !== target) target.focus();
     if (carry) return;
-    // React Aria's follow-up focus lands within this task; after it, focus is the author's again.
     const settle = setTimeout(() => {
       focusKeyRef.current = null;
     }, 0);
     return () => clearTimeout(settle);
   }, [carry, carriedKey, config, rootRef]);
 
-  // When the carried button leaves a list, React Aria focuses that list's
-  // neighbouring item a render later; focus goes back to the button.
   const onFocusCapture = (event: FocusEvent<HTMLDivElement>) => {
     const key = carriedKey ?? focusKeyRef.current;
     if (key === null) return;
@@ -333,7 +301,6 @@ function useMoveMode<Slot>(
     if (target) queueMicrotask(() => target.focus());
   };
 
-  // Focus leaving the layout while carrying cancels the move.
   const onBlurCapture = () => {
     if (!carry) return;
     setTimeout(() => {
@@ -342,8 +309,6 @@ function useMoveMode<Slot>(
     }, 0);
   };
 
-  // React Aria's press handling completes a press on keyup, which would start
-  // its own keyboard drag; the move mode owns Enter and Space on these options.
   const onKeyUpCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     if (!(event.target as HTMLElement).closest('[role="option"][data-key]')) return;
@@ -363,7 +328,6 @@ function useMoveMode<Slot>(
   };
 }
 
-/** The text a drag carries: which button, and whether it left the preview or the tray. */
 function dragItems(
   keys: Iterable<unknown>,
   from: "preview" | "tray",
@@ -390,12 +354,6 @@ const itemClass =
         : `hover:bg-primary/10 ${isFocusVisible ? "ring-2 ring-primary" : ""}`
     } ${isDragging ? "opacity-40" : ""}`;
 
-/**
- * The real controls of each Toolbar Button, rendered once outside the
- * previews' lists. React Aria controls (the font Selects, the color pickers)
- * nested inside a list item rebuild that list's collection without end, so
- * each item shows a copy of this markup instead; it is inert either way.
- */
 function useControlMarkup(ids: string[]) {
   const sourceRef = useRef<HTMLDivElement>(null);
   const [markup, setMarkup] = useState<Record<string, string>>({});
@@ -471,7 +429,6 @@ function TrayHeading({ id, title, note }: { id: string; title: string; note: str
   );
 }
 
-/** The layouts' hint, with each key drawn as a chip. */
 function KeyboardHint({
   i18nKey,
 }: {
@@ -538,7 +495,6 @@ function SkeletonBody() {
   );
 }
 
-/** Hidden Toolbar Buttons in default order: core groups, then Plugin buttons as they registered. */
 function hiddenButtons(config: ToolbarConfig): ToolbarEntryId[] {
   const hidden = new Set(
     [...config.start, ...config.end]
@@ -560,7 +516,6 @@ function shownWithout(config: ToolbarConfig, section: ToolbarSection, id: string
   return displayedToolbarEntries(config[section].filter((entry) => entry.id !== id));
 }
 
-/** The slot an entry holds now, counted among the shown entries without it. */
 function slotOf(config: ToolbarConfig, id: string): ToolbarSlot | null {
   const section = sectionOf(config, id);
   if (!section) return null;
@@ -572,10 +527,6 @@ function slotOf(config: ToolbarConfig, id: string): ToolbarSlot | null {
   return { section, index };
 }
 
-/**
- * The slot a pointer drop target stands for in the Editor Toolbar preview, with
- * the dragged entry left out of the count, or null where nothing may land.
- */
 export function previewSlotOfDropTarget(
   config: ToolbarConfig,
   target: DropTarget,
@@ -598,7 +549,6 @@ export function previewSlotOfDropTarget(
   return { section, index: target.dropPosition === "after" ? index + 1 : index };
 }
 
-/** Whether the dragged entry may land at a slot: a divider never beside another, or at a lane's end. */
 export function previewAcceptsDrop(
   config: ToolbarConfig,
   slot: ToolbarSlot | null,
@@ -626,11 +576,6 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-/**
- * The Toolbar layout: the real Editor Toolbar, inert and always expanded, in a
- * card that sketches the app, with the hidden buttons and the Divider source
- * in a tray below it.
- */
 export function ToolbarArrangementLayout({ editor, announce }: ArrangementLayoutProps) {
   const { t } = useTranslation();
   useToolbarRegistryRevision();
@@ -747,7 +692,6 @@ export function ToolbarArrangementLayout({ editor, announce }: ArrangementLayout
       const stillShown = sectionOf(useSettingsStore.getState().toolbarConfig, carry.id) !== null;
       return isDividerId(carry.id) && !stillShown ? DIVIDER_SOURCE_KEY : carry.id;
     },
-    // A divider in the tray has no option of its own; the Divider source stands in for it.
     carriedFocusKey: (carry) =>
       carry.at === "tray" && isDividerId(carry.id) ? DIVIDER_SOURCE_KEY : carry.id,
   };
@@ -833,7 +777,6 @@ export function ToolbarArrangementLayout({ editor, announce }: ArrangementLayout
     onRootDrop: (event) => hideDropped(event.items),
   });
 
-  // Anywhere outside the toolbar hides what was dragged out of it.
   const { dropProps } = useDrop({
     ref: rootRef,
     getDropOperationForPoint: (types, _allowed, x, y) => {
@@ -964,8 +907,6 @@ export function ToolbarArrangementLayout({ editor, announce }: ArrangementLayout
                         id={END_SLOT_KEY}
                         textValue={t("toolbar.settings.end")}
                         aria-label={t("toolbar.settings.end")}
-                        // Mounted always, so the collection does not change under
-                        // a carried button; shown only while something moves.
                         className={`inline-flex h-[30px] items-center justify-center rounded-lg border-dashed text-[11px] font-medium uppercase tracking-[0.04em] ${endStart} ${
                           !moving
                             ? "invisible w-0 overflow-hidden border-0 px-0"
@@ -1032,7 +973,6 @@ export function ToolbarArrangementLayout({ editor, announce }: ArrangementLayout
               : t("toolbar.settings.hiddenCount", { count: hidden.length })
           }
         />
-        {/* The tray's frame holds the list and, when nothing is hidden, the note beside it. */}
         <div className={trayClass(trayHot)}>
           <ListBox
             aria-labelledby="toolbar-tray-title"
@@ -1118,10 +1058,6 @@ const SELECTION_TOOLBAR_ELIGIBLE = (config: ToolbarConfig): ToolbarEntryId[] => 
   ),
 ];
 
-/**
- * The Selection layout: localized selected text with the real Selection
- * Toolbar above it, and a tray of the buttons it may hold but does not.
- */
 export function SelectionArrangementLayout({ editor, announce }: ArrangementLayoutProps) {
   const { t } = useTranslation();
   useToolbarRegistryRevision();
@@ -1316,8 +1252,6 @@ export function SelectionArrangementLayout({ editor, announce }: ArrangementLayo
               <SkeletonBar width="100%" />
               <SkeletonBar width="94%" />
               <span className="h-14" />
-              {/* The selected text sits mid-row, so the Selection Toolbar centred over the row is
-                  centred over it too, and wraps rather than leave a narrow preview. */}
               <div className="relative flex items-center gap-2">
                 <SkeletonBar className="flex-1" width="auto" />
                 <span className="whitespace-nowrap rounded-sm bg-primary/30 px-0.5 font-serif text-[17px] leading-relaxed">

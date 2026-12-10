@@ -16,8 +16,6 @@ function TaskListMenu({ editor, slot }: { editor: Editor; slot: HTMLElement }) {
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
     if (open) return;
-    // The author goes back to the text. Checked a frame later, once the move
-    // has landed: a close on blur leaves focus where the author moved it.
     requestAnimationFrame(() => {
       if (editor.isDestroyed) return;
       const active = document.activeElement;
@@ -25,7 +23,6 @@ function TaskListMenu({ editor, slot }: { editor: Editor; slot: HTMLElement }) {
     });
   };
 
-  // Read when opened: the slot's position changes with every edit before it.
   const pos = isOpen ? editor.view.posAtDOM(slot, 0) : 0;
   const actions: ItemAction[] = isOpen
     ? [
@@ -58,12 +55,10 @@ function TaskListMenu({ editor, slot }: { editor: Editor; slot: HTMLElement }) {
   );
 }
 
-/** The ⋯ button of each outermost Task List, portaled into the slots `TaskListOrder` decorates. */
 export function TaskListMenus({ editor }: { editor: Editor | null }) {
   const [slots, setSlots] = useState<HTMLElement[]>([]);
 
   useEffect(() => {
-    // Absent in an editor without Task Lists.
     const storage: TaskListOrderStorage | undefined = editor?.storage.taskListOrder;
     if (!storage) return;
     const sync = () => setSlots(Array.from(storage.slots));

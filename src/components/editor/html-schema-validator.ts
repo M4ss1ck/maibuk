@@ -3,16 +3,11 @@ import type { EditorView } from "@codemirror/view";
 
 type HtmlDiagnostic = Pick<Diagnostic, "from" | "to" | "severity" | "message">;
 
-/**
- * Validate HTML string and return diagnostics.
- * Uses DOMParser for structural validation.
- */
 export function validateHtml(html: string): HtmlDiagnostic[] {
   if (!html.trim()) return [];
 
   const diagnostics: HtmlDiagnostic[] = [];
 
-  // Use DOMParser to check for structural errors
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, "text/html");
   const parserErrors = doc.querySelectorAll("parsererror");
@@ -26,8 +21,6 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
     });
   }
 
-  // Check for common structural issues by regex scanning
-  // Detect unclosed tags (simple heuristic)
   const tagStack: { tag: string; pos: number }[] = [];
   const selfClosing = new Set([
     "br",
@@ -45,7 +38,6 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
     "wbr",
   ]);
 
-  // Tags that auto-close when nested inside themselves
   const autoClosing = new Set([
     "p",
     "li",
@@ -77,7 +69,6 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
     }
 
     if (fullMatch.startsWith("</")) {
-      // Closing tag
       const lastOpen = tagStack[tagStack.length - 1];
       if (lastOpen && lastOpen.tag === tagName) {
         tagStack.pop();
@@ -90,11 +81,9 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
         });
       }
     } else {
-      // Opening tag — check for auto-closing
       if (autoClosing.has(tagName)) {
         const lastOpen = tagStack[tagStack.length - 1];
         if (lastOpen && lastOpen.tag === tagName) {
-          // Auto-close the previous same tag (invalid nesting)
           tagStack.pop();
           diagnostics.push({
             from: pos,
@@ -108,7 +97,6 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
     }
   }
 
-  // Report unclosed tags
   for (const unclosed of tagStack) {
     diagnostics.push({
       from: unclosed.pos,
@@ -121,9 +109,6 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
   return diagnostics;
 }
 
-/**
- * Create a CodeMirror linter extension from the HTML validator.
- */
 export function createHtmlLinter(linter: typeof linterFn) {
   return linter(
     (view: EditorView): Diagnostic[] => {

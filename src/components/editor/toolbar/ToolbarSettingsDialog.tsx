@@ -42,7 +42,6 @@ const LAYOUTS = [
 ] as const;
 
 interface ToolbarSettingsDialogProps {
-  /** The editor whose real toolbar controls the previews render, inert. */
   editor: Editor;
   isOpen: boolean;
   onClose: () => void;
@@ -55,13 +54,10 @@ export function ToolbarSettingsDialog({ editor, isOpen, onClose }: ToolbarSettin
   const [layout, setLayout] = useState<ToolbarSettingsLayout>("toolbar");
   const liveRef = useRef<HTMLDivElement>(null);
 
-  // The dialog opens on the Toolbar layout every time; the last choice is not kept.
   useEffect(() => {
     if (isOpen) setLayout("toolbar");
   }, [isOpen]);
 
-  // Written straight into the live region, clearing it first, so a repeated
-  // message is announced again.
   const announce = (message: string) => {
     const live = liveRef.current;
     if (!live) return;
@@ -203,13 +199,10 @@ interface ToolbarSectionGridProps {
 function ToolbarSectionGrid({ section, entries, announceMove }: ToolbarSectionGridProps) {
   const { t } = useTranslation();
   const [isDragging, setIsDragging] = useState(false);
-  // Re-render the list when Plugins register or unregister their buttons.
   useToolbarRegistryRevision();
   const moveToolbarEntry = useSettingsStore((state) => state.moveToolbarEntry);
   const moveToolbarEntryTo = useSettingsStore((state) => state.moveToolbarEntryTo);
 
-  // The Modal already makes the editor inert, so a caret left there would
-  // slow every keyboard move of the drag.
   const dragHandlers = useParkSelectionWhileDragging({
     onDragStart: () => setIsDragging(true),
     onDragEnd: () => setIsDragging(false),
@@ -291,15 +284,10 @@ function ToolbarSectionGrid({ section, entries, announceMove }: ToolbarSectionGr
   return (
     <TooltipGroup>
       <GridList
-        // Retained buttons of absent Plugins stay in the config but are not
-        // listed: every reorder/drop path below resolves by id, so hiding them
-        // here moves nothing.
         items={entries.filter((entry) => entry.kind !== "group" || isLiveToolbarEntry(entry.id))}
         aria-label={t(`toolbar.settings.${section}`)}
         className={`${TOOLBAR_SETTINGS_ROW_MIN_WIDTH} min-h-8 max-h-[55vh] overflow-y-auto space-y-2 py-2`}
         dragAndDropHooks={dragAndDropHooks}
-        // The rows read isDragging; GridList re-renders cached rows only
-        // when a listed dependency changes.
         dependencies={[isDragging]}
         renderEmptyState={() => null}
       >
@@ -343,8 +331,6 @@ function GroupGridItem({ section, entry, isDragging, onMove }: GroupGridItemProp
   const inSelectionToolbar = useSettingsStore((state) =>
     state.toolbarConfig.selectionToolbar.includes(entry.id)
   );
-  // Plugin buttons join the same ordering, visibility, and Selection Toolbar
-  // membership as core groups.
   const { label, Icon } = toolbarButtonPresentation(entry.id, t);
   const floatingEligible = isFloatingEligible(entry.id);
 
@@ -507,8 +493,6 @@ function canInsertDividerAt(entries: ToolbarEntry[], index: number): boolean {
   return previous?.kind !== "divider" && next?.kind !== "divider";
 }
 
-// Touch has no hover to reveal the between-rows control: the row offers it
-// in its Actions column instead.
 function InsertDividerCell({ section, index }: { section: ToolbarSection; index: number }) {
   const { t } = useTranslation();
   const addToolbarDivider = useSettingsStore((state) => state.addToolbarDivider);

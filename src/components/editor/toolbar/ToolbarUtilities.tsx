@@ -10,7 +10,6 @@ interface ToolbarUtilityClusterProps {
   onToolbarSettings: () => void;
 }
 
-/** The Editor Toolbar's fixed buttons that open help and the Customize toolbar dialog. */
 export function ToolbarUtilityCluster({
   onShortcutsHelp,
   onToolbarSettings,
@@ -42,7 +41,6 @@ interface ToolbarFixedUtilitiesProps {
   onToggleExpanded: () => void;
 }
 
-/** Content width, zoom and the expand toggle, which always end the Editor Toolbar. */
 export function ToolbarFixedUtilities({
   isExpanded,
   onToggleExpanded,

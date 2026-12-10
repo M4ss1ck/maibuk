@@ -4,9 +4,6 @@ import type { EditorView } from "@tiptap/pm/view";
 
 const taskItemDeletionKey = new PluginKey("taskItemDeletion");
 
-// Collapsed cursor at the start of a taskItem's first paragraph: its text
-// starts two positions after the taskItem start, which also proves the
-// paragraph is the first child.
 function isAtStartOfFirstTaskParagraph(view: EditorView): boolean {
   const { selection, schema } = view.state;
   if (!selection.empty) return false;
@@ -30,10 +27,6 @@ function isAtStartOfFirstTaskParagraph(view: EditorView): boolean {
   return $from.pos === $from.before(taskItemDepth) + 2;
 }
 
-// Android crosses the noneditable checkbox with beforeinput
-// (deleteContentBackward) instead of a Backspace keydown, bypassing the
-// ListKeymap chain. Forward that boundary case through handleKeyDown, and
-// prevent the native default only when the chain handles it.
 export const TaskItemDeletion = Extension.create({
   name: "taskItemDeletion",
 

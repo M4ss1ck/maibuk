@@ -5,9 +5,6 @@ import { consumeStartupEntrance, startupEntranceDelay } from "@/lib/startup-scre
 
 export function LoadingScreen() {
   const { t } = useTranslation();
-  // Read once, during the first render: index.html's startup screen already
-  // played part of the logo entrance, and this mount continues it rather than
-  // starting it over with a flicker.
   const [delay] = useState(startupEntranceDelay);
 
   useEffect(() => {

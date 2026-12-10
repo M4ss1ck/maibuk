@@ -361,3 +361,9 @@ Governs: `src/lib/window/trayMenu.ts`
 baseLanguage in src/lib/writing-language.ts lowercases the part before the first - or _ and returns null unless it matches ^[a-z]{2,8}$. Writing language tags come from imported EPUBs and sync, so they are untrusted; passing a malformed value through would reach dictionary lookup and Spell Check Worker loading.
 
 Governs: `src/lib/writing-language.ts`
+
+### The editor's Tauri clipboard read skips readImage on Android
+
+In src/components/editor/clipboard.ts, readViaTauri and readClipboardImageDataUrl call the clipboard-manager readImage only when IS_ANDROID is false. The plugin's image APIs are not implemented on Android and calling them only produces errors. Removing the guard adds noise on every paste and never yields an image.
+
+Governs: `src/components/editor/clipboard.ts`

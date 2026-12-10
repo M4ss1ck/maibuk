@@ -31,20 +31,15 @@ export function WidthControl() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const widthInputRef = useRef<HTMLInputElement>(null);
 
-  // The slider gets one extra stop after the max px value for "Full".
   const sliderFullValue = EDITOR_CONTENT_WIDTH_MAX + EDITOR_CONTENT_WIDTH_STEP;
   const isFullWidth = editorContentWidth >= EDITOR_CONTENT_WIDTH_FULL;
   const sliderValue = isFullWidth
     ? sliderFullValue
     : Math.min(editorContentWidth, EDITOR_CONTENT_WIDTH_MAX);
-  // Measured presets (ascending), excluding the Full sentinel.
   const measuredPresetValues = EDITOR_CONTENT_WIDTH_PRESETS.filter(
     (preset) => preset.value !== EDITOR_CONTENT_WIDTH_FULL
   ).map((preset) => preset.value);
 
-  // How strongly a preset is "active" for the current width, in [0, 1].
-  // Adjacent presets blend linearly so the value's position between them is
-  // visible; the tail regions and the Full sentinel stay fully lit / discrete.
   const presetWeight = (presetValue: number): number => {
     if (presetValue === EDITOR_CONTENT_WIDTH_FULL) return isFullWidth ? 1 : 0;
     if (isFullWidth) return 0;
@@ -106,7 +101,6 @@ export function WidthControl() {
         </button>
       </Tooltip>
 
-      {/* A React Aria popover: focus moves into it, Tab stays, Esc closes and returns to the trigger. */}
       <Popover
         triggerRef={buttonRef}
         isOpen={showMenu}

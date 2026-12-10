@@ -65,7 +65,7 @@ export function createSymbolSuggestionRenderer(): SuggestionOptions<
       if (!container || !clientRect) return;
       const rect = clientRect();
       if (!rect) return;
-      const POPUP_WIDTH = 320; // w-80
+      const POPUP_WIDTH = 320;
       const padding = 8;
       const left = Math.min(
         Math.max(rect.left + window.scrollX, padding + window.scrollX),

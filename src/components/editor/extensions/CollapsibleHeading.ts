@@ -20,9 +20,7 @@ export const collapsibleHeadingPluginKey = new PluginKey<CollapsibleHeadingState
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     collapsibleHeading: {
-      /** Expands any collapsed headings whose section contains the given position. */
       revealPosition: (pos: number) => ReturnType;
-      /** Toggles the heading whose section contains the caret. */
       toggleHeadingCollapse: () => ReturnType;
     };
   }
@@ -91,7 +89,6 @@ export const CollapsibleHeading = Extension.create<CollapsibleHeadingOptions>({
           const pluginState = collapsibleHeadingPluginKey.getState(state);
           if (!pluginState || pluginState.collapsed.size === 0) return false;
 
-          // Build the chain of headings whose section contains `pos`.
           const stack: { id: string | null; level: number }[] = [];
           state.doc.descendants((node, nodePos) => {
             if (node.type.name !== "heading" || nodePos >= pos) return;
@@ -139,8 +136,6 @@ export const CollapsibleHeading = Extension.create<CollapsibleHeadingOptions>({
 
   addKeyboardShortcuts() {
     return {
-      // The collapse widget is not Tab-reachable inside the contenteditable;
-      // the caret's section toggles from the keyboard instead.
       "Mod-Alt-h": () => this.editor.commands.toggleHeadingCollapse(),
     };
   },
@@ -251,13 +246,10 @@ export const CollapsibleHeading = Extension.create<CollapsibleHeadingOptions>({
                       button.setAttribute("data-heading-id", headingId);
                       button.innerHTML = CHEVRON_SVG;
                       button.addEventListener("mousedown", (event) => {
-                        // Keep the editor selection while the button is used.
                         event.preventDefault();
                         event.stopPropagation();
                       });
                       button.addEventListener("click", (event) => {
-                        // detail 0 is a keyboard-driven click, already handled
-                        // on keydown; toggle once per activation.
                         if (event.detail === 0) return;
                         event.preventDefault();
                         event.stopPropagation();
@@ -267,8 +259,6 @@ export const CollapsibleHeading = Extension.create<CollapsibleHeadingOptions>({
                           })
                         );
                       });
-                      // ProseMirror owns Enter keydown at the editor root, so
-                      // the button's own keyboard activation runs here first.
                       button.addEventListener("keydown", (event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
                         event.preventDefault();

@@ -32,8 +32,6 @@ import { registerBackDismiss } from "@/lib/platform/backDismiss";
 import { useCommandHint } from "@/lib/command-keys";
 import type { CommandId } from "@/lib/shortcut-registry";
 
-// Tutorial steps that point at a sidebar item (the desktop sidebar only; the
-// mobile menu is closed while the Tutorial runs, so those steps show centered).
 const NAV_TUTORIAL_ANCHORS: Record<string, string | undefined> = {
   "/metrics": "books.metrics",
   "/settings": "books.settings",
@@ -58,8 +56,6 @@ export function Layout() {
     getPluginSidebarEntries,
     getPluginSidebarEntries
   );
-  // A Stopped Plugin's entry is marked (#618), so the sidebar re-reads on
-  // every lifecycle change and once the launch scan settles.
   const pluginLifecycle = useInstalledPluginLifecycle();
   usePluginLifecycleRevision(pluginLifecycle);
   usePluginLaunchScanned(pluginLifecycle);
@@ -81,7 +77,6 @@ export function Layout() {
     ref: mobileDialogRef,
   });
 
-  // After useDialogOverlay: its hidden-page cleanup must run before the restore.
   useRestoreFocus(isMobileMenuOpen);
 
   useEffect(() => {
@@ -97,13 +92,9 @@ export function Layout() {
     label: string;
     icon: ReactNode;
     shortcut?: CommandId;
-    /** Why its Plugin stopped: the entry is marked, named, and tooltipped with it. */
     stoppedReason?: string;
-    /** The author showed intent for this entry (hover, focus, or press): a warm-on-intent Plugin starts. */
     onIntent?: () => void;
   };
-  // Core destinations first; the pinned tail (Metrics, Settings) is appended
-  // after the Plugin entries below, so it always renders last.
   const coreNavigationItems: NavItem[] = [
     {
       id: "/",
@@ -145,12 +136,6 @@ export function Layout() {
     },
   ];
 
-  // Plugin sidebar entries follow the core destinations, ordered by the
-  // contributions registry (Plugin name, then id, then declared order). A
-  // sidebar entry is its page's navigation Command, so it shows the same
-  // Shortcut hint as any other navigation control, once the scan registered
-  // that Command (an entry seeded from the last launch has none yet). Metrics
-  // and Settings come after them, whether or not a Plugin contributes an entry.
   const pluginNavItems: NavItem[] = pluginSidebarEntries.map((entry) => {
     const stopped = readStoppedPlugin(pluginLifecycle, entry.pluginId);
     return {
@@ -165,7 +150,6 @@ export function Layout() {
       onIntent: () => pluginLifecycle?.intend(entry.pluginId),
     };
   });
-  // The core destinations and the Plugin entries share one scrolling section.
   const scrollNavItems = [...coreNavigationItems, ...pluginNavItems];
 
   const sidebarContent = (mobile: boolean) => {
@@ -198,7 +182,6 @@ export function Layout() {
           }
         >
           {stopped ? (
-            // The mark sits on the icon's corner, so the collapsed sidebar shows it too.
             <span className="relative inline-flex shrink-0">
               {item.icon}
               <span
@@ -250,10 +233,6 @@ export function Layout() {
           data-tutorial={mobile ? undefined : "books.nav"}
         >
           <RouterProvider navigate={navigate} useHref={useHref}>
-            {/* One list, two sections: the core destinations and Plugin entries
-                scroll, and Metrics and Settings stay pinned at the bottom. It is
-                one roving stop, so Tab and the arrows walk the whole column in
-                order, through Ephemeral and any Plugin entry to the pinned pair. */}
             <ListBox
               aria-label={t("nav.primary")}
               selectionMode="none"
@@ -261,15 +240,6 @@ export function Layout() {
             >
               <ListBoxSection
                 id="destinations"
-                // The scroll box clips at its padding box, so a row's focus ring
-                // (2px outline, 2px offset) is cut off at the top of the first
-                // row, the bottom of the last, and both sides of every row. The
-                // padding buys the ring room. The negative top and left margins
-                // keep the rows where they were; the right and bottom padding
-                // stay inside the box, so the scrollbar keeps clear of the
-                // resize handle and does not spill into the pinned pair. The
-                // scroll padding stops scrollIntoView landing a row flush with
-                // the clip edge.
                 className="flex flex-col gap-2 min-h-0 overflow-y-auto pl-1.5 -ml-1.5 pr-1 pt-1.5 -mt-1.5 pb-1.5 scroll-py-1.5"
               >
                 {scrollNavItems.map(renderNavItem)}
@@ -277,10 +247,6 @@ export function Layout() {
               <ListBoxSection
                 id="pinned"
                 aria-label={t("nav.pinned")}
-                // The scroller's 6px bottom padding plus this 2px makes the
-                // original 8px gap, so Metrics and Settings stay where they
-                // were. The right inset matches the scroller's rows; a visible
-                // scrollbar still takes its own width, as it did before.
                 className="flex flex-col gap-2 shrink-0 pt-0.5 pr-1"
               >
                 {pinnedNavigationItems.map(renderNavItem)}

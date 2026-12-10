@@ -3,7 +3,6 @@ import { Plugin, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { quotesFor } from "@/components/editor/extensions/WritingQuotes";
 
-// Typed opener -> the pair we actually insert.
 const PAIRS: Record<string, { open: string; close: string }> = {
   "(": { open: "(", close: ")" },
   "[": { open: "[", close: "]" },
@@ -11,7 +10,6 @@ const PAIRS: Record<string, { open: string; close: string }> = {
   "`": { open: "`", close: "`" },
 };
 
-// Typed key -> closer glyph(s) it "types over" when one already follows the caret.
 const SKIP_OVER: Record<string, readonly string[]> = {
   ")": [")"],
   "]": ["]"],
@@ -19,10 +17,6 @@ const SKIP_OVER: Record<string, readonly string[]> = {
   "`": ["`"],
 };
 
-/**
- * Shared autoclose transaction logic.
- * Returns true if the input was handled (autoclose engaged), false otherwise.
- */
 function tryAutoclose(
   view: EditorView,
   from: number,
@@ -33,15 +27,12 @@ function tryAutoclose(
   const { state } = view;
   const { $from } = state.selection;
 
-  // Disable inside code blocks (but not inline code marks)
   for (let depth = $from.depth; depth >= 0; depth -= 1) {
     if ($from.node(depth).type.spec.code) return false;
   }
 
   const quotes = quotesFor(getLanguage());
 
-  // Skip over an existing closer. The quote key steps past the language's
-  // closing quote (two characters in French) or a legacy straight one.
   const skip = text === '"' ? [quotes.close, '"'] : SKIP_OVER[text];
   if (skip) {
     for (const candidate of skip) {
@@ -59,8 +50,6 @@ function tryAutoclose(
   const before = from > 1 ? state.doc.textBetween(from - 1, from) : "";
   if (before === "\\") return false;
 
-  // Fence exception: when two backticks immediately precede the caret,
-  // a third backtick should insert literally (for markdown code fences).
   if (text === "`" && from >= 3) {
     const twoBefore = state.doc.textBetween(from - 2, from);
     if (twoBefore === "``") return false;
@@ -93,7 +82,6 @@ function completeComposedQuote(view: EditorView, getLanguage: () => string): voi
 
   const quotes = quotesFor(getLanguage());
 
-  // The dead-key composition commits a straight "; upgrade it to the language's pair.
   const before = state.doc.textBetween(from - 1, from);
   const escaped = from > 2 && state.doc.textBetween(from - 2, from - 1) === "\\";
   const after = state.doc.textBetween(
@@ -108,7 +96,6 @@ function completeComposedQuote(view: EditorView, getLanguage: () => string): voi
 }
 
 export const AutoClose = Extension.create<{
-  /** The writing language, read per keystroke. */
   getLanguage: () => string;
 }>({
   name: "autoClose",
@@ -130,14 +117,11 @@ export const AutoClose = Extension.create<{
             compositionend(view, event) {
               if ((event as CompositionEvent).data !== '"') return false;
 
-              // ProseMirror reconciles the composition into state in its own microtask.
               queueMicrotask(() => queueMicrotask(() => completeComposedQuote(view, getLanguage)));
               return false;
             },
 
             beforeinput(view, event) {
-              // Narrow the generic Event to InputEvent safely.
-              // We check for the properties we need rather than relying on instanceof.
               const inputEvent = event as InputEvent;
               if (
                 inputEvent.inputType !== "insertText" ||

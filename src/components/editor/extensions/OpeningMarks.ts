@@ -10,21 +10,16 @@ const OPENER: Record<Closer, string> = { "?": "¿", "!": "¡" };
 const OPENERS = "¿¡";
 const CLOSERS = "?!";
 
-// Where a question or exclamation can start: after the end of a sentence or
-// clause or a line break, or after an opening quote or bracket still open.
 const ENDS = new Set([".", "…", "?", "!", ";", ":", ",", "—", "–", "\n"]);
 const OPENING = new Set(["(", "[", "«", "“", "‘"]);
-// "’" is left out: it is also the apostrophe.
 const CLOSING: Record<string, string> = { ")": "(", "]": "[", "»": "«", "”": "“" };
 
 const OBJECT_REPLACEMENT = String.fromCodePoint(0xfffc);
 
-/** Hard breaks read as a line break; any other inline leaf as an opaque character. */
 const leafText = (node: PMNode) => (node.type.name === "hardBreak" ? "\n" : OBJECT_REPLACEMENT);
 
 const isDigit = (char: string | undefined) => char !== undefined && char >= "0" && char <= "9";
 
-/** A comma or period inside a number ("3,5", "3.5") ends nothing. */
 const isNumberSeparator = (text: string, index: number) =>
   (text[index] === "." || text[index] === ",") &&
   isDigit(text[index - 1]) &&
@@ -36,12 +31,6 @@ function skipSpaces(text: string, index: number): number {
   return start;
 }
 
-/**
- * Index where the question or exclamation ending at the end of `text` starts.
- * Scans back to the nearest boundary, passing over any quote or bracket the
- * text already closed: "(ya) vienes" is one question, "(ya vienes" starts
- * inside the bracket.
- */
 function questionStart(text: string): number {
   const awaiting: string[] = [];
   let insideStraightQuote = false;
@@ -50,7 +39,6 @@ function questionStart(text: string): number {
   for (let index = text.length - 1; index >= 0; index -= 1) {
     const char = text[index];
     if (char === '"') {
-      // An odd count up to here makes this quote an opening one.
       const opening = straightQuotes % 2 === 1;
       straightQuotes -= 1;
       if (!opening) insideStraightQuote = true;
@@ -75,12 +63,6 @@ function questionStart(text: string): number {
   return skipSpaces(text, 0);
 }
 
-/**
- * Where to insert the opening mark for a ? or ! typed at the end of `before`
- * (the paragraph's text up to the caret), or null when nothing should change.
- * A closer typed right after a run of closers extends the matching run of
- * openers at its outer edge, so "?!" opens as "¡¿".
- */
 export function openingMarkOffset(before: string): number | null {
   let runStart = before.length;
   while (runStart > 0 && CLOSERS.includes(before[runStart - 1])) runStart -= 1;
@@ -108,9 +90,7 @@ export function isSpanish(language: string | null | undefined): boolean {
 }
 
 interface LastOpener {
-  /** Position of the opening mark just inserted. */
   at: number;
-  /** Caret position right after its closing mark. */
   caret: number;
 }
 
@@ -136,7 +116,6 @@ function addOpeningMark(view: EditorView, from: number, to: number, text: string
   const offset = openingMarkOffset(before);
   if (offset === null) return false;
 
-  // Type the closer as its own step first so undo can take the opener back alone.
   view.dispatch(state.tr.insertText(text, from, to));
 
   const at = blockStart + offset;
@@ -158,19 +137,12 @@ function removeLastOpener(view: EditorView): boolean {
 }
 
 export interface OpeningMarksOptions {
-  /** The language of the text being edited, or null while Opening Marks are off. */
   getLanguage: () => string | null;
 }
 
-/**
- * Opening Marks: typing ? or ! in Spanish text adds the matching ¿ or ¡ where
- * the question or exclamation starts. Backspace right after takes it back.
- */
 export const OpeningMarks = Extension.create<OpeningMarksOptions>({
   name: "openingMarks",
 
-  // Its Backspace only acts right after an opener lands; run it before any other
-  // Backspace handler so none of them can take that keystroke first.
   priority: 1000,
 
   addOptions() {

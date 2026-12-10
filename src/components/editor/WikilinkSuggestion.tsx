@@ -17,7 +17,6 @@ export const WikilinkList = forwardRef<WikilinkListHandle, WikilinkListProps>(
   ({ items, command }, ref) => {
     const [selected, setSelected] = useState(0);
     useEffect(() => setSelected(0), [items]);
-    // The list is capped in height, so the arrows scroll the active option in.
     const listRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
       listRef.current?.querySelectorAll('[role="option"]')[selected]?.scrollIntoView({
@@ -89,7 +88,7 @@ export function createWikilinkRenderer(): SuggestionOptions["render"] {
       if (!container || !clientRect) return;
       const rect = clientRect();
       if (!rect) return;
-      const POPUP_WIDTH = 288; // w-72
+      const POPUP_WIDTH = 288;
       const padding = 8;
       const left = Math.min(
         Math.max(rect.left + window.scrollX, padding + window.scrollX),

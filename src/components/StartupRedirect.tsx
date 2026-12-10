@@ -18,14 +18,10 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
   const lastPath = useSettingsStore((s) => s.lastPath);
   const setLastPath = useSettingsStore((s) => s.setLastPath);
 
-  // Track hydration state locally
   const [hasHydrated, setHasHydrated] = useState(useSettingsStore.persist.hasHydrated());
-  // Start as checked=true if not at root (no redirect check needed)
   const [checked, setChecked] = useState(location.pathname !== "/");
 
-  // Listen for hydration completion
   useEffect(() => {
-    // Check if already hydrated (in case it happened before mount)
     if (useSettingsStore.persist.hasHydrated()) {
       setHasHydrated(true);
     }
@@ -45,11 +41,8 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
       return;
     }
 
-    // After navigate(), open the gate in a transition: the router updates its
-    // location in one, so an urgent update would mount children at "/" first.
     async function restore() {
       try {
-        // Cold deep-link bootstrap: race against 3000ms timeout that resolves to null
         if (location.pathname === "/") {
           try {
             const bootstrap = await Promise.race([
@@ -74,18 +67,14 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
                 }
               }
             }
-          } catch {
-            // Plugin/lookup failure must settle gate and do normal startup
-          }
+          } catch {}
         }
 
-        // No saved path or already at home - just render
         if (!lastPath || lastPath === "/") {
           setChecked(true);
           return;
         }
 
-        // For book routes, validate book exists
         const bookMatch = lastPath.match(/^\/book\/([^/]+)/);
         if (bookMatch) {
           const bookId = bookMatch[1];
@@ -95,7 +84,6 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
               bookId,
             ]);
             if (result.length === 0) {
-              // Book was deleted, clear the saved path
               setLastPath(null);
               setChecked(true);
               return;
@@ -118,7 +106,6 @@ export function StartupRedirect({ children }: StartupRedirectProps) {
     restore();
   }, [hasHydrated, checked, lastPath, navigate, setLastPath, t, location.pathname]);
 
-  // Show loading screen until hydrated and checked
   if (!hasHydrated || !checked) {
     return <LoadingScreen />;
   }

@@ -4,10 +4,6 @@ const MENU_WIDTH = 224;
 const MENU_HEIGHT = 300;
 const VIEWPORT_PADDING = 8;
 
-/**
- * Extract the word at a given ProseMirror position.
- * Uses Unicode-aware matching to support accented characters (Spanish, etc.).
- */
 export function getWordAtPosition(doc: PMNode, pos: number): { word: string } | null {
   const $pos = doc.resolve(pos);
   const parent = $pos.parent;
@@ -27,7 +23,6 @@ export function getWordAtPosition(doc: PMNode, pos: number): { word: string } | 
   if (start === end) return null;
 
   const word = text.slice(start, end);
-  // Skip single-char punctuation-only results
   if (/^['-]+$/.test(word)) return null;
 
   return { word };
@@ -51,7 +46,6 @@ export function adjustPosition(position: { top: number; left: number }, rect: DO
   };
 }
 
-/** The image node at or around `pos`; used by the image menu and insert dialog. */
 export function findImageNodeAtPos(doc: PMNode, pos: number): { node: PMNode; pos: number } | null {
   const $pos = doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth -= 1) {

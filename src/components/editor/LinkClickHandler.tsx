@@ -20,15 +20,9 @@ interface LinkClickDialogProps {
 interface LinkActivationDialogProps {
   url: string;
   onClose: () => void;
-  /** Shows the Remove action; omitted when the surface cannot change the Link. */
   onRemove?: () => void;
 }
 
-/**
- * Follows an internal Link at once, or returns an external href for the caller
- * to confirm. Works without a TipTap editor, so a resting Text Box can use it
- * as the editor does.
- */
 export function useLinkActivation() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -45,10 +39,6 @@ export function useLinkActivation() {
   );
 }
 
-/**
- * Copies a Link's URL through the platform clipboard adapter and reports it,
- * the one path shared by the editor's dialog and a Text Box's item menu.
- */
 export async function copyLinkToClipboard(url: string, t: TFunction) {
   try {
     const clipboard = await getClipboard();
@@ -59,10 +49,6 @@ export async function copyLinkToClipboard(url: string, t: TFunction) {
   }
 }
 
-/**
- * Confirms an external Link: Open, Copy URL, and Remove when the surface allows
- * it. Shared by the editor and the resting Text Box so both read the same.
- */
 export function LinkActivationDialog({ url, onClose, onRemove }: LinkActivationDialogProps) {
   const { t } = useTranslation();
 
@@ -111,7 +97,6 @@ export function LinkActivationDialog({ url, onClose, onRemove }: LinkActivationD
 export function LinkClickHandler({ editor }: LinkClickDialogProps) {
   const activateLink = useLinkActivation();
   const [url, setUrl] = useState<string | null>(null);
-  // Mod+Enter is handled on the editor DOM, not through useShortcuts.
   useBoundShortcutIds(["editor.followLink"]);
 
   useEffect(() => {
@@ -127,7 +112,6 @@ export function LinkClickHandler({ editor }: LinkClickDialogProps) {
       if (link) {
         event.preventDefault();
         event.stopPropagation();
-        // A drag that selected the Link's text ends in a click too; keep the selection.
         if (!(document.getSelection()?.isCollapsed ?? true)) return;
 
         const href = link.getAttribute("href");
@@ -137,7 +121,6 @@ export function LinkClickHandler({ editor }: LinkClickDialogProps) {
       }
     };
 
-    // Keyboard activation of the Link the caret sits in.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isModKey(event) || event.key !== "Enter") return;
       const { from, to } = editor.state.selection;
@@ -149,11 +132,8 @@ export function LinkClickHandler({ editor }: LinkClickDialogProps) {
       openLink(href);
     };
 
-    // Attach to the editor's DOM element
     const editorElement = editor.view.dom;
     editorElement.addEventListener("click", handleClick);
-    // Capture: read the Link under the caret before ProseMirror turns Enter
-    // into a paragraph break and the caret leaves the mark.
     editorElement.addEventListener("keydown", handleKeyDown, true);
 
     return () => {

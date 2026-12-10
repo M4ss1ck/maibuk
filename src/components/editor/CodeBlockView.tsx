@@ -38,9 +38,7 @@ export function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
       setCopied(true);
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard unavailable — nothing we can do
-    }
+    } catch {}
   }, [node.textContent]);
 
   const saveLanguage = useCallback(() => {

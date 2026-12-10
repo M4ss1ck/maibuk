@@ -15,12 +15,9 @@ interface EditFootnoteDialogProps {
   mode: "edit";
   isOpen: boolean;
   onClose: () => void;
-  /** The Footnote's number, shown in the description. */
   number: number;
   initialContent: string;
-  /** Receives the trimmed new text; not called when the text did not change. */
   onSave: (content: string) => void;
-  /** The Footnotes list entry the dialog was opened from. */
   restoreFocusTarget?: () => HTMLElement | null;
 }
 
@@ -35,7 +32,6 @@ export function FootnoteDialog(props: FootnoteDialogProps) {
   const [error, setError] = useState("");
   const [wasOpen, setWasOpen] = useState(isOpen);
 
-  // Every opening starts from the Footnote's current text, not a stale draft.
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
     if (isOpen) {
@@ -105,7 +101,6 @@ export function FootnoteDialog(props: FootnoteDialogProps) {
             rows={4}
             className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary"
             autoFocus
-            // A dialog opened from a closing Item Menu loses autoFocus to the menu's restore.
             data-autofocus=""
           />
           {error && <p className="text-sm text-destructive mt-1">{error}</p>}
