@@ -40,3 +40,29 @@ export const useModalStore = create<ModalState>((set) => ({
       };
     }),
 }));
+
+export function waitForNoModals(): Promise<void> {
+  if (useModalStore.getState().modalIds.length === 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = useModalStore.subscribe((state) => {
+      if (state.modalIds.length === 0) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+}
+
+export function waitForModalClosed(id: string | undefined): Promise<void> {
+  if (id === undefined || !useModalStore.getState().modalIds.includes(id)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const unsubscribe = useModalStore.subscribe((state) => {
+      if (!state.modalIds.includes(id)) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+}

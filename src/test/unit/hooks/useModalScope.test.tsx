@@ -1,7 +1,7 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, beforeEach } from "vitest";
 
-import { useModalStore } from "@/components/ui/modal-store";
+import { useModalStore, waitForModalClosed, waitForNoModals } from "@/components/ui/modal-store";
 import { useModalScope } from "@/hooks/useModalScope";
 
 describe("modal store stack", () => {
@@ -65,6 +65,70 @@ describe("modal store stack", () => {
 
     expect(useModalStore.getState().modalIds).toEqual(["first"]);
     expect(useModalStore.getState().openCount).toBe(1);
+  });
+});
+
+describe("waitForNoModals()", () => {
+  beforeEach(() => {
+    useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
+  });
+
+  it("resolves at once when no Modal is open", async () => {
+    await expect(waitForNoModals()).resolves.toBeUndefined();
+  });
+
+  it("resolves when the last Modal unregisters, not before", async () => {
+    useModalStore.getState().register("modal-a");
+    useModalStore.getState().register("modal-b");
+    let resolved = false;
+    const waiting = waitForNoModals().then(() => {
+      resolved = true;
+    });
+
+    act(() => {
+      useModalStore.getState().unregister("modal-a");
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    act(() => {
+      useModalStore.getState().unregister("modal-b");
+    });
+    await waiting;
+    expect(resolved).toBe(true);
+  });
+});
+
+describe("waitForModalClosed()", () => {
+  beforeEach(() => {
+    useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
+  });
+
+  it("resolves at once for a Modal that is not open", async () => {
+    await expect(waitForModalClosed("modal-a")).resolves.toBeUndefined();
+    await expect(waitForModalClosed(undefined)).resolves.toBeUndefined();
+  });
+
+  it("resolves when that Modal unregisters even while another stays open", async () => {
+    useModalStore.getState().register("modal-a");
+    useModalStore.getState().register("modal-b");
+    let resolved = false;
+    const waiting = waitForModalClosed("modal-a").then(() => {
+      resolved = true;
+    });
+
+    act(() => {
+      useModalStore.getState().unregister("modal-b");
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    act(() => {
+      useModalStore.getState().unregister("modal-a");
+    });
+    await waiting;
+    expect(resolved).toBe(true);
+    expect(useModalStore.getState().modalIds).toEqual([]);
   });
 });
 

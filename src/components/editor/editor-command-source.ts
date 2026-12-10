@@ -1,7 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Editor } from "@tiptap/core";
 import { COMMANDS, COMMAND_IDS, type CommandDef } from "@/lib/shortcut-registry";
-import { registerCommandSource, type RunnableBinding } from "@/lib/command-runner";
+import {
+  notifyCommandBindingsChanged,
+  registerCommandSource,
+  type RunnableBinding,
+} from "@/lib/command-runner";
 import {
   EDITOR_COMMANDS,
   canRunEditorCommand,
@@ -17,6 +21,7 @@ function setLastFocused(editor: Editor | null): void {
   if (lastFocused === editor) return;
   lastFocused = editor;
   for (const listener of listeners) listener();
+  notifyCommandBindingsChanged();
 }
 
 function subscribeToLastFocused(listener: () => void): () => void {

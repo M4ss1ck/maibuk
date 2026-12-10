@@ -17,7 +17,7 @@ afterEach(() => {
 describe("restoreOpenerFocus()", () => {
   it("hands focus back to the opener once the palette is closed", () => {
     const opener = mountButton();
-    restoreOpenerFocus(opener);
+    expect(restoreOpenerFocus(opener)).toBe(true);
     expect(opener).toHaveFocus();
   });
 
@@ -27,9 +27,20 @@ describe("restoreOpenerFocus()", () => {
     search.focus();
     useCommandPaletteStore.setState({ isOpen: true });
 
-    restoreOpenerFocus(opener);
+    expect(restoreOpenerFocus(opener)).toBe(false);
 
     expect(search).toHaveFocus();
+  });
+
+  it("reports false when the opener cannot take focus", () => {
+    const opener = mountButton();
+    opener.disabled = true;
+    const other = mountButton();
+    other.focus();
+
+    expect(restoreOpenerFocus(opener)).toBe(false);
+
+    expect(other).toHaveFocus();
   });
 
   it("does nothing for an opener that left the document", () => {
@@ -37,7 +48,7 @@ describe("restoreOpenerFocus()", () => {
     const other = mountButton();
     other.focus();
 
-    restoreOpenerFocus(opener);
+    expect(restoreOpenerFocus(opener)).toBe(false);
 
     expect(other).toHaveFocus();
   });

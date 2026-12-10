@@ -3,7 +3,7 @@ import { isTypingEvent } from "@/lib/keyboard";
 import { isMac } from "@/lib/platform/detect";
 import { useModalStore } from "@/components/ui/modal-store";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
-import { registerCommandSource } from "@/lib/command-runner";
+import { notifyCommandBindingsChanged, registerCommandSource } from "@/lib/command-runner";
 import { isTutorialStatusActive, useTutorialStore } from "@/features/tutorial/store";
 import { getLiveShortcuts } from "@/lib/command-keys";
 import { isIgnoredKeyEvent, stepsFromEvent } from "@/lib/shortcut-keys";
@@ -60,6 +60,7 @@ export function useShortcuts(shortcuts: ShortcutBinding[], options: UseShortcuts
     shortcutsRef.current = shortcuts;
     tutorialRunningRef.current = tutorialRunning;
     optionsEnabledRef.current = options.enabled;
+    notifyCommandBindingsChanged();
   }, [shortcuts, tutorialRunning, options.enabled]);
 
   const sourceRef = useRef<MountedShortcutSource | null>(null);

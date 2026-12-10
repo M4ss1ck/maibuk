@@ -10,7 +10,13 @@ Decisions in the Command Palette and Library Search dialog (src/components/comma
 
 ### restoreOpenerFocus does nothing while a Command Palette is open
 
-restoreOpenerFocus in src/components/command-palette/CommandPalette.tsx returns early when useCommandPaletteStore reports the palette open, and only then focuses the opener if it is still connected. A chosen Command runs after the palette closes, and the author can reopen the palette in between; focusing the old opener then pulls focus out of the new dialog.
+restoreOpenerFocus in src/components/command-palette/CommandPalette.tsx returns early when useCommandPaletteStore reports the palette open, and only then focuses the opener if it is still connected. A chosen Command runs after the palette closes, and the author can reopen the palette in between; focusing the old opener then pulls focus out of the new dialog. It reports whether it focused, so choose in the same file knows whether a focus-gated binding can still appear.
+
+Governs: `src/components/command-palette/CommandPalette.tsx`
+
+### A chosen Command Palette Command waits on the modal-closed and binding signals, not timers
+
+choose and openResult in src/components/command-palette/CommandPalette.tsx await waitForModalClosed(id) from src/components/ui/modal-store.ts for the palette's own Modal (the topmost registered id when the choice is made), instead of a setTimeout(0) and bounded retries: the Modal unmounts and unregisters there, which lifts the shortcuts gate, and waiting on that id rather than on zero Modals cannot hang on an unrelated dialog. openResult then flushes pending edits and navigates. choose restores the opener's focus and, only when restoreOpenerFocus actually landed focus on the opener, awaits waitForCommandBindingOrSettle(id) from src/lib/command-runner.ts: it resolves once the Command's live state is not hidden, or when bindings next change and settle with the Command still hidden, so a Command whose binding is gone falls through to runCommand's unavailable outcome instead of hanging. When focus could not be restored (the opener left the document, is disabled, or the palette reopened), the wait is skipped and runCommand decides on whatever binding lives then. A palette reopened during the waits also stops the choice before runCommand. useShortcuts in src/lib/shortcuts.ts and the editor command source in src/components/editor/editor-command-source.ts call notifyCommandBindingsChanged() after their effective bindings change (registering and unregistering a source notify too), which is the signal the wait listens to; a source that mutates its bindings without notifying leaves the wait pending, so the notify is the obligation that comes with registering a source.
 
 Governs: `src/components/command-palette/CommandPalette.tsx`
 
