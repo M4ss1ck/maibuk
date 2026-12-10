@@ -13,7 +13,6 @@ import { prefersReducedMotion } from "@/lib/motion";
 
 const LANDING_GAP = 24;
 export const JUMP_SETTLE_MS = 150;
-const JUMP_START_MS = 400;
 
 function sectionElement(id: string) {
   const heading = document.querySelector<HTMLElement>(`[data-settings-section="${id}"]`);
@@ -26,6 +25,7 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
   const [progress, setProgress] = useState(0);
   const pin = useRef(INITIAL_OUTLINE_PIN);
   const settleTimer = useRef(0);
+  const jumpScrollSeen = useRef(false);
 
   const dispatch = useCallback((event: OutlinePinEvent) => {
     pin.current = reduceOutlinePin(pin.current, event);
@@ -38,6 +38,11 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
     },
     [dispatch]
   );
+
+  const settleJump = useCallback(() => {
+    window.clearTimeout(settleTimer.current);
+    dispatch({ type: "settled" });
+  }, [dispatch]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -70,21 +75,33 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
       );
     };
     const onScroll = () => {
-      if (pin.current.jumping) settleAfter(JUMP_SETTLE_MS);
+      if (pin.current.jumping) {
+        jumpScrollSeen.current = true;
+        settleAfter(JUMP_SETTLE_MS);
+      }
+      dispatch({ type: "scroll" });
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const onScrollEnd = () => {
+      if (pin.current.jumping && jumpScrollSeen.current) settleJump();
+    };
+    const onResize = () => {
       dispatch({ type: "scroll" });
       if (!frame) frame = requestAnimationFrame(measure);
     };
 
     measure();
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    scroller.addEventListener("scrollend", onScrollEnd, { passive: true });
+    window.addEventListener("resize", onResize);
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(settleTimer.current);
       scroller.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      scroller.removeEventListener("scrollend", onScrollEnd);
+      window.removeEventListener("resize", onResize);
     };
-  }, [scrollerRef, topInset, dispatch, settleAfter]);
+  }, [scrollerRef, topInset, dispatch, settleAfter, settleJump]);
 
   const jumpTo = useCallback(
     (section: SettingsSectionId, row: SettingsRowId | null = null) => {
@@ -92,7 +109,8 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
       if (!scroller) return;
       const next = { section, row };
       dispatch({ type: "jump", selection: next });
-      settleAfter(JUMP_START_MS);
+      window.clearTimeout(settleTimer.current);
+      jumpScrollSeen.current = false;
       setSelection(next);
 
       if (row) {
@@ -100,16 +118,24 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
         return;
       }
       const { heading, card } = sectionElement(section);
-      if (!card) return;
+      if (!card) {
+        settleJump();
+        return;
+      }
       const delta = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      const startTop = scroller.scrollTop;
+      const targetTop = startTop + delta - topInset - LANDING_GAP;
+      const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const clampedTop = Math.min(Math.max(targetTop, 0), maxTop);
       const smooth = !prefersReducedMotion();
       scroller.scrollTo?.({
-        top: scroller.scrollTop + delta - topInset - LANDING_GAP,
+        top: targetTop,
         behavior: smooth ? "smooth" : "auto",
       });
       heading?.focus({ preventScroll: true });
+      if (Math.abs(clampedTop - startTop) < 1) settleJump();
     },
-    [scrollerRef, topInset, dispatch, settleAfter]
+    [scrollerRef, topInset, dispatch, settleJump]
   );
 
   return { present, selection, progress, jumpTo };
