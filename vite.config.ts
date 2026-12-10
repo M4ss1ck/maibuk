@@ -369,6 +369,7 @@ export default defineConfig(() => ({
         "src/plugin-sdk/worker-ui.tsx",
         // Phase 6: Editor extensions
         "src/components/editor/html-schema-validator.ts",
+        "src/components/editor/html-block-offset.ts",
         "src/components/editor/paste-cleanup.ts",
         "src/components/editor/PagePaddingControl.tsx",
         "src/components/editor/WidthControl.tsx",

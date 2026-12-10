@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { validateHtml, createHtmlLinter } from "@/components/editor/html-schema-validator";
-import { findBlockOffsetInHtml } from "@/components/editor/HtmlInspectMenu";
+import { findBlockOffsetInHtml } from "@/components/editor/html-block-offset";
 
 describe("validateHtml", () => {
   it("returns no diagnostics for valid HTML", () => {
