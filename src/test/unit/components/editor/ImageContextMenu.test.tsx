@@ -34,6 +34,8 @@ function renderMenu(includeTextMenu = false) {
     </>
   );
   const imagePos = imageNodePos(editor);
+  editor.view.coordsAtPos = () =>
+    ({ top: 100, bottom: 120, left: 50, right: 60 }) as unknown as DOMRect;
   editor.commands.setNodeSelection(imagePos);
   editor.view.dom.focus();
   return { editor, imagePos, container };
@@ -65,6 +67,42 @@ describe("ImageContextMenu", () => {
     await user.keyboard("{Shift>}{F10}{/Shift}");
 
     expect(screen.getByRole("menu", { name: "editor.imageOptions" })).toBeInTheDocument();
+  });
+
+  it("anchors the keyboard menu below the image coordinates", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+
+    expect(screen.getByRole("menu", { name: "editor.imageOptions" })).toBeInTheDocument();
+    const anchor = [
+      ...document.body.querySelectorAll<HTMLButtonElement>(
+        'button[aria-label="editor.imageOptions"]'
+      ),
+    ].find((el) => el.parentElement === document.body);
+    expect(anchor?.style.top).toBe("124px");
+    expect(anchor?.style.left).toBe("50px");
+  });
+
+  it("does not open the menu when image coordinates cannot be read", async () => {
+    const user = userEvent.setup();
+    const { editor } = renderMenu();
+    editor.view.coordsAtPos = () => {
+      throw new Error("coordsAtPos unavailable");
+    };
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.message);
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    window.removeEventListener("error", onError);
+
+    expect(errors).toContain("coordsAtPos unavailable");
+    expect(screen.queryByRole("menu", { name: "editor.imageOptions" })).not.toBeInTheDocument();
   });
 
   it("anchors the menu at the viewport, outside the editor's subtree", () => {

@@ -105,10 +105,8 @@ export function ImageContextMenu({ editor }: ImageContextMenuProps) {
       if (rect && (rect.width > 0 || rect.height > 0 || rect.top !== 0 || rect.left !== 0)) {
         anchor = { top: rect.bottom + 4, left: rect.left };
       } else {
-        try {
-          const coords = editor.view.coordsAtPos(imageInfo.pos);
-          anchor = { top: coords.bottom + 4, left: coords.left };
-        } catch {}
+        const coords = editor.view.coordsAtPos(imageInfo.pos);
+        anchor = { top: coords.bottom + 4, left: coords.left };
       }
       openMenu(imageInfo.pos, imageInfo.node.attrs as Record<string, unknown>, anchor);
     };
