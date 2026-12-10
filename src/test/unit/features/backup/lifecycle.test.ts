@@ -41,6 +41,7 @@ vi.mock("../../../../features/backup/backup-service", () => ({
 
 const {
   createDailyBackup,
+  createPreRestoreBackupOrThrow,
   runBackgroundBackup,
   runDailyBackupOnce,
   resetBackupLifecycleForTests,
@@ -75,6 +76,32 @@ describe("backup lifecycle", () => {
     }
 
     expect(mockCreateBackupAdapter).not.toHaveBeenCalled();
+    expect(mockCreateBackup).not.toHaveBeenCalled();
+  });
+
+  it("creates a pre-restore backup using persisted settings", async () => {
+    await createPreRestoreBackupOrThrow();
+
+    expect(mockCreateBackupAdapter).toHaveBeenCalledWith("/tmp/backups");
+    expect(mockCreateBackup).toHaveBeenCalledWith("pre-restore");
+  });
+
+  it("resolves the pre-restore backup when the Library is empty", async () => {
+    mockCreateBackup.mockRejectedValue(new Error("BACKUP_EMPTY"));
+
+    await expect(createPreRestoreBackupOrThrow()).resolves.toBeUndefined();
+  });
+
+  it("throws when the pre-restore backup fails for a reason other than an empty Library", async () => {
+    mockCreateBackup.mockRejectedValue(new Error("disk full"));
+
+    await expect(createPreRestoreBackupOrThrow()).rejects.toThrow("disk full");
+  });
+
+  it("throws when the backup adapter cannot be created", async () => {
+    mockCreateBackupAdapter.mockRejectedValue(new Error("backup directory refused"));
+
+    await expect(createPreRestoreBackupOrThrow()).rejects.toThrow("backup directory refused");
     expect(mockCreateBackup).not.toHaveBeenCalled();
   });
 
