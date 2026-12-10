@@ -192,6 +192,10 @@ Governs: `src/components/editor/SelectionToolbar.tsx`
 
 In src/components/editor/SelectionToolbar.tsx a useLayoutEffect calls updatePosition when isVisible turns true. The first position is computed before the bubble is in the DOM, using maxWidth as its width. Moving this to useEffect or dropping it paints one frame at the wrong place and width.
 
+### The selection toolbar measures its position from the layout effect, not from a frame wait after selectionUpdate
+
+In src/components/editor/SelectionToolbar.tsx the selector also returns the selection's from and to, and the layout effect calls updatePosition when they change (while a selection exists, floating groups are configured, and no modal is open). TipTap emits transaction only after ProseMirror's view update has flushed the DOM, so by the layout effect the selection's coordinates are settled, with no requestAnimationFrame wait. Measuring from a selectionUpdate listener behind a frame hides that ordering assumption and costs a frame of lag. This supersedes the trigger in the entry above; isVisible stays in the effect's dependencies so the bubble still re-measures at its real width once it mounts.
+
 Governs: `src/components/editor/SelectionToolbar.tsx`
 
 ### Closing a Task List menu returns focus to the text only a frame later, and only if focus went nowhere
