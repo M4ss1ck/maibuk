@@ -68,6 +68,37 @@ describe("CommandPaletteButton", () => {
     expect(chips()).toEqual(["Ctrl", "K"]);
   });
 
+  it("sits in the Canvas tool column with the inactive Canvas tool classes", async () => {
+    const user = userEvent.setup();
+    render(<CommandPaletteButton variant="toolColumn" />);
+    const button = screen.getByRole("button", { name: BUTTON_NAME });
+
+    expect(button).toHaveClass(
+      "inline-flex",
+      "size-9",
+      "md:size-7",
+      "items-center",
+      "justify-center",
+      "rounded-md",
+      "border",
+      "text-foreground",
+      "transition-colors",
+      "focus:outline-none",
+      "focus:ring-2",
+      "focus:ring-primary",
+      "disabled:opacity-40",
+      "border-border",
+      "bg-card",
+      "hover:bg-muted"
+    );
+    expect(button).not.toHaveClass("bg-primary/10");
+
+    button.focus();
+    expect(button).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+  });
+
   it("is always visible with a coarse-pointer target and no hover reveal", () => {
     const button = renderButton();
     expect(button.className).toContain("pointer-coarse:min-h-10");
