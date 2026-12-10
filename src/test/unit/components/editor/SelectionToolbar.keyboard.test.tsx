@@ -350,6 +350,26 @@ describe("SelectionToolbar keyboard operation", () => {
     expect(isBound()).toBe(false);
   });
 
+  it("moves the bubble with the selection in the same transaction, at the new coordinates", () => {
+    const { editor } = mountSelectionToolbar();
+    editor.view.coordsAtPos = (position: number) =>
+      ({
+        top: position === 1 ? 100 : 200,
+        bottom: 220,
+        left: 50,
+        right: 60,
+      }) as unknown as DOMRect;
+
+    selectHello(editor);
+    const bubble = toolbar().parentElement as HTMLElement;
+    expect(bubble.style.top).toBe("52px");
+
+    act(() => {
+      editor.commands.setTextSelection({ from: 6, to: 11 });
+    });
+    expect(bubble.style.top).toBe("152px");
+  });
+
   it("binds its Command only while the editor has focus", async () => {
     const user = userEvent.setup();
     const { editor } = mountSelectionToolbar();

@@ -302,6 +302,8 @@ export function SelectionToolbar({ editor, onLinkClick }: SelectionToolbarProps)
     selector: ({ editor: e }) => ({
       hasSelection: !e.state.selection.empty && !(e.state.selection instanceof NodeSelection),
       isFocused: e.isFocused,
+      selectionFrom: e.state.selection.from,
+      selectionTo: e.state.selection.to,
     }),
   });
 
@@ -367,19 +369,6 @@ export function SelectionToolbar({ editor, onLinkClick }: SelectionToolbarProps)
   }, [editor, toolbarHasFocus]);
 
   useEffect(() => {
-    if (!editor) return;
-
-    const onSelectionUpdate = () => {
-      requestAnimationFrame(updatePosition);
-    };
-
-    editor.on("selectionUpdate", onSelectionUpdate);
-    return () => {
-      editor.off("selectionUpdate", onSelectionUpdate);
-    };
-  }, [editor, updatePosition]);
-
-  useEffect(() => {
     const scrollContainer = editor?.view.dom.closest(".overflow-auto");
     if (!scrollContainer) return;
 
@@ -393,9 +382,20 @@ export function SelectionToolbar({ editor, onLinkClick }: SelectionToolbarProps)
   }, [updatePosition]);
 
   useLayoutEffect(() => {
-    if (!isVisible) return;
+    if (!editorState.hasSelection || !hasFloatingGroups || isAnyModalOpen) {
+      setPosition(null);
+      return;
+    }
     updatePosition();
-  }, [isVisible, updatePosition]);
+  }, [
+    editorState.hasSelection,
+    editorState.selectionFrom,
+    editorState.selectionTo,
+    hasFloatingGroups,
+    isAnyModalOpen,
+    isVisible,
+    updatePosition,
+  ]);
 
   if (!isVisible) {
     return null;

@@ -27,7 +27,6 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }));
 
 function makeEditor() {
-  const listeners = new Map<string, () => void>();
   const scrollContainer = document.createElement("div");
   Object.defineProperty(scrollContainer, "getBoundingClientRect", {
     value: () => ({ top: 0, bottom: 500, left: 0, right: 800, width: 800, height: 500 }),
@@ -49,7 +48,7 @@ function makeEditor() {
         right: position === 1 ? 200 : 260,
       }),
     },
-    on: vi.fn((event: string, listener: () => void) => listeners.set(event, listener)),
+    on: vi.fn(),
     off: vi.fn(),
     isActive: () => false,
     getAttributes: () => ({}),
@@ -58,36 +57,30 @@ function makeEditor() {
     schema: { nodes: {} },
     commands: { toggleTaskList: vi.fn() },
   };
-  return { editor, listeners };
+  return { editor };
 }
 
 beforeEach(() => {
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    callback(0);
-    return 0;
-  });
   useSettingsStore.setState({ toolbarConfig: DEFAULT_TOOLBAR_CONFIG });
   useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
 });
 
 describe("SelectionToolbar", () => {
   it("mounts the styled bubble when floating groups are configured", () => {
-    const { editor, listeners } = makeEditor();
+    const { editor } = makeEditor();
     const { container } = render(
       <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
     );
-    act(() => listeners.get("selectionUpdate")?.());
     expect(container.querySelector(".selection-toolbar-enter")).not.toBeNull();
   });
 
   it("caps the bubble at the editor's width and scrolls its buttons", () => {
     const config = setSelectionToolbarMember(DEFAULT_TOOLBAR_CONFIG, "align", true);
     useSettingsStore.setState({ toolbarConfig: config });
-    const { editor, listeners } = makeEditor();
+    const { editor } = makeEditor();
     const { container } = render(
       <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
     );
-    act(() => listeners.get("selectionUpdate")?.());
 
     const bubble = container.querySelector(".selection-toolbar-enter") as HTMLElement;
     expect(bubble.style.maxWidth).toBe("784px");
@@ -100,11 +93,10 @@ describe("SelectionToolbar", () => {
       config = setSelectionToolbarMember(config, id, false);
     }
     useSettingsStore.setState({ toolbarConfig: config });
-    const { editor, listeners } = makeEditor();
+    const { editor } = makeEditor();
     const { container } = render(
       <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
     );
-    act(() => listeners.get("selectionUpdate")?.());
     expect(container.querySelector(".selection-toolbar-enter")).toBeNull();
   });
 
@@ -125,14 +117,13 @@ describe("SelectionToolbar", () => {
         selectionToolbar: ["plugin.echoes.float"],
       },
     });
-    const { editor, listeners } = makeEditor();
+    const { editor } = makeEditor();
     const { container } = render(
       // Plugin toolbar buttons read the active route.
       <MemoryRouter>
         <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
       </MemoryRouter>
     );
-    act(() => listeners.get("selectionUpdate")?.());
     expect(container.querySelector(".selection-toolbar-enter")).toBeNull();
 
     let unregister!: () => void;
@@ -140,7 +131,6 @@ describe("SelectionToolbar", () => {
       unregister = registerToolbarButtons("echoes", { buttons: [{ id: "float" }] });
     });
     try {
-      act(() => listeners.get("selectionUpdate")?.());
       expect(container.querySelector(".selection-toolbar-enter")).not.toBeNull();
 
       act(() => {
@@ -151,15 +141,40 @@ describe("SelectionToolbar", () => {
       unregister();
     }
   });
+
+  it("positions the bubble as soon as the selection moves, without waiting for a frame", () => {
+    const frame = vi.fn(() => 0);
+    vi.stubGlobal("requestAnimationFrame", frame);
+    const { editor } = makeEditor();
+    editor.view.coordsAtPos = (position: number) => ({
+      top: position === 1 ? 100 : 200,
+      bottom: position === 1 ? 120 : 220,
+      left: position === 1 ? 200 : 260,
+      right: position === 1 ? 200 : 260,
+    });
+    const { container, rerender } = render(
+      <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
+    );
+
+    const bubble = container.querySelector(".selection-toolbar-enter") as HTMLElement;
+    expect(bubble).not.toBeNull();
+    expect(bubble.style.top).toBe("52px");
+
+    editor.state.selection = { empty: false, from: 9, to: 11 };
+    rerender(<SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />);
+
+    expect(bubble.style.top).toBe("152px");
+    expect(frame).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("SelectionToolbar modal hiding", () => {
   it("hides the visible toolbar while any modal is open and reappears after the final close", () => {
-    const { editor, listeners } = makeEditor();
+    const { editor } = makeEditor();
     const { container } = render(
       <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
     );
-    act(() => listeners.get("selectionUpdate")?.());
 
     expect(container.querySelector(".selection-toolbar-enter")).not.toBeNull();
 
@@ -173,16 +188,14 @@ describe("SelectionToolbar modal hiding", () => {
       useModalStore.getState().unregister("modal-1");
     });
 
-    act(() => listeners.get("selectionUpdate")?.());
     expect(container.querySelector(".selection-toolbar-enter")).not.toBeNull();
   });
 
   it("stays hidden while nested modals are still open", () => {
-    const { editor, listeners } = makeEditor();
+    const { editor } = makeEditor();
     const { container } = render(
       <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
     );
-    act(() => listeners.get("selectionUpdate")?.());
 
     act(() => {
       useModalStore.getState().register("outer");
@@ -202,7 +215,6 @@ describe("SelectionToolbar modal hiding", () => {
     act(() => {
       useModalStore.getState().unregister("outer");
     });
-    act(() => listeners.get("selectionUpdate")?.());
     expect(container.querySelector(".selection-toolbar-enter")).not.toBeNull();
   });
 });
