@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { withoutSubtleCrypto } from "@/test/support/worker-crypto";
 import {
   DEFAULT_READER_SETTINGS,
   DEFAULT_SHELF_VIEW,
@@ -41,19 +42,6 @@ function bookMobiBytes(): Uint8Array {
   const bytes = new Uint8Array(120);
   bytes.set(encoder.encode("BOOKMOBI"), 60);
   return bytes;
-}
-
-function withoutSubtle(): () => void {
-  const crypto = globalThis.crypto as unknown as Record<string, unknown>;
-  const prototype = Object.getPrototypeOf(crypto) as Record<string, unknown>;
-  const own = Object.getOwnPropertyDescriptor(crypto, "subtle");
-  const inherited = Object.getOwnPropertyDescriptor(prototype, "subtle");
-  delete crypto.subtle;
-  delete prototype.subtle;
-  return () => {
-    if (own !== undefined) Object.defineProperty(crypto, "subtle", own);
-    if (inherited !== undefined) Object.defineProperty(prototype, "subtle", inherited);
-  };
 }
 
 describe("formatFromName()", () => {
@@ -161,7 +149,7 @@ describe("fingerprint()", () => {
     const tail = encoder.encode("tail");
     const expected = await fingerprint(8, head, tail);
 
-    const restore = withoutSubtle();
+    const restore = withoutSubtleCrypto();
     try {
       expect(globalThis.crypto.subtle).toBeUndefined();
       expect(await fingerprint(8, head, tail)).toBe(expected);

@@ -1929,6 +1929,12 @@ In plugins/maibuk-reader/sha256.ts, createSha256 implements FIPS 180-4 directly 
 
 Governs: `plugins/maibuk-reader/sha256.ts`, `plugins/maibuk-reader/shelf.ts`
 
+### The no-subtle Fingerprint test installs a Worker-shaped crypto instead of editing the realm prototype
+
+In plugins/maibuk-reader/shelf.test.ts, the fallback Fingerprint test calls withoutSubtleCrypto from src/test/support/worker-crypto.ts, which swaps globalThis.crypto for a stand-in with no subtle and restores the original property descriptor afterwards. The Plugin Worker runs on a blob: origin that is not a secure context, so its crypto lacks subtle, and the Fingerprint must still match the one with subtle. Deleting subtle from the realm crypto and its prototype mutates internals every later test shares; a stand-in leaves the realm untouched.
+
+Governs: `plugins/maibuk-reader/shelf.test.ts`, `src/test/support/worker-crypto.ts`
+
 ### The Fingerprint hashes in slices and yields so the Worker answers the host heartbeat
 
 In fingerprint in plugins/maibuk-reader/shelf.ts, FINGERPRINT_SLICE is 8 KB and the hash yields after each slice. The yield gives a slow device time to answer the host's one-second heartbeat during a long hash. Hashing a whole window without yielding holds the Worker and misses the heartbeat.
