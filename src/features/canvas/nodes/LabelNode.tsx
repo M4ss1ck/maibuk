@@ -50,9 +50,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   const commitLabelText = useCanvasStore((state) => state.commitLabelText);
   const transformLabel = useCanvasStore((state) => state.transformLabel);
   const updateNodeInternals = useUpdateNodeInternals();
-  // The node menu is a hook, so it is set up before the guard below narrows the
-  // node: a Canvas Label lists these between Connect and Delete. The four turns
-  // share a submenu; `useItemCommands` binds the children's Commands too.
   const extraActions: ItemAction[] = label
     ? [
         {
@@ -153,14 +150,10 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     editing ? placeholder : undefined
   );
 
-  // A CSS turn does not change the box React Flow measures. Remeasure after
-  // each turn or size change so Connections leave the drawn edges.
   useEffect(() => {
     updateNodeInternals(node.id);
   }, [node.id, updateNodeInternals, label?.rotation, layout.width, layout.height]);
 
-  // React Flow puts keyboard focus on its node wrapper, an ancestor of this
-  // div. Listen there so Enter and F2 reach a keyboard-focused Label.
   useEffect(() => {
     const root = rootRef.current?.closest<HTMLElement>(".react-flow__node") ?? rootRef.current;
     if (!root || !label) return;
@@ -175,9 +168,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
     return () => root.removeEventListener("keydown", onKeyDown);
   }, [editing, label?.id, beginNodeEdit]);
 
-  // Each opening starts from the stored text, including a Label reopened after
-  // its text changed elsewhere. Focus and caret are set in the same frame, so
-  // the first keystroke lands in the textarea rather than on the Canvas.
   useLayoutEffect(() => {
     if (!editing || !label) {
       editSession.current = null;
@@ -197,8 +187,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   if (!label) return null;
 
   const lineWidth = Math.min(measure(layout.lines[0]), layout.width);
-  // The arc spans the laid-out line, which alignment places inside the box;
-  // only one line has a single chord to bend.
   const lineLeft =
     label.align === "left"
       ? 0
@@ -210,7 +198,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
   const onEscape = (text: string) => {
     commitLabelText(label.id, text);
     endNodeEdit();
-    // The wrapper may have unmounted when a blank pristine Label was removed.
     const root = rootRef.current?.closest<HTMLElement>(".react-flow__node") ?? rootRef.current;
     root?.focus();
   };
@@ -248,8 +235,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
       {editing ? (
         <>
           {layout.placeholder && (
-            // The textarea carries the same placeholder for assistive tech; its
-            // text is transparent so only this muted drawing is visible.
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 text-muted-foreground"
@@ -271,7 +256,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
             onChange={(event) => setDraft(event.target.value)}
             onBlur={() => commitLabelText(label.id, draft)}
             onKeyDown={(event) => {
-              // A Canvas shortcut must never act on a key aimed at this text.
               event.stopPropagation();
               if (event.key === "Escape") {
                 event.preventDefault();
@@ -280,9 +264,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
             }}
             style={{
               ...textStyle(label),
-              // A hair wider than the text so the caret after the longest line
-              // stays visible, and one full line height per line so the last
-              // line's descenders are not clipped.
               width: layout.width + 2,
               height: layout.lines.length * layout.lineHeight,
               whiteSpace: label.sizing === "auto" ? "pre" : "pre-wrap",
@@ -294,9 +275,6 @@ export function LabelNode({ data, selected }: NodeProps<LabelFlowNode>) {
           />
         </>
       ) : layout.lines.length === 1 && label.bend !== 0 ? (
-        // Only a one-line Label bends; several lines draw straight and keep the bend.
-        // The arc spans the line itself, centered on it, and the box alignment
-        // places it left, center or right.
         <div style={{ ...textStyle(label), height: layout.lineHeight }}>
           <svg
             width={lineWidth}

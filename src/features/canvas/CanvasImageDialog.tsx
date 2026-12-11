@@ -17,7 +17,6 @@ import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 type PlaceTarget = Extract<CanvasImageDialogTarget, { kind: "place" }>;
 type ReplaceTarget = Extract<CanvasImageDialogTarget, { kind: "replace" }>;
 
-/** The file name an image chosen by URL carries: its last path segment, decoded. */
 function fileNameFromSource(source: string): string | undefined {
   if (!/^https?:\/\//i.test(source)) return undefined;
   try {
@@ -28,10 +27,6 @@ function fileNameFromSource(source: string): string | undefined {
   }
 }
 
-/**
- * The size a replaced image takes: the node's current long edge, with the new
- * image's aspect ratio, never below the minimum short edge.
- */
 function sizeKeepingLongEdge(
   node: ImageCanvasNode,
   image: EncodedCanvasImage
@@ -48,7 +43,6 @@ function sizeKeepingLongEdge(
   );
 }
 
-/** Placing or replacing a Canvas Image: the Chapter image dialog plus the encode step. */
 function CanvasImageInsertDialog({
   target,
   onClose,
@@ -94,7 +88,6 @@ function CanvasImageInsertDialog({
     updateImageNode(target.nodeId, {
       src: encoded.src,
       fileName,
-      // A blank alt field keeps the alt text the image already had.
       alt: image.alt.trim() || undefined,
       ...sizeKeepingLongEdge(node, encoded),
     });
@@ -110,7 +103,6 @@ function CanvasImageInsertDialog({
   );
 }
 
-/** The alt text a screen reader announces for a Canvas Image. */
 function CanvasAltTextDialog({ nodeId, onClose }: { nodeId: string; onClose: () => void }) {
   const { t } = useTranslation();
   const updateImageNode = useCanvasStore((state) => state.updateImageNode);
@@ -155,7 +147,6 @@ function CanvasAltTextDialog({ nodeId, onClose }: { nodeId: string; onClose: () 
   );
 }
 
-/** The Canvas Image dialog, mounted once by the Canvas page and opened through the store. */
 export function CanvasImageDialog() {
   const target = useCanvasStore((state) => state.imageDialog);
   const closeImageDialog = useCanvasStore((state) => state.closeImageDialog);

@@ -2,7 +2,6 @@ import { WIDGET_DEFAULT_SIZE } from "@/features/canvas/widget";
 import calculatorHtml from "./templates/calculator.html?raw";
 import diceHtml from "./templates/dice.html?raw";
 
-/** The empty starting document for a new Canvas Widget. No author-facing text. */
 export const BLANK_WIDGET_HTML = `<!doctype html>
 <html>
 <head>
@@ -23,7 +22,6 @@ body {
 <body></body>
 </html>`;
 
-/** A starting point offered by the Widget insert picker. */
 export interface WidgetTemplate {
   id: "blank" | "calculator" | "dice";
   html: string;
@@ -32,7 +30,6 @@ export interface WidgetTemplate {
   live: boolean;
 }
 
-/** The picker's choices, in the order it lists them. */
 export const WIDGET_TEMPLATES: readonly WidgetTemplate[] = [
   { id: "blank", html: BLANK_WIDGET_HTML, ...WIDGET_DEFAULT_SIZE, live: false },
   { id: "calculator", html: calculatorHtml, width: 300, height: 480, live: true },

@@ -10,7 +10,6 @@ import type { CanvasNode } from "@/features/canvas/types";
 
 const LABEL_LENGTH = 60;
 
-/** Keyboard and touch path for making a Connection without dragging a handle. */
 export function ConnectToDialog() {
   const { t } = useTranslation();
   const sourceId = useCanvasStore((state) => state.connectSourceNodeId);

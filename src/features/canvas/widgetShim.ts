@@ -1,43 +1,17 @@
-/**
- * The Canvas Widget document's inline shim. It is injected before the author's
- * own markup so the initial tokens are on `documentElement` at first paint,
- * then kept live over a MessagePort the host transfers with the one init
- * handshake. It is a real function serialized into the document with
- * `Function.prototype.toString`, so it references nothing from this module at
- * runtime: its message kinds are literals that the exported constants must
- * match. It relays Escape, Alt, wheel and right-click input to the host over
- * that port and forwards console output and errors. It mirrors localStorage
- * changes to the host over that port, while sessionStorage stays in memory.
- */
-
-/** Host to Widget: the one init handshake, transferring the theme port. */
 export const WIDGET_INIT_MESSAGE = "widget-init";
-/** Host to Widget: a live theme-token update over the transferred port. */
 export const WIDGET_THEME_MESSAGE = "widget-theme";
-/** Host to Widget: a one-off request for the Widget document's content size. */
 export const WIDGET_MEASURE_MESSAGE = "widget-measure";
-/** Widget to Host: the measured content size, sent in reply to a measure request. */
 export const WIDGET_SIZE_MESSAGE = "widget-size";
-/** Widget to Host: Escape was pressed inside the Widget document. */
 export const WIDGET_ESCAPE_MESSAGE = "widget-escape";
-/** Widget to Host: the Alt key went down or up inside the Widget document. */
 export const WIDGET_ALT_MESSAGE = "widget-alt";
-/** Widget to Host: a wheel the Widget document could not scroll itself. */
 export const WIDGET_WHEEL_MESSAGE = "widget-wheel";
-/** Widget to Host: a right-click; the host opens the node menu */
 export const WIDGET_CONTEXT_MENU_MESSAGE = "widget-context-menu";
-/** Widget to Host: {kind, level, text} for a console entry or an uncaught error. */
 export const WIDGET_CONSOLE_MESSAGE = "widget-console";
-/** Host to Widget: {kind, on} switches console.log forwarding on or off. */
 export const WIDGET_CONSOLE_LOG_MESSAGE = "widget-console-log";
-/** Widget to Host: {kind, storage} with the localStorage bag after a change. */
 export const WIDGET_STORAGE_MESSAGE = "widget-storage";
-/** Widget to Host: the frame lost focus; the host writes buffered storage. */
 export const WIDGET_BLUR_MESSAGE = "widget-blur";
-/** The level carried by a forwarded console entry. */
 export type WidgetConsoleLevel = "error" | "warn" | "log";
 
-/** Validates a Widget-to-Host console message before it reaches the store. */
 export function parseWidgetConsoleMessage(
   data: unknown
 ): { level: WidgetConsoleLevel; text: string } | null {
@@ -64,7 +38,6 @@ export function widgetShim(
   const consoleBuffer: Array<{ level: ConsoleLevel; text: string }> = [];
   let consoleLog = false;
   type StorageBag = Record<string, string>;
-  // Null-prototype bags, so a key such as "__proto__" is stored like any other.
   const localBag: StorageBag = Object.assign(Object.create(null), initialStorage);
   const sessionBag: StorageBag = Object.create(null);
   let storageDirty = false;
@@ -108,7 +81,6 @@ export function widgetShim(
         const had = Object.hasOwn(bag, name);
         const previous: string | undefined = had ? bag[name] : undefined;
         bag[name] = next;
-        // The bag is capped at 64 KB of JSON, like a real browser's quota.
         if (JSON.stringify(bag).length > 65536) {
           if (previous === undefined) delete bag[name];
           else bag[name] = previous;
@@ -225,8 +197,6 @@ export function widgetShim(
       activePort.postMessage({ kind: "widget-console", level: entry.level, text: entry.text });
     }
     consoleBuffer.length = 0;
-    // Author scripts run at parse time, before this handshake: their storage
-    // writes were buffered, so send the resulting bag once, then keep live.
     if (storageDirty) {
       storageDirty = false;
       activePort.postMessage({ kind: "widget-storage", storage: { ...localBag } });
@@ -276,8 +246,6 @@ export function widgetShim(
     if (event.key === "Alt") port.postMessage({ kind: "widget-alt", down: false });
   });
 
-  // The host cannot see focus leave the frame's content, so the frame reports
-  // its own blur and the host writes the buffered localStorage bag.
   win.addEventListener("blur", () => {
     if (port === null) return;
     port.postMessage({ kind: "widget-blur" });
@@ -285,8 +253,6 @@ export function widgetShim(
 
   win.addEventListener("wheel", relayWheel, { capture: true, passive: false });
 
-  // Capture before the author's document so its own contextmenu listener never
-  // sees the event: the host owns the Item Menu for a right-click in the frame.
   win.addEventListener(
     "contextmenu",
     (event: MouseEvent) => {

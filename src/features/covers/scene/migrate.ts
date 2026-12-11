@@ -20,18 +20,11 @@ function freshScene(doc: CoverDoc): CoverScene {
   };
 }
 
-/**
- * Forward-migrate an already-versioned scene. Currently a no-op identity at v1;
- * future vN -> vN+1 steps compose here, ordered by source version.
- */
 function migrateForward(scene: CoverScene): CoverScene {
-  // A scene saved by a newer Maibuk is returned as read, never relabelled.
   if (isNewerScene(scene)) return scene;
-  // No migrations beyond v1 yet.
   return { ...scene, schemaVersion: COVER_SCHEMA_VERSION };
 }
 
-/** True when the scene was saved by a newer Maibuk; it must open read-only. */
 export function isNewerScene(scene: CoverScene): boolean {
   return scene.schemaVersion > COVER_SCHEMA_VERSION;
 }
@@ -135,12 +128,6 @@ function migrateLegacy(parsed: Record<string, unknown>, doc: CoverDoc): CoverSce
   };
 }
 
-/**
- * Load a cover scene from persisted JSON, migrating legacy formats as needed.
- * - empty / unparseable -> fresh scene using `fallbackDoc`
- * - has `schemaVersion`  -> forward-migrate to current version
- * - has Fabric `objects` -> legacy v0 adapter
- */
 export function loadScene(raw: string | null | undefined, fallbackDoc: CoverDoc): CoverScene {
   if (!raw) return freshScene(fallbackDoc);
 

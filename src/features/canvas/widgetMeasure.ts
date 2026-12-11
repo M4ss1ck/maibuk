@@ -1,10 +1,3 @@
-/**
- * One-off measurement of a Widget document, used by the code view's Fit to
- * content. The document runs in a hidden, off-screen iframe at the fit limits,
- * answers a single `{kind: "widget-measure"}` request over the init port, and
- * is torn down as soon as its size arrives or the timeout fires.
- */
-
 import type { WidgetFitLimits, WidgetPermissions } from "@/features/canvas/types";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
@@ -20,7 +13,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** The document's content size, or null when it never answers in time. */
 export function measureWidget(
   html: string,
   permissions: WidgetPermissions,
@@ -77,8 +69,6 @@ export function measureWidget(
         }
         finish({ width, height });
       };
-      // The same init handshake WidgetPreview uses: the shim gets port1, and
-      // the host keeps port2 for the one measure request and its reply.
       iframe.contentWindow?.postMessage({ kind: WIDGET_INIT_MESSAGE }, "*", [channel.port1]);
       port.postMessage({ kind: WIDGET_MEASURE_MESSAGE });
     });

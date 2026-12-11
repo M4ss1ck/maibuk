@@ -1,18 +1,3 @@
-// Narrow write path for Canvases (ADR 0005): every mutation of the
-// canvases table goes through here — normalize, persist, return the stored
-// Canvas, emit the Change. The Zustand store, the sync serializer, and the
-// Canvas page's Edit Session all call these; nobody hand-signals. The
-// optional `viewMeta` marks a store's own write (STORE_VIEW): view refresh
-// skips it because that store re-reads its view itself.
-//
-// Each statement auto-commits on its own (the Tauri pool cannot hold
-// BEGIN/COMMIT across calls).
-//
-// The viewport (pan and zoom) is device-local (ADR 0004): it lives in the
-// reading-position module, never in the synced row. Writers strip it before
-// persisting, so a stored doc carries content only; readers overlay the
-// device's viewport on top. A pulled doc never carries a viewport either.
-
 import { getDatabase } from "@/lib/db";
 import { assertWritableId } from "@/features/tutorial/library-switch";
 import { recordTombstone } from "@/features/sync/tombstones";
@@ -41,13 +26,11 @@ function generateId(): string {
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/** The doc as stored: content only, without the device-local viewport. */
 export function stripViewportForStorage(doc: CanvasDoc): string {
   const { viewport: _viewport, ...content } = doc;
   return JSON.stringify(content);
 }
 
-/** Content identity of a doc, ignoring the viewport. */
 function docContentKey(doc: unknown): string {
   if (doc !== null && typeof doc === "object" && !Array.isArray(doc)) {
     const { viewport: _viewport, ...content } = doc as Record<string, unknown>;
@@ -64,7 +47,6 @@ function schemaVersionOf(doc: unknown): number | null {
   return null;
 }
 
-/** True when this client must never push the doc back (ADR 0006). */
 export function isReadOnlySchemaVersion(doc: unknown): boolean {
   const version = schemaVersionOf(doc);
   return version !== null && version > CURRENT_CANVAS_SCHEMA_VERSION;
@@ -91,14 +73,12 @@ async function readCanvasRow(id: string): Promise<Record<string, unknown> | null
   return rows.length > 0 ? rows[0] : null;
 }
 
-/** Read the stored canvas, or null when it no longer exists. */
 export async function fetchStoredCanvas(id: string): Promise<Canvas | null> {
   const row = await readCanvasRow(id);
   if (!row) return null;
   return toCanvas(row, parseStoredDoc(row.doc));
 }
 
-/** Best-effort parse of a stored doc; corrupt rows read as the default doc. */
 function parseStoredDoc(raw: unknown): CanvasDoc {
   if (typeof raw !== "string" || raw.trim().length === 0) return createDefaultCanvasDoc();
   try {
@@ -134,7 +114,6 @@ export async function createCanvasRow(
   );
 
   const stored = await fetchStoredCanvas(id);
-  // A read-back failure after the durable write still emits below.
   await emitChange({ entity: "canvas", id, origin, kind: "content" }, viewMeta);
   return (
     stored ?? {
@@ -150,11 +129,6 @@ export async function createCanvasRow(
   );
 }
 
-/**
- * Save the canvas document. Doc edits are content Changes (they move Last
- * Edited). Resolves with the canvas as stored, or null when it no longer
- * exists.
- */
 export async function updateCanvasDocRow(
   id: string,
   doc: CanvasDoc,
@@ -173,22 +147,14 @@ export async function updateCanvasDocRow(
       sql: "UPDATE canvases SET doc = ?, updated_at = ?, content_updated_at = ? WHERE id = ?",
       params: [stripViewportForStorage(doc), now, now, id],
     },
-    // Card text is searchable; a save and its index rows land together.
     ...canvasSearchStatements({ id, doc }, now),
   ]);
 
   const stored = await fetchStoredCanvas(id);
-  // A read-back failure after the durable write still emits below.
   await emitChange({ entity: "canvas", id, origin, kind: "content" }, viewMeta);
   return stored;
 }
 
-/**
- * Save canvas metadata. A title change is a content Change (it moves Last
- * Edited); pin and order changes are metadata Changes. updated_at always
- * bumps as the sync conflict clock. Resolves with the canvas as stored, or
- * null when it no longer exists.
- */
 export async function updateCanvasRow(
   id: string,
   input: UpdateCanvasInput,
@@ -220,7 +186,6 @@ export async function updateCanvasRow(
   );
 
   const stored = await fetchStoredCanvas(id);
-  // A read-back failure after the durable write still emits below.
   await emitChange({ entity: "canvas", id, origin, kind }, viewMeta);
   return stored;
 }
@@ -235,8 +200,6 @@ export async function reorderCanvasRows(
   const db = await getDatabase();
   const now = nowSeconds();
 
-  // Only rows that actually persisted earn a notification: zero durable
-  // writes means zero Changes, and unpersisted ids are never announced.
   const persistedIds: string[] = [];
   for (const item of items) {
     let affected = 0;
@@ -260,7 +223,6 @@ export async function reorderCanvasRows(
   }
 }
 
-/** Local delete: records a tombstone so sync carries the deletion. */
 export async function deleteCanvasRow(
   id: string,
   origin: ChangeOrigin,
@@ -286,11 +248,6 @@ export async function deleteCanvasRow(
   await emitChange({ entity: "canvas", id, origin, kind: "content" }, viewMeta);
 }
 
-/**
- * Removal of a canvas deleted on another device. Records no tombstone (the
- * server already has the deletion, and a tombstone would block pulling the
- * canvas back if another device restores it).
- */
 export async function removeCanvasRow(id: string, origin: ChangeOrigin): Promise<void> {
   assertWritableId(id);
   await flushForOutsideWrite(origin);
@@ -302,16 +259,6 @@ export async function removeCanvasRow(id: string, origin: ChangeOrigin): Promise
   await emitChange({ entity: "canvas", id, origin, kind: "content" });
 }
 
-/**
- * Replace the local canvas row with a synced snapshot (pull or local
- * restore). The payload never carries a viewport, and neither does the
- * stored doc: the device keeps its own view. A doc with a newer
- * schemaVersion than this client understands is stored verbatim — never
- * parsed or migrated — and the adapter refuses to push it back (ADR 0006).
- *
- * A doc or title difference is a content Change; a metadata-only Pull keeps
- * its kind and the existing Last Edited. Resolves with the canvas as stored.
- */
 export async function applyCanvasSnapshotData(
   snapshot: CanvasSnapshot,
   origin: ChangeOrigin
@@ -353,13 +300,9 @@ export async function applyCanvasSnapshotData(
         contentUpdatedAt,
       ],
     },
-    // A synced or restored Canvas is searchable exactly like a local save.
     ...canvasSearchStatements({ id: canvas.id, doc: canvas.doc }, now),
   ]);
 
-  // Capture this apply's stored result before the emission's awaits: a later
-  // save must not replace it. A read-back failure after the durable write
-  // still emits below.
   const stored = await fetchStoredCanvas(canvas.id);
   await emitChange({ entity: "canvas", id: canvas.id, origin, kind });
   return (
@@ -376,7 +319,6 @@ export async function applyCanvasSnapshotData(
   );
 }
 
-/** Raw stored doc parsed without validation, for checksum comparison. */
 function parseStoredRaw(raw: unknown): unknown {
   if (typeof raw !== "string" || raw.trim().length === 0) return null;
   try {

@@ -1,6 +1,3 @@
-// The Cover Designer's editing rules as a framework-free state machine: actions
-// in, next Cover scene out. History holds whole scenes; selection is transient.
-
 import { shapeOutline, type TransformBox } from "@/features/covers/editor/geometry";
 import { createHistory } from "@/features/covers/editor/history";
 import {
@@ -50,7 +47,6 @@ export type CoverTool =
 
 type LayerPatch<T extends CoverLayer> = Partial<Omit<T, "id" | "kind">>;
 
-/** A kind's own fields, minus its identity; a line's Shape may be patched in part. */
 export type CoverLayerPatch =
   | LayerPatch<CoverLabel>
   | LayerPatch<CoverPicture>
@@ -84,10 +80,6 @@ export type CoverAction =
   | { type: "undo" }
   | { type: "redo" };
 
-/**
- * The id a drawing draft carries while it is only a preview: the Layers card
- * skips it, and every piece an Eraser preview cuts starts with it.
- */
 export const COVER_DRAFT_ID = "cover-draw-preview";
 
 export interface CoverEditorSnapshot {
@@ -117,12 +109,10 @@ function isBoxed(layer: CoverLayer): layer is BoxedLayer {
   return layer.kind !== "line" && layer.kind !== "fill";
 }
 
-/** The axis-aligned bounds of a Layer. A box turns about its centre; a line uses its points. */
 export function layerBounds(
   layer: CoverLayer,
   measureHeight?: (label: CoverLabel) => number
 ): CoverBounds {
-  // A Fill has no box, the way a Line with no points has no bounds.
   if (layer.kind === "fill") return { x: 0, y: 0, width: 0, height: 0 };
   if (layer.kind === "line") {
     if (layer.points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
@@ -161,7 +151,6 @@ export function layerBounds(
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-/** A top-left box as the centre-based box the transform handles work with. */
 export function toTransformBox(box: CoverBox): TransformBox {
   return {
     x: box.x + box.width / 2,
@@ -172,7 +161,6 @@ export function toTransformBox(box: CoverBox): TransformBox {
   };
 }
 
-/** A centre-based transform box back to Cover's top-left box. */
 export function fromTransformBox(box: TransformBox): CoverBox {
   return {
     x: box.x - box.width / 2,
@@ -183,7 +171,6 @@ export function fromTransformBox(box: TransformBox): CoverBox {
   };
 }
 
-/** A Shape keeps its sides in the Map range and its radius within its shorter side. */
 const MIN_SHAPE_SIDES = 3;
 const MAX_SHAPE_SIDES = 12;
 
@@ -211,7 +198,6 @@ function sameFields(before: object, after: object): boolean {
   );
 }
 
-/** The Layer a patch asks for, or null when it is invalid or changes nothing. */
 function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | null {
   if (layer.locked) return null;
   for (const value of Object.values(patch)) {
@@ -247,7 +233,6 @@ function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | n
   const next = { ...(layer as object), ...(patch as object) } as CoverLayer;
   if (next.kind === "label") {
     if (!Number.isFinite(next.width) || !Number.isFinite(next.size)) return null;
-    // A drag or a scale step lands on hundredths, so the card shows a readable size.
     if ("width" in patch && patch.width !== undefined) {
       next.width = Math.max(MIN_LABEL_WIDTH, patch.width);
       next.sizing = "fixed";
@@ -259,11 +244,6 @@ function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | n
   return sameFields(layer, next) ? null : next;
 }
 
-/**
- * A new empty Label for a click, laid out like a migrated Cover Label.
- * `name` is the localized base name the Layers card lists until the text names
- * it, and `fill` is the tool default its text starts in.
- */
 export function newCoverLabel(
   at: [number, number],
   doc: CoverDoc,
@@ -338,8 +318,6 @@ function moved(layer: CoverLayer, dx: number, dy: number): CoverLayer {
     return {
       ...layer,
       points: layer.points.map(([x, y]) => [x + dx, y + dy] as [number, number]),
-      // A Shape's handle box is its stored centre, so moving only the outline
-      // would leave the box and grips at the old place.
       ...(layer.shape === undefined
         ? {}
         : { shape: { ...layer.shape, cx: layer.shape.cx + dx, cy: layer.shape.cy + dy } }),
@@ -412,10 +390,6 @@ function reordered(scene: CoverSceneV2, id: string, step: number): CoverSceneV2 
   return { ...scene, layers };
 }
 
-/**
- * Snap the proposed placement of a Layer to the page, the safe margin, and the
- * bounds of every other visible Layer. The box shifts by the snap delta.
- */
 export function snapMove(
   scene: CoverSceneV2,
   id: string,
@@ -427,7 +401,6 @@ export function snapMove(
   if (!layer || layer.kind === "fill") return { box: proposed, guideX: null, guideY: null };
   const moving = layer.kind === "line" ? fitLine(layer, proposed) : withBox(layer, proposed);
   const { width: pageWidth, height: pageHeight, safeMargin } = scene.doc;
-  // The page box's start, centre and end lines include the page centre lines.
   const targets: CoverBounds[] = [
     { x: 0, y: 0, width: pageWidth, height: pageHeight },
     {
@@ -626,8 +599,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
                   id,
                   anchor: [source.anchor[0] + 20, source.anchor[1] + 20] as [number, number],
                 }
-              : // A picture copy points at the same image pool entry as its source.
-                { ...source, id, x: source.x + 20, y: source.y + 20 };
+              : { ...source, id, x: source.x + 20, y: source.y + 20 };
         const layers = scene.layers.slice();
         layers.splice(index + 1, 0, copy);
         commit({ ...scene, layers });

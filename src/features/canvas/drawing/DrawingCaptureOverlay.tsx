@@ -10,11 +10,6 @@ import { useCanvasStore } from "@/features/canvas/store";
 import { DEFAULT_CONNECTION_WIDTH, type CanvasPosition } from "@/features/canvas/types";
 import { strokeToPath } from "@/features/canvas/drawing/strokePath";
 
-/**
- * How far from a Connection's center line the eraser still hits it: the eraser
- * radius, a few screen pixels of slack, and half the drawn thickness, so touching
- * the visible edge of a thick line erases it.
- */
 export function connectionEraseTolerance(
   threshold: number,
   zoom: number,

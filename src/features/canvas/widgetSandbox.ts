@@ -11,10 +11,6 @@ const NETWORK_SOURCES = [
   "form-action",
 ];
 
-/**
- * `allow-same-origin` is never granted: a `srcdoc` Widget that has it runs as
- * Maibuk itself, so it can reach Tauri IPC and shares our localStorage.
- */
 function sandboxTokens(permissions: WidgetPermissions): string {
   const tokens = ["allow-scripts"];
   if (permissions.forms) {
@@ -32,7 +28,6 @@ function sandboxTokens(permissions: WidgetPermissions): string {
   return tokens.join(" ");
 }
 
-/** `'none'` must be replaced, not extended, or it forbids the added source. */
 function withNetwork(source: string): string {
   return source === "'none'" ? "https:" : `${source} https:`;
 }

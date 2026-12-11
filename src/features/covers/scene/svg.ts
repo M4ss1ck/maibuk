@@ -1,7 +1,3 @@
-// Cover scene v2 as standalone SVG, and the canvas raster path built from it.
-// The geometry and paint mirror the Fabric designer: the same stops, fills,
-// strokes, filters, and Fabric's text baselines and box-centre rotations.
-
 import type { Face } from "@/features/covers/editor/faces";
 import { linePath } from "@/features/covers/editor/geometry";
 import { coverFillFaces } from "@/features/covers/editor/map-bridge";
@@ -19,15 +15,11 @@ import {
 } from "@/features/covers/scene/v2";
 import { layoutLabel, labelBendPath, type LabelMeasure } from "@/lib/label-layout";
 
-/** Fabric's line-height factor, shared with the v1 migration. */
 export { FABRIC_LINE_HEIGHT_FACTOR };
-/** How far below a label's box top Fabric puts its first baseline, in font sizes. */
 export const FABRIC_BASELINE_FACTOR = 0.879;
 
-/** Font metrics for one Cover Label. */
 export type CoverMeasure = (label: CoverLabel) => LabelMeasure;
 
-/** The one offscreen canvas context, created on first use and kept. */
 let context: CanvasRenderingContext2D | null | undefined;
 
 function canvasContext(): CanvasRenderingContext2D | null {
@@ -38,11 +30,6 @@ function canvasContext(): CanvasRenderingContext2D | null {
   return context;
 }
 
-/**
- * Measures a Cover Label on the browser's canvas, adding its per-character
- * letter spacing. The font names the same generic fallback the SVG draws with,
- * so a missing system font is measured in the family that is actually drawn.
- */
 export const browserCoverMeasure: CoverMeasure = (label) => {
   const ctx = canvasContext();
   if (ctx === null) return (line) => line.length * (label.size * 0.5 + label.letterSpacing);
@@ -53,13 +40,10 @@ export const browserCoverMeasure: CoverMeasure = (label) => {
   };
 };
 
-/** A Cover Label's laid-out lines and box, with Fabric's vertical metrics. */
 export function coverLabelLayout(
   label: CoverLabel,
   measure: LabelMeasure
 ): { lines: string[]; width: number; height: number } {
-  // A bent label has one arc to follow, so its text never wraps, however narrow
-  // its box is. Explicit newlines still start new lines.
   const singleBentLine = label.bend !== 0 && !label.text.includes("\n");
   const layout = layoutLabel(
     {
@@ -78,7 +62,6 @@ export function coverLabelLayout(
   };
 }
 
-/** Escapes a value for SVG text or an attribute. */
 function escapeXml(value: string): string {
   return value.replace(
     /[&<>"']/g,
@@ -93,12 +76,10 @@ function escapeXml(value: string): string {
   );
 }
 
-/** A number for an SVG attribute, without floating-point noise. */
 function num(value: number): string {
   return String(Math.round(value * 10000) / 10000);
 }
 
-/** The generic family a Cover font falls back to when the system font is absent. */
 export function coverFontFallback(family: string): "serif" | "sans-serif" | "monospace" {
   switch (family) {
     case "Courier New":
@@ -114,7 +95,6 @@ export function coverFontFallback(family: string): "serif" | "sans-serif" | "mon
   }
 }
 
-/** A definitions id belonging to one Layer, so two Layers never share a def. */
 function layerId(layer: CoverLayer, part: string): string {
   return `cover-${layer.id}-${part}`;
 }
@@ -128,7 +108,6 @@ interface PaintSvg {
   fill: string;
 }
 
-/** A Paint as an SVG fill and, for gradients, the def the fill refers to. */
 function paintSvg(paint: Paint, id: string): PaintSvg {
   if (paint.type === "solid") return { defs: "", fill: escapeXml(paint.color) };
   const stops = sortStops(paint.stops)
@@ -166,7 +145,6 @@ function strokeAttrs(stroke: { color: string; width: number } | undefined): stri
     : [];
 }
 
-/** One Layer's group: its id, opacity, box-centre turn, local defs and drawing. */
 function layerGroup(
   layer: CoverLayer,
   defs: string[],
@@ -226,7 +204,6 @@ function labelSvg(label: CoverLabel, measure: CoverMeasure): string {
     return layerGroup(label, defs, [], `<text ${style.join(" ")}>${pathText}</text>`);
   }
 
-  // An auto Label's box follows its text; a fixed one keeps its stored width.
   const boxWidth = label.sizing === "auto" ? layout.width : label.width;
   const x =
     label.align === "left"
@@ -250,7 +227,6 @@ function labelSvg(label: CoverLabel, measure: CoverMeasure): string {
   return layerGroup(label, defs, [], text);
 }
 
-/** The picture filters Fabric applies, chained in one SVG filter. `size` scales the blur. */
 function filtersSvg(filters: CoverPictureFilters | undefined, id: string, size: number): string {
   if (filters === undefined) return "";
   const primitives: string[] = [];
@@ -328,13 +304,11 @@ function shapeSvg(shape: Extract<CoverLayer, { kind: "shape" }>): string {
   return layerGroup(shape, paint.defs, [], geometry);
 }
 
-/** A Face ring as one closed SVG subpath, in doc px. */
 export function ringSvg(ring: readonly [number, number][]): string {
   if (ring.length === 0) return "";
   return `M ${ring.map(([x, y]) => `${num(x)} ${num(y)}`).join(" L ")} Z`;
 }
 
-/** A Fill's face, its holes included, in one path with the evenodd fill rule. */
 function fillSvg(fill: CoverFill, face: Face): string {
   const rings = [face.outer, ...face.holes]
     .map(ringSvg)
@@ -346,7 +320,6 @@ function fillSvg(fill: CoverFill, face: Face): string {
   return layerGroup(fill, [], [], path);
 }
 
-/** One visible Layer as a group, with its own defs; a hidden one writes nothing. */
 export function coverLayerSvg(
   layer: CoverLayer,
   measure: CoverMeasure,
@@ -376,7 +349,6 @@ export function coverLayerSvg(
   }
 }
 
-/** A background gradient in document pixel space, as Fabric draws canvas backgrounds. */
 function backgroundGradient(
   bg: Extract<CoverSceneV2["background"], { type: "linear-gradient" | "radial-gradient" }>,
   width: number,
@@ -400,7 +372,6 @@ function backgroundGradient(
   )}" cy="${num(cy)}" r="${num(r)}" fx="${num(cx)}" fy="${num(cy)}">${stops}</radialGradient></defs>`;
 }
 
-/** The page background, before any Layer is drawn. */
 export function coverBackgroundSvg(scene: CoverSceneV2): string {
   const { width, height } = scene.doc;
   const bg = scene.background;
@@ -409,7 +380,6 @@ export function coverBackgroundSvg(scene: CoverSceneV2): string {
   if (bg.type === "solid") return rect(bg.color);
   if (bg.type === "image") {
     const src = scene.images[bg.image];
-    // Fabric falls back to its default fill when an image background has no src.
     if (src === undefined || src === "") return rect("#1a1a2e");
     const ratio =
       bg.fit === "cover" ? "xMinYMin slice" : bg.fit === "contain" ? "xMinYMin meet" : "none";
@@ -429,7 +399,6 @@ export function coverBackgroundSvg(scene: CoverSceneV2): string {
   return `${backgroundGradient(bg, width, height)}${rect(url("cover-background-gradient"))}`;
 }
 
-/** One standalone SVG: the background, then every visible Layer in paint order. */
 export function coverSceneSvg(scene: CoverSceneV2, measure: CoverMeasure): string {
   const { width, height } = scene.doc;
   const faces = coverFillFaces(scene);
@@ -443,7 +412,6 @@ export function coverSceneSvg(scene: CoverSceneV2, measure: CoverMeasure): strin
   ].join("");
 }
 
-/** Each v2 label's font family, once each. `collectFonts` in fonts.ts takes v1 scenes. */
 export function coverFontFamilies(scene: CoverSceneV2): string[] {
   const seen = new Set<string>();
   for (const layer of scene.layers) {
@@ -460,7 +428,6 @@ const entities: Record<string, string> = {
   apos: "'",
 };
 
-/** The bare family names written into the SVG, ready for the FontFace API. */
 function svgFontFamilies(svg: string): string[] {
   const seen = new Set<string>();
   for (const match of svg.matchAll(/font-family="([^"]*)"/g)) {
@@ -483,7 +450,6 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Rasterize a Cover SVG to an image data URL, loading its fonts before drawing. */
 export async function rasterizeCoverSvg(
   svg: string,
   width: number,

@@ -100,7 +100,6 @@ export const TEMPLATES: CoverTemplate[] = [
   },
 ];
 
-/** Build a complete v1 scene for a template id, sized to the given preset. */
 export function buildTemplateScene(templateId: string, args: TemplateArgs): CoverScene {
   const tpl = TEMPLATES.find((x) => x.id === templateId) ?? TEMPLATES[0];
   const preset = getPreset(args.presetId);
@@ -120,12 +119,10 @@ export function buildTemplateScene(templateId: string, args: TemplateArgs): Cove
   };
 }
 
-/** Build a complete v2 scene for a template id, sized to the given preset. */
 export function buildTemplateSceneV2(templateId: string, args: TemplateArgs): CoverSceneV2 {
   return sceneToV2(buildTemplateScene(templateId, args));
 }
 
-/** Apply a preset's doc size, keeping bleed and every scene asset untouched. Pure. */
 export function withCoverPreset(scene: CoverSceneV2, presetId: string): CoverSceneV2 {
   const p = getPreset(presetId);
   return {

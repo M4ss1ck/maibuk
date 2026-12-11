@@ -1,10 +1,3 @@
-/**
- * Bridge between a Cover scene v2 (doc px at `doc.dpi`) and the copied Map
- * modules (page millimetres). The Map rules stay in one place; this module only
- * converts points, shapes, and layers in and out, and keeps the Cover ids,
- * layer order, and fields that the Map elements do not carry.
- */
-
 import { faceAt, findFaces, type Face } from "@/features/covers/editor/faces";
 import { pourFill, reconcileFills } from "@/features/covers/editor/fills";
 import { eraseLines, shapeFromCorners } from "@/features/covers/editor/geometry";
@@ -25,9 +18,7 @@ import type {
 } from "@/features/covers/scene/v2";
 
 const MM_PER_INCH = 25.4;
-/** A Pencil point closer than this to the previous one is the same point, in mm. */
 const DUPLICATE_DISTANCE_MM = 0.05;
-/** Ramer-Douglas-Peucker tolerance for a Pencil stroke, in mm. */
 const SMOOTH_TOLERANCE_MM = 0.5;
 
 type Point = [number, number];
@@ -75,7 +66,6 @@ function distance(a: MapPoint, b: MapPoint): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-/** The squared distance from `point` to the nearest spot on segment `a`-`b`. */
 function squaredSegmentDistance(point: MapPoint, a: MapPoint, b: MapPoint): number {
   let x = a[0];
   let y = a[1];
@@ -96,7 +86,6 @@ function squaredSegmentDistance(point: MapPoint, a: MapPoint, b: MapPoint): numb
   return px * px + py * py;
 }
 
-/** Drops each point that sits on the same spot as the point before it. */
 function dropNearDuplicates(points: readonly MapPoint[]): MapPoint[] {
   const kept: MapPoint[] = [];
   for (const point of points) {
@@ -108,7 +97,6 @@ function dropNearDuplicates(points: readonly MapPoint[]): MapPoint[] {
   return kept;
 }
 
-/** Ramer-Douglas-Peucker, without recursion, so a long stroke cannot overflow the stack. */
 function simplify(points: readonly MapPoint[], tolerance: number): MapPoint[] {
   if (points.length <= 2) return points.map((point) => [point[0], point[1]]);
 
@@ -138,11 +126,6 @@ function simplify(points: readonly MapPoint[], tolerance: number): MapPoint[] {
   return points.filter((_point, index) => keep[index] === 1).map((point) => [point[0], point[1]]);
 }
 
-/**
- * Turns a raw Cover Pencil stroke into the points a Line keeps: the Map
- * tolerance applies in page millimetres, so dpi never changes what the hand
- * meant as a straight stretch. A click without movement returns no points.
- */
 export function smoothCoverStroke(raw: readonly Point[], dpi: number): Point[] {
   const scale = MM_PER_INCH / dpi;
   const deduped = dropNearDuplicates(raw.map((point) => toMm(point, scale)));
@@ -150,7 +133,6 @@ export function smoothCoverStroke(raw: readonly Point[], dpi: number): Point[] {
   return simplify(deduped, SMOOTH_TOLERANCE_MM).map((point) => toPx(point, scale));
 }
 
-/** The Shape a Cover drag from `start` to `end` draws, with Shift squaring its box. */
 export function coverShapeFromDrag(
   kind: ShapeKind,
   start: Point,
@@ -194,13 +176,6 @@ function fillToMap(layer: CoverFill, scale: number): MapFillElement {
   };
 }
 
-/**
- * A Cover layer that is neither a line nor a Fill has no Map counterpart; it
- * stands in the elements array only to keep its place. The kinds chosen are
- * the ones `fillInsertionIndex` draws over, so a new Fill lands in the same
- * spot it would in a Map document. `fromElements` hands the original layer
- * back untouched.
- */
 function otherToMap(layer: Exclude<CoverLayer, CoverLine | CoverFill>): MapElement {
   const shared = {
     id: layer.id,
@@ -282,7 +257,6 @@ function fillFromMap(
   };
 }
 
-/** Copies the scene with `elements` written back as Cover Layers. */
 function fromElements(
   elements: readonly MapElement[],
   scene: CoverSceneV2,
@@ -312,7 +286,6 @@ function fromElements(
   };
 }
 
-/** Pours a solid Fill into the face `point` falls in, in doc px. */
 export function pourCoverFill(
   scene: CoverSceneV2,
   point: Point,
@@ -334,11 +307,6 @@ export function pourCoverFill(
   return fromElements(poured, scene, scale, elements, new Map());
 }
 
-/**
- * Keeps the after-scene's Fills on their faces. `offset` is a move of the Lines
- * in doc px, as `[dx, dy]` or `{ dx, dy }`; it carries a Fill whose face moved
- * whole. An edit that changes no Fill returns `edited` itself.
- */
 export function reconcileCoverFills(
   before: CoverSceneV2,
   edited: CoverSceneV2,
@@ -363,10 +331,6 @@ export function reconcileCoverFills(
   return fromElements(result, edited, scale, editedElements, new Map(), fillFields);
 }
 
-/**
- * Erases every unlocked, visible Line with the eraser path, then reconciles
- * Fills against the scene before the cut. `radiusPx` and the path are doc px.
- */
 export function eraseCoverLines(
   scene: CoverSceneV2,
   eraserPath: readonly Point[],
@@ -420,7 +384,6 @@ export function eraseCoverLines(
   return fromElements(result, scene, scale, elements, templates);
 }
 
-/** The face each Fill's anchor sits in, with its rings in doc px. */
 export function coverFillFaces(scene: CoverSceneV2): Map<string, Face> {
   const scale = scaleOf(scene);
   const elements = toElements(scene, scale);

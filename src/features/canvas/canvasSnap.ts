@@ -6,10 +6,8 @@ import { snapBox, type SnapBox, type SnapEdge } from "@/lib/snap";
 import type { CanvasFlowNodeData } from "./reactFlowAdapter";
 import type { CanvasPosition } from "./types";
 
-/** Screen-pixel distance within which a Canvas item snaps to a guide. */
 export const SNAP_THRESHOLD_PX = 8;
 
-/** A Canvas item with the measured bounds needed to produce snap guides. */
 export interface SnapNode {
   id: string;
   type?: string;
@@ -17,13 +15,11 @@ export interface SnapNode {
   y: number;
   width: number;
   height: number;
-  /** Degrees clockwise about the box's centre, for a turned Canvas Label. */
   rotation?: number;
 }
 
 const SNAP_TARGET_TYPES = new Set(["text", "reference", "image", "widget", "label"]);
 
-/** The bounds a box draws at, when a Canvas Label is turned about its centre. */
 function turnedBox(box: SnapBox, rotation: number | undefined): SnapBox {
   if (!rotation) return box;
   return rotatedBounds({
@@ -35,7 +31,6 @@ function turnedBox(box: SnapBox, rotation: number | undefined): SnapBox {
   });
 }
 
-/** React Flow measures a Label's unturned box, so its turn comes from the Canvas node. */
 function flowNodeRotation(
   node: { type?: string; data?: Record<string, unknown> } | undefined
 ): number | undefined {
@@ -44,7 +39,6 @@ function flowNodeRotation(
   return canvasNode?.kind === "label" ? canvasNode.rotation : undefined;
 }
 
-/** Measured, visible nodes that can guide a move, excluding the node being moved. */
 export function canvasSnapTargets(nodes: SnapNode[], movingId: string, view: SnapBox): SnapBox[] {
   return nodes
     .filter(
@@ -65,7 +59,6 @@ export function canvasSnapTargets(nodes: SnapNode[], movingId: string, view: Sna
     );
 }
 
-/** Snap a moved box, dropping keyboard-nudge snaps that halt or reverse the move. */
 export function snapMovePosition(
   moving: SnapBox & { rotation?: number },
   targets: SnapBox[],
@@ -94,7 +87,6 @@ export function snapMovePosition(
   };
 }
 
-/** Snap the moving edges of a resize, optionally preserving the box's aspect ratio. */
 export function snapResizeBox(
   box: SnapBox,
   targets: SnapBox[],
@@ -162,19 +154,16 @@ export function snapResizeBox(
   };
 }
 
-/** Guide lines for the gesture in progress, in Canvas flow units. Never persisted. */
 export const useSnapGuides = create<{
   guideX: number | null;
   guideY: number | null;
   altHeld: boolean;
 }>(() => ({ guideX: null, guideY: null, altHeld: false }));
 
-/** Drop both guide lines when a gesture ends without a final line to show. */
 export function clearSnapGuides() {
   useSnapGuides.setState({ guideX: null, guideY: null });
 }
 
-/** Live move and resize snappers bound to the Canvas currently on screen. */
 export function useCanvasSnap(): {
   snapMove(id: string, position: CanvasPosition, from?: CanvasPosition): CanvasPosition;
   snapResize(

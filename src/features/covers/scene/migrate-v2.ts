@@ -1,7 +1,3 @@
-// Forward migration from Cover scene v1 (and legacy Fabric JSON) to v2.
-// v2 turns a box about its centre; v1 turned it about its top-left corner, so
-// every boxed Layer gets a new origin. `v2.ts` owns the target types.
-
 import { loadScene } from "@/features/covers/scene/migrate";
 import type {
   Background,
@@ -26,19 +22,16 @@ import {
   type CoverStroke,
 } from "@/features/covers/scene/v2";
 
-/** Fabric multiplies a v1 font's `lineHeight` by this factor when drawing text. */
 export const FABRIC_LINE_HEIGHT_FACTOR = 1.13;
 
 const DEG_TO_RAD = Math.PI / 180;
 
 type ImagePool = CoverSceneV2["images"];
 
-/** The same fresh-id helper v1 uses for the layers it creates while migrating. */
 function genId(): string {
   return crypto.randomUUID();
 }
 
-/** Store a data URL once, sharing its id between every Layer and Background that uses it. */
 function internImage(images: ImagePool, src: string): string {
   if (src === "") return "";
   const existing = Object.entries(images).find(([, value]) => value === src)?.[0];
@@ -58,7 +51,6 @@ function layerBase(layer: Layer): CoverLayerBase {
   };
 }
 
-/** The v1 top-left pivot expressed as a v2 centre pivot, with the v1 box kept. */
 function boxFrom(layer: Layer): CoverBox {
   const t = layer.rotation * DEG_TO_RAD;
   const cx = layer.x + (layer.width / 2) * Math.cos(t) - (layer.height / 2) * Math.sin(t);
@@ -76,7 +68,6 @@ function labelFrom(layer: TextLayer): CoverLabel {
   const curved = !!layer.curve && layer.curve.spread > 0;
   const s = curved ? (layer.curve?.spread ?? 0) * DEG_TO_RAD : 0;
   const r = curved ? layer.width / s : 0;
-  // Curved text turns about the v1 box's centre; its v2 box narrows to the chord about it.
   const box = boxFrom(layer);
   const width = curved ? 2 * r * Math.sin(s / 2) : layer.width;
   const bend = curved ? r * (1 - Math.cos(s / 2)) : 0;
@@ -160,7 +151,6 @@ function layerToV2(layer: Layer, images: ImagePool): CoverLayer {
   return shapeFrom(layer);
 }
 
-/** Migrate a v1 Cover scene to v2. Pure: the input scene is never changed. */
 export function sceneToV2(scene: CoverScene): CoverSceneV2 {
   const images: ImagePool = {};
   return {
@@ -178,7 +168,6 @@ function isV2OrNewer(parsed: unknown): parsed is CoverSceneV2 {
   return typeof version === "number" && version >= COVER_V2_SCHEMA_VERSION;
 }
 
-/** True when raw is a Cover already saved as v2 or newer. */
 export function isStoredV2(raw: string | null | undefined): boolean {
   if (!raw) return false;
   try {
@@ -188,7 +177,6 @@ export function isStoredV2(raw: string | null | undefined): boolean {
   }
 }
 
-/** Load any persisted Cover (v2+, v1, or legacy Fabric JSON) as a v2 scene. */
 export function loadSceneV2(raw: string | null | undefined, fallbackDoc: CoverDoc): CoverSceneV2 {
   if (raw) {
     let parsed: unknown;
@@ -205,7 +193,6 @@ export function loadSceneV2(raw: string | null | undefined, fallbackDoc: CoverDo
   return sceneToV2(loadScene(raw, fallbackDoc));
 }
 
-/** True when the scene was saved by a newer Maibuk; it must open read-only. */
 export function isNewerSceneV2(scene: CoverSceneV2): boolean {
   return scene.schemaVersion > COVER_V2_SCHEMA_VERSION;
 }

@@ -53,7 +53,6 @@ const TAB_LANGUAGES: Record<WidgetCodeTab, "html" | "css" | "javascript"> = {
 const TAB_CLASS =
   "cursor-pointer rounded-md px-3 py-1 pointer-coarse:py-2 text-sm font-medium outline-none transition-colors text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary data-[selected]:bg-card data-[selected]:text-foreground data-[selected]:shadow-sm";
 
-/** The panel opens for one Widget; the outer component unmounts its editor on close. */
 export function WidgetCodePanel() {
   const nodeId = useCanvasStore((state) => state.widgetCodeNodeId);
   const node = useCanvasStore((state) =>
@@ -125,7 +124,6 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   }, [debouncedPreview, nodeId]);
 
   useShortcuts([
-    // Mod+Enter belongs to the code editor (editor.followLink has it on the Canvas route).
     { id: "canvas.runWidgetCode", onTrigger: run, allowInInput: true },
     { id: "common.save", onTrigger: save, allowInInput: true },
   ]);
@@ -143,7 +141,6 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
   const title = useMemo(() => widgetTitle(node.html), [node.html]);
 
   return (
-    // A click on the dimmed Canvas asks to close, as the Close button does.
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-2 backdrop-blur-[2px] modal-backdrop-enter sm:p-6"
       onPointerDown={(event) => {
@@ -158,9 +155,7 @@ function CodeView({ nodeId, node }: { nodeId: string; node: WidgetCanvasNode }) 
           aria-label={t("canvas.widgetCode")}
           tabIndex={-1}
           onKeyDown={(event) => {
-            // Esc that CodeMirror or a nested dialog already used stays theirs.
             if (event.key !== "Escape" || event.defaultPrevented) return;
-            // A portalled dialog (the network notice) bubbles here through React; its Esc is its own.
             if (!event.currentTarget.contains(event.target as Node)) return;
             if (confirmClose || helpOpen) return;
             event.preventDefault();
@@ -355,7 +350,6 @@ type CodeTabProps = {
   onHandle: (handle: CodeMirrorHandle | null) => void;
 };
 
-/** One mounted tab's editor: reads the draft at mount and writes its own part back. */
 function CodeTab({ tab, draftRef, onDraft, run, onHandle }: CodeTabProps) {
   const { t } = useTranslation();
 
@@ -400,7 +394,6 @@ function CodeTab({ tab, draftRef, onDraft, run, onHandle }: CodeTabProps) {
     ...(tab === "html" ? { lockedRanges } : {}),
   });
 
-  // Report the mounted tab's handle without re-reporting on every parent render.
   const handleRef = useRef(handle);
   handleRef.current = handle;
   useEffect(() => {
@@ -432,10 +425,6 @@ function CodeTab({ tab, draftRef, onDraft, run, onHandle }: CodeTabProps) {
   );
 }
 
-/**
- * The Widget running from the unsaved draft, at its Canvas size, inside the
- * code window: the window covers the Canvas, so the preview comes with it.
- */
 function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean }) {
   const { t } = useTranslation();
   const tokens = useSandboxThemeTokens();
@@ -453,7 +442,6 @@ function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean
     [previewHtml, node.html, csp]
   );
 
-  // Same init handshake as the Canvas node, so the shim gets its theme port.
   const onLoad = useCallback(() => {
     portRef.current?.close();
     const channel = new MessageChannel();
@@ -500,7 +488,6 @@ function WidgetPreview({ node, dirty }: { node: WidgetCanvasNode; dirty: boolean
           sandbox={sandbox}
           srcDoc={srcDoc}
           title={t("canvas.widgetCodePreview")}
-          // The pointer works the preview; Tab stays in the window, as on the Canvas node.
           tabIndex={-1}
           onLoad={onLoad}
           style={{ width: node.width, height: node.height }}

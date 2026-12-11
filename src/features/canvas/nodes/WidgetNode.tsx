@@ -45,7 +45,6 @@ type WidgetWheel = {
   clientY: number;
 };
 
-/** The wheel a Widget document relayed, or null when any field is not a finite number. */
 function parseWidgetWheel(data: Record<string, unknown>): WidgetWheel | null {
   const { deltaX, deltaY, deltaMode, ctrlKey, clientX, clientY } = data;
   const numbers = [deltaX, deltaY, deltaMode, clientX, clientY];
@@ -69,14 +68,6 @@ function closeChannel(ref: RefObject<MessageChannel | null>): void {
   ref.current = null;
 }
 
-/**
- * A Canvas Widget's frame. The author's document runs in an opaque-origin
- * sandbox and gets its theme through the one init handshake. A not-Live Widget
- * starts inert: double-click, touch tap or its Activate Command moves focus into
- * the frame and lets pointers through. Escape, a pointerdown outside the node,
- * or Escape relayed over the Widget port gives focus back to the Canvas node.
- * A Live Widget is always active.
- */
 export function WidgetNode(props: NodeProps<WidgetFlowNode>) {
   if (props.data.node.kind !== "widget") return null;
   return <WidgetFrame {...props} node={props.data.node} />;
@@ -101,7 +92,6 @@ function WidgetFrame({
     height: node.height,
   });
   const rootRef = useRef<HTMLDivElement>(null);
-  // An armed placement tool keeps Enter: it places, and the Widget stays inert.
   const activate = useCallback(() => {
     if (useCanvasStore.getState().toolMode === "select") setActive(true);
   }, []);
@@ -110,7 +100,6 @@ function WidgetFrame({
     rootRef.current?.closest<HTMLElement>(".react-flow__node")?.focus();
   }, []);
 
-  // Only a not-Live Widget has an inert state to leave. Code editing is for both.
   const editCodeAction: ItemAction = {
     id: "edit-widget-code",
     label: t("canvas.editWidgetCode"),
@@ -151,13 +140,10 @@ function WidgetFrame({
 
   const interactive = node.live || active;
   const tokens = useSandboxThemeTokens();
-  // The document is built once per author markup/CSP change; a theme flip only
-  // travels over the port, so it never reloads the frame and loses its state.
   const tokensRef = useRef(tokens);
   tokensRef.current = tokens;
   const storageRef = useRef(node.storage);
   storageRef.current = node.storage;
-  // The frame's localStorage bag is buffered here, never written per message.
   const pendingStorageRef = useRef<Record<string, string> | null>(null);
   const flushStorage = useCallback(() => {
     const bag = pendingStorageRef.current;
@@ -168,8 +154,6 @@ function WidgetFrame({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const channelRef = useRef<MessageChannel | null>(null);
 
-  // The Widget document's wheel is untrusted DOM input: replay it on the frame
-  // so it bubbles into React Flow's zoom pane at the frame's place on screen.
   const relayWheel = useCallback((wheel: WidgetWheel) => {
     const frame = frameRef.current;
     if (frame === null) return;
@@ -189,8 +173,6 @@ function WidgetFrame({
     );
   }, []);
 
-  // A right-click in the Widget frame is untrusted DOM input: map its frame
-  // coordinates the same way as the wheel and open the node's Item Menu there.
   const openMenuAt = useCallback(
     (data: Record<string, unknown>) => {
       const { clientX, clientY } = data;
@@ -214,11 +196,9 @@ function WidgetFrame({
   );
 
   const { sandbox, csp } = buildWidgetSandbox(node.permissions);
-  // Only this node's draft is read, so another Widget's preview cannot re-render this frame.
   const previewHtml = useCanvasStore((state) =>
     state.widgetHtmlPreview?.nodeId === node.id ? state.widgetHtmlPreview.html : null
   );
-  // frameMounted is a remount signal: rebuilding the document picks up storage flushed by a cull.
   const srcDoc = useMemo(
     () =>
       buildWidgetDocument(
@@ -243,8 +223,6 @@ function WidgetFrame({
         useCanvasStore.getState().logWidgetConsole(node.id, "node", entry);
         return;
       }
-      // The Widget document is untrusted and can post at will. Its keys only
-      // count while the frame holds focus, which is when a real key reaches it.
       const frameFocused = document.activeElement === frameRef.current;
       if (message.kind === WIDGET_ESCAPE_MESSAGE) {
         if (frameFocused) deactivate();
@@ -287,7 +265,6 @@ function WidgetFrame({
     if (active) frameRef.current?.focus();
   }, [active]);
 
-  // Leaving interact mode writes the bag; with nothing pending it is a no-op.
   useEffect(() => {
     if (!active) flushStorage();
   }, [active, flushStorage]);
@@ -321,8 +298,6 @@ function WidgetFrame({
     };
   }, []);
 
-  // Alt can go down in the frame and come up elsewhere (focus leaves the frame
-  // on the Alt-drag itself), so the pointer, not the keys, says when it is over.
   useEffect(() => {
     if (!altHeld) return;
     const onPointer = (event: PointerEvent) => {
@@ -338,7 +313,6 @@ function WidgetFrame({
 
   useEffect(() => () => closeChannel(channelRef), []);
 
-  // A cull writes the bag and drops the channel before passive effects can flush or post to it.
   useLayoutEffect(() => {
     if (frameMounted) return;
     flushStorage();
@@ -346,7 +320,6 @@ function WidgetFrame({
     setActive(false);
   }, [frameMounted, flushStorage]);
 
-  // Layout cleanup runs before Canvas.tsx's passive session Flush, so the bag lands in the doc first.
   useLayoutEffect(() => () => flushStorage(), [flushStorage]);
 
   return (
@@ -380,10 +353,6 @@ function WidgetFrame({
       />
       {nodeMenu.menu}
 
-      {/* No nodrag: React Flow drags the node from this strip. It overlays the
-          card's top edge, inside the border, so the node box is the visible
-          card and snapping lines up with what the author sees. A locked
-          Canvas cannot drag nodes, so the strip would only mislead. */}
       {!interactivityLocked && (
         <div
           aria-hidden="true"

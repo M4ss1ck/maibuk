@@ -20,13 +20,11 @@ import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 type PermissionKey = (typeof WIDGET_PERMISSION_KEYS)[number];
 type LimitKey = keyof WidgetFitLimits;
 
-/** The stored node, which is the source of truth after any settings write. */
 function storedWidget(id: string, fallback: WidgetCanvasNode): WidgetCanvasNode {
   const found = useCanvasStore.getState().doc.nodes.find((candidate) => candidate.id === id);
   return found?.kind === "widget" ? found : fallback;
 }
 
-/** A number field that writes on blur or Enter and then shows the stored value. */
 function NumberSetting({
   label,
   value,
@@ -38,7 +36,6 @@ function NumberSetting({
 }) {
   const [text, setText] = useState(() => String(value));
 
-  // Fit to content can change a stored size or limit while this field is mounted.
   useEffect(() => setText(String(value)), [value]);
 
   const commit = () => {
@@ -76,7 +73,6 @@ function SettingRow({ label, help, control }: { label: string; help: string; con
   );
 }
 
-/** The Settings tab of a Widget's code view. Every write goes through the store. */
 export function WidgetSettingsTab({ node }: { node: WidgetCanvasNode }) {
   const { t } = useTranslation();
   const tokens = useSandboxThemeTokens();
@@ -107,8 +103,6 @@ export function WidgetSettingsTab({ node }: { node: WidgetCanvasNode }) {
       ...widgetFitLimits(storedWidget(node.id, active)),
       [key]: clamped,
     };
-    // A changed minimum raises a smaller maximum; a changed maximum lowers a
-    // larger minimum, so a dimension never ends up with min > max.
     if (key === "minWidth") next.maxWidth = Math.max(next.maxWidth, clamped);
     else if (key === "maxWidth") next.minWidth = Math.min(next.minWidth, clamped);
     else if (key === "minHeight") next.maxHeight = Math.max(next.maxHeight, clamped);

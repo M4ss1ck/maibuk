@@ -16,37 +16,23 @@ interface Gesture {
   handle: HandleName;
   box: TransformBox;
   start: Point;
-  /** Label values at the press, read again on every move so scaling stays steady. */
   size: number;
   width: number;
   sizing: CanvasLabelSizing;
-  /** The unturned x of the bent line's middle, for the bend handle's chord. */
   bendX: number | null;
 }
 
 const CORNERS = ["nw", "ne", "se", "sw"] as const;
-/**
- * CSS has no turn cursor, so the turn handle draws a clockwise arrow (Lucide's
- * rotate-cw), dark with a light outline to read on both themes; grab if the
- * browser refuses the image.
- */
 const TURN_ARROW =
   "<path d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/><path d='M21 3v5h-5'/>";
 const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='-2 -2 28 28' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='5'>${TURN_ARROW}</g><g stroke='black' stroke-width='2'>${TURN_ARROW}</g></svg>`
 )}") 12 12, grab`;
-/**
- * CSS has no bend cursor, so the bend handle draws an up-and-down arrow (two
- * stacked heads), dark with a light outline to read on both themes; fall back
- * to the native vertical resize where the image is refused.
- */
 const BEND_ARROWS =
   "<path d='M12 2v19'/><path d='m7.5 6.5 4.5-4.5 4.5 4.5'/><path d='m7.5 16.5 4.5 4.5 4.5-4.5'/>";
 const BEND_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='-2 -2 28 28' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='5'>${BEND_ARROWS}</g><g stroke='black' stroke-width='2'>${BEND_ARROWS}</g></svg>`
 )}") 12 12, ns-resize`;
-// The drawn mark is the content box (bg-clip-content); the padding around it
-// widens the hit area, most on coarse pointers, without covering the text.
 const HANDLE_CLASS = "nodrag nopan touch-none absolute bg-primary bg-clip-content";
 
 export function LabelTransformHandles({
@@ -56,10 +42,8 @@ export function LabelTransformHandles({
   bendX,
 }: {
   label: LabelCanvasNode;
-  /** The unturned box size from LabelLayout, in Canvas units. */
   width: number;
   height: number;
-  /** The unturned x of the one line's middle, or null when the Label cannot bend. */
   bendX: number | null;
 }) {
   const { screenToFlowPosition } = useReactFlow();
@@ -67,7 +51,6 @@ export function LabelTransformHandles({
   const transformLabelLive = useCanvasStore((state) => state.transformLabelLive);
   const endLiveChange = useCanvasStore((state) => state.endLiveChange);
   const gesture = useRef<Gesture | null>(null);
-  // The middle of a one-line Label's drawn line, where its chord runs.
   const lineMiddle = (label.size * LABEL_LINE_HEIGHT) / 2;
 
   const toPoint = (event: ReactPointerEvent<HTMLDivElement>): Point => {
@@ -103,10 +86,6 @@ export function LabelTransformHandles({
     event.stopPropagation();
     const { box, handle } = active;
     if (handle === "bend") {
-      // The chord runs through the middle of the line, not the box: an aligned
-      // line's apex is off-centre, and a turn carries that offset with it.
-      // The drawn line is one line height tall, taller than the cap-size box,
-      // and it turns about its own centre, which is where the chord runs.
       const angle = (box.rotation * Math.PI) / 180;
       const offset = (active.bendX ?? width / 2) - width / 2;
       const middleY = label.position.y + lineMiddle;
@@ -159,8 +138,6 @@ export function LabelTransformHandles({
   const handleProps = (name: HandleName, className: string, style: CSSProperties) => ({
     "data-testid": `label-handle-${name}`,
     "aria-hidden": true,
-    // Focusable by pointer only: Chrome moves a touch to the nearest element it
-    // thinks takes taps, and without this that is the Connection handle beside it.
     tabIndex: -1,
     className: `${HANDLE_CLASS} ${className}`,
     style: { touchAction: "none", ...style },
@@ -170,9 +147,6 @@ export function LabelTransformHandles({
     onPointerCancel: onPointerEnd,
   });
 
-  // A fine pointer grabs a thin bar along the whole side. On a coarse pointer
-  // a finger-sized corner and the Connection handle cover the side between
-  // them, so the grip is a short pill just outside it instead.
   const SIDE_CLASS =
     "top-0 h-full w-1.5 px-0.5 pointer-coarse:top-1/2 pointer-coarse:h-6 pointer-coarse:w-6 pointer-coarse:-translate-y-1/2 pointer-coarse:rounded-full pointer-coarse:px-[9px]";
   const sides = [
@@ -199,7 +173,6 @@ export function LabelTransformHandles({
       {sides.map((side) => (
         <div
           key={side.name}
-          // Below the Connection handles (z-10) at the middle of each side.
           {...handleProps(side.name, `z-[5] ${side.cursor} ${side.className}`, {})}
         />
       ))}
@@ -245,8 +218,6 @@ export function LabelTransformHandles({
             "z-30 rounded-full pointer-coarse:h-6! pointer-coarse:w-6! pointer-coarse:p-[7px]",
             {
               left: bendX,
-              // The chord runs through the middle of the drawn line; the apex
-              // is one bend above it.
               top: lineMiddle - label.bend,
               width: 10,
               height: 10,
