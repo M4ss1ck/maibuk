@@ -64,7 +64,7 @@ vi.mock("../../../../features/sync/sync-state", () => ({
   clearAllSyncBases: mockClearAllSyncBases,
 }));
 
-const { useSyncStore } = await import("@/features/sync/store");
+const { useSyncStore, SYNC_STORAGE_KEY } = await import("@/features/sync/store");
 const librarySwitch = await import("@/features/tutorial/library-switch");
 
 function resetSyncStore() {
@@ -939,9 +939,35 @@ describe("useSyncStore", () => {
   });
 
   describe("onRehydrateStorage", () => {
-    it("restores passphrase into crypto module on rehydrate", () => {
-      useSyncStore.getState().setPassphrase("restored-passphrase");
+    function seedPersistedSyncState(passphrase: string | null) {
+      localStorage.setItem(
+        SYNC_STORAGE_KEY,
+        JSON.stringify({
+          state: { passphrase, lastSyncedAt: 1234 },
+          version: 0,
+        })
+      );
+    }
+
+    it("restores the persisted passphrase into the crypto module on rehydrate", async () => {
+      seedPersistedSyncState("restored-passphrase");
+
+      await useSyncStore.persist.rehydrate();
+
+      expect(useSyncStore.getState().lastSyncedAt).toBe(1234);
+      expect(useSyncStore.getState().passphrase).toBe("restored-passphrase");
+      expect(mockSetPassphrase).toHaveBeenCalledTimes(1);
       expect(mockSetPassphrase).toHaveBeenCalledWith("restored-passphrase");
+    });
+
+    it("does not touch the crypto module when the persisted passphrase is null", async () => {
+      seedPersistedSyncState(null);
+
+      await useSyncStore.persist.rehydrate();
+
+      expect(useSyncStore.getState().lastSyncedAt).toBe(1234);
+      expect(useSyncStore.getState().passphrase).toBeNull();
+      expect(mockSetPassphrase).not.toHaveBeenCalled();
     });
   });
 });
