@@ -157,15 +157,15 @@ export async function selectedText(page: Page): Promise<string> {
 export async function expectCaretWithin(target: Locator): Promise<void> {
   await expect
     .poll(
-      () =>
-        target
-          .evaluate((el) => {
-            const selection = document.getSelection();
-            if (selection === null || selection.rangeCount === 0) return false;
-            const node = selection.anchorNode;
-            return node !== null && el.contains(node);
-          })
-          .catch(() => false),
+      async () => {
+        if ((await target.count()) === 0) return false;
+        return target.evaluate((el) => {
+          const selection = document.getSelection();
+          if (selection === null || selection.rangeCount === 0) return false;
+          const node = selection.anchorNode;
+          return node !== null && el.contains(node);
+        });
+      },
       { message: `the caret sits inside ${target}` }
     )
     .toBe(true);
