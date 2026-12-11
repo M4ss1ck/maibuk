@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
-import { readClipboard } from "../support/clipboard";
+import { isClipboardWriteRace, readClipboard } from "../support/clipboard";
 import { dispatchEndpoint, setEndpointAddress } from "../support/endpoint";
 import { expectFocusWithin, isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { arrowToOption, runPaletteCommand } from "../support/palette";
@@ -110,8 +110,9 @@ async function copyFirstSnippet(page: Page): Promise<string> {
 async function clipboardText(page: Page): Promise<string> {
   try {
     return (await readClipboard(page)).text;
-  } catch {
-    return "";
+  } catch (error) {
+    if (isClipboardWriteRace(error)) return "";
+    throw error;
   }
 }
 
