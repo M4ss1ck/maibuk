@@ -152,6 +152,29 @@ test.describe("collapsible headings @wf:editor-collapsible-heading @sc:editor.to
   });
 });
 
+test.describe("Task List @wf:editor-task-list-toggle @sc:editor.taskList", () => {
+  test("Mod+Shift+9 turns the caret's paragraph into a Task List that survives a reload", async ({
+    page,
+  }) => {
+    await openNote(page, SEED_NOTES.tideTables);
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Trim the wick");
+
+    await page.keyboard.press("ControlOrMeta+Shift+9");
+
+    const item = noteText(page).getByRole("listitem");
+    await expect(item).toHaveText("Trim the wick");
+    await expect(item.getByRole("checkbox")).toBeVisible();
+
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(noteText(page).getByRole("listitem")).toHaveText("Trim the wick");
+    await expect(noteText(page).getByRole("checkbox")).toBeVisible();
+  });
+});
+
 test.describe("following a Link to a heading @wf:editor-follow-link @sc:editor.followLink", () => {
   test("Mod+Enter on a Link to a heading in the same Note scrolls to that heading", async ({
     page,

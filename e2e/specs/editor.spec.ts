@@ -176,7 +176,7 @@ test.describe("marks @wf:editor-keymap-marks @sc:editor.bold @sc:editor.italic @
   });
 });
 
-test.describe("blocks @wf:editor-keymap-blocks @sc:editor.heading1 @sc:editor.heading2 @sc:editor.heading3 @sc:editor.bulletList @sc:editor.numberedList @sc:editor.taskList @sc:editor.quote @sc:editor.codeBlock", () => {
+test.describe("blocks @wf:editor-keymap-blocks @sc:editor.heading1 @sc:editor.heading2 @sc:editor.heading3 @sc:editor.bulletList @sc:editor.numberedList @sc:editor.quote @sc:editor.codeBlock", () => {
   test("Heading 1-3, bullet, numbered, quote and code block render and survive a reload", async ({
     page,
   }) => {

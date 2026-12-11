@@ -767,7 +767,7 @@ export const ROWS: MatrixRow[] = [
     id: "editor-keymap-blocks",
     area: "editor",
     workflow:
-      "Heading 1-3, bullet, numbered, task list, quote, code block via shortcuts; asserts: DOM structure in editor; persists: yes",
+      "Heading 1-3, bullet, numbered, quote, code block via shortcuts; asserts: DOM structure in editor; persists: yes",
     edges: [],
     terms: ["Heading"],
     shortcuts: [
@@ -776,7 +776,6 @@ export const ROWS: MatrixRow[] = [
       "editor.heading3",
       "editor.bulletList",
       "editor.numberedList",
-      "editor.taskList",
       "editor.quote",
       "editor.codeBlock",
     ],
@@ -1312,6 +1311,19 @@ export const ROWS: MatrixRow[] = [
     edges: [],
     terms: ["Heading"],
     shortcuts: ["editor.toggleHeadingCollapse"],
+    routes: ["/notes/:noteId"],
+    fixture: "notesWithLinksAndTags",
+    tags: [],
+    status: "accepted",
+  },
+  {
+    id: "editor-task-list-toggle",
+    area: "editor",
+    workflow:
+      "In the Note editor, the Task List shortcut turns the caret's paragraph into a Task List; asserts: Task List item and checkbox in the Note text box; persists: yes",
+    edges: [],
+    terms: ["Task List", "Note"],
+    shortcuts: ["editor.taskList"],
     routes: ["/notes/:noteId"],
     fixture: "notesWithLinksAndTags",
     tags: [],
