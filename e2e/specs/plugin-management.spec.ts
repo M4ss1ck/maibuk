@@ -99,7 +99,7 @@ test.describe("Plugin management: list and filters @wf:plugin-management-list-fi
     pluginApprovals: [{ pluginId: "approvals", enabled: false }],
   });
 
-  test("lists Plugins alphabetically with counts", async ({ page }) => {
+  test("lists Plugins alphabetically with counts (approvals starts disabled, tracer installed alone)", async ({ page }) => {
     await openPluginsSection(page);
     const rows = main(page).getByRole("button", { name: /^\w+ Fixture v\d/ });
     await expect(rows).toHaveCount(2);
