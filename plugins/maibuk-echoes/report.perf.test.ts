@@ -1,10 +1,3 @@
-/**
- * The full report pipeline over the 100,000-word Book (#450, unit 3): load
- * every Chapter (yielding between them), detect, and group into rows. The
- * desktop budget is the #401 number, 2 s, judged on the median of three runs
- * the way the detection budget is.
- */
-
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ECHO_SETTINGS, type EchoKind } from "./find-echoes";
 import { tokenize } from "./language";
@@ -15,13 +8,11 @@ const SEED = 449;
 const RUNS = 3;
 const BOOK_BUDGET_MS = 2_000;
 
-/** The middle of three timed runs, so one slow sample does not decide. */
 function median(samples: readonly number[]): number {
   const sorted = [...samples].sort((left, right) => left - right);
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-/** A source over already-built Chapters, as the page's SDK source supplies them. */
 function sourceOf(book: readonly string[]): ReportSource {
   return {
     count: book.length,
@@ -35,7 +26,6 @@ interface Measured {
   medianMs: number;
 }
 
-/** One warm-up run (the stemmer cache is cold on the first call), then three timed. */
 async function measure(book: readonly string[], language: string): Promise<Measured> {
   await computeReport(sourceOf(book), language, DEFAULT_ECHO_SETTINGS, { scope: "book" });
   const runs: number[] = [];

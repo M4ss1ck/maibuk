@@ -1,26 +1,9 @@
-/**
- * Deterministic Book generator for the Echoes performance lane. It builds the
- * 100,000-word Book two languages share: 20 Chapters of 5,000 words each, drawn
- * from a small real vocabulary so words and phrases come back often enough to
- * exercise every kind of Echo. Everything runs off a seeded PRNG, so a run is
- * byte for byte the same on every machine.
- *
- * The vocabularies are ordered by how often a word is used: the first rows are
- * a language's most frequent words, and a handful of content words ride high in
- * them the way "word", "time", or "gente" do in a real corpus, so Overused
- * words have something to flag. Weighting falls off as 1/rank (Zipf-ish).
- */
-
-/** Chapters in the generated Book. */
 export const BOOK_CHAPTERS = 20;
 
-/** Words per Chapter; 20 x 5,000 = the 100,000-word Book #401 budgets. */
 export const CHAPTER_WORDS = 5_000;
 
-/** Every word in the generated Book. */
 export const BOOK_WORDS = BOOK_CHAPTERS * CHAPTER_WORDS;
 
-/** English vocabulary, 400 real words, most frequent first. */
 export const EN_WORDS: readonly string[] = [
   "the",
   "of",
@@ -414,7 +397,6 @@ export const EN_WORDS: readonly string[] = [
   "belong",
 ];
 
-/** Spanish vocabulary, 400 real words, most frequent first. */
 export const ES_WORDS: readonly string[] = [
   "de",
   "la",
@@ -818,7 +800,6 @@ export const ES_WORDS: readonly string[] = [
   "peregrino",
 ];
 
-/** A seeded PRNG (mulberry32): the same seed gives the same Book every run. */
 export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -830,7 +811,6 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-// Zipf-ish: rank 1 is picked far more often than the last rank.
 function weightedPicker(vocabulary: readonly string[], rand: () => number): () => string {
   const cumulative: number[] = [];
   let total = 0;
@@ -868,7 +848,6 @@ function buildChapter(rand: () => number, vocabulary: readonly string[]): string
   return parts.join("");
 }
 
-/** A Book: `BOOK_CHAPTERS` Chapters of `CHAPTER_WORDS` words, from one seed. */
 export function buildEchoBook(vocabulary: readonly string[], seed: number): string[] {
   const rand = mulberry32(seed);
   const book: string[] = [];

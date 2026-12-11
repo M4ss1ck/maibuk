@@ -7,7 +7,6 @@ const SEED = 449;
 const RUNS = 3;
 const BOOK_BUDGET_MS = 2_000;
 
-/** The middle of three timed runs, so one slow sample does not decide. */
 function median(samples: readonly number[]): number {
   const sorted = [...samples].sort((left, right) => left - right);
   return sorted[Math.floor(sorted.length / 2)];
@@ -19,7 +18,6 @@ interface Measured {
   medianMs: number;
 }
 
-/** One warm-up run (the stemmer cache is cold on the first call), then three timed. */
 function measure(book: readonly string[], language: string): Measured {
   findEchoes(book, language, DEFAULT_ECHO_SETTINGS);
   const runs: number[] = [];

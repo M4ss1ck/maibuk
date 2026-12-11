@@ -1,9 +1,3 @@
-/**
- * The report pipeline (#450, unit 3): the pure row grouping, the occurrence
- * context, and the loading loop, driven without a host. The page's own
- * behavior lives in `report-page.test.tsx`.
- */
-
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ECHO_SETTINGS, type Echo, type EchoOccurrence } from "./find-echoes";
 import { getPluginUiElement } from "@/plugin-sdk/ui-table";
@@ -85,8 +79,6 @@ describe("buildReport()", () => {
   });
 
   it("merges Echoes that share a kind and key into one row across Chapters", () => {
-    // One word echoing in two Chapters arrives as two Echoes (a Chapter break
-    // resets the nearby window); the report shows one row for the word.
     const echoes: Echo[] = [
       { kind: "nearby", normalized: "harbor", occurrences: [occurrence(0, 4, 10)] },
       { kind: "nearby", normalized: "harbor", occurrences: [occurrence(1, 0, 6)] },
@@ -127,8 +119,6 @@ describe("occurrenceContext()", () => {
     const from = text.indexOf("harbor");
     const context = occurrenceContext(text, occurrence(0, from, from + "harbor".length));
 
-    // The window opens inside the first sentence, so the leading cut is marked;
-    // it runs to the end of the text, so nothing trails.
     expect(context).toBe(
       "…two three four five six seven harbor eight nine ten eleven twelve thirteen"
     );
@@ -287,8 +277,6 @@ describe("computeReport()", () => {
     const chapter = await computeReport(one, "en", DEFAULT_ECHO_SETTINGS, { scope: "chapter" });
     const whole = await computeReport(one, "en", DEFAULT_ECHO_SETTINGS, { scope: "book" });
 
-    // "The harbor was" appears three times in one Chapter: enough in Chapter
-    // scope (2), and in Book scope (3) too; the overused rate differs.
     expect(chapter.report.phrase.map((row) => row.label)).toEqual(["The harbor was"]);
     expect(whole.report.phrase.map((row) => row.label)).toEqual(["The harbor was"]);
     expect(chapter.report.overused).toEqual([]);

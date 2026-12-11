@@ -12,7 +12,6 @@ import {
   findEchoesWithTokens,
 } from "./find-echoes";
 
-/** The shared fixtures every case needs; Spanish carries one extra string. */
 interface Fixtures {
   nearbyChain: string;
   stemPair: string;
@@ -32,7 +31,6 @@ interface Subject {
   second: string;
   stemWord: string;
   stopWord: string;
-  /** The three words the phrase fixtures turn on. */
   phraseWords: readonly [string, string, string];
   fixtures: Fixtures;
 }
@@ -73,11 +71,6 @@ function findEcho(echoes: Echo[], kind: Echo["kind"], normalized: string): Echo 
 
 const ALPHABET = 26;
 
-/**
- * Distinct three-letter tokens. They sit below the four-letter eligibility
- * floor, so they mark token distance and Book totals without ever forming an
- * Echo, and they let a test pin an exact gap or word count.
- */
 function fillerWords(count: number): string[] {
   const words: string[] = [];
   for (let i = 0; i < count; i++) {
@@ -93,19 +86,15 @@ function repeat(word: string, count: number): string[] {
   return Array.from({ length: count }, () => word);
 }
 
-/** The two anchors sit `gap` tokens apart, every token in between counted. */
 function atDistance(anchor: string, gap: number): string {
   return [anchor, ...fillerWords(gap - 1), anchor].join(" ");
 }
 
-/** `anchorCount` uses of the anchor inside a text of exactly `totalWords` tokens. */
 function overusedText(anchor: string, anchorCount: number, totalWords: number): string {
   return [...fillerWords(totalWords - anchorCount), ...repeat(anchor, anchorCount)].join(" ");
 }
 
-/** Nearby and Overused both fire here: each anchor chains and clears the rate. */
 function mixedText(subject: Subject): string {
-  // One filler pool split in two, so no filler n-gram repeats and no phrase forms.
   const fillers = fillerWords(30);
   return [
     ...repeat(subject.anchor, 5),
@@ -115,12 +104,10 @@ function mixedText(subject: Subject): string {
   ].join(" ");
 }
 
-/** Nearby, Overused, and a Repeated phrase all fire here, so their order can be read. */
 function everyKindText(subject: Subject): string {
   return `${mixedText(subject)} ${subject.fixtures.phraseTwice}`;
 }
 
-/** The folded words of a phrase, joined by one space — the phrase match key. */
 function tokenKey(tokens: readonly Token[]): string {
   return tokens.map((token) => token.folded).join(" ");
 }
@@ -344,7 +331,6 @@ for (const subject of SUBJECTS) {
     const phrase = subject.phraseWords.join(" ");
     const phraseNormalized = phraseKey(phrase);
 
-    /** The three words with a break in the middle of every run, so none stays whole. */
     function splitByBreak(separator: string): string {
       const [first, second, third] = subject.phraseWords;
       return `${first} ${second}${separator} ${third} ${first} ${second}${separator} ${third}`;
@@ -389,8 +375,6 @@ for (const subject of SUBJECTS) {
 
     it("never lets a phrase cross two Chapters", () => {
       const [first, second, third] = subject.phraseWords;
-      // Joined end to end the phrase would return three times; split across
-      // Chapters, no single Chapter holds it, so nothing is flagged.
       const book = [
         `${first} ${second}`,
         `${third} ${first} ${second}`,

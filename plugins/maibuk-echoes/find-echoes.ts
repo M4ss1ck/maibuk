@@ -3,15 +3,15 @@ import { type Analyzer, type Token, breaksBetween, createAnalyzer, tokenize } fr
 export type EchoKind = "nearby" | "overused" | "phrase";
 
 export interface EchoOccurrence {
-  chapter: number; // index into the input array; 0 for a single string
-  from: number; // offset into that Chapter's text
+  chapter: number;
+  from: number;
   to: number;
 }
 
 export interface Echo {
   kind: EchoKind;
-  normalized: string; // nearby/overused: the match key (stem, or folded word)
-  occurrences: EchoOccurrence[]; // document order (chapter, then from); never empty
+  normalized: string;
+  occurrences: EchoOccurrence[];
 }
 
 export interface EchoSettings {
@@ -19,7 +19,7 @@ export interface EchoSettings {
   overused: boolean;
   phrases: boolean;
   stemming: boolean;
-  nearbyWindow: number; // words; clamped to 10..200
+  nearbyWindow: number;
   ignore: readonly string[];
 }
 
@@ -35,12 +35,10 @@ export const DEFAULT_ECHO_SETTINGS: EchoSettings = {
   ignore: [],
 };
 
-// Short words carry no signal.
 const MIN_WORD_LETTERS = 4;
 const OVERUSED_MIN_COUNT = 5;
 const OVERUSED_RATE_PER_THOUSAND = 3;
 
-// Longest first, so a contained phrase lands on the longer one.
 const PHRASE_LENGTHS: readonly number[] = [5, 4, 3];
 const PHRASE_CHAPTER_MIN_COUNT = 2;
 const PHRASE_BOOK_MIN_COUNT = 3;
@@ -55,7 +53,6 @@ function buildIgnoreIndex(entries: readonly string[], analyzer: Analyzer): Ignor
   const keys = new Set<string>();
   for (const entry of entries) {
     const tokens = tokenize(entry.trim());
-    // Only a one-word entry names a word; a longer entry is a phrase key.
     if (tokens.length !== 1) continue;
     const [token] = tokens;
     folded.add(token.folded);
@@ -73,11 +70,6 @@ function matchKey(token: Token, analyzer: Analyzer, ignore: IgnoreIndex): string
   return key;
 }
 
-/**
- * Each token's match key, or null when it is short, a stop word, or ignored.
- * Nearby and overused both group by this key, so it is computed once per token
- * instead of once per detection pass (#451).
- */
 function matchKeys(
   chapters: readonly Token[][],
   analyzer: Analyzer,
@@ -87,7 +79,7 @@ function matchKeys(
 }
 
 interface GroupedToken {
-  index: number; // token index in the Chapter, counting every token
+  index: number;
   occurrence: EchoOccurrence;
 }
 
@@ -189,8 +181,8 @@ function runEndsFor(text: string, tokens: readonly Token[]): Int32Array {
 
 interface PhraseOccurrence {
   chapter: number;
-  start: number; // token index of the first word in the Chapter
-  end: number; // token index of the last word, inclusive
+  start: number;
+  end: number;
   occurrence: EchoOccurrence;
 }
 
@@ -207,7 +199,7 @@ function phraseOccurrencesByKey(
     const ends = runEnds[chapter];
     for (let start = 0; start + n <= tokens.length; start++) {
       const end = start + n - 1;
-      if (ends[start] < end) continue; // a sentence break falls inside the run
+      if (ends[start] < end) continue;
       let allStopWords = true;
       for (let index = start; index <= end; index++) {
         if (!analyzer.isStopWord(tokens[index].folded)) {
@@ -232,7 +224,6 @@ function phraseOccurrencesByKey(
   return byKey;
 }
 
-// Folded, not stemmed: a phrase matches on its exact words.
 function tokenKey(tokens: readonly Token[], start: number, end: number): string {
   let key = tokens[start].folded;
   for (let index = start + 1; index <= end; index++) key += ` ${tokens[index].folded}`;
@@ -260,14 +251,12 @@ function phraseEchoes(
   threshold: number
 ): Echo[] {
   const runEnds = chapters.map((tokens, chapter) => runEndsFor(texts[chapter], tokens));
-  // Per Chapter, the furthest token covered by a flagged longer phrase.
   const coverEnd = chapters.map((tokens) => new Int32Array(tokens.length).fill(-1));
   const echoes: Echo[] = [];
   for (const n of PHRASE_LENGTHS) {
     const byKey = phraseOccurrencesByKey(chapters, runEnds, n, analyzer, ignored);
     const flagged: PhraseOccurrence[] = [];
     for (const [key, group] of byKey) {
-      // Drop covered runs before overlaps, so a covered run never hides a free one.
       const survivors = withoutOverlaps(
         group.filter((entry) => coverEnd[entry.chapter][entry.start] < entry.end)
       );
@@ -283,8 +272,6 @@ function phraseEchoes(
       const row = coverEnd[entry.chapter];
       if (row[entry.start] < entry.end) row[entry.start] = entry.end;
     }
-    // Fold each row into a prefix max, so a lookup answers "a flagged longer
-    // phrase starting at or before here reaches this far".
     for (const row of coverEnd) {
       for (let index = 1; index < row.length; index++) {
         if (row[index] < row[index - 1]) row[index] = row[index - 1];
@@ -313,14 +300,11 @@ function clampWindow(window: number): number {
   return window;
 }
 
-/** `findEchoes` output plus the tokenization it ran, for callers that reuse it. */
 export interface EchoDetection {
   echoes: Echo[];
-  /** One token list per Chapter, in the same order as the input. */
   chapters: Token[][];
 }
 
-/** A string is one Chapter (Chapter scope). An array is a Book, one string per Chapter (Book scope). */
 export function findEchoes(
   text: string | readonly string[],
   language: string,
@@ -329,11 +313,6 @@ export function findEchoes(
   return findEchoesWithTokens(text, language, settings).echoes;
 }
 
-/**
- * `findEchoes` plus the tokenization behind it, so a caller that already needs
- * the tokens (the highlight ranges' word-distance lookup) never retokenizes the
- * Chapter (#451). The `echoes` result is identical to `findEchoes`.
- */
 export function findEchoesWithTokens(
   text: string | readonly string[],
   language: string,
@@ -348,7 +327,6 @@ export function findEchoesWithTokens(
     typeof text === "string" ? PHRASE_CHAPTER_MIN_COUNT : PHRASE_BOOK_MIN_COUNT;
   const keys = settings.nearby || settings.overused ? matchKeys(chapters, analyzer, ignore) : [];
 
-  // concat, not push(...): a Book can yield more Echoes than a call accepts arguments.
   const echoes = [
     settings.nearby ? nearbyEchoes(chapters, keys, window) : [],
     settings.overused ? overusedEchoes(chapters, keys) : [],

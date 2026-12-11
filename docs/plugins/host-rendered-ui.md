@@ -119,7 +119,7 @@ function HelloPage() {
 }
 ```
 
-Maibuk limits what one mounted page or Settings row may send, and stops a Plugin that passes a limit with `remote-ui-limit`. A mount may hold at most 10,000 nodes, where every element and every text node counts. One batch may carry at most 2,000 changes, and at most 120 batches may arrive in one second. An option or key list, such as a Select's `options`, is one prop rather than a node per entry, and holds at most 2,000 entries. The SDK splits a large batch and sends at most one batch every 16 ms, so the node count is the limit a page can reach. The SDK exports the numbers as `PLUGIN_UI_LIMITS`.
+Maibuk limits what one mounted page or Settings row may send, and stops a Plugin that passes a limit with `remote-ui-limit`. A mount may hold at most 10,000 nodes, where every element and every text node counts. One batch may carry at most 2,000 changes, and at most 120 batches may arrive in one second. An option or key list, such as a Select's `options`, is one prop rather than a node per entry, and holds at most 2,000 entries. The SDK splits a large batch and sends at most one batch every 16 ms, so the node count is the limit a page can reach. The SDK exports the numbers as `PLUGIN_UI_LIMITS`. Component string props carry their own caps in the UI table (for example a CollectionRow label at 512 and its description at 1024 UTF-16 code units), and the host refuses a longer prop the same way, so fit every label, description, and option list to its cap before sending; when an option list must be cut to the cap, keep the currently selected option among those kept.
 
 ## Wiring the page and answering the host
 
@@ -203,6 +203,8 @@ The manifest's literal strings are its `defaultLanguage`. A `locales/<lang>.json
 ```
 
 A locale file that fails validation is ignored with a warning, so one bad locale never refuses an otherwise valid Plugin. The Command registry keeps every language's label, so the Command Palette and Voice Commands resolve the current one; the other surfaces use the current UI language and re-register in place when it changes.
+
+Strings your runtime code builds itself (page bodies, alerts, labels computed from Library data) are not manifest fields, so a manifest locale file refuses their keys. Keep those in runtime catalogs your Plugin owns (Echoes keeps them under `locales/runtime/<lang>.json`) and build a translator over the catalog your code injects where it needs words: the host only supplies the app language at startup and on every change, and the page re-renders from it. Counted strings ship `_one` and `_other` forms for the `Intl.PluralRules` categories en and es select, and a count-less lookup of a plural key reads `_other`. A counted lookup whose selected form is missing falls back to `_other`, then the plain key, then the key itself, so a Spanish count that selects `many` reads `_other`; a language outside the shipped catalogs resolves by its base subtag (`catalogFor` in `i18n.ts`), then to English.
 
 ## Plugin Permissions
 

@@ -1,10 +1,3 @@
-/**
- * Echoes' Plugin-level behavior (#450, unit 1) through the supported Plugin
- * test kit: the real broker, method table, and Remote UI renderer. The runtime
- * is driven over the polyfill-free `@/plugin-sdk/ui-serve` entry, the same one
- * the kit's jsdom uses; `index.tsx` (the Worker bootstrap) is never imported.
- */
-
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -138,13 +131,7 @@ describe("Echoes runtime", () => {
   });
 });
 
-/**
- * The detection Settings row (#450, unit 2): the Plugin draws it through the
- * host UI kit, so the tests drive it with the keyboard through `createTestHost`
- * and assert the Plugin's storage under its one key.
- */
 describe("Echoes detection settings", () => {
-  /** A host whose `storage.*` handlers serve `storage`, over one Plugin client. */
   function settingsHost(storage: Map<string, unknown>) {
     const host = createTestHost({ manifest: echoesManifest(), storage });
     startEchoes(createPluginClient(host.port), servePluginUi);
@@ -157,8 +144,6 @@ describe("Echoes detection settings", () => {
     try {
       const page = await host.renderSettingsRow(SETTINGS_ROW_ID);
       const user = userEvent.setup();
-      // Hydration writes the loaded value back under the key; wait for it so the
-      // toggles below act on the loaded settings, not the initial defaults.
       await waitFor(() => expect(storage.has(ECHOES_SETTINGS_KEY)).toBe(true));
 
       for (const [name, key] of [
@@ -409,16 +394,7 @@ describe("Echoes detection settings", () => {
   });
 });
 
-/**
- * The Settings row and the editor controller share one runtime (#451): turning
- * an editor highlight kind on or off must repaint an open editor at once, not
- * wait for its next edit. The editor API is not part of `createTestHost`, so the
- * Plugin client's `editor` namespace is replaced with a local fake; the
- * controller's Command still runs through the real broker, and the row renders
- * through the real Remote UI renderer.
- */
 describe("Echoes editor highlight kinds from Settings", () => {
-  /** A Chapter whose text repeats a word enough times to be overused. */
   const ECHO_CHAPTER = {
     ...CHAPTER,
     wordCount: 5,
@@ -428,7 +404,6 @@ describe("Echoes editor highlight kinds from Settings", () => {
     },
   };
 
-  /** A local stand-in for the host editor API, recording each paint. */
   function fakeEditor(text: string) {
     const entity = { kind: "chapter" as const, id: CHAPTER.id };
     const highlights: Array<{ kind: string; ranges: Array<{ from: number; to: number }> }> = [];
@@ -469,7 +444,6 @@ describe("Echoes editor highlight kinds from Settings", () => {
     } as unknown as PluginClient;
     startEchoes(client, servePluginUi);
     try {
-      // Turn highlights on with the nearby-only default: no overused ranges yet.
       await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: TOGGLE_HIGHLIGHTS });
       expect(
         fake.highlights.some((call) => call.kind === "repetition" && call.ranges.length > 0)
@@ -487,8 +461,6 @@ describe("Echoes editor highlight kinds from Settings", () => {
       await user.keyboard(" ");
       await waitFor(() => expect(storage.get(ECHOES_EDITOR_KEY)).toEqual(["nearby", "overused"]));
 
-      // The controller recomputed without an edit: the five overused ranges are
-      // now painted.
       await waitFor(() =>
         expect(
           fake.highlights.some((call) => call.kind === "info" && call.ranges.length === 5)

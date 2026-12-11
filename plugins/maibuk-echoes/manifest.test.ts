@@ -3,9 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parsePluginLocale, parsePluginManifest } from "@/features/plugins/manifest-validate";
 
-// The Echoes manifest (#450): its page, sidebar entry, Settings row, and the
-// two Commands (`Open Echoes` opens the report page; `Find echoes` joins the
-// Chapter Item Menu and opens the report scoped to that Chapter).
 describe("Echoes manifest", () => {
   const text = readFileSync(join(__dirname, "manifest.json"), "utf8");
 
@@ -41,7 +38,6 @@ describe("Echoes manifest", () => {
     expect(open?.navigates).toBe(true);
     const page = contributes?.pages?.find((candidate) => candidate.id === "report");
     expect(page?.command).toBe("openEchoes");
-    // The sidebar entry already names the page, so the host title row is hidden.
     expect(page?.hideTitle).toBe(true);
     expect(contributes?.sidebarEntries?.find((entry) => entry.page === "report")?.icon).toBe(
       "waves"
