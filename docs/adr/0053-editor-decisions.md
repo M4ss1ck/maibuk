@@ -489,3 +489,21 @@ Governs: `e2e/specs/editor-tools.spec.ts`
 src/features/symbols/names.ts CHOSEONG, JUNGSEONG, and JONGSEONG encode the Unicode standard algorithm from UAX #42 chapter 3.12. hangulSyllableName in the same file combines the three indices for a Hangul syllable code point. Replacing the algorithm with a different jamo order gives wrong names for algorithmic Hangul syllables.
 
 Governs: `src/features/symbols/names.ts`
+
+### SymbolEntry label, code, and search fields carry contracts the type alone does not state
+
+In src/features/symbols/types.ts, SymbolEntry.label is localized for emoji entries and the English Unicode name for character entries, SymbolEntry.code is the U+2014 form for single code points and null for multi-codepoint emoji sequences, and SymbolEntry.search is a pre-lowercased haystack of label plus keywords built in src/features/symbols/load.ts. Search in src/features/symbols/search.ts lowercases the query once and matches it against the stored haystack, so a producer that stores display casing or unsanitized label text silently breaks picker search and the label language rule.
+
+Governs: `src/features/symbols/types.ts`
+
+### Generated characters data tuples are positional, and HANGUL marks algorithmic ranges
+
+In src/features/symbols/types.ts, CharactersData.chars tuples are [codePoint, name, blockIndex] and CharactersData.ranges tuples are [startCp, endCp, blockIndex, namePrefix], the generated shape of data/characters.json that src/features/symbols/load.ts destructures positionally. A namePrefix of HANGUL marks a range whose names are algorithmic: src/features/symbols/names.ts rangeCharName returns hangulSyllableName for it instead of a stored name. Reordering a tuple field or dropping the HANGUL marker misnames every character the loader builds from the file.
+
+Governs: `src/features/symbols/types.ts`
+
+### Generated emoji data tuples are positional, with pipe-joined keyword fields
+
+In src/features/symbols/types.ts, EmojiData.groups tuples are [english, spanish] and EmojiData.emoji tuples are [glyph, nameEn, nameEs, keywordsEn, keywordsEs, groupIndex], the generated shape of data/emoji.json that src/features/symbols/load.ts destructures positionally. The keyword fields are pipe-joined so the loader can build the pipe-segmented search haystack it lowercases once. Reordering a tuple field shifts names or keywords between languages and breaks the segment matching in src/features/symbols/search.ts.
+
+Governs: `src/features/symbols/types.ts`

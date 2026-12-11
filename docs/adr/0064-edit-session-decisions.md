@@ -16,10 +16,9 @@ Governs: `src/features/edit-session/create-edit-session.ts`
 
 ### Held input hands over before flush
 
-src/features/edit-session/create-edit-session.ts EditSessionOptions.beforeFlush hands held editor input to the session synchronously before a flush.
+src/features/edit-session/create-edit-session.ts EditSessionOptions.beforeFlush hands held editor input to the session synchronously before a flush, and the useEditSession hook in src/features/edit-session/useEditSession.ts passes held input through the same handover.
 
 Governs: `src/features/edit-session/create-edit-session.ts`
-Governs: `src/features/edit-session/useEditSession.ts`
 
 ### Saves share the item queue
 
