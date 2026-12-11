@@ -884,6 +884,28 @@ describe("shelf", () => {
     }
   });
 
+  it("reports a failed removal when deleting a Document's data fails", async () => {
+    class FailingDeleteStorage extends Map<string, unknown> {
+      override delete(key: string): boolean {
+        if (key === positionKey("doc-1")) throw new Error("delete failed");
+        return super.delete(key);
+      }
+    }
+    const storage = new FailingDeleteStorage([
+      [SHELF_KEY, [shelfEntry({ id: "doc-1", grant: "grant-1" })]],
+    ]);
+    const harness = setup({ view: "shelf", storage });
+    try {
+      await opened(harness);
+      await messageOf(harness, "shelf");
+      harness.send({ kind: "shelf-remove", documentId: "doc-1" });
+      const result = await messageOf(harness, "shelf-result");
+      expect(result.message).toBe("Reader couldn't remove that Document.");
+    } finally {
+      await harness.stop();
+    }
+  });
+
   it("shelves a picked file and opens it", async () => {
     const harness = setup({ view: "shelf" });
     try {

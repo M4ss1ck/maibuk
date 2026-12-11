@@ -14,6 +14,7 @@ import {
   fingerprint,
   highlightsKey,
   positionKey,
+  textOverrideKey,
   type ShelfEntry,
   type ShelfViewSettings,
 } from "./shelf";
@@ -44,6 +45,31 @@ function fakeStorage(map: Map<string, unknown>) {
     },
     keys: async () => [...map.keys()],
   };
+}
+
+function failingDeleteStorage(
+  map: Map<string, unknown>,
+  failing: ReadonlyMap<string, string>,
+  attempts: string[]
+) {
+  return {
+    get: async ({ key }: { key: string }) => map.get(key) ?? null,
+    set: async ({ key, value }: { key: string; value: unknown }) => {
+      map.set(key, value);
+      return null;
+    },
+    delete: async ({ key }: { key: string }) => {
+      attempts.push(key);
+      const message = failing.get(key);
+      if (message !== undefined) throw new Error(message);
+      map.delete(key);
+      return null;
+    },
+  };
+}
+
+function documentKeys(id: string): string[] {
+  return [positionKey(id), bookmarksKey(id), highlightsKey(id), textOverrideKey(id)];
 }
 
 describe("openFileFlow()", () => {
@@ -369,6 +395,63 @@ describe("refreshStates()", () => {
   });
 });
 
+describe("replaceDocument()", () => {
+  it("rejects with a failed delete and still deletes the other per-Document keys", async () => {
+    const map = new Map<string, unknown>();
+    map.set(SHELF_KEY, [shelfEntry({ id: "doc-1", grant: "grant-1" })]);
+    const keys = documentKeys("doc-1");
+    for (const key of keys) map.set(key, { kept: true });
+    const attempts: string[] = [];
+    const released: string[] = [];
+    const client = {
+      files: {
+        release: async ({ grant }: { grant: string }) => {
+          released.push(grant);
+          return null;
+        },
+      },
+      storage: failingDeleteStorage(map, new Map([[keys[1], "delete failed"]]), attempts),
+    } as unknown as ReaderClient;
+
+    await expect(
+      createShelfService(client).replaceDocument(
+        "doc-1",
+        shelfEntry({ id: "doc-2", grant: "grant-2" })
+      )
+    ).rejects.toThrow("delete failed");
+    expect(attempts).toEqual(keys);
+    expect(keys.filter((key) => map.has(key))).toEqual([keys[1]]);
+    expect((map.get(SHELF_KEY) as ShelfEntry[]).map((entry) => entry.id)).toEqual(["doc-2"]);
+    expect(released).toEqual(["grant-1"]);
+  });
+
+  it("rethrows the first delete failure in key order", async () => {
+    const map = new Map<string, unknown>();
+    map.set(SHELF_KEY, [shelfEntry({ id: "doc-1", grant: "grant-1" })]);
+    const keys = documentKeys("doc-1");
+    const attempts: string[] = [];
+    const client = {
+      files: { release: async () => null },
+      storage: failingDeleteStorage(
+        map,
+        new Map([
+          [keys[1], "second failed"],
+          [keys[3], "fourth failed"],
+        ]),
+        attempts
+      ),
+    } as unknown as ReaderClient;
+
+    await expect(
+      createShelfService(client).replaceDocument(
+        "doc-1",
+        shelfEntry({ id: "doc-2", grant: "grant-2" })
+      )
+    ).rejects.toThrow("second failed");
+    expect(attempts).toEqual(keys);
+  });
+});
+
 describe("removeFromShelf()", () => {
   it("reports what removal discards and deletes only the Document's keys", async () => {
     const { host, storage, library } = setup();
@@ -408,6 +491,25 @@ describe("removeFromShelf()", () => {
     } finally {
       await host.stop();
     }
+  });
+
+  it("rejects with a failed delete and still deletes the other per-Document keys", async () => {
+    const map = new Map<string, unknown>();
+    map.set(SHELF_KEY, [shelfEntry({ id: "doc-1", grant: "grant-1" })]);
+    const keys = documentKeys("doc-1");
+    for (const key of keys) map.set(key, { kept: true });
+    const attempts: string[] = [];
+    const client = {
+      files: { release: async () => null },
+      storage: failingDeleteStorage(map, new Map([[keys[2], "delete failed"]]), attempts),
+    } as unknown as ReaderClient;
+
+    await expect(createShelfService(client).removeFromShelf("doc-1")).rejects.toThrow(
+      "delete failed"
+    );
+    expect(attempts).toEqual(keys);
+    expect(keys.filter((key) => map.has(key))).toEqual([keys[2]]);
+    expect((map.get(SHELF_KEY) as ShelfEntry[]).map((entry) => entry.id)).toEqual(["doc-1"]);
   });
 
   it("counts missing or malformed stored values as zero", async () => {
