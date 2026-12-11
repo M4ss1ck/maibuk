@@ -1232,3 +1232,27 @@ Governs: `plugins/maibuk-maps/ttf-metrics.ts`
 In plugins/maibuk-maps/ttf-metrics.ts, advanceOfGlyph in readFontMetrics clamps the glyph id to the last hmtx record. The TrueType hmtx table stores one advance for the remaining glyphs when a glyph id passes numberOfHMetrics. Reading past the last record reads the next table bytes as a width.
 
 Governs: `plugins/maibuk-maps/ttf-metrics.ts`
+
+### The default Map page is the landscape preset, so its centre is 114.3 by 76.2 mm
+
+In e2e/specs/plugins-maps-labels.spec.ts, PAGE_CENTRE_MM holds the centre of the default landscape page from PAGE_SIZES in plugins/maibuk-maps/maps.ts. The Text tool's Place button and the default view both land on that point, so the label baseline and glyph assertions compare against it. Changing the default page preset without this constant makes every Place assertion measure the wrong point.
+
+Governs: `e2e/specs/plugins-maps-labels.spec.ts`, `plugins/maibuk-maps/maps.ts` symbol `PAGE_CENTRE_MM`
+
+### Accept a glyph overhang past an auto-width label's baseline up to a fifth of the letters' height
+
+In e2e/specs/plugins-maps-labels.spec.ts, expectInkOnBaseline allows a glyph's overhang past the label baseline by up to 20 percent of the letters' height. An auto-width label's baseline is exactly its letters' advances, so the italic placeholder's slant reaches past the last advance even when the label is drawn correctly. Tightening the bound to the baseline makes every italic placeholder assertion fail.
+
+Governs: `e2e/specs/plugins-maps-labels.spec.ts` symbol `expectInkOnBaseline`
+
+### The 44px touch minimum follows a coarse pointer rather than a narrow width
+
+In e2e/specs/plugins-maps-layout.spec.ts, the narrow-chrome test expects a desktop pointer to keep the host's controls below 44px even when the editor shows the narrow layout. The 44px minimum is a pointer: coarse rule, so width alone does not enlarge a target. Treating narrow width as touch makes the test demand sizes the desktop chrome never takes.
+
+Governs: `e2e/specs/plugins-maps-layout.spec.ts`
+
+### A phone run reports a coarse pointer so the 44px target rule applies
+
+In e2e/specs/plugins-maps-layout.spec.ts, the narrowed-to-phone describe sets hasTouch so the run reports a coarse pointer. The 44px targets are a pointer rule, not a viewport rule, and a touch-less context keeps the fine-pointer sizes. Dropping hasTouch removes the condition whose 44px assertion the test exists to prove.
+
+Governs: `e2e/specs/plugins-maps-layout.spec.ts`

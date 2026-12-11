@@ -156,3 +156,9 @@ Governs: `src/main.tsx`
 In src/types/postcss-tokenize.d.ts the local module declaration supplies types PostCSS omits for its internal tokenizer. The css-scope pre-check uses the tokenizer to reject strings the browser ends at a raw newline, a CSS Syntax Level 3 bad-string, before PostCSS parses them. Without the declaration the import stays untyped and the bad-string check has no typed entry point.
 
 Governs: `src/types/postcss-tokenize.d.ts`
+
+### A spec seeds lastPath null before it returns to Home
+
+In e2e/specs/plugins-fixture-everything.spec.ts, waitForPluginReady seeds `lastPath` null before opening the Plugin page, because the page visit records itself as the last path and StartupRedirect in src/components/StartupRedirect.tsx sends a fresh `/` back to it. Without the null seed, the step that returns to Home lands on the Plugin page again.
+
+Governs: `e2e/specs/plugins-fixture-everything.spec.ts`, `src/components/StartupRedirect.ts` symbol `waitForPluginReady`

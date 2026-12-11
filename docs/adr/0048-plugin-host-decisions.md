@@ -3009,3 +3009,51 @@ Governs: `src/test/unit/features/plugins/network.test.ts`
 press in src/test/unit/features/plugins/volume-keys.test.ts dispatches window CustomEvent VOLUME_KEY_EVENT with a direction detail. MainActivity in src-tauri/gen/android/app/src/main/java/com/massick/maibuk/MainActivity.kt dispatches that same event for a claimed volume key, so the helper stands in for the Android side of the contract. Inventing a different event name or detail shape in the test would pass in jsdom while proving nothing about the dispatch Android actually makes, and the two sides must change together.
 
 Governs: `src/test/unit/features/plugins/volume-keys.test.ts`
+
+### A targeted Plugin Command stays disabled until its Worker is ready
+
+In e2e/specs/plugins-fixture-everything.spec.ts, waitForPluginReady opens the Plugin page and waits for its Remote UI text, because a targeted Command is enabled only once the Plugin is ready and the sandbox frame appears before the readiness handshake. pluginCommandBindings in src/features/plugins/commands.ts gates a command with targets on `reachable`, so a spec that acts from the frame alone presses a disabled command and nothing happens.
+
+Governs: `e2e/specs/plugins-fixture-everything.spec.ts`, `src/features/plugins/commands.ts` symbol `waitForPluginReady`
+
+### Plugin Command specs leave the Plugin page by keyboard instead of reloading
+
+In e2e/specs/plugins-fixture-everything.spec.ts, openChapterA leaves the Plugin page through the sidebar rather than with page.goto, because a full load restarts the Plugin Worker and a targeted Command stays disabled until the restarted Worker is ready. A goto before the next key press or palette Enter races that restart and the Command silently does nothing (#446).
+
+Governs: `e2e/specs/plugins-fixture-everything.spec.ts` symbol `openChapterA`
+
+### A Plugin approval is saved after its permission dialog closes
+
+In e2e/specs/plugins-fixture-everything.spec.ts, the approval test waits for the enable switch to report checked before reloading, because the permission dialog closes first and the approval then reads and hashes the Plugin copy (approve in src/features/plugins/management.ts). Reloading when the dialog hides can land before the approval is written and drop it on WebKit (#479).
+
+Governs: `e2e/specs/plugins-fixture-everything.spec.ts`, `src/features/plugins/management.ts`
+
+### A navigating Plugin Command is enabled before its Worker is ready
+
+In e2e/specs/plugins-fixture-everything.spec.ts, the palette test expects the navigating Command while the Plugin is not ready, because pluginCommandBindings in src/features/plugins/commands.ts enables a command with a pageId unconditionally and gates every other command on readiness or an intent warm start. A targeted Command such as `stamp` has no target on the Book list, so a spec that expected it there would test a Command the palette correctly withholds.
+
+Governs: `e2e/specs/plugins-fixture-everything.spec.ts`, `src/features/plugins/commands.ts`
+
+### A Frame's color-scheme must match the host's or the browser paints an opaque backdrop
+
+In e2e/specs/plugins-frame.spec.ts, the theme test asserts that the Frame's `color-scheme` equals the host's, because the browser paints an opaque backdrop behind a Frame whose scheme differs from the page's (#674). docs/plugins/frame-ui.md tells Plugin authors to set `color-scheme` from `--maibuk-color-scheme`; a Frame with a transparent body and no scheme shows as a white box in the dark theme.
+
+Governs: `e2e/specs/plugins-frame.spec.ts`, `docs/plugins/frame-ui.md`
+
+### A Plugin route renders its tree only after the Worker handshake
+
+In e2e/specs/plugins-hostile.spec.ts, waitForReady opens the Plugin page and waits for its text, because the route renders the Plugin's tree only once its Worker answers the handshake and a Command run before that would be refused or skipped. It seeds `lastPath` null first so the later return to Home is not redirected back to the Plugin page.
+
+Governs: `e2e/specs/plugins-hostile.spec.ts` symbol `waitForReady`
+
+### A Plugin Worker killed by memory pressure may report any of three stop reasons
+
+In e2e/specs/plugins-hostile.spec.ts, the allocation test accepts an out-of-memory message, a plain crash, or an unanswered heartbeat, because the engine sometimes kills the Worker without a message and the host then reports a crash or a stop that did not respond. Tightening the assertion to the out-of-memory text alone makes the test fail on those engines.
+
+Governs: `e2e/specs/plugins-hostile.spec.ts`
+
+### library.availabilityChanged is not replayed to a Worker that subscribes later
+
+In e2e/specs/plugins-library-lifecycle.spec.ts, the Tutorial test treats receiving the availability change as proof that the Worker never restarted, because the event carries no `replays` flag in src/features/plugins/api-table.ts and the broker in src/features/plugins/broker.ts sends a snapshot only for rows that set it. A Worker that restarted subscribes after the change and never sees it.
+
+Governs: `e2e/specs/plugins-library-lifecycle.spec.ts`, `src/features/plugins/api-table.ts`, `src/features/plugins/broker.ts`

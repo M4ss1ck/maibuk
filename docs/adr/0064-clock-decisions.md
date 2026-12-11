@@ -427,3 +427,39 @@ Governs: `plugins/maibuk-clock/timer.ts`
 holdEnd in plugins/maibuk-clock/timer.ts re-holds the timeout when reconcileTimer reports no end because a clock adjustment left the deadline ahead. The state stays running until the deadline is really reached. Ending on the early firing marks the Timer ended before its length has run.
 
 Governs: `plugins/maibuk-clock/timer.ts`
+
+### The Clock Timer's drawn time stays empty while the Timer is idle or ended
+
+In plugins/maibuk-clock/assets/ui/clock.js, drawTimerTime returns before it writes #timer-time for an idle or ended Timer, so the idle dial stays empty and the length lives in the Hours, Minutes, and Seconds fields. timerTime and secondsShown in e2e/specs/plugins-clock.spec.ts read an empty dial as not started. Drawing the length in #timer-time as a second reading removes that distinction and makes secondsShown report a length for an idle Timer.
+
+Governs: `plugins/maibuk-clock/assets/ui/clock.js`, `e2e/specs/plugins-clock.spec.ts` symbol `drawTimerTime`
+
+### The Pomodoro settings Command label is also the settings dialog title
+
+The Pomodoro settings Command is labelled Pomodoro settings in plugins/maibuk-clock/manifest.json, and the Clock Frame titles its settings dialog with the same words. settingsDialog in e2e/specs/plugins-clock.spec.ts locates the dialog by that label. Renaming the dialog title alone leaves the lookup matching no element.
+
+Governs: `plugins/maibuk-clock/manifest.js`, `e2e/specs/plugins-clock.spec.ts`
+
+### The Stopwatch elapsed time carries no hundredths while Lap rows do
+
+In plugins/maibuk-clock/assets/ui/clock.js, #stopwatch-digits draws formatStopwatch while each Laps row draws formatLap, which appends hundredths. elapsedTime in e2e/specs/plugins-clock.spec.ts targets #stopwatch-digits so its text cannot also match a Laps time. Matching the elapsed time by text instead can read a Laps row whose hundredths make it a different reading.
+
+Governs: `plugins/maibuk-clock/assets/ui/clock.js`, `e2e/specs/plugins-clock.spec.ts`
+
+### The Clock Stopwatch offers Reset only while it is paused
+
+The Stopwatch panel in plugins/maibuk-clock/assets/ui/clock.html draws the Reset button only while the Stopwatch is paused. The test in e2e/specs/plugins-clock.spec.ts therefore runs the toggle Command to park it before it looks for Reset. Looking for Reset while it runs finds no button, and the Laps stay until Reset is pressed.
+
+Governs: `plugins/maibuk-clock/assets/ui/clock.html`, `e2e/specs/plugins-clock.spec.ts`
+
+### Saving an edited Alarm returns focus to its Edit button
+
+In plugins/maibuk-clock/assets/ui/clock.js, closeEditor returns focus to the button that opened the dialog, which is the row Edit button after a save. The test in e2e/specs/plugins-clock.spec.ts tabs backwards from that button to reach the Alarm switch. Tabbing forward from Edit walks past the switch.
+
+Governs: `plugins/maibuk-clock/assets/ui/clock.js`, `e2e/specs/plugins-clock.spec.ts` symbol `closeEditor`
+
+### The Alarm editor title follows the hour cycle
+
+In plugins/maibuk-clock/assets/ui/clock.js the Alarm editor title is the Edit label filled with the Alarm time in the current hour cycle, and a cycle switch redraws it. The test in e2e/specs/plugins-clock.spec.ts therefore finds the dialog by its role alone after the switch. Matching the title it opened with finds no dialog.
+
+Governs: `plugins/maibuk-clock/assets/ui/clock.js`, `e2e/specs/plugins-clock.spec.ts`

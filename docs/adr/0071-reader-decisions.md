@@ -1988,3 +1988,9 @@ Governs: `plugins/maibuk-reader/zip.ts`
 In plugins/maibuk-reader/zip.ts, ZIP64_MARKER is 0xffffffff, the value a ZIP64 archive writes where a classic count, size, or offset overflows, and openZip throws corrupt when any of those fields carries it. Reading a sentinel as a real number points the directory read at the wrong bytes. Supporting ZIP64 means reading the ZIP64 records instead of rejecting the archive.
 
 Governs: `plugins/maibuk-reader/zip.ts`
+
+### Reader's Back to Shelf Command returns to the page that opened the reader
+
+In plugins/maibuk-reader/frame/entry.ts, the backToShelf Command calls leave, which posts the same back message as the reading bars' Back. plugins/maibuk-reader/runtime.tsx leaveReading calls navigation.return when the host reported a return label and only opens the Shelf page otherwise. A reader opened from a Canvas Reference therefore returns to that Canvas; opening the Shelf page unconditionally would strand the author away from the Canvas they came from.
+
+Governs: `plugins/maibuk-reader/frame/entry.ts`, `plugins/maibuk-reader/runtime.ts`

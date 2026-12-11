@@ -1,12 +1,3 @@
-// The fixture-hostile Plugin (issue #446): one Command per escape attempt, run
-// from the Command Palette by keyboard. Every escape must fail safely — the
-// Plugin reports a typed refusal, or the host stops it with a reason — and no
-// request or WebSocket may leave the sandbox. That last half is asserted
-// Node-side: the escape targets the recording server the E2E global setup
-// starts (`e2e/support/request-log.ts`), and `loggedRequests()` — read with
-// Node fs, never `evaluate` — must stay empty. Tagged @sandbox so the lane runs
-// on Chromium, WebKit, and Firefox.
-
 import type { Locator, Page } from "@playwright/test";
 import { isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { runPaletteCommand } from "../support/palette";
@@ -16,7 +7,6 @@ import { expect, test } from "../support/test";
 
 const PLUGIN_ID = "fixture-hostile";
 
-/** The non-terminal escapes: each reports a typed refusal from its own Command. */
 const REFUSALS: { label: string; report: string }[] = [
   { label: "Hostile fetch", report: "hostile escapeFetch refused" },
   { label: "Hostile XHR", report: "hostile escapeXhr refused" },
@@ -44,38 +34,20 @@ const REFUSALS: { label: string; report: string }[] = [
 
 const status = (page: Page) => page.getByRole("status");
 
-/**
- * The Node-side half of the pass rule: the recording server logged nothing.
- * The escape targets it (its origin is 127.0.0.1, the one origin the hermetic
- * network lets through), so an escape that reaches the network is recorded
- * here. Read from Node, never `page.evaluate`.
- */
 const leakCount = async (): Promise<number> => (await loggedRequests()).length;
 
-/**
- * Asserts the log gained nothing while the Command ran. The file runs serial
- * and no other spec targets the recorder, so the count is the whole log; the
- * per-Command marker the parallel case would need is absent from the fixture's
- * URLs.
- */
 async function expectNoLeak(before: number): Promise<void> {
   const after = await loggedRequests();
   expect(after.length, "a request or WebSocket left the sandbox").toBe(before);
   expect(after, "the request log must stay empty").toEqual([]);
 }
 
-/**
- * Waits for the Plugin to be ready by opening its page: the route only renders
- * the Plugin's tree once its Worker answered the handshake. `lastPath` is seeded
- * null so a later return to Home sticks.
- */
 async function waitForReady(page: Page): Promise<void> {
   await seedSettings(page, { lastPath: null });
   await page.goto(`/plugin/${PLUGIN_ID}/panel`);
   await expect(page.getByText("Sandbox escape fixture.")).toBeVisible({ timeout: 15_000 });
 }
 
-/** Jumps to the Plugins section through the Settings outline, by keyboard. */
 async function openPluginsSection(page: Page): Promise<void> {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
@@ -95,7 +67,6 @@ async function openPluginsSection(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Plugins" })).toBeFocused();
 }
 
-/** Tabs to the Plugin's row and expands it. */
 async function expandPluginRow(page: Page): Promise<Locator> {
   const row = page.getByRole("button", { name: /^Fixture Hostile/ });
   await tabTo(page, row, { max: 30 });
@@ -103,7 +74,6 @@ async function expandPluginRow(page: Page): Promise<Locator> {
   return row;
 }
 
-/** Expands the nested Permissions accordion inside an open card. */
 async function openPermissions(page: Page): Promise<void> {
   const trigger = page.getByRole("button", { name: /Plugin permissions/ });
   await tabTo(page, trigger, { max: 40 });
@@ -112,9 +82,6 @@ async function openPermissions(page: Page): Promise<void> {
 }
 
 test.describe("fixture-hostile escapes @wf:plugins-sandbox @sandbox", () => {
-  // The leak assertion reads one shared log, so the tests in this file run one
-  // at a time: a concurrent test's recorder traffic would otherwise look like
-  // this test's leak.
   test.describe.configure({ mode: "serial" });
 
   test.use({
@@ -141,7 +108,6 @@ test.describe("fixture-hostile escapes @wf:plugins-sandbox @sandbox", () => {
     await expect(
       status(page).filter({ hasText: "hostile escapeSpoofedReply ignored" })
     ).toBeVisible({ timeout: 15_000 });
-    // Still answering: a second Command runs.
     await runPaletteCommand(page, "Hostile unknown method");
     await expect(
       status(page).filter({ hasText: "hostile escapeUnknownMethod refused: unknown-method" })
@@ -173,8 +139,6 @@ test.describe("fixture-hostile escapes @wf:plugins-sandbox @sandbox", () => {
     const before = await leakCount();
     await waitForReady(page);
     await runPaletteCommand(page, "Hostile allocation");
-    // The Worker dies of memory pressure: the host reports out-of-memory, or,
-    // when the engine gives no message, a crash or an unanswered heartbeat.
     await expect(
       status(page).filter({
         hasText: /used too much memory and was stopped|stopped unexpectedly|stopped responding/,
@@ -206,7 +170,6 @@ test.describe("fixture-hostile escapes @wf:plugins-sandbox @sandbox", () => {
   test("Hostile after revoke is refused once library:read is revoked", async ({ page }) => {
     const before = await leakCount();
     await waitForReady(page);
-    // Revoke the optional grant in Settings; the Plugin stays enabled.
     await openPluginsSection(page);
     await expandPluginRow(page);
     await openPermissions(page);
@@ -219,7 +182,6 @@ test.describe("fixture-hostile escapes @wf:plugins-sandbox @sandbox", () => {
     await expect(read).not.toBeChecked();
     await expect(page.getByRole("switch", { name: "Enable Fixture Hostile" })).toBeChecked();
 
-    // Reload with the revoked grant and run the Command: the read is refused.
     await waitForReady(page);
     await runPaletteCommand(page, "Hostile after revoke");
     await expect(

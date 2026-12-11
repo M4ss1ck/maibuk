@@ -307,3 +307,15 @@ Governs: `src/components/shortcuts/ShortcutEditorDialog.tsx`
 ShortcutRecorder in src/components/shortcuts/ShortcutRecorder.tsx records key presses in a read-only text field. Screen readers in browse mode, such as NVDA, consume letter keys on a button, so a button-based recorder never receives them. Turning it into a button makes Shortcuts with letters unrecordable for screen reader users.
 
 Governs: `src/components/shortcuts/ShortcutRecorder.tsx`
+
+### Go-to sequences do not fire while a listbox holds focus
+
+In e2e/specs/plugins-echoes.spec.ts backToBooks navigates through the sidebar instead of pressing g b because the report and sidebar listboxes keep bare letters for typeahead. A g b sequence pressed with focus in a listbox types into the list and never reaches global.gotoProjects. Replacing the sidebar walk with g b strands the test in typeahead.
+
+Governs: `e2e/specs/plugins-echoes.spec.ts`
+
+### A toggle button is not a typing target, so a bare Arrow on it runs the page Command
+
+In src/lib/keyboard.ts, isTypingTarget returns false for a button element, so the properties panel's Hidden IconButton does not swallow arrow keys. A bare ArrowRight on that toggle in e2e/specs/plugins-maps-editor.spec.ts runs the Maps move Command and leaves focus on the button. Treating a button as a typing target makes the move Command unreachable from the Hidden control.
+
+Governs: `src/lib/keyboard.ts`, `e2e/specs/plugins-maps-editor.spec.ts` symbol `isTypingTarget`
