@@ -45,6 +45,21 @@ export function collisionKey(title: string, author: string): string {
   return `${clean(title)}\u0000${clean(author)}`;
 }
 
+class ShelfFailure extends Error {
+  constructor(cause: unknown) {
+    super("The Shelf could not be read or written", { cause });
+    this.name = "ShelfFailure";
+  }
+}
+
+async function shelfStep<T>(task: () => Promise<T>): Promise<T> {
+  try {
+    return await task();
+  } catch (error) {
+    throw new ShelfFailure(error);
+  }
+}
+
 function sizeFromFingerprint(print: string): number {
   const size = Number.parseInt(print.slice(0, print.indexOf(":")), 10);
   return Number.isFinite(size) && size >= 0 ? size : 0;
@@ -142,14 +157,18 @@ export async function runImport(
       return;
     }
 
-    const match = (await library.loadShelf()).find((entry) => entry.fingerprint === print);
+    const match = (await shelfStep(() => library.loadShelf())).find(
+      (entry) => entry.fingerprint === print
+    );
     if (match !== undefined && relinkable(match)) {
-      const { value: relinked } = await library.updateShelf((shelf) => {
-        const current = shelf.find((entry) => entry.fingerprint === print);
-        if (current === undefined || !relinkable(current)) return { shelf: null, value: false };
-        const result = reattach(shelf, current.id, print, file.grant);
-        return result.ok ? { shelf: result.shelf, value: true } : { shelf: null, value: false };
-      });
+      const { value: relinked } = await shelfStep(() =>
+        library.updateShelf((shelf) => {
+          const current = shelf.find((entry) => entry.fingerprint === print);
+          if (current === undefined || !relinkable(current)) return { shelf: null, value: false };
+          const result = reattach(shelf, current.id, print, file.grant);
+          return result.ok ? { shelf: result.shelf, value: true } : { shelf: null, value: false };
+        })
+      );
       if (relinked) {
         seen.set(print, { kind: "onShelf" });
         report.relinked.push(file.name);
@@ -182,7 +201,7 @@ export async function runImport(
     );
     const title = meta.title === "" ? titleFromName(file.name) : meta.title;
     const key = collisionKey(title, meta.author);
-    const twin = (await library.loadShelf()).find(
+    const twin = (await shelfStep(() => library.loadShelf())).find(
       (entry) => entry.fingerprint !== print && collisionKey(entry.title, entry.author) === key
     );
     if (twin !== undefined) {
@@ -211,10 +230,12 @@ export async function runImport(
     }
 
     const entry = importedEntry(file, print, format, title, meta.author, now());
-    const { value: added } = await library.updateShelf((shelf) =>
-      shelf.some((candidate) => candidate.fingerprint === print)
-        ? { shelf: null, value: false }
-        : { shelf: [...shelf, entry], value: true }
+    const { value: added } = await shelfStep(() =>
+      library.updateShelf((shelf) =>
+        shelf.some((candidate) => candidate.fingerprint === print)
+          ? { shelf: null, value: false }
+          : { shelf: [...shelf, entry], value: true }
+      )
     );
     seen.set(print, added ? { kind: "added" } : { kind: "onShelf" });
     if (added) {
@@ -228,8 +249,9 @@ export async function runImport(
     if (options.signal?.aborted) break;
     try {
       await sortOne(picked[index]);
-    } catch {
-      report.unreadable.push({ name: picked[index].name, reason: "unreadable" });
+    } catch (error) {
+      if (error instanceof ShelfFailure) report.storageFailures.push(picked[index].name);
+      else report.unreadable.push({ name: picked[index].name, reason: "unreadable" });
       letGo(picked[index].grant);
     }
     report.processed += 1;
@@ -322,15 +344,20 @@ export async function applyCollisionChoices(
         collision.author,
         now()
       );
-      if (choice === "replace" && (await library.replaceDocument(collision.existing.id, entry))) {
+      if (
+        choice === "replace" &&
+        (await shelfStep(() => library.replaceDocument(collision.existing.id, entry)))
+      ) {
         next.added.push(file.name);
         filed.push(entry.id);
         continue;
       }
-      const { value: added } = await library.updateShelf((shelf) =>
-        shelf.some((candidate) => candidate.fingerprint === collision.fingerprint)
-          ? { shelf: null, value: false }
-          : { shelf: [...shelf, entry], value: true }
+      const { value: added } = await shelfStep(() =>
+        library.updateShelf((shelf) =>
+          shelf.some((candidate) => candidate.fingerprint === collision.fingerprint)
+            ? { shelf: null, value: false }
+            : { shelf: [...shelf, entry], value: true }
+        )
       );
       if (added) {
         next.added.push(file.name);
@@ -339,8 +366,9 @@ export async function applyCollisionChoices(
         next.alreadyOnShelf.push(file.name);
         pendingReleases.push(file.grant);
       }
-    } catch {
-      next.unreadable.push({ name: file.name, reason: "unreadable" });
+    } catch (error) {
+      if (error instanceof ShelfFailure) next.storageFailures.push(file.name);
+      else next.unreadable.push({ name: file.name, reason: "unreadable" });
       pendingReleases.push(file.grant);
     }
   }

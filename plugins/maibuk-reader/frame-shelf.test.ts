@@ -139,6 +139,9 @@ const LABELS_EN = {
   reportRelinkedShort: "Relinked",
   reportUnreadable: "Unreadable",
   reportUnreadableHint: "Reader could not open these. Deal with them outside Reader.",
+  reportStorage: "Shelf errors",
+  reportStorageHint:
+    "Reader could not read or save the Shelf for these files. Try importing them again.",
   reportDetails: "Details",
   reportNone: "None",
   reportCollisionsTile: "Collisions to resolve",
@@ -278,6 +281,9 @@ const LABELS_ES = {
   reportRelinkedShort: "Revinculados",
   reportUnreadable: "Ilegibles",
   reportUnreadableHint: "Reader no pudo abrirlos. Resuélvelos fuera de Reader.",
+  reportStorage: "Errores del estante",
+  reportStorageHint:
+    "Reader no pudo leer ni guardar el estante para estos archivos. Vuelve a importarlos.",
   reportDetails: "Detalles",
   reportNone: "Ninguno",
   reportCollisionsTile: "Colisiones por resolver",
@@ -719,6 +725,7 @@ describe("frameImportState()", () => {
         alreadyOnShelf: Array.from({ length: 22 }, (_, i) => `old-${i}.epub`),
         relinked: ["a.pdf", "b.pdf", "c.pdf"],
         unreadable: [{ name: "locked.azw3", reason: "drm" }],
+        storageFailures: ["stuck.epub"],
       }),
     });
     expect(state).toMatchObject({
@@ -728,7 +735,7 @@ describe("frameImportState()", () => {
       processed: 128,
       found: 312,
       progressText: "128 of 312 files",
-      countsText: "96 added · 22 already on Shelf · 3 relinked · 1 unreadable",
+      countsText: "96 added · 22 already on Shelf · 3 relinked · 1 unreadable · 1 Shelf error",
     });
     expect(state.report.subtitle).toBe('Folder "Library" and its subfolders · 312 files found');
   });
@@ -789,6 +796,22 @@ describe("frameImportState()", () => {
       { name: "notes.txt", reason: "Not a format Reader opens" },
       { name: "odd.pdf", reason: "Reader could not read this file" },
     ]);
+  });
+
+  it("keeps files whose Shelf read or write failed apart from unreadable ones", () => {
+    const state = frameImportState("en", {
+      status: "done",
+      report: report({
+        unreadable: [{ name: "odd.pdf", reason: "unreadable" }],
+        storageFailures: ["readable.epub", "fine.pdf"],
+        finishedAt: FINISHED,
+      }),
+    });
+    expect(state.report.unreadable).toEqual([
+      { name: "odd.pdf", reason: "Reader could not read this file" },
+    ]);
+    expect(state.report.storageFailures).toEqual(["readable.epub", "fine.pdf"]);
+    expect(state.countsText).toBe("0 added · 1 unreadable · 2 Shelf errors");
   });
 
   it("says how many duplicates were added once, and nothing when there were none", () => {

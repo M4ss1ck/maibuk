@@ -269,6 +269,8 @@ export function frameShelfLabels(language: string): FrameShelfLabels {
     reportRelinkedShort: translate(language, "shelf.frame.reportRelinkedShort"),
     reportUnreadable: translate(language, "shelf.frame.reportUnreadable"),
     reportUnreadableHint: translate(language, "shelf.frame.reportUnreadableHint"),
+    reportStorage: translate(language, "shelf.frame.reportStorage"),
+    reportStorageHint: translate(language, "shelf.frame.reportStorageHint"),
     reportDetails: translate(language, "shelf.frame.reportDetails"),
     reportNone: translate(language, "shelf.frame.reportNone"),
     reportCollisionsTile: translate(language, "shelf.frame.reportCollisionsTile"),
@@ -418,6 +420,11 @@ function importCounts(language: string, report: ImportReport): string {
       report.unreadable.length,
       "shelf.import.countUnreadable.one",
       "shelf.import.countUnreadable.other",
+    ],
+    [
+      report.storageFailures.length,
+      "shelf.import.countStorage.one",
+      "shelf.import.countStorage.other",
     ],
   ];
   rest.splice(2, 0, [
@@ -569,6 +576,7 @@ export function frameImportState(language: string, state: ImportState): FrameImp
         name,
         reason: translate(language, UNREADABLE_REASON[reason]),
       })),
+      storageFailures: [...report.storageFailures],
       duplicatesText: duplicatesText(language, report),
       collisions: report.collisions.map((collision) => frameCollision(language, collision)),
       showMoreOne: translate(language, "shelf.import.showMore.one"),
