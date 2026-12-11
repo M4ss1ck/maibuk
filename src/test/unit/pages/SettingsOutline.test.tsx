@@ -115,6 +115,10 @@ function rowNames() {
     .map((row) => row.getAttribute("aria-label") ?? row.textContent);
 }
 
+function outlineNav() {
+  return screen.getByRole("navigation", { name: "settings.outline.label" });
+}
+
 function layOutSections(tops: Record<string, number>) {
   const scroller = document.querySelector<HTMLElement>(".overflow-auto")!;
   Object.defineProperty(scroller, "scrollHeight", { value: 2400, configurable: true });
@@ -249,15 +253,18 @@ describe("Settings outline", () => {
     const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
 
     await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    expect(outlineNav()).toHaveAttribute("data-jumping", "true");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
     await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
+    expect(outlineNav()).toHaveAttribute("data-jumping", "true");
     expect(
       within(outlineTree()).getByRole("row", { name: "sync.title, settings.outline.current" })
     ).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(outlineNav()).not.toHaveAttribute("data-jumping");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
@@ -309,9 +316,11 @@ describe("Settings outline", () => {
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
+    expect(outlineNav()).toHaveAttribute("data-jumping", "true");
     act(() => {
       scroller.dispatchEvent(new Event("scrollend"));
     });
+    expect(outlineNav()).not.toHaveAttribute("data-jumping");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
@@ -477,6 +486,7 @@ describe("Settings outline", () => {
     const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 24 });
 
     await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
+    expect(outlineNav()).not.toHaveAttribute("data-jumping");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });

@@ -37,13 +37,14 @@ import { asStringTranslate } from "@/lib/locale-keys";
 interface SettingsOutlineProps {
   present: readonly SettingsSectionId[];
   selection: OutlineSelection;
+  jumping: boolean;
   onJump: (section: SettingsSectionId, row: SettingsRowId | null) => void;
 }
 
 const sectionKey = (id: string) => `section:${id}`;
 const rowKey = (section: string, row: string) => `row:${section}:${row}`;
 
-export function SettingsOutline({ present, selection, onJump }: SettingsOutlineProps) {
+export function SettingsOutline({ present, selection, jumping, onJump }: SettingsOutlineProps) {
   const { t, i18n } = useTranslation();
   const translate = useMemo(() => asStringTranslate(t), [t]);
   const [query, setQuery] = useState("");
@@ -130,6 +131,7 @@ export function SettingsOutline({ present, selection, onJump }: SettingsOutlineP
       aria-label={t("settings.outline.label")}
       data-ascii-quiet
       data-settings-navigation
+      data-jumping={jumping ? "true" : undefined}
       className="flex flex-col sticky top-8 mt-8 mx-auto w-64 shrink-0 max-h-[calc(100vh-4rem)]"
     >
       <SearchField

@@ -149,12 +149,24 @@ const fullPhase = (call: Call) => call.options.duration === OUTLINE_PHASE_MS;
 function renderOutline(section: string) {
   const onJump = vi.fn();
   const view = render(
-    <SettingsOutline present={present} selection={select(section)} onJump={onJump} />
+    <SettingsOutline
+      present={present}
+      selection={select(section)}
+      jumping={false}
+      onJump={onJump}
+    />
   );
   return {
     ...view,
     moveTo: (next: string) =>
-      view.rerender(<SettingsOutline present={present} selection={select(next)} onJump={onJump} />),
+      view.rerender(
+        <SettingsOutline
+          present={present}
+          selection={select(next)}
+          jumping={false}
+          onJump={onJump}
+        />
+      ),
   };
 }
 

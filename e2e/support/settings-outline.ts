@@ -1,4 +1,8 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+
+export async function waitForJumpSettled(page: Page): Promise<void> {
+  await expect(page.locator("nav[data-settings-navigation]")).not.toHaveAttribute("data-jumping");
+}
 
 export interface OutlineFrame {
   vOverflow: number;
