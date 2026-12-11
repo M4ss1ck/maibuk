@@ -1,9 +1,3 @@
-// The Dictation Interpreter bench for a browser engine: the same worst-case
-// inputs as dictation-interpreter.bench.ts, run in Chrome on an Android device
-// by scripts/dictation-bench/android.mjs (`pnpm bench:dictation:android`).
-// Vitest bench runs only in Node, so this page samples each call itself and
-// posts results in the shape of `vitest bench --outputJson`, which
-// scripts/dictation-bench-budget.mjs checks against the ADR 0015 budget.
 import {
   INITIAL_INTERPRETER_STATE,
   buildPhraseTable,
@@ -73,7 +67,6 @@ function run() {
   };
 }
 
-// Let the page paint before the busy loop starts.
 setTimeout(() => {
   const status = document.getElementById("status");
   try {

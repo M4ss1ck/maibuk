@@ -4,12 +4,10 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { captureStartupScreen, resetStartupScreenForTests } from "@/lib/startup-screen";
 import "@/i18n";
 
-/** The inline screen index.html paints, with a stubbed entrance animation. */
 function mountStartupScreen(currentTime: number): void {
   const startupScreen = document.createElement("div");
   startupScreen.id = "startup-screen";
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  // jsdom has no Element.getAnimations; the browser returns the running entrance.
   Object.defineProperty(svg, "getAnimations", {
     value: () => [{ currentTime }],
     configurable: true,
@@ -18,7 +16,6 @@ function mountStartupScreen(currentTime: number): void {
   document.body.append(startupScreen);
 }
 
-/** The inline animation delay in ms, or null when the logo carries none. */
 function animationDelay(container: HTMLElement): number | null {
   const logo = container.querySelector("svg.loading-entrance");
   if (!logo) throw new Error("LoadingScreen rendered no logo");
@@ -69,7 +66,6 @@ describe("LoadingScreen", () => {
 
     const delay = animationDelay(container) as number;
     expect(delay).toBeLessThanOrEqual(-200);
-    // Only a boot slower than the 0.5s entrance reads as the finished fallback.
     expect(delay).toBeGreaterThan(-60_000);
   });
 

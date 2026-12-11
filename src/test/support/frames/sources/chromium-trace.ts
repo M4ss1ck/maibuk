@@ -1,21 +1,3 @@
-// Chromium source (issue #372): CDP trace events to the normalized sample set.
-//
-// The compositor writes one `PipelineReporter` async event per vsync slot it
-// worked on (category `disabled-by-default-devtools.timeline.frame`, the one
-// DevTools' Frames track reads). Its `frame_sequence` is the BeginFrame's
-// sequence number, which advances once per vsync whether or not the page
-// asked for a frame, and its `state` says whether the slot reached the screen.
-//
-// Frames are measured in vsync slots, not presentation timestamps: Chromium
-// may present a main frame one vsync late for a while (a PARTIAL frame plus
-// an ALL frame per slot) without missing a single vsync, and timestamps would
-// read that latency as jank. A presented frame lasts as many slots as passed
-// since the previous presentation while the page kept asking for frames; the
-// first frame after an idle gap lasts the slots since that request started.
-// Slots dropped right before an idle gap, which no presentation follows,
-// still count: as one frame a slot longer than the dropped run.
-// The refresh interval is the compositor's own BeginFrame spacing.
-
 import {
   FrameReportRefused,
   type FrameSample,
@@ -36,16 +18,12 @@ export interface TraceEvent {
 export interface ChromiumFrames {
   refreshIntervalMs: number;
   frames: FrameSample[];
-  /** The renderer process whose frames were read. */
   rendererPid: number;
-  /** Slots per state, for the report's environment. */
   states: Record<string, number>;
 }
 
 const PRESENTED = new Set(["STATE_PRESENTED_ALL", "STATE_PRESENTED_PARTIAL"]);
-/** A slot the page did not ask to update is idle, not wanted. */
 const IDLE = "STATE_NO_UPDATE_DESIRED";
-/** Fewer BeginFrame spacings than this cannot establish the refresh interval. */
 const MIN_INTERVAL_SAMPLES = 10;
 
 interface Reporter {
@@ -142,8 +120,6 @@ export function parseChromiumTrace(events: TraceEvent[]): ChromiumFrames {
   const states: Record<string, number> = {};
   const wanted = new Set<number>();
   const slotStart = new Map<number, number>();
-  // One presentation per distinct presentation time: a PARTIAL frame of one
-  // slot and the ALL frame of the slot before it reach the screen together.
   const presentations = new Map<number, number>();
   for (const r of reporters) {
     states[r.state] = (states[r.state] ?? 0) + 1;
@@ -160,17 +136,12 @@ export function parseChromiumTrace(events: TraceEvent[]): ChromiumFrames {
   let previousSeq: number | null = null;
   for (const [, seq] of [...presentations.entries()].sort((a, b) => a[0] - b[0])) {
     if (previousSeq !== null && seq <= previousSeq) continue;
-    // Walk back over the slots the page kept asking for, down to the previous
-    // presentation or the start of this run of requests.
     let first = seq;
     while (first - 1 > (previousSeq ?? Number.NEGATIVE_INFINITY) && wanted.has(first - 1)) first--;
     for (let s = first; s <= seq; s++) covered.add(s);
     frames.push({ startMs: slotStart.get(first) ?? 0, durationMs: (seq - first + 1) * interval });
     previousSeq = seq;
   }
-  // Slots dropped right before an idle gap (or the window's end) belong to no
-  // presentation. Their update never reached the screen in its own frame; each
-  // run counts as a frame one slot longer than the run, so a drop is never lost.
   const orphans = [...wanted].filter((seq) => !covered.has(seq)).sort((a, b) => a - b);
   for (let i = 0; i < orphans.length; ) {
     let end = i;

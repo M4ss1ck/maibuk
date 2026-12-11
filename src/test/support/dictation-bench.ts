@@ -1,11 +1,3 @@
-// Worst-case inputs for the Dictation Command Interpreter bench (ADR 0015
-// budget, issue #284). The bench measures them in the periodic lane; the gate
-// lane only checks that they still exercise every path, never their timings.
-//
-// Worst case means: every Spoken Punctuation entry acts (a model with no
-// punctuation), 1,000 aliases and 1,000 Vocabulary entries whose first words
-// are the line's own prose, so the trie walk at almost every word descends
-// several levels before it misses, plus real matches of each kind.
 import type { PhraseTableOptions } from "@/features/dictation/interpreter";
 import {
   defaultSpokenPunctuationLanguageSettings,
@@ -19,9 +11,7 @@ export const BENCH_VOCABULARY_COUNT = 1_000;
 
 export interface InterpreterBenchCase {
   language: DictationLanguage;
-  /** One finished line of about 60 words. */
   line: string;
-  /** The bounded text before the caret, at its 256-character limit. */
   before: string;
   capabilities: ModelSpec["capabilities"];
   options: PhraseTableOptions;
@@ -34,20 +24,12 @@ const NO_PUNCTUATION: ModelSpec["capabilities"] = {
 };
 
 interface LanguageData {
-  /** The prose the synthetic aliases and heard forms start with, in line order. */
   prose: readonly string[];
-  /** Vocabulary entries the line really hits. */
   hits: readonly VocabularyEntry[];
   line: string;
   before: string;
 }
 
-// Each line starts with a Voice Command verb so the whole-line match gets past
-// the verb before it fails, repeats the prose run the synthetic phrases start
-// with, and hits every kind of match: marks, layout, cap, numeral, literal, Vocabulary,
-// and bare phrase prefixes ("question", "open", "nuevo") that miss, and ends
-// with the language's demonstrative, so the match also tries the line without
-// it ("bold that").
 const DATA: Record<DictationLanguage, LanguageData> = {
   en: {
     prose: ["the", "quiet", "river", "ran", "past", "our", "old", "mill"],

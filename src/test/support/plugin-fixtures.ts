@@ -1,11 +1,3 @@
-/**
- * Test support for Plugin suites: manifest and folder builders, a folder
- * reader shared with the E2E seed, and a fake sandbox frame that plays the
- * plugin's side of the MessagePort (jsdom has no Worker). The real sandbox
- * frame is proven in the browser by the E2E tracer and the source gate; these
- * helpers prove the host's startup and launch logic without a browser.
- */
-
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type {
@@ -19,7 +11,6 @@ import { PLUGIN_INIT_MESSAGE, PLUGIN_READY_MESSAGE } from "@/plugin-sdk/protocol
 
 const encoder = new TextEncoder();
 
-/** A valid manifest; `pluginFolder()` merges overrides into it. */
 export const PLUGIN_MANIFEST: PluginManifest = {
   manifestVersion: 1,
   id: "tracer",
@@ -35,14 +26,6 @@ export const PLUGIN_MANIFEST: PluginManifest = {
   permissions: { required: [], optional: [] },
 };
 
-/**
- * The #482 repro, valid to the Zod schema but refused by the full validator:
- * the Plugin runs on desktop and android, but both Commands are android-only
- * while the page, sidebar entry, toolbar button, and Item Menu entry that
- * reference them run on every platform. Registration must never point a
- * surface at a Command the platform filter removed; used to prove that
- * defense, bypassing the validator on purpose.
- */
 export function platformMismatchManifest(): PluginManifest {
   return {
     ...PLUGIN_MANIFEST,
@@ -74,7 +57,6 @@ export function platformMismatchManifest(): PluginManifest {
   };
 }
 
-/** Every file under `dir`, keyed by its POSIX-relative path. */
 export function readFolderFiles(dir: string): PluginFolderFile[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -84,7 +66,6 @@ export function readFolderFiles(dir: string): PluginFolderFile[] {
     });
 }
 
-/** A folder built from source strings, with no manifest. */
 export function sourceFolder(entries: Record<string, string>): PluginFolder {
   const files: PluginFolderFile[] = Object.entries(entries).map(([path, source]) => ({
     path,
@@ -106,13 +87,6 @@ export function pluginFolder(
   return { name: manifest.id, files };
 }
 
-/**
- * Replaces `MessageChannel` with an in-process pair that delivers through
- * microtasks. jsdom delivers a real port on a task the fake timers do not
- * control, so a long `advanceTimersByTime` would starve every broker reply and
- * the heartbeat would report phantom misses. The sandbox itself is proven in a
- * browser by the E2E lane; this keeps the state machine's timing tests exact.
- */
 export function installMicrotaskMessageChannel(): () => void {
   const original = globalThis.MessageChannel;
 
@@ -126,8 +100,6 @@ export function installMicrotaskMessageChannel(): () => void {
     set onmessage(handler: ((event: MessageEvent) => void) | null) {
       this.handler = handler;
       if (handler === null) return;
-      // A message that arrived before the handler was set waits, like a real
-      // port: the host posts the init message before the Plugin attaches.
       for (const data of this.queued.splice(0)) handler({ data } as MessageEvent);
     }
     postMessage(data: unknown): void {
@@ -162,21 +134,12 @@ export interface FakePluginFrame extends PluginSandboxFrame {
   sources: Map<string, string>;
   entryUrl: string | null;
   pluginPort: MessagePort | null;
-  /** The start reason from the init message the fake Plugin received on its port, or null. */
   receivedStartReason: PluginStartReason | null;
-  /** Host-to-plugin requests the fake saw, in order. */
   requests: string[];
   healthAnswer: "pong" | "refuse";
-  /**
-   * Answers one host request (health checks, `migrateData`). Defaults to the
-   * `healthAnswer` reply.
-   */
   hostRequestAnswer: (method: string, params: unknown) => Promise<unknown>;
-  /** While true, host requests are held: the hung Worker heartbeat tests need that. */
   holdAnswers: boolean;
-  /** Answers every held host request with a pong. */
   answerHeldRequests(): void;
-  /** Plays the plugin side: sends a call to the host broker and settles on its result. */
   call(method: string, params?: unknown): Promise<unknown>;
   signalReady(): void;
   signalError(message: string): void;
@@ -236,7 +199,6 @@ export function fakePluginFrame(options: { ready?: boolean; fail?: string } = {}
           startReason?: PluginStartReason;
         };
         if (message.kind === PLUGIN_INIT_MESSAGE.kind) {
-          // The host's activation announcement over the port (#445).
           frame.receivedStartReason = message.startReason ?? null;
           return;
         }

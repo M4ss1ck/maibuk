@@ -1,17 +1,14 @@
 import { TIME_BUDGET_HEADROOM } from "@/test/time-budget";
 
 export interface TimedTest {
-  /** Repo-relative test file. */
   file: string;
   name: string;
   durationMs: number;
   timeoutMs: number;
 }
 
-/** Wall time a file's tests may add up to before it is worth splitting. */
 export const FILE_BUDGET_MS = 30_000;
 
-/** Tests that used more than `headroom` of their timeout, worst share first. */
 export function testsOverBudget(
   tests: readonly TimedTest[],
   headroom = TIME_BUDGET_HEADROOM
@@ -22,15 +19,11 @@ export function testsOverBudget(
 }
 
 export interface FileOverBudget {
-  /** Repo-relative test file. */
   file: string;
-  /** Sum of every test's duration in the file. */
   durationMs: number;
-  /** How many tests contributed to `durationMs`. */
   tests: number;
 }
 
-/** Files whose tests add up to more than `budgetMs`, worst sum first. */
 export function filesOverBudget(
   tests: readonly TimedTest[],
   budgetMs = FILE_BUDGET_MS
@@ -55,12 +48,10 @@ function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
-/** One `::warning` workflow command per test, so GitHub annotates the run. */
 export function githubAnnotations(
   over: readonly TimedTest[],
   files: readonly FileOverBudget[] = []
 ): string[] {
-  // Workflow command values escape %, CR and LF; properties also escape : and ,.
   const data = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
   const prop = (s: string) => data(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
   return [
@@ -79,7 +70,6 @@ export function githubAnnotations(
   ];
 }
 
-/** The Markdown table for the job summary. */
 export function summaryMarkdown(
   over: readonly TimedTest[],
   files: readonly FileOverBudget[] = [],

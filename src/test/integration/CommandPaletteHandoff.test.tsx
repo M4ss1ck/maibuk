@@ -7,11 +7,6 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { mockVirtualizerLayout } from "@/test/support/virtualizer-layout";
 
-// The handoff a Library Search text row carries to its destination, driven
-// with real keys over a real in-memory Library seeded through the write
-// paths. Only what jsdom cannot run is stubbed: the Fabric cover stage, React
-// Flow's canvas surface, the metrics worker, Dictation, and the update check.
-// Prior art: CommandPalette.test.tsx.
 const { authorDb, platform, web } = vi.hoisted(() => ({
   authorDb: { current: null as DatabaseAdapter | null },
   platform: { desktop: true },
@@ -62,16 +57,12 @@ vi.mock("@/lib/metrics/MetricsService", () => ({
   },
 }));
 
-// The launch check would reach GitHub; release-check.test.ts covers it. The
-// rest of the module stays real: the Release Notes dialog mounts app-wide and
-// reads its notes from here, so a stub listing one export throws on the others.
 vi.mock("@/features/releases/release-check", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/releases/release-check")>()),
   installReleaseCheck: () => () => {},
 }));
 
 vi.mock("@/features/backup/lifecycle", () => ({
-  // The launch Backup never settles here, so the Version storage upgrade never starts.
   hasLaunchBackupSettled: vi.fn(() => false),
   onLaunchBackupSettled: vi.fn(() => () => {}),
   scheduleDailyBackup: vi.fn(),
@@ -137,8 +128,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
   useStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({ transform: [0, 0, 0.1 + 0.9], width: 800, height: 600 }),
-  // `CanvasBackground` reads the pane and subscribes to pans through the store
-  // API; the mocked `ReactFlow` renders its children without the provider.
   useStoreApi: () => ({
     getState: () => ({ transform: [0, 0, 1], width: 800, height: 600 }),
     subscribe: () => () => {},
@@ -146,8 +135,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-// ProseMirror measures the selection while handling real keyboard events, but
-// jsdom does not implement these geometry methods on every possible node.
 const emptyRect: DOMRect = {
   x: 0,
   y: 0,
@@ -171,9 +158,7 @@ for (const prototype of [Range.prototype, Text.prototype, Comment.prototype]) {
   geometry.getBoundingClientRect ??= () => emptyRect;
 }
 
-// jsdom cannot scroll: lists scroll their selection into view.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
-// Reading Position probes the caret's coordinates; jsdom has no layout.
 (document as Document & { elementFromPoint?: () => null }).elementFromPoint ??= () => null;
 
 const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
@@ -191,8 +176,6 @@ const measuredRect = {
 };
 
 beforeAll(() => {
-  // The Virtualizer lays rows out from the scroll view's size, which jsdom
-  // reports as 0.
   restoreLayout = mockVirtualizerLayout({ width: 900, height: 4000 });
   Element.prototype.getBoundingClientRect = () => measuredRect as DOMRect;
 });
@@ -245,7 +228,6 @@ function LocationProbe() {
   return null;
 }
 
-// Back/Forward through the router's own history, the way the browser buttons do.
 let goByDelta: ((delta: number) => void) | null = null;
 function NavProbe() {
   const navigate = useNavigate();
@@ -269,7 +251,6 @@ function renderApp(initialPath = "/") {
 async function settleOn(screenPath: string) {
   await waitFor(() => expect(path).toBe(screenPath));
   await waitFor(() => expect(document.querySelector("[data-route-heading]")).not.toBeNull());
-  // A screen binds its Commands once it has mounted; the palette lists them.
   await waitFor(() =>
     expect(Object.keys(useBoundShortcutStore.getState().counts).length).toBeGreaterThan(0)
   );
@@ -277,7 +258,6 @@ async function settleOn(screenPath: string) {
 
 const PALETTE_NAME = "Command palette";
 
-/** Opens the palette straight into Library Search, as the Search Library Command does. */
 async function openLibrarySearch(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Control>}{Alt>}p{/Alt}{/Control}");
   return screen.findByRole("dialog", { name: PALETTE_NAME });
@@ -287,17 +267,11 @@ function paletteSearch(dialog: HTMLElement): HTMLElement {
   return within(dialog).getByRole("searchbox", { name: "Find by name" });
 }
 
-/** The Chapter the Book Editor currently shows, by its own title line. */
 function openChapterTitle(): string {
   const heading = document.querySelector("[data-route-heading]");
   return heading?.nextElementSibling?.textContent ?? "";
 }
 
-/**
- * Waits until React Aria holds one of the CURRENT options as active. It
- * updates the active descendant 500 ms after typing forward, so a screen
- * reader finishes announcing the typed letter first.
- */
 async function awaitActiveInCurrentOptions(dialog: HTMLElement, search: HTMLElement) {
   await waitFor(() => {
     const id = search.getAttribute("aria-activedescendant");
@@ -309,12 +283,10 @@ async function awaitActiveInCurrentOptions(dialog: HTMLElement, search: HTMLElem
   });
 }
 
-/** The options of one titled section of the results, e.g. "Text". */
 function sectionOptions(dialog: HTMLElement, name: string): HTMLElement[] {
   return within(within(dialog).getByRole("group", { name })).getAllByRole("option");
 }
 
-/** Arrows down until the named option is the active result, then Enter chooses it. */
 async function arrowToAndChoose(
   user: ReturnType<typeof userEvent.setup>,
   dialog: HTMLElement,
@@ -332,7 +304,6 @@ async function arrowToAndChoose(
     await waitFor(() => expect(search.getAttribute("aria-activedescendant")).not.toBe(before));
   }
   expect(isActive()).toBe(true);
-  // The caret stays in the field: React Aria holds the list in virtual focus.
   expect(document.activeElement).toBe(search);
   await user.keyboard("{Enter}");
 }
@@ -352,7 +323,6 @@ beforeEach(async () => {
   localStorage.clear();
   await i18n.changeLanguage("en");
   useTutorialStore.setState({ progress: EMPTY_TUTORIAL_PROGRESS, status: "idle", run: null });
-  // A fresh author is offered the Tutorial on launch; dismiss it so F1 is free.
   useTutorialStore.getState().dismiss(1);
   useSettingsStore.setState({
     lastPath: null,
@@ -414,26 +384,21 @@ describe("Library Search text handoff", () => {
     await waitFor(() => expect(path).toBe(`/book/${book.id}`));
     await waitFor(() => expect(openChapterTitle()).toBe("Lookout"));
 
-    // Find and Replace opened with the query, at the first of two matches.
     const find = await screen.findByPlaceholderText(en("editor.find"));
     expect(find).toHaveValue("harbour");
     expect(await screen.findByText(en("editor.matchesOf", { current: 1, total: 2 }))).toBeVisible();
-    // The shared switches arrive as they were: everything off.
     expect(useSearchSwitchesStore.getState()).toMatchObject({
       matchCase: false,
       wholeWord: false,
       regex: false,
     });
 
-    // Enter steps to the next match, all by keyboard.
     await user.click(find);
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(screen.getByText(en("editor.matchesOf", { current: 2, total: 2 }))).toBeVisible()
     );
 
-    // The history entry carries no handoff once consumed: closing, then Back
-    // and Forward, never reopens Find and Replace.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(findInput()).toBeNull());
 
@@ -459,10 +424,8 @@ describe("Library Search text handoff", () => {
     const dialog = await openLibrarySearch(user);
     const search = paletteSearch(dialog);
     await user.keyboard("Harbour");
-    // Case ignored: two matches on one row.
     await within(dialog).findByRole("group", { name: "Text" });
     await user.keyboard("{Alt>}c{/Alt}");
-    // Case matched: one match left, so Find and Replace must show it with the switch on.
     const options = await waitFor(() => {
       const found = sectionOptions(dialog, "Text");
       expect(found).toHaveLength(1);
@@ -481,7 +444,6 @@ describe("Library Search text handoff", () => {
 
     await user.click(find);
     await user.keyboard("{Enter}");
-    // A single match wraps to itself.
     await waitFor(() =>
       expect(screen.getByText(en("editor.matchesOf", { current: 1, total: 1 }))).toBeVisible()
     );
@@ -521,7 +483,6 @@ describe("Library Search text handoff", () => {
       return found;
     });
 
-    // The item's text changes after the row was listed: the match is gone.
     await updateChapterRow(chapter.id, { content: "<p>Calm seas under a new moon</p>" }, "local");
     await arrowToAndChoose(user, dialog, search, options[0]);
 
@@ -529,7 +490,6 @@ describe("Library Search text handoff", () => {
     await waitFor(() => expect(path).toBe(`/book/${book.id}`));
     await waitFor(() => expect(openChapterTitle()).toBe("Lookout"));
 
-    // It still opens, with the query and the real (empty) count, and no error.
     const find = await screen.findByPlaceholderText(en("editor.find"));
     expect(find).toHaveValue("harbour");
     expect(await screen.findByText(en("editor.noMatches"))).toBeVisible();
@@ -570,9 +530,7 @@ describe("Library Search text handoff", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: PALETTE_NAME })).toBeNull());
     await waitFor(() => expect(path).toBe(`/canvas/${canvas.id}`));
-    // The card is selected in the canvas's public state...
     await waitFor(() => expect(useCanvasStore.getState().selectedNodeId).toBe("card-2"));
-    // ...and the viewport centers on it, keeping its zoom.
     expect(flowMocks.setCenter).toHaveBeenCalledWith(
       400 + CANVAS_TEXT_NODE_DEFAULT_WIDTH / 2,
       300,
@@ -596,7 +554,6 @@ describe("Library Search text handoff", () => {
     renderApp("/");
     await settleOn("/");
 
-    // The description match is a text row of the book: choosing it opens the book.
     const dialog = await openLibrarySearch(user);
     let search = paletteSearch(dialog);
     await user.keyboard("Fog");
@@ -611,7 +568,6 @@ describe("Library Search text handoff", () => {
     await waitFor(() => expect(path).toBe(`/book/${book.id}`));
     expect(findInput()).toBeNull();
 
-    // A title row keeps its behavior: the chapter opens with no Find and Replace.
     const reopened = await openLibrarySearch(user);
     search = paletteSearch(reopened);
     await user.keyboard("Beacon");

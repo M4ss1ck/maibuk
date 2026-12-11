@@ -1,7 +1,3 @@
-/**
- * Shared test fixtures for Maibuk tests.
- * Provides factory functions to build common domain objects.
- */
 import type { Book } from "@/features/books/types";
 import type { Chapter } from "@/features/chapters/types";
 
@@ -12,17 +8,10 @@ function nextId(): string {
   return `test-id-${counter}`;
 }
 
-/**
- * Reset the fixture counter between tests if needed.
- */
 export function resetFixtures(): void {
   counter = 0;
 }
 
-/**
- * Build a Book object with sensible defaults.
- * Override any field via the `overrides` parameter.
- */
 export function buildBook(overrides: Partial<Book> = {}): Book {
   const now = new Date();
   return {
@@ -39,9 +28,6 @@ export function buildBook(overrides: Partial<Book> = {}): Book {
   };
 }
 
-/**
- * Build a Chapter object with sensible defaults.
- */
 export function buildChapter(overrides: Partial<Chapter> = {}): Chapter {
   const now = new Date();
   return {

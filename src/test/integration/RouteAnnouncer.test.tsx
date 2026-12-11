@@ -33,8 +33,6 @@ function getRegion() {
   return regions.find((el) => el.hasAttribute("aria-live"))!;
 }
 
-// ── behavioral tests ────────────────────────────────────────────────
-
 describe("RouteAnnouncer", () => {
   beforeEach(() => {
     i18nState.language = "en";
@@ -185,10 +183,6 @@ describe("RouteAnnouncer", () => {
     expect(btn).toHaveFocus();
   });
 });
-
-// ── production source structural contract tests ─────────────────────
-// Read actual *.tsx files and assert heading/landmark patterns.
-// These fail if a developer removes the required markers from production code.
 
 const SRC = path.resolve(__dirname, "../../");
 

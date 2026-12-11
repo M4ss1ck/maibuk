@@ -1,12 +1,6 @@
-// Long animation frame attribution, resolved to source (issue #372). The
-// engine names a script by its bundle URL, its minified function name, and
-// the character where it starts; with the build's source map that becomes the
-// original file, line, and function a maintainer can open.
-
 import { SourceMapConsumer } from "source-map-js";
 import type { InputSample, LongAnimationFrame } from "@/test/support/frames/frame-report";
 
-/** Reads a file of the served build by its path (`assets/index-abc.js`), or null. */
 export type BuildReader = (path: string) => string | null;
 
 function buildPath(sourceURL: string): string | null {
@@ -27,7 +21,6 @@ function lineAndColumn(text: string, charPosition: number): { line: number; colu
   return { line, column: charPosition - lineStart };
 }
 
-/** Adds `source` ("src/x.tsx:42 (name)") to every script the build's source maps cover. */
 export function resolveLongFrameSources(
   frames: LongAnimationFrame[],
   read: BuildReader
@@ -58,7 +51,6 @@ export function resolveLongFrameSources(
         bias: SourceMapConsumer.LEAST_UPPER_BOUND,
       });
       if (!original.source) return script;
-      // A dependency reads from its package, not pnpm's store path.
       const relative = original.source.replace(/^(\.\.\/)+/, "").replace(/^\/+/, "");
       const file = relative.includes("node_modules/")
         ? relative.slice(relative.lastIndexOf("node_modules/") + "node_modules/".length)
@@ -69,13 +61,6 @@ export function resolveLongFrameSources(
   }));
 }
 
-/**
- * Names each long frame after the key press whose window overlaps it: the
- * latest keystroke at or before the frame's end, labelled "ArrowDown #7" for
- * the seventh ArrowDown of the window. A press that lands inside a frame
- * (the frame started before it) counts, because the frame runs its handler.
- * A frame with no press at or before its end keeps no label.
- */
 export function attributeKeyPresses(
   frames: LongAnimationFrame[],
   inputs: InputSample[]

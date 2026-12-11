@@ -6,19 +6,6 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { connectLibraryWritePlugin } from "@/test/support/plugin-broker";
 
-// Data-safety integration tests for the Plugin Chapter writes (#588, part 3),
-// driven through the real handler entry a Plugin calls, over the in-memory
-// Library. Each write is a local write from outside the open view's store
-// (ADR 0026): it Flushes the open editors first, refuses when a save fails,
-// emits on the Change Feed, and the open view refreshes on the local Change
-// (#430). Setup mirrors `plugin-library-write.test.ts`, the prior art for the
-// Book writes of the same issue.
-//
-// The last block holds the Deletion Review path to its promise: a Chapter a
-// Plugin deletes leaves the Library in exactly the state an author delete
-// leaves it, as sync reads it (the Book's snapshot, the Change, the timestamps
-// a Chapter delete moves), not merely a missing row.
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({
@@ -138,8 +125,6 @@ async function chapterIds(bookId: string): Promise<string[]> {
 
 beforeEach(async () => {
   testDb = await createTestDatabase();
-  // Read through the variable on every call, so the Deletion Review test can
-  // put each delete path in front of its own identically seeded Library.
   mockGetDatabase.mockReset().mockImplementation(() => Promise.resolve(testDb));
   mockReindex.mockReset().mockResolvedValue(undefined);
   resetChangeFeedForTests();
@@ -185,7 +170,6 @@ describe("library.chapters.create (#588)", () => {
     });
     expect(row?.content).toContain("<p>First line</p>");
 
-    // The reads the API serves see the new Chapter last, with its content.
     expect(await chapterIds("book-1")).toEqual(["ch-1", chapterId]);
     expect(await readChapters("book-1")).toEqual([
       expect.objectContaining({ id: "ch-1", order: 0 }),
@@ -227,7 +211,6 @@ describe("library.chapters.create (#588)", () => {
     });
 
     expect(await chapterIds("book-1")).toEqual(["ch-1", chapterId, "ch-2", "ch-3"]);
-    // The stored order matches the index, so the UI list and sync agree.
     expect(await readChapters("book-1")).toEqual([
       expect.objectContaining({ id: "ch-1", order: 0 }),
       expect.objectContaining({ id: chapterId, order: 1 }),
@@ -264,7 +247,6 @@ describe("library.chapters.create (#588)", () => {
       reorder.mockRestore();
     }
 
-    // No partial Chapter: the row the create made is gone again.
     expect(await chapterIds("book-1")).toEqual(["ch-1"]);
   });
 
@@ -317,7 +299,6 @@ describe("library.chapters.update (#588)", () => {
       }),
     ]);
 
-    // An omitted field keeps what the row holds.
     await updateChapter({ chapterId: "ch-1", status: "final" });
     expect(await chapterRow("ch-1")).toMatchObject({
       title: "Prologue",
@@ -370,14 +351,12 @@ describe("library.chapters.reorder (#588)", () => {
     await seedChapter("ch-1", "book-1", 0);
     await seedChapter("ch-2", "book-1", 1);
 
-    // A missing id, an extra one, and a duplicate are each refused.
     for (const chapterIds of [["ch-1"], ["ch-1", "ch-2", "ch-3"], ["ch-1", "ch-1"], []]) {
       await expect(reorderChapters({ bookId: "book-1", chapterIds })).rejects.toMatchObject({
         name: "PluginApiError",
         code: "invalid-params",
       });
     }
-    // Nothing moved.
     expect(await chapterIds("book-1")).toEqual(["ch-1", "ch-2"]);
   });
 
@@ -412,8 +391,6 @@ describe("library.chapters.delete (#588)", () => {
   });
 });
 
-// A local write from outside the open view flushes the editors first. When an
-// open editor cannot save, the write is refused before anything lands.
 describe("Chapter writes refuse when an open editor cannot save (#588)", () => {
   type LibraryClient = ReturnType<typeof connectLibraryWritePlugin>["client"];
   const cases: [string, (client: LibraryClient) => Promise<unknown>][] = [
@@ -437,7 +414,6 @@ describe("Chapter writes refuse when an open editor cannot save (#588)", () => {
     await seedBook("book-1");
     await seedChapter("ch-1", "book-1", 0);
     await seedChapter("ch-2", "book-1", 1);
-    // `flushPendingEdits` wraps this rejection in `PendingEditsFlushError`.
     const off = registerPendingEditsFlush(() => {
       throw new Error("disk full");
     });
@@ -453,9 +429,6 @@ describe("Chapter writes refuse when an open editor cannot save (#588)", () => {
   });
 });
 
-// Every new write is refused by the broker before its handler runs: without
-// `library:write`, and while the Tutorial makes the Library unavailable. The
-// prior art for the same issue proves the Book writes this way.
 describe("Chapter writes refuse without the Permission or the Library (#588)", () => {
   const calls = (client: ReturnType<typeof connectLibraryWritePlugin>["client"]) => [
     () => client.library.chapters.create({ bookId: "book-1", title: "Mine" }),
@@ -498,34 +471,21 @@ describe("Chapter writes refuse without the Permission or the Library (#588)", (
     } finally {
       close();
     }
-    // Nothing was created, updated, reordered, or deleted.
     expect(await chapterIds("book-1")).toEqual(["ch-1"]);
     expect(await chapterRow("ch-1")).toMatchObject({ title: "Title ch-1", status: "draft" });
   });
 });
 
-// Deletion Review: a Chapter is not a Synced Item; its deletion travels inside
-// its Book's snapshot (and the Book's local Change), which is what Entity Sync
-// reads. These tests pin the Plugin delete to the author delete on exactly
-// that state: the normalized snapshot sync checksums, the Change, the Book
-// timestamps a Chapter delete moves, and the tombstone table (empty for a
-// Chapter either way).
 describe("a Plugin Chapter delete is the author's Delete path (#588)", () => {
   interface DeleteObservation {
-    /** The Book's Chapter ids as sync serializes them. */
     chapterIds: string[];
-    /** The Book snapshot sync checksums, with per-device fields dropped. */
     snapshot: string;
     checksum: string;
-    /** The Change the delete emitted. */
     changes: Change[];
-    /** Rows Deletion Review reads. */
     tombstones: { entity_type: string; entity_id: string }[];
-    /** Whether the Book moved as a Chapter content change moves it. */
     bookStampsAdvanced: boolean;
   }
 
-  /** Seeds one Book with two Chapters, runs the delete, and reads what sync sees. */
   async function observeDelete(remove: () => unknown): Promise<DeleteObservation> {
     testDb = await createTestDatabase();
     await seedBook("book-1");
@@ -568,24 +528,18 @@ describe("a Plugin Chapter delete is the author's Delete path (#588)", () => {
     const viaPlugin = await observeDelete(() => deleteChapter("ch-1"));
     const viaAuthor = await observeDelete(() => useChapterStore.getState().deleteChapter("ch-1"));
 
-    // The deletion the other devices will pull: the Chapter is gone from the
-    // Book's snapshot, so its checksum moved.
     expect(viaPlugin.chapterIds).toEqual(["ch-2"]);
     expect(viaPlugin.snapshot).toBe(viaAuthor.snapshot);
     expect(viaPlugin.checksum).toBe(viaAuthor.checksum);
 
-    // Sync and Auto Sync react to the same local Change either way.
     expect(viaPlugin.changes).toEqual([
       { entity: "book", id: "book-1", origin: "local", kind: "content" },
     ]);
     expect(viaPlugin.changes).toEqual(viaAuthor.changes);
 
-    // A Chapter is not a Synced Item, so neither path records a tombstone:
-    // Deletion Review carries the Book, not the Chapter.
     expect(viaPlugin.tombstones).toEqual([]);
     expect(viaAuthor.tombstones).toEqual([]);
 
-    // Removing the Chapter removes content: the Book's Last Edited moves.
     expect(viaPlugin.bookStampsAdvanced).toBe(true);
     expect(viaAuthor.bookStampsAdvanced).toBe(true);
   });
@@ -599,7 +553,6 @@ describe("a Plugin Chapter delete is the author's Delete path (#588)", () => {
 
     await deleteChapter("ch-1");
 
-    // The open view already dropped the Chapter the Plugin deleted.
     expect(useChapterStore.getState().chapters.map((chapter) => chapter.id)).toEqual(["ch-2"]);
     expect(useChapterStore.getState().currentChapter).toBeNull();
   });

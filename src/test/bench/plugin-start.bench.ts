@@ -1,12 +1,3 @@
-// Periodic lane for the Plugin start's host-side work (issue #436, the #401
-// per-start budget: < 10 ms host main thread per start, no long task > 50 ms).
-// Run `pnpm bench:plugin-start`; scripts/plugin-start-bench-budget.mjs fails
-// the run when the p99 budget is missed. Never part of `pnpm test`: the gate
-// lane has no timing assertions. A fake frame stands in for the sandbox, so
-// the number covers the host path (pinned hash, manifest, modules, gate,
-// broker round trips), not the Worker; the decision's browser `bench:plugins`
-// pieces (launch delta, start-to-ready on Chromium/WebKitGTK, Command latency,
-// keystroke echo) are still to come.
 import { bench, describe } from "vitest";
 import { savePluginApproval } from "@/features/plugins/approvals";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";

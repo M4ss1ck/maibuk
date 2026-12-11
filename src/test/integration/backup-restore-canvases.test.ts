@@ -4,11 +4,6 @@ import { parseTriggerFromFilename } from "@/features/backup/utils";
 import { CURRENT_CANVAS_SCHEMA_VERSION } from "@/lib/canvas/defaultDoc";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Real database and the real SQL exporter: the only stand-ins are the
-// database handle and the backup file store. A Canvas must survive a Backup
-// round trip, and Backups taken before Canvases were exported must not
-// delete the Canvases already on this device.
-
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockExportDatabase = vi.hoisted(() => vi.fn());
 
@@ -128,8 +123,6 @@ async function bookTitles(db: DatabaseAdapter): Promise<string[]> {
   return rows.map((row) => row.title);
 }
 
-// The exact layout every Backup had from v0.4.14 through v0.7.1: no Canvases
-// section. `extraNote` lets a test put arbitrary text inside a quoted value.
 function legacyDump(bookInsert: string, noteInsert = ""): Uint8Array {
   return new TextEncoder().encode(
     [
@@ -212,8 +205,6 @@ describe("Backup restore and Canvases", () => {
 
     expect(await canvasTitles(db)).toEqual(["Widget map"]);
     const rows = await db.select<{ doc: string }[]>("SELECT doc FROM canvases");
-    // Restore normalizes current-version docs, so compare the parsed shape,
-    // not the stored key order.
     expect(rows.map((row) => JSON.parse(row.doc))).toEqual([JSON.parse(doc)]);
   });
 
@@ -260,8 +251,6 @@ describe("Backup restore and Canvases", () => {
 
     expect(await canvasTitles(db)).toEqual(["Label map"]);
     const rows = await db.select<{ doc: string }[]>("SELECT doc FROM canvases");
-    // Restore normalizes current-version docs, so compare the parsed shape,
-    // not the stored key order.
     expect(rows.map((row) => JSON.parse(row.doc))).toEqual([JSON.parse(doc)]);
   });
 
@@ -313,8 +302,6 @@ describe("Backup restore and Canvases", () => {
 
     const safety = (await service.listBackups()).find((entry) => entry.trigger === "pre-restore");
     expect(safety).toBeDefined();
-    // Backup filenames resolve to the second; undoing within the same second
-    // would name the next safety Backup identically and overwrite this one.
     vi.setSystemTime(new Date(Date.now() + 2000));
     await service.restoreBackup(safety!.filename);
     expect(await canvasTitles(db)).toEqual(["Only thing on this device"]);

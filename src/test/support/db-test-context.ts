@@ -1,37 +1,16 @@
-/**
- * In-memory database test context for Zustand store tests.
- * Uses the official SQLite WASM build to create a real SQLite database in
- * memory, wrapped in the same DatabaseAdapter interface the stores expect.
- *
- * Adapted from the kaont project's service-test-context pattern.
- */
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createMemoryDatabase } from "@/lib/db/memory-database";
 import { ensureSearchSchema } from "@/features/search/schema";
 
-/**
- * Create an in-memory SQLite database with the Maibuk schema.
- * Returns a DatabaseAdapter suitable for mocking `getDatabase()`.
- */
 export async function createTestDatabase(): Promise<DatabaseAdapter> {
   const adapter = await createMemoryDatabase();
   await ensureTestSchema(adapter);
   return adapter;
 }
 
-/**
- * Creates the Maibuk schema, including the Search index, on any adapter. The
- * search bench's desktop engine uses it too, so both engines run the same
- * tables the product does.
- */
 export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> {
-  // Desktop enforces foreign keys (sqlx turns them on for every connection),
-  // so ON DELETE CASCADE runs there. Mirror it: the web and the in-memory
-  // engine leave them off, which hid INSERT OR REPLACE wiping a Book's
-  // Checkpoints on desktop.
   await adapter.execute("PRAGMA foreign_keys = ON");
 
-  // Mirror the schema from src/lib/db/index.ts initializeSchema()
   await adapter.execute(`
     CREATE TABLE IF NOT EXISTS books (
       id TEXT PRIMARY KEY,
@@ -86,13 +65,9 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
     )
   `);
 
-  // Version content (ADR 0032): a split Version's Chapters and Cover point at
-  // content-addressed text, so a Checkpoint stores only what changed.
   await adapter
     .execute(`ALTER TABLE book_versions ADD COLUMN format TEXT NOT NULL DEFAULT 'inline'`)
-    .catch(() => {
-      // Column already exists, ignore error
-    });
+    .catch(() => {});
 
   await adapter.execute(`
     CREATE TABLE IF NOT EXISTS version_blobs (
@@ -121,8 +96,6 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
     )
   `);
 
-  // Versions deleted or renamed here whose remote copy still has to be
-  // tombstoned on the next sync (ADR 0033). Device-local: never backed up.
   await adapter.execute(`
     CREATE TABLE IF NOT EXISTS version_tombstones (
       version_id TEXT PRIMARY KEY,

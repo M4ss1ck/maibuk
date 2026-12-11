@@ -1,5 +1,3 @@
-// One part of the Command Palette tests, split for #851: the modes, switches, text results, and entry buttons describes.
-// The support module registers the mocks, so it is imported first.
 import {
   COMMANDS_PREFIX,
   PALETTE_NAME,
@@ -48,7 +46,6 @@ describe("Command Palette modes", () => {
     await within(dialog).findByRole("option", { name: "Paged Book" });
     expect(within(dialog).getByText("Books")).toBeInTheDocument();
 
-    // A leading > asks for Commands, and says so.
     await user.clear(search);
     await user.keyboard(">");
     await waitFor(() =>
@@ -62,7 +59,6 @@ describe("Command Palette modes", () => {
     );
     expect(within(dialog).queryByText("Books")).toBeNull();
 
-    // Deleting the prefix goes back to Library Search, and says so.
     await user.clear(search);
     await waitFor(() =>
       expect(within(dialog).getByRole("status")).toHaveTextContent(
@@ -84,7 +80,6 @@ describe("Command Palette modes", () => {
 
     await user.keyboard("{Backspace}");
 
-    // Still open, empty, and searching the Library.
     expect(screen.getByRole("dialog", { name: PALETTE_NAME })).toBeInTheDocument();
     expect(search).toHaveValue("");
     expect(sectionOptions(dialog, "Pages").map(optionLabel)).toEqual([
@@ -114,7 +109,6 @@ describe("Command Palette modes", () => {
     await within(dialog).findByText("Showing Open Note");
     expect(within(dialog).getAllByRole("option").map(optionLabel)).toEqual(["Nested Note"]);
 
-    // > always means Commands, so it leaves the page instead of searching it.
     await user.keyboard(">");
     await waitFor(() => expect(within(dialog).queryByText("Showing Open Note")).toBeNull());
     expect(search).toHaveValue(COMMANDS_PREFIX);
@@ -135,7 +129,6 @@ describe("Command Palette modes", () => {
     const suggested = sectionOptions(dialog, "Suggested").map(optionLabel);
     expect(suggested.length).toBeGreaterThan(0);
     expect(suggested).toContain("Create new book");
-    // Commands mode has no Library pages to browse.
     expect(within(dialog).queryByRole("group", { name: "Pages" })).toBeNull();
   });
 
@@ -158,7 +151,6 @@ describe("Command Palette modes", () => {
       "Open Note…",
       "Open Canvas…",
     ]);
-    // Library Search has no Commands to suggest.
     expect(within(dialog).queryByRole("group", { name: "Suggested" })).toBeNull();
   });
 
@@ -171,7 +163,6 @@ describe("Command Palette modes", () => {
     renderApp("/");
     await settleOn("/");
 
-    // Commands mode shows only the Command of the two.
     let dialog = await openPaletteWithF1(user);
     await waitFor(() =>
       expect(sectionOptions(dialog, "Recent").map(optionLabel)).toEqual(["Dark"])
@@ -179,7 +170,6 @@ describe("Command Palette modes", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: PALETTE_NAME })).toBeNull());
 
-    // Library Search shows only the Note; removing it leaves the Command.
     dialog = await openLibrarySearch(user);
     const search = paletteSearch(dialog);
     await waitFor(() =>
@@ -191,7 +181,6 @@ describe("Command Palette modes", () => {
     await waitFor(() => expect(within(dialog).queryByRole("group", { name: "Recent" })).toBeNull());
     expect(useCommandPaletteRecentStore.getState().keys).toEqual(["command:global.themeDark"]);
 
-    // The Command's own mode still lists it, and removes it too.
     await user.keyboard("{Escape}");
     dialog = await openPaletteWithF1(user);
     expect(sectionOptions(dialog, "Recent").map(optionLabel)).toEqual(["Dark"]);
@@ -219,12 +208,10 @@ describe("Command Palette search switches", () => {
     renderApp("/");
     await settleOn("/");
 
-    // Commands mode stays plain.
     let dialog = await openPaletteWithF1(user);
     for (const name of [MATCH_CASE, WHOLE_WORD, REGEX]) {
       expect(within(dialog).queryByRole("button", { name })).toBeNull();
     }
-    // Its switch keys are inert there: no invisible state to flip.
     await user.keyboard("{Alt>}c{/Alt}");
     expect(switches().matchCase).toBe(false);
     await user.keyboard("{Escape}");
@@ -253,7 +240,6 @@ describe("Command Palette search switches", () => {
     await user.keyboard("{Alt>}r{/Alt}");
     await waitFor(() => expect(switches().regex).toBe(true));
 
-    // The switch keys are not typed into the field.
     expect(search).toHaveValue("Cat");
   });
 
@@ -346,7 +332,6 @@ describe("Command Palette search switches", () => {
 
     dialog = await openLibrarySearch(user);
     expect(switches().matchCase).toBe(true);
-    // The reopened palette's buttons still carry the state.
     expect(switchButton(dialog, MATCH_CASE)).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -363,7 +348,6 @@ describe("Command Palette search switches", () => {
     const saved = localStorage.getItem(SEARCH_SWITCHES_STORAGE_KEY) ?? "";
     expect(saved).not.toBe("");
 
-    // A reload starts from the defaults and reads the device's blob back.
     useSearchSwitchesStore.setState({ matchCase: false, wholeWord: false, regex: false });
     localStorage.setItem(SEARCH_SWITCHES_STORAGE_KEY, saved);
     await useSearchSwitchesStore.persist.rehydrate();
@@ -406,7 +390,6 @@ describe("Command Palette text results", () => {
     return { book, chapter, note };
   }
 
-  /** The Text group's options, by each one's accessible name. */
   function textOptionsByName(dialog: HTMLElement): Map<string, HTMLElement> {
     return new Map(
       sectionOptions(dialog, "Text").map(
@@ -432,14 +415,11 @@ describe("Command Palette text results", () => {
     await user.paste("harbour");
 
     const textGroup = await within(dialog).findByRole("group", { name: "Text" });
-    // The Text section trails every title section.
     const chaptersGroup = within(dialog).getByRole("group", { name: "Chapters" });
     expect(
       chaptersGroup.compareDocumentPosition(textGroup) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    // One row per item, however many times the item matched.
     expect(sectionOptions(dialog, "Text")).toHaveLength(2);
-    // Two matches fit well under the cap, so no refine line.
     expect(within(dialog).queryByText(en("commandPalette.textRefine"))).toBeNull();
   });
 
@@ -457,19 +437,15 @@ describe("Command Palette text results", () => {
     const chapterName = [...byName.keys()].find((name) => name.includes("Lookout"));
     expect(chapterName).toBeDefined();
     const chapterOption = byName.get(chapterName as string) as HTMLElement;
-    // The accessible name carries kind, title, Book, and snippet text.
     expect(chapterName).toContain("Chapter");
     expect(chapterName).toContain("Lookout");
     expect(chapterName).toContain("Atlas");
     expect(chapterName).toContain("harbour");
-    // The match is highlighted where it stands.
     const mark = chapterOption.querySelector("mark");
     expect(mark?.textContent).toBe("harbour");
-    // The Book is the detail, and two matches say one more.
     expect(chapterOption.textContent).toContain("Atlas");
     expect(chapterOption.textContent).toContain(en("commandPalette.textMore", { count: 1 }));
 
-    // The single-match Note names no "+N more".
     const noteName = [...byName.keys()].find((name) => name.includes("Marginalia"));
     expect(noteName).toBeDefined();
     expect(noteName).toContain("Note");
@@ -487,7 +463,6 @@ describe("Command Palette text results", () => {
     await user.paste("harbour");
     await within(dialog).findByRole("group", { name: "Text" });
 
-    // No title matches "harbour": the two text rows are the whole count.
     await waitFor(() =>
       expect(within(dialog).getByRole("status")).toHaveTextContent(
         en("commandPalette.resultCount", { count: 2 })
@@ -510,9 +485,6 @@ describe("Command Palette text results", () => {
     await user.paste("capybara");
 
     await within(dialog).findByRole("group", { name: "Text" });
-    // The list virtualizes to its viewport, so jsdom mounts only the visible
-    // rows: the cap shows as the refine line, which renders only when the
-    // module reports more than the Text section's 50 rows.
     await within(dialog).findByText(en("commandPalette.textRefine"));
     const rendered = sectionOptions(dialog, "Text");
     expect(rendered.length).toBeGreaterThan(2);
@@ -555,7 +527,6 @@ describe("Command Palette text results", () => {
     const dialog = await openLibrarySearch(user);
     await user.keyboard("Cat");
     await within(dialog).findByRole("group", { name: "Text" });
-    // Case ignored: both fall on one row with one more.
     await waitFor(() =>
       expect(sectionOptions(dialog, "Text")[0].textContent).toContain(
         en("commandPalette.textMore", { count: 1 })
@@ -563,7 +534,6 @@ describe("Command Palette text results", () => {
     );
 
     await user.keyboard("{Alt>}c{/Alt}");
-    // Case matched: one match left, so the "+N more" goes.
     await waitFor(() =>
       expect(sectionOptions(dialog, "Text")[0].textContent).not.toContain(
         en("commandPalette.textMore", { count: 1 })
@@ -579,10 +549,7 @@ describe("Command Palette text results", () => {
     await settleOn("/");
 
     const dialog = await openLibrarySearch(user);
-    // Alt+R keeps focus in the field; a click would leave it on the button.
     await user.keyboard("{Alt>}r{/Alt}");
-    // "[" would read as user-event's repeat syntax; "(" is an invalid Regex
-    // all the same and types literally.
     await user.keyboard("(unclosed");
 
     await within(dialog).findByText(en("commandPalette.textInvalidRegex"), { exact: false });
@@ -594,8 +561,6 @@ describe("Command Palette text results", () => {
     const chapter = await createChapterRow({ bookId: book.id, title: "Lookout" }, "local");
     await updateChapterRow(chapter.id, { content: "<p>The harbour light blinked</p>" }, "local");
 
-    // Stall the rebuild inside its first write: the flag stays up while the
-    // text search (plain SELECTs) still answers.
     const adapter = authorDb.current as DatabaseAdapter;
     const realExecuteAtomic = adapter.executeAtomic.bind(adapter);
     let releaseRebuild!: () => void;
@@ -629,8 +594,6 @@ describe("Command Palette text results", () => {
     const chapter = await createChapterRow({ bookId: book.id, title: "Lookout" }, "local");
     await updateChapterRow(chapter.id, { content: "<p>The harbour light blinked</p>" }, "local");
 
-    // The index answers nothing while the rebuild runs, then the match appears
-    // once it ends. Nothing types after the rebuild ends.
     indexBlank.value = true;
     const adapter = authorDb.current as DatabaseAdapter;
     const realExecuteAtomic = adapter.executeAtomic.bind(adapter);
@@ -678,7 +641,6 @@ describe("Command Palette text results", () => {
 
     const dialog = await openLibrarySearch(user);
     const search = paletteSearch(dialog);
-    // "el" scans, so it waits for a pause; "ela" queries at once and drops it.
     await user.keyboard("el");
     await user.keyboard("a");
     expect(search).toHaveValue("ela");
@@ -720,22 +682,12 @@ describe("Command Palette text results", () => {
 describe("Command Palette entry buttons", () => {
   const BUTTON_NAME = en("shortcuts.openCommandPalette");
 
-  /**
-   * Every always-visible entry point, outside inert drawers and sheets. The
-   * sidebars mount twice (desktop plus the closed mobile drawer), so the
-   * inert copy is skipped: only the reachable button counts.
-   */
   function visiblePaletteButtons(): HTMLElement[] {
     return screen
       .getAllByRole("button", { name: BUTTON_NAME })
       .filter((button) => button.closest("[inert]") === null);
   }
 
-  /**
-   * Tabs from the body until the entry button holds focus; keyboard only.
-   * Names only the focused element per Tab: naming every button each turn
-   * walked computed styles across the whole app.
-   */
   async function tabToEntryButton(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
     for (let i = 0; i < 250; i++) {
       const focused = document.activeElement;
@@ -751,7 +703,6 @@ describe("Command Palette entry buttons", () => {
     throw new Error("the palette entry button never took focus");
   }
 
-  /** Enter opens the palette; Escape closes it and focus returns to the button. */
   async function openFromButton(user: ReturnType<typeof userEvent.setup>, button: HTMLElement) {
     expect(button).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -780,8 +731,6 @@ describe("Command Palette entry buttons", () => {
     await settleOn(`/book/${book.id}`);
 
     expect(visiblePaletteButtons()).toHaveLength(1);
-    // Focus starts in the Chapter text, where Tab indents instead of moving:
-    // Escape leaves for the chapter list first.
     await user.keyboard("{Escape}");
     await openFromButton(user, await tabToEntryButton(user));
   });
@@ -811,10 +760,6 @@ describe("Command Palette entry buttons", () => {
     await openFromButton(user, await tabToEntryButton(user));
   });
 
-  /**
-   * The Layers breakpoint the Cover Designer answers to. The suite polyfill
-   * reports every query as not matching, so wide must be stubbed per query.
-   */
   function stubLayersMedia(wide: boolean) {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: wide && query === "(min-width: 768px)",
@@ -828,9 +773,6 @@ describe("Command Palette entry buttons", () => {
     }));
   }
 
-  // The top-right pill carries the one button at every width, beside the
-  // overflow trigger, so a touch-only author reaches the palette whether the
-  // pill shows its controls or folds them away.
   for (const [width, wide] of [
     ["wide", true],
     ["narrow", false],
@@ -842,15 +784,12 @@ describe("Command Palette entry buttons", () => {
         const user = userEvent.setup();
         renderApp(`/book/${book.id}/cover`);
         await settleOn(`/book/${book.id}/cover`);
-        // An empty Cover opens the Template picker first; Escape dismisses it.
         await screen.findByRole("dialog", { name: "Templates" });
         await user.keyboard("{Escape}");
         await waitFor(() => expect(screen.queryByRole("dialog", { name: "Templates" })).toBeNull());
 
         const buttons = visiblePaletteButtons();
         expect(buttons).toHaveLength(1);
-        // It sits in the top-right pill itself, not buried in the popover the
-        // narrow page folds the other controls into.
         const pill = screen.getByRole("button", { name: "Templates" }).parentElement?.parentElement;
         expect(buttons[0].parentElement).toBe(pill);
         await openFromButton(user, await tabToEntryButton(user));
@@ -869,10 +808,6 @@ describe("Command Palette entry buttons", () => {
     const buttons = visiblePaletteButtons();
     expect(buttons).toHaveLength(1);
     const entry = buttons[0];
-    // The React Aria Toolbar owns arrow-key travel: Tab enters the column,
-    // then ArrowDown moves between its buttons. Tab alone must not be used
-    // to reach the last button (the toolbar's Tab handler parks focus and
-    // remembers a stale button, so a later dialog restore would land there).
     for (let i = 0; i < 250; i++) {
       const focused = document.activeElement as HTMLElement | null;
       if (focused && focused.closest?.('[role="toolbar"]')) break;

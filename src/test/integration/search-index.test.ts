@@ -370,7 +370,6 @@ describe("Library Search index sync and Restore hooks", () => {
     ]);
     await expect(ftsMatches("pulled")).resolves.toHaveLength(2);
 
-    // A pulled Book that no longer has the Chapter removes its index rows too.
     await applyBookSnapshotData({ ...snapshot, chapters: [] }, "remote");
     expect(await rowsFor("chapter", "chapter-sync")).toEqual([]);
   });
@@ -460,7 +459,6 @@ describe("Library Search index sync and Restore hooks", () => {
     const chapter = await seedChapter(book.id, "<p>Restored paragraph</p>");
     const filename = await service.createBackup("manual");
 
-    // Change the Library and leave the index stale.
     await deleteBookRow(book.id, "local");
     await createBookRow({ title: "Temporary Novel", authorName: "Author" }, "local");
     await db.execute("DELETE FROM search_text");
@@ -585,9 +583,6 @@ describe("Library Search index is device-local", () => {
     expect((await indexRows()).length).toBeGreaterThan(0);
 
     expect(RESET_LIBRARY_TABLES).toContain("search_text");
-    // The Reset path deletes each listed table; the index's own delete is what
-    // this test proves, without requiring the metrics tables the store tests
-    // do not create.
     await db.execute("DELETE FROM search_text");
 
     expect(await indexRows()).toEqual([]);
@@ -720,9 +715,6 @@ describe("Library Search rebuild without FTS triggers (#639)", () => {
       sql: string,
       params?: unknown[]
     ): Promise<T> => {
-      // Pause the pass after the Chapters are written: the triggers are down
-      // and the FTS index is empty, so only the final 'rebuild' can pick up
-      // the save.
       if (!saved && sql.includes("FROM notes")) {
         saved = true;
         const triggers = await originalSelect<{ name: string }[]>(
@@ -764,9 +756,6 @@ describe("Library Search rebuild without FTS triggers (#639)", () => {
   });
 
   it("restores the triggers and the index after a mid-way failure", async () => {
-    // Ranking breaks ties on `updated_at` in whole seconds, and the rebuild
-    // restamps every row with its own time. With a running clock the result
-    // order depended on whether the test crossed a second boundary.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-30T04:00:00Z"));
     const book = await createBookRow({ title: "Midway Novel", authorName: "Author" }, "local");
@@ -796,15 +785,11 @@ describe("Library Search rebuild without FTS triggers (#639)", () => {
     }
     expect(thrown).toBe(true);
 
-    // The failed pass closed itself: the triggers are back, the FTS index
-    // matches the rows it had written, and the version says "stale".
     expect(await triggerNames()).toHaveLength(3);
     expect(await setting(SEARCH_REBUILD_MARKER_KEY)).toBe("0");
     expect(await setting(SEARCH_INDEX_VERSION_KEY)).toBe("0");
     expect(await ftsRowCount()).toBe(await searchRowCount());
 
-    // The next launch check finishes the job, and it matches incremental
-    // indexing exactly.
     await ensureSearchIndex();
     await awaitSearchIndexRebuild();
 

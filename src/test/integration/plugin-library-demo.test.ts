@@ -6,19 +6,6 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { connectPluginBroker } from "@/test/support/plugin-broker";
 
-// The demo Plugin of #588, part 5: one fixture Plugin source under
-// src/test/support/plugins/, run once through the real broker over the
-// in-memory Library, the way the other fixture Plugins are driven. The run
-// creates a Chapter, reorders it to the front, sets its title, Chapter Type,
-// and Chapter Status, takes a Checkpoint with the "plugin" Version Trigger, and
-// deletes a Note. Every step then has to show in the Library itself: the
-// Chapter at the moved position with its metadata, one Version with the
-// trigger and label, and the Note gone.
-//
-// jsdom has no Worker, so the sandbox cannot run here; the fixture's own code
-// is handed the same SDK client over the real broker the other #588 suites use
-// (see the CONCERNS line in the unit report).
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({
@@ -46,7 +33,6 @@ const { runLibraryDemo } = await import("@/test/support/plugins/fixture-library-
 const demoManifestJson = (await import("@/test/support/plugins/fixture-library-demo/manifest.json"))
   .default;
 
-/** The manifest the demo fixture ships, parsed with the real validator. */
 function demoManifest(): PluginManifest {
   const result = parsePluginManifest(JSON.stringify(demoManifestJson));
   if (!result.ok) throw new Error(`manifest.json: ${JSON.stringify(result.problems, null, 2)}`);
@@ -175,8 +161,6 @@ describe("the #588 demo Plugin", () => {
       close();
     }
 
-    // The new Chapter sits first, at the position chapters.reorder moved it to,
-    // with what chapters.update set.
     expect(await chapterIds("book-1")).toEqual([chapterId, "ch-1", "ch-2"]);
     expect(await chapterRow(chapterId)).toMatchObject({
       title: "Demo Chapter, revised",
@@ -185,8 +169,6 @@ describe("the #588 demo Plugin", () => {
       status: "revised",
     });
 
-    // books.checkpoint took one Version, with the Plugin Version Trigger and
-    // the label as its name.
     expect(versionId).toEqual(expect.any(String));
     expect(await versionRows("book-1")).toEqual([
       {
@@ -196,7 +178,6 @@ describe("the #588 demo Plugin", () => {
       },
     ]);
 
-    // notes.delete took the Note off the Library.
     expect(await noteIds()).toEqual([]);
   });
 });

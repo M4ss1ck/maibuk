@@ -1,6 +1,3 @@
-// `pnpm bench:frames` arguments (issue #372). Pure, so the runner's options
-// are tested without launching anything.
-
 import {
   FRAME_SCENARIOS,
   FRAME_SOURCES,

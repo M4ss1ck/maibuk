@@ -1,26 +1,11 @@
-// The frame report (issue #372): judges a normalized frame sample set against
-// a frame budget. Pure and framework-free; it never knows which source (CDP
-// trace, Android gfxinfo, rAF probe) produced the samples.
-//
-// Every source produces the same shape: frames in presentation order, times
-// in milliseconds (frames on one clock; keystrokes and long animation frames
-// may be on the page's), and the display's refresh interval. A frame's
-// duration is how long it took to reach the screen, so a smooth run reads one
-// refresh interval per frame and a frame that missed a vsync reads two. Each
-// source measures that its own platform's way: vsync slots since the previous
-// presentation (Chromium), rAF cadence (probe), or IntendedVsync to
-// FrameCompleted, Android's own jank accounting (android).
-
 export interface FrameSample {
   startMs: number;
   durationMs: number;
 }
 
-/** A keystroke and the start of the first frame that ran after its handler. */
 export interface InputSample {
   atMs: number;
   nextFrameMs: number;
-  /** The key pressed, when the source records it (the probe does). */
   key?: string;
 }
 
@@ -28,20 +13,16 @@ export interface LongAnimationFrameScript {
   invoker: string;
   sourceURL: string;
   sourceFunctionName: string;
-  /** Where the script's function starts in its bundle, when the engine says. */
   sourceCharPosition?: number;
   durationMs: number;
-  /** The original "file:line (name)", resolved through the build's source map. */
   source?: string;
 }
 
-/** A frame over 50 ms; `scripts` is empty where the engine gives no attribution. */
 export interface LongAnimationFrame {
   startMs: number;
   durationMs: number;
   blockingDurationMs?: number;
   scripts: LongAnimationFrameScript[];
-  /** The latest key press before the frame started, as "ArrowDown #7" (the 7th ArrowDown of the window). */
   afterKeyPress?: string;
 }
 
@@ -50,28 +31,18 @@ export interface FrameSampleSet {
   frames: FrameSample[];
   longAnimationFrames: LongAnimationFrame[];
   inputs?: InputSample[];
-  /** Durations, in ms, of a keyboard handler's work measured inside the page. */
   handlerMs?: number[];
 }
 
 export interface FrameBudget {
-  /** p95 frame time limit, in refresh intervals. */
   p95FrameIntervals: number;
-  /** Dropped frames must stay under this percentage of frames. */
   maxDroppedPct: number;
-  /** No long animation frame may last longer than this. */
   maxLongAnimationFrameMs: number;
-  /** Below this many frames the run is `not-measured`. */
   minFrames: number;
-  /** Vsync timestamp jitter forgiven on interval-based limits. */
   jitterMs: number;
-  /** Keystroke-to-next-frame p95 limit, in refresh intervals (typing only). */
   inputP95Intervals?: number;
-  /** Below this many keystrokes the input line is `not-measured`. */
   minInputs?: number;
-  /** p95 limit, in ms, on the page-side handler durations in `handlerMs`. */
   handlerP95Ms?: number;
-  /** Below this many handler samples the handler line is `not-measured`. */
   minHandlerSamples?: number;
 }
 
@@ -88,11 +59,8 @@ export type BudgetLineId =
 export interface BudgetLine {
   id: BudgetLineId;
   verdict: Verdict;
-  /** The measured value, in the line's unit. */
   actual: number;
-  /** The limit, in the line's unit. */
   limit: number;
-  /** For lines judged in milliseconds, the limit with jitter included. */
   limitMs?: number;
 }
 
@@ -118,11 +86,9 @@ export interface FrameReport {
   verdict: Verdict;
   stats: FrameStats;
   lines: BudgetLine[];
-  /** The long animation frames over the budget, longest first. */
   longAnimationFrames: LongAnimationFrame[];
 }
 
-/** Thrown when a sample set cannot be judged at all (never a pass or a fail). */
 export class FrameReportRefused extends Error {
   constructor(message: string) {
     super(message);
@@ -130,17 +96,14 @@ export class FrameReportRefused extends Error {
   }
 }
 
-/** A frame longer than this many refresh intervals is a dropped frame. */
 export const DROPPED_FRAME_INTERVALS = 1.5;
 
-/** Nearest-rank percentile of an ascending list; 0 for an empty one. */
 function percentileOfSorted(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
   const rank = Math.ceil((p / 100) * sorted.length);
   return sorted[Math.min(sorted.length, Math.max(1, rank)) - 1];
 }
 
-/** Nearest-rank percentile of any list (it is copied, never sorted in place); 0 for an empty one. */
 export function percentile(values: number[], p: number): number {
   return percentileOfSorted(
     [...values].sort((a, b) => a - b),
@@ -276,14 +239,8 @@ export function frameReport(samples: FrameSampleSet, budget: FrameBudget): Frame
   };
 }
 
-/** Runs measured on displays whose refresh intervals differ more than this cannot pool. */
 const SAME_DISPLAY_TOLERANCE = 0.01;
 
-/**
- * Pools the repetitions of one scenario into one sample set. Each run has its
- * own clock, so every run is shifted to start after the previous one ends:
- * presentation order holds and no frame changes length.
- */
 export function aggregateSamples(runs: FrameSampleSet[]): FrameSampleSet {
   if (runs.length === 0) throw new FrameReportRefused("no runs to aggregate");
   const intervals = runs.map((run) => run.refreshIntervalMs);

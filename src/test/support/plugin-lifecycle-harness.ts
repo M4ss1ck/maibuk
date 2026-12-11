@@ -1,13 +1,3 @@
-/**
- * A real Plugin lifecycle over fake Plugin frames, on fake timers, for the
- * Stopped Plugin surfaces (#618): tests make a Plugin crash, time out, go
- * unresponsive, get refused at activation or at the launch scan, recover, or
- * be disabled, then assert on what the sidebar, the page, and Settings show.
- *
- * The caller owns `vi.useFakeTimers()` (before `createLifecycleHarness`) and
- * calls `disposeLifecycleHarness()` in `afterEach`.
- */
-
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 import { PLUGIN_APPROVALS_STORAGE_KEY, savePluginApproval } from "@/features/plugins/approvals";
@@ -26,15 +16,12 @@ import {
   type FakePluginFrame,
 } from "@/test/support/plugin-fixtures";
 
-// jsdom's MessagePort delivers on a task the fake timers do not control; a real
-// macrotask flush lets each broker round trip land while timers stay fake.
 const realSetTimeout = globalThis.setTimeout;
 
 function flushTasks(): Promise<void> {
   return new Promise((resolve) => realSetTimeout(resolve, 0));
 }
 
-/** Runs the fake timers by `ms` and lets every message round trip land. */
 export async function advance(ms: number): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -46,7 +33,6 @@ export async function advance(ms: number): Promise<void> {
 
 const MAX_ADVANCE_PASSES = 1_000;
 
-/** Advances until `condition` holds; Web Crypto hashing settles on the real loop. */
 export async function advanceUntil(condition: () => boolean, what: string): Promise<void> {
   for (let pass = 0; pass < MAX_ADVANCE_PASSES && !condition(); pass += 1) {
     await advance(0);
@@ -56,7 +42,6 @@ export async function advanceUntil(condition: () => boolean, what: string): Prom
   }
 }
 
-/** A Plugin with one page and its sidebar entry, which the tests open. */
 export function pagePlugin(
   id: string,
   overrides: Partial<PluginManifest> = {},
@@ -76,31 +61,23 @@ export function pagePlugin(
   });
 }
 
-/** A folder whose manifest the launch scan refuses (`manifest-invalid`). */
 export function invalidManifestFolder(id: string): PluginFolder {
   const folder = pluginFolder({ "manifest.json": JSON.stringify({ id, name: id }) });
   return { ...folder, name: id };
 }
 
 export interface LifecycleHarnessOptions {
-  /** Approved, enabled folders whose pinned hash matches. */
   approved?: PluginFolder[];
-  /** Enabled folders whose pin is stale: the copy changed and needs review. */
   changed?: PluginFolder[];
-  /** Enabled folders the scan refuses; their pin is the folder's hash. */
   refusedAtScan?: PluginFolder[];
-  /** Stored dataVersion per Plugin id. */
   data?: Record<string, number>;
-  /** Frames that do not signal ready by themselves (a startup that times out). */
   deferReady?: boolean;
-  /** Installs the lifecycle as the app's one, so the UI reads it. Defaults to true. */
   install?: boolean;
 }
 
 export interface LifecycleHarness {
   lifecycle: PluginLifecycle;
   framesFor(pluginId: string): FakePluginFrame[];
-  /** Launches and lets every persistent start run. */
   launch(): Promise<void>;
 }
 

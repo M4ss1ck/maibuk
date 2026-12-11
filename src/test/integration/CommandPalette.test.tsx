@@ -1,5 +1,3 @@
-// One part of the Command Palette tests, split for #851: the Command Palette describe block.
-// The support module registers the mocks, so it is imported first.
 import {
   COMMANDS_PREFIX,
   PALETTE_NAME,
@@ -42,8 +40,6 @@ describe("Command Palette", () => {
     const dialog = await openPaletteWithF1(user);
     const search = paletteSearch(dialog);
     expect(search).toHaveFocus();
-    // F1 is the Commands shortcut: the prefix is already typed, so the field
-    // starts half-written and one Backspace reaches Library Search.
     expect(search).toHaveValue(COMMANDS_PREFIX);
   });
 
@@ -61,8 +57,6 @@ describe("Command Palette", () => {
   it("opens Commands mode with > typed when its Voice Command runs", async () => {
     renderApp("/");
     await settleOn("/");
-    // The Command answers to its label in the Dictation Language (ADR 0016);
-    // the phrase is what a speaker says, before the interpreter hands it over.
     expect(defaultWholeLinePhrases("global.openCommandPalette", "en")).toContain(
       "Open command palette"
     );
@@ -88,7 +82,6 @@ describe("Command Palette", () => {
     expect(search).toHaveFocus();
     expect(search).toHaveValue("");
 
-    // No prefix means Library Search: typing a Book title finds it.
     await user.keyboard("Shortcut");
     await within(dialog).findByRole("option", { name: "Shortcut Book" });
   });
@@ -110,8 +103,6 @@ describe("Command Palette", () => {
     await settleOn("/");
 
     await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
-    // Ordering witness: "?" opens the shortcuts dialog through the same key
-    // handler, after the ignored shortcut. Its dialog proves that keystroke ran.
     await user.keyboard("?");
     await screen.findByRole("dialog", { name: en("shortcuts.title") });
     expect(screen.queryByRole("dialog", { name: PALETTE_NAME })).toBeNull();
@@ -193,8 +184,6 @@ describe("Command Palette", () => {
     }
     expect(document.activeElement).toBe(search);
 
-    // Autocomplete moves the active descendant 500 ms after typing forward, so
-    // a screen reader finishes announcing the typed letter first.
     const activeOption = () => search.getAttribute("aria-activedescendant");
     await waitFor(() => expect(activeOption()).toContain("command:global.toggleTheme"));
     const first = activeOption();
@@ -221,8 +210,6 @@ describe("Command Palette", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(useCommandPaletteRecentStore.getState().keys).toEqual(["command:global.themeDark"]);
 
-    // Reopening with an empty query lists the Recent Command first, then
-    // Suggested; no search result section.
     await user.keyboard("{F1}");
     const reopened = await screen.findByRole("dialog", { name: PALETTE_NAME });
     const options = sectionOptions(reopened, "Recent");
@@ -265,7 +252,6 @@ describe("Command Palette", () => {
     const user = userEvent.setup();
     renderApp("/");
     await settleOn("/");
-    // Dictation switched off on this device: its toggle stays bound but disabled.
     act(() => useDictationStore.setState({ enabled: false }));
 
     await user.keyboard("{F1}");
@@ -276,7 +262,6 @@ describe("Command Palette", () => {
       name: "Start or stop dictation",
     });
 
-    // The active descendant follows typing after Autocomplete's 500 ms delay.
     const isActive = () => {
       const id = search.getAttribute("aria-activedescendant");
       return id !== null && document.getElementById(id) === toggle;
@@ -297,8 +282,6 @@ describe("Command Palette", () => {
     expect(toggle).toHaveAttribute("aria-disabled", "true");
 
     await user.keyboard("{Enter}");
-    // Ordering witness: a typed character reaches the search only while the
-    // palette is still open, so the value changing proves Enter was handled first.
     const searchBefore = (paletteSearch(dialog) as HTMLInputElement).value;
     await user.keyboard("q");
     await waitFor(() => expect(paletteSearch(dialog)).toHaveValue(`${searchBefore}q`));
@@ -315,10 +298,8 @@ describe("Command Palette", () => {
     const dialog = await screen.findByRole("dialog", { name: PALETTE_NAME });
     await user.paste("save version");
 
-    // A Command bound only in the Book Editor is not offered on the Library.
     await within(dialog).findAllByRole("option");
     expect(within(dialog).queryByRole("option", { name: "Save version" })).toBeNull();
-    // Everything offered here is a Settings row, never a Command.
     for (const option of within(dialog).getAllByRole("option")) {
       expect(option.getAttribute("data-key")).toContain("settingsRow:");
     }
@@ -360,7 +341,6 @@ describe("Command Palette", () => {
     const dialog = screen.getByRole("dialog", { name: PALETTE_NAME });
     await user.paste("duplicate");
 
-    // Settings rows still answer "duplicate", but the Note Item Command does not.
     await within(dialog).findAllByRole("option");
     expect(within(dialog).queryByRole("option", { name: "Duplicate note" })).toBeNull();
   });
@@ -396,7 +376,6 @@ describe("Command Palette", () => {
       await settleOn("/");
 
       await user.keyboard("{F1}");
-      // Ordering witness: "?" opens the shortcuts dialog after the refused F1.
       await user.keyboard("?");
       await screen.findByRole("dialog", { name: en("shortcuts.title") });
       expect(screen.queryByRole("dialog", { name: PALETTE_NAME })).toBeNull();
@@ -413,9 +392,6 @@ describe("Command Palette", () => {
     await user.keyboard("?");
     await screen.findByRole("dialog", { name: en("shortcuts.title") });
     await user.keyboard("{F1}");
-    // Ordering witness: Escape closes the top dialog. If F1 had opened the
-    // palette above the shortcuts dialog, Escape would close only the palette
-    // and the shortcuts dialog would stay open.
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: en("shortcuts.title") })).toBeNull()
@@ -428,8 +404,6 @@ describe("Command Palette", () => {
     renderApp("/embed");
     await waitFor(() => expect(path).toBe("/embed"));
 
-    // The embed route mounts no global shortcuts, so the witness is the Editor:
-    // a character typed into it lands only if F1 did not move focus to a palette.
     const editor = await screen.findByRole("textbox");
     await user.click(editor);
     await user.keyboard("{F1}");
@@ -443,7 +417,6 @@ describe("Command Palette", () => {
     renderApp("/");
     await settleOn("/");
 
-    // Two runs: the most recent run lists first.
     await user.keyboard("{F1}");
     let dialog = await screen.findByRole("dialog", { name: PALETTE_NAME });
     let search = paletteSearch(dialog);
@@ -476,14 +449,12 @@ describe("Command Palette", () => {
     await waitFor(() => expect(sectionOptions(dialog, "Recent")).toHaveLength(1));
     options = sectionOptions(dialog, "Recent");
     expect(options[0]).toHaveTextContent(survivor);
-    // The highlight moved to the row that survived.
     await waitFor(() => expect(activeResultLabel(search)).toContain(survivor));
 
     await user.click(
       within(dialog).getByRole("button", { name: `Remove ${survivor} from recent` })
     );
     await waitFor(() => expect(within(dialog).queryByRole("group", { name: "Recent" })).toBeNull());
-    // With Recent empty the palette still lists something to choose.
     expect(sectionOptions(dialog, "Suggested").length).toBeGreaterThan(0);
     expect(useCommandPaletteRecentStore.getState().keys).toEqual([]);
   });

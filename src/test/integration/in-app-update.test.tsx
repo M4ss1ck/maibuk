@@ -1,6 +1,3 @@
-// The What's new Update flow, driven through the real dialog, badge, and Command
-// against a scripted UpdaterAdapter (ADR 0037). Real installs cannot run here.
-
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,9 +42,7 @@ interface Script {
   feedVersion?: string | null;
   events?: UpdateProgressEvent[];
   failure?: UpdateFailureReason;
-  /** Holds the download open until called. */
   gate?: Promise<void>;
-  /** Windows: what `install()` rejects with. */
   installFailure?: UpdateFailureReason;
 }
 
@@ -122,14 +117,11 @@ describe("Update flow", () => {
     const bar = await within(dialog).findByRole("progressbar", { name: "Update download" });
     expect(bar).toHaveAttribute("value", "25");
     expect(within(dialog).getByRole("status")).toHaveTextContent("25% downloaded");
-    // The footer shows the percent beside the bar, not only on the Release's chip.
     expect(within(bar.parentElement as HTMLElement).getByText("25%")).toBeVisible();
-    // The badge shows the same progress while the dialog is closed.
     act(() => useReleaseStore.getState().closeNotes());
     expect(await screen.findByRole("button", { name: /^Maibuk /, hidden: true })).toHaveTextContent(
       "25%"
     );
-    // Clicking the badge mid-download reopens What's new on the live progress.
     await user.click(screen.getByRole("button", { name: /^Maibuk /, hidden: true }));
     const live = screen.getByRole("dialog", { name: i18n.t("releases.title") });
     expect(within(live).getByRole("progressbar", { name: "Update download" })).toHaveAttribute(
@@ -274,7 +266,6 @@ describe("Update flow", () => {
     await user.keyboard("{Enter}");
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
-    // The restart stays on offer, and a second try that saves restarts.
     const again = within(dialog).getByRole("button", { name: label });
     while (document.activeElement !== again) await user.tab();
     await user.keyboard("{Enter}");
@@ -306,7 +297,6 @@ describe("Update flow", () => {
 });
 
 describe("Update flow on Windows (NSIS)", () => {
-  /** The shutdown routine, standing in for the real one: it runs the install step it is handed. */
   function runShutdownStep() {
     shutdown.mockImplementation(async (_mode: string, steps?: { install?: () => Promise<void> }) =>
       steps?.install?.()
@@ -343,7 +333,6 @@ describe("Update flow on Windows (NSIS)", () => {
     expect(
       await within(dialog).findByText("99.0.0 is downloaded. Restart Maibuk to install it.")
     ).toBeVisible();
-    // Nothing installs until the author asks: the installer quits the app.
     expect(calls.install).toBe(0);
     expect(screen.getByRole("button", { name: /^Maibuk /, hidden: true })).toHaveTextContent(
       "Restart"
@@ -372,7 +361,6 @@ describe("Update flow on Windows (NSIS)", () => {
     const badge = screen.getByRole("button", { name: /^Maibuk /, hidden: true });
     expect(document.activeElement).toBe(badge);
 
-    // Reopened, What's new offers the Update again.
     await user.keyboard("{Enter}");
     const reopened = await screen.findByRole("dialog", { name: i18n.t("releases.title") });
     expect(within(reopened).getByRole("button", { name: "Update to 99.0.0" })).toBeVisible();

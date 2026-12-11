@@ -7,19 +7,6 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { connectLibraryWritePlugin } from "@/test/support/plugin-broker";
 
-// Data-safety integration tests for the Plugin Note writes (#588, part 4),
-// driven through the real handler entry a Plugin calls, over the in-memory
-// Library. Each write is a local write from outside the open view's store
-// (ADR 0026): it Flushes the open editors first, refuses when a save fails,
-// emits on the Change Feed, and the open view refreshes on the local Change
-// (#430). Setup mirrors `plugin-library-chapters.test.ts`, the prior art for
-// the Chapter writes of the same issue.
-//
-// The Deletion Review block holds the promise for Notes, which ARE Synced
-// Items: a Note a Plugin deletes leaves exactly the state an author delete
-// leaves, tombstone row and Change included, so sync and Deletion Review carry
-// it the way they carry the author's own delete.
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({
@@ -125,8 +112,6 @@ async function noteIds(bookId?: string): Promise<string[]> {
 
 beforeEach(async () => {
   testDb = await createTestDatabase();
-  // Read through the variable on every call, so the Deletion Review test can
-  // put each delete path in front of its own identically seeded Library.
   mockGetDatabase.mockReset().mockImplementation(() => Promise.resolve(testDb));
   mockReindex.mockReset().mockResolvedValue(undefined);
   resetChangeFeedForTests();
@@ -152,8 +137,6 @@ describe("library.notes.update (#588)", () => {
       updateNote({ noteId: "note-1", tags: ["  pacing ", "Pacing", "", "voice", "pacing"] })
     ).resolves.toBeNull();
 
-    // Trimmed, empty dropped, duplicates dropped in the order they were given:
-    // the Tag Editor's own rule. Case is kept, as the author typed it.
     expect(await noteRow("note-1")).toMatchObject({
       title: "Note note-1",
       content: "<p>Stored</p>",
@@ -179,7 +162,6 @@ describe("library.notes.update (#588)", () => {
     expect(await noteIds("book-1")).toEqual([]);
     expect(await readNotes("book-2")).toEqual([expect.objectContaining({ id: "note-1" })]);
 
-    // null is Unfiled: no Book association at all.
     await updateNote({ noteId: "note-1", bookId: null });
     expect((await noteRow("note-1"))?.book_id).toBeNull();
     expect(await readNote("note-1")).toMatchObject({ id: "note-1", bookId: null });
@@ -246,8 +228,6 @@ describe("library.notes.delete (#588)", () => {
   });
 });
 
-// A local write from outside the open view flushes the editors first. When an
-// open editor cannot save, the write is refused before anything lands.
 describe("Note writes refuse when an open editor cannot save (#588)", () => {
   type LibraryClient = ReturnType<typeof connectLibraryWritePlugin>["client"];
   const cases: [string, (client: LibraryClient) => Promise<unknown>][] = [
@@ -265,7 +245,6 @@ describe("Note writes refuse when an open editor cannot save (#588)", () => {
   it.each(cases)("%s refuses and writes nothing", async (_method, call) => {
     await seedBook("book-2");
     await seedNote("note-1");
-    // `flushPendingEdits` wraps this rejection in `PendingEditsFlushError`.
     const off = registerPendingEditsFlush(() => {
       throw new Error("disk full");
     });
@@ -285,9 +264,6 @@ describe("Note writes refuse when an open editor cannot save (#588)", () => {
   });
 });
 
-// Every new write is refused by the broker before its handler runs: without
-// `library:write`, and while the Tutorial makes the Library unavailable. The
-// prior art for the same issue proves the Book and Chapter writes this way.
 describe("Note writes refuse without the Permission or the Library (#588)", () => {
   const calls = (client: ReturnType<typeof connectLibraryWritePlugin>["client"]) => [
     () => client.library.notes.update({ noteId: "note-1", tags: ["voice"] }),
@@ -327,7 +303,6 @@ describe("Note writes refuse without the Permission or the Library (#588)", () =
     } finally {
       close();
     }
-    // Nothing was tagged, filed, or deleted.
     expect(await noteIds()).toEqual(["note-1"]);
     expect(await noteRow("note-1")).toMatchObject({
       book_id: null,
@@ -337,9 +312,6 @@ describe("Note writes refuse without the Permission or the Library (#588)", () =
   });
 });
 
-// Deletion Review: a Note IS a Synced Item, so a Plugin delete must leave the
-// same tombstone row and the same Change the author's delete leaves, and sync
-// must queue and push it exactly the same way.
 describe("a Plugin Note delete is the author's Delete path (#588)", () => {
   interface TombstoneRow {
     id: string;
@@ -352,22 +324,15 @@ describe("a Plugin Note delete is the author's Delete path (#588)", () => {
   }
 
   interface DeleteObservation {
-    /** Whether the Note row is still there. */
     noteExists: boolean;
-    /** The tombstone rows Deletion Review reads, as stored. */
     tombstones: TombstoneRow[];
-    /** The Change the delete emitted. */
     changes: Change[];
-    /** What Deletion Review queues before the author confirms. */
     held: SyncDeletionReviewItem[];
-    /** What a confirmed review pushes to the server. */
     pushed: SyncAction[];
     remoteDeletes: string[];
-    /** Tombstones still pending after the confirmed push. */
     pendingAfter: number;
   }
 
-  /** Seeds one Book with one Note, runs the delete, and reads what sync sees. */
   async function observeDelete(remove: () => unknown): Promise<DeleteObservation> {
     testDb = await createTestDatabase();
     await seedBook("book-1");
@@ -388,8 +353,6 @@ describe("a Plugin Note delete is the author's Delete path (#588)", () => {
       "SELECT id, entity_type, entity_id, title, deleted_at, confirmed_at, pushed_at FROM sync_tombstones ORDER BY id ASC"
     );
 
-    // The Deletion Review path over this Library: first the pending list, then
-    // the push a confirmed review makes. Both go through the real dispatcher.
     const remoteDeletes: string[] = [];
     const registry = {
       note: {
@@ -422,12 +385,9 @@ describe("a Plugin Note delete is the author's Delete path (#588)", () => {
     const viaPlugin = await observeDelete(() => deleteNote("note-1"));
     const viaAuthor = await observeDelete(() => useNoteStore.getState().deleteNote("note-1"));
 
-    // The Note is gone on both paths.
     expect(viaPlugin.noteExists).toBe(false);
     expect(viaAuthor.noteExists).toBe(false);
 
-    // One tombstone row, field for field the same; only the deletion clock
-    // differs, because the two deletes ran at different moments.
     expect(viaPlugin.tombstones).toHaveLength(1);
     expect(viaAuthor.tombstones).toHaveLength(1);
     const [pluginTombstone] = viaPlugin.tombstones;
@@ -450,14 +410,11 @@ describe("a Plugin Note delete is the author's Delete path (#588)", () => {
     });
     expect(pluginTombstone.deleted_at).toBeGreaterThan(0);
 
-    // Sync and Auto Sync react to the same local Change either way.
     expect(viaPlugin.changes).toEqual([
       { entity: "note", id: "note-1", origin: "local", kind: "content" },
     ]);
     expect(viaPlugin.changes).toEqual(viaAuthor.changes);
 
-    // Deletion Review queues the same item before the author confirms, and the
-    // confirmed review pushes the same deletion to the server.
     expect(viaPlugin.held).toHaveLength(1);
     expect(viaAuthor.held).toHaveLength(1);
     expect(viaPlugin.held[0]).toMatchObject({
@@ -482,7 +439,6 @@ describe("a Plugin Note delete is the author's Delete path (#588)", () => {
 
     await deleteNote("note-1");
 
-    // The open view already dropped the Note the Plugin deleted.
     expect(useNoteStore.getState().notes.map((note) => note.id)).toEqual(["note-2"]);
     expect(useNoteStore.getState().currentNote).toBeNull();
   });

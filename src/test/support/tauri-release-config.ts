@@ -12,7 +12,6 @@ export type TauriConfig = {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** RFC 7396 JSON Merge Patch: objects merge, arrays and scalars replace, null deletes. */
 export function mergePatch<T>(target: T, patch: unknown): T {
   if (!isObject(patch)) return patch as T;
   const result: Record<string, unknown> = isObject(target) ? { ...target } : {};
@@ -23,7 +22,6 @@ export function mergePatch<T>(target: T, patch: unknown): T {
   return result as T;
 }
 
-/** The config a desktop release build sees: base patched by the release overlay. */
 export function releaseTauriConfig(root: string): TauriConfig {
   const read = (name: string): TauriConfig =>
     JSON.parse(readFileSync(join(root, "src-tauri", name), "utf8")) as TauriConfig;

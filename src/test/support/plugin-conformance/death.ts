@@ -1,20 +1,3 @@
-// The Android death phase's rules (#922, #928). Pure, so the checks are tested
-// without a device, an adb, or a WebView: `e2e/conformance/run-plugins.ts` drives
-// the app and hands the launch reports to these rules.
-//
-// Background death (#922): launch, take the launch report, background the app,
-// kill its renderer, wait for the process to exit, relaunch, and hand both
-// reports and the exit fact to `backgroundDeathCheck`.
-//
-// Foreground death (#928): under the native Worker T8 kills the Android renderer
-// in the foreground, so the app restarts itself through ProcessPhoenix; the
-// foreground phase waits out the blame window, launches with the collector
-// saying `t8-only`, waits for the rebirth, and hands both reports to
-// `foregroundDeathCheck`. The victim rule `t8DeathVictim` reads the logcat to
-// tell whether the app process or its renderer died first (#1003), so a run
-// where the low-memory killer took the app itself reports unmeasured instead of
-// a failed rebirth.
-
 import {
   FIXTURE_HEALTHY_ID,
   FIXTURE_HOSTILE_ID,
@@ -25,19 +8,11 @@ import type {
   ConformanceLaunchReport,
 } from "@/features/plugins/conformance/types";
 
-/** The death phase's check id: the app survives its renderer being killed. */
 export const BACKGROUND_DEATH_CHECK_ID = "death-background";
 
-/**
- * The one background-death rule, first match wins. A pass is a cold start that
- * kept every Plugin enabled before the kill enabled after it, with no notice.
- */
 export function backgroundDeathCheck(input: {
-  /** The launch report the app posted before the renderer was killed. */
   before: ConformanceLaunchReport | null;
-  /** Whether the app process exited after its renderer died in the background. */
   processExited: boolean;
-  /** The launch report the app posted after the relaunch. */
   after: ConformanceLaunchReport | null;
 }): ConformanceCheck {
   const fail = (detail: string): ConformanceCheck => ({
@@ -74,17 +49,9 @@ export function backgroundDeathCheck(input: {
   };
 }
 
-/**
- * The foreground-death rule (#928): after T8 killed the renderer, the app came
- * back on its own with the hostile Plugin disabled and the healthy one still
- * enabled, and showed a notice. First match wins.
- */
 export function foregroundDeathCheck(input: {
-  /** The launch report the app posted before T8. */
   before: ConformanceLaunchReport | null;
-  /** The launch report the app posted after its renderer died during T8. */
   after: ConformanceLaunchReport | null;
-  /** Which process died first during T8, from `t8DeathVictim`. */
   victim?: "renderer" | "app" | "unknown";
 }): ConformanceCheck {
   const fail = (detail: string): ConformanceCheck => ({
@@ -125,16 +92,8 @@ export function foregroundDeathCheck(input: {
   };
 }
 
-/** Maibuk's Android package: the exact process name whose death the victim rule tracks. */
 const MAIBUK_PACKAGE = "com.massick.maibuk";
 
-/**
- * Which process died first during the T8 attempt (#1003). Reads the logcat in
- * order, ignoring everything up to and including the launch of this attempt
- * (`Start proc <appPid>:com.massick.maibuk/...`). The first sandbox renderer
- * death or exact `com.massick.maibuk` (pid <appPid>) death wins; the phoenix
- * process and other pids of the package are ignored. Pure, no adb.
- */
 export function t8DeathVictim(logcat: string, appPid: number): "renderer" | "app" | "unknown" {
   const lines = logcat.split(/\r?\n/);
   const startProc = new RegExp(`Start proc ${appPid}:${MAIBUK_PACKAGE}/`);

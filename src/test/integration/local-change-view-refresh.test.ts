@@ -3,11 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// A local Change written outside the open view's store refreshes that view
-// (ADR 0023): a Plugin, an import, or a Restore bypasses the stores, so the
-// Change Feed is what reaches the mounted views. A store's own save already
-// updated its view and carries no refresh.
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({

@@ -83,7 +83,6 @@ import { registerPluginCommands } from "@/lib/shortcut-registry";
 
 let unregisterPluginCommands: (() => void) | null = null;
 
-/** Registers one Plugin page with a sidebar entry, as a launch scan would. */
 function registerPluginSidebarEntry({ entryTitle = "Report" } = {}) {
   unregisterPluginCommands?.();
   unregisterPluginCommands = registerPluginCommands("sample", {
@@ -221,8 +220,6 @@ describe("Layout", () => {
       const metrics = getNavigationLink("Metrics");
       const settings = getNavigationLink("Settings");
 
-      // The navigation is one roving stop: the arrows walk it in visual order,
-      // past Ephemeral and on to the pinned Metrics and Settings.
       projects.focus();
       await user.keyboard("{ArrowDown}");
       expect(notes).toHaveFocus();
@@ -241,8 +238,6 @@ describe("Layout", () => {
       await user.keyboard("{ArrowDown}");
       expect(settings).toHaveFocus();
 
-      // One Tab stop for the whole list: Tab leaves it instead of stopping
-      // between the scrolling destinations and the pinned pair.
       await user.tab();
       expect(getNavigation()).not.toContainElement(document.activeElement as HTMLElement);
     } finally {
@@ -277,8 +272,6 @@ describe("Layout", () => {
     const metrics = getNavigationLink("Metrics");
     const settings = getNavigationLink("Settings");
 
-    // The Plugin entry comes after the core destinations, and the arrows carry
-    // on from it to the pinned Metrics and Settings.
     projects.focus();
     for (const name of ["Notes", "Canvas", "Ephemeral", "Report", "Metrics", "Settings"]) {
       await user.keyboard("{ArrowDown}");
@@ -323,8 +316,6 @@ describe("Layout", () => {
     const projects = within(nav).getByText("Proyectos").closest("a") as HTMLAnchorElement;
     const settings = within(nav).getByText("Configuración").closest("a") as HTMLAnchorElement;
 
-    // Typeahead reaches a pinned destination from a scrolling one: the whole
-    // navigation is one list.
     projects.focus();
     await user.keyboard("conf");
     expect(settings).toHaveFocus();
@@ -498,7 +489,6 @@ describe("Layout", () => {
 
     fireEvent.pointerDown(handle as Element, { clientX: 100 });
     fireEvent.pointerMove(document, { clientX: 150 });
-    // The drag moves the sidebar itself; the setting is written once, on release.
     expect(sidebar).toHaveStyle({ width: "330px" });
     expect(useSettingsStore.getState().mainSidebarWidth).toBe(before);
 
@@ -549,7 +539,6 @@ describe("Layout", () => {
     expect(sidebar).toContainElement(before as HTMLElement);
     await user.tab();
     expect(handle).toHaveFocus();
-    // The Tooltip wrapper still opens on focus.
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       translations.en["nav.resizeSidebar"]
     );

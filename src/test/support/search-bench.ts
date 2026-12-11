@@ -1,15 +1,3 @@
-// Deterministic inputs and the two engines for the Library Search bench
-// (issue #639): about 1,000,000 words of Chapter text across several Books
-// (English and Spanish, accents kept), 2,000 Notes, and a few Canvases with
-// cards. The periodic lane (`pnpm bench:search`) measures them; the gate lane
-// only checks that the inputs still reach every path, never timings.
-//
-// No Math.random: a seeded LCG keeps the Library identical on every run.
-//
-// The web engine is the SQLite project's WASM build, the same
-// MemoryDatabaseAdapter the web build uses. The desktop engine is Node's
-// built-in SQLite (3.51 native, the version the app ships against), wrapped in
-// the minimal adapter below — deliberately only here, never in `src/lib`.
 import type { DatabaseSync as NodeDatabaseSync, SQLInputValue, StatementSync } from "node:sqlite";
 import type { AtomicStatement, DatabaseAdapter } from "@/lib/platform/types";
 import { runAtomic } from "@/lib/db/atomic";
@@ -22,7 +10,6 @@ import {
 } from "@/features/search/statements";
 import { ensureTestSchema } from "@/test/support/db-test-context";
 
-/** The size of the seeded Library. The defaults total exactly 1,000,000 words. */
 export interface SearchBenchSeed {
   books: number;
   chaptersPerBook: number;
@@ -39,14 +26,12 @@ export const SEARCH_BENCH_SEED: SearchBenchSeed = {
   canvases: 4,
 };
 
-/** The seed's Chapter body: 40-word paragraphs of five 8-word sentences. */
 const WORDS_PER_PARAGRAPH = 40;
 
 export function paragraphsPerChapter(seed: SearchBenchSeed = SEARCH_BENCH_SEED): number {
   return Math.max(1, Math.round(seed.wordsPerChapter / WORDS_PER_PARAGRAPH));
 }
 
-/** The seeded Library's approximate word count, from the seed shape alone. */
 export function searchBenchWords(seed: SearchBenchSeed = SEARCH_BENCH_SEED): number {
   return seed.books * seed.chaptersPerBook * paragraphsPerChapter(seed) * WORDS_PER_PARAGRAPH;
 }
@@ -59,26 +44,22 @@ export const SEARCH_BENCH_SAVE_CHAPTER_ID = "bench-chapter-0-0";
 export const SEARCH_BENCH_SAVE_BOOK_ID = "bench-book-0";
 
 export interface SearchBenchQuery {
-  /** The benchmark name; the budget script matches these prefixes. */
   name: string;
   query: string;
   regex?: boolean;
 }
 
-/** Literal queries of three or more characters: rare, common, and a phrase. */
 export const SEARCH_BENCH_INDEXED_QUERIES: readonly SearchBenchQuery[] = [
   { name: "indexed query: rare word", query: SEARCH_BENCH_RARE_WORD },
   { name: "indexed query: common word", query: SEARCH_BENCH_COMMON_WORD },
   { name: "indexed query: phrase", query: SEARCH_BENCH_PHRASE },
 ];
 
-/** The queries that scan the plain text: two characters, and a Regex. */
 export const SEARCH_BENCH_SCAN_QUERIES: readonly SearchBenchQuery[] = [
   { name: "scan: two-character query", query: "la" },
   { name: "scan: regex", query: "\\b\\w+mente\\b", regex: true },
 ];
 
-/** Seeded LCG (mulberry32); no Math.random so the fixture is deterministic. */
 function createRng(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -225,7 +206,6 @@ function spanishSentence(next: () => number): string[] {
   ];
 }
 
-/** A sentence that carries the common word, so it reaches a share of blocks. */
 function englishCommonSentence(next: () => number): string[] {
   return [
     "The",
@@ -239,7 +219,6 @@ function englishCommonSentence(next: () => number): string[] {
   ];
 }
 
-/** A Spanish sentence holding the accented phrase, contiguous and lowercase. */
 function spanishPhraseSentence(next: () => number): string[] {
   return [
     "La",
@@ -253,7 +232,6 @@ function spanishPhraseSentence(next: () => number): string[] {
   ];
 }
 
-/** One Chapter's HTML, identical on both engines and every run. */
 export function searchBenchChapterHtml(
   bookIndex: number,
   chapterIndex: number,
@@ -275,7 +253,6 @@ export function searchBenchChapterHtml(
         words.push(...(spanish ? spanishSentence(next) : englishSentence(next)));
       }
     }
-    // The one rare word: exactly one block in the whole Library.
     if (!spanish && globalChapter === 0 && paragraph === 0) {
       words.push("Zephyrine", "whispered", "beyond", "the", "last", "door.");
     }
@@ -285,7 +262,6 @@ export function searchBenchChapterHtml(
   return paragraphs.join("");
 }
 
-/** One seeded Note's HTML; the parity test checks extraction against it too. */
 export function searchBenchNoteHtml(index: number): string {
   return searchBenchNoteContent(index);
 }
@@ -324,10 +300,6 @@ export interface SeededSearchBench {
 
 const SEEDED_AT = 1_700_000_000;
 
-/**
- * Writes the seeded Library through the same atomic batch a real save uses:
- * the item's own row plus the index statements from `@/features/search`.
- */
 export async function seedSearchBench(
   db: DatabaseAdapter,
   seed: SearchBenchSeed = SEARCH_BENCH_SEED
@@ -438,12 +410,6 @@ export async function seedSearchBench(
   };
 }
 
-/**
- * The index statements one Chapter save adds to its atomic batch, computed as
- * the save computes them. The bench executes these alone: the added cost of a
- * save's index update step, without the text extraction the editor already
- * does for its own word count.
- */
 export function searchBenchSaveStatements(
   seed: SearchBenchSeed = SEARCH_BENCH_SEED
 ): AtomicStatement[] {
@@ -465,7 +431,6 @@ export interface SearchBenchEngine {
   close(): Promise<void>;
 }
 
-/** An in-memory engine for one platform, with the product's test schema. */
 export async function createSearchBenchEngine(
   kind: SearchBenchEngineKind
 ): Promise<SearchBenchEngine> {
@@ -481,15 +446,7 @@ export async function createSearchBenchEngine(
   return { kind, db, close: () => db.close() };
 }
 
-/**
- * The smallest DatabaseAdapter `rebuild.ts` and `searchLibrary()` need, over
- * Node's built-in SQLite. Bench support only: the desktop build reaches SQLite
- * through Tauri, and the web build through the WASM adapter above.
- */
 export class NodeSqliteDatabaseAdapter implements DatabaseAdapter {
-  // Prepared statements are reused: the seed writes tens of thousands of rows,
-  // and a fresh prepare per statement kept every one alive and slowed the
-  // rebuild's many reads.
   private readonly statements = new Map<string, StatementSync>();
 
   constructor(private readonly db: NodeDatabaseSync) {}

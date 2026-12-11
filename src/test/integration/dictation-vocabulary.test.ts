@@ -152,7 +152,6 @@ describe("Dictation Vocabulary (Seam 1)", () => {
       await session.start();
       host.emitFinal("vora eso");
       expect(editor.getHTML()).toBe("<p>borra eso</p>");
-      // The line stands; a real scratch after it removes it like any dictated line.
       host.emitFinal("borra eso");
       expect(editor.getHTML()).toBe("<p></p>");
       expect(undoDepth(editor.state)).toBe(2);

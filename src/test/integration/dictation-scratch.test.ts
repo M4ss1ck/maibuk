@@ -200,7 +200,6 @@ describe("Dictation scratch that (Seam 1)", () => {
       await session.start();
       host.emitFinal("uno punto dos punto");
       expect(editor.getHTML()).toBe("<p>Uno. Dos.</p>");
-      // Author edit inside the last dictated sentence.
       editor.commands.setTextSelection(editor.state.doc.content.size - 2);
       editor.commands.insertContent("X");
       const edited = editor.getHTML();
@@ -209,7 +208,6 @@ describe("Dictation scratch that (Seam 1)", () => {
       expect(editor.getHTML()).toBe(edited);
       expect(notices).toContainEqual({ kind: "scratch_refused" });
       expect(stats.summary().scratchCount).toBe(1);
-      // The refused entry stays, so scratch keeps refusing instead of deleting older text.
       host.emitFinal("borra eso");
       expect(editor.getHTML()).toBe(edited);
     } finally {
@@ -225,7 +223,6 @@ describe("Dictation scratch that (Seam 1)", () => {
       await session.start();
       host.emitFinal("mundo punto");
       expect(editor.getHTML()).toBe("<p>Mundo.</p>");
-      // Author types before the dictated sentence; positions shift.
       editor.commands.setTextSelection(1);
       editor.commands.insertContent("Oye ");
       expect(editor.getHTML()).toBe("<p>Oye Mundo.</p>");
@@ -250,7 +247,6 @@ describe("Dictation scratch that (Seam 1)", () => {
       host.emitFinal("borra eso");
       expect(first.getHTML()).toBe("<p>Uno.</p>");
       expect(second.getHTML()).toBe("<p></p>");
-      // Returning finds the first editor's history cleared.
       await focusEditor(first);
       host.emitFinal("borra eso");
       expect(first.getHTML()).toBe("<p>Uno.</p>");
@@ -365,8 +361,6 @@ describe("Dictation scratch that (audit probes)", () => {
       host.emitFinal("borra eso");
       expect(notices).not.toContainEqual({ kind: "scratch_refused" });
       expect(editor.getHTML()).not.toContain("Uno");
-      // The removed "Uno." carried no leading space, so its deletion leaves
-      // the second sentence's leading space behind.
       expect(editor.getHTML()).toBe("<p> Dos.</p>");
     } finally {
       editor.destroy();
@@ -401,8 +395,6 @@ describe("Dictation scratch that (audit probes)", () => {
       host.emitFinal("llegó punto");
       expect(editor.getHTML()).toBe("<p>Hola el hombre llegó.</p>");
       host.emitFinal("borra eso");
-      // The dictated tail (with its leading space) is removed; the typed
-      // "Hola " keeps its own trailing space, which the editor preserves.
       expect(editor.getHTML()).toBe("<p>Hola </p>");
     } finally {
       editor.destroy();
@@ -681,7 +673,7 @@ describe("Dictation scratch that after a layout Command", () => {
     const { host, session } = setupSession();
     const editor = await makeEditor("<p>uno dos</p>");
     try {
-      editor.commands.setTextSelection(4); // after "uno"
+      editor.commands.setTextSelection(4);
       await focusEditor(editor);
       await session.start();
       host.emitFinal("nuevo párrafo");

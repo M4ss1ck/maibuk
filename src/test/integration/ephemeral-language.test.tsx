@@ -16,7 +16,6 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@/components/dictation", () => ({ DictationBar: () => null }));
 
-// Typing reaches the metrics worker, and jsdom has no Worker.
 vi.mock("@/lib/metrics/MetricsService", () => ({
   metricsService: {
     init: vi.fn(async () => undefined),
@@ -28,14 +27,12 @@ vi.mock("@/lib/metrics/MetricsService", () => ({
   },
 }));
 
-// jsdom has no layout, so the toolbar would measure every entry into its overflow.
 vi.mock("@/components/editor/toolbar/useToolbarOverflow", () => ({
   useToolbarOverflow: () => ({ visibleCount: 100 }),
 }));
 
 const LANGUAGE_BUTTON = "editor.spellCheckLanguage";
 
-/** The real TipTap editor behind the page; TipTap hangs it off its own element. */
 function tiptap(container: HTMLElement): TiptapEditor {
   const element = container.querySelector(".ProseMirror") as
     | (HTMLElement & { editor?: TiptapEditor })
@@ -44,7 +41,6 @@ function tiptap(container: HTMLElement): TiptapEditor {
   return element.editor;
 }
 
-/** Types through ProseMirror's own text input path, which jsdom key events skip. */
 function typeText(editor: TiptapEditor, text: string) {
   const { view } = editor;
   for (const char of text) {

@@ -1,10 +1,3 @@
-/**
- * One step of a locator chain, as the frame bench drivers build them with
- * Playwright (`getByRole`, `locator`, `getByText`, `first`, `visible`). The
- * desktop source drives the app over W3C WebDriver, which has no locators, so
- * it serializes `locateAll` into the page and runs it there. Steps are plain
- * data so they cross the WebDriver boundary as JSON.
- */
 export type LocateStep =
   | {
       kind: "role";
@@ -19,21 +12,10 @@ export type LocateStep =
   | { kind: "first" }
   | { kind: "visible" };
 
-/**
- * All matches of the step chain, in document order.
- *
- * Serialized into the page with `Function.prototype.toString`: the body must
- * not reference anything outside itself (no imports, no module-level helpers;
- * every helper is defined inside it). Only browser globals are used. Bundlers
- * with `keepNames` insert `__name(...)` calls into nested functions, so a
- * caller that serializes this function must define `__name` first, for
- * example `var __name = (f) => f;`, before evaluating the source.
- */
 export function locateAll(steps: LocateStep[]): Element[] {
   const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
   const textOf = (el: Element): string => norm(el.textContent ?? "");
 
-  // Explicit role (first token) wins, then the implicit role of the element.
   const roleOf = (el: Element): string | null => {
     const explicit = (el.getAttribute("role") ?? "").trim().split(/\s+/)[0];
     if (explicit) return explicit.toLowerCase();
@@ -60,8 +42,6 @@ export function locateAll(steps: LocateStep[]): Element[] {
     return null;
   };
 
-  // aria-level wins; a native h1-h6 gives its tag level; a heading without
-  // either is level 2, the ARIA default.
   const levelOf = (el: Element): number | undefined => {
     const explicit = Number(el.getAttribute("aria-level"));
     if (el.getAttribute("aria-level") !== null && explicit > 0) return explicit;
@@ -71,7 +51,6 @@ export function locateAll(steps: LocateStep[]): Element[] {
     return undefined;
   };
 
-  // Playwright's getByRole skips elements hidden from the accessibility tree.
   const hiddenFromTree = (el: Element): boolean => {
     for (let node: Element | null = el; node; node = node.parentElement) {
       if (node.getAttribute("aria-hidden") === "true" || node.hasAttribute("hidden")) return true;
@@ -81,8 +60,6 @@ export function locateAll(steps: LocateStep[]): Element[] {
     return false;
   };
 
-  // Simplified accessible name: aria-labelledby, aria-label, the label or
-  // placeholder of a text field, then the content of name-from-content roles.
   const CONTENT_ROLES = [
     "button",
     "row",
@@ -145,11 +122,7 @@ export function locateAll(steps: LocateStep[]): Element[] {
     return !hiddenFromTree(el);
   };
 
-  // Playwright's visible(): a non-empty box and no CSS hiding. Same rule as
-  // elementVisible in e2e/frames/frame-page.ts.
   const isVisible = (el: Element): boolean => {
-    // Playwright's rule: a `display: contents` element has no box of its own
-    // and is visible when any child is (the palette's dialog is one).
     const style = getComputedStyle(el);
     if (style.display === "contents") return Array.from(el.children).some(isVisible);
     const rect = el.getBoundingClientRect();
@@ -162,8 +135,6 @@ export function locateAll(steps: LocateStep[]): Element[] {
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
     );
 
-  // Each step searches the descendants of every current match; the first
-  // step searches the document. `current` stays null until a step runs.
   let current: Element[] | null = null;
   for (const step of steps) {
     if (step.kind === "first") {
@@ -190,8 +161,6 @@ export function locateAll(steps: LocateStep[]): Element[] {
         }
       }
     } else {
-      // Text: the innermost elements whose own text matches. An element is
-      // dropped when a matching descendant also matches.
       const candidates = new Set<Element>();
       for (const scope of scopes) {
         for (const el of Array.from(scope.querySelectorAll("*"))) {
@@ -215,7 +184,6 @@ export function locateAll(steps: LocateStep[]): Element[] {
   return current ?? [];
 }
 
-/** Converts RoleOptions.name (string | RegExp) to the serializable form in LocateStep. */
 export function serializableName(
   name: string | RegExp | undefined
 ): string | { source: string; flags: string } | undefined {

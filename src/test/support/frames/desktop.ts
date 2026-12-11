@@ -1,24 +1,10 @@
-// The desktop frame source's pure helpers (issue #374). `pnpm bench:frames
-// --source desktop` measures the real Tauri Linux release binary (WebKitGTK)
-// through tauri-driver and WebKitWebDriver. This file holds the parts that need
-// no process and no disk: locating the two driver binaries, the install hints
-// shown when one is missing, the display server, and the stamp that proves the
-// binary on disk was built by this lane. Nothing here spawns or writes.
-
 export interface FindExecutableOptions {
-  /** The environment variable that may name the binary's exact path. */
   envVar: string;
   env: Record<string, string | undefined>;
   home: string;
-  /** Whether a path names an existing file. Injected so the lookup stays pure. */
   isFile: (path: string) => boolean;
 }
 
-/**
- * Finds an executable in the order the desktop source documents (Q9 of the
- * #374 design): the explicit env var, then each PATH directory, then
- * ~/.cargo/bin. Returns the first path that is a file, or null.
- */
 export function findExecutable(name: string, opts: FindExecutableOptions): string | null {
   const { envVar, env, home, isFile } = opts;
   const fromEnv = env[envVar];
@@ -51,16 +37,6 @@ export function missingPrerequisiteMessage(p: DesktopPrerequisite): string {
   return `${p.name} not found (looked in $${p.envVar}, PATH, ~/.cargo/bin): install it with \`${p.install}\``;
 }
 
-/**
- * What the frame lane writes next to the release binary it built, so a later
- * run can prove the binary is still its own before it measures it.
- *
- * `size` and `mtime` are in the stamp because bench:plugins builds the same
- * binary path (`src-tauri/target/release/maibuk`) with `VITE_PLUGIN_BENCH_DRIVER=1`
- * and never updates this stamp. A rebuild by that lane changes the file's size
- * or mtime, and the frame lane must refuse the binary rather than measure a
- * build with different frontend code under its own commit's name.
- */
 export interface DesktopBuildStamp {
   lane: "frames";
   profile: "release";
@@ -91,12 +67,6 @@ function sameFlags(a: Record<string, string>, b: Record<string, string>): boolea
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 }
 
-/**
- * Null when the stamp matches the expected build, else the reason it does not.
- * Checks run in order: a missing or malformed stamp, a stamp from another
- * lane or profile, a commit change, frontend flags that differ, and finally
- * a binary whose size or mtime changed since this lane built it.
- */
 export function stampMismatch(stamp: unknown, expected: DesktopBuildStamp): string | null {
   if (!isStamp(stamp)) return "no stamp";
   if (stamp.lane !== expected.lane) return "built by another lane";
@@ -113,10 +83,6 @@ export function stampMismatch(stamp: unknown, expected: DesktopBuildStamp): stri
   return null;
 }
 
-/**
- * The display server the desktop run reads: the session type when the
- * session sets one, else Wayland or X11 from the display variables, else none.
- */
 export function displayServer(env: Record<string, string | undefined>): string {
   if (env.XDG_SESSION_TYPE) return env.XDG_SESSION_TYPE;
   if (env.WAYLAND_DISPLAY) return "wayland";
@@ -124,11 +90,6 @@ export function displayServer(env: Record<string, string | undefined>): string {
   return "none";
 }
 
-/**
- * Whether the frame lane rebuilds the desktop binary, and why. Reuse needs a
- * binary on disk whose stamp still matches the expected build; any other
- * case builds, and the reason is what the lane prints before it does.
- */
 export function desktopBuildDecision(
   reuse: boolean,
   binaryExists: boolean,

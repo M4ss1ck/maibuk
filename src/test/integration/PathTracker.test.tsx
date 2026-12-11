@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-// Mock i18n to prevent platform imports from settings store rehydration
 vi.mock("../../i18n", () => ({
   default: { language: "en", changeLanguage: vi.fn() },
   detectSystemLocale: vi.fn().mockResolvedValue("en"),

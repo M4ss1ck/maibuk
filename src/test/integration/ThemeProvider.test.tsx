@@ -93,8 +93,6 @@ describe("ThemeProvider", () => {
   });
 
   it("leaves the document theme to the Embed route", () => {
-    // /embed?theme=dark has already set the class; the app theme (light here)
-    // must not win.
     document.documentElement.classList.add("dark");
     useThemeStore.setState({ theme: "light" });
     renderProvider(<div>content</div>, "/embed?theme=dark");

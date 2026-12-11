@@ -1,7 +1,3 @@
-// A FramePage (e2e/frames/frame-page.ts) over W3C WebDriver, for the desktop
-// frame-rate source: tauri-driver proxies WebDriver to the Tauri binary on
-// 127.0.0.1. Node and global fetch only; no dependencies.
-
 import { setTimeout as sleep } from "node:timers/promises";
 import type { FrameLocator, FramePage, RoleOptions } from "../../../../e2e/frames/frame-page";
 import { type LocateStep, locateAll, serializableName } from "./locate";
@@ -20,14 +16,8 @@ export class WebDriverError extends Error {
   }
 }
 
-/** W3C error codes for an action or command this driver does not implement. */
 const UNSUPPORTED = new Set(["unsupported operation", "unknown command", "unknown method"]);
 
-/**
- * Whether `error` is the driver refusing an input it does not implement (a
- * wheel source, a pointer type). The desktop source reports such a scenario
- * `unmeasured` with the reason; it never fakes the input with DOM events.
- */
 export function isUnsupportedAction(error: unknown): error is WebDriverError {
   return error instanceof WebDriverError && UNSUPPORTED.has(error.error);
 }
@@ -78,7 +68,6 @@ function makeSession(baseUrl: string, id: string, fetchImpl: FetchLike): WebDriv
   };
 }
 
-/** Starts a session. `capabilities` is the W3C object, e.g. `{ alwaysMatch: {...} }`. */
 export async function createSession(
   baseUrl: string,
   capabilities: Record<string, unknown>,
@@ -96,7 +85,6 @@ export async function deleteSession(session: WebDriverSession): Promise<void> {
   await session.call("DELETE", "");
 }
 
-// W3C WebDriver code points for named keys (https://w3c.github.io/webdriver/#keyboard-actions).
 const NAMED_KEYS = new Map<string, string>([
   ["Backspace", ""],
   ["Tab", ""],
@@ -116,7 +104,6 @@ const NAMED_KEYS = new Map<string, string>([
   ["Delete", ""],
   ["Meta", ""],
   ["Space", " "],
-  // Linux has no Meta key for the app shortcut; Control is the platform modifier.
   ["ControlOrMeta", ""],
   ...Array.from({ length: 12 }, (_, i): [string, string] => [
     `F${i + 1}`,
@@ -124,7 +111,6 @@ const NAMED_KEYS = new Map<string, string>([
   ]),
 ]);
 
-/** One Playwright key name as its WebDriver value. */
 export function webdriverKey(name: string): string {
   if (name.length === 1) return name;
   const value = NAMED_KEYS.get(name);
@@ -132,12 +118,7 @@ export function webdriverKey(name: string): string {
   return value;
 }
 
-/**
- * A Playwright combo ("Shift+F6", "ControlOrMeta+End", "+") as W3C key actions:
- * every key down in order, then every key up in reverse.
- */
 export function keyPressActions(combo: string): { type: "keyDown" | "keyUp"; value: string }[] {
-  // A trailing "+" is the plus key itself ("+" alone, or "Control++").
   const parts = combo.endsWith("+")
     ? [...(combo.length > 1 ? combo.slice(0, -2).split("+") : []), "+"]
     : combo.split("+");
@@ -151,10 +132,6 @@ export function keyPressActions(combo: string): { type: "keyDown" | "keyUp"; val
   ];
 }
 
-/**
- * Runs `body` in the page as an async script. The envelope is `{ ok }` or
- * `{ err }`; an `err` rejects here with the in-page stack.
- */
 async function runInPage<R>(
   session: WebDriverSession,
   prelude: string,
@@ -299,9 +276,6 @@ export function webdriverFramePage(
         await perform(mouseSource({ type: "pointerUp", button: 0 }));
       },
       async wheel(dx, dy) {
-        // A fresh source per tick: WebKitWebDriver keeps a wheel source's last
-        // delta and dispatches only the change from it, so ten +400 ticks on
-        // one source scroll 400 px, and a +100 after them scrolls back 300.
         wheelTicks += 1;
         await perform({
           type: "wheel",

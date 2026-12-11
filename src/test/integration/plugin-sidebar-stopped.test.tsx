@@ -1,10 +1,3 @@
-/**
- * A Stopped Plugin's sidebar entry (#618): marked, named with the reason for a
- * screen reader, tooltipped, and still the way to its page. The mark clears
- * when the Plugin is ready again or the author turns it off; a normal stop or
- * a Plugin that only misses heartbeats is never marked. Real lifecycle, fake
- * Plugin frames, the app's real Layout and English copy.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -86,7 +79,6 @@ describe("a Stopped Plugin's sidebar entry", () => {
     await crashedWordStats();
     const user = keyboard();
 
-    // Tab into the navigation list, then walk it with the arrows to the entry.
     while (document.activeElement?.getAttribute("role") !== "option") await user.tab();
     const entry = navigation().getByRole("option", { name: STOPPED_NAME });
     while (document.activeElement !== entry) await user.keyboard("{ArrowDown}");

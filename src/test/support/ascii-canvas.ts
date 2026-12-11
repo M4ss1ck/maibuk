@@ -1,13 +1,6 @@
 import { vi } from "vitest";
 import { applyMotion } from "@/lib/motion";
 
-/**
- * jsdom has no canvas, no `document.fonts`, no IntersectionObserver, and reports
- * zero element dimensions — all of which the ASCII easter-egg components rely
- * on. This harness stubs just enough of that environment to drive their effects
- * deterministically, and restores everything via the returned `cleanup`.
- */
-
 interface Options {
   reduceMotion?: boolean;
   pointerFine?: boolean;
@@ -28,7 +21,6 @@ interface MockContext {
 export interface AsciiCanvasEnv {
   ctx: MockContext;
   raf: ReturnType<typeof vi.fn>;
-  /** Invoke the next queued animation frame with the given timestamp (ms). */
   flushFrame: (timestamp: number) => void;
   cleanup: () => void;
 }
@@ -83,7 +75,6 @@ export function setupAsciiCanvas({
   });
 
   const prevIO = globalThis.IntersectionObserver;
-  // Report the target as visible immediately so entrance logic can run.
   globalThis.IntersectionObserver = class {
     private cb: IntersectionObserverCallback;
     root = null;
@@ -107,8 +98,6 @@ export function setupAsciiCanvas({
 
   const prevRaf = globalThis.requestAnimationFrame;
   const prevCaf = globalThis.cancelAnimationFrame;
-  // Queue frame requests instead of running them, so a render doesn't recurse;
-  // tests assert that animation was kicked off and can step frames by hand.
   const frameQueue: FrameRequestCallback[] = [];
   const raf = vi.fn((cb: FrameRequestCallback) => frameQueue.push(cb));
   globalThis.requestAnimationFrame = raf as unknown as typeof requestAnimationFrame;
@@ -126,8 +115,6 @@ export function setupAsciiCanvas({
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 
-  // The ASCII components read the OS reduced-motion preference through
-  // src/lib/motion.ts, which reads this root attribute.
   applyMotion(reduceMotion);
 
   return {
