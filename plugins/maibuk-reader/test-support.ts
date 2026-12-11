@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type userEvent from "@testing-library/user-event";
 import { unzipSync, zipSync } from "fflate";
+import { act } from "preact/test-utils";
 import type { PluginManifest } from "@/features/plugins/types";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import type { ReaderClient } from "./library";
@@ -33,8 +34,34 @@ export function clientReleasing(
 
 const encoder = new TextEncoder();
 
-export function afterPreactCleanups(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 50));
+export type PreactOptions = typeof import("preact").options;
+
+export function actOnFrame(options: PreactOptions | null, callback: () => void): void {
+  if (!options) throw new Error("actOnFrame needs the Frame's Preact options");
+  const requestAnimationFrame = options.requestAnimationFrame;
+  const debounceRendering = options.debounceRendering;
+  const flushes: (() => void)[] = [];
+  let drain: (() => void) | null = null;
+  const rerender = () => {
+    const pending = drain;
+    drain = null;
+    pending?.();
+  };
+  options.requestAnimationFrame = (flush) => flushes.push(flush);
+  options.debounceRendering = (render) => {
+    drain = render;
+  };
+  try {
+    act(callback);
+    rerender();
+    while (flushes.length > 0) {
+      for (const flush of flushes.splice(0)) flush();
+      rerender();
+    }
+  } finally {
+    options.requestAnimationFrame = requestAnimationFrame;
+    options.debounceRendering = debounceRendering;
+  }
 }
 
 export async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {

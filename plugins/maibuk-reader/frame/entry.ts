@@ -1,3 +1,4 @@
+import { options } from "preact";
 import { timeLeft, watchReadingActivity } from "./reading-time";
 import {
   mountApp,
@@ -3200,3 +3201,4 @@ if (port) {
   port.postMessage({ kind: "ready" });
 }
 if (hooks && typeof hooks.onReady === "function") hooks.onReady(cleanup);
+if (hooks && typeof hooks.onPreactOptions === "function") hooks.onPreactOptions(options);

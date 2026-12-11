@@ -15,6 +15,7 @@ export interface ReaderTestHooks {
   selectionRange?: () => Range | null;
   onSearchSlice?: () => void;
   onReady?: (cleanup: () => void) => void;
+  onPreactOptions?: (options: typeof import("preact").options) => void;
 }
 
 export const hooks =

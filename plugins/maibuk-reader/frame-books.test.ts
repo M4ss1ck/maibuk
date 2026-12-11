@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- vendored plain JavaScript, no type declarations
 import purify from "./vendor/dompurify/purify.es.mjs";
 // @ts-expect-error -- vendored plain JavaScript, no type declarations
@@ -15,7 +15,7 @@ import type {
   FrameShelfState,
   ShelfViewSettings,
 } from "./frame/types";
-import { afterPreactCleanups, deflatedArchive } from "./test-support";
+import { actOnFrame, deflatedArchive, type PreactOptions } from "./test-support";
 import { ZipError, openZip } from "./zip";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
@@ -375,6 +375,7 @@ class FakeBookPort {
 interface Frame {
   port: FakeBookPort;
   cleanups: (() => void)[];
+  preactOptions: PreactOptions | null;
   open(options?: OpenOptions): void;
   shadowText(): string;
   shadowHits(): HTMLElement[];
@@ -386,6 +387,7 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
   const port = new FakeBookPort(bytes, options.garbled === true);
   (window as unknown as { maibuk: unknown }).maibuk = { port };
   const cleanups: (() => void)[] = [];
+  let preactOptions: PreactOptions | null = null;
   (globalThis as Record<string, unknown>).__readerTestHooks = {
     importFoliate: async () => foliate,
     importPurify: async () => ({ default: purify }),
@@ -394,6 +396,9 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
     measureFlow: ({ sectionIndex }: { sectionIndex: number }) => (sectionIndex === 0 ? 3 : 2),
     positionDebounceMs: 20,
     onReady: (cleanup: () => void) => cleanups.push(cleanup),
+    onPreactOptions: (value: PreactOptions) => {
+      preactOptions = value;
+    },
     ...(options.hooks ?? {}),
   };
   try {
@@ -406,6 +411,9 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
   const frame: Frame = {
     port,
     cleanups,
+    get preactOptions() {
+      return preactOptions;
+    },
     open(openOptions: OpenOptions = {}) {
       const shelf = openOptions.shelf ?? options.shelf;
       const language = openOptions.language ?? options.language ?? "en";
@@ -554,8 +562,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const cleanup of frame?.cleanups ?? []) cleanup();
+  const active = frame;
   frame = null;
+  if (active) {
+    actOnFrame(active.preactOptions, () => {
+      for (const cleanup of active.cleanups) cleanup();
+    });
+  }
   delete (window as unknown as { maibuk?: unknown }).maibuk;
   delete (globalThis as Record<string, unknown>).ReaderSanitizer;
   document.documentElement.innerHTML = "";
@@ -565,8 +578,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-
-afterAll(afterPreactCleanups);
 
 describe("Flowing view", () => {
   it("opens a reflowable EPUB at its saved CFI", async () => {
@@ -2643,10 +2654,13 @@ describe("Bookmarks in reflowable and comic Documents (#958)", () => {
       new KeyboardEvent("keydown", { key: "B", shiftKey: true, bubbles: true })
     );
     expect(el("bookmarks-panel")).not.toBeNull();
-    for (const cleanup of frame.cleanups) cleanup();
-    frame.cleanups.length = 0;
+    const torn = frame;
     const frames = vi.spyOn(window, "requestAnimationFrame");
     try {
+      actOnFrame(torn.preactOptions, () => {
+        for (const cleanup of torn.cleanups) cleanup();
+      });
+      torn.cleanups.length = 0;
       vi.advanceTimersByTime(1000);
       expect(frames).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(document.body);
@@ -2945,7 +2959,12 @@ describe("Highlights and the selection menu (#959)", () => {
     await vi.waitFor(() => expect(posted("settings").length).toBeGreaterThan(0));
     await vi.waitFor(() => expect(marked()).toBe("must flow across"));
     const saved = stored();
-    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    const reopened = frame;
+    if (reopened) {
+      actOnFrame(reopened.preactOptions, () => {
+        for (const cleanup of reopened.cleanups) cleanup();
+      });
+    }
     await openBook({ highlights: saved });
     await vi.waitFor(() => expect(marked()).toBe("must flow across"));
     expect(shadow().textContent).toContain("The spice must flow across Arrakis.");

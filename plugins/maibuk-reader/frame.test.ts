@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { afterPreactCleanups } from "./test-support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { actOnFrame, type PreactOptions } from "./test-support";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
 import { fill } from "./frame/shelf-query";
@@ -322,6 +322,7 @@ interface Frame {
   port: FakePort;
   pdfPort: FakePdfPort;
   cleanups: (() => void)[];
+  preactOptions: PreactOptions | null;
   open(options?: Record<string, unknown>): void;
 }
 
@@ -335,9 +336,13 @@ function loadFrame(
   (window as unknown as { maibuk: unknown }).maibuk = { port };
   const cleanups: (() => void)[] = [];
   const pdfPort = new FakePdfPort();
+  let preactOptions: PreactOptions | null = null;
   (globalThis as Record<string, unknown>).__readerTestHooks = {
     importPdfjs: async () => stub.module,
     onReady: (cleanup: () => void) => cleanups.push(cleanup),
+    onPreactOptions: (options: PreactOptions) => {
+      preactOptions = options;
+    },
     ...hookOverrides,
   };
   try {
@@ -349,6 +354,9 @@ function loadFrame(
     port,
     pdfPort,
     cleanups,
+    get preactOptions() {
+      return preactOptions;
+    },
     open(options: Record<string, unknown> = {}) {
       port.deliver({
         kind: "open",
@@ -402,14 +410,17 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const cleanup of frame?.cleanups ?? []) cleanup();
+  const active = frame;
   frame = null;
+  if (active) {
+    actOnFrame(active.preactOptions, () => {
+      for (const cleanup of active.cleanups) cleanup();
+    });
+  }
   delete (window as unknown as { maibuk?: unknown }).maibuk;
   document.documentElement.innerHTML = "";
   vi.restoreAllMocks();
 });
-
-afterAll(afterPreactCleanups);
 
 describe("Page view", () => {
   it("turns pages with the keyboard and labels them from the Document", async () => {
@@ -1364,7 +1375,12 @@ describe("reading chrome (#950)", () => {
     const saved = frame?.port.messages.filter((message) => message.kind === "settings").at(-1);
     expect(saved).toMatchObject({ settings: { statusBar: false } });
 
-    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    const previous = frame;
+    if (previous) {
+      actOnFrame(previous.preactOptions, () => {
+        for (const cleanup of previous.cleanups) cleanup();
+      });
+    }
     frame = loadFrame(createPdfStub({ outline: OUTLINE }));
     frame.open({
       settings: { fontSize: 100, lineWidth: "medium", pdfFit: "width", statusBar: false },
@@ -1522,7 +1538,12 @@ describe("Tap Zone Layouts (#951)", () => {
   const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" };
 
   async function openAt(tapZones: string | undefined, height = 800) {
-    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    const previous = frame;
+    if (previous) {
+      actOnFrame(previous.preactOptions, () => {
+        for (const cleanup of previous.cleanups) cleanup();
+      });
+    }
     frame = loadFrame(createPdfStub());
     frame.open({ settings: { ...SETTINGS, tapZones } });
     await vi.waitFor(() => expect(indicator()).toBe("1 of 12"));
