@@ -1,16 +1,3 @@
-/**
- * The eight tooling steps `plugin:check` runs over an external Plugin (issue
- * #455): build, validate, typecheck, lint, test, boundary, package, layout. Each
- * is one exported async function returning `{ ok, details }`; none of them calls
- * `process.exit`, and none of them prints, so `runCheck` (scripts/plugin/cli.ts)
- * owns ordering, output, and the exit code. External programs are spawned with
- * argument arrays, never a shell string, so a Plugin path with spaces works.
- *
- * `pluginSteps(pluginRoot, maibukRoot)` returns the steps in the plan's order.
- * The heavy imports (Vite through `buildPlugin`, Vitest through a dynamic
- * `vitest/node`) stay out of the CLI's own module load: a step only pays for the
- * tool it runs.
- */
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -25,11 +12,6 @@ import { checkImportBoundary } from "./import-boundary";
 import { checkPackageLayout } from "./layout";
 import { packagePlugin } from "./package";
 
-/**
- * The step order `plugin:check` runs: build, validate, typecheck + lint, test,
- * boundary, package, layout. The CLI prints and dispatches by this
- * order, so it lives with the steps that implement it.
- */
 export const CHECK_ORDER = [
   "build",
   "validate",
@@ -41,36 +23,24 @@ export const CHECK_ORDER = [
   "layout",
 ] as const;
 
-/** The name of one tooling step. */
 export type PluginStepName = (typeof CHECK_ORDER)[number];
 
-/** The two roots every step reads, plus whether the Plugin is a Built-in. */
 export interface PluginStepContext {
-  /** The external Plugin repo root (holds `manifest.json`, the entry, tests). */
   pluginRoot: string;
-  /** The Maibuk checkout the tooling runs from. */
   maibukRoot: string;
-  /**
-   * Whether the Plugin is a Built-in shipping with the checkout
-   * (`plugins/<id>/`). When absent, the step detects it with
-   * {@link isBuiltInPlugin}, so direct callers keep working.
-   */
   builtIn?: boolean;
 }
 
-/** Whether `context` is a Built-in check, detecting it when the caller did not say. */
 function isBuiltIn(context: PluginStepContext): boolean {
   return context.builtIn ?? isBuiltInPlugin(context.pluginRoot, context.maibukRoot);
 }
 
-/** A finished external program. */
 interface RunResult {
   code: number;
   stdout: string;
   stderr: string;
 }
 
-/** One tool step: `name` plus its factory, in the order {@link CHECK_ORDER} lists. */
 type StepFn = (context: PluginStepContext) => Promise<StepResult>;
 
 function messageOf(error: unknown): string {
@@ -81,7 +51,6 @@ function manifestPathFile(pluginRoot: string): string {
   return join(pluginRoot, "manifest.json");
 }
 
-/** The `id` and `version` a build and package need, or a thrown error naming what is missing. */
 function readManifestIds(pluginRoot: string): { id: string; version: string } {
   const path = manifestPathFile(pluginRoot);
   const raw = JSON.parse(readFileSync(path, "utf8")) as { id?: unknown; version?: unknown };
@@ -92,17 +61,14 @@ function readManifestIds(pluginRoot: string): { id: string; version: string } {
   return { id: raw.id, version: raw.version };
 }
 
-/** `<plugin>/dist/<id>/`, the built folder the package step zips. */
 function builtDir(pluginRoot: string, id: string): string {
   return join(pluginRoot, "dist", id);
 }
 
-/** `<plugin>/dist/<id>-<version>.zip`, the file the layout step checks. */
 function zipPathFor(pluginRoot: string, id: string, version: string): string {
   return join(pluginRoot, "dist", `${id}-${version}.zip`);
 }
 
-/** Runs `bin args...` in `cwd` with the inherited environment plus `env`, capturing output. */
 export function run(
   bin: string,
   args: readonly string[],
@@ -129,11 +95,6 @@ export function run(
   });
 }
 
-/**
- * Runs a package's JavaScript bin with `process.execPath <jsBin> args...`,
- * rather than the `node_modules/.bin` shim: the shim is a shell script on POSIX
- * and a `.cmd` on Windows, and going through it would reintroduce a shell.
- */
 export function runNode(
   jsBin: string,
   args: readonly string[],
@@ -143,13 +104,11 @@ export function runNode(
   return run(process.execPath, [jsBin, ...args], cwd, env);
 }
 
-/** Maibuk's version from the checkout's `package.json`, as its Vite config reads it. */
 function appVersion(maibukRoot: string): string {
   return (JSON.parse(readFileSync(join(maibukRoot, "package.json"), "utf8")) as { version: string })
     .version;
 }
 
-/** The non-empty output lines of a finished program. */
 function outputLines(result: RunResult): string[] {
   return `${result.stdout}\n${result.stderr}`
     .split("\n")
@@ -157,7 +116,6 @@ function outputLines(result: RunResult): string[] {
     .filter((line) => line.trim() !== "");
 }
 
-/** 1 build: bundle the Plugin with `buildPlugin` and the external aliases. */
 export async function buildStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot, maibukRoot } = context;
   try {
@@ -175,7 +133,6 @@ export async function buildStep(context: PluginStepContext): Promise<StepResult>
   }
 }
 
-/** 2 validate: the host validator on `manifest.json`, then `locales/*.json`. */
 export async function validateStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot } = context;
   const text = readFileSync(manifestPathFile(pluginRoot), "utf8");
@@ -207,19 +164,15 @@ export async function validateStep(context: PluginStepContext): Promise<StepResu
   return { ok: true, details: ["manifest.json and locales/ are valid"] };
 }
 
-/** One validator problem as `file: path: message`. */
 function formatProblem(file: string, problem: { path: string; message: string }): string {
   return problem.path === ""
     ? `${file}: ${problem.message}`
     : `${file}: ${problem.path}: ${problem.message}`;
 }
 
-/** 3a typecheck: Maibuk's tsc against a Built-in, else tsc with a generated tsconfig. */
 export async function typecheckStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot, maibukRoot } = context;
   if (isBuiltIn(context)) {
-    // A Built-in typechecks under the repo's own tsconfig, so `@/` resolves
-    // exactly the way the checkout resolves it, with no duplicated settings.
     const tsc = join(maibukRoot, "node_modules", "typescript", "bin", "tsc");
     const result = await runNode(
       tsc,
@@ -236,7 +189,6 @@ export async function typecheckStep(context: PluginStepContext): Promise<StepRes
   return { ok: false, details: outputLines(result) };
 }
 
-/** 3b lint: Maibuk's Biome over the Plugin folder, with its own config when it has one. */
 export async function lintStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot, maibukRoot } = context;
   const biome = join(maibukRoot, "node_modules", "@biomejs", "biome", "bin", "biome");
@@ -249,20 +201,13 @@ export async function lintStep(context: PluginStepContext): Promise<StepResult> 
   return { ok: false, details: outputLines(result) };
 }
 
-/** 4 test: the repo's vitest config over a Built-in, else the isolated external run. */
 export async function testStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot, maibukRoot } = context;
   if (isBuiltIn(context)) {
-    // A Built-in's tests run through the repo's own vitest config from the
-    // repo root, with the Plugin folder as the filter: `@/` and the repo's
-    // defines (like `__APP_VERSION__`) resolve the same way they do for the
-    // rest of the suite, with no duplicated settings.
     const vitestBin = join(maibukRoot, "node_modules", "vitest", "vitest.mjs");
     const result = await runNode(vitestBin, ["run", relative(maibukRoot, pluginRoot)], maibukRoot, {
       TEST: "true",
       VITEST: "true",
-      // A Vite `build` (the build step) leaves NODE_ENV=production; Vitest needs
-      // the test mode here, so it is set outright, not defaulted.
       NODE_ENV: "test",
     });
     if (result.code === 0) return { ok: true, details: ["all plugin tests passed"] };
@@ -270,35 +215,24 @@ export async function testStep(context: PluginStepContext): Promise<StepResult> 
   }
   process.env.TEST = "true";
   process.env.VITEST = "true";
-  // A Vite `build` (the build step) leaves NODE_ENV=production, which makes the
-  // jsdom/client environment externalize Node builtins and breaks the setup file;
-  // Vitest needs the test mode here, so it is set outright, not defaulted.
   process.env.NODE_ENV = "test";
   const { createVitest } = await import("vitest/node");
-  // Vitest reads the run's `test` options, plugins, and `server.fs.allow` from
-  // the *Vite* config, not from its first argument, so they are passed as the
-  // Vite overrides here. `test.alias` is what Vitest turns into `resolve.alias`.
   const vitest = await createVitest(
     "test",
     { root: pluginRoot, config: false, watch: false } as never,
     {
       logLevel: "warn",
       plugins: [testFallbackResolver(maibukRoot)],
-      // The kit reaches Maibuk modules that read `__APP_VERSION__`, which
-      // Maibuk's own Vite config defines; define it the same way here.
       define: { __APP_VERSION__: JSON.stringify(`v${appVersion(maibukRoot)}`) },
       server: { fs: { allow: [pluginRoot, maibukRoot] } },
       test: {
         root: pluginRoot,
         environment: "jsdom",
-        // Node 26's own `localStorage` global is undefined without a storage
-        // file, and it hides jsdom's.
         execArgv: ["--no-experimental-webstorage"],
         setupFiles: [join(maibukRoot, "src", "test", "setup.ts")],
         include: ["**/*.test.{ts,tsx}"],
         exclude: ["**/node_modules/**", "**/dist/**", "**/.maibuk/**"],
         alias: externalAliases(maibukRoot),
-        // Maibuk's setup file fails a test whose timeout is not the suite's.
         testTimeout: TEST_TIMEOUT_MS,
         hookTimeout: TEST_TIMEOUT_MS,
       },
@@ -322,7 +256,6 @@ export async function testStep(context: PluginStepContext): Promise<StepResult> 
   }
 }
 
-/** 5 boundary: the Plugin's imports against the import boundary. */
 export async function boundaryStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot, maibukRoot } = context;
   const { violations } = checkImportBoundary(pluginRoot, {
@@ -339,7 +272,6 @@ export async function boundaryStep(context: PluginStepContext): Promise<StepResu
   };
 }
 
-/** 6 package: zip the built folder to `<plugin>/dist/<id>-<version>.zip`. */
 export async function packageStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot } = context;
   try {
@@ -362,7 +294,6 @@ export async function packageStep(context: PluginStepContext): Promise<StepResul
   }
 }
 
-/** 7 layout: the packaged zip against the layout rules. */
 export async function layoutStep(context: PluginStepContext): Promise<StepResult> {
   const { pluginRoot, maibukRoot } = context;
   try {
@@ -384,7 +315,6 @@ export async function layoutStep(context: PluginStepContext): Promise<StepResult
   }
 }
 
-/** Every step factory, keyed by name. */
 const STEP_FACTORIES: Record<PluginStepName, StepFn> = {
   build: buildStep,
   validate: validateStep,
@@ -396,11 +326,6 @@ const STEP_FACTORIES: Record<PluginStepName, StepFn> = {
   layout: layoutStep,
 };
 
-/**
- * The steps in the order `plugin:check` runs them: build, validate, typecheck,
- * lint, test, boundary, package, layout. The Built-in flag is detected
- * once here and threaded through the steps that need it.
- */
 export function pluginSteps(pluginRoot: string, maibukRoot: string): CheckStep[] {
   const context: PluginStepContext = {
     pluginRoot,

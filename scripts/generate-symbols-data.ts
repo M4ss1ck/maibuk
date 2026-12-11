@@ -1,4 +1,3 @@
-// Regenerate: pnpm generate:symbols  (after bumping ucd-full / emojibase-data)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -14,7 +13,6 @@ import {
 const require = createRequire(import.meta.url);
 const OUT_DIR = join(import.meta.dirname, "../src/features/symbols/data");
 
-// --- UCD adapters (field names verified against ucd-full 17.x in Task 4 Step 6) ---
 const unicodeData: { codepoint: string; name: string; category: string }[] =
   require("ucd-full/UnicodeData.json").UnicodeData;
 const blocksData: { range: string[]; block: string }[] = require("ucd-full/Blocks.json").Blocks;
@@ -28,10 +26,10 @@ for (let i = 0; i < unicodeData.length; i++) {
   if (firstMatch) {
     const last = unicodeData[i + 1];
     ranges.push({ start: cp, end: Number.parseInt(last.codepoint, 16), rangeLabel: firstMatch[1] });
-    i++; // skip the paired "<..., Last>" row
+    i++;
     continue;
   }
-  if (row.name.startsWith("<")) continue; // e.g. "<control>"
+  if (row.name.startsWith("<")) continue;
   chars.push({ cp, name: row.name, category: row.category });
 }
 
@@ -41,7 +39,6 @@ const blocks: UcdBlockInput[] = blocksData.map((b) => ({
   name: b.block,
 }));
 
-// --- emojibase adapters ---
 type EmojibaseEntry = {
   emoji: string;
   label: string;
@@ -79,12 +76,11 @@ const addEmoji = (entry: EmojibaseEntry, group: number) => {
   });
 };
 for (const entry of emojiEn) {
-  if (entry.group === undefined) continue; // skip components (skin-tone swatches etc.)
+  if (entry.group === undefined) continue;
   addEmoji(entry, entry.group);
-  for (const skin of entry.skins ?? []) addEmoji(skin, entry.group); // skins flattened into the grid
+  for (const skin of entry.skins ?? []) addEmoji(skin, entry.group);
 }
 
-// Single-code-point emoji are excluded from characters.json (they live here instead).
 const emojiCodePoints = new Set<number>();
 for (const e of emojiInputs) {
   if ([...e.glyph].length === 1) emojiCodePoints.add(e.glyph.codePointAt(0) as number);
@@ -93,7 +89,6 @@ for (const e of emojiInputs) {
 const charactersData = buildCharactersData(chars, ranges, blocks, emojiCodePoints);
 const emojiData = buildEmojiData(emojiInputs, groups);
 
-// --- Invariant checks: fail loudly if an adapter drifted from the package shape ---
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`generate-symbols-data invariant failed: ${msg}`);
 }

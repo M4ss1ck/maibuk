@@ -1,8 +1,5 @@
-// One run of the phrase lane in numbers (issue #274): what the context biasing
-// spike compares across runs. Pure, so the gate lane tests it.
 import type { ModelScore } from "@/test/support/dictation-phrase-score";
 
-/** The middle value, or the mean of the two middle ones; null when empty. */
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -21,9 +18,7 @@ export interface RunSummary {
   proseTriggers: number;
   misheardProseTriggers: number;
   nameHitRate: number | null;
-  /** Median engine latency of every finished line, in ms. */
   lineLatencyP50: number | null;
-  /** Median time to transcribe one clip, fed faster than real time, in ms. */
   clipMsP50: number | null;
   setContextMs: number | null;
   vocabularyEntries: number;

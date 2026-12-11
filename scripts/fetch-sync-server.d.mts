@@ -1,5 +1,3 @@
-// Types for the plain-JavaScript fetch script, so `tsc` can type-check its
-// tests without enabling `allowJs` project-wide.
 export interface PocketbaseAsset {
   file: string;
   sha256: string;

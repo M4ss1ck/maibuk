@@ -1,35 +1,19 @@
 #!/usr/bin/env node
-// Checks the Plugins bench (issue #448) against its frozen budgets.
-// Reads the JSON the Plugins bench runner wrote and exits 0 (every budget
-// holds), 1 (a budget missed) or 2 (the report could not measure). The budget
-// check is pure; the report path is argv[2].
-//
-//   node scripts/plugins-bench-budget.mjs <plugins-bench.json>
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** Frozen budgets for the Plugins bench (issue #448). Not configurable. */
 export const BUDGETS = Object.freeze({
-  /** Launch/persistent delta allowance: max(5% of the baseline median, 20 ms). */
   launchDeltaFraction: 0.05,
   launchDeltaFloorMs: 20,
-  /** Per-Plugin-id startToReady p95, in ms. */
   startToReadyP95Ms: 150,
-  /** Command-to-effect p95, in ms. */
   commandToEffectP95Ms: 100,
-  /** Remote UI echo p95, in ms (1,000 rows). */
   remoteUiEchoP95Ms: 16,
-  /** Remote UI burst p95, in ms. */
   remoteUiBurstP95Ms: 50,
-  /** Echoes highlight update p95, in ms (#451): the host's setHighlights dispatch and decoration build. */
   echoHighlightUpdateP95Ms: 10,
-  /** Echoes Worker recompute p95, in ms (#451): findEchoes + buildEchoList + echoHighlightSets. */
   echoWorkerRecomputeP95Ms: 50,
-  /** Echoes refresh latency p95, in ms (#451): spell check's 300 ms debounce plus the 50 ms Worker budget. */
   echoRefreshLatencyP95Ms: 350,
 });
 
-/** Nearest-rank percentile: sort ascending, take index ceil(p/100 * n) - 1. */
 export function percentile(samples, p) {
   if (samples.length === 0) return null;
   const sorted = [...samples].sort((a, b) => a - b);
@@ -37,7 +21,6 @@ export function percentile(samples, p) {
   return sorted[Math.min(Math.max(index, 0), sorted.length - 1)];
 }
 
-/** Median: the middle value, or the average of the two middle values for even n. */
 export function median(samples) {
   if (samples.length === 0) return null;
   const sorted = [...samples].sort((a, b) => a - b);
@@ -49,7 +32,6 @@ function row(name, value, budget) {
   return { name, value, budget, unit: "ms", pass: value === null ? null : value <= budget };
 }
 
-/** A row that holds only when the flag is false: value 1 (lost) against budget 0. */
 function flagRow(name, lost) {
   const value = lost ? 1 : 0;
   return { name, value, budget: 0, unit: "bool", pass: value <= 0 };
@@ -72,9 +54,6 @@ export function checkBudgets(report) {
   const commandToEffect = report.commandToEffect ?? [];
   const remoteUiEcho = report.remoteUiEcho ?? [];
   const remoteUiBurst = report.remoteUiBurst ?? [];
-  // The Echoes highlight rows (#451) are measured on the Chromium lane; the
-  // WebKitGTK lane drives the native binary and does not produce them, so they
-  // are required (and reported) only for `chromium`.
   const echoes = report.engine === "chromium";
   const echoHighlightUpdate = report.echoHighlightUpdate ?? [];
   const echoWorkerRecompute = report.echoWorkerRecompute ?? [];
@@ -117,8 +96,6 @@ export function checkBudgets(report) {
       row("echoRefreshLatency", percentile(echoRefreshLatency, 95), BUDGETS.echoRefreshLatencyP95Ms)
     );
   }
-  // A lost echo/burst text is a miss, not "cannot measure": the final typed
-  // text never showed, so the lane cannot claim the hold it measured.
   rows.push(flagRow("remoteUiEcho text kept", report.remoteUiEchoTextLost === true));
   rows.push(flagRow("remoteUiBurst text kept", report.remoteUiBurstTextLost === true));
 
@@ -139,8 +116,6 @@ export function checkBudgets(report) {
     required[`startToReady ${id}`] = samples;
   const empty = Object.keys(required).filter((name) => required[name].length === 0);
 
-  // "Cannot measure" takes precedence over a miss, so an incomplete report
-  // never reads as a pass or a fail. Each reason names what is missing.
   const reasons = [...(report.unmeasured ?? [])];
   if (empty.length > 0) reasons.push(`no samples: ${empty.join(", ")}`);
   if (Object.keys(startToReady).length === 0) reasons.push("no on-demand Plugin to start");
@@ -149,7 +124,6 @@ export function checkBudgets(report) {
   return { rows, exitCode, reasons };
 }
 
-/** Prints the budget table to stdout; returns the exit code. */
 export function printBudgetReport(result, heading = "") {
   console.log(`\nPlugins bench budget (issue #448)${heading}, times in ms`);
   const width = Math.max("name".length, ...result.rows.map((r) => r.name.length));

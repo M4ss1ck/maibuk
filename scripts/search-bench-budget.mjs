@@ -1,25 +1,9 @@
 #!/usr/bin/env node
-// Checks the Library Search bench against the issue #639 budgets. Reads the
-// JSON `vitest bench --outputJson` wrote and exits non-zero when a benchmark
-// misses its budget for its engine, or when an engine's benchmark did not run.
-//
-//   node scripts/search-bench-budget.mjs <bench.json>
-//
-// Vitest bench reports no p95 field, so the check uses p99 instead. On 100+
-// samples p99 is stricter than the spec's p95; on a one-sample rebuild it is
-// that single measured total.
-//
-// Budgets never move: a miss goes back to the maintainer.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** The two engines the bench measures, as they appear in a group name. */
 export const BENCH_ENGINES = ["desktop", "web"];
 
-/**
- * p99 budgets in milliseconds, per benchmark name prefix and engine
- * (issue #639). Indexed queries differ by engine: 30 ms desktop, 60 ms web.
- */
 export const BUDGETS_MS = {
   "indexed query:": { desktop: 30, web: 60 },
   "scan:": { desktop: 250, web: 250 },
@@ -27,7 +11,6 @@ export const BUDGETS_MS = {
   "full rebuild:": { desktop: 10_000, web: 10_000 },
 };
 
-/** The engine a bench group names, or null when it names neither. */
 export function engineOf(fullName) {
   if (fullName.includes("(desktop)")) return "desktop";
   if (fullName.includes("(web)")) return "web";
@@ -68,7 +51,6 @@ export function checkBudgets(report) {
   return { rows, missing, ok: missing.length === 0 && rows.every((row) => row.ok) };
 }
 
-/** Prints the budget table; returns whether every budget held. */
 export function printBudgetReport(report, heading = "") {
   const { rows, missing, ok } = checkBudgets(report);
   console.log(`\nLibrary Search budget (issue #639)${heading}, times in ms`);

@@ -1,4 +1,3 @@
-// Regenerate: pnpm generate:plugin-api  (after changing api-table.ts)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { renderPluginApiDocs, renderPluginApiTypes } from "@/features/plugins/api-codegen";

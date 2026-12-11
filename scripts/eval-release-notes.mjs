@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Paid, local-only eval for the Release Notes prompt (ticket #1032). Never run
-// in CI: it calls the configured model three times on each of three ranges and
-// scores the generated section with the same checker releases use.
-//
-//   OPENCODE_API_KEY=... pnpm eval:release-notes
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,9 +9,6 @@ const RANGES = ["v0.26.2..v0.27.0", "v0.27.3..v0.27.4", "v0.24.1..v0.25.0"];
 const LAST_RANGE = "v0.27.3..v0.27.4";
 const RUNS = 3;
 
-// A bullet with a Plugin prefix may name that Plugin's own feature: the point
-// of the eval is to catch those words in bullets presented as Maibuk changes.
-// "shelves" and "stopwatches" are the irregular plurals of two of them.
 const PLUGIN_WORDS = [
   "shel(?:f|ves)",
   "tap zones?",
@@ -31,7 +23,6 @@ const PLUGIN_WORDS = [
 const PLUGIN_WORD_PATTERN = new RegExp(`\\b(?:${PLUGIN_WORDS.join("|")})\\b`, "gi");
 const PREFIXED = /^(?:.{1,40} [Pp]lugin: |[Pp]lugin .{1,40}: )/;
 
-/** Scores one generated section. Pure: no network, no clock, no repo reads. */
 export function scoreRun({ section, taggedPlugins, ctx }) {
   const problems = [];
   for (const violation of checkSection(section, "en", ctx)) {
@@ -57,11 +48,6 @@ export function scoreRun({ section, taggedPlugins, ctx }) {
   return { pass: problems.length === 0, problems };
 }
 
-// The generated prompt and the tagged log come from the same bash functions the
-// release uses, so an eval failure means the release path would fail too.
-// `bash -c` sets $0 to the next argument, so the range is $1 and the run is $2.
-// extract_changelog_section takes its text as an argument, not on stdin; the
-// `|| exit` keeps a failed model call from looking like an empty PASS.
 const GENERATE_SCRIPT = `print_status() { printf '%s\\n' "$*" >&2; }
 print_warning() { printf '%s\\n' "$*" >&2; }
 VERSION="eval-$2"

@@ -1,7 +1,3 @@
-// Release Notes rules live here so release.sh and the changelog guard check the
-// same text. The rules come from the release prompt and GLOSSARY.md: a bullet
-// names its Plugin, Plugin bullets follow the Maibuk bullets in name order, and
-// English bullets stay short and free of internal words.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,7 +9,6 @@ const ENGLISH_API = "Plugin API: ";
 const OTHER_API = "API de Plugin: ";
 const MAX_BULLET_LENGTH = 140;
 
-/** Split on commas outside parentheses: "note, notes (those are Notes)" is two entries. */
 function splitOutsideParens(text) {
   const entries = [];
   let depth = 0;
@@ -32,7 +27,6 @@ function splitOutsideParens(text) {
   return entries;
 }
 
-/** Parses the hand-maintained terms file: one term per line, `#` starts a comment. */
 export function parseTermsFile(text) {
   const banned = new Set();
   for (const line of text.split(/\r?\n/)) {
@@ -42,16 +36,6 @@ export function parseTermsFile(text) {
   return [...banned];
 }
 
-/**
- * Reads every _Avoid_ line in the glossary and keeps the entries of two or more
- * words. An _Avoid_ word is avoided for one concept, not everywhere, so a single
- * word is plain English somewhere else ("arrow keys", "cover grid", "how volume
- * keys work"); a phrase like "context menu" only ever names the concept the
- * glossary renames. A single word that must never appear goes in the terms
- * file. Qualified entries are left out: their words are fine outside the case
- * the glossary names. A quoted entry keeps only the quoted words; an entry that
- * is also a defined term is never banned.
- */
 export function parseAvoidTerms(glossaryText) {
   const defined = new Set(
     [...glossaryText.matchAll(/^\*\*(.+?)\*\*:/gm)].map((match) => match[1].toLowerCase())
@@ -77,7 +61,6 @@ export function parseAvoidTerms(glossaryText) {
   return [...banned];
 }
 
-/** Plugin names from the manifests in builtins.json order, plus the banned words. */
 export function loadContext(root = REPO_ROOT) {
   const terms = parseTermsFile(
     readFileSync(join(root, "scripts/lib/release-notes-terms.txt"), "utf8")
@@ -91,7 +74,6 @@ export function loadContext(root = REPO_ROOT) {
   return { plugins, banned };
 }
 
-/** Whether a bullet uses its language's Plugin prefix, and which kind it is. */
 function classify(body, lang, ctx) {
   const api = lang === "en" ? ENGLISH_API : OTHER_API;
   if (body.startsWith(api)) return { kind: "api", name: null, prefixError: null };
@@ -131,7 +113,6 @@ function classify(body, lang, ctx) {
   return { kind: "maibuk", name: null, prefixError: null };
 }
 
-/** One bullet with a bad prefix is ordered as a Maibuk bullet, not as a Plugin. */
 function orderViolations(entries) {
   const violations = [];
   let stage = 0;
@@ -166,13 +147,11 @@ function orderViolations(entries) {
   return violations;
 }
 
-/** Matches a term as a whole word, even when it contains spaces or hyphens. */
 function wordPattern(term) {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\b`, "i");
 }
 
-/** Checks one Release Notes section; bullets count only under a "### " heading. */
 export function checkSection(text, lang, ctx) {
   const violations = [];
   const patterns =
@@ -215,7 +194,6 @@ export function checkSection(text, lang, ctx) {
   return violations;
 }
 
-/** Checks every Release in a changelog file, returning only the failing ones. */
 export function checkChangelog(text, lang, ctx) {
   const releases = [];
   let current = null;
@@ -246,8 +224,6 @@ export function checkChangelog(text, lang, ctx) {
 
 function main() {
   const args = process.argv.slice(2);
-  // --banned prints the banned words for the release prompt and reads no
-  // input, so a caller on a terminal never waits on stdin.
   if (args.includes("--banned")) {
     process.stdout.write(loadContext().banned.join(", "));
     return;

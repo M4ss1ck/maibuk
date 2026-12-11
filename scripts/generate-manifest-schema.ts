@@ -1,4 +1,3 @@
-// Regenerate: pnpm generate:plugin-manifest  (after changing manifest-schema.ts)
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPluginManifestJsonSchema } from "@/features/plugins/manifest-schema";

@@ -1,5 +1,3 @@
-// Types for the plain-JavaScript vendor script, so `tsc` can type-check its
-// tests without enabling `allowJs` project-wide.
 export const PDFJS_VERSION: string;
 export const FOLIATE_COMMIT: string;
 export const PDFJS_TARBALL_SHA256: string;

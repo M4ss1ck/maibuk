@@ -1,29 +1,11 @@
-/**
- * The layout a packaged Plugin must have (issue #455). The same rules run on a
- * built folder (the Built-in equivalence check) and on its `.zip` (what an
- * author installs): `manifest.json` sits at the root, every file the manifest
- * declares is present, nothing a package must never ship is inside (source
- * files, source maps, test files, `node_modules`), and no file leaks one of the
- * absolute paths the caller forbids (the Maibuk checkout, the Plugin source).
- *
- * The declared files are the manifest's relative-file fields: `entry`, each
- * page's `frame`, and a sidebar entry's or toolbar button's `icon` when it is a
- * relative `.svg` path rather than a Lucide icon name.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { normalizeRelativePath } from "@/features/plugins/relative-path";
 import { listFiles, TEST_FILE_PATTERN } from "./files";
 
-/** The `.ts`, `.tsx`, and `.map` files a package must never ship. */
 const FORBIDDEN_EXTENSION_PATTERN = /\.(ts|tsx|map)$/;
 
-/**
- * The manifest fields the layout check reads. The full type is `PluginManifest`
- * (`src/features/plugins/types.ts`); naming every relative-file field here keeps
- * the check from pulling the manifest schema.
- */
 interface LayoutManifest {
   entry?: unknown;
   contributes?: {
@@ -33,19 +15,14 @@ interface LayoutManifest {
   };
 }
 
-/** What {@link checkFolderLayout} and {@link checkPackageLayout} read. */
 export interface LayoutCheckOptions {
-  /** Absolute paths no packaged file may contain, such as the Maibuk checkout. */
   forbiddenStrings: string[];
 }
 
-/** The layout problems the check found. */
 export interface LayoutCheckResult {
-  /** One plain-language message per problem, in a stable order. */
   problems: string[];
 }
 
-/** Every file the manifest declares relative to the Plugin folder. */
 function declaredFiles(manifest: LayoutManifest): string[] {
   const declared: string[] = [];
   const add = (value: unknown): void => {
@@ -64,14 +41,12 @@ function declaredFiles(manifest: LayoutManifest): string[] {
   return declared;
 }
 
-/** Every file under `dir`, keyed by its Plugin-relative POSIX path. */
 function readFolder(dir: string): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
   for (const path of listFiles(dir)) files.set(path, readFileSync(join(dir, path)));
   return files;
 }
 
-/** The layout problems of a Plugin folder read as `path -> bytes`. */
 function layoutProblems(files: Map<string, Uint8Array>, opts: LayoutCheckOptions): string[] {
   const problems: string[] = [];
   const decoder = new TextDecoder();
@@ -119,17 +94,14 @@ function layoutProblems(files: Map<string, Uint8Array>, opts: LayoutCheckOptions
   return problems;
 }
 
-/** Checks the built Plugin folder at `dir` against the layout rules. */
 export function checkFolderLayout(dir: string, opts: LayoutCheckOptions): LayoutCheckResult {
   return { problems: layoutProblems(readFolder(dir), opts) };
 }
 
-/** Checks the packaged Plugin `.zip` at `zipPath` against the layout rules. */
 export function checkPackageLayout(zipPath: string, opts: LayoutCheckOptions): LayoutCheckResult {
   const unzipped = unzipSync(readFileSync(zipPath));
   const files = new Map<string, Uint8Array>();
   for (const [name, bytes] of Object.entries(unzipped)) {
-    // A zip may carry directory entries; only the files matter.
     if (name.endsWith("/")) continue;
     files.set(name, bytes);
   }

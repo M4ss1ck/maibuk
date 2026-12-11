@@ -1,11 +1,3 @@
-// Downloads the sync server the E2E Sync lane runs against (issue #222) into
-// vendor/sync-server/, pinned by SHA-256. Never committed (vendor/ is
-// git-ignored).
-//   pnpm fetch:sync-server
-// PocketBase 0.25.0 is the version the maibuk-sync Dockerfile deploys; the
-// migrations come from maibuk-sync at a pinned commit, one file at a time, so
-// each one is checked against its own digest (GitHub's tarballs are not
-// byte-stable, raw files are).
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const POCKETBASE_VERSION = "0.25.0";
 
-/** `<process.platform>-<process.arch>` → release asset and its SHA-256 (the release's checksums.txt). */
 export const POCKETBASE_ASSETS = {
   "linux-x64": {
     file: "pocketbase_0.25.0_linux_amd64.zip",
@@ -44,7 +35,6 @@ export const POCKETBASE_ASSETS = {
 
 export const MAIBUK_SYNC_COMMIT = "793ce44cd82bde60ed5ef1fda28678f21d69db40";
 
-/** Every file in maibuk-sync's pb_migrations/ at MAIBUK_SYNC_COMMIT, in order. */
 export const MIGRATIONS = {
   "001_sync_items.js": "a2fdfed5ddfa0e24acf35e2bbedc857a5444a16ea5b1face5f3b46dea730f4f6",
   "002_version_items.js": "0fa54ba2eb3a614ae032a62ab9fc6bc3e3f91061a7003b0583bc656b8f01ab75",
@@ -62,7 +52,6 @@ export const MIGRATIONS = {
 
 export const SYNC_SERVER_DIR = "vendor/sync-server";
 
-/** The release asset for a host, or an error naming the hosts that have one. */
 export function pocketbaseAsset(platform, arch) {
   const asset = POCKETBASE_ASSETS[`${platform}-${arch}`];
   if (!asset) {
@@ -76,7 +65,6 @@ export function pocketbaseAsset(platform, arch) {
   };
 }
 
-/** Where the binary and migrations land under `root`, whether or not they exist yet. */
 export function syncServerPaths(root, platform = process.platform) {
   const base = join(root, SYNC_SERVER_DIR);
   return {
@@ -93,7 +81,6 @@ export function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** Throws when `bytes` do not hash to `expected`; `label` names the file. */
 export function verifyDigest(label, bytes, expected) {
   const digest = sha256(bytes);
   if (digest !== expected) throw new Error(`${label}: sha256 ${digest}, pinned ${expected}`);
@@ -106,7 +93,6 @@ async function download(url) {
 }
 
 function unzip(zip, dir) {
-  // unzip ships with macOS and most Linux; Windows 10+ tar (bsdtar) reads zip.
   if (process.platform === "win32") execFileSync("tar", ["-xf", zip, "-C", dir]);
   else execFileSync("unzip", ["-q", "-o", zip, "-d", dir]);
 }
@@ -151,7 +137,6 @@ async function fetchMigrations(root) {
   return true;
 }
 
-/** Fetches what is missing or stale and returns where it is. */
 export async function fetchSyncServer(root) {
   const fetchedBinary = await fetchPocketbase(root);
   const fetchedMigrations = await fetchMigrations(root);

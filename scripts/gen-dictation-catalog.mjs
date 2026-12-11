@@ -1,11 +1,3 @@
-// Regenerates src/features/dictation/catalog.json. Two sources:
-//   - Moonshine: per-file metadata from its pinned release tag.
-//   - sherpa-onnx (HF): files pinned by Hugging Face commit. Each file is
-//     hashed from vendor/moonshine/models/<id>/<name> when that copy exists,
-//     else streamed from its URL. Sizes are cross-checked against the remote
-//     Content-Length when the copy is hand-verified (issue #663).
-// Run when re-pinning Moonshine or adding a sherpa model:
-//   pnpm exec tsx scripts/gen-dictation-catalog.mjs v0.1.5
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +36,6 @@ for (const m of src.matchAll(/\{((?:"[^"]*"\s*)+),\s*(\d+),\s*"([^"]*)",\s*"([^"
   if (!mm || !PICK[mm[1]] || mm[3].includes("with_attention")) continue;
   models[mm[1]] ??= { dir: mm[2], files: [] };
   const model = models[mm[1]];
-  // m[3] is the base64 checksum, m[4] its algorithm ("crc32c").
   model.files.push({
     name: mm[3],
     url,
@@ -74,7 +65,6 @@ const moonshine = Object.entries(PICK).map(([key, p]) => {
   };
 });
 
-/** Files of one Hugging Face repo, pinned to a commit. */
 function pinned(repo, sha, names) {
   return names.map((name) => ({ repo, sha, name }));
 }
@@ -129,7 +119,6 @@ const HF = [
   },
 ];
 
-/** Bytes and CRC32C of one pinned file, read from the vendored copy when present. */
 async function measure(id, pin) {
   const url = `https://huggingface.co/${pin.repo}/resolve/${pin.sha}/${pin.name}`;
   const local = join(ROOT, "vendor/moonshine/models", id, pin.name);
@@ -171,7 +160,6 @@ for (const entry of HF) {
 const specs = [...moonshine, ...sherpa];
 const out = join(ROOT, "src/features/dictation/catalog.json");
 writeFileSync(out, `${JSON.stringify(specs, null, 2)}\n`);
-// Biome folds short arrays onto one line, the layout the repo lints against.
 execFileSync(join(ROOT, "node_modules/.bin/biome"), ["format", "--write", out], {
   stdio: "ignore",
 });

@@ -1,22 +1,9 @@
 #!/usr/bin/env node
-// The stress lane: runs Vitest while every core is busy, the way a shared CI
-// runner is. A test that waits for a fixed number of event-loop turns, or that
-// asserts before a render it triggered has committed, passes on an idle laptop
-// and fails here, so a race shows up before CI finds it at random.
-//
-//   pnpm test:stress [--rounds N] [--hogs N] [vitest args...]
-//
-// --rounds  how many times to run the selection (default 3)
-// --hogs    busy-loop processes kept running beside Vitest (default: one per core)
-//
-// Exits non-zero when any round failed, and lists each failing test once.
-
 import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Splits the lane's own flags from the arguments it hands to Vitest. */
 export function parseStressArgs(argv, cores = availableParallelism()) {
   const options = { rounds: 3, hogs: cores, vitestArgs: [] };
   for (let index = 0; index < argv.length; index += 1) {
@@ -35,7 +22,6 @@ export function parseStressArgs(argv, cores = availableParallelism()) {
   return options;
 }
 
-/** The failing test lines of one Vitest run's output, colors stripped. */
 export function failedTests(output) {
   const lines = new Set();
   for (const raw of output.split("\n")) {

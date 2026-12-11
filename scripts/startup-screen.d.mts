@@ -1,5 +1,3 @@
-// Types for the startup screen generator, so `tsc` can type-check
-// vite.config.ts and the test without enabling `allowJs` project-wide.
 export const LOGO_SOURCE: string;
 export const CSS_SOURCE: string;
 export const BOOT_SCRIPT_SOURCE: string;

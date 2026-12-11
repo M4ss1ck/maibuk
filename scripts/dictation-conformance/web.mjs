@@ -1,11 +1,3 @@
-// The web driver for the dictation conformance lane.
-//   node scripts/dictation-conformance/web.mjs [modelId ...]
-//
-// It builds the harness with Vite's JS API, serves the preview with the COOP/
-// COEP headers the config sets, then for each model launches a fresh Chromium:
-// the page installs the model through the production web host, plays a WAV
-// through Chromium's fake audio device while the driver types into #typing, and
-// writes vendor/moonshine/conformance/web-<id>.json. One browser per model.
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,13 +15,12 @@ const outDir = join(repoRoot, "vendor/moonshine/conformance");
 const PROSE =
   "The rain had not stopped since Tuesday, and Marta counted the drips from the ceiling. ";
 const TYPE_FOR_MS = 30_000;
-const TYPE_EVERY_MS = 111; // ~9 characters a second
+const TYPE_EVERY_MS = 111;
 
 function wavFor(spec) {
   return join(audioDir, spec.languages[0] === "es" ? "quijote_es_16k.wav" : "two_cities_16k.wav");
 }
 
-// Duration from the RIFF header: data size / byte rate.
 function wavSeconds(path) {
   const buf = readFileSync(path);
   if (buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE")
@@ -84,10 +75,8 @@ async function main() {
 
   mkdirSync(outDir, { recursive: true });
   await build({ configFile });
-  // The harness installs models from here, same-origin (see harness.ts).
   symlinkSync(modelsDir, join(outDir, "harness-dist/models"), "dir");
   const server = await preview({ configFile });
-  // The build input is harness.html, so the preview serves it at /harness.html.
   const pageUrl =
     process.env.CONFORMANCE_URL ?? new URL("harness.html", server.resolvedUrls.local[0]).href;
   console.log(`harness at ${pageUrl}`);

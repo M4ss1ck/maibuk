@@ -14,16 +14,6 @@ const host = process.env.TAURI_DEV_HOST;
 const buildTarget = process.env.VITE_BUILD_TARGET || "tauri";
 const isWeb = buildTarget === "web";
 
-/**
- * Serves the Built-in Plugin build output (`dist/plugins/`) at `/plugins/`
- * during development. The app fetches `plugins/index.json` and each shipped file
- * relative to the app base (`src/features/plugins/builtin.ts`); a Release build
- * serves them from `dist/`, but the dev server serves the project root, so
- * without this the fetch falls through to the SPA fallback and the app ships no
- * Built-ins. Both dev lanes build the Plugins into that folder before Vite
- * starts (`pnpm tauri dev` and `pnpm dev:web`; see `plugins/README.md`
- * "Building"), so the folder is current once per dev start, never per HMR change.
- */
 function builtInPluginsDevServe(): Plugin {
   const pluginsDir = resolve(__dirname, "dist/plugins");
   const contentTypes: Record<string, string> = {
@@ -41,14 +31,11 @@ function builtInPluginsDevServe(): Plugin {
     name: "maibuk-builtin-plugins-dev-serve",
     apply: "serve",
     configureServer(server) {
-      // Registered during `configureServer`, so it runs before Vite's internal
-      // middlewares and the SPA fallback.
       server.middlewares.use((req, res, next) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
         const path = decodeURIComponent((req.url ?? "").split("?")[0] ?? "");
         if (!path.startsWith("/plugins/")) return next();
         const file = join(pluginsDir, normalize(path.slice("/plugins/".length)));
-        // Confine to the build output: a path that escapes the folder is not ours.
         if (file !== pluginsDir && !file.startsWith(pluginsDir + sep)) return next();
         const stat = (() => {
           try {
@@ -73,13 +60,6 @@ function builtInPluginsDevServe(): Plugin {
   };
 }
 
-// Shared by both dev lanes. `watch` keeps the watcher to what the app imports
-// (scripts/dev-server.mjs). `warmup` transforms the app's static module graph
-// as soon as the server starts, while `tauri dev` is still compiling Rust or
-// before the browser tab opens: the first page load drops from about 5.5s to
-// 2.7s once the warmup has finished. Vitest reuses this config and its watch
-// mode runs on the same watcher, which has to keep seeing `plugins/` and
-// `templates/` tests, so neither applies under Vitest.
 const devServer = process.env.VITEST
   ? {}
   : {
@@ -87,15 +67,11 @@ const devServer = process.env.VITEST
       warmup: { clientFiles: ["./src/main.tsx"] },
     };
 
-// Cross-origin isolation for threaded Dictation (SharedArrayBuffer). Matches
-// public/_headers in production; the E2E suite runs against `vite preview`, so
-// it inherits isolation from the `preview` block too.
 const isolation = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",
 };
 
-// https://vite.dev/config/
 export default defineConfig(() => ({
   envPrefix: ["VITE_", "TAURI_ENV_"],
   plugins: [
@@ -117,7 +93,6 @@ export default defineConfig(() => ({
       },
     ],
   },
-  // Pre-bundle what Workers import at startup, not mid-session (scripts/dev-server.mjs).
   optimizeDeps: {
     entries: DEP_SCAN_ENTRIES,
     exclude: DEP_EXCLUDE,
@@ -129,15 +104,8 @@ export default defineConfig(() => ({
     __APP_VERSION__: JSON.stringify(`v${version}`),
   },
   test: {
-    // Builds each Plugin's Frame entry into the source tree before the Frame
-    // tests read it from the manifest's `bundle` path.
     globalSetup: ["./src/test/support/frame-bundle-setup.ts"],
     setupFiles: ["./src/test/setup.ts"],
-    // A change to any of these makes `vitest --changed` / `vitest related` run
-    // every test. This array replaces the Vitest defaults, so it lists
-    // package.json and the Vite config itself.
-    // Keep in sync with the `FULL_RUN` list in the `changes` job of
-    // .github/workflows/ci.yml (issue #853).
     forceRerunTriggers: [
       "**/package.json",
       "**/vite.config.ts",
@@ -147,19 +115,10 @@ export default defineConfig(() => ({
       "**/pnpm-lock.yaml",
       "**/tsconfig*.json",
       "**/.github/workflows/**",
-      // The bundled Release Notes import these through `?raw` and
-      // `import.meta.glob`, which `--changed` does not trace to their tests.
       "**/CHANGELOG*.md",
     ],
-    // Node 26's own `localStorage` global is undefined without a storage file,
-    // and it hides jsdom's.
     execArgv: ["--no-experimental-webstorage"],
     alias: [],
-    // A `.tsx` test renders, so it gets jsdom. A `.test.ts` runs in Node,
-    // which skips the per-file jsdom start; one that needs the DOM opts in
-    // with a `// @vitest-environment jsdom` docblock (CODING_STANDARDS.md
-    // "Testing"). Each project sets its own `include`: `extends` would
-    // concatenate a root one.
     projects: [
       {
         extends: true as const,
@@ -175,13 +134,10 @@ export default defineConfig(() => ({
           name: "node",
           environment: "node",
           include: ["src/test/**/*.test.ts", "plugins/**/*.test.ts"],
-          // Benchmarks run once, in `dom`, where they ran before the split;
-          // a bench that wants Node keeps its own docblock.
           benchmark: { include: [] },
         },
       },
     ],
-    // One budget for every test; see src/test/time-budget.ts.
     testTimeout: TEST_TIMEOUT_MS,
     hookTimeout: TEST_TIMEOUT_MS,
     reporters: ["default", "./src/test/support/time-budget-reporter.ts"],
@@ -189,7 +145,6 @@ export default defineConfig(() => ({
       provider: "v8" as const,
       reporter: ["text", "html", "lcov"] as ("text" | "html" | "lcov")[],
       include: [
-        // Phase 1: Pure logic (export pipeline, crypto, i18n, constants)
         "src/features/export/html-sanitizer.ts",
         "src/features/export/pdf-generator.ts",
         "src/features/export/pdf-styles.ts",
@@ -199,7 +154,6 @@ export default defineConfig(() => ({
         "src/i18n.ts",
         "src/lib/locale-keys.ts",
         "src/constants.ts",
-        // Phase 2: Stores + hooks
         "src/features/books/store.ts",
         "src/features/chapters/store.ts",
         "src/features/notes/store.ts",
@@ -226,10 +180,6 @@ export default defineConfig(() => ({
         "src/components/editor/plain-text-offsets.ts",
         "src/features/settings/toolbar-config.ts",
         "src/features/theme/store.ts",
-        // Startup first frame (#624): the snapshot the inline boot script reads,
-        // the window background report, and the capture LoadingScreen continues.
-        // `boot-theme-script.js` is a classic script read as text and inlined, so
-        // it is never imported and cannot be instrumented; its own test runs it.
         "src/features/theme/boot-theme.ts",
         "src/features/theme/window-background.ts",
         "src/lib/startup-screen.ts",
@@ -251,7 +201,6 @@ export default defineConfig(() => ({
         "src/features/update/progress.ts",
         "src/lib/platform/tauri/updater.ts",
         "src/lib/window/shutdown.ts",
-        // Phase 3: UI components
         "src/components/ui/Button.tsx",
         "src/components/ui/ColorPickerControl.tsx",
         "src/components/cover-editor/panels/PaintControl.tsx",
@@ -266,7 +215,6 @@ export default defineConfig(() => ({
         "src/components/notes/NoteFilterPopover.tsx",
         "src/components/ui/ItemActionsMenu.tsx",
         "src/components/dictation/PhraseRecording.tsx",
-        // Phase 4: Integration (routing, providers, layout)
         "src/components/LoadingScreen.tsx",
         "src/components/PathTracker.tsx",
         "src/components/ThemeProvider.tsx",
@@ -274,7 +222,6 @@ export default defineConfig(() => ({
         "src/components/StartupRedirect.tsx",
         "src/components/Layout.tsx",
         "src/components/RouteAnnouncer.tsx",
-        // Phase 5: Backup + sync safety
         "src/features/backup/backup-service.ts",
         "src/features/backup/utils.ts",
         "src/features/backup/generate-sql-dump.ts",
@@ -299,21 +246,17 @@ export default defineConfig(() => ({
         "src/features/sync/client.ts",
         "src/features/sync/tombstones.ts",
         "src/lib/async-queue.ts",
-        // System Notifications (ADR 0042, #869, #870)
         "src/features/plugins/system-notifications.ts",
         "src/lib/platform/notification-deadlines.ts",
         "src/lib/platform/web/system-notifications.ts",
         "src/lib/platform/tauri/system-notifications.ts",
-        // Plugin storage (ADR 0023)
         "src/features/plugins/tables.ts",
         "src/features/plugins/storage.ts",
         "src/features/plugins/stopped.ts",
-        // Plugin secrets and network (ADR 0023, #453)
         "src/features/plugins/secret-store.ts",
         "src/features/plugins/network.ts",
         "src/lib/platform/web/secrets.ts",
         "src/lib/platform/tauri/secrets.ts",
-        // Plugin File Grants (ADR 0036, #653)
         "src/features/plugins/file-grants.ts",
         "src/lib/platform/web/file-grants.ts",
         "src/lib/platform/tauri/file-grants.ts",
@@ -321,7 +264,6 @@ export default defineConfig(() => ({
         "src/lib/platform/tauri/network.ts",
         "src/lib/platform/web/clipboard.ts",
         "src/lib/platform/tauri/clipboard.ts",
-        // Plugin manifest (ADR 0022)
         "src/features/plugins/semver.ts",
         "src/features/plugins/manifest-schema.ts",
         "src/features/plugins/manifest-validate.ts",
@@ -352,7 +294,6 @@ export default defineConfig(() => ({
         "src/lib/platform/tauri/plugins.ts",
         "src/plugin-sdk/index.ts",
         "src/plugin-sdk/protocol.ts",
-        // Remote UI host renderer (ADR 0021, #438)
         "src/plugin-sdk/ui-table.ts",
         "src/plugin-sdk/ui.tsx",
         "src/features/plugins/ui-codegen.ts",
@@ -368,7 +309,6 @@ export default defineConfig(() => ({
         "src/plugin-sdk/ui-serve.tsx",
         "src/plugin-sdk/ui-observer.ts",
         "src/plugin-sdk/worker-ui.tsx",
-        // Phase 6: Editor extensions
         "src/components/editor/html-schema-validator.ts",
         "src/components/editor/html-block-offset.ts",
         "src/components/editor/paste-cleanup.ts",
@@ -382,14 +322,12 @@ export default defineConfig(() => ({
         "src/components/editor/extensions/SceneBreak.ts",
         "src/components/editor/extensions/AutoClose.ts",
         "src/features/export/pdf-content-renderer.tsx",
-        // Phase 7: Version control
         "src/features/versions/store.ts",
         "src/features/versions/useAutoCheckpoint.ts",
         "src/features/versions/sanitize.ts",
         "src/features/versions/compare.ts",
         "src/components/versions/HistoryMenuButton.tsx",
         "src/lib/platform/detect.ts",
-        // Phase 8: Writing metrics infrastructure
         "src/features/metrics/word-count.ts",
         "src/features/metrics/classifier.ts",
         "src/features/metrics/events-repo.ts",
@@ -400,7 +338,6 @@ export default defineConfig(() => ({
         "src/components/settings/MetricsSection.tsx",
         "src/pages/Metrics.tsx",
         "src/lib/metrics/MetricsService.ts",
-        // Phase 9: EPUB import
         "src/features/import/types.ts",
         "src/features/import/epub-reader.ts",
         "src/features/import/epub-scanner.ts",
@@ -409,9 +346,7 @@ export default defineConfig(() => ({
         "src/features/import/epub-normalizer.ts",
         "src/features/import/epub-import-service.ts",
         "src/features/import/xhtml-to-editor.ts",
-        // Phase 10: Project-aware export
         "src/features/export/project-epub-generator.ts",
-        // Phase 11: Persistent accordion state
         "src/features/notes/store.ts",
         "src/features/sync/serializer.ts",
         "src/features/sync/sync-codec.ts",
@@ -429,7 +364,6 @@ export default defineConfig(() => ({
         "src/lib/db/sql-export.ts",
         "src/lib/db/sql-export-format.ts",
         "src/components/editor/extensions/CollapsibleHeading.ts",
-        // Phase 12: Settings ASCII easter egg
         "src/components/settings/asciiBanner.helpers.ts",
         "src/components/settings/AsciiBanner.tsx",
         "src/components/settings/AsciiFieldBackground.tsx",
@@ -441,7 +375,6 @@ export default defineConfig(() => ({
         "src/components/settings/SettingsOutlineLayout.tsx",
         "src/components/settings/useSettingsOutline.ts",
         "src/features/settings/AppSettingsProvider.tsx",
-        // Phase 13: Infinite Canvas
         "src/features/canvas/serialization.ts",
         "src/features/canvas/reactFlowAdapter.ts",
         "src/features/canvas/store.ts",
@@ -449,11 +382,9 @@ export default defineConfig(() => ({
         "src/features/canvas/references.ts",
         "src/features/canvas/noteReferenceSource.ts",
         "src/features/canvas/pluginReferenceSource.ts",
-        // Phase 14: Canvas rich-text parity
         "src/components/editor/extensions/createRichTextExtensions.ts",
         "src/components/editor/plain-text-html.ts",
         "src/features/canvas/nodes/staticRichText.ts",
-        // Symbols
         "src/features/symbols/names.ts",
         "src/features/symbols/search.ts",
         "src/features/symbols/store.ts",
@@ -464,29 +395,17 @@ export default defineConfig(() => ({
         "src/components/editor/SelectionToolbar.tsx",
         "src/components/editor/extensions/SelectionKept.ts",
         "scripts/symbols-data/transform.ts",
-        // Built-in Plugin build lane (issue #444): the pure build, target, and
-        // bundle-size logic.
         "scripts/build-builtin-plugins.ts",
-        // Cuba Map Template build (issue #755): the pure topology, simplification,
-        // projection, and rendering steps.
         "scripts/build-cuba-template.ts",
-        // Plugin tooling (issue #455): the CLI, the generated configs, the
-        // shared file listing, and the boundary, layout, and package checks,
-        // each with a unit test. `steps.ts` is deliberately absent: only the
-        // slow lane exercises it.
         "scripts/plugin/cli.ts",
         "scripts/plugin/config.ts",
         "scripts/plugin/files.ts",
         "scripts/plugin/import-boundary.ts",
         "scripts/plugin/layout.ts",
         "scripts/plugin/package.ts",
-        // Echoes Built-in Plugin (issue #449): the analyzer and the find logic.
         "plugins/maibuk-echoes/find-echoes.ts",
         "plugins/maibuk-echoes/language.ts",
-        // Maps Built-in Plugin (issue #753): the export core, which is pure and
-        // DOM-free, so its tests need no canvas.
         "plugins/maibuk-maps/export.ts",
-        // Frame-rate lane (issue #372): the pure Frame Report, budget, and parsers.
         "src/test/support/frames/frame-report.ts",
         "src/test/support/frames/attribution.ts",
         "src/test/support/frames/budget.ts",
@@ -494,14 +413,6 @@ export default defineConfig(() => ({
         "src/test/support/frames/cli.ts",
         "src/test/support/frames/scenarios.ts",
         "src/test/support/frames/sources/*.ts",
-        // Plugin conformance lane (issue #447): the host platform rule, the
-        // check runner and its per-check leak attribution, the collector
-        // client, and the lane's pure parts (the version gate and the
-        // collector/report helpers). `seam.ts` and `ConformancePage.tsx` are
-        // deliberately absent: only the native lane exercises them (the real
-        // sandbox, Worker, broker, and lifecycle), and no Vitest test reaches
-        // them. `fixture.ts`, `run.ts`, and `index.ts` are on that same
-        // native-only path.
         "src/features/plugins/host-platform.ts",
         "src/features/plugins/windows-frame-record.ts",
         "src/features/plugins/conformance/checks.ts",
@@ -517,22 +428,15 @@ export default defineConfig(() => ({
         "src/test/support/plugin-conformance/report.ts",
         "src/test/support/plugin-conformance/wait.ts",
         "scripts/plugin-conformance-gate.mjs",
-        // Plugins bench lane (issue #448): the marks gate and the driver's pure
-        // measurement primitives and seed shape. `driver.ts`, `seed.ts`,
-        // `protocol.ts`, and `index.ts` are deliberately absent: the gated
-        // WebKitGTK driver only runs inside the real app and no Vitest test
-        // reaches them.
         "src/lib/bench-marks.ts",
         "src/features/plugins/bench/measure.ts",
         "src/features/plugins/bench/types.ts",
-        // Deep-link / strict link-uri
         "src/features/links/link-uri.ts",
         "src/features/links/navigate.ts",
         "src/features/deep-link/resolve.ts",
         "src/features/links/resolve-target.ts",
         "src/features/links/link-preview.ts",
         "src/features/deep-link/bridge.ts",
-        // Tutorial (issue #189)
         "src/features/tutorial/library-switch.ts",
         "src/features/tutorial/tutorial-library.ts",
         "src/features/tutorial/sample-library.ts",
@@ -556,16 +460,12 @@ export default defineConfig(() => ({
     },
   },
 
-  // Absolute asset URLs: with a relative base, reloading a nested route such
-  // as /book/:id resolves assets under /book/ and the SPA fallback answers
-  // the module requests with index.html.
   base: "/",
 
   preview: {
     headers: isolation,
   },
 
-  // Only apply Tauri-specific options when building for Tauri
   ...(isWeb
     ? {
         server: {
@@ -574,10 +474,7 @@ export default defineConfig(() => ({
         },
       }
     : {
-        // Vite options tailored for Tauri development
-        // 1. prevent Vite from obscuring rust errors
         clearScreen: false,
-        // 2. tauri expects a fixed port, fail if that port is not available
         server: {
           port: 1420,
           strictPort: true,
@@ -589,7 +486,6 @@ export default defineConfig(() => ({
                 port: 1421,
               }
             : undefined,
-          // 3. watch neither `src-tauri` nor anything else outside the app
           ...devServer,
           headers: isolation,
         },

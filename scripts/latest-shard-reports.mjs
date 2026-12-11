@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Picks the newest attempt of each test shard's blob report for the coverage
-// merge. "Re-run failed jobs" uploads a second report for the re-run shard, and
-// the merge must read that one, not the failed report it replaces (PR #546).
-//
-//   node scripts/latest-shard-reports.mjs <artifacts dir> <reports dir>
-//
-// Each artifact downloads into its own folder, vitest-blob-<shard>-attempt-<n>;
-// the files of the newest folder per shard are copied into the reports dir.
 import { cpSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";

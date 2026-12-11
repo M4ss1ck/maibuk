@@ -1,17 +1,3 @@
-/**
- * The `plugin:*` command line (issue #455). `tsx scripts/plugin/cli.ts <command>
- * <plugin-path>` runs one tooling step over an external Plugin, or `check` runs
- * every step in the plan's order and stops at the first failure. Every step
- * reports `{ ok, details }` and never calls `process.exit`; this module owns the
- * process's exit code and the printed lines, so a failing step is testable
- * without a real toolchain: {@link runCheck} takes the steps and the log line,
- * and {@link parseCommand} is the argument parser on its own.
- *
- * The Maibuk checkout is wherever this CLI runs from; the Plugin path resolves
- * against `INIT_CWD` (what pnpm sets to the folder the author typed the command
- * in), falling back to `process.cwd()`, so `pnpm plugin:check ../my-plugin`
- * works.
- */
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,60 +7,42 @@ import { CHECK_ORDER, pluginSteps, type PluginStepName } from "./steps";
 export { CHECK_ORDER } from "./steps";
 export type { PluginStepName } from "./steps";
 
-/** What one step found: whether it passed and the lines to print. */
 export interface StepResult {
-  /** True when the step passed. */
   ok: boolean;
-  /** One line per problem (or per fact) the step wants to report. */
   details: string[];
 }
 
-/** One named step of the check. */
 export interface CheckStep {
-  /** The step name printed in `PASS`/`FAIL` lines. */
   name: string;
-  /** Runs the step; never throws for a step failure, only for a programming error. */
   run(): Promise<StepResult>;
 }
 
-/** One step's outcome after {@link runCheck} timed it. */
 export interface CheckStepOutcome {
   name: string;
   ok: boolean;
   details: string[];
-  /** How long the step took, in milliseconds. */
   ms: number;
 }
 
-/** What {@link runCheck} found. */
 export interface CheckOutcome {
-  /** True when every step passed. */
   ok: boolean;
-  /** `0` when every step passed, `1` otherwise. */
   code: number;
-  /** Every step that ran, in order, with its timing. */
   steps: CheckStepOutcome[];
 }
 
-/** Every command the CLI accepts: the step names, plus `check` and `configs`. */
 export const COMMANDS = [...CHECK_ORDER, "check", "configs"] as const;
 
-/** A command name, the whole check, or the config generation `setup` runs. */
 export type PluginCommand = PluginStepName | "check" | "configs";
 
-/** A parsed command line. */
 export interface ParsedCommand {
   command: PluginCommand;
-  /** The Plugin path exactly as written; the caller resolves it. */
   path: string;
 }
 
-/** Why a command line could not be parsed. */
 export interface ParseError {
   error: string;
 }
 
-/** The usage block printed for a bad or missing command line. */
 export const USAGE = [
   "Usage: tsx scripts/plugin/cli.ts <command> <plugin-path>",
   "",
@@ -91,10 +59,6 @@ export const USAGE = [
   "  configs    Write <plugin>/.maibuk/ with the generated TypeScript configs",
 ].join("\n");
 
-/**
- * Parses `<command> <plugin-path>`, returning the command and the Plugin path
- * exactly as written, or a message naming what is missing or unknown.
- */
 export function parseCommand(argv: readonly string[]): ParsedCommand | ParseError {
   const [command, target] = argv;
   if (command === undefined || command === "") return { error: "no command was given" };
@@ -107,11 +71,6 @@ export function parseCommand(argv: readonly string[]): ParsedCommand | ParseErro
   return { command: command as PluginCommand, path: target };
 }
 
-/**
- * Runs `steps` in order, printing `PASS <name> (<ms>ms)` or `FAIL <name>` plus
- * the failing step's details, and stops at the first failure. Prints one final
- * line and returns exit code `0` only when every step passed.
- */
 export async function runCheck(
   steps: readonly CheckStep[],
   log: (line: string) => void = console.log
@@ -153,7 +112,6 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** Resolves the Plugin path against `INIT_CWD` (what pnpm sets), else the cwd. */
 function resolvePluginRoot(path: string): string {
   const base = process.env.INIT_CWD ?? process.cwd();
   return isAbsolute(path) ? path : resolve(base, path);
@@ -172,8 +130,6 @@ async function main(): Promise<number> {
   }
   const maibukRoot = resolve(import.meta.dirname, "../..");
 
-  // `configs` only generates the editor's TypeScript configs, so it runs before
-  // the manifest check: `setup` runs it right after writing `maibuk.local.json`.
   if (parsed.command === "configs") {
     const { checkConfigPath, pathsConfigPath } = await writeGeneratedConfigs(
       pluginRoot,

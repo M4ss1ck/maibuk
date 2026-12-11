@@ -1,7 +1,3 @@
-// Re-checks a frame-rate lane report against today's budget (issue #372):
-//   pnpm exec tsx scripts/frame-bench-budget.ts .bench/frames-chromium.json
-// Prints the budget table and exits 1 on any fail, not-measured, refused, or
-// missing scenario. `pnpm bench:frames` runs the same check after a run.
 import { readFileSync } from "node:fs";
 import {
   type FrameBenchReport,

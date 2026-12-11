@@ -1,5 +1,3 @@
-// The Dictation phrase conformance report (issue #285): pure over model
-// scores, so the gate lane tests the bars without a model.
 import type { ModelSpec } from "@/features/dictation/types";
 import {
   SHIP_BAR_HIT_RATE,
@@ -13,14 +11,8 @@ export interface ScoredModel {
   score: ModelScore;
 }
 
-/** A phase 1 candidate (scripts/dictation-conformance/candidates.json, issue #663). */
 export type Candidate = Pick<ModelSpec, "id" | "tier" | "languages" | "capabilities">;
 
-/**
- * One run per model and language. A model for one language keeps its id; a
- * multilingual one is `<id>-<language>`, the name the native lanes write its
- * transcripts under.
- */
 export function languageRuns(models: readonly Candidate[]): Candidate[] {
   return models.flatMap(({ id, tier, languages, capabilities }) =>
     languages.map((language) => ({
@@ -34,12 +26,10 @@ export function languageRuns(models: readonly Candidate[]): Candidate[] {
 
 export interface Report {
   markdown: string;
-  /** Every failed bar; empty means the ship gate passes. */
   failures: string[];
 }
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
-/** A model's name hit rate, or "not recorded" before the names tier has a take. */
 export const namesRate = (rate: number | null) => (rate === null ? "not recorded" : pct(rate));
 const cell = (text: string) => text.replace(/\|/g, "\\|") || "(nothing)";
 
@@ -50,7 +40,6 @@ function label(phrase: PhraseScore): string {
   return row.entry.id;
 }
 
-/** The ship bars one model fails (issue #285); empty when it passes. */
 export function failedBars({ spec, score }: ScoredModel): string[] {
   const failed: string[] = [];
   if (score.missingItems.length) failed.push(`${score.missingItems.length} clips missing`);
@@ -61,9 +50,6 @@ export function failedBars({ spec, score }: ScoredModel): string[] {
   ) {
     failed.push(`hit rate ${pct(score.hitRate)} < ${pct(SHIP_BAR_HIT_RATE)}`);
   }
-  // A sentence that runs something on its own text is a command said alone,
-  // which the whole-line rule runs by design (ADR 0015); only a mishearing
-  // that turns prose into an action fails.
   if (score.misheardProseTriggers > 0) {
     failed.push(`${score.misheardProseTriggers} misheard prose triggers`);
   }

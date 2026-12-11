@@ -1,6 +1,3 @@
-// Web half of the dictation conformance lane: drives the PRODUCTION web host
-// in a real browser and leaves a trace on window.__conformance.result. It owns
-// no engine code; all timing is measured here, against the audio timeline.
 import { MODEL_CATALOG } from "@/features/dictation/catalog";
 import type { DictationEvent } from "@/features/dictation/types";
 import { cacheModelFiles } from "@/lib/platform/web/dictation/cache-model-files";
@@ -43,8 +40,6 @@ const status = document.getElementById("status");
 async function buildResult(modelId: string, audioSeconds: number): Promise<ConformanceResult> {
   const entry = MODEL_CATALOG.find((m) => m.id === modelId);
   if (!entry) throw new Error(`unknown model: ${modelId}`);
-  // Same-origin copies served by the preview (web.mjs links them in). A
-  // Playwright route.fulfill of the 82 MB Small decoder crashes the page.
   const spec = {
     ...entry,
     files: entry.files.map((file) => ({
@@ -61,9 +56,6 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
   const support = await host.isSupported();
   if (!support.supported) throw new Error(`unsupported: ${JSON.stringify(support)}`);
 
-  // The window opens at load, so loading the model counts against the bar.
-  // buffered replays entries from before (the one-time model install), which
-  // the window filters out: the bar is about dictating, not downloading.
   const runStart = performance.now();
   const loadStart = runStart;
   await host.load(spec);
@@ -87,8 +79,6 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
 
   const raw: RawEvent[] = [];
   const violations: string[] = [];
-  // Audio t0 is the moment the first 100 ms chunk starts playing: the first
-  // "level" event is emitted when that chunk arrives, 0.1 s after it began.
   let audioT0: number | null = null;
   let stopped = false;
   let lastFinalText: string | null = null;
@@ -101,7 +91,7 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
     }
     if (event.type === "level") {
       if (audioT0 === null) audioT0 = ts - 100;
-      return; // level events are raw and not part of the trace
+      return;
     }
     if (event.type === "error") {
       violations.push(`error event: ${event.code}`);
@@ -120,7 +110,6 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
   await host.start(listener);
   await new Promise((resolve) => setTimeout(resolve, (audioSeconds + 1.5) * 1000));
   await host.stop();
-  // stop() resolving means the stream ended: the stopped event is at this time.
   const stoppedAt = performance.now();
   stopped = true;
   raw.push({ ts: stoppedAt, type: "stopped" });

@@ -1,16 +1,8 @@
 #!/usr/bin/env node
-// `pnpm lint`: Biome's lint, format, and assist checks over the repo, failing
-// on any error, warning, or info (issue #670). `biome check
-// --error-on-warnings` exits 0 on infos, so this reads the JSON summary, and
-// on a finding reruns with the default reporter to print it readably.
-//
-//   pnpm lint [biome check args...]     pnpm lint:fix applies the safe fixes
-
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** Errors + warnings + infos in a `--reporter=json` run; Infinity if unreadable. */
 export function lintFindings(stdout) {
   try {
     const json = stdout.slice(Math.max(0, stdout.search(/^\{/m)));
