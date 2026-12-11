@@ -1860,7 +1860,7 @@ describe("files.save (ADR 0040)", () => {
     const { saver, port } = saveSetup();
     const DETACHED = 0xde;
     type NodeBlobPart = ConstructorParameters<typeof NodeBlob>[0][number];
-    function isUnreadable(part: NodeBlobPart | undefined): boolean {
+    function isUnreadable(part: NodeBlobPart): boolean {
       return (
         Object.prototype.toString.call(part) === "[object Uint8Array]" &&
         (part as Uint8Array)[0] === DETACHED
