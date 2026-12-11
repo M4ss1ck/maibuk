@@ -1,10 +1,3 @@
-// Deterministic inputs for the Note Filter bench (issue #650). The bench
-// measures them in the periodic lane (`pnpm bench:notes-filter`); the gate
-// lane only checks that the fixture still covers every case and that every
-// case removes some Notes, never timings.
-//
-// No Math.random: a seeded mulberry32 keeps the 5,000 Notes identical on
-// every run.
 import type { NoteFilterCriteria, NoteWithBook } from "@/components/notes/notes-list-model";
 
 export const NOTES_FILTER_BENCH_SIZE = 5000;
@@ -24,7 +17,6 @@ export const TAGS = [
 
 const WORDS = ["alpha", "beta", "gamma", "delta", "echo", "foxtrot", "golf", "hotel"];
 
-/** Seeded LCG (mulberry32); no Math.random so the fixture is deterministic. */
 function createRng(seed: number): () => number {
   let state = seed >>> 0;
   return () => {

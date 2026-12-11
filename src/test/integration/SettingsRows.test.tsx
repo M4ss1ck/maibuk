@@ -27,8 +27,6 @@ const { platformState, syncState, mockT, aboutRenders } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-i18next", () => ({
-  // Stable t across renders: sections key effects on t, and a fresh function
-  // identity every render would re-run them forever.
   useTranslation: () => ({
     t: mockT,
     i18n: { language: "en", resolvedLanguage: "en" },
@@ -124,7 +122,6 @@ vi.mock("@/components/sync/AuthDialog", () => ({ AuthDialog: () => null }));
 vi.mock("@/components/sync/PassphraseDialog", () => ({ PassphraseDialog: () => null }));
 vi.mock("@/components/sync/ConflictDialog", () => ({ ConflictDialog: () => null }));
 vi.mock("@/components/settings/AsciiBanner", () => ({ AsciiBanner: () => null }));
-// Counts renders of one section, to prove a row request leaves the page alone.
 vi.mock("@/components/settings/AboutSection", async (importOriginal) => {
   const { AboutSection } =
     await importOriginal<typeof import("@/components/settings/AboutSection")>();
@@ -177,7 +174,6 @@ function resetStores() {
   syncState.userEmail = "writer@example.com";
 }
 
-/** Tabs from the top of the page until the named button is focused. */
 async function tabToButton(user: ReturnType<typeof userEvent.setup>, name: string) {
   const target = screen.getByRole("button", { name });
   for (let i = 0; i < 200 && document.activeElement !== target; i++) {
@@ -187,7 +183,6 @@ async function tabToButton(user: ReturnType<typeof userEvent.setup>, name: strin
   return target;
 }
 
-/** Opens both collapsed blocks the way a keyboard author would (focus + Enter). */
 async function openCollapsedBlocks(user: ReturnType<typeof userEvent.setup>) {
   for (const name of ["settings.advanced", "settings.pasteCleanup.advanced"]) {
     screen.getByRole("button", { name }).focus();
@@ -215,7 +210,6 @@ describe("Settings rows", () => {
     const user = userEvent.setup();
     renderSettings();
 
-    // Rows inside the collapsed blocks only exist once opened.
     await openCollapsedBlocks(user);
 
     const actualPlatform = currentSettingsPlatform();
@@ -236,14 +230,10 @@ describe("Settings rows", () => {
     const orphans: string[] = [];
     for (const element of document.querySelectorAll(ORPHAN_SELECTOR)) {
       const html = element as HTMLElement;
-      // Dialogs portal outside the page; their buttons belong to the dialog.
       if (html.closest('[role="dialog"]')) continue;
-      // The outline and the section menu move around the page; they are not settings.
       if (html.closest("[data-settings-navigation]")) continue;
-      // Section disclosure toggles are not settings controls.
       if (html.matches("button[aria-expanded]") && !html.closest("[data-settings-row]")) continue;
       if (html.closest("[data-settings-row]")) continue;
-      // Naming walks computed styles, so only controls outside a row pay for it.
       if (computeAccessibleName(html) !== "") {
         orphans.push(
           `${html.tagName.toLowerCase()}[${[...html.attributes].map((a) => a.name).join(",")}]`
@@ -253,9 +243,6 @@ describe("Settings rows", () => {
     expect(orphans).toEqual([]);
   });
 
-  // Each Tab walks the whole page's focusables, so each block gets its own
-  // test, and each starts at the control just before its toggle: walking the
-  // whole page by Tab took 8 s here and over 30 s under coverage on CI.
   it("opens the Paste Cleanup advanced block with Tab and Enter alone", async () => {
     const user = userEvent.setup();
     renderSettings();
@@ -288,10 +275,6 @@ describe("Settings rows", () => {
     expect(useSettingsRevealStore.getState().pendingRowId).toBeNull();
   });
 
-  // A Settings section's height is not settled when the request arrives, so the
-  // reveal always jumps to where the row is now: with motion allowed (the
-  // matchMedia default, no preference requested) it must not glide, and the
-  // focus must not scroll first.
   it("jumps to a requested row, and focus does not jump first", async () => {
     const original = Element.prototype.scrollIntoView;
     const scrollIntoView = vi.fn();
@@ -309,8 +292,6 @@ describe("Settings rows", () => {
     }
   });
 
-  // A section link (the Dictation bar's settings button) puts the section's
-  // heading at the top, so the section above does not fill the screen.
   it("jumps a section-aligned request to its section's heading", async () => {
     const original = Element.prototype.scrollIntoView;
     const scrollIntoView = vi.fn();
@@ -342,8 +323,6 @@ describe("Settings rows", () => {
 
     focusSettingsRow("theme");
     await waitFor(() => expect(document.activeElement).toBe(firstTheme));
-    // Setting and clearing the pending row once re-rendered every section of
-    // the page; on CI that doubled the wait before the first focus attempt.
     expect(aboutRenders.count).toBe(before);
   });
 
@@ -396,15 +375,10 @@ describe("Settings rows", () => {
     focusSettingsRow("syncAutoSync" as SettingsRowId);
 
     const heading = document.querySelector('[data-settings-section="sync"]') as HTMLElement;
-    // The fallback waits out 10 animation frames by design: ~300ms here.
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 
-  // The Backup list loads after Settings mounts and grows its card when the
-  // entries arrive, moving every row below it. A reveal that scrolls at once
-  // lands where the row was while loading, not where it ends up.
   describe("while the Backup list loads", () => {
-    /** A deterministic requestAnimationFrame queue: callbacks run only when run() advances. */
     function installFrameQueue() {
       const queue: Array<{ id: number; callback: FrameRequestCallback }> = [];
       const live = new Set<number>();
@@ -455,7 +429,6 @@ describe("Settings rows", () => {
       };
     }
 
-    /** Holds the Backup read pending until the test releases it. */
     function deferBackupLoad() {
       const emptyPage = { entries: [], totalCount: 0, totalSizeBytes: 0, page: 1, pageSize: 10 };
       let resolveLoad!: (page: typeof emptyPage) => void;
@@ -488,8 +461,6 @@ describe("Settings rows", () => {
       try {
         renderWithDictationModels();
         focusSettingsRow("dictationVocabulary");
-        // Flush the reveal effect so the first frame is queued; the deferred
-        // Backup read keeps the loading marker mounted.
         await act(async () => {});
 
         frames.run(12);
@@ -521,8 +492,6 @@ describe("Settings rows", () => {
       try {
         renderWithDictationModels();
         focusSettingsRow("dictationVocabulary");
-        // Flush the reveal effect so the first frame is queued; the deferred
-        // Backup read keeps the loading marker mounted.
         await act(async () => {});
 
         frames.run(12);
@@ -551,8 +520,6 @@ describe("Settings rows", () => {
       try {
         renderSettings();
         focusSettingsRow("backupsList");
-        // Flush the reveal effect so the first frame is queued; the deferred
-        // Backup read keeps the loading marker mounted.
         await act(async () => {});
 
         frames.run(12);
@@ -584,7 +551,6 @@ describe("Settings rows", () => {
         const firstTheme = within(group).getAllByRole("button")[0];
 
         focusSettingsRow("theme");
-        // Flush the reveal effect so the first frame is queued.
         await act(async () => {});
         frames.run(3);
 

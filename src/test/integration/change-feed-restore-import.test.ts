@@ -123,7 +123,6 @@ describe("write path integration", () => {
   });
 
   it("restores a version as a local change, returns the stored rows, and refreshes mounted views", async () => {
-    // Arrange a book with an open editor, then snapshot it.
     const book = await useBookStore.getState().createBook({ title: "Draft", authorName: "A" });
     const chapter = await useChapterStore.getState().createChapter({
       bookId: book.id,
@@ -136,7 +135,6 @@ describe("write path integration", () => {
     });
     expect(version).not.toBeNull();
 
-    // Mount the views the way BookEditor does, then edit past the version.
     await useBookStore.getState().loadBook(book.id);
     await useChapterStore.getState().loadChapters(book.id);
     useChapterStore
@@ -151,7 +149,6 @@ describe("write path integration", () => {
     const applied = await useVersionStore.getState().restoreVersion(version!.id);
     const afterRestore = Math.floor(Date.now() / 1000);
 
-    // Stored result returned, content reverted, timestamps read as now.
     expect(applied?.book.title).toBe("Draft");
     expect(applied?.chapters.find((c) => c.id === chapter.id)?.content).toBe("<p>Original</p>");
     const row = await testDb.select<{ content_updated_at: number; updated_at: number }[]>(
@@ -162,11 +159,8 @@ describe("write path integration", () => {
     expect(row[0].content_updated_at).toBeLessThanOrEqual(afterRestore);
     expect(row[0].content_updated_at).toBe(row[0].updated_at);
 
-    // One local content Change for the restored book (plus the pre-restore
-    // version's own snapshot read emits nothing — it only writes versions).
     expect(changes).toEqual([{ entity: "book", id: book.id, origin: "local", kind: "content" }]);
 
-    // Mounted views refreshed in place: no loading state, selection kept.
     expect(useBookStore.getState().isLoading).toBe(false);
     expect(useChapterStore.getState().isLoading).toBe(false);
     expect(useBookStore.getState().currentBook?.title).toBe("Draft");
@@ -175,7 +169,6 @@ describe("write path integration", () => {
       content: "<p>Original</p>",
     });
 
-    // The pre-restore safety version exists.
     const preRestore = await testDb.select<{ id: string }[]>(
       "SELECT id FROM book_versions WHERE book_id = ? AND trigger_type = 'pre-restore'",
       [book.id]
@@ -260,18 +253,14 @@ describe("write path integration", () => {
     );
     expect(chapters.map((c) => c.title)).toEqual(["Chapter One"]);
 
-    // The import returns the rows as stored, after normalization.
     expect(result.book).toMatchObject({ id: bookId, title: "Imported Book", language: "es" });
     expect(result.chapters.map((c) => c.id)).toHaveLength(1);
     expect(result.chapters[0].content).toMatch(/<h2 id="[^"]+">Intro<\/h2>/);
 
-    // Every persisted write announced itself as a local change; nothing
-    // remote was signalled by the import.
     expect(changes.length).toBeGreaterThan(0);
     expect(changes.every((c) => c.origin === "local")).toBe(true);
     expect(changes[0]).toMatchObject({ entity: "book", id: bookId });
 
-    // The gallery view picked the new book up.
     expect(useBookStore.getState().books.map((b) => b.id)).toContain(bookId);
   });
 
@@ -280,8 +269,6 @@ describe("write path integration", () => {
     mockReadEpub.mockReturnValue({ packagePath: "EPUB/package.opf" });
     mockNormalizeEpubProject.mockReturnValue({
       ...normalized,
-      // filename is NOT NULL: this asset fails after the book and chapters
-      // already persisted.
       assets: [
         { filename: undefined as unknown as string, href: "EPUB/bad.png", mediaType: "image/png" },
       ],
@@ -291,7 +278,6 @@ describe("write path integration", () => {
       importEpubProject({ bytes: new Uint8Array([1]), acknowledged: true })
     ).rejects.toThrow();
 
-    // No book, chapter, or tombstone rows survive...
     const books = await testDb.select<{ n: number }[]>("SELECT COUNT(*) AS n FROM books");
     expect(books[0].n).toBe(0);
     const chapters = await testDb.select<{ n: number }[]>("SELECT COUNT(*) AS n FROM chapters");
@@ -300,7 +286,6 @@ describe("write path integration", () => {
       "SELECT COUNT(*) AS n FROM sync_tombstones"
     );
     expect(tombstones[0].n).toBe(0);
-    // ...and the views hold no phantom book.
     expect(useBookStore.getState().books).toEqual([]);
     expect(useBookStore.getState().currentBook).toBeNull();
   });

@@ -1,13 +1,3 @@
-/**
- * The long Chapter the Plugin highlight budget is measured on (#401): the
- * `perfLongChapter` seed's shape, 300 paragraphs and 19771 words by countWords,
- * generated from a fixed seed so every run measures the same document. This
- * module is the single source, never a separate copy: the frame-rate lane's
- * seed (`e2e/support/seed/perf-libraries.ts`) imports `longChapterHtml` from
- * here. It has no app or platform imports, so a unit test, a bench, and the
- * seed can all build it.
- */
-
 import type { PluginHighlightRange } from "@/features/plugins/types";
 
 const WORDS =
@@ -15,7 +5,6 @@ const WORDS =
     " "
   );
 
-/** Park-Miller: the same sequence on every build. */
 export function random(seed: number): () => number {
   let state = seed;
   return () => {
@@ -36,13 +25,10 @@ function paragraph(next: () => number): string {
   return Array.from({ length: count }, () => sentence(next)).join(" ");
 }
 
-/** `perfLongChapter`'s long Chapter: 300 paragraphs, 19771 words by countWords. */
 export const LONG_CHAPTER_PARAGRAPHS = 300;
 
-/** The ~500 ranges the Echoes budget places on a long Chapter (#401, #403). */
 export const HIGHLIGHT_RANGE_COUNT = 500;
 
-/** A long Chapter's HTML: paragraphs with a heading and a list now and then. */
 export function longChapterHtml(): string {
   const next = random(372);
   const blocks: string[] = [];
@@ -56,11 +42,6 @@ export function longChapterHtml(): string {
   return blocks.join("");
 }
 
-/**
- * `count` non-overlapping ranges on whole words spread evenly through `text`,
- * the shape Echoes hands `editor.setHighlights`: in plain-text offsets, with a
- * label so the accessible rendering is exercised too.
- */
 export function spreadHighlightRanges(
   text: string,
   count = HIGHLIGHT_RANGE_COUNT

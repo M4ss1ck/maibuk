@@ -31,8 +31,6 @@ function snapshot() {
   return raw === null ? null : JSON.parse(raw);
 }
 
-// The stylesheet is not loaded in jsdom, so --color-background resolves to ""
-// unless a test says what it paints.
 function stubComputedBackground(read: () => string) {
   return vi.spyOn(window, "getComputedStyle").mockReturnValue({
     getPropertyValue: (property: string) => (property === "--color-background" ? read() : ""),

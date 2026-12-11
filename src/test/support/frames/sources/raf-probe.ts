@@ -1,7 +1,3 @@
-// Probe source (issue #372): the in-page rAF recorder's dump to the
-// normalized sample set, for engines with no tracing protocol (WebKit). Also the shared reader for the probe's
-// keystroke and long-animation-frame records, which every source attaches.
-
 import {
   FrameReportRefused,
   type FrameSample,
@@ -13,20 +9,10 @@ import {
 import { attributeKeyPresses } from "@/test/support/frames/attribution";
 import type { ProbeDump } from "@/test/support/frames/probe";
 
-/** Fewer quiet-page deltas than this cannot establish the refresh interval. */
 const MIN_CALIBRATION_FRAMES = 30;
-/** Share of quiet-page deltas that must sit within 10% of their median. */
 const MIN_STEADY_SHARE = 0.8;
-/** A frame this long is a long animation frame, the LoAF API's own threshold. */
 const LONG_FRAME_MS = 50;
 
-/**
- * The refresh interval from a quiet page's rAF cadence, accepted only when the
- * cadence is steady; a busy or throttled page refuses. It is the mean of the
- * deltas near the median, not the median itself: WebKit rounds its clock to
- * whole milliseconds, so a 60 Hz cadence reads 16, 17, 17, 16... and its
- * median would be a whole number that real frames overrun.
- */
 export function refreshIntervalFromCadence(deltas: number[]): number {
   const valid = deltas.filter((delta) => Number.isFinite(delta) && delta > 0);
   if (valid.length < MIN_CALIBRATION_FRAMES) {
@@ -55,7 +41,6 @@ function isDump(dump: unknown): dump is ProbeDump {
   );
 }
 
-/** The probe's keystroke and long-animation-frame records, as samples. */
 export function probeInputsAndLongFrames(dump: ProbeDump): {
   inputs: InputSample[];
   longAnimationFrames: LongAnimationFrame[];
@@ -81,11 +66,6 @@ export function probeInputsAndLongFrames(dump: ProbeDump): {
   return { inputs, longAnimationFrames: attributeKeyPresses(longAnimationFrames, inputs) };
 }
 
-/**
- * Frames from consecutive rAF timestamps: each frame lasts until the next one
- * starts. Where the engine has no Long Animation Frames API, every frame over
- * 50 ms stands in for one, without script attribution.
- */
 export function parseProbeDump(dump: ProbeDump, refreshIntervalMs: number): FrameSampleSet {
   const { inputs, longAnimationFrames } = probeInputsAndLongFrames(dump);
   const stamps = dump.rafTimestamps;

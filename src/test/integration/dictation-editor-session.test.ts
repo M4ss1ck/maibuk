@@ -124,12 +124,9 @@ describe("Dictation line to rich-text document", () => {
       await focused;
       await session.start();
       host.emitFinal("primero nuevo elemento segundo");
-      // TipTap keeps a trailing paragraph after a list, like toggleBulletList does.
       expect(editor.getHTML()).toBe("<p>Primero</p><ul><li><p>Segundo</p></li></ul><p></p>");
       expect(undoDepth(editor.state)).toBe(1);
       expect(stats.summary().spokenPunctuationCount).toBe(1);
-      // Inside the new list item, a spoken item splits it again as one more step.
-      // The caret stayed in the list item; the trailing paragraph is TipTap's.
       host.emitFinal("tercero nuevo elemento cuarto");
       expect(editor.getHTML()).toBe(
         "<p>Primero</p><ul><li><p>Segundo tercero</p></li><li><p>Cuarto</p></li></ul><p></p>"
@@ -181,8 +178,6 @@ describe("Dictation line to rich-text document", () => {
       host.emitFinal("si vienes abre interrogación me avisas cierra interrogación");
       expect(editor.getHTML()).toBe("<p>Si vienes ¿me avisas?</p>");
       expect(undoDepth(editor.state)).toBe(1);
-      // Across two finished lines: the question starts in the first line and
-      // closes in the second, so the opener goes at its sentence start.
       editor.commands.setContent("<p></p>");
       state = { capitalizeNext: false, noSpaceNext: false, allCaps: false };
       host.emitFinal("qué hora");
@@ -390,7 +385,6 @@ describe("Dictation line to rich-text document", () => {
     try {
       await new Promise<void>((resolve) => editor.on("create", () => resolve()));
       document.body.appendChild(editor.view.dom);
-      // Caret into the nested empty item: the deepest empty paragraph in a list item.
       let emptyPos: number | null = null;
       let emptyDepth = -1;
       editor.state.doc.descendants((node, pos) => {
@@ -496,12 +490,10 @@ describe("Dictation line to rich-text document", () => {
       editor.commands.focus();
       await focused;
       await session.start();
-      // "coma" is switched off and "punto y la parte" is the author's alias.
       host.emitFinal("hola coma cómo estás punto y la parte mañana");
       expect(editor.getHTML()).toBe("<p>Hola coma cómo estás.</p><p>Mañana</p>");
       expect(undoDepth(editor.state)).toBe(1);
       expect(stats.summary().spokenPunctuationCount).toBe(1);
-      // The alias works for scratch that too, and never reaches the text.
       host.emitFinal("bórralo.");
       expect(editor.getHTML()).toBe("<p>Hola coma cómo estás.</p><p></p>");
       expect(undoDepth(editor.state)).toBe(2);
@@ -582,7 +574,6 @@ describe("Dictation line to rich-text document", () => {
       await focused;
       await session.start();
       const line = () => editor.view.dom.querySelector("p");
-      // The Placeholder still sees an empty document: the partial is a widget, not text.
       host.emitPartial("hola mun");
       expect(line()?.querySelector(".dictation-partial")?.textContent).toBe("hola mun");
       expect(line()?.classList.contains("is-editor-empty")).toBe(true);

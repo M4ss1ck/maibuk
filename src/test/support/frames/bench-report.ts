@@ -1,13 +1,3 @@
-// The frame-rate lane's JSON report and its budget check (issue #372).
-//
-// A run writes one report per source under .bench/ (frames-<source>.json):
-// its environment, the scenarios it was asked for, and every repetition's
-// normalized samples. The check re-judges the samples against today's budget
-// table rather than trusting verdicts stored in the file, so an old report
-// can be re-checked and two reports are compared by the same rules. It fails
-// on any `fail`, any `not-measured`, any refused scenario, and any scenario
-// that was asked for but is missing.
-
 import { budgetFor, FRAME_BUDGETS } from "@/test/support/frames/budget";
 import {
   aggregateSamples,
@@ -20,17 +10,13 @@ import type { FrameSource } from "@/test/support/frames/scenarios";
 
 export interface FrameBenchEnvironment {
   source: FrameSource;
-  /** chromium, webkit, android-webview, or webkitgtk (the desktop source's engine). */
   engine: string;
   engineVersion: string;
-  /** headed, new-headless, or device. */
   mode: string;
   platform: string;
   device?: { model: string; abi: string; androidVersion: string; serial: string };
-  /** The desktop source's shell: X11 or Wayland, the Tauri build profile, and the WebKitGTK version. */
   desktop?: { displayServer: string; buildProfile: "release" | "debug"; webkitgtk: string | null };
   refreshIntervalMs: number | null;
-  /** Where the refresh interval came from: trace, raf-cadence, or surfaceflinger. */
   refreshSource: string;
   cpuThrottling: number;
   viewport: { width: number; height: number } | null;
@@ -41,7 +27,6 @@ export interface FrameBenchEnvironment {
 export interface FrameBenchScenarioResult {
   id: string;
   runs: FrameSampleSet[];
-  /** Set when the scenario could not be measured at all. */
   refused?: string;
 }
 
@@ -49,7 +34,6 @@ export interface FrameBenchReport {
   version: 1;
   createdAt: string;
   environment: FrameBenchEnvironment;
-  /** Every scenario this run was asked for; a missing one fails the check. */
   requested: string[];
   scenarios: FrameBenchScenarioResult[];
 }
@@ -98,7 +82,6 @@ export function checkFrameBench(report: FrameBenchReport): BenchCheck {
 }
 
 const ms = (value: number) => value.toFixed(1);
-/** Long frames listed per failing scenario, longest first. */
 const LONG_FRAMES_LISTED = 20;
 
 function row(label: string, report: FrameReport, verdict: string): string {
@@ -108,7 +91,6 @@ function row(label: string, report: FrameReport, verdict: string): string {
   return `| ${label} | ${s.frames} | ${ms(s.p50Ms)} | ${ms(s.p95Ms)} | ${ms(s.p99Ms)} | ${s.droppedPct.toFixed(2)}% (${s.missedVsyncs}) | ${ms(s.worstMs)} | ${s.longAnimationFrames} | ${input} | ${handler} | ${verdict} |`;
 }
 
-/** The markdown budget table, failing lines, and top long-frame scripts. */
 export function formatFrameBench(
   report: FrameBenchReport,
   check = checkFrameBench(report)

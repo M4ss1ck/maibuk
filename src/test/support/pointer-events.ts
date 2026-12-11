@@ -1,8 +1,6 @@
 import { act, fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 
-// jsdom has no PointerEvent. React Aria picks its pointer code path only when
-// the constructor exists, and useLongPress dispatches one to cancel the press.
 class PointerEventPolyfill extends MouseEvent {
   readonly pointerId: number;
   readonly pointerType: string;
@@ -30,11 +28,6 @@ export function installPointerEvent() {
 
 const LONG_PRESS_MS = 500;
 
-/**
- * Presses `element` with a touch pointer, holds it past React Aria's long-press
- * threshold, then lifts and lets the browser's trailing click fire. Requires
- * fake timers.
- */
 export function touchLongPress(element: Element, holdMs = LONG_PRESS_MS + 50) {
   const init = { pointerType: "touch", pointerId: 7, button: 0, buttons: 1, bubbles: true };
   act(() => {
@@ -50,7 +43,6 @@ export function touchLongPress(element: Element, holdMs = LONG_PRESS_MS + 50) {
   });
 }
 
-/** A short touch tap: pointerdown, pointerup, click. */
 export function touchTap(element: Element) {
   const init = { pointerType: "touch", pointerId: 8, button: 0, buttons: 1, bubbles: true };
   act(() => {
@@ -60,12 +52,6 @@ export function touchTap(element: Element) {
   });
 }
 
-/**
- * The element a real pointer at `element` reaches. jsdom dispatches to any
- * target, but a browser skips an element with `pointer-events: none` (and its
- * descendants, which inherit it) and hits what lies beneath: here, the nearest
- * ancestor that takes pointer events.
- */
 export function pointerHitTarget(element: Element): Element {
   let target = element;
   let blocked = target.closest('[style*="pointer-events: none"]');

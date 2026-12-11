@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
-// Mock i18n to prevent platform imports during settings store rehydration
 vi.mock("../../i18n", () => ({
   default: { language: "en", changeLanguage: vi.fn() },
   detectSystemLocale: vi.fn().mockResolvedValue("en"),
@@ -18,7 +17,6 @@ vi.mock("../../lib/db", () => ({
 import { StartupRedirect } from "@/components/StartupRedirect";
 import { useSettingsStore } from "@/features/settings/store";
 
-// Helper component to display the current route for assertions
 function LocationDisplay() {
   const location = useLocation();
   return <div data-testid="location">{location.pathname}</div>;
@@ -92,7 +90,6 @@ describe("StartupRedirect", () => {
     await waitFor(() => {
       expect(screen.getByTestId("location")).toHaveTextContent("/plugin/maibuk-reader/reader");
     });
-    // A Plugin page is not a Book: no Library lookup gates it.
     expect(mockGetDatabase).not.toHaveBeenCalled();
   });
 
@@ -160,8 +157,6 @@ describe("StartupRedirect", () => {
   });
 
   it("skips redirect check when already on a non-root path", async () => {
-    // When the app opens directly at /settings (not root), checked=true
-    // immediately and no redirect logic runs
     useSettingsStore.setState({ lastPath: "/" });
 
     render(

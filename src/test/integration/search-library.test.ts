@@ -10,10 +10,6 @@ import type {
 } from "@/features/search/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Library Search through its one public function, over a real in-memory
-// Library written through the product's own write paths. The index hooks are
-// unit 1; this proves what the palette and the Plugin API will see.
-
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockExportDatabase = vi.hoisted(() => vi.fn());
 const mockCreateDatabase = vi.hoisted(() => vi.fn());
@@ -53,7 +49,6 @@ async function search(options: SearchLibraryOptions): Promise<SearchResults> {
   return resultsOf(await searchLibrary(db, options));
 }
 
-/** An adapter that records every SELECT, to see which query path ran. */
 function recordingAdapter(): { db: DatabaseAdapter; queries: string[] } {
   const queries: string[] = [];
   return {

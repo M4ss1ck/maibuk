@@ -6,17 +6,6 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { connectLibraryWritePlugin } from "@/test/support/plugin-broker";
 
-// Data-safety integration tests for the Plugin Library writes (#452, part 3),
-// driven through the real handler entry a Plugin calls. Each write is a local
-// write from outside the open view's store (ADR 0026): it Flushes the open
-// editors first, refuses when a save fails, emits on the Change Feed, and the
-// open view refreshes on the local Change (#430).
-//
-// The open editor is modelled the way `useEditSession` registers it: an Edit
-// Session whose Flush is a pending-edits flush, saving through the entity's own
-// store. That is the seam #430 fixed, so the "typing done while the write runs"
-// outcome is asserted against the real Edit Session, not a stub.
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({
@@ -89,7 +78,6 @@ function createNote(input: PluginApiInput<"library.notes.create">) {
   return create(input, context);
 }
 
-/** The #588 Book writes and the reads that carry its fields, all through the handlers. */
 function writeBook(input: PluginApiInput<"library.books.update">) {
   const write = handlers["library.books.update"];
   if (!write) throw new Error("library.books.update is not wired");
@@ -171,7 +159,6 @@ async function seedChapter(
   );
 }
 
-/** The current Unix second, the unit the Library stores `updated_at` in. */
 function currentSecond(): number {
   return Math.floor(Date.now() / 1000);
 }
@@ -273,7 +260,6 @@ describe("Plugin Library writes reach the open view", () => {
 
     await writeChapterContent("ch-1", { html: "<p>Plugin wrote this</p>" });
 
-    // The Change Feed reached the open view: no reload is needed.
     expect(useChapterStore.getState().currentChapter?.content).toBe("<p>Plugin wrote this</p>");
     expect(useChapterStore.getState().chapters[0]?.content).toBe("<p>Plugin wrote this</p>");
     expect(await chapterContent("ch-1")).toBe("<p>Plugin wrote this</p>");
@@ -296,8 +282,6 @@ describe("Plugin Library writes reach the open view", () => {
     await useChapterStore.getState().loadChapters("book-1");
     useChapterStore.getState().setCurrentChapter(useChapterStore.getState().chapters[0] ?? null);
 
-    // Hold the write at its first database access, so the author can type while
-    // it is in flight, after the Flush saved what they had already typed.
     let hold = false;
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -320,7 +304,6 @@ describe("Plugin Library writes reach the open view", () => {
     });
     const off = registerPendingEditsFlush(async () => {
       await session.flush();
-      // The Flush ran before the write: the row holds the author's typing now.
       if (saves.length === 1) {
         contentWhenFlushed = await chapterContent("ch-1");
         hold = true;
@@ -332,20 +315,15 @@ describe("Plugin Library writes reach the open view", () => {
       const write = writeChapterContent("ch-1", { html: "<p>Plugin content</p>" });
       for (let tick = 0; tick < 50 && !hold; tick++) await Promise.resolve();
       expect(hold).toBe(true);
-      // The typing was in the row before the Plugin content replaced it.
       expect(contentWhenFlushed).toBe("<p>Unsaved mine</p>");
 
-      // The author keeps typing while the write is still in flight.
       session.update("<p>Typed during the write</p>");
       release();
       await write;
 
-      // The write replaced the row; the open view refreshed on the local Change.
       expect(await chapterContent("ch-1")).toBe("<p>Plugin content</p>");
       expect(useChapterStore.getState().currentChapter?.content).toBe("<p>Plugin content</p>");
 
-      // The outside content reaches the open editor as a content change (what
-      // useEditSession forwards). The newer typing wins and saves on top (#430).
       session.externalContent(useChapterStore.getState().currentChapter?.content ?? "");
       expect(session.getContent()).toBe("<p>Typed during the write</p>");
       expect(session.hasUnsavedChanges()).toBe(true);
@@ -363,9 +341,6 @@ describe("Plugin Library writes reach the open view", () => {
   });
 
   it("an Agent write computed from a stale read does not overwrite the author's typing", async () => {
-    // Freeze Date so the seed, the Plugin's read, and the Flush share one Unix
-    // second: the same second `updated_at` does not move, so only the stored
-    // content can reveal that the author typed.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-15T12:00:00.000Z") });
     try {
       await seedBook("book-1");
@@ -385,7 +360,6 @@ describe("Plugin Library writes reach the open view", () => {
 
       try {
         session.update("<p>Original</p><p>Mine</p>");
-        // The Plugin read before the author typed: the row still holds the old content.
         const stale = await readChapter("ch-1");
         expect(stale?.updatedAt).toBe(currentSecond() * 1000);
         expect(await chapterContent("ch-1")).toBe("<p>Original</p>");
@@ -394,8 +368,6 @@ describe("Plugin Library writes reach the open view", () => {
           writeChapterContent("ch-1", { html: "<p>Original</p><p>Agent</p>" }, stale?.updatedAt)
         ).rejects.toMatchObject({ name: "PluginApiError", code: "conflict" });
 
-        // The flush ran before the refusal, so the row holds the author's typing,
-        // and the session still holds it too.
         expect(await chapterContent("ch-1")).toBe("<p>Original</p><p>Mine</p>");
         expect(session.getContent()).toBe("<p>Original</p><p>Mine</p>");
         expect(useChapterStore.getState().currentChapter?.content).toBe(
@@ -427,7 +399,6 @@ describe("Plugin Library writes reach the open view", () => {
 
       try {
         const read = await readChapter("ch-1");
-        // Nothing but unsaved typing: the row is untouched when the write starts.
         session.update("<p>Original</p><p>Mine</p>");
         expect(await chapterContent("ch-1")).toBe("<p>Original</p>");
 
@@ -435,8 +406,6 @@ describe("Plugin Library writes reach the open view", () => {
           writeChapterContent("ch-1", { html: "<p>Agent</p>" }, read?.updatedAt)
         ).rejects.toMatchObject({ name: "PluginApiError", code: "conflict" });
 
-        // The Flush landed the typing without moving `updated_at`, so the
-        // refusal came from what the Flush did, not from a timestamp mismatch.
         expect(await chapterContent("ch-1")).toBe("<p>Original</p><p>Mine</p>");
         expect((await readChapter("ch-1"))?.updatedAt).toBe(currentSecond() * 1000);
         expect(session.hasUnsavedChanges()).toBe(false);
@@ -491,7 +460,6 @@ describe("Plugin Library writes reach the open view", () => {
         bookId: "book-1",
         tags: ["a", "b"],
       });
-      // The Tags land with the create, not through a second update call.
       expect(changes).toEqual([{ entity: "note", id: noteId, origin: "local", kind: "content" }]);
     } finally {
       off();
@@ -499,9 +467,6 @@ describe("Plugin Library writes reach the open view", () => {
   });
 
   it("a Note write computed from a stale read does not overwrite the author's typing", async () => {
-    // Freeze Date so the seed, the Plugin's read, and the Flush share one Unix
-    // second: the same second `updated_at` does not move, so only the stored
-    // content can reveal that the author typed.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-15T12:00:00.000Z") });
     try {
       await seedNote("note-1", "<p>Original</p>");
@@ -523,7 +488,6 @@ describe("Plugin Library writes reach the open view", () => {
 
       try {
         session.update("<p>Original</p><p>Mine</p>");
-        // The Plugin read before the author typed: the row still holds the old content.
         const stale = await readNote("note-1");
         expect(stale?.updatedAt).toBe(currentSecond() * 1000);
         expect(await noteContent("note-1")).toBe("<p>Original</p>");
@@ -536,8 +500,6 @@ describe("Plugin Library writes reach the open view", () => {
           })
         ).rejects.toMatchObject({ name: "PluginApiError", code: "conflict" });
 
-        // The flush ran before the refusal, so the row holds the author's typing,
-        // and the session still holds it too.
         expect(await noteContent("note-1")).toBe("<p>Original</p><p>Mine</p>");
         expect(session.getContent()).toBe("<p>Original</p><p>Mine</p>");
         expect(useNoteStore.getState().currentNote?.content).toBe("<p>Original</p><p>Mine</p>");
@@ -586,7 +548,6 @@ describe("Plugin Library writes reach the open view", () => {
       useChapterStore.setState({ updateChapter: realUpdateChapter });
     }
 
-    // Nothing persisted, nothing emitted, and the editor still holds the text.
     expect(await chapterContent("ch-1")).toBe("<p>Original</p>");
     expect(session.getContent()).toBe("<p>Precious</p>");
     expect(session.hasUnsavedChanges()).toBe(true);
@@ -629,7 +590,6 @@ describe("Plugin Library writes reach the open view", () => {
       useNoteStore.setState({ updateNote: realUpdateNote });
     }
 
-    // Nothing persisted, nothing emitted, and the editor still holds the text.
     expect(await noteContent("note-1")).toBe("<p>Original</p>");
     expect(session.getContent()).toBe("<p>Precious</p>");
     expect(session.hasUnsavedChanges()).toBe(true);
@@ -637,9 +597,6 @@ describe("Plugin Library writes reach the open view", () => {
   });
 });
 
-// #588: the Book fields the author edits in Maibuk's own Book settings, read and
-// written through the Plugin API. Target Word Count is a Book field; Chapters
-// have no such column, so their reads add Chapter Type and Chapter Status only.
 describe("Plugin Book fields through the handlers (#588)", () => {
   it("reads a Book's Genre, Book Status, and Target Word Count", async () => {
     await seedBook("book-1", {
@@ -708,7 +665,6 @@ describe("Plugin Book fields through the handlers (#588)", () => {
       status: "in-progress",
       target_word_count: 60_000,
     });
-    // The open view refreshed on the local Change, like any outside write.
     expect(useBookStore.getState().books[0]).toMatchObject({
       title: "A New Title",
       authorName: "Ada",
@@ -717,7 +673,6 @@ describe("Plugin Book fields through the handlers (#588)", () => {
       targetWordCount: 60_000,
     });
 
-    // An omitted field keeps what the row holds.
     await writeBook({ bookId: "book-1", status: "completed" });
     expect(await bookRow("book-1")).toMatchObject({
       title: "A New Title",
@@ -774,14 +729,10 @@ describe("Plugin Book fields through the handlers (#588)", () => {
     } finally {
       close();
     }
-    // Nothing was written.
     expect(await bookRow("book-1")).toMatchObject({ title: "Book book-1" });
   });
 });
 
-// #588: a Checkpoint is the Version a Plugin takes before it changes a Book,
-// through the normal Version path with the "plugin" Version Trigger and the
-// label as the Version name.
 describe("Plugin Checkpoints through the handlers (#588)", () => {
   it("creates a Version with trigger plugin and the given label", async () => {
     await seedBook("book-1");
@@ -834,8 +785,6 @@ describe("Plugin Checkpoints through the handlers (#588)", () => {
   it("trims the label and refuses a blank one", async () => {
     await seedBook("book-1");
 
-    // The one place the label bound lives is the method schema, so this goes
-    // through the broker a Plugin calls rather than the bare handler.
     const { client, close } = connectLibraryWritePlugin({ granted: ["library:write"] });
     try {
       await client.library.books.checkpoint({ bookId: "book-1", label: "  Padded  " });
@@ -863,7 +812,6 @@ describe("Plugin Checkpoints through the handlers (#588)", () => {
         [versionId]
       );
       const snapshot = JSON.parse(rows[0].snapshot) as { book: { title: string } };
-      // The Flush ran first, so the Checkpoint holds what it saved.
       expect(snapshot.book.title).toBe("Flushed");
     } finally {
       off();
@@ -879,8 +827,6 @@ describe("Plugin Checkpoints through the handlers (#588)", () => {
   });
 
   it("refuses a Tutorial sample Book id at the write path", async () => {
-    // The broker already refuses while the Tutorial Library is active; this is
-    // the second defence, for a sample id that reaches the handler directly.
     await expect(
       writeCheckpoint({ bookId: "tutorial-book-1", label: "Mine" })
     ).rejects.toMatchObject({
@@ -920,8 +866,6 @@ describe("Plugin Checkpoints through the handlers (#588)", () => {
   });
 });
 
-// A local write from outside the open view flushes the editors first. When an
-// open editor cannot save, the write is refused before anything lands.
 describe("Book writes refuse when an open editor cannot save (#588)", () => {
   type LibraryClient = ReturnType<typeof connectLibraryWritePlugin>["client"];
   const cases: [string, (client: LibraryClient) => Promise<unknown>][] = [
@@ -938,7 +882,6 @@ describe("Book writes refuse when an open editor cannot save (#588)", () => {
 
   it.each(cases)("%s refuses and writes nothing", async (_method, call) => {
     await seedBook("book-1");
-    // `flushPendingEdits` wraps this rejection in `PendingEditsFlushError`.
     const off = registerPendingEditsFlush(() => {
       throw new Error("disk full");
     });

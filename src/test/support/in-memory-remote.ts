@@ -1,7 +1,3 @@
-// In-memory Remote port for Entity Sync tests. Honours the same contract as
-// the production PocketBase adapter: list hides soft-deleted rows, deleted
-// rows keep their identity (pushing the same key restores the row instead of
-// creating a second one), pulls return the stored bytes. Test-only.
 import type {
   EntityRemote,
   EntityRemoteKind,
@@ -39,7 +35,6 @@ export class InMemoryRemote implements EntityRemote {
     return this.clock;
   }
 
-  /** Seed a live remote row (e.g. encrypted with the test passphrase). */
   seedLive(
     kind: EntityRemoteKind,
     entityId: string,
@@ -57,7 +52,6 @@ export class InMemoryRemote implements EntityRemote {
     });
   }
 
-  /** Seed a soft-deleted remote row (Deleted Elsewhere). */
   seedDeleted(kind: EntityRemoteKind, entityId: string, updatedAt?: number): void {
     this.objects.set(this.key(kind, entityId), {
       remoteId: `remote-${kind}-${entityId}`,
@@ -104,7 +98,6 @@ export class InMemoryRemote implements EntityRemote {
     this.pulled.push({ kind, entityId, remoteId });
     const row = this.objects.get(this.key(kind, entityId));
     if (!row || row.deleted) return null;
-    // Mirror client.ts: the remoteId fast path skips the listing and returns no checksum.
     return { data: row.data, checksum: remoteId ? "" : row.checksum };
   }
 
@@ -118,8 +111,6 @@ export class InMemoryRemote implements EntityRemote {
     this.pushed.push({ kind, entityId, remoteId });
     const buffer = new Uint8Array(await data.arrayBuffer());
     const existing = this.objects.get(this.key(kind, entityId));
-    // Updating a soft-deleted row restores it — the key identity is kept, the
-    // same rule the server enforces with validation_not_unique on re-create.
     this.objects.set(this.key(kind, entityId), {
       remoteId: existing?.remoteId ?? `remote-${kind}-${entityId}`,
       entityId,

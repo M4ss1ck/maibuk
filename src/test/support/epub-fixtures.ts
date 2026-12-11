@@ -42,7 +42,6 @@ export function buildMinimalEpubFixture(): Uint8Array {
 }
 
 function buildBookTitleChapter(n: number): string {
-  // Real-world EPUBs commonly set every chapter's <title> to the book title.
   return `<?xml version="1.0" encoding="UTF-8"?>
     <html xmlns="http://www.w3.org/1999/xhtml">
       <head><title>Fixture Book</title></head>

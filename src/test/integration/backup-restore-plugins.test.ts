@@ -4,12 +4,6 @@ import { parseTriggerFromFilename } from "@/features/backup/utils";
 import { isBulkSignal, onBeforeBulkReplace, onChange } from "@/features/sync/change-feed";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Real database and the real SQL exporter: the only stand-ins are the
-// database handle and the backup file store. Plugin data is Library data
-// (ADR 0023): Backups and Database Files carry it, Restore replaces it, older
-// Backups leave it alone, and loading a Database File merges it by Plugin id
-// and storage key.
-
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockExportDatabase = vi.hoisted(() => vi.fn());
 const mockCreateDatabase = vi.hoisted(() => vi.fn());
@@ -142,10 +136,6 @@ async function pluginDataVersions(db: DatabaseAdapter): Promise<Record<string, n
   return Object.fromEntries(rows.map((row) => [row.plugin_id, row.data_version]));
 }
 
-// The exact section layout every Backup had before Plugin storage joined the
-// export: no Plugin sections. `extraNote` lets a test put arbitrary text
-// inside a quoted value; `trailing` appends raw rows no section header
-// announces.
 function prePluginDump(bookInsert: string, noteInsert = "", trailing = ""): Uint8Array {
   return new TextEncoder().encode(
     [
@@ -196,8 +186,6 @@ describe("Backup restore and Plugin storage", () => {
   beforeEach(async () => {
     vi.stubGlobal("Worker", undefined);
     resetBackupQueueForTests();
-    // The real importDatabase/resetDatabase share the module's cached handle;
-    // close it so each test's fresh Library is the one they reach.
     await closeDatabase();
     db = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(db);
@@ -236,8 +224,6 @@ describe("Backup restore and Plugin storage", () => {
     await putPluginDataVersion(db, "gone-plugin", 3);
     const filename = await service.createBackup("manual");
 
-    // The absent Plugin's rows sit in the Backup like any other namespace,
-    // its dataVersion record included.
     await db.execute("DELETE FROM plugin_storage WHERE plugin_id = 'gone-plugin'");
     await db.execute("DELETE FROM plugin_data_versions WHERE plugin_id = 'gone-plugin'");
     await putPluginValue(db, "later-plugin", "fresh", true);
@@ -351,7 +337,6 @@ describe("Backup restore and Plugin storage", () => {
     let preparedValue: unknown = "unset";
     let restartedValue: unknown = "unset";
 
-    // A Backup carries the value; the device diverged from it after the Backup.
     await putPluginValue(db, "echoes", "cached", { from: "backup" });
     const filename = await service.createBackup("manual");
     await db.execute(
@@ -359,14 +344,10 @@ describe("Backup restore and Plugin storage", () => {
       [JSON.stringify({ from: "device" })]
     );
 
-    // A running Plugin's stop hook reads Plugin storage at call time: it must
-    // see the pre-restore Library, proving it ran before the replacement.
     const offBefore = onBeforeBulkReplace(async (reason) => {
       order.push(`prepare:${reason}`);
       preparedValue = await pluginValue(db, "echoes", "cached");
     });
-    // The completion signal is where the lifecycle restarts the stopped Plugin;
-    // a handler there reads the restored Plugin storage.
     const offChange = onChange(async (signal) => {
       if (isBulkSignal(signal) && signal.reason === "restore") {
         order.push("restart");

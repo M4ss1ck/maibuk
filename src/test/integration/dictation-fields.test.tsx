@@ -57,8 +57,6 @@ function fakeHost() {
   };
 }
 
-// The Session's route is the real interpreter, mapped exactly as
-// src/features/dictation/runtime.ts maps it.
 function makeSession({
   host,
   notify,
@@ -234,8 +232,6 @@ describe("dictation into plain text fields", () => {
   it("never dictates into opted-out, read-only, disabled, or number fields", async () => {
     const user = userEvent.setup();
     const { session, host } = setupFieldSession();
-    // Something else owns the Session so it can start: lines keep going
-    // there while the ineligible field holds DOM focus.
     const commits: string[] = [];
     session.register({
       id: "elsewhere",
@@ -342,7 +338,6 @@ describe("dictation into plain text fields", () => {
     act(() => {
       host.emitFinal("hello new paragraph");
     });
-    // The words land; the break the field cannot hold does not.
     expect(el.value).toBe("Hello");
     expect(el.value).not.toContain("\n");
     expect(notices).toContainEqual({ kind: "field_layout_ignored" });
@@ -509,7 +504,6 @@ describe("dictation into plain text fields", () => {
       host.emitFinal("hello there period");
     });
     expect(a.value).toBe("Hello there.");
-    // Leaving the field drops its history; coming back starts a new target.
     await user.click(b);
     await user.click(a);
     act(() => {
@@ -539,7 +533,6 @@ describe("dictation into plain text fields", () => {
     await act(async () => {
       await session.start();
     });
-    // A modal opens over the editor and takes focus to its own button.
     container.setAttribute("aria-hidden", "true");
     const button = document.createElement("button");
     button.textContent = "Close";
@@ -566,7 +559,6 @@ describe("dictation into plain text fields", () => {
             id="dlg-title"
             autoFocus
             ref={(node) => {
-              // Autofocus from the dialog, not a user: deliver the focusin the browser fires.
               node?.focus();
               node?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
             }}
@@ -619,13 +611,10 @@ describe("dictation into plain text fields", () => {
     act(() => {
       host.emitFinal("new book");
     });
-    // Spoken before the dialog field takes the caret: it queues, then lands.
     act(() => {
       host.emitFinal("hello title");
     });
     await waitFor(() => {
-      // The queued line routes as plain prose (the test route returns null
-      // for it), so it lands as heard.
       expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("hello title");
     });
   });

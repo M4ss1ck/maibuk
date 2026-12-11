@@ -7,11 +7,6 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
-// Seam 2 (issue #189): the rendered app on real in-memory databases, driven
-// with real keys from the offer to the end of a run. React Joyride is not
-// mocked. Only what jsdom cannot run is stubbed: the Fabric cover stage,
-// React Flow's canvas surface, the metrics worker, and the update check.
-
 const { authorDb, platform } = vi.hoisted(() => ({
   authorDb: { current: null as DatabaseAdapter | null },
   platform: { desktop: true },
@@ -50,16 +45,12 @@ vi.mock("@/lib/metrics/MetricsService", () => ({
   },
 }));
 
-// The launch check would reach GitHub; release-check.test.ts covers it. The
-// rest of the module stays real: the Release Notes dialog mounts app-wide and
-// reads its notes from here, so a stub listing one export throws on the others.
 vi.mock("@/features/releases/release-check", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/releases/release-check")>()),
   installReleaseCheck: () => () => {},
 }));
 
 vi.mock("@/features/backup/lifecycle", () => ({
-  // The launch Backup never settles here, so the Version storage upgrade never starts.
   hasLaunchBackupSettled: vi.fn(() => false),
   onLaunchBackupSettled: vi.fn(() => () => {}),
   scheduleDailyBackup: vi.fn(),
@@ -67,8 +58,6 @@ vi.mock("@/features/backup/lifecycle", () => ({
   createDailyBackup: vi.fn(async () => undefined),
 }));
 
-// The Tutorial must never start Dictation. The runtime is a spy whose model
-// install and host start/load record any call; nothing here is a real engine.
 const dictationRuntime = vi.hoisted(() => ({
   getDictation: vi.fn(),
   install: vi.fn(async () => {}),
@@ -78,9 +67,6 @@ const dictationRuntime = vi.hoisted(() => ({
   load: vi.fn(async () => {}),
 }));
 
-// Each first-launch offer decision, recorded with whether launch Auto Sync had
-// settled when the decision was made. The offer decides once per launch, so a
-// test waits for the decision itself instead of sleeping past it.
 const offerDecisions = vi.hoisted(() => [] as boolean[]);
 vi.mock("@/features/tutorial/controller", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/tutorial/controller")>();
@@ -160,8 +146,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
   useStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({ transform: [0, 0, 1], width: 800, height: 600 }),
-  // `CanvasBackground` reads the pane and subscribes to pans through the store
-  // API; the mocked `ReactFlow` renders its children without the provider.
   useStoreApi: () => ({
     getState: () => ({ transform: [0, 0, 1], width: 800, height: 600 }),
     subscribe: () => () => {},
@@ -169,7 +153,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-// jsdom cannot scroll: lists scroll their selection into view.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
 
 const i18n = (await import("@/i18n")).default;
@@ -204,7 +187,6 @@ function LocationProbe() {
   return null;
 }
 
-// A Modal the test can open over a running Tutorial, like a Sync Conflict would.
 let openInterruption: (() => void) | null = null;
 function Interruption() {
   const [open, setOpen] = useState(false);
@@ -263,20 +245,16 @@ async function findCard(stepId: string): Promise<HTMLElement> {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Moves focus to `target` with Tab alone, as a keyboard author would. */
 async function tabTo(user: User, target: HTMLElement) {
   for (let i = 0; i < 12 && document.activeElement !== target; i++) await user.tab();
   expect(document.activeElement).toBe(target);
 }
 
-/** Tabs to a card button by its visible label and presses it with Enter. */
 async function pressCardButton(user: User, label: string) {
   await tabTo(user, within(card()).getByRole("button", { name: label }));
   await user.keyboard("{Enter}");
 }
 
-// The Notes Gallery is virtualized (#562): jsdom reports no viewport, so its
-// cards (and the Tutorial's notes.card anchor on the first one) need a size.
 let restoreVirtualizer: () => void = () => {};
 beforeAll(() => {
   restoreVirtualizer = mockVirtualizer({ rowHeight: 176 });
@@ -298,7 +276,6 @@ beforeEach(async () => {
   dictationRuntime.cancelInstall.mockClear();
   dictationRuntime.start.mockClear();
   dictationRuntime.load.mockClear();
-  // Spell Check runs in a worker jsdom does not have.
   useSettingsStore.setState({
     lastPath: null,
     lastNoteId: null,
@@ -332,22 +309,17 @@ describe("the first-launch offer", () => {
         const dialog = await findCard(step.id);
         shown += 1;
 
-        // The card names its section and where the step sits inside it.
         expect(dialog).toHaveTextContent(en(section.nameKey));
         expect(dialog).toHaveTextContent(
           en("tutorial.card.progress", { current: index + 1, total: section.steps.length })
         );
-        // Focus moves into the card on every step.
         await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-        // Anchor gate: the control this step points at is on this screen,
-        // rendered from the Tutorial Library's sample content.
         expect(
           document.querySelector(tutorialTargetSelector(step.id)),
           `${step.id} has no target on ${path}`
         ).not.toBeNull();
         expect(path).toBe(step.route ?? section.route);
 
-        // Next (Finish on the last step) holds focus, so Enter alone walks on.
         const isLast = shown === total;
         const next = within(dialog).getByRole("button", {
           name: en(isLast ? "tutorial.card.finish" : "tutorial.card.next"),
@@ -357,7 +329,6 @@ describe("the first-launch offer", () => {
       }
     }
 
-    // Back in the author's own, empty Library, with focus on the Books heading.
     await waitFor(() => expect(isTutorialLibraryActive()).toBe(false));
     await waitFor(() => expect(path).toBe("/"));
     const heading = await screen.findByRole("heading", { level: 1, name: en("books.title") });
@@ -376,12 +347,10 @@ describe("the first-launch offer", () => {
       renderApp("/");
       await screen.findByRole("heading", { level: 1, name: en("books.title") });
 
-      // The launch run ends (here it cannot sync: no Passphrase) and nothing was Pulled.
       await act(async () => {
         await runAutoSync("launch");
       });
       await screen.findByRole("dialog", { name: en("tutorial.offer.title") });
-      // Every decision was made after launch Auto Sync settled, never before.
       expect(offerDecisions).toEqual([true]);
     } finally {
       useSyncStore.setState({ authStatus: "logged-out" });
@@ -397,7 +366,6 @@ describe("the first-launch offer", () => {
     offerDecisions.length = 0;
     renderApp("/");
     await screen.findByRole("heading", { level: 1, name: en("books.title") });
-    // Negative: no offer is ever shown. Wait for the decision, then check it.
     await waitFor(() => expect(offerDecisions).toHaveLength(1));
     expect(screen.queryByRole("dialog", { name: en("tutorial.offer.title") })).toBeNull();
   });
@@ -488,7 +456,6 @@ describe("running the Tutorial again", () => {
     expect(dialog).toHaveTextContent(en("tutorial.card.progress", { current: 1, total: 6 }));
     await pressCardButton(user, en("tutorial.card.next"));
     await findCard("cover-designer.size");
-    // Back stays inside a single-section run's first step.
     await pressCardButton(user, en("tutorial.card.back"));
     const first = await findCard("cover-designer.templates");
     expect(within(first).queryByRole("button", { name: en("tutorial.card.back") })).toBeNull();
@@ -537,12 +504,10 @@ describe("running the Tutorial again", () => {
 
     for (const [stepIndex, step] of dictation.steps.entries()) {
       const dialog = await findCard(step.id);
-      // The card names its section and where the step sits inside it.
       expect(dialog).toHaveTextContent(en("tutorial.sections.dictation"));
       expect(dialog).toHaveTextContent(
         en("tutorial.card.progress", { current: stepIndex + 1, total: dictation.steps.length })
       );
-      // Anchor gate: every Dictation step points at its element on this screen.
       expect(
         document.querySelector(tutorialTargetSelector(step.id)),
         `${step.id} has no target on ${path}`
@@ -561,13 +526,11 @@ describe("running the Tutorial again", () => {
     expect(progress.sections.dictation?.completedAt).toEqual(expect.any(Number));
     expect(progress.completedAt).toBeNull();
 
-    // Nothing in the run reached for the recognizer or a model download.
     expect(dictationRuntime.start).not.toHaveBeenCalled();
     expect(dictationRuntime.load).not.toHaveBeenCalled();
     expect(dictationRuntime.install).not.toHaveBeenCalled();
     expect(dictationRuntime.remove).not.toHaveBeenCalled();
 
-    // A second run Skips by Escape and leaves the section Done.
     await user.keyboard("{Enter}");
     await findCard("dictation.overview");
     await user.keyboard("{Escape}");
@@ -608,7 +571,6 @@ describe("running the Tutorial again", () => {
     const field = screen.getByRole("textbox", { name: "Probe field" });
     field.focus();
     await user.keyboard("gu");
-    // The keys reached the field, so the shortcut gate has judged them.
     expect(field).toHaveValue("gu");
     expect(useTutorialStore.getState().status).toBe("idle");
 
@@ -635,8 +597,6 @@ describe("running the Tutorial again", () => {
     const dialog = await findCard("ephemeral.editor");
     expect(dialog).toHaveTextContent(en("tutorial.card.progress", { current: 1, total: 2 }));
 
-    // The button that started it lived in a dialog that is gone: focus lands
-    // on this screen's heading, back on the screen the run started from.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(isTutorialLibraryActive()).toBe(false));
     await waitFor(() => expect(path).toBe("/ephemeral"));
@@ -652,12 +612,9 @@ describe("running the Tutorial again", () => {
     await user.keyboard("gu");
     const dialog = await findCard("books.gallery");
 
-    // g then s would open Settings; Ctrl+N would open New Book.
     await user.keyboard("gs");
     await user.keyboard("{Control>}n{/Control}");
 
-    // The Tab presses come after the ignored keys on the same keyboard
-    // listener, so they witness that those keys were handled before the checks.
     const visited = new Set<Element | null>();
     for (let i = 0; i < 8; i++) {
       await user.tab();
@@ -668,7 +625,7 @@ describe("running the Tutorial again", () => {
       await user.tab({ shift: true });
       expect(dialog.contains(document.activeElement)).toBe(true);
     }
-    expect(visited.size).toBe(2); // Skip and Next on the first step.
+    expect(visited.size).toBe(2);
     expect(path).toBe("/");
     expect(screen.queryByRole("dialog", { name: en("books.newBook") })).toBeNull();
     expect(useBoundShortcutStore.getState().counts["global.gotoSettings"]).toBeUndefined();
@@ -687,7 +644,6 @@ describe("running the Tutorial again", () => {
     act(() => openInterruption?.());
     const modal = await screen.findByRole("dialog", { name: "Sync Conflict" });
     await waitFor(() => expect(document.querySelector("[data-tutorial-card]")).toBeNull());
-    // Escape belongs to the Modal: it closes it and leaves the Tutorial running.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(modal).not.toBeInTheDocument());
 
@@ -697,11 +653,6 @@ describe("running the Tutorial again", () => {
   });
 });
 
-// Issue #336: a Modal hides everything outside it from assistive technology.
-// The live regions the app shell mounts beside the routes (Dictation, toasts,
-// route changes) must stay out of that, or what they say while a dialog is
-// open, like a Voice Command's refusal, is never heard. Regions inside the
-// Tutorial boundary belong to a screen and are rightly hidden with it.
 describe("the app shell's live regions", () => {
   const LIVE_REGIONS = '[aria-live], [role="status"], [role="alert"]';
 
@@ -714,7 +665,6 @@ describe("the app shell's live regions", () => {
     );
   }
 
-  /** A status the accessibility tree reaches (no `hidden`) that says `text`. */
   async function expectStatusHeard(text: string) {
     await waitFor(() =>
       expect(
@@ -735,7 +685,6 @@ describe("the app shell's live regions", () => {
 
     act(() => openInterruption?.());
     await screen.findByRole("dialog", { name: "Sync Conflict" });
-    // The Modal really did hide the page behind it.
     expect(screen.queryByRole("heading", { level: 1, name: en("books.title") })).toBeNull();
     expect(before).toBeGreaterThan(0);
     expect(hiddenShellRegions()).toEqual([]);

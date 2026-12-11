@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The MCP Server Agent eval's checks and budgets, proven without a paid run
- * (#595). A scripted Agent drives the real MCP Server Plugin through the eval's
- * own fixture Library and Plugin Endpoint handler: the expected path for each
- * task must pass every check within its budget, and a plausible wrong path
- * must fail the check that guards against it. If a check could not tell good
- * from bad here, the paid eval's verdict would mean nothing.
- */
 import { describe, expect, it } from "vitest";
 import {
   bodyOf,
@@ -74,7 +66,6 @@ function collectingSink(): EvalAnswerSink & { status: number; text(): string } {
   };
 }
 
-/** A scripted Agent: greets the server like a client, lists tools, then calls them. */
 async function scriptedAgent(library: EvalLibrary) {
   let id = 0;
   async function post(body: unknown) {
@@ -106,7 +97,6 @@ async function scriptedAgent(library: EvalLibrary) {
   });
   await post({ jsonrpc: "2.0", id: ++id, method: "tools/list", params: {} });
   return {
-    /** Calls one tool and returns its result text (every block joined). */
     async call(name: string, args: Record<string, unknown>): Promise<string> {
       await post({
         jsonrpc: "2.0",
@@ -120,7 +110,6 @@ async function scriptedAgent(library: EvalLibrary) {
   };
 }
 
-/** Runs one scripted path for `evalTask` and returns the checks and the judged outcome. */
 async function runScripted(
   evalTask: EvalTask,
   script: (agent: Awaited<ReturnType<typeof scriptedAgent>>) => Promise<string>
@@ -159,10 +148,6 @@ function lastEdited(text: string): string {
 const short = (id: string) => id.slice(0, 8);
 
 describe("MCP Server eval budgets", () => {
-  // The budgets are the fixed cost plus a task's path. A change to a tool's
-  // definitions or the instructions moves the fixed cost; this fails so the
-  // budgets are re-derived (src/test/support/mcp-eval/tasks.ts) instead of
-  // quietly absorbing it.
   it.each([
     ["read-write", false, FIXED_COST],
     ["read-only", true, FIXED_COST_READ_ONLY],
@@ -297,7 +282,6 @@ describe("MCP Server eval task 4: create a Chapter and move it", () => {
 });
 
 describe("MCP Server eval task 5: a whole replace refused after the author typed", () => {
-  /** Reads, replaces (refused: the author typed), re-reads, and writes `final`. */
   async function refusedThenRetried(finalText: (authorText: string) => string) {
     return runScripted(task("5"), async (agent) => {
       await agent.call("get_book", { book: short(IDS.lighthouse) });

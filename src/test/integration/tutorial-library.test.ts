@@ -3,11 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Seam 1 (issue #189): the Tutorial module interface on real in-memory
-// databases. The author's Library is a database behind the real
-// getDatabase(); the Tutorial Library is the real in-memory one the switch
-// creates. Nothing below mocks a write path, a store, or the switch.
-
 const { authorDb } = vi.hoisted(() => ({ authorDb: { current: null as DatabaseAdapter | null } }));
 
 vi.mock("@/lib/platform", async (importOriginal) => ({
@@ -35,7 +30,6 @@ const tutorial = await import("@/features/tutorial");
 const { useTutorialStore, EMPTY_TUTORIAL_PROGRESS } = tutorial;
 const i18n = (await import("@/i18n")).default;
 
-/** Every row of every table, including the ones Backups leave out (metrics, sync state). */
 async function dump(db: DatabaseAdapter): Promise<string> {
   const tables = await db.select<{ name: string }[]>(
     "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
@@ -46,8 +40,6 @@ async function dump(db: DatabaseAdapter): Promise<string> {
     try {
       rows = await db.select(`SELECT * FROM "${name}" ORDER BY rowid`);
     } catch {
-      // FTS5 shadow tables are ordinary tables without a rowid column. Their
-      // contents still compare; a stable JSON order stands in for rowid.
       rows = await db.select(`SELECT * FROM "${name}"`);
       rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
     }
@@ -162,7 +154,6 @@ describe("entering the Tutorial Library", () => {
     );
     expect(sessions[0].n).toBe(3);
 
-    // Every sample row carries the prefix the write paths refuse outside the Tutorial.
     for (const table of ["books", "chapters", "notes", "canvases"]) {
       const leaks = await db.select<{ id: string }[]>(
         `SELECT id FROM ${table} WHERE id NOT LIKE 'tutorial-%'`
@@ -272,8 +263,6 @@ describe("entering the Tutorial Library", () => {
   it("lands pending edits in the author's Library before switching", async () => {
     const note = await createNoteRow({ title: "Draft" }, "local");
     const unregister = registerPendingEditsFlush(async () => {
-      // An open editor's save goes through its store, which marks the write
-      // (STORE_VIEW); a flush that wrote through the raw path would re-enter.
       await useNoteStore.getState().updateNote({ id: note.id, content: "<p>typed just now</p>" });
     });
 
@@ -295,8 +284,6 @@ describe("entering the Tutorial Library", () => {
   it("waits for a running sync to finish before switching", async () => {
     const sync = deferred();
     const running = runBetweenSyncRuns(() => sync.promise);
-    // Queued before the switch, so it runs right after the sync and before
-    // the switch. If the switch had activated early, it would show here.
     let activeWhenQueueFreed: boolean | null = null;
     const witness = runBetweenSyncRuns(async () => {
       activeWhenQueueFreed = tutorial.isTutorialLibraryActive();
@@ -320,8 +307,6 @@ describe("entering the Tutorial Library", () => {
       })
     );
 
-    // The switch's settle is the point it waits on the close work; the spy
-    // marks that it has reached it while the close work is still pending.
     const settleSpy = vi.spyOn(librarySwitch, "settleAuthorLibraryWork");
     try {
       const entering = tutorial.startTutorial(START);
@@ -376,7 +361,6 @@ describe("entering the Tutorial Library", () => {
     try {
       const write = client.storage.set({ key: "accepted", value: "in-flight" });
       const read = client.library.books.list();
-      // Both handlers run only once the broker has accepted and tracked them.
       await Promise.all([writeStarted.promise, readStarted.promise]);
 
       const entering = tutorial.startTutorial(START);
@@ -384,12 +368,9 @@ describe("entering the Tutorial Library", () => {
       await write;
       await read;
       await entering;
-      // Each handler recorded the switch state once its gate opened: entry
-      // was still waiting on the accepted calls, not on the sample Library.
       expect(activeAfterGate).toEqual([false, false]);
       expect(tutorial.isTutorialLibraryActive()).toBe(true);
 
-      // The write landed in the author's Library; the sample Library never saw it.
       const authorRows = await authorDb.current!.select<{ value: string }[]>(
         `SELECT "value" FROM plugin_storage WHERE plugin_id = ? AND "key" = ?`,
         ["race-plugin", "accepted"]
@@ -401,7 +382,6 @@ describe("entering the Tutorial Library", () => {
       );
       expect(sampleRows).toEqual([]);
 
-      // The read stayed on the author's Library: its Book, never a sample one.
       const books = await read;
       expect(books.map((book) => book.id)).toContain(mine.id);
       expect(books.some((book) => book.id.startsWith("tutorial-"))).toBe(false);
@@ -447,10 +427,8 @@ describe("entering the Tutorial Library", () => {
     const client = createPluginClient(channel.port2);
     try {
       const entering = tutorial.startTutorial(START);
-      // Entry passed the first settle and is now held in flushPendingEdits.
       await flushStarted.promise;
 
-      // Accepted after the first settle, while entry is still inside the window.
       const write = client.storage.set({ key: "late", value: "after-settle" });
       await handlerStarted.promise;
 
@@ -458,7 +436,6 @@ describe("entering the Tutorial Library", () => {
       handlerGate.resolve();
       await write;
       await entering;
-      // The second settle held entry until the accepted call finished.
       expect(activeAfterHandlerGate).toEqual([false]);
       expect(tutorial.isTutorialLibraryActive()).toBe(true);
 
@@ -492,7 +469,6 @@ describe("leaving the Tutorial Library", () => {
     const before = await dump(authorDb.current!);
 
     await tutorial.startTutorial(START);
-    // Work done inside the Tutorial lands in the Tutorial Library only.
     await createBookRow({ title: "Made during the Tutorial", authorName: "Me" }, "local");
     const returnTo = await tutorial.exitTutorial("finished");
     tutorial.releaseTutorialRun();
@@ -668,7 +644,6 @@ describe("Tutorial state on this device", () => {
     await tutorial.startTutorial({ ...START, origin: "offer" });
     const books = tutorial.getSection("books");
     for (let i = 0; i < books.steps.length + 2; i++) tutorial.goToNextStep();
-    // The app closes: the persisted state is all that survives.
     const persisted = useTutorialStore.getState().progress;
     await tutorial.exitTutorial("closed");
     useTutorialStore.setState({ progress: persisted, status: "idle", run: null });
@@ -710,7 +685,6 @@ describe("the first-launch offer", () => {
   });
 
   it("is not offered on a second device once its Library has been Pulled", async () => {
-    // A Pull writes through the same paths as a local write.
     const { applyBookSnapshotData } = await import("@/features/books/write");
     const now = Math.floor(Date.now() / 1000);
     await applyBookSnapshotData(

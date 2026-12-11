@@ -172,13 +172,11 @@ describe("a launched Plugin's contributions", () => {
 
     lifecycle.dispose();
 
-    // Disabling removes the surfaces but keeps the author's preferences for return.
     expect(isCommandId("plugin.sample.refresh")).toBe(false);
     expect(isLiveToolbarEntry("plugin.sample.reportButton")).toBe(false);
     expect(useShortcutSettingsStore.getState().shortcuts.custom["plugin.sample.refresh"]).toEqual([
       ["Mod", "Alt", "r"],
     ]);
-    // The toolbar arrangement retains the absent Plugin's button id.
     expect(resolveStoredToolbarButtonId("plugin.sample.reportButton")).toBe(
       "plugin.sample.reportButton"
     );

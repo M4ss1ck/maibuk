@@ -1,4 +1,3 @@
-// Shared setup and keyboard helpers for the Shortcut Editor tests (#851).
 import { useState } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +8,6 @@ import { useModalStore } from "@/components/ui/modal-store";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import { DEFAULT_SHORTCUT_SETTINGS } from "@/lib/shortcut-resolve";
 
-// A hoisted binding cannot carry `export` itself, so each one is exported by alias.
 const hoistedTranslate = vi.hoisted(() =>
   vi.fn((key: string, options?: Record<string, unknown>) =>
     options ? `${key} ${JSON.stringify(options)}` : key
@@ -73,7 +71,6 @@ export async function openEditor() {
   return { user, dialog };
 }
 
-/** Filters to one Command and moves focus into its row. */
 export async function focusRow(user: ReturnType<typeof userEvent.setup>, query: string) {
   const search = screen.getByRole("searchbox");
   await act(async () => {
@@ -82,15 +79,10 @@ export async function focusRow(user: ReturnType<typeof userEvent.setup>, query: 
   await user.clear(search);
   await user.paste(query);
   const grid = screen.getByRole("grid");
-  // Tab leaves the search field for the filter group, then the grid.
   while (!grid.contains(document.activeElement)) await user.tab();
   return grid;
 }
 
-/**
- * A nested dialog by its title. Role queries compute every accessible name in the
- * rendered Command list, which alone takes seconds per retry under coverage.
- */
 export async function findDialogTitled(title: string) {
   const heading = await screen.findByText(title, { selector: "h1, h2, h3" });
   const dialog = heading.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
@@ -98,18 +90,12 @@ export async function findDialogTitled(title: string) {
   return dialog as HTMLElement;
 }
 
-/**
- * Narrows the list before a nested dialog: user-event's Tab checks every
- * focusable control in the document, and the full Command list makes each
- * press cost seconds under coverage.
- */
 export async function narrowList(user: ReturnType<typeof userEvent.setup>, query: string) {
   const search = screen.getByRole("searchbox");
   await act(async () => search.focus());
   await user.paste(query);
 }
 
-/** The live filter toggle; the group also renders an aria-hidden copy it measures. */
 export function filterButton(label: string) {
   const [live] = screen
     .getAllByLabelText(label)
@@ -121,7 +107,6 @@ export function expectFocusName(pattern: RegExp) {
   expect(document.activeElement?.getAttribute("aria-label") ?? "").toMatch(pattern);
 }
 
-/** Filters to Bold and opens its Voice commands from the row, by keyboard. */
 export async function openBoldVoice() {
   const { user } = await openEditor();
   await focusRow(user, "editor.bold");

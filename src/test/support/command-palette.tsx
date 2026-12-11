@@ -1,4 +1,3 @@
-// Shared setup and helpers for the Command Palette tests (#851).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
@@ -7,20 +6,13 @@ import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { mockVirtualizerLayout } from "@/test/support/virtualizer-layout";
 
-// The palette dialog over the real app on a real in-memory Library, driven
-// with real keys. Only what jsdom cannot run is stubbed: React Flow's canvas
-// surface, the metrics worker, Dictation, and the update check. Prior art:
-// tutorial-app.test.tsx, navigating-commands.test.tsx.
 const hoisted = vi.hoisted(() => ({
   authorDb: { current: null as DatabaseAdapter | null },
   platform: { desktop: true },
   web: { value: false },
-  // While set, the indexed Library search answers nothing, as an index that is
-  // still filling would.
   indexBlank: { value: false },
 }));
 
-// A hoisted binding cannot carry `export` itself, so each one is exported by alias.
 export const authorDb = hoisted.authorDb;
 export const platform = hoisted.platform;
 export const web = hoisted.web;
@@ -76,16 +68,12 @@ vi.mock("@/lib/metrics/MetricsService", () => ({
   },
 }));
 
-// The launch check would reach GitHub; release-check.test.ts covers it. The
-// rest of the module stays real: the Release Notes dialog mounts app-wide and
-// reads its notes from here, so a stub listing one export throws on the others.
 vi.mock("@/features/releases/release-check", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/releases/release-check")>()),
   installReleaseCheck: () => () => {},
 }));
 
 vi.mock("@/features/backup/lifecycle", () => ({
-  // The launch Backup never settles here, so the Version storage upgrade never starts.
   hasLaunchBackupSettled: vi.fn(() => false),
   onLaunchBackupSettled: vi.fn(() => () => {}),
   scheduleDailyBackup: vi.fn(),
@@ -149,8 +137,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
   useStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({ transform: [0, 0, 1], width: 800, height: 600 }),
-  // `CanvasBackground` reads the pane and subscribes to pans through the store
-  // API; the mocked `ReactFlow` renders its children without the provider.
   useStoreApi: () => ({
     getState: () => ({ transform: [0, 0, 1], width: 800, height: 600 }),
     subscribe: () => () => {},
@@ -158,8 +144,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-// ProseMirror measures the selection while handling real keyboard events, but
-// jsdom does not implement these geometry methods on every possible node.
 const emptyRect: DOMRect = {
   x: 0,
   y: 0,
@@ -183,9 +167,7 @@ for (const prototype of [Range.prototype, Text.prototype, Comment.prototype]) {
   geometry.getBoundingClientRect ??= () => emptyRect;
 }
 
-// jsdom cannot scroll: lists scroll their selection into view.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
-// Reading Position probes the caret's coordinates; jsdom has no layout.
 (document as Document & { elementFromPoint?: () => null }).elementFromPoint ??= () => null;
 
 const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
@@ -203,8 +185,6 @@ const measuredRect = {
 };
 
 beforeAll(() => {
-  // The Virtualizer lays rows out from the scroll view's size, which jsdom
-  // reports as 0.
   restoreLayout = mockVirtualizerLayout({ width: 900, height: 4000 });
   Element.prototype.getBoundingClientRect = () => measuredRect as DOMRect;
 });
@@ -289,7 +269,6 @@ export function renderApp(initialPath = "/") {
 export async function settleOn(screenPath: string) {
   await waitFor(() => expect(path).toBe(screenPath));
   await waitFor(() => expect(document.querySelector("[data-route-heading]")).not.toBeNull());
-  // A screen binds its Commands once it has mounted; the palette lists them.
   await waitFor(() =>
     expect(Object.keys(useBoundShortcutStore.getState().counts).length).toBeGreaterThan(0)
   );
@@ -303,7 +282,6 @@ export async function openPaletteWithF1(user: ReturnType<typeof userEvent.setup>
   return screen.findByRole("dialog", { name: PALETTE_NAME });
 }
 
-/** Opens the palette straight into Library Search, as the Search Library Command does. */
 export async function openLibrarySearch(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Control>}{Alt>}p{/Alt}{/Control}");
   return screen.findByRole("dialog", { name: PALETTE_NAME });
@@ -313,29 +291,21 @@ export function paletteSearch(dialog: HTMLElement): HTMLElement {
   return within(dialog).getByRole("searchbox", { name: "Find by name" });
 }
 
-/** The label of the result React Aria currently holds focused, if any. */
 export function activeResultLabel(search: HTMLElement): string | null {
   const id = search.getAttribute("aria-activedescendant");
   const element = id ? document.getElementById(id) : null;
   return element?.textContent ?? null;
 }
 
-/** The Book Editor's heading is the open Book's title. */
 export function bookEditorTitle(): string {
   return document.querySelector("[data-route-heading]")?.textContent ?? "";
 }
 
-/** The Chapter the Book Editor currently shows, by its own title line. */
 export function openChapterTitle(): string {
   const heading = document.querySelector("[data-route-heading]");
   return heading?.nextElementSibling?.textContent ?? "";
 }
 
-/**
- * Waits until React Aria holds one of the CURRENT options as active. It
- * updates the active descendant 500 ms after typing forward, so a screen
- * reader finishes announcing the typed letter first.
- */
 export async function awaitActiveInCurrentOptions(dialog: HTMLElement, search: HTMLElement) {
   await waitFor(() => {
     const id = search.getAttribute("aria-activedescendant");
@@ -347,17 +317,14 @@ export async function awaitActiveInCurrentOptions(dialog: HTMLElement, search: H
   });
 }
 
-/** The options of one titled section of the results, e.g. "Recent". */
 export function sectionOptions(dialog: HTMLElement, name: string): HTMLElement[] {
   return within(within(dialog).getByRole("group", { name })).getAllByRole("option");
 }
 
-/** An option's name is its label alone; the detail is its description. */
 export function optionLabel(option: HTMLElement): string {
   return option.querySelector('[slot="label"]')?.textContent ?? option.textContent ?? "";
 }
 
-/** Arrows down until the named option is the active result, then Enter chooses it. */
 export async function arrowToAndChoose(
   user: ReturnType<typeof userEvent.setup>,
   dialog: HTMLElement,
@@ -375,7 +342,6 @@ export async function arrowToAndChoose(
     await waitFor(() => expect(search.getAttribute("aria-activedescendant")).not.toBe(before));
   }
   expect(isActive()).toBe(true);
-  // The caret stays in the field: React Aria holds the list in virtual focus.
   expect(document.activeElement).toBe(search);
   await user.keyboard("{Enter}");
 }
@@ -391,7 +357,6 @@ beforeEach(async () => {
   localStorage.clear();
   await i18n.changeLanguage("en");
   useTutorialStore.setState({ progress: EMPTY_TUTORIAL_PROGRESS, status: "idle", run: null });
-  // A fresh author is offered the Tutorial on launch; dismiss it so F1 is free.
   useTutorialStore.getState().dismiss(1);
   useSettingsStore.setState({
     lastPath: null,

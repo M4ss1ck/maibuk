@@ -1,22 +1,3 @@
-// The frame budget (issue #372), frozen before the lane was built. One place,
-// with its rationale, so nobody quietly loosens it to make a run pass: a
-// scenario may differ from the default only in FRAME_BUDGETS, and every
-// difference carries a written reason (frame-bench-check.test.ts enforces both).
-//
-// Defaults, per scenario:
-//   - p95 frame time at or under one refresh interval (16.7 ms at 60 Hz,
-//     8.3 ms at 120 Hz: a 120 Hz screen is never credited for half rate);
-//   - dropped frames (over 1.5 refresh intervals) under 1% of frames;
-//   - no long animation frame over 50 ms, the Long Animation Frames API's own
-//     threshold and the RAIL budget for responding to input;
-//   - at least 60 frames, about one second at 60 Hz, or the scenario is
-//     `not-measured`, which fails: a broken scenario never looks smooth.
-//
-// jitterMs is measurement resolution, not slack: WebKit's clock reads whole
-// milliseconds (a 60 Hz frame reads 16 or 17 ms) and vsync timestamps jitter
-// by tens of microseconds. One millisecond covers both and never lets a
-// frame that missed a vsync through.
-
 import type { FrameBudget } from "@/test/support/frames/frame-report";
 
 export const DEFAULT_FRAME_BUDGET: Readonly<FrameBudget> = {
@@ -28,9 +9,7 @@ export const DEFAULT_FRAME_BUDGET: Readonly<FrameBudget> = {
 };
 
 export interface ScenarioBudget {
-  /** Lines that differ from DEFAULT_FRAME_BUDGET. */
   overrides: Partial<FrameBudget>;
-  /** Why each override exists. */
   reasons: Partial<Record<keyof FrameBudget, string>>;
 }
 
@@ -109,8 +88,6 @@ export const FRAME_BUDGETS: Readonly<Record<string, ScenarioBudget>> = {
     },
   },
   "pane-slide": { overrides: {}, reasons: {} },
-  // Issue #650: toggling a Tag in the Notes list's Popover drops no frames, so
-  // it stays on the frozen defaults like every scenario but the Gallery's.
   "notes-filter-toggle": { overrides: {}, reasons: {} },
   "plugin-remote-ui": { overrides: {}, reasons: {} },
   "typing-with-highlights": {

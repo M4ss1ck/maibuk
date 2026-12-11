@@ -6,14 +6,6 @@ import type { PluginApiOutput } from "@/features/plugins/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { connectLibraryWritePlugin } from "@/test/support/plugin-broker";
 
-// Data-safety integration tests for the Plugin `library.search` read (#641),
-// driven through the real broker entry a Plugin calls, over an in-memory
-// Library seeded through the product's own write paths. Search reads the
-// device-local index those writes keep up to date, the same index the palette
-// reads, so this proves what a Plugin sees. Setup mirrors
-// `search-library.test.ts`, the search module's own suite over the same
-// writes.
-
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockExportDatabase = vi.hoisted(() => vi.fn());
 const mockCreateDatabase = vi.hoisted(() => vi.fn());

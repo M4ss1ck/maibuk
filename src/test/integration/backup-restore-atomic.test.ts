@@ -4,11 +4,6 @@ import { parseTriggerFromFilename } from "@/features/backup/utils";
 import { CURRENT_CANVAS_SCHEMA_VERSION } from "@/lib/canvas/defaultDoc";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Real database (foreign keys on, like desktop), the real SQL exporter, and
-// the real atomic restore path: a Backup whose third restore INSERT fails at
-// execution must leave every table exactly as it was (#344), because the
-// deletes and inserts run in one transaction.
-
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockExportDatabase = vi.hoisted(() => vi.fn());
 
@@ -156,8 +151,6 @@ describe("Backup restore is all-or-nothing", () => {
     await seedLibrary(db);
     const before = await snapshotLibrary(db);
 
-    // The third restore statement re-uses the first Book id, so it fails at
-    // execution with a UNIQUE constraint violation.
     const failing = new TextEncoder().encode(
       [
         "-- Maibuk Database Export (SQL Dump)",

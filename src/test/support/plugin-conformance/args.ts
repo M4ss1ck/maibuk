@@ -1,25 +1,12 @@
-// `pnpm conformance:plugins` arguments (#447, D5). Pure, so the runner's
-// options are tested without starting a collector, building, or launching
-// anything.
-
-/** The platforms the lane can measure; `all` means every available one. */
 export type PluginConformancePlatform = "linux" | "android" | "all";
 
-/** The options the `conformance:plugins` runner runs on. */
 export interface PluginConformanceOptions {
-  /** Which engine to measure; `all` tries every available one. */
   platform: PluginConformancePlatform;
-  /** Merge each measured platform run (exit 0 or 1) into the committed results. */
   record: boolean;
-  /** Reuse the last build instead of rebuilding. */
   skipBuild: boolean;
-  /** An Android APK to install instead of building, or null to build. */
   apk: string | null;
-  /** Directory each platform's `.json` is written under. */
   out: string;
-  /** How long to wait for `/done`, in minutes. */
   timeoutMinutes: number;
-  /** Print the usage and exit without measuring. */
   help: boolean;
 }
 
@@ -34,7 +21,6 @@ export const PLUGIN_CONFORMANCE_USAGE = `usage: pnpm conformance:plugins [option
   --timeout <minutes>             wait for /done before giving up (default 10)
   --help                          print this and exit`;
 
-/** A bad invocation: the runner prints the usage and exits 2. */
 export class PluginConformanceUsageError extends Error {
   constructor(message: string) {
     super(`${message}\n${PLUGIN_CONFORMANCE_USAGE}`);
@@ -106,7 +92,6 @@ export function parsePluginConformanceArgs(argv: string[]): PluginConformanceOpt
   return options;
 }
 
-/** The platforms to run for an option: one, or both for `all`. */
 export function platformsFor(platform: PluginConformancePlatform): ("linux" | "android")[] {
   return platform === "all" ? ["linux", "android"] : [platform];
 }

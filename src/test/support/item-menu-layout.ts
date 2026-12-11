@@ -1,6 +1,5 @@
 import { vi } from "vitest";
 
-/** Model browser layout in jsdom, including the desktop-only hidden ⋯ button. */
 export function mockItemMenuLayout(item: Element) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement

@@ -118,7 +118,6 @@ function row(name = "Chapter 1") {
   return screen.getByRole("row", { name });
 }
 
-/** Opens the row's Item Menu from its ⋯ button with the keyboard. */
 async function openMenu(
   user: ReturnType<typeof userEvent.setup>,
   label = "More actions for Chapter 1"
@@ -169,7 +168,6 @@ describe("Chapter Status from the row's Item Menu", () => {
     await user.keyboard("{ArrowRight}");
     const draft = await screen.findByRole("menuitem", { name: "Draft" });
     await waitFor(() => expect(draft).toHaveFocus());
-    // Draft is the current Chapter Status, marked by the visible check.
     expect(draft.querySelector("svg")?.getAttribute("class") ?? "").toContain("opacity-100");
 
     await user.keyboard("{ArrowDown}");
@@ -255,7 +253,6 @@ describe("Chapter Status from the row's Item Menu", () => {
     });
     render(<Harness />);
 
-    // Keyboard navigation into the grid, not programmatic focus.
     for (let i = 0; i < 20 && !screen.getByRole("grid").contains(document.activeElement); i++) {
       await user.tab();
     }

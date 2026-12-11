@@ -28,7 +28,6 @@ import { PLUGIN_MANIFEST } from "@/test/support/plugin-fixtures";
 
 const { platformState, mockT, syncState, languageState } = vi.hoisted(() => ({
   platformState: { isWeb: true, isDesktop: false, isAndroid: false },
-  // The UI language both the hook mock and the i18n singleton mock report.
   languageState: { language: "en" },
   mockT: (key: string) => key,
   syncState: {
@@ -159,7 +158,6 @@ afterEach(() => {
   while (unregisters.length > 0) unregisters.pop()?.();
 });
 
-/** The mounted row anchor; throws until it exists, so `waitFor` can poll it. */
 function settingsRow(id: string): HTMLElement {
   const row = document.querySelector<HTMLElement>(`[data-settings-row="${id}"]`);
   if (row === null) throw new Error(`Settings row ${id} is not mounted`);
@@ -205,7 +203,6 @@ describe("Plugins Settings section", () => {
 
   it("shows its empty state with zero owners", () => {
     renderSettings();
-    // Section heading from the static declaration.
     expect(document.querySelector('[data-settings-section="plugins"]')).not.toBeNull();
     expect(screen.getByText("settings.pluginsEmpty")).toBeInTheDocument();
     expect(screen.getByText("settings.pluginsEmptyDescription")).toBeInTheDocument();
@@ -247,29 +244,21 @@ describe("Plugins Settings section", () => {
 
     const rowIn = () => document.querySelector('[data-settings-row="plugin.echoes.threshold"]');
 
-    // The accordion starts closed: its row is mounted but hidden, so it can
-    // animate open.
     expect(rowIn()).not.toBeVisible();
 
-    // Tab to the accordion trigger and open it with Enter alone.
     const trigger = screen.getByRole("button", { name: "Echoes" });
     for (let i = 0; i < 200 && document.activeElement !== trigger; i++) {
       await user.tab();
     }
     expect(document.activeElement).toBe(trigger);
     await user.keyboard("{Enter}");
-    // The row anchor mounts with the declaration's label. Its live controls are
-    // the Plugin's Remote UI body, mounted only while a Plugin is running
-    // (proved host-side in PluginsSection.test.tsx).
     expect(rowIn()).not.toBeNull();
     expect(screen.getByText("Echo threshold")).toBeInTheDocument();
 
-    // The trigger keeps focus; Enter closes the accordion again.
     expect(document.activeElement).toBe(trigger);
     await user.keyboard("{Enter}");
     expect(rowIn()).not.toBeVisible();
 
-    // Following a search result opens the accordion and mounts the row.
     focusSettingsRow("plugin.echoes.threshold");
     await waitFor(() => expect(rowIn()).not.toBeNull());
     await waitFor(() => expect(useSettingsRevealStore.getState().pendingRowId).toBeNull());
@@ -284,7 +273,6 @@ describe("Plugins Settings section", () => {
       })
     );
 
-    // A running Plugin serving the row's body, so the mounted control is real.
     const host = createTestHost({ manifest: PLUGIN_MANIFEST });
     try {
       function ThresholdBody() {
@@ -305,8 +293,6 @@ describe("Plugins Settings section", () => {
       renderSettings();
       focusSettingsRow("plugin.echoes.threshold");
 
-      // Query inside the row: a name lookup over the whole Settings page costs
-      // most of a second per mutation and starves the mount it waits for.
       const row = await waitFor(() => settingsRow("plugin.echoes.threshold"));
       const control = await within(row).findByRole("switch", { name: "Echo threshold" });
       await waitFor(() => expect(document.activeElement).toBe(control));
@@ -325,8 +311,6 @@ describe("Plugins Settings section", () => {
       })
     );
 
-    // The Plugin answers `ui.mount` only when the test says so: the row anchor
-    // is on screen long before its control, the way a cold or slow Plugin is.
     const host = createTestHost({ manifest: PLUGIN_MANIFEST });
     let answerMount = () => {};
     const mountAnswered = new Promise<void>((resolve) => {
@@ -360,10 +344,6 @@ describe("Plugins Settings section", () => {
       focusSettingsRow("plugin.echoes.threshold");
 
       const row = await waitFor(() => settingsRow("plugin.echoes.threshold"));
-      // This Plugin has not answered its mount, so the row has no control and
-      // the reveal is still pending. The negative is ruled out by the later
-      // positive below: the control arrives after answerMount, and only then
-      // does the reveal clear.
       expect(within(row).queryByRole("switch")).toBeNull();
       expect(useSettingsRevealStore.getState().pendingRowId).toBe("plugin.echoes.threshold");
 
@@ -433,11 +413,8 @@ describe("Plugins Settings section", () => {
       renderSettings();
       focusSettingsRow("plugin.echoes.threshold");
       await waitFor(() => settingsRow("plugin.echoes.threshold"));
-      // Before the budget the row is still loading, so the reveal stays pending.
       expect(useSettingsRevealStore.getState().pendingRowId).toBe("plugin.echoes.threshold");
 
-      // Jump the wall clock past the Plugin start budget. The frame loop then
-      // gives up on the row, and the pending reveal clears on its own.
       const start = performance.now();
       vi.spyOn(performance, "now").mockImplementation(() => start + 60_000);
 
@@ -446,10 +423,6 @@ describe("Plugins Settings section", () => {
   });
 });
 
-/**
- * A management entry for the store, with the fields the card reads filled.
- * The Settings outline and the Plugins section both key the card off its id.
- */
 function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
   return { ...PLUGIN_MANIFEST, id: "echoes", name: "Echoes", ...overrides };
 }
@@ -503,7 +476,6 @@ describe("Plugin cards in the Settings outline", () => {
 
   beforeEach(() => {
     resetStores();
-    // The mounted section refreshes on mount; keep the seeded copy in place.
     originalRefresh = usePluginManagementStore.getState().refresh;
     usePluginManagementStore.setState({
       plugins: {
@@ -518,10 +490,8 @@ describe("Plugin cards in the Settings outline", () => {
     languageState.language = "en";
   });
 
-  /** The card's disclosure trigger, matched by its name substring. */
   const cardTrigger = () => screen.queryByRole("button", { name: /^Echoes/ });
 
-  /** Searches the outline and activates the Plugin card's row with the keyboard. */
   async function activateCardOutlineEntry(user: ReturnType<typeof userEvent.setup>) {
     await user.type(screen.getByRole("searchbox"), "Echoes");
     const row = await screen.findByRole("row", { name: "Echoes" });
@@ -550,7 +520,6 @@ describe("Plugin cards in the Settings outline", () => {
     const { rerender } = renderSettings();
     await waitFor(() => expect(cardTrigger()).not.toBeNull());
 
-    // The author switches the app to Spanish; the page re-renders in it.
     languageState.language = "es";
     rerender(
       <MemoryRouter initialEntries={["/settings"]}>
@@ -568,7 +537,6 @@ describe("Plugin cards in the Settings outline", () => {
 
     await waitFor(() => expect(cardTrigger()).not.toBeNull());
 
-    // Hide the card: deselect the Installed category in the status filter.
     await user.click(screen.getByRole("button", { name: "plugins.management.filters.label" }));
     await user.click(
       await screen.findByRole("option", { name: /plugins\.management\.filters\.installed/ })
@@ -578,8 +546,6 @@ describe("Plugin cards in the Settings outline", () => {
 
     await activateCardOutlineEntry(user);
 
-    // The jump reset the filter to every category, so the card mounted and
-    // the reveal landed on its trigger.
     await waitFor(() => expect(cardTrigger()).not.toBeNull());
     await waitFor(() => expect(cardTrigger()).toHaveAttribute("aria-expanded", "true"));
     await waitFor(() => expect(document.activeElement).toBe(cardTrigger()));
@@ -589,10 +555,6 @@ describe("Plugin cards in the Settings outline", () => {
   });
 });
 
-/**
- * Installs a fake lifecycle whose one Plugin is ready, so a Settings row mounts
- * the Plugin's Remote UI body the way the app does when it is running.
- */
 function installReadyLifecycle(pluginId: string, runtime: PluginRuntime): void {
   const ready = { status: "ready", startReason: "enable" } as const;
   const lifecycle = {
@@ -615,11 +577,6 @@ function installReadyLifecycle(pluginId: string, runtime: PluginRuntime): void {
   setPluginLifecycleInstance(lifecycle);
 }
 
-/**
- * Fakes only the frame clock, so the reveal's requestAnimationFrame loop runs
- * as the tests wait; the wall clock stays real, which the start-budget test
- * moves explicitly. Call before the render that starts the loop.
- */
 function fakeFrameClock() {
   vi.useFakeTimers({
     toFake: ["requestAnimationFrame", "cancelAnimationFrame"],

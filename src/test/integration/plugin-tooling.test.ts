@@ -1,12 +1,3 @@
-/**
- * The slow Plugin-tooling lane (issue #455, unit U3). It runs the real
- * toolchain end to end over the template copied into a path with spaces: setup
- * writes the configs, `maibuk.mjs check` builds, tests, packages, and checks the
- * layout; an invalid checkout fails with an actionable message; a private import
- * fails at the boundary; and a built-in and the template build to the same valid
- * layout. Gated because it spawns tsx, Vite, tsc, biome, and vitest as child
- * processes: run it with `pnpm test:plugin-tooling`.
- */
 import { spawn } from "node:child_process";
 import {
   cpSync,
@@ -34,7 +25,6 @@ const REPO_ROOT = resolve(__dirname, "../../..");
 const TEMPLATE_DIR = join(REPO_ROOT, "templates/plugin");
 const ECHOES_DIR = join(REPO_ROOT, "plugins/maibuk-echoes");
 
-/** Folders and files the copy skips: generated, installed, or machine-specific. */
 const IGNORED = new Set(["node_modules", "dist", ".maibuk", "maibuk.local.json"]);
 
 const roots: string[] = [];
@@ -43,14 +33,12 @@ afterAll(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-/** A fresh temp root; every one is removed after the lane. */
 function tempRoot(prefix: string): string {
   const root = mkdtempSync(join(tmpdir(), prefix));
   roots.push(root);
   return root;
 }
 
-/** Copies the template into `dest`, skipping generated and installed folders. */
 function copyTemplate(dest: string): void {
   cpSync(TEMPLATE_DIR, dest, {
     recursive: true,
@@ -58,14 +46,12 @@ function copyTemplate(dest: string): void {
   });
 }
 
-/** A finished child process. */
 interface ChildResult {
   code: number;
   stdout: string;
   stderr: string;
 }
 
-/** Runs `script args...` with `node` in `cwd`, capturing output. */
 function node(script: string, args: readonly string[], cwd: string): Promise<ChildResult> {
   return new Promise((settle) => {
     const child = spawn(process.execPath, [script, ...args], { cwd, env: process.env });
@@ -82,11 +68,6 @@ function node(script: string, args: readonly string[], cwd: string): Promise<Chi
   });
 }
 
-/**
- * Imports a built entry the way the sandbox prelude does, in a scope with a
- * Worker's `self` and no DOM, so an entry that touches `HTMLElement` before the
- * Remote DOM polyfill is installed exits non-zero.
- */
 function evaluateInWorkerScope(entry: string): Promise<ChildResult> {
   const script = [
     "globalThis.self = { addEventListener() {}, postMessage() {} };",
@@ -95,14 +76,12 @@ function evaluateInWorkerScope(entry: string): Promise<ChildResult> {
   return node("--input-type=module", ["--eval", script], dirname(entry));
 }
 
-/** Every file under `dir`, with forward slashes, sorted. */
 function listFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true })
     .map((entry) => String(entry).replace(/\\/g, "/"))
     .sort();
 }
 
-/** The lane's timeout; `TIMEOUT_EXCEPTIONS` lists the file with the reason. */
 const SLOW_LANE_TIMEOUT_MS = 300_000;
 
 describe("linkSkill()", () => {
@@ -140,7 +119,6 @@ describe("linkSkill()", () => {
 });
 
 describe("isBuiltInPlugin()", () => {
-  /** A temp checkout holding `plugins/<dir>/manifest.json` with `id`. */
   function checkoutWith(dir: string, id: string): { maibukRoot: string; pluginRoot: string } {
     const maibukRoot = tempRoot("maibuk checkout ");
     const pluginRoot = join(maibukRoot, "plugins", dir);
@@ -183,7 +161,6 @@ describe("isBuiltInPlugin()", () => {
 });
 
 describe("checkImportBoundary() for a Built-in", () => {
-  /** A temp Plugin folder with `relPath` holding `text`. */
   function writePluginFile(root: string, relPath: string, text: string): void {
     const target = join(root, relPath);
     mkdirSync(dirname(target), { recursive: true });
@@ -305,12 +282,8 @@ describe.skipIf(!process.env.MAIBUK_PLUGIN_TOOLING)(
     it("fails at the import boundary for a private import", async () => {
       const plugin = join(tempRoot("maibuk plugin boundary "), "hello plugin");
       copyTemplate(plugin);
-      // Setup first: the build needs the generated `.maibuk` configs the
-      // template's own `tsconfig.json` extends.
       await node("scripts/setup.mjs", ["--maibuk", REPO_ROOT], plugin);
       const entry = join(plugin, "index.tsx");
-      // A private module the build resolves through the `@` alias, so the build
-      // and typecheck pass and the boundary is the step that fails.
       writeFileSync(
         entry,
         `import "@/features/plugins/relative-path";\n${readFileSync(entry, "utf8")}`
@@ -326,11 +299,6 @@ describe.skipIf(!process.env.MAIBUK_PLUGIN_TOOLING)(
       const plugin = join(tempRoot("maibuk plugin one react "), "hello plugin");
       copyTemplate(plugin);
 
-      // The Plugin's own `node_modules` holds a decoy react and react-dom: each
-      // re-exports a marker string and throws the moment it runs. React is
-      // pinned to Maibuk's copy (one React per renderer), so the build must not
-      // bundle the marker and the test run must not load the decoy: `check`
-      // still exits 0 and the marker never reaches `dist/<id>/index.js`.
       const marker = "plugin-copy-react-marker-0.0.0";
       for (const name of ["react", "react-dom"]) {
         const dir = join(plugin, "node_modules", name);
@@ -365,9 +333,6 @@ describe.skipIf(!process.env.MAIBUK_PLUGIN_TOOLING)(
         outDir: echoesOut,
       });
 
-      // A ready template copy: esbuild reads the template's `tsconfig.json`,
-      // which extends the generated `.maibuk/tsconfig.paths.json`, so that file
-      // must exist before a build.
       const templateSource = join(tempRoot("maibuk plugin template "), "hello plugin");
       copyTemplate(templateSource);
       await writeGeneratedConfigs(templateSource, REPO_ROOT);

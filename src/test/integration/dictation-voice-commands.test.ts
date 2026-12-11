@@ -73,7 +73,6 @@ async function setup(
     language?: DictationLanguage;
     content?: string;
     table?: PhraseTableOptions;
-    /** What the runtime passes: false while a Tutorial run is under way. */
     voiceAllowed?: () => boolean;
   } = {}
 ) {
@@ -156,7 +155,6 @@ describe("Voice Commands in a real editor session", () => {
     expect(editor.getHTML()).toBe("<p></p>");
     emit("hola");
     expect(editor.getHTML()).toBe("<p><strong>Hola</strong></p>");
-    // On-verbs set: saying it again keeps bold on instead of toggling it off.
     emit("poner negrita");
     emit("mundo");
     expect(editor.getHTML()).toBe("<p><strong>Hola mundo</strong></p>");
@@ -201,9 +199,6 @@ describe("Voice Commands in a real editor session", () => {
       editor.destroy();
     }
 
-    // Inline code is non-inclusive at its trailing edge (CustomCode), so the
-    // caret there is outside the mark and the next word is plain, exactly as
-    // when typing after the edge.
     const code = await setup();
     code.emit("poner código");
     code.emit("hola");
@@ -218,8 +213,6 @@ describe("Voice Commands in a real editor session", () => {
     expect(editor.getHTML()).toBe("<p><strong>Uno dos</strong></p>");
   });
 
-  // A Link is non-inclusive at its trailing edge, like inline code, so a word
-  // dictated there lands after the Link, exactly as typing there does.
   it("dictates after a link's trailing edge as plain text, leaving the label alone", async () => {
     const { editor, emit } = await setup({
       content: '<p><a href="https://example.com">Uno</a></p>',
@@ -254,7 +247,6 @@ describe("Voice Commands in a real editor session", () => {
     const { editor, emit } = await setup({ content: "<p>hola mundo</p>" });
     editor.commands.setTextSelection(3);
     emit("convertir en título uno");
-    // The heading carries an id for Links; TipTap keeps a trailing paragraph after it.
     expect(editor.getHTML()).toMatch(/^<h1[^>]*>hola mundo<\/h1>/);
     expect(undoDepth(editor.state)).toBe(1);
     undo(editor.state, editor.view.dispatch);
@@ -318,7 +310,6 @@ describe("Voice Commands in a real editor session", () => {
     emit("terminar lista");
     expect(editor.getHTML()).not.toContain("<ol>");
 
-    // A specific target never ends the other list type.
     emit("empezar lista");
     expect(editor.getHTML()).toContain("<ul>");
     emit("terminar lista numerada");

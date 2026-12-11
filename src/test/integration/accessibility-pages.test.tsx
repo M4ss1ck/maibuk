@@ -7,8 +7,6 @@ import type { Note } from "@/features/notes";
 import type { Canvas as CanvasType, CanvasDoc } from "@/features/canvas/types";
 import { expectNoAxeViolations } from "@/test/support/accessibility";
 
-// ── Shared hoisted mocks ───────────────────────────────────────────────
-
 const txs = vi.hoisted(() => ({
   isMac: false,
   isDesktop: true,
@@ -85,7 +83,6 @@ vi.mock("@/lib/metrics/MetricsService", () => ({
 }));
 
 vi.mock("@/features/backup/lifecycle", () => ({
-  // The launch Backup never settles here, so the Version storage upgrade never starts.
   hasLaunchBackupSettled: vi.fn(() => false),
   onLaunchBackupSettled: vi.fn(() => () => {}),
   runDailyBackupOnce: vi.fn().mockResolvedValue(undefined),
@@ -134,8 +131,6 @@ vi.mock("@/lib/shortcuts", () => ({
   useShortcuts: vi.fn(),
 }));
 
-// ── Settings sub-component mocks ────────────────────────────────────────
-
 vi.mock("@/components/settings/AsciiBanner", () => ({ AsciiBanner: () => null }));
 vi.mock("@/components/settings/AsciiFieldBackground", () => ({ AsciiFieldBackground: () => null }));
 vi.mock("@/components/settings/BackupSection", () => ({ BackupSection: () => null }));
@@ -147,15 +142,11 @@ vi.mock("@/components/sync/AuthDialog", () => ({ AuthDialog: () => null }));
 vi.mock("@/components/sync/PassphraseDialog", () => ({ PassphraseDialog: () => null }));
 vi.mock("@/components/sync/ConflictDialog", () => ({ ConflictDialog: () => null }));
 
-// ── Metrics sub-component mocks ─────────────────────────────────────────
-
 vi.mock("@/components/metrics/PerWorkList", () => ({ PerWorkList: () => null }));
 vi.mock("@/components/metrics/StreakCard", () => ({ StreakCard: () => null }));
 vi.mock("@/components/metrics/WpmChart", () => ({ WpmChart: () => null }));
 vi.mock("@/components/metrics/Heatmap", () => ({ Heatmap: () => null }));
 vi.mock("@/components/metrics/TimeOfDay", () => ({ TimeOfDay: () => null }));
-
-// ── TipTap mock ─────────────────────────────────────────────────────────
 
 vi.mock("@tiptap/react", () => ({
   useEditor: vi.fn().mockReturnValue({
@@ -234,8 +225,6 @@ vi.mock("@tiptap/pm/state", () => {
   };
 });
 
-// ── Editor component mocks ──────────────────────────────────────────────
-
 vi.mock("@/components/editor/Editor", () => ({
   Editor: (props: Record<string, unknown>) => (
     <div data-testid="mocked-editor">
@@ -260,8 +249,6 @@ vi.mock("@/components/editor/useEditorZoomControls", () => ({
   useEditorZoomControls: () => ({ zoom: 1 }),
 }));
 
-// ── React Flow mock (Canvas page) ───────────────────────────────────────
-
 vi.mock("@xyflow/react", () => ({
   ConnectionMode: { Loose: "loose" },
   MarkerType: { ArrowClosed: "arrowclosed" },
@@ -285,8 +272,6 @@ vi.mock("@xyflow/react", () => ({
     selector({ transform: [0, 0, 1] }),
 }));
 
-// ── Canvas sub-component mocks ──────────────────────────────────────────
-
 vi.mock("@/features/canvas/nodes", () => ({ nodeTypes: {} }));
 vi.mock("@/features/canvas/CanvasToolPanel", () => ({ CanvasToolPanel: () => null }));
 vi.mock("@/features/canvas/EdgeInspectorCard", () => ({ EdgeInspectorCard: () => null }));
@@ -297,8 +282,6 @@ vi.mock("@/features/canvas/drawing/DrawingCaptureOverlay", () => ({
   DrawingCaptureOverlay: () => null,
 }));
 
-// ── Version store mock ──────────────────────────────────────────────────
-
 vi.mock("@/features/versions/store", () => {
   const useVersionStore = (selector?: (s: Record<string, unknown>) => unknown) =>
     selector ? selector({}) : {};
@@ -306,16 +289,12 @@ vi.mock("@/features/versions/store", () => {
   return { useVersionStore, useAutoCheckpoint: () => void 0 };
 });
 
-// ── Stores (real, not mocked) ───────────────────────────────────────────
-
 import { useBookStore } from "@/features/books/store";
 import { useNoteStore } from "@/features/notes";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { useChapterStore } from "@/features/chapters/store";
 import { useThemeStore } from "@/features/theme/store";
-
-// ── Fixture helpers ─────────────────────────────────────────────────────
 
 const TS = Math.floor(Date.now() / 1000);
 
@@ -372,8 +351,6 @@ function makeCanvas(overrides: Partial<CanvasType> = {}): CanvasType {
     ...overrides,
   };
 }
-
-// ── Test suites ─────────────────────────────────────────────────────────
 
 beforeEach(() => {
   txs.isMac = false;

@@ -1,10 +1,3 @@
-/**
- * A Toggle Button end to end (Plugin toolbar, #toggle): the manifest declares
- * `toggle: true`, the Plugin sets its pressed state through the real
- * `toolbar.setPressed` handler, and the editor toolbar shows it. A stopped
- * Plugin never leaves its button showing on. Keyboard use goes through
- * `user-event` key presses.
- */
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -65,7 +58,6 @@ afterEach(() => {
   clearToolbarPressed("sample");
 });
 
-/** Launches the approved sample Plugin and installs its lifecycle as the app's one. */
 async function launchSample(): Promise<PluginLifecycle> {
   const folder = pluginFolder({}, SAMPLE_MANIFEST);
   savePluginApproval({
@@ -107,7 +99,6 @@ function renderToolbar(id: "toggleButton" | "plainButton"): void {
   );
 }
 
-/** The real `toolbar.setPressed` handler, the way the broker reaches it. */
 async function setPressedAsPlugin(button: string, pressed: boolean): Promise<void> {
   const setPressed = createPluginHandlers(SAMPLE_MANIFEST)["toolbar.setPressed"];
   if (!setPressed) throw new Error("toolbar.setPressed is not wired");

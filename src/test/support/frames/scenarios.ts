@@ -1,49 +1,22 @@
-// The frame-rate lane's scenarios (issue #372): the interactions authors
-// actually perform, each against a named seed Library. Data only; the
-// drivers that perform them live in e2e/frames/drivers.ts, and every id here
-// has a budget entry in budget.ts and a driver there (frame-scenarios.test.ts).
-
 export type FrameSource = "chromium" | "probe" | "android" | "desktop";
 
 export const FRAME_SOURCES: readonly FrameSource[] = ["chromium", "probe", "android", "desktop"];
 
-/**
- * A fixture Plugin the scenario's device seeds before the app boots, and the
- * Plugin Permissions its approval record grants. Seeding a Plugin writes the web
- * Plugin Directory (OPFS), which the `probe` (Playwright WebKit in an ephemeral
- * context) and `android` sources lack, so every scenario with `plugins` skips
- * `probe`, `android`, and `desktop` (see `skip`). The desktop source launches
- * with an empty Plugin Directory.
- */
 export interface FrameScenarioPlugin {
-  /** The Plugin fixture id (a `PluginSeed` in e2e/support/storage.ts). */
   id: string;
-  /** The Plugin Permissions every seeded Plugin is approved for. */
   granted: readonly string[];
-  /**
-   * Whether the fixture is seeded as a Built-in Plugin (`builtInPlugins`),
-   * which the E2E/bench builds compile in. A `maibuk-` id (Echoes) only parses
-   * under the Built-in manifest schema, so it must be seeded this way.
-   */
   builtIn?: boolean;
 }
 
 export interface FrameScenario {
   id: string;
   title: string;
-  /** A name in SEED_LIBRARIES (e2e/support/seed/libraries.ts). */
   seed: string;
-  /** What runs before measuring, so lazy loading and first paint stay out. */
   warmUp: string;
-  /** What the measured window does. */
   measured: string;
-  /** Default repetitions; `--repeat` overrides. */
   repetitions: number;
-  /** Whether keystroke-to-next-frame is recorded. */
   recordsInput: boolean;
-  /** Fixture Plugins the device seeds; needs the OPFS Plugin Directory. */
   plugins?: readonly FrameScenarioPlugin[];
-  /** Sources that do not run this scenario, each with why. */
   skip?: Partial<Record<FrameSource, string>>;
 }
 

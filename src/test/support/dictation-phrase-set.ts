@@ -1,31 +1,12 @@
-// The recording script for the Dictation phrase conformance lane (issue #285):
-// what a person reads aloud, once, in about two minutes per Dictation Language.
-//
-// Every default Voice Command phrase is a verb crossed with a target, so the
-// script records each verb and each target at least once inside a real
-// command, and the scorer infers the rest from those units. Demonstrative
-// mark phrases ("bold that") are recorded as whole clips, never inferred.
-// App-tier whole-line phrases ("go to notes", "click export") are recorded
-// as whole clips and scored as whole clips, never inferred.
-// Spoken Punctuation phrases ride in carrier sentences, several per clip.
-// The names tier (issue #274) is ordinary prose carrying unusual names and
-// jargon, recorded after the rest so a rerun of the recorder adds only it.
-// Each of its names is then said alone, once: the Phrase Recording an author
-// would make to teach it, taken from audio so every condition gets its own. The
-// gate lane (dictation-phrase-set.test.ts) proves the script still covers
-// every unit and every entry whenever the defaults change.
 import type { DictationLanguage } from "@/features/dictation/types";
 
 export type PhraseItemKind = "voice" | "app" | "punctuation" | "prose" | "names" | "alone";
 
 export interface PhraseItem {
-  /** Stable clip id; the WAV is `<language>/<id>.wav`. */
   id: string;
   language: DictationLanguage;
   kind: PhraseItemKind;
-  /** Exactly what the reader says. */
   say: string;
-  /** Names tier only: the written forms scored in this line, in order. */
   names?: readonly string[];
 }
 
@@ -119,9 +100,6 @@ const VOICE: Record<DictationLanguage, readonly string[]> = {
   ],
 };
 
-// App-tier whole-line phrases (issue #324): one clip per phrase, recorded
-// whole and scored whole, never inferred from units. Each line runs a
-// whole-line Voice Command or a Click by Name on its own text.
 const APP: Record<DictationLanguage, readonly string[]> = {
   en: [
     "go to notes",
@@ -155,9 +133,6 @@ const APP: Record<DictationLanguage, readonly string[]> = {
   ],
 };
 
-// Carriers use only common words: a word no model knows (the first script
-// said "Maibuk") makes the model end the line before it, and a "capitalize"
-// with no word after it on its line stays as prose, so that clip could only fail.
 const PUNCTUATION: Record<DictationLanguage, readonly string[]> = {
   en: [
     "the rain stopped comma and she left period",
@@ -189,8 +164,6 @@ const PUNCTUATION: Record<DictationLanguage, readonly string[]> = {
   ],
 };
 
-// Sentences that must type as text. The last two English lines are the
-// intentional non-matches recorded in #285: the article was the filler.
 const PROSE: Record<DictationLanguage, readonly string[]> = {
   en: [
     "I waited for a period of time",
@@ -218,11 +191,6 @@ const PROSE: Record<DictationLanguage, readonly string[]> = {
   ],
 };
 
-// Unusual names and jargon in ordinary prose (issue #274): the recordings the
-// context biasing spike measures, scoring only the words in braces, as exact
-// written forms. Invented names stand for an author's characters and places.
-// No line starts with a name, so sentence casing never decides a hit, and no
-// line says a Voice Command or a Spoken Punctuation phrase.
 const NAMES: Record<DictationLanguage, readonly string[]> = {
   en: [
     "yesterday we drove with {Siobhan} to {Llangollen} for the weekend",
@@ -250,7 +218,6 @@ const NAMES: Record<DictationLanguage, readonly string[]> = {
   ],
 };
 
-/** A names line without its braces, and the braced names in order. */
 export function parseNamesLine(line: string): { say: string; names: string[] } {
   const names: string[] = [];
   const say = line.replace(/\{([^{}]+)\}/g, (_, name: string) => {
@@ -262,12 +229,10 @@ export function parseNamesLine(line: string): { say: string; names: string[] } {
   return { say, names };
 }
 
-/** Every name of the names tier once, in order of first use. */
 function namesAlone(language: DictationLanguage): string[] {
   return [...new Set(NAMES[language].flatMap((line) => parseNamesLine(line).names))];
 }
 
-/** A file-safe id: accents folded, words joined by dashes, at most 48 characters. */
 export function clipSlug(text: string): string {
   return text
     .normalize("NFD")
@@ -296,7 +261,6 @@ function items(
   });
 }
 
-/** The whole script for one language, in reading order. */
 export function phraseItems(language: DictationLanguage): PhraseItem[] {
   return [
     ...items(language, "voice", VOICE[language]),

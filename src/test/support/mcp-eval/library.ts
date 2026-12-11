@@ -1,11 +1,3 @@
-// The fixture Library the MCP Server Agent eval serves (#595). It starts the
-// real MCP Server Plugin on the Plugin test kit (`createTestHost`, the real
-// broker and method table over an in-memory Library), answers Plugin Endpoint
-// requests the way the app's listener hands them over, records every JSON-RPC
-// exchange, plays the author typing into a Chapter, and reads the Library back
-// afterwards. `e2e/run-mcp-eval.ts` puts a real HTTP listener in front of it;
-// `src/test/integration/mcp-eval-tasks.test.ts` drives it with scripted Agents.
-
 import { connect, mcpRequest } from "../../../../plugins/maibuk-mcp/test-support";
 import { htmlToPlainText } from "@/features/plugins/library";
 import type { TestHost } from "@/features/plugins/types";
@@ -18,35 +10,27 @@ import {
 } from "./report";
 import { evalLibrary, type EvalTask } from "./tasks";
 
-/** The Plugin Endpoint path the app's listener routes to MCP Server. */
 export const ENDPOINT_PREFIX = "/plugin/maibuk-mcp";
 
-/** One HTTP request as the listener receives it. */
 export interface EvalRequest {
   method: string;
-  /** The full path, `/plugin/maibuk-mcp/mcp` for the MCP Server. */
   path: string;
   headers: [string, string][];
   body: Uint8Array;
 }
 
-/** The head of an answer; the body follows through `write`. */
 export interface EvalAnswerSink {
   head(status: number, headers: [string, string][]): void;
   write(chunk: Uint8Array): void;
   end(): void;
-  /** Resolves when the Agent hangs up on a long-lived stream. */
   closed: Promise<void>;
 }
 
 export interface EvalLibrary {
   key: string;
   host: TestHost;
-  /** Every JSON-RPC exchange the Agent made, in order. */
   wire: WireEntry[];
-  /** Answers one request on the Plugin Endpoint into `sink`. */
   handle(request: EvalRequest, sink: EvalAnswerSink): Promise<void>;
-  /** Reads the Library back: Books, every Chapter in order, Notes, Checkpoints. */
   snapshot(): Promise<LibrarySnapshot>;
   stop(): Promise<void>;
 }
@@ -61,15 +45,10 @@ function headerValue(headers: readonly [string, string][], name: string): string
   return null;
 }
 
-/** Whether an answer is a long-lived stream the listener must pump, not wait out. */
 function opensStream(method: string, rpcMethod: string | null): boolean {
   return method === "GET" || rpcMethod === "subscriptions/listen";
 }
 
-/**
- * Starts MCP Server over a fresh copy of the fixture Library, set up for one
- * task: read-only when the task says so, and with the author's typing armed.
- */
 export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
   const fixture = evalLibrary();
   const { host, key } = await connect({ library: fixture });
@@ -77,7 +56,6 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
   const wire: WireEntry[] = [];
   let authorTyped = false;
 
-  /** Plays the author typing once, right after the Agent first reads that Chapter. */
   function afterExchange(entry: WireEntry): void {
     const typing = task.authorTypes;
     if (typing === undefined || authorTyped || entry.method !== "tools/call") return;
@@ -146,7 +124,6 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
     afterExchange(entry);
   }
 
-  /** One inspector tool call, outside the Agent's wire log. */
   async function inspect(name: string, args: Record<string, unknown>): Promise<any> {
     await mcpRequest(host, key, {
       jsonrpc: "2.0",
@@ -171,12 +148,6 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
     return result;
   }
 
-  /**
-   * Reads every Book's Chapters back through `get_book` (the only view of a
-   * Chapter the Agent created) and each Chapter's stored HTML through
-   * `read_chapter`, unwindowed. Books and Notes are the fixture rows the test
-   * kit writes in place; Checkpoints are what the host recorded.
-   */
   async function snapshot(): Promise<LibrarySnapshot> {
     const fixtureChapterIds = (fixture.chapters ?? []).map((entry) => entry.id);
     const chapters: ChapterState[] = [];
@@ -227,7 +198,6 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
   return { key, host, wire, handle, snapshot, stop: () => host.stop() };
 }
 
-/** Encodes a string body for `EvalRequest`. */
 export function bodyOf(text: string): Uint8Array {
   return encoder.encode(text);
 }

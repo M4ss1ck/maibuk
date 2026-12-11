@@ -1,5 +1,3 @@
-// One part of the Command Palette tests, split for #851: the entities and pages describe block.
-// The support module registers the mocks, so it is imported first.
 import {
   PALETTE_NAME,
   activeResultLabel,
@@ -33,9 +31,6 @@ import { describe, expect, it, vi } from "vitest";
 describe("Command Palette entities and pages", () => {
   it("lists a Book by title under Books and Enter opens the Book Editor", async () => {
     const alpha = await createBookRow({ title: "Alpha", authorName: "Author" }, "local");
-    // updated_at has whole-second resolution and the Library lists the newest
-    // first, so whether Beta sorts ahead of Alpha depends on a second boundary
-    // falling between the two writes. Pin the case where it does.
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
     await createBookRow({ title: "Beta", authorName: "Author" }, "local");
     clock.mockRestore();
@@ -84,11 +79,8 @@ describe("Command Palette entities and pages", () => {
     await arrowToAndChoose(user, dialog, search, theirs as HTMLElement);
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: PALETTE_NAME })).toBeNull());
-    // The palette navigates only after the open Chapter's text has landed, so
-    // the move trails the dialog closing.
     await waitFor(() => expect(path).toBe(`/book/${otherBook.id}`));
     await waitFor(() => expect(openChapterTitle()).toBe("Prologue"));
-    // The Chapter that opened is the other Book's, not this one's.
     await waitFor(() =>
       expect(document.querySelector(".tiptap")?.textContent ?? "").toContain("Far away")
     );
@@ -110,8 +102,6 @@ describe("Command Palette entities and pages", () => {
     await waitFor(() => expect(within(dialog).getAllByRole("option").length).toBeGreaterThan(1));
 
     await waitFor(() => expect(search.getAttribute("aria-activedescendant")).toContain("chapter:"));
-    // The first result is one of the two identical-titled Chapters, and it is
-    // the open Book's: its detail says which Book it belongs to.
     const firstId = search.getAttribute("aria-activedescendant") as string;
     const first = document.getElementById(firstId) as HTMLElement;
     expect(first.textContent).toContain("Open One");
@@ -137,22 +127,17 @@ describe("Command Palette entities and pages", () => {
     const page = await within(dialog).findByRole("option", { name: "Open Chapter…" });
     await arrowToAndChoose(user, dialog, search, page);
 
-    // The palette stays open, narrowed, with the chip naming the page.
     expect(screen.getByRole("dialog", { name: PALETTE_NAME })).toBeInTheDocument();
     expect(paletteSearch(dialog)).toHaveValue("");
     expect(within(dialog).getByText("Open Chapter")).toBeInTheDocument();
     await within(dialog).findByText("Showing Open Chapter");
 
-    // The row carries the Book as its description, so compare names, not text.
     expect(within(dialog).getAllByRole("option").map(optionLabel)).toEqual(["Mine Only"]);
 
-    // Backspace on the empty field steps back out to the root page.
     await user.keyboard("{Backspace}");
     await waitFor(() => expect(within(dialog).queryByText("Open Chapter")).toBeNull());
-    // Root with an empty query lists the pages, nothing has been chosen yet.
     expect(within(dialog).queryByRole("group", { name: "Recent" })).toBeNull();
     expect(sectionOptions(dialog, "Pages").map(optionLabel)).toContain("Open Chapter…");
-    // The other Book's Chapter is reachable again, which the narrowed page hid.
     await user.keyboard("Theirs");
     const theirs = await within(dialog).findByRole("option", { name: "Theirs Only" });
     expect(theirs.textContent).toContain("Other One");
@@ -167,7 +152,6 @@ describe("Command Palette entities and pages", () => {
     await settleOn("/notes");
 
     const dialog = await openLibrarySearch(user);
-    // Nothing typed: the four pages are how the author browses each kind.
     expect(sectionOptions(dialog, "Pages").map(optionLabel)).toEqual([
       "Open Chapter…",
       "Go to Book…",
@@ -178,7 +162,6 @@ describe("Command Palette entities and pages", () => {
     await user.keyboard("Open ");
     await within(dialog).findByRole("option", { name: "Open Note…" });
     await within(dialog).findByRole("option", { name: "Open Canvas…" });
-    // Outside the Book Editor the Chapters page lists every Chapter.
     await within(dialog).findByRole("option", { name: "Open Chapter…" });
     expect(search).toHaveValue("Open ");
   });
@@ -210,7 +193,6 @@ describe("Command Palette entities and pages", () => {
       await waitFor(() =>
         expect(within(dialog).getAllByRole("option").map(optionLabel)).toEqual(expected)
       );
-      // Backspace on the empty field steps back out to the root page.
       await user.keyboard("{Backspace}");
       await waitFor(() => expect(within(dialog).queryByText(chip)).toBeNull());
     }
@@ -223,7 +205,6 @@ describe("Command Palette entities and pages", () => {
 
     const dialog = await openPaletteWithF1(user);
     const search = paletteSearch(dialog);
-    // "dark" is a keyword of the theme row, not any part of its label.
     await user.keyboard("dark");
     const theme = await within(dialog).findByRole("option", { name: "Theme" });
     expect(within(dialog).getByText("Settings")).toBeInTheDocument();
@@ -251,7 +232,6 @@ describe("Command Palette entities and pages", () => {
     await arrowToAndChoose(user, dialog, search, row);
 
     await waitFor(() => expect(path).toBe("/settings"));
-    // The block is collapsed on arrival and the result opened it to focus the row.
     await waitFor(() =>
       expect(document.activeElement?.closest('[data-settings-row="exportDatabase"]')).not.toBeNull()
     );
@@ -272,7 +252,6 @@ describe("Command Palette entities and pages", () => {
     await within(dialog).findByText("No results");
     expect(within(dialog).queryByRole("option", { name: "Launch on startup" })).toBeNull();
 
-    // A row every platform has is still there.
     await user.clear(search);
     await user.keyboard(">Choose your preferred theme");
     await within(dialog).findByRole("option", { name: "Theme" });
@@ -287,7 +266,6 @@ describe("Command Palette entities and pages", () => {
     renderApp("/notes");
     await settleOn("/notes");
 
-    // Deleted through the Notes write path, the same one the Item Menu uses.
     await act(() => useNoteStore.getState().deleteNote(doomed.id));
 
     await openLibrarySearch(user);
@@ -317,7 +295,6 @@ describe("Command Palette entities and pages", () => {
       "Open Canvas…",
     ]);
 
-    // Nothing is active until the first arrow: the list opens on the pages.
     await user.keyboard("{ArrowDown}");
     await waitFor(() => expect(activeResultLabel(search)).toContain("Open Chapter…"));
     await user.keyboard("{ArrowDown}");
@@ -347,7 +324,6 @@ describe("Command Palette entities and pages", () => {
     });
 
     await user.keyboard("Typed straight through");
-    // The debounced save has not run: the Library has no trace of the text yet.
     const before = await getDatabase();
     const beforeRows = await before.select<{ content: string | null }[]>(
       "SELECT content FROM chapters WHERE id = ?",

@@ -1,9 +1,3 @@
-// Pure Markdown readers for src/test/unit/plugins/plugin-docs.test.ts.
-//
-// The files under docs/plugins/ are written in a later task, so these helpers
-// are proven against inline fixtures in the gate's own suite, independently of
-// the real docs.
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,19 +9,11 @@ const SHELL_FENCES = new Set(["bash", "sh", "shell"]);
 const PNPM_BUILTINS = new Set(["install", "add", "i", "dlx", "exec", "run"]);
 
 export interface MarkdownLine {
-  /** 1-based line number in the source file. */
   line: number;
-  /** The raw line, indentation included. */
   text: string;
-  /** The info string of the fenced block this line sits inside, else null. */
   fence: string | null;
 }
 
-/**
- * Splits Markdown into lines and tags each one with the fenced block it sits
- * inside (the fence language, lowercased). Fence marker lines themselves are
- * reported with `fence: null`: they are neither prose nor content.
- */
 export function scanMarkdown(content: string): MarkdownLine[] {
   const scanned: MarkdownLine[] = [];
   let marker: string | null = null;
@@ -52,7 +38,6 @@ export function scanMarkdown(content: string): MarkdownLine[] {
   return scanned;
 }
 
-/** Removes `inline code`, whose contents are not prose. */
 export function stripInlineCode(text: string): string {
   return text.replace(/`[^`]*`/g, "");
 }
@@ -60,14 +45,11 @@ export function stripInlineCode(text: string): string {
 export interface MarkdownLink {
   line: number;
   label: string;
-  /** The raw target between the parentheses, title stripped. */
   target: string;
-  /** The target without its `#anchor`. */
   path: string;
   anchor: string | null;
 }
 
-/** Every non-image link in the prose: links inside fences and code are ignored. */
 export function extractLinks(content: string): MarkdownLink[] {
   const links: MarkdownLink[] = [];
 
@@ -91,13 +73,11 @@ export function extractLinks(content: string): MarkdownLink[] {
   return links;
 }
 
-/** Links the gate leaves alone: a scheme, a protocol-relative URL, or a pure `#anchor`. */
 export function isExternalLink(link: MarkdownLink): boolean {
   if (link.path === "") return true;
   return /^(https?|mailto):/i.test(link.path) || link.path.startsWith("//");
 }
 
-/** GitHub's heading anchor: lowercase, punctuation gone, spaces to hyphens. */
 export function slugifyHeading(heading: string): string {
   return heading
     .trim()
@@ -106,7 +86,6 @@ export function slugifyHeading(heading: string): string {
     .replace(/ /g, "-");
 }
 
-/** The slugified `#anchor` of every heading in the prose. */
 export function headingsOf(content: string): string[] {
   const headings: string[] = [];
 
@@ -127,7 +106,6 @@ type ParsedCommand =
   | { kind: "pnpm"; name: string; command: string }
   | { kind: "node" | "tsx"; path: string; command: string };
 
-/** Every `pnpm`/`node`/`tsx` command in a fenced block tagged bash, sh, or shell. */
 export function extractCommands(content: string): DocCommand[] {
   const commands: DocCommand[] = [];
 
@@ -165,7 +143,6 @@ function parseCommand(raw: string): ParsedCommand | null {
   return null;
 }
 
-/** Every script name the root and the Plugin template's package.json declare. */
 export function scriptNames(repoRoot: string): Set<string> {
   const names = new Set<string>();
   for (const manifest of [

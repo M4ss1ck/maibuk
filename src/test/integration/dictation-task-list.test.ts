@@ -46,7 +46,6 @@ function fakeHost() {
   } satisfies RecognizerHost & { emitFinal(text: string): void };
 }
 
-/** The list structure only: `[x]`/`[ ]` per Task Item, text per paragraph. */
 function outline(node: ProseMirrorNode): string {
   if (node.isTextblock) return JSON.stringify(node.textContent);
   const children: string[] = [];
@@ -59,7 +58,6 @@ function outline(node: ProseMirrorNode): string {
   return `${node.type.name}(${inner})`;
 }
 
-/** Caret at the end of the paragraph whose text is `text` (or the deepest empty one). */
 function caretAt(editor: Editor, text: string): number {
   let found: number | null = null;
   let foundDepth = -1;
@@ -97,7 +95,6 @@ async function dictateInto(content: string, caretText: string) {
   });
   resetDictationHubForTests();
   attachSession(session);
-  // The Notes and Quick Note schema: the shared rich text plus nested checklists.
   const editor = new Editor({
     extensions: [
       ...createRichTextExtensions({ spellCheck: { enabled: false, language: "en" } }),
@@ -146,7 +143,6 @@ describe("Dictation new item inside a checklist", () => {
     try {
       host.emitFinal("and butter new item");
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk and butter") [ ]("")) ""');
-      // The caret is in the new item: the next line lands there.
       host.emitFinal("eggs");
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk and butter") [ ]("Eggs")) ""');
     } finally {
@@ -228,7 +224,6 @@ describe("Dictation scratch that after a new Task Item", () => {
       host.emitFinal("scratch that");
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk") [ ]("Bread")) ""');
       expect(undoDepth(editor.state)).toBe(before + 1);
-      // The caret is back at the end of the item it was in.
       host.emitFinal("and butter");
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk and butter") [ ]("Bread")) ""');
     } finally {
@@ -249,7 +244,6 @@ describe("Dictation scratch that after a new Task Item", () => {
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk") [ ]("")) ""');
       host.emitFinal("scratch that");
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk")) ""');
-      // "Milk" was typed, not dictated: nothing left to scratch.
       host.emitFinal("scratch that");
       expect(outline(editor.state.doc)).toBe('taskList([x]("Milk")) ""');
       expect(notices).not.toContainEqual({ kind: "scratch_refused" });

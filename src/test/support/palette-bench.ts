@@ -1,9 +1,3 @@
-// Deterministic worst-case-ish inputs for the Command Palette bench (issue
-// #353, slice 4). The bench measures them in the periodic lane
-// (`pnpm bench:palette`); the gate lane only checks that the fixture still
-// covers every kind and that every query runs, never timings.
-//
-// No Math.random: a seeded LCG keeps the 10,000 items identical on every run.
 import type { PaletteItem, PalettePage } from "@/features/command-palette/palette-index";
 
 export const PALETTE_BENCH_OPEN_BOOK_ID = "bench-book-007";
@@ -19,7 +13,6 @@ export const PALETTE_BENCH_QUERIES: readonly string[] = [
   "zqxj",
 ];
 
-/** Seeded LCG (mulberry32); no Math.random so the fixture is deterministic. */
 function createRng(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -31,8 +24,6 @@ function createRng(seed: number): () => number {
   };
 }
 
-// Word lists avoid the letters z, q, x and j entirely so the "zqxj" bench
-// query matches nothing.
 const VERBS = [
   "Toggle",
   "Open",
@@ -135,7 +126,6 @@ export function paletteBenchItems(count = 10_000): PaletteItem[] {
     });
   }
 
-  // Pin the first command so the longest bench query ("toggle theme") hits.
   const firstCommand = items[0];
   items[0] = {
     ...firstCommand,
@@ -179,7 +169,6 @@ export function paletteBenchItems(count = 10_000): PaletteItem[] {
       state: "runnable",
     });
   }
-  // The open-Book chapter boost needs a stable, known book id.
   bookTitles[7 % bookTitles.length] = `The ${ADJECTIVES[0]} Atlas`;
 
   for (let n = 0; n < chaptersCount; n += 1) {
