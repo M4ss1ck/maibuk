@@ -149,7 +149,7 @@ const LABELS: FrameShelfLabels = {
   reportRelinkedShort: "Relinked",
   reportUnreadable: "Unreadable",
   reportUnreadableHint: "Reader could not open these. Deal with them outside Reader.",
-  reportStorage: "Not saved",
+  reportStorage: "Shelf errors",
   reportStorageHint:
     "Reader could not read or save the Shelf for these files. Try importing them again.",
   reportDetails: "Details",
@@ -2123,7 +2123,7 @@ describe("Import (#948)", () => {
       ["1", "Already on the Shelf"],
       ["1", "Relinked (were Missing)"],
       ["1", "Unreadable"],
-      ["0", "Not saved"],
+      ["0", "Shelf errors"],
     ]);
     const unreadable = report.querySelector(".shelf-report__unreadable") as HTMLElement;
     expect(within(unreadable).getByText("broken.epub")).toBeInTheDocument();
@@ -2144,14 +2144,12 @@ describe("Import (#948)", () => {
       },
     });
     await mount(<ImportReport open state={state} labels={LABELS} onClose={() => {}} />);
-    const sections = document.querySelectorAll(".shelf-report__unreadable");
-    expect(sections).toHaveLength(2);
-    expect(within(sections[0] as HTMLElement).getByText("broken.epub")).toBeInTheDocument();
-    expect(within(sections[1] as HTMLElement).getByText("readable.epub")).toBeInTheDocument();
-    expect(within(sections[1] as HTMLElement).getByText("Not saved")).toBeInTheDocument();
-    expect(
-      within(sections[1] as HTMLElement).getByText(LABELS.reportStorageHint)
-    ).toBeInTheDocument();
+    const unreadable = document.querySelector(".shelf-report__unreadable") as HTMLElement;
+    const storage = document.querySelector(".shelf-report__storage") as HTMLElement;
+    expect(within(unreadable).getByText("broken.epub")).toBeInTheDocument();
+    expect(within(storage).getByText("readable.epub")).toBeInTheDocument();
+    expect(within(storage).getByText("Shelf errors")).toBeInTheDocument();
+    expect(within(storage).getByText(LABELS.reportStorageHint)).toBeInTheDocument();
   });
 
   it("sends Dismiss from a done card by keyboard", async () => {

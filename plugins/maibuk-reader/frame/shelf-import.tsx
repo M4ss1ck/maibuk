@@ -314,7 +314,7 @@ export function ImportReport({
         </section>
       ) : null}
       {report.storageFailures.length > 0 ? (
-        <section class="shelf-report__unreadable" aria-labelledby={STORAGE_TITLE_ID}>
+        <section class="shelf-report__storage" aria-labelledby={STORAGE_TITLE_ID}>
           <h3 id={STORAGE_TITLE_ID}>{labels.reportStorage}</h3>
           <p>{labels.reportStorageHint}</p>
           <ul>
@@ -351,9 +351,7 @@ export function ImportReport({
   const body = (
     <>
       <p class="shelf-report__subtitle">{report.subtitle}</p>
-      <ul
-        class={colliding ? "shelf-report__tiles shelf-report__tiles--five" : "shelf-report__tiles"}
-      >
+      <ul class="shelf-report__tiles">
         {tiles.map((tile) => (
           <li
             key={tile.label}

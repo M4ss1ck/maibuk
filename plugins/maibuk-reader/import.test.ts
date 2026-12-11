@@ -409,6 +409,7 @@ describe("runImport()", () => {
       expect(report.processed).toBe(2);
       expect(report.found).toBe(2);
       expect(shelf().map((entry) => entry.title)).toEqual(["Second"]);
+      expect((await client.files.list()).map((item) => item.grant)).toEqual([grants[1].grant]);
     } finally {
       await host.stop();
     }
@@ -429,6 +430,7 @@ describe("runImport()", () => {
       expect(names(report).added).toEqual([]);
       expect(report.processed).toBe(1);
       expect(shelf()).toEqual([]);
+      expect(await client.files.list()).toEqual([]);
     } finally {
       await host.stop();
     }
@@ -449,6 +451,9 @@ describe("runImport()", () => {
       expect(report.storageFailures).toEqual(["Dune.pdf", "Dune copy.pdf"]);
       expect(names(report).unreadable).toEqual([]);
       expect(report.duplicates).toBe(0);
+      expect((await client.files.list()).map((item) => item.grant).sort()).toEqual(
+        grants.map((item) => item.grant).sort()
+      );
     } finally {
       await host.stop();
     }
@@ -1043,6 +1048,36 @@ describe("collisions (#949)", () => {
       expect(next.storageFailures).toEqual(["middlemarch-2.epub"]);
       expect(next.unreadable).toEqual([]);
       expect(next.added).toEqual([]);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("still contains a failure that is not a Shelf failure as unreadable", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await shelfWithMiddlemarch(ctx);
+      const report = await runImport(
+        { client, library },
+        await pickFolder([
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        folder
+      );
+      const next = await applyCollisionChoices(
+        {
+          client,
+          library,
+          now: () => {
+            throw new Error("clock failed");
+          },
+        },
+        report,
+        { [report.collisions[0].id]: "replace" }
+      );
+      expect(next.unreadable).toEqual([{ name: "middlemarch-2.epub", reason: "unreadable" }]);
+      expect(next.storageFailures).toEqual([]);
     } finally {
       await host.stop();
     }
