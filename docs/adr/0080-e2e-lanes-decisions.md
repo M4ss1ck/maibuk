@@ -520,7 +520,7 @@ Governs: `e2e/support/storage.ts`
 
 ### Derives clone folders from one shared clone helper
 
-e2e/support/storage.ts's clonePluginVariants is the one derivation of a clone's id, rewritten manifest, and folder files, and both clonePluginSeeds and e2e/plugins-bench/webkitgtk.ts's seedFoldersFor consume it, so ids and rewritten manifests match the E2E lane's and the count has one source. Each folder's pinned hash is computed over the exact bytes written, so it matches what Rust hashes on read. Hand-rolling clone ids or manifests in a caller would drift from the E2E lane and pin wrong hashes.
+e2e/support/storage.ts's clonePluginManifests is the one derivation of a clone's id and rewritten manifest, clonePluginVariants adds the folder files on top, and both clonePluginSeeds and e2e/plugins-bench/webkitgtk.ts's seedFoldersFor consume that derivation, so ids and rewritten manifests match the E2E lane's and the count has one source. Each folder's pinned hash is computed over the exact bytes written, so it matches what Rust hashes on read. Hand-rolling clone ids or manifests in a caller would drift from the E2E lane and pin wrong hashes.
 
 Governs: `e2e/support/storage.ts`
 

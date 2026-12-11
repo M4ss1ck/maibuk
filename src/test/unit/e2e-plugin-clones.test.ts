@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
+import { seedFoldersFor } from "../../../e2e/plugins-bench/webkitgtk";
 import {
   clonePluginId,
   clonePluginManifest,
@@ -112,6 +113,15 @@ describe("clonePluginVariants", () => {
     }
   });
 
+  it("gives every clone its own file objects", () => {
+    const dir = writePluginDir({ "manifest.json": SOURCE_MANIFEST, "index.js": "x" });
+    const [first, second] = clonePluginVariants("fixture-everything", 2, dir);
+    expect(first.files).not.toBe(second.files);
+    expect(first.files.find((file) => file.path === "index.js")).not.toBe(
+      second.files.find((file) => file.path === "index.js")
+    );
+  });
+
   it("yields nothing for no clones", () => {
     const dir = writePluginDir({ "manifest.json": SOURCE_MANIFEST });
     expect(clonePluginVariants("fixture-everything", 0, dir)).toEqual([]);
@@ -127,7 +137,7 @@ describe("clonePluginVariants", () => {
 describe("pluginFolderFiles", () => {
   it("reads the built directory and adds the desktop platform to the manifest", () => {
     const dir = writePluginDir({ "manifest.json": SOURCE_MANIFEST, "index.js": "x" });
-    const files = pluginFolderFiles(dir, "fixture-everything");
+    const files = pluginFolderFiles(dir);
     expect(files.map((file) => file.path).sort()).toEqual(["index.js", "manifest.json"]);
     const manifest = JSON.parse(
       new TextDecoder().decode(files.find((file) => file.path === "manifest.json")?.bytes)
@@ -136,9 +146,12 @@ describe("pluginFolderFiles", () => {
   });
 
   it("throws when the fixture directory is missing", () => {
-    expect(() => pluginFolderFiles(join(tmpdir(), "maibuk-missing-folder"), "missing")).toThrow(
-      /is missing/
-    );
+    expect(() => pluginFolderFiles(join(tmpdir(), "maibuk-missing-folder"))).toThrow(/is missing/);
+  });
+
+  it("names the fixture directory when its manifest is missing", () => {
+    const dir = writePluginDir({ "index.js": "x" });
+    expect(() => pluginFolderFiles(dir)).toThrow(new RegExp(`${dir}.*no manifest\\.json`));
   });
 });
 
@@ -154,5 +167,57 @@ describe("clonePluginSeeds", () => {
       expect(manifest.id).toBe(seed.name);
       expect(manifest.platforms).toEqual(["web"]);
     }
+  });
+
+  it("renames the name in each clone's locale files", () => {
+    const dir = writePluginDir({
+      "manifest.json": SOURCE_MANIFEST,
+      "locales/en.json": JSON.stringify({ name: "Fixture Everything" }),
+    });
+    const seeds = [...clonePluginSeeds("fixture-everything", 2, dir)];
+    expect(
+      seeds.map(
+        (seed) => (JSON.parse(seed.files?.["locales/en.json"] ?? "") as { name: string }).name
+      )
+    ).toEqual(["Fixture Everything Clone 1", "Fixture Everything Clone 2"]);
+  });
+});
+
+describe("seedFoldersFor", () => {
+  function writeBuiltPlugins(root: string, ids: string[]): void {
+    for (const id of ids) {
+      const dir = join(root, "e2e/.output/plugins", id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "manifest.json"), SOURCE_MANIFEST);
+    }
+  }
+
+  it("seeds one folder per clone using the shared clone ids", async () => {
+    const root = mkdtempSync(join(tmpdir(), "maibuk-seed-folders-"));
+    tempDirs.push(root);
+    writeBuiltPlugins(root, ["fixture-everything-on-demand"]);
+
+    const folders = await seedFoldersFor(root, { kind: "launch", config: "installed20" });
+
+    expect(folders).toHaveLength(20);
+    expect(folders.map((folder) => folder.id)).toEqual(
+      Array.from({ length: 20 }, (_, index) =>
+        clonePluginId("fixture-everything-on-demand", index + 1)
+      )
+    );
+  });
+
+  it("seeds a plain folder with the desktop platform added", async () => {
+    const root = mkdtempSync(join(tmpdir(), "maibuk-seed-folders-"));
+    tempDirs.push(root);
+    writeBuiltPlugins(root, ["fixture-bench"]);
+
+    const [folder] = await seedFoldersFor(root, { kind: "startToReady", id: "fixture-bench" });
+
+    expect(folder.id).toBe("fixture-bench");
+    const manifest = JSON.parse(
+      new TextDecoder().decode(folder.files.find((file) => file.path === "manifest.json")?.bytes)
+    ) as { platforms?: string[] };
+    expect(manifest.platforms).toEqual(["web", "desktop"]);
   });
 });

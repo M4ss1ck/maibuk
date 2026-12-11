@@ -75,7 +75,7 @@ export async function seedFoldersFor(
       }
       continue;
     }
-    const files = pluginFolderFiles(dir, plan.from);
+    const files = pluginFolderFiles(dir);
     folders.push({
       id: plan.from,
       files,
