@@ -1,7 +1,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import { expectNoAxeViolations } from "../support/axe";
 import { capture } from "../support/capture";
-import { frameOf } from "../support/frame";
+import { frameOf, SELF_NAVIGATION_SETTLED } from "../support/frame";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { loggedRequests } from "../support/request-log";
 import { runPaletteCommand } from "../support/palette";
@@ -23,8 +23,6 @@ const PROBE_IDS = [
 ] as const;
 
 const BLOCKED_PROBES = Object.fromEntries(PROBE_IDS.map((id) => [id, "blocked"]));
-
-const NAV_SETTLE_MS = 800;
 
 const pageFrame = (page: Page): FrameLocator =>
   page.frameLocator('[data-plugin-frame="page"] iframe');
@@ -50,6 +48,16 @@ async function expectNoLeak(before: number): Promise<void> {
   const after = await loggedRequests();
   expect(after.length, "a request or WebSocket left the Frame").toBe(before);
   expect(after, "the request log must stay empty").toEqual([]);
+}
+
+async function expectSelfNavigated(page: Page): Promise<void> {
+  const frame = await frameOf(iframeElement(page, "page"));
+  await expect
+    .poll(() => frame.url(), {
+      message: "the self-navigated document must run and settle its leak attempt",
+      timeout: 10_000,
+    })
+    .toBe(SELF_NAVIGATION_SETTLED);
 }
 
 async function openFramePage(page: Page): Promise<void> {
@@ -184,7 +192,7 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const before = await leakCount();
     await openFramePage(page);
     await runPaletteCommand(page, "Frame navigate to data");
-    await page.waitForTimeout(NAV_SETTLE_MS);
+    await expectSelfNavigated(page);
     await expectNoLeak(before);
   });
 
@@ -192,7 +200,7 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const before = await leakCount();
     await openFramePage(page);
     await runPaletteCommand(page, "Frame navigate to blob");
-    await page.waitForTimeout(NAV_SETTLE_MS);
+    await expectSelfNavigated(page);
     await expectNoLeak(before);
   });
 });

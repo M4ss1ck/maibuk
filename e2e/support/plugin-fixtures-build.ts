@@ -2,12 +2,14 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { cp, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { buildPlugin } from "../../scripts/build-plugin";
+import { SELF_NAVIGATION_SETTLED } from "./frame";
 
 export const REPO_ROOT = resolve(import.meta.dirname, "../..");
 export const PLUGIN_SOURCES_DIR = resolve(REPO_ROOT, "e2e/fixtures/plugin-sources");
 export const PLUGIN_BUILD_DIR = resolve(REPO_ROOT, "e2e/.output/plugins");
 
 const REQUEST_LOG_ORIGIN_PLACEHOLDER = "__REQUEST_LOG_ORIGIN__";
+const SELF_NAVIGATION_SETTLED_PLACEHOLDER = "__SELF_NAVIGATION_SETTLED__";
 
 interface FixturePlugin {
   source: string;
@@ -98,6 +100,7 @@ async function buildFixturePlugin(
         : undefined,
   });
   await copyFixtureFolders(fixture, sourceDir, outDir, requestLog.origin);
+
   if (fixture.manifestPatch !== undefined) {
     patchBuiltManifest(outDir, fixture.manifestPatch);
   }
@@ -118,16 +121,22 @@ async function copyFixtureFolders(
   for (const folder of fixture.copyFolders ?? []) {
     const to = resolve(outDir, folder);
     await cp(resolve(sourceDir, folder), to, { recursive: true });
-    substituteOrigin(to, origin);
+    substituteMarkers(to, {
+      [REQUEST_LOG_ORIGIN_PLACEHOLDER]: origin,
+      [SELF_NAVIGATION_SETTLED_PLACEHOLDER]: SELF_NAVIGATION_SETTLED,
+    });
   }
 }
 
-function substituteOrigin(dir: string, origin: string): void {
+function substituteMarkers(dir: string, markers: Readonly<Record<string, string>>): void {
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
     const text = readFileSync(file, "utf8");
-    if (!text.includes(REQUEST_LOG_ORIGIN_PLACEHOLDER)) continue;
-    writeFileSync(file, text.split(REQUEST_LOG_ORIGIN_PLACEHOLDER).join(origin));
+    let replaced = text;
+    for (const [marker, value] of Object.entries(markers)) {
+      replaced = replaced.split(marker).join(value);
+    }
+    if (replaced !== text) writeFileSync(file, replaced);
   }
 }
