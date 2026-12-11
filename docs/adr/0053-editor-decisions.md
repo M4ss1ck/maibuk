@@ -473,7 +473,7 @@ The detector in src/features/markdown/detect-markdown.ts requires two distinct s
 
 Governs: `e2e/specs/editor-clipboard.spec.ts`
 
-### figures in e2e/specs/editor-clipboard.spec.ts locates pasted pictures by figure because an image without alt text has no img role
+### Figures in e2e/specs/editor-clipboard.spec.ts locates pasted pictures by figure because an image without alt text has no img role
 
 A pasted picture has no alt text yet in the editor, so its img element exposes no img role. The figures helper in e2e/specs/editor-clipboard.spec.ts therefore locates figure elements with the editor-image-figure class. Locating the picture by the img role finds nothing to measure.
 

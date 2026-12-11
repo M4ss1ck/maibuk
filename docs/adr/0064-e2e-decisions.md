@@ -12,67 +12,37 @@ Decisions in the Playwright specs (`e2e/specs/`), recovered from code comments u
 
 In e2e/specs/canvas.spec.ts, flowNode and the node type locators use rf__node-<id> test ids and React Flow node type classes because React Flow node wrappers expose no accessible name by which to locate a specific seeded node. The same test id locator serves the seeded nodes in canvas-item-duplicate.spec.ts, canvas-item-lock.spec.ts, canvas-item-stacking.spec.ts, canvas-snapping.spec.ts, and the seeded Canvas card in command-palette.spec.ts. A role and name locator cannot identify the seeded node, so the keyboard tests keep the stable test id and type class locators.
 
-Governs: `e2e/specs/canvas.spec.ts`
+Governs: `e2e/specs/canvas.spec.ts`, `e2e/specs/canvas-item-duplicate.spec.ts`, `e2e/specs/canvas-item-lock.spec.ts`, `e2e/specs/canvas-item-stacking.spec.ts`, `e2e/specs/canvas-snapping.spec.ts`, `e2e/specs/command-palette.spec.ts`
 
 ### Escape from the Chapter text lands on the Chapter list pane, below the title bar
 
 In openCover (e2e/specs/cover-lifecycle.spec.ts), openSvgCover (e2e/specs/cover-svg.spec.ts), and openEmptySvgCover (e2e/specs/cover-svg-templates.spec.ts), Escape moves focus from the open Chapter text to the Chapter list pane. The Design Cover button sits in the title bar above that pane in document order, so backwards tabbing from the pane reaches it. Tabbing forward from the editor misses the button within the step limit and walks away from the title bar controls.
 
-Governs: `e2e/specs/cover-lifecycle.spec.ts`
+Governs: `e2e/specs/cover-lifecycle.spec.ts`, `e2e/specs/cover-svg.spec.ts`, `e2e/specs/cover-svg-templates.spec.ts`
 
 ### Focus tabs to the stage after React Aria returns it to a replaced menu trigger
 
 In openProperties in e2e/specs/cover-editing.spec.ts and e2e/specs/cover-svg.spec.ts, the helper tabs to the Cover stage after choosing Properties from a Layers menu. React Aria returns focus to the menu trigger that the re-render replaced. Staying on that stale button sends the next shortcut to the button instead of the Cover page.
 
-Governs: `e2e/specs/cover-editing.spec.ts`
+Governs: `e2e/specs/cover-editing.spec.ts`, `e2e/specs/cover-svg.spec.ts`
 
 ### chooseLanguage tabs back to the Dictation Language tab list because selection follows focus
 
 In chooseLanguage in e2e/specs/dictation-spoken-punctuation.spec.ts and e2e/specs/dictation-vocabulary.spec.ts, the helper tabs backwards to the Dictation Language tab list and arrows to the wanted tab. Selection follows focus in that tab list, so arrowing focuses and selects the tab on arrival, and focus already sits inside the Dictation section. Tabbing forward from inside the section cycles away from the tab list instead of reaching it.
 
-Governs: `e2e/specs/dictation-spoken-punctuation.spec.ts`
+Governs: `e2e/specs/dictation-spoken-punctuation.spec.ts`, `e2e/specs/dictation-vocabulary.spec.ts`
 
 ### Home resets the Settings outline walk before ArrowDown moves to Plugins
 
 In jumpToPlugins in e2e/specs/plugin-management.spec.ts and openPluginsSection in e2e/specs/plugins-approvals.spec.ts, the helper reaches the Settings outline and presses Home before ArrowDown walks to Plugins. The outline is the last focusable region, so Shift+Tab reaches it backwards, and a changed-copy notice after the outline shifts the backward order. Home resets the row to the first section, so the walk starts deterministically regardless of the row that had focus; without it the walk starts from an unpredictable section and never focuses Plugins.
 
-Governs: `e2e/specs/plugin-management.spec.ts`
+Governs: `e2e/specs/plugin-management.spec.ts`, `e2e/specs/plugins-approvals.spec.ts`
 
 ### Pane frame assertions before a screenshot capture stay soft on the base run
 
 In e2e/specs/arrow-navigation.spec.ts the test "F6 rings the Pane it lands in and names it in a badge" asserts the Pane frame with expect.soft before it calls capture. The screenshot script runs the same spec on the base ref, where the frame does not exist yet, and on the branch. A hard assertion would abort that base run before capture and lose the before image, so the soft form is load bearing for PR screenshots.
 
 Governs: `e2e/specs/arrow-navigation.spec.ts`
-
-### Seeded Canvas nodes are located by their React Flow test id because node wrappers carry no accessible name
-
-In e2e/specs/canvas-item-duplicate.spec.ts, seeded Canvas nodes are located by their React Flow test id because React Flow node wrappers expose no accessible name by which to locate a specific seeded node. A role and name locator cannot identify the seeded node, so the keyboard tests keep the stable test id locator.
-
-Governs: `e2e/specs/canvas-item-duplicate.spec.ts`
-
-### Seeded Canvas nodes are located by their React Flow test id because node wrappers carry no accessible name
-
-In e2e/specs/canvas-item-lock.spec.ts, seeded Canvas nodes are located by their React Flow test id because React Flow node wrappers expose no accessible name by which to locate a specific seeded node. A role and name locator cannot identify the seeded node, so the keyboard tests keep the stable test id locator.
-
-Governs: `e2e/specs/canvas-item-lock.spec.ts`
-
-### Seeded Canvas nodes are located by their React Flow test id because node wrappers carry no accessible name
-
-In e2e/specs/canvas-item-stacking.spec.ts, seeded Canvas nodes are located by their React Flow test id because React Flow node wrappers expose no accessible name by which to locate a specific seeded node. A role and name locator cannot identify the seeded node, so the keyboard tests keep the stable test id locator.
-
-Governs: `e2e/specs/canvas-item-stacking.spec.ts`
-
-### Seeded Canvas nodes are located by their React Flow test id because node wrappers carry no accessible name
-
-In e2e/specs/canvas-item-stacking.spec.ts, seeded Canvas nodes are located by their React Flow test id because React Flow node wrappers expose no accessible name by which to locate a specific seeded node. A role and name locator cannot identify the seeded node, so the keyboard tests keep the stable test id locator.
-
-Governs: `e2e/specs/canvas-item-stacking.spec.ts`
-
-### Seeded Canvas nodes are located by their React Flow test id because node wrappers carry no accessible name
-
-In e2e/specs/canvas-snapping.spec.ts, seeded Canvas nodes are located by their React Flow test id because React Flow node wrappers expose no accessible name by which to locate a specific seeded node. A role and name locator cannot identify the seeded node, so the keyboard tests keep the stable test id locator.
-
-Governs: `e2e/specs/canvas-snapping.spec.ts`
 
 ### Canvas snapping tests stay serial under a literal describe title
 
