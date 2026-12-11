@@ -2197,19 +2197,52 @@ describe("Import (#948)", () => {
     stopActivation();
   });
 
-  it("surfaces a failed Collection filing in the Import report", async () => {
+  const FAILED_FILING =
+    'The new Documents are on the Shelf, but Reader couldn\'t add them to the Collection "Library".';
+
+  it("puts a failed Collection filing in the footer of the Import report", async () => {
     setWidth(1024);
     const base = finished();
-    const failure = 'Reader couldn\'t add the new Documents to the Collection "Library".';
     await mount(
       <ImportHarness
         importState={finished({
-          report: { ...base.report, collectionFailedText: failure },
+          report: { ...base.report, collectionFailedText: FAILED_FILING },
         })}
         importReportRequest={1}
       />
     );
-    expect(screen.getByText(failure)).toBeVisible();
+    const footer = document.querySelector(".shelf-report__footer") as HTMLElement;
+    expect(within(footer).getByText(FAILED_FILING)).toBeVisible();
+  });
+
+  it("puts a failed Collection filing in the footer of a collision report too", async () => {
+    setWidth(1024);
+    const base = finished();
+    await mount(
+      <ImportHarness
+        importState={finished({
+          report: {
+            ...base.report,
+            collisions: [
+              {
+                id: "collision-1",
+                title: "Middlemarch",
+                author: "George Eliot",
+                fileName: "middlemarch-2.epub",
+                existingText: "EPUB · 1.8 MB · read 34%",
+                newText: "EPUB · 2.4 MB",
+                replaceWarning: "Replace drops the Reading Position (34%).",
+                choiceLabel: "Choice for Middlemarch",
+              },
+            ],
+            collectionFailedText: FAILED_FILING,
+          },
+        })}
+        importReportRequest={1}
+      />
+    );
+    const footer = document.querySelector(".shelf-report__footer") as HTMLElement;
+    expect(within(footer).getByText(FAILED_FILING)).toBeVisible();
   });
 
   it("opens the report when a finished Import's report Command arrives, and not while it runs", async () => {

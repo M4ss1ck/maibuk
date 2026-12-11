@@ -408,7 +408,7 @@
   "shelf.import.chosenCount": "{{chosen}} of {{total}}",
   "shelf.import.chosen": "collisions chosen.",
   "shelf.import.inCollection": "Added Documents are already on the Shelf in the Collection \"{{name}}\".",
-  "shelf.import.collectionFailed": "Reader couldn't add the new Documents to the Collection \"{{name}}\".",
+  "shelf.import.collectionFailed": "The new Documents are on the Shelf, but Reader couldn't add them to the Collection \"{{name}}\".",
   "shelf.import.fileSize": "{{size}} MB",
   "shelf.import.readPercent": "read {{percent}}",
   "shelf.import.replaceDrops": "Replace drops {{items}}. Its Collections carry over.",
