@@ -159,6 +159,8 @@ function shelfLabelsFrom(catalog: Record<string, string>): FrameShelfLabels {
     reportRelinkedShort: catalog["shelf.frame.reportRelinkedShort"],
     reportUnreadable: catalog["shelf.frame.reportUnreadable"],
     reportUnreadableHint: catalog["shelf.frame.reportUnreadableHint"],
+    reportStorage: catalog["shelf.frame.reportStorage"],
+    reportStorageHint: catalog["shelf.frame.reportStorageHint"],
     reportDetails: catalog["shelf.frame.reportDetails"],
     reportNone: catalog["shelf.frame.reportNone"],
     reportCollisionsTile: catalog["shelf.frame.reportCollisionsTile"],

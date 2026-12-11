@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tabTo } from "../test-support";
 import type { FrameShelfCollectionMessage, FrameShelfImportMessage } from "./protocol";
 import { Shelf, type ShelfCollectionRequest, type ShelfNotice, type ShelfRemoval } from "./shelf";
+import { ImportReport } from "./shelf-import";
 import { defaultShelfView } from "./shelf-options";
 import type {
   FrameCollection,
@@ -148,6 +149,9 @@ const LABELS: FrameShelfLabels = {
   reportRelinkedShort: "Relinked",
   reportUnreadable: "Unreadable",
   reportUnreadableHint: "Reader could not open these. Deal with them outside Reader.",
+  reportStorage: "Not saved",
+  reportStorageHint:
+    "Reader could not read or save the Shelf for these files. Try importing them again.",
   reportDetails: "Details",
   reportNone: "None",
   reportCollisionsTile: "Collisions to resolve",
@@ -1853,6 +1857,7 @@ function running(overrides: Partial<FrameImportState> = {}): FrameImportState {
       alreadyOnShelf: [],
       relinked: [],
       unreadable: [],
+      storageFailures: [],
       duplicatesText: "",
       collisions: [],
       showMoreOne: "Show 1 more collision",
@@ -2118,6 +2123,7 @@ describe("Import (#948)", () => {
       ["1", "Already on the Shelf"],
       ["1", "Relinked (were Missing)"],
       ["1", "Unreadable"],
+      ["0", "Not saved"],
     ]);
     const unreadable = report.querySelector(".shelf-report__unreadable") as HTMLElement;
     expect(within(unreadable).getByText("broken.epub")).toBeInTheDocument();
@@ -2127,6 +2133,25 @@ describe("Import (#948)", () => {
     await press(() => user.keyboard("{Escape}"));
     expect(screen.queryByRole("dialog", { name: "Import report" })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(viewReport);
+  });
+
+  it("draws files whose Shelf read or write failed apart from unreadable ones", async () => {
+    const state = finished({
+      report: {
+        ...finished().report,
+        unreadable: [{ name: "broken.epub", reason: "Could not open the archive" }],
+        storageFailures: ["readable.epub"],
+      },
+    });
+    await mount(<ImportReport open state={state} labels={LABELS} onClose={() => {}} />);
+    const sections = document.querySelectorAll(".shelf-report__unreadable");
+    expect(sections).toHaveLength(2);
+    expect(within(sections[0] as HTMLElement).getByText("broken.epub")).toBeInTheDocument();
+    expect(within(sections[1] as HTMLElement).getByText("readable.epub")).toBeInTheDocument();
+    expect(within(sections[1] as HTMLElement).getByText("Not saved")).toBeInTheDocument();
+    expect(
+      within(sections[1] as HTMLElement).getByText(LABELS.reportStorageHint)
+    ).toBeInTheDocument();
   });
 
   it("sends Dismiss from a done card by keyboard", async () => {

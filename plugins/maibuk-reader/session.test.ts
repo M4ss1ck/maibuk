@@ -223,6 +223,7 @@ function importReport(processed: number, found = 10): ImportReport {
     alreadyOnShelf: [],
     relinked: [],
     unreadable: [],
+    storageFailures: [],
     collisions: [],
     duplicates: 0,
     cancelled: false,

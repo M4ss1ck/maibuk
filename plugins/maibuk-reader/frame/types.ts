@@ -495,6 +495,8 @@ export interface FrameShelfLabels {
   reportRelinkedShort: string;
   reportUnreadable: string;
   reportUnreadableHint: string;
+  reportStorage: string;
+  reportStorageHint: string;
   reportDetails: string;
   reportNone: string;
   reportCollisionsTile: string;
@@ -535,6 +537,7 @@ export interface FrameImportReport {
   alreadyOnShelf: string[];
   relinked: string[];
   unreadable: FrameImportUnreadable[];
+  storageFailures: string[];
   duplicatesText: string;
   collisions: FrameImportCollision[];
   showMoreOne: string;

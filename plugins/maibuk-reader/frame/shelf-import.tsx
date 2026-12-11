@@ -147,6 +147,7 @@ function NameList({ names, labels }: { names: string[]; labels: FrameShelfLabels
 }
 
 const UNREADABLE_TITLE_ID = "shelf-report-unreadable-title";
+const STORAGE_TITLE_ID = "shelf-report-storage-title";
 const COLLISIONS_TITLE_ID = "shelf-report-collisions-title";
 
 export const COLLISIONS_SHOWN = 4;
@@ -293,6 +294,7 @@ export function ImportReport({
       ? [{ count: collisions.length, label: labels.reportCollisionsTile, strong: true }]
       : []),
     { count: report.unreadable.length, label: labels.reportUnreadable },
+    { count: report.storageFailures.length, label: labels.reportStorage },
   ];
 
   const lists = (
@@ -306,6 +308,19 @@ export function ImportReport({
               <li key={`${index}-${item.name}`}>
                 <span class="shelf-report__name">{item.name}</span>
                 <span class="shelf-report__reason">{item.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {report.storageFailures.length > 0 ? (
+        <section class="shelf-report__unreadable" aria-labelledby={STORAGE_TITLE_ID}>
+          <h3 id={STORAGE_TITLE_ID}>{labels.reportStorage}</h3>
+          <p>{labels.reportStorageHint}</p>
+          <ul>
+            {report.storageFailures.map((name, index) => (
+              <li key={`${index}-${name}`}>
+                <span class="shelf-report__name">{name}</span>
               </li>
             ))}
           </ul>

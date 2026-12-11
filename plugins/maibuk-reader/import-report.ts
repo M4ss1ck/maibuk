@@ -39,6 +39,7 @@ export interface ImportReport {
   alreadyOnShelf: string[];
   relinked: string[];
   unreadable: UnreadableFile[];
+  storageFailures: string[];
   collisions: ImportCollision[];
   collection?: string;
   collectionFailed?: string;
@@ -55,6 +56,7 @@ export function copyReport(report: ImportReport): ImportReport {
     alreadyOnShelf: [...report.alreadyOnShelf],
     relinked: [...report.relinked],
     unreadable: report.unreadable.map((item) => ({ ...item })),
+    storageFailures: [...report.storageFailures],
     collisions: report.collisions.map((item) => ({
       ...item,
       file: { ...item.file },
@@ -72,6 +74,7 @@ export function emptyReport(source: ImportSource, found: number): ImportReport {
     alreadyOnShelf: [],
     relinked: [],
     unreadable: [],
+    storageFailures: [],
     collisions: [],
     duplicates: 0,
     cancelled: false,

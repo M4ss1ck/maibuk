@@ -35,8 +35,28 @@ import {
 
 const fixture = (name: string) => new Uint8Array(readFileSync(join(__dirname, "fixtures", name)));
 
-function setup() {
-  const storage = new Map<string, unknown>();
+class FlakyStorage extends Map<string, unknown> {
+  failGets = 0;
+  failSets = 0;
+
+  override get(key: string): unknown {
+    if (this.failGets > 0) {
+      this.failGets -= 1;
+      throw new Error("storage read failed");
+    }
+    return super.get(key);
+  }
+
+  override set(key: string, value: unknown): this {
+    if (this.failSets > 0) {
+      this.failSets -= 1;
+      throw new Error("storage write failed");
+    }
+    return super.set(key, value);
+  }
+}
+
+function setup(storage: Map<string, unknown> = new Map<string, unknown>()) {
   const host = createTestHost({ manifest: readerManifest(), storage });
   const client = createPluginClient(host.port);
   const library = createShelfService(client);
@@ -366,6 +386,69 @@ describe("runImport()", () => {
         name: "Library",
       });
       expect(names(report).unreadable).toEqual(["Gone.pdf:unreadable"]);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("reports a failed Shelf read as a storage failure and keeps importing the rest", async () => {
+    const storage = new FlakyStorage();
+    const { host, client, library, pickFolder, shelf } = setup(storage);
+    try {
+      const grants = await pickFolder([
+        { name: "First.pdf", bytes: pdfBytes("first") },
+        { name: "Second.pdf", bytes: pdfBytes("second") },
+      ]);
+      storage.failGets = 1;
+      const report = await runImport({ client, library }, grants, {
+        kind: "folder",
+        name: "Library",
+      });
+      expect(report.storageFailures).toEqual(["First.pdf"]);
+      expect(names(report)).toMatchObject({ added: ["Second.pdf"], unreadable: [] });
+      expect(report.processed).toBe(2);
+      expect(report.found).toBe(2);
+      expect(shelf().map((entry) => entry.title)).toEqual(["Second"]);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("reports a failed Shelf write as a storage failure, not an unreadable file", async () => {
+    const storage = new FlakyStorage();
+    const { host, client, library, pickFolder, shelf } = setup(storage);
+    try {
+      const grants = await pickFolder([{ name: "Dune.pdf", bytes: pdfBytes("dune") }]);
+      storage.failSets = 1;
+      const report = await runImport({ client, library }, grants, {
+        kind: "folder",
+        name: "Library",
+      });
+      expect(report.storageFailures).toEqual(["Dune.pdf"]);
+      expect(names(report).unreadable).toEqual([]);
+      expect(names(report).added).toEqual([]);
+      expect(report.processed).toBe(1);
+      expect(shelf()).toEqual([]);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("never calls a second copy of a storage-failed file unreadable", async () => {
+    const { host, client, library, pickFolder } = setup();
+    try {
+      const grants = await pickFolder([
+        { name: "Dune.pdf", bytes: pdfBytes("dune") },
+        { name: "Dune copy.pdf", bytes: pdfBytes("dune") },
+      ]);
+      const failing = { ...library, loadShelf: () => Promise.reject(new Error("storage down")) };
+      const report = await runImport({ client, library: failing }, grants, {
+        kind: "folder",
+        name: "Library",
+      });
+      expect(report.storageFailures).toEqual(["Dune.pdf", "Dune copy.pdf"]);
+      expect(names(report).unreadable).toEqual([]);
+      expect(report.duplicates).toBe(0);
     } finally {
       await host.stop();
     }
@@ -912,9 +995,10 @@ describe("collisions (#949)", () => {
     }
   });
 
-  it("names a file whose choice could not be applied as unreadable and lets its grant go", async () => {
-    const ctx = setup();
-    const { host, client, library, pickFolder, storage } = ctx;
+  it("names a file whose Shelf write failed while applying a choice as a storage failure and lets its grant go", async () => {
+    const storage = new FlakyStorage();
+    const ctx = setup(storage);
+    const { host, client, library, pickFolder } = ctx;
     try {
       await shelfWithMiddlemarch(ctx);
       const report = await runImport(
@@ -925,14 +1009,40 @@ describe("collisions (#949)", () => {
         folder
       );
       const grant = report.collisions[0].file.grant;
-      const failing = { ...library, updateShelf: () => Promise.reject(new Error("refused")) };
-      const next = await applyCollisionChoices({ client, library: failing }, report, {
+      storage.failSets = 1;
+      const next = await applyCollisionChoices({ client, library }, report, {
         [report.collisions[0].id]: "keep",
       });
-      expect(next.unreadable).toEqual([{ name: "middlemarch-2.epub", reason: "unreadable" }]);
+      expect(next.storageFailures).toEqual(["middlemarch-2.epub"]);
+      expect(next.unreadable).toEqual([]);
       expect(next.collisions).toEqual([]);
       expect((await client.files.list()).map((item) => item.grant)).not.toContain(grant);
       expect(storage.get(SHELF_KEY)).toHaveLength(1);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("names a file whose replace failed as a storage failure", async () => {
+    const storage = new FlakyStorage();
+    const ctx = setup(storage);
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await shelfWithMiddlemarch(ctx);
+      const report = await runImport(
+        { client, library },
+        await pickFolder([
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        folder
+      );
+      storage.failSets = 1;
+      const next = await applyCollisionChoices({ client, library }, report, {
+        [report.collisions[0].id]: "replace",
+      });
+      expect(next.storageFailures).toEqual(["middlemarch-2.epub"]);
+      expect(next.unreadable).toEqual([]);
+      expect(next.added).toEqual([]);
     } finally {
       await host.stop();
     }
