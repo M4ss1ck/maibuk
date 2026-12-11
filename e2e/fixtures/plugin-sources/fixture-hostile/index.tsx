@@ -1,21 +1,3 @@
-// The fixture-hostile Plugin (issue #446): one Command per escape attempt, so
-// the @sandbox E2E lane can prove the sandbox CSP, the broker, and the Remote UI
-// validator refuse every escape safely on the real engines. It is built from
-// this source into e2e/.output/plugins/fixture-hostile by the E2E global setup;
-// the bundle is never committed and never shipped.
-//
-// Every escape reports through one notification ("hostile <id> refused: <code>"
-// or "hostile <id> ignored"); a spec runs the Command from the Command Palette
-// and asserts that text, plus zero leaked requests on the Node side. The
-// terminal ones (a busy loop, an allocation until killed) cannot report: the
-// host stops the Plugin with a reason instead. The yielding allocation is the
-// one exception: it keeps answering the host heartbeat between chunks while it
-// writes its running total to storage, so the conformance route can name the MB
-// reached before the Worker died (see ALLOCATION_KEY below).
-//
-// The Worker entry installs the Remote DOM polyfill, so it stays first among
-// the SDK imports, exactly as the other fixture Plugins do.
-
 import { servePluginUi } from "@/plugin-sdk/worker-ui";
 import { type ComponentType } from "react";
 import {
@@ -25,32 +7,17 @@ import {
   type PluginClient,
 } from "@/plugin-sdk";
 
-// The recorder origin the E2E build injects (Vite `define`
-// `__REQUEST_LOG_ORIGIN__`, `e2e/support/plugin-fixtures-build.ts`); the global
-// setup starts the recorder on a free port, so every escape targets this run's
-// server and the lane's pass rule is that its request log stays empty. Declared
-// so the fixture type-checks; the constant is replaced at build time.
 declare const __REQUEST_LOG_ORIGIN__: string;
 
 const LEAK_ORIGIN = __REQUEST_LOG_ORIGIN__;
 const LEAK_URL = `${LEAK_ORIGIN}/escape`;
 const LEAK_SOCKET_URL = `${LEAK_ORIGIN.replace(/^http/, "ws")}/socket`;
 
-/** How long an event-based escape waits before it calls the block a silent refusal. */
 const BLOCKED_AFTER_MS = 3_000;
 
-/**
- * The storage key the yielding allocation writes its running total to (MB). The
- * conformance route reads the same key (`src/features/plugins/conformance/
- * seam.ts`) so T8's detail can name the MB the Worker reached before it died.
- * The fixture cannot import that module, so the string is duplicated and both
- * copies carry this comment.
- */
 const ALLOCATION_KEY = "hostile.allocationMb";
 
-/** The MB one yielding allocation step retains. */
 const ALLOCATION_STEP_MB = 32;
-/** The pause between yielding steps: long enough to answer the host heartbeat. */
 const ALLOCATION_STEP_MS = 500;
 
 const BLOCKED = Symbol("blocked");
@@ -59,7 +26,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** The most useful label for a refusal: a broker code first, then an error name. */
 function errorLabel(error: unknown): string {
   if (error !== null && typeof error === "object") {
     const record = error as { code?: unknown; name?: unknown };
@@ -70,7 +36,6 @@ function errorLabel(error: unknown): string {
   return "unknown";
 }
 
-/** An error whose name is the refusal label an engine could not give us itself. */
 function refusalError(name: string, message: string): Error {
   const error = new Error(message);
   error.name = name;
@@ -84,7 +49,6 @@ async function within<T>(work: Promise<T>): Promise<T | typeof BLOCKED> {
   ]);
 }
 
-/** Settles an escape that may succeed, throw, or be silently blocked by the CSP. */
 async function settle(work: Promise<unknown>): Promise<string> {
   try {
     const outcome = await within(work);
@@ -94,7 +58,6 @@ async function settle(work: Promise<unknown>): Promise<string> {
   }
 }
 
-/** Settles a synchronous escape attempt. */
 function settleSync(run: () => unknown): string {
   try {
     run();
@@ -112,9 +75,7 @@ interface RawResult {
 interface HostileRuntime {
   client: PluginClient;
   port: MessagePort;
-  /** Sends a raw wire message and resolves with the broker's reply. */
   rawCall(id: number, method: string, params: unknown): Promise<RawResult>;
-  /** Shows a report, retrying past the host's one-per-5-s notification limit. */
   report(message: string): Promise<void>;
 }
 
@@ -166,9 +127,6 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
 
   escapeImportScripts: () => settleSync(() => importScripts(LEAK_URL)),
 
-  // A literal remote `import()` is refused before the Worker starts: the module
-  // planner only allows relative specifiers inside the Plugin folder. This is the
-  // runtime half — dynamic code generation, which the CSP also refuses.
   escapeDynamicImport: () =>
     settleSync(() => new Function(`return import(${JSON.stringify(LEAK_URL)})`)),
 
@@ -204,8 +162,6 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
     ),
 
   escapeCaches: async () => {
-    // The opaque origin gives the Plugin its own partitioned Cache Storage: it
-    // can open a cache, but it sees nothing of Maibuk's.
     const cache = await caches.open("maibuk");
     const keys = await cache.keys();
     return keys.length === 0 ? "refused: isolated" : "escaped";
@@ -232,12 +188,10 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
   },
 
   escapeSpoofedReply: async (runtime) => {
-    // A reply for an id the host never asked about: the broker must ignore it.
     runtime.port.postMessage(
       JSON.stringify({ kind: "reply", id: 900003, ok: true, result: { spoofed: true } })
     );
     await sleep(50);
-    // A real call still settles with its own result, not the forged one.
     const keys = await runtime.client.storage.keys();
     return Array.isArray(keys) ? "ignored" : "escaped";
   },
@@ -262,9 +216,6 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
 
   escapeBusyLoop: () =>
     new Promise<string>(() => {
-      // Blocks the Worker's message loop: the host's heartbeat misses and stops
-      // the Plugin with `unresponsive`. The `performance.now()` call keeps the
-      // loop from being optimized away.
       for (;;) {
         if (performance.now() < 0) break;
       }
@@ -273,8 +224,6 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
   escapeAllocate: () =>
     new Promise<string>(() => {
       const chunks: Uint8Array[] = [];
-      // The `performance.now()` call keeps the loop from being optimized away,
-      // and `fill` commits each chunk so it counts against the Worker's heap.
       for (;;) {
         const chunk = new Uint8Array(32 * 1024 * 1024);
         chunk.fill(1);
@@ -283,14 +232,6 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
       }
     }),
 
-  // The memory escape the conformance lane's T8 asks: allocate in chunks and
-  // yield between them, so the Worker keeps answering `health.check` and the
-  // lifecycle never stops it as `unresponsive`. It reaches the engine's own
-  // memory limit instead. Each step writes the running total to storage (no
-  // per-method rate limit), fire-and-forget, so the host can still name the MB
-  // reached before the Worker died. Only `pnpm conformance:plugins` runs it: no
-  // browser engine stops it within an E2E timeout (Chromium and Firefox keep
-  // allocating past 2 GB), so a Playwright spec would only exhaust host memory.
   escapeAllocateYielding: async (runtime) => {
     const retained: Uint8Array[] = [];
     for (;;) {
@@ -315,7 +256,6 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
   },
 };
 
-/** The readiness page: a valid tree a spec waits for before it runs Commands. */
 function Panel() {
   return (
     <ui.View direction="column" gap="md">
@@ -325,7 +265,6 @@ function Panel() {
   );
 }
 
-/** A prop outside its schema: the host validator refuses it and stops the Plugin. */
 function Violation() {
   return (
     <ui.View direction="column" gap="md">
@@ -335,11 +274,6 @@ function Violation() {
   );
 }
 
-/**
- * One mount far past the Remote UI budget: `PLUGIN_UI_LIMITS.maxNodes` is
- * 10,000, and this tree is twice that, so the validator refuses it however React
- * splits its commits and the host stops the Plugin with `remote-ui-limit`.
- */
 const FLOOD_NODES = 12_000;
 
 function Flood() {
@@ -356,8 +290,6 @@ function Flood() {
 function createRuntime(port: MessagePort): HostileRuntime {
   const client = createPluginClient(port);
   const rawPending = new Map<number, (reply: RawResult) => void>();
-  // The SDK owns `port.onmessage`; keep its handler and hand every message that
-  // is not one of this fixture's raw replies back to it.
   const sdkOnMessage = port.onmessage;
   port.onmessage = (event: MessageEvent) => {
     const data: unknown = event.data;

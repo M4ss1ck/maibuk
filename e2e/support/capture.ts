@@ -1,9 +1,3 @@
-// Screenshot capture points for PR evidence (CODING_STANDARDS.md, "Keyboard
-// and accessibility", item 9). A spec already drives the app to the state worth showing, so
-// it calls `capture` there; the call is a no-op unless E2E_CAPTURE_DIR is set,
-// which keeps normal runs fast and the suite's behavior unchanged.
-// scripts/pr-screenshots.sh sets it for the base and the branch.
-
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
@@ -12,22 +6,10 @@ import { expect, test } from "./test";
 const PADDING = 24;
 
 interface CaptureOptions {
-  /** Crop to the union of these elements plus padding; omit for the viewport. */
   around?: Locator[];
-  /**
-   * Pause every running animation this many ms in, for both shots, to show
-   * motion mid-way (the Pane frame's slide). Call it right after the key
-   * that starts the animation; it fails when nothing is animating.
-   */
   freezeAnimationsAt?: number;
 }
 
-/**
- * Saves `<name>.<project>.light.png` and `<name>.<project>.dark.png` into
- * E2E_CAPTURE_DIR. The theme follows the device ("system" is the default, and
- * ThemeProvider listens for scheme changes), so emulating the scheme switches
- * it live without touching settings; the light scheme is restored afterwards.
- */
 export async function capture(page: Page, name: string, options: CaptureOptions = {}) {
   const dir = process.env.E2E_CAPTURE_DIR;
   if (!dir) return;

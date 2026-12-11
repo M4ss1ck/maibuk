@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** How far the nearest scrolling ancestor of `element` is scrolled. */
 export function scrollTopAround(element: Locator): Promise<number> {
   return element.evaluate((start) => {
     let node: HTMLElement | null = start.parentElement;
@@ -9,10 +8,6 @@ export function scrollTopAround(element: Locator): Promise<number> {
   });
 }
 
-/**
- * The page's own scroll box, as content width and viewport width: content
- * wider than the viewport is a sideways scroll the author never asked for.
- */
 export function pageScrollWidths(
   page: Page
 ): Promise<{ scrollWidth: number; clientWidth: number }> {
@@ -22,11 +17,6 @@ export function pageScrollWidths(
   });
 }
 
-/**
- * The nearest query container above `element`, as the width it reports and
- * whether it is the editor's own root: a Plugin page asks its own width, not
- * the viewport's, and the app's sidebar takes part of the window.
- */
 export function queryContainerAround(
   element: Locator
 ): Promise<{ width: number; isRoot: boolean } | null> {
@@ -46,7 +36,6 @@ export function queryContainerAround(
   });
 }
 
-/** Vertical center of `element`'s first line box, in viewport pixels. */
 export function firstLineCenter(element: Locator): Promise<number> {
   return element.evaluate((target) => {
     const lineHeight = Number.parseFloat(getComputedStyle(target).lineHeight);
@@ -54,7 +43,6 @@ export function firstLineCenter(element: Locator): Promise<number> {
   });
 }
 
-/** Vertical center of `element`'s box, in viewport pixels. */
 export function boxCenter(element: Locator): Promise<number> {
   return element.evaluate((target) => {
     const box = target.getBoundingClientRect();
@@ -62,11 +50,6 @@ export function boxCenter(element: Locator): Promise<number> {
   });
 }
 
-/**
- * Starts watching the page for `text`, and returns a check that says whether it
- * was ever on screen since, even for a single frame between two assertions
- * (a loading screen that flashes and goes).
- */
 export async function watchForText(page: Page, text: string): Promise<() => Promise<boolean>> {
   const flag = `__sawText${Math.random().toString(36).slice(2)}`;
   await page.evaluate(
@@ -83,11 +66,6 @@ export async function watchForText(page: Page, text: string): Promise<() => Prom
     page.evaluate((flag) => (window as unknown as Record<string, boolean>)[flag] === true, flag);
 }
 
-/**
- * The longest duration, in ms, of any animation or transition on `element` and
- * its descendants right now; 0 when none. Under reduced motion every one is
- * cut to 0.01ms, so an instant open reads below 1.
- */
 export function longestAnimationMs(element: Locator): Promise<number> {
   return element.evaluate((target) =>
     Math.max(
@@ -99,19 +77,10 @@ export function longestAnimationMs(element: Locator): Promise<number> {
   );
 }
 
-/** Animations running on `element` and its descendants right now. */
 export function runningAnimationCount(element: Locator): Promise<number> {
   return element.evaluate((target) => target.getAnimations({ subtree: true }).length);
 }
 
-/**
- * Reads a control's focus ring: its outline style, how far the ring is drawn
- * outside the border box, and the sides an ancestor's overflow clips. The ring
- * is drawn `outline-width + outline-offset` outside the box, so a clipping
- * ancestor cuts it off unless its padding box leaves that much room. A scroll
- * box such as the sidebar's destinations section is one: its edges cap the ring
- * of every row inside it, while rows outside it draw a whole one.
- */
 async function readFocusRing(
   element: Locator
 ): Promise<{ outlineStyle: string; overhang: number; sides: string[] }> {
@@ -127,16 +96,12 @@ async function readFocusRing(
       const overflow = getComputedStyle(ancestor);
       if (overflow.overflowX === "visible" && overflow.overflowY === "visible") continue;
       const rect = ancestor.getBoundingClientRect();
-      // clientLeft/clientWidth describe the padding box, where overflow clips.
       left = Math.max(left, rect.left + ancestor.clientLeft);
       top = Math.max(top, rect.top + ancestor.clientTop);
       right = Math.min(right, rect.left + ancestor.clientLeft + ancestor.clientWidth);
       bottom = Math.min(bottom, rect.top + ancestor.clientTop + ancestor.clientHeight);
     }
     const sides: string[] = [];
-    // The clip box comes from clientWidth/clientHeight, which CSSOM rounds to
-    // integers; the row's rect keeps fractions. Half a pixel absorbs the
-    // rounding without hiding a real clip.
     const epsilon = 0.5;
     if (box.left - overhang < left - epsilon) sides.push("left");
     if (box.right + overhang > right + epsilon) sides.push("right");
@@ -146,11 +111,6 @@ async function readFocusRing(
   });
 }
 
-/**
- * Focus lands before the list scrolls the row into view, so the box can still
- * be on its way for a frame or two. Waits until it holds the same place for a
- * frame, then reads the ring.
- */
 async function waitForBoxToSettle(element: Locator): Promise<boolean> {
   const page = element.page();
   let previous = "";
@@ -168,11 +128,6 @@ async function waitForBoxToSettle(element: Locator): Promise<boolean> {
   return false;
 }
 
-/**
- * A focused control draws its ring, and no clipping ancestor cuts a side of
- * it. Soft, so a Before screenshot run reaches its capture points even when the
- * fix's new assertions fail on the base.
- */
 export async function expectFocusRingUnclipped(element: Locator, name: string) {
   if (!(await waitForBoxToSettle(element))) {
     throw new Error(`${name}'s box never settled; cannot judge its focus ring`);
@@ -183,11 +138,6 @@ export async function expectFocusRingUnclipped(element: Locator, name: string) {
   expect.soft(ring.sides, `${name}'s focus ring is cut off`).toEqual([]);
 }
 
-/**
- * Starts watching `editor` for a Dictation partial on its still-empty first
- * line, and returns the placeholder's `::before` content at every moment one
- * showed. Partials come and go faster than a poll, so each mutation records.
- */
 export async function watchPlaceholderUnderPartial(
   editor: Locator
 ): Promise<() => Promise<string[]>> {
@@ -206,24 +156,12 @@ export async function watchPlaceholderUnderPartial(
     editor.page().evaluate((key) => (window as unknown as Record<string, string[]>)[key], key);
 }
 
-/**
- * Whether `floating` stacks above `overlay`: the z-index each computes, as
- * both are portalled straight under <body> and share its stacking context. A
- * React Aria Popover carries an inline z-index, so a Tooltip inside one has to
- * clear it or it paints behind the Popover it explains.
- */
 export async function stacksAbove(floating: Locator, overlay: Locator): Promise<boolean> {
   const overlayZ = await overlay.evaluate((el) => Number(getComputedStyle(el).zIndex));
   const floatingZ = await floating.evaluate((el) => Number(getComputedStyle(el).zIndex));
   return floatingZ > overlayZ;
 }
 
-/**
- * What paints at the top edge of `child`, when it is not `child` itself: the
- * class of the element covering it, or null when nothing does. A badge that
- * rises past its row's top edge can be painted over by the row above it.
- * Ignores `pointer-events: none` on `child`, which hit testing would skip.
- */
 export function coveredTopEdge(child: Locator): Promise<string | null> {
   return child.evaluate((el) => {
     const target = el as HTMLElement;
@@ -236,13 +174,6 @@ export function coveredTopEdge(child: Locator): Promise<string | null> {
   });
 }
 
-/**
- * How far the center of `text`'s box sits from the center of `icon`'s box, and
- * whether the text box is trimmed below its line height. An uppercase label
- * centered on its line box puts its caps above the icon beside it; trimmed to
- * the cap height (`text-box`), its box is the caps, so equal centers mean the
- * icon is centered on the letters.
- */
 export async function capCenterOffset(
   text: Locator,
   icon: Locator
@@ -260,11 +191,6 @@ export async function capCenterOffset(
   return { offset: Math.abs(t.center - i.center), trimmed: t.height < t.lineHeight };
 }
 
-/**
- * Whether each element matched by `elements` is the topmost thing at its own
- * center: an ancestor that clips it (overflow) or a sibling that covers it
- * answers false, since clipped regions are not hit-tested.
- */
 export function hitAtOwnCenter(elements: Locator): Promise<boolean[]> {
   return elements.evaluateAll((nodes) =>
     nodes.map((node) => {
@@ -275,11 +201,6 @@ export function hitAtOwnCenter(elements: Locator): Promise<boolean[]> {
   );
 }
 
-/**
- * The text in `card` that does not show whole: a heading, paragraph, or leaf
- * span squeezed below its own lines (or its line clamp), or clipped by the card
- * or an overflow box inside it. Empty when every line shows.
- */
 export async function croppedText(card: Locator): Promise<string[]> {
   return card.evaluate((root) => {
     const issues: string[] = [];

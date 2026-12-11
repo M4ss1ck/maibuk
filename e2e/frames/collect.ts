@@ -1,13 +1,3 @@
-// Frame collectors (issue #372): one per source, each turning a measured
-// window into the normalized sample set the Frame Report judges.
-//
-//   chromium  CDP trace of the compositor's frames, plus the probe's
-//             keystroke and long-animation-frame records;
-//   probe     the probe's own rAF recorder (WebKit and other engines with no
-//             tracing protocol), refresh interval from a quiet-page cadence;
-//   android   the system's `dumpsys gfxinfo framestats`, refresh period from
-//             SurfaceFlinger, plus the probe's records from the WebView.
-
 import type { CDPSession, Page } from "@playwright/test";
 import type { FrameSampleSet } from "@/test/support/frames/frame-report";
 import type { ProbeDump } from "@/test/support/frames/probe";
@@ -24,24 +14,16 @@ import {
 import type { AndroidDevice } from "./android";
 import type { FramePage } from "./frame-page";
 
-/** The source's own output for one run, saved by `--raw`. */
 export type RawCapture =
   | { kind: "trace"; events: TraceEvent[] }
   | { kind: "framestats"; dumps: string[] }
   | { kind: "probe"; dump: ProbeDump; calibration?: number[] };
 
 export interface FrameCollector {
-  /**
-   * Once per scenario, after the warm-up. `native` is the Playwright Page for
-   * the sources that need Playwright-only APIs (the chromium collector's CDP
-   * session); only the web source passes it.
-   */
   prepare(page: FramePage, native?: Page): Promise<void>;
   begin(page: FramePage): Promise<void>;
   end(page: FramePage): Promise<FrameSampleSet>;
-  /** Where the refresh interval came from, for the report's environment. */
   refreshSource: string;
-  /** The last run's raw capture. */
   raw(): RawCapture | null;
 }
 
@@ -56,7 +38,6 @@ async function stopProbe(page: FramePage): Promise<ProbeDump> {
   return page.evaluate(() => window.__maibukFrameProbe!.stop());
 }
 
-/** The trace category DevTools' Frames track reads; PipelineReporter lives here. */
 const FRAME_CATEGORIES = ["disabled-by-default-devtools.timeline.frame"];
 
 export function chromiumCollector(cpuThrottling: number): FrameCollector {
@@ -68,7 +49,6 @@ export function chromiumCollector(cpuThrottling: number): FrameCollector {
     async prepare(_page, native) {
       cdp = await native!.context().newCDPSession(native!);
       cdp.on("Tracing.dataCollected", (data) => {
-        // Playwright types the events as string maps; they are trace events.
         events.push(...(data.value as unknown as TraceEvent[]));
       });
       if (cpuThrottling > 1) {
@@ -98,7 +78,6 @@ export function chromiumCollector(cpuThrottling: number): FrameCollector {
   };
 }
 
-/** How long a quiet page draws to establish its refresh interval. */
 const CALIBRATION_MS = 1500;
 
 export function probeCollector(): FrameCollector {
@@ -125,7 +104,6 @@ export function probeCollector(): FrameCollector {
   };
 }
 
-/** framestats keeps the last 120 frames; read it well before that fills at 120 Hz. */
 const GFXINFO_POLL_MS = 500;
 
 export function androidCollector(device: AndroidDevice): FrameCollector {

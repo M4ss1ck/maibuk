@@ -1,24 +1,15 @@
-// Read-only geometry of the Settings outline scroll box, sampled on the frames
-// the browser paints. The keyboard contract bans page.evaluate in specs, so the
-// measuring lives here; it reads dimensions and changes nothing in the page.
-
 import type { Page } from "@playwright/test";
 
 export interface OutlineFrame {
-  /** Content taller / wider than the box: the scrollbar and overflow it costs. */
   vOverflow: number;
   hOverflow: number;
   scrollHeight: number;
   clientHeight: number;
   scrollWidth: number;
   clientWidth: number;
-  /** The box's own border-box width: what a scrollbar must never change. */
   offsetWidth: number;
-  /** Border plus scrollbar the box takes up, so a bar appearing would show here. */
   gutterWidth: number;
-  /** The section whose rows are expanded, so an overflow can be named. */
   sectionLabel: string | null;
-  /** The Settings scroller's own offset, so a series that really scrolled shows. */
   mainScrollTop: number | null;
 }
 
@@ -28,9 +19,6 @@ const SAMPLES_PER_PRESS = 10;
 const READ_NEXT_FRAME = () =>
   new Promise<OutlineFrame | null>((resolve) => {
     requestAnimationFrame(() => {
-      // The tree, not the search field, and matched by its role rather than a
-      // utility class: the scroll box's overflow mode is what this measures, and
-      // pinning it by class would break the moment the fix changes that class.
       const box = document.querySelector<HTMLElement>(
         'nav[data-settings-navigation] div:has(> [role="treegrid"])'
       );
@@ -55,15 +43,6 @@ const READ_NEXT_FRAME = () =>
     });
   });
 
-/**
- * Samples the outline on the next animation frame before the first `press` and
- * `samplesPerPress` frames after each of `presses` presses (six by default,
- * ten samples per press), so an overflow that only exists mid-motion is caught
- * on the frames the browser actually painted. The caller keeps the keyboard:
- * `press` is its own `page.keyboard.press`. Passing `presses` covers a whole
- * traversal, down to the end of the sections and back, rather than only its
- * first steps.
- */
 export async function recordOutlineOverflow(
   page: Page,
   press: () => Promise<void>,
@@ -83,26 +62,15 @@ export async function recordOutlineOverflow(
   return samples;
 }
 
-/** What one painted frame of the outline held. */
 export interface OutlineSectionFrame {
-  /** Sections whose sub-rows are in the DOM, in tree order. */
   sections: string[];
-  /** The section whose header carries ", current". */
   current: string | null;
-  /** Sub-rows with a running animation: motion that outlived its change. */
   animating: number;
-  /** Laid-out height of every sub-row together: what a collapse shrinks. */
   rowHeight: number;
 }
 
-/**
- * Frames sampled after the last press, long enough for a whole section change
- * (a 320ms fold and a 320ms grow) to end and for the outline to come to rest.
- */
 const TAIL_FRAMES = 70;
 
-// A sampler that lives in the page: one `page.evaluate` per frame would cost a
-// round trip far longer than the 90ms collapse it is meant to observe.
 const START_SAMPLER = () => {
   const scope = window as unknown as {
     __outlineSamples?: OutlineSectionFrame[];
@@ -151,57 +119,31 @@ const STOP_SAMPLER = () => {
   return samples;
 };
 
-/** One outline entry as a painted frame held it: a header or a sub-row. */
 export interface OutlineMotionRow {
-  /** The row's `data-key`: `section:<id>` or `row:<section>:<row>`. */
   key: string;
-  /** Border-box height of the row's own box on this frame. */
   height: number;
-  /**
-   * Where the row's box sits inside the scroll box's content: its layout offset,
-   * which a scroll of the box does not move. A height fold travels through this
-   * as a series of values; a snap shows one jump and then stillness.
-   */
   layoutTop: number;
-  /** Where the row's box sits on screen this frame, transform included. */
   top: number;
   bottom: number;
-  /** Computed opacity on this frame, animation included. */
   opacity: number;
-  /**
-   * The height of the label inside the row: the text's own box, which the row
-   * clips rather than squeezes. It is the same on every frame the row is in.
-   */
   textHeight: number;
   textWidth: number;
-  /** The CSS properties a running animation on this row is moving. */
   properties: string[];
-  /**
-   * The height this row settles to when motion stops (its natural box, the
-   * tallest it is ever seen at) and the size its label settles to, which is the
-   * label's own size whether the row is open, closing or closed.
-   */
   settledHeight: number;
   settledTextHeight: number;
   settledTextWidth: number;
 }
 
-/** One painted frame of the outline's section-change motion. */
 export interface OutlineMotionFrame {
-  /** The header carrying ", current" on this frame, as a `section:<id>` key. */
   current: string | null;
-  /** Every entry in the scroll box on this frame, headers and sub-rows. */
   rows: OutlineMotionRow[];
 }
 
-/** A frame as the page samples it, before the settled heights are worked out. */
 type SampledMotionRow = Omit<
   OutlineMotionRow,
   "settledHeight" | "settledTextHeight" | "settledTextWidth"
 >;
 
-// A sampler that lives in the page: one `page.evaluate` per frame would cost a
-// round trip far longer than the 320ms fold it is meant to observe.
 const START_MOTION_SAMPLER = () => {
   const scope = window as unknown as {
     __outlineMotionSamples?: { current: string | null; rows: SampledMotionRow[] }[];
@@ -213,11 +155,7 @@ const START_MOTION_SAMPLER = () => {
     );
     const rows = [...(box?.querySelectorAll<HTMLElement>('[role="row"][data-key]') ?? [])].map(
       (row) => {
-        // The rect includes any transform, which is what decides whether two
-        // entries are drawn over each other on this frame.
         const rect = row.getBoundingClientRect();
-        // The label the row clips: `TreeItemContent` renders its cell as
-        // `display: contents`, so the label is the row's first span.
         const label = row.querySelector<HTMLElement>("span") ?? row;
         const labelRect = label.getBoundingClientRect();
         return {
@@ -231,10 +169,6 @@ const START_MOTION_SAMPLER = () => {
           textWidth: labelRect.width,
           properties: row
             .getAnimations()
-            // What the motion moves: its own keyframes, minus the bookkeeping
-            // every keyframe carries, the `composite` key included. A CSS
-            // transition is not it — the entries transition their colour on
-            // hover and on the highlight moving.
             .filter(
               (animation) =>
                 !(typeof CSSTransition !== "undefined" && animation instanceof CSSTransition)
@@ -273,8 +207,6 @@ const STOP_MOTION_SAMPLER = (): OutlineMotionFrame[] => {
   scope.__outlineMotionRunning = false;
   const samples = scope.__outlineMotionSamples ?? [];
   scope.__outlineMotionSamples = undefined;
-  // A row settles to the tallest box and the largest label it is ever painted
-  // at; every other frame is measured against those.
   const tallest = new Map<string, number>();
   const largest = new Map<string, { height: number; width: number }>();
   for (const frame of samples)
@@ -299,14 +231,6 @@ const STOP_MOTION_SAMPLER = (): OutlineMotionFrame[] => {
   }));
 };
 
-/**
- * Records every painted frame of the outline while `presses` presses run, then
- * for {@link TAIL_FRAMES} frames of tail so the series includes the settled
- * state. Each frame carries every entry's key, box height, layout offset, label
- * box and running animation, plus the row the accessible tree calls current.
- * `press` is the caller's own `page.keyboard.press`, so the spec keeps the
- * keyboard.
- */
 export async function recordOutlineFrames(
   page: Page,
   press: () => Promise<void>,
@@ -329,14 +253,6 @@ export async function recordOutlineFrames(
   return page.evaluate(STOP_MOTION_SAMPLER);
 }
 
-/**
- * Records every painted frame of the section change `presses` presses cause:
- * which sections have sub-rows in the DOM, which header is current, and how
- * many sub-rows still have a running animation. Sampling continues for
- * {@link TAIL_FRAMES} frames after the last press, so a caller can see both
- * the change and the frames where the outline has settled. `press` is the
- * caller's own `page.keyboard.press`, so the spec keeps the keyboard.
- */
 export async function recordOutlineSections(
   page: Page,
   press: () => Promise<void>,

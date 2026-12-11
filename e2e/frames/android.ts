@@ -1,15 +1,3 @@
-// The Android device the frame-rate lane measures (issue #372), over adb. It
-// follows the Android Dictation bench's conventions: exactly one device, or
-// ANDROID_SERIAL; model and ABI recorded; a clear refusal when something is
-// missing.
-//
-// The lane drives the installed app's WebView through Playwright's Android
-// API, which needs the WebView debugging a debug build turns on, and swaps a seed
-// Library into the app before each scenario. It never touches an author's
-// Library: the first time it sees an install, the Library there must hold no
-// Books, Chapters, Notes or Canvases (read with SQLite, WAL included); it then
-// marks the install as the lane's own, and refuses any other.
-
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -31,7 +19,6 @@ const MARKER_FILE = "maibuk-frame-bench";
 const APP_ORIGIN = "http://tauri.localhost";
 const AUTHOR_TABLES = ["books", "chapters", "notes", "canvases"];
 
-/** A setup problem, never a perf result: the runner reports it and exits 2. */
 export class PrerequisiteMissing extends Error {
   constructor(message: string) {
     super(message);
@@ -68,7 +55,6 @@ async function adbBuffer(args: string[], serial: string): Promise<Buffer> {
   return stdout;
 }
 
-/** The one device adb sees, or ANDROID_SERIAL; refuses otherwise. */
 export async function connectDevice(): Promise<AndroidDevice> {
   const listed = (await adb(["devices"]))
     .split("\n")
@@ -82,7 +68,6 @@ export async function connectDevice(): Promise<AndroidDevice> {
     );
   }
   const shell = async (args: string[]) => adb(["shell", ...args], serial);
-  // `pm path` exits 1 for a package that is not installed.
   if (!(await shell(["pm", "path", ANDROID_PACKAGE]).catch(() => "")).trim()) {
     throw new PrerequisiteMissing(`${ANDROID_PACKAGE} is not installed on ${serial}`);
   }
@@ -117,15 +102,12 @@ async function findLibrary(device: AndroidDevice): Promise<string | null> {
 }
 
 async function exists(device: AndroidDevice, path: string): Promise<boolean> {
-  // adb shell joins its arguments into one command line, so `sh -c '...'`
-  // loses its quoting; ls's exit status needs none.
   return runAs(device, ["ls", path]).then(
     () => true,
     () => false
   );
 }
 
-/** Rows of author content in the device's Library, WAL included. */
 async function authorRows(device: AndroidDevice, library: string): Promise<number> {
   const dir = await mkdtemp(join(tmpdir(), "maibuk-frames-"));
   try {
@@ -179,14 +161,9 @@ async function launchApp(device: AndroidDevice): Promise<number> {
   throw new Error(`${ANDROID_PACKAGE} did not start`);
 }
 
-/**
- * The install's Library path, once the install is known to hold no author
- * content. Marks the install so later runs may replace its Library.
- */
 export async function claimTestInstall(device: AndroidDevice): Promise<string> {
   let library = await findLibrary(device);
   if (!library) {
-    // A fresh install has no Library until its first launch creates one.
     await launchApp(device);
     await new Promise((resolve) => setTimeout(resolve, 5000));
     await stopApp(device);
@@ -212,7 +189,6 @@ export async function claimTestInstall(device: AndroidDevice): Promise<string> {
   return library;
 }
 
-/** Replaces the test install's Library with a seed, with the app stopped. */
 export async function installSeed(
   device: AndroidDevice,
   library: string,
@@ -229,18 +205,11 @@ export async function installSeed(
 export interface AndroidSession {
   page: Page;
   origin: string;
-  /** The WebView's Chrome version, from its user agent. */
   version: string;
-  /** Playwright's handle on the device, for the system UI outside the WebView. */
   pw: PwAndroidDevice;
   close(): Promise<void>;
 }
 
-/**
- * Starts the app and attaches Playwright to its WebView. Playwright's Android
- * API, not connectOverCDP: a WebView's DevTools endpoint has no browser
- * context management, which connectOverCDP needs.
- */
 export async function attachWebView(device: AndroidDevice): Promise<AndroidSession> {
   await launchApp(device);
   const pw = (await android.devices()).find((candidate) => candidate.serial() === device.serial);

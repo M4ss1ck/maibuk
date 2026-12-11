@@ -1,16 +1,6 @@
-// Fault injection at the browser-storage boundary only (decision 19). With
-// storage.ts, the only code in the suite allowed to touch IndexedDB or the
-// Library's OPFS files; specs call these helpers and never reach into storage
-// themselves.
-
 import type { Page } from "@playwright/test";
 import { libraryWorker, requestLibraryWorker } from "./storage";
 
-/**
- * A deliberate write to the author's Library, for proving the Tutorial's
- * Library comparison can fail. It goes through the Worker that owns the OPFS
- * file, so the change reaches the same bytes `readLibraryBytes` exports.
- */
 export async function writeAuthorLibrary(page: Page): Promise<void> {
   await requestLibraryWorker(page, {
     op: "execute",
@@ -18,18 +8,11 @@ export async function writeAuthorLibrary(page: Page): Promise<void> {
   });
 }
 
-/**
- * Makes every write to the Library's OPFS files fail with a quota error until
- * `allowLibraryWrites` is called. SQLite's VFS turns it into SQLITE_IOERR, so
- * the save fails the way a full disk would. Installed after the app has booted,
- * so the launch schema writes have already landed.
- */
 export async function failLibraryWrites(page: Page): Promise<void> {
   const worker = await libraryWorker(page);
   await worker.evaluate(() => {
     const scope = self as unknown as { __e2eFailWrites?: boolean };
     scope.__e2eFailWrites = true;
-    // The e2e project has no WebWorker types; the one method the VFS writes through.
     type SyncAccessHandle = { write(...args: unknown[]): number; __e2ePatched?: boolean };
     const proto = (
       self as unknown as { FileSystemSyncAccessHandle: { prototype: SyncAccessHandle } }
@@ -46,11 +29,6 @@ export async function failLibraryWrites(page: Page): Promise<void> {
   });
 }
 
-/**
- * Makes writes to the web Backup store ("backups") reject with a quota error,
- * while the Library keeps saving: a Backup that cannot be written, and
- * nothing else. Installed after the app has booted.
- */
 export async function failBackupWrites(page: Page): Promise<void> {
   await page.evaluate(() => {
     const proto = IDBObjectStore.prototype as IDBObjectStore & { __e2eBackupsPatched?: boolean };
@@ -68,7 +46,6 @@ export async function failBackupWrites(page: Page): Promise<void> {
   });
 }
 
-/** Lets Library writes through again, so the next save can succeed. */
 export async function allowLibraryWrites(page: Page): Promise<void> {
   const worker = await libraryWorker(page);
   await worker.evaluate(() => {
@@ -76,12 +53,6 @@ export async function allowLibraryWrites(page: Page): Promise<void> {
   });
 }
 
-/**
- * Makes the web adapters' blob download fail (a browser-API boundary fault):
- * the anchor `downloadFile` builds cannot get an object URL, so the caller's
- * error path runs. Throws a non-Error on purpose, so the Export dialog shows
- * its localized failure message instead of a raw exception string.
- */
 export async function failBlobDownloads(page: Page): Promise<void> {
   await page.evaluate(() => {
     URL.createObjectURL = () => {
@@ -90,11 +61,6 @@ export async function failBlobDownloads(page: Page): Promise<void> {
   });
 }
 
-/**
- * Flips the stored checksum of every web Backup, so the next restore must
- * refuse it. Leaves the SQL bytes alone: only the verification fails, exactly
- * like a Backup whose file changed after it was written (decision 19).
- */
 export async function tamperBackupChecksums(page: Page): Promise<void> {
   await page.evaluate(
     () =>
@@ -121,11 +87,6 @@ export async function tamperBackupChecksums(page: Page): Promise<void> {
   );
 }
 
-/**
- * Makes reading the saved Library from IndexedDB fail on every page load until
- * `allowLibraryReads` is called, like a storage error at launch. Installed
- * before navigation, so the app's first open hits it.
- */
 export async function failLibraryReads(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const state = window as unknown as { __e2eFailLibraryReads?: boolean };
@@ -143,7 +104,6 @@ export async function failLibraryReads(page: Page): Promise<void> {
   });
 }
 
-/** Lets the saved Library be read again, so the next open succeeds. */
 export async function allowLibraryReads(page: Page): Promise<void> {
   await page.evaluate(() => {
     (window as unknown as { __e2eFailLibraryReads?: boolean }).__e2eFailLibraryReads = false;
@@ -152,12 +112,6 @@ export async function allowLibraryReads(page: Page): Promise<void> {
 
 type BlobReadHold = { held: boolean; waiting: (() => void)[] };
 
-/**
- * Holds every `Blob.arrayBuffer()` read pending until `releaseBlobReads` is
- * called, like a slow disk under an export. Installed after the app has
- * booted and just before the export starts, so the Export dialog stays busy
- * for as long as the spec needs (issue #328).
- */
 export async function holdBlobReads(page: Page): Promise<void> {
   await page.evaluate(() => {
     const state = window as unknown as { __e2eBlobReads?: BlobReadHold };
@@ -177,7 +131,6 @@ export async function holdBlobReads(page: Page): Promise<void> {
   });
 }
 
-/** Lets held and future Blob reads through, so the export can finish. */
 export async function releaseBlobReads(page: Page): Promise<void> {
   await page.evaluate(() => {
     const hold = (window as unknown as { __e2eBlobReads?: BlobReadHold }).__e2eBlobReads;

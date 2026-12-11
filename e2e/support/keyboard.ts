@@ -1,24 +1,10 @@
-// Keyboard-only navigation helpers. Every helper reaches its target the way
-// an author would: by pressing keys and checking where focus landed.
-
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/**
- * Presses Tab (or Shift+Tab) until `target` has focus. Fails with the list of
- * elements visited when it is not reached, so a broken tab order reads as one.
- *
- * Tab cannot reach an element that is not in the page yet, so the walk starts
- * once `target` is attached. Right after `page.goto` the app may still be
- * booting: under load every press would land on `<body>` and the walk would
- * end before the first render.
- */
 export async function tabTo(
   page: Page,
   target: Locator,
   { max = 40, backwards = false }: { max?: number; backwards?: boolean } = {}
 ): Promise<void> {
-  // A count, not toBeAttached: that is strict and would hide isFocused's own
-  // "matches N elements" message behind a generic strict-mode error.
   await expect
     .poll(() => target.count(), { message: `${target} is in the page before Tab walks to it` })
     .toBeGreaterThan(0);
@@ -32,12 +18,6 @@ export async function tabTo(
   throw new Error(`Tab never reached ${target}. Visited:\n  ${visited.join("\n  ")}`);
 }
 
-/**
- * Tabs to `target` whichever side of focus it sits on: forward first, then
- * back. Firefox never wraps Tab from the last control to the first, so a
- * target behind focus is only reached going back; the backward walk retraces
- * the forward one, so it gets twice the presses.
- */
 export async function tabToEither(
   page: Page,
   target: Locator,
@@ -50,10 +30,6 @@ export async function tabToEither(
   }
 }
 
-/**
- * Presses `key` (an arrow, usually) until `target` has focus: movement inside
- * a roving-focus group such as a toolbar, menu, grid or listbox.
- */
 export async function pressUntilFocused(
   page: Page,
   key: string,
@@ -70,17 +46,10 @@ export async function pressUntilFocused(
   throw new Error(`${key} never reached ${target}. Visited:\n  ${visited.join("\n  ")}`);
 }
 
-/** Whether focus is on `region` or inside it (a pane container or its content). */
 export async function isFocusWithin(region: Locator): Promise<boolean> {
   return region.evaluate((el) => el.contains(document.activeElement)).catch(() => false);
 }
 
-/**
- * The caret a text field holds, as its own `selectionStart`/`selectionEnd`. A
- * spec cannot read it through a programmatic call of its own, so the helper
- * reports it: a field that owns its caret moves it, and an arrow the toolbar
- * takes keeps it still.
- */
 export async function fieldCaret(target: Locator): Promise<{ start: number; end: number }> {
   return target.evaluate((el) => {
     const field = el as HTMLInputElement | HTMLTextAreaElement;
@@ -88,12 +57,6 @@ export async function fieldCaret(target: Locator): Promise<{ start: number; end:
   });
 }
 
-/**
- * Proves a focused single-line text field inside a list row keeps every arrow
- * key, plain or with Shift: each one moves or extends the caret, and the list
- * never takes one to move focus to a row or a row's button. `value` is the
- * field's current text, at least three characters long.
- */
 export async function expectRowFieldKeepsArrows(
   page: Page,
   field: Locator,
@@ -113,7 +76,6 @@ export async function expectRowFieldKeepsArrows(
   await page.keyboard.press("Shift+ArrowLeft");
   expect(await fieldCaret(field)).toEqual({ start: end - 3, end: end - 1 });
 
-  // In a single-line field Up goes to the start and Down to the end.
   await page.keyboard.press("ArrowUp");
   expect(await fieldCaret(field)).toEqual({ start: 0, end: 0 });
   await page.keyboard.press("Shift+ArrowDown");
@@ -126,11 +88,6 @@ export async function expectRowFieldKeepsArrows(
   await expect(field).toHaveValue(value);
 }
 
-/**
- * Presses Shift+Tab until focus leaves `frameElement` for the host page. A Frame
- * keeps keyboard focus while it is mounted, so a host Command (the palette) must
- * be reached from the host after the Frame has handed focus back.
- */
 export async function leaveFrame(
   page: Page,
   frameElement: Locator,
@@ -146,22 +103,14 @@ export async function leaveFrame(
   throw new Error(`Shift+Tab never left the Frame. Visited:\n  ${visited.join("\n  ")}`);
 }
 
-/** Whether focus sits on the Frame element itself (inside its document). */
 async function isFrameFocused(frameElement: Locator): Promise<boolean> {
   return frameElement.evaluate((el) => el === document.activeElement).catch(() => false);
 }
 
-/** Focus lands on `region` or inside it; retries like any expect. */
 export async function expectFocusWithin(region: Locator): Promise<void> {
   await expect.poll(() => isFocusWithin(region), { message: `focus within ${region}` }).toBe(true);
 }
 
-/**
- * Whether focus is on `target`, `false` when the locator matches nothing. A
- * locator matching more than one element throws: Playwright cannot say which
- * element should hold focus, and answering "not focused" would read as a
- * broken tab order instead of the ambiguous locator it is (#778).
- */
 async function isFocused(target: Locator): Promise<boolean> {
   const count = await target.count();
   if (count === 0) return false;
@@ -173,7 +122,6 @@ async function isFocused(target: Locator): Promise<boolean> {
   return target.evaluate((el) => el === document.activeElement);
 }
 
-/** Tag, role and accessible-ish name of the focused element, for failure messages. */
 export async function describeFocus(page: Page): Promise<string> {
   return page.evaluate(() => {
     const el = document.activeElement;
@@ -188,10 +136,6 @@ export async function describeFocus(page: Page): Promise<string> {
   });
 }
 
-/**
- * Tab containment for a dialog (AC6): Tab and Shift+Tab from its focused
- * control, one full cycle past its last control, never leave it.
- */
 export async function expectTabContained(page: Page, dialog: Locator): Promise<void> {
   const focusables = await dialog
     .locator(
@@ -206,18 +150,10 @@ export async function expectTabContained(page: Page, dialog: Locator): Promise<v
   }
 }
 
-/** The text the keyboard selected, as the page reports it. */
 export async function selectedText(page: Page): Promise<string> {
   return page.evaluate(() => document.getSelection()?.toString() ?? "");
 }
 
-/**
- * The text from the caret on to the end of its node in the focused editor, or
- * the selected text when a range is selected. A Plugin reveal lands a collapsed
- * caret on the echoed word, which `selectedText` would report as empty, and the
- * browser anchors that caret at the end of the Text Box before the decorated
- * word, so the text from the caret on is read from the next Text Box.
- */
 export async function caretText(page: Page): Promise<string> {
   return page.evaluate(() => {
     function nextTextBox(node: Node): Text | null {
@@ -239,7 +175,6 @@ export async function caretText(page: Page): Promise<string> {
       if (selection.anchorOffset >= data.length) return nextTextBox(node)?.data ?? "";
       return data.slice(selection.anchorOffset);
     }
-    // An element anchor's offset is a child index: the text from there on.
     const text = Array.from(node.childNodes)
       .slice(selection.anchorOffset)
       .map((child) => child.textContent ?? "")

@@ -1,12 +1,3 @@
-// Builds every named seed Library into database bytes. Loaded in Node through
-// Vite's SSR module loader (see seeds.ts) so the app's `@/` imports resolve.
-//
-// The write paths reach the database through `getDatabase()`. The Tutorial
-// Library switch (ADR 0008) is the app's own supported way to point
-// `getDatabase()` at an in-memory Library, so each seed switches it on around
-// its builder. Nothing here writes SQL itself: schema and rows come from
-// `initializeSchema()` and the per-entity write paths.
-
 import { initializeSchema } from "@/lib/db";
 import { createMemoryDatabase } from "@/lib/db/memory-database";
 import {
@@ -24,7 +15,6 @@ export async function buildSeed(name: SeedName): Promise<Uint8Array> {
   } finally {
     deactivateTutorialDatabase();
   }
-  // The database file bytes the web app imports into OPFS on first launch.
   const bytes = adapter.exportBytes();
   await adapter.close();
   return bytes;

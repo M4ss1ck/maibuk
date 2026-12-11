@@ -1,31 +1,12 @@
-// The remote-ui fixture Plugin (issues #446, #439, #736): the UI lane's Plugin
-// pages over the SDK's Worker Remote UI entry. `panel` draws part 1's kit (a
-// heading, a search field, a counter button, a color picker with its own
-// swatches, and a strength slider) and one element the kit never declares, so a
-// spec can prove the host renders the tree, keeps typing host-owned, commits a
-// color and a slider value from the keyboard, and stops the Plugin when a
-// declaration leaves the UI kit. `gallery` draws part 2's kit (organization,
-// overlays, feedback, and Plugin CSS) for the keyboard specs and the light/dark
-// gallery screenshots.
-//
-// Built from this source into e2e/.output/plugins/remote-ui by the E2E global
-// setup; the bundle is never committed. The Worker attaches through
-// `servePluginUi` from the Worker entry, which installs the Remote DOM polyfill,
-// so that import stays first among the SDK imports.
-
 import { servePluginUi } from "@/plugin-sdk/worker-ui";
 import { createRemoteElement } from "@remote-dom/core/elements";
 import { type ComponentType, useState } from "react";
 import { createPluginClient, ui } from "@/plugin-sdk";
 
-// One tag the host UI kit does not declare, defined once so React has a real
-// custom element to render. The host's connection validator refuses it and
-// stops the Plugin with `remote-ui-limit`.
 if (typeof customElements !== "undefined" && customElements.get("maibuk-evil") === undefined) {
   customElements.define("maibuk-evil", createRemoteElement({}));
 }
 
-// JSX needs a component, not an intrinsic tag, for a hyphenated element name.
 const Evil = "maibuk-evil" as unknown as ComponentType<Record<string, unknown>>;
 
 function Panel() {
@@ -69,11 +50,6 @@ function Panel() {
   );
 }
 
-/**
- * Plugin CSS, scoped by the host to this surface's own attribute. The selectors
- * are plain element names because a Plugin never learns a host component's
- * classes; the host rewrites each one under the surface.
- */
 const GALLERY_CSS = `
 :is(th, caption) { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.08em }
 `;
