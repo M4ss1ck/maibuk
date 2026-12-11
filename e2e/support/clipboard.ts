@@ -1,5 +1,20 @@
 import type { Page } from "@playwright/test";
 
+const CLIPBOARD_WRITE_RACE_MESSAGE = "Clipboard data has changed";
+
+export function isClipboardWriteRace(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(CLIPBOARD_WRITE_RACE_MESSAGE);
+}
+
+export async function clipboardText(page: Page): Promise<string> {
+  try {
+    return (await readClipboard(page)).text;
+  } catch (error) {
+    if (isClipboardWriteRace(error)) return "";
+    throw error;
+  }
+}
+
 export async function writeClipboard(
   page: Page,
   data: { text?: string; html?: string; image?: { width: number; height: number } }

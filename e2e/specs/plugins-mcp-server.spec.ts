@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
-import { readClipboard } from "../support/clipboard";
+import { clipboardText } from "../support/clipboard";
 import { dispatchEndpoint, setEndpointAddress } from "../support/endpoint";
 import { expectFocusWithin, isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { arrowToOption, runPaletteCommand } from "../support/palette";
@@ -103,16 +103,17 @@ async function copyFirstSnippet(page: Page): Promise<string> {
   await tabTo(page, copy, { max: 60 });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
-  await expect.poll(async () => clipboardText(page), { timeout: 10_000 }).not.toBe("");
-  return clipboardText(page);
-}
-
-async function clipboardText(page: Page): Promise<string> {
-  try {
-    return (await readClipboard(page)).text;
-  } catch {
-    return "";
-  }
+  let copied = "";
+  await expect
+    .poll(
+      async () => {
+        copied = await clipboardText(page);
+        return copied;
+      },
+      { timeout: 10_000 }
+    )
+    .not.toBe("");
+  return copied;
 }
 
 function snippetKey(snippetText: string): string | null {
@@ -381,8 +382,16 @@ test.describe("MCP Server page @wf:plugins-mcp-server @chromium-only", () => {
     ];
     for (const { command, marker } of copies) {
       await runPaletteCommand(page, command);
-      await expect.poll(async () => clipboardText(page), { timeout: 10_000 }).toContain(marker);
-      const text = await clipboardText(page);
+      let text = "";
+      await expect
+        .poll(
+          async () => {
+            text = await clipboardText(page);
+            return text;
+          },
+          { timeout: 10_000 }
+        )
+        .toContain(marker);
       expect(text).toContain(marker);
       expect(text).toContain(`http://127.0.0.1:${ADDRESS_PORT}/plugin/${PLUGIN_ID}/mcp`);
       expect(text).toContain(`Bearer ${newKey}`);
