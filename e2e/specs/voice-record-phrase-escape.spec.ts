@@ -1,10 +1,3 @@
-// Phrase Recording Escape (issue #270): Escape cancels a recording without
-// closing the dialog. The Chromium fake microphone plays
-// vendor/moonshine/e2e-voice/record-make-it-heavy.wav, whose 70 s of leading
-// silence means the phrase has not arrived when the author cancels.
-//
-// The audio is generated once with `pnpm e2e:voice-audio`. Chromium only, one
-// spec file per WAV. Pattern: e2e/specs/shortcut-editor-voice.spec.ts.
 import { expect, test } from "../support/test";
 import {
   openVoiceCommands,
@@ -28,8 +21,6 @@ test.describe("@wf:dictation-record-phrase @sc:dictation.recordPhrase @chromium-
 
     await startRecording(page, dialog, "English");
 
-    // The recording consumes Escape: it cancels, and the dialog stays open with
-    // the caret back in the field and nothing written to it.
     await page.keyboard.press("Escape");
     await expect(recordingStatus(dialog)).toHaveText("Recording cancelled.");
     await expect(dialog).toBeVisible();

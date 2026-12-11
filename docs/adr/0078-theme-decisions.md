@@ -55,3 +55,9 @@ Governs: `src/features/theme/window-background.ts`
 In src/test/unit/features/theme/theme-store.test.ts, window.matchMedia is replaced before calling applyTheme from src/features/theme/store.ts. jsdom returns false for every query by default, so the system dark case needs the mock to report the dark preference. Without the mock, the dark system case runs as light and proves nothing about prefers-color-scheme.
 
 Governs: `src/test/unit/features/theme/theme-store.test.ts`
+
+### The root color-scheme follows the theme live so native scrollbars and controls match it
+
+In e2e/specs/settings.spec.ts, the theme test asserts that html color-scheme switches with the chosen theme and with the OS preference, without a reload. Browsers draw scrollbars and native form controls from color-scheme, and applyTheme in src/features/theme/store.ts toggles the dark class while src/index.css sets color-scheme on :root and .dark, so a theme change that did not update it leaves white scrollbars in the dark theme (issue #671). Fixing the scheme at boot brings the mismatch back.
+
+Governs: `e2e/specs/settings.spec.ts`, `src/features/theme/store.ts`, `src/index.css`

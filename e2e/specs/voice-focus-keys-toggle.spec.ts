@@ -1,5 +1,3 @@
-// focus.toggle by voice (issue #318): the microphone says "Press Space".
-// Pattern: e2e/specs/voice-commands-app.spec.ts; setup: e2e/support/voice-focus.ts.
 import { pressUntilFocused } from "../support/keyboard";
 import { expect, test } from "../support/test";
 import {
@@ -25,14 +23,11 @@ test.describe("@wf:voice-focus-keys @sc:focus.toggle @chromium-only", () => {
     await openChapterWithDictation(page);
     await focusChapter(page, "The Lamp");
     const remove = row(page, "The Lamp").getByRole("button", { name: "Delete Chapter" });
-    // Row buttons are reached by ArrowRight; Tab leaves the grid (ADR 0025).
     await pressUntilFocused(page, "ArrowRight", remove, { max: 6 });
     await page.keyboard.press("Enter");
     const no = page.getByRole("button", { name: "No", exact: true });
     await expect(no).toBeFocused();
 
-    // "Press Space." runs focus.toggle: No is pressed, the confirm closes,
-    // the Chapter stays, and focus returns to its Delete button.
     await expect(no).toBeHidden({ timeout: 90_000 });
     await expect(row(page, "The Lamp")).toBeVisible();
     await expect(remove).toBeFocused();

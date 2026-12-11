@@ -1,8 +1,3 @@
-// Plugin Commands in the Shortcut Editor: the Plugins section and the
-// Inactive badge. No Plugin can load in the app until the fixture Plugins
-// land (issue #446), so this stays an expected failure citing that issue;
-// Vitest proves the same surface today (ShortcutEditorDialog.test.tsx).
-
 import { tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
@@ -19,8 +14,6 @@ test.describe("Plugin Commands in the Shortcut Editor @wf:plugins-shortcut-edito
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 
-      // Open the editor the way an author does. Everything up to the Plugin
-      // row must succeed; only the absent row and badge may fail.
       const open = page.getByRole("button", { name: "Customize shortcuts" });
       await tabTo(page, open, { max: 90 });
       await page.keyboard.press("Enter");

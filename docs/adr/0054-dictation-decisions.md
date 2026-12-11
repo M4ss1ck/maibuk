@@ -801,3 +801,9 @@ Governs: `src/features/dictation/voice-commands.ts`
 normalizeCustomVoiceCommands in src/features/dictation/voice-commands.ts drops unknown Commands, unknown languages, and phrases under MIN_VOICE_PHRASE_WORDS before any line is matched, and keeps an explicit empty list per language because the author removed every phrase. Storage and a Shortcut File can hold stale ids and single-word phrases; an unknown id would look configured but never match, and a one-word phrase would fire on ordinary prose. Commands that take no Voice Commands no longer exist under ADR 0016, which makes every Command voice eligible, so only a stale file can name one.
 
 Governs: `src/features/dictation/voice-commands.ts`
+
+### The numbered Click by Name proof uses one because the English Fast model mishears two and three
+
+e2e/specs/voice-click-by-name-duplicates.spec.ts proves the numbered Click by Name press with "Click one." The English Fast model hears "two" as "to" and "three" as "free" in the E2E text to speech, as scripts/dictation-conformance/README.md records, so a proof on those numbers would measure the transcriber rather than Click by Name. The spec adds no heard form for them (#324) because a heard form waits for the author's own recordings to show the same mishearing on more than one clip or model.
+
+Governs: `e2e/specs/voice-click-by-name-duplicates.spec.ts`, `scripts/dictation-conformance/README.md`

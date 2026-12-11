@@ -1,12 +1,3 @@
-// Phrase Recording listens in the Dictation Language of the tab being edited
-// (issue #270), not the app language. The Chromium fake microphone plays
-// vendor/moonshine/e2e-voice/record-letra-gruesa.wav, a Spanish voice saying
-// "Letra gruesa.". With the English UI, the Spanish tab records in Spanish: the
-// status says "Listening in Spanish…" first, the field holds the Spanish words,
-// and Enter adds them to Bold's Spanish Voice commands.
-//
-// The audio is generated once with `pnpm e2e:voice-audio`. Chromium only, one
-// spec file per WAV. Pattern: e2e/specs/shortcut-editor-voice.spec.ts.
 import { expect, test } from "../support/test";
 import {
   openVoiceCommands,
@@ -33,7 +24,6 @@ test.describe("@wf:dictation-record-phrase @sc:dictation.recordPhrase @chromium-
     await selectLanguage(page, dialog, "Spanish");
     const field = phraseField(dialog);
 
-    // The status names the tab's language, not the app's.
     await startRecording(page, dialog, "Spanish");
     await expect(field).toHaveValue("letra gruesa", { timeout: 120_000 });
     await expect(field).toBeFocused();

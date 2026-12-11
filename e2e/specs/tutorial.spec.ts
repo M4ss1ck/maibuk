@@ -11,12 +11,6 @@ import { readLibraryBytes, readStorageValue, countBackups } from "../support/sto
 import { SEED_BOOK } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// The Tutorial (issue #215, ADR 0008/0009): the first-launch offer, a full
-// keyboard run, Esc skips, the Tutorial shortcut, the Settings launch points,
-// a reload mid-run, and the Tutorial Library's isolation from the author's
-// Library — all by keyboard alone. Every Settings launch and the reload case
-// compare the author's IndexedDB bytes before and after.
-
 const CARD = "[data-tutorial-card]";
 const BOUNDARY = "[data-tutorial-boundary]";
 const READING_POSITION_KEY = "maibuk-reading-position";
@@ -32,21 +26,14 @@ function sectionRow(page: Page, name: string): Locator {
     .getByRole("option", { name: new RegExp(`^${name} ·`) });
 }
 
-/** Opens Settings and returns its Tutorial controls, reached by Tab alone. */
 async function openSettingsTutorial(page: Page) {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   const startAll = page.getByRole("button", { name: "Start from the beginning" });
-  // The way there passes the Dictation section's Spoken punctuation list.
   await tabTo(page, startAll, { max: 200 });
   return startAll;
 }
 
-/**
- * Walks the run with Enter alone, asserting on every step that the card's
- * advance button holds focus, that the app outside the card is inert, and
- * that the card is not inside that inert region. Ends by pressing Finish.
- */
 async function walkTutorial(page: Page): Promise<number> {
   let steps = 0;
   await card(page).waitFor({ state: "visible", timeout: 20_000 });
@@ -65,8 +52,6 @@ async function walkTutorial(page: Page): Promise<number> {
     steps += 1;
     if (isLast) break;
 
-    // The next card may carry the same section or a new screen; wait for the
-    // visible step to actually change before moving on.
     await expect
       .poll(
         async () => {
@@ -81,7 +66,6 @@ async function walkTutorial(page: Page): Promise<number> {
   return steps;
 }
 
-/** Tabs into the section list and arrow-keys to a row, as a keyboard author would. */
 async function startSection(page: Page, name: string) {
   const list = page.getByRole("listbox", { name: "Tutorial sections" });
   await tabTo(page, list.getByRole("option").first(), { max: 10 });
@@ -159,11 +143,9 @@ test.describe("Tutorial full run @wf:tutorial-full-run", () => {
     await expect(firstStep).toHaveAccessibleName("Your Books");
     await expect(firstStep.getByRole("button", { name: "Next" })).toBeFocused();
 
-    // Space advances from the second step on, proving the card's own button.
     await page.keyboard.press("Space");
     await expect(card(page).getByRole("button", { name: "Next" })).toBeFocused();
 
-    // One step was walked with Space above; walkTutorial carries the rest.
     const rest = await walkTutorial(page);
     expect(rest + 1).toBe(58);
 
@@ -190,7 +172,6 @@ test.describe("Tutorial skip @wf:tutorial-skip-esc @sc:tutorial.skip", () => {
     await expect(
       page.getByText("You can start the Tutorial again from Settings → Tutorial", { exact: false })
     ).toBeVisible();
-    // The author's (empty) Library is back: no sample content remains.
     await expect(page.getByRole("row", { name: "The Lighthouse Keeper" })).toHaveCount(0);
   });
 });
@@ -247,7 +228,6 @@ test.describe("Tutorial from Settings @wf:tutorial-settings-start-all", () => {
     expect(steps).toBe(58);
     expect(await readLibraryBytes(page)).toBe(before);
 
-    // Persisted: every section reads Done after a reload.
     await page.reload();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     const rows = page.getByRole("listbox", { name: "Tutorial sections" }).getByRole("option");
@@ -316,8 +296,6 @@ test.describe("Tutorial Dictation section @wf:tutorial-dictation-section", () =>
     await startSection(page, "Dictation");
     await card(page).waitFor({ state: "visible", timeout: 20_000 });
 
-    // The card's title and its place in the run, step by step, with a
-    // screenshot point at each so PR evidence can be taken.
     const cards: [string, string][] = [
       ["Dictation", "overview"],
       ["Dictation models", "models"],
@@ -329,11 +307,8 @@ test.describe("Tutorial Dictation section @wf:tutorial-dictation-section", () =>
     for (const [index, [title, name]] of cards.entries()) {
       await expect(card(page)).toHaveAccessibleName(title);
       await expect(card(page)).toContainText(`Step ${index + 1} of 6`);
-      // Settings is long: the card and its target land once the scroll ends.
       await expect(card(page)).toBeInViewport({ ratio: 1 });
       await expect(page.locator(`[data-tutorial~="dictation.${name}"]`)).toBeInViewport();
-      // Joyride fades the card in after each Next; a class locator because the
-      // fade lives on Joyride's own wrapper, which has no accessible name.
       await expect(page.locator("[data-tutorial-portal] .react-joyride__floater")).toHaveCSS(
         "opacity",
         "1"
@@ -349,7 +324,6 @@ test.describe("Tutorial Dictation section @wf:tutorial-dictation-section", () =>
     await expect(page).toHaveURL(/\/settings$/);
     await expect(sectionRow(page, "Dictation")).toContainText("Done");
     await expect(sectionRow(page, "Books Gallery")).not.toContainText("Done");
-    // A look-only section leaves the author's Library untouched.
     expect(await readLibraryBytes(page)).toBe(before);
   });
 });
@@ -422,8 +396,6 @@ test.describe("Tutorial reload mid-run @wf:tutorial-reload-mid-run", () => {
     await page.reload();
 
     await expect(card(page)).toHaveCount(0);
-    // The author's own Library boots, not the sample one. Wait for the shell,
-    // then go Home with the keyboard.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.keyboard.press("g");
     await page.keyboard.press("b");
@@ -441,7 +413,6 @@ test.describe("Tutorial isolation @wf:tutorial-isolation", () => {
     page,
   }) => {
     await openSettingsTutorial(page);
-    // The launch daily Backup has settled; the run must add none.
     await expect.poll(() => countBackups(page), { timeout: 15_000 }).toBeGreaterThan(0);
     const backupsBefore = await countBackups(page);
     const bytesBefore = await readLibraryBytes(page);
@@ -453,7 +424,6 @@ test.describe("Tutorial isolation @wf:tutorial-isolation", () => {
 
     expect(await readLibraryBytes(page)).toBe(bytesBefore);
     expect(await countBackups(page)).toBe(backupsBefore);
-    // Reading Position never stores a sample place.
     expect((await readStorageValue(page, READING_POSITION_KEY)) ?? "").not.toContain("tutorial-");
   });
 });

@@ -162,3 +162,21 @@ Governs: `src/types/postcss-tokenize.d.ts`
 In e2e/specs/plugins-fixture-everything.spec.ts, waitForPluginReady seeds `lastPath` null before opening the Plugin page, because the page visit records itself as the last path and StartupRedirect in src/components/StartupRedirect.tsx sends a fresh `/` back to it. Without the null seed, the step that returns to Home lands on the Plugin page again.
 
 Governs: `e2e/specs/plugins-fixture-everything.spec.ts`, `src/components/StartupRedirect.ts` symbol `waitForPluginReady`
+
+### The primary navigation is one listbox with a scrolling destinations section and a pinned Metrics and Settings section
+
+In src/components/Layout.tsx, the nav renders one React Aria ListBox with a destinations section that scrolls and a pinned section that holds Metrics and Settings and keeps its height. e2e/specs/shell.spec.ts locates options inside the sidebar and takes the first group as the scroller because of that structure. Splitting the list or dropping the section ids changes arrow order and lets the pinned pair scroll away.
+
+Governs: `src/components/Layout.ts`, `e2e/specs/shell.spec.ts`
+
+### A Plugin sidebar entry sorts after the core destinations and before the pinned pair
+
+In e2e/specs/shell.spec.ts, the Plugin sidebar test requires Books through Ephemeral, then Echoes, then Metrics and Settings, with arrows following that visual order. src/components/Layout.tsx builds scrollNavItems from the core destinations and Plugin entries, then renders pinnedNavigationItems in a separate section after them. Moving a Plugin entry into or past the pinned section displaces Metrics and Settings and breaks the pin.
+
+Governs: `e2e/specs/shell.spec.ts`, `src/components/Layout.ts`
+
+### The Task List spec enters the Ephemeral through the app because a direct load renders blank
+
+In e2e/specs/task-list-menu.spec.ts, openEphemeral loads Home and presses g e instead of opening /ephemeral directly. A direct load of the Ephemeral route renders blank, a pre-existing defect that also reproduces on main, so the test must arrive through navigation. Loading the route directly leaves the editor empty and the list assertions with nothing to read.
+
+Governs: `e2e/specs/task-list-menu.spec.ts` symbol `openEphemeral`

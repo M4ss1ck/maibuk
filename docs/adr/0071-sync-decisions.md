@@ -635,3 +635,9 @@ Governs: `src/test/unit/features/sync/sync-engine.test.ts`
 In src/test/unit/features/sync/sync-store-rehydrate.test.ts, the store from src/features/sync/store.ts is imported with a saved Sync Account session already in localStorage. Persist therefore rehydrates while create is still building the store. Seeding after import would miss the launch race where rehydration runs during store creation.
 
 Governs: `src/test/unit/features/sync/sync-store-rehydrate.test.ts`
+
+### A 5xx response without a JSON message reports the PocketBase SDK's own fallback copy
+
+In e2e/specs/sync/sync-faults.spec.ts, the 5xx test expects the sync log to say Something went wrong. That sentence is not Maibuk copy: the PocketBase client builds a ClientResponseError whose message falls back to it when the response carries no JSON message. Rewording the app's error path or asserting different text loses the check that an empty server body still reaches the log.
+
+Governs: `e2e/specs/sync/sync-faults.spec.ts`

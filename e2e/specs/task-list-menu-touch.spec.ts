@@ -1,6 +1,3 @@
-// Phone Task List menu (@touch): the ⋯ button is always shown on touch, and a
-// tap on its entry moves the checked items. Runs only in the `phone` project.
-
 import { expect, test } from "../support/test";
 
 test.use({ library: "empty" });

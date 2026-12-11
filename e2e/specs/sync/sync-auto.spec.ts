@@ -13,9 +13,6 @@ import {
   test,
 } from "../../support/sync";
 
-// Auto Sync (issue #222): a local Change on the Change Feed schedules a sync
-// 30 s after the author stops editing. The clock is fast-forwarded, never
-// waited out. An item changed on both devices is Deferred, never prompted.
 test.use({ library: "oneBookThreeChapters", autoSync: true });
 
 const STORM = SEED_CHAPTERS[2].text;
@@ -23,7 +20,6 @@ const TITLE = SEED_BOOK.title;
 const pulled = /Pulled (remote-only )?book/;
 const QUIET_MS = 31_000;
 
-/** Opens the Book Editor's Sync status panel by keyboard. */
 async function openStatusPanel(page: Page) {
   const status = page.getByRole("button", { name: "Sync status" });
   await page.keyboard.press("Escape");
@@ -78,7 +74,6 @@ test.describe("Auto Sync after an edit @wf:sync-auto", () => {
     const panel = await openStatusPanel(page);
     await expect(panel.getByRole("button", { name: /^Sync log/ })).toHaveCount(0);
 
-    // The edit was there to push: a manual sync from the open panel sends it.
     await tabTo(page, panel.getByRole("button", { name: "Sync", exact: true }), { max: 10 });
     await page.keyboard.press("Enter");
     await expect(logEntries(panel).filter({ hasText: `Pushed book ${TITLE}` })).toHaveCount(1);

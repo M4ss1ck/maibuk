@@ -18,8 +18,6 @@ import {
   type SyncAccount,
 } from "../../support/sync";
 
-// Deleting a Synced Item (issue #222): a Delete waits in a Deletion Review on
-// each device until the author confirms it; the Tombstone keeps it gone.
 test.use({ library: "oneBookThreeChapters" });
 
 const STORM = SEED_CHAPTERS[2].text;
@@ -32,7 +30,6 @@ const reviewGroup = (page: Page, title: string) =>
     .filter({ has: page.getByText(title, { exact: true }) })
     .last();
 
-/** A and B share the Book; A deletes it, confirms its review, and syncs. Returns B. */
 async function deleteOnA(
   page: Page,
   syncUrl: string,
@@ -136,7 +133,6 @@ test.describe("Deleted Elsewhere and the Deletion Review @wf:sync-deleted-elsewh
       logEntries(syncSection(deviceB)).filter({ hasText: `Pushed book ${TITLE}` })
     ).toHaveCount(1);
 
-    // A third device signing in now gets the kept Book with B's text.
     const deviceC = await openDevice();
     await signInAndSync(deviceC, syncUrl, account, pulled);
     await openFirstBook(deviceC, TITLE, "Kept on purpose.");

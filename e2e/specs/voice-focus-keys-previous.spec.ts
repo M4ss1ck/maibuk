@@ -1,5 +1,3 @@
-// focus.previous by voice (issue #318): the microphone says "Press Shift Tab".
-// Pattern: e2e/specs/voice-commands-app.spec.ts; setup: e2e/support/voice-focus.ts.
 import { expect, test } from "../support/test";
 import {
   downloadEnglishFast,

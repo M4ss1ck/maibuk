@@ -20,9 +20,6 @@ import {
   test,
 } from "../../support/sync";
 
-// Faults during a manual Sync (issue #222, CODING_STANDARDS.md feature-critical gate):
-// the author reads what went wrong, a pre-sync Backup exists before anything
-// is read from the server, and local data is untouched.
 test.use({ library: "oneBookThreeChapters" });
 
 const STORM = SEED_CHAPTERS[2].text;
@@ -30,7 +27,6 @@ const pushed = `Pushed book ${SEED_BOOK.title}`;
 const BACKUP_ABORT =
   "Could not create a safety backup. Sync aborted. Free up disk space and try again.";
 
-/** From Settings to the open Book's editor without a reload, so this launch's sync state stays. */
 async function openBookInApp(page: Page): Promise<void> {
   await page.keyboard.press("g");
   await page.keyboard.press("b");
@@ -66,7 +62,6 @@ test.describe("Sync faults @wf:sync-faults", () => {
     await failObjectsApi(page, syncUrl, 503);
     await syncFromSettings(page, { passphrase: account.passphrase });
 
-    // The PocketBase SDK's own copy for a response without a JSON message.
     const message = "Something went wrong.";
     await expect(logEntries(syncSection(page)).first()).toHaveText(message);
     await expect(
@@ -82,7 +77,6 @@ test.describe("Sync faults @wf:sync-faults", () => {
     const panel = page.getByRole("dialog", { name: "Sync status" });
     await expect(panel.getByText(message, { exact: true }).first()).toBeVisible();
 
-    // Settings > Backups lists it for the author (the list loads on mount).
     await openSettings(page);
     await expect(page.getByRole("row").filter({ hasText: "Pre-sync" })).toHaveCount(1);
   });
@@ -126,7 +120,6 @@ test.describe("Sync faults @wf:sync-faults", () => {
     await expect(logEntries(syncSection(page)).first()).toHaveText(BACKUP_ABORT);
     expect(requests()).toBe(0);
     expect(await countBackupsByTrigger(page, "pre-sync")).toBe(0);
-    // Aborted before anything was read or written: the Book is as it was.
     await openBookInApp(page);
   });
 });

@@ -175,3 +175,21 @@ Governs: `src/test/unit/features/versions/version-store.test.ts`
 In src/test/unit/features/versions/version-store.test.ts, seedInlineRowOnOtherBook inserts one inline Version on book-2 while the seeded history sits on book-1. The upgrade gate holds retention for the whole Library while any inline Version waits for conversion, not only for that Version's Book. Putting the row on book-1 would let the tests pass even if the gate were wrongly scoped per Book.
 
 Governs: `src/test/unit/features/versions/version-store.test.ts`
+
+### The idle Checkpoint spec inserts more than the word threshold so the timer arms
+
+e2e/specs/versions.spec.ts types 320 words before saving because useAutoCheckpoint in src/features/versions/useAutoCheckpoint.ts arms its timer only when the Book word count moves by VERSION_CHECKPOINT_WORD_THRESHOLD, 300 in src/constants.ts. A shorter insert leaves the timer unarmed, so the History assertion finds no Auto checkpoint. The inserted count is test data that must stay above the constant.
+
+Governs: `e2e/specs/versions.spec.ts`, `src/features/versions/useAutoCheckpoint.ts`, `src/constants.ts`
+
+### The idle Checkpoint spec waits for Saved before advancing the clock because the timer arms from the stored word count
+
+e2e/specs/versions.spec.ts waits for the Saved text before it runs the fake clock past VERSION_CHECKPOINT_IDLE_MS. totalBookWordCount in src/pages/BookEditor.tsx sums the stored chapter rows, so the word count delta that arms useAutoCheckpoint appears only once the save writes the chapter. Advancing the clock before the save lands can run the jump before the timer is armed, so no Auto checkpoint is written.
+
+Governs: `e2e/specs/versions.spec.ts`, `src/pages/BookEditor.ts`
+
+### The restore spec opens Preview from the pre-restore row instead of from retained focus
+
+e2e/specs/versions.spec.ts walks the roving focus onto the pre-restore Checkpoint row and presses that row's own Preview button after a Restore. Pressing whichever control retained focus after the list refresh can open Compare or another row, so the assertion would not read the pre-restore snapshot that holds the unsaved text. The spec never relies on focus retention across the refresh.
+
+Governs: `e2e/specs/versions.spec.ts`

@@ -1,8 +1,3 @@
-// Custom Voice Commands in the Shortcut Editor (issue #283): a voice-eligible
-// Command's phrases per Dictation Language, edited by keyboard alone, refused
-// through the one phrase conflict check, kept on this device and carried by the
-// Shortcut File (ADR 0012, ADR 0014).
-
 import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
@@ -32,7 +27,6 @@ async function openEditor(page: Page) {
   await expect(editorDialog(page)).toBeVisible();
 }
 
-/** Filters the list to Bold and puts focus on its row. */
 async function focusBold(page: Page): Promise<Locator> {
   await tabTo(page, editorDialog(page).getByRole("searchbox"));
   await page.keyboard.press("ControlOrMeta+a");
@@ -42,7 +36,6 @@ async function focusBold(page: Page): Promise<Locator> {
   return row;
 }
 
-/** Opens Bold's Voice commands from its row and returns the Voice button. */
 async function openBoldVoice(page: Page): Promise<Locator> {
   const row = await focusBold(page);
   const voice = row.getByRole("button", { name: "Voice commands for Bold" });
@@ -53,10 +46,6 @@ async function openBoldVoice(page: Page): Promise<Locator> {
   return voice;
 }
 
-/**
- * Tabs into the phrase list, which keeps the row it last focused, then Home
- * puts focus on the first phrase.
- */
 async function focusFirstPhrase(page: Page): Promise<Locator> {
   for (let i = 0; i < 10 && !(await isFocusWithin(phraseList(page))); i++) {
     await page.keyboard.press("Tab");
@@ -94,15 +83,12 @@ test.describe("Shortcut Editor Voice commands @wf:shortcut-editor-voice-commands
     await expect(phraseField(page)).toHaveValue("");
     await capture(page, "voice-commands-dialog");
 
-    // Arrow keys move between the phrases.
     const first = await focusFirstPhrase(page);
     await page.keyboard.press("ArrowDown");
     await expect(first).not.toBeFocused();
     await expect(phraseList(page).getByRole("row").nth(1)).toBeFocused();
 
-    // Enter on a row edits it.
     await page.keyboard.press("Enter");
-    // A new phrase goes first, so the second row is the first default.
     const editField = voiceDialog(page).getByRole("textbox", { name: "Change make bold" });
     await expect(editField).toBeFocused();
     await page.keyboard.press("ControlOrMeta+a");
@@ -112,7 +98,6 @@ test.describe("Shortcut Editor Voice commands @wf:shortcut-editor-voice-commands
     const makeBold = phraseList(page).getByRole("row", { name: "make bold", exact: true });
     await expect(makeBold).toHaveCount(0);
 
-    // Remove from the row's own button.
     const heavy = phraseList(page).getByRole("row", { name: "heavy words" });
     await focusFirstPhrase(page);
     await pressUntilFocused(page, "ArrowDown", heavy, { max: 20 });

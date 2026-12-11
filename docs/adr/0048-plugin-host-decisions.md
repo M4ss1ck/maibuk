@@ -3057,3 +3057,15 @@ Governs: `e2e/specs/plugins-hostile.spec.ts`
 In e2e/specs/plugins-library-lifecycle.spec.ts, the Tutorial test treats receiving the availability change as proof that the Worker never restarted, because the event carries no `replays` flag in src/features/plugins/api-table.ts and the broker in src/features/plugins/broker.ts sends a snapshot only for rows that set it. A Worker that restarted subscribes after the change and never sees it.
 
 Governs: `e2e/specs/plugins-library-lifecycle.spec.ts`, `src/features/plugins/api-table.ts`, `src/features/plugins/broker.ts`
+
+### The tracer spec records attempted Worker fetches so an empty log proves the CSP refused before a request existed
+
+In e2e/specs/plugins-tracer.spec.ts, the route on LEAK_URL records every direct fetch attempt from the tracer Worker and the test asserts the requests list is empty beside the refusal toast. The sandbox CSP sets connect-src 'none', so the refusal happens inside the Worker before any request reaches the network. Dropping the route or the empty-log assertion leaves only the toast, which cannot tell a CSP refusal from a request the hermetic network aborted.
+
+Governs: `e2e/specs/plugins-tracer.spec.ts`
+
+### The no-Plugin launch test counts iframes because a hidden sandbox frame has no accessible name
+
+In e2e/specs/plugins-tracer.spec.ts, the launch test asserts page.locator("iframe").count() is 0 after waitForIdleWork instead of locating a sandbox frame by role or name. The host mounts each Plugin in a hidden host-owned iframe that exposes no accessible name, so a name or role locator cannot prove absence. Replacing the count with such a locator would pass whether or not a frame mounted, and the test stops proving that no Plugin Worker exists.
+
+Governs: `e2e/specs/plugins-tracer.spec.ts`

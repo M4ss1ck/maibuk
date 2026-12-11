@@ -211,3 +211,15 @@ Governs: `src/features/tutorial/types.ts`
 skippedAt in src/features/tutorial/types.ts TutorialProgress holds where the author skipped for the Tutorial outcome trace.
 
 Governs: `src/features/tutorial/types.ts`
+
+### The Tutorial walk waits for the card's visible step to change before it advances
+
+In e2e/specs/tutorial.spec.ts, walkTutorial polls the card's inner text until it differs from the step just left. Consecutive Tutorial cards can share a section or a screen, and Joyride swaps the card after the advance press, so reading it at once returns the previous step. Advancing on the stale text skips a step or loops.
+
+Governs: `e2e/specs/tutorial.spec.ts` symbol `walkTutorial`
+
+### The Tutorial Dictation test waits on Joyride's floater class because the fade wrapper has no accessible name
+
+In e2e/specs/tutorial.spec.ts, the Dictation section test asserts opacity 1 on the [data-tutorial-portal] .react-joyride__floater selector. Joyride fades each card in on its own wrapper after Next, and that wrapper has no accessible name, so no role query can target it. Advancing while the wrapper is still transparent captures a half-faded card or fails the viewport check.
+
+Governs: `e2e/specs/tutorial.spec.ts`

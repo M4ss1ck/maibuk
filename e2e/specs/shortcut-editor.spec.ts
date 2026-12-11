@@ -1,7 +1,3 @@
-// Shortcut Editor (issue #233): every Command can take the author's own
-// Shortcuts, recorded by keyboard alone. Opened from Settings and from the
-// shortcut help; Custom Shortcuts stay on this device (ADR 0012).
-
 import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
@@ -30,7 +26,6 @@ async function openFromSettings(page: Page) {
   return open;
 }
 
-/** Filters the list to one Command and puts focus on its row. */
 async function focusCommand(page: Page, name: string): Promise<Locator> {
   await tabTo(page, editorDialog(page).getByRole("searchbox"));
   await page.keyboard.press("ControlOrMeta+a");
@@ -40,7 +35,6 @@ async function focusCommand(page: Page, name: string): Promise<Locator> {
   return row;
 }
 
-/** From a focused row, moves right to one of its controls and presses it. */
 async function pressRowControl(page: Page, row: Locator, name: RegExp) {
   await pressUntilFocused(page, "ArrowRight", row.getByRole("button", { name }), { max: 8 });
   await page.keyboard.press("Enter");
@@ -54,7 +48,6 @@ async function closeEditor(page: Page) {
   await expect(editorDialog(page)).toBeHidden();
 }
 
-/** The startup route remembers Settings, so return through the keyboard navigation. */
 async function goToBooks(page: Page) {
   const nav = page.getByRole("listbox", { name: "Primary navigation" });
   await tabTo(page, nav.getByRole("option", { name: /^Books/ }), { max: 100 });
@@ -95,25 +88,19 @@ test.describe("Shortcut Editor @wf:shortcut-editor", () => {
     const dialog = editorDialog(page);
     const grid = dialog.getByRole("grid");
     await tabTo(page, commandRow(page, "Save"));
-    // End moves focus to the last Command and scrolls deep into the Focus section, the last one.
     await page.keyboard.press("End");
     await expect(grid.getByRole("row").last()).toBeFocused();
 
     const header = dialog.getByRole("row", { name: "Focus", exact: true });
-    // toBeInViewport's IntersectionObserver misreports inside the Virtualizer's
-    // `contain: size` wrappers, so the position is measured against the grid.
     await expect(header).toBeVisible();
     const gridBox = await grid.boundingBox();
     const headerBox = await header.boundingBox();
-    // The header's own padding box sits a border's width below the grid's edge.
     expect(Math.abs((headerBox?.y ?? 0) - (gridBox?.y ?? 0))).toBeLessThan(12);
     await capture(page, "shortcut-editor-sticky-section", { around: [grid] });
 
-    // Arrowing up past the top edge scrolls the focused row in below the header.
     for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowUp");
     const focused = grid.locator("[role=row]:focus");
     await expect(focused).toBeVisible();
-    // The Virtualizer re-lays out after the scroll, so wait for the row to settle.
     await expect
       .poll(async () => {
         const pinned = await header.boundingBox();
@@ -166,7 +153,6 @@ test.describe("Shortcut Editor @wf:shortcut-editor", () => {
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Device-local, and it survives a reload (ADR 0012).
     await page.reload();
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
     await page.keyboard.press("Alt+k");
@@ -414,8 +400,6 @@ test.describe("Shortcut Editor at phone width @wf:shortcut-editor", () => {
     await capture(page, "shortcut-editor-narrow");
 
     for (const control of [
-      // The switch role sits on a visually hidden input, and its screen-reader name
-      // comes first in the DOM; the visible label beside it is what must fit.
       dialog.getByText("Single-key shortcuts", { exact: true }).last(),
       dialog.getByRole("button", { name: "Save to file" }),
       dialog.getByRole("searchbox"),

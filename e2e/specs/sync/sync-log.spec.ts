@@ -12,8 +12,6 @@ import {
   test,
 } from "../../support/sync";
 
-// The Sync Log (issue #222): what each run did to each Synced Item, failures
-// included, in Settings.
 test.use({ library: "oneBookThreeChapters" });
 
 const pushed = `Pushed book ${SEED_BOOK.title}`;

@@ -4,7 +4,7 @@ status: accepted
 
 # E2E spec decisions
 
-Decisions in the Playwright specs (`e2e/specs/`), recovered from code comments under ADR 0045 during sweep #1203 slices 1 and 2. They govern the spec helpers and harness mechanics named in each record. Decisions recovered from the same comments that record production behavior are appended to their area ADRs instead (0048 plugin host, 0049 shortcuts, 0053 editor, 0054 dictation, 0055 app shell, 0061 Cover Designer, 0063 Canvas, 0064 Clock, 0067 Maps, 0071 Reader, 0074 Echoes).
+Decisions in the Playwright specs (`e2e/specs/`), recovered from code comments under ADR 0045 during sweep #1203 slices 1, 2, and 3. They govern the spec helpers and harness mechanics named in each record. Decisions recovered from the same comments that record production behavior are appended to their area ADRs instead (0048 plugin host, 0049 shortcuts, 0053 editor, 0054 dictation, 0055 app shell, 0060 Tutorial, 0061 Cover Designer, 0063 Canvas, 0064 Clock, 0067 Maps, 0071 Reader and Sync, 0072 Versions, 0074 Echoes, 0078 Theme).
 
 ## Decisions
 
@@ -841,3 +841,261 @@ Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `pickMapStyle`
 In e2e/specs/plugins-maps-styles.spec.ts, reopenMap calls openLayers after reopening the saved Map because the floating editor starts with Layers shut. The reload discards the local chrome state from before it. Removing the call leaves the Elements list absent and the row assertion fails.
 
 Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `reopenMap`
+
+### The network secrets spec mirrors the fixture secret literal so the injected header is asserted strictly
+
+In e2e/specs/plugins-network-secrets.spec.ts, SECRET_VALUE repeats the literal that saveSecret writes in e2e/fixtures/plugin-sources/fixture-everything/index.tsx, because a spec cannot read a stored secret back from the Plugin. Asserting the route header against that literal is the strict proof that the host injected the stored value, and the page Leak line then proves the value never crosses back. Replacing the mirror with a presence check would pass on the wrong value.
+
+Governs: `e2e/specs/plugins-network-secrets.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.ts` symbol `SECRET_VALUE`
+
+### The streamed body clears the 64 KB chunk limit so the host returns it in more than one chunk
+
+In e2e/specs/plugins-network-secrets.spec.ts, FIRST_EVENT and LAST_EVENT carry 40,000 bytes each, so the two SSE events together exceed PLUGIN_STREAM_CHUNK_MAX_BYTES of 64 KB in src/plugin-sdk/protocol.ts and the host hands the body back in more than one chunk. The test asserts a chunk count above one and the end marker in the last event, which is what proves streaming rather than one whole answer. A payload under the chunk limit arrives as a single chunk and the test no longer proves the chunked path.
+
+Governs: `e2e/specs/plugins-network-secrets.spec.ts`, `src/plugin-sdk/protocol.ts` symbol `FIRST_EVENT`
+
+### The clipboard round trip accepts the broker's internal-error where a browser cannot grant clipboard-read
+
+In e2e/specs/plugins-network-secrets.spec.ts, the granted flag in the clipboard round trip test is set only when browserName is chromium, because Firefox refuses clipboard-read through Playwright with Unknown permission. Where the read is refused, the broker surfaces a typed internal-error, so the assertion accepts the full round trip or that typed error. Failing on the typed error rejects a browser that cannot grant the permission, while accepting any other text would hide a real clipboard failure.
+
+Governs: `e2e/specs/plugins-network-secrets.spec.ts`
+
+### The crash test waits for the body to hide so the base screenshot run still reaches its captures
+
+In e2e/specs/plugins-stopped.spec.ts, the crash and Try again test waits for the Plugin body heading to hide before capture, not for the stopped panel to appear. The body goes away on every build, including the base ref the before screenshot run uses, which has no stopped panel. Waiting for the panel instead aborts that base run before its captures and loses the before image.
+
+Governs: `e2e/specs/plugins-stopped.spec.ts`
+
+### The Plugin Chapter write test keeps typing while the write runs instead of awaiting it
+
+In e2e/specs/plugins-writes.spec.ts, after runPaletteCommand for Write chapter the test types immediately and never awaits a write signal, because writeChapter in e2e/fixtures/plugin-sources/fixture-everything/index.tsx delays 1500 ms before it updates the Chapter. The delay is what makes the concurrent typing observable, and the test exists to prove the Plugin write reaches the live editor without blocking the author. Adding a wait for the Plugin paragraph first turns it into a sequential write and drops that proof.
+
+Governs: `e2e/specs/plugins-writes.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.ts`
+
+### The reader palette helper waits for the search field to take focus before typing a Command name
+
+In e2e/specs/reader.spec.ts, runPalette presses F1, waits for the palette dialog, and waits for its searchbox to be focused before selectPaletteCommand types the Command name. The React Aria dialog focuses the field a beat after it draws, so a key sent earlier is typed nowhere and the query loses its head under load. Replacing the focus wait with a fixed delay reintroduces that failure.
+
+Governs: `e2e/specs/reader.spec.ts` symbol `runPalette`
+
+### The Shelf card layout assertions run in the browser because jsdom has no layout engine
+
+In e2e/specs/reader.spec.ts, expectGridCard reads boundingBox for the cover, badge, progress bar, title, and meta line and asserts their sizes and positions at one cover width. jsdom computes no layout, so every box there is zero and the drawn card geometry can only be proven in a browser. Moving the checks to a jsdom test asserts nothing about the card's layout.
+
+Governs: `e2e/specs/reader.spec.ts` symbol `expectGridCard`
+
+### The wide grid meta line is capped at the 18 px type-small-line token
+
+In e2e/specs/reader.spec.ts, expectGridCard caps the meta line height at 18 px, the value --type-small-line declares in plugins/maibuk-reader/assets/ui/tokens.css. The cap proves the meta line stays on one line at every cover size. Dropping it lets a wrapped meta line pass as a correct card.
+
+Governs: `e2e/specs/reader.spec.ts`, `plugins/maibuk-reader/assets/ui/tokens.css` symbol `expectGridCard`
+
+### Firefox full screen reports a box wider than the Playwright viewport, so the assertion allows at least the viewport width
+
+In e2e/specs/reader.spec.ts, the full screen test compares the pageFrameWrapper bounding box width against page.viewportSize(). Firefox takes the browser's own full screen, where the drawn box is wider than the viewport Playwright reports. Asserting equality fails there even though the screen is filled, so the test keeps a greater-or-equal check.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### Escape in Firefox leaves the browser full screen before the Frame can use it, so the test keeps the Document open
+
+In e2e/specs/reader.spec.ts, the full screen test branches on the firefox project after Escape and reads pageFrameWrapper's data-fullscreen attribute. Firefox keeps Escape for leaving its own full screen and a page cannot claim the key, so the attribute clears while the Document stays open; the other engines hide the bars first. Treating Firefox like the other engines asserts a bar-hiding step the browser never delivers.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### The dark system scheme is emulated after the page load because Firefox drops it across the fixture navigation
+
+In e2e/specs/reader.spec.ts, the two Maibuk Dark contrast tests call page.emulateMedia after page.goto. Firefox drops a color scheme emulated on the fixture's blank page when it navigates to the app, so emulating earlier leaves the host on Light. Moving the call before the load makes the comparison read Light ink while claiming Dark.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### The phone Shelf test raises its timeout to 60 seconds because the background Import and the More menu open outrun the default
+
+In e2e/specs/reader.spec.ts, the phone Shelf test calls test.setTimeout(60_000) before the Import and the open through the row's More menu. That sequence waits on the background Import and a second Document open, which outrun Playwright's 30 second default on a normal machine. Dropping the raise fails the test partway through rather than on a wrong assertion.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### The Import report Details are toggled in the browser because jsdom does not activate a native summary
+
+In e2e/specs/reader.spec.ts, openImportReport returns the report dialog and the test tabs to the first details summary, then presses Enter to open and close its list. The report uses native HTML details, which jsdom does not toggle on a summary press, so the behaviour can only be proven in a browser. Moving the check to a jsdom test leaves the summary's expansion unproven.
+
+Governs: `e2e/specs/reader.spec.ts` symbol `openImportReport`
+
+### The Cancel import test keeps 400 distinct copies so the Import is still running when Cancel lands
+
+In e2e/specs/reader.spec.ts, the Cancel import test builds 400 FB2 copies from story.fb2, each with a trailing HTML comment so its bytes differ. Distinct Fingerprints stop the importer from skipping them as duplicates, which keeps the run alive long enough for the palette's Cancel import to land mid-import. Reusing identical copies lets the Import finish before Cancel and removes the state under test.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### Each of the 400 import copies carries its own title so none is a collision
+
+In e2e/specs/reader.spec.ts, the Cancel import test rewrites each copy's book-title with its index. Copies that share a title and author but differ in bytes become collisions after import (#949), so the report holds rows rather than adding Documents and the running count no longer reaches 400. Dropping the per-copy title turns the large import into a collision report.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### The collision test re-zippers the same EPUB with deflated entries so the title and author match while the bytes differ
+
+In e2e/specs/reader.spec.ts, the collision test unzips flowing.epub and zips it again with every non-mimetype entry deflated, then imports it as a second edition. The title and author stay the same while the Fingerprint changes, which is what raises the collision the report resolves. Importing a byte-identical copy is skipped as already on the Shelf and no collision appears.
+
+Governs: `e2e/specs/reader.spec.ts`
+
+### Row controls are proven in a real browser because jsdom cannot show React Aria's bubbled row action
+
+e2e/specs/row-controls.spec.ts reaches each list row by keyboard, presses every visible button in it with Enter or Space, and asserts the row action did not run. React Aria runs a grid row's action from the Enter or Space that bubbles out of a button inside it, and jsdom does not reproduce that browser key handling, so the proof lives in the Chromium and WebKit lanes. Moving the checks to jsdom or deleting the spec would leave the Notes list bug that started it free to return.
+
+Governs: `e2e/specs/row-controls.spec.ts`
+
+### The outline retarget check ignores short header travel and rejects a third of the distance in one frame
+
+TRAVELLED_PX and CONTINUOUS_SHARE in e2e/specs/settings-outline.spec.ts set the limits the rapid-retarget test applies to each header's frame-by-frame offset. A header that moves less than 60 px has nothing to jump over, and one that travels farther must not spend a third of that distance in one frame because a fold eases over about twenty frames while a snap spends it all at once. Removing the travel floor makes sub-pixel noise fail, and raising the share lets a snap pass as continuous motion.
+
+Governs: `e2e/specs/settings-outline.spec.ts`
+
+### The outline frame sampler records 45 frames per press so a two-phase section change finishes first
+
+FULL_CHANGE_FRAMES in e2e/specs/settings-outline.spec.ts is 45 so the frames recorded after a press cover a whole section change made of two 320 ms phases. At 60 Hz that is 750 ms, longer than the 640 ms change, so the next press starts from a settled section and the section whose rows overflow the outline really grows to full height. Sampling fewer frames retargets the motion mid-phase and measures a different transition.
+
+Governs: `e2e/specs/settings-outline.spec.ts`
+
+### The outline scrollbar test runs with motion enabled
+
+The scrollbar test in e2e/specs/settings-outline.spec.ts pins contextOptions reducedMotion to no-preference because the scrollbar flash it reproduces exists only while the outline animates. The app suppresses the outline motion under the reduced-motion preference, so the same test with reduce would measure a still outline and prove nothing about transient overflow. Dropping the override makes the test pass whatever the motion does.
+
+Governs: `e2e/specs/settings-outline.spec.ts`
+
+### The outline current-section loop resets on a section change so a one-frame retarget is not a stall
+
+In e2e/specs/settings-outline.spec.ts, the current-section loop resets its run counter whenever the outline names a different section, because a target that arrives just as a fold ends names one section for a frame and moves on. What the assertion holds is that the section the outline settles on shows a visible row within the handoff budget, not that a chain of retargets does. Removing the reset counts a one-frame retarget as a stall and fails the assertion.
+
+Governs: `e2e/specs/settings-outline.spec.ts`
+
+### The outline handoff allows three frames and treats ten frames as a stall
+
+In e2e/specs/settings-outline.spec.ts, the handoff between phases costs up to three frames: the fold last sub-pixel frame, the frame its finish is delivered in, and the commit that names the next section, whose rows enter at 0px and grow from the next frame. A stall the length of a phase is ten frames or more. The assertion therefore reads three frames as a handoff and ten as a stall, where ADR 0066 records TAIL_FRAMES 70 for the traverse limit, not this per-check tolerance.
+
+Governs: `e2e/specs/settings-outline.spec.ts`
+
+### The short-window outline traversal raises its timeout to 60 seconds after WebKit timeouts at the default
+
+The short-window test in e2e/specs/settings-outline.spec.ts records 45 frames after each of 28 presses, which is 21 seconds at 60 Hz before setup, against Playwright's 30 second default. One run in five timed out on WebKit at the default, so the test sets 60 seconds. Lowering the timeout or extending the traversal brings that WebKit timeout back.
+
+Governs: `e2e/specs/settings-outline.spec.ts`
+
+### The Advanced section takes a long tab walk because the Dictation punctuation list lies on the way
+
+In e2e/specs/settings-reset-all.spec.ts, openAdvanced allows 200 Tab presses to reach the Settings Advanced toggle. src/components/settings/settings-sections.ts orders Dictation before Advanced, and the Spoken punctuation list under Dictation adds many focusable controls. Lowering the budget stops the walk inside Dictation and the Reset settings dialog never opens.
+
+Governs: `e2e/specs/settings-reset-all.spec.ts`, `src/components/settings/settings-sections.ts` symbol `openAdvanced`
+
+### The Command Palette empty state is asserted before the absent Resource Usage entry
+
+In e2e/specs/settings.spec.ts, the tray Resource Usage test types the setting label into the Command Palette and asserts the palette's No results empty state before it asserts the option is absent. The empty state proves the query ran and filtering finished, so the absence check cannot pass on a palette that never applied the search. Dropping it lets a broken search read as a missing entry.
+
+Governs: `e2e/specs/settings.spec.ts`
+
+### The hue slider is measured through two parents because React Aria nests the input inside the thumb and track
+
+In e2e/specs/settings.spec.ts, the hue thumb centring test climbs from the hue slider locator through xpath=.. to the thumb and again to the track. React Aria renders the accessible slider input inside the thumb, and the thumb inside the track, while the track has no role or name of its own, so no role query reaches it. Measuring the input against the track compares a clipped box and the centring check stops meaning anything.
+
+Governs: `e2e/specs/settings.spec.ts`
+
+### The language Select is scoped to General because the Dictation section has its own language tab list
+
+In e2e/specs/settings.spec.ts, the language test scopes the Select to the General section's data-tutorial container. src/components/settings/DictationSection.tsx renders DictationLanguageTabs with the accessible name Dictation language, so an unscoped button query named Language matches two controls. Widening the locator again opens or inspects the wrong language control.
+
+Governs: `e2e/specs/settings.spec.ts`, `src/components/settings/DictationSection.ts`
+
+### The editor defaults test triples its budget because seven long Tab walks outlast the default timeout on WebKit
+
+In e2e/specs/settings.spec.ts, the editor defaults test calls test.slow() before seven tab walks of up to 90 presses each and a reload. A busy WebKit worker needs longer than the default 30 seconds for those walks, so the test times out without the tripled budget. The budget follows the measured walk, so shrinking it makes the test flaky rather than faster.
+
+Governs: `e2e/specs/settings.spec.ts`
+
+### The Note test waits for the lazy route to mount before it relies on the Note's shortcuts
+
+In e2e/specs/shell.spec.ts, newNoteByKeyboard waits for the toolbar after the URL changes to the new Note. The Note route is a lazy import in src/App.tsx, so its shortcuts bind and its path is recorded only when the component mounts, after the navigation. Waiting on the URL alone acts before the route's own bindings exist.
+
+Governs: `e2e/specs/shell.spec.ts`, `src/App.ts` symbol `newNoteByKeyboard`
+
+### The short-viewport test uses a 400 px window so seven nav rows outgrow the sidebar
+
+In e2e/specs/shell.spec.ts, the pinned navigation test sets a 1280 by 400 viewport with the Echoes Plugin entry present. At that height the seven destination rows exceed the sidebar, so navScroller scrolls while the pinned pair stays in view. A taller viewport fits every row and the scroll assertions pass without exercising the pin.
+
+Governs: `e2e/specs/shell.spec.ts`
+
+### The nav viewport check requires ratio 1 because the default ratio passes a half-cut row
+
+In e2e/specs/shell.spec.ts, the focused-row loop asserts toBeInViewport with ratio 1 for each navOption row. Playwright's default ratio 0 passes a row that only partly intersects, and a row half cut by the scrolling destinations section still intersects the viewport. Relaxing to the default lets a row below the fold pass as fully visible.
+
+Governs: `e2e/specs/shell.spec.ts`
+
+### The desktop resize separator is located with includeHidden because the phone layout sets it to display none
+
+In e2e/specs/shell.spec.ts, the narrow-viewport test finds the sidebar resize separator through the hiddenHandle locator with includeHidden true. At 390 px the desktop sidebar is display none, so the separator is out of the accessibility tree and an ordinary role query returns nothing. Dropping includeHidden leaves no handle to assert that the hidden separator is not a Tab stop.
+
+Governs: `e2e/specs/shell.spec.ts`
+
+### A new Canvas waits for the lazy route to mount before the Canvas shortcuts are read
+
+In e2e/specs/shell.spec.ts, the Canvas gallery test waits for the Tools toolbar after the URL changes to the new Canvas. The Canvas route is a lazy import in src/App.tsx, so its shortcuts bind when the page mounts, after the navigation. groupsOnThisScreen read from the URL alone sees the gallery's groups instead of the Canvas groups.
+
+Governs: `e2e/specs/shell.spec.ts`, `src/App.ts`
+
+### The Cover Designer waits for the lazy route to mount before its shortcuts are read
+
+In e2e/specs/shell.spec.ts, the Cover Designer test waits for the Cover Designer heading after the URL changes to the cover route. The Cover Designer is a lazy import in src/App.tsx, so its shortcuts bind on mount rather than at navigation. groupsOnThisScreen read before the mount lists no Cover Designer group.
+
+Governs: `e2e/specs/shell.spec.ts`, `src/App.ts`
+
+### The sticky section header is measured against the grid because the IntersectionObserver misreads inside the Virtualizer
+
+In e2e/specs/shortcut-editor.spec.ts, the sticky header test measures the header locator's box against the grid locator's box instead of using toBeInViewport. React Aria's Virtualizer wraps rows in contain size elements, where Playwright's IntersectionObserver-based viewport check misreports visibility. Returning to toBeInViewport makes the assertion pass or fail for the wrong element.
+
+Governs: `e2e/specs/shortcut-editor.spec.ts`
+
+### The sticky header sits a border width below the grid edge, so the offset check allows 12 px
+
+In e2e/specs/shortcut-editor.spec.ts, the sticky section header test requires headerBox top to sit within 12 px of gridBox top. The header's padding box starts a border width below the grid edge in the real layout, so exact equality or a one-pixel tolerance fails. The tolerance separates that offset from a header that scrolled away.
+
+Governs: `e2e/specs/shortcut-editor.spec.ts`
+
+### The sticky header test waits for the Virtualizer to re-lay out after the scroll
+
+In e2e/specs/shortcut-editor.spec.ts, after arrowing up past the top edge the test polls the focused row locator's box against the header locator. React Aria's Virtualizer re-lays out after a scroll, so the first box read still has the row at its pre-scroll position. A one-shot assertion races the re-layout and flakes.
+
+Governs: `e2e/specs/shortcut-editor.spec.ts`
+
+### The phone-width Shortcut Editor measures the visible Single-key shortcuts label, not the hidden switch input
+
+In e2e/specs/shortcut-editor.spec.ts, the phone-width test takes the last Single-key shortcuts text node. src/components/ui/Switch.tsx puts the switch role on a visually hidden input whose accessible name is the sr-only label, then renders a separate visible label beside it. Measuring the role element or the first text node checks a clipped control, so the visible label is what must fit.
+
+Governs: `e2e/specs/shortcut-editor.spec.ts`, `src/components/ui/Switch.ts`
+
+### The sync fault test returns to the Book through the app so this launch's sync state survives
+
+In e2e/specs/sync/sync-faults.spec.ts, openBookInApp presses g b and opens the seeded Book instead of loading its URL. The sync store keeps this launch's state in memory, and a page load would start a new launch. A reload loses the log and the backup state the test is about to assert.
+
+Governs: `e2e/specs/sync/sync-faults.spec.ts` symbol `openBookInApp`
+
+### The Task List test types before moving so the editor has caught up with the arrow keys
+
+In e2e/specs/task-list-menu.spec.ts, the first test presses two ArrowUp keys from the last item, types x, and asserts items reads c1x before runPaletteCommand moves the list. ProseMirror applies the selection change asynchronously, so running the Command at once can act on the old caret. The typed character proves the editor applied the arrows to the intended item.
+
+Governs: `e2e/specs/task-list-menu.spec.ts`
+
+### The Tutorial Settings walk allows 200 Tab presses because the Dictation punctuation list lies on the way
+
+In e2e/specs/tutorial.spec.ts, openSettingsTutorial allows 200 Tab presses to reach Start from the beginning. src/components/settings/settings-sections.ts orders Dictation before Tutorial, and the Spoken punctuation list adds many focusable controls. A smaller budget stops inside Dictation and never reaches the Tutorial controls.
+
+Governs: `e2e/specs/tutorial.spec.ts`, `src/components/settings/settings-sections.ts` symbol `openSettingsTutorial`
+
+### The Tutorial isolation test baselines the launch Daily Backup before it counts the run's backups
+
+In e2e/specs/tutorial.spec.ts, the isolation test waits on countBackups to rise above zero before it records the baseline. The app creates a Daily Backup shortly after launch, so a count taken earlier would leave the launch backup to appear as the Tutorial run's own. The poll separates launch activity from the run.
+
+Governs: `e2e/specs/tutorial.spec.ts`
+
+### The Phrase Recording heard spec uses the "make italic" clip instead of the flaky "press tab" clip
+
+In e2e/specs/voice-record-phrase-heard.spec.ts, the test "a recorded phrase is taken as heard, and the conflict check still decides" plays vendor/moonshine/e2e-voice/record-make-italic.wav through the Chromium fake microphone. The line must reach the field as heard and then be refused by the phrase conflict check, and the clip says "make italic" because the Fast model misheard the rejected "press tab" recording as "pressed hebb" often enough to flake the parallel acceptance run. Reverting to the rejected clip brings back that mishearing, and the spec fails on a sound the product handles correctly.
+
+Governs: `e2e/specs/voice-record-phrase-heard.spec.ts`

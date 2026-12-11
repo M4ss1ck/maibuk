@@ -16,10 +16,6 @@ import {
   type SyncAccount,
 } from "../../support/sync";
 
-// Conflicts (issue #222): both devices edit the same chapter after a shared
-// sync; the second device to sync must choose which state wins. The product
-// offers Keep Local & Push, Use Remote & Pull, and Cancel; there is no
-// "keep both".
 test.use({ library: "oneBookThreeChapters" });
 
 const STORM = SEED_CHAPTERS[2].text;
@@ -27,7 +23,6 @@ const A_EDIT = " Device A saw the lamp go out.";
 const B_EDIT = " Device B relit it before dawn.";
 const conflictDialog = (page: Page) => page.getByRole("dialog", { name: "Sync Conflict" });
 
-/** A pushes, B pulls, both edit the Storm chapter, A syncs again. Returns B. */
 async function makeConflict(
   page: Page,
   syncUrl: string,
@@ -106,7 +101,6 @@ test.describe("Resolve a Sync Conflict @wf:sync-conflict", () => {
 
     await openFirstBook(deviceB, SEED_BOOK.title, B_EDIT.trim());
     await expect(chapterText(deviceB)).not.toContainText(A_EDIT.trim());
-    // A's state is still the server's: A's next Sync has nothing to pull.
     await syncFromSettings(page, { until: `Skipped unchanged book ${SEED_BOOK.title}` });
     await openFirstBook(page, SEED_BOOK.title, A_EDIT.trim());
     await expect(chapterText(page)).not.toContainText(B_EDIT.trim());

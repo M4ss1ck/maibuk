@@ -1,8 +1,3 @@
-// Settings (issue #214): theme, primary colour, language, editor defaults,
-// Paste Cleanup, and Metrics Categories — configured by keyboard alone.
-// Everything is reached through the real Settings page; native-only settings
-// are asserted absent on the web build.
-
 import type { Page } from "@playwright/test";
 import {
   expectFocusWithin,
@@ -24,7 +19,6 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
-/** Opens a React Aria Select by keyboard and picks the named option. */
 async function chooseFromSelect(
   page: Page,
   trigger: ReturnType<Page["getByRole"]>,
@@ -62,8 +56,6 @@ test.describe("Settings theme @wf:settings-theme", () => {
     await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 
-  // Issue #671: the browser draws scrollbars and native controls from
-  // color-scheme, so it must follow the theme, live and without a reload.
   test("color-scheme follows the theme live, so native scrollbars and controls do too", async ({
     page,
   }) => {
@@ -106,7 +98,6 @@ test.describe("Settings tray Resource Usage @wf:settings-tray-resource-usage", (
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await expect(palette).toBeVisible();
     await page.keyboard.type(label);
-    // The empty state proves the query ran before the absence is asserted.
     await expect(palette.getByText("No results", { exact: true })).toBeVisible();
     await expect(palette.getByRole("option", { name: label, exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -131,7 +122,6 @@ test.describe("Settings E-ink mode @wf:settings-eink-mode @sc:global.toggleEinkM
     await expect(settingsMain(page).getByRole("button", { name: "Primary Color" })).toBeDisabled();
     await capture(page, "settings-eink-mode-on");
 
-    // A modal opens with no animation or transition left to play.
     await page.keyboard.press("F1");
     const palette = paletteDialog(page);
     await expect(palette).toBeVisible();
@@ -185,8 +175,6 @@ test.describe("Settings primary colour @wf:settings-primary-color", () => {
     const picker = page.getByRole("dialog", { name: "Primary Color" });
     await expectFocusWithin(picker);
     await capture(page, "settings-primary-color-picker", { around: [color, picker] });
-    // The slider's accessible input sits inside the thumb, which sits inside the track;
-    // the track has no role or name of its own.
     const hue = picker.getByRole("slider", { name: "Hue" });
     const thumb = hue.locator("xpath=..");
     const track = thumb.locator("xpath=..");
@@ -209,7 +197,6 @@ test.describe("Settings primary colour @wf:settings-primary-color", () => {
     await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
     await expect(color).toBeFocused();
-    // Closing moves focus out of the field; that blur must not commit the draft.
     await expect(reset).toBeDisabled();
     await expect(page.locator("html")).not.toHaveCSS("--color-primary", "#123456");
   });
@@ -218,8 +205,6 @@ test.describe("Settings primary colour @wf:settings-primary-color", () => {
 test.describe("Settings language @wf:settings-language", () => {
   test("Español swaps the UI copy and back, and the choice persists", async ({ page }) => {
     await openSettings(page);
-    // Scope to General: the Dictation section's Spoken punctuation list has a
-    // "Dictation language" tab list of its own.
     const general = page.locator('[data-tutorial~="settings.general"]');
     await chooseFromSelect(page, general.getByRole("button", { name: "Language" }), "Español");
 
@@ -247,8 +232,6 @@ test.describe("Settings language @wf:settings-language", () => {
 
 test.describe("Settings editor defaults @wf:settings-editor-defaults", () => {
   test("editor defaults are set by keyboard and survive a reload", async ({ page }) => {
-    // Seven Tab walks across the Settings page, each up to 90 presses, then a
-    // reload: on a busy WebKit worker that outlasts 30 s. test.slow() triples it.
     test.slow();
     await openSettings(page);
     const main = settingsMain(page);
@@ -359,7 +342,6 @@ test.describe("Paste Cleanup @wf:settings-paste-cleanup", () => {
     await tabTo(page, nameInput(1), { max: 20 });
     await page.keyboard.type("Beta");
 
-    // Move the second rule up, then back down.
     const moveUp = dialog.getByRole("button", { name: "Move up", exact: true });
     await tabTo(page, moveUp.nth(1), { max: 30 });
     await page.keyboard.press("Enter");
@@ -369,7 +351,6 @@ test.describe("Paste Cleanup @wf:settings-paste-cleanup", () => {
     await page.keyboard.press("Enter");
     await expect(nameInput(0)).toHaveValue("Alpha");
 
-    // Enable then disable the first rule.
     const enabled = dialog.getByRole("switch", { name: "Enabled" }).first();
     await tabTo(page, enabled, { max: 30 });
     await page.keyboard.press("Space");
@@ -377,7 +358,6 @@ test.describe("Paste Cleanup @wf:settings-paste-cleanup", () => {
     await page.keyboard.press("Space");
     await expect(enabled).toHaveAttribute("aria-checked", "true");
 
-    // Remove the second rule.
     const remove = dialog.getByRole("button", { name: "Remove", exact: true });
     await tabTo(page, remove.nth(1), { max: 30 });
     await page.keyboard.press("Enter");
@@ -389,7 +369,6 @@ test.describe("Paste Cleanup @wf:settings-paste-cleanup", () => {
     await expect(manage).toBeFocused();
 
     await page.reload();
-    // Editing a stripped property moves the style to Custom; that choice persists.
     await expect(main.getByRole("button", { name: "Paste style" })).toHaveText(/Custom/);
     await tabTo(page, main.getByRole("button", { name: "Advanced" }).first(), { max: 120 });
     await page.keyboard.press("Enter");
@@ -428,8 +407,6 @@ test.describe("Metrics Categories @wf:settings-metrics", () => {
     await expect(dialog).toBeHidden();
     await expect(writing).toHaveAttribute("aria-checked", "false");
 
-    // Engagement is view-only: it flips with no confirmation and comes after
-    // Writing volume, so focus moves forward into it.
     const engagement = main.getByRole("switch", { name: "Engagement" });
     await tabTo(page, engagement, { max: 30 });
     await expect(engagement).toHaveAttribute("aria-checked", "true");

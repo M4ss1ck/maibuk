@@ -11,15 +11,11 @@ import { expectFocusRingUnclipped } from "../support/layout";
 import { SEED_BOOK, SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// App shell: primary navigation, g sequences, F6 regions, theme and hint
-// toggles, the shortcuts help, and reopening at the last visited path.
-
 async function openHome(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 }
 
-/** Opens the seeded Book from the Gallery; focus lands in its last Chapter's text. */
 async function openSeedBook(page: Page) {
   await openHome(page);
   const card = page.getByRole("row", { name: SEED_BOOK.title });
@@ -34,7 +30,6 @@ async function openSeedBook(page: Page) {
 const lastChapterText = (page: Page) =>
   page.getByRole("textbox", { name: `Text of ${SEED_CHAPTERS[2].title}` });
 
-/** Esc leaves the Chapter text for the chapter list, where global keys work again. */
 async function leaveChapterText(page: Page) {
   await page.keyboard.press("Escape");
   await expectFocusWithin(page.getByRole("complementary", { name: "Chapter list" }));
@@ -47,7 +42,6 @@ async function openHelp(page: Page) {
   return dialog;
 }
 
-/** The shortcut groups (level-4 headings) listed under "On this screen". */
 async function groupsOnThisScreen(page: Page): Promise<string[]> {
   const dialog = await openHelp(page);
   const names = await dialog
@@ -66,14 +60,9 @@ async function newNoteByKeyboard(page: Page) {
   await tabTo(page, page.getByRole("button", { name: "New note" }).first());
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes\/[\w-]+$/);
-  // The route is lazy: the Note's shortcuts bind and its path is saved when it
-  // mounts, after the URL changes.
   await expect(page.getByRole("toolbar", { name: "Toolbar" })).toBeVisible();
 }
 
-// The nav is one list in two sections: the core destinations and Plugin
-// entries scroll, and Metrics plus Settings stay pinned below them. Options are
-// located inside the sidebar, and the first group is the scrolling section.
 const navSidebar = (page: Page) => page.getByRole("complementary", { name: "Navigation sidebar" });
 const navOption = (page: Page, name: string) =>
   navSidebar(page).getByRole("option", { name: new RegExp(`^${name}`) });
@@ -87,8 +76,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
     const announcer = page.getByRole("status").first();
     await expect(announcer).toHaveText("My Books");
 
-    // The whole navigation is one roving stop: arrows walk it in order, from
-    // the scrolling destinations on to the pinned Metrics and Settings.
     await tabTo(page, navOption(page, "Books"));
     await capture(page, "sidebar-focus-ring-top", { around: [navSidebar(page)] });
     await expectFocusRingUnclipped(navOption(page, "Books"), "Books");
@@ -106,7 +93,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(announcer).toHaveText("Settings");
 
-    // Home returns to the first destination, and Enter reaches Notes.
     await page.keyboard.press("Home");
     await expect(navOption(page, "Books")).toBeFocused();
     await pressUntilFocused(page, "ArrowDown", navOption(page, "Notes"));
@@ -115,10 +101,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
     await expect(announcer).toHaveText("Notes");
   });
 
-  // A Plugin that contributes a sidebar entry (Echoes, a Built-in that takes the
-  // same path) must not displace Metrics and Settings: the core destinations come
-  // first, the Plugin entry next, then the pinned pair, which stays at the bottom
-  // of the nav even when the list is taller than the sidebar.
   test.describe("with a Plugin sidebar entry", () => {
     test.use({
       plugins: ["maibuk-echoes"],
@@ -138,8 +120,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
       await expect(navOption(page, "Echoes")).toBeVisible({ timeout: 60_000 });
       await capture(page, "sidebar-with-echoes", { around: [navSidebar(page)] });
 
-      // The Plugin entry comes after the core destinations, and the arrows walk
-      // the column in visual order on through it to Metrics and Settings.
       await tabTo(page, navOption(page, "Books"));
       for (const name of ["Notes", "Canvas", "Ephemeral", "Echoes", "Metrics", "Settings"]) {
         await page.keyboard.press("ArrowDown");
@@ -155,8 +135,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
   });
 
   test.describe("with a Plugin sidebar entry at a short viewport", () => {
-    // Short enough that the seven nav rows outgrow the sidebar: the list must
-    // scroll and the pinned pair must stay put at the bottom.
     test.use({
       viewport: { width: 1280, height: 400 },
       plugins: ["maibuk-echoes"],
@@ -174,14 +152,10 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
       await expect(navOption(page, "Echoes")).toBeVisible({ timeout: 60_000 });
       await capture(page, "sidebar-short-viewport", { around: [navSidebar(page)] });
 
-      // The pinned pair and the theme switcher below them stay on screen: the
-      // list scrolls instead of pushing them out.
       await expect(navOption(page, "Metrics")).toBeInViewport();
       await expect(navOption(page, "Settings")).toBeInViewport();
       await expect(navSidebar(page).getByRole("button", { name: "Light" })).toBeInViewport();
 
-      // The scrolling list is taller than its box: its last row is cut off below
-      // the fold, which is why it scrolls.
       const scroller = await navScroller(page).boundingBox();
       const lastScrollRow = await navOption(page, "Echoes").boundingBox();
       expect(scroller).not.toBeNull();
@@ -190,7 +164,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
         scroller!.y + scroller!.height - 4
       );
 
-      // The pinned pair sits at the bottom of the nav, Metrics above Settings.
       const nav = await page.getByRole("navigation", { name: "Primary navigation" }).boundingBox();
       const metrics = await navOption(page, "Metrics").boundingBox();
       const settings = await navOption(page, "Settings").boundingBox();
@@ -200,10 +173,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
       expect(settings!.y + settings!.height).toBeGreaterThan(nav!.y + nav!.height - 24);
       expect(metrics!.y + metrics!.height).toBeLessThanOrEqual(settings!.y + 2);
 
-      // Keyboard still walks the list in order, through the scroller and on to
-      // the pinned pair. Every focused row is fully on screen, so arrowing onto
-      // one below the fold scrolls the destinations section to it, and the
-      // pinned pair stays in view as focus lands on it.
       await tabTo(page, navOption(page, "Books"));
       for (const name of ["Notes", "Canvas", "Ephemeral", "Echoes", "Metrics", "Settings"]) {
         await page.keyboard.press("ArrowDown");
@@ -212,8 +181,6 @@ test.describe("primary navigation @wf:shell-nav-sidebar", () => {
           await capture(page, "sidebar-focus-ring-scrolled", { around: [navSidebar(page)] });
         }
         await expectFocusRingUnclipped(navOption(page, name), name);
-        // Ratio 1, not the default 0: a row half cut by the scrolling section
-        // still intersects the viewport and would pass the default check.
         await expect(navOption(page, name)).toBeInViewport({ ratio: 1 });
       }
       await expect(navSidebar(page).getByRole("button", { name: "Light" })).toBeInViewport();
@@ -247,14 +214,12 @@ test.describe("main sidebar keyboard resize @wf:shell-nav-sidebar-resize", () =>
     await capture(page, "main-sidebar-resize-focused", { around: [sidebar(page)] });
     await expectWidth(page, 280);
 
-    // Tab and Shift+Tab leave and return without resizing.
     await page.keyboard.press("Tab");
     await expect(handle(page)).not.toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(handle(page)).toBeFocused();
     await expectWidth(page, 280);
 
-    // The sidebar sits on the left, so ArrowRight widens it.
     await page.keyboard.press("ArrowRight");
     await expectWidth(page, 296);
     await press(page, "ArrowLeft", 2);
@@ -274,7 +239,6 @@ test.describe("main sidebar keyboard resize @wf:shell-nav-sidebar-resize", () =>
     await press(page, "ArrowRight", 3);
     await expectWidth(page, 248);
 
-    // Escape leaves the separator for the sidebar control used before it.
     const palette = sidebar(page).getByRole("button", { name: "Open command palette" });
     await page.keyboard.press("Shift+Tab");
     await expect(palette).toBeFocused();
@@ -295,7 +259,6 @@ test.describe("main sidebar keyboard resize @wf:shell-nav-sidebar-resize", () =>
     test("the hidden sidebar's separator is not a Tab stop", async ({ page }) => {
       await openHome(page);
       await capture(page, "main-sidebar-resize-narrow");
-      // The desktop sidebar is display: none here, so only includeHidden finds it.
       const hiddenHandle = page.getByRole("separator", {
         name: "Resize sidebar",
         includeHidden: true,
@@ -305,7 +268,6 @@ test.describe("main sidebar keyboard resize @wf:shell-nav-sidebar-resize", () =>
 
       const menu = page.getByRole("button", { name: "Open navigation menu" });
       await tabTo(page, menu);
-      // A full cycle through the page never lands on the separator.
       for (let i = 0; i < 60; i++) {
         await page.keyboard.press("Tab");
         await expect(hiddenHandle).not.toBeFocused();
@@ -338,7 +300,6 @@ test.describe("g sequences @wf:shell-goto-sequences", () => {
       await expect(page).toHaveURL(url);
       await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     }
-    // Home again: the sidebar footer carries the Command Palette entry point.
     await capture(page, "palette-entry-sidebar-footer");
   });
 
@@ -365,7 +326,6 @@ test.describe("F6 regions @wf:shell-cycle-panes @sc:global.cyclePanesForward @sc
     const sidebar = page.getByRole("complementary", { name: "Navigation sidebar" });
     const main = page.getByRole("main", { name: "Main content" });
 
-    // F6 lands inside each Pane, on a control, so arrows act at once (ADR 0025).
     await page.keyboard.press("F6");
     await expectFocusWithin(sidebar);
     await page.keyboard.press("F6");
@@ -394,8 +354,6 @@ test.describe("F6 regions @wf:shell-cycle-panes @sc:global.cyclePanesForward @sc
             ? "editor"
             : "elsewhere";
 
-    // openSeedBook leaves focus in the last Chapter's text, inside the editor.
-    // Forward cycling follows document order: title bar -> chapters -> editor.
     const visited: string[] = [];
     for (let i = 0; i < 6; i++) {
       const before = await where();
@@ -547,7 +505,6 @@ test.describe("help lists this screen's shortcuts @wf:shell-help-bound-per-scree
     await tabTo(page, page.getByRole("button", { name: "New canvas" }).first());
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/canvas\/[\w-]+$/);
-    // The route is lazy: its shortcuts bind when the Canvas mounts, after the URL changes.
     await expect(page.getByRole("toolbar", { name: "Tools" })).toBeVisible();
     const canvas = await groupsOnThisScreen(page);
     expect(canvas).toContain("Canvas");
@@ -556,13 +513,11 @@ test.describe("help lists this screen's shortcuts @wf:shell-help-bound-per-scree
 
   test("the Cover Designer lists Cover Designer shortcuts", async ({ page }) => {
     await openSeedBook(page);
-    // The title bar is its own pane above the row; F6 from the editor reaches it.
     await page.keyboard.press("F6");
     await expectFocusWithin(page.getByRole("banner", { name: "Book title bar" }));
     await tabTo(page, page.getByRole("button", { name: "Design Cover" }), { max: 80 });
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/cover$/);
-    // The route is lazy: its shortcuts bind when the Cover Designer mounts, after the URL changes.
     await expect(page.getByRole("heading", { name: "Cover Designer", level: 1 })).toBeVisible();
 
     const cover = await groupsOnThisScreen(page);

@@ -1,9 +1,3 @@
-// Update: What's new offers the in-app Update where the install can Update, and
-// the Download page always. A real install cannot run under Playwright, so the
-// spec arms a scripted adapter through the test-only seam (e2e/support/update.ts);
-// the store, the shutdown routine, and the signature paths are covered by
-// Vitest and Rust tests.
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { tabTo } from "../support/keyboard";
@@ -133,7 +127,6 @@ test.describe("Update @wf:shell-update", () => {
     await expect(inDialog(page, "Restart to update")).toBeVisible();
     await capture(page, "update-downloaded-windows", { around: [dialog(page)] });
 
-    // Closed, the badge reads as ready to restart; Enter on it reopens What's new.
     await page.keyboard.press("Escape");
     await expect(badge(page)).toBeFocused();
     await expect(badge(page)).toContainText("Restart");
@@ -145,8 +138,6 @@ test.describe("Update @wf:shell-update", () => {
     await expect(badge(page)).toBeFocused();
     await expect(page.getByText(/The downloaded update was discarded/)).toBeVisible();
 
-    // Offered again: Update, then Restart to update runs the shutdown routine
-    // and hands over to the installer (a no-op in the web build).
     await page.keyboard.press("Enter");
     await expect(dialog(page)).toBeVisible();
     await press(page, inDialog(page, `Update to ${RELEASE}`));
