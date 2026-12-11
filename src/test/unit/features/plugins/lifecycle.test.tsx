@@ -2570,12 +2570,17 @@ describe("Plugin lifecycle: activity reports (#926)", () => {
 
     frame.holdAnswers = true;
     const pending = h.lifecycle.runtime("alpha")?.broker.request("command.run", { id: "open" });
-    pending?.catch(() => undefined);
+    expect(pending).toBeDefined();
+    const stopped = expect(pending).rejects.toMatchObject({ code: "plugin-stopped" });
     await advance(0);
 
     await advance(HEARTBEAT_INTERVAL_MS);
 
     expect(reportActivity).toHaveBeenCalledWith("alpha", "1.0.0");
+
+    h.lifecycle.dispose();
+
+    await stopped;
   });
 
   it("reports a reached surface and a heartbeat tick while it stays warm", async () => {
