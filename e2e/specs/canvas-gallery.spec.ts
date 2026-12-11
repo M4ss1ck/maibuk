@@ -2,21 +2,11 @@ import type { Page } from "@playwright/test";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
-// Canvas Gallery (issue #210): create, open, rename, pin, delete and search
-// Canvases by keyboard alone, over the seeded `canvasWithNodes` Library (Map,
-// Ideas, Broken map). The gallery is a React Aria GridList: Tab enters it,
-// arrows move between cards, Enter opens the focused card.
-
 test.use({ library: "canvasWithNodes" });
 
 const grid = (page: Page) => page.getByRole("grid", { name: "Canvases" });
 const rows = (page: Page) => grid(page).getByRole("row");
 
-/**
- * Enters the gallery and moves focus to a named card. On a fresh page the
- * GridList's single Tab stop is the first card; Home and the arrow keys move
- * from there.
- */
 async function focusCard(page: Page, name: RegExp) {
   await tabTo(page, grid(page).getByRole("row").first(), { max: 40 });
   await page.keyboard.press("Home");
@@ -94,8 +84,6 @@ test.describe("card actions @wf:canvas-gallery", () => {
     await page.keyboard.press("Enter");
     await expect(ideas).toContainText("Delete this canvas? This cannot be undone.");
 
-    // The card now holds its confirm buttons; the grid still remembers Ideas as
-    // its Tab stop, so Tab re-enters it on that row.
     await tabTo(page, ideas, { max: 60 });
     await tabTo(page, ideas.getByRole("button", { name: "Cancel", exact: true }), { max: 6 });
     await page.keyboard.press("Enter");
@@ -151,7 +139,6 @@ test.describe("empty gallery @wf:canvas-gallery", () => {
     await expect(page).toHaveURL(/\/canvas\/[\w-]+$/);
     await expect(page.getByRole("heading", { name: "Untitled canvas", level: 1 })).toBeVisible();
 
-    // The new canvas is listed back in the gallery.
     await tabTo(page, page.getByRole("button", { name: "Back to canvas gallery" }), { max: 40 });
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/canvas$/);

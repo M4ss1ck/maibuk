@@ -1,8 +1,3 @@
-// Metrics (issue #214): the numbers an author reads on a controlled clock, a
-// Streak that breaks when a day is skipped, and the keyboard-operable Heatmap
-// (issue #214's confirmed gap). The `metricsHistory` seed writes three days of
-// events; the spec pins the clock so the aggregates are deterministic.
-
 import type { Page } from "@playwright/test";
 import { tabTo } from "../support/keyboard";
 import { SEED_BOOK } from "../support/seed/names";
@@ -84,7 +79,6 @@ test.describe("Metrics Streak break @wf:metrics-streak-break", () => {
     await expect(card(page, "Current streak")).toContainText("3");
     await expect(card(page, "Longest streak")).toContainText("3");
 
-    // Skip 2026-06-16 entirely; the run no longer reaches today.
     await page.clock.setFixedTime(new Date("2026-06-17T12:00:00Z"));
     await page.reload();
 
@@ -107,25 +101,21 @@ test.describe("Writing heatmap @wf:metrics-heatmap", () => {
     await tabTo(page, jan1);
     await expect(jan1).toBeFocused();
 
-    // A single tab stop: Tab leaves the grid rather than moving day to day.
     await page.keyboard.press("Tab");
     await expect(jan1).not.toBeFocused();
     await tabTo(page, jan1);
     await expect(jan1).toBeFocused();
 
-    // Left/Right move across weeks (the same day of the next week).
     await page.keyboard.press("ArrowRight");
     await expect(cell("2026-01-08: 0 words")).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await expect(jan1).toBeFocused();
 
-    // Up/Down move within the week (the next day of the same week).
     await page.keyboard.press("ArrowDown");
     await expect(cell("2026-01-02: 0 words")).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await expect(jan1).toBeFocused();
 
-    // Walk to 2026-06-15 (week 23, day 4): its Tooltip text is its name.
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
     for (let i = 0; i < 23; i++) await page.keyboard.press("ArrowRight");
     await expect(cell("2026-06-15: 500 words")).toBeFocused();

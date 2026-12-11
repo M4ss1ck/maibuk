@@ -10,8 +10,6 @@ import {
   stopDictation,
 } from "../support/voice-focus";
 
-// The Dictation Bar's size (Settings → Dictation) and its collapse. Chromium
-// only, like every Dictation spec: WebKit is not cross-origin isolated.
 test.use({ library: "oneBookThreeChapters" });
 
 const mic = (page: Page) => page.getByRole("button", { name: /(Start|Stop) dictation/ });
@@ -21,10 +19,7 @@ const sizeGroup = (page: Page) => page.getByRole("radiogroup", { name: "Dictatio
 
 const SIZES = ["Hidden", "Compact", "Full"] as const;
 
-/** Settings → Dictation; Tab reaches the checked size and the arrows step to `size`. */
 async function pickSize(page: Page, size: (typeof SIZES)[number]) {
-  // A model download leaves the page here already; a goto to the same URL
-  // would not navigate.
   if (!page.url().endsWith("/settings#dictation")) await page.goto("/settings#dictation");
   const radio = (name: string) => sizeGroup(page).getByRole("radio", { name });
   let current = -1;
@@ -35,18 +30,14 @@ async function pickSize(page: Page, size: (typeof SIZES)[number]) {
     await page.keyboard.press(target > current ? "ArrowRight" : "ArrowLeft");
   }
   await expect(radio(size)).toBeChecked();
-  // A radio is a typing target; leave it so the "g b" Shortcut reaches Home.
   await page.keyboard.press("Tab");
 }
 
-/** The bar's controls sit after the Tab-trapping editor; wrap to them from the top. */
 async function reachBar(page: Page, target: ReturnType<Page["getByRole"]>) {
   await page.keyboard.press("Escape");
   await tabTo(page, target, { backwards: true, max: 120 });
 }
 
-// Canvas Label helpers, as in canvas-label.spec.ts: keyboard only, on the
-// seeded `canvasWithNodes` Library.
 const canvasLabels = (page: Page) => page.locator(".react-flow__node-label");
 const labelTool = (page: Page) => page.getByRole("button", { name: "Label", exact: true });
 const labelText = (page: Page) => page.getByRole("textbox", { name: "Label text" });
@@ -80,7 +71,6 @@ async function placeLabel(page: Page, text: string) {
   return label;
 }
 
-/** Space on the focused node selects it, which shows its inspector card. */
 async function selectLabel(page: Page, label: Locator) {
   const heading = page.getByRole("heading", { name: "Label", exact: true });
   if ((await heading.count()) === 0) {
@@ -115,7 +105,6 @@ test.describe("@wf:dictation-bar-size @sc:dictation.toggleBar @chromium-only", (
     const compactBar = await bar(page).boundingBox();
     expect(compactBar?.width).toBeCloseTo(compactPreview?.width ?? -1, 0);
     expect(compactBar?.height).toBeCloseTo(compactPreview?.height ?? -1, 0);
-    // Compact takes markedly less room than Full.
     expect(compactBar?.width ?? 0).toBeLessThan((fullPreview?.width ?? 0) * 0.75);
 
     await pickSize(page, "Full");
@@ -142,11 +131,9 @@ test.describe("@wf:dictation-bar-size @sc:dictation.toggleBar @chromium-only", (
     await expect(mic(page)).toBeVisible();
     await capture(page, "dictation-bar-collapsed", { around: [bar(page)] });
 
-    // The microphone still starts and stops the Session while collapsed.
     await startDictation(page);
     await stopDictation(page);
 
-    // Ephemeral has its own bar; the collapse is the same.
     await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("e");
@@ -196,8 +183,6 @@ test.describe("@wf:dictation-bar-size @chromium-only", () => {
     const canvasUrl = page.url();
     await placeLabel(page, TEXT);
     await selectLabel(page, canvasLabels(page).filter({ hasText: TEXT }));
-    // The Edit Session saves on a debounce; leaving for Settings before it lands
-    // would drop the new Label, so wait for the app's own saved signal.
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
     const collapse = page.getByRole("button", { name: "Collapse dictation bar" });
@@ -214,7 +199,6 @@ test.describe("@wf:dictation-bar-size @chromium-only", () => {
       const heading = page.getByRole("heading", { name: "Label", exact: true });
       const card = heading.locator("xpath=../..");
       const deleteButton = card.getByRole("button", { name: "Delete", exact: true });
-      // The card's slot in the right column scrolls when the card is taller than the room left.
       const slot = card.locator("xpath=..");
       const frame = page.locator('[data-bar-part="frame"]');
 
@@ -232,7 +216,6 @@ test.describe("@wf:dictation-bar-size @chromium-only", () => {
           }
 
           await expect(card).toBeVisible();
-          // Captured before the checks, so the base's failing run still shows the overlap.
           if (size === "Full" && viewport.width === 1280 && !isCollapsed) {
             await capture(page, "canvas-label-card-dictation-bar", { around: [card, frame] });
           }

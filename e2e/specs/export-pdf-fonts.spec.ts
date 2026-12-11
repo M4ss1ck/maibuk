@@ -15,11 +15,6 @@ import { BACKUPS_NOTE } from "../support/seed/backups-present";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// PDF Fonts (issue #709): a PDF export whose text the built-in fonts cannot
-// show offers the pinned Noto fonts in the warning; the downloaded file makes
-// the export continue by itself, and the PDF reads the text back with the font
-// embedded. The suite is hermetic, so this spec alone lets the pinned Noto
-// files through with route.fetch() and tampers with one in the failure test.
 test.use({ library: "backupsPresent" });
 
 const LATIN_NAME = "Latin, Cyrillic, and Greek";
@@ -54,7 +49,6 @@ interface PdfReadback {
   pages: number;
 }
 
-/** Reads an exported PDF back the way the spike did: pdftotext and pdffonts. */
 async function readPdf(download: Download): Promise<PdfReadback> {
   const path = await download.path();
   if (!path) throw new Error("the download has no path");
@@ -74,11 +68,6 @@ function normalized(text: string): string {
   return text.replace(/\s+/g, " ");
 }
 
-/**
- * The pinned Noto files, fetched for real and cached per worker. `tamperLatin`
- * flips the final byte of NotoSerif-Regular.ttf, keeping its length and breaking
- * only its checksum.
- */
 const fontFiles = new Map<string, { body: Buffer; headers: Record<string, string> }>();
 
 async function passThroughFonts(page: Page, { tamperLatin = false } = {}): Promise<void> {
@@ -88,7 +77,6 @@ async function passThroughFonts(page: Page, { tamperLatin = false } = {}): Promi
     if (!cached) {
       const response = await route.fetch();
       const headers = response.headers();
-      // fetch() already decoded the body; forwarding these would decode it twice.
       delete headers["content-encoding"];
       delete headers["content-length"];
       delete headers["transfer-encoding"];
@@ -105,7 +93,6 @@ async function passThroughFonts(page: Page, { tamperLatin = false } = {}): Promi
   });
 }
 
-/** Opens the seeded Book and leaves focus in the Chapter list. */
 async function enterBook(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByRole("grid", { name: "Books" }).getByRole("row")).toHaveCount(1);
@@ -116,7 +103,6 @@ async function enterBook(page: Page): Promise<void> {
   await expect(chapterList(page)).toBeVisible();
 }
 
-/** Replaces a textbox's text and waits for the Editor's Save Status. */
 async function replaceText(page: Page, textbox: Locator, text: string): Promise<void> {
   await tabTo(page, textbox, { max: 80 });
   await expect(textbox).toBeFocused();
@@ -127,14 +113,8 @@ async function replaceText(page: Page, textbox: Locator, text: string): Promise<
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
 
-/**
- * Writes two paragraphs holding the same ASCII + Polish + Cyrillic sample:
- * the first a code block (Courier, then Noto), the second an inline monospace
- * span (same fallback). Both paths have to draw every glyph correctly.
- */
 const MIXED_SAMPLE = "ASCII Zażółć Съешь";
 
-/** Moves focus from the Chapter list into a named toolbar control. */
 async function focusToolbarControl(page: Page, target: Locator): Promise<void> {
   await page.keyboard.press("Escape");
   for (let i = 0; i < 40 && !(await isFocusWithin(toolbar(page))); i++) {
@@ -154,8 +134,6 @@ async function writeMixedSample(page: Page, textbox: Locator): Promise<void> {
   await page.keyboard.press("Enter");
   await page.keyboard.type(MIXED_SAMPLE);
 
-  // A comparison of the default font to the built-in ones is not the point:
-  // the sample becomes monospace through the toolbar, the same as the author.
   await page.keyboard.press("Shift+Home");
   const font = toolbar(page).getByRole("combobox", { name: "Font" });
   await focusToolbarControl(page, font);
@@ -164,7 +142,6 @@ async function writeMixedSample(page: Page, textbox: Locator): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(font).toHaveValue("monospace");
 
-  // The first paragraph becomes the code block.
   await tabTo(page, textbox, { max: 80 });
   await page.keyboard.press("Control+Home");
   await page.keyboard.press("Shift+End");
@@ -180,7 +157,6 @@ async function choosePdf(page: Page, dialog: Locator): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-/** Presses Export PDF and returns the download it starts. */
 async function exportPdf(page: Page, dialog: Locator): Promise<Download> {
   const button = dialog.getByRole("button", { name: "Export PDF", exact: true });
   await tabTo(page, button, { max: 10 });
@@ -191,7 +167,6 @@ async function exportPdf(page: Page, dialog: Locator): Promise<Download> {
   return download;
 }
 
-/** Walks from the Chapter list up into the header's Export Book button. */
 async function openBookExport(page: Page): Promise<Locator> {
   await page.keyboard.press("Escape");
   await expect(chapterList(page)).toBeVisible();
@@ -205,7 +180,6 @@ async function openBookExport(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Downloads the offered font from the warning and returns the export it resumes. */
 async function downloadFromWarning(page: Page, warning: Locator, name: string): Promise<Download> {
   const button = downloadButton(warning, name);
   await expect(button).toBeVisible();
@@ -234,7 +208,6 @@ async function openNote(page: Page): Promise<void> {
   await expect(noteText(page)).toBeVisible();
 }
 
-/** Runs the Note's Export as PDF button from the toolbar. */
 async function exportNotePdf(page: Page): Promise<Download> {
   await page.keyboard.press("Escape");
   for (let i = 0; i < 40 && !(await isFocusWithin(toolbar(page))); i++) {
@@ -255,7 +228,6 @@ async function exportNotePdf(page: Page): Promise<Download> {
   return download;
 }
 
-/** Settings -> Export -> PDF fonts, by the outline search. */
 async function openPdfFontsSettings(page: Page): Promise<void> {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
@@ -270,7 +242,6 @@ async function openPdfFontsSettings(page: Page): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-/** Downloads one font from its Settings row and waits for the button to say Remove. */
 async function installFromSettings(page: Page, name: string): Promise<void> {
   const row = page.getByRole("group", { name, exact: true });
   const download = row.getByRole("button", { name: "Download", exact: true });
@@ -281,7 +252,6 @@ async function installFromSettings(page: Page, name: string): Promise<void> {
   });
 }
 
-/** Removes one font from its Settings row. */
 async function removeFromSettings(page: Page, name: string): Promise<void> {
   const row = page.getByRole("group", { name, exact: true });
   const remove = row.getByRole("button", { name: "Remove", exact: true });
@@ -290,7 +260,6 @@ async function removeFromSettings(page: Page, name: string): Promise<void> {
   await expect(row.getByRole("button", { name: "Download", exact: true })).toBeVisible();
 }
 
-/** Reopens the same Book after a Settings detour, leaving focus in the Chapter list. */
 async function reopenBook(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await expect(editorText(page)).toBeVisible();
@@ -323,7 +292,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     for (const sample of Object.values(SAMPLES)) expect(bookText).toContain(sample);
     expect(bookPdf.fonts).toMatch(/NotoSerif/);
 
-    // Same device, Latin font installed: the Note exports with no warning.
     await openNote(page);
     await replaceText(page, noteText(page), LATIN_TEXT);
     const notePdf = await readPdf(await exportNotePdf(page));
@@ -335,7 +303,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
   test("a CJK export offers its size, embeds the font, and keeps a 400-Han paragraph on both paths", async ({
     page,
   }) => {
-    // 24 MB of pinned font plus two exports: test.slow() triples the 30 s budget.
     test.slow();
     await passThroughFonts(page);
     await enterBook(page);
@@ -388,7 +355,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     await expect(warning).toBeVisible();
     await expect(downloadButton(warning, LATIN_NAME)).toBeVisible();
 
-    // Settings still offers the Download, so nothing was installed.
     await page.keyboard.press("Escape");
     await expect(warning).toBeHidden();
     await page.keyboard.press("Escape");
@@ -398,7 +364,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     await expect(row.getByRole("button", { name: "Download", exact: true })).toBeVisible();
     await capture(page, "pdf-fonts-settings", { around: [row] });
 
-    // Export PDF anyway still downloads.
     await reopenBook(page, bookUrl);
     const retry = await openBookExport(page);
     await choosePdf(page, retry);
@@ -444,7 +409,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
   test("English and Spanish keep the built-in fonts, with the same pages after both fonts are installed", async ({
     page,
   }) => {
-    // 27 MB of pinned fonts: test.slow() triples the 30 s budget.
     test.slow();
     await passThroughFonts(page);
     await enterBook(page);
@@ -470,7 +434,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     expect(afterPdf.fonts).toMatch(/Times-Roman/);
     expect(afterPdf.fonts).not.toMatch(/Noto/);
 
-    // Spanish, Note path, both fonts installed: still no warning.
     await openNote(page);
     await replaceText(page, noteText(page), "¿Dónde está el niño? ¡Mañana!");
     const notePdf = await readPdf(await exportNotePdf(page));
@@ -486,14 +449,12 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     const bookUrl = page.url();
     await replaceText(page, editorText(page), LATIN_TEXT);
 
-    // Install through the Settings row, then Remove it.
     await openPdfFontsSettings(page);
     await installFromSettings(page, LATIN_NAME);
     const row = page.getByRole("group", { name: LATIN_NAME, exact: true });
     await capture(page, "pdf-fonts-settings", { around: [row] });
     await removeFromSettings(page, LATIN_NAME);
 
-    // Remove returns the warning.
     await reopenBook(page, bookUrl);
     const dialog = await openBookExport(page);
     await choosePdf(page, dialog);
@@ -504,13 +465,11 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     const warning = warningDialog(page);
     await expect(downloadButton(warning, LATIN_NAME)).toBeVisible();
 
-    // The Command Palette runs the download Command by its label.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await runPaletteCommand(page, `Download PDF font: ${LATIN_NAME} (3 MB)`);
 
-    // With the font installed the warning is gone and the export embeds Noto.
     const retry = await openBookExport(page);
     await choosePdf(page, retry);
     const pdf = await readPdf(await exportPdf(page, retry));
@@ -539,7 +498,6 @@ test.describe("PDF fonts @wf:export-pdf-fonts @sc:export.downloadPdfFontLatin @s
     await expect(downloadButton(warning, LATIN_NAME)).toBeVisible();
     const bookPdf = await readPdf(await downloadFromWarning(page, warning, LATIN_NAME));
     const bookText = normalized(bookPdf.text);
-    // Both blocks read back exactly: no standard font drew a glyph it lacks.
     expect(bookText.match(new RegExp(MIXED_SAMPLE, "g"))).toHaveLength(2);
     expect(bookPdf.fonts).toMatch(/Courier/);
     expect(bookPdf.fonts).toMatch(/NotoSerif/);

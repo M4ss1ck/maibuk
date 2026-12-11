@@ -466,3 +466,21 @@ Governs: `src/components/book/QuickNoteEditor.tsx`
 In src/components/editor/image-figure-box.ts, imageFigureBox gives a picture with no parsable percent width the natural-width class instead of an inline width, and the .natural-width rules in src/index.css draw it at the picture own width capped at the page width. A figure with no width of its own otherwise draws at 100 percent, so a pasted 64px picture filled the page. Removing the class or giving unsized pictures a percent width brings that full page drawing back.
 
 Governs: `src/components/editor/image-figure-box.ts`
+
+### The Markdown paste fixture in e2e/specs/editor-clipboard.spec.ts carries two distinct signals because the detector is deliberately conservative
+
+The detector in src/features/markdown/detect-markdown.ts requires two distinct signal types or one strong block signal before it prompts. The Escape test fixture therefore carries a heading and bold text as its two distinct signals. A fixture with a single weak signal never opens the Markdown detected dialog the test dismisses.
+
+Governs: `e2e/specs/editor-clipboard.spec.ts`
+
+### figures in e2e/specs/editor-clipboard.spec.ts locates pasted pictures by figure because an image without alt text has no img role
+
+A pasted picture has no alt text yet in the editor, so its img element exposes no img role. The figures helper in e2e/specs/editor-clipboard.spec.ts therefore locates figure elements with the editor-image-figure class. Locating the picture by the img role finds nothing to measure.
+
+Governs: `e2e/specs/editor-clipboard.spec.ts`
+
+### The editor-tools unclosed-tag test deletes the auto-inserted closing bracket to reach the unclosed warning
+
+In e2e/specs/editor-tools.spec.ts the unclosed-tag test types <div> and then presses Delete six times before asserting the warning. closeBrackets auto-inserts the closing tag as <div> is typed, so the typed text alone is closed and removing the Delete loop never reaches the unclosed state the warning assertion needs.
+
+Governs: `e2e/specs/editor-tools.spec.ts`

@@ -1261,3 +1261,15 @@ Governs: `src/test/unit/features/canvas/widget-document.test.ts`
 openItemMenu in src/test/unit/features/canvas/widget-node-keyboard.test.tsx opens the focused node Item Menu with Shift+F10 the way a keyboard author does. That gesture is the keyboard route the Widget node tests exist to prove. Opening the menu through a direct call would pass while the Shift+F10 route stayed broken.
 
 Governs: `src/test/unit/features/canvas/widget-node-keyboard.test.tsx`
+
+### Canvas readiness in e2e/specs/canvas.spec.ts is synchronized on the Tools toolbar because shortcuts bind only when the Canvas is ready
+
+In e2e/specs/canvas.spec.ts, expectCanvasReady waits for the Tools toolbar rather than treating the changed URL as ready. The Canvas URL changes while the Canvas still loads and its shortcuts bind only once it is ready, at the same moment the toolbar renders, so a key pressed earlier is dropped in WebKit. Waiting only for the URL makes the following keyboard steps flaky.
+
+Governs: `e2e/specs/canvas.spec.ts`
+
+### The Canvas Image test PNG in e2e/specs/canvas.spec.ts is an inline data URL above the 48 unit minimum edge
+
+In e2e/specs/canvas.spec.ts, IMAGE_PNG is a 96x64 opaque PNG supplied inline as a data URL so the image dialog needs no network and embeds the picture like any fetched URL. Both edges sit well over the 48 unit minimum, so the 10 percent size steps stay observable. Shrinking it below the minimum or replacing it with a network URL makes the resize evidence invisible or nondeterministic.
+
+Governs: `e2e/specs/canvas.spec.ts`

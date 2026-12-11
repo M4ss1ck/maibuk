@@ -3,13 +3,8 @@ import { SEED_BOOK, SEED_CHAPTERS, SEED_NOTES } from "../support/seed/names";
 import { expect, test } from "../support/test";
 import { longPress, swipe } from "../support/touch";
 
-// Phone: an item's actions are reached without hover, from its ⋯ button or a
-// long-press, and a touch drag belongs to the Reorder handle (CODING_STANDARDS.md,
-// "Keyboard and accessibility", item 7). Runs only in the `phone` project, driven by touch.
-
 const [arrival, lamp, storm] = SEED_CHAPTERS;
 
-/** Opens the seeded Book and its Chapters drawer. */
 async function openChapters(page: Page): Promise<Locator> {
   await page.goto("/");
   await page.getByRole("row", { name: SEED_BOOK.title }).tap();
@@ -39,8 +34,6 @@ test.describe("phone Item Menu button, Chapters @touch @wf:phone-item-menu-butto
   test("a Chapter's ⋯ stands in for its hover actions and changes its status", async ({ page }) => {
     const list = await openChapters(page);
     const row = list.getByRole("row", { name: lamp.title });
-    // Edit and Delete are revealed on hover, which a phone never has; the ⋯
-    // button is the way in. This fails if the row loses its pointer-coarse: classes.
     await expect(row.getByRole("button", { name: "Edit Chapter" })).toBeHidden();
     await expect(row.getByRole("button", { name: "Delete Chapter" })).toBeHidden();
     const more = row.getByRole("button", { name: `More actions for ${lamp.title}` });
@@ -147,7 +140,6 @@ test.describe("phone drag handle @touch @wf:phone-drag-handle", () => {
     await expect(handle).toBeVisible();
     await longPress(page, handle);
     await expect(page.getByRole("menu")).toHaveCount(0);
-    // The body of the same row still opens it, so the handle is what differs.
     await longPress(page, list.getByRole("row", { name: lamp.title }).getByText(lamp.title));
     await expect(page.getByRole("menu")).toHaveCount(1);
   });

@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { expectFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { test, expect } from "../support/test";
 
-// Toolbar view controls and reading position (issue #205).
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -19,14 +18,10 @@ async function openEditor(page: Page) {
     page.getByRole("heading", { name: "The Lighthouse Keeper", level: 1 })
   ).toBeVisible();
   await expect(editorText(page)).toBeFocused();
-  // Wait for the Chapter's stored text, so a late content load cannot replace it.
   await expect(editorText(page)).toContainText("The storm came in from the west without warning.");
 }
 
-/** Persists the latest typing before a reload, like an author's Mod+S. */
 async function saveNow(page: Page) {
-  // Let any debounced save settle to idle first: a Saved seen from idle can
-  // only belong to this manual save, so the reload cannot outrun it.
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -131,7 +126,6 @@ test.describe("reading position @wf:editor-reading-position", () => {
     await expect(editorText(page)).toContainText("The Xstorm");
     await page.waitForTimeout(1300);
 
-    // Leave for another Chapter and come back.
     await page.keyboard.press("Escape");
     await expectFocusWithin(page.getByRole("complementary", { name: "Chapter list" }));
     await tabTo(
@@ -154,12 +148,10 @@ test.describe("reading position @wf:editor-reading-position", () => {
     await page.keyboard.press("Enter");
     const storm = page.getByRole("textbox", { name: "Text of Storm" });
     await expect(storm).toBeVisible();
-    // Opening a Chapter keeps focus on its row; Tab into the text to type.
     await tabTo(page, storm, { max: 80 });
     await page.keyboard.type("Y");
     await expect(storm).toContainText("The XYstorm");
 
-    // The caret offset is device-local: a reload restores it too.
     await saveNow(page);
     await page.waitForTimeout(1300);
     await page.reload();

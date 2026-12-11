@@ -10,8 +10,6 @@ import {
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// The editor context menu and the floating selection toolbar (issue #207),
-// the selection toolbar driven by keyboard alone (issue #218).
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -30,13 +28,9 @@ async function openEditor(page: Page, settings: Record<string, unknown> = {}) {
 
 async function selectFirstWords(page: Page, count: number) {
   await page.keyboard.press("Home");
-  // Each press carries its own modifier: a held Shift can be released by the
-  // engine while the next press is still being dispatched under load, which
-  // leaves a shorter selection than the test asked for.
   for (let i = 0; i < count; i++) await page.keyboard.press("Shift+ArrowRight");
 }
 
-/** The chapter text's HTML, decoration spans included: the bytes a field must not touch. */
 const editorHtml = (page: Page) => page.locator(".ProseMirror").first().innerHTML();
 
 test.describe("context menu @wf:editor-context-menu", () => {
@@ -70,7 +64,6 @@ test.describe("context menu @wf:editor-context-menu", () => {
 
     const menu = page.getByRole("menu", { name: "Editor options" });
     await expect(menu).toBeVisible();
-    // React Aria focuses the menu itself first; the first ArrowDown enters the items.
     await expect(menu).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitem").first()).toBeFocused();
@@ -128,8 +121,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
 
     await page.keyboard.press("Escape");
     await expect(editorText(page)).toBeFocused();
-    // The 5 selected characters ("The s") are the ones replaced, so the
-    // selection survived the round trip through the toolbar.
     await page.keyboard.type("X");
     await expect(editorText(page)).toHaveText("Xtorm came in from the west without warning.");
   });
@@ -154,8 +145,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
     await expect(editorText(page).locator("strong")).toHaveText("The s");
   });
 
-  // The browser stops painting ::selection once focus leaves the text, so the
-  // range the toolbar acts on is painted by a decoration (issue #306).
   test("selection stays visible while the toolbar has focus @sc:editor.focusSelectionToolbar", async ({
     page,
   }) => {
@@ -164,7 +153,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
 
     const floating = floatingToolbar(page);
     await expect(floating).toBeVisible();
-    // Native selection while the text has focus: no second, decoration paint.
     const kept = editorText(page).locator(".selection-kept");
     await expect(kept).toHaveCount(0);
 
@@ -177,7 +165,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
     await pressUntilFocused(page, "ArrowRight", bold);
     await page.keyboard.press("Enter");
 
-    // The decoration may now be split around the <strong>.
     await expect(editorText(page).locator(".selection-kept").first()).toBeVisible();
     await expect.poll(async () => (await kept.allTextContents()).join("")).toBe("The s");
 
@@ -206,8 +193,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
     await expect(kept).toHaveText("The s");
     await capture(page, "selection-toolbar-color-picker", { around: [picker, kept] });
 
-    // A keyboard step on the hue is one adjustment, committed as it ends
-    // (ADR 0011), so the color lands on the painted range.
     await pressUntilFocused(page, "Tab", picker.getByRole("slider", { name: "Hue" }));
     await page.keyboard.press("ArrowRight");
     await expect(editorText(page).locator("mark")).toHaveText("The s");
@@ -244,8 +229,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
     await expect(dialog).toBeVisible();
     await expectFocusWithin(dialog);
     await expectTabContained(page, dialog);
-    // The open dialog hides the page from assistive technology (aria-hidden),
-    // so the text is found with includeHidden while the range stays painted.
     await expect(
       page
         .getByRole("textbox", { name: /^Text of /, includeHidden: true })
@@ -261,7 +244,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
   test("a group hidden from the main toolbar stays reachable in the bubble @sc:editor.focusSelectionToolbar", async ({
     page,
   }) => {
-    // basic-marks off in the main toolbar, on in the bubble: Bold lives only there.
     await openEditor(page, {
       toolbarConfig: {
         start: [{ kind: "group", id: "basic-marks", toolbarVisible: false, floatingVisible: true }],
@@ -314,7 +296,6 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
     await expect(dialog).toBeHidden();
     await expect(editorText(page)).toBeFocused();
 
-    // A phone-width editor scrolls the bubble instead of letting it spill.
     await page.setViewportSize({ width: 360, height: 800 });
     await selectFirstWords(page, 5);
     const floating = floatingToolbar(page);
@@ -339,23 +320,12 @@ test.describe("selection toolbar @wf:editor-selection-toolbar", () => {
   });
 });
 
-// The Selection Toolbar's Font and Line Height fields (#720). Everything here
-// is reached and driven by real keys; the phone's tap paths live in
-// editor-selection-toolbar-touch.spec.ts, and the Canvas bubble in
-// canvas-text-box-links.spec.ts.
-
 const sizeField = (page: Page) => floatingToolbar(page).getByRole("combobox", { name: "Size" });
 const familyField = (page: Page) => floatingToolbar(page).getByRole("combobox", { name: "Font" });
 const lineHeightField = (page: Page) =>
   floatingToolbar(page).getByRole("combobox", { name: "Line height" });
-/** A field's list button: no accessible name, so the field's container holds it. */
 const chevronOf = (field: Locator) => field.locator("xpath=..").getByRole("button");
 
-/**
- * The config the List switch builds from the default one: Font inserts before
- * Basic formatting and Line Height lands between Headings and Highlight,
- * because each joins at its own place in the editor toolbar's order.
- */
 const comboboxesConfig = {
   start: [
     { kind: "group", id: "font", toolbarVisible: true },
@@ -367,7 +337,6 @@ const comboboxesConfig = {
   selectionToolbar: ["font", "basic-marks", "headings", "line-height", "highlight", "link-code"],
 };
 
-/** The controls after the Size field, in that order: one arrow press per control. */
 function controlsAfterSize(page: Page): Locator[] {
   const floating = floatingToolbar(page);
   return [
@@ -388,7 +357,6 @@ function controlsAfterSize(page: Page): Locator[] {
   ];
 }
 
-/** Switches one List row's Show in selection menu from its keyboard path. */
 async function showInSelectionMenu(page: Page, row: Locator) {
   const toggle = row.getByRole("switch", { name: "Show in selection menu" });
   await expect(toggle).not.toBeChecked();
@@ -437,7 +405,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     await expect(lineHeightField(page)).toBeVisible();
     await capture(page, "selection-toolbar-font-and-line-height", { around: [floating] });
 
-    // Font joins first, so the Command already puts the caret in the Size field.
     await page.keyboard.press("Alt+F10");
     await expect(sizeField(page)).toBeFocused();
     await expect(chevronOf(sizeField(page))).not.toBeFocused();
@@ -455,8 +422,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     await page.keyboard.press("Alt+F10");
     await expect(sizeField(page)).toBeFocused();
 
-    // The bubble's buttons are the twelve controls plus one chevron per field:
-    // the walk visits the controls only, one press each, and no chevron.
     const fields = await floating.getByRole("combobox").count();
     const buttons = await floating.getByRole("button").count();
     expect(fields).toBe(3);
@@ -468,12 +433,9 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
       await page.keyboard.press("ArrowRight");
       await expect(stop).toBeFocused();
     }
-    // The last control has nowhere further right to go.
     await page.keyboard.press("ArrowRight");
     await expect(stops[stops.length - 1]).toBeFocused();
 
-    // A field is one press in and one press out, both ways: Left walks the same
-    // fourteen stops back to the Size field.
     for (let press = 0; press < stops.length; press++) await page.keyboard.press("ArrowLeft");
     await expect(sizeField(page)).toBeFocused();
     await expect(chevronOf(sizeField(page))).not.toBeFocused();
@@ -487,7 +449,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     await expect(sizeField(page)).toBeFocused();
     await expect(sizeField(page)).toHaveValue("18");
 
-    // The field owns Home and End: focus stays and the caret moves.
     await page.keyboard.press("End");
     expect(await fieldCaret(sizeField(page))).toEqual({ start: 2, end: 2 });
     await expect(sizeField(page)).toBeFocused();
@@ -495,8 +456,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     expect(await fieldCaret(sizeField(page))).toEqual({ start: 0, end: 0 });
     await expect(sizeField(page)).toBeFocused();
 
-    // Right walks into the family field, leaving the caret past its last
-    // character, and the next Right walks out of it in that one press.
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowRight");
     await expect(familyField(page)).toBeFocused();
@@ -510,8 +469,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
       floatingToolbar(page).getByRole("button", { name: "Bold", exact: true })
     ).toBeFocused();
 
-    // Walking left is symmetric: one press in with the caret at the start, one
-    // press out to the field before it.
     await page.keyboard.press("ArrowLeft");
     await expect(familyField(page)).toBeFocused();
     expect(await fieldCaret(familyField(page))).toEqual({ start: 0, end: 0 });
@@ -519,8 +476,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     await expect(sizeField(page)).toBeFocused();
     expect(await fieldCaret(sizeField(page))).toEqual({ start: 0, end: 0 });
 
-    // A typed value opens the list; Left moves the caret inside it and the
-    // field keeps focus.
     await page.keyboard.press("End");
     await page.keyboard.press("Shift+Home");
     await page.keyboard.type("24");
@@ -534,8 +489,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
   test("one Escape closes the list and restores the value; the next returns to the text", async ({
     page,
   }) => {
-    // Spell check is off so its decorations cannot move between the two reads
-    // of the text below.
     await openEditor(page, { spellCheckEnabled: false, toolbarConfig: comboboxesConfig });
     await selectFirstWords(page, 5);
     await expect(floatingToolbar(page)).toBeVisible();
@@ -549,15 +502,12 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     await expect(sizeField(page)).toHaveValue("24");
     await expect(page.getByRole("listbox")).toBeVisible();
 
-    // The first Escape is the list's: it closes, the field shows its held value
-    // again, focus stays and the text is byte-identical.
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toBeHidden();
     await expect(sizeField(page)).toBeFocused();
     await expect(sizeField(page)).toHaveValue("18");
     expect(await editorHtml(page)).toBe(before);
 
-    // The next one is the toolbar's: back to the text with the same selection.
     await page.keyboard.press("Escape");
     await expect(editorText(page)).toBeFocused();
     await page.keyboard.type("X");
@@ -565,8 +515,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
   });
 
   test("a typed size applies on Enter and keeps focus and the paint", async ({ page }) => {
-    // Spell check is off so its decorations cannot move between the two reads
-    // of the text below.
     await openEditor(page, { spellCheckEnabled: false, toolbarConfig: comboboxesConfig });
     await selectFirstWords(page, 5);
     await expect(floatingToolbar(page)).toBeVisible();
@@ -588,7 +536,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     const sized = prose.locator('[style*="font-size"]');
     await expect(sized).toHaveText("The s");
     await expect(sized).toHaveAttribute("style", /font-size:\s*24px/);
-    // The range stays painted across the commit.
     await expect.poll(async () => (await kept.allTextContents()).join("")).toBe("The s");
     await capture(page, "selection-toolbar-size-applied", { around: [floatingToolbar(page)] });
   });
@@ -604,7 +551,6 @@ test.describe("selection toolbar fields @wf:editor-selection-toolbar-comboboxes 
     await expect(familyField(page)).toBeFocused();
     await expect(familyField(page)).toHaveValue("Literata, serif");
 
-    // Down opens on the held family, the next Down moves to the following one.
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("listbox")).toBeVisible();
     await page.keyboard.press("ArrowDown");

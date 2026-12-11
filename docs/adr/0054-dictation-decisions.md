@@ -235,3 +235,15 @@ Governs: `src/test/unit/features/dictation/voice-commands.test.ts`
 In src/test/unit/features/dictation/phrase-conformance.test.ts, the app-tier whole-line phrases (issue #324) are each recorded whole and scored whole, never inferred. Every line was checked against the production interpreter: each is a whole-line voice_command or a Click by Name the registry really derives (defaultWholeLinePhrases), including the Spanish labels. Adding a line the interpreter does not derive asserts coverage the production registry never had.
 
 Governs: `src/test/unit/features/dictation/phrase-conformance.test.ts`
+
+### bindCycleDictationShortcut in e2e/specs/dictation.spec.ts binds Alt+L through the Shortcut Editor because the Command has no Default Shortcut
+
+Cycle Dictation language has no Default Shortcut in the command registry. bindCycleDictationShortcut in e2e/specs/dictation.spec.ts therefore opens the real Shortcut Editor and records Alt+L there, which is the only way the Command receives a key. Pressing Alt+L without that binding cycles nothing.
+
+Governs: `e2e/specs/dictation.spec.ts`
+
+### Switching Dictation Language tabs in e2e/specs/dictation-spoken-punctuation.spec.ts remounts the panel and re-collapses the Spoken punctuation list
+
+Switching language tabs remounts the Dictation panel in the settings UI. The list therefore starts collapsed again after a switch, so the test in e2e/specs/dictation-spoken-punctuation.spec.ts expands the English list a second time before asserting its switch. Assuming the expanded list survives the switch fails on the remount.
+
+Governs: `e2e/specs/dictation-spoken-punctuation.spec.ts`

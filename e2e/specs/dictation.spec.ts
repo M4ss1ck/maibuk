@@ -5,25 +5,14 @@ import { watchPlaceholderUnderPartial } from "../support/layout";
 import { seedWebBackups } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Dictation (spec docs/plans/2026-09-27-voice-dictation-design.md). Chromium
-// only: the fake microphone plays vendor/moonshine/audio/two_cities_short.wav
-// ("It was the best of times, it was the worst of times"); models are served
-// from vendor/ by the harness route. WebKit is not cross-origin isolated
-// without COEP credentialless, so it gets no control (its own test).
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
 
-// The Dictation control's live region. RouteAnnouncer is also role=status, so
-// pick the announcement out by its text.
 const announcement = (page: Page) => page.getByRole("status").filter({ hasText: /^Dictation/ });
 
-// The bar's picker trigger: it now shows the code (auto/en/es) while its
-// accessible name stays "Dictation language".
 const dictationPicker = (page: Page) => page.getByRole("button", { name: /Dictation language/ });
 
-// The floating bar is the mic button's parent; measuring it proves the whole
-// bar keeps its width, not just the picker.
 const dictationBar = (page: Page) =>
   page.getByRole("button", { name: /Start dictation/ }).locator("xpath=..");
 
@@ -38,15 +27,8 @@ async function downloadEnglishFast(page: Page) {
   return row;
 }
 
-// Same keyboard path as editor-language.spec.ts: the first Book, Enter opens
-// its first Chapter with the caret in the text. A later test reaches Home with
-// the in-app "g b" sequence rather than a reload, because StartupRedirect would
-// restore the last path (Settings, after a model download).
 async function openChapter(page: Page) {
   const url = new URL(page.url());
-  // prepareDevice leaves the page on a blank same-origin route; a spec that
-  // already ran in the app reaches Home with "g b", because a reload would let
-  // StartupRedirect restore the last path (Settings, after a model download).
   const onApp = url.hostname === "127.0.0.1" && !url.pathname.startsWith("/__e2e__");
   if (onApp && url.pathname !== "/") {
     await page.keyboard.press("g");
@@ -61,22 +43,16 @@ async function openChapter(page: Page) {
   await page.keyboard.press("ControlOrMeta+End");
 }
 
-/** The floating control sits after the Tab-trapping editor; wrap to it from the top. */
 async function reachControl(page: Page, target: Locator) {
   await page.keyboard.press("Escape");
   await tabTo(page, target, { backwards: true, max: 120 });
 }
 
-/** Settings opened on Dictation: its heading on screen and its switch focused. */
 async function expectDictationSettingsShown(page: Page) {
   await expect(page.getByRole("switch", { name: "Dictation" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "Dictation", exact: true })).toBeInViewport();
 }
 
-/**
- * Binds Cycle Dictation language to Alt+L through the real Shortcut Editor
- * (the Command has no Default Shortcut, so this is the only way it gets a key).
- */
 async function bindCycleDictationShortcut(page: Page) {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
@@ -126,7 +102,6 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
     page,
   }) => {
     await page.goto("/settings#dictation");
-    // The tab list opens on the author's language: English models, no Spanish.
     await expect(page.getByRole("group", { name: "Moonshine Tiny English, Fast" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Moonshine Tiny Spanish, Fast" })).toHaveCount(0);
 
@@ -138,8 +113,6 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
       "true"
     );
 
-    // The one panel scopes the model fieldsets, Spoken punctuation, and the
-    // Dictation vocabulary editor to the chosen language.
     await expect(page.getByRole("group", { name: "Moonshine Tiny Spanish, Fast" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Moonshine Tiny English, Fast" })).toHaveCount(0);
     await expect(
@@ -152,7 +125,6 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
   });
 
   test("Cancel during download leaves the model not downloaded", async ({ page }) => {
-    // Hold the model files until Cancel is pressed, so the download is in flight.
     let release: () => void = () => {};
     const held = new Promise<void>((r) => {
       release = r;
@@ -189,7 +161,6 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
     page,
   }) => {
     const row = await downloadEnglishFast(page);
-    // Captured before the switch is touched, so the base branch still gets a shot.
     await capture(page, "settings-dictation-switch", {
       around: [page.locator("#dictation")],
     });
@@ -198,23 +169,16 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
     await tabTo(page, dictationSwitch, { backwards: true, max: 200 });
     await page.keyboard.press("Space");
     await expect(dictationSwitch).not.toBeChecked();
-    // Off keeps the downloaded models; the author can still manage them.
     await expect(row.getByText("Used for English")).toBeVisible();
 
-    // A switch is an input, where a "g b" sequence would type instead; Tab off
-    // it before navigating.
     await page.keyboard.press("Tab");
 
-    // Off means gone, not hidden: no bar, and Start or stop Dictation is no
-    // longer bound, so its key does nothing and the help leaves it out.
     await openChapter(page);
     await expect(page.getByRole("button", { name: /dictation/i })).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+Shift+Space");
     await expect(announcement(page)).toHaveCount(0);
 
     await page.keyboard.press("Escape");
-    // Escape hands focus to the Chapter list on the next frame; wait for it
-    // before "?" or it lands in the editor as text.
     await expectFocusWithin(page.getByRole("complementary", { name: "Chapter list" }));
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
@@ -226,7 +190,6 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
     await page.keyboard.press("Escape");
     await expect(help).toBeHidden();
 
-    // Back on, the bar and the key return, and the model is still downloaded.
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     const backOn = page.getByRole("switch", { name: "Dictation" });
@@ -239,8 +202,6 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
         .getByText("Used for English")
     ).toBeVisible();
 
-    // Back on, the switch is followed by the Dictation bar size radios, also
-    // inputs: Tab past both before navigating.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("radio", { name: "Full" })).toBeFocused();
     await page.keyboard.press("Tab");
@@ -269,8 +230,6 @@ test.describe("@wf:dictation-toggle @wf:dictation-interpreter-stats @sc:dictatio
     await page.keyboard.press("Escape");
     await expect(announcement(page)).toHaveText("Dictation off");
     await expect(editorText(page)).toBeFocused();
-    // Stopping clears the partial and commits the last line, so this is
-    // document text now, not the partial's widget.
     await expect(editorText(page)).toContainText("best of times");
 
     await page.keyboard.press("ControlOrMeta+z");
@@ -353,7 +312,6 @@ test.describe("@wf:dictation-toggle @wf:dictation-interpreter-stats @sc:dictatio
     const picker = dictationPicker(page);
     await expect(picker).toContainText("auto");
 
-    // One model downloaded: Auto -> English -> Auto, announced each step.
     await page.keyboard.press("Alt+l");
     await expect(announcement(page)).toHaveText("Dictation language: English");
     await expect(picker).toContainText("en");
@@ -369,7 +327,6 @@ test.describe("@wf:dictation-toggle @wf:dictation-interpreter-stats @sc:dictatio
 
     const bar = dictationBar(page);
     await expect(bar).toBeVisible();
-    // Captured before the width assertion so the base branch still gets a shot.
     await capture(page, "dictation-bar-wide", { around: [bar] });
 
     const picker = dictationPicker(page);
@@ -405,9 +362,6 @@ test.describe("@wf:dictation-toggle @wf:dictation-interpreter-stats @sc:dictatio
     await expectDictationSettingsShown(page);
   });
 
-  // Regression: the bar's link scrolled before the Backup list above Dictation
-  // finished loading, so the list's growth left the page on the Editor section.
-  // Without Backups nothing grows, so the bug needs them seeded to show.
   test("the bar's settings button lands on the Dictation section", async ({ page }) => {
     await page.goto("/");
     await seedWebBackups(page, 20);
@@ -416,7 +370,6 @@ test.describe("@wf:dictation-toggle @wf:dictation-interpreter-stats @sc:dictatio
     await reachControl(page, page.getByRole("button", { name: "Dictation settings" }));
     await page.keyboard.press("Enter");
     await expectDictationSettingsShown(page);
-    // The heading sits at the top of the screen, not under the Editor section.
     const heading = await page
       .getByRole("heading", { name: "Dictation", exact: true })
       .boundingBox();
@@ -440,17 +393,12 @@ test.describe("@wf:dictation-toggle @chromium-only at phone width", () => {
     const box = await bar.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
-    // The compact picker stays a visible touch target inside the bar. On this
-    // layout the Chapter list keeps Tab, so the picker is not reached by keys
-    // here; cycling it is covered at the default viewport.
     const pickerBox = await dictationPicker(page).boundingBox();
     expect(pickerBox?.width ?? 0).toBeGreaterThan(0);
     expect((pickerBox?.x ?? 0) + (pickerBox?.width ?? 0)).toBeLessThanOrEqual(390);
   });
 });
 
-// WebKit is not cross-origin isolated (no COEP credentialless), so the control
-// never renders. Tagged @webkit-only: the chromium project greps it out.
 test.describe("@wf:dictation-toggle @webkit-only", () => {
   test("shows no dictation control", async ({ page }) => {
     await openChapter(page);

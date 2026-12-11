@@ -3,8 +3,6 @@ import { expectFocusWithin, isFocusWithin, pressUntilFocused, tabTo } from "../s
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// The editor tools slice (issue #206): Find & Replace, Symbols (dialog and `:`
-// autocomplete), Text Case, and the code block language control.
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -180,7 +178,6 @@ test.describe("symbols @wf:editor-symbols @sc:editor.insertSymbol", () => {
 test.describe("text case @wf:editor-text-case", () => {
   test("uppercase, lowercase and the mirrored menu transform a selection", async ({ page }) => {
     await openEditor(page);
-    // Select the first word "The" of the seeded sentence.
     await page.keyboard.press("Home");
     await page.keyboard.down("Shift");
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
@@ -254,7 +251,6 @@ test.describe("HTML view @wf:editor-html-view", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByText("HTML Source")).toBeVisible();
 
-    // Tab through the panel header into CodeMirror.
     const cm = page.locator(".cm-content");
     await tabTo(page, cm);
     await expect(cm).toContainText("The storm came in from the west");
@@ -281,7 +277,6 @@ test.describe("HTML view @wf:editor-html-view", () => {
 
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("<div>");
-    // closeBrackets auto-closes the tag; removing it leaves the unclosed tag.
     for (let i = 0; i < 6; i++) await page.keyboard.press("Delete");
 
     await expect(page.getByText("1 warning")).toBeVisible();

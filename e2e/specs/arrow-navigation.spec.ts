@@ -1,9 +1,3 @@
-// Arrow navigation and Panes (ADR 0025). Arrows inside a list, grid, or
-// toolbar stay React Aria's; an arrow pressed at a widget's edge moves focus
-// to the nearest arrow stop that way, then to the nearest Pane, landing where
-// F6 would. F6 lands on a Pane's control (last used, else its declared entry,
-// else its first control), and a frame marks the Pane the keyboard is in.
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import {
@@ -28,7 +22,6 @@ const chapterRow = (page: Page, title: string) =>
 const chapterText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
 const bookTitleBar = (page: Page) => page.getByRole("banner", { name: "Book title bar" });
 
-/** Opens a seeded Note from the Notes Gallery by keyboard. */
 async function openNote(page: Page, title: string) {
   await page.goto("/notes");
   await expect(notesGallery(page).getByRole("row").first()).toBeVisible();
@@ -42,12 +35,9 @@ async function openNote(page: Page, title: string) {
   );
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes\/.+/);
-  // The route is lazy: the Gallery card, which shares the Notes list row's name,
-  // keeps focus until the Note mounts, after the URL changes.
   await expect(noteText(page)).toBeVisible();
 }
 
-/** Enters the seeded Book from the Gallery; focus starts in the last Chapter's text. */
 async function openBook(page: Page) {
   await page.goto("/");
   const card = page.getByRole("grid", { name: "Books" }).getByRole("row");
@@ -58,7 +48,6 @@ async function openBook(page: Page) {
   await expect(chapterText(page)).toBeFocused();
 }
 
-/** Presses F6 until focus is inside `pane`. */
 async function f6To(page: Page, pane: Locator) {
   for (let i = 0; i < 5 && !(await isFocusWithin(pane)); i++) {
     await page.keyboard.press("F6");
@@ -81,8 +70,6 @@ test.describe("leaving the Notes list @wf:arrow-leave-notes", () => {
       await page.keyboard.press("ArrowRight");
       await expect(row.getByRole("button", { name, exact: true })).toBeFocused();
     }
-    // Past the last button React Aria would wrap back to the row; the arrow
-    // leaves for the Pane to the right and lands in its text.
     await page.keyboard.press("ArrowRight");
     await expect(noteText(page)).toBeFocused();
   });
@@ -135,7 +122,6 @@ test.describe("leaving widgets in the Book Editor @wf:arrow-leave-book-editor", 
 
   test("Up and Down move between outline headings inside the Chapter row", async ({ page }) => {
     await openBook(page);
-    // Two headings in the open Chapter so the outline has somewhere to move.
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Delete");
     await page.keyboard.type("Landfall");
@@ -257,7 +243,6 @@ test.describe("leaving the Settings outline @wf:arrow-leave-settings", () => {
     await page.keyboard.press("ArrowDown");
     await expect(appearance).toBeFocused();
 
-    // The section on screen stays open, so Left cannot fold it and leaves.
     await page.keyboard.press("ArrowLeft");
     await expectFocusWithin(page.getByRole("main", { name: "Main content" }));
     expect(await isFocusWithin(outline(page))).toBe(false);
@@ -282,8 +267,6 @@ test.describe("leaving the Settings outline @wf:arrow-leave-settings", () => {
     await page.keyboard.press("ArrowLeft");
     expect(await isFocusWithin(outline(page))).toBe(false);
 
-    // Right moves along the settings by position and then into the outline,
-    // which sits to their right.
     for (let i = 0; i < 6 && !(await isFocusWithin(outline(page))); i++) {
       await page.keyboard.press("ArrowRight");
     }
@@ -348,15 +331,11 @@ test.describe("the Pane frame @wf:pane-frame", () => {
     await f6To(page, notesListPane(page));
 
     const pane = page.locator('[data-focus-pane="notes-sidebar"]');
-    // Soft, so a screenshot run on the base (no frame yet) still reaches the
-    // capture and shows the "before".
     await expect.soft(pane).toHaveAttribute("data-pane-active", "");
     const badge = page.getByTestId("pane-badge");
     await expect.soft(badge).toHaveText("Notes list · F6 next pane");
     await capture(page, "pane-frame-notes-list");
 
-    // An arrow into another Pane moves the ring with it: past the row's four
-    // buttons, the fifth Right slides the frame to the note editor.
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await capture(page, "pane-frame-mid-slide", { freezeAnimationsAt: 90 });
@@ -373,7 +352,6 @@ test.describe("the Pane frame @wf:pane-frame", () => {
     await openNote(page, SEED_NOTES.keeperLog);
     await f6To(page, notesListPane(page));
     await expect(page.getByTestId("pane-badge")).toBeVisible();
-    // g h toggles keyboard hints (a sequence, so focus must not be in text).
     await page.keyboard.press("g");
     await page.keyboard.press("h");
     await expect(page.getByTestId("pane-badge")).toBeHidden();
@@ -411,7 +389,6 @@ test.describe("the Pane frame @wf:pane-frame", () => {
   }) => {
     await openNote(page, SEED_NOTES.keeperLog);
     await f6To(page, notesListPane(page));
-    // Past the row's four buttons, the fifth Right crosses into the text.
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     await expect(noteText(page)).toBeFocused();
     const editorPane = page.locator('[data-focus-pane="notes-content"]');
@@ -427,8 +404,6 @@ test.describe("the Pane frame @wf:pane-frame", () => {
   });
 });
 
-// The Notes and Canvas galleries are the same 2D card grid as the Books one:
-// Left/Right by position, leaving at the side edges instead of wrapping.
 const galleryCards = (page: Page, grid: string) =>
   page.getByRole("grid", { name: grid }).getByRole("row");
 
@@ -490,10 +465,6 @@ test.describe("leaving the Canvas gallery @wf:arrow-leave-canvas-gallery", () =>
   });
 });
 
-/**
- * Tabs to a resize handle, presses Right twice, checks the width grew, leaves
- * with Escape into the list's Pane, and checks the width survives a reload.
- */
 async function resizeByKeyboard(page: Page, name: string) {
   const handle = page.getByRole("separator", { name });
   await tabTo(page, handle, { max: 30 });
@@ -506,8 +477,6 @@ async function resizeByKeyboard(page: Page, name: string) {
     .toBeGreaterThan(before);
   const after = await handle.getAttribute("aria-valuenow");
 
-  // The handle keeps every arrow, so Escape is the way back into the list:
-  // onto a control in it, not the bare Pane frame.
   const pane = handle.locator("xpath=ancestor::*[@data-focus-pane][1]");
   await page.keyboard.press("Escape");
   await expect(handle).not.toBeFocused();
@@ -531,8 +500,6 @@ test.describe("resizing the Notes list by keyboard @wf:resize-handles-keyboard",
     await expect(pane).toHaveAttribute("data-pane-active", "");
     const handle = page.getByRole("separator", { name: "Resize notes list" });
     await tabTo(page, handle, { max: 30 });
-    // The handle sits on the Pane's edge: only its own focus ring shows there.
-    // Soft, so a screenshot run on the base still reaches the capture.
     await expect.soft(pane).not.toHaveAttribute("data-pane-active", "");
     await capture(page, "resize-handle-focus", {
       around: [handle, notesListRow(page, SEED_NOTES.keeperLog)],

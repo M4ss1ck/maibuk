@@ -12,10 +12,6 @@ import { allowLibraryReads, failLibraryReads } from "../support/fault";
 import { SEED_BOOK, SEED_CHAPTERS, SHELF_BOOKS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// Books and the Book Gallery, by keyboard. bookShelf holds, in Gallery order,
-// The Lighthouse Keeper (In Progress), Salt and Iron (Draft), Winter Orchard
-// (Completed), and The Old Map (Archived, hidden by the default filter).
-
 const [SALT, ORCHARD, OLD_MAP] = SHELF_BOOKS;
 
 async function openGallery(page: Page) {
@@ -28,7 +24,6 @@ const card = (page: Page, title: string) =>
 
 const bookActions = (page: Page) => page.getByRole("toolbar", { name: "Book actions" });
 
-/** Opens a Book from the Gallery; focus lands in its Chapter text, Esc leaves it. */
 async function openBook(page: Page, index: number, title: string) {
   await expect(card(page, title)).toBeVisible();
   await page.keyboard.press(String(index));
@@ -42,8 +37,6 @@ async function openBook(page: Page, index: number, title: string) {
 
 async function openBookSettings(page: Page) {
   const trigger = page.getByRole("button", { name: "Book Settings" });
-  // openBook leaves focus in the Chapter list; the title bar sits above it, so
-  // Shift+Tab walks back into the header controls.
   await tabTo(page, trigger, { max: 80, backwards: true });
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Book Settings" });
@@ -51,14 +44,12 @@ async function openBookSettings(page: Page) {
   return { dialog, trigger };
 }
 
-/** Focuses a card the way an author finds it: 1, then arrows. */
 async function focusCard(page: Page, title: string) {
   await expect(card(page, title)).toBeVisible();
   await page.keyboard.press("1");
   await pressUntilFocused(page, "ArrowRight", card(page, title));
 }
 
-/** Opens a card's status popover from the card, by Tab onto its button. */
 async function openStatusMenu(page: Page, title: string) {
   await focusCard(page, title);
   await page.keyboard.press("Tab");
@@ -75,7 +66,6 @@ async function openStatusFilter(page: Page) {
   return page.getByRole("listbox", { name: "Filter by status" });
 }
 
-/** g b: back to the Gallery. page.goto("/") would reopen the last screen instead. */
 async function backToGallery(page: Page) {
   await page.keyboard.press("g");
   await page.keyboard.press("b");
@@ -110,7 +100,6 @@ test.describe("a Library that cannot be read @wf:books-library-load-error", () =
     await page.goto("/");
 
     const alert = page.getByRole("alert").filter({ hasText: "Maibuk couldn't open your Library" });
-    // The open retries for about four seconds before giving up.
     await expect(alert).toBeVisible({ timeout: 15_000 });
     await expect(alert).toContainText("The e2e fault blocked this read.");
     await expect(page.getByRole("heading", { name: "Your stories begin here" })).toHaveCount(0);
@@ -567,7 +556,6 @@ test.describe("Markdown and text Import @wf:books-import-md-txt", () => {
       /The Keeper's Journal/,
       /Tide Tables/,
     ]);
-    // The last imported Chapter is open; open the Markdown one from the list.
     await expect(page.getByRole("textbox", { name: "Text of Tide Tables" })).toBeVisible();
     const journalRow = page
       .getByRole("grid", { name: "Chapters" })

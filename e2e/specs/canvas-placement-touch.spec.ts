@@ -1,9 +1,3 @@
-// Phone placement on a Canvas (@touch): a tap arms Add text box and a tap on
-// the pane places it, a tap on the armed button cancels, and a one-finger swipe
-// sets the width of a Text Box. Runs only in the `phone` project, driven by touch.
-// Pointer placement (mouse click, drag, double-click) is owned by the Vitest
-// placement-capture-overlay tests; this spec is the phone path.
-
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/test";
 import { longPress, swipe } from "../support/touch";
@@ -12,8 +6,6 @@ test.use({ library: "canvasWithNodes" });
 
 const textBoxs = (page: Page) => page.locator(".react-flow__node-text");
 const addTextBox = (page: Page) => page.getByRole("button", { name: "Add text box", exact: true });
-// The placement overlay covers the pane only while a placement tool is armed,
-// and it has no accessible name, so its test id is the one handle on it.
 const placementOverlay = (page: Page) => page.getByTestId("canvas-placement-overlay");
 
 async function openMapOnPhone(page: Page): Promise<void> {
@@ -42,7 +34,6 @@ test.describe("phone placement @touch @wf:canvas-tools @sc:canvas.addTextNode @s
     await expect(textBoxs(page)).toHaveCount(3);
     await expect(addTextBox(page)).toHaveAttribute("aria-pressed", "false");
 
-    // The new node opens in its editor; typing and Escape keep it.
     await page.keyboard.type("Phone");
     await page.keyboard.press("Escape");
     const placed = textBoxs(page).filter({ hasText: "Phone" });
@@ -75,8 +66,6 @@ test.describe("phone placement @touch @wf:canvas-tools @sc:canvas.addTextNode @s
     await addTextBox(page).tap();
     await expect(addTextBox(page)).toHaveAttribute("aria-pressed", "true");
 
-    // The swipe runs from the pane center to the armed button, which sits in the
-    // tool column on the right of the phone: a horizontal travel past the minimum.
     const start = await centerOf(placementOverlay(page));
     const end = await centerOf(addTextBox(page));
     expect(Math.abs(end.x - start.x)).toBeGreaterThan(160);
@@ -90,8 +79,6 @@ test.describe("phone placement @touch @wf:canvas-tools @sc:canvas.addTextNode @s
   });
 });
 
-// The phone route to a resting Text Box's Item Menu, and through it to its
-// Links: a long press on the node, since a phone has no right click.
 test.describe("phone Text Box menu @touch @wf:canvas-text-box-links", () => {
   test("a long press opens the node's menu with its Link entry @touch", async ({ page }) => {
     await openMapOnPhone(page);
@@ -101,8 +88,6 @@ test.describe("phone Text Box menu @touch @wf:canvas-text-box-links", () => {
 
     const menu = page.getByRole("menu", { name: "Node actions" });
     await expect(menu).toBeVisible();
-    // The gesture never landed on a Link, so the menu lists the Link plainly,
-    // without the pointer gesture's Copy URL pair.
     const openLink = menu.getByRole("menuitem", { name: "Open Link" });
     await expect(openLink).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Copy URL" })).toHaveCount(0);

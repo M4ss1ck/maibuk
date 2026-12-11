@@ -4,12 +4,6 @@ import { expectFocusWithin, isFocusWithin, pressUntilFocused, tabTo } from "../s
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Spell Check Dictionaries (issue #708): a language outside English and
-// Spanish gets its dictionary from Settings or from the Spell Check menu, and
-// never marks anything until the pinned files are on this device.
-//
-// The suite is hermetic, so this spec alone lets the pinned wooorm files
-// through with route.fetch(), and tampers with them in the failure test.
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -28,7 +22,6 @@ async function openEditor(page: Page) {
   await expect(editorText(page)).toBeFocused();
 }
 
-/** Escape until focus rests in the Chapter list, from the text or the toolbar. */
 async function leaveToChapterList(page: Page) {
   for (let i = 0; i < 6; i++) {
     if (await isFocusWithin(chapterList(page))) return;
@@ -37,7 +30,6 @@ async function leaveToChapterList(page: Page) {
   await expectFocusWithin(chapterList(page));
 }
 
-/** Tabs from the Chapter list until focus is inside the toolbar, then arrows to a control. */
 async function focusToolbarControl(page: Page, target: Locator) {
   await leaveToChapterList(page);
   for (let i = 0; i < 40; i++) {
@@ -71,11 +63,6 @@ async function openDictionaryMenu(page: Page) {
   return menu;
 }
 
-/**
- * Replaces the Chapter text with `text`, ready for the debounced check. It
- * starts from the Chapter list and cycle-panes into the editor, so the menu,
- * toolbar, or a closed popover cannot leave focus somewhere unexpected.
- */
 async function typeText(page: Page, text: string) {
   await leaveToChapterList(page);
   for (let i = 0; i < 6 && !(await isFocusWithin(editorText(page))); i++) {
@@ -86,12 +73,6 @@ async function typeText(page: Page, text: string) {
   await page.keyboard.type(text);
 }
 
-/**
- * Pass the pinned wooorm files through untouched. The suite's hermetic network
- * aborts every other origin, so this spec registers its own route and fetches
- * the real bytes. `tamperDic` flips the final byte of the .dic, keeping its
- * length and breaking only its checksum.
- */
 async function passThroughDictionaries(page: Page, { tamperDic = false } = {}) {
   await page.route("https://raw.githubusercontent.com/wooorm/dictionaries/**", async (route) => {
     const response = await route.fetch();
@@ -111,7 +92,6 @@ test.describe("Spell Check Dictionaries @wf:editor-spell-check-dictionaries @sc:
     await openEditor(page);
     await pickItalian(page);
 
-    // No dictionary yet: the menu says so and nothing is marked.
     let menu = await openDictionaryMenu(page);
     await expect(
       menu.getByRole("menuitemradio", { name: /^No dictionary for italiano$/i })
@@ -125,7 +105,6 @@ test.describe("Spell Check Dictionaries @wf:editor-spell-check-dictionaries @sc:
     await page.waitForTimeout(900);
     await expect(editorText(page).locator(".spellcheck-error")).toHaveCount(0);
 
-    // Download from the menu, then the installed dictionary marks the word.
     menu = await openDictionaryMenu(page);
     await pressUntilFocused(
       page,
@@ -139,7 +118,6 @@ test.describe("Spell Check Dictionaries @wf:editor-spell-check-dictionaries @sc:
     await expect(errors).toHaveCount(1, { timeout: 20_000 });
     await expect(errors.first()).toHaveText("qqqxz");
 
-    // Settings lists it as installed; Remove deletes it.
     await leaveToChapterList(page);
     await page.keyboard.press("g");
     await page.keyboard.press("s");
@@ -166,7 +144,6 @@ test.describe("Spell Check Dictionaries @wf:editor-spell-check-dictionaries @sc:
     await page.keyboard.press("Enter");
     await expect(italianRow.getByRole("button", { name: "Download" })).toBeVisible();
 
-    // Back in the editor nothing is marked and the state says there is none.
     await page.keyboard.press("g");
     await page.keyboard.press("b");
     await expect(page.getByRole("grid", { name: "Books" }).getByRole("row").first()).toBeVisible();
@@ -195,7 +172,6 @@ test.describe("Spell Check Dictionaries @wf:editor-spell-check-dictionaries @sc:
     );
     await page.keyboard.press("Enter");
 
-    // The menu closes on the action; reopening shows the failure and no install.
     await page.waitForTimeout(1200);
     await page.keyboard.press("Enter");
     const reopened = page.getByRole("menu", { name: /Spell check language/ });

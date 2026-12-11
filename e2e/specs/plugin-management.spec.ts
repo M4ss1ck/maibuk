@@ -1,8 +1,3 @@
-// Plugin management in Settings (issue #443): the list, the status filter, Add
-// Plugin from a .zip, removal with and without data, reinstalling a Built-in,
-// and restarting a Plugin stopped by a lifecycle limit. Keyboard only, plus the
-// touch paths on the phone project (tap).
-
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
@@ -14,10 +9,8 @@ import { expect, test } from "../support/test";
 const main = (page: Page) => page.getByRole("main", { name: "Main content" });
 const pluginsHeading = (page: Page) => main(page).getByRole("heading", { name: "Plugins" });
 
-/** The one required Plugin Permission the added-zip fixture declares. */
 const ADDED_REQUIRED = "Read your Library · Required to enable this Plugin";
 
-/** The .zip the Add Plugin spec feeds the file chooser; built once per worker. */
 const ADDED_ZIP = resolve(import.meta.dirname, "..", ".output", "plugin-management-added.zip");
 
 test.beforeAll(() => {
@@ -43,18 +36,11 @@ test.beforeAll(() => {
   writeFileSync(ADDED_ZIP, zip);
 });
 
-/** The Settings outline treegrid. */
 const outline = (page: Page) =>
   page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("treegrid", { name: "Settings sections" });
 
-/**
- * With Settings open, walks the outline to the Plugins section and enters it,
- * leaving its heading focused. The outline is the page's last focusable region,
- * so Shift+Tab reaches it; Home lands on the first section whatever row had
- * focus, then ArrowDown walks to Plugins.
- */
 async function jumpToPlugins(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const tree = outline(page);
@@ -71,18 +57,12 @@ async function jumpToPlugins(page: Page): Promise<void> {
   await expect(pluginsHeading(page)).toBeFocused();
 }
 
-/** Opens Settings by URL and lands on the Plugins section. */
 async function openPluginsSection(page: Page): Promise<void> {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await jumpToPlugins(page);
 }
 
-/**
- * Tabs to a Plugin's row trigger and expands it, leaving the trigger focused.
- * The card header's accessible name carries its state badges (Built-in, Removed,
- * Stopped…), so the row is matched by its name prefix.
- */
 async function expandRow(page: Page, name: string): Promise<Locator> {
   const row = main(page).getByRole("button", { name: new RegExp(`^${name}`) });
   await tabTo(page, row, { max: 30 });
@@ -90,7 +70,6 @@ async function expandRow(page: Page, name: string): Promise<Locator> {
   return row;
 }
 
-/** Opens the status filter popover from the keyboard, leaving its listbox open. */
 async function openFilter(page: Page): Promise<Locator> {
   const trigger = main(page).getByRole("button", { name: "Filter by status", exact: true });
   await tabTo(page, trigger, { max: 20 });
@@ -117,8 +96,6 @@ test.describe("Plugin management: list and filters @wf:plugin-management-list-fi
   test.use({
     library: "oneBookThreeChapters",
     plugins: ["tracer", "approvals"],
-    // The approvals fixture starts disabled, so it matches Installed + Disabled
-    // while the tracer matches Installed alone.
     pluginApprovals: [{ pluginId: "approvals", enabled: false }],
   });
 
@@ -129,7 +106,6 @@ test.describe("Plugin management: list and filters @wf:plugin-management-list-fi
     await expect(rows.nth(0)).toHaveAccessibleName(/^Approvals Fixture v\d/);
     await expect(rows.nth(1)).toHaveAccessibleName(/^Tracer Fixture v\d/);
 
-    // The filter shows one count per category across every known Plugin.
     const listbox = await openFilter(page);
     await expect(listbox.getByRole("option", { name: /^Installed\b/ })).toContainText("2");
     await expect(listbox.getByRole("option", { name: /^Disabled\b/ })).toContainText("1");
@@ -145,8 +121,6 @@ test.describe("Plugin management: list and filters @wf:plugin-management-list-fi
     await page.keyboard.press("Space");
     await page.keyboard.press("Escape");
 
-    // The tracer matched only Installed, so it is gone; the approvals copy still
-    // matches the still-selected Disabled category.
     await expect(main(page).getByRole("button", { name: /^Tracer Fixture v\d/ })).toHaveCount(0);
     await expect(main(page).getByRole("button", { name: /^Approvals Fixture v\d/ })).toBeVisible();
   });
@@ -171,9 +145,6 @@ test.describe("Plugin management: add zip @wf:plugin-management-add-zip", () => 
   test("adds a Plugin from a .zip and opens its approval dialog", async ({ page }) => {
     await openPluginsSection(page);
     const add = main(page).getByRole("button", { name: "Add Plugin", exact: true });
-    // The file chooser is the one allowed bypass: open it with a key, then set
-    // the file the way an author picks it (e2e/README.md, "Driving the app by
-    // keyboard").
     const chooser = page.waitForEvent("filechooser");
     await tabTo(page, add, { max: 20 });
     await page.keyboard.press("Enter");
@@ -204,8 +175,6 @@ test.describe("Plugin management: remove @wf:plugin-management-remove", () => {
     await page.keyboard.press("Enter");
     await expect(dialog).toBeHidden();
 
-    // The row stays, now Removed, still holding its Library data: the size
-    // shows and Delete data is offered.
     await expect(main(page).getByRole("button", { name: /^Tracer Fixture/ })).toBeVisible();
     await expect(main(page).getByText("Removed", { exact: true })).toBeVisible();
     await expect(main(page).getByText("Library data")).toBeVisible();
@@ -233,7 +202,6 @@ test.describe("Plugin management: remove @wf:plugin-management-remove", () => {
     await page.keyboard.press("Enter");
     await expect(dialog).toBeHidden();
 
-    // The row stays Removed, its data gone: no Delete data is offered.
     await expect(main(page).getByRole("button", { name: /^Tracer Fixture/ })).toBeVisible();
     await expect(main(page).getByText("Removed", { exact: true })).toBeVisible();
     await expect(main(page).getByRole("button", { name: "Delete data", exact: true })).toHaveCount(
@@ -243,17 +211,14 @@ test.describe("Plugin management: remove @wf:plugin-management-remove", () => {
 });
 
 test.describe("Plugin management: reinstall a Built-in @wf:plugin-management-reinstall", () => {
-  // The seeded folder is also the shipped copy (the hash defaults to the
-  // folder's own), so the untouched Built-in starts installed with its first
-  // sight (off, its Plugin Permissions pre-granted) and a Reinstall restores
-  // exactly it.
   test.use({ library: "empty", plugins: ["approvals"], builtInPlugins: [{ id: "approvals" }] });
 
-  test("removes a Built-in and reinstalls the bundled copy", async ({ page }) => {
+  test("removes a Built-in seeded installed off with permissions pre-granted and reinstalls the bundled copy", async ({
+    page,
+  }) => {
     await openPluginsSection(page);
     await expandRow(page, "Approvals Fixture");
     await expect(main(page).getByText("Built-in", { exact: true })).toBeVisible();
-    // First sight: pre-granted, so off with no review needed.
     await expect(
       main(page).getByRole("switch", { name: "Enable Approvals Fixture" })
     ).not.toBeChecked();
@@ -263,14 +228,12 @@ test.describe("Plugin management: reinstall a Built-in @wf:plugin-management-rei
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("alertdialog", { name: "Remove Approvals Fixture?" });
     await expect(dialog).toBeVisible();
-    // A Built-in carries no third-party warning.
     await expect(dialog.getByText(/cannot recover this third-party Plugin/)).toHaveCount(0);
     const confirm = dialog.getByRole("button", { name: "Confirm", exact: true });
     await tabTo(page, confirm, { max: 12 });
     await page.keyboard.press("Enter");
     await expect(dialog).toBeHidden();
 
-    // The row stays, now Removed, offering Reinstall.
     await expect(main(page).getByText("Removed", { exact: true })).toBeVisible();
     const reinstall = main(page).getByRole("button", { name: "Reinstall", exact: true });
     await expect(reinstall).toBeVisible();
@@ -287,8 +250,6 @@ test.describe("Plugin management: reinstall a Built-in @wf:plugin-management-rei
     await tabTo(page, confirmReinstall, { max: 12 });
     await page.keyboard.press("Enter");
 
-    // The shipped copy is written again: the row is installed with a fresh
-    // first sight again (off, pre-granted).
     await expect(main(page).getByText("Removed", { exact: true })).toHaveCount(0);
     await expect(
       main(page).getByRole("switch", { name: "Enable Approvals Fixture" })
@@ -301,9 +262,7 @@ test.describe("Plugin management: reinstall a Built-in @wf:plugin-management-rei
 test.describe("Plugin management: restart a stopped Plugin @wf:plugin-management-restart", () => {
   test.use({ library: "empty", plugins: ["remote-ui"] });
 
-  test("shows Stopped with its reason and restarts it", async ({ page }) => {
-    // Reach the remote-ui fixture's page and make it declare an interface the
-    // host kit never carries, which stops it with `remote-ui-limit` (#438).
+  test("shows Stopped with its reason (remote-ui-limit) and restarts it", async ({ page }) => {
     await page.goto("/");
     const nav = page.getByRole("listbox", { name: "Primary navigation" });
     const navOption = nav.getByRole("option", { name: /^UI fixture/ });
@@ -323,8 +282,6 @@ test.describe("Plugin management: restart a stopped Plugin @wf:plugin-management
         .filter({ hasText: "declared an interface Maibuk could not accept and was stopped." })
     ).toBeVisible();
 
-    // Settings by the `g s` sequence: no reload, so this launch's lifecycle
-    // keeps the stopped state the row must show.
     await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("s");
@@ -340,7 +297,6 @@ test.describe("Plugin management: restart a stopped Plugin @wf:plugin-management
     ).toBeVisible();
     await capture(page, "plugin-management-stopped");
 
-    // A Stopped Plugin's Settings row offers "Try again" (#618), not "Restart".
     const tryAgain = main(page).getByRole("button", { name: "Try again", exact: true });
     await tabTo(page, tryAgain, { max: 20 });
     await page.keyboard.press("Enter");
@@ -353,12 +309,9 @@ test.describe("Plugin management: restart a stopped Plugin @wf:plugin-management
 });
 
 test.describe("Plugin management by touch @touch", () => {
-  /** Opens Settings on a phone and taps into the Plugins section. */
   async function tapPluginsSection(page: Page): Promise<void> {
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-    // On a phone the outline is replaced by the sticky section bar. The menu is
-    // labelled by its trigger, so its name starts with "Jump to section".
     await page.getByRole("button", { name: /^Jump to section/ }).tap();
     const menu = page.getByRole("menu", { name: /^Jump to section/ });
     await expect(menu).toBeVisible();
@@ -458,7 +411,6 @@ test.describe("Plugin management by touch @touch", () => {
       await expect(reinstallDialog).toBeVisible();
       await reinstallDialog.getByRole("button", { name: "Reinstall", exact: true }).tap();
 
-      // The shipped copy is written again: installed with a fresh first sight.
       await expect(main(page).getByText("Removed", { exact: true })).toHaveCount(0);
       await expect(
         main(page).getByRole("switch", { name: "Enable Approvals Fixture" })

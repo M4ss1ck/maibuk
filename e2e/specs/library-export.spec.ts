@@ -15,16 +15,11 @@ import { BACKUPS_CHAPTERS, BACKUPS_NOTE } from "../support/seed/backups-present"
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Book Export (issue #213): the Export dialog reached from the Book Editor
-// header. Downloads are captured and their contents checked — the EPUB is
-// unzipped and its Table of Contents, numbered chapters, and Maibuk stylesheet
-// asserted; the PDF's header, page count, and chosen page size are checked.
 test.use({ library: "backupsPresent" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
 const chapterList = (page: Page) => page.getByRole("complementary", { name: "Chapter list" });
 
-/** Opens the seeded Book and leaves focus in the Chapter list. */
 async function enterBook(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByRole("grid", { name: "Books" }).getByRole("row")).toHaveCount(1);
@@ -35,12 +30,9 @@ async function enterBook(page: Page): Promise<void> {
   await expect(chapterList(page)).toBeVisible();
 }
 
-/** Opens the Book Export dialog from the header button; focus lands on EPUB. */
 async function openExportDialog(page: Page) {
   await enterBook(page);
   const trigger = page.getByRole("button", { name: "Export Book" });
-  // The title bar sits above the Chapter list in document order, so Shift+Tab
-  // walks back into the header to Export Book.
   await tabTo(page, trigger, { max: 40, backwards: true });
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Export Book" });
@@ -65,7 +57,6 @@ test.describe("Book export @wf:export-book-epub", () => {
   }) => {
     const dialog = await openExportDialog(page);
 
-    // Space toggles the EPUB switches; TOC and numbering stay on for the export.
     const toc = dialog.getByRole("switch", { name: "Include Table of Contents" });
     await tabTo(page, toc, { max: 4 });
     await page.keyboard.press("Space");
@@ -83,14 +74,10 @@ test.describe("Book export @wf:export-book-epub", () => {
     const texts = new Map(Object.entries(files).map(([name, bytes]) => [name, strFromU8(bytes)]));
 
     const all = [...texts.values()].join("\n");
-    // The Book metadata travels with the EPUB (XML-escaped in the package).
     expect(all).toContain("The Keeper&#39;s Atlas");
-    // Numbered chapters: the generator prefixes each Chapter title.
     expect(all).toMatch(/Chapter 1:\s*Landfall/);
     expect(all).toMatch(/Chapter 2:\s*The Light/);
-    // Maibuk's stylesheet travels with the EPUB.
     expect(all).toContain('font-family: Georgia, "Times New Roman", serif');
-    // Chapter text lives in the reading documents, not only in the TOC.
     const bodies = [...texts.entries()]
       .filter(([name]) => name.endsWith(".xhtml") && !name.endsWith("toc.xhtml"))
       .map(([, text]) => text)
@@ -147,7 +134,6 @@ test.describe("Book export @wf:export-book-pdf", () => {
     await page.keyboard.press("Space");
     await expect(pageNumbers).toBeChecked();
 
-    // Page size: open the listbox by keyboard and arrow onto US Letter.
     const pageSize = dialog.getByRole("button", { name: "Page size" });
     await tabTo(page, pageSize, { max: 6 });
     await page.keyboard.press("Enter");
@@ -157,8 +143,6 @@ test.describe("Book export @wf:export-book-pdf", () => {
     await page.keyboard.press("Enter");
     await expect(pageSize).toContainText("US Letter");
 
-    // Margins: same listbox path, choosing Wide. A fresh tabTo keeps this robust
-    // to where the Select restored focus after the page-size selection.
     const margins = dialog.getByRole("button", { name: "Margins" });
     await tabTo(page, margins, { max: 12 });
     await page.keyboard.press("Enter");
@@ -174,7 +158,6 @@ test.describe("Book export @wf:export-book-pdf", () => {
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
     const document = await PDFDocument.load(bytes);
     expect(document.getPageCount()).toBeGreaterThanOrEqual(1);
-    // US Letter measures 612 × 792 pt.
     const { width, height } = document.getPage(0).getSize();
     expect(Math.round(width)).toBe(612);
     expect(Math.round(height)).toBe(792);
@@ -195,23 +178,17 @@ test.describe("Book export @wf:export-book-pdf", () => {
   });
 });
 
-// PDF text warning (issue #706): the PDF's built-in fonts encode through
-// Windows-1252, so text outside it would come out garbled. Both PDF paths warn
-// first, and the author chooses whether to continue. The Polish words below are
-// the ones the issue rendered as garbage; the EPUB keeps them.
 const UNSUPPORTED_TEXT = "Zażółć gęślą jaźń";
 
 const warningDialog = (page: Page) =>
   page.getByRole("alertdialog", { name: "Some text may be unreadable in this PDF" });
 
-/** Watches every download the page starts, so a cancelled export can be proven to start none. */
 function recordDownloads(page: Page): Download[] {
   const downloads: Download[] = [];
   page.on("download", (download) => downloads.push(download));
   return downloads;
 }
 
-/** Types the unsupported text into the open editor and waits until the Chapter or Note is saved. */
 async function typeUnsupportedText(page: Page, textbox: Locator): Promise<void> {
   await tabTo(page, textbox, { max: 80 });
   await expect(textbox).toBeFocused();
@@ -230,7 +207,6 @@ test.describe("PDF text warning @wf:export-pdf-text-warning", () => {
     await enterBook(page);
     await typeUnsupportedText(page, editorText(page));
 
-    // Back out of the editor and walk up into the header's Export Book button.
     await page.keyboard.press("Escape");
     await expect(chapterList(page)).toBeVisible();
     await tabTo(page, page.getByRole("button", { name: "Export Book" }), {
@@ -257,14 +233,12 @@ test.describe("PDF text warning @wf:export-pdf-text-warning", () => {
       warning.getByRole("button", { name: "Export PDF anyway", exact: true })
     ).toBeVisible();
 
-    // Escape closes only the warning: the Export dialog stays up and nothing downloads.
     await page.keyboard.press("Escape");
     await expect(warning).toBeHidden();
     await expect(dialog).toBeVisible();
     expect(downloads).toHaveLength(0);
     await expect(exportPdf).toBeFocused();
 
-    // The same warning returns, and its Cancel exports nothing either.
     await page.keyboard.press("Enter");
     await expect(warning).toBeVisible();
     await tabTo(page, warning.getByRole("button", { name: "Cancel", exact: true }), { max: 4 });
@@ -274,7 +248,6 @@ test.describe("PDF text warning @wf:export-pdf-text-warning", () => {
     expect(downloads).toHaveLength(0);
     await expect(exportPdf).toBeFocused();
 
-    // Export PDF anyway is the only path that starts the download.
     await page.keyboard.press("Enter");
     await expect(warning).toBeVisible();
     await tabTo(page, warning.getByRole("button", { name: "Export PDF anyway", exact: true }), {
@@ -293,8 +266,6 @@ test.describe("PDF text warning @wf:export-pdf-text-warning", () => {
     page,
   }) => {
     const downloads = recordDownloads(page);
-    // The Note editor's toolbar holds the export buttons; an expanded toolbar
-    // wraps them into view instead of clipping the row.
     await seedSettings(page, { toolbarExpanded: true });
 
     const gallery = page.getByRole("grid", { name: "Notes" });
@@ -313,8 +284,6 @@ test.describe("PDF text warning @wf:export-pdf-text-warning", () => {
     const noteText = page.getByRole("textbox", { name: "Text", exact: true });
     await typeUnsupportedText(page, noteText);
 
-    // Escape leaves the writing surface; Tab then walks the title bar into the
-    // editor toolbar, which is one Tab stop that the arrows move through.
     await page.keyboard.press("Escape");
     const toolbar = page.getByRole("toolbar", { name: "Toolbar" });
     for (let i = 0; i < 40 && !(await isFocusWithin(toolbar)); i++) {

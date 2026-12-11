@@ -1,10 +1,6 @@
 import { expect, test } from "../support/test";
 import { expectTabContained, pressUntilFocused, tabTo } from "../support/keyboard";
 
-// First harness journey: an empty Library, Alt+N (the web default; browsers
-// keep Ctrl+N), a Book, a Chapter, text, Mod+S, reload. The edges each get
-// their own test (matrix row books-create).
-
 test.describe("books-create @wf:books-create @sc:bookList.newBook @sc:common.save", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
@@ -33,7 +29,6 @@ test.describe("books-create @wf:books-create @sc:bookList.newBook @sc:common.sav
   });
 
   test("Esc cancels and returns focus to the New Book button that opened it", async ({ page }) => {
-    // "Book actions" is one Tab stop; arrows move inside it.
     const toolbar = page.getByRole("toolbar", { name: "Book actions" });
     const trigger = toolbar.getByRole("button", { name: /New Book/ });
     await tabTo(page, toolbar.getByRole("button").first());
@@ -85,7 +80,6 @@ test.describe("books-create @wf:books-create @sc:bookList.newBook @sc:common.sav
     await page.keyboard.type("Ada Marsh");
     await page.keyboard.press("Enter");
 
-    // Lands in the Book Editor with focus on the next step: Add Chapter.
     await expect(page).toHaveURL(/\/book\/[\w-]+$/);
     await expect(page.getByRole("heading", { name: "The Tide Clock", level: 1 })).toBeVisible();
     const addChapter = page.getByRole("button", { name: "Add Chapter" });
@@ -95,7 +89,6 @@ test.describe("books-create @wf:books-create @sc:bookList.newBook @sc:common.sav
     await page.keyboard.type("Low Water");
     await page.keyboard.press("Enter");
 
-    // The new Chapter opens with the caret in its text.
     const text = page.getByRole("textbox", { name: "Text of Low Water" });
     await expect(text).toBeFocused();
     await page.keyboard.type("The clock ran on tides, not hours.");

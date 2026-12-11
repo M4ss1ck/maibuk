@@ -1,7 +1,3 @@
-// Outline rail (issue #1046): the compact heading navigation in the editor
-// margin. The rail is a single Tab stop, follows the viewport rather than the
-// caret, and never covers text while its labels are closed.
-
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { expectFocusWithin, isFocusWithin, pressUntilFocused } from "../support/keyboard";
@@ -21,14 +17,6 @@ const railButton = (page: Page, name: string) =>
 const label = (page: Page, name: string) => rail(page).getByText(name, { exact: true });
 const scrollBox = (page: Page) => page.locator(".editor-content-surface").locator("..");
 
-/**
- * Tab indents in ProseMirror instead of leaving the text, so Escape hands
- * focus back to the Chapter list first, the way every editor spec does. From
- * there Tab moves forward through the editor toolbar to the rail's one Tab
- * stop, which sits before the text. The Toolbar itself is not that stop: React
- * Aria puts focus on one of its buttons, and which one is remembered from the
- * last visit.
- */
 async function focusRail(page: Page) {
   await page.keyboard.press("Escape");
   await expectFocusWithin(chapterList(page));
@@ -56,7 +44,6 @@ async function openEditor(page: Page) {
 const PARAGRAPH =
   "The keeper watched the storm roll in across the water and wrote a long paragraph about the light, the gulls, and every small change in the weather that the day had brought.";
 
-/** Three headings, each followed by enough paragraphs to scroll the editor. */
 async function writeThreeHeadings(page: Page) {
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Delete");
@@ -85,8 +72,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
     await writeThreeHeadings(page);
     await page.keyboard.press("Control+Home");
 
-    // Before/after evidence for the PR: the same editor page on the base (no
-    // rail) and on this branch.
     await capture(page, "outline-rail-page", { around: [scrollBox(page)] });
 
     await expect(rail(page)).toBeVisible();

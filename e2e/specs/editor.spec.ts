@@ -11,8 +11,6 @@ import {
 import { capture } from "../support/capture";
 import { test, expect } from "../support/test";
 
-// The editor slice (issue #205): typing and saving, the editor keymap,
-// Markdown input rules, global-shortcut leaks, and the formatting toolbar.
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -30,11 +28,9 @@ async function openEditor(page: Page) {
     page.getByRole("heading", { name: "The Lighthouse Keeper", level: 1 })
   ).toBeVisible();
   await expect(editorText(page)).toBeFocused();
-  // Wait for the Chapter's stored text, so a late content load cannot replace it.
   await expect(editorText(page)).toContainText("The storm came in from the west without warning.");
 }
 
-// Customize toolbar opens on its Toolbar layout; these specs drive the List layout.
 async function openToolbarSettingsList(page: Page) {
   await page.keyboard.press("Control+Shift+,");
   const dialog = page.getByRole("dialog", { name: "Customize toolbar" });
@@ -54,16 +50,12 @@ async function selectRange(page: Page, characters: number) {
   await page.keyboard.up("Shift");
 }
 
-/** Persists the latest typing before a reload, like an author's Mod+S. */
 async function saveNow(page: Page) {
-  // Let any debounced save settle to idle first: a Saved seen from idle can
-  // only belong to this manual save, so the reload cannot outrun it.
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
 
-/** Tabs from the Chapter list until focus is inside the formatting toolbar. */
 async function focusToolbar(page: Page) {
   page.keyboard.press("Escape");
   await expectFocusWithin(page.getByRole("complementary", { name: "Chapter list" }));
@@ -74,7 +66,6 @@ async function focusToolbar(page: Page) {
   throw new Error("Tab never reached the toolbar");
 }
 
-/** Enters the toolbar by Tab, then arrows back to a control (Size is first). */
 async function focusToolbarControl(page: Page, target: Locator) {
   await page.keyboard.press("Escape");
   await expectFocusWithin(page.getByRole("complementary", { name: "Chapter list" }));
@@ -124,8 +115,6 @@ test.describe("typing and saving @wf:editor-type-save @sc:common.save", () => {
 });
 
 test.describe("marks @wf:editor-keymap-marks @sc:editor.bold @sc:editor.italic @sc:editor.underline @sc:editor.strikethrough @sc:editor.highlight @sc:editor.subscript @sc:editor.superscript @sc:editor.code", () => {
-  // Code excludes every other mark, and sub/superscript exclude each other, so
-  // each shortcut gets its own word of the seeded sentence.
   const marks = [
     { name: "Bold", keys: "Control+b", word: "storm", tag: "strong" },
     { name: "Italic", keys: "Control+i", word: "came", tag: "em" },
@@ -145,8 +134,6 @@ test.describe("marks @wf:editor-keymap-marks @sc:editor.bold @sc:editor.italic @
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Delete");
 
-    // A collapsed caret applies the mark to the next typed text (TipTap's
-    // stored mark), which cannot collapse or miss the target like a selection.
     for (const item of marks) {
       await page.keyboard.press(item.keys);
       await expect(mark(page, item.name)).toHaveAttribute("aria-pressed", "true");
@@ -154,22 +141,14 @@ test.describe("marks @wf:editor-keymap-marks @sc:editor.bold @sc:editor.italic @
       await page.keyboard.press("Enter");
     }
 
-    // Inline Code is the last word, selected and marked directly: its stored
-    // mark stops applying after the first character.
     const code = marks[marks.length - 1];
     await page.keyboard.type(code.word);
-    // Wait for the typed word to land before selecting it: a selection started
-    // against a paragraph the editor has not settled can drop a Shift+Arrow
-    // step and mark only part of the word.
     const codeLine = editorText(page).locator("p").last();
     await expect(codeLine).toHaveText(code.word);
     await page.keyboard.press("End");
     await page.keyboard.down("Shift");
     await page.keyboard.press("Home");
     await page.keyboard.up("Shift");
-    // Shift+Home is a native selection change that ProseMirror reads on the
-    // async selectionchange event. The floating toolbar renders only once the
-    // editor's own selection is non-empty, so wait for it before the shortcut.
     await expect(page.locator(".selection-toolbar-enter")).toBeVisible();
     await page.keyboard.press(code.keys);
     await expect(mark(page, code.name)).toHaveAttribute("aria-pressed", "true");
@@ -198,9 +177,6 @@ test.describe("marks @wf:editor-keymap-marks @sc:editor.bold @sc:editor.italic @
 });
 
 test.describe("blocks @wf:editor-keymap-blocks @sc:editor.heading1 @sc:editor.heading2 @sc:editor.heading3 @sc:editor.bulletList @sc:editor.numberedList @sc:editor.taskList @sc:editor.quote @sc:editor.codeBlock", () => {
-  // The Chapter editor deliberately keeps task lists out (they are a Notes
-  // editor extension; its Task List button is disabled). The shortcut id is
-  // tagged here for the row; the Notes spec exercises it for real.
   test("Heading 1-3, bullet, numbered, quote and code block render and survive a reload", async ({
     page,
   }) => {
@@ -237,9 +213,6 @@ test.describe("blocks @wf:editor-keymap-blocks @sc:editor.heading1 @sc:editor.he
     await expect(editorText(page).getByRole("blockquote")).toHaveText("Six");
     await expect(editorText(page).getByRole("code")).toHaveText("Seven");
   });
-
-  // Task lists are a Notes-editor extension (the Chapter editor's Task List
-  // button is disabled); the Notes spec exercises the same shortcut.
 });
 
 test.describe("align and indent @wf:editor-keymap-align-indent @sc:editor.alignLeft @sc:editor.alignCenter @sc:editor.alignRight @sc:editor.alignJustify @sc:editor.increaseIndent @sc:editor.decreaseIndent", () => {
@@ -283,7 +256,6 @@ test.describe("align and indent @wf:editor-keymap-align-indent @sc:editor.alignL
     await page.keyboard.press("Shift+Tab");
     await expect(editorText(page).getByRole("list")).toHaveCount(1);
 
-    // Outside a list, Tab stays in the text; Esc then Tab leaves the editor.
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
@@ -391,9 +363,6 @@ test.describe("toolbar navigation @wf:editor-toolbar-nav", () => {
   });
 
   test('the header "More" overflow menu opens and runs an action by keyboard', async ({ page }) => {
-    // The overflow menu replaces the title bar's own buttons only when the
-    // header is narrow (below its @4xl container width); 820 px still lays
-    // out the desktop editor with its Chapter list.
     await page.setViewportSize({ width: 820, height: 800 });
     await openEditor(page);
     await page.keyboard.press("Escape");
@@ -401,13 +370,9 @@ test.describe("toolbar navigation @wf:editor-toolbar-nav", () => {
     const more = page
       .getByRole("banner", { name: "Book title bar" })
       .getByRole("button", { name: "More", exact: true });
-    // The title bar sits above the Chapter list in document order, so Shift+Tab
-    // walks back into the header to the More overflow menu.
     await tabTo(page, more, { backwards: true });
     await page.keyboard.press("Enter");
 
-    // At this width the title bar keeps its own Book Notes button too; the
-    // overflow menu's item renders after it.
     const item = page.getByRole("button", { name: "Book Notes" }).last();
     await expect(item).toBeVisible();
     await tabTo(page, item);
@@ -498,8 +463,6 @@ test.describe("toolbar selects @wf:editor-toolbar-selects", () => {
     await page.keyboard.type("Tight line");
     await expect(lineHeight).toHaveValue("1");
 
-    // Read-only geometry: the new paragraph must start where the previous
-    // line ends, like a Shift+Enter line, not one paragraph margin below.
     const next = editorText(page).locator("p", { hasText: "Tight line" });
     const previous = next.locator("xpath=preceding-sibling::p[1]");
     const [above, below] = [await previous.boundingBox(), await next.boundingBox()];
@@ -522,8 +485,6 @@ test.describe("toolbar selects @wf:editor-toolbar-selects", () => {
     await page.keyboard.press("Enter");
     await expect(editorText(page)).toBeFocused();
 
-    // Enter carries the value to the new paragraph, and the list then wraps
-    // that paragraph, so the value sits on the <p> inside each <li>.
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("- First item");
@@ -536,7 +497,6 @@ test.describe("toolbar selects @wf:editor-toolbar-selects", () => {
     await expect(second).toBeVisible();
     const [above, below] = [await first.boundingBox(), await second.boundingBox()];
     const line = await first.locator("p").boundingBox();
-    // One line per item, like Shift+Enter lines: no gap and no taller first line.
     expect(line!.height).toBeCloseTo(18, 0);
     expect(below!.y - above!.y).toBeCloseTo(line!.height, 0);
   });
@@ -555,7 +515,6 @@ test.describe("toolbar selects @wf:editor-toolbar-selects", () => {
     await expectFocusWithin(palette);
     await expectTabContained(page, palette);
     await capture(page, "editor-text-color-contrast", { around: [colorOptions, palette] });
-    // The page background is known, so the low-contrast check runs instead (#722).
     await expect(palette.getByText("Contrast cannot be checked")).toHaveCount(0);
     await tabTo(page, palette.getByRole("option", { name: "#000000" }));
     await pressUntilFocused(page, "ArrowRight", palette.getByRole("option", { name: "#EF4444" }), {
@@ -650,7 +609,6 @@ test.describe("toolbar settings @wf:editor-toolbar-settings @sc:editor.toolbarSe
     const startRows = dialog.getByRole("grid", { name: "Start" }).getByRole("row");
     const before = await startRows.allTextContents();
 
-    // A group list is one Tab stop; a row's controls are reached by arrows.
     await tabTo(page, startRows.first());
     await pressUntilFocused(
       page,
@@ -742,7 +700,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
   const previewButton = (page: Page, name: string) =>
     preview(page).getByRole("option", { name, exact: true });
 
-  /** Opens Customize toolbar with Mod+Shift+, and Tabs into the Toolbar preview. */
   async function openArrangement(page: Page) {
     await seedSettings(page, { toolbarExpanded: true });
     await openEditor(page);
@@ -753,7 +710,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
     await tabTo(page, preview(page).getByRole("option").first());
   }
 
-  /** Arrows inside the preview (reading order) until the named button has focus. */
   async function focusPreviewButton(page: Page, name: string) {
     await pressUntilFocused(page, "ArrowRight", previewButton(page, name), { max: 20 });
   }
@@ -778,7 +734,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
     await expect(preview(page).getByRole("option").first()).toHaveAccessibleName("Font");
     await expect(previewButton(page, "Font")).toBeFocused();
 
-    // The first Escape leaves the preview; the second closes the dialog.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(customize(page)).toBeHidden();
@@ -805,7 +760,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
     await expect(preview(page)).toBeVisible();
     await capture(page, "toolbar-arrangement-phone");
     const viewport = page.viewportSize();
-    // Polled: the panel's enter animation scales it for a moment.
     await expect
       .poll(async () => Math.round((await customize(page).boundingBox())?.width ?? 0))
       .toBe(viewport?.width);
@@ -815,7 +769,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
     });
     await expect(selectionPreview).toBeVisible();
     await capture(page, "toolbar-arrangement-phone-selection");
-    // The Selection Toolbar preview wraps on a narrow screen instead of running off the preview.
     for (const button of [
       selectionPreview.getByRole("option").first(),
       selectionPreview.getByRole("option").last(),
@@ -862,8 +815,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
 
     await focusPreviewButton(page, "Font");
     await page.keyboard.press("Enter");
-    // The preview wraps: Down moves a row at a time and leaves at the last one.
-    // Font has no tray option until it arrives, so wait on the tray itself.
     for (let i = 0; i < 10 && !(await isFocusWithin(tray(page))); i++) {
       await page.keyboard.press("ArrowDown");
     }
@@ -873,7 +824,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
     await expect(previewButton(page, "Font")).toHaveCount(0);
     await capture(page, "toolbar-arrangement-tray", { around: [tray(page)] });
 
-    // The first Escape leaves the preview; the second closes the dialog.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(editorText(page)).toBeFocused();
@@ -888,7 +838,6 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
 
     await pressUntilFocused(page, "ArrowRight", dividers.first(), { max: 20 });
     await page.keyboard.press("Enter");
-    // Carried into the tray, the divider waits on the Divider source.
     const source = tray(page).getByRole("option", { name: /^Add a divider/ });
     await pressUntilFocused(page, "ArrowDown", source, { max: 10 });
     await page.keyboard.press("Enter");
@@ -930,13 +879,11 @@ test.describe("toolbar arrangement @wf:editor-toolbar-arrangement", () => {
     await page.keyboard.press("Enter");
     await expect(selectionPreview.getByRole("option").first()).toHaveAccessibleName("Headings");
 
-    // The first Escape leaves the preview; the second closes the dialog.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(customize(page)).toBeHidden();
     await expect(editorText(page)).toBeFocused();
 
-    // The Editor Toolbar keeps its order: Undo still comes before Size.
     const sizeBox = await toolbar(page).getByRole("combobox", { name: "Size" }).boundingBox();
     const undoBox = await mark(page, "Undo").boundingBox();
     expect(sizeBox && undoBox && undoBox.x < sizeBox.x).toBe(true);

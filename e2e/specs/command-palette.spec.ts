@@ -1,8 +1,3 @@
-// Command Palette (issue #353): find and run anything by name, keyboard-only.
-// F1 and Mod+Shift+P open Commands mode with `>` typed; the Search Library
-// Command opens Library Search empty. Every test drives the search field, the
-// virtual-focus list, and the nested pages with the keyboard alone.
-
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { expectFocusWithin, expectTabContained, tabTo } from "../support/keyboard";
@@ -31,7 +26,6 @@ async function openPalette(page: Page): Promise<void> {
   await expect(searchbox(page)).toBeFocused();
 }
 
-/** Opens the palette in Library Search, as Mod+Alt+P and the Search Library Command do. */
 async function openLibrarySearch(page: Page): Promise<void> {
   await page.keyboard.press("Control+Alt+p");
   await expect(dialog(page)).toBeVisible();
@@ -39,31 +33,16 @@ async function openLibrarySearch(page: Page): Promise<void> {
   await expect(searchbox(page)).toHaveValue("");
 }
 
-/**
- * Types a query and waits for React Aria to name an active result: it moves
- * the input's aria-activedescendant 500 ms after typing, so arrows pressed
- * before that land on a stale row. Any row counts, even one the deferred list
- * has yet to re-rank: before Enter, wait for the wanted row itself
- * (`expectActiveOption`, or `arrowToOption` in Library Search).
- */
 async function search(page: Page, query: string): Promise<void> {
-  // A mode prefix is already typed; End keeps it and appends the query.
   await page.keyboard.press("End");
   await page.keyboard.type(query);
   await expect.poll(async () => searchbox(page).getAttribute("aria-activedescendant")).toBeTruthy();
 }
 
-/** The item key of the active result, read off the input's active descendant. */
 async function activeKey(page: Page): Promise<string> {
   return (await searchbox(page).getAttribute("aria-activedescendant")) ?? "";
 }
 
-/**
- * Arrows until the active result carries `marker` (e.g. `option-text:`), then
- * presses Enter. The text rows arrive asynchronously after the title rows and
- * the deferred list can reset the active result, so a bare Enter can land on
- * nothing; arrowing to the wanted row first makes the choice deterministic.
- */
 async function chooseRow(page: Page, marker: string): Promise<void> {
   await expect
     .poll(async () => {
@@ -76,7 +55,6 @@ async function chooseRow(page: Page, marker: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-/** Arrows until the item with key `key` is the active result (support/palette.ts). */
 async function arrowTo(page: Page, key: string, options: { max?: number } = {}): Promise<void> {
   await arrowToKey(page, dialog(page), key, options);
 }
@@ -115,22 +93,18 @@ test.describe("Command Palette open and close @wf:command-palette", () => {
     await expect(dialog(page)).toBeVisible();
     await expect(searchbox(page)).toBeFocused();
 
-    // Escape on an empty field closes and restores focus to the opener.
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(trigger).toBeFocused();
 
     await page.keyboard.press("F1");
     await expect(dialog(page)).toBeVisible();
-    // "light" matches the Light Command and the Theme Settings row: both
-    // sections fit in one frame for the screenshot.
     await search(page, "light");
     await expect(option(page, "Light")).toBeVisible();
     await expect(option(page, "Theme")).toBeVisible();
     await expectTabContained(page, dialog(page));
     await capture(page, "palette-open");
 
-    // One Escape closes the palette whatever the query, restoring focus.
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -145,13 +119,11 @@ test.describe("Command Palette Commands mode @wf:command-palette-commands-mode",
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 
     await openPalette(page);
-    // Commands mode is the field's own content: the prefix is already there.
     await expect(searchbox(page)).toHaveValue(">");
 
     await search(page, "light");
     await expect(option(page, "Light")).toBeVisible();
     await expect(option(page, "Theme")).toBeVisible();
-    // "light" is part of the seeded Book's title, yet Library items stay out.
     await expect(option(page, SEED_BOOK.title)).toHaveCount(0);
     await capture(page, "palette-commands-mode");
   });
@@ -167,7 +139,6 @@ test.describe("Command Palette Library Search @wf:command-palette-library-search
     await page.keyboard.press("End");
     await page.keyboard.press("Backspace");
 
-    // Still open, now empty, and listing Library pages rather than Commands.
     await expect(dialog(page)).toBeVisible();
     await expect(searchbox(page)).toBeFocused();
     await expect(searchbox(page)).toHaveValue("");
@@ -200,7 +171,6 @@ test.describe("Command Palette Library Search @wf:command-palette-library-search
     await openLibrarySearch(page);
     await expect(searchbox(page)).toHaveValue("");
     await expect(section(page, "Pages").getByRole("option")).toHaveCount(4);
-    // No Commands are suggested in Library Search.
     await expect(section(page, "Suggested")).toHaveCount(0);
   });
 });
@@ -268,7 +238,6 @@ test.describe("Command Palette entities @wf:command-palette", () => {
 
     const chip = dialog(page).getByText("Open Chapter", { exact: true });
     await expect(chip).toBeVisible();
-    // The page lists only this Book's Chapters: the other Book's is gone.
     await expect(option(page, SEED_CHAPTERS[0].title)).toBeVisible();
     await expect(option(page, SEED_CHAPTERS[2].title)).toHaveCount(0);
     await capture(page, "palette-nested-page");
@@ -286,8 +255,6 @@ test.describe("Command Palette settings @wf:command-palette", () => {
 
     await openPalette(page);
     await search(page, "theme");
-    // The query also matches Commands (Cycle theme first), so arrow to the
-    // Theme Settings row before choosing it.
     await arrowTo(page, "settingsRow:theme");
     await page.keyboard.press("Enter");
 
@@ -299,8 +266,6 @@ test.describe("Command Palette settings @wf:command-palette", () => {
   test.describe("with Backups", () => {
     test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
-    // Dictation controls do not mount in the hermetic WebKit environment;
-    // Editor exercises the same reveal path in both engines.
     for (const target of [
       {
         name: "Editor",
@@ -322,8 +287,6 @@ test.describe("Command Palette settings @wf:command-palette", () => {
       test(`a late Backup list keeps the ${target.name} row landed ${target.fromNote ? "from a Note" : "from Home"} @wf:command-palette ${target.tag}`, async ({
         page,
       }) => {
-        // Initial Backup loading changes the layout above the target. Seed
-        // a real full page and check the settled heading and control.
         await seedWebBackups(page, 10);
 
         if (target.fromNote) {
@@ -340,7 +303,6 @@ test.describe("Command Palette settings @wf:command-palette", () => {
 
         await expect(page).toHaveURL(/\/settings$/);
         await expectFocusWithin(page.locator(`[data-settings-row="${target.rowId}"]`));
-        // The late page is on screen; capture it before judging where it landed.
         await expect(page.getByRole("table")).toBeVisible();
         await capture(page, `palette-settings-backup-landing-${target.sectionId}`);
 
@@ -381,8 +343,6 @@ test.describe("Command Palette recent @wf:command-palette", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 
-    // Choosing a Command once records it in Recent. A navigating Command
-    // leaves the theme alone, so the capture below can emulate both schemes.
     await openPalette(page);
     await search(page, "go to notes");
     await expectActiveOption(dialog(page), option(page, "Go to Notes"));
@@ -417,7 +377,6 @@ test.describe("Command Palette pages @wf:command-palette", () => {
     const pages = section(page, "Pages").getByRole("option");
     await expect(pages.first()).toHaveAccessibleName("Open Chapter…");
     await expect(pages).toHaveCount(4);
-    // The last row sits whole inside the list, not cut by its bottom edge.
     const list = dialog(page).getByRole("listbox");
     const listBox = await list.boundingBox();
     const lastBox = await pages.last().boundingBox();
@@ -441,9 +400,6 @@ test.describe("Command Palette formatting @wf:command-palette", () => {
     await expect(text).toBeVisible();
     await tabTo(page, text, { max: 30 });
 
-    // Select the last word with the real keyboard gesture. The stats only
-    // report the selection once the editor has processed every press, so the
-    // palette never opens on a half-made selection.
     await page.keyboard.press("End");
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press("Shift+ArrowLeft");
@@ -473,21 +429,18 @@ test.describe("Library Search text results @wf:command-palette-text-search @sc:g
     await expect(textRow).toContainText("ferry");
     await capture(page, "palette-text-results");
 
-    // Whole word still matches, case-insensitively: the row stays.
     await page.keyboard.press("Alt+w");
     await expect(
       dialog(page).getByRole("button", { name: "Match Whole Word", exact: true })
     ).toHaveAttribute("aria-pressed", "true");
     await expect(section(page, "Text").getByRole("option")).toHaveCount(1);
 
-    // As a Regex it still matches: the row stays.
     await page.keyboard.press("Alt+r");
     await expect(
       dialog(page).getByRole("button", { name: "Use Regular Expression", exact: true })
     ).toHaveAttribute("aria-pressed", "true");
     await expect(section(page, "Text").getByRole("option")).toHaveCount(1);
 
-    // Match case kills the all-caps query: no Text rows, no results at all.
     await page.keyboard.press("Alt+c");
     await expect(
       dialog(page).getByRole("button", { name: "Match Case", exact: true })
@@ -535,7 +488,6 @@ test.describe("Library Search text results @wf:command-palette-text-search @sc:g
     const find = page.getByPlaceholder("Find...");
     await expect(find).toHaveValue("ferry");
 
-    // Close Find and Replace, leave the editor for the chapter list, and go back.
     await page.keyboard.press("Escape");
     await expect(find).toBeHidden();
     await page.keyboard.press("Escape");
@@ -543,7 +495,6 @@ test.describe("Library Search text results @wf:command-palette-text-search @sc:g
     await page.keyboard.press("Backspace");
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 
-    // Reopen the same chapter through its title row: no Find and Replace.
     await openLibrarySearch(page);
     await search(page, SEED_CHAPTERS[0].title);
     await expect(option(page, SEED_CHAPTERS[0].title)).toBeVisible();
@@ -568,8 +519,6 @@ test.describe("Library Search text results @wf:command-palette-text-search @sc:g
     await expect(dialog(page)).toBeHidden();
     await expect(page).toHaveURL(/\/canvas\/[\w-]+$/);
     await expect(page.getByRole("toolbar", { name: "Tools" })).toBeVisible();
-    // React Flow's node wrapper exposes only a testid (`rf__node-<id>`) and
-    // carries no accessible name, so the seeded card is located by its id.
     await expect(page.getByTestId(`rf__node-${PALETTE_CANVAS.cardId}`)).toHaveClass(/selected/);
     await expect(page.getByRole("button", { name: "Connect to…" })).toBeVisible();
   });
@@ -585,7 +534,6 @@ test.describe("Library Search text results @wf:command-palette-text-search @sc:g
     await page.keyboard.press("ControlOrMeta+f");
     const find = page.getByPlaceholder("Find...");
     await expect(find).toBeFocused();
-    // "table" only occurs inside "timetable".
     await page.keyboard.type("table");
     await expect(page.getByText("1 of 1")).toBeVisible();
 

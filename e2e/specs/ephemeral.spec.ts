@@ -4,10 +4,6 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Ephemeral (issue #209): a scratch buffer that is never saved, clears on
-// demand, and can be turned into a Note. Tab indents inside the rich-text
-// editor, so Escape is the way out to the header actions. A fresh device.
-
 const editor = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
 const clear = (page: Page) => page.getByRole("button", { name: "Clear", exact: true });
 const createNote = (page: Page) => page.getByRole("button", { name: "Create note", exact: true });
@@ -18,7 +14,6 @@ async function openEphemeral(page: Page) {
   await expect(page.getByRole("heading", { name: "Ephemeral", level: 1 })).toBeVisible();
 }
 
-/** Tabs from the top of the screen until the editor has focus. */
 async function focusEditor(page: Page) {
   await tabTo(page, editor(page), { max: 50 });
   await expect(editor(page)).toBeFocused();
@@ -73,7 +68,6 @@ test.describe("the Spell Check language @wf:ephemeral-write", () => {
     await expect(editor(page).locator(".spellcheck-error", { hasText: "casa" })).toHaveCount(0);
     await capture(page, "ephemeral-spanish-spell-check");
 
-    // The Note it becomes is written in the picked language.
     await page.keyboard.press("Escape");
     await expect(createNote(page)).toBeFocused();
     await page.keyboard.press("Enter");
@@ -89,7 +83,6 @@ test.describe("clearing the buffer @wf:ephemeral-clear", () => {
     await page.keyboard.type("Scratch text");
     await expect(words(page, 2)).toBeVisible();
 
-    // Tab indents inside the editor; Escape is the documented way out.
     await page.keyboard.press("Escape");
     await expect(createNote(page)).toBeFocused();
     await page.keyboard.press("Shift+Tab");
@@ -109,7 +102,6 @@ test.describe("turning the buffer into a Note @wf:ephemeral-to-note", () => {
     await openEphemeral(page);
     await focusEditor(page);
     await page.keyboard.type("Note body");
-    // The buffer enables Create note once the coalesced word count lands.
     await expect(words(page, 2)).toBeVisible();
 
     await page.keyboard.press("Escape");

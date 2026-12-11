@@ -1162,3 +1162,27 @@ Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
 In src/test/unit/features/covers/stage/surface.test.tsx, pointerOf defines pointerId and pointerType on a MouseEvent of a named pointer kind. jsdom has no class for such a pointer event, and the surface reads only those two added fields for mixed pointer tests. Using a real PointerEvent would fail in jsdom, and omitting the defined fields would make every named pointer look like the primary pointer.
 
 Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
+
+### WebKit sizes a Cover Label box by line metrics rather than glyph ink
+
+In e2e/specs/cover-pointer.spec.ts, the outline test allows FONT_BOX_SLACK of the ink height below the glyphs. WebKit sizes an SVG text element box from the whole font line metrics, and with a fallback font such as Noto Serif for Georgia the box reaches past the descenders by a fraction of the line. Asserting the outline ends exactly at the glyph ink fails in WebKit.
+
+Governs: `e2e/specs/cover-pointer.spec.ts`
+
+### A fixed Cover Label exactly as wide as its text stays one row in its text box
+
+In e2e/specs/cover-pointer.spec.ts, the tight fixed Label describe opens a Label whose box is exactly as wide as its text. The desktop WebKitGTK engine shapes the text box text differently unless the box keeps the kerning the layout measured with, and a hairline difference wraps the last word onto a second row (#800). Changing the box width or dropping that kerning makes the one row assertions fail.
+
+Governs: `e2e/specs/cover-pointer.spec.ts`
+
+### The pan test in e2e/specs/cover-svg.spec.ts reads one pan step from the first Alt+Arrow press because PAN_STEP_MM uses page units
+
+PAN_STEP_MM in src/pages/CoverDesigner.tsx is 20 page millimetres and the page rect sits inside the zoomed svg. The pan test in e2e/specs/cover-svg.spec.ts therefore reads one step size on screen from its first Alt+ArrowLeft press. Hardcoding that step in screen pixels breaks the remaining pan assertions at any zoom other than the one it assumes.
+
+Governs: `e2e/specs/cover-svg.spec.ts`
+
+### Layers rows in e2e/specs/cover-svg-templates.spec.ts are asserted after the Template picker closes because the open picker hides the Layers card
+
+While the Template picker is open it hides the Layers card from assistive tech. The test in e2e/specs/cover-svg-templates.spec.ts therefore checks the Cover Label rows after Escape closes the picker. Checking them while the picker is open finds no rows even when the Layers are correct.
+
+Governs: `e2e/specs/cover-svg-templates.spec.ts`

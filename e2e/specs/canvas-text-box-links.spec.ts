@@ -4,10 +4,6 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// A resting Text Box's Links (issue #716, stage 2): the node's Link entries in
-// its Item Menu, and the editing paths that must keep the editor's menu and the
-// selection bubble. Pointer activation stays with the Vitest suites.
-
 test.use({ library: "canvasWithNodes" });
 
 const flowNode = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`);
@@ -41,8 +37,6 @@ test.describe("Text Box links @wf:canvas-text-box-links", () => {
     await expect(menu).toBeVisible();
     const openLink = menu.getByRole("menuitem", { name: "Open Link" });
     await expect(openLink).toBeVisible();
-    // The keyboard gesture never landed on a Link, so it offers the single
-    // Link's entry and no Copy URL.
     await expect(menu.getByRole("menuitem", { name: "Copy URL" })).toHaveCount(0);
     await capture(page, "canvas-text-box-menu");
 
@@ -61,9 +55,6 @@ test.describe("Text Box links @wf:canvas-text-box-links", () => {
     await expect(menu).toBeVisible();
     await expect(page.getByRole("menu", { name: "Node actions" })).toHaveCount(0);
 
-    // A Canvas node sits under a CSS transform, which becomes the containing
-    // block for a fixed-position anchor. The menu must still open at the text,
-    // not offset by the node's canvas position.
     const nodeBox = await flowNode(page, "text-storm").boundingBox();
     expect(nodeBox).not.toBeNull();
     await expect.poll(async () => (await menu.boundingBox())?.x).toBeGreaterThanOrEqual(nodeBox!.x);
@@ -110,13 +101,10 @@ test.describe("Text Box links @wf:canvas-text-box-links", () => {
     await page.keyboard.press("Alt+F10");
     await expect(bold).toBeFocused();
 
-    // The arrows walk the controls without leaving the bubble.
     await page.keyboard.press("ArrowRight");
     await expect(bold).not.toBeFocused();
     await expect(bubble.locator(":focus")).toHaveCount(1);
 
-    // Escape lands back in the text, still editing the node, with the selection
-    // the bubble was acting on (so the bubble stays up).
     await page.keyboard.press("Escape");
     await expect(textEditor(page)).toBeFocused();
     await expect(bold).toBeVisible();
@@ -125,7 +113,6 @@ test.describe("Text Box links @wf:canvas-text-box-links", () => {
   test("the Size field's list applies to the selected text and Escape returns to it @wf:editor-selection-toolbar-comboboxes", async ({
     page,
   }) => {
-    // Font joins before Basic formatting, so the Command lands in the Size field.
     await seedSettings(page, {
       toolbarConfig: {
         start: [
@@ -160,7 +147,6 @@ test.describe("Text Box links @wf:canvas-text-box-links", () => {
     await expect(sized).toHaveText("Storm");
     await expect(sized).toHaveAttribute("style", /font-size:\s*24px/);
 
-    // Escape gives the text back, still editing the node, bubble up.
     await page.keyboard.press("Escape");
     await expect(textEditor(page)).toBeFocused();
     await expect(bubble).toBeVisible();

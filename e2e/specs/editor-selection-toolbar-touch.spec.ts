@@ -1,14 +1,8 @@
-// The Selection Toolbar's Font and Line Height fields by finger (#720). The
-// keyboard path lives in editor-context-menu.spec.ts; a tap on a field, its
-// chevron and an item applies, while a tap away drops a half-typed value.
-// Runs only in the `phone` project.
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-/** Font joins before Basic formatting and Line Height follows it. */
 const comboboxesConfig = {
   start: [
     { kind: "group", id: "font", toolbarVisible: true },
@@ -23,8 +17,6 @@ const floatingToolbar = (page: Page) => page.getByRole("toolbar", { name: "Selec
 const sizeField = (page: Page) => floatingToolbar(page).getByRole("combobox", { name: "Size" });
 const lineHeightField = (page: Page) =>
   floatingToolbar(page).getByRole("combobox", { name: "Line height" });
-// The chevron leaves the accessibility tree while its list is open, so the
-// field's own container is the handle on it.
 const chevronOf = (field: Locator) => field.locator("xpath=..").locator("button");
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
 const editorHtml = (page: Page) => page.locator(".ProseMirror").first().innerHTML();
@@ -39,8 +31,6 @@ async function openStormOnPhone(page: Page) {
   await page.getByRole("row", { name: "The Lighthouse Keeper" }).tap();
   await expect(editorText(page)).toContainText("The storm came in from the west without warning.");
   await editorText(page).tap();
-  // Home stops at the start of the wrapped line on a phone; the chapter start
-  // is the document start.
   await page.keyboard.press("Control+Home");
   for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
   await expect(floatingToolbar(page)).toBeVisible();
@@ -61,8 +51,6 @@ test.describe("phone selection toolbar fields @touch @wf:editor-selection-toolba
     await expect(floating).toBeVisible();
     await expect(kept).toHaveText("The s");
 
-    // A tap on the field opens its list on touch; the chevron closes and opens
-    // it again, so both controls are exercised before the pick.
     await expect(sizeField(page)).toHaveAttribute("aria-expanded", "true");
     await chevronOf(sizeField(page)).tap();
     await expect(sizeField(page)).toHaveAttribute("aria-expanded", "false");
@@ -85,8 +73,6 @@ test.describe("phone selection toolbar fields @touch @wf:editor-selection-toolba
     await openStormOnPhone(page);
     const field = lineHeightField(page);
 
-    // The bubble is wider than the phone: Line Height starts out of view and a
-    // tap on it scrolls the control into reach.
     const viewport = page.viewportSize();
     const before = await field.boundingBox();
     expect(before).not.toBeNull();
@@ -101,7 +87,6 @@ test.describe("phone selection toolbar fields @touch @wf:editor-selection-toolba
     await listbox.getByRole("option", { name: "1.5", exact: true, includeHidden: true }).tap();
 
     await expect(page.getByRole("listbox", { includeHidden: true })).toBeHidden();
-    // Line height belongs to the paragraph the selection sits in.
     const styled = editorText(page).locator('p[style*="line-height"]');
     await expect(styled).toHaveAttribute("style", /line-height:\s*1\.5/);
     await expect(editorText(page)).toBeFocused();
@@ -122,8 +107,6 @@ test.describe("phone selection toolbar fields @touch @wf:editor-selection-toolba
     await page.keyboard.type("9");
     await expect(sizeField(page)).toHaveValue("9");
 
-    // The open list marks the rest of the page aria-hidden, so the editor is
-    // reached by its own handle rather than by its accessible name.
     await page.getByRole("textbox", { name: /^Text of /, includeHidden: true }).tap();
 
     expect(await editorHtml(page)).toBe(before);
@@ -168,7 +151,6 @@ test.describe("phone Canvas text bubble fields @touch @wf:editor-selection-toolb
     await expect(listbox).toBeVisible();
     await listbox.getByRole("option", { name: "24", exact: true, includeHidden: true }).tap();
 
-    // The node keeps editing: its bubble stays up and the selection is styled.
     await expect(page.getByRole("listbox")).toBeHidden();
     await expect(bubble(page)).toBeVisible();
     const sized = textEditor(page).locator('[style*="font-size"]');
@@ -180,8 +162,6 @@ test.describe("phone Canvas text bubble fields @touch @wf:editor-selection-toolb
     await openMapOnPhone(page);
     await editStorm(page);
 
-    // Replace the node's text, then reach for its Size field with the text
-    // still uncommitted; the tap on the empty canvas must commit it.
     await page.keyboard.press("Control+a");
     await page.keyboard.type("Canvas edit");
     await bubble(page).getByRole("combobox", { name: "Size" }).tap();

@@ -1,8 +1,3 @@
-// The SVG Cover Designer's Template picker and Export dialog (issue #1112).
-// `oneBookTwoChapters` holds a Book with no Cover data, so its Cover opens the
-// picker on its own. Every step, from the Books grid to the download, is
-// driven by keyboard.
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { openCoverLayers } from "../support/cover";
@@ -18,7 +13,6 @@ const templatesPill = (page: Page) => page.getByRole("button", { name: "Template
 const exportPill = (page: Page) => page.getByRole("button", { name: "Export", exact: true });
 const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export" });
 
-// A Template names its Cover Labels by role; their text is the Book's title and author.
 const coverLabelRow = (page: Page, roleName: string) =>
   layers(page).getByRole("button", { name: `${roleName} Cover Label`, exact: true });
 
@@ -35,9 +29,7 @@ async function openEmptySvgCover(page: Page): Promise<void> {
   await expect(card).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+$/);
-  // The Book opens with its first Chapter focused; Escape before that lands nowhere.
   await expect(page.getByRole("textbox", { name: /^Text of / })).toBeFocused();
-  // Escape hands focus to the Chapter list pane, above which the title bar sits.
   await page.keyboard.press("Escape");
   await tabTo(page, page.getByRole("button", { name: "Design Cover", exact: true }), {
     max: 40,
@@ -49,7 +41,6 @@ async function openEmptySvgCover(page: Page): Promise<void> {
   await capture(page, "cover-svg-template-picker");
 }
 
-/** Focuses a React Aria Select, opens it, arrows to an option, and picks it. */
 async function chooseSelectOption(
   page: Page,
   select: Locator,
@@ -87,7 +78,6 @@ test.describe("SVG Cover Designer Templates and Export @wf:cover-svg-templates-e
     await expect(templatesDialog(page)).toHaveCount(0);
     await openCoverLayers(page);
     for (const [text, roleName] of bookLabels) {
-      // The stage draws each Label's text, wrapped line by line; the Book's values fill them.
       for (const word of text.split(" ")) {
         await expect(page.locator("svg text").filter({ hasText: word }).first()).toBeAttached();
       }
@@ -112,7 +102,6 @@ test.describe("SVG Cover Designer Templates and Export @wf:cover-svg-templates-e
     await expect(templatesDialog(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(templatesDialog(page)).toHaveCount(0);
-    // The open picker hides the Layers card from assistive tech, so check after it closes.
     for (const [, roleName] of bookLabels) {
       await expect(coverLabelRow(page, roleName)).toHaveCount(1);
     }
