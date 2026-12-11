@@ -1,11 +1,3 @@
-/**
- * The Maps import boundary (#744). Maps must build the way a third-party
- * Plugin does: every non-test `.ts`/`.tsx` under `plugins/maibuk-maps/` may
- * import from Maibuk only through `@/plugin-sdk` (and its subpaths), plus its
- * own relative files. Any other `@/` import, or a relative import that leaves
- * the folder, fails here.
- */
-
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,17 +5,14 @@ import { describe, expect, it } from "vitest";
 const ROOT = __dirname;
 const SOURCE_PATTERN = /\.(ts|tsx)$/;
 const TEST_PATTERN = /\.test\.(ts|tsx)$/;
-/** Test-only support beside the tests, like `test-support.ts`: never built, never shipped. */
 const TEST_SUPPORT_PATTERN = /(^|\/)test-support\.(ts|tsx)$/;
 
-/** Every file under `dir`, as absolute paths. */
 function listFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-/** Every module specifier a source file imports or re-exports. */
 function importSpecifiers(text: string): string[] {
   const patterns = [
     /\bfrom\s*["']([^"']+)["']/g,
@@ -41,7 +30,6 @@ function importSpecifiers(text: string): string[] {
   return specifiers;
 }
 
-/** Whether a relative specifier stays inside the Plugin folder. */
 function staysInside(fromFile: string, specifier: string): boolean {
   const target = resolve(dirname(fromFile), specifier);
   const inside = relative(ROOT, target);
@@ -78,8 +66,6 @@ describe("Maps import boundary", () => {
   });
 
   it("loads the Worker's Remote DOM polyfill before any other SDK import", () => {
-    // `@/plugin-sdk` touches HTMLElement when evaluated; imported first, the
-    // Worker crashes at start with "HTMLElement is not defined".
     const entry = importSpecifiers(readFileSync(join(ROOT, "index.tsx"), "utf8"));
     expect(entry[0]).toBe("@/plugin-sdk/worker-ui");
   });

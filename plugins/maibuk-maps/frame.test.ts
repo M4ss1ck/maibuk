@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Map Frame's drawing surface (#745) in jsdom: the real `assets/ui/map.html`
- * and `assets/ui/map.js`, the vendored Preact+htm library, a stand-in
- * `window.maibuk.port`, and the `globalThis.__mapTestHooks` seam the script
- * exposes for tests (a point converter, because jsdom has no layout, and a
- * cleanup). Each behavior is asserted by what the Frame drew and what it posted
- * to the Worker.
- */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +26,6 @@ const PURIFY = readFileSync(join(__dirname, "assets/ui/lib/purify.min.js"), "utf
 const INGEST = readFileSync(join(__dirname, "assets/ui/svg-ingest.js"), "utf8");
 const SCRIPT = readFileSync(join(__dirname, "assets/ui/map.js"), "utf8");
 
-/** One `window.maibuk.port`: records what the Frame posts, delivers scenes. */
 class FakePort {
   onmessage: ((event: MessageEvent) => void) | null = null;
   readonly messages: Record<string, unknown>[] = [];
@@ -42,7 +33,6 @@ class FakePort {
   postMessage(message: Record<string, unknown>): void {
     this.messages.push(message);
   }
-  /** Hands the Frame one Worker -> Frame message. */
   deliver(message: unknown): void {
     this.onmessage?.({ data: message } as MessageEvent);
   }
@@ -51,34 +41,13 @@ class FakePort {
 interface Frame {
   port: FakePort;
   cleanups: (() => void)[];
-  /**
-   * Where page point 0,0 sits on screen. The fake screen matrix maps a client
-   * point to page millimetres by subtracting it, so moving it mid-gesture is a
-   * host layout shift that moves the Frame under a still pointer.
-   */
   origin: [number, number];
-  /**
-   * How many screen pixels one page millimetre spans (#795), which the Frame
-   * asks for to keep a transform handle the same size on screen at every zoom.
-   * A browser answers from the surface's own pixel size; jsdom has no layout,
-   * so a test says it, and `null` stands for a document that cannot.
-   */
   scale: number | null;
-  /** Sends one scene, with the defaults a Select-tool, unzoomed view has. */
   scene(overrides?: Record<string, unknown>): void;
-  /**
-   * The SVG the Frame would rasterize, with each picture placeholder swapped for
-   * the blob URL it keeps: jsdom has no canvas, so a test reads the swap here.
-   */
   assetSvg(svg: string): string;
-  /**
-   * The Frame's mirrored copy of the handle maths (#795), which the parity test
-   * holds to `geometry.ts`'s results.
-   */
   transformBox(gesture: TransformGesture): TransformBox;
 }
 
-/** Loads the Frame's markup, the vendored libraries, and its scripts. */
 function loadFrame(): Frame {
   document.documentElement.innerHTML = HTML.replace(/^<!doctype html>\s*/i, "");
   const port = new FakePort();
@@ -100,8 +69,6 @@ function loadFrame(): Frame {
     },
   };
   try {
-    // The page's own order: the drawing library, then the sanitizer and the
-    // ingest rules an uploaded picture needs, then the Frame's script.
     new Function(LIBRARY)();
     new Function(PURIFY)();
     new Function(INGEST)();
@@ -143,7 +110,6 @@ function loadFrame(): Frame {
   };
 }
 
-/** One pointer event; jsdom has no PointerEvent, and the script reads no more. */
 function pointer(
   target: Element,
   type: string,
@@ -156,7 +122,6 @@ function pointer(
   );
 }
 
-/** One keydown on the Frame's document, which answers whether the Frame kept it. */
 function key(name: string, init: KeyboardEventInit = {}): KeyboardEvent {
   const event = new KeyboardEvent("keydown", {
     key: name,
@@ -168,10 +133,8 @@ function key(name: string, init: KeyboardEventInit = {}): KeyboardEvent {
   return event;
 }
 
-/** The Pen draft label the Worker sends: both plural forms, `{{count}}` to fill. */
 const PEN_LABEL = { one: "Pen line, {{count}} point", other: "Pen line, {{count}} points" };
 
-/** The readout chip's text the Worker sends: `{{value}}` for the millimetres or degrees. */
 const READOUT = {
   size: "{{value}} mm",
   angle: "{{value}}°",
@@ -221,8 +184,6 @@ describe("the Map Frame page", () => {
   it("mounts a document that exists in the Plugin folder", () => {
     expect(MAP_FRAME_SRC).toBe("assets/ui/map.html");
     expect(existsSync(join(__dirname, MAP_FRAME_SRC))).toBe(true);
-    // An uploaded picture is cleaned in the Frame (#756), so the sanitizer and
-    // the ingest rules load before map.js, which reaches them only when asked.
     const page = new DOMParser().parseFromString(HTML, "text/html");
     const scripts = Array.from(page.querySelectorAll("script")).map((script) =>
       script.getAttribute("src")
@@ -238,10 +199,6 @@ describe("the Map Frame page", () => {
 
 describe("the Map Label fonts", () => {
   it("declares one bundled face per shipped file, under the family the scene asks for", () => {
-    // The whole point of bundling the faces is that the Frame draws a Map Label
-    // in the same letterforms an export does, with nothing loaded from the
-    // network: a family the scene names but the page never declares would
-    // silently draw the browser's fallback.
     const files = readdirSync(join(__dirname, "assets/ui/fonts"))
       .filter((file) => file.endsWith(".ttf"))
       .sort();
@@ -251,9 +208,6 @@ describe("the Map Label fonts", () => {
       "MedievalSharp.ttf",
       "UncialAntiqua-Regular.ttf",
     ]);
-    // The faces live in a linked stylesheet: the Frame shim rewrites a
-    // stylesheet's relative url() to the file's blob URL, while an inline
-    // style's url() is never rewritten, so an inline @font-face would not load.
     expect(HTML).toContain('href="fonts.css"');
     for (const file of files) expect(CSS).toContain(`url("fonts/${file}")`);
 
@@ -263,17 +217,10 @@ describe("the Map Label fonts", () => {
       expect(CSS).toContain(`font-family: "${MAP_LABEL_FONT_FAMILIES[font]}"`);
     }
 
-    // The PDF Font is the author's own installed face: the Worker sends its
-    // bytes over the Frame's port and map.js registers the face, so the page
-    // itself declares no family for it.
     expect(CSS).not.toContain(`"${MAP_LABEL_FONT_FAMILIES.pdf}"`);
   });
 });
 
-/**
- * jsdom implements neither FontFace nor document.fonts, so the registration is
- * proven against a stub that records what the Frame handed it.
- */
 function stubFontFace(): { family: string; source: unknown }[] {
   const registered: { family: string; source: unknown }[] = [];
   (globalThis as Record<string, unknown>).FontFace = class {
@@ -318,7 +265,6 @@ describe("the author's PDF Font", () => {
       bytes: BYTES,
     });
 
-    // A font message is not a scene: the face arrives and the picture stays.
     expect(registered).toHaveLength(1);
     expect(document.querySelectorAll("[data-element-id]")).toHaveLength(1);
   });
@@ -342,8 +288,6 @@ describe("the author's PDF Font", () => {
   it("keeps drawing where the engine has no FontFace at all", () => {
     frame = loadFrame();
 
-    // No stub: document.fonts is undefined, what an engine without the
-    // FontFace API looks like. The label keeps its serif fallback.
     frame.port.deliver({
       kind: "font",
       family: MAP_LABEL_FONT_FAMILIES.pdf,
@@ -355,11 +299,9 @@ describe("the author's PDF Font", () => {
   });
 });
 
-/** One picture's bytes, base64, as they cross the port (#756). */
 const base64 = (text: string): string => btoa(text);
 const textOf = (data: string): string => atob(data);
 
-/** Waits for one reply the Frame posts a turn later, since an ingest is async. */
 async function reply(port: FakePort, index = 0): Promise<Record<string, unknown>> {
   await vi.waitFor(() => expect(port.messages.length).toBeGreaterThan(index));
   const message = port.messages[index];
@@ -367,7 +309,6 @@ async function reply(port: FakePort, index = 0): Promise<Record<string, unknown>
   return message;
 }
 
-/** One uploaded picture, in the namespace a real SVG file declares. */
 function picture(body: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
 }
@@ -391,7 +332,6 @@ describe("ingesting an uploaded SVG", () => {
       height: 36,
       recolorable: true,
     });
-    // The Library keeps the cleaned markup, never the bytes the file arrived with.
     const kept = textOf(String(answer.data));
     expect(kept).not.toContain("script");
     expect(kept).toContain("<path");
@@ -454,7 +394,6 @@ describe("ingesting an uploaded SVG", () => {
 });
 
 describe("ingesting an uploaded raster", () => {
-  /** jsdom has no decoder, so the Frame is given one that reports a size. */
   function stubBitmap(size: { width: number; height: number }): {
     blobs: Blob[];
     closed: number;
@@ -491,7 +430,6 @@ describe("ingesting an uploaded raster", () => {
     expect(await reply(frame.port)).toEqual({
       kind: "asset-ingested",
       requestId: 2,
-      // A raster is stored exactly as uploaded: its paints are pixels.
       data: "iVBORw0KGgo=",
       width: 640,
       height: 480,
@@ -518,8 +456,6 @@ describe("ingesting an uploaded raster", () => {
       reason: "invalid-image",
     });
 
-    // jsdom has no createImageBitmap at all, which is what an engine without
-    // the API looks like: the upload is refused rather than stored unmeasured.
     delete (globalThis as Record<string, unknown>).createImageBitmap;
     frame.port.deliver({
       kind: "ingest-asset",
@@ -555,8 +491,6 @@ describe("an ingest request", () => {
       data: base64(picture(`<rect width="4" height="4"/>`)),
     });
 
-    // A malformed request is dropped, not answered: the one after it is the
-    // only reply the Worker gets, and it keeps the id it asked with.
     expect(await reply(frame.port)).toMatchObject({ kind: "asset-ingested", requestId: 7 });
     expect(frame.port.messages).toHaveLength(1);
   });
@@ -583,8 +517,6 @@ describe("an uploaded picture's bytes", () => {
       frame.port.deliver(asset("a1", "AAAA"));
       expect(created).toEqual(["blob:mock/1"]);
 
-      // The same picture uploaded again replaces its URL, and the old one is
-      // freed rather than leaked for the life of the Frame.
       frame.port.deliver(asset("a1", "BBBB"));
       expect(created).toEqual(["blob:mock/1", "blob:mock/2"]);
       expect(revoked).toEqual(["blob:mock/1"]);
@@ -593,7 +525,6 @@ describe("an uploaded picture's bytes", () => {
       expect(created).toHaveLength(3);
       expect(revoked).toEqual(["blob:mock/1"]);
 
-      // A message with no id, type, or bytes keeps nothing.
       for (const message of [
         { kind: "asset" },
         { kind: "asset", id: "", mime: "image/png", data: "AAAA" },
@@ -604,7 +535,6 @@ describe("an uploaded picture's bytes", () => {
       }
       expect(created).toHaveLength(3);
 
-      // A Frame that goes away frees every picture it kept.
       for (const cleanup of frame.cleanups) cleanup();
       frame = null;
       expect(revoked).toEqual(["blob:mock/1", "blob:mock/2", "blob:mock/3"]);
@@ -631,7 +561,6 @@ describe("drawing the scene", () => {
     expect(page.getAttribute("data-tool")).toBe("select");
     expect(document.querySelector("rect")?.getAttribute("fill")).toBe("#d7e6ec");
 
-    // A hidden Element and one with no shape yet are not drawn; a locked one is.
     const groups = Array.from(document.querySelectorAll("[data-element-id]"));
     expect(groups.map((group) => group.getAttribute("data-element-id"))).toEqual(["e1"]);
     const line = groups[0].querySelector("path.map-line");
@@ -681,8 +610,6 @@ describe("drawing the scene", () => {
       ],
     });
 
-    // Every shape the Worker sends carries its width, so a missing one is a
-    // malformed primitive and not a guess at 0.6 mm.
     const lines = Array.from(document.querySelectorAll("path.map-line"));
     expect(lines).toHaveLength(1);
     expect(lines[0].getAttribute("d")).toBe("M 5 5 L 6 6");
@@ -726,7 +653,6 @@ describe("drawing the scene", () => {
         sceneElement({
           selected: true,
           shapes: [
-            // The Fill's colour and the texture laid over it draw one area.
             shape({ d: area, stroke: null, strokeWidth: 0, fill: "#cbd59f", fillRule: "evenodd" }),
             shape({
               d: area,
@@ -735,7 +661,6 @@ describe("drawing the scene", () => {
               fill: "url(#texture-grass)",
               fillRule: "evenodd",
             }),
-            // Two scattered Stamps, each clipped to the area it sits in.
             shape({
               d: "M -2 -2 L 2 -2 L 2 2 Z",
               transform: "translate(2 2)",
@@ -751,8 +676,6 @@ describe("drawing the scene", () => {
       ],
     });
 
-    // One outline marks the Fill's area, whatever paint or scatter it holds; a
-    // Stamp is content inside the area, never a separate outline of its own.
     const highlights = Array.from(document.querySelectorAll("path.map-selection"));
     expect(highlights).toHaveLength(1);
     expect(highlights[0].getAttribute("d")).toBe(area);
@@ -774,8 +697,6 @@ describe("drawing the scene", () => {
     const element = document.querySelector('[data-element-id="e1"]');
     expect(element?.closest('[clip-path="url(#map-page-clip)"]')).not.toBeNull();
 
-    // What the hand is drawing right now still shows past the edge, so the
-    // author sees the stroke they are making.
     pointer(svg(), "pointerdown", -30, 20);
     pointer(svg(), "pointermove", -20, 25);
     const live = document.querySelector("path.map-live");
@@ -832,7 +753,6 @@ describe("the scene's definitions", () => {
       defs?.querySelector("filter#soft-edge-b2")?.getAttribute("color-interpolation-filters")
     ).toBe("sRGB");
 
-    // The Element's art draws through its filter, in the texture it references.
     const group = document.querySelector('g[data-element-id="e1"]');
     const filtered = group?.querySelector('g[filter="url(#soft-edge-b2)"]');
     expect(filtered?.querySelector("path.map-line")?.getAttribute("fill")).toBe(
@@ -877,14 +797,8 @@ describe("the scene's definitions", () => {
     });
 
     const group = document.querySelector('g[data-element-id="e1"]');
-    // The Fill's own paint draws in page space, so it takes no clip and sits
-    // outside every clip group.
     expect(group?.querySelector(":scope > path.map-line")?.getAttribute("d")).toBe(area);
 
-    // The Stamp's art and its hit target both draw inside a group that carries
-    // the Clip Path: SVG applies a clip in the user space of the element that
-    // references it, so a clip on the transformed path itself would move the
-    // clip with the art and cut the Stamp away.
     const clipGroups = group?.querySelectorAll('g[clip-path="url(#fill-clip-a1)"]') ?? [];
     expect(clipGroups).toHaveLength(2);
     const clipped = Array.from(clipGroups).flatMap((clipGroup) =>
@@ -903,7 +817,6 @@ describe("the scene's definitions", () => {
       elements: [sceneElement({ shapes: [shape({ clip: 'x" onload="alert(1)' })] })],
     });
 
-    // Only the page's own clip is drawn; the scene's id never reaches an attribute.
     const clips = Array.from(document.querySelectorAll("[clip-path]"));
     expect(clips.map((node) => node.getAttribute("clip-path"))).toEqual(["url(#map-page-clip)"]);
   });
@@ -966,14 +879,11 @@ describe("Stamp shapes", () => {
 });
 
 describe("Map Label shapes", () => {
-  /** The baseline the test's label follows: 40 mm wide, its middle lifted 8 mm. */
   const BASELINE = "M 0 30 Q 20 14 40 30";
 
-  /** The label's selectable area, which paints no ink of its own. */
   const labelHit = () =>
     shape({ d: BASELINE, stroke: null, strokeWidth: 0, fill: null, hitOnly: true });
 
-  /** The label's text, following `BASELINE`, with the halo it is drawn over. */
   const labelText = (overrides: Record<string, unknown> = {}) => ({
     text: "The Reach",
     x: 20,
@@ -1003,9 +913,6 @@ describe("Map Label shapes", () => {
     expect(text?.querySelector("textPath")?.getAttribute("href")).toBe("#label-path-a1");
     expect(text?.querySelector("textPath")?.getAttribute("startOffset")).toBe("50%");
     expect(text?.textContent).toBe("The Reach");
-    // A text on a path starts from its startOffset. Chromium drops the textPath
-    // when the same <text> also carries an x, laying the run out at the origin
-    // with nothing painted (#751), so neither copy writes x or y.
     expect(text?.hasAttribute("x")).toBe(false);
     expect(text?.hasAttribute("y")).toBe(false);
   });
@@ -1031,7 +938,6 @@ describe("Map Label shapes", () => {
     });
 
     expect(document.querySelector("path.map-hit")?.getAttribute("d")).toBe(BASELINE);
-    // The hit path is a pointer target, not ink: the label's art is its text.
     expect(document.querySelectorAll("path.map-line")).toHaveLength(0);
     expect(document.querySelector("path.map-selection")?.getAttribute("d")).toBe(BASELINE);
   });
@@ -1053,8 +959,6 @@ describe("Map Label shapes", () => {
       ],
     });
 
-    // Halo and ink alike are italic and faded, in the label's own font, so the
-    // prompt previews how the text will look.
     const texts = Array.from(document.querySelectorAll("text.map-line"));
     expect(texts).toHaveLength(2);
     for (const text of texts) {
@@ -1069,7 +973,6 @@ describe("Map Label shapes", () => {
     pointer(hit, "pointerdown", 20, 30);
     expect(frame.port.messages).toEqual([{ kind: "select", id: "e1" }]);
 
-    // A label with text carries neither mark.
     frame.scene({ elements: [sceneElement({ shapes: [labelHit(), labelText()] })] });
     for (const text of document.querySelectorAll("text.map-line")) {
       expect(text.getAttribute("font-style")).toBeNull();
@@ -1093,7 +996,6 @@ describe("Map Label shapes", () => {
 });
 
 describe("the Map Label bend handle", () => {
-  /** The baseline a label at (100, 50), 40 mm wide, arching 8 mm draws. */
   const bendLabel = (overrides: Record<string, unknown> = {}) => ({
     x: 100,
     y: 50,
@@ -1103,14 +1005,12 @@ describe("the Map Label bend handle", () => {
     ...overrides,
   });
 
-  /** The one bend handle the Frame drew. */
   const handle = (): Element => {
     const circle = document.querySelector("circle.map-bend-handle");
     if (circle === null) throw new Error("the Frame drew no bend handle");
     return circle;
   };
 
-  /** Where the handle sits, in page millimetres. */
   const apex = (): [string | null, string | null] => [
     handle().getAttribute("cx"),
     handle().getAttribute("cy"),
@@ -1120,8 +1020,6 @@ describe("the Map Label bend handle", () => {
     frame = loadFrame();
     frame.scene({ elements: [sceneElement({ selected: true, label: bendLabel() })] });
 
-    // The label sits at (100, 50) and arches 8 mm toward the top of the page,
-    // so its apex, which the quadratic reaches at its middle, is (100, 42).
     expect(handle().getAttribute("data-bend-handle")).toBe("e1");
     expect(apex()).toEqual(["100", "42"]);
   });
@@ -1131,7 +1029,6 @@ describe("the Map Label bend handle", () => {
     frame.scene({
       elements: [sceneElement({ selected: true, label: bendLabel({ rotation: 90 }) })],
     });
-    // A quarter turn clockwise makes the label's arch lift toward page +x.
     expect(apex()).toEqual(["108", "50"]);
 
     for (const overrides of [{ locked: true }, { hidden: true }]) {
@@ -1153,17 +1050,13 @@ describe("the Map Label bend handle", () => {
 
     pointer(handle(), "pointerdown", 100, 42);
     pointer(svg(), "pointermove", 100, 36);
-    // The drag previews live: the handle and the curve follow the pointer.
     expect(apex()).toEqual(["100", "36"]);
     expect(document.querySelector("path.map-bend-preview")?.getAttribute("d")).toBe(
       "M 80 50 Q 100 22 120 50"
     );
     pointer(svg(), "pointerup", 100, 36);
 
-    // The press shaped the curve: it never picked or moved the label, and the
-    // whole drag is one message, so the Worker can make it one undo step.
     expect(frame.port.messages).toEqual([{ kind: "bendLabel", id: "e1", bend: 14 }]);
-    // The preview holds until the Worker answers, so the curve never jumps back.
     expect(apex()).toEqual(["100", "36"]);
     frame.scene({
       elements: [sceneElement({ selected: true, movable: true, label: bendLabel() })],
@@ -1178,7 +1071,6 @@ describe("the Map Label bend handle", () => {
     });
 
     pointer(handle(), "pointerdown", 100, 42);
-    // A third of a millimetre off the chord is too small to see: it snaps to 0.
     pointer(svg(), "pointermove", 100, 50.3);
     pointer(svg(), "pointerup", 100, 50.3);
 
@@ -1222,8 +1114,6 @@ describe("the Map Label bend handle", () => {
       elements: [sceneElement({ selected: true, movable: true, label: bendLabel() })],
     });
 
-    // A press on the handle's edge is not a drag: the pointer never travelled
-    // past the same threshold a Select drag uses, so the bend stays as it was.
     pointer(handle(), "pointerdown", 100, 44);
     pointer(svg(), "pointerup", 100, 44);
 
@@ -1232,7 +1122,6 @@ describe("the Map Label bend handle", () => {
 });
 
 describe("the Map Label bend arithmetic", () => {
-  /** One label writing on a page centred baseline; only its layout varies. */
   const label = (overrides: Partial<MapLabelElement>): MapLabelElement => ({
     id: "label",
     kind: "label",
@@ -1253,7 +1142,6 @@ describe("the Map Label bend arithmetic", () => {
     ...overrides,
   });
 
-  /** The middle of a quadratic baseline's three points, in page millimetres. */
   function midpoint(d: string): [number, number] {
     const match = /^M (-?[\d.]+) (-?[\d.]+) Q (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/.exec(d);
     if (match === null) throw new Error(`unexpected baseline: ${d}`);
@@ -1261,14 +1149,12 @@ describe("the Map Label bend arithmetic", () => {
     return [(sx + 2 * cx + ex) / 4, (sy + 2 * cy + ey) / 4];
   }
 
-  /** The handle's place, in page millimetres. */
   function apex(): [string | null, string | null] {
     const circle = document.querySelector("circle.map-bend-handle");
     if (circle === null) throw new Error("the Frame drew no bend handle");
     return [circle.getAttribute("cx"), circle.getAttribute("cy")];
   }
 
-  /** The one bend handle the Frame drew. */
   function handle(): Element {
     const circle = document.querySelector("circle.map-bend-handle");
     if (circle === null) throw new Error("the Frame drew no bend handle");
@@ -1288,12 +1174,10 @@ describe("the Map Label bend arithmetic", () => {
         elements: [sceneElement({ id: one.id, selected: true, movable: true, label: one })],
       });
 
-      // The handle sits on the midpoint of the baseline `maps.ts` draws.
       const [mx, my] = midpoint(labelBaselinePath(one, one.width));
       expect(Number(apex()[0])).toBeCloseTo(mx, 1);
       expect(Number(apex()[1])).toBeCloseTo(my, 1);
 
-      // Dragging to a point posts the bend `bendFromPoint` computes for it.
       const point: [number, number] = [one.x + 13, one.y - 6];
       pointer(handle(), "pointerdown", Number(apex()[0]), Number(apex()[1]));
       pointer(svg(), "pointermove", point[0], point[1]);
@@ -1504,7 +1388,6 @@ describe("the scene message", () => {
     ]);
     const labels = message.elements[1].shapes.filter((shape) => "text" in shape);
     expect(labels.map((shape) => ("text" in shape ? shape.text : ""))).toEqual(["0", "200 km"]);
-    // The font travels with the label, so the Frame and an export agree.
     for (const label of labels) expect(label).toMatchObject({ font: TEXT_FONT_FAMILY });
   });
 
@@ -1547,7 +1430,6 @@ describe("the scene message", () => {
     const defs = message.defs.join("");
     expect(defs).toContain('id="texture-grass"');
     expect(defs).toContain("<feGaussianBlur");
-    // The Element names its own Soft Edge filter, which the defs define.
     expect(message.elements[0].filter).toMatch(/^soft-edge-[0-9a-f]+$/);
     expect(defs).toContain(`id="${message.elements[0].filter}"`);
   });
@@ -1675,7 +1557,6 @@ describe("the area message", () => {
           [40, "40"],
         ],
       },
-      // A freehand outline is smoothed by the Worker, so it carries no curves.
       { ...valid, freehand: true },
     ]) {
       expect(parseFrameMessage(message)).toBeNull();
@@ -1928,7 +1809,6 @@ describe("the bendLabel message", () => {
       rotation: 90,
       width: 40,
       bend: 8,
-      // The text box's type travels with it (#800).
       text: "The Reach",
       lines: 1,
       sizing: "fixed",
@@ -1957,8 +1837,6 @@ describe("the Insert tool", () => {
   it("posts the page point of a Text tool click as the same insert message", () => {
     frame = loadFrame();
     frame.scene({ tool: "text" });
-    // The Frame keeps the tool the Worker named, and knows no Map Label: it
-    // reports the spot, and the Worker's tool decides what lands there.
     expect(svg().getAttribute("data-tool")).toBe("text");
 
     pointer(svg(), "pointerdown", 40, 30);
@@ -1969,7 +1847,6 @@ describe("the Insert tool", () => {
     frame = loadFrame();
     frame.scene({ tool: "insert" });
 
-    // Insert places with a pointer only; the arrows stay the host's Commands.
     expect(key("ArrowRight").defaultPrevented).toBe(false);
     expect(key("Enter").defaultPrevented).toBe(false);
     expect(frame.port.messages).toEqual([]);
@@ -2055,7 +1932,6 @@ describe("the Area tool", () => {
 
     pointer(svg(), "pointerup", 30, 40);
     expect(document.querySelector("path.map-live")).toBeNull();
-    // The Worker smooths and closes it exactly as it smooths a Pencil stroke.
     expect(frame.port.messages).toEqual([
       {
         kind: "area",
@@ -2082,12 +1958,10 @@ describe("the Area tool", () => {
     frame = loadFrame();
     frame.scene({ tool: "area" });
 
-    // The crosshair starts at the page centre, 100 by 50 mm.
     expect(document.querySelector("path.map-crosshair")?.getAttribute("d")).toBe(
       "M 98.5 50 L 101.5 50 M 100 48.5 L 100 51.5"
     );
 
-    // The Area tool keeps every key it handles, so the host's Commands never see it.
     expect(key("Enter").defaultPrevented).toBe(true);
     expect(key("ArrowRight").defaultPrevented).toBe(true);
     key("ArrowRight");
@@ -2099,7 +1973,6 @@ describe("the Area tool", () => {
       "M 100.5 52 L 103.5 52 M 102 50.5 L 102 53.5"
     );
 
-    // Back on the first point, Enter closes the outline.
     key("ArrowLeft");
     key("ArrowLeft");
     key("ArrowUp");
@@ -2149,7 +2022,6 @@ describe("the Area tool", () => {
       },
     ]);
 
-    // One or two points enclose nothing, so Escape keeps no outline at all.
     key("Enter");
     key("ArrowRight");
     key("Enter");
@@ -2172,12 +2044,10 @@ describe("the Pen", () => {
     frame.scene({ tool: "pen" });
     expect(svg().getAttribute("data-tool")).toBe("pen");
 
-    // The crosshair starts at the page centre, 100 by 50 mm.
     expect(document.querySelector("path.map-crosshair")?.getAttribute("d")).toBe(
       "M 98.5 50 L 101.5 50 M 100 48.5 L 100 51.5"
     );
 
-    // The Pen keeps every key it handles, so the host's Commands never see it.
     expect(key("Enter").defaultPrevented).toBe(true);
     expect(key("ArrowRight").defaultPrevented).toBe(true);
     expect(key("ArrowRight", { shiftKey: true }).defaultPrevented).toBe(true);
@@ -2188,7 +2058,6 @@ describe("the Pen", () => {
     key("ArrowDown");
     key("Enter");
 
-    // Back on the first point, Enter closes the line.
     key("ArrowLeft", { shiftKey: true });
     key("ArrowLeft");
     key("ArrowUp");
@@ -2221,7 +2090,6 @@ describe("the Pen", () => {
     const surface = document.getElementById("surface");
     if (surface === null) throw new Error("the Frame has no surface");
 
-    // The Worker sends both plural forms; the Frame picks by the count it holds.
     key("Enter");
     expect(surface.getAttribute("aria-label")).toBe("Línea de pluma: 1 punto");
     key("ArrowRight");
@@ -2230,7 +2098,6 @@ describe("the Pen", () => {
     key("Escape");
     expect(surface.hasAttribute("aria-label")).toBe(false);
 
-    // A scene with no label leaves the surface unnamed rather than in English.
     frame.scene({ tool: "pen", penLabel: { one: "", other: "" } });
     key("Enter");
     expect(surface.hasAttribute("aria-label")).toBe(false);
@@ -2240,7 +2107,6 @@ describe("the Pen", () => {
     frame = loadFrame();
     frame.scene({ tool: "pen" });
     expect(key("ArrowUp").defaultPrevented).toBe(true);
-    // A key the Pen does not handle still forwards as before (#760).
     expect(key("p").defaultPrevented).toBe(false);
     expect(key("z", { ctrlKey: true }).defaultPrevented).toBe(false);
   });
@@ -2327,7 +2193,6 @@ describe("the Pen", () => {
       },
     ]);
 
-    // A double click lands its second point on the first; only one is kept.
     pointer(svg(), "pointerdown", 60, 60);
     pointer(svg(), "pointerdown", 70, 70);
     pointer(svg(), "pointerdown", 70, 70);
@@ -2345,7 +2210,6 @@ describe("the Pen", () => {
 });
 
 describe("a double click on a Map Label with the Select tool (#800)", () => {
-  /** A Map Label's layout: a 84 mm wide cap at (100, 50), no bend. */
   const labelLayout = {
     x: 100,
     y: 50,
@@ -2354,7 +2218,6 @@ describe("a double click on a Map Label with the Select tool (#800)", () => {
     bend: 0,
   };
 
-  /** The drawn Element with the given id, as the Frame rendered it. */
   const drawn = (id: string): Element => {
     const element = document.querySelector(`[data-element-id="${id}"]`);
     if (element === null) throw new Error(`the Frame drew no ${id} Element`);
@@ -2420,8 +2283,6 @@ describe("a double click on a Map Label with the Select tool (#800)", () => {
     frame = loadFrame();
     frame.scene({ tool: "select", elements: [sceneElement({ id: "label1", label: labelLayout })] });
 
-    // The press's pointer capture retargets the double click to the <svg>. jsdom
-    // has no elementFromPoint, so the test stubs one that reports the label.
     const elementFromPoint = vi.fn(() => drawn("label1"));
     Object.defineProperty(document, "elementFromPoint", {
       configurable: true,
@@ -2482,7 +2343,6 @@ describe("the Shape tools", () => {
       pointer(svg(), "pointerdown", 10, 20);
       pointer(svg(), "pointermove", 50, 40);
       const preview = document.querySelector("path.map-shape-preview");
-      // The outline the Worker would draw, closed: a 40 by 20 mm box around (30, 30).
       expect(preview?.getAttribute("d")).toMatch(/^M /);
       expect(preview?.getAttribute("d")).toMatch(/ Z$/);
 
@@ -2500,8 +2360,6 @@ describe("the Shape tools", () => {
 
     pointer(svg(), "pointerdown", 10, 10);
     pointer(svg(), "pointermove", 50, 30, { shiftKey: true });
-    // The drag is 40 mm wide and 20 mm tall, so Shift makes a 40 mm square
-    // growing the way the drag went, exactly as `shapeFromCorners` does.
     expect(document.querySelector("path.map-shape-preview")?.getAttribute("d")).toBe(
       "M 10 10 L 50 10 L 50 50 L 10 50 Z"
     );
@@ -2516,8 +2374,6 @@ describe("the Shape tools", () => {
     frame = loadFrame();
     frame.scene({ tool: "ellipse" });
 
-    // Shift is down for the move, which squares the preview, and up again
-    // before the button lifts: the stored Shape follows the draft's Shift.
     pointer(svg(), "pointerdown", 10, 10);
     pointer(svg(), "pointermove", 50, 30, { shiftKey: true });
     pointer(svg(), "pointerup", 50, 30);
@@ -2535,7 +2391,6 @@ describe("the Shape tools", () => {
     pointer(svg(), "pointermove", 50, 10.5);
     pointer(svg(), "pointerup", 50, 10.5);
 
-    // A drag a little short on both sides draws nothing either.
     pointer(svg(), "pointerdown", 60, 10);
     pointer(svg(), "pointermove", 60.5, 10.5);
     pointer(svg(), "pointerup", 60.5, 10.5);
@@ -2577,12 +2432,10 @@ describe("the Bucket", () => {
     frame = loadFrame();
     frame.scene({ tool: "bucket" });
 
-    // The crosshair starts where the Pen's does: the page centre, 100 by 50 mm.
     expect(document.querySelector("path.map-crosshair")?.getAttribute("d")).toBe(
       "M 98.5 50 L 101.5 50 M 100 48.5 L 100 51.5"
     );
 
-    // The Bucket keeps the keys it handles, so the host's Commands never see them.
     expect(key("ArrowRight").defaultPrevented).toBe(true);
     expect(document.querySelector("path.map-crosshair")?.getAttribute("d")).toBe(
       "M 99.5 50 L 102.5 50 M 101 48.5 L 101 51.5"
@@ -2590,7 +2443,6 @@ describe("the Bucket", () => {
     expect(key("Enter").defaultPrevented).toBe(true);
     expect(frame.port.messages).toEqual([{ kind: "pour", point: [101, 50] }]);
 
-    // A key the Bucket does not handle still forwards as before (#760).
     expect(key("Backspace").defaultPrevented).toBe(false);
     expect(key("p").defaultPrevented).toBe(false);
   });
@@ -2616,7 +2468,6 @@ describe("the Bucket", () => {
     expect(document.querySelector("path.map-line")?.getAttribute("fill-rule")).toBe("evenodd");
     expect(document.querySelector("path.map-hit")?.getAttribute("fill-rule")).toBe("evenodd");
 
-    // A shape without one carries no attribute at all.
     frame.scene({ elements: [sceneElement()] });
     expect(document.querySelector("path.map-line")?.getAttribute("fill-rule")).toBeNull();
   });
@@ -2657,8 +2508,6 @@ describe("the Select tool", () => {
     const box = document.querySelector('g[data-element-id="scan"] path.map-hit');
     if (box === null) throw new Error("the picture drew no hit box");
 
-    // The box is the picture's own, centred on its point: a press inside it
-    // picks the Element, exactly as a Stamp's art does.
     pointer(box, "pointerdown", 100, 50);
     pointer(svg(), "pointermove", 110, 55);
     pointer(svg(), "pointerup", 110, 55);
@@ -2676,7 +2525,6 @@ describe("the Select tool", () => {
     expect(frame.port.messages).toEqual([{ kind: "select", id: null }]);
   });
 
-  /** The drawn group of one Element, whose transform carries the live drag. */
   const group = (id = "e1"): Element => {
     const element = document.querySelector(`g[data-element-id="${id}"]`);
     if (element === null) throw new Error(`the Frame drew no ${id}`);
@@ -2704,7 +2552,6 @@ describe("the Select tool", () => {
       { kind: "select", id: "e1" },
       { kind: "move", id: "e1", dx: 18, dy: -2 },
     ]);
-    // The preview holds until the Worker's answer, so the line never jumps back.
     expect(group().getAttribute("transform")).toBe("translate(18 -2)");
     frame.scene({ elements: [sceneElement({ movable: true })] });
     expect(group().getAttribute("transform")).toBeNull();
@@ -2718,9 +2565,6 @@ describe("the Select tool", () => {
     pointer(lineOf(), "pointerdown", 12, 12);
     pointer(svg(), "pointermove", 20, 15);
     expect(group().getAttribute("transform")).toBe("translate(8 3)");
-    // The press selected the Element, the host's Properties panel grew, and
-    // the Frame now sits 23 px lower under the same pointer: the Element must
-    // keep following the pointer, not jump by the shift.
     frame.origin[1] = 23;
     pointer(svg(), "pointermove", 30, 10);
     expect(group().getAttribute("transform")).toBe("translate(18 -2)");
@@ -2747,8 +2591,6 @@ describe("the Select tool", () => {
       frame = loadFrame();
       frame.scene({ elements: [sceneElement({ movable: true })], zoom });
 
-      // Three pixels is a shaky press; five is a drag, and the Element jumps
-      // to the pointer's whole travel so it stays under the pointer.
       pointer(lineOf(), "pointerdown", 12, 12);
       pointer(svg(), "pointermove", 15, 12);
       expect(group().getAttribute("transform")).toBeNull();
@@ -2774,13 +2616,10 @@ describe("the Select tool", () => {
 
     withId("pointerdown", 12, 12, 1, lineOf());
     withId("pointermove", 30, 30, 1, svg());
-    // A second finger neither picks nor drags, nor moves the first one's drag.
     withId("pointerdown", 40, 40, 2, lineOf());
     withId("pointermove", 60, 60, 2, svg());
     expect(group().getAttribute("transform")).toBe("translate(18 18)");
 
-    // The engine took the capture away with no pointerup: the drag ends, and
-    // the next press drags again instead of being ignored.
     withId("lostpointercapture", 30, 30, 1, svg());
     expect(group().getAttribute("transform")).toBeNull();
     withId("pointerdown", 12, 12, 3, lineOf());
@@ -2804,10 +2643,8 @@ describe("the Select tool", () => {
     pointer(svg(), "pointermove", 14, 25, { shiftKey: true });
     expect(group().getAttribute("transform")).toBe("translate(0 13)");
 
-    // Letting go of Shift with the pointer still frees the drag at once.
     document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", bubbles: true }));
     expect(group().getAttribute("transform")).toBe("translate(2 13)");
-    // Pressing it again constrains it again, before the pointer moves.
     const shift = key("Shift", { shiftKey: true });
     expect(shift.defaultPrevented).toBe(false);
     expect(group().getAttribute("transform")).toBe("translate(0 13)");
@@ -2829,7 +2666,6 @@ describe("the Select tool", () => {
     pointer(svg(), "pointerup", 40, 40);
 
     expect(frame.port.messages).toEqual([{ kind: "select", id: "e1" }]);
-    // With no drag in progress, Escape is the host's again.
     expect(key("Escape").defaultPrevented).toBe(false);
   });
 
@@ -2890,44 +2726,37 @@ describe("the Select tool", () => {
 });
 
 describe("the transform handles (#795)", () => {
-  /** The box a selected Stamp's handles sit on: 40 by 20 mm about (100, 50). */
   const handleBox = (overrides: Record<string, unknown> = {}) => ({
     box: { x: 100, y: 50, width: 40, height: 20, rotation: 0, ...overrides },
     handles: "corners",
   });
 
-  /** One Element carrying that box, selected. */
   const selected = (overrides: Record<string, unknown> = {}) =>
     sceneElement({ selected: true, transform: handleBox(), ...overrides });
 
-  /** The overlay the Frame drew for the selection. */
   const overlay = (): Element => {
     const group = document.querySelector("g.map-transform");
     if (group === null) throw new Error("the Frame drew no transform handles");
     return group;
   };
 
-  /** One grip the Frame drew, under `data-transform-handle`. */
   const grip = (id: string): Element => {
     const element = document.querySelector(`[data-transform-handle="${id}"]`);
     if (element === null) throw new Error(`the Frame drew no ${id} grip`);
     return element;
   };
 
-  /** The invisible shape that catches a press on one grip. */
   const target = (id: string): Element => {
     const element = document.querySelector(`[data-transform-handle-hit="${id}"]`);
     if (element === null) throw new Error(`the Frame drew no ${id} target`);
     return element;
   };
 
-  /** The middle of a drawn rectangle, in the box's own millimetres. */
   const centre = (element: Element): [number, number] => [
     Number(element.getAttribute("x")) + Number(element.getAttribute("width")) / 2,
     Number(element.getAttribute("y")) + Number(element.getAttribute("height")) / 2,
   ];
 
-  /** Where a `translate(x y)` transform puts an element, in page millimetres. */
   const translated = (element: Element): [number, number] => {
     const match = /^translate\(\s*(-?[\d.]+)\s+(-?[\d.]+)/.exec(
       element.getAttribute("transform") ?? ""
@@ -2936,29 +2765,24 @@ describe("the transform handles (#795)", () => {
     return [Number(match[1]), Number(match[2])];
   };
 
-  /** The box the overlay draws around the selection. */
   const outline = (): Element => {
     const element = overlay().querySelector("rect.map-transform-box");
     if (element === null) throw new Error("the selection drew no box");
     return element;
   };
 
-  /** The selected Element's own group, where a drag previews the art. */
   const elementGroup = (): Element => {
     const group = document.querySelector('g[data-element-id="e1"]');
     if (group === null) throw new Error("the Element drew no group");
     return group;
   };
 
-  /** How many screen pixels wide a drawn rectangle is, at `scale` px per mm. */
   const pixels = (element: Element, scale: number): number =>
     Number(element.getAttribute("width")) * scale;
 
-  /** The cursor a grip shows. */
   const cursor = (id: string): string =>
     (target(id) as unknown as SVGElement & { style: CSSStyleDeclaration }).style.cursor;
 
-  /** Makes the document report a finger's pointer, for the length of the call. */
   function withCoarsePointer<T>(run: () => T): T {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({
@@ -2982,8 +2806,6 @@ describe("the transform handles (#795)", () => {
     frame = loadFrame();
     frame.scene({ elements: [selected()] });
 
-    // The box arrives from the Worker, so the Frame never guesses it from the
-    // art: it draws the box as given, in the Element's own turned frame.
     const group = overlay();
     expect(group.getAttribute("data-transform")).toBe("e1");
     expect(group.getAttribute("transform")).toBe("translate(100 50)");
@@ -2993,7 +2815,6 @@ describe("the transform handles (#795)", () => {
     expect(outline?.getAttribute("width")).toBe("40");
     expect(outline?.getAttribute("height")).toBe("20");
 
-    // A grip sits on each corner of the box, not on the art it marks.
     expect(
       document.querySelectorAll(
         "[data-transform-handle='nw'], [data-transform-handle='ne'], [data-transform-handle='se'], [data-transform-handle='sw']"
@@ -3002,7 +2823,6 @@ describe("the transform handles (#795)", () => {
     expect(centre(grip("nw"))).toEqual([expect.closeTo(-20, 1), expect.closeTo(-10, 1)]);
     expect(centre(grip("se"))).toEqual([expect.closeTo(20, 1), expect.closeTo(10, 1)]);
 
-    // The turn grip is a circle on a stalk above the top edge's middle.
     const turn = grip("rotate");
     expect(turn.tagName.toLowerCase()).toBe("circle");
     expect(Number(turn.getAttribute("cx"))).toBe(0);
@@ -3015,7 +2835,6 @@ describe("the transform handles (#795)", () => {
     frame.scene({ elements: [selected({ transform: handleBox({ rotation: 30 }) })] });
 
     expect(overlay().getAttribute("transform")).toBe("translate(100 50) rotate(30)");
-    // The grips keep their corners of the box: the frame turns them, not the maths.
     expect(centre(grip("nw"))).toEqual([expect.closeTo(-20, 1), expect.closeTo(-10, 1)]);
   });
 
@@ -3025,8 +2844,6 @@ describe("the transform handles (#795)", () => {
     frame.scene({ elements: [selected()], zoom: 1 });
     const atOne = pixels(grip("nw"), 4);
 
-    // Zooming in doubles every page millimetre on screen, so the grip is drawn
-    // in half as many of them: 9 px at either zoom, as the issue asks.
     frame.scale = 8;
     frame.scene({ elements: [selected()], zoom: 2 });
     const atTwo = pixels(grip("nw"), 8);
@@ -3039,7 +2856,6 @@ describe("the transform handles (#795)", () => {
     frame = loadFrame();
     frame.scene({ elements: [selected()] });
 
-    // 24 px of slack around a 9 px square, so a mouse need not be precise.
     expect(pixels(target("nw"), 4)).toBeCloseTo(24, 1);
     expect(pixels(grip("nw"), 4)).toBeCloseTo(9, 1);
 
@@ -3047,7 +2863,6 @@ describe("the transform handles (#795)", () => {
       frame = loadFrame();
       frame.scene({ elements: [selected()] });
 
-      // A finger has no fine aim: larger grips and a 44 px target.
       expect(pixels(target("nw"), 4)).toBeCloseTo(44, 1);
       expect(pixels(grip("nw"), 4)).toBeGreaterThan(9);
     });
@@ -3063,8 +2878,6 @@ describe("the transform handles (#795)", () => {
     expect(cursor("sw")).toBe("nesw-resize");
     expect(cursor("rotate")).toBe("grab");
 
-    // A quarter turn carries each corner's arrow round with it, so the cursor
-    // still shows the way a drag would go.
     frame.scene({ elements: [selected({ transform: handleBox({ rotation: 90 }) })] });
     expect(cursor("nw")).toBe("nesw-resize");
     expect(cursor("ne")).toBe("nwse-resize");
@@ -3076,19 +2889,15 @@ describe("the transform handles (#795)", () => {
     const resting = pixels(grip("nw"), 4);
     expect(grip("nw").getAttribute("data-hovered")).toBeNull();
 
-    // A grip under the pointer is the one a press would take, so it stands out.
     pointer(target("nw"), "pointermove", 20, 20);
     expect(grip("nw").getAttribute("data-hovered")).toBe("true");
     expect(pixels(grip("nw"), 4)).toBeGreaterThan(resting);
-    // Filled solid by the stylesheet; the growth is drawn in page millimetres.
     expect(HTML).toMatch(/\[data-hovered="true"\][\s\S]*?fill-opacity:\s*1/);
 
-    // The turn grip answers the pointer the same way.
     pointer(target("rotate"), "pointermove", 100, 35);
     expect(grip("rotate").getAttribute("data-hovered")).toBe("true");
     expect(grip("nw").getAttribute("data-hovered")).toBeNull();
 
-    // Moving off the grips lets them rest again.
     pointer(svg(), "pointermove", 300, 300);
     expect(grip("nw").getAttribute("data-hovered")).toBeNull();
     expect(grip("rotate").getAttribute("data-hovered")).toBeNull();
@@ -3103,16 +2912,13 @@ describe("the transform handles (#795)", () => {
     expect(overlay().querySelector("rect.map-transform-box")).not.toBeNull();
     expect(document.querySelector("[data-transform-handle]")).toBeNull();
     expect(document.querySelector("[data-transform-handle-hit]")).toBeNull();
-    // The dash is the stylesheet's, on the box of a locked Element.
     expect(HTML).toMatch(/\[data-locked="true"\]\s+\.map-transform-box[\s\S]*?stroke-dasharray/);
 
-    // A small padlock at the box's corner says why it cannot be sized.
     const badge = overlay().querySelector("[data-transform-lock]");
     expect(badge).not.toBeNull();
     const body = overlay().querySelector("rect.map-transform-lock-body");
     expect(body).not.toBeNull();
     expect(overlay().querySelector("path.map-transform-lock-shackle")).not.toBeNull();
-    // Sized from the screen scale, so it stays legible at every zoom.
     const atOne = pixels(body as Element, 4);
     expect(atOne).toBeGreaterThan(0);
     frame.scale = 8;
@@ -3121,7 +2927,6 @@ describe("the transform handles (#795)", () => {
       pixels(overlay().querySelector("rect.map-transform-lock-body") as Element, 8)
     ).toBeCloseTo(atOne, 1);
 
-    // An unlocked Element carries grips instead, and no badge.
     frame.scale = 4;
     frame.scene({ elements: [selected()] });
     expect(document.querySelector("[data-transform-lock]")).toBeNull();
@@ -3141,10 +2946,7 @@ describe("the transform handles (#795)", () => {
     frame = loadFrame();
     frame.scene({ elements: [selected({ movable: true })] });
 
-    // One outline marks a selected Element: the box the grips sit on, not a
-    // second trace of the art under it.
     expect(document.querySelector("path.map-selection")).toBeNull();
-    // The overlay is drawn last, so a press reaches a grip before the art.
     const drawn = Array.from(svg().querySelectorAll("g[data-element-id], g.map-transform"));
     expect(drawn.at(-1)).toBe(overlay());
   });
@@ -3156,12 +2958,10 @@ describe("the transform handles (#795)", () => {
     pointer(target("se"), "pointerdown", 120, 60);
     pointer(svg(), "pointermove", 130, 70);
     pointer(svg(), "pointerup", 130, 70);
-    // The grip's own drag is the only edit it makes: no select and no move.
     expect(frame.port.messages).not.toContainEqual(expect.objectContaining({ kind: "select" }));
     expect(frame.port.messages).not.toContainEqual(expect.objectContaining({ kind: "move" }));
     frame.port.messages.length = 0;
 
-    // The Element's body still moves as it always did.
     const line = document.querySelector('g[data-element-id="e1"] path.map-line');
     if (line === null) throw new Error("the Element drew no line");
     pointer(line, "pointerdown", 12, 12);
@@ -3180,8 +2980,6 @@ describe("the transform handles (#795)", () => {
     pointer(target("se"), "pointerdown", 120, 60);
     pointer(svg(), "pointermove", 130, 65);
 
-    // Nothing travels to the Worker until release: the box, its handles, and
-    // the art itself follow the pointer inside this Frame.
     expect(frame.port.messages).toEqual([]);
     expect(outline().getAttribute("width")).toBe("50");
     expect(elementGroup().getAttribute("transform")).toBe(
@@ -3209,7 +3007,6 @@ describe("the transform handles (#795)", () => {
     );
     pointer(svg(), "pointerup", 130, 65);
 
-    // Both sides grow away from the centre, which stays where it was.
     expect(frame.port.messages).toEqual([
       {
         kind: "transformElement",
@@ -3230,8 +3027,6 @@ describe("the transform handles (#795)", () => {
       "translate(100 50) rotate(90) translate(-100 -50)"
     );
 
-    // 44° round from the grip's start is 134° from the box's own upright, and
-    // Shift lands it on 135°.
     const aim = (degrees: number): [number, number] => [
       100 + 15 * Math.cos((degrees * Math.PI) / 180),
       50 + 15 * Math.sin((degrees * Math.PI) / 180),
@@ -3255,8 +3050,6 @@ describe("the transform handles (#795)", () => {
     frame.scene({ elements: [selected()] });
 
     pointer(target("rotate"), "pointerdown", 100, 35);
-    // 89° round from the grip's start is 179° from the box's own upright, a
-    // degree short of a half turn, which the drag treats as straight down.
     const [x, y] = [
       100 + 15 * Math.cos((89 * Math.PI) / 180),
       50 + 15 * Math.sin((89 * Math.PI) / 180),
@@ -3273,11 +3066,9 @@ describe("the transform handles (#795)", () => {
     pointer(svg(), "pointermove", 130, 65);
     pointer(svg(), "pointerup", 130, 65);
 
-    // The Worker has not answered, so the Element keeps the size the drag gave it.
     expect(outline().getAttribute("width")).toBe("50");
     expect(elementGroup().getAttribute("transform")).toContain("scale(1.25)");
 
-    // A scene that still holds the start box ends the preview, as a refused drag does.
     frame.scene({ elements: [selected()] });
     expect(outline().getAttribute("width")).toBe("40");
     expect(elementGroup().getAttribute("transform")).toBeNull();
@@ -3293,11 +3084,9 @@ describe("the transform handles (#795)", () => {
     expect(document.querySelector("g.map-readout")).not.toBeNull();
     expect(document.querySelector("rect.map-transform-ghost")).not.toBeNull();
 
-    // Escape takes the start box back and the Worker never hears of the drag.
     expect(key("Escape").defaultPrevented).toBe(true);
     expect(outline().getAttribute("width")).toBe("40");
     expect(elementGroup().getAttribute("transform")).toBeNull();
-    // The chip and the ghost go with the drag, as the preview does.
     expect(document.querySelector("g.map-readout")).toBeNull();
     expect(document.querySelector("rect.map-transform-ghost")).toBeNull();
 
@@ -3307,25 +3096,21 @@ describe("the transform handles (#795)", () => {
 
   it("reads the size in page millimetres on a chip beside the pointer while resizing", () => {
     frame = loadFrame();
-    // The Worker's own readout text, so the chip reads in the app's language.
     frame.scene({
       elements: [selected()],
       readout: { size: "Tamaño {{value}} mm", angle: "{{value}}°" },
     });
 
     pointer(target("se"), "pointerdown", 120, 60);
-    // The press alone has not moved the box yet, so there is nothing to read.
     expect(document.querySelector("g.map-readout")).toBeNull();
     pointer(svg(), "pointermove", 130, 65);
 
     const chip = document.querySelector("g.map-readout");
     if (chip === null) throw new Error("the Frame drew no readout chip");
     expect(chip.querySelector("text")?.textContent).toBe("Tamaño 50 mm");
-    // Beside the pointer the drag follows, not at the box's own middle.
     const [x, y] = translated(chip);
     expect(Math.hypot(x - 130, y - 65)).toBeLessThan(10);
 
-    // The chip goes with the drag; a turn reads its angle instead (below).
     pointer(svg(), "pointerup", 130, 65);
     expect(document.querySelector("g.map-readout")).toBeNull();
   });
@@ -3349,19 +3134,16 @@ describe("the transform handles (#795)", () => {
     pointer(target("se"), "pointerdown", 120, 60);
     pointer(svg(), "pointermove", 130, 65);
 
-    // The ghost stays where the drag began, so the author compares old and new.
     const ghost = document.querySelector("rect.map-transform-ghost");
     if (ghost === null) throw new Error("the Frame drew no start-box ghost");
     expect(ghost.getAttribute("width")).toBe("40");
     expect(ghost.getAttribute("height")).toBe("20");
     expect(ghost.getAttribute("transform")).toBe("translate(100 50)");
-    // Dashed by the stylesheet, so it reads as a guide rather than the live box.
     expect(HTML).toMatch(/\.map-transform-ghost[\s\S]*?stroke-dasharray/);
 
     pointer(svg(), "pointerup", 130, 65);
     expect(document.querySelector("rect.map-transform-ghost")).toBeNull();
 
-    // A turn keeps the size it started with, so only a resize needs comparing.
     pointer(target("rotate"), "pointerdown", 100, 35);
     pointer(svg(), "pointermove", 110, 50);
     expect(document.querySelector("rect.map-transform-ghost")).toBeNull();
@@ -3378,7 +3160,6 @@ describe("the transform handles (#795)", () => {
     pointer(svg(), "pointermove", 110, 50, { shiftKey: true });
     const ticks = Array.from(document.querySelectorAll("line.map-transform-tick"));
     expect(ticks).toHaveLength(24);
-    // One tick per step, the first due up, which is a turn of 0°.
     const angles = ticks
       .map((tick) => {
         const dx = (Number(tick.getAttribute("x1")) + Number(tick.getAttribute("x2"))) / 2 - 100;
@@ -3387,7 +3168,6 @@ describe("the transform handles (#795)", () => {
       })
       .sort((one, two) => one - two);
     expect(angles.map((angle) => Math.round(angle) % 15)).toEqual(Array(24).fill(0));
-    // Written to two decimals, so a tick's own angle is within a rounding step.
     expect(angles[0]).toBeCloseTo(0, 1);
     expect(angles[1]).toBeCloseTo(15, 1);
 
@@ -3397,12 +3177,9 @@ describe("the transform handles (#795)", () => {
 
   it("previews the minimum size the Worker keeps when a drag passes the opposite corner", () => {
     frame = loadFrame();
-    // The Worker clamps a Stamp's or Map Image's size to 1 mm, and says so
-    // through the handle data, so the preview stops where the Worker will.
     frame.scene({ elements: [selected({ transform: { ...handleBox(), minSize: 1 } })] });
 
     pointer(target("se"), "pointerdown", 120, 60);
-    // Well past the anchored corner at (80, 40): the box must not flip.
     pointer(svg(), "pointermove", 0, 0);
 
     expect(outline().getAttribute("width")).toBe("1");
@@ -3421,8 +3198,6 @@ describe("the transform handles (#795)", () => {
     frame = loadFrame();
     frame.scale = 4;
     const grips = () => document.querySelectorAll("[data-transform-handle-hit]");
-    // 4 mm is 16 px, and 40 by 3 mm a long thin scale bar: all four corners
-    // and the turn grip still draw.
     for (const [width, height] of [
       [4, 4],
       [40, 3],
@@ -3434,12 +3209,10 @@ describe("the transform handles (#795)", () => {
 
   it("draws no grips for an Element with no box, no other tool, and no selection", () => {
     frame = loadFrame();
-    // A Map Line keeps today's outline: nothing for a handle to resize.
     frame.scene({ elements: [sceneElement({ selected: true })] });
     expect(document.querySelector("g.map-transform")).toBeNull();
     expect(document.querySelector("path.map-selection")).not.toBeNull();
 
-    // Every other tool's press draws or picks, so it shows no grips.
     frame.scene({ tool: "pencil", elements: [selected()] });
     expect(document.querySelector("g.map-transform")).toBeNull();
 
@@ -3452,8 +3225,6 @@ describe("the transform handles (#795)", () => {
     frame.scale = null;
     frame.scene({ elements: [selected()] });
 
-    // The box's stroke needs no scale, but a grip's size does: a Frame that
-    // cannot say how large a pixel is draws no grip at all.
     expect(overlay().querySelector("rect.map-transform-box")).not.toBeNull();
     expect(document.querySelector("[data-transform-handle]")).toBeNull();
   });
@@ -3472,13 +3243,11 @@ describe("the transform handles (#795)", () => {
   });
 
   describe("handle set all: a selected Shape (#796)", () => {
-    /** The box a selected Shape's handles sit on: 64 by 34 mm about (100, 50). */
     const allBox = (overrides: Record<string, unknown> = {}) => ({
       box: { x: 100, y: 50, width: 64, height: 34, rotation: 0, ...overrides },
       handles: "all",
     });
 
-    /** The selected Shape carrying that box. */
     const shaped = (overrides: Record<string, unknown> = {}) =>
       selected({ transform: allBox(), ...overrides });
 
@@ -3503,11 +3272,9 @@ describe("the transform handles (#795)", () => {
       for (const id of ["nw", "ne", "se", "sw", "n", "e", "s", "w", "rotate"]) {
         expect(document.querySelector(`[data-transform-handle="${id}"]`)).not.toBeNull();
       }
-      // The sides sit on the middle of each edge, in the box's own millimetres.
       expect(centre(grip("e"))).toEqual([expect.closeTo(32, 1), expect.closeTo(0, 1)]);
       expect(centre(grip("n"))).toEqual([expect.closeTo(0, 1), expect.closeTo(-17, 1)]);
 
-      // A side grip answers the pointer the way a corner does.
       const resting = pixels(grip("e"), 4);
       pointer(target("e"), "pointermove", 132, 50);
       expect(grip("e").getAttribute("data-hovered")).toBe("true");
@@ -3536,7 +3303,6 @@ describe("the transform handles (#795)", () => {
       expect(frame.port.messages).toEqual([]);
       expect(outline().getAttribute("width")).toBe("74");
       expect(outline().getAttribute("height")).toBe("44");
-      // The art follows on each axis, not by one uniform scale.
       expect(elementGroup().getAttribute("transform")).toBe(
         "translate(105 55) scale(1.156 1.294) translate(-100 -50)"
       );
@@ -3557,7 +3323,6 @@ describe("the transform handles (#795)", () => {
 
       pointer(target("se"), "pointerdown", 132, 67);
       pointer(svg(), "pointermove", 142, 77, { shiftKey: true });
-      // The taller side rules: 44 mm keeps 64:34, so the width follows it.
       expect(outline().getAttribute("height")).toBe("44");
       expect(Number(outline().getAttribute("width"))).toBeCloseTo((64 * 44) / 34, 1);
       pointer(svg(), "pointerup", 142, 77);
@@ -3579,7 +3344,6 @@ describe("the transform handles (#795)", () => {
       pointer(target("se"), "pointerdown", 132, 67);
       pointer(svg(), "pointermove", 142, 77, { altKey: true });
       pointer(svg(), "pointerup", 142, 77);
-      // Both sides grow away from the centre, which stays where it was.
       expect(frame.port.messages).toEqual([
         {
           kind: "transformElement",
@@ -3593,7 +3357,6 @@ describe("the transform handles (#795)", () => {
       frame = loadFrame();
       frame.scene({ elements: [shaped()] });
 
-      // Straight on: ten right and ten down still only widens, by ten.
       pointer(target("e"), "pointerdown", 132, 50);
       pointer(svg(), "pointermove", 142, 60);
       pointer(svg(), "pointerup", 142, 60);
@@ -3605,7 +3368,6 @@ describe("the transform handles (#795)", () => {
         },
       ]);
 
-      // Turned 18°: a pull along the side stretches the side, not a screen axis.
       const angle = (18 * Math.PI) / 180;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
@@ -3653,7 +3415,6 @@ describe("the transform handles (#795)", () => {
       expect(cursor("s")).toBe("s-resize");
       expect(cursor("w")).toBe("w-resize");
 
-      // A quarter turn carries each side's arrow round with it.
       frame.scene({ elements: [shaped({ transform: allBox({ rotation: 90 }) })] });
       expect(cursor("e")).toBe("s-resize");
       expect(cursor("n")).toBe("e-resize");
@@ -3680,17 +3441,14 @@ describe("the transform handles (#795)", () => {
   });
 
   describe("handle set label: a selected Map Label (#796)", () => {
-    /** The box a selected Map Label's handles sit on: 84 mm wide, a 7 mm cap, about (100, 50). */
     const labelBox = (overrides: Record<string, unknown> = {}) => ({
       box: { x: 100, y: 50, width: 84, height: 7, rotation: 0, ...overrides },
       handles: "label",
     });
 
-    /** The selected Map Label carrying that box. */
     const labelled = (overrides: Record<string, unknown> = {}) =>
       selected({ transform: labelBox(), ...overrides });
 
-    /** The label's baseline fields, so its bend handle draws beside its transform box. */
     const labelLayout = (overrides: Record<string, unknown> = {}) => ({
       x: 100,
       y: 50,
@@ -3700,7 +3458,6 @@ describe("the transform handles (#795)", () => {
       ...overrides,
     });
 
-    /** The one bend handle the Frame drew. */
     const bendHandle = (): Element => {
       const circle = document.querySelector("circle.map-bend-handle");
       if (circle === null) throw new Error("the Frame drew no bend handle");
@@ -3716,8 +3473,6 @@ describe("the transform handles (#795)", () => {
 
     it("draws four corners, the east and west sides, and the turn grip, but no north or south side", () => {
       frame = loadFrame();
-      // 7 mm at 8 px per mm is 56 px: past the 48 px under which the sides go
-      // with the corners, so the label shows every grip it takes.
       frame.scale = 8;
       frame.scene({ elements: [labelled()] });
 
@@ -3730,7 +3485,6 @@ describe("the transform handles (#795)", () => {
       expect(document.querySelector('[data-transform-handle="s"]')).toBeNull();
       expect(document.querySelector('[data-transform-handle-hit="n"]')).toBeNull();
       expect(document.querySelector('[data-transform-handle-hit="s"]')).toBeNull();
-      // The sides sit on the middle of the left and right edges.
       expect(centre(grip("e"))).toEqual([expect.closeTo(42, 1), expect.closeTo(0, 1)]);
       expect(centre(grip("w"))).toEqual([expect.closeTo(-42, 1), expect.closeTo(0, 1)]);
     });
@@ -3743,7 +3497,6 @@ describe("the transform handles (#795)", () => {
       expect(document.querySelector("[data-transform-handle]")).toBeNull();
       expect(document.querySelector("[data-transform-handle-hit]")).toBeNull();
       expect(overlay().querySelector("[data-transform-lock]")).not.toBeNull();
-      // A locked label neither bends nor resizes.
       expect(document.querySelector("circle.map-bend-handle")).toBeNull();
     });
 
@@ -3754,11 +3507,9 @@ describe("the transform handles (#795)", () => {
       pointer(target("se"), "pointerdown", 142, 53.5);
       pointer(svg(), "pointermove", 152, 53.5);
 
-      // Nothing travels to the Worker until release; the box follows the pointer.
       expect(frame.port.messages).toEqual([]);
       expect(outline().getAttribute("width")).toBe("94");
       expect(Number(outline().getAttribute("height"))).toBeCloseTo(7.83, 1);
-      // The chip reads the cap size and the width in the scene's own template.
       const chip = document.querySelector("g.map-readout");
       if (chip === null) throw new Error("the Frame drew no readout chip");
       expect(chip.querySelector("text")?.textContent).toBe("Cap 7.8 mm · 94 mm");
@@ -3783,11 +3534,9 @@ describe("the transform handles (#795)", () => {
 
     it("widens from a side handle without touching the cap size, and names no size, which sets a fixed width (#800)", () => {
       frame = loadFrame();
-      // The side grips need the label past 48 px on screen: 7 mm at 8 px per mm.
       frame.scale = 8;
       frame.scene({ elements: [labelled({ movable: true })] });
 
-      // Ten right and ten down still only widen, by ten: the cap size stays 7 mm.
       pointer(target("e"), "pointerdown", 142, 50);
       pointer(svg(), "pointermove", 152, 60);
 
@@ -3809,11 +3558,9 @@ describe("the transform handles (#795)", () => {
 
     it("stretches along its own turned side", () => {
       frame = loadFrame();
-      // The side grips need the label past 48 px on screen: 7 mm at 8 px per mm.
       frame.scale = 8;
       frame.scene({ elements: [labelled({ transform: labelBox({ rotation: 18 }) })] });
 
-      // A pull along the side stretches the side, not a screen axis.
       const angle = (18 * Math.PI) / 180;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
@@ -3840,12 +3587,9 @@ describe("the transform handles (#795)", () => {
 
     it("never previews a cap size below the scene's minimum", () => {
       frame = loadFrame();
-      // The Worker clamps a label's width and cap size, and says the width's
-      // floor through the handle data, so the preview stops where it will.
       frame.scene({ elements: [labelled({ transform: { ...labelBox(), minSize: 2 } })] });
 
       pointer(target("se"), "pointerdown", 142, 53.5);
-      // Well past the anchored corner: the cap size must not sink below 2 mm.
       pointer(svg(), "pointermove", 0, 0);
 
       expect(outline().getAttribute("width")).toBe("24");
@@ -3869,7 +3613,6 @@ describe("the transform handles (#795)", () => {
 
     it("cancels a label drag on Escape, restoring the box and sending nothing", () => {
       frame = loadFrame();
-      // The side grips need the label past 48 px on screen: 7 mm at 8 px per mm.
       frame.scale = 8;
       frame.scene({ elements: [labelled()] });
 
@@ -3896,11 +3639,9 @@ describe("the transform handles (#795)", () => {
       pointer(svg(), "pointermove", 152, 53.5);
       pointer(svg(), "pointerup", 152, 53.5);
 
-      // The Worker has not answered, so the label keeps the size the drag gave it.
       expect(outline().getAttribute("width")).toBe("94");
       expect(Number(outline().getAttribute("height"))).toBeCloseTo(7.83, 1);
 
-      // A scene that still holds the start box ends the preview, as a refused drag does.
       frame.scene({ elements: [labelled()] });
       expect(outline().getAttribute("width")).toBe("84");
       expect(outline().getAttribute("height")).toBe("7");
@@ -3910,8 +3651,6 @@ describe("the transform handles (#795)", () => {
       frame = loadFrame();
       frame.scene({ elements: [labelled({ movable: true, label: labelLayout() })] });
 
-      // The straight label's apex sits at its own middle, where no grip sits
-      // once the top and bottom middles are gone.
       expect(bendHandle().getAttribute("cx")).toBe("100");
       expect(bendHandle().getAttribute("cy")).toBe("50");
 
@@ -3919,11 +3658,9 @@ describe("the transform handles (#795)", () => {
       pointer(svg(), "pointermove", 100, 36);
       pointer(svg(), "pointerup", 100, 36);
 
-      // The press shaped the curve: it never picked, moved, or resized the label.
       expect(frame.port.messages).toEqual([{ kind: "bendLabel", id: "e1", bend: 14 }]);
       frame.port.messages.length = 0;
 
-      // A grip press still resizes, and never bends.
       pointer(target("se"), "pointerdown", 142, 53.5);
       pointer(svg(), "pointermove", 152, 53.5);
       pointer(svg(), "pointerup", 152, 53.5);
@@ -3935,15 +3672,12 @@ describe("the transform handles (#795)", () => {
       frame = loadFrame();
       frame.scene({ elements: [labelled({ movable: true, label: labelLayout() })] });
 
-      // Later in the document paints above, so a press where a grip and the
-      // bend handle meet reaches the bend handle first.
       const order = overlay().compareDocumentPosition(bendHandle());
       expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it("grows the side grip under the pointer, and reads side cursors", () => {
       frame = loadFrame();
-      // The side grips need the label past 48 px on screen: 7 mm at 8 px per mm.
       frame.scale = 8;
       frame.scene({ elements: [labelled()] });
       const resting = pixels(grip("e"), 8);
@@ -3958,7 +3692,6 @@ describe("the transform handles (#795)", () => {
       expect(cursor("w")).toBe("w-resize");
       expect(cursor("rotate")).toBe("grab");
 
-      // A quarter turn carries each side's arrow round with it.
       frame.scene({ elements: [labelled({ transform: labelBox({ rotation: 90 }) })] });
       expect(cursor("e")).toBe("s-resize");
       expect(cursor("w")).toBe("n-resize");
@@ -3967,7 +3700,6 @@ describe("the transform handles (#795)", () => {
 });
 
 describe("the Frame's mirrored handle maths (#795)", () => {
-  /** A box centred on the page, 40 mm wide and 20 mm high unless a case says otherwise. */
   const box = (overrides: Partial<TransformBox> = {}): TransformBox => ({
     x: 100,
     y: 50,
@@ -3977,7 +3709,6 @@ describe("the Frame's mirrored handle maths (#795)", () => {
     ...overrides,
   });
 
-  /** Where a point of a box's own frame sits on the page, in millimetres. */
   const pageOf = (frame: TransformBox, local: [number, number]): [number, number] => {
     const angle = (frame.rotation * Math.PI) / 180;
     const cos = Math.cos(angle);
@@ -3985,20 +3716,17 @@ describe("the Frame's mirrored handle maths (#795)", () => {
     return [frame.x + local[0] * cos - local[1] * sin, frame.y + local[0] * sin + local[1] * cos];
   };
 
-  /** The page point of one corner of a box, named the way a handle is. */
   const cornerOf = (frame: TransformBox, corner: "nw" | "ne" | "se" | "sw"): [number, number] => {
     const signX = corner === "ne" || corner === "se" ? 1 : -1;
     const signY = corner === "sw" || corner === "se" ? 1 : -1;
     return pageOf(frame, [(signX * frame.width) / 2, (signY * frame.height) / 2]);
   };
 
-  /** Where a point sits a given angle and distance from the page centre. */
   const aim = (degrees: number, radius = 10): [number, number] => [
     100 + radius * Math.cos((degrees * Math.PI) / 180),
     50 + radius * Math.sin((degrees * Math.PI) / 180),
   ];
 
-  /** Ten millimetres along the local +x of an 18° box, from its east side. */
   const turned18 = box({ rotation: 18 });
   const east18 = pageOf(turned18, [20, 0]);
   const along18: [number, number] = [
@@ -4101,7 +3829,6 @@ describe("the Frame's mirrored handle maths (#795)", () => {
 });
 
 describe("an uploaded picture on the Map (#756)", () => {
-  /** One image primitive: an 80 by 40 mm box centred on (100, 50), upright and opaque. */
   const imageShape = (overrides: Record<string, unknown> = {}) => ({
     kind: "image",
     assetId: "a1",
@@ -4114,7 +3841,6 @@ describe("an uploaded picture on the Map (#756)", () => {
     ...overrides,
   });
 
-  /** Every `blob:` URL a test makes, and every one it frees. */
   function stubBlobUrls(): { created: string[]; revoked: string[]; restore(): void } {
     const created: string[] = [];
     const revoked: string[] = [];
@@ -4172,7 +3898,6 @@ describe("an uploaded picture on the Map (#756)", () => {
     frame.scene({ elements: [sceneElement({ id: "scan", shapes: [imageShape()] })] });
 
     expect(document.querySelector("image.map-image")).toBeNull();
-    // The box itself is the target, so a press still selects the Element.
     const hit = document.querySelector("path.map-hit");
     expect(hit?.getAttribute("d")).toBe("M 60 30 L 140 30 L 140 70 L 60 70 Z");
     expect(hit?.getAttribute("data-fill")).toBe("true");
@@ -4182,9 +3907,6 @@ describe("an uploaded picture on the Map (#756)", () => {
     const blobs = stubBlobUrls();
     try {
       frame = loadFrame();
-      // The Worker sends the scene first and a picture's bytes after the Library
-      // read that holds them (#756), so the Frame repaints when they land: an
-      // upload must not wait for the next pan, select, or edit to appear.
       frame.scene({ elements: [sceneElement({ id: "scan", shapes: [imageShape()] })] });
       expect(document.querySelector("image.map-image")).toBeNull();
 
@@ -4194,7 +3916,6 @@ describe("an uploaded picture on the Map (#756)", () => {
       expect(drawn?.getAttribute("href")).toBe("blob:mock/1");
       expect(drawn?.getAttribute("x")).toBe("60");
       expect(drawn?.getAttribute("width")).toBe("80");
-      // The Element it belongs to keeps its selection and its hit box.
       expect(document.querySelector("g[data-element-id='scan'] path.map-hit")).not.toBeNull();
     } finally {
       blobs.restore();
@@ -4205,7 +3926,6 @@ describe("an uploaded picture on the Map (#756)", () => {
     const blobs = stubBlobUrls();
     try {
       frame = loadFrame();
-      // No scene yet: the bytes are kept and nothing is drawn.
       frame.port.deliver({ kind: "asset", id: "a1", mime: "image/png", data: "AAAA" });
       expect(document.querySelector("svg")).toBeNull();
 
@@ -4256,8 +3976,6 @@ describe("an uploaded picture on the Map (#756)", () => {
         '<svg><image href="asset:a1" x="0" y="0" width="8" height="4" preserveAspectRatio="xMidYMid meet"/><image href="asset:gone" x="0" y="0" width="8" height="4" preserveAspectRatio="xMidYMid meet"/></svg>'
       );
 
-      // A browser loads no subresource into an SVG it draws as an image, a
-      // `blob:` one included, so the raster carries the picture's own bytes.
       expect(swapped).toContain('href="data:image/png;base64,AAAA"');
       expect(swapped).not.toContain("asset:");
       expect(swapped).not.toContain("blob:");
@@ -4271,24 +3989,17 @@ describe("an uploaded picture on the Map (#756)", () => {
     const blobs = stubBlobUrls();
     try {
       frame = loadFrame();
-      // `sceneToSvg` names a Custom Fill's texture picture inside the pattern
-      // the Frame injects as definitions, so the placeholder needs the same
-      // swap the drawn markup gets, or the live canvas paints nothing.
       const defs = [
         '<pattern id="custom-fill-texture-1" patternUnits="userSpaceOnUse" width="20" height="10"><image href="asset:a1" x="0" y="0" width="20" height="10" preserveAspectRatio="xMidYMid slice"/></pattern>',
       ];
       frame.scene({ defs, elements: [sceneElement({ id: "meadow" })] });
 
-      // Before the bytes land the picture is dropped rather than left blank.
       expect(document.querySelector("defs pattern#custom-fill-texture-1 image")).toBeNull();
 
-      // The Worker sends the bytes after the scene, and the repaint they cause
-      // is what puts the picture in the pattern.
       frame.port.deliver({ kind: "asset", id: "a1", mime: "image/png", data: "AAAA" });
 
       const drawn = document.querySelector("defs pattern#custom-fill-texture-1 image");
       expect(drawn?.getAttribute("href")).toBe("blob:mock/1");
-      // The Fill painting with that pattern still references its own id.
       expect(document.querySelector("defs")).not.toBeNull();
     } finally {
       blobs.restore();
@@ -4297,7 +4008,6 @@ describe("an uploaded picture on the Map (#756)", () => {
 });
 
 describe("pointer zoom and pan (#777)", () => {
-  /** One wheel event over the drawing; jsdom neither scrolls nor throttles it. */
   function wheel(x: number, y: number, init: WheelEventInit = {}): WheelEvent {
     const event = new WheelEvent("wheel", {
       bubbles: true,
@@ -4310,7 +4020,6 @@ describe("pointer zoom and pan (#777)", () => {
     return event;
   }
 
-  /** One pointer event of a named kind of pointer, which jsdom has no class for. */
   function pointerOf(
     type: string,
     x: number,
@@ -4325,10 +4034,6 @@ describe("pointer zoom and pan (#777)", () => {
     svg().dispatchEvent(event);
   }
 
-  /**
-   * One pointer event of a named kind of pointer that never reaches the
-   * surface, the way a finger lifted past the drawing's edge does.
-   */
   function pointerOffSurface(
     type: string,
     x: number,
@@ -4342,7 +4047,6 @@ describe("pointer zoom and pan (#777)", () => {
     window.dispatchEvent(event);
   }
 
-  /** Lifting Space, which restores the tool the author was drawing with. */
   function releaseSpace(): void {
     document.body.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
   }
@@ -4356,8 +4060,6 @@ describe("pointer zoom and pan (#777)", () => {
 
     expect(pinch.defaultPrevented).toBe(true);
     expect(command.defaultPrevented).toBe(true);
-    // The page point under the pointer travels with the request, so the
-    // editor can crop the view around it instead of around the centre.
     expect(frame.port.messages[0]).toEqual({
       kind: "zoom",
       point: [60, 25],
@@ -4389,10 +4091,8 @@ describe("pointer zoom and pan (#777)", () => {
     pointer(svg(), "pointermove", 20, 15);
     pointer(svg(), "pointerup", 20, 15);
 
-    // The drawing follows the gesture, so the view slides the other way.
     expect(frame.port.messages).toEqual([{ kind: "pan", dx: -10, dy: -5 }]);
 
-    // Releasing Space gives the Pencil back: the next drag draws a Map Line.
     releaseSpace();
     pointer(svg(), "pointerdown", 30, 30);
     pointer(svg(), "pointermove", 40, 30);
@@ -4423,7 +4123,6 @@ describe("pointer zoom and pan (#777)", () => {
     expect(svg().getAttribute("data-tool")).toBe("hand");
     expect(svg().getAttribute("data-panning")).toBe("false");
 
-    // The press lands on an Element, which Select would pick.
     const line = document.querySelector('g[data-element-id="e1"] path.map-line');
     if (line === null) throw new Error("the Element drew no line");
     pointer(line, "pointerdown", 10, 10);
@@ -4431,7 +4130,6 @@ describe("pointer zoom and pan (#777)", () => {
     pointer(svg(), "pointermove", 20, 15);
     pointer(svg(), "pointerup", 20, 15);
 
-    // The Hand never selects, draws, or moves: the drag is one pan step.
     expect(frame.port.messages).toEqual([{ kind: "pan", dx: -10, dy: -5 }]);
     expect(svg().getAttribute("data-panning")).toBe("false");
   });
@@ -4441,9 +4139,6 @@ describe("pointer zoom and pan (#777)", () => {
     frame.scene({ tool: "hand", elements: [sceneElement()] });
     expect(svg().getAttribute("viewBox")).toBe("0 0 200 100");
 
-    // Every step moves the view at once, and none of them reaches the Worker:
-    // a step per pointermove made the Worker rebuild and resend the whole
-    // scene sixty times a second, which a large Map could not keep up with.
     pointer(svg(), "pointerdown", 10, 10);
     pointer(svg(), "pointermove", 15, 12);
     expect(svg().getAttribute("viewBox")).toBe("-5 -2 200 100");
@@ -4454,10 +4149,8 @@ describe("pointer zoom and pan (#777)", () => {
 
     pointer(svg(), "pointerup", 30, 20);
     expect(frame.port.messages).toEqual([{ kind: "pan", dx: -20, dy: -10 }]);
-    // Until the Worker answers, the view stays where the drag left it.
     expect(svg().getAttribute("viewBox")).toBe("-20 -10 200 100");
 
-    // The Worker's answer carries the pan, so the Frame stops adding its own.
     frame.scene({ tool: "hand", elements: [sceneElement()], panX: -20, panY: -10 });
     expect(svg().getAttribute("viewBox")).toBe("-20 -10 200 100");
     frame.scene({ tool: "hand", elements: [sceneElement()], panX: -20, panY: -10 });
@@ -4470,8 +4163,6 @@ describe("pointer zoom and pan (#777)", () => {
 
     pointer(svg(), "pointerdown", 10, 10);
     pointer(svg(), "pointermove", 20, 10);
-    // An edit elsewhere sends a scene whose pan is the Worker's, without the
-    // drag's; the drag keeps its place on top of it.
     frame.scene({ tool: "hand", elements: [sceneElement()] });
     expect(svg().getAttribute("viewBox")).toBe("-10 0 200 100");
     pointer(svg(), "pointermove", 25, 10);
@@ -4492,7 +4183,6 @@ describe("pointer zoom and pan (#777)", () => {
     pointer(svg(), "pointerup", 20, 30);
     expect(svg().getAttribute("viewBox")).toBe("-10 -20 200 100");
 
-    // The first answer arrives: the second pan is still the Frame's to show.
     frame.scene({ tool: "hand", panX: -10, panY: 0 });
     expect(svg().getAttribute("viewBox")).toBe("-10 -20 200 100");
     frame.scene({ tool: "hand", panX: -10, panY: -20 });
@@ -4509,13 +4199,10 @@ describe("pointer zoom and pan (#777)", () => {
 
     pointerOf("pointerdown", 10, 10, 1, "touch");
     pointerOf("pointermove", 20, 10, 1, "touch");
-    // The second finger hands the pan to the pair: what the first finger slid
-    // goes to the Worker, and the view does not jump back.
     pointerOf("pointerdown", 40, 40, 2, "touch");
     expect(frame.port.messages).toEqual([{ kind: "pan", dx: -10, dy: 0 }]);
     expect(svg().getAttribute("viewBox")).toBe("-10 0 200 100");
 
-    // Both fingers travel 5 mm down, so their average does too.
     pointerOf("pointermove", 20, 15, 1, "touch");
     pointerOf("pointermove", 40, 45, 2, "touch");
     pointerOf("pointerup", 20, 15, 1, "touch");
@@ -4567,11 +4254,7 @@ describe("pointer zoom and pan (#777)", () => {
 
     pointerOf("pointerdown", 10, 10, 1, "touch");
     pointerOf("pointermove", 12, 10, 1, "touch");
-    // The second finger turns the gesture into a pan: the stroke under way is
-    // dropped without reaching the Worker.
     pointerOf("pointerdown", 40, 40, 2, "touch");
-    // Both fingers travel together, so the pan follows their average: the pair
-    // moved five millimetres right of where it began.
     pointerOf("pointermove", 22, 10, 1, "touch");
     pointerOf("pointerup", 22, 10, 1, "touch");
     pointerOf("pointerup", 40, 40, 2, "touch");
@@ -4583,13 +4266,9 @@ describe("pointer zoom and pan (#777)", () => {
     frame = loadFrame();
     frame.scene({ tool: "bucket" });
 
-    // A touch lands on the drawing and pours where it fell.
     pointerOf("pointerdown", 20, 20, 1, "touch");
-    // It slides off the surface and lifts there, so the surface never hears
-    // its pointerup and no capture ever brings it back.
     pointerOffSurface("pointerup", 20, 20, 1, "touch");
 
-    // The next tap is one finger alone, so it pours rather than panning.
     pointerOf("pointerdown", 40, 30, 2, "touch");
     pointerOf("pointermove", 45, 30, 2, "touch");
     pointerOf("pointerup", 45, 30, 2, "touch");
@@ -4602,7 +4281,6 @@ describe("pointer zoom and pan (#777)", () => {
 });
 
 describe("pinching and twisting a selected Element (#796)", () => {
-  /** One touch event on a target, carrying the finger's pointer id. */
   function touch(target: Element, type: string, x: number, y: number, pointerId: number): void {
     const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 });
     Object.defineProperty(event, "pointerId", { value: pointerId });
@@ -4610,24 +4288,20 @@ describe("pinching and twisting a selected Element (#796)", () => {
     target.dispatchEvent(event);
   }
 
-  /** The box a selected Stamp's pinch starts from: 20 by 10 mm about (100, 50). */
   const pinchBox = (overrides: Record<string, unknown> = {}) => ({
     box: { x: 100, y: 50, width: 20, height: 10, rotation: 0, ...overrides },
     handles: "corners",
   });
 
-  /** One selected Element carrying that box. */
   const pinched = (overrides: Record<string, unknown> = {}) =>
     sceneElement({ selected: true, movable: true, transform: pinchBox(), ...overrides });
 
-  /** The Element's own group, where a pinch previews the art. */
   const elementGroup = (): Element => {
     const group = document.querySelector('g[data-element-id="e1"]');
     if (group === null) throw new Error("the Element drew no group");
     return group;
   };
 
-  /** The Element's art, which the first finger lands on. */
   const art = (): Element => {
     const line = document.querySelector('g[data-element-id="e1"] path.map-line');
     if (line === null) throw new Error("the Element drew no art");
@@ -4638,15 +4312,11 @@ describe("pinching and twisting a selected Element (#796)", () => {
     frame = loadFrame();
     frame.scene({ elements: [pinched()] });
 
-    // The first finger lands on the Element, which selects it as a tap would.
     touch(art(), "pointerdown", 90, 50, 1);
     expect(frame.port.messages).toEqual([{ kind: "select", id: "e1" }]);
-    // The second finger starts the pinch, not a pan: the view stays put.
     touch(svg(), "pointerdown", 110, 50, 2);
     expect(svg().getAttribute("viewBox")).toBe("0 0 200 100");
 
-    // Spreading the fingers to twice the distance doubles both sides live,
-    // through the same preview a handle drag draws.
     touch(svg(), "pointermove", 80, 50, 1);
     touch(svg(), "pointermove", 120, 50, 2);
     expect(elementGroup().getAttribute("transform")).toBe(
@@ -4657,7 +4327,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
 
     touch(svg(), "pointerup", 80, 50, 1);
     touch(svg(), "pointerup", 120, 50, 2);
-    // One gesture is one message, so it is one undo step.
     expect(frame.port.messages).toEqual([
       { kind: "select", id: "e1" },
       {
@@ -4666,7 +4335,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
         box: { x: 100, y: 50, width: 40, height: 20, rotation: 0 },
       },
     ]);
-    // The preview holds until the Worker answers, so the art never jumps back.
     expect(elementGroup().getAttribute("transform")).toBe(
       "translate(100 50) scale(2) translate(-100 -50)"
     );
@@ -4680,7 +4348,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
 
     touch(art(), "pointerdown", 90, 50, 1);
     touch(svg(), "pointerdown", 110, 50, 2);
-    // A quarter turn of the pair turns the Element a quarter turn, at the same size.
     touch(svg(), "pointermove", 100, 40, 1);
     touch(svg(), "pointermove", 100, 60, 2);
     expect(elementGroup().getAttribute("transform")).toBe(
@@ -4705,7 +4372,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
 
     touch(art(), "pointerdown", 90, 50, 1);
     touch(svg(), "pointerdown", 110, 50, 2);
-    // Both fingers slide ten right and five down at the same spread and angle.
     touch(svg(), "pointermove", 100, 55, 1);
     touch(svg(), "pointermove", 120, 55, 2);
 
@@ -4742,8 +4408,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
     touch(svg(), "pointerup", 80, 50, 1);
     touch(svg(), "pointerup", 120, 50, 2);
 
-    // The corner's uniform growth, as one message with the cap size the
-    // preview showed.
     expect(frame.port.messages).toEqual([
       { kind: "select", id: "e1" },
       {
@@ -4761,7 +4425,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
 
     touch(art(), "pointerdown", 90, 50, 1);
     touch(svg(), "pointerdown", 110, 50, 2);
-    // A tenth of the spread would shrink the width to 2 mm, under the 8 mm floor.
     touch(svg(), "pointermove", 99, 50, 1);
     touch(svg(), "pointermove", 101, 50, 2);
     touch(svg(), "pointerup", 99, 50, 1);
@@ -4786,7 +4449,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
     touch(svg(), "pointerup", 90, 50, 1);
     touch(svg(), "pointerup", 110, 50, 2);
 
-    // The press selected, but the gesture never shaped anything.
     expect(frame.port.messages).toEqual([{ kind: "select", id: "e1" }]);
   });
 
@@ -4794,7 +4456,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
     frame = loadFrame();
     frame.scene({ elements: [pinched()] });
 
-    // Both fingers land on empty page, missing the Element entirely.
     touch(svg(), "pointerdown", 10, 10, 1);
     touch(svg(), "pointerdown", 40, 40, 2);
     touch(svg(), "pointermove", 22, 10, 1);
@@ -4813,7 +4474,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
 
     touch(art(), "pointerdown", 90, 50, 1);
     touch(svg(), "pointerdown", 110, 50, 2);
-    // Both fingers slide right together, so their average does too.
     touch(svg(), "pointermove", 100, 50, 1);
     touch(svg(), "pointermove", 120, 50, 2);
     touch(svg(), "pointerup", 100, 50, 1);
@@ -4848,7 +4508,6 @@ describe("pinching and twisting a selected Element (#796)", () => {
 });
 
 describe("the on-map text box (#800)", () => {
-  /** A one-line Map Label's layout, as the Worker sends it. */
   const layout = (overrides: Record<string, unknown> = {}) => ({
     x: 100,
     y: 50,
@@ -4877,7 +4536,6 @@ describe("the on-map text box (#800)", () => {
       elements: [sceneElement({ selected: true, label: layout(), ...overrides })],
     });
   };
-  /** One key pressed in the text box, which answers whether anything handled it. */
   const type = (name: string, init: KeyboardEventInit & { keyCode?: number } = {}) => {
     const event = new KeyboardEvent("keydown", {
       key: name,
@@ -4897,14 +4555,12 @@ describe("the on-map text box (#800)", () => {
     expect(box.value).toBe("Gulf");
     expect(box.getAttribute("aria-label")).toBe("Map Label text");
     expect(box.placeholder).toBe("Write your text here");
-    // 4 px per mm: the box draws at the zoom's screen size, turned with the label.
     expect(box.style.fontSize).toBe("24px");
     expect(box.style.lineHeight).toBe("28.8px");
     expect(box.style.letterSpacing).toBe("2px");
     expect(box.style.fontFamily).toContain("Cinzel");
     expect(box.style.whiteSpace).toBe("pre");
     expect(box.style.transform).toContain("rotate(30deg)");
-    // The label's own ink hides while its text box stands in for it.
     expect(document.querySelector('[data-element-id="e1"]')?.getAttribute("data-editing")).toBe(
       "true"
     );
@@ -4917,8 +4573,6 @@ describe("the on-map text box (#800)", () => {
   });
 
   it("fits an empty auto box to its italic prompt, slant included, and a written one to its text", () => {
-    // jsdom lays nothing out: the scroll width is 10 px a letter, in whatever
-    // style the box holds when it is read.
     const styles: string[] = [];
     const scrollWidth = vi
       .spyOn(HTMLTextAreaElement.prototype, "scrollWidth", "get")
@@ -4930,7 +4584,6 @@ describe("the on-map text box (#800)", () => {
       open({ label: layout({ text: "" }) });
       const box = field();
       if (box === null) throw new Error("the Frame opened no text box");
-      // 20 letters of prompt, a quarter em of slant at 24 px, and the caret's 2 px.
       expect(box.style.width).toBe("208px");
       expect(styles).toContain("italic");
       expect(box.value).toBe("");
@@ -4956,13 +4609,10 @@ describe("the on-map text box (#800)", () => {
 
   it("keeps every key from the tool Shortcuts and the host while it is open", () => {
     open();
-    // A forwarded key is one the Frame left undefended; a stopped one never
-    // reaches the document listener or the shim's forwarder.
     const seen: string[] = [];
     window.addEventListener("keydown", (event) => seen.push(event.key));
     for (const name of ["v", "e", " ", "z", "Enter"]) {
       const event = type(name, name === "z" ? { ctrlKey: true } : {});
-      // Typing is never cancelled: the textarea writes the letter.
       expect(event.defaultPrevented).toBe(false);
     }
     expect(seen).toEqual([]);
@@ -5008,8 +4658,6 @@ describe("the on-map text box (#800)", () => {
     if (box === null) throw new Error("no text box");
     box.value = "Bay";
 
-    // The IME's own keys: still composing, and Safari's commit key that only
-    // `keyCode` 229 tells apart. None may commit, and none cancels the key.
     const composing = [
       type("Enter", { ctrlKey: true, isComposing: true }),
       type("Enter", { ctrlKey: true, keyCode: 229 }),
@@ -5020,7 +4668,6 @@ describe("the on-map text box (#800)", () => {
     expect(field()).not.toBeNull();
     expect(frame?.port.messages).toEqual([]);
 
-    // The author's Ctrl+Enter still commits.
     type("Enter", { ctrlKey: true });
     expect(field()).toBeNull();
     expect(frame?.port.messages).toEqual([{ kind: "labelText", id: "e1", text: "Bay" }]);
@@ -5122,7 +4769,6 @@ describe("the on-map text box (#800)", () => {
         }),
       ],
     });
-    // Drag the bottom-right corner out until the box is twice as tall.
     pointer(
       document.querySelector('[data-transform-handle-hit="se"]') as Element,
       "pointerdown",
@@ -5140,7 +4786,6 @@ describe("the on-map text box (#800)", () => {
 describe("a short Map Label's side grips (#800)", () => {
   it("keeps the middle of each side for its side grip, however tall the corners' hit areas", () => {
     frame = loadFrame();
-    // 4 px per mm: a 24 px hit is 6 mm, as tall as this 6 mm label's whole box.
     frame.scene({
       elements: [
         sceneElement({
@@ -5157,10 +4802,8 @@ describe("a short Map Label's side grips (#800)", () => {
       if (rect === null) throw new Error(`no ${id} grip`);
       return { y: Number(rect.getAttribute("y")), height: Number(rect.getAttribute("height")) };
     };
-    // The corners reach 60% of the box's height, centred on their corner.
     expect(hit("ne").height).toBeCloseTo(3.6, 5);
     expect(hit("se").height).toBeCloseTo(3.6, 5);
-    // So the side's own middle, on the box's centre line, is no corner's.
     expect(hit("ne").y + hit("ne").height).toBeLessThan(0);
     expect(hit("se").y).toBeGreaterThan(0);
     expect(hit("e").height).toBeCloseTo(6, 5);

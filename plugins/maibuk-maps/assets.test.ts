@@ -1,11 +1,3 @@
-/**
- * The Maps asset library (#756): one storage key per uploaded picture plus the
- * `assets` index the Library reads, and `custom-fills` for the Fills the author
- * makes from them. Every test goes through `createAssetStore` over an
- * in-memory storage that records which keys were written, so "the index never
- * carries the bytes" and the write order are facts the test can see.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   ASSET_MAX_BYTES,
@@ -22,7 +14,6 @@ import {
 } from "./assets";
 import { MAX_NAME_LENGTH, type MapStorage } from "./maps";
 
-/** An in-memory storage that remembers every key it was asked to write. */
 function memoryStorage(seed: Iterable<[string, unknown]> = []) {
   const values = new Map<string, unknown>(seed);
   const attempts: string[] = [];
@@ -45,7 +36,6 @@ function memoryStorage(seed: Iterable<[string, unknown]> = []) {
   return { storage, values, attempts, failing };
 }
 
-/** An uploaded picture named `id`; the bytes are a placeholder, not a real image. */
 function asset(overrides: Partial<MapAsset> = {}): MapAsset {
   return {
     id: "a1",
@@ -59,7 +49,6 @@ function asset(overrides: Partial<MapAsset> = {}): MapAsset {
   };
 }
 
-/** An asset whose JSON encoding is exactly `bytes` long, for the cap boundary. */
 function assetOfBytes(bytes: number): MapAsset {
   const base = asset({ data: "" });
   const overhead = new TextEncoder().encode(JSON.stringify(base)).byteLength;
@@ -116,7 +105,6 @@ describe("createAssetStore", () => {
     await store.saveAsset(under, "stamp");
     expect(values.get(assetKey(under.id))).toMatchObject({ id: under.id });
 
-    // The ids are the same length, so swapping a1 for a2 keeps the encoding size.
     const over = assetOfBytes(Math.ceil(ASSET_MAX_BYTES));
     over.id = "a2";
     const failure = await store.saveAsset(over, "image").then(
@@ -126,7 +114,6 @@ describe("createAssetStore", () => {
 
     expect(failure).toBeInstanceOf(AssetTooLargeError);
     expect((failure as AssetTooLargeError).limit).toBe(ASSET_MAX_BYTES);
-    // The refused save was measured before any write.
     expect(values.has(assetKey("a2"))).toBe(false);
     expect(await store.listAssets()).toEqual([entry()]);
   });
@@ -147,7 +134,6 @@ describe("createAssetStore", () => {
     const { storage, values } = memoryStorage();
     const store = createAssetStore(storage);
 
-    // A file name is as long as a path allows, and a picker draws it whole.
     const long = "Beacon of the Northern Reach ".repeat(10);
     const saved = await store.saveAsset(asset({ name: `  ${long}  ` }), "stamp");
 
@@ -156,8 +142,6 @@ describe("createAssetStore", () => {
     expect(await store.getAsset("a1")).toMatchObject({ name: saved.name });
     expect(values.get(ASSETS_KEY)).toEqual([entry({ name: saved.name })]);
 
-    // The trimmed name is what a row or a Select label carries: an empty one
-    // would name nothing, so the save is refused before any write.
     await expect(store.saveAsset(asset({ id: "a2", name: "   " }), "stamp")).rejects.toThrow(
       "invalid-asset"
     );

@@ -1,14 +1,3 @@
-/**
- * The Maps page (#744): every Map, most recently changed first, as a grid of
- * preview cards drawn with SDK components, so Maibuk owns focus, keyboard
- * behavior, and accessibility. A Book filter narrows the grid ("All" also shows
- * Maps with no Book); New Map, Rename, and Delete each open a host dialog.
- *
- * The page reads only the index (`MapStore.list`), never a whole Map. The
- * filter lives on the runtime, so the Book Item Menu entry can set it before
- * the page opens. This module imports only `@/plugin-sdk` and its own files.
- */
-
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ui, type PluginClient } from "@/plugin-sdk";
 import { format, mediumDate, translate, type MapsKey } from "./i18n";
@@ -20,19 +9,14 @@ import {
   type MapTemplateId,
 } from "./templates";
 
-/** The page id, exactly as the manifest declares it. */
 export const MAPS_PAGE_ID = "maps";
 
-/** The filter value that shows every Map. */
 export const ALL_BOOKS = "all";
 
-/** The Book select value for a Map with no Book. */
 const NO_BOOK = "none";
 
-/** The Start from value that starts a blank Map, naming no Template. */
 const BLANK_TEMPLATE = "blank";
 
-/** The Book filter the runtime shares between the page and the Book Item Menu entry. */
 export interface BookFilter {
   get(): string;
   set(bookId: string): void;
@@ -59,11 +43,9 @@ export interface MapsPageDeps {
   client: PluginClient;
   store: MapStore;
   filter: BookFilter;
-  /** Loads one Map and opens its editor; false when it cannot be loaded. */
   openMap(id: string): Promise<boolean>;
 }
 
-/** A Book as the Library read returns it. */
 type LibraryBook = Awaited<ReturnType<PluginClient["library"]["books"]["list"]>>[number];
 
 const PAGE_KEYS: Readonly<Record<PagePreset, MapsKey>> = {
@@ -73,7 +55,6 @@ const PAGE_KEYS: Readonly<Record<PagePreset, MapsKey>> = {
   square: "page.square",
 };
 
-/** The app language: the current value at mount, then every change. */
 export function useLanguage(client: PluginClient): string {
   const [language, setLanguage] = useState("en");
   useEffect(() => {
@@ -100,7 +81,6 @@ export function useLanguage(client: PluginClient): string {
   return language;
 }
 
-/** The cards fill as many columns as the page is wide; previews keep a 3:2 frame. */
 export const MAPS_CSS = `
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1.5rem 1rem; }
 li { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
@@ -116,14 +96,12 @@ li > button > div:nth-child(2) > p { overflow-wrap: anywhere; }
 li > div:last-child { margin-top: auto; gap: 0; }
 `;
 
-/** The dialog the page has open, if any. */
 type Dialog =
   | {
       kind: "create";
       name: string;
       bookKey: string;
       preset: PagePreset;
-      /** The Template the Map starts from; null starts a blank Map. */
       template: MapTemplateId | null;
       error: string | null;
     }
@@ -133,7 +111,6 @@ type Dialog =
 
 type FormDialog = Extract<NonNullable<Dialog>, { kind: "create" | "rename" }>;
 
-/** Whether the open dialog is the New Map or Rename form. */
 function isForm(dialog: Dialog): dialog is FormDialog {
   return dialog?.kind === "create" || dialog?.kind === "rename";
 }
@@ -150,12 +127,8 @@ export function createMapsPage(deps: MapsPageDeps): ComponentType {
     const [dialog, setDialog] = useState<Dialog>(null);
     const [notice, setNotice] = useState<MapsKey | null>(null);
     const [busy, setBusy] = useState(false);
-    // Read by the dialog's submit, which stays enabled while a write runs:
-    // disabling the focused button would drop focus out of the dialog.
     const writing = useRef(false);
 
-    // The filter a Book Item Menu entry set lasts while the page is open; the
-    // next visit from the sidebar starts at All again.
     useEffect(() => {
       const unsubscribe = filter.subscribe(setBookFilter);
       return () => {
@@ -189,8 +162,6 @@ export function createMapsPage(deps: MapsPageDeps): ComponentType {
 
     const bookList = books ?? [];
     const bookTitles = new Map(bookList.map((book) => [book.id, book.title]));
-    // A filter naming a Book the Library read no longer lists shows every Map
-    // rather than none. Until that read lands (or if it fails), the filter holds.
     const activeFilter =
       bookFilter !== ALL_BOOKS && books !== null && !bookTitles.has(bookFilter)
         ? ALL_BOOKS
@@ -202,7 +173,6 @@ export function createMapsPage(deps: MapsPageDeps): ComponentType {
           ? maps
           : maps.filter((entry) => entry.bookId === activeFilter);
 
-    /** Runs one write; an empty name becomes the dialog's field error, anything else a notice. */
     async function write(task: () => Promise<void>, onEmptyName: () => void): Promise<void> {
       if (writing.current) return;
       writing.current = true;

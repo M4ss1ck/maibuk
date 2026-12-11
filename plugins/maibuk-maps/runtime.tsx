@@ -1,16 +1,3 @@
-/**
- * The Maps runtime (#744, #745): the Maps page, the Map editor page, the
- * Commands, the Frame handoff, and the host requests. Kept apart from
- * `index.tsx` (the Worker bootstrap) so a test drives the same logic over the
- * polyfill-free Remote UI entry the test kit uses.
- *
- * `Open Maps` opens the list with whatever filter it last had. `Maps`, the Book
- * Item Menu entry (and the Book editor's palette Command), sets the filter to
- * the Book it was run on, then opens the list. Which Map is open lives here in
- * memory, like Reader's current document: it survives a page render but not a
- * Worker restart. Imports only `@/plugin-sdk` and this Plugin's files.
- */
-
 import type { ComponentType } from "react";
 import {
   PLUGIN_COMMAND_RUN_REQUEST,
@@ -39,7 +26,6 @@ import { MAP_STYLE_IDS } from "./styles";
 
 export { MAPS_PAGE_ID, MAP_PAGE_ID };
 
-/** The Command-local ids the manifest declares. */
 export const OPEN_MAPS = "openMaps";
 export const BOOK_MAPS = "bookMaps";
 export const OPEN_MAP = "openMap";
@@ -84,18 +70,14 @@ export const ROUGHEN = "roughen";
 export const NEXT_MAP_STYLE = "nextMapStyle";
 export const DELETE_ELEMENT = "deleteElement";
 
-/** One step of an arrow-key move, in page millimetres; Shift moves ten. */
 const MOVE_STEP_MM = 1;
 const MOVE_FAR_STEP_MM = 10;
 
-/** How much one scale Command changes the selection: ten percent, or one with Shift (#795). */
 const SCALE_STEP = 0.1;
 const SCALE_FINE_STEP = 0.01;
-/** How far one rotate Command turns the selection: fifteen degrees, or one with Shift (#795). */
 const ROTATE_STEP_DEG = 15;
 const ROTATE_FINE_STEP_DEG = 1;
 
-/** The host's Remote UI and request entry (`servePluginUi`), Worker or test. */
 export type MapsServe = (
   client: Pick<PluginClient, "onHostRequest">,
   options: {
@@ -104,49 +86,25 @@ export type MapsServe = (
   }
 ) => void;
 
-/** The runtime's own state; one per activation, so tests never share it. */
 export interface MapsRuntime {
-  /** The Map whose editor is open, kept in memory only. */
   currentMapId: string | null;
-  /** The open Map's editor, or null when the editor page shows its EmptyState. */
   editor: MapEditor | null;
-  /** The app language the editor names new Elements in. */
   language: string;
-  /** Loads one Map, opens its editor, and navigates; false when it cannot load. */
   openMap(id: string): Promise<boolean>;
-  /** Flushes autosave, closes the open Map, and opens the Maps list, or the place that opened this page. */
   backToMaps(options?: { toReturnTarget?: boolean }): Promise<void>;
-  /**
-   * The fonts an SVG export embeds (#753): the bundled Map Label faces, plus
-   * the author's PDF Font when this device has one, under the family a label
-   * set to `pdf` draws in.
-   */
   exportFonts(): Promise<readonly ExportFont[]>;
 }
 
-/** One installed PDF Font the Frame can draw with, and its family for the select. */
 interface InstalledPdfFont {
   bytes: ArrayBuffer;
   family: string;
 }
 
-/** Wires the client to both pages, the Commands, the Frame handoff, and `migrateData`. */
 export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
   const store = createMapStore(client.storage);
   const filter = createBookFilter();
-  /**
-   * The Map page's embedded Frame port. The page draws one Frame at a time, so
-   * a remount replaces the old port instead of keeping both: the detached one
-   * stops receiving scenes (#745).
-   */
   let framePort: MessagePort | null = null;
-  /**
-   * The author's PDF Font, loaded once per activation (#751): the first listed
-   * font's regular style file, or null when none is installed on this device.
-   * The family rides along, so the Font select can name the installed face.
-   */
   let pdfFont: Promise<InstalledPdfFont | null> | null = null;
-  /** The installed PDF Font's family, or null when this device has none. */
   let pdfFontFamily: string | null = null;
 
   const runtime: MapsRuntime = {
@@ -172,7 +130,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
 
   client.onFrame(handoff);
 
-  // Read the PDF Font once at activation, so the Font select can name it.
   void loadPdfFont();
 
   async function openMap(id: string): Promise<boolean> {
@@ -197,17 +154,11 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     const editor = runtime.editor;
     if (editor !== null) {
       await editor.flush();
-      // A failed save leaves the document pending. Stay on the Map so the page
-      // shows its saveFailed Status and the next Back retries the write rather
-      // than silently losing the last edit (#745).
       if (editor.hasPendingSave()) return;
       editor.dispose();
     }
     runtime.editor = null;
     runtime.currentMapId = null;
-    // A page the author opened from somewhere else returns there (#786): the
-    // host moves on, and only a page it cannot return from falls back to the
-    // Maps list.
     if (options.toReturnTarget === true) {
       const answer = await client.navigation.return();
       if (answer.status === "returned") return;
@@ -215,7 +166,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     await client.navigation.openPage({ pageId: MAPS_PAGE_ID });
   }
 
-  /** The fonts an SVG export embeds: the bundled faces plus the PDF Font, if held. */
   async function exportFonts(): Promise<readonly ExportFont[]> {
     const bundled = bundledFonts();
     const pdf = await loadPdfFont();
@@ -225,14 +175,11 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
       {
         family: MAP_LABEL_FONT_FAMILIES.pdf,
         bytes: new Uint8Array(pdf.bytes),
-        // `fonts.read` gives the file's bytes alone, with no MIME type; a
-        // TrueType or OpenType face both open from this one.
         mime: "font/ttf",
       },
     ];
   }
 
-  /** One mounted Frame: keep its port, and route its messages to the open editor. */
   function handoff(frame: PluginFrame): void {
     framePort = frame.port;
     frame.port.onmessage = (event: MessageEvent) => runtime.editor?.handleFrameMessage(event.data);
@@ -241,12 +188,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     void sendPdfFont(frame.port);
   }
 
-  /**
-   * Hands the Frame the author's PDF Font, so a Map Label set to `pdf` draws in
-   * the face an export embeds (#751). The first installed font wins, and the
-   * catalog puts Noto Serif first; a device with none installed, or a refused
-   * call, sends nothing and the label keeps its serif fallback.
-   */
   async function sendPdfFont(port: MessagePort): Promise<void> {
     const font = await loadPdfFont();
     if (font === null) return;
@@ -258,11 +199,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     port.postMessage(message);
   }
 
-  /**
-   * Reads the installed PDF Font once, keeping its family for the Font select.
-   * Reading it when the runtime starts rather than when a Frame first asks lets
-   * the page name the installed face before any Frame connects.
-   */
   function loadPdfFont(): Promise<InstalledPdfFont | null> {
     if (pdfFont === null) {
       pdfFont = readPdfFont().then((font) => {
@@ -274,21 +210,16 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     return pdfFont;
   }
 
-  /** The regular style file of the first PDF Font this device has installed. */
   async function readPdfFont(): Promise<InstalledPdfFont | null> {
     try {
       const installed = await client.fonts.list();
       const first = installed[0];
       if (first === undefined) return null;
       const bytes = await client.fonts.read({ id: first.id });
-      // A buffer of its own rather than a view into the SDK's array, so every
-      // Frame the page mounts gets the whole file.
       const copy = new Uint8Array(bytes.byteLength);
       copy.set(bytes);
       return { bytes: copy.buffer, family: first.family };
     } catch {
-      // No PDF Font, no Plugin API, or bytes that will not arrive: the label
-      // falls back to a serif, and the Map still draws.
       return null;
     }
   }
@@ -314,12 +245,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     return null;
   }
 
-  /**
-   * One Canvas Reference row per Map the store lists (#837): its name, and its
-   * Book's title as the subtitle, absent when it has no Book or the Library
-   * read fails. Reads the store itself unless handed the entries it already
-   * listed, so a resolve lists them once (#847).
-   */
   async function referenceRows(entries?: MapIndexEntry[]): Promise<CanvasReferenceSourceRow[]> {
     const listed = entries ?? (await store.list());
     const books = await client.library.books.list().catch(() => []);
@@ -332,11 +257,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
     });
   }
 
-  /**
-   * The `maps` Canvas Reference source (#837): every Map the list page shows,
-   * filtered by name, resolved through one store read, and opened into the Map
-   * editor.
-   */
   const referenceSource: CanvasReferenceSourceRequests = {
     async list(query) {
       const needle = query.trim().toLocaleLowerCase();
@@ -354,8 +274,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
           answers[id] = { status: "missing" };
           continue;
         }
-        // The Map's own index preview rides along, so the host draws its
-        // picture on the card (#847).
         const preview = entries.find((entry) => entry.id === id)?.preview;
         answers[id] = {
           status: "present",
@@ -391,7 +309,6 @@ export function startMaps(client: PluginClient, serve: MapsServe): MapsRuntime {
   return runtime;
 }
 
-/** Runs one Map editor Command against the open editor, if there is one. */
 function runEditorCommand(editor: MapEditor | null, id: string): void {
   if (editor === null) return;
   switch (id) {
@@ -510,7 +427,6 @@ function runEditorCommand(editor: MapEditor | null, id: string): void {
       editor.roughen();
       break;
     case NEXT_MAP_STYLE: {
-      // Cycles atlas -> parchment -> ink -> night -> atlas as one undo step.
       const style = editor.getSnapshot().styleId;
       const next = MAP_STYLE_IDS[(MAP_STYLE_IDS.indexOf(style) + 1) % MAP_STYLE_IDS.length];
       editor.setMapStyle(next);

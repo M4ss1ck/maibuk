@@ -1,14 +1,3 @@
-/**
- * Undo and redo for one open Map (#745), in memory. The history holds whole
- * snapshots of the Elements list, because every edit already produces a new
- * array; it never touches storage itself, so a reload starts a fresh history.
- *
- * `commit` ignores a save of the same array (nothing changed refers to the
- * same snapshot), drops the redo branch, and keeps at most the last 100
- * steps. This module imports only its own files.
- */
-
-/** The most committed steps an open Map keeps. */
 export const HISTORY_LIMIT = 100;
 
 export interface History<T> {

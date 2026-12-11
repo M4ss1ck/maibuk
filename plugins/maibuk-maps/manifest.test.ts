@@ -6,9 +6,6 @@ import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
 import { DATA_VERSION } from "./maps";
 
-// The Maps manifest (#744): web and desktop only, the four Plugin Permissions
-// the whole Plugin needs (#737 Decision 1), the Maps page behind a sidebar
-// entry, and a Book Item Menu entry that opens it filtered to that Book.
 describe("Maps manifest", () => {
   const text = readFileSync(join(__dirname, "manifest.json"), "utf8");
 
@@ -48,7 +45,6 @@ describe("Maps manifest", () => {
     );
     expect(contributes?.pages?.find((page) => page.id === "maps")).toMatchObject({
       command: "openMaps",
-      // The sidebar entry already names the page, so the host title row is hidden.
       hideTitle: true,
     });
     expect(contributes?.sidebarEntries).toEqual([{ page: "maps", icon: "map" }]);

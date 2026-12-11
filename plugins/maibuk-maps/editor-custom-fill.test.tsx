@@ -24,9 +24,6 @@ import {
   ingested,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -128,7 +125,6 @@ describe("Map editor uploads (#756)", () => {
       await runtime.editor?.flush();
       expect(storedFill(storage).content.customFill).toBe("meadow");
 
-      // A second Map reads the same Library-wide pictures and Custom Fills.
       await page.unmount();
       expect(await runtime.openMap("m2")).toBe(true);
       const second = await host.renderPage(MAP_PAGE_ID);
@@ -199,8 +195,6 @@ describe("Map editor uploads (#756)", () => {
       const stamps = await screen.findByRole("listbox", {
         name: en["properties.customFill.stamps"],
       });
-      // The Collection's row is the tab stop, not its listbox: focus it, then
-      // Space toggles its selection.
       const banner = within(stamps).getByRole("option", { name: "Banner" });
       await tabTo(user, banner, 120);
       expect(banner).toHaveFocus();

@@ -1,12 +1,3 @@
-/**
- * The Maps geometry (#746, #747): the Eraser's split of a Map Line, the Roughen
- * pass that gives a line the rough ink look, and the outline an exact Shape
- * draws. All pure, so every fact here is a value the editor can rely on: a cut
- * leaves two lines where there was one, a closed line opened at the cut, the
- * same seed always roughens the same way, and a Shape's outline is a function of
- * its numbers alone.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   RIGHT_ANGLE_STICK_DEGREES,
@@ -31,12 +22,10 @@ import {
   type MapShape,
 } from "./maps";
 
-/** A straight segment's length, for spacing assertions. */
 function distance(a: MapPoint, b: MapPoint): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-/** A Shape to vary: an ellipse 40 by 20 mm centred on (100, 50). */
 function shape(overrides: Partial<MapShape> = {}): MapShape {
   return {
     kind: "ellipse",
@@ -51,7 +40,6 @@ function shape(overrides: Partial<MapShape> = {}): MapShape {
   };
 }
 
-/** A Map Line that carries a Shape: the outline its numbers draw. */
 function shapeLine(overrides: Partial<MapLineElement> = {}): MapLineElement {
   const exact = shape(overrides.shape);
   const outline = shapeOutline(exact);
@@ -324,7 +312,6 @@ describe("roughen", () => {
     );
     expect(roughened[0]).toEqual([0, 0]);
     expect(roughened[roughened.length - 1]).not.toEqual([0, 0]);
-    // The seam joins the last point back to the first, so it stays a short step.
     expect(distance(roughened[roughened.length - 1], roughened[0])).toBeLessThan(1.6);
   });
 
@@ -376,7 +363,6 @@ describe("shapeOutline", () => {
     expect(outline.curves).toEqual(Array.from({ length: 64 }, () => false));
     expect(outline.points[0][0]).toBeCloseTo(100, 10);
     expect(outline.points[0][1]).toBeCloseTo(40, 10);
-    // The last sample is not the first one again: a closed line joins them itself.
     expect(outline.points[63]).not.toEqual(outline.points[0]);
     for (const [x, y] of outline.points) {
       expect(((x - 100) / 20) ** 2 + ((y - 50) / 10) ** 2).toBeCloseTo(1, 10);
@@ -388,7 +374,6 @@ describe("shapeOutline", () => {
     const upright = shapeOutline(circle);
     const turned = shapeOutline({ ...circle, rotation: 90 });
 
-    // The top point swings to the right side, and the left one to the top.
     expect(turned.points[0][0]).toBeCloseTo(120, 10);
     expect(turned.points[0][1]).toBeCloseTo(50, 10);
     expect(turned.points[16][0]).toBeCloseTo(100, 10);
@@ -397,7 +382,6 @@ describe("shapeOutline", () => {
     expect(turned.points[48][0]).toBeCloseTo(100, 10);
     expect(turned.points[48][1]).toBeCloseTo(30, 10);
     expect(upright.points[48][0]).toBeCloseTo(80, 10);
-    // Every point keeps its distance from the centre.
     for (const [x, y] of turned.points) expect(distance([x, y], [100, 50])).toBeCloseTo(20, 10);
   });
 
@@ -417,11 +401,9 @@ describe("shapeOutline", () => {
     const outline = shapeOutline(shape({ kind: "rectangle", cornerRadius: 5 }));
 
     expect(outline.points).toHaveLength(32);
-    // The first corner's arc turns about a centre inset by the radius.
     for (const [x, y] of outline.points.slice(0, 8)) {
       expect(distance([x, y], [85, 45])).toBeCloseTo(5, 10);
     }
-    // The sharp corner is gone, and every point stays inside the box.
     expect(outline.points.some(([x, y]) => x === 80 && y === 40)).toBe(false);
     for (const [x, y] of outline.points) {
       expect(x).toBeGreaterThanOrEqual(80);
@@ -501,12 +483,10 @@ describe("convertShapeLine", () => {
   });
 });
 
-/** A box centred on the page, 40 mm wide and 20 mm high unless a test says otherwise. */
 function box(overrides: Partial<TransformBox> = {}): TransformBox {
   return { x: 100, y: 50, width: 40, height: 20, rotation: 0, ...overrides };
 }
 
-/** Where a point of a box's own frame sits on the page, in millimetres. */
 function pageOf(frame: TransformBox, local: MapPoint): MapPoint {
   const angle = (frame.rotation * Math.PI) / 180;
   const cos = Math.cos(angle);
@@ -514,7 +494,6 @@ function pageOf(frame: TransformBox, local: MapPoint): MapPoint {
   return [frame.x + local[0] * cos - local[1] * sin, frame.y + local[0] * sin + local[1] * cos];
 }
 
-/** The page point of one corner of a box, named the way a handle is. */
 function cornerOf(frame: TransformBox, corner: "nw" | "ne" | "se" | "sw"): MapPoint {
   const halfWidth = frame.width / 2;
   const halfHeight = frame.height / 2;
@@ -528,7 +507,6 @@ describe("transformBox: the resize handles", () => {
     const start = cornerOf(box(), "se");
     expect(start).toEqual([120, 60]);
 
-    // 10 mm right and 5 mm down from the corner: the box grew by both.
     const next = transformBox({
       box: box(),
       handle: "se",
@@ -537,13 +515,10 @@ describe("transformBox: the resize handles", () => {
     });
     expect(next).toEqual({ x: 105, y: 52.5, width: 50, height: 25, rotation: 0 });
 
-    // The opposite corner, the north-west one, still sits where it did.
     expect(cornerOf(next, "nw")).toEqual(cornerOf(box(), "nw"));
   });
 
   it("keeps the aspect from a side with Shift, scaling by the axis it drags", () => {
-    // The east side drawn 10 mm in: the width shrinks to three quarters, the
-    // height follows, and the west side stays put.
     const next = transformBox({
       box: box(),
       handle: "e",
@@ -621,7 +596,6 @@ describe("transformBox: the resize handles", () => {
     expect(start[0]).toBeCloseTo(90, 10);
     expect(start[1]).toBeCloseTo(70, 10);
 
-    // 10 mm along the page's +y is 10 mm along the box's own width.
     const next = transformBox({
       box: turned,
       handle: "se",
@@ -634,7 +608,6 @@ describe("transformBox: the resize handles", () => {
     expect(next.x).toBeCloseTo(100, 10);
     expect(next.y).toBeCloseTo(55, 10);
 
-    // The opposite corner, which is the box's north-west one, never moved.
     const held = cornerOf(turned, "nw");
     const still = cornerOf(next, "nw");
     expect(still[0]).toBeCloseTo(held[0], 10);
@@ -652,7 +625,6 @@ describe("transformBox: the resize handles", () => {
     });
     expect(next.width).toBe(1);
     expect(next.height).toBe(1);
-    // The box stays on its own side of the anchor: its left edge is the anchor.
     expect(cornerOf(next, "nw")).toEqual([80, 40]);
   });
 
@@ -674,7 +646,6 @@ describe("transformBox: the resize handles", () => {
 
 describe("transformBox: the rotate handle", () => {
   it("turns the box about its centre by the angle the pointer sweeps", () => {
-    // From straight above the centre round to straight right: a quarter turn.
     const next = transformBox({
       box: box(),
       handle: "rotate",
@@ -702,7 +673,6 @@ describe("transformBox: the rotate handle", () => {
       100 + 10 * Math.cos((degrees * Math.PI) / 180),
       50 + 10 * Math.sin((degrees * Math.PI) / 180),
     ];
-    // 44° is a degree short of 45°, and snaps onto it.
     const snapped = transformBox({
       box: box(),
       handle: "rotate",
@@ -711,7 +681,6 @@ describe("transformBox: the rotate handle", () => {
       snap: true,
     });
     expect(snapped.rotation).toBe(45);
-    // Without Shift the same pointer lands where it points.
     const free = transformBox({
       box: box(),
       handle: "rotate",
@@ -739,7 +708,6 @@ describe("transformBox: the rotate handle", () => {
         String(degrees)
       ).toBe(right);
     }
-    // Three degrees off is a turn the author meant.
     expect(
       transformBox({ box: box(), handle: "rotate", start: [110, 50], point: aim(93) }).rotation
     ).toBeCloseTo(93, 6);
@@ -778,7 +746,6 @@ describe("the page an Element is placed on", () => {
   });
 
   it("says a line touches the page when a segment crosses it with both ends off it", () => {
-    // A Pen border clicked left of the page, then right of it.
     expect(
       touchesPage(
         [
@@ -789,7 +756,6 @@ describe("the page an Element is placed on", () => {
         page
       )
     ).toBe(true);
-    // Corner to corner, diagonally across.
     expect(
       touchesPage(
         [
@@ -814,7 +780,6 @@ describe("the page an Element is placed on", () => {
         page
       )
     ).toBe(false);
-    // Past one corner: its box overlaps the page, the line does not.
     expect(
       touchesPage(
         [

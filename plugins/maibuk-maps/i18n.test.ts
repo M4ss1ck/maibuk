@@ -1,7 +1,3 @@
-/**
- * Maps' runtime strings: the medium date the Maps list writes, in the
- * author's language, exactly as `Intl` writes it.
- */
 import { describe, expect, it } from "vitest";
 import { mediumDate } from "./i18n";
 

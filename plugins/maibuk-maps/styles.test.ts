@@ -1,8 +1,3 @@
-/**
- * The Maps Map Styles (#752): the four Styles, the colour roles they share,
- * and how every Element kind settles its colour against a Style.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILL_COLOR,
@@ -25,7 +20,6 @@ import {
   type MapStyleId,
 } from "./styles";
 
-/** The Styles, in the order the picker will list them. */
 const STYLES = MAP_STYLE_IDS;
 
 function line(overrides: Partial<MapLineElement> = {}): MapLineElement {
@@ -48,7 +42,6 @@ function line(overrides: Partial<MapLineElement> = {}): MapLineElement {
   };
 }
 
-/** An Area Fill over a 40 mm square, so no Map Lines are needed to give it a face. */
 function fill(content: MapFillElement["content"]): MapFillElement {
   return {
     id: "fill",
@@ -114,14 +107,12 @@ function textsOf(shapes: readonly SceneShape[]): TextShape[] {
   return shapes.filter((shape): shape is TextShape => "text" in shape);
 }
 
-/** The colours a piece of markup paints with, from its `fill` and `stroke` attributes. */
 function coloursOf(markup: string): string[] {
   return [...markup.matchAll(/(?:fill|stroke)="([^"]+)"/g)]
     .map((match) => match[1])
     .filter((colour) => colour !== "none");
 }
 
-/** The ONE color of an element kind's primitive, drawn in `style`. */
 function oneColorOf(
   element: MapLineElement | MapFillElement | MapStampElement,
   style: MapStyleId
@@ -153,8 +144,6 @@ describe("the Map Styles", () => {
   });
 
   it("keeps Atlas the palette Maps already draw in", () => {
-    // The palette Maps drew in before Map Styles existed, so an existing Map
-    // renders unchanged.
     expect(MAP_STYLES.atlas.water).toBe("#d7e6ec");
     expect(MAP_STYLES.atlas.land).toBe(DEFAULT_FILL_COLOR);
     expect(MAP_STYLES.atlas.ink).toBe("#1f2933");
@@ -210,7 +199,6 @@ describe("resolveColor", () => {
 
 describe("styleSwatches", () => {
   it("lists the roles in role order, deduped", () => {
-    // Atlas draws ink and labels alike, and water and halos alike.
     expect(styleSwatches("atlas")).toEqual([
       MAP_STYLES.atlas.water,
       MAP_STYLES.atlas.land,
@@ -273,7 +261,6 @@ describe("a Map drawn in each Style", () => {
 
       const [text] = textsOf(sceneShapes([label({ color: "#fedcba" })], 100, 100, style)[0]);
       expect(text.fill).toBe("#fedcba");
-      // A halo has no override, so it still follows the Style.
       expect(text.halo?.color).toBe(MAP_STYLES[style].halo);
     }
   });
@@ -292,15 +279,12 @@ describe("a Map drawn in each Style", () => {
       expect(inks.size, style).toBe(1);
       const [ink] = [...inks];
       if (style === "atlas") {
-        // Atlas keeps each texture's own ink and the id every Atlas Map already
-        // references, so an existing Map's markup does not change.
         expect(id).toBe("texture-grass");
         expect(ink).toBe("#5c7a3f");
       } else {
         expect(id).toBe(`texture-grass-${style}`);
         expect(ink).toBe(MAP_STYLES[style].ink);
       }
-      // The Fill paints the pattern of its own Style.
       expect(svg).toContain(`url(#${id})`);
     }
   });

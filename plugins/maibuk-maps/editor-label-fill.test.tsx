@@ -30,9 +30,6 @@ import {
   pickOption,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -48,16 +45,12 @@ describe("Map editor page", () => {
     try {
       const user = userEvent.setup({ delay: null });
 
-      // The Text tool's Properties offer the keyboard path that lands a Map
-      // Label at the view centre.
       await pickTool(user, en["tools.text"]);
       expect(runtime.editor?.getSnapshot().tool).toBe("text");
       const place = await screen.findByRole("button", { name: en["properties.mapLabel.place"] });
       await tabTo(user, place, 120);
       await user.keyboard("{Enter}");
 
-      // A Map Label at the centre of the portrait page, with empty text the
-      // placeholder stands in for (#798), and selected.
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(1));
       const inserted = runtime.editor?.getSnapshot().elements[0] as MapLabelElement;
       expect(inserted).toMatchObject({
@@ -74,19 +67,15 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect(storedMap(storage).elements[0]).toMatchObject({ x: 76.2, y: 114.3 });
 
-      // The Elements list calls the row a Map Label.
       await openLayers(user);
       await waitFor(() => expect(elementsList()).toHaveTextContent(en["element.kind.label"]));
 
-      // One arrow moves the selected label one page millimetre.
       await focusPanelButton(user);
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).x).toBe(77.2)
       );
 
-      // The Text field starts empty and shows the prompt as its placeholder, so
-      // the first key typed is the label's text (#798).
       const text = await screen.findByRole("textbox", { name: en["properties.mapLabel.text"] });
       expect(text).toHaveValue("");
       expect(text).toHaveAttribute("placeholder", en["element.labelPlaceholder"]);
@@ -100,7 +89,6 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect(storedMap(storage).elements[0]).toMatchObject({ text: "Northern Reach" });
 
-      // Clearing the field clears the label, and the placeholder comes back.
       await user.keyboard("{Control>}a{/Control}{Backspace}{Enter}");
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).text).toBe("")
@@ -117,7 +105,6 @@ describe("Map editor page", () => {
         )
       );
 
-      // The Font select offers the bundled faces by family name.
       await pickOption(user, en["properties.mapLabel.font"], "Cinzel");
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).font).toBe("cinzel")
@@ -125,7 +112,6 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect(storedMap(storage).elements[0]).toMatchObject({ font: "cinzel" });
 
-      // Bend curves the baseline; 0 draws it straight.
       const bend = await screen.findByRole("textbox", { name: en["properties.mapLabel.bend"] });
       await tabTo(user, bend, 120);
       await user.keyboard("{Control>}a{/Control}5{Enter}");
@@ -214,8 +200,6 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect(storedFill(storage).softEdge).toBe(DEFAULT_SOFT_EDGE_MM + SOFT_EDGE_STEP_MM);
 
-      // A Map Line takes the same two controls, and its own amount: the panel
-      // shows the Line's value, not the one the Fill left behind.
       await backToRows(user);
       await selectRow(user, "Ring");
       const lineToggle = await screen.findByRole("switch", { name: en["properties.softEdge"] });
@@ -228,8 +212,6 @@ describe("Map editor page", () => {
       });
       await tabTo(user, lineAmount, 120);
       expect(lineAmount).toHaveFocus();
-      // The Line's amount is its own: one step down lands on 1.5, not on the
-      // 2 the Fill's slider had moved to.
       await user.keyboard("{ArrowLeft}");
       await waitFor(() =>
         expect(lineNow(runtime).softEdge).toBe(DEFAULT_SOFT_EDGE_MM - SOFT_EDGE_STEP_MM)
@@ -254,8 +236,6 @@ describe("Map editor page", () => {
       await pickOption(user, en["properties.fillTexture"], en["properties.texture.grass"]);
       await waitFor(() => expect(fillNow(runtime).content.texture).toBe("grass"));
 
-      // A Fill that first takes a scatter picks a Stamp from the base picker and
-      // starts from a fresh seed.
       await pickOption(user, en["properties.fillScatter"], en["stamp.castle"]);
       await waitFor(() => expect(fillNow(runtime).content.scatter?.stamp).toBe("base:castle"));
       const firstSeed = fillNow(runtime).content.scatter?.seed ?? 0;
@@ -270,13 +250,11 @@ describe("Map editor page", () => {
       );
       expect(fillNow(runtime).content.scatter?.seed).toBe(firstSeed);
 
-      // Reseed keeps the Stamp and the spacing, and moves the Stamps.
       const reseed = await screen.findByRole("button", { name: en["properties.reseed"] });
       await tabTo(user, reseed, 120);
       await user.keyboard("{Enter}");
       await waitFor(() => expect(fillNow(runtime).content.scatter?.seed).not.toBe(firstSeed));
 
-      // The colour and the scatter still cover the Fill, so the texture may go.
       await backToRows(user);
       await pickOption(user, en["properties.fillTexture"], en["properties.none"]);
       await waitFor(() => expect(fillNow(runtime).content.texture).toBeUndefined());

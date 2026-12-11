@@ -1,11 +1,3 @@
-/**
- * The Map editor's exact Shapes (#747): the lines a draw or a keyboard places
- * make, the number fields that resize, turn, and reshape one, and what the
- * Eraser and Roughen leave of it. Every test drives the editor the way the Frame
- * and the host do, through Frame messages and its own methods, and reads the
- * snapshot the page draws.
- */
-
 import { describe, expect, it, vi } from "vitest";
 import type { AssetIndexEntry, CustomFill, MapAsset } from "./assets";
 import {
@@ -57,7 +49,6 @@ import {
 } from "./scatter";
 import { MAP_STYLES, resolveColor, type MapStyleId } from "./styles";
 
-/** An editor over a square 200 by 100 mm Map, with a store that drops its saves. */
 function openEditor(elements: MapElement[] = [], language = "en") {
   const doc: MapDocument = {
     id: "map-1",
@@ -73,9 +64,7 @@ function openEditor(elements: MapElement[] = [], language = "en") {
   };
   const editor = createMapEditor({
     store: {
-      save: async () => {
-        /* These tests read the editor's snapshot, not what it writes. */
-      },
+      save: async () => {},
     },
     doc,
     language: () => language,
@@ -83,14 +72,12 @@ function openEditor(elements: MapElement[] = [], language = "en") {
   return { editor };
 }
 
-/** The one Map Line the editor holds, which every Shape edit leaves a line. */
 function onlyLine(editor: MapEditor): MapLineElement {
   const [element] = editor.getSnapshot().elements;
   if (element === undefined || element.kind !== "line") throw new Error("no Map Line");
   return element;
 }
 
-/** The Shape the one Map Line holds, which every Shape test starts from. */
 function onlyShape(editor: MapEditor): MapShape {
   const shape = onlyLine(editor).shape;
   if (shape === undefined) throw new Error("the Map Line has no Shape");
@@ -196,7 +183,6 @@ describe("placing a Shape with the keyboard", () => {
     expect(first.name).toBe("Polygon 1");
     expect(second.name).toBe("Polygon 2");
     expect(first.shape).toMatchObject({ kind: "polygon", cx: 100, cy: 50, sides: 6 });
-    // One pan step is 20 mm across and 20 mm down.
     expect(second.shape).toMatchObject({ cx: 120, cy: 50 });
     expect(third.name).toBe("Ellipse 1");
     expect(third.shape).toMatchObject({ cx: 120, cy: 70 });
@@ -231,7 +217,6 @@ describe("setShapeGeometry", () => {
 
     const shape = onlyShape(editor);
     expect(shape.rotation).toBe(90);
-    // The top point swings to the right side.
     expect(onlyLine(editor).points[0][0]).toBeCloseTo(shape.cx + 20, 10);
     expect(onlyLine(editor).points[0][1]).toBeCloseTo(shape.cy, 10);
   });
@@ -276,7 +261,6 @@ describe("setShapeGeometry", () => {
     editor.setShapeGeometry(id, { width: 90, rotation: 30 });
 
     expect(onlyShape(editor)).toEqual(before);
-    // The last step is the lock, so the refused change committed nothing.
     editor.undo();
     expect(onlyLine(editor).locked).toBe(false);
     expect(onlyShape(editor)).toEqual(before);
@@ -372,7 +356,6 @@ describe("the editor snapshot", () => {
   });
 });
 
-/** A closed square Map Line from (x, y) to (x + size, y + size), enclosing Fills. */
 function squareLine(id: string, name: string, x: number, y: number, size: number): MapLineElement {
   return {
     id,
@@ -394,7 +377,6 @@ function squareLine(id: string, name: string, x: number, y: number, size: number
   };
 }
 
-/** The Fills an editor holds, in z-order. */
 function fills(editor: MapEditor): MapFillElement[] {
   return editor
     .getSnapshot()
@@ -418,7 +400,6 @@ describe("pouring a Fill with the Bucket", () => {
     });
     expect(elements[1].id).toBe("ring");
     const [fill] = fills(editor);
-    // The anchor sits on the face, inside the square the pour landed in.
     expect(fill.anchor[0]).toBeGreaterThan(10);
     expect(fill.anchor[0]).toBeLessThan(90);
     expect(fill.anchor[1]).toBeGreaterThan(10);
@@ -452,7 +433,6 @@ describe("pouring a Fill with the Bucket", () => {
     expect(fills(editor)[0]).toMatchObject({ id: fill.id, content: { color: "#abcdef" } });
     expect(editor.getSnapshot().selectedId).toBe(fill.id);
 
-    // One undo puts the first colour back.
     editor.undo();
     expect(fills(editor)[0].content.color).toBe("#123456");
   });
@@ -520,7 +500,6 @@ describe("Fills that follow the Map Lines", () => {
     expect(merged[0].id).toBe(larger.id);
     expect(editor.getSnapshot().elements.some((element) => element.id === "divider")).toBe(false);
 
-    // One undo brings both Fills and the line back.
     editor.undo();
     expect(editor.getSnapshot().elements.map((element) => element.id)).toEqual(
       expect.arrayContaining(["ring", "divider", larger.id, poured[0].id])
@@ -548,7 +527,6 @@ describe("Fills that follow the Map Lines", () => {
     expect(split[0].id).toBe(fill.id);
     expect(split[1]).toMatchObject({ id: `${fill.id}-2`, content: { color: fill.content.color } });
 
-    // The split came with the line, so one undo removes both.
     editor.undo();
     expect(fills(editor)).toHaveLength(1);
   });
@@ -575,7 +553,6 @@ describe("a Fill's own colour", () => {
     editor.setElementFillColor(fill.id, "#445566");
     expect(fills(editor)[0].content.color).toBe("#445566");
 
-    // The same colour again is not a step.
     editor.setElementFillColor(fill.id, "#445566");
     editor.undo();
     expect(fills(editor)[0].content.color).toBe("land");
@@ -583,7 +560,6 @@ describe("a Fill's own colour", () => {
     editor.setLocked(fill.id, true);
     editor.setElementFillColor(fill.id, "#000000");
     expect(fills(editor)[0].content.color).toBe("land");
-    // The refused change is not a step either: undo unlocks the Fill.
     editor.undo();
     expect(fills(editor)[0].locked).toBe(false);
     expect(fills(editor)[0].content.color).toBe("land");
@@ -591,7 +567,6 @@ describe("a Fill's own colour", () => {
 });
 
 describe("drawing an Area Fill with the Area tool", () => {
-  /** The one Fill an editor holds, which every Area test starts from. */
   function onlyFill(editor: MapEditor): MapFillElement {
     const fill = editor
       .getSnapshot()
@@ -619,8 +594,6 @@ describe("drawing an Area Fill with the Area tool", () => {
     const elements = editor.getSnapshot().elements;
     expect(elements).toHaveLength(2);
     const fill = onlyFill(editor);
-    // The Area Fill covers its own outline, in the colour the Bucket pours, and
-    // takes the top of the Fill stack, below the Map Line it crossed.
     expect(elements[0]).toBe(fill);
     expect(fill).toMatchObject({
       kind: "fill",
@@ -837,7 +810,6 @@ describe("Roughen on an Area Fill", () => {
     const roughened = editor.getSnapshot().elements[0] as MapFillElement;
     expect(roughened.outline?.roughened).toBe(true);
     expect(roughened.outline?.points.length).toBeGreaterThan(before.outline?.points.length ?? 0);
-    // A closed outline keeps one straight flag per segment, the closing one too.
     expect(roughened.outline?.curves).toEqual(
       Array.from({ length: roughened.outline?.points.length ?? 0 }, () => false)
     );
@@ -869,7 +841,6 @@ describe("Roughen on an Area Fill", () => {
       outline: { roughened: false },
     });
 
-    // A Bucket Fill covers a face, not an outline, so Roughen has nothing to redraw.
     editor.handleFrameMessage({ kind: "pour", point: [50, 50] });
     const bucket = editor
       .getSnapshot()
@@ -884,7 +855,6 @@ describe("Roughen on an Area Fill", () => {
 });
 
 describe("moving a Stamp", () => {
-  /** A marker Stamp centred on (100, 50), 12 mm wide, upright, in the map ink. */
   function stamp(overrides: Partial<MapStampElement> = {}): MapStampElement {
     return {
       id: "marker",
@@ -930,7 +900,6 @@ describe("moving a Stamp", () => {
     editor.move(1, 0);
     expect(editor.getSnapshot().elements[0]).toEqual(stamp({ locked: true }));
 
-    // A Map Image moves by its transform, as a Stamp does.
     editor.select("scan");
     editor.move(1, 0);
     expect(editor.getSnapshot().elements[1]).toEqual({
@@ -946,7 +915,6 @@ describe("moving a Stamp", () => {
 });
 
 describe("moving an Area Fill", () => {
-  /** An Area Fill over a 20 mm square at (0, 0), its selection point in its middle. */
   const AREA_FILL: MapFillElement = {
     id: "forest",
     kind: "fill",
@@ -990,7 +958,6 @@ describe("moving an Area Fill", () => {
 });
 
 describe("placing a Stamp with the Insert tool", () => {
-  /** The one Stamp an editor holds, which every Insert test starts from. */
   function onlyStamp(editor: MapEditor): MapStampElement {
     const [element] = editor.getSnapshot().elements;
     if (element === undefined || element.kind !== "stamp") throw new Error("no Stamp");
@@ -1033,7 +1000,6 @@ describe("placing a Stamp with the Insert tool", () => {
     expect(stamp.transform).toEqual({ x: 100, y: 50, size: DEFAULT_STAMP_SIZE_MM, rotation: 0 });
     expect(editor.getSnapshot().selectedId).toBe(stamp.id);
 
-    // The view centre follows the pan, exactly as a placed Shape's does.
     editor.panRight();
     editor.insertStamp();
     const [first, second] = editor.getSnapshot().elements as MapStampElement[];
@@ -1077,7 +1043,6 @@ describe("placing a Stamp with the Insert tool", () => {
 });
 
 describe("setStampTransform", () => {
-  /** An editor holding one inserted marker Stamp, centred on the view centre. */
   function inserted() {
     const { editor } = openEditor();
     editor.setStamp("marker");
@@ -1143,7 +1108,6 @@ describe("setStampTransform", () => {
     const { editor, id } = inserted();
 
     editor.setStampTransform(id, { x: 100, y: 50, size: DEFAULT_STAMP_SIZE_MM });
-    // A full turn lands back where the Stamp already stands.
     editor.setStampTransform(id, { rotation: 360 });
     editor.undo();
 
@@ -1164,7 +1128,6 @@ describe("setStampTransform", () => {
     editor.setStampTransform(stamp.id, { x: 10, size: 40 });
     expect(editor.getSnapshot().elements[1]).toMatchObject({ transform: before, locked: true });
 
-    // A Map Line has no place of its own to stamp on.
     editor.setStampTransform("ring", { x: 10 });
     expect(editor.getSnapshot().elements[0].kind).toBe("line");
     expect((editor.getSnapshot().elements[1] as MapStampElement).transform).toEqual(before);
@@ -1172,7 +1135,6 @@ describe("setStampTransform", () => {
 });
 
 describe("setStampScale", () => {
-  /** An editor holding one inserted scale bar. */
   function insertedBar() {
     const { editor } = openEditor();
     editor.setStamp("scale-bar");
@@ -1209,7 +1171,6 @@ describe("setStampScale", () => {
       unit: "km",
       span: 1000,
     });
-    // None of those took a step: one undo takes the insertion back.
     editor.undo();
     expect(editor.getSnapshot().elements).toEqual([]);
   });
@@ -1235,7 +1196,6 @@ describe("a one-colour Stamp's colour", () => {
     editor.setStampColor(stamp.id, "#8b1a1a");
     expect((editor.getSnapshot().elements[0] as MapStampElement).color).toBe("#8b1a1a");
 
-    // The colour it already has is not a step.
     editor.setStampColor(stamp.id, "#8b1a1a");
     editor.undo();
     expect((editor.getSnapshot().elements[0] as MapStampElement).color).toBeUndefined();
@@ -1273,7 +1233,6 @@ describe("the snapshot of a selected Stamp", () => {
 });
 
 describe("dragging an Element with the Select tool", () => {
-  /** An editor that counts its saves and the scenes it sends its Frame. */
   function openWatched(elements: MapElement[]) {
     let saves = 0;
     const scenes: unknown[] = [];
@@ -1379,13 +1338,11 @@ describe("dragging an Element with the Select tool", () => {
     arrowed.select("divider");
     arrowed.move(20, 0);
 
-    // The left face grew 20 mm to the right, so its Fill's deepest point moved with it.
     expect(fills(dragged)[0].anchor[0]).toBeGreaterThan(leftBefore[0]);
     expect(fills(dragged).map((fill) => fill.anchor)).toEqual(
       fills(arrowed).map((fill) => fill.anchor)
     );
 
-    // The line and both Fills come back in one undo.
     dragged.undo();
     expect(fills(dragged)[0].anchor).toEqual(leftBefore);
     expect(dragged.getSnapshot().elements.find((element) => element.id === "divider")).toEqual(
@@ -1415,8 +1372,6 @@ describe("dragging an Element with the Select tool", () => {
   });
 
   it("never carries a Fill with a dragged Stamp, even onto a face just like its own", () => {
-    // Two equal squares 30 mm apart: a Fill in the left one would follow a
-    // Map Line moved 30 mm right, but a Stamp moved 30 mm right is no line.
     const { editor } = openEditor([
       squareLine("left", "Left", 10, 10, 8),
       squareLine("right", "Right", 40, 10, 8),
@@ -1477,8 +1432,6 @@ describe("dragging an Element with the Select tool", () => {
     expect(editor.getSnapshot().canUndo).toBe(false);
     await editor.flush();
     expect(saves()).toBe(0);
-    // The Frame keeps its drag preview until a scene arrives, so a refusal
-    // still sends one, which puts the Element back where it was.
     expect(scenes).toHaveLength(5);
   });
 
@@ -1494,7 +1447,6 @@ describe("dragging an Element with the Select tool", () => {
   });
 });
 
-/** A Bucket Fill at the middle of a closed 80 mm square, which each property test starts from. */
 function bucketFill(
   content: MapFillContent = { color: DEFAULT_FILL_COLOR }
 ): [MapFillElement, MapLineElement] {
@@ -1510,12 +1462,10 @@ function bucketFill(
   return [fill, squareLine("ring", "Ring", 10, 10, 80)];
 }
 
-/** The same Fill, moved to `anchor` under another id: one Fill per face. */
 function fillAt(id: string, anchor: MapPoint): MapFillElement {
   return { ...bucketFill()[0], id, anchor };
 }
 
-/** The one Fill an editor holds. */
 function onlyFill(editor: MapEditor): MapFillElement {
   const [fill] = fills(editor);
   if (fill === undefined) throw new Error("no Fill");
@@ -1537,7 +1487,6 @@ describe("Soft Edge on a Fill and a Map Line", () => {
     expect(editor.getSnapshot().selectedSoftEdge).toBeNull();
     expect(onlyFill(editor).softEdge).toBeUndefined();
 
-    // Turning it off stores one sharp edge, which the model keeps as absent.
     editor.redo();
     editor.setSoftEdge("fill", null);
     expect(onlyFill(editor).softEdge).toBeUndefined();
@@ -1577,7 +1526,6 @@ describe("a Fill's texture and scatter", () => {
     expect(onlyFill(editor).content).toEqual({ color: DEFAULT_FILL_COLOR, texture: "grass" });
     expect(editor.getSnapshot().selectedFillTexture).toBe("grass");
 
-    // A texture this build does not draw is not a pick.
     editor.setFillTexture("fill", "lava");
     expect(onlyFill(editor).content.texture).toBe("grass");
 
@@ -1610,7 +1558,6 @@ describe("a Fill's texture and scatter", () => {
     expect(scatter?.seed).toBeGreaterThan(0);
     expect(editor.getSnapshot().selectedFillScatter).toEqual(scatter);
 
-    // Picking the Stamp it already scatters keeps the seed, so nothing moves.
     editor.setFillScatter("fill", "castle");
     expect(onlyFill(editor).content.scatter?.seed).toBe(scatter?.seed);
   });
@@ -1673,7 +1620,6 @@ describe("a Fill's texture and scatter", () => {
 });
 
 describe("placing a Map Label with the Text tool", () => {
-  /** The one Map Label an editor holds, which every label test starts from. */
   function onlyLabel(editor: MapEditor): MapLabelElement {
     const [element] = editor.getSnapshot().elements;
     if (element === undefined || element.kind !== "label") throw new Error("no Map Label");
@@ -1689,7 +1635,6 @@ describe("placing a Map Label with the Text tool", () => {
     expect(label).toMatchObject({
       kind: "label",
       name: "Map Label 1",
-      // The prompt is a placeholder the Frame draws, never stored text (#798).
       text: "",
       hidden: false,
       locked: false,
@@ -1703,7 +1648,6 @@ describe("placing a Map Label with the Text tool", () => {
       letterSpacing: 0,
       halo: DEFAULT_LABEL_HALO_MM,
     });
-    // With no colour of its own the label draws in the map ink.
     expect(label.color).toBeUndefined();
     expect(editor.getSnapshot().selectedId).toBe(label.id);
 
@@ -1715,8 +1659,6 @@ describe("placing a Map Label with the Text tool", () => {
   it("places a Map Label where the Text tool was clicked, and a Stamp where Insert was", () => {
     const { editor } = openEditor();
 
-    // The Frame reports one spot for both tools: the Worker's own tool decides
-    // what lands there.
     editor.setTool("text");
     editor.handleFrameMessage({ kind: "insert", point: [30, 40] });
     const label = onlyLabel(editor);
@@ -1727,7 +1669,6 @@ describe("placing a Map Label with the Text tool", () => {
       y: 40,
     });
     expect(editor.getSnapshot().selectedId).toBe(label.id);
-    // The Text tool stays picked, so the next click writes the next label.
     expect(editor.getSnapshot().tool).toBe("text");
 
     editor.setTool("insert");
@@ -1737,7 +1678,6 @@ describe("placing a Map Label with the Text tool", () => {
       "stamp",
     ]);
 
-    // One click is one undo step.
     editor.undo();
     editor.undo();
     expect(editor.getSnapshot().elements).toEqual([]);
@@ -1784,7 +1724,6 @@ describe("placing a Map Label with the Text tool", () => {
 });
 
 describe("a Map Label's properties", () => {
-  /** An editor holding one inserted Map Label, selected. */
   function labelEditor(): { editor: MapEditor; id: string } {
     const { editor } = openEditor();
     editor.insertLabel();
@@ -1821,7 +1760,6 @@ describe("a Map Label's properties", () => {
     editor.redo();
     expect(labelOf(editor).text).toBe("");
 
-    // Clearing an already empty label is not an edit: undo goes back past it.
     editor.setLabelText(id, "");
     editor.undo();
     expect(labelOf(editor).text).toBe("The Reach");
@@ -1843,7 +1781,6 @@ describe("a Map Label's properties", () => {
   });
 
   describe("the font a new Map Label takes", () => {
-    /** An editor over a Map that may already remember a font, keeping what it saves. */
     function fontEditor(labelFont?: string) {
       const saved: MapDocument[] = [];
       const editor = createMapEditor({
@@ -1870,7 +1807,6 @@ describe("a Map Label's properties", () => {
       return { editor, saved };
     }
 
-    /** The Map Label the editor placed last, which is the topmost one. */
     function newestLabel(editor: MapEditor): MapLabelElement {
       const element = editor.getSnapshot().elements.at(-1);
       if (element === undefined || element.kind !== "label") throw new Error("no Map Label");
@@ -1932,7 +1868,6 @@ describe("a Map Label's properties", () => {
       editor.insertLabel();
       expect(newestLabel(editor).font).toBe(DEFAULT_LABEL_FONT);
       await editor.flush();
-      // The fallback is for this label alone: the Map still remembers the pick.
       expect(saved.at(-1)?.labelFont).toBe("pdf");
 
       editor.setPdfFontFamily("Garamond");
@@ -1991,7 +1926,6 @@ describe("a Map Label's properties", () => {
     expect(labelOf(editor).width).toBe(MIN_LABEL_WIDTH_MM);
     expect(labelOf(editor).size).toBe(MIN_LABEL_SIZE_MM);
 
-    // A halo of none is no halo at all.
     editor.setLabelLayout(id, { halo: -1 });
     expect(labelOf(editor).halo).toBe(0);
   });
@@ -2027,7 +1961,6 @@ describe("a Map Label's properties", () => {
 });
 
 describe("dragging a Map Label's bend handle", () => {
-  /** The one Map Label the editor holds. */
   function labelOf(editor: MapEditor): MapLabelElement {
     const [element] = editor.getSnapshot().elements;
     if (element === undefined || element.kind !== "label") throw new Error("no Map Label");
@@ -2042,7 +1975,6 @@ describe("dragging a Map Label's bend handle", () => {
     editor.handleFrameMessage({ kind: "bendLabel", id, bend: 6.4 });
 
     expect(labelOf(editor).bend).toBe(6.4);
-    // A drag is one edit, not one per pointer step the Frame previewed.
     editor.undo();
     expect(labelOf(editor).bend).toBe(0);
     editor.redo();
@@ -2097,7 +2029,6 @@ describe("dragging a Map Label's bend handle", () => {
 });
 
 describe("a transform handle drag from the Frame (#795)", () => {
-  /** A marker Stamp 12 mm wide on (100, 50), and a Map Image 80 mm wide on (40, 60). */
   const marker: MapStampElement = {
     id: "marker",
     kind: "stamp",
@@ -2119,7 +2050,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
     exportable: true,
   };
 
-  /** An editor that records the scenes it draws its Frame from. */
   function openWatched(elements: MapElement[]) {
     const { editor } = openEditor(elements);
     const scenes: FrameSceneMessage[] = [];
@@ -2143,7 +2073,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
     expect(editor.getSnapshot().elements[0]).toMatchObject({
       transform: { x: 40, y: 30, size: 24, rotation: 30 },
     });
-    // The panel's Size and Rotation fields read the same snapshot.
     expect(editor.getSnapshot().selectedStamp?.transform).toEqual({
       x: 40,
       y: 30,
@@ -2151,7 +2080,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
       rotation: 30,
     });
 
-    // One drag is one edit, not one per pointer move the Frame previewed.
     editor.undo();
     expect(editor.getSnapshot().elements[0]).toEqual(marker);
     editor.redo();
@@ -2200,7 +2128,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
       const [element] = scenes.at(-1)?.elements ?? [];
       return (element?.shapes ?? []).flatMap((shape) => ("text" in shape ? [shape.text] : []));
     };
-    /** How far the bar's first segment reaches past its centre, in page millimetres. */
     const reach = (): number => {
       const [element] = scenes.at(-1)?.elements ?? [];
       const [bar] = element?.shapes ?? [];
@@ -2208,7 +2135,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
       if (match === null) throw new Error("the scene drew no scale bar");
       return Math.abs(Number(match[1]));
     };
-    // 40 mm of a 200 mm page reading 1000 km labels 200 km.
     expect(reading()).toContain("200 km");
     const shortBar = reach();
 
@@ -2220,7 +2146,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
 
     expect(editor.getSnapshot().elements[0]).toMatchObject({ transform: { size: 100 } });
     expect(reading()).toContain("500 km");
-    // A wider box draws a longer bar, which is why it reads further.
     expect(reach()).toBeGreaterThan(shortBar);
     editor.undo();
     expect(reading()).toContain("200 km");
@@ -2275,7 +2200,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
       id: "gone",
       box: { x: 40, y: 40, width: 20, height: 20, rotation: 0 },
     });
-    // The box the Stamp already holds, and a whole turn back to its own.
     editor.handleFrameMessage({
       kind: "transformElement",
       id: "marker",
@@ -2288,7 +2212,6 @@ describe("a transform handle drag from the Frame (#795)", () => {
 });
 
 describe("scaling and turning the selection by keyboard (#795)", () => {
-  /** A marker Stamp 12 mm wide on (100, 50), and a Map Image 80 mm wide on (40, 60). */
   const marker: MapStampElement = {
     id: "marker",
     kind: "stamp",
@@ -2310,7 +2233,6 @@ describe("scaling and turning the selection by keyboard (#795)", () => {
     exportable: true,
   };
 
-  /** The stored transform of the Stamp or Map Image at `index`. */
   function transformOf(editor: MapEditor, index = 0): MapStampElement["transform"] {
     const element = editor.getSnapshot().elements[index];
     if (element === undefined || (element.kind !== "stamp" && element.kind !== "image"))
@@ -2375,18 +2297,15 @@ describe("scaling and turning the selection by keyboard (#795)", () => {
     const line = squareLine("ring", "Ring", 10, 10, 80);
     const { editor } = openEditor([{ ...marker, locked: true }, line]);
 
-    // No selection at all.
     editor.scaleSelection(1.1);
     editor.rotateSelection(15);
     expect(editor.getSnapshot().canUndo).toBe(false);
 
-    // A locked Stamp keeps its place, size, and turn.
     editor.select("marker");
     editor.scaleSelection(1.1);
     editor.rotateSelection(15);
     expect(transformOf(editor)).toEqual({ x: 100, y: 50, size: 12, rotation: 0 });
 
-    // A freehand Map Line is neither a Stamp, a Map Image, a Shape, nor a Map Label.
     editor.select("ring");
     editor.scaleSelection(1.1);
     editor.rotateSelection(15);
@@ -2396,7 +2315,6 @@ describe("scaling and turning the selection by keyboard (#795)", () => {
 });
 
 describe("a transform handle drag on Shapes and Map Labels (#796)", () => {
-  /** An exact rectangle Shape line 40 by 20 mm on (30, 20), hexagon with square corners. */
   function shapeLine(overrides: Partial<MapLineElement> = {}): MapLineElement {
     const shape: MapShape = {
       kind: "rectangle",
@@ -2428,7 +2346,6 @@ describe("a transform handle drag on Shapes and Map Labels (#796)", () => {
     };
   }
 
-  /** A Map Label 55 mm wide with a 6 mm cap size on (100, 50). */
   function mapLabel(overrides: Partial<MapLabelElement> = {}): MapLabelElement {
     return {
       ...newLabel({ id: "label", name: "Map Label 1", text: "The Reach", point: [100, 50] }),
@@ -2469,7 +2386,6 @@ describe("a transform handle drag on Shapes and Map Labels (#796)", () => {
       sides: 6,
       cornerRadius: 2,
     });
-    // The outline follows the numbers, so the Frame and the preview agree.
     const [element] = editor.getSnapshot().elements as MapLineElement[];
     expect(element.points).toEqual(shapeOutline(shape).points);
 
@@ -2480,7 +2396,6 @@ describe("a transform handle drag on Shapes and Map Labels (#796)", () => {
   });
 
   it("writes a Map Label's cap size, width, rotation, and centre in one undo step", () => {
-    // The box's centre is half the 7 mm cap above the baseline the label stores.
     const turn = (10 * Math.PI) / 180;
     const baselineUnder90x60 = {
       x: expect.closeTo(90 - 3.5 * Math.sin(turn), 9),
@@ -2526,7 +2441,6 @@ describe("a transform handle drag on Shapes and Map Labels (#796)", () => {
     editor.handleFrameMessage({
       kind: "transformElement",
       id: "label",
-      // Centred half the 0.2 mm cap above the baseline at (100, 50).
       box: { x: 100, y: 50 - 0.1, width: DEFAULT_LABEL_WIDTH_MM, height: 0.2, rotation: 0 },
       size: 0.2,
     });
@@ -2557,7 +2471,6 @@ describe("a transform handle drag on Shapes and Map Labels (#796)", () => {
       id: "gone",
       box: { x: 1, y: 2, width: 10, height: 8, rotation: 5 },
     });
-    // The box the Shape already holds.
     const { editor: same } = openEditor([shapeLine()]);
     same.handleFrameMessage({
       kind: "transformElement",
@@ -2706,12 +2619,10 @@ describe("scaling and turning Shapes and Map Labels by keyboard (#796)", () => {
   it("does nothing on a locked Shape or with nothing selected", () => {
     const { editor } = openEditor([shapeLine()]);
     const before = editor.getSnapshot().elements;
-    // No selection at all.
     editor.scaleSelection(1.1);
     editor.rotateSelection(15);
     expect(editor.getSnapshot().elements).toEqual(before);
     expect(editor.getSnapshot().canUndo).toBe(false);
-    // A locked Shape keeps its numbers.
     editor.select("shape");
     editor.setLocked("shape", true);
     const afterLock = editor.getSnapshot().elements;
@@ -2780,7 +2691,6 @@ describe("the Shape and Map Label readout chips (#796)", () => {
 });
 
 describe("Map Styles in the editor", () => {
-  /** A marker Stamp in a colour of its own, which the clear tests start from. */
   function markerStamp(overrides: Partial<MapStampElement> = {}): MapStampElement {
     return {
       id: "marker",
@@ -2794,7 +2704,6 @@ describe("Map Styles in the editor", () => {
     };
   }
 
-  /** An editor over a fresh document, counting the saves it writes. */
   function watchedEditor(elements: MapElement[] = []) {
     const saved: MapDocument[] = [];
     const editor = createMapEditor({
@@ -2832,8 +2741,6 @@ describe("Map Styles in the editor", () => {
     editor.redo();
     expect(editor.getSnapshot().styleId).toBe("night");
 
-    // A Style this build does not know, or the one already on, is no step:
-    // one undo still lands on Atlas.
     editor.setMapStyle("dusk" as MapStyleId);
     editor.setMapStyle("night");
     editor.undo();
@@ -2854,19 +2761,15 @@ describe("Map Styles in the editor", () => {
 
     editor.setLineColor("ring", "#123456");
     expect(onlyLine(editor).color).toBe("#123456");
-    // The colour the line already has is not a step.
     editor.setLineColor("ring", "#123456");
     editor.undo();
     expect(onlyLine(editor).color).toBeUndefined();
 
-    // A pick equal to one of the Style's own colours stores the role name, so
-    // a Style switch recolours the line too.
     editor.setLineColor("ring", MAP_STYLES.atlas.forest.toUpperCase());
     expect(onlyLine(editor).color).toBe("forest");
     editor.setMapStyle("night");
     expect(resolveColor("night", onlyLine(editor).color, "ink")).toBe(MAP_STYLES.night.forest);
 
-    // A locked Map Line keeps the colour it has.
     editor.setLocked("ring", true);
     editor.setLineColor("ring", "#abcdef");
     expect(onlyLine(editor).color).toBe("forest");
@@ -2908,7 +2811,6 @@ describe("Map Styles in the editor", () => {
     const { editor } = openEditor();
     editor.setFillColor(MAP_STYLES.atlas.land.toUpperCase());
     expect(editor.getSnapshot().currentFillColor).toBe("land");
-    // Any other hex is an override the next Fill takes as it is.
     editor.setFillColor("#123456");
     expect(editor.getSnapshot().currentFillColor).toBe("#123456");
   });
@@ -2942,7 +2844,6 @@ describe("Map Styles in the editor", () => {
     expect(stamp.color).toBeUndefined();
     expect(clearedLabel.color).toBeUndefined();
 
-    // Each clear is its own undo step: the Fill's colour comes back first.
     editor.undo();
     expect((editor.getSnapshot().elements[1] as MapFillElement).content.color).toBe("#123456");
   });
@@ -2965,7 +2866,6 @@ describe("Map Styles in the editor", () => {
 });
 
 describe("rasterizing the export SVG in the Frame", () => {
-  /** A Frame port that records what the editor sends and answers nothing. */
   function framePort(): { port: MessagePort; messages: Array<Record<string, unknown>> } {
     const messages: Array<Record<string, unknown>> = [];
     const port = {
@@ -3014,7 +2914,6 @@ describe("rasterizing the export SVG in the Frame", () => {
     const requests = messages.filter((message) => message.kind === "rasterize");
     expect(requests).toHaveLength(2);
 
-    // The second reply lands first; each promise still gets its own bytes.
     editor.handleFrameMessage({
       kind: "rasterized",
       requestId: requests[1].requestId,
@@ -3063,17 +2962,14 @@ describe("rasterizing the export SVG in the Frame", () => {
 });
 
 describe("the Library's pictures (#756)", () => {
-  /** One index row for a picture `width` by `height` pixels. */
   function entry(id: string, width = 40, height = 20, recolorable = false): AssetIndexEntry {
     return { id, name: id, mime: "image/png", width, height, recolorable, use: "image" };
   }
 
-  /** One Library picture: its index row and the base64 bytes the Library stores. */
   function asset(id: string, data = "AAAA"): AssetIndexEntry & MapAsset {
     return { ...entry(id), name: id, data };
   }
 
-  /** A Map Image of the picture `id`, 80 mm wide at (40, 60). */
   function imageElement(id: string, overrides: Partial<MapImageElement> = {}): MapImageElement {
     return {
       id,
@@ -3089,7 +2985,6 @@ describe("the Library's pictures (#756)", () => {
     };
   }
 
-  /** A Custom Stamp drawing the picture `custom:a2`. */
   function customStamp(): MapStampElement {
     return {
       id: "portrait",
@@ -3102,7 +2997,6 @@ describe("the Library's pictures (#756)", () => {
     };
   }
 
-  /** A Frame port that records what the editor sends and answers nothing. */
   function framePort(): { port: MessagePort; messages: Array<Record<string, unknown>> } {
     const messages: Array<Record<string, unknown>> = [];
     const port = {
@@ -3113,7 +3007,6 @@ describe("the Library's pictures (#756)", () => {
     return { port, messages };
   }
 
-  /** Where a Map's pictures come from, recording which ids were read. */
   function sourceOf(assets: Array<AssetIndexEntry & MapAsset>, customFills: CustomFill[] = []) {
     const loaded: string[] = [];
     const byId = new Map(assets.map((one) => [one.id, one]));
@@ -3201,8 +3094,6 @@ describe("the Library's pictures (#756)", () => {
     const { port, messages } = framePort();
     editor.attachFrame(port);
 
-    // The scene still arrives, with the picture's primitive naming an id the
-    // Frame has no bytes for, so it draws nothing there rather than nothing at all.
     await vi.waitFor(() =>
       expect(messages.filter((message) => message.kind === "scene")).toHaveLength(1)
     );
@@ -3248,17 +3139,14 @@ describe("the Library's pictures (#756)", () => {
 });
 
 describe("an upload's ingest and the Elements it places (#756)", () => {
-  /** One index row for a picture `width` by `height` pixels. */
   function entry(id: string, width = 40, height = 20, recolorable = false): AssetIndexEntry {
     return { id, name: id, mime: "image/png", width, height, recolorable, use: "stamp" };
   }
 
-  /** One Library picture: its index row and the base64 bytes the Library stores. */
   function asset(id: string, width = 40, height = 20): AssetIndexEntry & MapAsset {
     return { ...entry(id, width, height), data: "AAAA" };
   }
 
-  /** A Frame port that records what the editor sends and answers nothing. */
   function framePort(): { port: MessagePort; messages: Array<Record<string, unknown>> } {
     const messages: Array<Record<string, unknown>> = [];
     const port = {
@@ -3269,7 +3157,6 @@ describe("an upload's ingest and the Elements it places (#756)", () => {
     return { port, messages };
   }
 
-  /** Where a Map's pictures come from, listing these rows. */
   function libraryOf(assets: Array<AssetIndexEntry & MapAsset>, customFills: CustomFill[] = []) {
     const byId = new Map(assets.map((one) => [one.id, one]));
     return {
@@ -3278,7 +3165,6 @@ describe("an upload's ingest and the Elements it places (#756)", () => {
     };
   }
 
-  /** The one ingest request the editor posted. */
   function ingestRequest(messages: Array<Record<string, unknown>>) {
     const request = messages.find((message) => message.kind === "ingest-asset");
     if (request === undefined) throw new Error("no ingest request");
@@ -3364,7 +3250,6 @@ describe("an upload's ingest and the Elements it places (#756)", () => {
       transform: { x: 100, y: 50, size: DEFAULT_STAMP_SIZE_MM, rotation: 0 },
     });
     expect(editor.getSnapshot().selectedId).toBe(element.id);
-    // The Insert tool keeps the picture as its pick, so a pointer drop places it too.
     expect(editor.getSnapshot().currentStampId).toBe("custom:a2");
 
     editor.undo();
@@ -3418,7 +3303,6 @@ describe("an upload's ingest and the Elements it places (#756)", () => {
 });
 
 describe("zooming and panning by gesture (#777)", () => {
-  /** A Frame port that records the scenes the editor sends it. */
   function recordedPort(): { port: MessagePort; scenes: Array<Record<string, unknown>> } {
     const scenes: Array<Record<string, unknown>> = [];
     const port = {
@@ -3429,11 +3313,6 @@ describe("zooming and panning by gesture (#777)", () => {
     return { port, scenes };
   }
 
-  /**
-   * The page rectangle a scene draws, in page millimetres, read the way the
-   * Frame reads it: zoom crops around the page's centre and pan slides the
-   * crop. Mirrors `viewRect` in `assets/ui/map.js`.
-   */
   function viewRect(scene: Record<string, unknown>) {
     const widthMm = scene.widthMm as number;
     const heightMm = scene.heightMm as number;
@@ -3448,7 +3327,6 @@ describe("zooming and panning by gesture (#777)", () => {
     };
   }
 
-  /** Where a page point sits across the view: 0 at its left or top edge, 1 at its right or bottom. */
   function across(point: number, edge: number, size: number): number {
     return (point - edge) / size;
   }
@@ -3463,8 +3341,6 @@ describe("zooming and panning by gesture (#777)", () => {
 
     const after = viewRect(scenes[scenes.length - 1]);
     expect(scenes[scenes.length - 1].zoom).toBe(2);
-    // Same place on screen at the new zoom: the page never slides out from
-    // under the pointer that asked for it.
     expect(across(60, after.x, after.width)).toBeCloseTo(across(60, before.x, before.width), 10);
     expect(across(25, after.y, after.height)).toBeCloseTo(across(25, before.y, before.height), 10);
   });
@@ -3504,8 +3380,6 @@ describe("zooming and panning by gesture (#777)", () => {
     const atLimit = scenes[scenes.length - 1];
     const sent = scenes.length;
 
-    // A gesture the maximum refuses moves neither the zoom nor the crop, so
-    // the point under the pointer cannot drift when nothing zooms.
     editor.handleFrameMessage({ kind: "zoom", point: [40, 20], factor: 2 });
 
     expect(scenes).toHaveLength(sent);
@@ -3542,7 +3416,6 @@ describe("zooming and panning by gesture (#777)", () => {
 
     expect(editor.getSnapshot().elements).toEqual(elements);
     expect(editor.getSnapshot().canUndo).toBe(true);
-    // The one undo step is still the Shape, which zooming never consumed.
     editor.undo();
     expect(editor.getSnapshot().elements).toEqual([]);
   });
@@ -3575,8 +3448,6 @@ describe("the view the zoom cluster reads (#778)", () => {
     editor.zoomIn();
     expect(editor.getSnapshot().zoom).toBeCloseTo(1.25, 10);
 
-    // A gesture moves the same value the cluster's readout reads, so the two
-    // never disagree about how far in the view is.
     editor.handleFrameMessage({ kind: "zoom", point: [100, 50], factor: 2 });
     expect(editor.getSnapshot().zoom).toBeCloseTo(2.5, 10);
 
@@ -3600,7 +3471,6 @@ describe("the view the zoom cluster reads (#778)", () => {
 });
 
 describe("the Stamp size the Insert card picks (#778)", () => {
-  /** The one Stamp an editor holds. */
   function onlyStamp(editor: MapEditor): MapStampElement {
     const [element] = editor.getSnapshot().elements;
     if (element === undefined || element.kind !== "stamp") throw new Error("no Stamp");
@@ -3682,7 +3552,6 @@ describe("renaming the Map from its own name (#778)", () => {
 
     expect(saves).toBe(1);
     expect(saved[0].name).toBe("Coastline");
-    // The Map is not one of its Elements: renaming it is no undo step.
     expect(editor.getSnapshot().canUndo).toBe(false);
   });
 
@@ -3762,7 +3631,6 @@ describe("the on-map text box (#800)", () => {
   const reach = () =>
     newLabel({ id: "label", name: "Map Label 1", text: "The Reach", point: [100, 50] });
 
-  /** An editor watched by a Frame, recording every scene it sends. */
   function watched(elements: MapElement[] = []) {
     const { editor } = openEditor(elements);
     const scenes: FrameSceneMessage[] = [];
@@ -3788,7 +3656,6 @@ describe("the on-map text box (#800)", () => {
 
     const id = labelOf(editor).id;
     expect(scenes.filter((scene) => scene.editLabel === id)).toHaveLength(1);
-    // The host never takes the caret for a label placed in the Frame.
     expect(editor.getSnapshot().labelTextFocus).toBe(0);
     editor.zoomIn();
     expect(scenes.at(-1)?.editLabel).toBeUndefined();
@@ -3869,7 +3736,6 @@ describe("the on-map text box (#800)", () => {
   it("makes a box fixed at the width a side handle drags, keeping its cap size and top", () => {
     const { editor } = watched([reach()]);
     editor.select("label");
-    // A one-line box's centre is half a cap above the baseline.
     editor.handleFrameMessage({
       kind: "transformElement",
       id: "label",
@@ -3900,7 +3766,6 @@ describe("the on-map text box (#800)", () => {
     const label: MapLabelElement = { ...reach(), text: "North\nSea" };
     const { editor } = watched([label]);
     editor.select("label");
-    // Two lines at cap 6: the box runs 6 above the first baseline to 7.2 below.
     const height = 6 + 7.2;
     editor.handleFrameMessage({
       kind: "transformElement",
@@ -3914,7 +3779,6 @@ describe("the on-map text box (#800)", () => {
 });
 
 describe("the page edge (export crops to the page, so nothing new starts off it)", () => {
-  /** The kinds the editor holds, in z-order. */
   function kinds(editor: MapEditor): string[] {
     return editor.getSnapshot().elements.map((element) => element.kind);
   }
@@ -3929,7 +3793,6 @@ describe("the page edge (export crops to the page, so nothing new starts off it)
     expect(kinds(editor)).toEqual([]);
     expect(editor.getSnapshot().canUndo).toBe(false);
 
-    // The page's own edge is still the page.
     editor.handleFrameMessage({ kind: "insert", point: [200, 100] });
     expect(kinds(editor)).toEqual(["label"]);
   });
@@ -3956,7 +3819,6 @@ describe("the page edge (export crops to the page, so nothing new starts off it)
 
   it("keeps a line that runs off the page edge, points and all", () => {
     const { editor } = openEditor();
-    // A coast drawn in from off the page, and a Pen border clicked on both sides of it.
     editor.handleFrameMessage({
       kind: "stroke",
       points: [
@@ -4041,7 +3903,6 @@ describe("the page edge (export crops to the page, so nothing new starts off it)
   });
 });
 
-/** The Map Lines an editor holds, in z-order. */
 function onlyLines(editor: MapEditor): MapLineElement[] {
   return editor
     .getSnapshot()

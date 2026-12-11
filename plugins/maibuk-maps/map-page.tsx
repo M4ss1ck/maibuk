@@ -1,13 +1,3 @@
-/**
- * The Map editor page (#745): host-rendered tool picker, Elements list, and
- * properties panel around the embedded drawing Frame. The page owns no Map
- * state; the open Map's `MapEditor` in the runtime does, so a page that renders
- * after a Worker restart (no open Map) shows an EmptyState instead.
- *
- * Every action here goes through the editor, which commits history and
- * schedules autosave. This module imports only `@/plugin-sdk` and its own files.
- */
-
 import {
   useEffect,
   useMemo,
@@ -113,51 +103,30 @@ import {
 } from "./styles";
 import { TEXTURE_IDS, type TextureId } from "./textures";
 
-/** The editor page id, exactly as the manifest declares it. */
 export const MAP_PAGE_ID = "map";
 
-/**
- * The drawing Frame's HTML, relative to the Plugin folder. The build copies
- * `assets/` verbatim, so the path the Frame loader looks up keeps that prefix,
- * exactly as a page's `frame` contribution does (`docs/plugins/frame-ui.md`).
- */
 export const MAP_FRAME_SRC = "assets/ui/map.html";
 
-/** Flushes autosave, then returns to the place that opened this page or opens the Maps list. */
 type BackToMaps = (options?: { toReturnTarget?: boolean }) => Promise<void>;
 
 export interface MapPageDeps {
   client: PluginClient;
   runtime: Pick<MapsRuntime, "editor" | "currentMapId" | "exportFonts">;
-  /** Flushes autosave and opens the place that opened this page, or the Maps list. */
   backToMaps: BackToMaps;
 }
 
-/** What the Export panel asks for: the format, and a PNG's print size and DPI. */
 interface SaveImageOptions {
   format: "png" | "svg";
   printWidthIn: number;
   dpi: number;
 }
 
-/**
- * The host calls and fonts one picture needs, so the save and place paths stay
- * presentational: the client writes or navigates, the editor draws the page, and
- * `exportFonts` embeds the faces it asks for.
- */
 interface MapPictureDeps {
   client: PluginClient;
   editor: MapEditor;
   exportFonts(): Promise<readonly ExportFont[]>;
 }
 
-/**
- * Saves the open Map through `files.save` (#753): an SVG of the page with its
- * fonts embedded and its pictures inlined, or a PNG rasterized in the Frame at
- * the chosen print size and DPI, where the Frame swaps each picture's id for
- * the bytes it holds. A save the author cancels writes nothing and logs nothing;
- * a saved picture logs exactly one line with its format, pixel size, and bytes.
- */
 async function saveMapImage(
   { client, editor, exportFonts }: MapPictureDeps,
   { format: pictureFormat, printWidthIn, dpi }: SaveImageOptions
@@ -167,8 +136,6 @@ async function saveMapImage(
   const library = editor.getSnapshot().library;
 
   if (pictureFormat === "svg") {
-    // A saved SVG carries its pictures, so it reads in Inkscape or a browser
-    // with no Library beside it (#756).
     const uris = await editor.assetUris();
     const svg = resolveAssetHrefs(exportSvg(doc, fonts, { library }), (id) => uris.get(id) ?? null);
     const bytes = new TextEncoder().encode(svg);
@@ -178,7 +145,6 @@ async function saveMapImage(
       bytes,
     });
     if (result.status !== "saved") return;
-    // An SVG itself has no pixels; the log names the size a browser draws it.
     const size = svgPixelSize(doc.page);
     console.info(
       exportLogLine({
@@ -193,8 +159,6 @@ async function saveMapImage(
   }
 
   const size = printPixelSize(doc.page, printWidthIn, dpi);
-  // The rasterize request keeps the ids alone, and the Frame draws the pictures
-  // it was sent: a picture's bytes never ride in a message (#756).
   const svg = svgAtPixelSize(exportSvg(doc, fonts, { library }), size);
   const bytes = await editor.rasterize(svg, size, "png");
   const result = await client.files.save({
@@ -214,18 +178,12 @@ async function saveMapImage(
   );
 }
 
-/** One editor a Map can be placed in: a Chapter or a Note. */
 interface PlaceTarget {
   id: string;
   kind: "chapter" | "note";
   label: string;
 }
 
-/**
- * The editors one Place can reach (#753): the Chapters and Notes of the Map's
- * own Book, or, for a Map with no Book, every Book's Chapters and Notes labelled
- * by their Book. The Library lists are the public handle on them.
- */
 async function listPlaceTargets(
   client: PluginClient,
   map: Pick<MapDocument, "bookId">
@@ -272,17 +230,8 @@ async function listPlaceTargets(
   ];
 }
 
-/**
- * The host's cap on one UI string, in UTF-16 code units (`maibuk-select`'s
- * `label` and `selectedKey` in the SDK's UI table). A longer one is refused and
- * the Plugin stopped, so a label built from Library data is cut to it.
- */
 const PLACE_LABEL_MAX = 512;
 
-/**
- * `text` cut to at most {@link PLACE_LABEL_MAX} code units, ending in "…" when
- * it was cut. A cut never splits a surrogate pair, so the result is well-formed.
- */
 function clampLabel(text: string): string {
   if (text.length <= PLACE_LABEL_MAX) return text;
   const end = PLACE_LABEL_MAX - 1;
@@ -290,12 +239,6 @@ function clampLabel(text: string): string {
   return `${text.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end)}…`;
 }
 
-/**
- * `options` fitted to the host's {@link PLUGIN_UI_LIMITS.maxOptions} (#753,
- * #756): a Library past the cap loses the tail of its list, never the page, and
- * every label is clamped, since a Library name is the author's own text. The
- * value already picked keeps its place, the last one kept making room.
- */
 function fitOptions(
   options: readonly { value: string; label: string }[],
   selectedValue?: string | null
@@ -309,7 +252,6 @@ function fitOptions(
   return kept.map((option) => ({ value: option.value, label: clampLabel(option.label) }));
 }
 
-/** The target picker's options (#753): the Library's Chapters and Notes, fitted to the cap. */
 function placeTargetOptions(
   targets: readonly PlaceTarget[],
   selectedId: string | null
@@ -320,12 +262,10 @@ function placeTargetOptions(
   );
 }
 
-/** The alt text the dialog holds: at most {@link ALT_TEXT_MAX_CHARS} characters (#753). */
 function altText(text: string): string {
   return text.slice(0, ALT_TEXT_MAX_CHARS);
 }
 
-/** The picture one Place inserts, and what its one log line names. */
 interface PlacedImage {
   html: string;
   format: "png" | "jpeg";
@@ -334,7 +274,6 @@ interface PlacedImage {
   bytes: number;
 }
 
-/** The three steps the Place dialog drives, so each failure reaches its own surface. */
 interface PlaceCallbacks {
   listTargets(): Promise<PlaceTarget[]>;
   prepare(alt: string): Promise<PlacedImage>;
@@ -342,19 +281,10 @@ interface PlaceCallbacks {
   notifyFailed(): Promise<void>;
 }
 
-/** Waits before one insert retry, so a Place does not busy-loop on the host. */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Rasterizes the open Map into the HTML one Place inserts (#753): at
- * {@link placePixelSize}, PNG first and JPEG at falling quality when the data
- * URI would be over the insert cap, with the alt text escaped. The SVG names its
- * pictures by id, and the Frame draws the bytes it holds, so no picture rides in
- * the rasterize message (#756). Throws {@link ExportTooLargeError} when even the
- * lowest JPEG is over the cap, before anything navigates.
- */
 async function preparePlace(
   { editor, exportFonts }: Pick<MapPictureDeps, "editor" | "exportFonts">,
   alt: string
@@ -373,11 +303,6 @@ async function preparePlace(
   };
 }
 
-/**
- * Opens the target, inserts the picture once its editor is mounted, and logs
- * exactly one line (#753). Throws when no editor answers within the retry
- * window; nothing is inserted then.
- */
 async function finishPlace(
   client: PluginClient,
   target: PlaceTarget,
@@ -400,7 +325,6 @@ async function finishPlace(
   );
 }
 
-/** One Element's row menu values. */
 const RENAME = "rename";
 const MOVE_UP = "moveUp";
 const MOVE_DOWN = "moveDown";
@@ -411,10 +335,8 @@ const UNLOCK = "unlock";
 const DELETE = "delete";
 const PROPERTIES = "properties";
 
-/** The no-texture and no-scatter choice of the Fill content selects. */
 const NONE = "none";
 
-/** The Line style select's label for each style the model accepts, in its order. */
 const LINE_STYLE_KEYS: Readonly<Record<LineStyleId, MapsKey>> = {
   coast: "properties.style.coast",
   river: "properties.style.river",
@@ -424,27 +346,18 @@ const LINE_STYLE_KEYS: Readonly<Record<LineStyleId, MapsKey>> = {
   plain: "properties.style.plain",
 };
 
-/** The Place button's label for each Shape tool. */
 const PLACE_SHAPE_KEYS: Readonly<Record<ShapeKind, MapsKey>> = {
   ellipse: "properties.placeShape.ellipse",
   rectangle: "properties.placeShape.rectangle",
   polygon: "properties.placeShape.polygon",
 };
 
-/** The icon each Shape tool's Place button shows, so the footer's action reads as the shape. */
 const SHAPE_TOOL_ICONS: Readonly<Record<ShapeKind, string>> = {
   ellipse: "circle",
   rectangle: "square",
   polygon: "pentagon",
 };
 
-/**
- * The tool belt's tools, in the order #775 Decision 3 fixes, with the Hand
- * beside Select since both only look and pick rather than draw: the drawing and
- * pouring tools, the three Shape tools, then Insert, Text, and Eraser (#778).
- * Each is a `ui.IconButton` with `isSelected`, so the belt is one control per
- * tool.
- */
 const TOOL_BELT: ReadonlyArray<{ tool: MapTool; label: MapsKey; icon: string }> = [
   { tool: "select", label: "tools.select", icon: "mouse-pointer-2" },
   { tool: "hand", label: "tools.hand", icon: "hand" },
@@ -460,32 +373,10 @@ const TOOL_BELT: ReadonlyArray<{ tool: MapTool; label: MapsKey; icon: string }> 
   { tool: "eraser", label: "tools.eraser", icon: "eraser" },
 ];
 
-/**
- * The Insert grid draws a Custom Stamp's own picture only while it is small:
- * the picture travels inside the tile's data URI, in the page's UI tree, which
- * one host message carries. A picture past this many base64 characters, any
- * past the grid's first {@link STAMP_TILE_PICTURES_MAX} Custom Stamps, and any
- * once the tiles together hold {@link STAMP_TILE_PICTURES_MAX_CHARS}, draws
- * the tile's dashed frame instead, under the picture's name.
- */
 const STAMP_TILE_PICTURE_MAX_CHARS = 150_000;
 const STAMP_TILE_PICTURES_MAX_CHARS = 1_000_000;
 const STAMP_TILE_PICTURES_MAX = 60;
 
-/**
- * The floating editor's CSS (#778): the drawing fills the page body and every
- * control floats over it as a card, the way the app's own Canvas does. A host
- * `ui.View` carries no nameable class or attribute, so the root is the editor's
- * own nested `ui.Surface` (the one host element every engine marks with
- * `data-plugin-ui`) and each card is one of its slots: its children in the order
- * #775 Decision 7 fixes the tab order in. A shut card keeps its slot and empties
- * it, so a card's place never depends on another card's state, and the Frame's
- * box never changes when one opens or closes. The narrow page's block is a
- * `@container` query on this root's own width, so a narrow editor inside a wide
- * window gets the narrow chrome. `layout-css.test.tsx` mounts the page through
- * the host renderer and holds every selector here to the element it is meant
- * for.
- */
 export const MAP_EDITOR_CSS = `
 div[data-plugin-ui] { position: relative; display: block; height: 100%; min-height: 0; overflow: hidden; container-type: inline-size; }
 div[data-plugin-ui] > div:nth-child(5) { position: absolute; inset: 0; }
@@ -633,20 +524,17 @@ div[data-plugin-ui] > div:nth-child(8) { right: 0.75rem; bottom: 0.75rem; }
 }
 `;
 
-/** What a line converted from a Shape says it was, one string per kind. */
 const CONVERTED_KEYS: Readonly<Record<ShapeKind, MapsKey>> = {
   ellipse: "properties.convertedFrom.ellipse",
   rectangle: "properties.convertedFrom.rectangle",
   polygon: "properties.convertedFrom.polygon",
 };
 
-/** The scale bar's unit picker's label for each unit it reads in. */
 const STAMP_UNIT_KEYS: Readonly<Record<StampScaleUnit, MapsKey>> = {
   km: "properties.stamp.unit.km",
   mi: "properties.stamp.unit.mi",
 };
 
-/** The Texture select's label for each texture a Fill takes, in the order it offers them. */
 const TEXTURE_KEYS: Readonly<Record<TextureId, MapsKey>> = {
   grass: "properties.texture.grass",
   sand: "properties.texture.sand",
@@ -655,7 +543,6 @@ const TEXTURE_KEYS: Readonly<Record<TextureId, MapsKey>> = {
   dots: "properties.texture.dots",
 };
 
-/** The Map Style picker's label for each Style the model accepts, in its order. */
 const MAP_STYLE_KEYS: Readonly<Record<MapStyleId, MapsKey>> = {
   atlas: "properties.mapStyle.atlas",
   parchment: "properties.mapStyle.parchment",
@@ -663,12 +550,10 @@ const MAP_STYLE_KEYS: Readonly<Record<MapStyleId, MapsKey>> = {
   night: "properties.mapStyle.night",
 };
 
-/** Whether a colour field already follows the Map Style, so it has no override to clear. */
 function followsStyle(color: string | undefined): boolean {
   return color === undefined || isStyleRole(color);
 }
 
-/** The Font select's label for each bundled face a Map Label takes, in the order it offers them. */
 const LABEL_FONT_KEYS: Readonly<Record<Exclude<MapLabelFont, "pdf">, MapsKey>> = {
   "im-fell-english": "font.imFellEnglish",
   cinzel: "font.cinzel",
@@ -676,12 +561,6 @@ const LABEL_FONT_KEYS: Readonly<Record<Exclude<MapLabelFont, "pdf">, MapsKey>> =
   "medieval-sharp": "font.medievalSharp",
 };
 
-/**
- * The Elements list's kind label, for the kinds a Map can hold (#748: a Fill
- * joins a Map Line; #749: a Stamp joins them; #751: a Map Label joins them;
- * #756: a Map Image joins them). A kind with no label of its own says nothing,
- * so the row falls back to its flags alone rather than calling itself a Map Line.
- */
 const ELEMENT_KIND_KEYS: Readonly<Partial<Record<MapElement["kind"], MapsKey>>> = {
   line: "element.kind.line",
   fill: "element.kind.fill",
@@ -695,21 +574,16 @@ interface RenameDialog {
   name: string;
 }
 
-/** The element's kind, then the flags it carries, for the row's description. */
 function describe(element: MapElement, t: (key: MapsKey) => string): string {
   const parts: string[] = [];
   const kindKey = ELEMENT_KIND_KEYS[element.kind];
   if (kindKey !== undefined) parts.push(t(kindKey));
-  // Hidden reads off the row's own eye toggle and its dimmed name, so the
-  // second line keeps to the kind and the lock.
   if (element.locked) parts.push(t("elements.locked"));
   return parts.join(" · ");
 }
 
-/** The picture types an upload accepts, in the host picker's own spelling. */
 const UPLOAD_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "svg"] as const;
 
-/** The picture type each accepted file extension names. */
 const UPLOAD_MIMES: Readonly<Record<string, MapAssetMime>> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -718,20 +592,17 @@ const UPLOAD_MIMES: Readonly<Record<string, MapAssetMime>> = {
   svg: "image/svg+xml",
 };
 
-/** The picture type `name`'s extension names, or null when Maps cannot draw it. */
 function uploadMime(name: string): MapAssetMime | null {
   const dot = name.lastIndexOf(".");
   if (dot < 0) return null;
   return UPLOAD_MIMES[name.slice(dot + 1).toLowerCase()] ?? null;
 }
 
-/** A file name without its extension, which names the Library picture. */
 function fileStem(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot <= 0 ? name : name.slice(0, dot);
 }
 
-/** The message an upload failure shows: the size limit, or that the picture is unusable. */
 function uploadErrorMessage(error: unknown, t: (key: MapsKey) => string): string {
   if (error instanceof AssetTooLargeError) {
     return format(t("upload.tooLarge"), {
@@ -741,7 +612,6 @@ function uploadErrorMessage(error: unknown, t: (key: MapsKey) => string): string
   return t("upload.invalid");
 }
 
-/** Every byte behind `grant`, read in the ranges the host accepts. */
 async function readAllBytes(
   client: PluginClient,
   grant: { grant: string; size: number }
@@ -752,7 +622,6 @@ async function readAllBytes(
     const bytes = new Uint8Array(
       await client.files.read({ grant: grant.grant, offset, length: FILE_READ_MAX_BYTES })
     );
-    // A short read is the end of a file that shrank since it was picked.
     if (bytes.length === 0) break;
     chunks.push(bytes);
     total += bytes.length;
@@ -768,12 +637,6 @@ async function readAllBytes(
   return all;
 }
 
-/**
- * Picks one picture, cleans and measures it in the Frame, and saves it to the
- * Library under `use` (#756). Null means the author closed the picker. Throws
- * {@link AssetTooLargeError} before reading an upload the size cap already
- * refuses, and any other failure when the picture cannot be ingested or saved.
- */
 async function pickAndSaveAsset(
   client: PluginClient,
   editor: MapEditor,
@@ -784,15 +647,11 @@ async function pickAndSaveAsset(
   if (picked === null) return null;
   const mime = uploadMime(picked.name);
   if (mime === null) throw new Error("unsupported-image");
-  // Base64 grows bytes by a third before the index adds anything, so a file
-  // already over the cap is refused without reading it.
   if (picked.size * (4 / 3) > ASSET_MAX_BYTES) throw new AssetTooLargeError(ASSET_MAX_BYTES);
   const bytes = await readAllBytes(client, picked);
   const ingested = await editor.ingestAsset(mime, bytesToBase64(bytes));
   const asset: MapAsset = {
     id: randomMapId(),
-    // A file name is the author's, and as long as a path allows: the Library
-    // keeps it under the same bound a Map's own name has (#756).
     name: assetName(fileStem(picked.name)),
     mime,
     data: ingested.data,
@@ -817,80 +676,52 @@ function MapEditorView({
 }: {
   editor: MapEditor;
   t: (key: MapsKey) => string;
-  /** The place the host's Back returns to, or null when this page has none. */
   returnTarget: string | null;
   backToMaps: BackToMaps;
   save(options: SaveImageOptions): Promise<void>;
   place: PlaceCallbacks;
-  /** Picks, ingests, saves, and lists one uploaded picture for `use`; null when cancelled. */
   pickAsset(use: AssetUse): Promise<MapAsset | null>;
-  /** One Library picture with its bytes, or null when it is absent or damaged. */
   loadAsset(id: string): Promise<MapAsset | null>;
-  /** Saves one Custom Fill and lists it, so every Map draws it. */
   saveCustomFill(fill: CustomFill): Promise<void>;
 }) {
   const snapshot = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
   const [dialog, setDialog] = useState<RenameDialog | null>(null);
-  // The Export panel's own state (#753): a new Map opens on PNG at its own
-  // physical width and the default print DPI.
   const [exportFormat, setExportFormat] = useState<"png" | "svg">("png");
   const [printWidthIn, setPrintWidthIn] = useState(() =>
     defaultPrintWidthIn(editor.getSnapshot().doc.page)
   );
   const [dpi, setDpi] = useState(DEFAULT_DPI);
   const [exportFailed, setExportFailed] = useState(false);
-  // The Insert panel's upload: whether the picture is a Map Image, and the one
-  // localized error the last upload left behind.
   const [asMapImage, setAsMapImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  // The Custom Stamps picked for a new Custom Fill in the Fill properties.
   const [fillStampRefs, setFillStampRefs] = useState<string[]>([]);
-  // The Place dialog's state: the targets it lists, the one picked, the alt
-  // text, and whether the last Place failed.
   const [placeOpen, setPlaceOpen] = useState(false);
   const [placeTargets, setPlaceTargets] = useState<PlaceTarget[] | null>(null);
   const [placeTargetId, setPlaceTargetId] = useState<string | null>(null);
   const [placeAlt, setPlaceAlt] = useState("");
   const [placeFailed, setPlaceFailed] = useState(false);
-  // Each Properties request remounts the Name field with `autoFocus`, so the
-  // menu entry visibly lands focus on the panel even when the row already is
-  // the selection (#745).
   const [propertiesFocus, setPropertiesFocus] = useState(0);
-  // The floating chrome's own state (#778): whether the Layers card shows, and
-  // whether the Properties card is shrunk to its restore icon.
   const [layersOpen, setLayersOpen] = useState(false);
   const [propertiesMinimised, setPropertiesMinimised] = useState(false);
-  // Whether the Properties region takes the whole page on a narrow screen (#779).
   const [propertiesFullHeight, setPropertiesFullHeight] = useState(false);
-  // Whether the Layers region takes the whole page on a narrow screen (#779).
   const [layersFullHeight, setLayersFullHeight] = useState(false);
-  // The Element whose row menu is open, or null. Only that row draws its menu's
-  // buttons, so a long Map does not send seven hidden buttons per row.
   const [rowMenuFor, setRowMenuFor] = useState<string | null>(null);
-  // A Properties request from a row menu waits here for that menu to shut.
   const [propertiesFocusPending, setPropertiesFocusPending] = useState(false);
   useEffect(() => {
     if (!propertiesFocusPending || rowMenuFor !== null) return;
     setPropertiesFocusPending(false);
     setPropertiesFocus((count) => count + 1);
   }, [propertiesFocusPending, rowMenuFor]);
-  // The last Text-field focus request the panel has answered (#800). A Map
-  // Label the Place button adds raises snapshot.labelTextFocus, which remounts
-  // the Text field with `autoFocus`; a later remount, such as picking another
-  // label, finds the request answered and leaves focus where it is. A label
-  // placed or double clicked in the Frame is written in the Frame's text box.
   const answeredLabelFocus = useRef(0);
   const labelFocusRequested = snapshot.labelTextFocus > answeredLabelFocus.current;
   useEffect(() => {
     answeredLabelFocus.current = snapshot.labelTextFocus;
   }, [snapshot.labelTextFocus]);
-  // The Map's own name while its rename dialog holds it, or null when it is shut.
   const [mapRename, setMapRename] = useState<string | null>(null);
   const selected =
     snapshot.selectedId === null
       ? null
       : (snapshot.elements.find((element) => element.id === snapshot.selectedId) ?? null);
-  // The Shape tool whose Place button the picker shows, or null for any other tool.
   const shapeTool = isShapeKind(snapshot.tool) ? snapshot.tool : null;
   const shape = snapshot.selectedShape;
   const stamp = snapshot.selectedStamp;
@@ -900,14 +731,9 @@ function MapEditorView({
   const image = selected?.kind === "image" ? selected : null;
   const scatter = snapshot.selectedFillScatter;
   const style = snapshot.styleId;
-  // The Custom Stamps the Library holds: the Insert grid names them after
-  // the base Stamps, and a new Custom Fill picks among them.
   const customStamps = [...snapshot.library.assets.values()]
     .filter((asset) => asset.use === "stamp")
     .map((asset) => ({ ref: customStampRef(asset.id), name: asset.name }));
-  // Every Library picture the author uploaded grows these lists, so each one is
-  // fitted to the host's caps: the Insert grid's tiles to `maxOptions`, and the
-  // Custom Stamps' rows (one node each) to the same list cap.
   const stampOptions = fitOptions(
     [
       ...BASE_STAMP_IDS.map((id) => ({ value: id, label: t(stampNameKey(id)) })),
@@ -915,8 +741,6 @@ function MapEditorView({
     ],
     snapshot.currentStampId
   );
-  // The Custom Stamps whose own pictures the grid draws: the first few it
-  // lists, loaded once each while Insert is open, inside the tiles' budget.
   const insertOpen = snapshot.tool === "insert";
   const pictureIds = customStamps
     .slice(0, STAMP_TILE_PICTURES_MAX)
@@ -934,7 +758,6 @@ function MapEditorView({
       for (const id of pictureIds.split("\n")) {
         if (pictures.has(id)) continue;
         if (spent >= STAMP_TILE_PICTURES_MAX_CHARS) return;
-        // A picture that will not load keeps its dashed frame.
         const asset = await loadAsset(id).catch(() => null);
         if (!live) return;
         const picture =
@@ -950,10 +773,6 @@ function MapEditorView({
       live = false;
     };
   }, [insertOpen, pictureIds, loadAsset]);
-  // One tile per Stamp the grid offers: the scene's own drawing of it in the
-  // Map's Style, so a tile shows what a click places. A drawing is kept until
-  // the Style, the Library, or the loaded pictures change, so a render that
-  // changes none of them draws no tile again.
   const library = snapshot.library;
   const stampPreviews = useMemo(
     () => new Map<string, string>(),
@@ -961,8 +780,6 @@ function MapEditorView({
   );
   function stampTileSrc(pick: string): string {
     const picture = stampPictures.current.get(parseCustomStampRef(pick) ?? "") ?? undefined;
-    // Every Custom Stamp without a picture draws the same dashed frame, so a
-    // Library of thousands draws it once.
     const key = isBaseStampId(pick) || picture !== undefined ? pick : "";
     let src = stampPreviews.get(key);
     if (src === undefined) {
@@ -976,19 +793,13 @@ function MapEditorView({
     return src;
   }
   const fillStampRows = customStamps.slice(0, PLUGIN_UI_LIMITS.maxOptions);
-  // The scatter select offers the base Stamps, so it reads the one the Fill
-  // scatters back from its art ref.
   const scatterStampId =
     scatter === null
       ? null
       : (BASE_STAMP_IDS.find((id) => baseStampRef(id) === scatter.stamp) ?? null);
-  // The Bucket's colour is what the next pour uses, so it wins while the Bucket
-  // is active; with any other tool the one control edits the selected Fill.
   const pouring = snapshot.tool === "bucket";
   const fillColor = pouring ? snapshot.currentFillColor : snapshot.selectedFillColor;
   const showFillColor = pouring || snapshot.selectedIsFill;
-  // The one colour override the footer can hand back to the Map Style (#752):
-  // whichever Element the selection is, its own colour is the one it clears.
   const useMapStyleColorTarget: { color: string | undefined } | null =
     selected === null
       ? null
@@ -1002,8 +813,6 @@ function MapEditorView({
               ? { color: selectedLine.color }
               : null;
 
-  // Leaving the page writes whatever the quiet period still holds; the Back
-  // button already flushed, so this is a no-op there.
   useEffect(() => () => void editor.flush(), [editor]);
 
   function menuItems(element: MapElement) {
@@ -1052,8 +861,6 @@ function MapEditorView({
         break;
       case PROPERTIES:
         editor.select(element.id);
-        // The menu's popover hands focus back to its trigger as it shuts, so
-        // the Name field takes focus only once the shut has landed.
         setPropertiesFocusPending(true);
         break;
     }
@@ -1071,7 +878,6 @@ function MapEditorView({
     setMapRename(null);
   }
 
-  /** What the Insert grid's picked Stamp is called: a base Stamp or a Library picture. */
   function stampLabel(pick: string): string {
     if (isBaseStampId(pick)) return t(stampNameKey(pick));
     const assetId = parseCustomStampRef(pick);
@@ -1079,23 +885,16 @@ function MapEditorView({
     return asset?.name ?? t("element.kind.stamp");
   }
 
-  /** Whether a Stamp pick offers a colour: base one-paint art, or a one-paint picture. */
   function stampRecolours(pick: string): boolean {
     const assetId = parseCustomStampRef(pick);
     if (assetId !== null) return snapshot.library.assets.get(assetId)?.recolorable === true;
     return stampTakesColour(pick);
   }
 
-  /** The name a new Custom Fill takes: the next free "Custom Fill N". */
   function newCustomFillName(): string {
     return format(t("customFill.name"), { number: snapshot.library.customFills.size + 1 });
   }
 
-  /**
-   * The Insert panel's Upload (#756): pick a picture, ingest it in the Frame,
-   * keep it in the Library, then place it at the view centre as the Custom
-   * Stamp or the Map Image the panel asked for.
-   */
   async function uploadPicture(): Promise<void> {
     setUploadError(null);
     try {
@@ -1108,7 +907,6 @@ function MapEditorView({
     }
   }
 
-  /** Builds a Custom Fill from an uploaded texture and gives it to the selected Fill. */
   async function createFillFromTexture(): Promise<void> {
     if (selectedFill === null) return;
     setUploadError(null);
@@ -1127,7 +925,6 @@ function MapEditorView({
     }
   }
 
-  /** Builds a Custom Fill from the chosen Custom Stamps and gives it to the selected Fill. */
   async function createFillFromStamps(): Promise<void> {
     if (selectedFill === null || fillStampRefs.length === 0) return;
     setUploadError(null);
@@ -1145,18 +942,14 @@ function MapEditorView({
     }
   }
 
-  // The pixel size the PNG will be, and the print height it comes to, so the
-  // author sees both before saving.
   const exportSize = printPixelSize(snapshot.doc.page, printWidthIn, dpi);
   const printHeightIn = Math.round((exportSize.heightPx / Math.max(dpi, 1)) * 10) / 10;
   const dpiLimit = dpiLimitAt(printWidthIn);
 
-  /** The most DPI a print width may be drawn at (#753): the canvas limit under the panel's own cap. */
   function dpiLimitAt(widthIn: number): number {
     return Math.min(MAX_DPI, maxDpiForPrint(snapshot.doc.page, widthIn));
   }
 
-  /** Picks a print width, lowering the DPI with it when the page outgrows it. */
   function setPrintWidth(widthIn: number): void {
     setPrintWidthIn(widthIn);
     setDpi((current) => Math.min(current, dpiLimitAt(widthIn)));
@@ -1167,7 +960,6 @@ function MapEditorView({
     try {
       await save({ format: exportFormat, printWidthIn, dpi });
     } catch {
-      // A refused save or a Frame that could not draw shows one localized line.
       setExportFailed(true);
     }
   }
@@ -1196,7 +988,6 @@ function MapEditorView({
     try {
       image = await place.prepare(placeAlt);
     } catch {
-      // Nothing navigated yet, so the panel can still show the failure.
       setPlaceFailed(true);
       return;
     }
@@ -1204,16 +995,11 @@ function MapEditorView({
     try {
       await place.finish(target, image);
     } catch {
-      // The Map page is gone once the target opened: the host toast reports it.
       await place.notifyFailed();
     }
   }
 
-  // Top of the list is the topmost Element; the document array grows upward.
   const rows = [...snapshot.elements].reverse();
-  // With nothing selected the Properties card still shows the defaults the
-  // active tool offers: the Pen's line style, a Shape's or the Text tool's
-  // Place path, or the colour the Bucket pours (#778).
   const showProperties =
     selected !== null ||
     snapshot.tool === "pen" ||
@@ -1221,10 +1007,6 @@ function MapEditorView({
     shapeTool !== null ||
     pouring;
   const zoomPercent = Math.round(snapshot.zoom * 100);
-  // The narrow bar's overflow (#779, #775 Decision 6): the same three controls
-  // the desktop pill holds, drawn once more inside the overflow popover. The
-  // stylesheet swaps which set is reachable at each width, and both read this
-  // page's own state, so a pick made in either place lands the same way.
   const mapStylePicker = (
     <ui.RadioGroup
       label={t("properties.mapStyle")}
@@ -1262,8 +1044,6 @@ function MapEditorView({
             step={0.1}
             onChange={(event) => setPrintWidth(event.detail)}
           />
-          {/* The DPI the canvas can still encode at this print width: 40 in
-              at 1200 DPI would be 48000x72000 px, which nothing draws. */}
           <ui.NumberField
             label={t("export.dpi")}
             value={dpi}
@@ -1290,14 +1070,7 @@ function MapEditorView({
 
   return (
     <ui.Surface css={MAP_EDITOR_CSS}>
-      {/* The editor's root: a Surface of its own, because a host `ui.View`
-          carries no attribute an engine can reach and this one carries the
-          Surface marker, so the stylesheet and its guard both find it. Its
-          children keep these eight slots whatever is open or shut, and a closed
-          card empties its own slot, which is what keeps the Frame's box the
-          same however the author opens and closes the chrome (#778). */}
       <ui.Surface>
-        {/* 1: the top-left pill */}
         <ui.View direction="row" gap="sm" align="center">
           <ui.Button
             variant="ghost"
@@ -1308,7 +1081,6 @@ function MapEditorView({
               ? t("map.backToMaps")
               : t("map.backTo").replace("{label}", returnTarget)}
           </ui.Button>
-          {/* The Map's own name: pressing it renames the Map, not an Element. */}
           <ui.Button variant="ghost" onPress={() => setMapRename(snapshot.doc.name)}>
             {snapshot.doc.name}
           </ui.Button>
@@ -1327,8 +1099,6 @@ function MapEditorView({
           {snapshot.saveFailed ? <ui.Status tone="warning">{t("map.saveFailed")}</ui.Status> : null}
         </ui.View>
 
-        {/* 2: the tool belt. Every tool sits in it, with the Layers toggle last
-            (#778): no flyouts, so each tool is one control. */}
         <ui.View direction="column" gap="sm" align="center">
           {TOOL_BELT.map((entry) => (
             <ui.IconButton
@@ -1347,16 +1117,9 @@ function MapEditorView({
           />
         </ui.View>
 
-        {/* 3: the Insert card. It is a positioned card beside the belt, not a
-            Popover, so the Insert tool stays picked while it shows (#778). */}
         <ui.View direction="column" gap="sm">
           {snapshot.tool === "insert" ? (
             <>
-              {/* The Stamp grid: one tile per Stamp, each a button holding the
-                  Stamp's own picture and named after it. Pressing a tile picks
-                  the Stamp the next click places. The picked tile holds a
-                  second child, which is the stylesheet's only way to tell it
-                  from the rest: a host Button carries no pressed state. */}
               <ui.View direction="row" gap="sm" wrap>
                 {stampOptions.map((option) => (
                   <ui.Button
@@ -1377,16 +1140,11 @@ function MapEditorView({
                 minValue={MIN_STAMP_SIZE_MM}
                 onChange={(event) => editor.setStampSize(event.detail)}
               />
-              {/* The keyboard path: the picked Stamp lands at the view centre
-                  (#749). The button names the pick, which is also how the grid
-                  says in words which tile is the picked one. */}
               <ui.Button variant="secondary" icon="stamp" onPress={() => editor.insertStamp()}>
                 {format(t("properties.placeStamp"), {
                   stamp: stampLabel(snapshot.currentStampId),
                 })}
               </ui.Button>
-              {/* An upload joins the Library, then lands at the view centre as a
-                  Custom Stamp or a Map Image (#756). */}
               <ui.View direction="row" gap="sm" align="center">
                 <ui.Separator />
                 <ui.Text size="sm" tone="muted">
@@ -1407,15 +1165,9 @@ function MapEditorView({
           ) : null}
         </ui.View>
 
-        {/* 4: the Layers card, closed until the author asks for it (#778). It
-            keeps the Elements list's row menus as they were, and its own
-            full-height toggle, which the narrow stylesheet is the only one to
-            show (#779, #775 review R2). */}
         <ui.View direction="column" gap="sm">
           {layersOpen ? (
             <>
-              {/* The header: the card's title, the narrow page's full-height
-                  toggle, and Close. */}
               <ui.View direction="row" gap="sm" align="center" justify="between">
                 <ui.Text weight="semibold">{t("chrome.layers")}</ui.Text>
                 <ui.View direction="row" gap="none" align="center">
@@ -1432,10 +1184,6 @@ function MapEditorView({
                   />
                 </ui.View>
               </ui.View>
-              {/* The Elements list: one row per Element, topmost first. Each
-                  row is plain buttons, so Tab walks it: the row itself selects
-                  the Element and shows its name over its kind, the eye hides
-                  or shows it, and the menu holds the rest. */}
               {rows.length === 0 ? (
                 <ui.Text size="sm" tone="muted">
                   {t("elements.empty")}
@@ -1496,15 +1244,10 @@ function MapEditorView({
           ) : null}
         </ui.View>
 
-        {/* 5: the drawing, which fills the page body under the cards. It sits
-            in a View of its own so the eight slots hold their places even where
-            the host draws no Frame (a kit mount, or a platform with Frames off),
-            which is what the stylesheet's slot rules and their guard rely on. */}
         <ui.View direction="column" gap="none">
           <ui.Frame src={MAP_FRAME_SRC} title={t("map.frameTitle")} fill />
         </ui.View>
 
-        {/* 6: the Properties card, under the top-right pill. */}
         <ui.View direction="column" gap="sm">
           {showProperties ? (
             propertiesMinimised ? (
@@ -1515,11 +1258,6 @@ function MapEditorView({
               />
             ) : (
               <>
-                {/* The header (#778): the selection's name (or the card's
-                    title with nothing selected) with every control on one
-                    centred row at its right (Hidden, Locked, the narrow page's
-                    full-height toggle, Minimise), and the Name field below it
-                    at the card's full width. */}
                 <ui.View direction="column" gap="sm">
                   <ui.View direction="row" gap="sm" align="center" justify="between">
                     <ui.Text weight="semibold">
@@ -1567,8 +1305,6 @@ function MapEditorView({
                   )}
                 </ui.View>
 
-                {/* With no Map Line selected the select shows the style a new Pen
-                    line takes; picking one then only sets that current style (#746). */}
                 <ui.Select
                   label={t("properties.lineStyle")}
                   options={LINE_STYLE_IDS.map((style) => ({
@@ -1578,9 +1314,6 @@ function MapEditorView({
                   selectedKey={snapshot.selectedLineStyle ?? snapshot.currentLineStyle}
                   onChange={(event) => editor.setLineStyle(event.detail as LineStyleId)}
                 />
-                {/* One Fill color control (#748): while the Bucket is active it
-                    holds the colour the next pour uses, and otherwise it edits the
-                    selected Fill, which a locked Fill refuses. */}
                 {showFillColor ? (
                   <ui.ColorPicker
                     label={t("properties.fillColor")}
@@ -1691,8 +1424,6 @@ function MapEditorView({
                             editor.setStampTransform(selected.id, { y: event.detail })
                           }
                         />
-                        {/* The scale bar's size is the room its bar may draw in, so
-                            that field reads as the longest bar it can label. */}
                         <ui.NumberField
                           label={
                             stamp.scale === undefined
@@ -1714,7 +1445,6 @@ function MapEditorView({
                             editor.setStampTransform(selected.id, { rotation: event.detail })
                           }
                         />
-                        {/* Only art that leaves its fill to the Stamp recolours. */}
                         {stampRecolours(stamp.stampRef) ? (
                           <ui.ColorPicker
                             label={t("properties.stamp.color")}
@@ -1741,8 +1471,6 @@ function MapEditorView({
                                 })
                               }
                             />
-                            {/* A page width standing for no distance reads no bar, so
-                                the field's minimum is the smallest span the model keeps. */}
                             <ui.NumberField
                               label={t("properties.stamp.span")}
                               value={stamp.scale.span}
@@ -1765,8 +1493,6 @@ function MapEditorView({
                           isDisabled={selected.locked}
                           onChange={(event) => editor.setImageSize(selected.id, event.detail)}
                         />
-                        {/* The slider reads a whole percentage; the model keeps a
-                            fraction from 0.05 to 1. */}
                         <ui.Slider
                           label={t("properties.image.opacity")}
                           value={Math.round(image.opacity * 100)}
@@ -1788,9 +1514,6 @@ function MapEditorView({
                     )}
                     {label === null ? null : (
                       <>
-                        {/* A one-line field, as a name takes; a label written on
-                            several lines in the Frame's text box (#800) shows them
-                            all, since a one-line field would drop its breaks. */}
                         {label.text.includes("\n") ? (
                           <ui.TextArea
                             key={`label-text-${snapshot.labelTextFocus}`}
@@ -1858,9 +1581,6 @@ function MapEditorView({
                             editor.setLabelLayout(selected.id, { halo: event.detail })
                           }
                         />
-                        {/* With no colour of its own the label draws in the Style's
-                            label ink, which is what the picker shows until the author
-                            picks. */}
                         <ui.ColorPicker
                           label={t("properties.mapLabel.color")}
                           value={resolveColor(style, label.color, "label")}
@@ -1892,8 +1612,6 @@ function MapEditorView({
                             editor.setLabelLayout(selected.id, { rotation: event.detail })
                           }
                         />
-                        {/* Auto width follows the text; a Width the author sets,
-                            here or with a side handle, wraps it (#800). */}
                         <ui.Switch
                           label={t("properties.mapLabel.autoWidth")}
                           isSelected={label.sizing === "auto"}
@@ -1914,8 +1632,6 @@ function MapEditorView({
                             editor.setLabelLayout(selected.id, { width: event.detail })
                           }
                         />
-                        {/* Bend is the curve: 0 draws the baseline straight. Only
-                            a one-line label bends (#800). */}
                         <ui.NumberField
                           label={t("properties.mapLabel.bend")}
                           value={label.bend}
@@ -1966,10 +1682,6 @@ function MapEditorView({
                             )
                           }
                         />
-                        {/* The amount stays mounted while an Element is selected, so a
-                            change of selection updates it in place; the host keeps the
-                            value it mounted with when a control is replaced at its
-                            slot. Moving it also turns the Soft Edge on. */}
                         <ui.Slider
                           label={t("properties.softEdgeAmount")}
                           value={snapshot.selectedSoftEdge ?? DEFAULT_SOFT_EDGE_MM}
@@ -1983,8 +1695,6 @@ function MapEditorView({
                     ) : null}
                     {snapshot.selectedIsFill ? (
                       <>
-                        {/* A Fill covers some of a colour, a texture, and a scatter of
-                            Stamps, in any combination; the last kind cannot go. */}
                         <ui.Select
                           label={t("properties.fillTexture")}
                           options={[
@@ -2030,8 +1740,6 @@ function MapEditorView({
                             }
                           />
                         )}
-                        {/* A Custom Fill paints a Library texture or scatters Custom
-                            Stamps over the area (#756). */}
                         <ui.Select
                           label={t("properties.customFill")}
                           options={fitOptions(
@@ -2054,8 +1762,6 @@ function MapEditorView({
                           }
                         />
                         <ui.Text weight="semibold">{t("properties.newCustomFill")}</ui.Text>
-                        {/* Both ways to make one are icons with their label as
-                            the tooltip, like every card action (#775 Decision 5). */}
                         <ui.IconButton
                           label={t("properties.customFill.texture")}
                           icon="image-plus"
@@ -2091,10 +1797,7 @@ function MapEditorView({
                   </>
                 )}
 
-                {/* The footer: the card's one-off actions, as icons (#778). */}
                 <ui.View direction="row" gap="sm" align="center" wrap>
-                  {/* The path back to the Map Style's colour (#752), offered by
-                      every Element that overrides a role. */}
                   {useMapStyleColorTarget === null ? null : (
                     <ui.IconButton
                       label={t("properties.useMapStyleColor")}
@@ -2107,7 +1810,6 @@ function MapEditorView({
                       }
                     />
                   )}
-                  {/* The keyboard path that places a Shape (#747). */}
                   {shapeTool === null ? null : (
                     <ui.IconButton
                       label={t(PLACE_SHAPE_KEYS[shapeTool])}
@@ -2115,8 +1817,6 @@ function MapEditorView({
                       onPress={() => editor.placeShape(shapeTool)}
                     />
                   )}
-                  {/* The Text tool's keyboard path: a Map Label at the view
-                      centre (#751). */}
                   {snapshot.tool === "text" ? (
                     <ui.IconButton
                       label={t("properties.mapLabel.place")}
@@ -2124,8 +1824,6 @@ function MapEditorView({
                       onPress={() => editor.insertLabel()}
                     />
                   ) : null}
-                  {/* The same Stamps land in new spots, so the author can scatter
-                      again without picking a different Stamp. */}
                   {scatter === null || selected === null ? null : (
                     <ui.IconButton
                       label={t("properties.reseed")}
@@ -2157,32 +1855,19 @@ function MapEditorView({
           ) : null}
         </ui.View>
 
-        {/* 7: the top-right pill. Map Style and Export are icon-only Popovers;
-            Place opens its dialog (#778). On a narrow page the three fold into
-            one overflow popover (#779), which the stylesheet shows in their
-            place, so the bar keeps a single row of icons. */}
         <ui.View direction="row" gap="sm" align="center">
           <ui.View direction="row" gap="sm" align="center">
             <ui.Popover label={t("properties.mapStyle")} icon="palette" iconOnly>
-              {/* The Map Style is Map-level: it recolours everything that follows a
-                  role, and leaves every colour an Element overrides alone (#752). */}
               {mapStylePicker}
             </ui.Popover>
-            {/* Place copies the Map into a Chapter or Note as an image (#753);
-                the dialog holds the target picker and the alt text. */}
             {placeButton}
             {placeFailed ? <ui.Status tone="warning">{t("place.failed")}</ui.Status> : null}
-            {/* Export (#753): PNG at a chosen print size and DPI, drawn by the
-                Frame which alone has a canvas, or the SVG itself. The panel is
-                the keyboard path that saves either picture. */}
             <ui.Popover label={t("export.label")} icon="download" iconOnly>
               <ui.View direction="column" gap="sm">
                 {exportPanel}
               </ui.View>
             </ui.Popover>
           </ui.View>
-          {/* The narrow page's one overflow control (#779): the same three
-              paths in a popover, styled into the bar at the narrow width only. */}
           <ui.View direction="row" gap="sm" align="center">
             <ui.Popover label={t("chrome.more")} icon="ellipsis" iconOnly>
               <ui.View direction="column" gap="sm">
@@ -2195,8 +1880,6 @@ function MapEditorView({
           </ui.View>
         </ui.View>
 
-        {/* 8: the zoom cluster. Reset zoom is fit, so the design's separate Fit
-            button is dropped (#778). */}
         <ui.View direction="row" gap="sm" align="center">
           <ui.IconButton
             label={t("chrome.zoomOut")}
@@ -2233,8 +1916,6 @@ function MapEditorView({
                 onChange={(event) => setPlaceTargetId(event.detail)}
               />
             )}
-            {/* The alt text is bounded (#753): its escaped form then always fits
-                the insert message's envelope margin beside the picture. */}
             <ui.TextField
               label={t("place.alt")}
               value={placeAlt}
@@ -2288,7 +1969,6 @@ function MapEditorView({
         )}
       </ui.Modal>
 
-      {/* The Map's own name, renamed from the top-left pill (#778). */}
       <ui.Modal
         title={t("rename.title")}
         isOpen={mapRename !== null}
@@ -2324,11 +2004,6 @@ function MapEditorView({
   );
 }
 
-/**
- * The place the host's Back returns to: the current label at mount, then every
- * change. The host replays its target on subscription (#786), so a page that
- * mounts after the move still knows where Back goes.
- */
 function useReturnTarget(client: PluginClient): string | null {
   const [label, setLabel] = useState<string | null>(null);
   useEffect(() => {
@@ -2339,7 +2014,6 @@ function useReturnTarget(client: PluginClient): string | null {
         if (active) setLabel(payload.label);
       })
       .then((off) => {
-        // A page that unmounted before the subscription landed drops it now.
         if (active) unsubscribe = off;
         else void off();
       })
@@ -2354,14 +2028,7 @@ function useReturnTarget(client: PluginClient): string | null {
 
 export function createMapPage(deps: MapPageDeps): ComponentType {
   const { client, runtime, backToMaps } = deps;
-  /**
-   * The Library's uploaded pictures (#756), read and written through the same
-   * Plugin storage the Maps store uses. The page holds one, so every Map opened
-   * while it is mounted draws from the same Library.
-   */
   const assets = createAssetStore(client.storage);
-  // One function for the page's whole life, so the Insert grid's picture
-  // loader is not restarted by a render.
   const loadAsset = (id: string) => assets.getAsset(id);
 
   return function MapPage() {
@@ -2369,9 +2036,6 @@ export function createMapPage(deps: MapPageDeps): ComponentType {
     const returnTarget = useReturnTarget(client);
     const editor = runtime.editor;
 
-    // The pictures, and the Custom Fills built from them, reach the editor once
-    // the Library has loaded: it draws them, sends a Frame the bytes of the few
-    // the Map names, and embeds them in an exported SVG (#756).
     useEffect(() => {
       if (editor === null) return;
       let live = true;
@@ -2383,16 +2047,12 @@ export function createMapPage(deps: MapPageDeps): ComponentType {
             load: (id) => assets.getAsset(id),
           });
         })
-        .catch(() => {
-          // A Library that will not load leaves the pictures out; the Map still
-          // draws everything else.
-        });
+        .catch(() => {});
       return () => {
         live = false;
       };
     }, [editor]);
 
-    /** Lists the Library again, so an upload or a new Custom Fill reaches every Map. */
     async function refreshLibrary(): Promise<void> {
       if (editor === null) return;
       const [index, customFills] = await Promise.all([
