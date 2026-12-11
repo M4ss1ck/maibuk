@@ -607,3 +607,9 @@ Governs: `plugins/maibuk-echoes/settings.ts`
 In plugins/maibuk-echoes/test-support.ts, the helpers drive the host through the same test kit the suites use and reach keyboard focus with user-event key presses, never a pointer. The file is never imported by the runtime because the Built-in build bundles only the entry and its import graph, and the import-boundary test skips it beside the test files. The helpers also parse the shipped manifest.json with the host Built-in rules. Importing test-support from the runtime would ship test helpers in the Plugin, and reaching controls by pointer would let keyboard paths go untested.
 
 Governs: `plugins/maibuk-echoes/test-support.ts`
+
+### Echo colors paint on the underline and background, never the text color
+
+In src/features/plugins/editor-host.ts highlightColorStyle paints an Echo color as a 22 percent background tint and as text-decoration-color, so the underline carries the color and the text keeps the theme color. The spec in e2e/specs/plugins-echoes-editor.spec.ts asserts text-decoration-color on repeated harbor and night marks. Moving the color onto the text itself would make labeled ranges harder to read and change the assertions.
+
+Governs: `src/features/plugins/editor-host.ts`, `e2e/specs/plugins-echoes-editor.spec.ts`

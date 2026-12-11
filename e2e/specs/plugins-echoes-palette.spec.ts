@@ -1,8 +1,3 @@
-// Echoes' Palette dropdown in Settings (#533): the dropdown is disabled while
-// "Color highlights by echo" is off, a keyboard choice of a Palette is stored
-// Library-wide and survives a reload, and the open dropdown names each Palette
-// by its text ("Vivid, 8 colors") with its swatches as decoration.
-
 import { tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 

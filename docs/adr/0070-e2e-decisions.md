@@ -4,7 +4,7 @@ status: accepted
 
 # E2E spec decisions
 
-Decisions in the Playwright specs (`e2e/specs/`), recovered from code comments under ADR 0045 during sweep #1203 slice 1. They govern the spec helpers and harness mechanics named in each record. Decisions recovered from the same comments that record production behavior are appended to their area ADRs instead (0048 plugin host, 0053 editor, 0054 dictation, 0061 Cover Designer, 0063 Canvas).
+Decisions in the Playwright specs (`e2e/specs/`), recovered from code comments under ADR 0045 during sweep #1203 slices 1 and 2. They govern the spec helpers and harness mechanics named in each record. Decisions recovered from the same comments that record production behavior are appended to their area ADRs instead (0048 plugin host, 0049 shortcuts, 0053 editor, 0054 dictation, 0055 app shell, 0061 Cover Designer, 0063 Canvas, 0064 Clock, 0067 Maps, 0071 Reader, 0074 Echoes).
 
 ## Decisions
 
@@ -373,3 +373,471 @@ Governs: `e2e/specs/phone-plugins-fixture.spec.ts`
 In e2e/specs/plugin-management.spec.ts, the restart a stopped Plugin test opens Settings with g s rather than reloading because the remote-ui fixture was stopped with remote-ui-limit in this launch and a reload starts it again cleanly. Reversing the choice loses the Stopped row and Try again action the test asserts.
 
 Governs: `e2e/specs/plugin-management.spec.ts`
+
+### The Map reference flow sets a 90 second timeout
+
+In e2e/specs/plugins-canvas-references.spec.ts, the Map reference test calls test.setTimeout(90_000) because five Canvas loads, two Settings round trips, a Map creation, and a delete outrun Playwright's 30 second default. The budget covers the real flow without skipping a step. Dropping the raise returns the test to the default and fails it partway through on a normal machine.
+
+Governs: `e2e/specs/plugins-canvas-references.spec.ts`
+
+### The Document reference flow sets a 90 second timeout
+
+In e2e/specs/plugins-canvas-references.spec.ts, the Document reference test calls test.setTimeout(90_000) because a file pick, a PDF parse, two Settings round trips, and the Canvas reloads outrun Playwright's 30 second default. The budget covers the real flow without skipping a step. Dropping the raise returns the test to the default and fails it partway through on a normal machine.
+
+Governs: `e2e/specs/plugins-canvas-references.spec.ts`
+
+### A Reader cover can need a second open before it reaches a Canvas card
+
+In e2e/specs/plugins-canvas-references.spec.ts, the Document flow opens the imported PDF through its Canvas card before checking the card's cover image. Reader records the cover from the first page render in plugins/maibuk-reader/frame/meta.ts, and WebKit may finish that render only on the second open. Checking the cover right after import leaves the card without its image on WebKit, so the spec keeps the open through the card.
+
+Governs: `e2e/specs/plugins-canvas-references.spec.ts`, `plugins/maibuk-reader/frame/meta.ts`
+
+### The edited Alarm minute stays off 60 because the Minute field refuses it
+
+The Minute field in the Alarm editor accepts 0 to 59, so EDITED_MINUTE in e2e/specs/plugins-clock.spec.ts moves a 59-minute alarm to 58 instead of 60. Adding one unconditionally makes Save report the range error instead of closing the dialog, and the row never takes the new time.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The Alarm fixture picks a weekday other than today so it cannot fire mid-test
+
+ALARM_WEEKDAY in e2e/specs/plugins-clock.spec.ts takes the day three after today. The Alarm under test is two minutes ahead, so a weekday that includes today lets it ring during the Edit and Delete steps that follow. A fixed weekday coincides with today on some runs, so the fixture derives it from NOW.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### A host Command runs after focus leaves the Clock Frame
+
+runHostCommand in e2e/specs/plugins-clock.spec.ts calls leaveFrame before it runs the palette Command. Keyboard focus stays inside the whole-page Frame while it is mounted, so F1 pressed there is handled by the Frame and never opens the host palette. Skipping the leave step leaves the spec waiting for a palette that never appears.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The Settings outline jump runs with reduced motion so it is instant
+
+openPluginsSection in e2e/specs/plugins-clock.spec.ts calls emulateMedia with reducedMotion set to reduce before it walks the Settings outline. The jump and the outline marker animate otherwise, and the row walk starts while the page is still moving. Leaving the animation on makes the walk race the motion.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The Clock page is captured before its opening tab is asserted
+
+openClockPage in e2e/specs/plugins-clock.spec.ts calls capture before it asserts which tab is selected. scripts/pr-screenshots.sh runs the same spec against the base ref, where the assertion can fail, and the opening tab is the state that run must show. Asserting first aborts the base run before the image and loses the before screenshot.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The Clock tab list is moved from the selected tab with arrow keys
+
+openTimerTab in e2e/specs/plugins-clock.spec.ts tabs to the selected Pomodoro tab and presses ArrowRight. The Clock tab list is one tab stop and selection follows focus, so Tab never lands on the Timer tab. Tabbing toward the Timer instead walks out of the list without reaching it.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The Stopwatch tab is two right arrows from the selected Pomodoro tab
+
+openStopwatchTab in e2e/specs/plugins-clock.spec.ts presses ArrowRight twice from the Pomodoro tab. The Clock tab list is one tab stop and selection follows focus, so the first arrow selects the Timer and the second the Stopwatch. Replacing the arrows with Tab presses leaves the list instead of moving through it.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### End moves the Clock tab list to its last tab
+
+openAlarmsTab in e2e/specs/plugins-clock.spec.ts presses End on the selected Pomodoro tab. The Clock tab list is one tab stop and End moves selection to the last tab, the Alarms. Tab presses cannot reach that tab, and arrowing right would need three more presses.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### After a host Command, the next Clock control is reached by tabbing back into the Frame
+
+runPaletteCommand leaves keyboard focus in the host, so the Reset Cycle button in e2e/specs/plugins-clock.spec.ts is reached with tabTo after the Skip Command switches to the Pomodoro panel. tabTo enters the Frame and walks to the button. Assuming focus is still inside the Frame leaves Reset Cycle unfocused and the following Enter does not press it.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The first Lap is reached backwards from the Stopwatch primary button
+
+In plugins/maibuk-clock/assets/ui/clock.html the Lap button sits just before the Stopwatch primary button, and the Laps table appears before both. After Start, focus stays on the primary button, so tabTo backwards in e2e/specs/plugins-clock.spec.ts reaches Lap. Tabbing forward walks past the primary controls and misses it.
+
+Governs: `plugins/maibuk-clock/assets/ui/clock.html`, `e2e/specs/plugins-clock.spec.ts`
+
+### The short Alarm form capture uses a 900 by 560 window
+
+The Alarm form capture in e2e/specs/plugins-clock.spec.ts sets a 900 by 560 viewport before it opens the form. At that height the form's own column is taller than the dialog, so the capture around the form carries its scrollbar. A taller window hides the overflow the screenshot is meant to show.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### The phone test seeds the Clock approval instead of walking the Settings flow
+
+The Clock on a phone test in e2e/specs/plugins-clock.spec.ts seeds pluginApprovals with system-notifications granted. The phone layout draws no Settings outline, so the test skips the desktop Settings walk and writes the record the enable switch would: the shipped copy pinned, the required Permission granted, and the Plugin enabled. Without the seed the Plugin stays off and the Clock page never opens.
+
+Governs: `e2e/specs/plugins-clock.spec.ts`
+
+### Sidebar navigation is asserted through the route announcer's heading
+
+In e2e/specs/plugins-contributions.spec.ts the sidebar test asserts a role=status toast whose text is the page heading after Enter. src/components/RouteAnnouncer.tsx reads the [data-route-heading] element and announces its text, so the status element is the navigation announcement rather than a Plugin toast. Removing the heading marker or asserting unrelated status text loses the proof that navigation is announced to screen readers.
+
+Governs: `e2e/specs/plugins-contributions.spec.ts`, `src/components/RouteAnnouncer.ts`
+
+### The tracer's refused-fetch report is the Worker readiness signal
+
+In e2e/specs/plugins-contributions.spec.ts the command tests wait for the tracer ready toast before pressing the Shortcut. The tracer fixture in e2e/fixtures/plugins/tracer/index.js answers the health check and then reports its refused direct fetch in that toast, so the toast proves the Worker is up. Replacing it with a fixed wait can run the Command before the Worker answers and the round-trip assertion fails.
+
+Governs: `e2e/specs/plugins-contributions.spec.ts`, `e2e/fixtures/plugins/tracer/index.js`
+
+### A bodyless Settings row is proven by its declared label
+
+In e2e/specs/plugins-contributions.spec.ts the Settings accordion test asserts the Report threshold label after expanding Tracer Fixture. The tracer manifest declares that settingsRows label but serves no Remote UI body, so the host renders the row from the declaration while the Remote UI body stays empty and the label is the only Plugin-declared content. Expecting Plugin-rendered body content from this raw-wire fixture fails, and asserting only the accordion state stops proving the row rendered.
+
+Governs: `e2e/specs/plugins-contributions.spec.ts`
+
+### The Plugin toolbar button is focused before its screenshot
+
+In e2e/specs/plugins-contributions.spec.ts the editor toolbar test captures plugins-editor-toolbar after pressUntilFocused focuses the Run report button. Focus scrolls the toolbar's Start lane so the button is visible in the shot. Capturing before that step can frame a different part of the toolbar and lose the evidence the screenshot exists to carry.
+
+Governs: `e2e/specs/plugins-contributions.spec.ts`
+
+### The Echoes Chapter seed pins twelve nearby echoes
+
+ECHO_COUNT in e2e/specs/plugins-echoes-editor.spec.ts is 12 because the Arrival seed in e2e/support/seed/libraries.ts writes four harbor, two keeper, and six short echoes. The spec asserts that count and the first harbor label, so a seed text or detection-window change moves both numbers. Keeping the breakdown beside the constant shows what the spec expects the seed to produce.
+
+Governs: `e2e/specs/plugins-echoes-editor.spec.ts`, `e2e/support/seed/libraries.ts`
+
+### Echo highlights are located with the role attribute selector, not getByRole
+
+In e2e/specs/plugins-echoes-editor.spec.ts marks uses page.locator("role=mark") because Playwright's getByRole union has no mark role while the role selector engine accepts it. buildHighlightDecorations in src/features/plugins/editor-host.ts paints every decorated range with role=mark and an accessible description. Switching to getByRole("mark") fails typecheck, and locating by CSS class stops asserting the accessible role.
+
+Governs: `e2e/specs/plugins-echoes-editor.spec.ts`, `src/features/plugins/editor-host.ts`
+
+### The large Book's first row stays on the 1,800-occurrence filler word
+
+In e2e/specs/plugins-echoes-large.spec.ts the first Nearby row must be wall because echoesLargeBook in e2e/support/seed/libraries.ts writes 150 wall sentences in each of 12 Chapters, 1,800 wall occurrences in all. The test then expects more than 200 occurrences on that row and 251 options once it expands. Changing the filler or the Chapter count moves those totals and breaks the pagination proof.
+
+Governs: `e2e/specs/plugins-echoes-large.spec.ts`, `e2e/support/seed/libraries.ts`
+
+### The report list is asserted to measure past the 320 px fallback height
+
+In e2e/specs/plugins-echoes-large.spec.ts the tall-window test expects the Nearby list to grow past 320 px and Show more to stay inside a 1100 px window. useCollectionMaxHeight in src/features/plugins/remote-ui/components.tsx measures the room below the list and keeps 320 px only as COLLECTION_FALLBACK_HEIGHT_PX. A return to the old fixed cap fails the height assertion, and moving the capture window hides the measured growth.
+
+Governs: `e2e/specs/plugins-echoes-large.spec.ts`, `src/features/plugins/remote-ui/components.ts`
+
+### A 900 px window cuts off the 12-Part row summary
+
+In e2e/specs/plugins-echoes-large.spec.ts the long-row test sets a 900 px viewport because the 12-Part Chapter summary still fits at 1100 px and 900 px is the widest window that truncates it with the sidebar open. The truncation is what the tooltip assertion needs. Widening the window keeps the summary whole and the tooltip test loses its subject.
+
+Governs: `e2e/specs/plugins-echoes-large.spec.ts`
+
+### The loading watch starts before the report page is chosen again
+
+In e2e/specs/plugins-echoes-large.spec.ts the revisit test installs watchForText for Checking the Book before it navigates from Books to Echoes. The loading copy is transient, so an observer registered after the navigation can miss it and the no-loading assertion passes vacuously. Starting the watch before the choice is what makes the absence meaningful.
+
+Governs: `e2e/specs/plugins-echoes-large.spec.ts`
+
+### Shortcutless Plugin Commands are tagged in @sc for the coverage guard
+
+In e2e/specs/plugins-echoes.spec.ts the report describe tags plugin.maibuk-echoes.openEchoes and findEchoes even though neither Command has a Default Shortcut. The coverage guard in e2e/guards/coverage.ts fails a shortcut-registry id with no matrix row and no exclusion, and both Commands keep registry ids without a Default Shortcut. The tags count them as covered by the plugins-echoes row, whose Palette, sidebar, and Item Menu paths exercise the Commands. Dropping the tags leaves both ids uncovered and the guard fails.
+
+Governs: `e2e/specs/plugins-echoes.spec.ts`, `e2e/guards/coverage.ts`
+
+### The detection switch is matched by its exact name in the Echoes Settings row
+
+In e2e/specs/plugins-echoes.spec.ts the Settings test locates the Repeated phrase switch with exact true. The row also carries Highlight repeated phrases for editor highlights, and Playwright's substring name matching finds both. Dropping exact matches the editor switch and the test stops proving the detection setting.
+
+Governs: `e2e/specs/plugins-echoes.spec.ts`
+
+### The Nearby window is set below the keeper's thirteen-word gap
+
+In e2e/specs/plugins-echoes.spec.ts the Settings test sets the Nearby window to 10 so keeper, seeded 13 words apart in e2e/support/seed/libraries.ts, stops echoing. The later assertion expects the keeper row to be gone. Raising the value past 13 brings the row back and fails the change proof.
+
+Governs: `e2e/specs/plugins-echoes.spec.ts`, `e2e/support/seed/libraries.ts`
+
+### The endpoint fixture paths stay literal in the spec
+
+In e2e/specs/plugins-endpoint.spec.ts HELLO, STREAM, and RECEIVED spell out the fixture's paths instead of importing them from the fixture source. A shared constant would update both sides together, so a path change in e2e/fixtures/plugin-sources/fixture-endpoint/index.ts or the host dispatcher would pass unnoticed. Keeping the literals in the spec is what makes either side's drift visible.
+
+Governs: `e2e/specs/plugins-endpoint.spec.ts`, `e2e/fixtures/plugin-sources/fixture-endpoint/index.ts`
+
+### The endpoint fixture's Worker report is the readiness signal before dispatch
+
+In e2e/specs/plugins-endpoint.spec.ts the running helper waits for the endpoint fixture running status before any request. The fixture posts that status from its Worker, so the wait proves the Plugin is up and a later 404 is a route answer rather than a Plugin that never launched. Dispatching earlier can read a missing Plugin as a missing route.
+
+Governs: `e2e/specs/plugins-endpoint.spec.ts`
+
+### The grantless endpoint fixture is seeded first so its start settles
+
+In e2e/specs/plugins-endpoint.spec.ts OTHER_WITH_ENDPOINT lists fixture-healthy before fixture-endpoint. fixture-healthy declares no Plugin Permission, starts from its seeded record, and never holds serve, and seeding it first lets its start settle before the serving Plugin reports. Reversing the order races the two starts and the 404 proof can read a fixture that is not up yet.
+
+Governs: `e2e/specs/plugins-endpoint.spec.ts`
+
+### The frame spec runs serial because its leak check reads one shared recorder log
+
+In e2e/specs/plugins-frame.spec.ts, the describe block configures `mode: serial`, because every test compares the one recorder log against a count taken before it runs and a concurrent test's traffic would read as this test's leak. Running the file in parallel turns the sandbox pass rule into a false failure.
+
+Governs: `e2e/specs/plugins-frame.spec.ts`
+
+### The hostile leak assertion reads the recorder log as the whole log
+
+In e2e/specs/plugins-hostile.spec.ts, expectNoLeak compares the log's length against the count taken before the Command and also expects the log to be empty, because this file runs serial and no other spec targets the recorder. A parallel run, or a second spec writing to the recorder, would need a per-Command marker in the fixture's URLs, which fixture-hostile does not carry.
+
+Governs: `e2e/specs/plugins-hostile.spec.ts` symbol `expectNoLeak`
+
+### The hostile spec runs serial because its leak check reads one shared recorder log
+
+In e2e/specs/plugins-hostile.spec.ts, the describe block configures `mode: serial`, because each test compares the one recorder log against a count taken before its Command and a concurrent test's traffic would read as this test's leak. Parallelizing the file makes the sandbox pass rule fail on another test's requests.
+
+Governs: `e2e/specs/plugins-hostile.spec.ts`
+
+### The keyboard pen starts at the centre of the default landscape page
+
+In e2e/specs/plugins-maps-area.spec.ts, PAGE_CENTRE_MM is [114.3, 76.2] because a new Map defaults to the landscape preset of 228.6 by 152.4 mm, and the keyboard crosshair starts at that centre. Shift+Arrow steps the crosshair 10 mm, so the outline assertions depend on both the default preset and the step. Changing the default preset or the step moves the drawn square away from the expected page coordinates.
+
+Governs: `e2e/specs/plugins-maps-area.spec.ts` symbol `PAGE_CENTRE_MM`
+
+### Wait for the Frame's data-tool round trip before an Area key
+
+In e2e/specs/plugins-maps-area.spec.ts, pickArea presses the Area tool key, asserts the host button is pressed, then waits for svg[data-tool="area"] in the Frame. The host button state updates before the Frame receives the scene, so the data-tool attribute is the proof the Frame is listening before the next key acts. Dropping the wait lets a key reach the Frame before it has the Area tool.
+
+Governs: `e2e/specs/plugins-maps-area.spec.ts` symbol `pickArea`
+
+### Press Home before walking a panel select to an option
+
+In e2e/specs/plugins-maps-area.spec.ts, pickOption presses Home after opening a select because a previous pick leaves the list at that option. The following ArrowDown walk would start from an unpredictable row and could pass the named option. Home resets the list to its first entry so the walk is deterministic.
+
+Governs: `e2e/specs/plugins-maps-area.spec.ts` symbol `pickOption`
+
+### Find a panel Select by a trigger name ending in its label
+
+In e2e/specs/plugins-maps-area.spec.ts, the texture test passes pickOption a trigger locator whose name ends in the field label because the trigger is named through aria-labelledby and includes the selected value, such as "None Texture". A whole accessible-name match misses the value, and a case-insensitive substring also matches the Custom Fill's "From texture image..." button (#780). The suffix pattern is the unambiguous locator (#778).
+
+Governs: `e2e/specs/plugins-maps-area.spec.ts`
+
+### Tighten the scatter spacing until a Stamp crosses the outline for every seed
+
+In e2e/specs/plugins-maps-area.spec.ts, the scatter test presses Home on the spacing slider before reading scatteredStamps because the seed is random and at the default 8 mm some seeds leave no Stamp across the outline. The clip check would then have nothing to sample (#967). The minimum spacing guarantees a Stamp crosses the outline for every seed.
+
+Governs: `e2e/specs/plugins-maps-area.spec.ts`
+
+### Allow half a pixel of Stamp overshoot before calling it spill
+
+In e2e/specs/plugins-maps-area.spec.ts, CLIP_TOLERANCE_PX is 0.5 because a scattered Stamp may sit a hair past the outline. Only samples further out than the tolerance claim that anything scattered paints outside the area. Removing the tolerance fails the clip proof on legitimate pixel overshoot.
+
+Governs: `e2e/specs/plugins-maps-area.spec.ts` symbol `CLIP_TOLERANCE_PX`
+
+### Wait for the Frame's data-tool round trip before a Pencil stroke
+
+In e2e/specs/plugins-maps-editor.spec.ts, pickPencil presses the Pencil key, asserts the host button is pressed, then waits for svg[data-tool="pencil"] in the Frame. The host button state updates before the Frame receives the scene, so the data-tool attribute proves the Frame is listening before a stroke. Dropping the wait lets a stroke reach the Frame before it has the Pencil tool.
+
+Governs: `e2e/specs/plugins-maps-editor.spec.ts` symbol `pickPencil`
+
+### Triple the Maps rename, reorder, hide, and lock test budget for WebKit
+
+In e2e/specs/plugins-maps-editor.spec.ts, the test calls test.slow() because it takes up to 26 s on WebKit at four workers against the default 30 s timeout. The tripled budget keeps the full parallel @sandbox lane from timing out on WebKit (#967). Removing test.slow() brings back the timeout the issue recorded.
+
+Governs: `e2e/specs/plugins-maps-editor.spec.ts`
+
+### Open the host properties panel before ending the test inside a Firefox Frame
+
+In e2e/specs/plugins-maps-editor.spec.ts, the keys test calls runRowMenu with Properties before its final Frame steps because in Firefox a Frame whose drawing has no focusable element traps Tab and Shift+Tab once focus is inside it. The test would end inside the Frame instead of leaving it. Visiting the host panel first puts focus in the host so the later tab sequence can leave.
+
+Governs: `e2e/specs/plugins-maps-editor.spec.ts`
+
+### Tab into the Frame because a Pencil press does not focus it
+
+In e2e/specs/plugins-maps-editor.spec.ts, the keys test tabs to frameElement before the undo because the Pencil's pointerdown calls preventDefault in plugins/maibuk-maps/assets/ui/map.js, so a mouse stroke never focuses the Frame. Tab is how an author puts focus on the drawing, and the host undo Command then runs with focus there. Removing the Tab leaves focus outside the Frame and does not test the forwarded key path.
+
+Governs: `e2e/specs/plugins-maps-editor.spec.ts`, `plugins/maibuk-maps/assets/ui/map.js`
+
+### Tab back into the Frame after Redo lands focus on the Elements list
+
+In e2e/specs/plugins-maps-editor.spec.ts, the pan step tabs to frameElement because Redo can land focus on the Elements list, and Alt+ArrowRight is a host pan Command the Frame does not handle. With focus in the list the key acts on rows instead of panning. Tabbing back puts the pan Command on the Frame.
+
+Governs: `e2e/specs/plugins-maps-editor.spec.ts`
+
+### Wrapped-label test text stays in capitals so the exported PNG draws one ink band per line
+
+In e2e/specs/plugins-maps-export.spec.ts, WRAPPED_TEXT is written in capitals with no descenders because the wrapped-label test counts one ink band per drawn line in the exported PNG through inkBands. A descender added later can touch the next line and merge two bands, so the band count falls below the line count even though the label still wraps. Editing the string means rechecking the band count in both the SVG and PNG assertions.
+
+Governs: `e2e/specs/plugins-maps-export.spec.ts` symbol `WRAPPED_TEXT`
+
+### Maps specs wait for the Frame's scene round-trip before a tool key or press acts
+
+In e2e/specs/plugins-maps-export.spec.ts and e2e/specs/plugins-maps-fills.spec.ts, placeLabel and pickBucket assert the Frame svg data-tool before the next press. A tool change reaches the Frame as a scene message and the Frame redraws data-tool from the scene it received, so the attribute proves the Frame is listening. Pressing before that round-trip sends a Place or pour to a Frame that has not applied the tool, and a fixed wait would prove only that time passed.
+
+Governs: `e2e/specs/plugins-maps-export.spec.ts`, `e2e/specs/plugins-maps-fills.spec.ts`
+
+### The export spec reads a PNG's declared size from its own IHDR header
+
+In e2e/specs/plugins-maps-export.spec.ts, pngSize checks the eight-byte PNG signature, then reads the IHDR width and height as big-endian 32-bit fields after the chunk length and type. The assertion then reports the size the file itself declares, not one computed by the app. A non-PNG fails at the signature check instead of yielding bytes read as dimensions, so replacing the header read with an app-side size would let a wrong export pass.
+
+Governs: `e2e/specs/plugins-maps-export.spec.ts` symbol `pngSize`
+
+### pickText waits for the Frame's scene round-trip before a press
+
+In e2e/specs/plugins-maps-labels.spec.ts, pickText waits for the Frame to answer with a scene carrying data-tool="text" before the test presses on the surface. The tool key crosses the Plugin port, so a press sent before the Frame applies it lands with the previous tool. Removing the wait makes a click-to-place test fail on the wrong tool.
+
+Governs: `e2e/specs/plugins-maps-labels.spec.ts` symbol `pickText`
+
+### pickOption presses Home before arrowing because a previous pick leaves the list where it was
+
+In e2e/specs/plugins-maps-labels.spec.ts, pickOption presses Home after opening a panel select because the list keeps its position from the previous pick. Arrowing from wherever the list sits can stop short of the named option or walk past it. Dropping Home makes the option walk depend on the prior selection.
+
+Governs: `e2e/specs/plugins-maps-labels.spec.ts` symbol `pickOption`
+
+### Assert a curved label by its text and path because a textPath reports no box in WebKit and Firefox
+
+In e2e/specs/plugins-maps-labels.spec.ts, the curved-label assertions read the textPath's text and href rather than its bounding box. WebKit and Firefox give a text element on a path an empty box, so a geometry assertion would fail on a correctly drawn label. Reading the box instead of the text and path drops the proof that the run follows the bowed baseline.
+
+Governs: `e2e/specs/plugins-maps-labels.spec.ts`
+
+### The Select drag presses a quarter down the Rectangle's left side because the side's middle is a resize handle
+
+In e2e/specs/plugins-maps-move.spec.ts, RECTANGLE_EDGE_MM sits a quarter of the way down the placed Rectangle's left side. A selected Shape draws side handles through elementTransform in plugins/maibuk-maps/scene.ts, so the middle of that side is the west resize grip and a press there starts a resize instead of a move. Moving the point to the side's middle or a corner changes the gesture the test performs.
+
+Governs: `e2e/specs/plugins-maps-move.spec.ts`, `plugins/maibuk-maps/scene.ts` symbol `RECTANGLE_EDGE_MM`
+
+### pickTool waits for the Frame's scene round-trip before a press
+
+In e2e/specs/plugins-maps-move.spec.ts, pickTool waits for the Frame to draw svg[data-tool] after the host publishes the picked tool. The tool key crosses the Plugin port, and the attribute appears only when the Frame receives and renders the scene, so the wait proves the Frame listens before the press. Removing the wait lets the press land while the Frame still holds the previous tool.
+
+Governs: `e2e/specs/plugins-maps-move.spec.ts` symbol `pickTool`
+
+### The post-drag transform check counts element groups because the selected Shape's transform box keeps its own transform
+
+In e2e/specs/plugins-maps-move.spec.ts, the assertion after the release counts g[data-element-id] groups that still carry a transform or a drag marker. A selected Shape draws its transform box as a separate g with its own transform, because elementTransform in plugins/maibuk-maps/scene.ts returns a box for a line that has a shape. Counting every transform reports the overlay as a leaked element transform.
+
+Governs: `e2e/specs/plugins-maps-move.spec.ts`, `plugins/maibuk-maps/scene.ts`
+
+### The Insert Place button is matched with a negative lookahead because the chrome footer shares its prefix
+
+In e2e/specs/plugins-maps-move.spec.ts, the Insert tool's Place button is found by a name that starts with Place and is not Place in a Chapter. The floating chrome's footer also offers Place in a Chapter or Note, which shares the prefix. Dropping the lookahead matches the footer action instead of the tool's Place button.
+
+Governs: `e2e/specs/plugins-maps-move.spec.ts`
+
+### tabTo allows 120 steps to the Place button because the floating chrome fills the way
+
+In e2e/specs/plugins-maps-move.spec.ts, the Insert tool's Place button is reached with tabTo max 120. The floating chrome puts the pill, the twelve tool buttons, the Stamp grid's tiles, and the cards before that button in document order. A lower bound leaves the helper short of the Place button.
+
+Governs: `e2e/specs/plugins-maps-move.spec.ts`
+
+### pickPen waits for the Frame's scene round-trip before a key
+
+In e2e/specs/plugins-maps-pen.spec.ts, pickPen waits for the Frame to draw svg[data-tool="pen"] after the host publishes the picked tool. The key crosses the Plugin port, and the attribute appears only when the Frame receives and renders the scene. Removing the wait lets the next key reach a Frame that still holds the previous tool.
+
+Governs: `e2e/specs/plugins-maps-pen.spec.ts` symbol `pickPen`
+
+### The Line style select is located by its trigger's accessible name because the native control is not focusable
+
+In e2e/specs/plugins-maps-pen.spec.ts, lineStyleTrigger matches the trigger by the text that ends in Line style. The row's own Line style label belongs to the hidden native select, which getByLabel resolves to and which React Aria hides from focus with aria-hidden and tabIndex -1. A label locator therefore targets a control the keyboard walk cannot press.
+
+Governs: `e2e/specs/plugins-maps-pen.spec.ts` symbol `lineStyleTrigger`
+
+### pickLineStyle starts its tab walk from the panel header because the header puts the select after its controls
+
+In e2e/specs/plugins-maps-pen.spec.ts, pickLineStyle tabs up to 20 steps from the panel header to the Line style trigger. The Properties header puts the name field, the Hidden and Locked buttons, and the Minimise button before the select, and focus starts in that header. A smaller bound stops before the trigger.
+
+Governs: `e2e/specs/plugins-maps-pen.spec.ts` symbol `pickLineStyle`
+
+### pickLineStyle waits for the trigger to regain focus because WebKit returns it a moment later
+
+In e2e/specs/plugins-maps-pen.spec.ts, pickLineStyle asserts that the trigger holds focus after the select closes. React Aria returns focus to the trigger when the list closes, and WebKit lands it a moment later. Starting the next Tab walk in that window walks from the page top and runs out of steps before the Properties panel.
+
+Governs: `e2e/specs/plugins-maps-pen.spec.ts` symbol `pickLineStyle`
+
+### The Hand's press point sits on the Pencil stroke so Select would pick the Map Line there
+
+In e2e/specs/plugins-maps-pointer-view.spec.ts, HAND_FROM lies on the stroke drawStroke draws from (0.3, 0.35) to (0.6, 0.55) in e2e/support/frame-stroke.ts. The Hand drag must start over a Map Line to prove that a pan neither picks nor moves it. Moving the point or the stroke leaves the drag over empty page and the claim untested.
+
+Governs: `e2e/specs/plugins-maps-pointer-view.spec.ts`, `e2e/support/frame-stroke.ts` symbol `HAND_FROM`
+
+### pickPencil waits for the Frame's scene round-trip before a gesture
+
+In e2e/specs/plugins-maps-pointer-view.spec.ts, pickPencil waits for the Frame to draw svg[data-tool="pencil"] after the host publishes the picked tool. The key crosses the Plugin port, and the attribute appears only when the Frame receives and renders the scene. Removing the wait lets the pointer gesture start on a Frame that still holds the previous tool.
+
+Governs: `e2e/specs/plugins-maps-pointer-view.spec.ts` symbol `pickPencil`
+
+### pickShapeTool waits for the Frame's scene round-trip before a drag
+
+In e2e/specs/plugins-maps-shapes.spec.ts, pickShapeTool waits for the Frame to draw svg[data-tool] after the host publishes the picked tool. The key crosses the Plugin port, and the attribute appears only when the Frame receives and renders the scene. Removing the wait lets the drag start on a Frame that still holds the previous tool.
+
+Governs: `e2e/specs/plugins-maps-shapes.spec.ts` symbol `pickShapeTool`
+
+### The Shape number fields are reached with a long tab walk because the Properties card follows the chrome
+
+In e2e/specs/plugins-maps-shapes.spec.ts, tabToEither allows 120 steps to the Width field. The fields sit in the Properties card after the footer, the pills, and the page's own chrome in document order. A smaller bound leaves the walk short of the field.
+
+Governs: `e2e/specs/plugins-maps-shapes.spec.ts` symbol `tabToEither`
+
+### A Stamp tile is told from an Elements row by its picture
+
+In e2e/specs/plugins-maps-stamps.spec.ts, stampTile filters the button named for a Stamp by the img it holds. An Elements list row can carry the same accessible name, so the name alone matches both a grid tile and a row. Dropping the picture filter makes the locator ambiguous and the pick assertion fails.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts` symbol `stampTile`
+
+### The default Map page centre is 114.3 by 76.2 mm
+
+In e2e/specs/plugins-maps-stamps.spec.ts, PAGE_CENTRE_MM holds the centre of the landscape preset, 228.6 by 152.4 mm, that a new Map starts on. A keyboard Place and the default view both land on that point. Changing the preset or the constant moves the expected point and breaks the placement assertion.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts` symbol `PAGE_CENTRE_MM`
+
+### pickInsert waits for the Frame tool attribute before a click
+
+In e2e/specs/plugins-maps-stamps.spec.ts, pickInsert presses the Insert key, checks the host button is pressed, then waits for svg[data-tool="insert"] inside the Frame. The pressed button only proves the host took the key, while the round trip into the Frame proves it is listening before the test clicks the page. Dropping the wait lets the click race the Frame and place nothing.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts` symbol `pickInsert`
+
+### The Frame click point sits clear of the floating Insert card
+
+In e2e/specs/plugins-maps-stamps.spec.ts, the point constant in the click test holds 95 by 50 mm because the floating chrome draws its cards over the page left edge. The open Insert card reaches a little past 70 mm across the middle of the page. A point under the card lands on the card instead of the page, so no Stamp is placed.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts`
+
+### The Stamps scene capture calls test.slow for its WebKit runtime
+
+In e2e/specs/plugins-maps-stamps.spec.ts, the scene capture test calls test.slow() because the test takes up to 21 s on WebKit at four workers. The call triples the 30 s budget. Removing it makes the test time out on WebKit before the capture.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts`
+
+### The screenshot scene keeps every Stamp clear of the floating cards
+
+In e2e/specs/plugins-maps-stamps.spec.ts, the scene point list in the capture test avoids the floating chrome cards over the page left edge and top-right corner. The Insert card and the Layers card stacked under it reach a little past 70 mm across and down to about 120 mm. Moving a left-hand Stamp under the cards clicks the chrome instead of the page.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts`
+
+### A Frame click leaves focus in the Frame, so the test leaves it before the picker
+
+In e2e/specs/plugins-maps-stamps.spec.ts, the scene capture calls leaveFrame after each click because a pointer click leaves focus inside the drawing Frame. The Stamp color picker lives in the host page outside the Frame. Without leaving the Frame, tabbing starts inside it and never reaches the picker.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts`
+
+### The Stamp grid puts one tab stop per tile between the belt and Properties
+
+In e2e/specs/plugins-maps-stamps.spec.ts, the scene capture calls tabToEither with a 120 step limit to reach the Stamp color trigger. The Insert grid gives every tile its own tab stop between the tool belt and Properties. Lowering the limit or walking from the wrong side leaves the trigger unfocused.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts`
+
+### The Stamps scene capture zooms twice so the picture shows the art at working size
+
+In e2e/specs/plugins-maps-stamps.spec.ts, the capture test presses the zoom shortcut twice before capture so the Frame fills with the drawn scene. The picture then shows the art at the size an author works at instead of the whole page at once. Changing the step count changes what the PR picture shows.
+
+Governs: `e2e/specs/plugins-maps-stamps.spec.ts`
+
+### The Map Style colours are literals in the spec because specs import no app code
+
+In e2e/specs/plugins-maps-styles.spec.ts, STYLE_COLORS repeats the water and ink values of MAP_STYLES in plugins/maibuk-maps/styles.ts as literals. A spec drives the app through its UI and asserts what the Frame draws, so it imports no app or Plugin code. Importing MAP_STYLES couples the spec to the implementation, and a drifted mirror makes the spec assert the wrong colour.
+
+Governs: `e2e/specs/plugins-maps-styles.spec.ts`, `plugins/maibuk-maps/styles.ts` symbol `STYLE_COLORS`
+
+### OVERRIDE is a colour no Map Style holds
+
+In e2e/specs/plugins-maps-styles.spec.ts, OVERRIDE is #EF4444, a hex absent from every entry of MAP_STYLES. The override test needs a colour the Style cannot supply, so a picked hex is distinguishable from a role colour. Replacing it with a Style colour makes the override and the role indistinguishable and the assertion meaningless.
+
+Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `OVERRIDE`
+
+### The Map Style trigger name is anchored at the end to miss the Use Map Style color button
+
+In e2e/specs/plugins-maps-styles.spec.ts, mapStyleTrigger matches a button whose accessible name ends in Map Style. The trigger is icon-only and named Map Style, while the panel also holds a Use Map Style color button. An unanchored name match finds both buttons, so the anchored pattern keeps the locator on the trigger.
+
+Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `mapStyleTrigger`
+
+### An open popover holds focus, so a Tab walks into the Map Style group
+
+In e2e/specs/plugins-maps-styles.spec.ts, pickMapStyle presses Tab after opening the Map Style popover because the open popover holds focus itself. The radiogroup is one tab stop, the radio its Style already holds, so one Tab enters the group and the arrows move within it. Tabbing from outside the group or arrowing on the trigger skips the radios.
+
+Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `pickMapStyle`
+
+### Layers starts shut after reopening a Map, so reopenMap opens it
+
+In e2e/specs/plugins-maps-styles.spec.ts, reopenMap calls openLayers after reopening the saved Map because the floating editor starts with Layers shut. The reload discards the local chrome state from before it. Removing the call leaves the Elements list absent and the row assertion fails.
+
+Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `reopenMap`

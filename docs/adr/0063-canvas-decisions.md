@@ -1530,3 +1530,15 @@ Governs: `src/pages/Canvas.tsx`
 defaultMarkerColor in src/pages/Canvas.tsx passes THEME_MARKER_COLOR because React Flow writes an unset arrowhead color inline as #b1b1b7, which beats theme CSS. A plain CSS color loses to the inline value and markers ignore the theme.
 
 Governs: `src/pages/Canvas.tsx`
+
+### An Unavailable Canvas Reference names its Plugin only when the registry knows it
+
+In src/features/canvas/nodes/ReferenceNode.tsx, unavailableDetail calls canvasReferencePluginName, which reads the known Plugin name from src/features/plugins/contributions-registry.ts. That registry is filled when a Plugin starts, so a Canvas loaded while the Plugin is off has no entry and the card shows the unnamed Not available here line. Reading the name from the Plugin Directory instead would make an Unavailable card depend on a directory scan it does not run, and inventing a name would misstate a Plugin the app has not seen.
+
+Governs: `src/features/canvas/nodes/ReferenceNode.tsx`, `src/features/canvas/nodes/ReferenceNode.ts`, `src/features/plugins/contributions-registry.ts` symbol `unavailableDetail`
+
+### A Canvas Reference picker option's name includes its subtitle
+
+In src/features/canvas/CanvasReferencePicker.tsx, each ListBoxItem renders the row's title and subtitle, so React Aria builds the option's accessible name from both. e2e/specs/plugins-canvas-references.spec.ts matches the title as a substring and asserts a single match; an exact name query would fail for a row that carries a subtitle. Adding an aria-label with only the title would change which queries match.
+
+Governs: `src/features/canvas/CanvasReferencePicker.ts`, `e2e/specs/plugins-canvas-references.spec.ts`
