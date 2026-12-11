@@ -10,6 +10,7 @@ import { capture } from "../support/capture";
 import { writeClipboard } from "../support/clipboard";
 import { dropFiles } from "../support/file-drop";
 import { hitAtOwnCenter } from "../support/layout";
+import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 import {
   clickWidgetButton,
@@ -400,9 +401,31 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
 
 const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
 
+type WidgetNoticeExpectation = "dismiss" | "keep" | "absent";
+
+async function handleWidgetNotice(page: Page, expectation: WidgetNoticeExpectation) {
+  const notice = page.getByRole("dialog", { name: "Widgets run code" });
+  if (expectation === "absent") {
+    await expect(widgetNodes(page)).toHaveCount(1);
+    await expect(notice).toBeHidden();
+    return notice;
+  }
+  await expect(notice).toBeVisible();
+  if (expectation === "keep") return notice;
+  const ok = notice.getByRole("button", { name: "OK", exact: true });
+  await tabTo(page, ok, { max: 15 });
+  await page.keyboard.press("Enter");
+  await expect(notice).toBeHidden();
+  await expect(widgetNodes(page)).toHaveCount(1);
+  return notice;
+}
+
 async function placeWidget(
   page: Page,
-  { keepNotice = false, template = "Blank" }: { keepNotice?: boolean; template?: string } = {}
+  {
+    expectNotice = "dismiss",
+    template = "Blank",
+  }: { expectNotice?: WidgetNoticeExpectation; template?: string } = {}
 ) {
   await openMap(page);
   await expect(textBoxs(page)).toHaveCount(2);
@@ -424,19 +447,7 @@ async function placeWidget(
   await page.keyboard.press("Enter");
   await expect(picker).toBeHidden();
 
-  const notice = page.getByRole("dialog", { name: "Widgets run code" });
-  if (keepNotice) {
-    await expect(notice).toBeVisible();
-    return { addWidget, selectTool, notice };
-  }
-  await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
-  if (await notice.isVisible()) {
-    const ok = notice.getByRole("button", { name: "OK", exact: true });
-    await tabTo(page, ok, { max: 15 });
-    await page.keyboard.press("Enter");
-    await expect(notice).toBeHidden();
-  }
-  await expect(widgetNodes(page)).toHaveCount(1);
+  const notice = await handleWidgetNotice(page, expectNotice);
   return { addWidget, selectTool, notice };
 }
 
@@ -450,7 +461,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     page,
   }) => {
     await expect(widgetNodes(page)).toHaveCount(0);
-    const { addWidget, selectTool, notice } = await placeWidget(page, { keepNotice: true });
+    const { addWidget, selectTool, notice } = await placeWidget(page, { expectNotice: "keep" });
     await capture(page, "canvas-widget-notice");
 
     const dontShow = notice.getByRole("checkbox", { name: "Don't show again" });
@@ -702,7 +713,8 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
   test("a touch tap activates a Widget, and its drag strip shows on a coarse pointer @touch", async ({
     page,
   }) => {
-    await placeWidget(page);
+    await seedSettings(page, { widgetRiskNoticeDismissed: true });
+    await placeWidget(page, { expectNotice: "absent" });
     const node = widgetNodes(page).first();
     const iframe = node.locator("iframe");
 
@@ -975,15 +987,7 @@ test.describe("pasting an HTML document onto the Canvas @wf:canvas-widget @chrom
     });
     await page.keyboard.press("ControlOrMeta+v");
 
-    const notice = page.getByRole("dialog", { name: "Widgets run code" });
-    await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
-    if (await notice.isVisible()) {
-      const ok = notice.getByRole("button", { name: "OK", exact: true });
-      await tabTo(page, ok, { max: 15 });
-      await page.keyboard.press("Enter");
-      await expect(notice).toBeHidden();
-    }
-    await expect(widgetNodes(page)).toHaveCount(1);
+    await handleWidgetNotice(page, "dismiss");
   });
 });
 

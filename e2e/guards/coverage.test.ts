@@ -384,6 +384,17 @@ test.describe.serial("outer @wf:books-create @sc:home.newBook", () => {
     assert.deepEqual(codes(specWith(body)), []);
   });
 
+  it("rejects a wait whose timeout is swallowed, and allows a plain wait", () => {
+    assert.deepEqual(
+      codes(specWith('await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});')),
+      ["swallowed-wait"]
+    );
+    assert.deepEqual(
+      codes(specWith('await notice.waitFor({ state: "visible", timeout: 20_000 });')),
+      []
+    );
+  });
+
   describe("touch input", () => {
     const TOUCH_SPEC = `import { expect, test } from "../support/test";
 import { longPress } from "../support/touch";
