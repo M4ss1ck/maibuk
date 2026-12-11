@@ -6,17 +6,13 @@ import {
   decrypt,
   encrypt,
   isSyncCryptoError,
-  uint8ArrayToBase64,
 } from "@/features/sync/crypto";
 import {
-  base64ToUint8Array,
-  dumpHasDataSql,
-  normalizeNoteSnapshotJson,
-  parseJsonValue,
-  stringifySnapshot,
-  toOwnedBuffer,
+  normalizeBookSnapshotJson,
+  normalizeCanvasSnapshotJson,
 } from "@/features/sync/sync-codec-handlers";
 import type { CodecRequest, CodecResponse } from "@/features/sync/sync-codec-types";
+import { executeCodecRequest } from "@/features/sync/sync-codec-dispatch";
 import {
   computeChecksumAsync,
   configureSyncCodecForTests,
@@ -25,6 +21,8 @@ import {
   dumpHasDataAsync,
   encryptToBase64Async,
   encryptToBuffer,
+  normalizeBookSnapshotAsync,
+  normalizeCanvasSnapshotAsync,
   normalizeNoteSnapshotAsync,
   parseJsonAsync,
   resetSyncCodecForTests,
@@ -39,6 +37,7 @@ class FakeWorker {
   onmessageerror: ((event: unknown) => void) | null = null;
   terminated = false;
   transfers: Transferable[][] = [];
+  responseTransfers: Transferable[][] = [];
   throwOnPost = false;
   holding = false;
   private held: CodecRequest[] = [];
@@ -64,65 +63,9 @@ class FakeWorker {
   }
 
   private async respond(msg: CodecRequest): Promise<void> {
-    const { id } = msg;
-    try {
-      switch (msg.op) {
-        case "stringify":
-          this.emit({ id, ok: true, json: stringifySnapshot(msg.value) });
-          return;
-        case "parse":
-          this.emit({ id, ok: true, value: parseJsonValue(msg.text) });
-          return;
-        case "normalizeNote":
-          this.emit({ id, ok: true, json: normalizeNoteSnapshotJson(msg.json) });
-          return;
-        case "encrypt": {
-          const buffer = toOwnedBuffer(await encrypt(msg.plaintext, msg.passphrase));
-          this.emit({ id, ok: true, buffer });
-          return;
-        }
-        case "decrypt":
-          this.emit({
-            id,
-            ok: true,
-            text: await decrypt(new Uint8Array(msg.buffer), msg.passphrase),
-          });
-          return;
-        case "encryptToBase64": {
-          this.emit({
-            id,
-            ok: true,
-            base64: uint8ArrayToBase64(await encrypt(msg.plaintext, msg.passphrase)),
-          });
-          return;
-        }
-        case "decryptBase64":
-          this.emit({
-            id,
-            ok: true,
-            text: await decrypt(base64ToUint8Array(msg.base64), msg.passphrase),
-          });
-          return;
-        case "checksum":
-          this.emit({ id, ok: true, checksum: await computeChecksum(msg.text) });
-          return;
-        case "dumpHasData":
-          this.emit({
-            id,
-            ok: true,
-            hasData: dumpHasDataSql(new TextDecoder().decode(new Uint8Array(msg.buffer))),
-          });
-          return;
-      }
-    } catch (error) {
-      if (error instanceof SyncCryptoError) {
-        this.emit({ id, ok: false, code: error.code, name: error.name, message: error.message });
-      } else {
-        const name = error instanceof Error ? error.name : "Error";
-        const message = error instanceof Error ? error.message : String(error);
-        this.emit({ id, ok: false, name, message });
-      }
-    }
+    const { message, transfer } = await executeCodecRequest(msg);
+    this.responseTransfers.push(transfer ?? []);
+    this.emit(message);
   }
 
   private emit(response: CodecResponse): void {
@@ -193,6 +136,35 @@ describe("sync codec service dispatch", () => {
       },
     });
     expect(await normalizeNoteSnapshotAsync(json)).toBe(normalizeNoteSnapshotForSync(json));
+  });
+
+  it("normalizes book and canvas snapshots through the worker", async () => {
+    useFakeWorker();
+    const bookJson = JSON.stringify({
+      book: {
+        id: "b1",
+        title: "Book",
+        lastOpenedAt: 1,
+        lastChapterId: "c1",
+        updatedAt: 2,
+        contentUpdatedAt: 3,
+      },
+      chapters: [],
+    });
+    expect(await normalizeBookSnapshotAsync(bookJson)).toBe(normalizeBookSnapshotJson(bookJson));
+
+    const canvasJson = JSON.stringify({
+      canvas: { id: "c1", contentUpdatedAt: 4, elements: [] },
+    });
+    expect(await normalizeCanvasSnapshotAsync(canvasJson)).toBe(
+      normalizeCanvasSnapshotJson(canvasJson)
+    );
+  });
+
+  it("transfers the encrypted buffer in the worker response", async () => {
+    useFakeWorker();
+    await encryptToBuffer("payload", "codec-passphrase");
+    expect(created[0].responseTransfers.some((list) => list.length > 0)).toBe(true);
   });
 
   it("detects SQL dump data", async () => {

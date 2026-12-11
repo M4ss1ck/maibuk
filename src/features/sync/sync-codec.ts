@@ -1,15 +1,6 @@
-import { SyncCryptoError, encrypt, decrypt, computeChecksum } from "@/features/sync/crypto";
-import {
-  stringifySnapshot,
-  parseJsonValue,
-  normalizeNoteSnapshotJson,
-  normalizeBookSnapshotJson,
-  normalizeCanvasSnapshotJson,
-  dumpHasDataSql,
-  toOwnedBuffer,
-  uint8ArrayToBase64,
-  base64ToUint8Array,
-} from "@/features/sync/sync-codec-handlers";
+import { SyncCryptoError } from "@/features/sync/crypto";
+import { toOwnedBuffer } from "@/features/sync/sync-codec-handlers";
+import { runCodecRequest } from "@/features/sync/sync-codec-dispatch";
 import type { CodecRequest, CodecResponse } from "@/features/sync/sync-codec-types";
 
 type SuccessResponse = Extract<CodecResponse, { ok: true }>;
@@ -118,54 +109,10 @@ function ensureWorker(): Worker | null {
   return worker;
 }
 
-type FallbackRequest = CodecRequest;
-
-async function runFallback(request: FallbackRequest): Promise<SuccessResponse> {
-  const { id } = request;
-  switch (request.op) {
-    case "stringify":
-      return { id, ok: true, json: stringifySnapshot(request.value) };
-    case "parse":
-      return { id, ok: true, value: parseJsonValue(request.text) };
-    case "normalizeNote":
-      return { id, ok: true, json: normalizeNoteSnapshotJson(request.json) };
-    case "normalizeBook":
-      return { id, ok: true, json: normalizeBookSnapshotJson(request.json) };
-    case "normalizeCanvas":
-      return { id, ok: true, json: normalizeCanvasSnapshotJson(request.json) };
-    case "encrypt":
-      return {
-        id,
-        ok: true,
-        buffer: toOwnedBuffer(await encrypt(request.plaintext, request.passphrase)),
-      };
-    case "decrypt":
-      return {
-        id,
-        ok: true,
-        text: await decrypt(new Uint8Array(request.buffer), request.passphrase),
-      };
-    case "encryptToBase64":
-      return {
-        id,
-        ok: true,
-        base64: uint8ArrayToBase64(await encrypt(request.plaintext, request.passphrase)),
-      };
-    case "decryptBase64":
-      return {
-        id,
-        ok: true,
-        text: await decrypt(base64ToUint8Array(request.base64), request.passphrase),
-      };
-    case "checksum":
-      return { id, ok: true, checksum: await computeChecksum(request.text) };
-    case "dumpHasData":
-      return {
-        id,
-        ok: true,
-        hasData: dumpHasDataSql(new TextDecoder().decode(new Uint8Array(request.buffer))),
-      };
-  }
+async function runFallback(request: CodecRequest): Promise<SuccessResponse> {
+  const { message } = await runCodecRequest(request);
+  if (message.ok) return message;
+  throw toError(message);
 }
 
 async function dispatch(
