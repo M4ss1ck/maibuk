@@ -1,10 +1,3 @@
-// `pnpm bench:frames [options]`: the frame-rate lane (issue #372). Checks the
-// source's prerequisites, builds and serves the web app (web sources), runs
-// the scenarios through Playwright (e2e/playwright.frames.config.ts), writes
-// the JSON report under .bench/, prints the budget table, and exits 1 when a
-// scenario misses its budget, 2 when the lane could not run. Never in CI:
-// frame timing on a shared runner is noise. See e2e/README.md, "Frame-rate lane".
-
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -45,7 +38,6 @@ type ScenarioFile = FrameBenchScenarioResult & {
   refreshSource?: string;
   viewport?: { width: number; height: number } | null;
   device?: FrameBenchEnvironment["device"];
-  /** The scenario stopped on a setup problem (PrerequisiteMissing), not a measurement. */
   prerequisite?: boolean;
 };
 
@@ -261,8 +253,6 @@ async function main(): Promise<void> {
     scenarios: options.scenarios.flatMap((id) => {
       const file = files.find((f) => f.id === id);
       if (!file) return [];
-      // Name the code behind each long animation frame through the build's
-      // source maps (web sources; the Android app's bundle is not served here).
       const runs = web
         ? file.runs.map((run) => ({
             ...run,

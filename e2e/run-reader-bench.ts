@@ -1,14 +1,3 @@
-// `pnpm bench:reader [options]`: the Reader performance lane (issue #653). It
-// generates the bench's large PDF and EPUB into a temporary folder (never
-// committed), builds the E2E web app, runs the typing scenario of bench:frames,
-// runs the Reader specs (e2e/reader-bench/) through Playwright, runs the typing
-// scenario again after the reading session, judges the four performance gates
-// (scripts/reader-bench-budget.mjs), writes .bench/reader.json, and prints the
-// tables. Exit codes: 0 every gate holds, 1 a gate fails, 2 a measurement or
-// the harness could not run. `--spike` runs the threading spike instead
-// (e2e/reader-bench/spike.bench.ts, the nested-versus-inline pdf.js core).
-// Never in CI: timing on a shared runner is noise.
-
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, loadavg, tmpdir } from "node:os";
@@ -49,7 +38,6 @@ interface Options {
   samples: number;
 }
 
-/** The default start-up sample count: the enabled-versus-disabled delta is noisy at fewer. */
 const DEFAULT_SAMPLES = 20;
 
 class UsageError extends Error {}
@@ -88,7 +76,6 @@ function git(args: string[]): string {
   }
 }
 
-/** The machine the numbers came from, for the vendor README and the report. */
 function machine(): { nproc: number; cpu: string; loadavg: number[] } {
   return {
     nproc: cpus().length,
@@ -97,12 +84,10 @@ function machine(): { nproc: number; cpu: string; loadavg: number[] } {
   };
 }
 
-/** Runs one bench:frames typing pass; returns its typing numbers, or null when it wrote no report. */
 function runTyping(
   label: string
 ): { ok: boolean; p95Ms: number; refreshIntervalMs: number } | null {
   console.log(`\n[reader-bench] editor typing (bench:frames), ${label}`);
-  // Headless on both sides of the reading session, so the two runs compare.
   const args = ["run", "bench:frames", "--", "--scenario", "typing", "--reuse-build", "--headless"];
   const run = spawnSync("pnpm", args, { cwd: root, stdio: "inherit" });
   if (!existsSync(FRAMES_REPORT)) {
@@ -120,7 +105,6 @@ function runTyping(
   };
 }
 
-/** Serves the E2E web build, runs Playwright on the given specs, and returns its exit code. */
 async function runSpecs(
   options: Options,
   measurementsDir: string,
@@ -167,7 +151,6 @@ function readJson<T>(dir: string, name: string): T | null {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : null;
 }
 
-/** The threading spike: nested Worker versus inline, parsing the same 50 MB PDF. */
 async function runSpike(options: Options, fixtures: { pdf: string }): Promise<number> {
   const runs: Record<string, unknown>[] = [];
   for (const mode of ["nested", "inline"]) {
@@ -247,8 +230,6 @@ async function main(): Promise<number> {
   );
   if (options.reuseBuild) process.env.E2E_REUSE_BUILD = "1";
 
-  // The fixtures are generated fresh each run into a temporary folder, the
-  // same generators the committed small fixtures come from, and removed after.
   const fixtureDir = mkdtempSync(join(tmpdir(), "maibuk-reader-bench-"));
   const fixtures = {
     pdf: join(fixtureDir, "large-document.pdf"),
@@ -270,14 +251,11 @@ async function main(): Promise<number> {
     const dir = resolve(root, MEASUREMENTS_ROOT, String(started));
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    // The Shelf paint spec serves the Frame from Reader's source folder, so its
-    // bundle is built from this checkout first, as the Vitest setup does.
     const readerDir = resolve(root, "plugins/maibuk-reader");
     await buildPluginFrameEntry({
       sourceDir: readerDir,
       manifestPath: join(readerDir, "manifest.json"),
     });
-    // The Shelf paint spec reads the Worker's open message from here.
     const shelfOpen = join(fixtureDir, "shelf-open.json");
     writeFileSync(shelfOpen, JSON.stringify(shelfOpenMessage()));
     const code = await runSpecs(
@@ -347,7 +325,6 @@ async function main(): Promise<number> {
 main().then(
   (code) => process.exit(code),
   (error: unknown) => {
-    // A harness failure is "could not measure" (exit 2), never a crash.
     console.error(
       `[reader-bench] could not measure: ${error instanceof Error ? error.message : String(error)}`
     );

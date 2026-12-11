@@ -1,8 +1,3 @@
-// Guard self-tests (node:test, run by `pnpm test:e2e` before Playwright; not
-// discoverable by Vitest). Each case feeds one bad fixture and expects the
-// guard to reject it with the named reason; the baseline proves a clean
-// input passes, so a guard that rejects everything fails here too.
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
@@ -240,8 +235,6 @@ describe("checkCoverage", () => {
     );
   });
 
-  // Audit of #225: a spec reduced to `const orphan = "@wf:books-create ..."`
-  // declared no test yet passed the guard.
   it("does not count tags in a string that titles no test", () => {
     const spec = `const orphan = "@wf:books-create @sc:home.newBook @sc:editor.save";\n`;
     const result = codes({ specs: [{ path: "e2e/specs/b.spec.ts", source: spec }] });
@@ -441,7 +434,6 @@ test("taps without the tag", async ({ page }) => {
   await page.touchscreen.tap(1, 2);
 });
 `;
-      // `.tap(` and `touchscreen.` are both reported.
       assert.deepEqual(codes(touchSpec(spec)), ["keyboard-contract", "keyboard-contract"]);
     });
 

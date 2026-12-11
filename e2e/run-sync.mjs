@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// `pnpm test:e2e:sync [--allow-planned] [playwright args]`: the Sync lane
-// (issue #222). Guard, typecheck, sync server fetch, web build, then a fresh
-// PocketBase with the maibuk-sync migrations for this run only and the web
-// build on a free port, Playwright against both (e2e/playwright.sync.config.ts),
-// and both stopped and the data deleted however the run ends: pass, fail,
-// Ctrl+C, or a crash. What a runner killed outright (SIGKILL) leaves is swept
-// by the next run. Never part of
-// `pnpm test:e2e`, never in CI. Args pass to `playwright test`.
-
 import { fetchSyncServer } from "../scripts/fetch-sync-server.mjs";
 import {
   killRecordedPreview,
@@ -36,7 +27,6 @@ if (swept > 0) console.log(`[e2e] removed ${swept} sync server run(s) a killed r
 const server = await startSyncServer(root);
 console.log(`[e2e] sync server up at ${server.url}`);
 let preview = null;
-// Last resort: whatever ends the process, both servers and the data go with it.
 const teardown = ownTeardown(() => {
   preview?.stopSync();
   killRecordedPreview(server.runDir);

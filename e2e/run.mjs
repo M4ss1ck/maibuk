@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// `pnpm test:e2e [--allow-planned] [--no-preflight] [playwright args]`: coverage
-// guard, guard self-tests, typecheck, web build, then the web build on a free
-// port and Playwright against it (e2e/playwright.config.ts), stopped however
-// the run ends. Other args pass straight to `playwright test` (e.g.
-// `pnpm test:e2e --project=chromium --grep @wf:books-create`).
-// `--allow-planned` lets the guard accept planned matrix rows while a slice is
-// being built; the finished suite never needs it. `--no-preflight` skips the
-// guard, its self-tests and the typecheck; used by scripts/pr-screenshots.sh's
-// "before" run. E2E_REUSE_BUILD=1 skips the build when iterating on specs only.
-
 import { rmSync } from "node:fs";
 import {
   PREVIEW_RUNS_DIR,

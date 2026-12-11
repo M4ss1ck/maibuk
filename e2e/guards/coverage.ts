@@ -1,7 +1,3 @@
-// The E2E pre-run guard, as pure functions over file contents. run.ts feeds
-// it the real repository; coverage.test.ts feeds it bad fixtures. Every
-// problem carries a stable `code` so a failing run names its reason.
-
 import { type Exclusion, GITHUB_ISSUE_URL, type MatrixRow } from "./types";
 
 export type ProblemCode =
@@ -33,7 +29,6 @@ export interface Problem {
 }
 
 export interface SourceFile {
-  /** Repository-relative path with forward slashes, e.g. `e2e/specs/x.spec.ts`. */
   path: string;
   source: string;
 }
@@ -44,37 +39,23 @@ export interface GuardInput {
   glossaryMd: string;
   shortcutRegistrySource: string;
   appRoutesSource: string;
-  /**
-   * Full ids of every Built-in Plugin Command (`plugin.<pluginId>.<localId>`),
-   * read from the manifests `plugins/builtins.json` lists. They are Commands
-   * like any other: each needs a matrix row and an `@sc:` tag, or an exclusion.
-   */
   builtInPluginCommandIds: string[];
-  /** Every `e2e/specs/**` file. */
   specs: SourceFile[];
-  /** Every other `.ts`/`.mjs` file under `e2e/` (support, config, runner). */
   otherE2eFiles: SourceFile[];
   allowPlanned: boolean;
 }
 
-/** Files that may touch IndexedDB/localStorage: setup and fault helpers only. */
-// widget-frame.ts reads a Canvas Widget's storage inside its sandboxed frame:
-// the shim's stand-in under test, never the app's own storage.
 export const STORAGE_ALLOWED = [
   "e2e/support/storage.ts",
   "e2e/support/fault.ts",
   "e2e/support/widget-frame.ts",
 ];
 
-// ---------------------------------------------------------------------------
-// Parsers
-
 export interface GlossaryTerm {
   term: string;
   section: string;
 }
 
-/** `**Term**:` lines, with the `## Section` they sit under. */
 export function parseGlossaryTerms(md: string): GlossaryTerm[] {
   const terms: GlossaryTerm[] = [];
   let section = "";
@@ -94,7 +75,6 @@ export function parseGlossarySections(md: string): string[] {
   return [...md.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
 }
 
-/** Each entry of the `COMMANDS` object literal in src/lib/shortcut-registry.ts, id and source text. */
 function parseCommandEntries(source: string): { id: string; body: string }[] {
   const start = source.indexOf("export const COMMANDS = {");
   if (start === -1) throw new Error("command registry: `export const COMMANDS = {` not found");
@@ -108,17 +88,10 @@ function parseCommandEntries(source: string): { id: string; body: string }[] {
   }));
 }
 
-/** Keys of the `COMMANDS` object literal in src/lib/shortcut-registry.ts. */
 export function parseShortcutIds(source: string): string[] {
   return parseCommandEntries(source).map((entry) => entry.id);
 }
 
-/**
- * Full ids of a Built-in Plugin's Commands from its manifest source, derived
- * as `plugin.<pluginId>.<localId>` (src/lib/shortcut-registry.ts
- * `registerPluginCommands`). A manifest with no `contributes.commands` yields
- * none. Malformed JSON throws, so the guard fails rather than skip a Plugin.
- */
 export function parsePluginCommandIds(pluginId: string, manifestSource: string): string[] {
   let manifest: { contributes?: { commands?: unknown } };
   try {
@@ -135,18 +108,12 @@ export function parsePluginCommandIds(pluginId: string, manifestSource: string):
     .map((id) => `plugin.${pluginId}.${id}`);
 }
 
-/**
- * Commands that ship with no key (`defaults: []`, no `fixed` or `web` keys).
- * They have nothing to press until the author gives them a Shortcut, so they
- * need no matrix row; the shortcut-editor row binds one and runs it.
- */
 export function parseKeylessCommandIds(source: string): string[] {
   return parseCommandEntries(source)
     .filter(({ body }) => /\bdefaults:\s*\[\s*\]/.test(body) && !/\b(fixed|web):/.test(body))
     .map((entry) => entry.id);
 }
 
-/** Absolute route patterns declared in App.tsx (`index` routes are `/`). */
 export function parseAppRoutes(source: string): string[] {
   const routes = new Set<string>();
   for (const m of source.matchAll(/<Route\b([^>]*)>/g)) {
@@ -158,11 +125,6 @@ export function parseAppRoutes(source: string): string[] {
   return [...routes].sort();
 }
 
-/**
- * Two views of a source file: `code` has comments removed and string
- * contents blanked (for API scans, so a title saying "click" is not a
- * click); `text` has only comments removed (for tags, which live in titles).
- */
 export function sourceViews(source: string): { code: string; text: string } {
   let code = "";
   let text = "";
@@ -210,7 +172,6 @@ export function sourceViews(source: string): { code: string; text: string } {
 
 const TAG = /@(wf|sc):([\w.-]+)/g;
 
-/** Index just past the `)` closing the call whose `(` sits at `open - 1`. */
 function callEnd(code: string, open: number): number {
   let depth = 1;
   let i = open;
@@ -224,14 +185,12 @@ function callEnd(code: string, open: number): number {
 
 interface Declaration {
   isDescribe: boolean;
-  /** Where the call starts and where its closing `)` ends. */
   start: number;
   end: number;
   titleStart: number;
   titleEnd: number;
 }
 
-/** Every `test(...)`, `test.fail(...)` and `test.describe(...)` declaration with a literal title. */
 function declarations(code: string): Declaration[] {
   return [
     ...code.matchAll(/\btest(\.describe(?:\.(?:serial|parallel))?|\.fail)?\s*\(\s*(["'`])/g),
@@ -249,13 +208,6 @@ function declarations(code: string): Declaration[] {
   });
 }
 
-/**
- * Tags that declare coverage: those in the title (first argument) of a
- * `test(...)` or `test.fail(...)` declaration, or of a `test.describe(...)`
- * whose body declares at least one test. A tag anywhere else is inert, so a
- * spec cannot claim a row with a string that runs nothing. `code` and `text`
- * are the aligned views from `sourceViews`.
- */
 function declaredTags(
   code: string,
   text: string
@@ -278,12 +230,6 @@ function declaredTags(
 
 const TOUCH_TAG = /@touch\b/;
 
-/**
- * Where touch input is allowed: inside a declaration whose title carries
- * `@touch`, which only the `phone` project runs. `wholeFile` is true when
- * every test the file declares sits in such a range, so it may import the
- * touch helpers.
- */
 function touchScope(
   code: string,
   text: string
@@ -299,16 +245,9 @@ function touchScope(
 
 const POINTER_TAG = /@pointer\b/;
 
-/**
- * The support modules that drive the mouse on a drawing surface: the Cover
- * stage's (`pointer.ts`) and the Maps Frame's (`frame-stroke.ts`). A spec may
- * call what it imports from them only inside a declaration tagged `@pointer`,
- * or anywhere when every test it declares is one, as the touch helpers work.
- */
 const POINTER_HELPER_IMPORT =
   /\bimport\s+(?!type\b)\{([^}]*)\}\s*from\s*["'][^"']*support\/(?:pointer|frame-stroke)["']/g;
 
-/** The ranges of the declarations whose title carries @pointer, and whether they hold every test. */
 function pointerScope(
   code: string,
   text: string
@@ -322,7 +261,6 @@ function pointerScope(
   return { ranges, wholeFile: tests.length > 0 && tests.every((t) => inRange(t.start)) };
 }
 
-/** Every pointer helper call outside a @pointer scope, as the index it sits at. */
 function pointerHelperCallsOutsideScope(code: string, text: string): number[] {
   const scope = pointerScope(code, text);
   if (scope.wholeFile) return [];
@@ -352,10 +290,6 @@ function pointerHelperCallsOutsideScope(code: string, text: string): number[] {
   return outside.sort((a, b) => a - b);
 }
 
-/**
- * The rows a @pointer test covers: a test counts when it, or a describe around
- * it, carries @pointer, and it counts for every @wf tag on it or around it.
- */
 function pointerRows(code: string, text: string): Set<string> {
   const all = declarations(code);
   const title = (d: Declaration) => text.slice(d.titleStart, d.titleEnd);
@@ -371,7 +305,6 @@ function pointerRows(code: string, text: string): Set<string> {
   return rows;
 }
 
-/** Argument text of every `test.fail(` call, up to its body. */
 function failCalls(text: string): string[] {
   const calls: string[] = [];
   for (const m of text.matchAll(/\btest\.fail\s*\(/g)) {
@@ -384,16 +317,11 @@ function failCalls(text: string): string[] {
       i++;
     }
     const args = text.slice(start, i - 1);
-    // A declaration `test.fail(title, details, async () => {...})` must cite
-    // the issue before its body; an in-test `test.fail(cond, "url")` anywhere.
     const body = args.search(/\basync\b|=>/);
     calls.push(body === -1 ? args : args.slice(0, body));
   }
   return calls;
 }
-
-// ---------------------------------------------------------------------------
-// Keyboard contract (AC5)
 
 const BANNED_IN_SPECS: { pattern: RegExp; why: string; view?: "text" }[] = [
   {
@@ -413,20 +341,13 @@ const BANNED_IN_SPECS: { pattern: RegExp; why: string; view?: "text" }[] = [
     why: "page script can reach app state; setup belongs in e2e/support/",
   },
   {
-    // A type-only import cannot bypass the fixtures, so `import type` is fine.
     pattern: /\bimport\s+(?!type\b)[^;]*?from\s*["']@playwright\/test["']/g,
     why: 'import test/expect from "../support/test" so every test gets its prepared device',
-    // The module name is a string, which the code view blanks.
     view: "text",
   },
   { pattern: /\bretries\s*:/g, why: "retries hide flakes; the suite runs with retries 0" },
 ];
 
-/**
- * Touch input, allowed only in @touch tests (the `phone` project): anywhere in
- * a spec whose every test is one, helpers included, and otherwise only inside
- * a @touch declaration. Importing the touch helpers needs the whole file.
- */
 const TOUCH_IN_SPECS: { pattern: RegExp; scope: "test" | "file"; view?: "text" }[] = [
   { pattern: /\.tap\s*\(/g, scope: "test" },
   { pattern: /\btouchscreen\s*\./g, scope: "test" },
@@ -441,9 +362,6 @@ function lineOf(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
 }
 
-// ---------------------------------------------------------------------------
-// The check
-
 export function checkCoverage(input: GuardInput): Problem[] {
   const problems: Problem[] = [];
   const add = (code: ProblemCode, message: string) => problems.push({ code, message });
@@ -452,15 +370,12 @@ export function checkCoverage(input: GuardInput): Problem[] {
   const termNames = new Set(glossaryTerms.map((t) => t.term));
   const sections = new Set(parseGlossarySections(input.glossaryMd));
   const shortcutIds = parseShortcutIds(input.shortcutRegistrySource);
-  // A Built-in Plugin Command is a Command like any other: it is accepted as an
-  // `@sc:` id and it must be covered by a matrix row or an exclusion.
   const shippedCommandIds = [...shortcutIds, ...input.builtInPluginCommandIds];
   const shortcutSet = new Set(shippedCommandIds);
   const keyless = new Set(parseKeylessCommandIds(input.shortcutRegistrySource));
   const routes = parseAppRoutes(input.appRoutesSource);
   const routeSet = new Set(routes);
 
-  // Specs: tags, banned calls, skips, expected failures.
   const specTags = input.specs.map((spec) => {
     const { code, text } = sourceViews(spec.source);
     for (const { pattern, why, view } of BANNED_IN_SPECS) {
@@ -534,7 +449,6 @@ export function checkCoverage(input: GuardInput): Problem[] {
     };
   });
 
-  // Rows.
   const rowIds = new Set<string>();
   for (const row of input.rows) {
     if (rowIds.has(row.id)) add("duplicate-row", `matrix row ${row.id} appears twice`);
@@ -604,7 +518,6 @@ export function checkCoverage(input: GuardInput): Problem[] {
     }
   }
 
-  // Exclusions.
   const excludedSections = new Set<string>();
   const excluded = {
     term: new Set<string>(),
@@ -648,7 +561,6 @@ export function checkCoverage(input: GuardInput): Problem[] {
     }
   }
 
-  // Coverage: every term, shortcut, and route has a row or an exclusion.
   const rowTerms = new Set(input.rows.flatMap((r) => r.terms));
   for (const { term, section } of glossaryTerms) {
     if (excludedSections.has(section) || excluded.term.has(term) || rowTerms.has(term)) continue;
@@ -668,7 +580,6 @@ export function checkCoverage(input: GuardInput): Problem[] {
     add("route-uncovered", `route ${route} has no matrix row and no exclusion`);
   }
 
-  // Storage is setup: only the support helpers may touch it.
   for (const file of [...input.specs, ...input.otherE2eFiles]) {
     if (STORAGE_ALLOWED.includes(file.path)) continue;
     const { code } = sourceViews(file.source);

@@ -1,21 +1,3 @@
-// The Plugins bench's WebKitGTK lane (issue #448): the process and
-// socket shell around `webkitgtk-plan.ts`.
-//
-// Playwright's WebKit is not the WebKitGTK build the shell ships, so it cannot
-// measure this lane, and the lane drives the **real Tauri Linux binary**:
-// it builds the app once with `VITE_PLUGIN_BENCH=1` and
-// `VITE_PLUGIN_BENCH_DRIVER=1`, then, per measurement, gives a fresh temporary
-// HOME/XDG tree, seeds the Plugin Directory and the approval records the
-// scenario needs, launches the app, waits for the in-app driver's `/done`, and
-// kills it. Every launch is a fresh device, so the author's real Library is
-// never touched.
-//
-// It reuses the conformance lane's build, launch, collector, and config
-// override rather than copying them (issue #448). Any missing prerequisite or
-// harness failure throws; the runner records it as `unmeasured` and exits 2.
-//
-// Not in CI: real app timing on a shared machine is noise.
-
 import {
   existsSync,
   mkdirSync,
@@ -65,20 +47,15 @@ import {
   pluginFoldersFor,
 } from "./webkitgtk-plan";
 
-/** The built fixture Plugins (`e2e/support/plugin-fixtures-build.ts`). */
 const PLUGIN_BUILD_DIR = "e2e/.output/plugins";
-/** Where the lane keeps its logs, per-launch temp homes, and generated config. */
 const RUN_ROOT = "e2e/.output/bench-webkitgtk";
-/** Poll interval while waiting for the driver's `/done`. */
 const POLL_MS = 200;
-/** How long one launch may take before it is a harness failure. */
 const LAUNCH_TIMEOUT_MS = 180_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
 }
 
-/** One seeded Plugin Directory folder, ready to write to disk. */
 interface SeedFolder {
   id: string;
   files: PluginFolderFile[];
@@ -86,21 +63,12 @@ interface SeedFolder {
   granted: readonly PluginPermissionId[];
 }
 
-/** Adds the desktop host platform to a manifest, so its surfaces register on Tauri. */
 function withDesktopPlatform(manifestText: string): string {
   const manifest = JSON.parse(manifestText) as { platforms?: string[] };
   manifest.platforms = [...new Set([...(manifest.platforms ?? []), "desktop"])];
   return JSON.stringify(manifest, null, 2);
 }
 
-/**
- * The bytes of the fixture `from`, with a clone's rewritten manifest applied and
- * the desktop host platform added. The E2E fixtures declare
- * `platforms: ["web"]` (they are seeded into a Chromium OPFS), and the desktop
- * host filters a Plugin's Commands, pages, and sidebar entries by platform
- * (`contributions.ts`), so on the WebKitGTK lane nothing would register without
- * this. Each folder's pinned hash is computed over exactly these bytes.
- */
 function folderFilesFor(root: string, from: string, cloneIndex: number | null): PluginFolderFile[] {
   const dir = resolve(root, PLUGIN_BUILD_DIR, from);
   if (!existsSync(dir)) {
@@ -126,13 +94,6 @@ function folderFilesFor(root: string, from: string, cloneIndex: number | null): 
   );
 }
 
-/**
- * Expands a scenario's folder plan into the seeded folders it writes. Clones
- * come from `clonePluginSeeds`' own id/manifest logic (`clonePluginId`,
- * `clonePluginManifest`), so the ids and rewritten manifests match the E2E
- * lane's; each folder's pinned hash is computed over the exact bytes written,
- * so it matches what Rust hashes on read.
- */
 export async function seedFoldersFor(
   root: string,
   scenario: WebkitScenario
@@ -140,8 +101,6 @@ export async function seedFoldersFor(
   const folders: SeedFolder[] = [];
   for (const plan of pluginFoldersFor(scenario)) {
     if (plan.clones > 0) {
-      // Use `clonePluginSeeds` to validate the library is present and to keep
-      // the clone count and ids in one place; the ids are re-derived identically.
       const seeds = clonePluginSeeds(plan.from as PluginSeed, plan.clones);
       if (seeds.size !== plan.clones) {
         throw new Error(`clonePluginSeeds produced ${seeds.size} of ${plan.clones} clones`);
@@ -168,7 +127,6 @@ export async function seedFoldersFor(
   return folders;
 }
 
-/** Writes one folder's files under the Plugin Directory root. */
 function writePluginFolder(pluginsRoot: string, folder: SeedFolder): void {
   for (const file of folder.files) {
     const path = resolve(pluginsRoot, folder.id, file.path);
@@ -177,7 +135,6 @@ function writePluginFolder(pluginsRoot: string, folder: SeedFolder): void {
   }
 }
 
-/** The approval record a seeded folder needs: enabled, pinned to its own hash. */
 function approvalFor(folder: SeedFolder): PluginApproval {
   return {
     pluginId: folder.id,
@@ -190,7 +147,6 @@ function approvalFor(folder: SeedFolder): PluginApproval {
   };
 }
 
-/** A fresh HOME/XDG tree and the directories the launch writes into. */
 interface LaunchDirs {
   home: string;
   pluginsRoot: string;
@@ -212,7 +168,6 @@ export function createLaunchDirs(base: string): LaunchDirs {
   return { home, pluginsRoot, dataDir, configDir, runtimeDir };
 }
 
-/** The environment a bench launch runs with: every device path inside one temp HOME. */
 export function launchEnv(dirs: LaunchDirs): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -225,7 +180,6 @@ export function launchEnv(dirs: LaunchDirs): NodeJS.ProcessEnv {
   };
 }
 
-/** The page a Plugin's first declared surface opens, from its built manifest. */
 function pageIdFor(root: string, pluginId: string): string {
   for (const dir of [
     resolve(root, PLUGIN_BUILD_DIR, pluginId),
@@ -242,7 +196,6 @@ function pageIdFor(root: string, pluginId: string): string {
   throw new Error(`no manifest with a page for Plugin "${pluginId}"`);
 }
 
-/** The on-demand Plugin ids the shipped Built-ins declare (`plugins/builtins.json`). */
 export function onDemandBuiltinIds(root: string): string[] {
   const path = resolve(root, "plugins/builtins.json");
   if (!existsSync(path)) return [];
@@ -259,7 +212,6 @@ export function onDemandBuiltinIds(root: string): string[] {
   return ids;
 }
 
-/** The `stamp` Shortcut chord `fixture-everything` declares, as the host reads it. */
 function stampShortcut(root: string): string {
   const path = resolve(root, PLUGIN_BUILD_DIR, "fixture-everything", "manifest.json");
   const manifest = JSON.parse(readFileSync(path, "utf8")) as {
@@ -271,7 +223,6 @@ function stampShortcut(root: string): string {
   return chord;
 }
 
-/** The seed the driver runs for one scenario launch. */
 function seedFor(
   scenario: WebkitScenario,
   folders: SeedFolder[],
@@ -316,30 +267,19 @@ function describeScenario(scenario: WebkitScenario): string {
   }
 }
 
-/**
- * Builds and launches the app once per measurement, folds the driver's posted
- * samples into a `PluginsBenchReport` for the `webkit` engine, and returns it.
- * Throws on any missing prerequisite or harness failure.
- */
-/**
- * Stops any bench launch a killed runner left behind (see
- * `isStaleBenchInstance`); without this the next launch exits at once.
- */
 function stopStaleBenchInstances(benchRoot: string): void {
   for (const pid of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
     let environ: string;
     try {
       environ = readFileSync(`/proc/${pid}/environ`, "utf8");
     } catch {
-      continue; // another user's process, or it already exited
+      continue;
     }
     if (!isStaleBenchInstance(environ, benchRoot)) continue;
     console.warn(`[plugins-bench] stopping a stale bench launch (pid ${pid})`);
     try {
       process.kill(Number(pid), "SIGTERM");
-    } catch {
-      // it exited between the read and the kill
-    }
+    } catch {}
   }
 }
 
@@ -377,8 +317,6 @@ export async function measureWebKitGtk(
   const collector = await startHttpCollector({
     port: 0,
     handle: (request) => {
-      // The browser's CORS preflight for the JSON POST is answered here, so the
-      // actual measurement POST is not blocked.
       if (request.method === "OPTIONS") return { status: 204 };
       if (request.method === "POST" && request.path === BENCH_COLLECTOR_PATHS.measure) {
         const body = request.body as
@@ -436,8 +374,6 @@ export async function measureWebKitGtk(
       if (scenario.kind === "startToReady") {
         startToReady[scenario.id] = collected;
       } else if (scenario.kind === "remoteUiEcho" || scenario.kind === "remoteUiBurst") {
-        // An echo/burst file carries the samples and whether the full typed text
-        // was lost; the budget check turns a lost text into a miss (exit 1).
         files.push({
           name,
           text: JSON.stringify({ samples: collected, textLost: capture.textLost() }),
@@ -486,9 +422,6 @@ async function runLaunch(input: {
     input.pageId
   );
   const seedText = JSON.stringify(seed);
-  // The driver reads the seed from the app config dir first and the app data
-  // dir second (the product's `fs` scope only permits one of them); write both
-  // so the seed is there whichever the capability allows.
   writeFileSync(resolve(dirs.dataDir, BENCH_SEED_FILE), seedText);
   writeFileSync(resolve(dirs.configDir, BENCH_SEED_FILE), seedText);
 

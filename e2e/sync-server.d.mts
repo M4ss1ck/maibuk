@@ -1,5 +1,3 @@
-// Types for the plain-JavaScript sync server control, so `tsc` can type-check
-// its tests without enabling `allowJs` project-wide.
 export const RUNS_DIR: string;
 
 export interface SyncServer {
