@@ -2443,6 +2443,55 @@ describe("createTestHost() System Notifications", () => {
     }
   });
 
+  it("follows a Date the suite fakes after the host was built", async () => {
+    const host = createTestHost({ manifest: notificationsManifest() });
+    try {
+      vi.useFakeTimers({ now: 1_000, toFake: ["Date"] });
+      const client = createPluginClient(host.port);
+      const at = Date.now() + 60_000;
+
+      await expect(
+        client.notifications.system({ id: "alarm", title: "Wake up", body: "Stretch", at })
+      ).resolves.toBeNull();
+
+      expect(host.systemNotifications.scheduled.get("tracer/alarm")).toEqual({
+        title: "Tracer Fixture: Wake up",
+        body: "Stretch",
+        at,
+      });
+      expect(host.systemNotifications.active.has("tracer/alarm")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      await host.stop();
+    }
+  });
+
+  it("treats an Alert at the faked now as due", async () => {
+    const host = createTestHost({ manifest: notificationsManifest() });
+    try {
+      vi.useFakeTimers({ now: 1_000, toFake: ["Date"] });
+      const client = createPluginClient(host.port);
+
+      await expect(
+        client.notifications.system({
+          id: "alarm",
+          title: "Wake up",
+          body: "Stretch",
+          at: Date.now(),
+        })
+      ).resolves.toBeNull();
+
+      expect(host.systemNotifications.scheduled.has("tracer/alarm")).toBe(false);
+      expect(host.systemNotifications.active.get("tracer/alarm")).toEqual({
+        title: "Tracer Fixture: Wake up",
+        body: "Stretch",
+      });
+    } finally {
+      vi.useRealTimers();
+      await host.stop();
+    }
+  });
+
   it("fires a scheduled one at its deadline", async () => {
     const clock = createManualClock(Date.now());
     const host = createTestHost({

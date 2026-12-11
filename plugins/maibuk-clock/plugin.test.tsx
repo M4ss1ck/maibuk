@@ -25,7 +25,7 @@ import type { FrameStateMessage, WorkerToFrameMessage } from "./frame-protocol";
 import { clockManifest, tabTo } from "./test-support";
 import { formatClockTime, localOffsetAt, nextAlarmAt } from "./time";
 
-const START = Date.now() + 3_600_000;
+const START = Date.now();
 
 const TIMER_TAG = "maibuk-clock/timer";
 
