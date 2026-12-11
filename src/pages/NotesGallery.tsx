@@ -38,17 +38,10 @@ import { useTextFileDrop } from "@/hooks/useTextFileDrop";
 import type { DroppedTextFile } from "@/hooks/useTextFileDrop";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 
-/** The card's height (`h-44`), used only until the Virtualizer measures it. */
 export const GALLERY_CARD_ESTIMATE = 176;
 
-/** `gap-4` between cards, both ways. */
 export const GALLERY_GAP = 16;
 
-/**
- * The Gallery's container-query breakpoints: `@3xl` is 48rem and `@5xl` is
- * 64rem, the widths at which the CSS grid used to add a column. GridLayout
- * cannot express "at least two columns", so the caller caps its columns here.
- */
 export const GALLERY_THREE_COLUMNS_MIN = 768;
 export const GALLERY_FOUR_COLUMNS_MIN = 1024;
 
@@ -58,7 +51,6 @@ export function galleryColumnsForWidth(width: number): 2 | 3 | 4 {
   return 2;
 }
 
-/** `maxColumns` for the GridLayout, read from the content box it lays out in. */
 function useGalleryColumns(areaRef: RefObject<HTMLElement | null>, refreshKey: number) {
   const [columns, setColumns] = useState<2 | 3 | 4>(2);
 
@@ -118,15 +110,10 @@ export function NotesGallery() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const tagFilterInputRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  // The grid's content box: what the container queries measured before, and
-  // what decides how many columns the virtualized GridLayout may draw.
   const gridAreaRef = useRef<HTMLDivElement>(null);
   const newNoteButtonRef = useRef<HTMLButtonElement>(null);
   const galleryDropRef = useRef<HTMLDivElement>(null);
   const activatedNoteIdsRef = useRef(new Set<string>());
-  // The row a Note Item Menu's Delete was confirmed from, and the row that
-  // should take focus once it is gone (next, else previous, else the create
-  // control). Captured before the store removes the Note.
   const deleteFocusRef = useRef<{ row: HTMLElement | null; neighbor: HTMLElement | null }>({
     row: null,
     neighbor: null,
@@ -176,8 +163,6 @@ export function NotesGallery() {
 
   const hasFilters = Boolean(search.trim() || filter.hasFilter);
 
-  // The measured width only matters once the grid is on screen; re-measuring
-  // as the result set changes catches the empty state giving way to cards.
   const galleryColumns = useGalleryColumns(gridAreaRef, filteredNotes.length);
   const galleryLayoutOptions = useMemo(
     () => ({
@@ -199,7 +184,6 @@ export function NotesGallery() {
     [navigate, setLastNoteId]
   );
 
-  // The gallery is where phones browse notes, so each card carries an Item Menu.
   const noteActions = (note: Note): ItemAction[] => [
     ...(books.length > 0
       ? [
@@ -243,7 +227,6 @@ export function NotesGallery() {
 
   const pendingDeleteNote = notes.find((note) => note.id === pendingDeleteId) ?? null;
 
-  /** Remembers the row a delete started from and its neighbour before it goes. */
   const requestDelete = (noteId: string) => {
     const rows = [...(gridRef.current?.querySelectorAll<HTMLElement>("[data-key]") ?? [])];
     const index = rows.findIndex((row) => row.dataset.key === noteId);
@@ -254,8 +237,6 @@ export function NotesGallery() {
     setPendingDeleteId(noteId);
   };
 
-  // The row that opened the dialog on cancel; the surviving neighbour (or the
-  // create control) once a confirmed delete has removed it.
   const getDeleteRestoreTarget = () => {
     const { row, neighbor } = deleteFocusRef.current;
     if (row?.isConnected) return row;
@@ -266,8 +247,6 @@ export function NotesGallery() {
   const confirmDelete = async () => {
     const id = pendingDeleteId;
     if (!id) return;
-    // Delete first: the dialog closes when the Note leaves the store, so focus
-    // restoration already sees the row gone.
     await deleteNote(id);
     setPendingDeleteId(null);
     if (lastNoteId === id) setLastNoteId(null);
@@ -316,8 +295,6 @@ export function NotesGallery() {
         allowInInput: true,
         onTrigger: openAdvancedFilters,
       },
-      // The shared search switches: the Gallery keeps its own search, but the
-      // switches flip the same device state Library Search reads.
       {
         id: "common.matchCase",
         onTrigger: () => useSearchSwitchesStore.getState().toggleMatchCase(),
@@ -339,8 +316,6 @@ export function NotesGallery() {
         enabled: hasFilters,
         onTrigger: clearFilters,
       },
-      // The Sort Commands act on the Gallery's own Sort; it has no Custom, so
-      // that Command stays unbound (unavailable) here.
       ...NOTES_SORT_COMMANDS.flatMap(({ id, sort: commandSort }) =>
         commandSort === "custom" ? [] : [{ id, onTrigger: () => setSort(commandSort) }]
       ),
@@ -348,8 +323,6 @@ export function NotesGallery() {
     { enabled: notes.length > 0 }
   );
 
-  // Stable per-card props: the virtualized grid re-renders its mounted rows on
-  // each arrow move, and a memoized card skips the work when these hold.
   const cardOpen = useMemo(
     () => new Map(filteredNotes.map((note) => [note.id, () => openNote(note.id)])),
     [filteredNotes, openNote]
@@ -359,9 +332,6 @@ export function NotesGallery() {
     [filteredNotes, books, t, updateNote, createNote, buildPluginNoteActions]
   );
 
-  // The header can be taller than a phone viewport with the advanced filters
-  // open, so the column scrolls rather than clipping them; the grid keeps a
-  // minimum height and scrolls its own cards (#562).
   return (
     <div
       ref={galleryDropRef}
@@ -418,8 +388,6 @@ export function NotesGallery() {
                   }`}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
-                  {/* Narrow panels keep the icon beside the search box; the
-                      aria-label carries the name the hidden text gives up. */}
                   <span className="hidden @sm:inline">{t("notes.advancedFilters")}</span>
                   <NoteFilterCountBadge count={filter.activeCount} />
                 </Button>
@@ -501,8 +469,6 @@ export function NotesGallery() {
           </Button>
         </div>
       ) : (
-        // One GridList owns the scroll, so the Virtualizer mounts the cards
-        // near the viewport instead of every Note in the Library (#562).
         <div ref={gridAreaRef} className="min-h-64 flex-1">
           <Virtualizer layout={GridLayout} layoutOptions={galleryLayoutOptions}>
             <GridList

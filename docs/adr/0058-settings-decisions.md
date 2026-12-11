@@ -109,3 +109,50 @@ Governs: `src/components/settings/useOutlineMotion.ts`
 useOutlineMotion in src/components/settings/useOutlineMotion.ts observes the Settings outline scroller with a MutationObserver and grows rows it has not seen yet. React Aria Tree commits its rows in renders of its own after the outline layout effect runs, so rows found only in that effect paint at full height before growing. Removing the DOM watch brings back that paint before grow flash for rows the tree adds outside an outline render.
 
 Governs: `src/components/settings/useOutlineMotion.ts`
+### Plugin row reveals wait for the startup budget.
+
+In src/pages/Settings.tsx PLUGIN_ROW_WAIT_MS mirrors STARTUP_TIMEOUT_MS from the plugin runtime at 10_000. Past the budget the Plugin failed to start or never answered its mount, so the setting row reveals without a control to focus. Waiting indefinitely holds the reveal hostage to a dead Plugin body.
+
+Governs: `src/pages/Settings.tsx`
+
+### Reveals wait for loading above the target.
+
+In src/pages/Settings.tsx tryFocus defers while loading markers sit above the target section heading. Initial loading above the target can move it after a native scroll lands. Spending the missing row frame budget before that layout settles scrolls to the wrong position.
+
+Governs: `src/pages/Settings.tsx`
+
+### Plugin loading never blocks another row reveal.
+
+In src/pages/Settings.tsx the loadingAbove scan excludes markers marked plugin. A Plugin row body loads on its own clock and may never finish loading. Including plugin markers lets one unfinished Plugin body hold the reveal of every row below it.
+
+Governs: `src/pages/Settings.tsx`
+
+### Plugin controls arrive frames after mount over remote UI.
+
+In src/pages/Settings.tsx tryFocus retries while a plugin row mounted without a control, bounded by attempts. The Plugin row control arrives a few frames after mount settles over the Remote UI connection. Focusing on the first control free frame misses the late arriving control.
+
+Governs: `src/pages/Settings.tsx`
+
+### Reveal focuses without scrolling before scrolling once.
+
+In src/pages/Settings.tsx tryFocus focuses the control with preventScroll, then scrolls with optional chaining guards. The guards make the calls no-ops in jsdom, which has no layout. Focusing with scroll enabled plus the explicit scroll moves the target twice.
+
+Governs: `src/pages/Settings.tsx`
+
+### Unmounted setting rows fall back to the section heading.
+
+In src/pages/Settings.tsx exhausted attempts focus the section heading when the requested row never mounts. A row such as a logged out sync row is state dependent and may never mount. Retrying forever or focusing nothing leaves the reveal without a landing spot.
+
+Governs: `src/pages/Settings.tsx`
+
+### Pending row handling lives in a null child component.
+
+In src/pages/Settings.tsx PendingSettingsRow owns usePendingSettingsRow and renders null. A reveal request therefore rerenders only that child instead of every Settings section before the first focus attempt. Handling the request in Settings rerenders all sections and delays the first focus.
+
+Governs: `src/pages/Settings.tsx`
+
+### Hash navigation reveals sections through the row request.
+
+In src/pages/Settings.tsx the hash effect requests the first row of the named section keyed by location.key. The row request waits for loading above it, whereas a mount time scroll ignores that loading. location.key repeats the reveal on a second navigation to the same hash.
+
+Governs: `src/pages/Settings.tsx`

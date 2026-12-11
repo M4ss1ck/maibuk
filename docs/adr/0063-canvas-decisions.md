@@ -1273,3 +1273,260 @@ Governs: `e2e/specs/canvas.spec.ts`
 In e2e/specs/canvas.spec.ts, IMAGE_PNG is a 96x64 opaque PNG supplied inline as a data URL so the image dialog needs no network and embeds the picture like any fetched URL. Both edges sit well over the 48 unit minimum, so the 10 percent size steps stay observable. Shrinking it below the minimum or replacing it with a network URL makes the resize evidence invisible or nondeterministic.
 
 Governs: `e2e/specs/canvas.spec.ts`
+### The marker color resolves per theme through React Flow.
+
+THEME_MARKER_COLOR in src/pages/Canvas.tsx holds var(--xy-edge-stroke-default), which React Flow stylesheet resolves per theme. A hardcoded color stops Connection markers following the theme line color.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The figlet watermark tiles in Canvas coordinates.
+
+FIGLET_LINES in src/pages/Canvas.tsx feeds a watermark tiled in Canvas coordinates, so the figlet pans and zooms with the surface and reads at scale like graph paper. A screen-fixed background would not move with the Canvas and would give no scale sense.
+
+Governs: `src/pages/Canvas.tsx`
+
+### MONO_ASPECT is the monospace glyph advance divided by the font size in the watermark geometry
+
+MONO_ASPECT in src/pages/Canvas.tsx is 0.6 because a monospace glyph advance is six tenths of its font size. canvasTileGeometry uses the ratio to tile the watermark figlet in canvas coordinates; changing the ratio without changing the font would misplace every tile and break the graph paper scale the figlet gives the surface.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Enter places only from the Canvas surface.
+
+enterCanPlaceFrom in src/pages/Canvas.tsx returns true only for body focus or a non-control Canvas node, so a focused control keeps Enter and the armed tool button places through click. Placing from any focus steals Enter from buttons and links on the Canvas.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Tile geometry depends only on zoom.
+
+canvasTileGeometry in src/pages/Canvas.tsx derives tile size from zoom alone for a single figlet page, so CanvasBackground memoizes and re-renders only when zoom changes. Making geometry depend on pan or pane content forces SVG re-renders during pans.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Tiles hug the figlet vertically instead of using square tiles.
+
+canvasTileGeometry in src/pages/Canvas.tsx sets tileHeight from figlet block height plus even padding, so stacked tiles leave no tall empty gap. A square tile wastes a tall blank band between figlet rows.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The tile grid adds a spare tile beyond the pane.
+
+canvasTileGrid in src/pages/Canvas.tsx adds one whole tile to the pane coverage in each axis, so the offset background layer always covers the pane during a pan. Removing the spare tile exposes an uncovered edge when the layer shifts.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The background offset stays in [-tile, 0) under signed modulo.
+
+canvasBackgroundOffset in src/pages/Canvas.tsx normalizes JavaScript signed % into [-tile, 0), so negative translations pin tiles to Canvas space without moving the layer right or below its origin. A raw % offset shifts the tiled layer off the pane for negative translations.
+
+Governs: `src/pages/Canvas.tsx`
+
+### CanvasBackground re-renders only when zoom changes.
+
+CanvasBackground in src/pages/Canvas.tsx subscribes to zoom and pane size separately and writes pan translation straight to the DOM, so a pan never touches the SVG. Re-rendering on transform changes re-renders every figlet tile per pan frame.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Pans move a cached raster through a CSS transform.
+
+The CanvasBackground layout effect in src/pages/Canvas.tsx writes translate3d to the layer, so the compositor moves the rasterized figlet on WebKit within the refresh interval. Re-rasterizing the figlet per pan frame misses the refresh interval on WebKit.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The background wrapper is the composited layer.
+
+The wrapper div in CanvasBackground in src/pages/Canvas.tsx carries will-change and contain because WebKit does not promote the inner svg, so pane repaints do not re-rasterize figlet text. Applying promotion to the svg alone lets WebKit repaint the whole watermark.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The background layer extends one tile past the pane.
+
+The CanvasBackground layer style in src/pages/Canvas.tsx sizes width and height one tile larger than the pane, so a pan offset that shifts by up to a whole tile never exposes an uncovered edge. A pane-sized layer shows a blank edge at extreme offsets.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Explicit figlet tiles replace an SVG pattern fill.
+
+CanvasBackground in src/pages/Canvas.tsx renders explicit use tiles instead of an SVG pattern because WebKit re-evaluates pattern fills on every paint. A pattern fill re-rasterizes the whole watermark on every pan.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The previous Canvas reads as loading until its Flush settles.
+
+loadState in CanvasEditor in src/pages/Canvas.tsx overrides the store state while current.id differs from canvasId, because the store still holds the Canvas being left until its Flush settles. Showing ready would present the previous Canvas content under the new Canvas route.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Node dragging keeps Live Widget frames from taking the pointer.
+
+nodeDragging in CanvasEditor in src/pages/Canvas.tsx marks an active node drag so Widget frames do not take the pointer mid-drag. A pointer that runs ahead of the card onto a Live frame freezes the drag until it leaves the frame.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The Edit Session owns Canvas doc saving with a pinned content prop.
+
+CanvasEditor in src/pages/Canvas.tsx captures the session content prop once per session because useEditSession forwards every prop change as outside content while the store doc changes on each commit. Updating the prop per render treats local typing as an outside Change and stringifies multi-megabyte docs every render, and viewport moves never reach the session because content and viewport share no key.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A refused saveDoc leaves the session content unchanged.
+
+saveSessionDoc in src/pages/Canvas.tsx returns the session content when saveDoc refuses for read-only, write-blocked, recovering, or closed Canvas states, so the Edit Session keeps its content instead of failing. Propagating the refusal fails saves that have nowhere to write.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A fresh Edit Session starts at the current revision.
+
+sentRevisionRef in src/pages/Canvas.tsx initializes to the store revision for each sessionKey, so a pulled or just-loaded doc never re-enters the session as a local edit. Seeding it at zero re-saves the loaded doc as the author's typing.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Local content commits enter the session as typing.
+
+The revision effect in src/pages/Canvas.tsx forwards store commits through sessionRef.update only when revision moves, and only content edits bump revision. Treating commits as outside content conflicts with the author's own typing.
+
+Governs: `src/pages/Canvas.tsx`
+
+### The next Canvas loads only after the leaving Flush settles.
+
+leavingRef in src/pages/Canvas.tsx chains the next loadCanvas behind the leaving session Flush because the editor does not remount between Canvases and saves write to the store open Canvas. Loading early writes the leaving save into the next Canvas or drops it.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A failed leaving Flush still lets the next Canvas load.
+
+The load effect in src/pages/Canvas.tsx runs loadCanvas on both Flush outcomes through leavingRef.then(load, load), and a failed Flush stays registered for the next Flush. Blocking the load on a failed Flush strands the author on a Canvas they already left.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Leaving a Canvas always Flushes the Edit Session.
+
+The CanvasEditor cleanup in src/pages/Canvas.tsx flushes the session on leave and keeps it registered until the save settles, so unsaved content lands before close and a failed close save retries on the next Flush. Closing without flushing loses the last edits.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A Canvas Reference return target lives for one visit.
+
+returnState in src/pages/Canvas.tsx reads returnTo from navigation state, so the return target lasts exactly one visit including Back and Forward, and the focusCardId replace carries none. Storing it in the store or URL leaks a stale return target into later visits.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A Library Search focus card selects and centers once.
+
+The focusCardId effect in src/pages/Canvas.tsx replaces the history entry after selecting and centering the card, and a card gone since indexing still opens the Canvas unselected. Keeping the entry replays the focus jump on Back and Forward.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Canvas paste routes images and HTML documents and leaves other paste alone.
+
+The paste effect in src/pages/Canvas.tsx places pasted images and full HTML documents through routeCanvasPaste, leaves other clipboard content to its own handler, and keeps inline paste in an editing Text Box. Claiming every paste breaks normal text paste into Text Boxes.
+
+Governs: `src/pages/Canvas.tsx`
+
+### One paste addNode is one history step.
+
+The paste handler in src/pages/Canvas.tsx places the image with a single addNode call, so one Undo step removes it. Splitting placement into multiple store additions makes Undo remove only part of the paste.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Canvas paste runs in capture phase before editors.
+
+The paste listener in src/pages/Canvas.tsx registers with capture because WebKitGTK ProseMirror capturePaste moves focus while dispatching, so a bubbling listener sees the Text Box already blurred. A bubble-phase listener mistakes inline Text Box paste for Canvas paste.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Canvas drops split between web capture and Tauri OS reporting.
+
+The drop effect in src/pages/Canvas.tsx captures web drops before a Text Box editor can inline files, while Tauri drops arrive from the webview with paths because the OS drop never enters the DOM. One DOM-only path misses Tauri drops and loses web drops into Text Boxes.
+
+Governs: `src/pages/Canvas.tsx`
+
+### One drop addNodes call is one history step.
+
+The drop place function in src/pages/Canvas.tsx adds all dropped image nodes with one addNodes call, so a single Undo takes the whole drop back. Adding nodes one by one makes Undo remove only the last file.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Web drops are claimed in capture phase before Text Box editors.
+
+The web drop handler in src/pages/Canvas.tsx listens in capture phase, so the Canvas claims files before a Text Box editor inlines them into its content. A bubble-phase drop handler lets the editor swallow files meant for the Canvas.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Tauri drops read paths reported by the webview.
+
+The Tauri branch in src/pages/Canvas.tsx reads webview-reported paths into Files because the OS drop never reaches the DOM, and a path that fails to read counts as skipped. Listening only for DOM drops misses every Tauri file drop.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Non-image Tauri paths skip reading entirely.
+
+The Tauri drop loop in src/pages/Canvas.tsx checks imageMimeFromPath before readFile, so a path naming no image skips unread whatever its size. Reading every dropped path first loads arbitrarily large non-image files into the Canvas handler.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Text Box placement flushes synchronously before the shortcut returns.
+
+placeTextBoxAt in src/pages/Canvas.tsx wraps placeTextBox in flushSync because the store lives outside React events and the T shortcut is a native listener, so the editor mounts and focuses before the next WebKit keystroke arrives. Without the flush, the next keystroke hits the Canvas instead of the new Text Box.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A new Text Box opens in its editor for following keystrokes.
+
+placeTextBoxAt in src/pages/Canvas.tsx opens the new node directly into editing, so letters after the T shortcut type text instead of switching tools. Placing the node without opening its editor sends following letters to Canvas shortcuts.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Label placement flushes synchronously before the shortcut returns.
+
+placeLabelAt in src/pages/Canvas.tsx wraps placeLabel in flushSync for the same native-listener reason as Text Boxes, so the next keystroke reaches the Label editor. Without the flush, the next keystroke hits the Canvas instead of the Label.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Reference placement ends the armed tool in Select.
+
+handlePlace in src/pages/Canvas.tsx sets toolMode to select when opening the reference picker because every way out of the picker ends in Select. Leaving the reference tool armed after picking places again on the next click.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Keyboard selection mirrors into the Canvas store.
+
+handleNodeChanges in src/pages/Canvas.tsx mirrors React Flow select changes for Space selection into selectNode and clearSelection because the store is the selection source of truth. Ignoring select changes leaves keyboard selection out of synced store state.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A keyboard nudge records one history step.
+
+handleNodeChanges in src/pages/Canvas.tsx wraps a lone position change in beginLiveChange and endLiveChange, so arrow key nudges move, persist, and undo as one step like pointer drags. Recording no live change drops keyboard nudges from history and persistence.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Keyboard edge selection mirrors into the Canvas store.
+
+handleEdgeChanges in src/pages/Canvas.tsx mirrors React Flow select changes into selectEdge and clearSelection because the store holds the selected edge. Ignoring edge select changes leaves keyboard selection out of store state.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Enter keeps its meaning on focused controls.
+
+The canvas.placeArmedTool shortcut in src/pages/Canvas.tsx sets preventDefault false and relies on enterCanPlaceFrom, so the armed tool button places through click and other controls just activate. Preventing default on every Enter breaks focused controls on the Canvas.
+
+Governs: `src/pages/Canvas.tsx`
+
+### Editing a Text Box flushes focus synchronously.
+
+The canvas.editTextNode shortcut in src/pages/Canvas.tsx wraps beginNodeEdit in flushSync, so the editor mounts and takes focus before the native key handler returns. Without the flush, following keystrokes arrive before the editor exists.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A newer-format Canvas stays read-only without replacement.
+
+The docLoadError branch in CanvasEditor in src/pages/Canvas.tsx hides replaceCorruptDocWithDefault for unsupported-version docs, because replacing a Canvas synced from a newer Maibuk overwrites another device work and pushes it. Offering replacement on newer devices destroys work this device cannot read.
+
+Governs: `src/pages/Canvas.tsx`
+
+### A CSS variable keeps marker color on the theme line color.
+
+defaultMarkerColor in src/pages/Canvas.tsx passes THEME_MARKER_COLOR because React Flow writes an unset arrowhead color inline as #b1b1b7, which beats theme CSS. A plain CSS color loses to the inline value and markers ignore the theme.
+
+Governs: `src/pages/Canvas.tsx`

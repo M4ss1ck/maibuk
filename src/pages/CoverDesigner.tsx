@@ -62,9 +62,7 @@ const DEFAULT_PRESET = "6x9";
 const FALLBACK_DOC = createDefaultScene(DEFAULT_PRESET).doc;
 const EMPTY_SNAPSHOT = createCoverEditor(loadSceneV2(null, FALLBACK_DOC)).getSnapshot();
 const BUCKET_COLOR_FALLBACK = "#4a6fa5";
-/** The width a new Cover Line draws with, in doc px, as the tool default. */
 const DEFAULT_STROKE_WIDTH_PX = 4;
-/** The Maps keyboard pan step, in page millimetres. */
 const PAN_STEP_MM = 20;
 
 function subscribeNoop(): () => void {
@@ -93,7 +91,6 @@ export function CoverDesigner() {
   const navigate = useNavigate();
 
   const { currentBook: storeBook, loadBook, updateBook } = useBookStore();
-  // The store can still hold the Book opened before this route until loadBook resolves.
   const currentBook = storeBook?.id === bookId ? storeBook : null;
   const [editor, setEditor] = useState<CoverEditor | null>(null);
   const [tool, setTool] = useState<CoverTool>("select");
@@ -102,7 +99,6 @@ export function CoverDesigner() {
     strokeWidth: DEFAULT_STROKE_WIDTH_PX,
     fillColor: BUCKET_COLOR_FALLBACK,
   });
-  // The Layers card is shut until the belt asks for it, as in Maps.
   const [layersOpen, setLayersOpen] = useState(false);
   const [layersFullHeight, setLayersFullHeight] = useState(false);
   const [propertiesMinimised, setPropertiesMinimised] = useState(false);
@@ -113,10 +109,6 @@ export function CoverDesigner() {
   const [insertError, setInsertError] = useState<string | null>(null);
   const insertInputRef = useRef<HTMLInputElement>(null);
 
-  // The controller lives as long as its editor: it owns the view, so a new one
-  // would drop the zoom, pan and tool. It reads the tool defaults and the
-  // localized Layer names through refs, so picking a colour or changing the
-  // language never rebuilds it.
   const defaultsRef = useRef(defaults);
   defaultsRef.current = defaults;
   const layerNames = {
@@ -202,7 +194,6 @@ export function CoverDesigner() {
   const handleExport = useCallback(
     async (format: CoverExportFormat, dpi: number) => {
       if (editor === null) throw new Error("The Cover editor is not ready");
-      // The export core is lazy so its rasterizers stay out of the editor chunk.
       const { exportCover } = await import("@/features/covers/export-v2");
       const result = await exportCover(
         pruneImages(editor.getSnapshot().scene),
@@ -237,8 +228,6 @@ export function CoverDesigner() {
     insertInputRef.current?.click();
   }, []);
 
-  // Insert is a tool with a card, and its key also opens the chooser at once,
-  // so a keyboard author adds a Picture without walking to the card.
   const selectInsertTool = useCallback(() => {
     setTool("insert");
     openInsertPicker();
@@ -256,7 +245,6 @@ export function CoverDesigner() {
         const image = await ingestCoverImage(file, doc);
         setInsertError(null);
         dispatch({ type: "addPicture", ...image });
-        // The picture is in and selected: Select is the tool that can place it.
         setTool("select");
       } catch (error) {
         if (!(error instanceof CanvasImageError)) throw error;
@@ -487,9 +475,6 @@ export function CoverDesigner() {
     { id: "insert", label: t("cover.svg.toolInsert"), Icon: ImagePlus },
   ] satisfies { id: CoverTool; label: string; Icon: typeof MousePointer2 }[];
 
-  // The Cover-only controls live in the top-right pill, and the narrow page
-  // folds them into one overflow popover: the same elements render in both,
-  // and the stylesheet shows one copy at a time.
   const templatesButton = (
     <Tooltip content={t("cover.templates")}>
       <Button
@@ -715,8 +700,6 @@ export function CoverDesigner() {
                   </Popover>
                 </DialogTrigger>
               </div>
-              {/* The palette keeps its own button at every width, so a
-                  touch-only author reaches it without opening the overflow. */}
               <CommandPaletteButton size="sm" />
             </>
           ),

@@ -22,11 +22,6 @@ import type { ListDropTarget } from "@/lib/drop-target";
 
 const PAINT_WAIT_LIMIT_MS = 100;
 
-/**
- * Runs `run` once the screen has had the chance to paint. A frame callback runs
- * before its paint, so the timeout lands after it. A hidden window gets no
- * frames, so a timer stands in for them. Returns the cancel.
- */
 function afterNextPaint(run: () => void): () => void {
   let timer = 0;
   const frame = requestAnimationFrame(() => {
@@ -71,14 +66,10 @@ export function Notes() {
     to: string;
     label: string;
   } | null>(null);
-  // The route's Note once it has been read. Until then the store's currentNote
-  // may be a Note from an earlier visit, and its Editor must not mount.
   const [openedNoteId, setOpenedNoteId] = useState<string | null>(null);
   const isOpening = Boolean(noteId) && openedNoteId !== noteId;
   const openNote = isOpening ? null : currentNote;
   const [titleBarSlot, setTitleBarSlot] = useState<HTMLElement | null>(null);
-  // A Library Search text row opened this note: the handoff Find and Replace
-  // opens with, cleared once the editor applied it.
   const [findHandoff, setFindHandoff] = useState<{
     noteId: string;
     handoff: SearchHandoff;
@@ -104,16 +95,12 @@ export function Notes() {
     }
   }, [location.state]);
 
-  // Open the note named in the route. Fall back to the gallery if it is gone.
-  // The Editor's mount blocks the thread for as long as the Note is long, so the
-  // read that starts it waits for the loading state to reach the screen.
   useEffect(() => {
     if (!noteId) return;
     let moved = false;
     const cancelWait = afterNextPaint(() => {
       void loadNote(noteId).then(() => {
         if (moved) return;
-        // A read that failed leaves the previous Note in the store.
         if (useNoteStore.getState().currentNote?.id !== noteId) {
           navigate("/notes", { replace: true });
           return;
@@ -129,12 +116,8 @@ export function Notes() {
     };
   }, [noteId, loadNote, navigate, setLastNoteId]);
 
-  // Scroll to heading on navigation - handles repeated warm note-heading
-  // activations while already on that note (location.key changes)
   useEffect(() => {
     if (!noteId) return;
-    // Wait for the note to actually be loaded, or the heading is not in the DOM yet
-    // (cold deep link mounts this effect before loadNote resolves).
     if (openNote?.id !== noteId) return;
     const scrollToHeadingId = (location.state as { scrollToHeadingId?: string } | null)
       ?.scrollToHeadingId;
@@ -147,10 +130,8 @@ export function Notes() {
         });
       });
     });
-  }, [location.key, openNote?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.key, openNote?.id]);
 
-  // A Plugin's `navigation.openEntity(..., reveal)` lands the caret on its spot
-  // once this Note's editor has the content loaded.
   useEffect(() => {
     if (!noteId) return;
     if (openNote?.id !== noteId) return;
@@ -159,11 +140,6 @@ export function Notes() {
     requestEditorReveal({ kind: "note", id: noteId }, reveal);
   }, [location.key, location.state, noteId, openNote?.id]);
 
-  // A Library Search text row opened this note: Find and Replace opens with
-  // its query and the switches the matches were counted with. The switches
-  // live in the shared store the panel reads, so they are set before the
-  // editor applies the handoff. Only the handoff is cleared, keeping returnTo
-  // and any other keys, so Back/Forward entries carry none and never reopen.
   useEffect(() => {
     if (!noteId) return;
     if (openNote?.id !== noteId) return;
@@ -182,11 +158,6 @@ export function Notes() {
     });
   }, [location.state, location.pathname, noteId, openNote?.id, navigate]);
 
-  // The toolbar clears an applied handoff through `onHandoffApplied`, once its
-  // panel has the query: clearing on note match instead would drop a handoff
-  // that arrives before the editor (and its toolbar) has mounted. Only a
-  // handoff its note is gone from is cleared here, so a later visit finds
-  // nothing to reopen.
   const handleHandoffApplied = useCallback(() => setFindHandoff(null), []);
   useEffect(() => {
     if (findHandoff && openNote && openNote.id !== findHandoff.noteId) {
@@ -244,9 +215,6 @@ export function Notes() {
     if (created.length === 0) return;
 
     if (target) {
-      // Splice the new ids in at the drop position. `notes` from the store is
-      // already pinned-first + order-sorted; new notes are unpinned, so the
-      // store's sort clamps an inside-pinned target below the pinned block.
       const existing = useNoteStore
         .getState()
         .notes.filter((note) => !created.some((c) => c.id === note.id));
@@ -278,7 +246,6 @@ export function Notes() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* the note title bar portals here so it spans the whole app width */}
       <div ref={setTitleBarSlot} className={openNote ? "contents" : "hidden"} />
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <section

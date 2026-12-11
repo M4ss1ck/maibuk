@@ -1186,3 +1186,50 @@ Governs: `e2e/specs/cover-svg.spec.ts`
 While the Template picker is open it hides the Layers card from assistive tech. The test in e2e/specs/cover-svg-templates.spec.ts therefore checks the Cover Label rows after Escape closes the picker. Checking them while the picker is open finds no rows even when the Layers are correct.
 
 Governs: `e2e/specs/cover-svg-templates.spec.ts`
+### The cover pan step mirrors the Maps step.
+
+In src/pages/CoverDesigner.tsx PAN_STEP_MM holds the Maps keyboard pan step in page millimetres for controller panBy calls. The millimetre unit matches the page coordinate contract rather than doc pixels. Changing the unit or value breaks parity with the Maps editor the Cover Designer ports.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### The route book guard rejects the previous book.
+
+In src/pages/CoverDesigner.tsx currentBook accepts the store book only when its id equals the route bookId. The store can still hold the Book from the previous route until loadBook resolves for the new route. Dropping the id guard renders the wrong Book cover during navigation.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### The cover controller outlives editor recreation through refs.
+
+In src/pages/CoverDesigner.tsx the controller memo depends only on editor and reads defaults and localized Layer names through refs. The controller owns the view, so a new controller drops zoom, pan, and tool. Ref reads keep colour picks and language changes from rebuilding it.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### Cover export loads lazily outside the editor chunk.
+
+In src/pages/CoverDesigner.tsx handleExport dynamically imports exportCover from the covers export module. The lazy import keeps the export rasterizers out of the editor chunk. A static import downloads rasterizer code with every Cover Designer load.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### Insert selection also opens the picture chooser.
+
+In src/pages/CoverDesigner.tsx selectInsertTool sets the insert tool and immediately opens the insert picker. A keyboard author therefore adds a Picture without walking to the Insert card. Splitting the actions forces keyboard users through the card before choosing a file.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### Picture insertion returns the tool to select.
+
+In src/pages/CoverDesigner.tsx handleInsertFile switches to the select tool after dispatching addPicture. The inserted picture arrives in and selected, and Select is the tool that can place it. Staying on Insert leaves the new picture unplaceable until a manual tool switch.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### Cover pill controls render once for pill and overflow.
+
+In src/pages/CoverDesigner.tsx the same templatesButton, sizeSelect, exportButton, and saveButton elements render in the top-right pill and in the narrow overflow popover. CoverChrome stylesheet rules show one copy at a time by width. Forking the elements duplicates Cover only control behavior across the two copies.
+
+Governs: `src/pages/CoverDesigner.tsx`
+
+### The command palette button stays outside the overflow.
+
+In src/pages/CoverDesigner.tsx CommandPaletteButton renders beside the pill overflow at every width. A touch only author therefore reaches the palette without opening the overflow popover. Moving the button inside the overflow hides command access behind an extra touch step.
+
+Governs: `src/pages/CoverDesigner.tsx`

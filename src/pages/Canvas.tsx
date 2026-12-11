@@ -80,11 +80,8 @@ import { useShortcuts } from "@/lib/shortcuts";
 
 const DEFAULT_SESSION_VIEWPORT = { x: 0, y: 0, zoom: 1 };
 
-// The starting font size of a Canvas Label, in Canvas units.
 const CANVAS_LABEL_DEFAULT_SIZE = 32;
 
-/** The doc as the Edit Session sees it: content only, viewport neutralized. */
-/** Resolved per theme by React Flow's own stylesheet. */
 const THEME_MARKER_COLOR = "var(--xy-edge-stroke-default)";
 
 function sessionDocKey(doc: CanvasDoc): string {
@@ -103,20 +100,13 @@ function hasMeaningfulViewport(doc: CanvasDoc): boolean {
   return doc.viewport.x !== 0 || doc.viewport.y !== 0 || doc.viewport.zoom !== 1;
 }
 
-// One faint MAIBUK figlet per "page", tiled in canvas coordinates so it pans
-// and zooms with the surface — giving a sense of scale, like graph paper.
 const FIGLET_LINES = maibukArt
   .replace(/\r\n/g, "\n")
   .split("\n")
   .filter((line) => line.trim().length > 0);
 const FIGLET_COLS = Math.max(...FIGLET_LINES.map((line) => line.length));
-const MONO_ASPECT = 0.6; // monospace glyph advance ÷ font size
+const MONO_ASPECT = 0.6;
 const CANVAS_PAGE_SIZE = 1200;
-/**
- * Enter places only from the surface itself: nothing focused, or a node on the
- * Canvas that is not one of its controls. Everywhere else, the focused control
- * keeps Enter, including the armed tool's button, which places through its click.
- */
 function enterCanPlaceFrom(target: EventTarget | null | undefined): boolean {
   if (target === document.body) return true;
   return (
@@ -135,20 +125,16 @@ export interface CanvasTileGeometry {
   fontSize: number;
 }
 
-/** The tile's geometry depends only on the zoom: a single figlet page. */
 export function canvasTileGeometry(zoom: number): CanvasTileGeometry {
   const tileWidth = CANVAS_PAGE_SIZE * zoom;
   const pad = tileWidth * TILE_INSET;
   const available = tileWidth - pad * 2;
   const fontSize = available / (FIGLET_COLS * MONO_ASPECT);
   const blockHeight = FIGLET_LINES.length * fontSize;
-  // Hug the figlet vertically (even padding all around) so stacked tiles don't
-  // leave a tall empty gap the way a square tile would.
   const tileHeight = blockHeight + pad * 2;
   return { tileWidth, tileHeight, pad, fontSize };
 }
 
-/** Tiles needed to fill a pane `width`×`height` plus one whole tile each way. */
 export function canvasTileGrid(
   width: number,
   height: number,
@@ -166,24 +152,11 @@ export function canvasTileGrid(
   return tiles;
 }
 
-/**
- * Where to stamp the pre-rasterized tile layer for a viewport translation.
- *
- * The offset is the translation modulo one tile, kept in `[-tile, 0)` so a
- * negative translation stays positive (JavaScript's `%` is signed). Because
- * the tiles repeat every tile, an offset congruent to the translation modulo
- * the tile pins them to canvas space without moving the layer to the right or
- * below its origin, so a layer sized one tile larger than the pane always
- * covers it.
- */
 export function canvasBackgroundOffset(translate: number, tile: number): number {
   return (((translate % tile) + tile) % tile) - tile;
 }
 
 export function CanvasBackground() {
-  // React re-renders only when the zoom changes: a pan must not touch the SVG.
-  // The tile geometry depends on the zoom alone, and the translation is written
-  // straight to the DOM. The pane size only changes on a resize.
   const zoom = useStore((state) => state.transform[2]);
   const paneWidth = useStore((state) => state.width);
   const paneHeight = useStore((state) => state.height);
@@ -195,9 +168,6 @@ export function CanvasBackground() {
   const layerRef = useRef<HTMLDivElement>(null);
   const storeApi = useStoreApi();
 
-  // A pan writes a CSS transform to the layer so the compositor moves the
-  // cached raster. Rasterizing the figlet once per zoom and moving it is what
-  // keeps every pan frame inside the refresh interval on WebKit.
   useLayoutEffect(() => {
     const layer = layerRef.current;
     if (!layer) return;
@@ -215,9 +185,6 @@ export function CanvasBackground() {
   }, [storeApi, tileHeight, tileWidth]);
 
   return (
-    // The wrapper (not the `<svg>`, which WebKit does not promote) is the
-    // composited layer: `will-change` and `contain` keep a pane repaint from
-    // re-rasterizing the figlet text inside it.
     <div
       ref={layerRef}
       aria-hidden="true"
@@ -226,8 +193,6 @@ export function CanvasBackground() {
         position: "absolute",
         top: 0,
         left: 0,
-        // One tile larger on each axis so the pan offset, which shifts the
-        // layer up to a whole tile, never exposes an uncovered edge.
         width: `calc(100% + ${tileWidth}px)`,
         height: `calc(100% + ${tileHeight}px)`,
         backgroundColor: "transparent",
@@ -237,9 +202,6 @@ export function CanvasBackground() {
       }}
     >
       <svg aria-hidden="true" width="100%" height="100%" style={{ display: "block" }}>
-        {/* Explicit tiles instead of an SVG `<pattern>`: WebKit re-evaluates a
-            pattern fill on every paint, so a pan re-rasterized the whole
-            watermark, while plain text rasterizes once into the layer. */}
         <defs>
           <text
             id={CANVAS_BACKGROUND_TILE_ID}
@@ -281,14 +243,10 @@ function CanvasEditor() {
   const { canvasId = "" } = useParams();
   const reactFlow = useReactFlow();
   const surfaceRef = useRef<HTMLDivElement>(null);
-  // The last pointer position over the surface, in screen coordinates: a paste
-  // lands there, and at the viewport center when the pointer is elsewhere.
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const current = useCanvasStore((state) => state.current);
   const doc = useCanvasStore((state) => state.doc);
   const storeLoadState = useCanvasStore((state) => state.loadState);
-  // Moving to another Canvas, the store holds the one being left until its
-  // Flush settles and this one's load starts: it is not this Canvas's content.
   const loadState = current && current.id !== canvasId ? "loading" : storeLoadState;
   const docLoadError = useCanvasStore((state) => state.docLoadError);
   const editorReadOnly = useCanvasStore((state) => state.editorReadOnly);
@@ -331,7 +289,6 @@ function CanvasEditor() {
   const undo = useCanvasStore((state) => state.undo);
   const redo = useCanvasStore((state) => state.redo);
   const renameCanvas = useCanvasStore((state) => state.renameCanvas);
-  // A Text Box's Link dialog offers Notes, Canvas References or not.
   const loadNotes = useNoteStore((state) => state.loadNotes);
   const loadBooks = useBookStore((state) => state.loadBooks);
   const theme = useThemeStore((state) => state.theme);
@@ -339,34 +296,16 @@ function CanvasEditor() {
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
   const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
   const [widgetRiskOpen, setWidgetRiskOpen] = useState(false);
-  // Where the Canvas Reference lands once the picker opened for that spot has a choice.
   const referencePlacementRef = useRef<CanvasPosition | null>(null);
-  // Same for a Widget: the chosen template lands where the tool was placed.
   const widgetPlacementRef = useRef<CanvasPosition | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
   const [edgeLabelDraft, setEdgeLabelDraft] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [viewportMoving, setViewportMoving] = useState(false);
-  // A node drag also stops Widget frames taking the pointer: a pointer that
-  // runs ahead of the card (a snap hold, a slow frame) onto a Live frame would
-  // stop reaching the drag, and the card would freeze until it left the frame.
   const [nodeDragging, setNodeDragging] = useState(false);
 
-  // What each Canvas Reference shows comes from its source, asked on open and
-  // again whenever the source says it changed: the answers stay in memory.
   useResolveCanvasReferences(doc.nodes);
 
-  // The Edit Session owns doc saving: content commits flow in through the
-  // revision below and are saved once the author pauses; leaving the page or a
-  // sync Flushes through the pending-edits registration. Viewport moves never
-  // reach the session (they share no key with content).
-  //
-  // The session's content prop must stay pinned per session: the hook forwards
-  // every prop change as outside content, while the store doc is the editing
-  // buffer and changes on each commit. So the prop is captured once per
-  // session, local commits enter through update() below, and a remote Change
-  // starts a fresh session already holding the pulled doc. Nothing here
-  // stringifies the doc per render: canvases can be several MB.
   const sessionKey = `${canvasId}:${loadState === "ready" ? "ready" : "loading"}:${externalDocNonce}`;
   const sessionInitialRef = useRef<{ key: string; doc: CanvasDoc } | null>(null);
   if (sessionInitialRef.current?.key !== sessionKey) {
@@ -376,9 +315,6 @@ function CanvasEditor() {
   const saveSessionDoc = useCallback(
     async (content: CanvasDoc) => {
       const stored = await useCanvasStore.getState().saveDoc(content);
-      // saveDoc refuses while read-only, write-blocked, recovering, or when
-      // the canvas closed mid-save: keep the session content as-is instead of
-      // failing the save.
       if (!stored || stored.id !== canvasId) return content;
       return content;
     },
@@ -392,30 +328,21 @@ function CanvasEditor() {
     queue: canvasWriteQueue,
   });
 
-  // The revision the session already holds: a fresh session starts holding
-  // the current revision, so the pulled or just-loaded doc is never re-saved
-  // as a local edit.
   const sentRevisionRef = useRef<number | null>(null);
   useEffect(() => {
     sentRevisionRef.current = useCanvasStore.getState().revision;
   }, [sessionKey]);
 
-  // Local content commits (only content edits bump the revision) enter the
-  // session as the author's own typing.
   useEffect(() => {
     if (sentRevisionRef.current === revision) return;
     sentRevisionRef.current = revision;
     sessionRef.current?.update(sessionDocFromKey(sessionDocKey(useCanvasStore.getState().doc)));
   }, [revision, sessionRef]);
 
-  // The Flush of the Canvas being left. The editor is not remounted between
-  // Canvases, and the save writes to the store's open Canvas, so the next
-  // Canvas loads only once that save has landed.
   const leavingRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     let left = false;
-    // A failed Flush stays registered for the next one; the load goes ahead.
     const load = () => {
       if (!left) void loadCanvas(canvasId);
     };
@@ -424,9 +351,6 @@ function CanvasEditor() {
     void loadBooks();
     return () => {
       left = true;
-      // Leaving always Flushes: unsaved content lands before the editor
-      // closes. The session stays registered until its save settles, so a
-      // close whose save failed is retried by the next Flush.
       const session = sessionRef.current;
       if (session && useCanvasStore.getState().current?.id === canvasId) {
         leavingRef.current = session.flush().finally(() => {
@@ -442,10 +366,6 @@ function CanvasEditor() {
     setTitleDraft(current?.title ?? "");
   }, [current?.id, current?.title]);
 
-  // A Canvas Reference that opened this Canvas hands back where to return. It
-  // is read from this visit's navigation state, so it lives exactly as long as
-  // the visit (Back/Forward included); the focusCardId replace below never
-  // comes with a return target.
   const returnState = location.state as { returnTo?: string; returnLabel?: string } | null;
   const activeReturnTarget = returnState?.returnTo
     ? { to: returnState.returnTo, label: returnState.returnLabel ?? "" }
@@ -457,10 +377,6 @@ function CanvasEditor() {
     ? t("nav.backTo", { title: activeReturnTarget.label || t("canvas.untitled") })
     : t("canvas.backToCanvasGallery");
 
-  // A Library Search text row opened this canvas on its card: select the card
-  // and center the viewport on it. The history entry is replaced, so
-  // Back/Forward opens the canvas plainly; a card gone since the index row
-  // still opens the canvas, with nothing selected.
   useEffect(() => {
     if (loadState !== "ready") return;
     const focusCardId = (location.state as { focusCardId?: string } | null)?.focusCardId;
@@ -514,14 +430,8 @@ function CanvasEditor() {
     });
   }, [reactFlow]);
 
-  // A paste over the Canvas that brings an image places a Canvas Image at the
-  // pointer, or at the viewport center; a full HTML document becomes a Widget
-  // there. Everything else on the clipboard is left to its own handler, and a
-  // Text Box being edited keeps its inline paste.
   useEffect(() => {
     if (loadState !== "ready" || editorReadOnly) return;
-    // An encode that finishes after this Canvas closed (or turned read-only)
-    // places nothing.
     let active = true;
     const handlePaste = (event: ClipboardEvent) => {
       const state = useCanvasStore.getState();
@@ -562,7 +472,6 @@ function CanvasEditor() {
         const encoded = await encodeCanvasImage(source);
         if (!active) return;
         const id = crypto.randomUUID();
-        // One addNode is one history step, so a single Undo takes it back.
         addNode({
           id,
           kind: "image",
@@ -573,15 +482,9 @@ function CanvasEditor() {
         });
         selectNode(id);
       })().catch(() => {
-        // Any failure (an undecodable image, a copied file too large or gone)
-        // means this device can't use the image; nothing is placed.
         if (active) toast.error(t("canvas.imageUnsupported"));
       });
     };
-    // Capture phase: the decision is made before any editor sees the event. On
-    // WebKitGTK ProseMirror's capturePaste moves focus while the paste is still
-    // dispatching, so the Text Box blurs and stops editing before the event
-    // would bubble here, and the paste would look like one onto the Canvas.
     document.addEventListener("paste", handlePaste, true);
     return () => {
       active = false;
@@ -589,19 +492,13 @@ function CanvasEditor() {
     };
   }, [addNode, editorReadOnly, loadState, reactFlow, selectNode, t, viewportCenter]);
 
-  // Files dropped onto the Canvas become Canvas Images at the drop point. On the
-  // web the drop is captured before a Text Box's editor can inline the file; on
-  // Tauri the webview reports the drop itself, with paths this side reads.
   useEffect(() => {
     if (loadState !== "ready" || editorReadOnly) return;
-    // A drop that finishes after this Canvas closed (or turned read-only)
-    // places nothing.
     let active = true;
     const place = async (files: File[], position: CanvasPosition, unreadable = 0) => {
       const { nodes, skipped } = await droppedImageNodes(files, position);
       if (!active) return;
       if (nodes.length > 0) {
-        // One addNodes is one history step, so a single Undo takes the drop back.
         addNodes(nodes);
         selectNode(nodes[nodes.length - 1].id);
       }
@@ -623,8 +520,6 @@ function CanvasEditor() {
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
       };
-      // Capture phase: the drop is claimed before a Text Box's editor inlines
-      // the file into its own content.
       const handleDrop = (event: DragEvent) => {
         if (!onSurface(event)) return;
         event.preventDefault();
@@ -645,8 +540,6 @@ function CanvasEditor() {
       };
     }
 
-    // The Tauri OS drop never reaches the DOM, so the webview reports it and the
-    // paths are read into Files here. A path that fails to read counts skipped.
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     void (async () => {
@@ -673,7 +566,6 @@ function CanvasEditor() {
             let unreadable = 0;
             const fileSystem = await getFileSystem();
             for (const path of payload.paths) {
-              // A path that names no image is skipped unread: it could be any size.
               const type = imageMimeFromPath(path);
               if (!type.startsWith("image/")) {
                 unreadable += 1;
@@ -705,14 +597,7 @@ function CanvasEditor() {
   }, [addNodes, editorReadOnly, loadState, reactFlow, selectNode, t]);
 
   const placeTextBoxAt = (position: CanvasPosition, width?: number) => {
-    // The store lives outside React's event system (the T shortcut is a native
-    // listener), so without a synchronous flush the node's editor mounts after
-    // the key event returns. In WebKit the next keystroke then arrives first and
-    // hits the canvas instead of the text. flushSync commits, and the editor's
-    // layout effect focuses, before the shortcut handler returns.
     flushSync(() => {
-      // The new node opens straight into its editor, so the letters that follow
-      // the shortcut type text instead of switching tools.
       placeTextBox({
         id: crypto.randomUUID(),
         kind: "text",
@@ -724,8 +609,6 @@ function CanvasEditor() {
   };
 
   const placeLabelAt = (position: CanvasPosition) => {
-    // Same as a Text Box: the store is outside React's event system, so the
-    // keyboard's next keystroke must reach the Label's editor, not the Canvas.
     flushSync(() => {
       placeLabel({
         id: crypto.randomUUID(),
@@ -764,7 +647,6 @@ function CanvasEditor() {
       setWidgetPickerOpen(true);
       return;
     }
-    // Every way out of the picker ends in Select, so the tool can end here.
     referencePlacementRef.current = position;
     setToolMode("select");
     setReferencePickerOpen(true);
@@ -810,7 +692,6 @@ function CanvasEditor() {
     placeTextBoxAt(reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   };
 
-  // A Canvas can turn read-only while a tool is armed (a failed write, say).
   useEffect(() => {
     if (editorReadOnly && isPlacementTool(toolMode)) setToolMode("select");
   }, [editorReadOnly, setToolMode, toolMode]);
@@ -848,17 +729,11 @@ function CanvasEditor() {
     (changes: NodeChange[]) => {
       for (const change of changes) {
         if (change.type === "select") {
-          // React Flow reports keyboard selection (Space on a focused node) as
-          // a select change, not a click. The store is the selection source of
-          // truth, so mirror it here the way a click already does.
           if (change.selected) selectNode(change.id);
           else if (useCanvasStore.getState().selectedNodeId === change.id) clearSelection();
           continue;
         }
         if (change.type === "position" && change.position) {
-          // A keyboard nudge arrives as one position change without a drag
-          // around it (pointer drags open one through beginLiveChange). Record
-          // it as a single history step so arrow keys move and persist, too.
           if (!useCanvasStore.getState().liveBaseDoc) {
             beginLiveChange();
             const from = useCanvasStore
@@ -930,7 +805,6 @@ function CanvasEditor() {
     (changes: EdgeChange[]) => {
       for (const change of changes) {
         if (change.type === "select") {
-          // Same as a node: keyboard selection on an edge must reach the store.
           if (change.selected) selectEdge(change.id);
           else if (useCanvasStore.getState().selectedEdgeId === change.id) clearSelection();
         }
@@ -947,7 +821,6 @@ function CanvasEditor() {
       {
         id: "canvas.clearSelection",
         onTrigger: () => {
-          // An armed tool takes Escape first: it cancels and leaves the selection.
           if (isPlacementTool(useCanvasStore.getState().toolMode)) setToolMode("select");
           else clearSelection();
         },
@@ -964,8 +837,6 @@ function CanvasEditor() {
       {
         id: "canvas.placeArmedTool",
         enabled: isPlacementTool(toolMode),
-        // Enter keeps its own meaning on a focused control: the armed tool's
-        // button places through its click, and any other control just activates.
         preventDefault: false,
         onTrigger: (event) => {
           if (!enterCanPlaceFrom(event?.target)) return;
@@ -982,8 +853,6 @@ function CanvasEditor() {
               ? active.closest<HTMLElement>(".react-flow__node-text")
               : null;
           const nodeId = nodeElement?.dataset.id;
-          // Same reason as adding a node: flush so the editor mounts and takes
-          // focus before this native key handler returns.
           if (nodeId) flushSync(() => beginNodeEdit(nodeId));
         },
       },
@@ -1012,9 +881,6 @@ function CanvasEditor() {
   }
 
   if (docLoadError) {
-    // A canvas synced from a newer Maibuk is read-only here: offering the
-    // corrupt-doc replacement would overwrite another device's work and then
-    // push it. It stays viewable until this device upgrades.
     const isNewerFormat = docLoadError.code === "unsupported-version";
     return (
       <div className="flex h-full items-center justify-center bg-background p-6">
@@ -1125,11 +991,8 @@ function CanvasEditor() {
           }}
         >
           <ReactFlow
-            // Arrows move the focused node (ADR 0025: the Canvas surface owns them).
             data-owns-arrows=""
             colorMode={theme}
-            // React Flow writes an unset arrowhead color inline as #b1b1b7, which
-            // beats the theme CSS; a variable keeps it on the theme's line color.
             defaultMarkerColor={THEME_MARKER_COLOR}
             className={connecting ? "canvas-connecting" : undefined}
             style={{ backgroundColor: "transparent" }}
@@ -1156,7 +1019,6 @@ function CanvasEditor() {
             elementsSelectable={!interactivityLocked && toolMode === "select"}
             zoomOnScroll={!interactivityLocked}
             zoomOnPinch={!interactivityLocked}
-            // A double click on the empty Canvas creates a Text Box instead.
             zoomOnDoubleClick={false}
             onDoubleClick={handleSurfaceDoubleClick}
             defaultViewport={doc.viewport}
@@ -1168,16 +1030,10 @@ function CanvasEditor() {
           </ReactFlow>
           <DrawingCaptureOverlay surfaceRef={surfaceRef} />
           <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />
-          {/* An editing Text Box's Find bar: at the top of the viewport, outside
-              the zoom transform, and clear of the tool column on the right. */}
           <div
             data-canvas-find-slot
             className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
           />
-          {/* Right-side column bounded by the canvas edges. The Dictation Bar docks
-              at its bottom, so no card sits under it. The tool stack scrolls in
-              short heights, down to two tools' room; a card taller than what is
-              left scrolls in its own slot, so it stays inside the window. */}
           <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
             <div className="min-h-24 flex-1 overflow-y-auto">
               <div className="flex flex-col items-end gap-2">

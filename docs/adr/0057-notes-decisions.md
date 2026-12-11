@@ -115,3 +115,147 @@ Governs: `src/components/notes/NotesList.tsx`
 notePreviewText in src/components/notes/notes-list-model.ts stops walking a Note's HTML once it has NOTE_PREVIEW_LENGTH characters. A CSS line-clamped preview still lays out all the text it holds, so passing a whole long Note freezes the screen.
 
 Governs: `src/components/notes/notes-list-model.ts`
+
+### afterNextPaint runs after a paint or by timer when frames do not run.
+
+In src/pages/Notes.tsx, afterNextPaint schedules run after a requestAnimationFrame plus a zero timeout, with PAINT_WAIT_LIMIT_MS as a timer fallback. A frame callback runs before its paint and a hidden window gets no frames, so either path alone misses paints.
+
+Governs: `src/pages/Notes.tsx`
+
+### The Notes Editor mounts only for the routed Note that has been read.
+
+In src/pages/Notes.tsx, openedNoteId gates openNote so the store currentNote from an earlier visit does not mount its Editor. Mounting it would show or edit the wrong Note while the routed Note loads.
+
+Governs: `src/pages/Notes.tsx`
+
+### The routed Note read waits for the loading paint before the Editor mounts.
+
+In src/pages/Notes.tsx, the route effect wraps loadNote in afterNextPaint. Editor mounting blocks the thread for long Notes, so starting the read immediately would prevent the loading state from reaching the screen.
+
+Governs: `src/pages/Notes.tsx`
+
+### A failed Note read falls back to the gallery instead of opening the previous Note.
+
+In src/pages/Notes.tsx, the loadNote completion check compares the useNoteStore currentNote id with the routed noteId. A failed read leaves the previous Note in the store, so opening it would show the wrong Note under this route.
+
+Governs: `src/pages/Notes.tsx`
+
+### A Plugin reveal for a Note lands after its editor loads content.
+
+In src/pages/Notes.tsx, the reveal effect waits for openNote to match noteId before calling requestEditorReveal. The host queues the range for the Notes editor, so revealing earlier targets content that has not loaded yet.
+
+Governs: `src/pages/Notes.tsx`
+
+### Notes sets shared search switches before applying a handoff and clears only that key.
+
+In src/pages/Notes.tsx, the handoff effect writes the switches to useSearchSwitchesStore, sets findHandoff, and navigates with searchHandoff removed while other location state keys remain. Clearing all keys would drop returnTo, and leaving the handoff key would reopen Find and Replace on Back or Forward.
+
+Governs: `src/pages/Notes.tsx`
+
+### The Note toolbar clears an applied handoff only after its panel has the query.
+
+In src/pages/Notes.tsx, handleHandoffApplied clears findHandoff, and the match effect clears only a handoff for a different Note. Clearing on Note match would drop a handoff that arrives before the NoteEditor toolbar mounts.
+
+Governs: `src/pages/Notes.tsx`
+
+### Imported Notes splice into the existing pinned first order at the drop position.
+
+In src/pages/Notes.tsx, handleImportFiles builds reorder items from existing store Notes, excludes the created Notes, and splices their unpinned ids at the target. The store notes are already pinned first and order sorted, and its sort clamps an inside pinned target below the pinned block.
+
+Governs: `src/pages/Notes.tsx`
+
+### The Notes title bar portals into a top level slot spanning the app width.
+
+In src/pages/Notes.tsx, titleBarSlot is a top level div passed to NoteEditor as titleBarContainer. Placing the slot inside the sidebar or main column would constrain the portalled title bar to that column width.
+
+Governs: `src/pages/Notes.tsx`
+
+### GALLERY_CARD_ESTIMATE mirrors the card height until the Virtualizer measures it.
+
+In src/pages/NotesGallery.tsx, GALLERY_CARD_ESTIMATE is 176 for the h-44 card height. The Virtualizer needs an estimate before measuring, so changing the card height without this constant gives the grid a wrong initial row height.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### GALLERY_GAP mirrors the gap-4 card spacing.
+
+In src/pages/NotesGallery.tsx, GALLERY_GAP is 16 and feeds the GridLayout minSpace. Keeping it equal to the gap-4 card spacing prevents the virtualized layout from drifting from the rendered card gaps.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery column minimums mirror the former container query breakpoints.
+
+In src/pages/NotesGallery.tsx, GALLERY_THREE_COLUMNS_MIN and GALLERY_FOUR_COLUMNS_MIN carry the 48rem and 64rem widths where the CSS grid used to add a column. GridLayout cannot express at least two columns, so galleryColumnsForWidth caps the columns at these widths.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### useGalleryColumns caps columns from the content box the grid lays out in.
+
+In src/pages/NotesGallery.tsx, useGalleryColumns measures the areaRef clientWidth and returns galleryColumnsForWidth for the GridLayout maxColumns. Measuring the window or the GridList instead would desynchronize the column cap from the box the layout actually uses.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### The grid area box decides how many virtualized columns the Gallery draws.
+
+In src/pages/NotesGallery.tsx, gridAreaRef wraps the Virtualizer and supplies the measured content box. It replaces what the container queries measured before, so measuring elsewhere would let GridLayout draw columns for the wrong width.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery delete captures its focus row and neighbour before removal.
+
+In src/pages/NotesGallery.tsx, deleteFocusRef stores the row from which deletion starts and its next or previous neighbour. Capturing them before the store removes the Note preserves a focus target after the row unmounts.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery columns remeasure when the filtered result set changes.
+
+In src/pages/NotesGallery.tsx, useGalleryColumns receives filteredNotes.length as its refresh key. The grid area mounts only with cards, so remeasuring as results change catches the empty state giving way to cards.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery cards carry an Item Menu for phone browsing.
+
+In src/pages/NotesGallery.tsx, noteActions builds the per card Item Menu passed to NoteCard. The Gallery is where phones browse Notes, so removing the menu from cards removes Note actions on the primary touch surface.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### requestDelete remembers the deleted row and its neighbour first.
+
+In src/pages/NotesGallery.tsx, requestDelete stores the row and its next or previous neighbour in deleteFocusRef before opening the delete dialog. Remembering them before the row goes keeps focus restoration possible after the Note leaves the store.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery deletion runs before the pending delete id clears.
+
+In src/pages/NotesGallery.tsx, confirmDelete awaits deleteNote before clearing pendingDeleteId. The dialog closes when the Note leaves the store, so deleting first lets focus restoration already see the row gone.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery search switch Commands flip the shared Library Search device state.
+
+In src/pages/NotesGallery.tsx, useShortcuts registers the match case, whole word, and regex Commands against useSearchSwitchesStore. The Gallery keeps its own search text, but those switches are the same device state Library Search reads.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### Gallery card props stay stable for memoized virtualized cards.
+
+In src/pages/NotesGallery.tsx, cardOpen and cardActions memoize per Note callbacks and actions by note id. The virtualized grid rerenders mounted rows on each arrow move, so unstable props would make memoized cards redo their work.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### The Gallery header scrolls on short viewports while the grid scrolls its cards.
+
+In src/pages/NotesGallery.tsx, the outer column scrolls and the grid area keeps a min-h-64 height with its own overflow. The header can exceed a phone viewport with advanced filters open, so clipping it would hide the filters.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### The narrow Gallery filter button keeps its name in the aria-label.
+
+In src/pages/NotesGallery.tsx, the advanced filters Button carries an aria-label while its text span hides below the small container breakpoint. Removing the aria-label would leave the icon only narrow button without the name the hidden text gives up.
+
+Governs: `src/pages/NotesGallery.tsx`
+
+### One Gallery GridList owns scrolling for the Virtualizer.
+
+In src/pages/NotesGallery.tsx, the Virtualizer wraps a single GridList that owns the overflow scrolling. The Virtualizer then mounts cards near the viewport instead of every Note in the Library.
+
+Governs: `src/pages/NotesGallery.tsx`

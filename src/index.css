@@ -1,16 +1,9 @@
-/* Classes come from src/ only: scanning the whole repo made every edit under
-   e2e/ or docs/ rebuild this stylesheet in dev, and leaked theme tokens that
-   only Markdown mentions into the build. */
 @import "tailwindcss" source(".");
 
-/* The built-in motion variants key off the media query; the app reduction is
-   the root attribute instead, so every motion-reduce:/motion-safe: utility
-   follows the same switch as the reset below. */
 @custom-variant motion-reduce (&:where([data-motion="reduce"], [data-motion="reduce"] *));
 @custom-variant motion-safe (&:where(:not([data-motion="reduce"], [data-motion="reduce"] *)));
 
 @theme {
-  /* Semantic colors for light mode (default) */
   --color-primary: #3b82f6;
   --color-primary-hover: #2563eb;
   --color-primary-foreground: #000000;
@@ -27,7 +20,6 @@
   --color-destructive-hover: #dc2626;
   --color-success: #22c55e;
 
-  /* Status badges */
   --color-status-draft-bg: #e7e5e4;
   --color-status-draft-text: #78716c;
   --color-status-progress-bg: #dbeafe;
@@ -37,7 +29,6 @@
   --color-status-archived-bg: #ede9fe;
   --color-status-archived-text: #7c3aed;
 
-  /* Feedback banners */
   --color-info-bg: #dbeafe;
   --color-info-text: #1e40af;
   --color-info-link: #2563eb;
@@ -49,33 +40,25 @@
   --color-feedback-success-text: #166534;
   --color-feedback-progress-bg: #dbeafe;
   --color-feedback-progress-text: #1e40af;
-  /* Opaque: the New chip sits over the Settings wordmark, which must not show through. */
   --color-update-bg: #fef3c7;
   --color-update-text: #92400e;
   --color-update-border: #f59e0b;
 
-  /** Table */
   --color-table-border: #d6d3d1;
   --color-table-header: #f5f5f4;
 
-  /* Typography */
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Literata", ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
 
-  /* Spacing */
   --spacing-sidebar: 280px;
   --spacing-editor-max: 720px;
 }
 
-/* Native scrollbars and controls (form controls, date pickers, <select>
-   popups) are drawn by the browser from color-scheme, not from our tokens.
-   It must come before .dark: both have one class's specificity. */
 :root {
   color-scheme: light;
 }
 
-/* Dark mode color overrides */
 .dark {
   color-scheme: dark;
   --color-primary: #60a5fa;
@@ -97,7 +80,6 @@
   --color-table-border: #36312d;
   --color-table-header: #2f2a26;
 
-  /* Status badges */
   --color-status-draft-bg: #44403c;
   --color-status-draft-text: #a8a29e;
   --color-status-progress-bg: rgba(37, 99, 235, 0.15);
@@ -107,11 +89,9 @@
   --color-status-archived-bg: rgba(124, 58, 237, 0.2);
   --color-status-archived-text: #c4b5fd;
 
-  /* Feedback banners */
   --color-info-bg: rgba(37, 99, 235, 0.15);
   --color-info-text: #bfdbfe;
   --color-info-link: #93c5fd;
-  /* Opaque like light: the update chip shares it and covers the Settings wordmark. */
   --color-warning-bg: #382714;
   --color-warning-text: #fde68a;
   --color-feedback-error-bg: rgba(220, 38, 38, 0.15);
@@ -125,7 +105,6 @@
   --color-update-border: #b45309;
 }
 
-/* Base styles */
 html {
   font-family: var(--app-font-family, var(--font-sans));
   font-size: var(--app-font-size, 16px);
@@ -150,11 +129,7 @@ body {
   min-height: 100vh;
 }
 
-/* Every scroll container, the root scroller included, gets one scrollbar that
-   follows the theme instead of the OS default. */
 @layer base {
-  /* Firefox. Chromium would take these too, and then draw arrow buttons and
-     ignore the rounded thumb below, so only engines without it get them. */
   @supports not selector(::-webkit-scrollbar) {
     * {
       scrollbar-width: thin;
@@ -163,7 +138,6 @@ body {
     }
   }
 
-  /* Chromium, Safari, and the Linux desktop webview. */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -171,8 +145,6 @@ body {
   ::-webkit-scrollbar-track {
     background: transparent;
   }
-  /* Where a vertical and a horizontal scrollbar meet; the engine paints it
-     white otherwise. */
   ::-webkit-scrollbar-corner {
     background: transparent;
   }
@@ -184,7 +156,6 @@ body {
   }
 }
 
-/* Form elements - ensure visibility in both themes */
 @layer base {
   input,
   select,
@@ -220,18 +191,15 @@ textarea::placeholder {
   color: var(--color-muted-foreground);
 }
 
-/* Option elements in selects */
 option {
   background-color: var(--color-background);
   color: var(--color-foreground);
 }
 
-/* View-only page zoom for the editor content surface */
 .editor-zoom-surface {
   zoom: var(--editor-zoom, 1);
 }
 
-/* Editor content measure (line length) + optional side "page" borders */
 .editor-content-surface {
   max-width: min(var(--editor-content-width, 720px), 100%);
   padding: var(--editor-page-padding, 32px);
@@ -241,19 +209,15 @@ option {
   border-inline: 1px solid var(--color-border);
 }
 
-/* Editor typography */
 .editor-content {
   font-family: var(--editor-font-family, var(--font-serif));
   font-size: var(--editor-font-size, 18px);
-  /* Paragraph and list spacing below derive from it; blocks with their own
-     line height set it too. */
   --line-height: 1.75;
   line-height: var(--line-height);
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 
-/* Canvas Text Boxes use this in both editable and idle modes. */
 .canvas-node-content {
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -343,28 +307,11 @@ option {
   text-decoration: underline;
 }
 
-/*
- * Rich-content parity for idle and active canvas nodes. Tables, images,
- * footnotes, and scene breaks share most styling with the main editor through
- * global rules; the table cell borders/headers below are otherwise scoped to
- * `.editor-content`, so they are mirrored here. These selectors deliberately
- * never touch resize controls, connection handles, portals, or dialogs.
- */
-/*
- * While dragging a connection, reveal every node's handles so the available
- * connection targets are visible. Handles are otherwise hover-only, and text
- * nodes have no border to hint at where they can be connected.
- */
 .canvas-connecting .react-flow__handle {
   opacity: 1;
 }
 
-/*
- * A selected Connection keeps its own color, so selection reads as a halo
- * around the line rather than a stroke change a picked color would override.
- */
 .react-flow {
-  /* An uncolored selected Connection keeps the theme line color; the halo shows selection. */
   --xy-edge-stroke-selected: var(--xy-edge-stroke-default);
 }
 
@@ -385,9 +332,6 @@ option {
   font-weight: 600;
 }
 
-/* Tiptap editor styles */
-/* (L - 1) * 4/3 em: exactly 1em at the default 1.75, 0 at 1, so Enter at line
-   height 1 spaces paragraphs and list items like Shift+Enter lines. */
 .editor-content p,
 .editor-content li > ul,
 .editor-content li > ol {
@@ -429,9 +373,6 @@ option {
   list-style-type: decimal;
 }
 
-/* The marker sits on the item's first line with the li's own line height, so a
-   shorter value set on the paragraph inside would be propped open. Keep the li
-   at 1 and hand its content the real value. */
 .editor-content li {
   margin-block: 0;
   line-height: 1;
@@ -447,8 +388,6 @@ option {
   margin: 0.75em 0;
 }
 
-/* The ⋯ button of an outermost Task List: at the right end of its first row,
-   with space reserved so it never covers text. */
 .editor-content ul.task-list-root {
   position: relative;
 }
@@ -501,7 +440,6 @@ ul.task-list-caret > .task-list-menu,
   gap: 0.25rem;
   margin-top: 0;
   flex: 0 0 auto;
-  /* optical nudge: align checkbox with the text's visual center, not its baseline */
   position: relative;
   top: -0.3em;
 }
@@ -690,7 +628,6 @@ ul.task-list-caret > .task-list-menu,
   color: inherit;
 }
 
-/* Syntax highlighting (highlight.js / lowlight) — light theme */
 :is(.editor-content pre code, .markdown-hint) .hljs-comment,
 :is(.editor-content pre code, .markdown-hint) .hljs-quote {
   color: #6e7781;
@@ -753,7 +690,6 @@ ul.task-list-caret > .task-list-menu,
   font-weight: 600;
 }
 
-/* Syntax highlighting — dark theme */
 .dark :is(.editor-content pre code, .markdown-hint) .hljs-comment,
 .dark :is(.editor-content pre code, .markdown-hint) .hljs-quote {
   color: #6a9955;
@@ -807,7 +743,6 @@ ul.task-list-caret > .task-list-menu,
   color: #c586c0;
 }
 
-/* Code block controls (visible on hover/focus) */
 .editor-content .code-block-wrapper {
   position: relative;
 }
@@ -883,7 +818,6 @@ ul.task-list-caret > .task-list-menu,
   background-color: rgba(255, 255, 255, 0.16);
 }
 
-/* Collapsible headings (notes editor) */
 .editor-content .heading-collapsible {
   position: relative;
 }
@@ -939,13 +873,11 @@ ul.task-list-caret > .task-list-menu,
   text-underline-offset: 3px;
 }
 
-/* The in-progress spoken line stays legible as text (WCAG 4.5:1 in both themes). */
 .dictation-partial {
   color: var(--color-muted-foreground);
   font-style: italic;
 }
 
-/* Find & Replace match highlights */
 .search-result {
   background-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
   border-radius: 2px;
@@ -956,10 +888,6 @@ ul.task-list-caret > .task-list-menu,
   box-shadow: 0 0 0 1px var(--color-primary);
 }
 
-/* Plugin editor highlights (#441): view-only decorations that never enter the
-   document. Each kind carries its own underline shape, color, and offset, so
-   when several Plugins overlap the same text their underlines stack instead of
-   drawing on top of each other and every highlight stays discoverable (#395). */
 .plugin-highlight {
   border-radius: 2px;
   padding: 0 1px;
@@ -986,7 +914,6 @@ ul.task-list-caret > .task-list-menu,
   text-underline-offset: 6px;
 }
 
-/* Placeholder styles */
 .editor-content.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--color-muted-foreground);
@@ -995,7 +922,6 @@ ul.task-list-caret > .task-list-menu,
   pointer-events: none;
 }
 
-/* A Dictation partial is a widget, not text: the line still counts as empty. */
 .editor-content p.is-editor-empty:first-child:not(.has-dictation-partial)::before {
   content: attr(data-placeholder);
   color: var(--color-muted-foreground);
@@ -1004,7 +930,6 @@ ul.task-list-caret > .task-list-menu,
   pointer-events: none;
 }
 
-/* Focus mode styles */
 .focus-mode {
   background-color: var(--color-background);
 }
@@ -1015,7 +940,6 @@ ul.task-list-caret > .task-list-menu,
   padding: 2rem;
 }
 
-/* Phase 3: Table styles */
 .editor-content table,
 .editor-table {
   border-collapse: collapse;
@@ -1042,12 +966,10 @@ ul.task-list-caret > .task-list-menu,
   font-weight: 600;
 }
 
-/* A partial tint of the border color: a full-strength fill would hide the cell borders. */
 .editor-content table tr:hover td {
   background-color: color-mix(in srgb, var(--color-table-border) 40%, transparent);
 }
 
-/* Table column resize feedback */
 .editor-content.resize-cursor {
   cursor: col-resize;
 }
@@ -1075,12 +997,10 @@ ul.task-list-caret > .task-list-menu,
   box-shadow: inset -2px 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
 }
 
-/* Selected cell */
 .editor-content .selectedCell {
   background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
-/* Image figure node view */
 .editor-image-figure {
   margin: 0.5em 0;
   position: relative;
@@ -1120,7 +1040,6 @@ ul.task-list-caret > .task-list-menu,
   border-radius: 0.5em;
 }
 
-/* Image view container (holds img + resize handles) */
 .image-view-container {
   position: relative;
   display: block;
@@ -1143,7 +1062,6 @@ ul.task-list-caret > .task-list-menu,
   text-align: center;
 }
 
-/* Caption */
 .image-caption {
   text-align: center;
   font-size: 0.875em;
@@ -1154,13 +1072,8 @@ ul.task-list-caret > .task-list-menu,
   transition: opacity 0.15s ease;
 }
 
-/*
- * Collapse the caption row when it is empty and the user isn't interacting
- * with the figure, so an image without a caption doesn't reserve blank space.
- * The "add a caption" affordance appears on hover, focus, or selection.
- */
 .editor-image-figure:not(:hover):not(.ProseMirror-selectednode)
-.image-caption[data-empty="true"]:not(:focus-within) {
+  .image-caption[data-empty="true"]:not(:focus-within) {
   height: 0;
   padding: 0;
   opacity: 0;
@@ -1175,10 +1088,6 @@ ul.task-list-caret > .task-list-menu,
   pointer-events: none;
 }
 
-/*
- * A picture never resized draws at its own width, capped at the page. The
- * caption wraps to the picture instead of widening the figure.
- */
 .editor-image-figure.natural-width {
   width: fit-content;
   max-width: 100%;
@@ -1188,7 +1097,6 @@ ul.task-list-caret > .task-list-menu,
   width: auto;
 }
 
-/* Under a small picture the caption wraps between words, never inside one. */
 .editor-image-figure.natural-width .image-caption {
   contain: inline-size;
   text-wrap: balance;
@@ -1213,7 +1121,6 @@ ul.task-list-caret > .task-list-menu,
   border-bottom: 1px solid var(--color-primary);
 }
 
-/* Resize handles */
 .image-resize-handle {
   position: absolute;
   width: 10px;
@@ -1254,7 +1161,6 @@ ul.task-list-caret > .task-list-menu,
   cursor: se-resize;
 }
 
-/* Floating toolbar */
 .image-floating-toolbar {
   position: absolute;
   top: -40px;
@@ -1269,11 +1175,9 @@ ul.task-list-caret > .task-list-menu,
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   z-index: 10;
-  /* A small picture's figure is narrower than its toolbar. */
   width: max-content;
 }
 
-/* A picture pinned to one side keeps its toolbar on that side, inside the page. */
 .editor-image-figure.align-left .image-floating-toolbar {
   left: 0;
   transform: none;
@@ -1308,7 +1212,6 @@ ul.task-list-caret > .task-list-menu,
   margin: 0 2px;
 }
 
-/* Phase 3: Scene break styles */
 .scene-break {
   display: flex;
   justify-content: center;
@@ -1327,7 +1230,6 @@ ul.task-list-caret > .task-list-menu,
   font-family: var(--font-serif);
 }
 
-/* Phase 3: Link styles */
 .editor-content a,
 .editor-link {
   color: var(--color-primary);
@@ -1340,9 +1242,6 @@ ul.task-list-caret > .task-list-menu,
   color: var(--color-primary-hover);
 }
 
-/* Link Preview: the target's opening text in the editor's typography, at
-   card size. Links inside it look like Links but cannot be followed, and a
-   cut-off text fades out at the bottom. */
 .link-preview-snippet {
   font-size: 0.875rem;
   --line-height: 1.5;
@@ -1386,7 +1285,6 @@ ul.task-list-caret > .task-list-menu,
   cursor: pointer;
 }
 
-/* Footnote reference (inline superscript number) */
 .footnote-ref {
   display: inline;
   vertical-align: super;
@@ -1405,11 +1303,9 @@ ul.task-list-caret > .task-list-menu,
   text-decoration: underline;
 }
 
-/* Footnote list at end of chapter */
 .footnote-section {
   margin-top: 3rem;
   padding-top: 1rem;
-  /* The last entry can scroll above the floating Dictation controls (bottom right). */
   padding-bottom: 4.5rem;
 }
 
@@ -1436,7 +1332,6 @@ ul.task-list-caret > .task-list-menu,
 }
 
 .footnote-item {
-  /* A focused entry scrolls clear of the floating Dictation controls. */
   scroll-margin-bottom: 4.5rem;
   margin-bottom: 0.25rem;
   border-radius: 0.375rem;
@@ -1444,7 +1339,6 @@ ul.task-list-caret > .task-list-menu,
   line-height: 1.4;
 }
 
-/* Rows of the read-only list and of the Footnotes grid share one layout. */
 li.footnote-item,
 .footnote-item-body {
   position: relative;
@@ -1487,7 +1381,6 @@ li.footnote-item,
   text-decoration: underline;
 }
 
-/* Notes panel (book-wide footnotes sidebar) */
 .notes-panel {
   width: 280px;
   min-width: 280px;
@@ -1544,7 +1437,6 @@ li.footnote-item,
   padding: 0.5rem 0.5rem 0;
 }
 
-/* Wiktionary dictionary dialog content (raw article body, app-controlled styles) */
 .wiktionary-content {
   font-size: 0.9rem;
   line-height: 1.6;
@@ -1665,8 +1557,6 @@ li.footnote-item,
   margin: 1em 0;
 }
 
-/* ─── Animation keyframes ─── */
-
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -1751,7 +1641,6 @@ li.footnote-item,
   }
 }
 
-/* Modal animations (custom Modal component) */
 .modal-backdrop-enter {
   animation: fade-in 0.2s ease-out forwards;
 }
@@ -1760,7 +1649,6 @@ li.footnote-item,
   animation: slide-up 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Toast animation */
 .toast-enter {
   animation: toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -1769,15 +1657,10 @@ li.footnote-item,
   animation: toast-out 0.15s ease-in forwards;
 }
 
-/* Loading screen entrance */
 .loading-entrance {
   animation: logo-entrance 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* An Update download bar in the New chip's amber, so the bar and the badge read
-   as one thing. The fill is the chip's text color: 6.4:1 on the track in light,
-   10.4:1 in dark (the chip's border color is under 3:1). `appearance: none` leaves an indeterminate bar blank in WebKit,
-   so the unknown-size state paints its own moving band. */
 @utility progress-update {
   appearance: none;
   display: block;
@@ -1835,19 +1718,16 @@ li.footnote-item,
   animation: slide-up 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Empty state entrance */
 .empty-state-enter {
   animation: fade-in 0.6s ease-out forwards;
 }
 
-/* Book card entrance — stagger via inline --delay */
 .book-card-enter {
   opacity: 0;
   animation: slide-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   animation-delay: var(--delay, 0ms);
 }
 
-/* Selection toolbar (floating bubble menu) */
 .selection-toolbar-enter {
   animation: fade-in 0.12s ease-out forwards;
 }
@@ -1856,9 +1736,6 @@ li.footnote-item,
   animation: fade-in 0.12s ease-out forwards;
 }
 
-/* Reduced motion: the root carries data-motion="reduce" (src/lib/motion.ts).
-   0.01ms rather than `none`, so animationend and transitionend still fire for
-   code that waits on them, and `forwards` entrances end visible. */
 [data-motion="reduce"],
 [data-motion="reduce"] *,
 [data-motion="reduce"] *::before,
@@ -1877,19 +1754,16 @@ li.footnote-item,
   scroll-behavior: auto !important;
 }
 
-/* A still band in the middle still says "working, size unknown". */
 [data-motion="reduce"] .progress-update:indeterminate {
   animation: none;
   background-position: 50% 0;
 }
 
-/* The Tutorial card draws its own shadow; Joyride's inline drop-shadow doubles it. */
 [data-tutorial-portal] .react-joyride__floater {
   /* biome-ignore lint/complexity/noImportantStyles: Joyride sets these inline, and only !important outranks an inline style. */
   filter: none !important;
 }
 
-/* Hide native number-input spinners (cover editor uses themed controls) */
 .no-spinner {
   appearance: textfield;
   -moz-appearance: textfield;
@@ -1900,18 +1774,12 @@ li.footnote-item,
   -webkit-appearance: none;
   margin: 0;
 }
-/* Insertion caret shown while a file drag hovers the editor (Tauri builds). */
 .file-drop-caret {
   border-left: 2px solid var(--color-primary);
   margin-left: -1px;
   pointer-events: none;
 }
 
-/*
- * The range the selection toolbar acts on while focus is in the toolbar: the
- * browser stops painting ::selection once focus leaves the text. The underline
- * carries the 3:1 non-text contrast; the tint is only a hint.
- */
 .ProseMirror .selection-kept {
   background-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
   box-shadow: inset 0 -2px 0 var(--color-primary);
@@ -1919,7 +1787,6 @@ li.footnote-item,
   box-decoration-break: clone;
 }
 
-/* Show a selected editor range while a color adjustment is still uncommitted. */
 .ProseMirror[data-color-preview="text"] *::selection,
 .ProseMirror[data-color-preview="text"] .selection-kept {
   color: var(--editor-color-preview);
@@ -1930,11 +1797,6 @@ li.footnote-item,
   background-color: var(--editor-color-preview);
 }
 
-/* E-ink Mode (#898): a three-value black/white/gray palette for e-ink screens.
-   Unit 1 toggles class "eink" on <html> beside "dark", so every rule here sits
-   after its .dark source and wins at equal specificity. Non-token rules use the
-   polarity tokens (background = paper, foreground = ink) and therefore invert
-   with .eink.dark. */
 .eink {
   --color-background: #fff;
   --color-card: #fff;
@@ -2027,8 +1889,6 @@ li.footnote-item,
   --color-primary-hover-foreground: #000 !important;
 }
 
-/* Editor surfaces: uncolored highlights, code blocks, and diffs. Author-colored
-   marks keep their inline style, so only the token-driven defaults change. */
 .eink .editor-content mark {
   background-color: var(--color-foreground);
   color: var(--color-background);
@@ -2120,7 +1980,6 @@ li.footnote-item,
   text-decoration: line-through;
 }
 
-/* Flat paper: every shadow and backdrop blur reads as a gray smear on e-ink. */
 .eink *,
 .eink *::before,
 .eink *::after {
@@ -2132,7 +1991,6 @@ li.footnote-item,
   backdrop-filter: none !important;
 }
 
-/* Alpha washes turn into gray haze; pin the overlay scrims to paper. */
 .eink [class*="bg-black/"],
 .eink [class*="bg-background/"],
 .eink [class*="bg-card/"] {
@@ -2140,14 +1998,11 @@ li.footnote-item,
   background-color: var(--color-background) !important;
 }
 
-/* Muted fills are the same paper here, so keep their edge with a line. */
 .eink .bg-muted {
   outline: 1px solid var(--color-foreground);
   outline-offset: -1px;
 }
 
-/* State drawn by a white thumb or a shadow alone vanishes on paper: the
-   Switch thumb gets an ink edge, and a pressed toggle an ink outline. */
 .eink .switch-thumb {
   background-color: var(--color-background);
   border: 2px solid var(--color-foreground);
@@ -2170,8 +2025,6 @@ li.footnote-item,
   }
 }
 
-/* Joyride paints its overlay and spotlight inline; the scrim and the blend
-   mode hide the target on e-ink, so both must be forced back. */
 .eink [data-tutorial-portal] .react-joyride__overlay {
   /* biome-ignore lint/complexity/noImportantStyles: Joyride sets these inline, and only !important outranks an inline style. */
   background: transparent !important;
@@ -2186,7 +2039,6 @@ li.footnote-item,
   outline: 2px solid var(--color-foreground) !important;
 }
 
-/* Meaning without color: borders carry destructive, status, and banner state. */
 .eink .bg-destructive {
   /* biome-ignore lint/complexity/noImportantStyles: the utility sets the fill and text, and only !important outranks it. */
   background-color: var(--color-background) !important;

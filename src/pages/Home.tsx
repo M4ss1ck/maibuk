@@ -34,11 +34,6 @@ interface EpubImportState {
   preview: ImportPreview;
 }
 
-/**
- * The Gallery's first render that shows content marks once per page load
- * (#448), even if the Gallery remounts inside that load. A module-level flag,
- * not state: the mark belongs to the page load, not to a mount.
- */
 let galleryFirstRenderMarked = false;
 
 export function Home() {
@@ -49,8 +44,6 @@ export function Home() {
     (location.state as { focusGallery?: boolean } | null)?.focusGallery === true;
   const startWritingRef = useRef<HTMLButtonElement>(null);
   const [isNewBookOpen, setIsNewBookOpen] = useState(false);
-  // A ref, not state: re-rendering the grid on every focus change inside a card
-  // lets the card row take focus back from the card's open status popover.
   const focusedBookIdRef = useRef<string | null>(null);
   const [epubImport, setEpubImport] = useState<EpubImportState | null>(null);
   const [isScanningEpub, setIsScanningEpub] = useState(false);
@@ -90,11 +83,6 @@ export function Home() {
     loadBooks();
   }, [loadBooks]);
 
-  // The first committed render that shows the Book list or the empty state —
-  // not the loading spinner — marks `app.gallery.first-render` once per page
-  // load, behind `benchMarksEnabled()`; a remount must not mark again, so the
-  // guard is the module-level flag above, never state. When the gate is off no
-  // `performance.*` call is made.
   const galleryContentShown = !(isLoading && books.length === 0);
   useEffect(() => {
     if (!galleryContentShown) return;
@@ -105,19 +93,15 @@ export function Home() {
     performance.mark("app.gallery.first-render");
   }, [galleryContentShown]);
 
-  // Arriving after the open Book was deleted: its screen is gone and focus
-  // with it. Put focus back in the Gallery unless something else took it.
   useEffect(() => {
     if (!focusGalleryOnArrival || isLoading) return;
     const firstBookId = visibleBooks[0]?.id;
-    // The grid renders its rows a frame after the collection is built.
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
       if (!active || active === document.body) {
         if (firstBookId) focusBook(firstBookId);
         else startWritingRef.current?.focus();
       }
-      // Once: a reload or Back must not move focus again.
       navigate(location.pathname, { replace: true, state: null });
     });
     return () => cancelAnimationFrame(frame);
@@ -134,7 +118,6 @@ export function Home() {
     previousBookIdsRef.current = visibleBooks.map((book) => book.id);
   }, [visibleBooks, focusBook]);
 
-  // Enter on a focused book card opens it through the card's own link.
   useBoundShortcutIds(["bookList.openSelected"], visibleBooks.length > 0);
 
   useShortcuts([
@@ -301,8 +284,6 @@ export function Home() {
             <Button
               variant="secondary"
               onClick={handleImportEpub}
-              // aria-disabled, not disabled: a disabled button drops focus while
-              // the EPUB scans, and the report would then close onto <body>.
               className={`text-sm ${isScanningEpub ? "opacity-50 cursor-progress" : ""}`}
               aria-disabled={isScanningEpub || undefined}
               data-tutorial="books.import"
@@ -334,7 +315,6 @@ export function Home() {
         {books.length === 0 && error ? (
           <LibraryLoadError error={error} onRetry={() => void loadBooks()} />
         ) : books.length === 0 ? (
-          /* Empty state */
           <div className="empty-state-enter flex flex-col items-center justify-center py-20 sm:py-28 text-center">
             <div className="w-20 h-20 mb-8">
               <MaibukLogo className="w-full h-full text-primary opacity-70" />
@@ -351,7 +331,6 @@ export function Home() {
             </Button>
           </div>
         ) : visibleBooks.length === 0 ? (
-          /* Every book is filtered out */
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="mb-5 rounded-full bg-muted p-4 text-muted-foreground">
               <ListFilter className="h-8 w-8" />
@@ -367,12 +346,9 @@ export function Home() {
             </Button>
           </div>
         ) : (
-          /* Book grid */
           <div
             data-tutorial="books.gallery"
             onFocusCapture={(event) => {
-              // React focus events bubble through portals: a card's status
-              // popover options also carry data-key. Only this grid's rows count.
               const row = (event.target as HTMLElement).closest<HTMLElement>(
                 '[role="row"][data-key]'
               );
