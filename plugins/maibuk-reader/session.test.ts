@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * One Reader session (#653), the Worker half of the Frame wire protocol,
- * through the Plugin test kit's real broker and File Grant fakes. The test
- * speaks to the session over a MessageChannel exactly as a mounted Frame would:
- * it says `ready` to receive `open`, asks for byte ranges, reports where the
- * author is, sends the Document's own metadata and a `back`. The nested pdf.js
- * Worker is a stub, so nothing parses here.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,7 +43,6 @@ import {
   shelfEntry,
 } from "./test-support";
 
-/** The Worker the session starts for pdf.js's core, recording what it was told. */
 class RecordedWorker {
   readonly postMessage = vi.fn();
   readonly terminate = vi.fn();
@@ -65,10 +56,8 @@ class RecordedWorker {
 
 const workers: RecordedWorker[] = [];
 
-/** A storage Map the test can make throw mid-session, so a failure path runs. */
 class FailingStorage extends Map<string, unknown> {
   failing = false;
-  /** Every value written to the Shelf key, so a test can prove none happened. */
   shelfWrites: unknown[] = [];
 
   get(key: string): unknown {
@@ -77,9 +66,6 @@ class FailingStorage extends Map<string, unknown> {
   }
 
   set(key: string, value: unknown): this {
-    // The Map constructor calls set() before this class's fields initialize,
-    // so the log is created lazily; the field then resets it to empty, which
-    // keeps the seeded entries out of it.
     if (key === SHELF_KEY) {
       this.shelfWrites ??= [];
       this.shelfWrites.push(value);
@@ -115,20 +101,11 @@ interface Harness {
   client: ReturnType<typeof createPluginClient>;
   library: ReturnType<typeof createShelfService>;
   session: ReaderSession;
-  /** Every message the Frame end received, in order. */
   messages: Record<string, unknown>[];
-  /** Sends one Frame -> Worker message. */
   send(message: unknown): void;
-  /**
-   * Every Frame -> Worker message the session's handler has been handed, in
-   * order: recorded by a listener added after the session's own, so it runs
-   * after the session's on each delivery.
-   */
   delivered: Record<string, unknown>[];
   navigateToShelf: ReturnType<typeof vi.fn>;
-  /** Handed the Document the author opens or picks from the Shelf. */
   openEntry: ReturnType<typeof vi.fn>;
-  /** Told which view the session switched to. */
   onViewChange: ReturnType<typeof vi.fn>;
   stop(): Promise<void>;
 }
@@ -140,21 +117,14 @@ function setup(
     storage?: Map<string, unknown>;
     navigateToShelf?: () => Promise<void> | void;
     onDispose?: () => void;
-    /** The place the host's Back returns to; null while the page has none. */
     returnLabel?: () => string | null;
-    /** The view the Frame mounted on. */
     view?: "shelf" | "document";
-    /** Whether Back returns to the Shelf inside the Frame. */
     shelfInFrame?: boolean;
-    /** Handed a Document the author opens or picks from the Shelf. */
     openEntry?: (entry: ShelfEntry) => Promise<void> | void;
-    /** Told which view the session switched to. */
     onViewChange?: (view: "shelf" | "document") => void;
-    /** The Worker's background Import; built from the harness's client when "real". */
     importer?: Importer | "real";
     importThrottleMs?: number;
     coverJobTimeoutMs?: number;
-    /** The definitions the host's `lookup.word` answers, by word (#962). */
     definitions?: Record<string, string>;
   } = {}
 ): Harness {
@@ -167,7 +137,6 @@ function setup(
   const client = createPluginClient(host.port);
   const library = createShelfService(client);
   const channel = new MessageChannel();
-  /** @type {Record<string, unknown>[]} */
   const messages: Record<string, unknown>[] = [];
   channel.port2.onmessage = (event: MessageEvent) => {
     messages.push(event.data as Record<string, unknown>);
@@ -219,7 +188,6 @@ function setup(
   };
 }
 
-/** An Importer the test drives by hand: `emit` changes its state and tells the session. */
 function stubImporter(initial: ImportState | null = null) {
   let state = initial;
   const listeners = new Set<(state: ImportState | null) => void>();
@@ -246,7 +214,6 @@ function stubImporter(initial: ImportState | null = null) {
   };
 }
 
-/** A folder Import's report with `processed` of `found` files sorted, all added. */
 function importReport(processed: number, found = 10): ImportReport {
   return {
     source: { kind: "folder", name: "Library" },
@@ -262,12 +229,10 @@ function importReport(processed: number, found = 10): ImportReport {
   };
 }
 
-/** Every `import` message the Frame received, in order. */
 function importMessages(harness: Harness): Record<string, unknown>[] {
   return harness.messages.filter((message) => message.kind === "import");
 }
 
-/** The first message of `kind`, waiting until it arrives. */
 async function messageOf(harness: Harness, kind: string): Promise<Record<string, unknown>> {
   await vi.waitFor(() => {
     expect(harness.messages.some((message) => message.kind === kind)).toBe(true);
@@ -275,13 +240,11 @@ async function messageOf(harness: Harness, kind: string): Promise<Record<string,
   return harness.messages.find((message) => message.kind === kind) as Record<string, unknown>;
 }
 
-/** Waits until the session has opened the Frame (so later sends are handled). */
 async function opened(harness: Harness): Promise<Record<string, unknown>> {
   harness.send({ kind: "ready" });
   return messageOf(harness, "open");
 }
 
-/** A Shelf row whose File Grant the host holds, so a state refresh finds it readable. */
 async function liveShelfEntry(
   harness: Harness,
   overrides: Partial<ShelfEntry> & Pick<ShelfEntry, "id">
@@ -433,7 +396,6 @@ describe("text settings overrides (#954)", () => {
   const dune = shelfEntry({ id: "doc-1", grant: "grant-1", format: "epub" });
   const emma = shelfEntry({ id: "doc-2", grant: "grant-2", format: "epub" });
 
-  /** Opens `entry` against `storage` and hands back the open message. */
   async function openOn(entry: ShelfEntry, storage: Map<string, unknown>) {
     const harness = setup({ entry, storage });
     const open = await opened(harness);
@@ -453,7 +415,6 @@ describe("text settings overrides (#954)", () => {
       await vi.waitFor(() =>
         expect(storage.get(textOverrideKey("doc-1"))).toMatchObject({ fontSize: 150 })
       );
-      // A default changed afterwards, from any Document.
       first.harness.send({
         kind: "settings",
         settings: { ...DEFAULT_READER_SETTINGS, lineHeight: 2 },
@@ -525,7 +486,6 @@ describe("Bookmarks (#958)", () => {
   });
 
   it("opens with null Bookmarks when storage refuses the read", async () => {
-    // The host's store throws on the Bookmarks key, as a refused read does.
     const storage = new (class extends Map<string, unknown> {
       override get(key: string) {
         if (key === bookmarksKey("doc-1")) throw new Error("refused");
@@ -606,7 +566,6 @@ describe("Custom Style scopes (#956)", () => {
     const second = setup({ entry: emma, storage });
     try {
       const open = await opened(second);
-      // Emma has no override, so it reads in the global Custom Style.
       expect(open.textOverride).toBeNull();
       expect(open.settings).toMatchObject({ customStyle: "p { text-indent: 0; }" });
     } finally {
@@ -896,7 +855,6 @@ describe("shelf", () => {
     try {
       const open = await opened(harness);
       expect(open.shelf).toEqual({ status: "loading", entries: [] });
-      // The refresh that follows the open is what could not read the shelf.
       await vi.waitFor(() => {
         const states = harness.messages.filter((message) => message.kind === "shelf");
         expect(states.at(-1)?.state).toEqual({ status: "error", entries: [] });
@@ -904,7 +862,6 @@ describe("shelf", () => {
       harness.send({ kind: "shelf-remove", documentId: "doc-1" });
       const result = await messageOf(harness, "shelf-result");
       expect(result.message).toBe("Reader couldn't remove that Document.");
-      // A removal that could not read the shelf never writes over it.
       expect(storage.shelfWrites).toEqual([]);
     } finally {
       await harness.stop();
@@ -945,7 +902,6 @@ describe("shelf", () => {
 });
 
 describe("Collections (#946)", () => {
-  /** The last Shelf state the Frame was sent. */
   function lastShelf(harness: ReturnType<typeof setup>): FrameShelfState {
     const states = harness.messages.filter((message) => message.kind === "shelf");
     return states[states.length - 1]?.state as FrameShelfState;
@@ -1094,7 +1050,6 @@ describe("Collections (#946)", () => {
 });
 
 describe("read", () => {
-  /** A live File Grant over `bytes`, and a Shelf row that names it. */
   async function pickFile(harness: Harness, bytes: Uint8Array): Promise<ShelfEntry> {
     harness.host.files.queuePick({ name: "Big.pdf", bytes });
     const picked = await harness.client.files.pick({ extensions: ["pdf"], multiple: false });
@@ -1150,7 +1105,6 @@ describe("read", () => {
 });
 
 describe("archive", () => {
-  /** A live File Grant over a committed fixture, and a Shelf row that names it. */
   async function pickFixture(
     harness: Harness,
     fixture: string,
@@ -1198,9 +1152,6 @@ describe("archive", () => {
     }
   });
 
-  // The Worker passes the bytes on as stored, so a large image or a long
-  // chapter never holds it past the heartbeat; the Frame inflates and decodes
-  // them natively.
   it("transfers an entry as the archive stores it and leaves inflating to the Frame", async () => {
     const harness = setup();
     try {
@@ -1307,8 +1258,6 @@ describe("position", () => {
     const harness = setup({ entry: first, storage });
     try {
       await opened(harness);
-      // The save stalls, so a drop switches the Frame to another Document while
-      // the old Document's position is still being written.
       const set = harness.client.storage.set.bind(harness.client.storage);
       let release: () => void = () => {};
       const stalled = new Promise<void>((resolve) => {
@@ -1330,7 +1279,6 @@ describe("position", () => {
         expect(storage.get(positionKey("doc-1"))).toEqual({ kind: "page", page: 7, zoom: 1 })
       );
       expect(storage.get(positionKey("doc-2"))).toBeUndefined();
-      // The Frame now reads the new Document, and its position stays with it.
       harness.send({
         kind: "position",
         position: { kind: "page", page: 2, zoom: 1 },
@@ -1383,12 +1331,10 @@ describe("position", () => {
 });
 
 describe("shelf view", () => {
-  /** A Shelf view that differs from the default only by its search, so each write is told apart. */
   function view(search: string): ShelfViewSettings {
     return { ...DEFAULT_SHELF_VIEW, search };
   }
 
-  /** Waits until the session has been handed `count` shelf-view messages. */
   async function viewsDelivered(harness: Harness, count: number): Promise<void> {
     await vi.waitFor(() =>
       expect(harness.delivered.filter((message) => message.kind === "shelf-view")).toHaveLength(
@@ -1445,7 +1391,6 @@ describe("shelf view", () => {
     const spy = vi.spyOn(harness.client.storage, "set").mockImplementation(async (params) => {
       if (params.key === SHELF_VIEW_KEY) {
         viewWrites += 1;
-        // Only the first view write is held; the rest run straight through.
         if (viewWrites === 1) await gate;
       }
       return set(params);
@@ -1457,8 +1402,6 @@ describe("shelf view", () => {
       for (const search of ["second", "third", "fourth", "fifth"]) {
         harness.send({ kind: "shelf-view", settings: view(search) });
       }
-      // All four reach the session while the first write is held, so they
-      // coalesce into the one write that follows it.
       await viewsDelivered(harness, 5);
       release();
       await vi.waitFor(() => expect(storage.get(SHELF_VIEW_KEY)).toEqual(view("fifth")));
@@ -1527,8 +1470,6 @@ describe("meta", () => {
         progress: { page: 1, pageCount: 12 },
       });
       harness.send({ kind: "meta", title: "Another title" });
-      // Messages are handled in order: once the later position lands, the
-      // ignored meta before it has been handled too.
       harness.send({
         kind: "position",
         position: { kind: "page", page: 2, zoom: 1 },
@@ -1553,8 +1494,6 @@ describe("meta", () => {
     try {
       await opened(harness);
       harness.send({ kind: "meta", coverDataUrl: "data:image/jpeg;base64,NEW" });
-      // Messages are handled in order: once the later position lands, the
-      // ignored meta before it has been handled too.
       harness.send({
         kind: "position",
         position: { kind: "page", page: 2, zoom: 1 },
@@ -1597,8 +1536,6 @@ describe("load-error", () => {
         code: "timeout",
         reason: "This file took too long to open. Try again.",
       });
-      // A later message lands after the timeout was handled, so this proves the
-      // timeout wrote nothing.
       harness.send({
         kind: "position",
         position: { kind: "page", page: 2, zoom: 1 },
@@ -1713,8 +1650,6 @@ describe("view switch", () => {
         expect(opens).toHaveLength(1);
       });
       release();
-      // The stale read's own promise, with one reaction wrapped around it, settles
-      // after the continuation that checks the open generation.
       await firstRead?.then(() => {});
       const opens = harness.messages.filter((message) => message.kind === "open");
       expect(opens).toHaveLength(1);
@@ -1730,7 +1665,6 @@ describe("appearance", () => {
   it("opens with Maibuk's appearance and forwards a change to the Frame", async () => {
     const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });
     const harness = setup({ entry });
-    // The runtime hands every mounted Frame the appearance the host serves.
     const off = await harness.client.on("appearance.changed", (payload) =>
       harness.session.setAppearance(payload)
     );
@@ -1830,7 +1764,6 @@ describe("back", () => {
     const harness = setup({
       entry,
       storage,
-      // The Shelf draws whatever storage holds when the session navigates.
       navigateToShelf: () => {
         expect(storage.get(positionKey("doc-1"))).toEqual({ kind: "page", page: 4, zoom: 1 });
         expect((storage.get(SHELF_KEY) as ShelfEntry[])[0].progress).toEqual({
@@ -1871,8 +1804,6 @@ describe("back", () => {
   });
 
   it("releases the Frame's pdf.js core and tells the runtime when the Frame closes", async () => {
-    // Leaving by the sidebar removes the Frame without a Back: the Worker never
-    // hears from it, so the Frame's own "closed" message must release the core.
     const onDispose = vi.fn();
     const entry = shelfEntry({ id: "doc-1", grant: "grant-1" });
     const harness = setup({ entry, onDispose });
@@ -1924,11 +1855,7 @@ describe("back", () => {
   });
 });
 
-// A Document opened from somewhere else returns there (#786): the Frame's own
-// Back reads Back to {place} and asks the host for the return, and the Shelf
-// only opens when the host has no place to return to.
 describe("return target", () => {
-  /** A runtime the session joins, the way `startReader` holds one per activation. */
   function readingRuntime() {
     return {
       returnLabel: null as string | null,
@@ -1959,7 +1886,6 @@ describe("return target", () => {
     followReturnTarget(harness.client, runtime);
     try {
       const open = await opened(harness);
-      // Nothing opened this page, so the Frame's own Back still names the Shelf.
       expect((open.labels as Record<string, string>).back).toBe("Back to Shelf");
 
       harness.host.setReturnTarget("Plot");
@@ -2025,7 +1951,6 @@ describe("import (#948)", () => {
         countsText: "2 added",
       });
       expect((done.report as { added: string[] }).added.sort()).toEqual(["dune.pdf", "emma.pdf"]);
-      // The first file drew the card at once, as "running", before the finish.
       expect((importMessages(harness)[0].state as { status: string }).status).toBe("running");
       await vi.waitFor(() => {
         const shelves = harness.messages.filter((message) => message.kind === "shelf");
@@ -2054,7 +1979,6 @@ describe("import (#948)", () => {
 
       await vi.advanceTimersByTimeAsync(400);
       await vi.waitFor(() => expect(importMessages(harness)).toHaveLength(2));
-      // The trailing draw reads the latest state, not the one that set the timer.
       expect((importMessages(harness)[1].state as { processed: number }).processed).toBe(5);
 
       importer.emit({ status: "done", report: { ...importReport(10), finishedAt: 0 } });
@@ -2091,7 +2015,6 @@ describe("import (#948)", () => {
       importer.emit({ status: "running", report: importReport(1) });
       await opened(harness);
       await messageOf(harness, "shelf");
-      // The open drew the running Import once; the emit before it drew nothing.
       expect(importMessages(harness)).toHaveLength(1);
       importer.emit(null);
       await vi.waitFor(() => expect(importMessages(harness)).toHaveLength(2));
@@ -2172,7 +2095,6 @@ describe("import (#948)", () => {
 describe("Import collisions (#949)", () => {
   const MB = 1024 * 1024;
 
-  /** One collision: a picked file whose title and author match a Document already on the Shelf. */
   function collision(): ImportCollision {
     return {
       id: "collision-1",
@@ -2194,7 +2116,6 @@ describe("Import collisions (#949)", () => {
     };
   }
 
-  /** Every `shelf` state the Frame received, in order. */
   function shelfStates(harness: Harness): Record<string, unknown>[] {
     return harness.messages.filter((message) => message.kind === "shelf");
   }
@@ -2259,7 +2180,6 @@ describe("Import collisions (#949)", () => {
       harness.send({ kind: "shelf-import", action: "collect", collect: false });
       await vi.waitFor(() => expect(storage.get(IMPORT_COLLECT_KEY)).toBe(false));
       const before = shelfStates(harness).length;
-      // A Collection change redraws the Shelf, so the next state shows the stored option.
       harness.send({ kind: "shelf-collection", action: "create", name: "Favorites" });
       await vi.waitFor(() => expect(shelfStates(harness).length).toBe(before + 1));
       expect(shelfStates(harness).at(-1)?.state).toMatchObject({ importCollect: false });
@@ -2357,7 +2277,6 @@ describe("Shelf writes during an Import (#948)", () => {
     try {
       await opened(harness);
       const imported = shelfEntry({ id: "doc-2", grant: "grant-2", title: "Emma" });
-      // Both writes start together: the Import's goes through the same queue.
       const importing = harness.library.updateShelf((shelf) => [...shelf, imported]);
       harness.send({
         kind: "position",
@@ -2400,7 +2319,6 @@ describe("Shelf writes during an Import (#948)", () => {
 describe("covers after an Import (#948)", () => {
   const COVER = "data:image/jpeg;base64,AAAA";
 
-  /** A pending-cover Shelf row over a live File Grant holding `fixture`. */
   async function pendingRow(
     harness: Harness,
     id: string,
@@ -2423,7 +2341,6 @@ describe("covers after an Import (#948)", () => {
     };
   }
 
-  /** Opens a Shelf Frame over `rows`, sharing the harness's host so the grants stay live. */
   async function shelfWith(
     build: (harness: Harness) => Promise<ShelfEntry[]>,
     options: { coverJobTimeoutMs?: number } = {}
@@ -2460,7 +2377,6 @@ describe("covers after an Import (#948)", () => {
       harness.send({ kind: "cover", documentId: "doc-1", coverDataUrl: COVER });
       await vi.waitFor(() => expect(row(harness, "doc-1")?.coverDataUrl).toBe(COVER));
       expect(row(harness, "doc-1")?.coverPending).toBeUndefined();
-      // The Shelf redraws, so the real cover fades in over the generated one.
       await vi.waitFor(() => {
         expect(harness.messages.filter((message) => message.kind === "shelf").length).toBe(
           shelfDraws + 1
@@ -2479,7 +2395,6 @@ describe("covers after an Import (#948)", () => {
     try {
       await messageOf(harness, "cover-job");
       expect(coverJobs(harness).map((job) => job.documentId)).toEqual(["doc-1"]);
-      // No cover in the file: the row stops waiting and keeps its generated cover.
       harness.send({ kind: "cover", documentId: "doc-1" });
       await vi.waitFor(() => expect(coverJobs(harness)).toHaveLength(2));
       expect(coverJobs(harness)[1].documentId).toBe("doc-2");
@@ -2549,7 +2464,6 @@ describe("covers after an Import (#948)", () => {
       await vi.waitFor(() => {
         expect(harness.messages.filter((message) => message.kind === "open")).toHaveLength(2);
       });
-      // A late answer for the dropped job changes nothing.
       harness.send({ kind: "cover", documentId: "doc-1", coverDataUrl: COVER });
       harness.send({ kind: "zip-list", id: 9, documentId: "doc-1" });
       const error = await messageOf(harness, "zip-error");

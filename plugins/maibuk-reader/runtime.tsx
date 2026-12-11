@@ -1,17 +1,3 @@
-/**
- * The Reader runtime (#653, #944): the Shelf and Document Frame handoff, and the
- * Command handlers. Kept apart from `index.tsx` (the Worker bootstrap) so a test
- * can drive the same logic over the polyfill-free Remote UI entry the test kit
- * uses, without loading the Worker's Remote DOM polyfill into jsdom.
- *
- * The Shelf is a Frame page of its own (#944), so this unit no longer draws it:
- * it creates one session per mounted Frame, chooses the view and the in-Frame
- * Shelf from the Frame's source, and hands every open to the sessions. Opening
- * a Document stores `currentDocumentId` in memory and shows it in the mounted
- * Frame; only a cold open, with no Frame to switch, navigates the host to the
- * Document page. Imports only `@/plugin-sdk` and this Plugin's files.
- */
-
 import type { ComponentType } from "react";
 import {
   PLUGIN_COMMAND_RUN_REQUEST,
@@ -32,16 +18,12 @@ import { frameImportState } from "./frame-shelf";
 import { createReaderSession, type ReaderSession } from "./session";
 import { SHELF_KEY, SUPPORTED_EXTENSIONS, type ShelfEntry, parseShelf, sortShelf } from "./shelf";
 
-/** The Shelf page id, exactly as the manifest declares it. */
 export const SHELF_PAGE_ID = "reader";
 
-/** The whole-page Frame's id, exactly as the manifest declares it. */
 export const DOCUMENT_PAGE_ID = "document";
 
-/** The Shelf Frame source the manifest declares; the host hands it back with the mount. */
 export const SHELF_FRAME_SRC = "assets/ui/shelf.html";
 
-/** The Command-local ids the manifest declares. */
 export const OPEN_READER = "openReader";
 export const OPEN_FILE = "openFile";
 export const IMPORT_FILES = "importFiles";
@@ -93,7 +75,6 @@ export const NEW_COLLECTION = "newCollection";
 export const RENAME_COLLECTION = "renameCollection";
 export const DELETE_COLLECTION = "deleteCollection";
 
-/** The Commands the Frame handles itself, forwarded while it is open. */
 const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   NEXT_PAGE,
   PREVIOUS_PAGE,
@@ -141,11 +122,6 @@ const FRAME_COMMANDS: ReadonlySet<FrameCommandId> = new Set<FrameCommandId>([
   DOCUMENT_STATS,
 ]);
 
-/**
- * The host's Remote UI and request entry (`servePluginUi`), Worker or test. The
- * two SDK entries share this shape, so the runtime takes whichever the caller
- * supplies.
- */
 export type ReaderServe = (
   client: Pick<PluginClient, "onHostRequest">,
   options: {
@@ -154,25 +130,14 @@ export type ReaderServe = (
   }
 ) => void;
 
-/** The runtime's own state; one per activation, so tests never share it. */
 export interface ReaderRuntime {
-  /** The Document whose Frame page is open, kept in memory only. */
   currentDocumentId: string | null;
-  /** The row the open Frame draws its title from. */
   currentEntry: ShelfEntry | null;
-  /** Every mounted Frame's session, by the host's frame id. */
   sessions: Map<string, ReaderSession>;
-  /** The app language the Frame should draw its own chrome in. */
   language: string;
-  /** The place the host's Back returns to, or null when nothing opened this page (#786). */
   returnLabel: string | null;
 }
 
-/**
- * A relaunch that restores the Reading page has no Document in memory: reopen
- * the one it last had open in every mounted Frame. A Document opened in the
- * meantime wins.
- */
 export async function restoreCurrentDocument(
   runtime: Pick<ReaderRuntime, "currentEntry" | "currentDocumentId" | "sessions">,
   library: Pick<ShelfService, "loadCurrent">
@@ -184,12 +149,6 @@ export async function restoreCurrentDocument(
   for (const session of runtime.sessions.values()) session.setEntry(entry);
 }
 
-/**
- * Follows the host's return target (#786): the place the Reading page's Back
- * returns to. The host replays the current label on subscription, so a Frame
- * mounted after the move still knows, and every live session relabels its own
- * Back.
- */
 export function followReturnTarget(
   client: Pick<PluginClient, "on">,
   runtime: Pick<ReaderRuntime, "returnLabel" | "language" | "sessions">
@@ -202,10 +161,6 @@ export function followReturnTarget(
     .catch(() => {});
 }
 
-/**
- * Leaves the reading surface for the place that opened it (#786), and only
- * falls back to the Shelf when the host has no return target to answer.
- */
 export async function leaveReading(
   client: Pick<PluginClient, "navigation">,
   returnLabel: string | null
@@ -217,7 +172,6 @@ export async function leaveReading(
   await client.navigation.openPage({ pageId: SHELF_PAGE_ID });
 }
 
-/** Wires the client to the Shelf page, the document Frame, and the Commands. */
 export function startReader(client: PluginClient, serve: ReaderServe): void {
   const library = createShelfService(client);
   const importer = createImporter({ client, library });
@@ -228,7 +182,6 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
     language: "en",
     returnLabel: null,
   };
-  /** Drops run one at a time: the next waits for the one being fingerprinted. */
   let pendingDrops: Promise<void> = Promise.resolve();
 
   void client.language
@@ -273,8 +226,6 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
       openEntry: (entry) => openReaderEntry(client, library, runtime, entry),
       onViewChange: (view) => {
         holdVolumeKeys(client, runtime, view);
-        // Back to the in-Frame Shelf means no Document is open, so a later
-        // mount must not restore the one just left.
         if (view === "shelf") {
           runtime.currentEntry = null;
           runtime.currentDocumentId = null;
@@ -292,22 +243,10 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
       runtime,
       !shelfInFrame && runtime.currentEntry !== null ? "document" : "shelf"
     );
-    // A Shelf Frame shows the Shelf, never the Document storage says was open.
     if (!shelfInFrame && runtime.currentEntry === null)
       void restoreCurrentDocument(runtime, library);
   });
 
-  /**
-   * The `documents` Canvas Reference source (#838): every Document on the Shelf
-   * in its own order, subtitled by its format, filtered by title, resolved
-   * through one Shelf read, and opened onto the Reading page. A Document whose
-   * file is lost is still on the Shelf, so it resolves present.
-   */
-  /**
-   * The Shelf for the Canvas Reference source. Unlike `loadShelf`, a failed
-   * read rejects, so the host keeps the stored labels instead of marking every
-   * Document reference Missing.
-   */
   async function readShelf(): Promise<ShelfEntry[]> {
     return sortShelf(parseShelf(await client.storage.get({ key: SHELF_KEY })));
   }
@@ -361,11 +300,6 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
   });
 }
 
-/**
- * Tells the author an Import finished when no mounted Frame shows the Shelf,
- * whose card would otherwise say so (#948): an Import started by a global
- * Command while reading ends with this notice instead of moving the author.
- */
 function announceFinishedImport(
   client: Pick<PluginClient, "notifications">,
   importer: Importer,
@@ -385,23 +319,14 @@ function announceFinishedImport(
         variant: "success",
         message: format(translate(runtime.language, "shelf.import.finishedNotice"), { counts }),
       })
-      .catch(() => {
-        // A refused notice must not break the Import's listeners.
-      });
+      .catch(() => {});
   });
 }
 
-/** Posts `message` to every mounted Frame. */
 function broadcastCommand(runtime: ReaderRuntime, id: FrameCommandId): void {
   for (const session of runtime.sessions.values()) session.command(id);
 }
 
-/**
- * Shows `entry` in every mounted Frame, remembers it as the Document to reopen,
- * and opens the Document page only when no Frame is mounted to switch. Every
- * way in (the in-Frame Shelf, Open file…, a drop, a Canvas Reference) ends here,
- * so switching saves the current Reading Position the same way.
- */
 export async function openReaderEntry(
   client: Pick<PluginClient, "navigation">,
   library: Pick<ShelfService, "rememberCurrent">,
@@ -417,12 +342,6 @@ export async function openReaderEntry(
   }
 }
 
-/**
- * Handles one `files.dropped` event the way a drop should read: each grant is
- * shelved in the order it was dropped, a grant Reader cannot shelve counts as
- * skipped, and the first shelved Document opens. One notification reports the
- * skipped files, so a `.docx` in a set of books is never silently ignored.
- */
 async function handleDrop(
   client: PluginClient,
   library: Pick<ShelfService, "shelveGrant" | "rememberCurrent">,
@@ -467,12 +386,6 @@ function handleHostRequest(
   throw new Error(`No handler for ${method}`);
 }
 
-/**
- * Answers one Command run. `Open Reader` and `Open Document` are page Commands,
- * so the host normally navigates without a `command.run`; answering them here
- * keeps both pages reachable the other way. The reading Commands go to the open
- * Frame, which owns the reading surface.
- */
 async function runReaderCommand(
   client: PluginClient,
   library: ReturnType<typeof createShelfService>,
@@ -504,8 +417,6 @@ async function runReaderCommand(
     return null;
   }
   if (id === IMPORT_FILES || id === IMPORT_FOLDER) {
-    // The Import runs in the background wherever the author is; the Shelf's
-    // card shows it, and a notice says when it finished if no Shelf is shown.
     try {
       await pickAndImport(
         client,
@@ -535,13 +446,6 @@ async function runReaderCommand(
   return null;
 }
 
-/**
- * Volume keys turn pages while a Document is open (#952): volume down is the
- * next page, volume up the previous one. The host ends the claim when the page
- * leaves the screen; the Shelf gives the keys back to the volume. Each Frame
- * learns whether the claim reached the keys (Android only, #999), so the Tap
- * Zone picker says so only where it is true.
- */
 function holdVolumeKeys(
   client: PluginClient,
   runtime: ReaderRuntime,

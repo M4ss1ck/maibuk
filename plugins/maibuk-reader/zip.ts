@@ -1,29 +1,7 @@
-/**
- * The zip reader the Reader Worker runs for EPUB and CBZ files (#653). The
- * Frame cannot read a file, so it asks for one entry at a time. Opening the
- * archive reads only the end-of-central-directory record and the central
- * directory through ranged `files.read` calls; an entry is read only when the
- * Frame asks for it, and handed over as stored (`stored`): the Frame inflates
- * it with the platform's `DecompressionStream`, so a large image never holds
- * the Worker past the host's heartbeat.
- * `read` and `readText` inflate here, for the small entries the Worker itself
- * reads (`META-INF/encryption.xml`).
- *
- * It also decides whether the archive is DRM-protected: an EPUB's
- * `META-INF/encryption.xml` may list obfuscated fonts (which Reader still
- * renders) or content itself (which Reader cannot decrypt), and only the latter
- * makes the Document unreadable.
- *
- * Imports only `fflate`; nothing here touches the SDK or the DOM, so the tests
- * drive it with an in-memory `read` function.
- */
-
 import { inflateSync } from "fflate";
 
-/** Why an archive could not be read: damaged, DRM-protected, or lacking an entry. */
 export type ZipErrorCode = "corrupt" | "drm" | "missing";
 
-/** An archive the Worker refuses to open or read. */
 export class ZipError extends Error {
   constructor(
     readonly code: ZipErrorCode,
@@ -34,66 +12,48 @@ export class ZipError extends Error {
   }
 }
 
-/** One file inside the archive, from its central-directory record. */
 export interface ZipEntry {
-  /** Path inside the archive, with `/` separators. */
   name: string;
-  /** Uncompressed size in bytes. */
   size: number;
-  /** Compressed size in bytes. */
   compressedSize: number;
-  /** 0 for stored, 8 for deflate. */
   method: number;
-  /** Offset of the entry's local file header. */
   offset: number;
-  /** The general-purpose bit flags; bit 0 marks zip-level encryption. */
   flags: number;
 }
 
-/** One entry's bytes as stored: raw deflate when `deflated`, the file itself otherwise. */
 export interface StoredEntry {
   bytes: Uint8Array;
   deflated: boolean;
 }
 
-/** Reads `length` bytes at `offset`; the caller caps each call. */
 export type RangedRead = (offset: number, length: number) => Promise<Uint8Array>;
 
-/** An opened archive, ready to answer entry reads. */
 export interface ZipArchive {
   entries: ZipEntry[];
-  /** The bytes of `name` as the archive stores them, and whether they are raw deflate. */
   stored(name: string): Promise<StoredEntry>;
-  /** The uncompressed bytes of `name`. */
   read(name: string): Promise<Uint8Array>;
-  /** The uncompressed text of `name`, decoded as UTF-8. */
   readText(name: string): Promise<string | null>;
 }
 
 const LOCAL_HEADER_SIZE = 30;
 const CENTRAL_HEADER_SIZE = 46;
 const EOCD_SIZE = 22;
-/** The EOCD record plus the largest comment a zip may carry. */
 const EOCD_WINDOW = EOCD_SIZE + 0xffff;
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
-/** ZIP64's "look in the ZIP64 record" marker, which Reader does not read. */
 const ZIP64_MARKER = 0xffffffff;
 
 const UTF8 = new TextDecoder("utf-8");
 
-/** Reads `length` bytes at `offset` with one call, clamped to the archive. */
 function slice(bytes: Uint8Array, offset: number, length: number): Uint8Array {
   return bytes.subarray(offset, offset + length);
 }
 
-/** The uint16 at `offset`, little-endian. */
 function u16(bytes: Uint8Array, offset: number): number {
   return (bytes[offset] as number) | ((bytes[offset + 1] as number) << 8);
 }
 
-/** The uint32 at `offset`, little-endian. */
 function u32(bytes: Uint8Array, offset: number): number {
   return (
     ((bytes[offset] as number) |
@@ -104,7 +64,6 @@ function u32(bytes: Uint8Array, offset: number): number {
   );
 }
 
-/** The offset of the end-of-central-directory record, or -1 when there is none. */
 function findEocd(tail: Uint8Array): number {
   for (let offset = tail.length - EOCD_SIZE; offset >= 0; offset -= 1) {
     if (u32(tail, offset) === EOCD_SIGNATURE) return offset;
@@ -112,10 +71,8 @@ function findEocd(tail: Uint8Array): number {
   return -1;
 }
 
-/** Font formats an EPUB may obfuscate without becoming unreadable. */
 const FONT_PATTERN = /\.(?:ttf|otf|woff2?|ttc)$/i;
 
-/** Whether `encryption.xml` protects anything besides embedded fonts. */
 export function protectsContent(encryptionXml: string): boolean {
   if (!/<(?:\w+:)?EncryptedData\b/i.test(encryptionXml)) return false;
   const uris: string[] = [];
@@ -129,11 +86,6 @@ export function protectsContent(encryptionXml: string): boolean {
   return uris.some((uri) => !FONT_PATTERN.test(decodeURI(uri)));
 }
 
-/**
- * Opens the archive behind `read`. Throws {@link ZipError} with `corrupt` for
- * a damaged or ZIP64 archive whose entries cannot be trusted, and with `drm`
- * when `META-INF/encryption.xml` protects content rather than only fonts.
- */
 export async function openZip(read: RangedRead, size: number): Promise<ZipArchive> {
   if (size < EOCD_SIZE) throw new ZipError("corrupt", "This archive is too small to be a zip");
   const window = Math.min(size, EOCD_WINDOW);

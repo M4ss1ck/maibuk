@@ -1,9 +1,3 @@
-/**
- * The Shelf's pure rules (#653): format sniffing, the Fingerprint, ordering,
- * the upsert that keeps one Document from becoming two, removal, state changes,
- * reattaching a located file, and the Reader settings bounds.
- */
-
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
@@ -43,19 +37,12 @@ import { shelfEntry } from "./test-support";
 
 const encoder = new TextEncoder();
 
-/** A Palm database header with `BOOKMOBI` at the offset a MOBI or AZW3 carries it. */
 function bookMobiBytes(): Uint8Array {
   const bytes = new Uint8Array(120);
   bytes.set(encoder.encode("BOOKMOBI"), 60);
   return bytes;
 }
 
-/**
- * Removes `crypto.subtle` and returns the undo. The Plugin Worker has a `crypto`
- * without it (a `blob:` Worker is not a secure context); jsdom keeps `subtle` as
- * a getter on the prototype, so removing the own property alone would leave it
- * reachable.
- */
 function withoutSubtle(): () => void {
   const crypto = globalThis.crypto as unknown as Record<string, unknown>;
   const prototype = Object.getPrototypeOf(crypto) as Record<string, unknown>;
@@ -154,8 +141,6 @@ describe("fingerprint()", () => {
     expect(await fingerprint(9, head, tail)).not.toBe(await fingerprint(8, head, tail));
   });
 
-  // Hashing both 64 KB windows in one go could hold a slow device's Plugin
-  // Worker past the host's one-second heartbeat.
   it("yields to the event loop between blocks, so the Worker still answers the heartbeat", async () => {
     const head = new Uint8Array(FINGERPRINT_WINDOW).fill(1);
     const tail = new Uint8Array(FINGERPRINT_WINDOW).fill(2);

@@ -1,17 +1,8 @@
-/**
- * The zip reader the Reader Worker runs for EPUB and CBZ files (#653): it reads
- * only the end-of-central-directory record and the central directory to open an
- * archive, inflates one entry at a time, refuses a DRM-protected EPUB, and maps
- * every failure to a `ZipError` code the Frame already knows how to report.
- * The tests drive it with an in-memory ranged read, never a real file.
- */
-
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { ZipError, openZip, protectsContent, type RangedRead } from "./zip";
 import { inflateRaw } from "./test-support";
 
-/** A ranged read over `bytes`, recording what each call asked for. */
 function reader(bytes: Uint8Array): { read: RangedRead; calls: [number, number][] } {
   const calls: [number, number][] = [];
   return {
@@ -23,14 +14,12 @@ function reader(bytes: Uint8Array): { read: RangedRead; calls: [number, number][
   };
 }
 
-/** A zip whose entries `zipSync` stores and deflates the way a real one does. */
 function archive(files: Record<string, string>): Uint8Array {
   const entries: Record<string, Uint8Array> = {};
   for (const [name, value] of Object.entries(files)) entries[name] = strToU8(value);
   return zipSync(entries);
 }
 
-/** The offset of the end-of-central-directory record in `bytes`. */
 function eocdOffset(bytes: Uint8Array): number {
   for (let offset = bytes.length - 22; offset >= 0; offset -= 1) {
     if (
@@ -116,8 +105,6 @@ describe("opening an archive", () => {
   });
 
   it("returns a stored entry's bytes whole, the way the fixtures pack them", async () => {
-    // Every committed fixture stores its entries, images included: the bytes
-    // come straight out of the archive with no inflate step.
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00]);
     const bytes = zipSync({ "OEBPS/images/figure.png": png }, { level: 0 });
     const opened = await openZip(reader(bytes).read, bytes.length);

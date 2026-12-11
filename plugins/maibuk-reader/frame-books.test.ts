@@ -1,14 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Reader's Flowing view and Page view for books (#653) in jsdom: the real
- * `assets/ui/reader.js` and `assets/ui/sanitizer.js` against the real markup,
- * foliate's real bundled parsers, the real DOMPurify build, and a stand-in
- * Worker that answers `read`, `zip-list`, and `zip-entry` from a committed
- * fixture. Layout is the one seam: jsdom lays nothing out, so each test supplies
- * a section page count through `__readerTestHooks.measureFlow`. Every behavior
- * is driven by key presses or Commands and asserted on what the Frame drew or
- * posted.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +26,6 @@ const HTML = readFileSync(join(HERE, "assets/ui/reader.html"), "utf8");
 const SCRIPT = readFileSync(join(HERE, "assets/ui/reader.js"), "utf8");
 const SANITIZER = readFileSync(join(HERE, "assets/ui/sanitizer.js"), "utf8");
 
-/** The `labels` map the Worker builds from its runtime catalogs. */
 function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
   stats: Record<string, string>;
 } {
@@ -52,7 +41,6 @@ function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
 const LABELS = labelsFrom(en as Record<string, string>);
 const LABELS_ES = labelsFrom(es as Record<string, string>);
 
-/** The `shelfLabels` map the Worker builds from its runtime catalog. */
 function shelfLabelsFrom(catalog: Record<string, string>): FrameShelfLabels {
   return {
     shelf: catalog["page.shelf"],
@@ -193,24 +181,14 @@ function shelfLabelsFrom(catalog: Record<string, string>): FrameShelfLabels {
 const SHELF_LABELS = shelfLabelsFrom(en as Record<string, string>);
 const SHELF_LABELS_ES = shelfLabelsFrom(es as Record<string, string>);
 
-/**
- * One Shelf row as the Worker sends it, plus the fields the Frame must never
- * draw: the File Grant, the Fingerprint, and the storage key stay in the Worker.
- */
 type WireShelfRow = FrameShelfEntry & {
   grant: string;
   fingerprint: string;
   storageKey: string;
 };
 
-/**
- * Each wire row is read a moment before the one built ahead of it: the Worker
- * sends its rows most recently read first, so the Frame's default Recent sort
- * keeps the order a test builds them in.
- */
 let nextReadAt = 1_000_000;
 
-/** A wire row with every drawn field, and the three the Frame never sees. */
 function wireRow(overrides: Partial<FrameShelfEntry> & { id: string }): WireShelfRow {
   return {
     title: "A Document",
@@ -262,28 +240,23 @@ const UNREADABLE_ROW = wireRow({
   tone: 2,
 });
 
-/** A ready Shelf holding one readable, one Missing, and one unreadable row. */
 const READY_SHELF: FrameShelfState = {
   status: "ready",
   entries: [READABLE_ROW, MISSING_ROW, UNREADABLE_ROW],
 };
 
-/** One committed fixture's bytes. */
 function fixture(name: string): Uint8Array {
   return new Uint8Array(readFileSync(join(HERE, "fixtures", name)));
 }
 
-/** A ranged read over `bytes`, for opening the same archive in the test. */
 function ranged(bytes: Uint8Array) {
   return async (offset: number, length: number) => bytes.subarray(offset, offset + length);
 }
 
-/** The fixture archive, opened by the test to build a real content CFI. */
 async function archiveOf(bytes: Uint8Array) {
   return openZip(ranged(bytes), bytes.length);
 }
 
-/** Every non-empty text node under `root`, in document order. */
 function textNodes(root: Node): Text[] {
   const nodes: Text[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -294,11 +267,6 @@ function textNodes(root: Node): Text[] {
   return nodes;
 }
 
-/**
- * A CFI for the first character of `needle` in `entry` of `bytes`, the way the
- * Frame writes one after a page turn: the section's CFI joined to a range
- * inside that section's parsed document.
- */
 async function savedCfi(bytes: Uint8Array, entry: string, needle: string): Promise<string> {
   const archive = await archiveOf(bytes);
   const markup = await archive.readText(entry);
@@ -322,9 +290,7 @@ async function savedCfi(bytes: Uint8Array, entry: string, needle: string): Promi
 interface OpenOptions {
   format?: string;
   position?: unknown;
-  /** The Bookmarks the open carries (#958). */
   bookmarks?: unknown;
-  /** The Highlights the open carries (#959). */
   highlights?: unknown;
   settings?: {
     fontSize: number;
@@ -332,23 +298,15 @@ interface OpenOptions {
     pdfFit: "width" | "page";
     readingTheme?: string;
   };
-  /** Extra `__readerTestHooks` seams, such as a search clock. */
   hooks?: Record<string, unknown>;
-  /** Re-zip the fixture with every entry deflated, so the Frame inflates each one. */
   deflated?: boolean;
-  /** Garble every deflated entry the port hands over, so none inflates. */
   garbled?: boolean;
-  /** Opens the Frame on the Shelf, with these rows, instead of a Document. */
   shelf?: FrameShelfState;
-  /** The Shelf's localized strings; a shelf open without them draws nothing. */
   shelfLabels?: FrameShelfLabels;
-  /** The language the open message names, so `labels` stay a matching set. */
   language?: string;
-  /** The Shelf view settings the Worker remembered; a shelf open sends them with the Shelf. */
   shelfView?: ShelfViewSettings;
 }
 
-/** One `window.maibuk.port`: answers reads and archive requests from a fixture. */
 class FakeBookPort {
   onmessage: ((event: MessageEvent) => void) | null = null;
   readonly messages: Record<string, unknown>[] = [];
@@ -401,7 +359,6 @@ class FakeBookPort {
         bytes.byteOffset,
         bytes.byteOffset + bytes.byteLength
       ) as ArrayBuffer;
-      // A garbled archive keeps its directory but its deflated data will not inflate.
       if (this.garbled && deflated) new Uint8Array(buffer).fill(0xff);
       this.deliver({ kind: "zip-data", id, buffer, deflated });
     } catch (error) {
@@ -410,7 +367,6 @@ class FakeBookPort {
     }
   }
 
-  /** Hands the Frame one Worker -> Frame message. */
   deliver(message: Record<string, unknown>): void {
     this.onmessage?.({ data: message } as MessageEvent);
   }
@@ -424,7 +380,6 @@ interface Frame {
   shadowHits(): HTMLElement[];
 }
 
-/** Loads the Frame's markup, sanitizer, script, and stubs, with a fixture port. */
 function loadFrame(name: string, options: OpenOptions = {}): Frame {
   const bytes = options.deflated === true ? deflatedArchive(fixture(name)) : fixture(name);
   document.documentElement.innerHTML = HTML.replace(/^<!doctype html>\s*/i, "");
@@ -436,7 +391,6 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
     importPurify: async () => ({ default: purify }),
     viewportWidth: 800,
     viewportHeight: 600,
-    // jsdom has no layout: give each fixture section a stable page count.
     measureFlow: ({ sectionIndex }: { sectionIndex: number }) => (sectionIndex === 0 ? 3 : 2),
     positionDebounceMs: 20,
     onReady: (cleanup: () => void) => cleanups.push(cleanup),
@@ -498,19 +452,16 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
   return frame;
 }
 
-/** The element with `id`, which the loaded markup always carries. */
 function el(id: string): HTMLElement {
   const element = document.getElementById(id);
   if (element === null) throw new Error(`missing #${id}`);
   return element;
 }
 
-/** The Shelf's cells, as the Frame drew them, in grid order. */
 function shelfCells(): HTMLElement[] {
   return Array.from(el("shelf-root").querySelectorAll<HTMLElement>('[role="gridcell"]'));
 }
 
-/** The title line of one drawn cell, in whichever layout the Shelf draws it. */
 function cellTitle(cell: HTMLElement): string {
   return (
     cell.querySelector(".shelf-card__title, .shelf-list__title, .shelf-compact__title")
@@ -518,25 +469,18 @@ function cellTitle(cell: HTMLElement): string {
   );
 }
 
-/** The cell whose title line reads `title`. */
 function shelfCell(title: string): HTMLElement {
   const cell = shelfCells().find((candidate) => cellTitle(candidate) === title);
   if (cell === undefined) throw new Error(`no Shelf row titled ${title}`);
   return cell;
 }
 
-/** The row index the grid draws `cell` in. */
 function shelfRowOf(cell: HTMLElement): number {
   const rows = Array.from(el("shelf-root").querySelectorAll('[role="row"]'));
   const row = cell.closest('[role="row"]');
   return row === null ? -1 : rows.indexOf(row);
 }
 
-/** The Shelf's heading text. */
-/**
- * Tabs from the Shelf's toolbar into its grid: the search field is the first
- * stop on Wide, then the header and toolbar controls, then the grid's one cell.
- */
 async function tabToGrid(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   for (let step = 0; step < 12; step++) {
     await user.tab();
@@ -549,12 +493,10 @@ function shelfHeading(): string {
   return el("shelf-root").querySelector(".shelf__heading")?.textContent ?? "";
 }
 
-/** The Shelf's count line. */
 function shelfCount(): string {
   return el("shelf-root").querySelector(".shelf__count")?.textContent ?? "";
 }
 
-/** The Shelf button carrying `label` as its text, or the More button for a title. */
 function shelfButton(label: string): HTMLButtonElement {
   const button = Array.from(el("shelf-root").querySelectorAll("button")).find(
     (candidate) => candidate.textContent === label || candidate.getAttribute("aria-label") === label
@@ -563,14 +505,12 @@ function shelfButton(label: string): HTMLButtonElement {
   return button;
 }
 
-/** The labels of the Menu rows currently drawn, in order. */
 function menuRows(): string[] {
   return Array.from(document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')).map(
     (item) => item.textContent ?? ""
   );
 }
 
-/** The drawn Menu row carrying `label`. */
 function menuRow(label: string): HTMLButtonElement {
   const item = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')
@@ -579,12 +519,10 @@ function menuRow(label: string): HTMLButtonElement {
   return item;
 }
 
-/** Every message the Frame posted with this `kind`. */
 function posted(kind: string): Record<string, unknown>[] {
   return frame?.port.messages.filter((message) => message.kind === kind) ?? [];
 }
 
-/** The indexes of the marks the Frame has flagged as the current match. */
 function currentHitIndexes(current: Frame): number[] {
   return current
     .shadowHits()
@@ -606,7 +544,6 @@ beforeEach(() => {
     writable: true,
     value: vi.fn(),
   });
-  // jsdom never decodes an image; a rejected bitmap skips the optional cover.
   Object.defineProperty(globalThis, "createImageBitmap", {
     configurable: true,
     writable: true,
@@ -659,12 +596,9 @@ describe("Flowing view", () => {
     frame.open();
     const positions = () =>
       frame?.port.messages.filter((message) => message.kind === "position") ?? [];
-    // The report where the Document opened has no page before it.
     await vi.waitFor(() => expect(positions()).toHaveLength(1));
     expect(positions()[0]).not.toHaveProperty("words");
     const user = userEvent.setup();
-    // Chapter One shows 33 words, an image's alt text and the head's title
-    // excluded, over 3 pages: 11 words a page.
     await user.keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(positions()).toHaveLength(2));
     expect(positions()[1]?.words).toBe(11);
@@ -674,9 +608,6 @@ describe("Flowing view", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 2 in this section"));
     await vi.waitFor(() => expect(positions()).toHaveLength(4));
     expect(positions()[3]?.words).toBe(11);
-    // Chapter Two shows 18 words over 2 pages; its script, form, and frame are
-    // not words. Back counts the page it leaves too: Reading Stats decide
-    // which turns are reading.
     await user.keyboard("{ArrowLeft}");
     await vi.waitFor(() => expect(positions()).toHaveLength(5));
     expect(positions()[4]?.words).toBe(9);
@@ -688,8 +619,6 @@ describe("Flowing view", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
     const positions = () =>
       frame?.port.messages.filter((message) => message.kind === "position") ?? [];
-    // Let the debounced opening position land, so the page turn's position is
-    // not folded into it before the key press.
     await vi.waitFor(() => expect(positions().length).toBeGreaterThanOrEqual(1));
     await userEvent.setup().keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 3 in this section"));
@@ -723,8 +652,6 @@ describe("Flowing view", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
     await userEvent.setup().keyboard("{Control>}f{/Control}");
 
-    // The search yields with `setTimeout(0)` once a slice runs over 16 ms; the
-    // injected clock crosses that on the first section.
     const input = el("search-input") as HTMLInputElement;
     input.value = "spice";
     input.dispatchEvent(new Event("input"));
@@ -744,8 +671,6 @@ describe("Flowing view", () => {
     await user.type(el("search-input"), "spice");
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(el("search-status").textContent).toBe("1 of 3"));
-    // Section one reads "The spice must flow", "Spice is life ... The spice is
-    // the desert.": three marks, and only the first is current.
     expect(frame.shadowHits().map((hit) => hit.textContent)).toEqual(["spice", "Spice", "spice"]);
     expect(currentHitIndexes(frame)).toEqual([0]);
 
@@ -815,8 +740,6 @@ describe("Document markup", () => {
     expect(sources.filter((src) => src === null)).toHaveLength(2);
   });
 
-  // Most real EPUBs deflate their entries. The Worker hands them over as stored
-  // and the Frame inflates them natively, so the Worker never stalls on them.
   it("inflates a deflated EPUB's sections and images in the Frame", async () => {
     frame = loadFrame("flowing.epub", { deflated: true });
     frame.open();
@@ -863,17 +786,9 @@ describe("Escape order", () => {
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
 
-    // The author opens Contents: the engine writes the panel's visibility, and
-    // the app mirrors it into the toggle's aria-expanded a microtask later. A
-    // native click holds the task open across the next two lines, which is the
-    // only way to reach the redraw before the mirror lands (user-event flushes
-    // microtasks inside every step, and the race never happens there).
     el("contents-toggle").click();
     expect(el("contents").hidden).toBe(false);
 
-    // An appearance change in the same task re-renders the app before that
-    // mirror lands. The redraw must never re-impose its stale surfaces state
-    // on the DOM: the panel stays open, the toggle reads expanded.
     frame.port.deliver({ kind: "appearance", appearance: { colorScheme: "dark", eink: false } });
     expect(el("contents").hidden).toBe(false);
     await vi.waitFor(() =>
@@ -1010,12 +925,6 @@ describe("refusing an unreadable Document", () => {
   });
 });
 
-/**
- * The Shelf seam in the built bundle (#944 packet 7): the rows the Worker sends
- * draw into `#shelf-root`, the grid's keys and menus answer, and every Shelf
- * action comes back as the message the Worker acts on. Each test plays the
- * Worker's half by delivering the answer it would post.
- */
 describe("the Shelf", () => {
   it("draws a wire-shaped Shelf without the File Grant or Fingerprint", async () => {
     frame = loadFrame("flowing.epub");
@@ -1036,13 +945,11 @@ describe("the Shelf", () => {
       "Can't open this file"
     );
 
-    // A Missing Document wears the chip; a readable or unreadable one does not.
     const chip = shelfCell("Emma").querySelector(".shelf-card__chip");
     expect(chip?.textContent).toBe("Missing");
     expect(shelfCell("Dune").querySelector(".shelf-card__chip")).toBeNull();
     expect(shelfCell("Broken Spine").querySelector(".shelf-card__chip")).toBeNull();
 
-    // Whatever the Worker sent alongside a row, the Frame draws none of it.
     const markup = el("shelf-root").innerHTML;
     for (const row of [READABLE_ROW, MISSING_ROW, UNREADABLE_ROW]) {
       expect(markup).not.toContain(row.grant);
@@ -1068,8 +975,6 @@ describe("the Shelf", () => {
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(8));
     const user = userEvent.setup();
 
-    // The Shelf and Stats tabs come first on Wide, then the search field; the
-    // grid's single cell follows the toolbar: Tab reaches the grid, not each of its rows.
     await user.tab();
     expect(document.activeElement?.textContent).toBe("Shelf");
     await user.tab();
@@ -1086,8 +991,6 @@ describe("the Shelf", () => {
     expect(cellTitle(document.activeElement as HTMLElement)).toBe("Shelf Book 2");
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(shelfCells()[0]);
-    // At jsdom's 1024 px the Collections rail takes 240 px, and the five-column
-    // grid beside it puts the next row five cells along.
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(shelfCells()[5]);
     expect(shelfRowOf(document.activeElement as HTMLElement)).toBe(1);
@@ -1099,7 +1002,6 @@ describe("the Shelf", () => {
     await user.keyboard("{Home}");
     expect(document.activeElement).toBe(shelfCells()[0]);
 
-    // Enter on a readable row asks the Worker for its Document.
     await user.keyboard("{Enter}");
     expect(posted("shelf-command")).toContainEqual({
       kind: "shelf-command",
@@ -1121,7 +1023,6 @@ describe("the Shelf", () => {
     );
     await vi.waitFor(() => expect(document.activeElement).toBe(menuRow("Open")));
 
-    // Escape closes the menu and returns focus to the cell that opened it.
     await user.keyboard("{Escape}");
     await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
     expect(document.activeElement).toBe(shelfCells()[0]);
@@ -1131,8 +1032,6 @@ describe("the Shelf", () => {
     frame = loadFrame("flowing.epub");
     frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
-    // The page indicator stays mounted on the Shelf: its node is the proof
-    // that Back never remounts the app.
     const indicator = el("page-indicator");
 
     const user = userEvent.setup();
@@ -1145,12 +1044,10 @@ describe("the Shelf", () => {
       documentId: "doc-1",
     });
 
-    // The Worker plays its half: it opens the Document the row named.
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
     expect(frame.shadowText()).toContain("The spice must flow");
 
-    // Escape never leaves a Document (#950); Back to Shelf in the bars does.
     await user.keyboard("m");
     await user.click(el("back"));
     await vi.waitFor(() => expect(posted("back")).toHaveLength(1));
@@ -1240,7 +1137,6 @@ describe("the Shelf", () => {
       "Open PDF, EPUB, MOBI, AZW3, FB2, or CBZ files from your device."
     );
 
-    // Both buttons start a background Import (#948); neither opens a Document.
     const user = userEvent.setup();
     await user.click(shelfButton("Import files"));
     await user.click(shelfButton("Import folder"));
@@ -1271,14 +1167,10 @@ describe("the Shelf", () => {
     frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
 
-    // A fresh Shelf has no selected row, so the Command names none; the Worker
-    // falls back to its own selection (`session.ts`) and, with neither, does
-    // nothing.
     frame.port.deliver({ kind: "command", id: "removeFromShelf" });
     expect(posted("shelf-command")).toEqual([{ kind: "shelf-command", id: "removeFromShelf" }]);
     expect(posted("shelf-command")[0]).not.toHaveProperty("documentId");
 
-    // Selecting Emma makes it the row the next Command acts on.
     const user = userEvent.setup();
     await tabToGrid(user);
     await user.keyboard("{ArrowRight}");
@@ -1295,14 +1187,11 @@ describe("the Shelf", () => {
     frame = loadFrame("flowing.epub");
     frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
-    // Find is a reading Command: with the Shelf as the view nothing it acts on
-    // is drawn, so a host Command for it is a no-op.
     expect(el("search-bar").hidden).toBe(true);
     frame.port.deliver({ kind: "command", id: "findInDocument" });
     await Promise.resolve();
     expect(el("search-bar").hidden).toBe(true);
 
-    // The same Command opens the bar once the Frame draws a Document.
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
     frame.port.deliver({ kind: "command", id: "findInDocument" });
@@ -1310,7 +1199,6 @@ describe("the Shelf", () => {
   });
 });
 
-/** The six rows the Shelf views, sort, filter, and search tests share (#945). */
 function viewRows(): WireShelfRow[] {
   return [
     wireRow({
@@ -1426,12 +1314,10 @@ const ADDED_DESC = [
 ];
 
 describe("the Shelf's views, sort, filters, and search (#945)", () => {
-  /** The Shelf's titles, in the order the grid draws them. */
   function titles(): string[] {
     return shelfCells().map(cellTitle);
   }
 
-  /** The options popover whose visually hidden title reads `name`. */
   function popover(name: string): HTMLElement {
     const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find(
       (candidate) => {
@@ -1443,7 +1329,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     return dialog;
   }
 
-  /** The radio inside `scope` named by its aria-label, or by its text for a Sort row. */
   function radio(scope: ParentNode, name: string): HTMLButtonElement {
     const found = Array.from(scope.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find(
       (candidate) =>
@@ -1453,7 +1338,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     return found;
   }
 
-  /** The button inside `scope` whose text is exactly `text`. */
   function buttonIn(scope: ParentNode, text: string): HTMLButtonElement {
     const found = Array.from(scope.querySelectorAll<HTMLButtonElement>("button")).find(
       (candidate) => candidate.textContent?.trim() === text
@@ -1462,14 +1346,12 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     return found;
   }
 
-  /** The element in the document whose aria-label is exactly `label`. */
   function byLabel(label: string): HTMLElement {
     const found = document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
     if (found === null) throw new Error(`no element labelled ${label}`);
     return found;
   }
 
-  /** The Shelf's Filters toolbar button, which carries a badge once a filter is on. */
   function filtersButton(): HTMLButtonElement {
     const found = Array.from(el("shelf-root").querySelectorAll<HTMLButtonElement>("button")).find(
       (candidate) => candidate.textContent?.startsWith("Filters") === true
@@ -1478,7 +1360,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     return found;
   }
 
-  /** The settings of the last `shelf-view` the Frame posted. */
   function lastSettings(): Record<string, unknown> {
     const posts = posted("shelf-view");
     const last = posts[posts.length - 1];
@@ -1523,7 +1404,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     await vi.waitFor(() => expect(titles()).toEqual(PROGRESS_DESC));
     expect(lastSettings()).toMatchObject({ sort: "progress", descending: true });
 
-    // Progress is the checked radio, so it holds the group's one Tab stop; ArrowDown moves to Date added.
     radio(sort, "Progress").focus();
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(radio(sort, "Date added"));
@@ -1565,7 +1445,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     await vi.waitFor(() => expect(titles()).toEqual(["Dracula", "Fortunata y Jacinta"]));
     expect(byLabel("Remove filter Status: New")).toBeDefined();
 
-    // The chip sits outside the popover, so pressing it closes Filters too.
     await user.click(byLabel("Remove filter Status: New"));
     await vi.waitFor(() => expect(titles()).toEqual(RECENT_ORDER));
     expect(() => popover("Filters")).toThrow();
@@ -1692,10 +1571,8 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     const searchField = () =>
       el("shelf-root").querySelector<HTMLInputElement>('input[aria-label="Search the Shelf"]');
 
-    // Ctrl+F from the grid focuses the search field; Escape returns focus to the cell it came from.
     await tabToGrid(user);
     const firstCell = document.activeElement as HTMLElement;
-    // The Frame handles Ctrl+F itself so the browser's find bar stays shut.
     let findHandled: boolean | null = null;
     const onFind = (event: KeyboardEvent) => {
       if (event.key === "f") findHandled = event.defaultPrevented;
@@ -1710,9 +1587,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     await vi.waitFor(() => expect(titles()).toEqual(RECENT_ORDER));
     expect(document.activeElement).toBe(firstCell);
 
-    // "/" is the searchShelf Command's Default Shortcut, so the Frame leaves it
-    // unhandled: the shim forwards it and the host, honoring a Custom Shortcut,
-    // answers with the Command, which focuses the search field.
     let slashHandled: boolean | null = null;
     const onSlash = (event: KeyboardEvent) => {
       if (event.key === "/") slashHandled = event.defaultPrevented;
@@ -1728,12 +1602,10 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     await vi.waitFor(() => expect(titles()).toEqual(["Persuasion"]));
     expect(shelfCount()).toBe("1 of 6");
 
-    // A query that matches nothing draws the empty state, and the field keeps its text.
     await user.keyboard("zz");
     await vi.waitFor(() => expect(el("shelf-root").textContent).toContain("No Documents match"));
     expect(shelfCount()).toBe("0 of 6");
 
-    // Accents are folded: "galdos" finds "Benito Pérez Galdós".
     await user.clear(searchField() as HTMLInputElement);
     await user.keyboard("galdos");
     await vi.waitFor(() => expect(titles()).toEqual(["Fortunata y Jacinta"]));
@@ -1742,9 +1614,6 @@ describe("the Shelf's views, sort, filters, and search (#945)", () => {
     await user.keyboard("{Escape}");
     expect(searchField()?.value).toBe("");
     await vi.waitFor(() => expect(titles()).toEqual(RECENT_ORDER));
-    // Focus goes back to the Middlemarch cell that had it before "/". The search
-    // unmounted that cell while it filtered the grid, so the cell focus lands on
-    // is a new node for the same Document; the Document is what the author sees.
     expect(document.activeElement?.getAttribute("role")).toBe("gridcell");
     expect(cellTitle(document.activeElement as HTMLElement)).toBe("Middlemarch");
     expect(lastSettings()).toMatchObject({ search: "" });
@@ -1871,7 +1740,6 @@ describe("Collections in the Frame (#946)", () => {
     await vi.waitFor(() => expect(rail()).not.toBeNull());
     const user = userEvent.setup();
 
-    // A rail row filters the Shelf; the Worker is told to remember it.
     const research = Array.from(rail()?.querySelectorAll("button") ?? []).find((button) =>
       button.textContent?.startsWith("Research")
     ) as HTMLButtonElement;
@@ -1880,7 +1748,6 @@ describe("Collections in the Frame (#946)", () => {
     const views = posted("shelf-view");
     expect(views[views.length - 1].settings).toMatchObject({ collection: "col-1" });
 
-    // Rename Collection acts on the filtered one; Create posts the change.
     frame.port.deliver({ kind: "command", id: "renameCollection" });
     const field = () =>
       document.querySelector<HTMLInputElement>('[role="dialog"] input[type="text"]');
@@ -1896,7 +1763,6 @@ describe("Collections in the Frame (#946)", () => {
       })
     );
 
-    // New Collection opens the empty dialog from anywhere on the Shelf.
     frame.port.deliver({ kind: "command", id: "newCollection" });
     await vi.waitFor(() => expect(field()?.value).toBe(""));
     await user.type(field() as HTMLInputElement, "Poetry{Enter}");
@@ -1908,7 +1774,6 @@ describe("Collections in the Frame (#946)", () => {
       })
     );
 
-    // The Worker's republished Shelf draws the new Collection in the rail.
     frame.port.deliver({
       kind: "shelf",
       state: {
@@ -1925,7 +1790,6 @@ describe("cover jobs on the Shelf (#948)", () => {
   const COVER = "data:image/jpeg;base64,COVER";
 
   beforeEach(() => {
-    // jsdom decodes and draws no image: the bitmap and canvas stand in for them.
     Object.defineProperty(globalThis, "createImageBitmap", {
       configurable: true,
       writable: true,
@@ -1937,7 +1801,6 @@ describe("cover jobs on the Shelf (#948)", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(COVER);
   });
 
-  /** The Worker's cover job for `name`, as the Shelf session sends it. */
   function coverJob(name: string, format: string): Record<string, unknown> {
     return {
       kind: "cover-job",
@@ -1952,7 +1815,6 @@ describe("cover jobs on the Shelf (#948)", () => {
     return frame?.port.messages.find((message) => message.kind === "cover");
   }
 
-  /** Every read and archive request the Frame sent. */
   function requests(): Record<string, unknown>[] {
     return (frame?.port.messages ?? []).filter((message) =>
       ["read", "zip-list", "zip-entry"].includes(String(message.kind))
@@ -1969,7 +1831,6 @@ describe("cover jobs on the Shelf (#948)", () => {
     );
     expect(requests().map((request) => request.documentId)).not.toContain(undefined);
     expect(requests().map((request) => request.name)).toContain("OEBPS/images/cover.png");
-    // The Shelf stays as it was while the cover is drawn.
     expect(shelfCells()).toHaveLength(3);
   });
 
@@ -2018,7 +1879,6 @@ describe("cover jobs on the Shelf (#948)", () => {
     frame.open();
     frame.port.deliver(coverJob("flowing.epub", "epub"));
     frame.open();
-    // A fresh job after the open still runs, so the dropped one had time to answer.
     frame.port.deliver({ ...coverJob("flowing.epub", "epub"), documentId: "doc-8" });
     await vi.waitFor(() => expect(coverAnswer()?.documentId).toBe("doc-8"));
     const answers = (frame?.port.messages ?? []).filter((message) => message.kind === "cover");
@@ -2030,10 +1890,6 @@ describe("Reading Themes on real Documents (#953)", () => {
   const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" as const };
   const root = () => document.documentElement;
 
-  /**
-   * The Reading Theme on the Frame's root at the moment the stage first holds
-   * a page: the color the Document's first frame is painted in.
-   */
   function firstPaintedTheme(): Promise<string | undefined> {
     return new Promise((resolve) => {
       const stage = el("stage");
@@ -2081,7 +1937,6 @@ describe("Reading Themes on real Documents (#953)", () => {
     frame = loadFrame("flowing.epub", { settings: { ...SETTINGS, readingTheme: "dark" } });
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
-    // The author goes back to the Shelf, which keeps Maibuk's Light or Dark.
     frame.open({ shelf: READY_SHELF, shelfLabels: SHELF_LABELS });
     await vi.waitFor(() => expect(root().dataset.readingTheme).toBeUndefined());
     const painted = firstPaintedTheme();
@@ -2093,7 +1948,6 @@ describe("Reading Themes on real Documents (#953)", () => {
 describe("text settings and per-Document overrides (#954)", () => {
   const WIDE = { fontSize: 100, lineWidth: "wide", pdfFit: "width" as const };
   const sheet = () => within(document.body).getByRole("dialog", { name: LABELS.textSettings });
-  /** Every style sheet in the drawn section's shadow root, Reader's and the book's. */
   const css = () => {
     const host = el("stage").firstElementChild as HTMLElement;
     return Array.from((host.shadowRoot as ShadowRoot).querySelectorAll("style"))
@@ -2103,7 +1957,6 @@ describe("text settings and per-Document overrides (#954)", () => {
   const posted = (kind: string) =>
     frame?.port.messages.filter((message) => message.kind === kind) ?? [];
 
-  /** Presses Tab until `target` holds focus, as an author reaches a control. */
   async function tabTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
     for (let step = 0; step < 40 && document.activeElement !== target; step += 1) {
       await user.tab();
@@ -2132,7 +1985,6 @@ describe("text settings and per-Document overrides (#954)", () => {
     expect(css()).toContain("hyphens: auto !important");
     expect(css()).not.toContain("text-align");
     expect(css()).toContain("font-family: serif");
-    // 800 px wide less two 24 px margins.
     expect(el("stage").style.width).toBe("752px");
     expect(within(sheet()).getByText(LABELS.textPixels.replace("{{value}}", "20"))).not.toBeNull();
     expect(within(sheet()).getByText(LABELS.textScopeAllNote)).not.toBeNull();
@@ -2167,7 +2019,6 @@ describe("text settings and per-Document overrides (#954)", () => {
     await tabTo(user, view.getByRole("switch", { name: LABELS.textHyphenation }));
     await user.keyboard(" ");
     await vi.waitFor(() => expect(css()).toContain("hyphens: manual !important"));
-    // The arrows and Space stayed with the sheet's controls: the page never turned.
     expect(el("page-indicator").textContent).toBe("1 of 3 in this section");
 
     const spacing = view.getByRole("radiogroup", { name: LABELS.textParagraphSpacing });
@@ -2249,7 +2100,6 @@ describe("text settings and per-Document overrides (#954)", () => {
     expect(posted("text-override").at(-1)).toMatchObject({ override: { alignment: "justify" } });
     expect(posted("settings")).toHaveLength(settingsBefore);
 
-    // "All Documents" edits the defaults; this Document keeps its own.
     await tabTo(user, within(scope).getByRole("radio", { name: LABELS.textScopeDocument }));
     await user.keyboard("{ArrowLeft}");
     await vi.waitFor(() => expect(view.getByText(LABELS.textScopeAllNote)).not.toBeNull());
@@ -2294,10 +2144,8 @@ describe("text settings and per-Document overrides (#954)", () => {
       documentId: "doc-1",
       override: { publisherStyles: false },
     });
-    // The switch wrote this Document's override, never the defaults.
     expect(posted("settings")).toHaveLength(settingsBefore);
 
-    // All Documents still has Publisher Styles on; this Document keeps its own.
     await tabTo(user, within(scope).getByRole("radio", { name: LABELS.textScopeDocument }));
     await user.keyboard("{ArrowLeft}");
     await vi.waitFor(() => expect(view.getByText(LABELS.textScopeAllNote)).not.toBeNull());
@@ -2352,14 +2200,9 @@ describe("Custom Style (#956)", () => {
     await openEditor({ ...WIDE, alignment: "justify", customStyle: "p { text-align: center; }" });
     const all = styles();
     const reader = all[0].textContent ?? "";
-    // The text settings set the property with !important...
     expect(reader).toContain("text-align: justify !important");
-    // ...and Custom Style sets it again, important inside a cascade layer, which
-    // beats every unlayered important rule, the text settings' and the book's.
     expect(custom()).toMatch(/^@layer reader-custom-style \{/);
     expect(custom()).toContain("p { text-align: center !important; }");
-    // Drawn before the book's own sheet, so its layer is declared first: the
-    // strongest place for important declarations, even against a book's layers.
     const book = all.findIndex((style) => style.textContent?.includes("font-family: serif"));
     expect(all.findIndex((style) => style.hasAttribute("data-custom-style"))).toBeLessThan(book);
   });
@@ -2377,7 +2220,6 @@ describe("Custom Style (#956)", () => {
     expect(tokens("property")).toEqual(["color"]);
     expect(tokens("value").join("").trim()).toBe("red");
     expect(tokens("punctuation").join("")).toContain("{");
-    // The coloured layer mirrors the field exactly, so the caret sits on its text.
     const drawn = Array.from(editor().querySelectorAll(".code-block__text"))
       .map((line) => line.textContent)
       .join("\n");
@@ -2399,8 +2241,6 @@ describe("Custom Style (#956)", () => {
 
     field().focus();
     await user.keyboard("p {{{Enter}text-indent: 0;");
-    // Enter after a brace indents the next line; Shift+Tab outdents it, Tab
-    // inserts two spaces, and focus stays in the editor throughout.
     expect(field().value).toBe("p {\n  text-indent: 0;");
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     expect(field().value).toBe("p {\ntext-indent: 0;");
@@ -2417,7 +2257,6 @@ describe("Custom Style (#956)", () => {
     expect(posted("settings").at(-1)).toMatchObject({
       settings: { customStyle: "p {\ntext-indent: 0;  \n}" },
     });
-    // The keys stayed in the editor: the page never turned.
     expect(el("page-indicator").textContent).toBe("1 of 3 in this section");
 
     await user.keyboard("{Escape}");
@@ -2467,7 +2306,6 @@ describe("Custom Style (#956)", () => {
         override: { customStyle: "p { margin: 0; }\na { color: blue; }" },
       })
     );
-    // The defaults kept theirs.
     expect(posted("settings").some((m) => JSON.stringify(m).includes("color: blue"))).toBe(false);
     await user.click(within(editor()).getByRole("button", { name: LABELS.customStyleRevert }));
     expect(field().value).toBe("p { margin: 0; }");
@@ -2503,7 +2341,6 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     expect(document.activeElement).toBe(target);
   }
 
-  /** Opens a Flowing Document with `extra` fields on the open message, and its text settings. */
   async function openSheet(settings: Record<string, unknown> = WIDE, extra: object = {}) {
     frame = loadFrame("flowing.epub", { settings: settings as OpenOptions["settings"] });
     const deliver = frame.port.deliver.bind(frame.port);
@@ -2516,7 +2353,6 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     return userEvent.setup();
   }
 
-  /** Answers the Frame's last `font-read`, with bytes or as gone. */
   function answerFontRead(bytes: boolean) {
     const read = posted("font-read").at(-1) as { id: number; fontId: string };
     frame?.port.deliver(
@@ -2538,7 +2374,6 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(picker()).not.toBeNull());
     const view = within(picker());
-    // The picked font's radio takes focus, so the arrows move the choice.
     expect(document.activeElement).toBe(
       view.getByRole("radio", { name: new RegExp(LABELS.fontPublisher) })
     );
@@ -2549,10 +2384,8 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
     expect(view.getByRole("radio", { name: /Literata/ })).toHaveProperty("checked", true);
     expect(posted("settings").at(-1)).toMatchObject({ settings: { font: "literata" } });
     expect(posted("text-override")).toEqual([]);
-    // The arrows stayed with the picker: the page never turned.
     expect(el("page-indicator").textContent).toBe("1 of 3 in this section");
 
-    // Esc closes the picker only, back to the sheet with focus on the Font row.
     await user.keyboard("{Escape}");
     await vi.waitFor(() => expect(textSheet()).not.toBeNull());
     expect(document.activeElement).toBe(
@@ -2650,7 +2483,6 @@ describe("fonts: Publisher, bundled, system, and imported (#955)", () => {
         name: "Font, Publisher",
       })
     ).not.toBeNull();
-    // The Document keeps its choice, so the font returns if its file does.
     expect(
       posted("settings").filter(
         (m) => (m as { settings: { font?: string } }).settings.font === "publisher"
@@ -2813,7 +2645,6 @@ describe("Bookmarks in reflowable and comic Documents (#958)", () => {
     expect(el("bookmarks-panel")).not.toBeNull();
     for (const cleanup of frame.cleanups) cleanup();
     frame.cleanups.length = 0;
-    // A late retry would run after the test environment is gone (#958 CI).
     const frames = vi.spyOn(window, "requestAnimationFrame");
     try {
       vi.advanceTimersByTime(1000);
@@ -2854,7 +2685,6 @@ describe("Highlights and the selection menu (#959)", () => {
     note: string;
     text: string;
   };
-  /** The range the test selected; jsdom keeps no selection inside a shadow root. */
   let pick: Range | null = null;
   const hooks = { selectionRange: () => pick?.cloneRange() ?? null };
   const shadow = () =>
@@ -2949,8 +2779,6 @@ describe("Highlights and the selection menu (#959)", () => {
     await user.type(el("search-input"), "must flow");
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(el("search-status").textContent).toBe("1 of 1"));
-    // jsdom lays nothing out: the match sits 150 px down, the Find bar ends at
-    // 80 px, so the 112 px menu fits above the match only by covering the bar.
     const box = (top: number, bottom: number) =>
       ({ top, bottom, left: 300, right: 420, width: 120, height: bottom - top }) as DOMRect;
     const ranges = vi
@@ -2977,7 +2805,6 @@ describe("Highlights and the selection menu (#959)", () => {
 
   describe("Look up (#962)", () => {
     const lookUp = () => within(document.body).queryByRole("dialog", { name: LABELS.lookUpTitle });
-    /** Answers the Frame's last `lookup` the way the Worker relays `lookup.word`. */
     function answer(definition: string | null) {
       const request = posted("lookup").at(-1) as { id: number };
       frame?.port.deliver({ kind: "lookup-result", id: request.id, definition });
@@ -3064,7 +2891,6 @@ describe("Highlights and the selection menu (#959)", () => {
 
     it("opens from the menu by keyboard; Escape closes it and returns focus", async () => {
       const user = await openBook();
-      // Keyboard only: Find puts the match under the menu, as Shift+F10 in Find does.
       await user.keyboard("{Control>}f{/Control}");
       await user.type(el("search-input"), "Arrakis");
       await user.keyboard("{Enter}");
@@ -3083,7 +2909,6 @@ describe("Highlights and the selection menu (#959)", () => {
       await user.keyboard("{Escape}");
       expect(lookUp()).toBeNull();
       expect(document.activeElement).toBe(before);
-      // Escape closed the top layer only: Find is still open.
       expect(el("search-bar").hidden).toBe(false);
     });
   });
@@ -3208,7 +3033,6 @@ describe("Highlights and the selection menu (#959)", () => {
 
 describe("Reading Stats (#964)", () => {
   const MIN = 60_000;
-  // 29 November 2026, local noon: day 333 of the year.
   const NOW = new Date(2026, 10, 29, 12).getTime();
   const STATS = {
     days: {
@@ -3224,14 +3048,10 @@ describe("Reading Stats (#964)", () => {
         sessions: 3,
         read: 0.5,
         finishedAt: new Date(2026, 10, 21, 20).getTime(),
-        // 50,000 words in 2 hours: 417 words per minute.
         words: 50_000,
         wordMs: 2 * 60 * MIN,
       },
-      // 9,000 words in 30 minutes: 300 words per minute.
       "doc-2": { ms: 30 * MIN, sessions: 1, read: 0.1, words: 9_000, wordMs: 30 * MIN },
-      // Removed from the Shelf: its time stays in the heatmap and totals. It
-      // was read before Reader counted words, so it has no words per minute.
       "doc-gone": { ms: 25 * MIN, sessions: 1, read: 0.2 },
     },
     sessions: [
@@ -3270,7 +3090,6 @@ describe("Reading Stats (#964)", () => {
     frame.port.deliver({ kind: "reading-stats", stats });
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
     const user = userEvent.setup();
-    // The Shelf tab is the first stop; Tab reaches Stats and Enter opens it.
     await user.tab();
     await user.tab();
     expect(document.activeElement?.textContent).toBe("Stats");
@@ -3286,7 +3105,6 @@ describe("Reading Stats (#964)", () => {
       "page"
     );
     expect(within(el("shelf-root")).getByRole("heading", { name: "Reading Stats" })).toBeTruthy();
-    // 10 + 45 + 90 minutes in 2026 on three days.
     expect(heatmap()?.getAttribute("aria-label")).toBe(
       "Calendar of reading time in 2026: read on 3 days, 2 hours in total."
     );
@@ -3295,16 +3113,13 @@ describe("Reading Stats (#964)", () => {
     expect(cell("2026-11-20")?.className).toContain("stats-cell--3");
     expect(cell("2026-03-02")?.className).toContain("stats-cell--1");
     expect(cell("2026-11-22")?.getAttribute("title")).toBe("Nov 22: no reading");
-    // Days after today are blank.
     expect(cell("2026-11-30")).toBeNull();
     expect(totals()).toEqual([
       ["Time read", "2 h", "in 2026"],
       ["Documents finished", "1", "1 this month"],
-      // 59,000 words over the 150 minutes they were read in; doc-gone has no words.
       ["Average speed", "393 wpm", "words per minute"],
       ["Days read", "3", "of 333 so far"],
     ]);
-    // The table lists the Documents still on the Shelf.
     const rows = within(el("shelf-root")).getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(rows[1]?.textContent).toContain("Dune");
@@ -3326,7 +3141,6 @@ describe("Reading Stats (#964)", () => {
       "Calendar of reading time in 2025: read on 2 days, 1 hours in total."
     );
     expect(totals()[0]).toEqual(["Time read", "1 h", "in 2025"]);
-    // No Reading Stats before 2025: Previous year stops there.
     expect((previous as HTMLButtonElement).disabled).toBe(true);
     next.focus();
     await user.keyboard("{Enter}");
@@ -3338,7 +3152,6 @@ describe("Reading Stats (#964)", () => {
     await user.keyboard("{Enter}");
     expect(header.getAttribute("aria-sort")).toBe("ascending");
 
-    // Speed sorts by words per minute, fastest first, then slowest first.
     const titles = () =>
       within(el("shelf-root"))
         .getAllByRole("row")
@@ -3352,7 +3165,6 @@ describe("Reading Stats (#964)", () => {
     await user.keyboard("{Enter}");
     expect(titles()).toEqual(["Emma", "Dune"]);
 
-    // The Shelf tab goes back to the grid.
     within(el("shelf-root")).getByRole("button", { name: "Shelf" }).focus();
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(shelfCells()).toHaveLength(3));
@@ -3408,7 +3220,6 @@ describe("Reading Stats (#964)", () => {
       ["Finished", "Nov 21, 2026"],
     ]);
     expect(within(dialog).getByRole("progressbar", { name: "Progress" })).toBeTruthy();
-    // Half the Document in two hours; 0.58 of it is left at 42%.
     expect(dialog.textContent).toContain("2 h 20 min");
     expect(dialog.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
       "Minutes read per day, Nov 16 to Nov 29: 75 minutes in total."
@@ -3441,7 +3252,6 @@ describe("Reading Stats (#964)", () => {
     );
     expect(dialog.textContent).toContain("Fixture");
     expect(dialog.textContent).toContain("30 min");
-    // Read before Reader counted words: no words per minute yet.
     const speed = Array.from(dialog.querySelectorAll(".doc-stats__stat")).find(
       (row) => row.querySelector("dt")?.textContent === "Speed"
     );

@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Import rules (#948) through the Plugin test kit: the real broker, the
- * File Grant fakes, and Plugin storage. Every file a pick returns is
- * Fingerprinted and sorted into added, already on the Shelf, relinked, or
- * unreadable; a Fingerprint seen twice in one import is added once; Cancel
- * keeps what was added and stops the rest.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,14 +32,12 @@ function setup() {
   const host = createTestHost({ manifest: readerManifest(), storage });
   const client = createPluginClient(host.port);
   const library = createShelfService(client);
-  /** Picks a folder of `files` through the real `files.pick`, as the Import does. */
   async function pickFolder(files: { name: string; bytes: Uint8Array }[], name = "Library") {
     host.files.queueFolderPick({ name, files });
     const picked = await client.files.pick({ extensions: [...SUPPORTED_EXTENSIONS], folder: true });
     if (picked === null) throw new Error("no folder");
     return picked.grants;
   }
-  /** Picks several files through the real `files.pick`, as Import files does. */
   async function pickFiles(files: { name: string; bytes: Uint8Array }[]) {
     host.files.queueFilesPick(files);
     const picked = await client.files.pick({
@@ -88,7 +79,6 @@ describe("runImport()", () => {
           .map((entry) => [entry.title, entry.author, entry.format, entry.coverPending])
           .sort()
       ).toEqual([
-        // Dune.pdf names no title, so its file name does; flowing.epub's OPF names its own.
         ["Dune", "", "pdf", true],
         ["Dune", "Frank Herbert", "epub", true],
       ]);
@@ -103,7 +93,6 @@ describe("runImport()", () => {
       const first = await pickFolder([{ name: "Dune.pdf", bytes: pdfBytes("dune") }]);
       await runImport({ client, library }, first, { kind: "folder", name: "Library" });
       const before = shelf();
-      // The same bytes under another name: same Fingerprint, so the same Document.
       const second = await pickFolder([{ name: "Dune copy.pdf", bytes: pdfBytes("dune") }]);
       const report = await runImport({ client, library }, second, {
         kind: "folder",
@@ -111,7 +100,6 @@ describe("runImport()", () => {
       });
       expect(names(report)).toMatchObject({ added: [], alreadyOnShelf: ["Dune copy.pdf"] });
       expect(shelf()).toEqual(before);
-      // The new grant is released; the Shelf keeps the grant it had.
       expect((await client.files.list()).map((grant) => grant.grant)).toEqual([before[0].grant]);
     } finally {
       await host.stop();
@@ -143,7 +131,6 @@ describe("runImport()", () => {
         duplicates: 0,
       });
       expect(shelf()).toEqual(before);
-      // Every grant the Shelf holds is still live: none was released by mistake.
       const live = (await client.files.list()).map((grant) => grant.grant).sort();
       expect(live).toEqual(before.map((entry) => entry.grant).sort());
     } finally {
@@ -199,8 +186,6 @@ describe("runImport()", () => {
     }
   });
 
-  // A second copy repeats the first copy's outcome: only a copy of a file this
-  // Import added is a duplicate "added once".
   it("reports a second copy as the first was sorted: already on the Shelf, or unreadable", async () => {
     const { host, client, library, pickFolder, shelf } = setup();
     try {
@@ -256,7 +241,6 @@ describe("runImport()", () => {
         unreadable: ["Broken.epub:corrupt", "Locked.epub:drm", "Store.mobi:drm"],
       });
       expect(shelf().map((entry) => entry.title)).toEqual(["Notes"]);
-      // The unreadable files' grants are released.
       expect(await client.files.list()).toHaveLength(1);
     } finally {
       await host.stop();
@@ -378,7 +362,6 @@ describe("runImport()", () => {
           .map((entry) => entry.title)
           .sort()
       ).toEqual(["A", "B"]);
-      // The files never sorted are let go: only the two added Documents hold grants.
       expect((await client.files.list()).map((grant) => grant.grant).sort()).toEqual(
         shelf()
           .map((entry) => entry.grant)
@@ -402,7 +385,6 @@ describe("runImport()", () => {
         }))
       );
       const running = runImport({ client, library }, grants, { kind: "folder", name: "Library" });
-      // The reading view saves progress while the Import runs.
       await library.updateShelf((current) =>
         current.map((entry) =>
           entry.id === openId ? { ...entry, progress: { fraction: 0.5 } } : entry
@@ -422,7 +404,6 @@ describe("runImport()", () => {
 describe("collisions (#949)", () => {
   const folder = { kind: "folder", name: "Library" } as const;
 
-  /** A Shelf with Middlemarch read to 34%, 2 Bookmarks, 1 Highlight, and in the Collection "Eliot". */
   async function shelfWithMiddlemarch(ctx: ReturnType<typeof setup>) {
     const { client, library, pickFiles, storage, shelf } = ctx;
     await runImport(
@@ -480,12 +461,10 @@ describe("collisions (#949)", () => {
           removal: { bookmarks: 2, highlights: 1 },
         },
       });
-      // The colliding file is not on the Shelf yet, and its grant is held for the choice.
       expect(shelf().filter((row) => row.title.toLowerCase() === "middlemarch")).toEqual(before);
       expect((await client.files.list()).map((grant) => grant.grant)).toContain(
         report.collisions[0].file.grant
       );
-      // Imported Documents carry their own title and author.
       expect(shelf().find((row) => row.title === "Emma")?.author).toBe("Jane Austen");
     } finally {
       await host.stop();
@@ -518,7 +497,6 @@ describe("collisions (#949)", () => {
       expect(afterKeep.added).toEqual(["middlemarch-2.epub"]);
       expect(shelf()).toHaveLength(2);
       expect(shelf().every((row) => row.title === "Middlemarch")).toBe(true);
-      // The old Document keeps everything it had.
       expect(before.every((row) => shelf().some((now) => now.id === row.id))).toBe(true);
     } finally {
       await host.stop();
@@ -551,7 +529,6 @@ describe("collisions (#949)", () => {
       for (const key of [positionKey(old.id), bookmarksKey(old.id), highlightsKey(old.id)]) {
         expect(storage.has(key)).toBe(false);
       }
-      // The old file's grant is released; the new one is held by the Shelf.
       const live = (await client.files.list()).map((grant) => grant.grant);
       expect(live).toEqual([rows[0].grant]);
     } finally {
@@ -581,7 +558,6 @@ describe("collisions (#949)", () => {
           .sort()
       );
 
-      // A Keep both from a later collision joins the same Collection.
       const second = await runImport(
         { client, library },
         await pickFolder(
@@ -613,7 +589,6 @@ describe("collisions (#949)", () => {
         ]),
         { kind: "folder", name: "Library", collect: true }
       );
-      // Only a collision: nothing was filed, so the report names no Collection.
       expect(report.collection).toBeUndefined();
       const next = await applyCollisionChoices({ client, library }, report, {
         [report.collisions[0].id]: "replace",
@@ -668,7 +643,6 @@ describe("collisions (#949)", () => {
         folder
       );
       const grant = report.collisions[0].file.grant;
-      // A Shelf that no longer parses as a list fails the write the choice needs.
       const failing = { ...library, updateShelf: () => Promise.reject(new Error("refused")) };
       const next = await applyCollisionChoices({ client, library: failing }, report, {
         [report.collisions[0].id]: "keep",
@@ -733,13 +707,11 @@ describe("createImporter() collisions (#949)", () => {
       const [first, second] = importer.state?.report.collisions ?? [];
       expect(second).toBeDefined();
 
-      // One choice missing: nothing applies, dismiss and a new Import are refused.
       expect(await importer.resolve({ [first.id]: "skip" })).toBe(false);
       importer.dismiss();
       expect(importer.state?.report.collisions).toHaveLength(2);
       expect(importer.start([], { kind: "files" })).toBe(false);
 
-      // Apply to all is every row with the same choice.
       expect(await importer.resolve({ [first.id]: "keep", [second.id]: "keep" })).toBe(true);
       expect(importer.state?.report.collisions).toEqual([]);
       expect(shelf()).toHaveLength(4);

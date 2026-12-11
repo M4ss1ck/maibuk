@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Send to Note and Export Markdown on the Worker side (#961), through the
- * Plugin test kit: the real broker, its Library, and its file saver. Node's
- * Blob stands in for jsdom's, which Node's MessageChannel cannot clone, so the
- * saved file crosses the port the way it does in a Worker.
- */
 
 import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -84,7 +78,6 @@ describe("Highlights export (#961)", () => {
 
   it("Send to Note creates one Note in the drawn format and says so", async () => {
     const { harness, send } = await reading();
-    // Reader holds no library:read to list Notes back, so the real call is watched.
     const create = vi.spyOn(harness.client.library.notes, "create");
     try {
       send("note");
@@ -149,7 +142,6 @@ describe("Highlights export (#961)", () => {
       harness.host.files.queueSaveCancel();
       send("markdown");
       send("note");
-      // The Note's toast arrives after the cancelled save settled.
       await vi.waitFor(() => expect(harness.host.notifications).toHaveLength(1));
       expect(harness.host.notifications[0].message).toBe(translate("en", "highlights.sent"));
       expect(harness.host.files.saves).toHaveLength(0);

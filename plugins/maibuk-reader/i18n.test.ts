@@ -1,9 +1,3 @@
-/**
- * Reader's strings (#653): the runtime catalog the Shelf draws from and the
- * manifest locales the host applies. English and Spanish ship the same keys,
- * every host-visible manifest field has a translation, and no value is empty.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

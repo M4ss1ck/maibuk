@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Reader's book sanitizer (#653): the classic script the Frame loads before
- * `reader.js`, driven here with the real DOMPurify build and an XML document the
- * way an EPUB section is parsed. Book markup is untrusted, so every dangerous
- * tag, handler, scheme, and network URL must go, while archive-relative
- * references must come back as the `blob:` URLs the Frame owns.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,7 +39,6 @@ interface Sanitizer {
   mediaTypeFor(path: string): string;
 }
 
-/** Loads the classic script and returns the global it defines. */
 function loadSanitizer(): Sanitizer {
   new Function(SOURCE)();
   const sanitizer = (globalThis as Record<string, unknown>).ReaderSanitizer;
@@ -54,7 +46,6 @@ function loadSanitizer(): Sanitizer {
   return sanitizer as Sanitizer;
 }
 
-/** Parses fixture markup the way foliate parses an EPUB section. */
 function section(markup: string): Document {
   return new DOMParser().parseFromString(
     `<?xml version="1.0" encoding="utf-8"?>
@@ -250,7 +241,6 @@ describe("readingCss", () => {
     expect(narrow).toContain("max-width: 30em");
     const wide = sanitizer.readingCss({ fontSize: 100, lineWidth: "wide" });
     expect(wide).toContain("max-width: 48em");
-    // A light/dark switch only updates the tokens; a baked-in colour would stay.
     expect(wide).toContain("color: var(--reading-ink, var(--maibuk-color-foreground");
     expect(wide).toContain("background: transparent");
     expect(wide).not.toMatch(/#111111|#e5e5e5/);

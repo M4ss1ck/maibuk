@@ -4,7 +4,7 @@ status: accepted
 
 # Reader decisions
 
-Decisions in the Reader Built-in Plugin Frame (`plugins/maibuk-reader/frame/`), recovered from code comments under ADR 0045. They refine ADR 0021.
+Decisions in the Reader Built-in Plugin (`plugins/maibuk-reader/`), recovered from code comments under ADR 0045. They refine ADR 0021.
 
 ## Decisions
 
@@ -1280,3 +1280,711 @@ Governs: `plugins/maibuk-reader/frame/use-layout-mode.ts`
 In plugins/maibuk-reader/frame/use-reduced-motion.ts, useReducedMotion reads MOTION_TOKEN from the Frame root instead of a media query. The host writes its resolved app motion preference onto the root inline style and resends it on change, so the Frame follows the app choice rather than the OS setting, and one MutationObserver on the style attribute catches every committed update. Reversing this makes Reader motion ignore the preference Maibuk resolved for the app.
 
 Governs: `plugins/maibuk-reader/frame/use-reduced-motion.ts`
+
+### The Preact portal roots use display: contents so portaled markup keeps its layout
+
+In plugins/maibuk-reader/assets/ui/reader.css, #search-root and #contents-root are display: contents. The Preact app portals the search bar and the Contents panel into those roots. A box on #contents-root would make it a flex item of #body and squeeze the viewer beside it, so the roots stay layout neutral. Giving either root a box breaks the panel layout the legacy markup held.
+
+Governs: `plugins/maibuk-reader/assets/ui/reader.css`
+
+### The pdf.js text layer takes only placement rules from reader.css
+
+In plugins/maibuk-reader/assets/ui/reader.css, #text-layer sets only position, inset, overflow, line height, and transform origin over the page canvas. pdf.js puts the selectable text layer over the canvas, and the viewer CSS that the session sends with the display source carries the remaining text-layer rules. Reimplementing those rules in Reader drifts from the pdf.js version the Document loads and misplaces the text spans.
+
+Governs: `plugins/maibuk-reader/assets/ui/reader.css`
+
+### A PDF Highlight note dot stays in the text layer and takes the PDF page ink
+
+In plugins/maibuk-reader/assets/ui/reader.css, .textLayer .reader-hl-dot keeps position static and draws in --pdf-ink. pdf.js makes the text layer's text transparent over the drawn page, so a dot placed like a layer span would leave the line, and the always white PDF page needs its own ink rather than a Reading Theme color. Moving the dot out of the line or recoloring it breaks the highlight marker.
+
+Governs: `plugins/maibuk-reader/assets/ui/reader.css`
+
+### The Tap Zone preview sits one layer below the picker, whose scrim stays clear
+
+In plugins/maibuk-reader/assets/ui/reader.css, .tap-zone-preview uses z-index calc(var(--z-dialog) - 1), and .tap-zone-picker .kit-scrim is transparent. The preview must show the real page under the picker so the author can map taps to page regions, so the picker's layer must not paint an opaque scrim or rise over the preview. Raising the preview or restoring the scrim hides the page the picker describes.
+
+Governs: `plugins/maibuk-reader/assets/ui/reader.css`
+
+### Only the viewer takes the Reading Theme ink while the body keeps Maibuk's
+
+In plugins/maibuk-reader/assets/ui/reader.css, the Reading Theme block paints --reading-page on the body, the viewer, and a Flowing view's stage, but paints --reading-ink only on the viewer and the Flowing stage. The page and its gutter take the Reading Theme, a PDF or CBZ page is never recolored, and panels, the search bar, and sheets stay on Maibuk's surfaces with Maibuk's ink. Inking the body puts Reading Theme ink on Maibuk chrome and makes those controls unreadable.
+
+Governs: `plugins/maibuk-reader/assets/ui/reader.css`
+
+### sanitizer.js stays a separate classic script that never touches the port or the reading UI, so its security rules can be tested without a Frame run
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, the file strips dangerous markup and rewrites relative references to archive blob: URLs as a classic script loaded before reader.js, and it never reaches the port or the reading UI. Keeping the two jobs in their own file lets sanitizer.test.ts load the shipped source with new Function and drive it with a real DOMPurify instance. Inlining the rules into the Frame script or letting them touch the port leaves the security behavior testable only through a full Frame run.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### FORBID_TAGS blocks every tag that can execute, submit, embed, or restyle the Frame
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, FORBID_TAGS lists script, frame, object, embed, form, input, button, textarea, select, base, and meta because each can run code, submit a form, embed external content, or restyle the whole Frame. DOMPurify removes them from every section before it is drawn. Dropping a tag from the list, such as form or meta, reopens that capability inside the sandboxed Frame.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### ALLOWED_URI_REGEXP keeps only blob:, data:, and relative references, so javascript: URLs never survive
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, ALLOWED_URI_REGEXP admits blob: and data: URLs and relative references, while DOMPurify drops every other scheme, javascript: above all. The Frame needs blob: and data: for images it already made and relative references for archive files. Loosening the expression lets a scheme URL reach the network or run code from book markup.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### sanitizeDocument scrubs external and protocol-relative URLs before DOMPurify because DOMPurify lets some through
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, sanitizeDocument removes network and script URLs from src, href, poster, data, srcset, xlink:href, and CSS before it calls DOMPurify. DOMPurify lets some protocol-relative and external URLs through, so the earlier scrub is what keeps them out. Reordering the two passes or dropping the scrub leaves book markup able to reach the network.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### sanitizeDocument falls back to documentElement because an XHTML section parsed as XML has no body property
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, sanitizeDocument sanitizes doc.body, then a body element, then doc.documentElement, because an XHTML section parsed as XML exposes no body property. The whole section stays untrusted in that case, so sanitizing the document element covers what body would have covered. Simplifying to doc.body leaves XML-parsed sections unsanitized.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### readingCss draws text in the live Reading Theme ink token so a theme switch recolors an open section
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, readingCss sets color through var(--reading-ink, var(--maibuk-color-foreground, #1a1a1a)) and keeps the background transparent, so an open section follows a Reading Theme switch without redrawing. With a base length it also scales the author text size by the font setting and lets line height, alignment, hyphenation, and paragraph spacing win over book rules; without one, a fixed-layout page takes only the scale. A fixed color or a background freezes the section at the theme it opened with.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### importantCss adds !important only to style declarations, because @font-face and @page descriptors and keyframes drop it
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, importantCss appends !important to each declaration of a style rule and rewrites html, body, and :root selectors to .reader-flow, the page root in the shadow tree. At-rule descriptors such as @font-face and @page, and keyframes, stay as written because !important there drops the declaration. Adding it everywhere silently loses font faces, page rules, and animations from Custom Style.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### The Custom Style parser reads an unquoted url() to its closing paren because a data: URL may contain semicolons
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, importantCss scans an unquoted url() token through its closing paren instead of ending at the next semicolon. A data: URL inside url() can carry semicolons, so a semicolon-based split cuts the token and misreads the rest of the rule. Removing the url() branch breaks Custom Style that embeds a data: image.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### customStyle strips @import, non-data url(), and file image-set() then wraps the rest in a layer with !important
+
+In plugins/maibuk-reader/assets/ui/sanitizer.js, customStyle removes every @import, every url() that is not a data: URL, and every image-set() that names a file, reporting each removal with its line. Custom Style has no archive to resolve against, so any surviving reference would reach the network. The rest goes into the reader-custom-style cascade layer with !important on each declaration, and important declarations in a layer beat unlayered important ones whatever their specificity, so the author rules win over Publisher Styles and text settings.
+
+Governs: `plugins/maibuk-reader/assets/ui/sanitizer.js`
+
+### Shelf row spacing lives in the row margin because the virtual window adds the measured gap to its stride
+
+In plugins/maibuk-reader/assets/ui/shelf.css, .shelf__grid sets gap to 0 while .shelf__row carries its spacing as margin-bottom, mirrored by WIDE_ROW_GAP and NARROW_ROW_GAP in frame/shelf.tsx. The virtual window adds that gap constant to the measured row height when it computes stride, so a flex or grid gap here would add spacing the stride does not count and the padded rows would drift from the drawn rows.
+
+Governs: `plugins/maibuk-reader/assets/ui/shelf.css`
+
+### The Narrow cover override needs !important because the kit Cover writes its size inline
+
+In plugins/maibuk-reader/assets/ui/shelf.css, .shelf-card--narrow .kit-cover sets width and height with !important while the cover fills its cell at a 2:3 ratio. The kit Cover in frame/kit/cover.tsx writes its width and height as an inline style, and inline styles outrank unlayered author rules, so dropping !important leaves the Narrow cover at the Wide size.
+
+Governs: `plugins/maibuk-reader/assets/ui/shelf.css`
+
+### The Shelf Import card paints below modal layers so a Sheet or Dialog covers it
+
+In plugins/maibuk-reader/assets/ui/shelf.css, .shelf-import-card uses z-index var(--z-panel), which tokens.css orders below the popover and dialog layers. A phone Sheet or a Dialog must cover the floating card; raising the card above them made it take taps meant for the Sheet's lower rows (#948).
+
+Governs: `plugins/maibuk-reader/assets/ui/shelf.css`
+
+### The Narrow Import report is a full-height Sheet rather than the kit's 85vh
+
+In plugins/maibuk-reader/assets/ui/shelf.css, .kit-layer--sheet.shelf-import-report .kit-sheet sets height and max-height to 100vh and removes the sheet radius, overriding the 85vh cap in kit.css. The Narrow report follows the ImportSheet artboard as the whole task surface; dropping the override returns it to the kit's shorter sheet, which is not the drawn shape (#948).
+
+Governs: `plugins/maibuk-reader/assets/ui/shelf.css`
+
+### Only the author line is a block in the Stats table so the row border stays on the row
+
+In plugins/maibuk-reader/assets/ui/shelf.css, .stats-table__author is display:block so it stacks under the title, while .stats-table__meta keeps only the shared type. Making the table cell itself block sizes it to its text and draws its border mid-row instead of at the row edge, which is why the stacking happens inside the cell.
+
+Governs: `plugins/maibuk-reader/assets/ui/shelf.css`
+
+### The format badge on a cover keeps the same ink in Maibuk Light and Dark
+
+In plugins/maibuk-reader/assets/ui/tokens.css, --format-badge-bg and --format-badge-fg are fixed values rather than host chrome tokens. The badge sits on generated cover art whose tone pairs are fixed in both color schemes, so theming its ink changes contrast against an unchanged cover. Mapping the badge to the chrome tokens makes it unreadable over some tone pairs.
+
+Governs: `plugins/maibuk-reader/assets/ui/tokens.css`
+
+### Reading Theme swatches draw each theme's own page and ink, not the theme in force
+
+In plugins/maibuk-reader/assets/ui/tokens.css, the [data-reading-swatch] rules set --swatch-page and --swatch-ink to fixed colors for Light, Sepia, Dark, and Black. The swatches are the picker's preview of each theme, so they must show that theme while another one is applied. Replacing the values with --reading-page and --reading-ink makes every swatch show the current theme and removes the choice's preview.
+
+Governs: `plugins/maibuk-reader/assets/ui/tokens.css`
+
+### E-ink draws code in ink alone while a removed line keeps its strike-through
+
+In plugins/maibuk-reader/assets/ui/tokens.css, the [data-eink="true"] block maps every code token, --code-removed included, to var(--fg). Color cannot separate a removed line on a grayscale panel, so reader.css .code-block__t--removed keeps its text-decoration line-through as the only cue. Restoring a color to --code-removed or dropping the strike-through makes a removal indistinguishable from the code around it.
+
+Governs: `plugins/maibuk-reader/assets/ui/tokens.css`
+
+### onFinished in createCoverJobs reports a failed shelf write as null, not an empty Shelf
+
+In plugins/maibuk-reader/cover-jobs.ts, CoverJobsDeps.onFinished runs after each answer with the Shelf as stored, or null when library.updateShelf threw. The null is a failure result the session can skip so the Frame keeps the rows it drew. Passing an empty array on a failed write would redraw a Shelf with no Documents.
+
+Governs: `plugins/maibuk-reader/cover-jobs.ts`
+
+### finish in createCoverJobs ignores an answer whose documentId no longer owns the job
+
+In plugins/maibuk-reader/cover-jobs.ts, CoverJobs.finish compares the answer's documentId with the running job and returns when they differ, so an answer that arrives after the job was cancelled, timed out, or replaced files nothing. Filing by arrival order instead would clear coverPending or write a cover for the wrong Document. The documentId is the only thing that ties a Frame answer to its job.
+
+Governs: `plugins/maibuk-reader/cover-jobs.ts`
+
+### end in createCoverJobs stops a job for good and leaves the Document in the asked set
+
+In plugins/maibuk-reader/cover-jobs.ts, CoverJobs.end clears the running job without deleting its id from the asked set, so the Document is never asked for a cover again this session. cancel is the opposite: it deletes the id so the Shelf asks again. Giving end cancel's re-ask behavior would restart cover jobs after dispose.
+
+Governs: `plugins/maibuk-reader/cover-jobs.ts`
+
+### The asked set in createCoverJobs limits each Document to one cover attempt per session
+
+In plugins/maibuk-reader/cover-jobs.ts, createCoverJobs adds a Document id to asked when start launches its job, and only cancel removes it, so a timeout or failed write does not schedule another attempt in the same session. Opening the Document later still draws the real cover. Dropping the set would retry an unreadable or unresponsive Document on every Shelf redraw.
+
+Governs: `plugins/maibuk-reader/cover-jobs.ts`
+
+### A cover job the Frame never answers is skipped after 30 seconds so the queue continues
+
+In plugins/maibuk-reader/cover-jobs.ts, createCoverJobs gives every job started by start a COVER_JOB_TIMEOUT_MS deadline that calls finish with no cover when it fires. The row keeps its generated cover and the one-at-a-time queue frees up, while opening the Document later still draws the real cover. Without the deadline a Shelf Frame that never answers blocks every remaining cover job for the session.
+
+Governs: `plugins/maibuk-reader/cover-jobs.ts`
+
+### The vendored pdf.js loads in a Node test with the Worker prerequisites supplied by hand
+
+In plugins/maibuk-reader/fixtures.test.ts, pdfjs() imports the vendored polyfills for APIs Node lacks (Uint8Array.prototype.toHex), assigns globalThis.self, and points GlobalWorkerOptions.workerSrc at the vendored worker so pdf.js's fake Worker can start. The vendored module is the browser build, so any of those three missing keeps it from loading in the plain Node suite. The module loads once per file and the promise is reused.
+
+Governs: `plugins/maibuk-reader/fixtures.test.ts`
+
+### Reader book tests inject a section page count because jsdom lays nothing out
+
+In plugins/maibuk-reader/frame-books.test.ts, loadFrame installs a measureFlow hook under __readerTestHooks that returns a fixed page count per fixture section. jsdom performs no layout, so the Flowing view cannot measure its columns there; without the hook every section reports no pages and the page-turn tests cannot run.
+
+Governs: `plugins/maibuk-reader/frame-books.test.ts`
+
+### The book tests make createImageBitmap reject because jsdom never decodes an image
+
+In plugins/maibuk-reader/frame-books.test.ts, beforeEach defines createImageBitmap as a mock that throws, so the cover path treats the bitmap as rejected and skips the optional cover. jsdom decodes no image, and the stub keeps the Frame on the same rejected-bitmap branch a real environment takes when decoding fails.
+
+Governs: `plugins/maibuk-reader/frame-books.test.ts`
+
+### The appearance redraw test clicks the Contents toggle natively because user-event flushes microtasks
+
+In the redraw test in plugins/maibuk-reader/frame-books.test.ts, the Contents toggle is pressed with HTMLElement.click instead of user-event. The app mirrors the engines' visibility into aria-expanded a microtask after the engine writes it, and user-event flushes microtasks inside every step, so only a native click keeps the task open long enough to deliver the appearance change before the mirror lands.
+
+Governs: `plugins/maibuk-reader/frame-books.test.ts`
+
+### An appearance redraw must not re-impose stale surfaces state on a surface the author just opened
+
+In plugins/maibuk-reader/frame-books.test.ts, the test delivers an appearance change in the same task that opened Contents and asserts the panel stays open and the toggle ends aria-expanded true. A redraw that writes the pre-open surfaces state back over the DOM closes the panel the author just opened; the engine's DOM state stays the source of truth until the app mirror lands.
+
+Governs: `plugins/maibuk-reader/frame-books.test.ts`
+
+### Back to the Shelf reuses the mounted Frame app so the page indicator node survives
+
+In plugins/maibuk-reader/frame-books.test.ts, the test captures the page indicator element before opening a Document and asserts the same node after Back. Reusing the node proves Back switches the drawn view without remounting the Frame app; a remount discards app state and replaces the captured node.
+
+Governs: `plugins/maibuk-reader/frame-books.test.ts`
+
+### A host Shelf Command without a document id falls back to the Worker's selected row
+
+In plugins/maibuk-reader/frame-books.test.ts, the Shelf posts a host removeFromShelf Command with no documentId when no row is selected, and the Worker resolves it against its own selectedDocumentId in session.ts. Sending a guessed row or dropping the Command when the Shelf has no selection would act on the wrong Document or lose the action.
+
+Governs: `plugins/maibuk-reader/frame-books.test.ts`
+
+### FrameShelfEntry.lastReadAt falls back to the Import time when never read
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameShelfEntry.lastReadAt is the last read time and the Import time when the Document was never read. The Worker's Recent sort needs every row to carry a time, and a never-read Document must sort by when it arrived. Leaving the field zero or undefined puts new Documents last instead of with recent imports.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameLabels.stats keys drop the viewer.stats. prefix
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameLabels.stats holds the Stats tab and Document stats strings keyed without the viewer.stats. prefix. The Frame looks up the short key it draws, while the Worker builds the record from the i18n catalog. Keeping the prefix makes every stats label miss and draw its key.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameShelfLabels.shownOf substitutes {{shown}} and {{total}}
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameShelfLabels.shownOf is the Shelf count template with the {{shown}} and {{total}} placeholders. The Frame fills both from the drawn and stored Document counts. Renaming or dropping a placeholder leaves the token visible in the Shelf footer.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameImportReport.chosenCount substitutes {{chosen}} and {{total}}
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameImportReport.chosenCount is the footer template with the {{chosen}} and {{total}} placeholders, followed by the words after the count. The Frame fills both from the collision choices. A renamed or missing token leaves raw placeholder text in the report footer.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameZipEntry.name uses slash separators inside the archive
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameZipEntry.name is the entry's path inside the archive with / separators. The Frame resolves archive lookups by splitting that path. Returning backslashes or a leading slash makes a lookup miss its entry.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameOpenMessage.view absent means the Document view
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameOpenMessage.view selects the Shelf or Document view, and an absent field means the Document view. The Frame reads the absence as a Document open, so a message that leaves the field out still draws the reading surface. Treating absence as the Shelf turns a Document open into the Shelf and loses the Document the message carries.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameOpenMessage.bookmarks is null when storage could not be read
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameOpenMessage.bookmarks carries the open Document's Bookmarks and is null when storage refused the read. The Frame must tell an unreadable list from an empty one so a failed read does not overwrite stored Bookmarks. Replacing null with an empty array loses that distinction.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### FrameImportMessage.state null means the Import was dismissed
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameImportMessage.state carries the background Import and is null when the author dismissed it. The Shelf removes its ProgressCard on null instead of drawing a completed import. Treating null as an empty state leaves a dismissed card on the Shelf.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### The Frame writes both Highlight export forms because only it knows the chapter titles
+
+In plugins/maibuk-reader/frame-protocol.ts, FrameHighlightsExportMessage carries the open Document's Highlights as both Markdown and HTML, with the title. frame/entry.ts builds both through highlightsMarkdown and highlightsHtml because only the Frame has the chapter titles the grouped output needs, and the Worker only writes them through library:write or files:save. Moving formatting to the Worker drops the chapter headings or duplicates the Frame's Contents data there.
+
+Governs: `plugins/maibuk-reader/frame-protocol.ts`
+
+### shelfTone derives the cover tone from a Document id so the tone stays put
+
+In plugins/maibuk-reader/frame-shelf.ts, shelfTone hashes the Document id with FNV-1a and takes the result modulo TONE_COUNT. A Document keeps its generated cover color across launches and row reorders because the tone is a function of its id, never of its drawn position. Switching to a random tone or an index makes covers change color between launches.
+
+Governs: `plugins/maibuk-reader/frame-shelf.ts`
+
+### Spanish remove copy names its nouns in the placeholder, so every count carries them
+
+In plugins/maibuk-reader/frame-shelf.ts, shelfRemovalCopy passes a noun-bearing count to the remove body when the language is Spanish or a count is singular. The English plural body spells Bookmarks and Highlights itself, while the Spanish body reads Se eliminan también: {{bookmarks}} y {{highlights}} and needs each count to name its noun. Dropping the Spanish branch prints bare numbers in the Spanish body.
+
+Governs: `plugins/maibuk-reader/frame-shelf.ts`
+
+### An Enter the IME owns must not search, and Safari's commit Enter is told apart only by keyCode 229
+
+In plugins/maibuk-reader/frame.test.ts, the search and password tests assert that an Enter still composing and Safari's commit Enter with keyCode 229 do nothing. The search handler claims its Enter with preventDefault synchronously, so an unclaimed event proves the handler ran nothing. Dropping the isComposing and keyCode 229 guards makes an IME commit start a search or submit a password mid-composition.
+
+Governs: `plugins/maibuk-reader/frame.test.ts`
+
+### The Reader Frame sandbox omits allow-forms, so the password form submits through a key handler and button click
+
+In plugins/maibuk-reader/frame.test.ts, the password test listens for submit events because the Frame sandbox sets only allow-scripts, so a real browser blocks every form submission. The password therefore travels through the Enter key handler and the Open button click, never a form submit. Switching to a real submit passes in jsdom and fails silently in the deployed Frame.
+
+Governs: `plugins/maibuk-reader/frame.test.ts`
+
+### An Enter the IME owns must not search, and Safari's commit Enter is told apart only by keyCode 229
+
+In plugins/maibuk-reader/frame.test.ts, the search and password tests assert that an Enter still composing and Safari's commit Enter with keyCode 229 do nothing. The search handler claims its Enter with preventDefault synchronously, so an unclaimed event proves the handler ran nothing. Dropping the isComposing and keyCode 229 guards makes an IME commit start a search or submit a password mid-composition.
+
+Governs: `plugins/maibuk-reader/frame.test.ts`
+
+### The hidden-bars focus test tabs until the page takes focus because jsdom ignores inert
+
+In plugins/maibuk-reader/frame.test.ts, the hidden-bars test tabs up to twenty times before it expects the page to hold focus. jsdom ignores the inert attribute, so Tab can stop on a hidden bar button that a browser skips. Assuming the first Tab reaches the page fails in jsdom even though the shipped Frame falls back to the viewer correctly.
+
+Governs: `plugins/maibuk-reader/frame.test.ts`
+
+### Reader's runtime strings live in locales/runtime/ because the host manifest locale files refuse keys naming no manifest field
+
+In plugins/maibuk-reader/i18n.ts, the en and es runtime catalogs live under locales/runtime/, away from the locales/<lang>.json files the host manifest override contract serves. That contract refuses keys that name no localizable manifest field, so runtime strings placed there fail validation. The host supplies the app language at mount and on every change, and the page re-renders from the new value. Moving runtime keys into the manifest locale files breaks the Plugin's locale validation.
+
+Governs: `plugins/maibuk-reader/i18n.ts`
+
+### File metadata is parsed with regular expressions because the Import runs in the Reader Worker
+
+In plugins/maibuk-reader/import-meta.ts, readFileMeta extracts EPUB, CBZ, FB2, MOBI, and PDF title and author with regular expressions and TextDecoder, because the code runs in the Reader Worker where DOMParser does not exist. A file it cannot read returns empty title and author instead of throwing, so one bad file cannot abort an Import scanning a folder. Adding a DOM dependency breaks the Worker path.
+
+Governs: `plugins/maibuk-reader/import-meta.ts`
+
+### A failed MOBI full-name read keeps the EXTH author
+
+In plugins/maibuk-reader/import-meta.ts, mobiMeta reads the MOBI full-name title inside its own try when no EXTH title exists, and a failure leaves an empty title while keeping the author already read from EXTH. The outer readFileMeta catch returns both fields empty, so letting the fallback read throw would discard a valid author. The fallback read must stay contained.
+
+Governs: `plugins/maibuk-reader/import-meta.ts`
+
+### Only the PDF Info dictionary object supplies the Document title and author, never an outline title
+
+In plugins/maibuk-reader/import-meta.ts, pdfInfoDictionary follows the /Info object reference that the trailer or a cross-reference stream names and reads that object's dictionary, skipping any /Title elsewhere in the scanned bytes. An outline item also carries /Title, so scraping the first one would name a chapter as the Document. The newest /Info reference is checked first and only a reference that resolves to an object is used.
+
+Governs: `plugins/maibuk-reader/import-meta.ts`
+
+### The Import rechecks the Shelf for a Fingerprint inside the queued change
+
+In plugins/maibuk-reader/import.ts, sortOne adds an imported entry through updateShelf and checks inside the change that no row already carries the Fingerprint. Another path can shelve the same file while the first one is probed, and that check keeps one file from becoming two Shelf rows. Replacing it with a plain append adds a duplicate whenever two paths import the same file at once.
+
+Governs: `plugins/maibuk-reader/import.ts`
+
+### A File Grant is released only when no Shelf row still names it
+
+releaseUnlessHeld in plugins/maibuk-reader/import.ts reads the Shelf before releasing a grant and keeps the grant when that read fails. Picking the same file again can return the same grant id for a Document that already holds it, so releasing a shared grant breaks that Document's reads. Reversing the rule releases a grant another row still needs.
+
+Governs: `plugins/maibuk-reader/import.ts`, `plugins/maibuk-reader/library.ts`
+
+### One background Import lives in the Reader Worker and outlives the Frame that started it
+
+createImporter in plugins/maibuk-reader/import.ts owns the single ImportState and keeps the finished report until the author dismisses it; runtime.tsx creates it once per activation. The author can open a Document, go Back, and still see the Import card. Moving the Import into the Frame loses the card on navigation and restarts the work.
+
+Governs: `plugins/maibuk-reader/import.ts`, `plugins/maibuk-reader/session.ts`
+
+### A throwing Import subscriber cannot stop the Import or the other subscribers
+
+emit in createImporter in plugins/maibuk-reader/import.ts calls each listener inside its own try/catch. One broken subscriber therefore neither aborts the loop nor rejects the import path that emitted. Removing the catch lets a listener exception skip the remaining listeners and leave the import reporting a failure it did not have.
+
+Governs: `plugins/maibuk-reader/import.ts`
+
+### The Reader Shelf has one stateless service shared by its page and Commands
+
+createShelfService in plugins/maibuk-reader/library.ts keeps no state: each method reads the Shelf or Collections from storage, applies a rule from shelf.ts, and writes the result back. The page and host Commands both call this object, so opening, marking missing, removing, locating, and requesting access behave the same from either entry. Caching the Shelf in the service lets a page action write over a change a Command made.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### readGrantRange returns an exactly sized buffer the Worker can transfer
+
+readGrantRange in plugins/maibuk-reader/library.ts reads a File Grant in FILE_READ_MAX_BYTES chunks, stops at a short read, and returns a Uint8Array whose buffer holds exactly the bytes read. session.ts transfers that buffer straight into the bytes reply. Returning a view over a larger buffer would send bytes past the requested range.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### fingerprintBytes skips the read for a zero-byte file because the API rejects an empty read
+
+The files.read API requires a length of at least one, so fingerprintBytes in plugins/maibuk-reader/library.ts returns an empty head and fingerprints empty bytes when the file size is 0 instead of calling read. Removing the branch makes an empty file fail with an invalid-parameter error before it can be shelved.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### Every Shelf change runs through one serialized read-change-write queue
+
+updateShelf in createShelfService in plugins/maibuk-reader/library.ts chains each change onto shelfQueue, reads the Shelf, applies the change, and writes the sorted result before the next change starts. An Import adding Documents and a Reading Position save therefore cannot read the same Shelf and overwrite each other (#948). Dropping the queue loses one of the two writes.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### A Collection name is unique ignoring case, and createCollection reuses the matching Collection
+
+createCollection in plugins/maibuk-reader/library.ts trims the name through collectionName, throws empty-name for a blank name, and reuses an existing Collection whose sameCollectionName matches it ignoring case instead of adding a second one. Names the author sees as the same must not become two Collections. renameCollection refuses a duplicate name for the same reason.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### loadShelf propagates a failed read so mutating paths refuse to write over an unread Shelf
+
+loadShelf in plugins/maibuk-reader/library.ts does not catch storage.get, and the mutating methods let that rejection propagate, so a removal or Import stops instead of writing a Shelf it could not read. Returning an empty list on failure instead would let one storage hiccup erase every Document. The comment on updateShelf states the same rule for the queue.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### A failed write of the current Document pointer is ignored because a relaunch reopens the Shelf
+
+rememberCurrent in plugins/maibuk-reader/library.ts catches a failed write of CURRENT_DOCUMENT_KEY and continues. The key is a convenience: a relaunch falls back to the Shelf, so the failure costs only the remembered Document. Surfacing it would report a failure the author cannot act on.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### Opening a Document marks it opened once, which clears New and makes it most recent
+
+rememberCurrent in plugins/maibuk-reader/library.ts stamps openedAt and lastReadAt the first time a Document is opened, before any Reading Position is saved. shelfStatus reads openedAt to stop showing the Document as new, and the Recent sort uses lastReadAt to put it first. Relying on the first position save instead leaves an opened Document marked new until the author scrolls.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### replaceDocument shelves the new Document before touching Collections and old keys
+
+replaceDocument in plugins/maibuk-reader/library.ts first swaps the Shelf rows through updateShelf, then rewrites Collections, deletes the old position, bookmarks, highlights, and text override, and releases the old grant. A failure after the swap leaves stale Collections or keys, never a Shelf missing the new Document. Deleting the old data first can lose the new Document when the Shelf write fails.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### A failed Shelf read during shelveGrant keeps the picked File Grant held
+
+shelveGrant in plugins/maibuk-reader/library.ts fingerprints the picked file, then calls updateShelf; when that read throws, the picked grant stays held. The unread Shelf may already name the same grant for another Document, so releasing it on the error path breaks that Document. The comment on releaseUnlessHeld states the same reason.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### refreshStates stats every grant before applying states to the current Shelf
+
+refreshStates in plugins/maibuk-reader/library.ts collects a states map from files.stat for the Shelf it read, then calls updateShelf and applies each state to the Shelf as it is then. An Import can add Documents while the stats run, and those additions survive. Applying the states to the shelf read before the stats drops them.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### A Document relinked during a state refresh keeps the state its new grant earned
+
+refreshStates in plugins/maibuk-reader/library.ts records each Document's grant with its stat result and skips an entry whose current grant no longer matches. A Document relinked while the stats ran would otherwise be marked missing or unreadable from the old grant. Removing the grant comparison mislabels the relinked Document.
+
+Governs: `plugins/maibuk-reader/library.ts`
+
+### Vendored rendering libraries ship as raw source strings and are evaluated only when a Document opens
+
+In plugins/maibuk-reader/loaders.ts, startPdfCore, foliateSource, purifySource, and withPdfPolyfills hold pdf.js, the foliate parsers, DOMPurify, and the core-js polyfills as ?raw string literals, because the Frame content security policy forbids Workers and relative module imports and the Vite build has no code splitting. pdf.js core starts as a nested classic Worker from blob URLs with a transferred MessagePort, and the foliate parsers ship as one self-contained ESM module because a blob module in an opaque origin cannot resolve a relative specifier. Importing the module starts nothing, and placing a library back behind a normal import breaks the Frame CSP or the opaque-origin module load.
+
+Governs: `plugins/maibuk-reader/loaders.ts`
+
+### The pdf.js core runs as a classic Worker because a module Worker cannot load from a blob URL in the sandbox origin
+
+In plugins/maibuk-reader/loaders.ts, classicPdfCoreSource strips the core's trailing export block and rewrites import.meta.url, because the core is created from a blob: URL in the sandbox frame's opaque origin and Chromium refuses a module Worker's script fetch there while a classic Worker loads the same URL. The core reaches its handler through globalThis.pdfjsWorker, so those two module-only constructs are the only things that must go. Restoring either construct leaves the Worker unloaded with no error text.
+
+Governs: `plugins/maibuk-reader/loaders.ts`
+
+### The reading page hides the host Back because the Frame draws its own Back to the opener
+
+In plugins/maibuk-reader/manifest.json, the document page sets hideBack because the Reader Frame draws its own Back control, which returns to the place that opened the Document (#786). Showing the host Back beside it gives the author two Back controls with different destinations. The flag depends on the Frame control existing, so removing it without dropping hideBack leaves the page with no way back.
+
+Governs: `plugins/maibuk-reader/manifest.test.ts`
+
+### SESSIONS_KEPT truncates the session log without losing per-Document totals
+
+In plugins/maibuk-reader/reading-stats.ts, flush adds each batch into the per-Document ms, read, and word totals before it appends the batch sessions and slices the stored log to SESSIONS_KEPT. The totals therefore stay exact when old sessions fall off the log. Deriving Document totals from the kept sessions undercounts reading time once the log fills.
+
+Governs: `plugins/maibuk-reader/reading-stats.ts`
+
+### A refused Reading Stats write never interrupts reading
+
+In plugins/maibuk-reader/reading-stats.ts, flush catches a refused load or save. The clock exists to record reading, and the author's page turn or close must not reject because storage refused a write. Removing the catch turns a storage refusal into a failed page turn or a failed Document close.
+
+Governs: `plugins/maibuk-reader/reading-stats.ts`
+
+### A second Reading Stats report of the same page keeps that page clock running
+
+In plugins/maibuk-reader/reading-stats.ts, a progress report for the page already open leaves pageFrom alone so the page clock keeps running, while a first report or a page change closes the previous clock. One page turn arrives as several reports, and resetting the clock on each same-page report would drop the time read before the turn. Treating every report as a new page undercounts Reading Stats.
+
+Governs: `plugins/maibuk-reader/reading-stats.ts`
+
+### A return target change relabels every live Frame session
+
+In plugins/maibuk-reader/runtime.tsx, followReturnTarget subscribes to navigation.returnTargetChanged, stores the label, and calls setLanguage on every session. The host replays the current label on subscription, and a session posts its Back text from the runtime's return label, so every mounted Frame must be told again after the target moves. Relabeling only the session that changed leaves other Frames showing a stale Back label.
+
+Governs: `plugins/maibuk-reader/runtime.tsx`
+
+### Back to the in-Frame Shelf clears the remembered Document
+
+In plugins/maibuk-reader/runtime.tsx, onViewChange clears currentEntry and currentDocumentId when a Frame reports the Shelf view. Those fields are what a later Document Frame mount restores from, so leaving them set reopens the Document the author just left. The Shelf view is the reason no Document is open, so the runtime must mirror it.
+
+Governs: `plugins/maibuk-reader/runtime.tsx`
+
+### The documents source rejects on an unreadable Shelf so Canvas labels survive
+
+In plugins/maibuk-reader/runtime.tsx, readShelf lets a storage failure reject instead of returning an empty shelf. The host keeps the stored labels for a failed request but marks a missing resolution Missing, so swallowing the error would make every Document reference look removed. The Canvas Reference source is the one caller that needs the failure surfaced.
+
+Governs: `plugins/maibuk-reader/runtime.tsx`
+
+### A refused Import notice never breaks the Import's listeners
+
+In plugins/maibuk-reader/runtime.tsx, announceFinishedImport ends the notifications.show call with an empty catch. The notice is a courtesy at the end of a finished Import, and a host refusal must not reject the subscription that drives the Import card. Removing the catch turns a refused notification into an unhandled rejection in the Import listener.
+
+Governs: `plugins/maibuk-reader/runtime.tsx`
+
+### Reader's fixtures are written by hand so regeneration is deterministic and needs no PDF, image, or zip library
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, every fixture is built from hand-written bytes with no third-party code, fonts, or images, so the files stay tiny, readable, and byte-for-byte reproducible. The PDF password fixture implements MD5 and RC4 because no PDF library is a Reader dependency, and qpdf is not needed. The script sits in scripts/ because the Plugin tooling prunes the root scripts folder and refuses Node builtins elsewhere in Plugin source. Moving it beside the fixtures or regenerating with a library breaks the import boundary or the determinism.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### paddedPassword puts the password bytes before the PDF padding, as Algorithm 2 step a requires
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, paddedPassword lays the password's bytes first and fills the remaining 32 bytes from PASSWORD_PADDING. The Standard security handler hashes that order, so putting the padding first shifts it by the password length and hashes the wrong bytes. The password fixture then no longer opens with its password.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### buildZip stores every entry and writes mimetype first because EPUB requires a stored mimetype at the archive start
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, buildZip writes stored entries with a fixed DOS time and date so the bytes never depend on a library timestamp or compression level. EPUB requires the mimetype entry first and stored, and the writer keeps every entry stored. Compressing the entries or reordering them makes the EPUB fixtures invalid.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### The PalmDB, PalmDOC, and MOBI headers store every number big-endian
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, buildPalmDoc writes every PalmDB, PalmDOC, and MOBI header field with the big-endian Buffer writers. Those formats define big-endian fields, so the MOBI loader reads the fixture only when the byte order matches. Switching a header field to little-endian makes the fixture unreadable.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### The AZW3 fixture marks itself KF8 without INDX tables so Reader's damaged-file path is exercised
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, buildAzw3 writes version 8 without the INDX, SKEL, and FRAG tables a real KF8 needs, so Reader detects the format, finds no readable skeleton, and reports the file as damaged. No test depends on a valid KF8 parse, and hand-building those tables would add fixture code with no coverage. Completing the fixture removes the only test of the unreadable AZW3 path.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### The bench PDF carries 96 uncompressed 420x420 images to reach the 50 MB issue #653 gate
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, LARGE_PDF_PAGES and LARGE_PDF_IMAGE make 96 pages of one raw RGB image each, about 50 MB (96 x 420 x 420 x 3 bytes), the size issue #653's performance gate names. The images stay uncompressed on purpose: the file is large because it carries large image streams like a scanned book, without spending generation time on a compressor. Shrinking or compressing the images drops the fixture below the gate it exists to measure.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### The bench EPUB carries 320 sections because issue #653 asks for at least 300
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, LARGE_EPUB_SECTIONS is 320, above the 300 sections issue #653 names for the bench EPUB. The bench opens, pages, and searches this fixture to measure the reader at that scale. Lowering the constant below 300 makes the perf fixture stop matching its gate.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### buildPdfFromBodies exists beside buildPdf so the large fixture can carry raw image bytes
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, buildPdfFromBodies assembles a PDF whose object bodies may be strings or Buffers, with the same classic xref table and fixed trailer. buildPdf stringifies every body, so a raw image would have to become base64 or latin1 text. Reusing buildPdf for the large fixture corrupts the image streams.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### buildNoisyPng uses seeded low-bit noise that deflate cannot compress, so 800x1200 lands near a megabyte
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, buildNoisyPng adds three seeded pseudo-random bits per channel from a small LCG so two seeds never produce the same bytes. Low-bit noise defeats the long runs deflate exploits, so an 800x1200 page comes out around a megabyte, the size the Android emulator lane wants from a page image. A flat or smoother image compresses far smaller and changes what that lane measures.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### buildNoisyPng takes the LCG's high bits because its low bits repeat quickly
+
+In plugins/maibuk-reader/scripts/generate-fixtures.mjs, the noise function shifts the LCG output right by 29 to take its high bits. A small LCG's low bits cycle quickly, so low-bit noise would repeat and compress far smaller than the emulator lane's target. Changing the shift weakens the fixture's entropy and its size.
+
+Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
+
+### FailingStorage creates its Shelf write log lazily because Map's constructor sets before subclass fields initialize
+
+FailingStorage extends Map in plugins/maibuk-reader/session.test.ts and overrides set; Map's constructor calls set for seeded entries before the subclass field initializers run. shelfWrites is created with ??= inside set and then reset to an empty array by its field initializer, which keeps the seeded rows out of the log. Initializing the field normally throws on the constructor's set call, and logging the seeds breaks the no-write assertions.
+
+Governs: `plugins/maibuk-reader/session.test.ts`
+
+### Reader's Back returns to the place that opened the Document and opens the Shelf only without one
+
+followReturnTarget and leaveReading in plugins/maibuk-reader/runtime.tsx keep the host's return label; the Frame labels Back as Back to {place} and posts the return instead of opening the Shelf. The Shelf opens only when the host has no return target or the return does not happen (#786). Sending every Back to the Shelf drops the page the author came from.
+
+Governs: `plugins/maibuk-reader/session.test.ts`
+
+### A stored Reading Position without a kind reads as a one-based page
+
+In readPosition in plugins/maibuk-reader/session.ts, a stored value with no kind and a numeric page becomes a page position one lower than the stored number. Shelf rows written before Reading Position carried a kind used the one-based page the Shelf still shows, so the fallback keeps those saved positions on the right page. Dropping the fallback makes every pre-kind row resume one page late.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### The Shelf view writer keeps one write in flight and coalesces the rest
+
+In coalescedShelfViewWriter in plugins/maibuk-reader/session.ts, one save runs at a time, a running save keeps only the newest pending settings, and a failed save is dropped so the author keeps the Shelf as shown. A burst of view changes therefore costs at most two writes. Saving every change concurrently races the stored view, and serializing every change makes a burst cost one write per change.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### openGeneration drops an open that a released Document superseded
+
+In createReaderSession in plugins/maibuk-reader/session.ts, releaseDocument bumps openGeneration and sendOpen rechecks it after every await before posting `open`. A release or switch while an earlier open is still loading must not post that stale open into the new Frame. Removing the checks lets a superseded open arrive after the next Document open and draw the wrong file.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### Reading Position saves run in order so the latest save wins
+
+In createReaderSession in plugins/maibuk-reader/session.ts, pendingPosition chains every save so saves run one after another, latest last. Two concurrent saves would read and write the same Shelf row and lose one update, and `back` awaits the tail so the Shelf draws the Position the author just left. Dropping the chain lets a slow save overwrite a newer position.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### Bookmarks writes are queued because each write carries the whole list
+
+In createReaderSession in plugins/maibuk-reader/session.ts, pendingBookmarks chains each save so a slow write never lands after a newer one. Every write carries the whole bookmark list, so a late write would restore an older list. Removing the queue reorders writes and loses bookmarks added in between.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### A failed cover-driven Shelf publish keeps the drawn rows
+
+In the onFinished handler of createCoverJobs in plugins/maibuk-reader/session.ts, a Shelf publish failure is caught and the rows already drawn stay. The next redraw asks for the next cover, so a transient failure heals without a retry loop. Propagating the failure leaves the Frame with no Shelf update at all.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### Collections are optional and a refused read draws the Shelf without them
+
+In collectionsOrNone in plugins/maibuk-reader/session.ts, a failed loadCollections returns an empty list so the Shelf still draws. Collections are an accessory to the Shelf, and a storage refusal must not leave the author with no Shelf. Propagating the refusal replaces the whole Shelf with an error.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### An Import redraws the Shelf rows as files arrive
+
+In drawImport in plugins/maibuk-reader/session.ts, a running Import on the Shelf reloads and republishes the Shelf after drawing the import state. Imported Documents then appear as they are added instead of all at the end. Dropping the row reload leaves the author watching an unchanged Shelf until the Import finishes.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### A failed Import-driven Shelf redraw keeps the drawn rows
+
+In drawImport in plugins/maibuk-reader/session.ts, the Shelf reload after an import change catches its failure and keeps the rows already drawn. The next file or the Import finish redraws them, so a transient read failure does not blank the Shelf. Propagating the failure replaces the Shelf with an error.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### An Import draws its first file and every status change at once
+
+In onImportChange in plugins/maibuk-reader/session.ts, only files that arrive while the status is already running are throttled; the first file and every status change draw immediately. The author sees the Import start and finish without the throttle delay, while a long run of files costs at most one redraw per throttle. Throttling every change hides the start and finish.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### The Markdown export copies its bytes into the Worker realm's Uint8Array
+
+In exportHighlights in plugins/maibuk-reader/session.ts, Markdown bytes are copied with Uint8Array.from before client.files.save. The SDK checks that the buffer belongs to the Worker realm, and an array produced in another realm fails that check. Passing the encoder result directly makes Export Markdown fail.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### A Word Lookup failure reads as not found, matching the editor
+
+In answerLookUp in plugins/maibuk-reader/session.ts, any lookup error posts a null definition so the Frame shows its not-found state. The editor treats a failed Word Lookup the same way, and an offline or refused lookup must not present an error the author cannot act on. Reporting the failure instead makes Reader and the editor disagree for the same word.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### A queued Reading Position save keeps the Document it was read from
+
+In handleMessage in plugins/maibuk-reader/session.ts, the position case captures entry as `current` before chaining savePosition. A Document switch while an earlier save is still queued must not file that position under the next Document. Reading entry inside savePosition instead stores the position under whichever Document is open when the queue reaches it.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### A failed Shelf progress update keeps the stored Reading Position
+
+In savePosition in plugins/maibuk-reader/session.ts, the position write and the Shelf row update are separate, and a failed row update keeps the previous row because the Position is already stored. The author can still resume from the saved Position when the Shelf progress lags. Failing the whole save because the row update failed would discard a Position that was written.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### Document metadata is optional and a failed update keeps the Shelf row
+
+In applyMeta in plugins/maibuk-reader/session.ts, a refused Shelf update leaves the existing row in place. A Document's own title, author, and cover improve the imported row, so a storage refusal must not remove the row. Propagating the failure after taking the metadata loses the row the author can still read.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### A failed unreadable-state update leaves the advisory Shelf state
+
+In markUnreadable in plugins/maibuk-reader/session.ts, a refused Shelf update is ignored because the Frame has already told the author the Document failed. The Shelf state only refines the row label, so the refusal does not change what the author sees. Propagating it turns one load error into a second error.
+
+Governs: `plugins/maibuk-reader/session.ts`
+
+### SHA-256 is implemented in plain TypeScript and fed in slices so the Worker keeps answering
+
+In plugins/maibuk-reader/sha256.ts, createSha256 implements FIPS 180-4 directly because the Fingerprint is built in a Worker started from a blob: URL, which is not a secure context and has no crypto.subtle. The same implementation runs in the Worker, the app, and tests, so a digest matches everywhere. The hash takes the message in slices and the Fingerprint yields between them, because one long pure hash would hold a slow device's Worker past the host heartbeat.
+
+Governs: `plugins/maibuk-reader/sha256.ts`, `plugins/maibuk-reader/shelf.ts`
+
+### The Fingerprint hashes in slices and yields so the Worker answers the host heartbeat
+
+In fingerprint in plugins/maibuk-reader/shelf.ts, FINGERPRINT_SLICE is 8 KB and the hash yields after each slice. The yield gives a slow device time to answer the host's one-second heartbeat during a long hash. Hashing a whole window without yielding holds the Worker and misses the heartbeat.
+
+Governs: `plugins/maibuk-reader/shelf.test.ts`, `plugins/maibuk-reader/shelf.ts`
+
+### The Fingerprint yields through a macrotask so a queued host message runs
+
+In yieldToEventLoop in plugins/maibuk-reader/shelf.ts, the yield resolves from setTimeout with zero delay rather than a microtask. A macrotask turn lets the Worker answer a host message already queued behind the hash. A microtask yield drains before the message queue and does not keep the Worker responsive.
+
+Governs: `plugins/maibuk-reader/shelf.ts`
+
+### Reattaching a Missing Document requires a matching Fingerprint
+
+In plugins/maibuk-reader/shelf.ts, reattach relinks the picked file to the Missing Document only when the picked Fingerprint equals the stored one, and a mismatch returns fingerprint-mismatch without touching the Shelf. The Document keeps its id and Reading Position, so attaching a different file would resume the author at a position that belongs to another book. Dropping the check lets any chosen file adopt the missing Document's history.
+
+Governs: `plugins/maibuk-reader/shelf.ts`
+
+### Imported fonts are stored as File Grants, never bytes
+
+In ImportedFont in plugins/maibuk-reader/shelf.ts, the stored record keeps the host File Grant rather than the font bytes. The bytes stay on the device with the author's file and out of Plugin storage and Backups, while the Frame reads them on demand through the grant. Storing the bytes puts font files into Backups and duplicates the author's file.
+
+Governs: `plugins/maibuk-reader/shelf.ts`
+
+### Stepped settings round away float noise after snapping
+
+In stepped in plugins/maibuk-reader/shelf.ts, the snapped value is rounded to three decimals after clamping. A 0.1 step produces values such as 1.7000000000000002 that otherwise reach stored settings and the UI. Removing the rounding stores and displays binary float artifacts.
+
+Governs: `plugins/maibuk-reader/shelf.ts`
+
+### finishedAt is stamped once and survives later reading
+
+In withProgress in plugins/maibuk-reader/shelf.ts, finishedAt is stamped the first time the entry reaches finished and is never cleared when progress later drops below the threshold. A reread or a jump back must not erase when the author first finished the Document. Recomputing it on every update loses that first-finished date.
+
+Governs: `plugins/maibuk-reader/shelf.ts`
+
+### The deflated archive fixture keeps the EPUB mimetype entry stored
+
+In plugins/maibuk-reader/test-support.ts, deflatedArchive deflates every entry except mimetype, which stays at compression level 0 because EPUB requires the mimetype entry stored. The committed fixtures are all stored, so this copy is the only fixture a test can use to see the Frame inflate an entry. Deflating mimetype makes an invalid EPUB.
+
+Governs: `plugins/maibuk-reader/test-support.ts`
+
+### The zip reader opens an archive through ranged central-directory reads and rejects DRM-protected content
+
+In plugins/maibuk-reader/zip.ts, openZip reads only the end-of-central-directory record and the central directory through ranged reads, and an entry's bytes only when a caller asks for them, so opening a large EPUB or CBZ never reads the whole file into the Worker. It classifies META-INF/encryption.xml: obfuscated fonts are still readable, while protection that names content or names no file makes the Document DRM-protected. Reversing the range rule reads whole archives into the Worker, and ignoring the encryption rule opens Documents whose text cannot be decrypted.
+
+Governs: `plugins/maibuk-reader/zip.ts`
+
+### The end-of-central-directory scan covers the longest comment a zip may carry
+
+In plugins/maibuk-reader/zip.ts, EOCD_WINDOW is the 22-byte EOCD record plus 65535 bytes, because a zip comment can be as long as its 16-bit length field and pushes the record that far from the end. A smaller window misses archives with long comments and reports them as lacking a zip directory. The scan walks backward from the end of the window to the first matching signature.
+
+Governs: `plugins/maibuk-reader/zip.ts`
+
+### A ZIP64 archive is rejected as corrupt instead of read through its 32-bit sentinel fields
+
+In plugins/maibuk-reader/zip.ts, ZIP64_MARKER is 0xffffffff, the value a ZIP64 archive writes where a classic count, size, or offset overflows, and openZip throws corrupt when any of those fields carries it. Reading a sentinel as a real number points the directory read at the wrong bytes. Supporting ZIP64 means reading the ZIP64 records instead of rejecting the archive.
+
+Governs: `plugins/maibuk-reader/zip.ts`

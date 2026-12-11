@@ -1,12 +1,3 @@
-/* The Reader Frame's Shelf (#944 packet 5). Wide covers are 88, 128, or 176 px
-   wide at 2:3 by the cover size (`--shelf-cover-width`, set on each row); Narrow pads and gaps by 16 and 12 px, Wide by 24 px, and the Frame
-   decides how many covers fit. Every color comes from tokens.css through the
-   `--chrome-*`, `--card`, `--muted`, `--primary`, and `--danger` names; no rule
-   here states a color of its own. */
-
-/* The portal target (#944): `#body`'s remaining region above the reading
-   surface. It takes the width and height the hidden viewer leaves and keeps
-   its own scroll; empty, it takes no room at all. */
 #shelf-root {
   display: flex;
   flex: 1;
@@ -34,7 +25,6 @@
   line-height: var(--type-body-line);
 }
 
-/* The 56 px bar is fixed; the body under it takes the rest and scrolls. */
 .shelf__header {
   box-sizing: border-box;
   display: flex;
@@ -111,11 +101,6 @@
   line-height: var(--type-small-line);
 }
 
-/* The grid is one row per line of covers; each row carries the number of
-   cover-wide columns the Frame measured and the cover width itself as
-   `--shelf-cover-width`, so each card is exactly its cover's width. */
-/* No gap between rows: the Frame measures each row's own height and adds its
-   stride, so the space between rows is the row's margin-bottom (see below). */
 .shelf__grid {
   display: flex;
   flex-direction: column;
@@ -169,7 +154,6 @@
   text-transform: uppercase;
 }
 
-/* The Missing chip as drawn: the alert icon and label in the danger color. */
 .shelf-card__chip {
   position: absolute;
   bottom: 6px;
@@ -225,7 +209,6 @@
   line-height: var(--type-small-line);
 }
 
-/* Wide: author and progress on one line, cut with an ellipsis, as drawn. */
 .shelf-card:not(.shelf-card--narrow) .shelf-card__meta {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -240,7 +223,6 @@
   line-height: var(--type-status-line);
 }
 
-/* Title and meta beside the More button, as "Shelf · desktop · grid M" draws them. */
 .shelf-card__info {
   display: flex;
   gap: var(--space-1);
@@ -261,7 +243,6 @@
   color: var(--chrome-meta);
 }
 
-/* The Document a menu acts on, drawn above the menu rows in both layouts. */
 .shelf-summary {
   display: flex;
   align-items: flex-start;
@@ -344,9 +325,6 @@
   }
 }
 
-/* ---- Shelf in its Frame (#945): Wide and Narrow, the bars, and the options. ---- */
-
-/* Wide header bar, 56 px, with the search field beside the title. */
 .shelf__header--wide {
   gap: 24px;
   height: 56px;
@@ -358,7 +336,6 @@
   flex: 1;
 }
 
-/* The search field: a control on the card surface. Focus outlines the field. */
 .shelf-search {
   box-sizing: border-box;
   display: flex;
@@ -409,7 +386,6 @@
   font-size: 11px;
 }
 
-/* Phone: the open search field takes the bar and draws a 2 px primary frame. */
 .shelf-search--open {
   flex: 1;
   width: auto;
@@ -417,14 +393,12 @@
   border: 2px solid var(--primary);
 }
 
-/* Phone header bar with the search field open. */
 .shelf__header--search {
   gap: 4px;
   height: 56px;
   padding: 0 4px;
 }
 
-/* Toolbar: the heading, the count, and the Options button. */
 .shelf__toolbar {
   display: flex;
   align-items: center;
@@ -448,7 +422,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The count of Options in effect, on the Options button. */
 .shelf__badge {
   box-sizing: border-box;
   display: inline-flex;
@@ -463,7 +436,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Filter chips: a wrapping row on Wide and Options; a scrolling strip on phone. */
 .shelf-chips {
   display: flex;
   align-items: center;
@@ -495,7 +467,6 @@
   color: var(--mfg);
 }
 
-/* Phone: the count and the sort summary above the grid. */
 .shelf__summary {
   display: flex;
   justify-content: space-between;
@@ -512,8 +483,6 @@
   font-size: 13px;
 }
 
-/* Grid rows. The gap between rows is the row's margin-bottom; Wide spreads the
-   fixed-width covers across the row, Narrow fills its cells. */
 .shelf__grid--grid .shelf__row {
   justify-content: space-between;
   margin-bottom: 28px;
@@ -524,8 +493,6 @@
   margin-bottom: 18px;
 }
 
-/* Narrow cell: the cover fills the cell at 2:3; the Frame sets the cover's
-   width and height inline, so the override needs !important. */
 .shelf-card--narrow {
   gap: 6px;
 }
@@ -557,8 +524,6 @@
   line-height: 14px;
 }
 
-/* Status line: New and Finished stand out in the foreground ink. Finished has
-   no success token in tokens.css, so it takes the foreground at 600. */
 .shelf-meta--new,
 .shelf-meta--finished {
   color: var(--ok);
@@ -573,14 +538,12 @@
   vertical-align: -2px;
 }
 
-/* Search matches: the yellow highlight fill, inks inherited. */
 .shelf mark {
   background: var(--highlight-yellow);
   border-radius: 2px;
   color: inherit;
 }
 
-/* List rows: one cell per row, a hairline between rows. */
 .shelf__row--line {
   border-bottom: 1px solid var(--border);
 }
@@ -647,7 +610,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Compact rows: one line each, 44 px high. */
 .shelf-compact {
   box-sizing: border-box;
   display: flex;
@@ -700,7 +662,6 @@
   font-weight: 600;
 }
 
-/* Options sheet: the segmented choices fill the width; sort and filter follow. */
 .shelf-options {
   display: flex;
   flex-direction: column;
@@ -802,9 +763,6 @@
   gap: 16px;
 }
 
-/* Collections (#946) ------------------------------------------------------ */
-
-/* The rail sits beside the toolbar and grid, under the 56 px header. */
 .shelf__columns {
   display: flex;
   flex: 1;
@@ -819,7 +777,6 @@
   min-height: 0;
 }
 
-/* "Shelf · desktop · grid M": 240 px wide, 16 px by 12 px padding, a border on its right. */
 .shelf-rail {
   box-sizing: border-box;
   display: flex;
@@ -863,7 +820,6 @@
   cursor: pointer;
 }
 
-/* Inside a row the item takes the width the More button leaves. */
 .shelf-rail__row .shelf-rail__item {
   flex: 1;
 }
@@ -906,8 +862,6 @@
   color: var(--fg);
 }
 
-/* The More button covers the count while the row is hovered or holds focus; touch always shows
-   it. The count fades rather than hides, so it stays in the row's accessible name. */
 .shelf-rail__more {
   position: absolute;
   right: 4px;
@@ -969,7 +923,6 @@
   font-size: 12px;
 }
 
-/* The options' Collection section: the full-width picker button and its More button. */
 .shelf-options__picker-row {
   display: flex;
   align-items: center;
@@ -998,7 +951,6 @@
   margin: 8px 4px 0;
 }
 
-/* The text field the Collection dialogs and the Document menu share. */
 .shelf-field {
   box-sizing: border-box;
   flex: 1;
@@ -1042,15 +994,12 @@
   font-size: 13px;
 }
 
-/* "Document menu with Collections": the field and Add button under the check box rows. */
 .shelf-menu-new__row {
   display: flex;
   gap: 8px;
   padding: 6px 12px 8px;
 }
 
-/* "Import (#948)": the chooser's options, the background Import card, and the
-   report. Wide starts at 600 px, the same breakpoint the rest of the Shelf uses. */
 .shelf__empty-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1123,11 +1072,6 @@
   line-height: var(--type-small-line);
 }
 
-/* The Shelf's Import card floats at the bottom, as the ImportProgress artboard
-   draws it: across a phone's width, at the bottom right on Wide. It is the
-   one card; the kit ProgressCard inside it draws only its rows. It sits below
-   modal layers, so a Sheet or Dialog covers it: above them, it took the taps
-   meant for a phone Sheet's lower rows (#948). */
 .shelf-import-card {
   position: fixed;
   left: 12px;
@@ -1152,7 +1096,6 @@
   }
 }
 
-/* Room under the last rows, so they scroll clear of the floating card. */
 .shelf__body:has(> .shelf-import-card) {
   padding-bottom: 200px;
 }
@@ -1189,7 +1132,6 @@
   line-height: var(--type-small-line);
 }
 
-/* Narrow shows the report as a full-height Sheet, not the kit's 85vh (#948). */
 .kit-layer--sheet.shelf-import-report .kit-sheet {
   height: 100vh;
   max-height: 100vh;
@@ -1336,8 +1278,6 @@
   line-height: var(--type-small-line);
 }
 
-/* Import collisions and the folder Collection option (#949), as the
-   ImportReport and ImportSheet artboards draw them. */
 .shelf-import__collect {
   position: relative;
   display: flex;
@@ -1441,7 +1381,6 @@
   font-weight: var(--type-heading-weight);
 }
 
-/* The label and its control wrap together, never apart. */
 .shelf-report__apply-all-group {
   display: flex;
   align-items: center;
@@ -1576,8 +1515,6 @@
   color: var(--chrome-fg);
 }
 
-/* The Shelf and Stats tabs (#964): 56 px tabs under the top bar's line, the
-   chosen one in ink with a 2 px rule. */
 .reader-tabs {
   display: flex;
   align-self: stretch;
@@ -1610,8 +1547,6 @@
   outline-offset: -2px;
 }
 
-/* The Stats tab: totals, the heatmap, and the per-Document table, at most
-   1232 px wide. */
 .stats__header {
   justify-content: flex-start;
 }
@@ -1883,8 +1818,6 @@
   white-space: normal;
 }
 
-/* The author stacks under the title. The Finished cell shares only the type:
-   a block `td` sizes to its text and draws its border mid-row. */
 .stats-table__author {
   display: block;
 }
@@ -1912,7 +1845,6 @@
   background: var(--chrome-fg);
 }
 
-/* Document stats (#964): a sheet on Narrow, a dialog on Wide. */
 .doc-stats__summary {
   display: flex;
   align-items: center;

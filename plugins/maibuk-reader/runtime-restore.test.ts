@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Relaunching onto the Reading page: the runtime has no Document in memory, so
- * it reopens the one storage says was open instead of showing no Document.
- */
 import { describe, expect, it, vi } from "vitest";
 import { DOCUMENT_PAGE_ID, openReaderEntry, restoreCurrentDocument } from "./runtime";
 import type { ReaderSession } from "./session";
@@ -21,7 +17,6 @@ function runtimeWith(entry: ShelfEntry | null = null) {
   };
 }
 
-/** The runtime fields `openReaderEntry()` reads and writes. */
 function emptyRuntime() {
   return {
     currentEntry: null,
@@ -30,7 +25,6 @@ function emptyRuntime() {
   };
 }
 
-/** The client seam `openReaderEntry()` needs: navigation only. */
 function clientWith(openPage: (params: { pageId: string }) => Promise<{ status: "opened" }>) {
   return { navigation: { openPage } } as unknown as Parameters<typeof openReaderEntry>[0];
 }

@@ -1,69 +1,36 @@
-/**
- * Reading Sessions and Reading Stats (#963), the Worker half.
- *
- * The Frame reports whether Reader is the part of Maibuk in use (its window
- * holds focus and shows), input, and page turns. The clock counts while a
- * Document is open, Reader is in use, and the author gave input in the last
- * ten minutes; a page turn resumes it after that pause. Counted time lands in
- * Reading Stats under one Plugin storage key: device-local, backed up, never
- * synced, and kept when a Document leaves the Shelf.
- */
-
 import type { ShelfProgress } from "./shelf";
 
-/** The Plugin storage key Reading Stats live under. */
 export const READING_STATS_KEY = "reader.readingStats";
 
-/** Ten minutes without input pauses a Reading Session. */
 export const IDLE_PAUSE_MS = 10 * 60_000;
 
-/** Counted time is written at least this often while a Session runs. */
 export const CHECKPOINT_MS = 60_000;
 
-/** A Document needs this much counted time before its speed feeds estimates. */
 export const SPEED_MIN_MS = 60_000;
 
-/** Progress at or past this fraction finishes a Document (the #945 rule). */
 export const FINISHED_FRACTION = 0.99;
 
-/**
- * A page read faster than this many words per minute was skimmed, not read,
- * so it stays out of words per minute (its time still counts as reading time).
- */
 export const SKIM_WPM = 1000;
 
-/** Only the latest Reading Sessions are kept; the per-Document counts stay exact. */
 export const SESSIONS_KEPT = 500;
 
-/** One Reading Session: a stretch of reading time in one Document. */
 export interface ReadingSessionRecord {
   documentId: string;
   start: number;
   end: number;
-  /** Counted time, which leaves out focus elsewhere and the paused stretch. */
   ms: number;
 }
 
-/** What Reading Stats know about one Document. */
 export interface DocumentReadingStats {
-  /** Counted reading time. */
   ms: number;
   sessions: number;
-  /** The fraction of the Document read forward while counting; with `ms` it is the speed. */
   read: number;
-  /**
-   * Words on the pages read forward one page at a time, absent until the
-   * Frame counted one; with `wordMs` it is words per minute.
-   */
   words?: number;
-  /** Counted time spent on the pages `words` counts. */
   wordMs?: number;
-  /** When the Document was first finished, or absent. */
   finishedAt?: number;
 }
 
 export interface ReadingStats {
-  /** Counted time per local day, keyed `YYYY-MM-DD`. */
   days: Record<string, number>;
   documents: Record<string, DocumentReadingStats>;
   sessions: ReadingSessionRecord[];
@@ -73,7 +40,6 @@ function finite(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-/** Reads stored Reading Stats, dropping anything malformed. */
 export function readReadingStats(value: unknown): ReadingStats {
   const stats: ReadingStats = { days: {}, documents: {}, sessions: [] };
   if (typeof value !== "object" || value === null) return stats;
@@ -116,27 +82,23 @@ export function readReadingStats(value: unknown): ReadingStats {
   return stats;
 }
 
-/** The fraction of a Document read per millisecond, or null until enough is counted. */
 export function documentSpeed(stats: ReadingStats, documentId: string): number | null {
   const doc = stats.documents[documentId];
   if (!doc || doc.ms < SPEED_MIN_MS || doc.read <= 0) return null;
   return doc.read / doc.ms;
 }
 
-/** The local day a moment falls in, as `YYYY-MM-DD`. */
 export function dayKey(ms: number): string {
   const date = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** The next local midnight after `ms`. */
 function nextMidnight(ms: number): number {
   const date = new Date(ms);
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
 }
 
-/** A position's progress as a fraction of the Document, or null when it has none. */
 export function progressFraction(progress: ShelfProgress | null | undefined): number | null {
   if (!progress) return null;
   if (typeof progress.fraction === "number") return progress.fraction;
@@ -145,35 +107,23 @@ export function progressFraction(progress: ShelfProgress | null | undefined): nu
   return null;
 }
 
-/** The largest forward step one page turn may count, so a jump is not read as reading. */
 function maxStep(progress: ShelfProgress | null | undefined): number {
   const pages = progress?.pageCount;
   return Math.max(0.05, pages ? 1.5 / pages : 0);
 }
 
-/** What the clock stores through. */
 export interface ReadingClockDeps {
   load(): Promise<unknown>;
   save(stats: ReadingStats): Promise<void>;
-  /** Told a Document's speed after each write, null until it has one. */
   onSpeed?(documentId: string, speed: number | null): void;
 }
 
 export interface ReadingClock {
-  /** A Document opened at `progress`; it starts a Reading Session. */
   open(documentId: string, progress: ShelfProgress | null): void;
-  /** The open Document closed; its Reading Session ends. */
   close(): Promise<void>;
-  /** Whether Reader is the part of Maibuk in use. */
   setActive(active: boolean): void;
-  /** Any input; it keeps the Session from pausing but never resumes a paused one. */
   input(): void;
-  /**
-   * A page turn; it resumes a paused Session. `words` is what the Frame
-   * counted on the page the turn leaves, when it could.
-   */
   turn(progress: ShelfProgress, words?: number): void;
-  /** Resolves once every write so far has landed. */
   settled(): Promise<void>;
 }
 
@@ -198,14 +148,11 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
   let paused = false;
   let finished = false;
   let lastInput = 0;
-  /** When the current counted stretch began, or null while not counting. */
   let since: number | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let session: { start: number; end: number; ms: number } | null = null;
   let pending = emptyPending();
-  /** Every millisecond this clock counted, never reset, so a page's time is a difference. */
   let counted = 0;
-  /** `counted` when the page now shown was reached. */
   let pageFrom = 0;
   let writes: Promise<void> = Promise.resolve();
 
@@ -249,7 +196,6 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
     since = null;
   }
 
-  /** Counts up to now without stopping, so a long Session writes as it goes. */
   function checkpoint() {
     if (since === null) return;
     const now = Date.now();
@@ -291,9 +237,7 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
         stats.sessions = [...stats.sessions, ...batch.sessions].slice(-SESSIONS_KEPT);
         await deps.save(stats);
         deps.onSpeed?.(id, documentSpeed(stats, id));
-      } catch {
-        // A storage refusal must not stop the author reading.
-      }
+      } catch {}
     });
     return writes;
   }
@@ -350,13 +294,10 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
         const step = fraction === null ? 0 : next - fraction;
         const forward = counting && step > 0 && step <= maxStep(progress);
         if (forward) pending.read += step;
-        // A second report of the same page keeps that page's clock running; a
-        // first report with no progress before it starts the page's clock.
         if (step !== 0 || fraction === null) {
           const now = counted + (since === null ? 0 : lastInput - since);
           const pageMs = now - pageFrom;
           pageFrom = now;
-          // A page with no words (an illustration) says nothing about reading speed.
           const read = typeof words === "number" && Number.isFinite(words) && words > 0;
           if (forward && read && pageMs > 0 && (words / pageMs) * 60_000 <= SKIM_WPM) {
             pending.words += words;
@@ -371,7 +312,6 @@ export function createReadingClock(deps: ReadingClockDeps): ReadingClock {
       }
       if (paused) {
         paused = false;
-        // The idle stretch before the pause is no page's reading time.
         pageFrom = counted;
         start();
         return;

@@ -1,8 +1,3 @@
-/* The Reader component gallery (#943 unit 5): a dev-only screenshots page.
-   Every color comes from tokens.css and kit.css; this file states no color of
-   its own. It sits at the Plugin root, outside assets/, so the Plugin package
-   never copies it. */
-
 body {
   margin: 0;
   background: var(--bg);
@@ -146,7 +141,6 @@ body {
   align-items: start;
 }
 
-/* The shelf's floating card becomes two side-by-side samples here. */
 .gallery-progress-row .kit-progress-card {
   position: static;
   width: 100%;

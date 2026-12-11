@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Imported fonts (#955) through the Plugin test kit: the real broker and File
- * Grant fakes. An import keeps a File Grant and the font's name, never its
- * bytes, in Plugin storage; a gone file fails the read the Frame falls back on.
- */
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -108,7 +103,6 @@ describe("bundled fonts (#955)", () => {
     const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]);
     expect(urls).toHaveLength(16);
     for (const url of urls) {
-      // Relative, so the host shim serves it as a blob: URL with no network request.
       expect(url).toMatch(/^fonts\/[a-z-]+-latin-(400|700)-(normal|italic)\.woff2$/);
       expect(existsSync(join(ui, url))).toBe(true);
     }

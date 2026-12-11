@@ -1,10 +1,3 @@
-/**
- * The Shelf's Frame view model (#944): the wire-safe rows the Frame draws, the
- * localized copy around them, and the stable tone a generated cover takes.
- * The File Grant and Fingerprint never leave the Worker, so every row here is
- * checked for their absence as well as for its progress and status lines.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   frameImportState,
@@ -502,16 +495,13 @@ describe("frameShelfEntry()", () => {
 
 describe("frameShelfEntry() size and time left (#1001)", () => {
   const min = 60_000;
-  // A Fingerprint leads with the file's byte count: 2_516_582 bytes is 2.4 MB.
   const sized = (fingerprint: string) =>
     shelfEntry({ id: "doc-1", grant: "g1", fingerprint, progress: null });
-  // Reading Stats for one Document: `read` of it counted over `ms` milliseconds.
   const statsFor = (documentId: string, read: number, ms: number): ReadingStats => ({
     days: {},
     documents: { [documentId]: { ms, sessions: 1, read } },
     sessions: [],
   });
-  // Half of the Document read in `ms`, so the rest takes another `ms` at the same speed.
   const halfway = (ms: number) => statsFor("doc-1", 0.5, ms);
   const reading = shelfEntry({
     id: "doc-1",
@@ -549,7 +539,6 @@ describe("frameShelfEntry() size and time left (#1001)", () => {
   });
 
   it("never says less than one minute", () => {
-    // Just under the finished threshold (0.99): about 1.3 s left at this speed.
     const almostDone = shelfEntry({
       id: "doc-1",
       grant: "g1",
@@ -704,8 +693,6 @@ describe("shelfRemovalCopy() reading time (#1000)", () => {
 });
 
 describe("the Frame's copy of the Shelf defaults", () => {
-  // The Frame bundle cannot import the Worker's shelf.ts, so it keeps its own
-  // copy; a fresh Reader must draw the view the Worker stores.
   it("matches the Worker's default view and each sort's default direction", () => {
     expect(FRAME_DEFAULT_SHELF_VIEW).toEqual(DEFAULT_SHELF_VIEW);
     for (const sort of SHELF_SORTS) {
@@ -715,7 +702,6 @@ describe("the Frame's copy of the Shelf defaults", () => {
 });
 
 describe("frameImportState()", () => {
-  /** `emptyReport` from import.ts, inline: importing it pulls DOM code into this node test. */
   const emptyReport = (source: ImportSource, found: number): ImportReport => ({
     source,
     found,
@@ -856,7 +842,6 @@ describe("frameImportState()", () => {
 
   describe("collisions (#949)", () => {
     const MB = 1024 * 1024;
-    /** A done report with one collision: the existing Document, and the new file that matches it. */
     function collisionReport(existing: Partial<CollidingDocument> = {}): ImportReport {
       return report({
         collisions: [

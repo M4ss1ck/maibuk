@@ -1,11 +1,3 @@
-/**
- * Reader's Worker half (#653, #944) through the supported Plugin test kit: the
- * real broker and File Grant fakes. The Shelf now draws in the Frame, so these
- * tests drive the Commands and the drop handler and assert what the host
- * navigated to and what storage holds, never what a page drew. `index.tsx` (the
- * Worker bootstrap) is never imported.
- */
-
 import { waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -36,7 +28,6 @@ import {
 } from "./shelf";
 import { epubBytes, pdfBytes, readerManifest, readerStorage, shelfEntry } from "./test-support";
 
-/** A Plugin port the test can also hand a Frame, the way the host runtime does. */
 function frameAwarePort(inner: MessagePort) {
   let listener: ((event: MessageEvent) => void) | null = null;
   inner.onmessage = (event) => listener?.(event);
@@ -51,7 +42,6 @@ function frameAwarePort(inner: MessagePort) {
     set onmessage(next: ((event: MessageEvent) => void) | null) {
       listener = next;
     },
-    /** Hands the Plugin one Frame and returns the test's end of its port. */
     frame(frameId: string, src: string): MessagePort {
       const channel = new MessageChannel();
       listener?.({
@@ -83,7 +73,6 @@ function hostFor(
   return { host, storage, port };
 }
 
-/** A Shelf row whose Fingerprint matches the seeded file exactly. */
 async function seededEntry(bytes: Uint8Array, id = "doc-1"): Promise<ShelfEntry> {
   const print = await fingerprint(bytes.length, bytes, bytes);
   return shelfEntry({
@@ -120,8 +109,6 @@ describe("Reader Commands", () => {
   ])("forwards %s to the mounted Shelf Frame", async (id) => {
     const { host, port } = hostFor();
     try {
-      // The Frame is mounted and its session is listening by the time this
-      // returns; the Worker must forward the Command to that same port.
       const frame = port.frame("frame-1", "assets/ui/shelf.html");
       const messages: Record<string, unknown>[] = [];
       frame.onmessage = (event) => messages.push(event.data as Record<string, unknown>);
@@ -136,9 +123,6 @@ describe("Reader Commands", () => {
   });
 });
 
-// Import (#948): the global Commands pick files or a folder and import them in
-// the Worker's one background Importer. The Shelf's card says when it finished;
-// with no Shelf shown, a notice does, so the author can keep reading.
 describe("Reader Import Commands", () => {
   const folder = [
     { name: "dune.pdf", bytes: pdfBytes("dune") },
@@ -198,17 +182,9 @@ describe("Reader Import Commands", () => {
   });
 });
 
-// The author drops files from their device onto the Shelf or an open Document
-// (#828): each supported file lands on the Shelf like a pick, the first opens,
-// and the files Reader cannot open are reported once with the count. The Shelf
-// draws in the Frame, so these drive the Worker directly and read storage.
 describe("Reader file drop", () => {
   type Host = ReturnType<typeof hostFor>["host"];
 
-  /**
-   * Waits until Reader's activation subscription for drops reaches the broker.
-   * `startReader` subscribes on activation, so no page needs to render first.
-   */
   async function subscribed(host: Host): Promise<void> {
     await waitFor(() => expect(host.broker.accepts("files.dropped")).toBe(true));
   }
@@ -390,14 +366,9 @@ describe("Reader file drop", () => {
   });
 });
 
-// The writer points a Canvas Reference at a Document on the Shelf (#838): the
-// Shelf is the `documents` source, subtitled by each Document's format, and a
-// Document the author forgot is reported missing.
 describe("Reader Canvas Reference source", () => {
-  /** The cover the Shelf made when doc-1 first opened. */
   const COVER = "data:image/jpeg;base64,COVER";
 
-  /** A Shelf of two Documents, newest first; only doc-1 has a cover. */
   async function seededShelf(): Promise<Map<string, unknown>> {
     const dune = pdfBytes("a PDF on the shelf");
     const emma = epubBytes("an EPUB on the shelf");
@@ -516,8 +487,6 @@ describe("Reader Canvas Reference source", () => {
   });
 
   it("fails every request when the Shelf cannot be read, rather than calling Documents missing", async () => {
-    // A blocked storage read must not read as an empty Shelf: the host keeps the
-    // stored labels for a failed request, but marks a `missing` answer Missing.
     class BlockedShelf extends Map<string, unknown> {
       override get(key: string): unknown {
         if (key === SHELF_KEY) throw new Error("storage blocked");
@@ -550,11 +519,7 @@ describe("Reader Canvas Reference source", () => {
   });
 });
 
-// The Shelf remembers its view, sort, filters, and search (#945): the Frame
-// sends each change through the Worker into Plugin storage, and the next Shelf
-// Frame opens with what was stored.
 describe("Reader Shelf view memory", () => {
-  /** Mounts a Shelf Frame, says it is ready, and collects what its session posts. */
   function mountShelf(port: ReturnType<typeof frameAwarePort>, frameId: string) {
     const frame = port.frame(frameId, SHELF_FRAME_SRC);
     const messages: Record<string, unknown>[] = [];
@@ -564,7 +529,6 @@ describe("Reader Shelf view memory", () => {
     return { frame, messages };
   }
 
-  /** The `open` message the session posted to this Frame, once it has posted one. */
   function openOf(messages: Record<string, unknown>[]): Record<string, unknown> | undefined {
     return messages.find((message) => message.kind === "open");
   }
@@ -630,7 +594,6 @@ describe("Reader Shelf view memory", () => {
 
 describe("Reader volume keys (#952)", () => {
   it("claims the volume keys while a Document is open and releases them on going back to the Shelf", async () => {
-    // Opening a Document starts the pdf.js Worker, which jsdom lacks.
     vi.stubGlobal(
       "Worker",
       class {

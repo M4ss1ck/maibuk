@@ -1,7 +1,3 @@
-/* The fonts Reader bundles (#955), Latin subset, regular and bold, upright and
-   italic. Each family's license ships beside its files in fonts/. The host
-   shim turns each url() into a blob: URL, so no font loads over the network. */
-
 @font-face {
   font-family: "Literata";
   font-style: normal;
