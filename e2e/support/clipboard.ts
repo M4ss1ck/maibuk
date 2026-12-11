@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-export const CLIPBOARD_WRITE_RACE_MESSAGE = "Clipboard data has changed";
+const CLIPBOARD_WRITE_RACE_MESSAGE = "Clipboard data has changed";
 
 export function isClipboardWriteRace(error: unknown): boolean {
   return error instanceof Error && error.message.includes(CLIPBOARD_WRITE_RACE_MESSAGE);
