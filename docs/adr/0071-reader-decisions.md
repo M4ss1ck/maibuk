@@ -1929,9 +1929,9 @@ In plugins/maibuk-reader/sha256.ts, createSha256 implements FIPS 180-4 directly 
 
 Governs: `plugins/maibuk-reader/sha256.ts`, `plugins/maibuk-reader/shelf.ts`
 
-### The no-subtle Fingerprint test installs a Worker-shaped crypto instead of editing the realm prototype
+### The no-subtle Fingerprint test installs a crypto without subtle instead of editing the realm prototype
 
-In plugins/maibuk-reader/shelf.test.ts, the fallback Fingerprint test calls withoutSubtleCrypto from src/test/support/worker-crypto.ts, which swaps globalThis.crypto for a stand-in with no subtle and restores the original property descriptor afterwards. The Plugin Worker runs on a blob: origin that is not a secure context, so its crypto lacks subtle, and the Fingerprint must still match the one with subtle. Deleting subtle from the realm crypto and its prototype mutates internals every later test shares; a stand-in leaves the realm untouched.
+In plugins/maibuk-reader/shelf.test.ts, the fallback Fingerprint test calls withoutSubtleCrypto from src/test/support/worker-crypto.ts, which swaps globalThis.crypto for a stand-in without subtle that keeps the realm's other members, and restores the original property descriptor afterwards. The Plugin Worker runs on a blob: origin that is not a secure context, so its crypto lacks subtle, and the Fingerprint must still match the one with subtle. Deleting subtle from the realm crypto and its prototype mutates internals every later test shares; a stand-in leaves the realm untouched. Node and jsdom define globalThis.crypto as configurable, so the swap can replace it; a non-configurable global would refuse it.
 
 Governs: `plugins/maibuk-reader/shelf.test.ts`, `src/test/support/worker-crypto.ts`
 

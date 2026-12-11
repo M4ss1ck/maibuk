@@ -27,14 +27,11 @@ describe("withoutSubtleCrypto()", () => {
   });
 
   it("keeps the members the code under test needs besides subtle", () => {
-    const original = globalThis.crypto;
     const restore = withoutSubtleCrypto();
     try {
       const bytes = new Uint8Array(16);
       expect(globalThis.crypto.getRandomValues(bytes)).toBe(bytes);
-      if (original.randomUUID !== undefined) {
-        expect(globalThis.crypto.randomUUID).toBeTypeOf("function");
-      }
+      expect(globalThis.crypto.randomUUID).toBeTypeOf("function");
     } finally {
       restore();
     }
@@ -51,6 +48,18 @@ describe("withoutSubtleCrypto()", () => {
         restore();
       }
     }).toThrow("assertion failed");
+    expect(globalThis.crypto).toBe(original);
+    expect(globalThis.crypto.subtle).toBeDefined();
+  });
+
+  it("restores stacked installs in last-in first-out order", () => {
+    const original = globalThis.crypto;
+    const outer = withoutSubtleCrypto();
+    const inner = withoutSubtleCrypto();
+    inner();
+    expect(globalThis.crypto.subtle).toBeUndefined();
+    expect(globalThis.crypto).not.toBe(original);
+    outer();
     expect(globalThis.crypto).toBe(original);
     expect(globalThis.crypto.subtle).toBeDefined();
   });
