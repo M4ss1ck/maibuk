@@ -426,6 +426,7 @@
   "highlights.sendFailed": "No se pudo crear la nota.",
   "highlights.exported": "Subrayados exportados.",
   "highlights.exportFailed": "No se pudo guardar el archivo Markdown.",
+  "storage.saveFailed": "Lector no pudo guardar ese cambio.",
   "viewer.stats.shelfTab": "Estante",
   "viewer.stats.statsTab": "Estadísticas",
   "viewer.stats.nav": "Reader",

@@ -84,6 +84,7 @@ export type SessionClient = Pick<
 const DEFAULT_APPEARANCE: Appearance = { colorScheme: "light", eink: false };
 
 export const IMPORT_THROTTLE_MS = 400;
+export const SAVE_NOTICE_THROTTLE_MS = 30_000;
 
 export interface ReaderSessionDeps {
   client: SessionClient;
@@ -452,8 +453,19 @@ export function frameLabels(language: string, returnLabel: string | null = null)
   };
 }
 
+function saveFailureReporter(report: () => void): () => void {
+  let last = Number.NEGATIVE_INFINITY;
+  return () => {
+    const now = Date.now();
+    if (now - last < SAVE_NOTICE_THROTTLE_MS) return;
+    last = now;
+    report();
+  };
+}
+
 function coalescedShelfViewWriter(
-  save: (settings: ShelfViewSettings) => Promise<void>
+  save: (settings: ShelfViewSettings) => Promise<void>,
+  onFailure: () => void
 ): (settings: ShelfViewSettings) => void {
   let pending: ShelfViewSettings | null = null;
   let writing = false;
@@ -464,7 +476,9 @@ function coalescedShelfViewWriter(
       pending = null;
       try {
         await save(next);
-      } catch {}
+      } catch {
+        onFailure();
+      }
     }
     writing = false;
   }
@@ -495,7 +509,11 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   let pendingPosition: Promise<void> = Promise.resolve();
   let pendingBookmarks: Promise<void> = Promise.resolve();
   let pendingHighlights: Promise<void> = Promise.resolve();
-  const writeShelfView = coalescedShelfViewWriter((settings) => library.saveShelfView(settings));
+  const reportSaveFailure = saveFailureReporter(() => announce("error", "storage.saveFailed"));
+  const writeShelfView = coalescedShelfViewWriter(
+    (settings) => library.saveShelfView(settings),
+    reportSaveFailure
+  );
   const importer = deps.importer ?? null;
   const importThrottleMs = deps.importThrottleMs ?? IMPORT_THROTTLE_MS;
   let importTimer: ReturnType<typeof setTimeout> | null = null;
@@ -662,7 +680,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       importCollect = message.collect === true;
       try {
         await client.storage.set({ key: IMPORT_COLLECT_KEY, value: importCollect });
-      } catch {}
+      } catch {
+        reportSaveFailure();
+      }
       return;
     }
     if (importer === null) return;
@@ -878,7 +898,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
   async function applySettings(message: FrameSettingsMessage): Promise<void> {
     try {
       await library.saveSettings(clampSettings(message.settings));
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function importFont(): Promise<void> {
@@ -943,7 +965,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     try {
       const kept = await fonts.remove(fontId);
       if (!disposed) post({ kind: "fonts", fonts: kept.map(frameFont) });
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function answerLookUp(id: number, word: string, language: string): Promise<void> {
@@ -968,7 +992,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
     const bookmarks = readBookmarks(message.bookmarks, await loadSettings());
     try {
       await client.storage.set({ key: bookmarksKey(message.documentId), value: bookmarks });
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function saveHighlights(message: FrameHighlightsMessage): Promise<void> {
@@ -978,13 +1004,17 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         key: highlightsKey(message.documentId),
         value: readHighlights(message.highlights),
       });
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function applyTextOverride(message: FrameTextOverrideMessage): Promise<void> {
     try {
       await library.saveTextOverride(message.documentId, message.override);
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function answerRead(message: FrameReadMessage): Promise<void> {
@@ -1015,7 +1045,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
         key: positionKey(current.id),
         value: message.position,
       });
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
     const progress: ShelfProgress = message.progress;
     try {
       const next = await library.updateShelf((shelf) =>
@@ -1025,7 +1057,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       );
       const updated = next.find((candidate) => candidate.id === current.id);
       if (updated !== undefined && entry?.id === current.id) entry = updated;
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function applyMeta(message: FrameMetaMessage): Promise<void> {
