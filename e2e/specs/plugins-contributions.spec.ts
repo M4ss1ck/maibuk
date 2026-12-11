@@ -82,7 +82,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
   }) => {
     await page.goto("/");
     await expect(toasts(page).filter({ hasText: "tracer ready" })).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(5_200);
 
     await page.keyboard.press("ControlOrMeta+Alt+r");
 
@@ -94,7 +93,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
   test("a page-scoped Command runs from its Shortcut on the Plugin page", async ({ page }) => {
     await page.goto("/");
     await expect(toasts(page).filter({ hasText: "tracer ready" })).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(5_200);
     await tabTo(page, navOption(page, "Books"));
     await pressUntilFocused(page, "ArrowDown", navOption(page, "Tracer report"), { max: 10 });
     await page.keyboard.press("Enter");
@@ -140,7 +138,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: SEED_BOOK.title, level: 1 })).toBeVisible();
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(5_200);
 
       const grid = page.getByRole("grid", { name: "Chapters" });
       const row = grid.getByRole("row", { name: SEED_CHAPTERS[1].title });
@@ -183,7 +180,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: SEED_BOOK.title, level: 1 })).toBeVisible();
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(5_200);
 
       const grid = page.getByRole("grid", { name: "Chapters" });
       const row = grid.getByRole("row", { name: SEED_CHAPTERS[1].title });
@@ -215,7 +211,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
       await expect(page.getByRole("heading", { name: SEED_BOOK.title, level: 1 })).toBeVisible();
       const textbox = page.getByRole("textbox", { name: /^Text of / });
       await expect(textbox).toBeVisible();
-      await page.waitForTimeout(5_200);
 
       const toolbar = page.getByRole("toolbar", { name: "Toolbar" });
       const button = toolbar.getByRole("button", { name: "Run report" });
@@ -252,7 +247,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
         await page.keyboard.press("F6");
       }
       await expectFocusWithin(notesListPane(page));
-      await page.waitForTimeout(5_200);
 
       const row = notesListRow(page, SEED_NOTES.keeperLog);
       await expect(row).toBeFocused();
@@ -304,7 +298,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
       await page.getByRole("button", { name: "Chapters", exact: true }).tap();
       const grid = page.getByRole("grid", { name: "Chapters" });
       await expect(grid.getByRole("row")).toHaveCount(SEED_CHAPTERS.length);
-      await page.waitForTimeout(5_200);
 
       const row = grid.getByRole("row", { name: SEED_CHAPTERS[1].title });
       await row.getByRole("button", { name: `More actions for ${SEED_CHAPTERS[1].title}` }).tap();
@@ -337,7 +330,6 @@ test.describe("Plugin contributions @wf:plugins-contributions", () => {
         .tap();
       const textbox = page.getByRole("textbox", { name: /^Text of / });
       await expect(textbox).toBeVisible();
-      await page.waitForTimeout(5_200);
 
       await page
         .getByRole("toolbar", { name: "Toolbar" })

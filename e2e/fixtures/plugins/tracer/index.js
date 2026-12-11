@@ -24,7 +24,6 @@ export function setup(port, options = {}) {
       if (message.method === "command.run") {
         const params = message.params || {};
         const target = params.target ? ` on ${params.target.kind}` : "";
-        port.postMessage(JSON.stringify({ kind: "reply", id: message.id, ok: true, result: null }));
         port.postMessage(
           JSON.stringify({
             kind: "call",
@@ -33,6 +32,7 @@ export function setup(port, options = {}) {
             params: { variant: "info", message: `tracer ran ${params.id}${target}` },
           })
         );
+        port.postMessage(JSON.stringify({ kind: "reply", id: message.id, ok: true, result: null }));
         return;
       }
       port.postMessage(
