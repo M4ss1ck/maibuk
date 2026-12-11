@@ -2000,3 +2000,9 @@ Governs: `plugins/maibuk-reader/zip.ts`
 In plugins/maibuk-reader/frame/entry.ts, the backToShelf Command calls leave, which posts the same back message as the reading bars' Back. plugins/maibuk-reader/runtime.tsx leaveReading calls navigation.return when the host reported a return label and only opens the Shelf page otherwise. A reader opened from a Canvas Reference therefore returns to that Canvas; opening the Shelf page unconditionally would strand the author away from the Canvas they came from.
 
 Governs: `plugins/maibuk-reader/frame/entry.ts`, `plugins/maibuk-reader/runtime.ts`
+
+### import-report.ts stays DOM-free so the node-run shelf frame test can share the Import report builder
+
+In plugins/maibuk-reader/import-report.ts, emptyReport, copyReport, and the ImportReport type family live apart from the import runner in import.ts. import.ts value-imports library.ts, which reaches the Plugin SDK barrel and its UI module, while frame-shelf.test.ts runs in the node Vitest project and cannot load React or the DOM. A private copy of the default report shape in that test drifts silently when a field is added; sharing the builder turns a missed default into a type error. import.ts re-exports the module so existing importers stay unchanged, and import-boundary.test.ts fails if a runtime import or re-export reappears in import-report.ts.
+
+Governs: `plugins/maibuk-reader/import-report.ts`, `plugins/maibuk-reader/import.ts`, `plugins/maibuk-reader/frame-shelf.test.ts`, `plugins/maibuk-reader/import-boundary.test.ts`
