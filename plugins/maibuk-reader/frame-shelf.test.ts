@@ -920,5 +920,24 @@ describe("frameImportState()", () => {
       const unfiled = frameImportState("en", { status: "done", report: report({}) });
       expect(unfiled.report.collectionText).toBe("");
     });
+
+    it("reports a folder Collection filing that failed, in both languages", () => {
+      const failed = frameImportState("en", {
+        status: "done",
+        report: report({ collectionFailed: "Library" }),
+      });
+      expect(failed.report.collectionText).toBe("");
+      expect(failed.report.collectionFailedText).toBe(
+        'The new Documents are on the Shelf, but Reader couldn\'t add them to the Collection "Library".'
+      );
+      const failedEs = frameImportState("es", {
+        status: "done",
+        report: report({ collectionFailed: "Library" }),
+      });
+      expect(failedEs.report.collectionText).toBe("");
+      expect(failedEs.report.collectionFailedText).toBe(
+        "Los documentos nuevos están en el estante, pero Reader no pudo añadirlos a la colección «Library»."
+      );
+    });
   });
 });

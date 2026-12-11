@@ -606,6 +606,146 @@ describe("collisions (#949)", () => {
     }
   });
 
+  it("records a folder Collection filing that failed instead of dropping it", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder, storage } = ctx;
+    try {
+      const failing = {
+        ...library,
+        fileInCollection: async () => {
+          throw new Error("collection write failed");
+        },
+      };
+      const report = await runImport(
+        { client, library: failing },
+        await pickFolder([{ name: "Emma.epub", bytes: metaEpub("Emma", "Jane Austen") }]),
+        { kind: "folder", name: "Library", collect: true }
+      );
+      expect(report.collection).toBeUndefined();
+      expect(report.collectionFailed).toBe("Library");
+      expect(storage.has(COLLECTIONS_KEY)).toBe(false);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("records a folder Collection filing that failed while resolving collisions", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await shelfWithMiddlemarch(ctx);
+      const report = await runImport(
+        { client, library },
+        await pickFolder([
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        { kind: "folder", name: "Library", collect: true }
+      );
+      const failing = {
+        ...library,
+        fileInCollection: async () => {
+          throw new Error("collection write failed");
+        },
+      };
+      const next = await applyCollisionChoices({ client, library: failing }, report, {
+        [report.collisions[0].id]: "keep",
+      });
+      expect(next.collection).toBeUndefined();
+      expect(next.collectionFailed).toBe("Library");
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("clears the Collection name when a later filing fails", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await library.createCollection("Library");
+      await shelfWithMiddlemarch(ctx);
+      const report = await runImport(
+        { client, library },
+        await pickFolder([
+          { name: "Emma.epub", bytes: metaEpub("Emma", "Jane Austen") },
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        { kind: "folder", name: "Library", collect: true }
+      );
+      expect(report.collection).toBe("Library");
+      expect(report.collectionFailed).toBeUndefined();
+      const failing = {
+        ...library,
+        fileInCollection: async () => {
+          throw new Error("collection write failed");
+        },
+      };
+      const next = await applyCollisionChoices({ client, library: failing }, report, {
+        [report.collisions[0].id]: "keep",
+      });
+      expect(next.collection).toBeUndefined();
+      expect(next.collectionFailed).toBe("Library");
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("clears the filing failure when a later filing succeeds", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await shelfWithMiddlemarch(ctx);
+      const failing = {
+        ...library,
+        fileInCollection: async () => {
+          throw new Error("collection write failed");
+        },
+      };
+      const report = await runImport(
+        { client, library: failing },
+        await pickFolder([
+          { name: "Emma.epub", bytes: metaEpub("Emma", "Jane Austen") },
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        { kind: "folder", name: "Library", collect: true }
+      );
+      expect(report.collection).toBeUndefined();
+      expect(report.collectionFailed).toBe("Library");
+      const next = await applyCollisionChoices({ client, library }, report, {
+        [report.collisions[0].id]: "keep",
+      });
+      expect(next.collection).toBe("Library");
+      expect(next.collectionFailed).toBeUndefined();
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("records no filing outcome when nothing was added or Collection filing is off", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await shelfWithMiddlemarch(ctx);
+      const collided = await runImport(
+        { client, library },
+        await pickFolder([
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        { kind: "folder", name: "Library", collect: true }
+      );
+      expect(collided.collection).toBeUndefined();
+      expect(collided.collectionFailed).toBeUndefined();
+      const notCollected = await runImport(
+        { client, library },
+        await pickFolder([{ name: "Emma.epub", bytes: metaEpub("Emma", "Jane Austen") }]),
+        { kind: "folder", name: "Library" }
+      );
+      expect(notCollected.collection).toBeUndefined();
+      expect(notCollected.collectionFailed).toBeUndefined();
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("Replace adds the file as its own Document when the old one left the Shelf meanwhile", async () => {
     const ctx = setup();
     const { host, client, library, pickFolder, shelf } = ctx;

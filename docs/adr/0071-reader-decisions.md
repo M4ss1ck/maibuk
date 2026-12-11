@@ -1623,6 +1623,12 @@ emit in createImporter in plugins/maibuk-reader/import.ts calls each listener in
 
 Governs: `plugins/maibuk-reader/import.ts`
 
+### A failed folder Collection filing is reported with its Collection name instead of dropped
+
+fileInFolderCollection in plugins/maibuk-reader/import.ts returns filed, failed, or none instead of a boolean, so an error from library.fileInCollection is no longer indistinguishable from having nothing to file. recordFiling writes the name to ImportReport.collectionFailed on failure and clears it on a later success, and it clears ImportReport.collection on failure so the card never keeps a stale success; the reverse success clears the failure for the same reason. frame-shelf.ts maps the field to collectionFailedText, and shelf-import.tsx draws it in the Import card footer beside collectionText in both the plain and collision footers. Swallowing the error again leaves the author with a finished Import, no Collection, and no reason.
+
+Governs: `plugins/maibuk-reader/import.ts`, `plugins/maibuk-reader/frame-shelf.ts`, `plugins/maibuk-reader/frame/shelf-import.tsx`
+
 ### The Reader Shelf has one stateless service shared by its page and Commands
 
 createShelfService in plugins/maibuk-reader/library.ts keeps no state: each method reads the Shelf or Collections from storage, applies a rule from shelf.ts, and writes the result back. The page and host Commands both call this object, so opening, marking missing, removing, locating, and requesting access behave the same from either entry. Caching the Shelf in the service lets a page action write over a change a Command made.

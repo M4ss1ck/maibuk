@@ -61,6 +61,7 @@ export interface ImportReport {
   unreadable: UnreadableFile[];
   collisions: ImportCollision[];
   collection?: string;
+  collectionFailed?: string;
   duplicates: number;
   cancelled: boolean;
   finishedAt?: number;
@@ -305,9 +306,7 @@ export async function runImport(
     for (const file of picked.slice(index)) await letGo(file.grant);
   }
   if (source.kind === "folder" && source.collect === true) {
-    if (await fileInFolderCollection(library, source.name, addedIds)) {
-      report.collection = source.name;
-    }
+    recordFiling(report, source.name, await fileInFolderCollection(library, source.name, addedIds));
   }
   report.finishedAt = now();
   return report;
@@ -336,17 +335,29 @@ function importedEntry(
   };
 }
 
+type FilingOutcome = "filed" | "failed" | "none";
+
 async function fileInFolderCollection(
   library: ShelfService,
   name: string,
   ids: readonly string[]
-): Promise<boolean> {
-  if (ids.length === 0) return false;
+): Promise<FilingOutcome> {
+  if (ids.length === 0) return "none";
   try {
     await library.fileInCollection(name, ids);
-    return true;
+    return "filed";
   } catch {
-    return false;
+    return "failed";
+  }
+}
+
+function recordFiling(report: ImportReport, name: string, outcome: FilingOutcome): void {
+  if (outcome === "filed") {
+    report.collection = name;
+    delete report.collectionFailed;
+  } else if (outcome === "failed") {
+    report.collectionFailed = name;
+    delete report.collection;
   }
 }
 
@@ -399,9 +410,11 @@ export async function applyCollisionChoices(
   }
   next.collisions = [];
   if (report.source.kind === "folder" && report.source.collect === true) {
-    if (await fileInFolderCollection(library, report.source.name, filed)) {
-      next.collection = report.source.name;
-    }
+    recordFiling(
+      next,
+      report.source.name,
+      await fileInFolderCollection(library, report.source.name, filed)
+    );
   }
   return next;
 }

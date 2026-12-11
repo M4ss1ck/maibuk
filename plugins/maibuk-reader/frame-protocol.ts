@@ -473,6 +473,7 @@ export interface FrameImportReport {
   chosenCount: string;
   chosen: string;
   collectionText: string;
+  collectionFailedText: string;
 }
 
 export interface FrameImportState {

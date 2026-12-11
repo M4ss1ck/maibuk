@@ -367,6 +367,14 @@ export function ImportReport({
     </>
   );
 
+  const collectionFailure =
+    report.collectionFailedText === "" ? null : (
+      <p class="shelf-report__warning" role="note">
+        <Icon name="alert" />
+        {report.collectionFailedText}
+      </p>
+    );
+
   const actions = colliding ? (
     <div class="shelf-report__footer">
       <p class="shelf-report__chosen">
@@ -374,6 +382,7 @@ export function ImportReport({
         {report.chosen}
         {report.collectionText === "" ? null : ` ${report.collectionText}`}
       </p>
+      {collectionFailure}
       <Button variant="secondary" onClick={onClose}>
         {labels.closeDecideLater}
       </Button>
@@ -392,6 +401,7 @@ export function ImportReport({
       {report.collectionText === "" ? null : (
         <p class="shelf-report__chosen">{report.collectionText}</p>
       )}
+      {collectionFailure}
       <Button variant="secondary" onClick={onClose}>
         {labels.importClose}
       </Button>

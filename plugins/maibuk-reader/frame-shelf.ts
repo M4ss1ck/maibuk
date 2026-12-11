@@ -578,6 +578,12 @@ export function frameImportState(language: string, state: ImportState): FrameImp
         report.collection === undefined
           ? ""
           : format(translate(language, "shelf.import.inCollection"), { name: report.collection }),
+      collectionFailedText:
+        report.collectionFailed === undefined
+          ? ""
+          : format(translate(language, "shelf.import.collectionFailed"), {
+              name: report.collectionFailed,
+            }),
     },
   };
 }

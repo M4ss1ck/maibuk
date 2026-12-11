@@ -408,6 +408,7 @@
   "shelf.import.chosenCount": "{{chosen}} de {{total}}",
   "shelf.import.chosen": "colisiones elegidas.",
   "shelf.import.inCollection": "Los documentos añadidos ya están en el estante, en la colección «{{name}}».",
+  "shelf.import.collectionFailed": "Los documentos nuevos están en el estante, pero Reader no pudo añadirlos a la colección «{{name}}».",
   "shelf.import.fileSize": "{{size}} MB",
   "shelf.import.readPercent": "leído {{percent}}",
   "shelf.import.replaceDrops": "Reemplazar descarta {{items}}. Sus colecciones se mantienen.",
