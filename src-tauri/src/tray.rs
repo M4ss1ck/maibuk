@@ -9,8 +9,6 @@ use crate::resource_usage::{ResourceUsage, QUIT_ID, SHOW_ID};
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 use crate::window_restore::show_main_window;
 
-/// Builds the tray with the labels and Resource Usage the frontend last sent
-/// through `configure_tray`, or English with no usage lines before that.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let usage = app.state::<ResourceUsage>();
@@ -23,8 +21,6 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             SHOW_ID => show_main_window(app),
             QUIT_ID => {
-                // Quit bypasses the window close event the plugin saves on;
-                // persist the latest window state explicitly first.
                 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
                 let _ = app.save_window_state(StateFlags::all().difference(StateFlags::VISIBLE));
                 app.exit(0);
@@ -48,8 +44,6 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Swap the tray icon while a sync is running. No-op on platforms without a
-/// tray. Errors are ignored: a failed icon swap must never break sync.
 #[tauri::command]
 pub fn set_tray_syncing(app: tauri::AppHandle, syncing: bool) {
     #[cfg(any(target_os = "linux", target_os = "windows"))]

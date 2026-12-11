@@ -18,6 +18,7 @@ const MARKERS = [
   /^[#@]__(?:PURE|NO_SIDE_EFFECTS)__$/,
   /^@vite-ignore$/,
   /^@jsx(?:ImportSource|Runtime|Frag)?\s/,
+  /^SAFETY:/,
   /^(?:deprecated-api|command-exempt|time-budget):/,
 ];
 
@@ -198,7 +199,8 @@ export function findComments(source, file) {
       id: `${file}:${line}:${comment.start - starts[line - 1] + 1}`,
       line,
       endLine: lineOf(starts, Math.max(comment.start, comment.end - 1)),
-      marker: isMarker(comment.body),
+      marker:
+        isMarker(comment.body) && (file.endsWith(".rs") || !/^[\s*]*SAFETY:/.test(comment.body)),
     };
   });
 }

@@ -1,9 +1,3 @@
-//! The tray's Resource Usage lines, worded in the app language.
-//!
-//! The frontend sends each line as a template with a `{value}` placeholder
-//! (`"CPU {value}"`) plus the locale's decimal separator; Rust fills in the
-//! numbers, so a sample never has to cross the IPC bridge to be shown.
-
 use serde::Deserialize;
 
 const MIB: f64 = 1024.0 * 1024.0;
@@ -20,13 +14,11 @@ pub struct Labels {
     pub data: String,
     pub backups: String,
     pub plugins: String,
-    /// Shown in place of a number that could not be read.
     pub unknown: String,
     pub decimal_separator: String,
 }
 
 impl Default for Labels {
-    /// English, for the tray built before the frontend reports its language.
     fn default() -> Self {
         Self {
             show: "Show Maibuk".into(),
@@ -45,13 +37,11 @@ impl Default for Labels {
 }
 
 impl Labels {
-    /// `share` is the fraction of the whole machine, 0.0 to 1.0.
     pub fn cpu_line(&self, share: Option<f64>) -> String {
         let value = share.map(|share| format!("{}%", (share * 100.0).clamp(0.0, 100.0).round()));
         self.fill(&self.cpu, value)
     }
 
-    /// Bytes in use and their fraction of the machine's RAM.
     pub fn ram_line(&self, ram: Option<(u64, f64)>) -> String {
         let value = ram.map(|(bytes, share)| {
             let percent = self.one_decimal((share * 100.0).clamp(0.0, 100.0));
@@ -64,7 +54,6 @@ impl Labels {
         self.fill(template, bytes.map(|bytes| self.size(bytes)))
     }
 
-    /// 1024-based: whole MB below 1 GB, GB with one decimal from there.
     pub fn size(&self, bytes: u64) -> String {
         let mb = (bytes as f64 / MIB).round();
         if mb < 1024.0 {

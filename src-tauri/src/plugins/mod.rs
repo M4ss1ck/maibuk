@@ -1,9 +1,3 @@
-//! The Plugin Directory (ADR 0020). Only Rust lists, reads, hashes, copies,
-//! and watches the folder on desktop and Android, and hands the webview the
-//! exact bytes it hashed. The directory is forbidden in the webview fs scope
-//! at setup and never granted: a Plugin file the webview could overwrite is
-//! code that runs.
-
 pub mod archive;
 pub mod directory;
 #[cfg(desktop)]
@@ -24,16 +18,12 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::{AppHandle, Runtime};
 
-/// One file in a Plugin folder: its POSIX-relative path and its exact bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginFile {
     pub path: String,
     pub bytes: Vec<u8>,
 }
 
-/// One Plugin folder as the webview receives it: every file's bytes, base64,
-/// and the `h1:` hash Rust computed over exactly those bytes (`null` when the
-/// Go scheme cannot represent the folder, which the runtime refuses).
 #[derive(Debug, Serialize)]
 pub struct PluginFolderPayload {
     pub name: String,
@@ -47,15 +37,12 @@ pub struct PluginFolderFilePayload {
     pub bytes: String,
 }
 
-/// An installed Plugin: its folder name and the hash of what was written.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct InstalledPlugin {
     pub id: String,
     pub hash: String,
 }
 
-/// A fresh staging folder beside the Plugin Directory. Extraction and copying
-/// never write into an installed Plugin's folder.
 fn staging_path(root: &Path) -> PathBuf {
     let name = root
         .file_name()
@@ -68,8 +55,6 @@ fn staging_path(root: &Path) -> PathBuf {
     root.with_file_name(format!(".{name}.staging-{}-{nanos}", std::process::id()))
 }
 
-/// Hashes the staged folder and moves it onto the installed copy. Only a
-/// fully written, readable folder replaces what is installed.
 fn finish_install(id: &str, staging: &Path, root: &Path) -> Result<InstalledPlugin, String> {
     let files = directory::read_files(staging).map_err(|e| e.to_string())?;
     let hash = hash::hash1(&files).map_err(|e| e.to_string())?;
@@ -80,9 +65,6 @@ fn finish_install(id: &str, staging: &Path, root: &Path) -> Result<InstalledPlug
     })
 }
 
-/// Creates the staging folder, runs `stage`, then hashes what it wrote and
-/// replaces the installed copy. Any failure cleans the staging folder and
-/// leaves the installed copy exactly as it was.
 fn stage_and_finish(
     root: &Path,
     stage: impl FnOnce(&Path) -> Result<String, String>,
@@ -100,17 +82,10 @@ fn stage_and_finish(
     result
 }
 
-/// Installs the Plugin an archive carries into `root`: bound the input,
-/// extract to a staging folder, hash what was written, then replace the
-/// installed copy.
 pub fn install_reader<R: Read>(root: &Path, reader: R) -> Result<InstalledPlugin, String> {
     install_reader_with_limits(root, reader, &archive::Limits::default())
 }
 
-/// `install_reader` with injectable limits: the compressed input is capped at
-/// `limits.max_total_bytes` before it is buffered whole, so an oversized file
-/// is refused through this function's error path and leaves no staging folder
-/// behind.
 fn install_reader_with_limits<R: Read>(
     root: &Path,
     reader: R,
@@ -131,10 +106,6 @@ fn install_reader_with_limits<R: Read>(
     })
 }
 
-/// Copies a Plugin folder into `root` (the Rust-side source must be one the
-/// author picked, never a webview-named path). The id is read from the
-/// staged manifest after the copy: the source manifest is never followed, and
-/// the installed name always matches the folder that was written.
 #[cfg(desktop)]
 pub fn install_folder(source: &Path, root: &Path) -> Result<InstalledPlugin, String> {
     stage_and_finish(root, move |staging| {
@@ -172,14 +143,6 @@ pub async fn read_plugin_folder<R: Runtime>(
     }))
 }
 
-/// The folder a Built-in Plugin ships in, under the app's resource root
-/// (`<resource>/plugins/<id>/`). A pure function of the root so the resolve and
-/// refuse rules are testable without an app: the id must pass the same safe
-/// folder-name check the Plugin Directory uses, and a shipped folder must be
-/// there and be a folder (never a symlink to one). This is the desktop path;
-/// Android's `resource_dir()` is an `asset://` URI that `std::fs` cannot read,
-/// so Android stages the shipped copy from the embedded frontend assets instead
-/// (`stage_from_assets`).
 #[cfg_attr(target_os = "android", allow(dead_code))]
 pub fn resolve_builtin_plugin_folder(resource_root: &Path, name: &str) -> Result<PathBuf, String> {
     if !directory::is_safe_folder_name(name) {
@@ -192,8 +155,6 @@ pub fn resolve_builtin_plugin_folder(resource_root: &Path, name: &str) -> Result
     }
 }
 
-/// One entry in the embedded `plugins/index.json`: the id and the POSIX-relative
-/// paths of its shipped files (the manifest and hash are not needed to stage).
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(Deserialize)]
 struct ShippedIndexEntry {
@@ -207,10 +168,6 @@ struct ShippedIndex {
     plugins: Vec<ShippedIndexEntry>,
 }
 
-/// Whether `path` is a safe POSIX-relative path inside a Plugin folder: not
-/// empty, no backslash, colon, or newline, and every component a normal name, so
-/// `..`, an absolute path, and a drive prefix are refused. The same rules the
-/// archive and the Plugin Directory apply before a file is written.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn is_safe_relative_path(path: &str) -> bool {
     !path.is_empty()
@@ -220,15 +177,6 @@ fn is_safe_relative_path(path: &str) -> bool {
             .all(|component| matches!(component, Component::Normal(_)))
 }
 
-/// Stages a Built-in's shipped copy into `staging` from a lookup over the app's
-/// embedded frontend assets (`dist/plugins/`, the `frontendDist`): reads
-/// `plugins/index.json`, finds the entry whose id is `name`, then writes each
-/// file it lists from `plugins/<id>/<path>`. A pure function of the lookup, so
-/// Android's asset path is provable with an in-memory map. An unsafe `name`
-/// (PLUGIN_FOLDER_INVALID_NAME), an id the index does not carry, a listed file
-/// that is missing, and a listed path that would leave the folder are refused.
-/// Returns the staged id; `stage_and_finish` installs it only when every file
-/// was written, so a failure leaves the installed copy as it was.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn stage_from_assets(
     lookup: impl Fn(&str) -> Option<Vec<u8>>,
@@ -260,9 +208,6 @@ fn stage_from_assets(
     Ok(name.to_string())
 }
 
-/// Replaces the installed copy of `name` under `root` with the shipped folder,
-/// through a staging folder: the copy is read and hashed before it moves onto
-/// the installed copy, so a failed copy leaves the installed copy as it was.
 #[cfg_attr(target_os = "android", allow(dead_code))]
 fn replace_from_folder(
     root: &Path,
@@ -275,13 +220,6 @@ fn replace_from_folder(
     })
 }
 
-/// Replace a Built-in Plugin's installed folder with the copy Maibuk ships, so
-/// the author's modified files are discarded in favour of the shipped ones. The
-/// shipped copy is read in Rust: no bytes cross the IPC boundary, so the webview
-/// cannot choose what a Built-in runs (ADR 0020). On desktop the copy lives in
-/// the bundled resources (`<resource>/plugins/<id>/`); on Android the resource
-/// root is an `asset://` URI, so the copy is staged from the app's embedded
-/// frontend assets (`stage_from_assets`). An id with no bundled copy is refused.
 #[tauri::command]
 pub fn replace_builtin_plugin_folder<R: Runtime>(
     app: AppHandle<R>,
@@ -307,9 +245,6 @@ pub fn replace_builtin_plugin_folder<R: Runtime>(
     }
 }
 
-/// Open the native folder picker and approve the folder the author picks.
-/// Resolves to `None` when the picker is cancelled. Desktop only; Android
-/// keeps the fixed app-private directory.
 #[tauri::command]
 pub async fn pick_plugin_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -343,8 +278,6 @@ pub async fn pick_plugin_directory<R: Runtime>(
     }
 }
 
-/// Approve a typed Plugin Directory after the author confirms it in a native
-/// dialog. Resolves to `false` when the author declines.
 #[tauri::command]
 pub async fn request_plugin_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -383,16 +316,11 @@ pub async fn request_plugin_directory<R: Runtime>(
     }
 }
 
-/// Drop the approval when the author goes back to the default directory.
 #[tauri::command]
 pub fn forget_plugin_directory<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     directory::forget(&app)
 }
 
-/// Open the native file picker for a Plugin `.zip`, read it in Rust, and
-/// install it. Resolves to `None` when the picker is cancelled. The bytes
-/// never pass through the webview, so a script cannot install a Plugin
-/// without the author picking a file.
 #[tauri::command]
 pub async fn add_plugin_from_zip<R: Runtime>(
     app: AppHandle<R>,
@@ -409,9 +337,6 @@ pub async fn add_plugin_from_zip<R: Runtime>(
     let Some(picked) = picker.blocking_pick_file() else {
         return Ok(None);
     };
-    // `Fs` opens Android content URIs and desktop paths alike. The compressed
-    // input is bounded inside `install_reader` before it is buffered whole;
-    // the `Fs` handle exposes no size, so the read is capped with `take`.
     let mut options = OpenOptions::new();
     options.read(true);
     let file = app.fs().open(picked, options).map_err(|e| e.to_string())?;
@@ -422,9 +347,6 @@ pub async fn add_plugin_from_zip<R: Runtime>(
     Ok(Some(installed))
 }
 
-/// Open the native folder picker for a Plugin folder and copy it in. Resolves
-/// to `None` when the picker is cancelled. Desktop only; Android installs
-/// from a `.zip`.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn add_plugin_from_folder<R: Runtime>(
@@ -449,20 +371,12 @@ pub async fn add_plugin_from_folder<R: Runtime>(
     Ok(Some(installed))
 }
 
-/// Removes a Plugin folder and every file in it. Resolves to `true` when the
-/// folder was there and is now gone, `false` when it was already absent. The
-/// id is the folder name; a name that is not a single safe folder name is
-/// refused, and the folder must resolve under the current Plugin Directory.
 #[tauri::command]
 pub fn remove_plugin_folder<R: Runtime>(app: AppHandle<R>, id: String) -> Result<bool, String> {
     let root = directory::plugin_directory(&app)?;
     directory::remove_folder(&root, &id).map_err(|e| e.to_string())
 }
 
-/// Open the Plugin Directory in the system file manager, creating it first when
-/// it is missing. Desktop only: mobile file managers have no folder view for
-/// the app-private directory. The Rust-side opener is not reachable from the
-/// webview, so no capability change is needed.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn open_plugin_directory<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
@@ -474,9 +388,6 @@ pub fn open_plugin_directory<R: Runtime>(app: AppHandle<R>) -> Result<(), String
         .map_err(|e| e.to_string())
 }
 
-/// Watch the Plugin Directory and emit `plugins://changed` with the folder
-/// name when a Plugin's files change. Desktop only; Android has no hot reload
-/// in v1.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn watch_plugin_directory<R: Runtime>(
@@ -546,7 +457,6 @@ mod tests {
         let folder = directory::read_folder(&root, "tracer").unwrap().unwrap();
         assert_eq!(Some(installed.hash), folder.hash);
         assert!(root.join("tracer/index.js").exists());
-        // No staging folder is left behind.
         let leftovers: Vec<_> = std::fs::read_dir(&root)
             .unwrap()
             .flatten()
@@ -638,9 +548,6 @@ mod tests {
         std::fs::remove_dir_all(&source).unwrap();
     }
 
-    /// The compressed input is capped before it is buffered whole and before
-    /// anything is staged: an oversized file is refused by `install_reader`
-    /// and leaves no staging folder.
     #[test]
     fn refuses_an_archive_over_the_installed_input_cap_before_staging() {
         let root = temp_dir("input-cap");
@@ -662,9 +569,6 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// The id comes from the staged manifest, so a symlinked source manifest
-    /// is refused (the copy refuses symlinks) and the installed copy stays as
-    /// it was.
     #[cfg(unix)]
     #[test]
     fn refuses_a_source_whose_manifest_is_a_symlink_and_keeps_the_installed_copy() {
@@ -675,9 +579,6 @@ mod tests {
         let installed = install_folder(&source, &root).unwrap();
         let before = directory::read_folder(&root, "tracer").unwrap().unwrap();
 
-        // The source manifest becomes a symlink to a valid manifest outside
-        // the folder: following it would install outside content under a
-        // foreign id.
         std::fs::write(source.join("outside.json"), r#"{"id":"evil"}"#).unwrap();
         std::fs::remove_file(source.join("manifest.json")).unwrap();
         std::os::unix::fs::symlink(source.join("outside.json"), source.join("manifest.json"))
@@ -705,7 +606,6 @@ mod tests {
             "a present bundled folder resolves"
         );
 
-        // The id must pass the Plugin Directory's own safe-name check.
         for name in ["", "..", "a/b", "a\\b", "a:b", ".hidden"] {
             let error = resolve_builtin_plugin_folder(&root, name).unwrap_err();
             assert!(
@@ -714,7 +614,6 @@ mod tests {
             );
         }
 
-        // A shipped folder that is not there, and a loose file, are refused.
         assert!(resolve_builtin_plugin_folder(&root, "absent").is_err());
         std::fs::write(root.join("plugins").join("loose"), "x").unwrap();
         assert!(resolve_builtin_plugin_folder(&root, "loose").is_err());
@@ -748,9 +647,6 @@ mod tests {
         std::fs::remove_dir_all(&resources).unwrap();
     }
 
-    /// The launch sync installs a Built-in whose folder is not there yet (#444):
-    /// `replace_from_folder` must create the installed copy, not only replace
-    /// one, and leave no staging folder behind.
     #[test]
     fn installs_a_bundled_built_in_folder_when_none_is_installed() {
         let resources = temp_dir("builtin-install-shipped");
@@ -780,7 +676,6 @@ mod tests {
         std::fs::remove_dir_all(&resources).unwrap();
     }
 
-    /// The embedded assets Android stages from, keyed by path.
     fn asset_map(files: &[(&str, &[u8])]) -> std::collections::HashMap<String, Vec<u8>> {
         files
             .iter()
@@ -788,9 +683,6 @@ mod tests {
             .collect()
     }
 
-    /// The Android path: the shipped copy is staged from the app's embedded
-    /// frontend assets (`plugins/index.json` plus each listed file), not from a
-    /// resource folder `std::fs` could read.
     #[test]
     fn stages_a_built_in_from_the_embedded_assets() {
         let index =
@@ -818,9 +710,6 @@ mod tests {
         std::fs::remove_dir_all(&staging).unwrap();
     }
 
-    /// An id the shipped index does not carry is refused with
-    /// PLUGIN_BUILT_IN_MISSING, and an unsafe id (never a folder name the Plugin
-    /// Directory would accept) with PLUGIN_FOLDER_INVALID_NAME.
     #[test]
     fn refuses_a_built_in_the_shipped_index_does_not_list() {
         let files = asset_map(&[("plugins/index.json", br#"{"plugins":[]}"#)]);
@@ -837,16 +726,12 @@ mod tests {
         std::fs::remove_dir_all(&staging).unwrap();
     }
 
-    /// A listed file the assets do not carry refuses the whole stage, so
-    /// `stage_and_finish` installs nothing and leaves the installed copy as it
-    /// was.
     #[test]
     fn a_missing_shipped_file_installs_nothing_and_keeps_the_copy() {
         let index = br#"{"plugins":[{"id":"tracer","files":["manifest.json","index.js"]}]}"#;
         let files = asset_map(&[
             ("plugins/index.json", index),
             ("plugins/tracer/manifest.json", br#"{"id":"tracer"}"#),
-            // index.js is absent.
         ]);
         let root = temp_dir("assets-missing-file");
         std::fs::create_dir_all(root.join("tracer")).unwrap();
@@ -865,8 +750,6 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// A listed path that would leave the folder is refused before anything is
-    /// written.
     #[test]
     fn refuses_a_shipped_path_that_leaves_the_folder() {
         for path in ["../evil.txt", "/etc/passwd", "a/../../evil.txt", "a\\b.txt"] {

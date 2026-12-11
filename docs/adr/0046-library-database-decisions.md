@@ -253,3 +253,39 @@ Governs: `src/lib/platform/web/library-open.ts`
 `openWebLibrary` in src/lib/platform/web/library-open.ts releases the Web Lock (`WEB_LIBRARY_LOCK_NAME`) when `openWithLock` throws. The lock is held for the session, so leaving it held after a failure makes every retry in that tab report the Library as open in another tab.
 
 Governs: `src/lib/platform/web/library-open.ts`
+
+### The Library pool allows four connections
+
+src-tauri/src/library_db.rs `LIBRARY_POOL_MAX_CONNECTIONS` caps the Library pool at four connections. One author drives one webview, so a few connections cover a write beside a read, while the sqlx default of ten would each hold page and statement caches for the whole session. Raising the cap to the default wastes memory on every desktop and Android launch.
+
+Governs: `src-tauri/src/library_db.rs` symbol `LIBRARY_POOL_MAX_CONNECTIONS`
+
+### Atomic loads carry bound parameters beside plain SQL
+
+src-tauri/src/library_db.rs `AtomicStatement` has a plain shape and a bound shape with `?` parameters. Content travels as bind parameters so it is never escaped into SQL text, where quotes and SQL syntax in author content would break the statement or change its meaning. Removing the bound shape forces escaping and corrupts loads whose content contains quotes.
+
+Governs: `src-tauri/src/library_db.rs` symbol `AtomicStatement`
+
+### Atomic loads hold one immediate write transaction
+
+src-tauri/src/library_db.rs `execute_atomic_on` runs every statement of a Database File load or Backup Restore inside one `BEGIN IMMEDIATE` transaction and refuses transaction control statements. The write lock is held for the whole load, so the Library never sits half applied if a statement fails (#344). Splitting or shortening the transaction can leave a partially applied Library.
+
+Governs: `src-tauri/src/library_db.rs` symbol `execute_atomic_on`
+
+### Atomic loads use `sqlx::query` instead of `raw_sql`
+
+src-tauri/src/library_db.rs `execute_atomic_on` builds each statement with `sqlx::query`, not `raw_sql`. `RawSql::execute` ties the statement borrow to the executor borrow in a way the compiler cannot prove `Send` for a transaction executor, and Tauri commands and spawned tasks must be `Send`. Switching to `raw_sql` breaks compilation of the command and its spawned callers.
+
+Governs: `src-tauri/src/library_db.rs` symbol `execute_atomic_on`
+
+### The Library pool plugin registers right after the sql plugin
+
+src-tauri/src/library_db.rs `init` registers the Library pool plugin immediately after the sql plugin in `src-tauri/src/lib.rs` `run`. Plugin setup runs before Tauri creates any window and the app setup hook does not, so the pool is injected into `DbInstances` before the webview can query it. Moving registration into app setup leaves early queries with no Library pool.
+
+Governs: `src-tauri/src/library_db.rs` symbol `init`
+
+### The Library Search index test mirrors the search schema statements
+
+src-tauri/src/library_db.rs `library_search_fts5_index_works_through_the_authorizer` mirrors the statements in `src/features/search/schema.ts` and the rebuild path in `src/features/search/rebuild.ts`. FTS5 runs `PRAGMA main.data_version` inside its constructor, so the authorizer allows that pragma or the index open fails with code 23, and the second install takes the FTS5 xConnect path instead of xCreate. Changing the authorizer or the mirrored statements without the other breaks Library Search on desktop.
+
+Governs: `src-tauri/src/library_db.rs` symbol `library_search_fts5_index_works_through_the_authorizer`

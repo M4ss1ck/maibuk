@@ -2,9 +2,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-// Mirrors src/features/dictation/types.ts. Shared JSON fixtures prove both
-// sides serialize the same (src/test/fixtures/dictation/protocol.json).
-
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct Checksum {
     pub algo: String,
@@ -60,7 +57,6 @@ pub enum ErrorCode {
     Cancelled,
 }
 
-/// Rejected commands serialize to `{ code, detail }`; the TS side reads `code`.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct DictationError {
     pub code: ErrorCode,
@@ -101,8 +97,6 @@ pub enum DictationEvent {
     },
 }
 
-/// What the Channel carries: protocol events, then one `stopped` after the
-/// last final, so the TS host's stop() resolves only after every event.
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum HostMessage {
@@ -134,7 +128,6 @@ mod tests {
         serde_json::to_value(typed).unwrap()
     }
 
-    // f32 0.25 is exact; a non-dyadic rms in the fixture would need a tolerance.
     #[test]
     fn rust_reads_and_writes_the_same_json_as_typescript() {
         let fixture = fixture();

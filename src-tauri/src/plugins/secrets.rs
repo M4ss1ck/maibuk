@@ -1,18 +1,8 @@
-//! The OS keychain store for Plugin secrets (ADR 0023). A value lives under the
-//! service `app.maibuk.plugins` (`app.maibuk.plugins.dev` when the identifier
-//! ends in `.dev`), one entry per `<pluginId>/<name>`; the keychain cannot
-//! enumerate its entries portably, so an index entry holds the names of every
-//! Plugin and every index mutation runs behind one lock. Values never leave
-//! this module except for a single host-side read.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use keyring_core::{CredentialStore, Entry, Error as KeyringError};
 
-/// The keychain service every Plugin secret and the index live under. The dev
-/// identity gets its own service so a dev build never reads the installed
-/// app's secrets.
 pub fn service_for(identifier: &str) -> &'static str {
     if crate::is_dev_identifier(identifier) {
         "app.maibuk.plugins.dev"
@@ -21,24 +11,18 @@ pub fn service_for(identifier: &str) -> &'static str {
     }
 }
 
-/// The account holding the JSON index of names, per Plugin id.
 const INDEX_ACCOUNT: &str = "__index__";
 
-/// A Plugin never names a secret containing a separator, so `pluginId/name`
-/// always splits back at the first separator this module encoded.
 const NAME_SEPARATOR: char = '/';
 
-/// Names per Plugin id, sorted and deduplicated.
 type Index = BTreeMap<String, BTreeSet<String>>;
 
-/// The keychain operations the index needs, so the tests run on a mock store.
 trait Keyring: Send + Sync {
     fn get(&self, account: &str) -> Result<Option<String>, String>;
     fn set(&self, account: &str, value: &str) -> Result<(), String>;
     fn delete(&self, account: &str) -> Result<(), String>;
 }
 
-/// The OS keychain behind the default store keyring-core holds.
 struct OsKeychain {
     service: &'static str,
 }
@@ -60,7 +44,6 @@ impl Keyring for OsKeychain {
 
     fn delete(&self, account: &str) -> Result<(), String> {
         let entry = Entry::new(self.service, account).map_err(|error| error.to_string())?;
-        // A name that was never set has no credential: a no-op, not a failure.
         match entry.delete_credential() {
             Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
             Err(error) => Err(error.to_string()),
@@ -68,8 +51,6 @@ impl Keyring for OsKeychain {
     }
 }
 
-/// The Plugin secret service: the keychain plus the names index that makes
-/// `list_names` and the clear operations possible.
 pub struct PluginSecrets {
     keyring: Box<dyn Keyring>,
     index: Mutex<()>,
@@ -83,7 +64,6 @@ impl PluginSecrets {
         }
     }
 
-    /// Saves `value` under (plugin_id, name) and records the name in the index.
     pub fn set(&self, plugin_id: &str, name: &str, value: &str) -> Result<(), String> {
         let account = value_account(plugin_id, name)?;
         let _guard = self.lock()?;
@@ -96,7 +76,6 @@ impl PluginSecrets {
         self.write_index(&index)
     }
 
-    /// Deletes one (plugin_id, name); a name that was never set is a no-op.
     pub fn delete(&self, plugin_id: &str, name: &str) -> Result<(), String> {
         let account = value_account(plugin_id, name)?;
         let _guard = self.lock()?;
@@ -111,7 +90,6 @@ impl PluginSecrets {
         self.write_index(&index)
     }
 
-    /// The Plugin's secret names, sorted, names only — never a value.
     pub fn list_names(&self, plugin_id: &str) -> Result<Vec<String>, String> {
         validate_plugin_id(plugin_id)?;
         let _guard = self.lock()?;
@@ -122,14 +100,11 @@ impl PluginSecrets {
             .unwrap_or_default())
     }
 
-    /// The value for (plugin_id, name), or `None`. Host-only: used for network
-    /// header injection, never exposed to a Plugin (ADR 0023).
     pub fn read(&self, plugin_id: &str, name: &str) -> Result<Option<String>, String> {
         let account = value_account(plugin_id, name)?;
         self.keyring.get(&account)
     }
 
-    /// Deletes every secret the Plugin saved, and no other Plugin's.
     pub fn clear_plugin(&self, plugin_id: &str) -> Result<(), String> {
         validate_plugin_id(plugin_id)?;
         let _guard = self.lock()?;
@@ -142,7 +117,6 @@ impl PluginSecrets {
         self.write_index(&index)
     }
 
-    /// Deletes every saved Plugin secret, then the index itself.
     pub fn clear_all(&self) -> Result<(), String> {
         let _guard = self.lock()?;
         let index = self.read_index()?;
@@ -176,14 +150,10 @@ impl PluginSecrets {
     }
 }
 
-/// The account a value waits under: the Plugin id, a separator, then the name.
 fn account(plugin_id: &str, name: &str) -> String {
     format!("{plugin_id}{NAME_SEPARATOR}{name}")
 }
 
-/// Validates a write's inputs and returns the value's account. Only the name is
-/// constrained against the separator, so an account always splits back at its
-/// first separator.
 fn value_account(plugin_id: &str, name: &str) -> Result<String, String> {
     validate_plugin_id(plugin_id)?;
     if name.is_empty() {
@@ -204,14 +174,8 @@ fn validate_plugin_id(plugin_id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The one Plugin secret service the app registers at startup. Empty when the
-/// platform keychain could not be opened, so every command reports that instead
-/// of panicking.
 static SECRETS: OnceLock<PluginSecrets> = OnceLock::new();
 
-/// Opens the platform keychain as the default store and installs the secret
-/// service. Best-effort: a device whose keychain is unavailable keeps every
-/// command returning a clear error rather than failing the launch.
 pub fn init(identifier: &str) {
     match native_store() {
         Ok(store) => {
@@ -238,13 +202,8 @@ fn native_store() -> Result<std::sync::Arc<CredentialStore>, String> {
     Ok(store)
 }
 
-/// The message every command that needs the keychain reports when it was never
-/// installed on this device.
 const UNAVAILABLE_STORE: &str = "the Plugin secret store is unavailable on this device";
 
-/// The app's one secret service, or the answer a device without a keychain has.
-/// A machine that never opened the keychain stored nothing, so listing, reading
-/// and clearing succeed against nothing; only saving and deleting need it.
 enum Available<'a> {
     Store(&'a PluginSecrets),
     Missing,
@@ -357,9 +316,6 @@ pub async fn plugin_secret_clear_all() -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// keyring-core holds its default store in one process-wide slot, so every
-    /// test that installs a store — mock or real — takes turns through this one
-    /// lock. The caller keeps the guard for as long as it uses the store.
     fn store_lock() -> MutexGuard<'static, ()> {
         static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
         LOCK.get_or_init(|| Mutex::new(()))
@@ -367,7 +323,6 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Takes the store lock and installs a fresh in-memory mock store.
     fn mock_store() -> MutexGuard<'static, ()> {
         let guard = store_lock();
         keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());
@@ -529,7 +484,6 @@ mod tests {
         assert_eq!(secrets.list_names("tracer").unwrap(), Vec::<String>::new());
         assert_eq!(secrets.list_names("echoes").unwrap(), Vec::<String>::new());
         assert_eq!(secrets.read("tracer", "token").unwrap(), None);
-        // The index entry itself is gone, not left empty.
         let index_entry = Entry::new(service_for("com.massick.maibuk"), INDEX_ACCOUNT).unwrap();
         assert!(matches!(
             index_entry.get_password(),
@@ -569,8 +523,6 @@ mod tests {
         let value = "s3cr3t-value";
         secrets.set("tracer", "token", value).unwrap();
 
-        // A refused name and a refused index both produce an error; neither may
-        // echo the stored value. A read is the only path that sees it.
         let refused_name = secrets.set("tracer", "a/b", value).unwrap_err();
         assert!(!refused_name.contains(value), "{refused_name}");
 
@@ -621,8 +573,6 @@ mod tests {
         available.clear_all().unwrap();
     }
 
-    /// Clears the test Plugin on the way out, panic or not, so a failed
-    /// assertion never leaves the developer's real keychain polluted.
     #[cfg(target_os = "linux")]
     struct Cleanup<'a> {
         secrets: &'a PluginSecrets,
@@ -636,25 +586,11 @@ mod tests {
         }
     }
 
-    /// A real round trip through the desktop OS keychain (the dbus Secret
-    /// Service on Linux), against the same store `init()` installs. Ignored by
-    /// default because it touches the developer's real keychain; run it with:
-    ///
-    /// ```text
-    /// cargo test --manifest-path src-tauri/Cargo.toml \
-    ///     plugins::secrets -- --ignored --nocapture
-    /// ```
-    ///
-    /// To also run it beside the mock tests, add `--include-ignored`. It writes
-    /// a unique Plugin id derived from the process id and clears it on drop, so
-    /// a failure still cleans up. Values here are dummies; never a real secret.
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "touches the real OS keychain; run with --ignored"]
     fn real_keychain_round_trip() {
         let _guard = store_lock();
-        // Open the real store exactly as `init()` does, without touching the
-        // process-wide OnceLock.
         keyring_core::set_default_store(native_store().expect("open the OS keychain"));
 
         let plugin_id = format!("test.keychain-roundtrip-{}", std::process::id());

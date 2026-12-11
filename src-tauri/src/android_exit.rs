@@ -1,6 +1,3 @@
-// Exiting via std::process::exit tears down EGL through __cxa_finalize and can
-// abort (SIGABRT on a destroyed mutex) on Android. Finishing the activity lets
-// it shut down normally and fires visibilitychange so pending work can flush.
 #[tauri::command]
 pub fn exit_app(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "android")]

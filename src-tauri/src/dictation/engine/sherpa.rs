@@ -1,8 +1,3 @@
-//! sherpa-onnx engines (issue #663). `canary` is an offline multilingual model
-//! behind Silero VAD: each detected speech segment is decoded once and becomes
-//! one final, so it never streams partials. `transducer` is a streaming model
-//! whose endpointing closes a line. Only this file knows sherpa-onnx.
-
 use std::path::Path;
 use std::time::Instant;
 
@@ -17,13 +12,10 @@ use crate::dictation::engine::SpeechEngine;
 use crate::dictation::protocol::{DictationError, DictationEvent, ErrorCode, ModelSpec};
 
 const SAMPLE_RATE: i32 = 16_000;
-/// Silero reads its input in windows of this many samples.
 const VAD_WINDOW: usize = 512;
-/// How much audio the detector may hold before it must hand out a segment.
 const VAD_BUFFER_SECONDS: f32 = 60.0;
 const THREADS: i32 = 2;
-/// Silence fed after the last audio so the transducer emits its trailing words.
-const TAIL_SILENCE_SAMPLES: usize = 12_800; // 0.8 s
+const TAIL_SILENCE_SAMPLES: usize = 12_800;
 
 #[derive(Default)]
 pub struct SherpaEngine {
@@ -37,7 +29,6 @@ impl SherpaEngine {
     }
 }
 
-// The sherpa-onnx handles are used only behind the Mutex that owns this engine.
 unsafe impl Send for SherpaEngine {}
 
 enum Backend {
@@ -49,7 +40,6 @@ struct Canary {
     recognizer: OfflineRecognizer,
     vad_config: VadModelConfig,
     vad: Option<VoiceActivityDetector>,
-    /// Audio that does not yet fill a VAD window.
     pending: Vec<f32>,
 }
 
@@ -59,7 +49,6 @@ struct Transducer {
     stream: Option<OnlineStream>,
 }
 
-/// Moonshine's line model: one id per line, partials dedupe, finals are immutable.
 #[derive(Default)]
 struct Lines {
     mapper: LineMapper,
@@ -107,7 +96,6 @@ fn not_started() -> DictationError {
     DictationError::new(ErrorCode::EngineCrashed, "not started")
 }
 
-/// An engine option from the catalog entry (`model`, `encoder`, `min_silence`, ...).
 fn option<'a>(spec: &'a ModelSpec, key: &str) -> Result<&'a str, DictationError> {
     spec.engine_options
         .get(key)
@@ -115,7 +103,6 @@ fn option<'a>(spec: &'a ModelSpec, key: &str) -> Result<&'a str, DictationError>
         .ok_or_else(|| invalid(format!("missing engine option {key}")))
 }
 
-/// A model file that an engine option names, which must exist in the model folder.
 fn file(dir: &Path, spec: &ModelSpec, key: &str) -> Result<String, DictationError> {
     let path = dir.join(option(spec, key)?);
     if !path.is_file() {
@@ -142,7 +129,6 @@ fn decode(recognizer: &OfflineRecognizer, samples: &[f32]) -> String {
 }
 
 fn load_canary(dir: &Path, spec: &ModelSpec, language: &str) -> Result<Canary, DictationError> {
-    // Every file and number is checked before the native library sees anything.
     let encoder = file(dir, spec, "encoder")?;
     let decoder = file(dir, spec, "decoder")?;
     let tokens = file(dir, spec, "tokens")?;
@@ -249,7 +235,6 @@ impl Canary {
         out: &mut Vec<DictationEvent>,
     ) -> Result<(), DictationError> {
         let vad = self.vad.as_ref().ok_or_else(not_started)?;
-        // Pad the partial window with silence so the detector sees every sample.
         let mut tail = std::mem::take(&mut self.pending);
         tail.resize(VAD_WINDOW, 0.0);
         vad.accept_waveform(&tail);
@@ -329,7 +314,6 @@ impl SpeechEngine for SherpaEngine {
         self.lines.reset();
         match backend {
             Backend::Canary(canary) => {
-                // A fresh detector per dictation: it holds audio it has not closed yet.
                 canary.vad = Some(
                     VoiceActivityDetector::create(&canary.vad_config, VAD_BUFFER_SECONDS)
                         .ok_or_else(|| {
@@ -414,7 +398,6 @@ mod tests {
         }
     }
 
-    /// An empty folder under the system temp dir, unique to this test.
     fn empty_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("sherpa-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

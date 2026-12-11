@@ -1,13 +1,3 @@
-//! The Plugin Directory itself (ADR 0020): where it lives, how it is kept out
-//! of the webview's reach, and how Rust lists, reads, copies, and hashes it.
-//!
-//! Desktop default: `$DOCUMENT/Maibuk/Plugins`. Android default: the
-//! app-private `$APPDATA/plugins`. A custom desktop folder joins through the
-//! ADR 0010 approval path (native UI in Rust, recorded in
-//! `<app config dir>.trusted/plugin-directory.json`) and is forbidden in the
-//! fs scope, never granted: a Plugin file the webview could overwrite is code
-//! that runs.
-
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
@@ -19,18 +9,12 @@ use crate::trusted;
 pub const PLUGIN_APPROVAL_FILE: &str = "plugin-directory.json";
 pub const INVALID: &str = "PLUGIN_DIRECTORY_INVALID";
 
-/// A folder Rust refuses to read or copy as a Plugin folder.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReadError {
-    /// A name that is not a single, safe folder name.
     InvalidName(String),
-    /// A symbolic link where a regular file or folder belongs.
     Symlink(String),
-    /// A file that is neither a regular file nor a folder.
     NotRegular(String),
-    /// One file larger than the cap.
     FileTooLarge(String),
-    /// The folder's total size is over the cap.
     FolderTooLarge,
     Io(String),
 }
@@ -50,10 +34,6 @@ impl std::fmt::Display for ReadError {
     }
 }
 
-/// A Plugin folder as Rust read it: the bytes it hashed and the `h1:` value
-/// over them. `hash` is `None` for a folder the Go scheme cannot represent
-/// (a filename with a newline), which the webview refuses with the shared
-/// `hash-fixture-newline` contract.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ReadFolder {
     pub name: String,
@@ -61,16 +41,10 @@ pub struct ReadFolder {
     pub files: Vec<PluginFile>,
 }
 
-/// A Plugin Directory must be an absolute path to a folder below a filesystem
-/// root, like a Backup Directory (ADR 0010).
 pub fn validate_directory(path: &str) -> Result<PathBuf, &'static str> {
     trusted::validate_directory(path).map_err(|_| INVALID)
 }
 
-/// Whether `path` is equal to, inside, or a parent of `folder`. With
-/// `fold_case`, components compare case-insensitively: filesystems on Windows
-/// and macOS fold case, the fs scope's patterns do not, so a case-variant
-/// path would slip past its forbid (ADR 0020).
 fn overlaps(path: &Path, folder: &Path, fold_case: bool) -> bool {
     let components = |path: &Path| -> Vec<String> {
         path.components()
@@ -89,8 +63,6 @@ fn overlaps(path: &Path, folder: &Path, fold_case: bool) -> bool {
     path.starts_with(&folder) || folder.starts_with(&path)
 }
 
-/// The app-specific folders `fs:default` grants the webview recursively:
-/// `$APPCONFIG`, `$APPDATA`, `$APPLOCALDATA`, `$APPCACHE`, `$APPLOG`.
 fn app_folders<R: Runtime>(app: &AppHandle<R>) -> Vec<PathBuf> {
     [
         app.path().app_config_dir(),
@@ -104,11 +76,6 @@ fn app_folders<R: Runtime>(app: &AppHandle<R>) -> Vec<PathBuf> {
     .collect()
 }
 
-/// Refuses a custom Plugin Directory that is equal to, inside, or a parent of
-/// an app-specific folder. Those folders are webview-writable, and a
-/// case-variant path can walk around the case-sensitive fs forbid on Windows
-/// and macOS (the hazard ADR 0020 records), so there the comparison folds
-/// case.
 pub fn validate_custom_directory<R: Runtime>(
     app: &AppHandle<R>,
     path: &Path,
@@ -124,18 +91,11 @@ pub fn validate_custom_directory<R: Runtime>(
     }
 }
 
-/// `$DOCUMENT/<productName>/Plugins`, outside every folder the fs capability
-/// grants the webview (`$APPCONFIG`, `$APPDATA`, `$APPLOCALDATA`, `$APPCACHE`,
-/// `$APPLOG`), so even a differently cased path matches no allow pattern on
-/// Windows (the case-variant hazard ADR 0020 records). The product name comes
-/// from the Tauri config, so a dev build keeps its own Plugin Directory.
 #[cfg(desktop)]
 pub fn desktop_directory(documents: &Path, product_name: &str) -> PathBuf {
     documents.join(product_name).join("Plugins")
 }
 
-/// The app-private folder Android installs into; case-sensitive, so the
-/// recursive forbid is enough.
 #[cfg(mobile)]
 pub fn android_directory(data: &Path) -> PathBuf {
     data.join("plugins")
@@ -143,9 +103,6 @@ pub fn android_directory(data: &Path) -> PathBuf {
 
 #[cfg(desktop)]
 pub fn default_plugin_directory<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    // A Linux session with no XDG user dirs has no `$DOCUMENT`; `~/Documents`
-    // is the same convention, and without it the app still runs with no
-    // Plugins installed.
     let documents = app
         .path()
         .document_dir()
@@ -166,7 +123,6 @@ fn app_approval_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     trusted::approval_dir(&config_dir).ok_or_else(|| "app config directory has no name".into())
 }
 
-/// The folder the author approved on desktop, when one is recorded.
 pub fn approved_directory<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, String> {
     Ok(trusted::read_approval(
         &app_approval_dir(app)?,
@@ -174,9 +130,6 @@ pub fn approved_directory<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathB
     ))
 }
 
-/// The active Plugin Directory: a usable approval, or the platform default.
-/// An approval that overlaps an app-specific folder is ignored and the
-/// default takes over (ADR 0020).
 fn resolve_directory<R: Runtime>(
     app: &AppHandle<R>,
     approved: Option<PathBuf>,
@@ -187,13 +140,10 @@ fn resolve_directory<R: Runtime>(
     }
 }
 
-/// The active Plugin Directory: the approved folder, or the platform default.
 pub fn plugin_directory<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     resolve_directory(app, approved_directory(app)?)
 }
 
-/// Records an approval and forbids the folder in the fs scope. Never grants
-/// it: the webview reads Plugin bytes only through Rust commands.
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn approve<R: Runtime>(app: &AppHandle<R>, path: &Path) -> Result<(), String> {
     trusted::write_approval(&app_approval_dir(app)?, PLUGIN_APPROVAL_FILE, path)
@@ -201,24 +151,17 @@ pub fn approve<R: Runtime>(app: &AppHandle<R>, path: &Path) -> Result<(), String
     trusted::forbid_directory(app, path)
 }
 
-/// Drops the approval when the author goes back to the default directory.
 pub fn forget<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     trusted::clear_approval(&app_approval_dir(app)?, PLUGIN_APPROVAL_FILE)
         .map_err(|e| e.to_string())
 }
 
-/// Creates the active directory when it is missing, so a launch with zero
-/// Plugins still has the folder the author drops files into.
 pub fn ensure<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let directory = plugin_directory(app)?;
     std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
     Ok(directory)
 }
 
-/// Deny the Plugin Directory to the webview at setup, before it loads. The
-/// default is forbidden even while a custom folder is active, so switching
-/// back never opens a window where it is writable. A stored approval that
-/// fails the overlap check is ignored, like `plugin_directory` does.
 pub fn protect<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     trusted::forbid_directory(app, &default_plugin_directory(app)?)?;
     if let Some(approved) = approved_directory(app)? {
@@ -229,8 +172,6 @@ pub fn protect<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     Ok(())
 }
 
-/// The confirmation shown for a typed Plugin Directory. The text lives here,
-/// not in the webview, so a script cannot word the dialog to mislead.
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn confirmation_text(locale: &str, path: &Path) -> [String; 4] {
     let path = path.display();
@@ -259,9 +200,6 @@ pub fn confirmation_text(locale: &str, path: &Path) -> [String; 4] {
     }
 }
 
-/// A single, safe folder name inside the Plugin Directory. A dot-prefixed
-/// name is reserved for internal folders (staging, replaced copies) and is
-/// not a Plugin.
 pub fn is_safe_folder_name(name: &str) -> bool {
     !name.starts_with('.')
         && !name.is_empty()
@@ -272,9 +210,6 @@ pub fn is_safe_folder_name(name: &str) -> bool {
         && !archive::is_os_litter(Path::new(name))
 }
 
-/// Folder names in the Plugin Directory, sorted; `[]` when there is none.
-/// Loose files, symlinks, dot-prefixed internal folders, and OS litter are
-/// not Plugins.
 pub fn list_folders(root: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
@@ -308,15 +243,10 @@ fn relative(root: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Every regular file under `root`, as `PluginFile`s sorted by the path's
-/// UTF-8 bytes. Refuses symlinks and non-regular files, skips OS litter, and
-/// caps the folder's size like an archive would.
 pub fn read_files(root: &Path) -> Result<Vec<PluginFile>, ReadError> {
     read_files_with(root, &archive::Limits::default())
 }
 
-/// `read_files` with injectable caps, so the refusal paths are testable
-/// without writing 64 MiB.
 fn read_files_with(root: &Path, limits: &archive::Limits) -> Result<Vec<PluginFile>, ReadError> {
     let mut files = Vec::new();
     let mut total = 0u64;
@@ -352,8 +282,6 @@ fn walk(
         if !file_type.is_file() {
             return Err(ReadError::NotRegular(relative(root, &path)));
         }
-        // Read through a cap, not `std::fs::read`: a file growing between the
-        // stat and the read must not slip past `max_file_bytes`.
         let mut bytes = Vec::new();
         std::fs::File::open(&path)
             .map_err(|e| ReadError::Io(e.to_string()))?
@@ -375,9 +303,6 @@ fn walk(
     Ok(())
 }
 
-/// One Plugin folder: its files and the `h1:` hash over exactly those bytes.
-/// `Ok(None)` when the folder is gone; a folder whose name is not safe, or
-/// whose root is a symlink out of the Plugin Directory, is refused.
 pub fn read_folder(root: &Path, name: &str) -> Result<Option<ReadFolder>, ReadError> {
     if !is_safe_folder_name(name) {
         return Err(ReadError::InvalidName(name.to_string()));
@@ -401,8 +326,6 @@ pub fn read_folder(root: &Path, name: &str) -> Result<Option<ReadFolder>, ReadEr
         }
     }
     let files = read_files(&folder)?;
-    // A folder the Go scheme cannot represent (a filename with a newline)
-    // still reaches the webview, which refuses it with the shared contract.
     let hash = hash::hash1(&files).ok();
     Ok(Some(ReadFolder {
         name: name.to_string(),
@@ -411,11 +334,6 @@ pub fn read_folder(root: &Path, name: &str) -> Result<Option<ReadFolder>, ReadEr
     }))
 }
 
-/// Removes a Plugin folder and every file in it. `Ok(true)` when it was there
-/// and is now gone, `Ok(false)` when it was already absent. The name must be a
-/// single safe folder name, and the folder must resolve under `root` (a
-/// symlink that leaves the root is refused) so a removal can never reach
-/// outside the Plugin Directory.
 pub fn remove_folder(root: &Path, name: &str) -> Result<bool, ReadError> {
     if !is_safe_folder_name(name) {
         return Err(ReadError::InvalidName(name.to_string()));
@@ -442,9 +360,6 @@ pub fn remove_folder(root: &Path, name: &str) -> Result<bool, ReadError> {
     Ok(true)
 }
 
-/// Copies a Plugin folder, using the same walk and rules as a read. The
-/// caller writes into a staging folder and replaces the installed copy only
-/// when the copy succeeded (Built-in installs, #444).
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn copy_folder(source: &Path, destination: &Path) -> Result<(), ReadError> {
     let files = read_files(source)?;
@@ -459,9 +374,6 @@ pub fn copy_folder(source: &Path, destination: &Path) -> Result<(), ReadError> {
     Ok(())
 }
 
-/// Moves `staging` onto `target`, keeping the previous copy until the move
-/// succeeds. A failed extraction therefore leaves the installed Plugin as it
-/// was.
 pub fn replace_directory(staging: &Path, target: &Path) -> std::io::Result<()> {
     if !target.exists() {
         return std::fs::rename(staging, target);
@@ -677,9 +589,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The cap is enforced by the bounded read (`File::open(..).take(cap + 1)`),
-    /// so a file that grows after a metadata check still cannot pass it; a file
-    /// exactly at the cap still reads.
     #[test]
     fn reads_a_file_exactly_at_the_reader_size_limit() {
         let dir = temp_dir("read-size-exact");
@@ -718,8 +627,6 @@ mod tests {
     fn refuses_a_non_regular_file() {
         let dir = temp_dir("read-socket");
         plugin_folder(&dir, "tracer", &[("manifest.json", "{}")]);
-        // A Unix socket is neither a regular file nor a directory; reading
-        // through it would block or serve bytes the hash never covered.
         let _socket = std::os::unix::net::UnixListener::bind(dir.join("tracer/pipe")).unwrap();
 
         let error = read_folder(&dir, "tracer").unwrap_err();
@@ -804,7 +711,6 @@ mod tests {
                 "{name:?}: {error:?}"
             );
         }
-        // The refused names never touched the folder beside them.
         assert!(dir.join("tracer").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -854,23 +760,17 @@ mod tests {
         }
     }
 
-    /// The overlap rule is pure, so the Windows/macOS mixed-case paths are
-    /// provable on Linux: a folder inside, equal to, or a parent of an
-    /// app-specific folder is refused, case-folded only where the filesystem
-    /// folds.
     #[test]
     fn refuses_custom_directories_that_overlap_an_app_specific_folder() {
         let app = Path::new("/home/a/.config/maibuk");
         assert!(overlaps(app, app, false), "equal");
         assert!(overlaps(&app.join("plugins"), app, false), "inside");
         assert!(overlaps(Path::new("/home/a/.config"), app, false), "parent");
-        // A sibling that merely shares a prefix is not contained.
         assert!(!overlaps(
             Path::new("/home/a/.config/maibuk-other"),
             app,
             true
         ));
-        // Case variants: refused on Windows and macOS, distinct on Linux.
         let variant = Path::new("/HOME/A/.CONFIG/MAIBUK/Plugins");
         assert!(overlaps(variant, app, true));
         assert!(!overlaps(variant, app, false));
@@ -896,9 +796,6 @@ mod tests {
         );
     }
 
-    /// A stored approval that predates the overlap rule (or was hand-edited)
-    /// is ignored, like an invalid one: reads fall back to the default
-    /// instead of trusting an app-specific path.
     #[cfg(desktop)]
     #[test]
     fn an_approval_that_overlaps_an_app_folder_falls_back_to_the_default() {
@@ -939,13 +836,6 @@ mod tests {
         );
     }
 
-    /// The security property end to end, on a mock app with the real fs
-    /// plugin: the Plugin Directory is forbidden recursively, and it lives
-    /// outside every folder the fs capability grants the webview, so even a
-    /// differently cased path matches no allow pattern (the Windows hazard
-    /// ADR 0020 records; this fails if the default moves under an app-specific
-    /// folder). Runs on every desktop OS, so a case-insensitive filesystem
-    /// exercises the case-variant path for real.
     #[cfg(desktop)]
     #[test]
     fn the_webview_scope_cannot_read_or_write_the_plugin_directory() {
@@ -957,8 +847,6 @@ mod tests {
             .unwrap();
         let handle = app.handle().clone();
         let scope = handle.fs_scope();
-        // What the capability grants the webview (`fs:default`'s
-        // `read-app-specific-dirs-recursive`, plus the appconfig write grant).
         for folder in [
             handle.path().app_config_dir(),
             handle.path().app_data_dir(),
@@ -1001,9 +889,6 @@ mod tests {
         assert!(!scope.is_allowed(&case_variant));
     }
 
-    /// A custom approved folder is forbidden under both the path the author
-    /// picked and its real path, so a symlink cannot expose it, and the forbid
-    /// wins over any grant that covers it.
     #[cfg(unix)]
     #[test]
     fn a_symlinked_custom_plugin_directory_is_forbidden_under_both_paths() {
@@ -1033,10 +918,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The Android layout in miniature: the app data folder is granted
-    /// recursively, then the Plugin Directory inside it is forbidden. The
-    /// forbid wins, and the sibling app-data file stays reachable. No
-    /// `desktop` gate: the rule is the same on every target.
     #[test]
     fn a_recursive_grant_does_not_beat_a_forbid_on_a_nested_plugin_directory() {
         use tauri_plugin_fs::FsExt;

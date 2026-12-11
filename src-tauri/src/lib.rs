@@ -17,25 +17,15 @@ mod window_background;
 #[cfg(desktop)]
 mod window_restore;
 
-/// The dev desktop build carries a `.dev` suffix so its keychain, Plugin
-/// Directory, and tray icon stay separate from the installed app's.
 pub(crate) fn is_dev_identifier(identifier: &str) -> bool {
     identifier.ends_with(".dev")
 }
 
-/// The X11 `WM_CLASS` (GTK program name) the dev build runs under. Linux
-/// panels match a window to a `.desktop` launcher by `WM_CLASS` and draw the
-/// launcher's icon, so under the installed app's `maibuk` the dev window would
-/// show the release icon and group with the installed app.
 #[cfg(any(target_os = "linux", test))]
 fn window_class_override(identifier: &str) -> Option<&'static str> {
     is_dev_identifier(identifier).then_some("maibuk-dev")
 }
 
-/// WebKitGTK defaults suit a browser. Maibuk serves one local page, so the
-/// memory cache for other pages, the back/forward page cache, and the offline
-/// application cache only hold memory: `DocumentViewer` keeps the smallest
-/// cache, and the page cache never restores a page in a single-page app.
 #[cfg(target_os = "linux")]
 fn tune_webkit_memory<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
     let _ = win.with_webview(|webview| {
@@ -55,7 +45,6 @@ fn tune_webkit_memory<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
 pub fn run() {
     #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
-    // Before GTK starts: the window class is read from the program name.
     #[cfg(target_os = "linux")]
     if let Some(class) = window_class_override(&context.config().identifier) {
         gtk::glib::set_prgname(Some(class));
@@ -72,9 +61,6 @@ pub fn run() {
     let builder = builder
         .manage(window_restore::PendingWindowRestore::default())
         .manage(plugins::watch::PluginWatcher::default())
-        // The paths the newest OS drop carried: the only paths the webview may
-        // turn into File Grants (ADR 0036), so nothing else widens what a
-        // Plugin can read.
         .manage(plugins::files::LastDrop::default())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window_restore::show_main_window(app);
@@ -111,10 +97,8 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
-        // A Plugin File Save writes on desktop and Android alike (ADR 0040).
         .manage(plugins::files::SaveStore::default());
 
-    // File Grants on Android: the document picker and resolver (ADR 0036).
     #[cfg(target_os = "android")]
     let builder = builder.plugin(plugins::files::android::init());
 
@@ -133,9 +117,6 @@ pub fn run() {
             Some(vec![window_background::MINIMIZED_ARG]),
         ));
 
-    // Update ships for the Linux and Windows NSIS builds (ADR 0037); the web,
-    // Android, and the Arch package never reach it, and the adapter reports
-    // `unknown` elsewhere.
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
@@ -254,10 +235,6 @@ pub fn run() {
         .setup(|app| {
             backup::protect_approval(app.handle())?;
 
-            // The Plugin Directory must exist for the author to drop Plugins
-            // into, and must never be readable or writable by the webview
-            // (ADR 0020). Both are best-effort: a device without a Documents
-            // folder still launches, with no Plugins installed.
             if let Err(error) = plugins::directory::ensure(app.handle()) {
                 eprintln!("Plugin Directory unavailable: {error}");
             }
@@ -265,16 +242,9 @@ pub fn run() {
                 eprintln!("Plugin Directory protection failed: {error}");
             }
 
-            // The desktop keychain backs Plugin secrets (ADR 0023). Opening it
-            // is best-effort: a device whose keychain is missing keeps every
-            // secret command reporting that, and still launches.
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             plugins::secrets::init(&app.config().identifier);
 
-            // File Grants (ADR 0036) live in an app data file beside the other
-            // device-local Plugin records, never in the Library, so Backups and
-            // Sync do not carry them. Without an app data folder they last for
-            // this run. Android keeps them too, as document URIs.
             #[cfg(any(desktop, target_os = "android"))]
             {
                 use tauri::Manager;
@@ -295,10 +265,6 @@ pub fn run() {
             {
                 use tauri::Manager;
 
-                // The Plugin Endpoint keeps one port across launches, so an
-                // address an author pasted into an Agent still works after a
-                // restart (ADR 0031). Without an app data folder it still
-                // picks a port for this run.
                 let endpoint = match app.path().app_data_dir() {
                     Ok(data) => {
                         plugins::endpoint::EndpointState::new(data.join("plugin-endpoint-port"))
@@ -321,12 +287,6 @@ pub fn run() {
                     });
                 }
 
-                // The window is created hidden (visible:false in tauri.conf.json)
-                // and shown once its page has loaded (`on_page_load` above):
-                // WebKitGTK paints a new WebView white until then, whatever its
-                // background color (#624). The color still paints the window
-                // the theme resolved to last time, or the stylesheet default
-                // when the frontend never reported one.
                 if let Some(win) = app.get_webview_window("main") {
                     #[cfg(target_os = "linux")]
                     tune_webkit_memory(&win);
@@ -356,11 +316,6 @@ pub fn run() {
         .run(on_run_event());
 }
 
-/// Restart now must bring the window back. Tauri's own restart relaunches with
-/// this launch's arguments, so a restart of an autostart launch (--minimized)
-/// came back hidden in the tray. On the Exit of a restart this relaunches with
-/// window_background::shown_args instead. Plugins have handled Exit by then,
-/// so the single-instance D-Bus name is free for the new process.
 #[cfg(desktop)]
 fn on_run_event() -> impl FnMut(&tauri::AppHandle, tauri::RunEvent) {
     let mut restarting = false;

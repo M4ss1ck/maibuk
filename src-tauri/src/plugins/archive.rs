@@ -1,19 +1,10 @@
-//! Installing a Plugin from a `.zip` (ADR 0020). A `.zip` is only how a folder
-//! travels: extraction refuses absolute paths, `..`, backslashes, symlinks,
-//! non-regular entries, duplicate paths after case folding, and archives that
-//! break the size caps, then writes the folder the loader will hash. The
-//! archive's own bytes, timestamps, and compression are discarded.
-
 use std::io::{Read, Seek};
 use std::path::{Component, Path, PathBuf};
 
 use zip::ZipArchive;
 
-/// OS litter a file manager may add inside a Plugin folder; it is not part of
-/// the Plugin and never reaches the hashed file set (packaging decision #390).
 pub const OS_LITTER: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
-/// Caps that bound a zip bomb while leaving room for Plugin assets.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub max_entries: usize,
@@ -31,33 +22,19 @@ impl Default for Limits {
     }
 }
 
-/// Why an archive was refused. The variants are stable so tests and callers
-/// can name the rule that failed.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ArchiveError {
-    /// An entry name that would leave the extraction root.
     UnsafePath(String),
-    /// An entry that is a symbolic link.
     Symlink(String),
-    /// An entry that is neither a regular file nor a directory.
     NotRegular(String),
-    /// Two entries that would land on the same path.
     DuplicatePath(String),
-    /// An encrypted entry.
     Encrypted(String),
-    /// More entries than the limit allows.
     TooManyEntries,
-    /// One entry larger than the limit allows.
     FileTooLarge(String),
-    /// The archive's total uncompressed size is over the limit.
     ArchiveTooLarge,
-    /// The archive has no `manifest.json` at its root or under one folder.
     MissingManifest,
-    /// The archive has several `manifest.json` files; it is not one Plugin.
     MultipleManifests,
-    /// An entry that lives outside the folder holding the manifest.
     StrayEntry(String),
-    /// The manifest does not name a usable Plugin id.
     InvalidId,
     Io(String),
     Zip(String),
@@ -96,21 +73,17 @@ impl std::fmt::Display for ArchiveError {
     }
 }
 
-/// The folder a `.zip` carried, as the Plugin Directory will name it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Extracted {
     pub id: String,
 }
 
-/// Whether `path` is OS litter that is not part of a Plugin.
 pub fn is_os_litter(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| OS_LITTER.contains(&name))
 }
 
-/// Extracts the Plugin the archive carries into `destination` (which must not
-/// exist yet) and returns the id its manifest names.
 pub fn extract<R: Read + Seek>(
     reader: R,
     destination: &Path,
@@ -178,8 +151,6 @@ struct Entry {
     is_dir: bool,
 }
 
-/// One pass over the central directory: every name is validated and the file
-/// set is deduplicated before anything is written.
 fn inspect<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<Vec<Entry>, ArchiveError> {
     let mut entries = Vec::with_capacity(archive.len());
     let mut seen: Vec<String> = Vec::new();
@@ -191,10 +162,6 @@ fn inspect<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<Vec<Entry>, Ar
         if file.encrypted() {
             return Err(ArchiveError::Encrypted(name.into_owned()));
         }
-        // `enclosed_name` strips a leading root or drive prefix instead of
-        // refusing it, so the raw name is checked first. Backslashes are not
-        // separators on every platform; colons mean a drive or an alternate
-        // data stream on Windows.
         if name.contains('\\') || name.contains(':') || name.starts_with('/') {
             return Err(ArchiveError::UnsafePath(name.into_owned()));
         }
@@ -235,7 +202,6 @@ fn inspect<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<Vec<Entry>, Ar
     Ok(entries)
 }
 
-/// The folder holding `manifest.json`: none (archive root) or one component.
 fn manifest_prefix(entries: &[Entry]) -> Result<Option<String>, ArchiveError> {
     let mut root = false;
     let mut folders: Vec<String> = Vec::new();
@@ -290,7 +256,6 @@ fn read_manifest<R: Read + Seek>(
     Ok(text)
 }
 
-/// The id a manifest names; it becomes the folder name an install writes to.
 pub fn manifest_id(manifest: &str) -> Result<String, ArchiveError> {
     let value: serde_json::Value =
         serde_json::from_str(manifest).map_err(|_| ArchiveError::InvalidId)?;
@@ -304,8 +269,6 @@ pub fn manifest_id(manifest: &str) -> Result<String, ArchiveError> {
     Ok(id.to_string())
 }
 
-/// The Plugin id shape from `PLUGIN_ID_SOURCE` (`src/features/plugins/ids.ts`):
-/// a lowercase slug, 3 to 64 characters. It becomes a folder name.
 fn is_plugin_id(id: &str) -> bool {
     (3..=64).contains(&id.len())
         && id

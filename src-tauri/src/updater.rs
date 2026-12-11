@@ -1,11 +1,3 @@
-//! The Update feed override for debug builds (ADR 0037).
-//!
-//! `MAIBUK_UPDATER_ENDPOINT` points a debug build at a local `latest.json`, so
-//! a full Update can be tested against a locally signed build without
-//! publishing a Release. The function is compiled only under
-//! `cfg(debug_assertions)`; a release build has no code that reads the
-//! variable, so nothing in a user's environment can redirect their Update.
-
 #[cfg(debug_assertions)]
 pub fn apply_endpoint_override(config: &mut tauri::Config, endpoint: Option<String>) {
     let Some(endpoint) = endpoint.filter(|value| !value.is_empty()) else {
@@ -16,7 +8,6 @@ pub fn apply_endpoint_override(config: &mut tauri::Config, endpoint: Option<Stri
     };
     if let Some(object) = updater.as_object_mut() {
         object.insert("endpoints".into(), serde_json::json!([endpoint]));
-        // A local test feed is plain http.
         object.insert("dangerousInsecureTransportProtocol".into(), true.into());
     }
 }

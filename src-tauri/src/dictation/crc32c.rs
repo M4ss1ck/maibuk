@@ -1,6 +1,5 @@
 use base64::Engine as _;
 
-/// CRC32C (Castagnoli), as Moonshine publishes per file: base64 of 4 big-endian bytes.
 pub struct Crc32c {
     crc: u32,
 }

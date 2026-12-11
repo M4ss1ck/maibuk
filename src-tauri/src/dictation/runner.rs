@@ -14,7 +14,6 @@ pub type SharedEngine = Arc<Mutex<Box<dyn SpeechEngine>>>;
 type EngineCall<'a> =
     dyn FnMut(&mut dyn SpeechEngine) -> Result<Vec<DictationEvent>, DictationError> + 'a;
 
-/// Where audio comes from; the microphone in the app, a fake in tests.
 pub trait AudioSource: Send {
     fn open(&mut self, tx: Sender<CaptureMsg>) -> Result<u32, DictationError>;
     fn close(&mut self);
@@ -51,8 +50,6 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// Opens capture on its own thread (cpal streams stay on the thread that
-    /// made them) and returns once audio is flowing or failed to open.
     pub fn spawn(
         engine: SharedEngine,
         mut source: impl AudioSource + 'static,
@@ -78,7 +75,6 @@ impl Runner {
                 let (mut level_sq, mut level_n) = (0f32, 0usize);
                 let mut last_poll = Instant::now();
                 let mut failed = false;
-                // A panic inside the engine must end dictation, not the app.
                 let guarded = |f: &mut EngineCall<'_>| -> bool {
                     let result = catch_unwind(AssertUnwindSafe(|| {
                         let mut engine = engine.lock().unwrap_or_else(|p| p.into_inner());
@@ -138,10 +134,6 @@ impl Runner {
                     }
                 }
                 source.close();
-                // Stopping ends the loop, not transcription: samples the capture
-                // callback queued in the meantime are still the tail of the last
-                // phrase. Feed them through the engine before it finishes, or the
-                // end of the sentence is lost.
                 while let Ok(message) = rx.try_recv() {
                     match message {
                         CaptureMsg::Samples(samples) if !failed => {
@@ -175,7 +167,6 @@ impl Runner {
         }
     }
 
-    /// Stops capture and returns after the final events and `stopped` were emitted.
     pub fn stop(self) {
         self.stop.store(true, Ordering::Relaxed);
         let _ = self.handle.join();
@@ -229,7 +220,7 @@ mod tests {
             for _ in 0..3 {
                 tx.send(CaptureMsg::Samples(vec![0.1; 4800])).unwrap();
             }
-            std::mem::forget(tx); // keep the channel open, like a live mic
+            std::mem::forget(tx);
             Ok(48_000)
         }
         fn close(&mut self) {}
@@ -276,8 +267,6 @@ mod tests {
         );
     }
 
-    /// A live capture can have one more buffer queued the moment it stops; the
-    /// runner must accept it before `finish`, not drop it.
     struct ClosingSource {
         tx: Option<mpsc::Sender<CaptureMsg>>,
     }
@@ -378,15 +367,8 @@ mod tests {
         assert_eq!(messages.last(), Some(&HostMessage::Stopped));
     }
 
-    // ---------------------------------------------------------------------
-    // Conformance harness: real Moonshine models on real WAVs through the
-    // production Runner, writing the shared trace JSON that report.py reads.
-    // ---------------------------------------------------------------------
-
     use std::path::Path;
 
-    /// Parses a 16-bit PCM mono WAV by walking RIFF chunks (no crate), like the
-    /// spike's `read_wav`.
     fn parse_wav(path: &Path) -> (u32, Vec<f32>) {
         let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
         assert!(
@@ -417,8 +399,6 @@ mod tests {
         (rate, pcm)
     }
 
-    /// A WAV file replayed as if it were a microphone: 100 ms chunks on an
-    /// Instant-based schedule (chunk k at t0 + k*100 ms, no drift accumulation).
     struct WavSource {
         rate: u32,
         pcm: Vec<f32>,
@@ -437,7 +417,6 @@ mod tests {
             }
         }
 
-        /// The audio t0 the test keeps: the moment the first chunk is due.
         fn audio_t0(&self) -> Arc<Mutex<Option<Instant>>> {
             self.t0.clone()
         }
@@ -483,8 +462,6 @@ mod tests {
         }
     }
 
-    /// utime + stime of the whole process in seconds, from /proc/self/stat.
-    /// Fields 14 and 15 (0-indexed 11 and 12 after the comm field); 100 ticks/s.
     fn cpu_seconds() -> f64 {
         let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
         let after = &stat[stat.rfind(')').map_or(0, |i| i + 2)..];
@@ -498,9 +475,6 @@ mod tests {
         (x * 1000.0).round() / 1000.0
     }
 
-    /// The trace file's `events`, `trace` and contract checks, pure over the
-    /// raw message list so it is unit-testable without a model. `t0` is the
-    /// audio t0; times are seconds since it, rounded to 3 decimals.
     fn trace_document(
         model: &str,
         language: &str,
@@ -625,8 +599,6 @@ mod tests {
         }
     }
 
-    /// One trace entry per final, with firstTextAudio from the partial that
-    /// preceded it.
     #[test]
     fn trace_document_counts_finals_and_their_first_partials() {
         let t0 = Instant::now();
@@ -705,12 +677,12 @@ mod tests {
         bytes.extend_from_slice(b"WAVE");
         bytes.extend_from_slice(b"fmt ");
         bytes.extend_from_slice(&16u32.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes()); // PCM
-        bytes.extend_from_slice(&1u16.to_le_bytes()); // mono
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
         bytes.extend_from_slice(&rate.to_le_bytes());
-        bytes.extend_from_slice(&(rate * 2).to_le_bytes()); // byte rate
-        bytes.extend_from_slice(&2u16.to_le_bytes()); // block align
-        bytes.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+        bytes.extend_from_slice(&(rate * 2).to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
         bytes.extend_from_slice(b"data");
         bytes.extend_from_slice(&data_len.to_le_bytes());
         for s in samples {
@@ -739,9 +711,6 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// The vendored runtime root and the catalog models to run, narrowed by
-    /// `CONFORMANCE_MODELS=a,b`. The adapter only looks in the vendored
-    /// runtime in debug builds; a release harness points libloading at it.
     fn conformance_models() -> (
         std::path::PathBuf,
         Vec<crate::dictation::protocol::ModelSpec>,
@@ -769,9 +738,6 @@ mod tests {
         (root, models)
     }
 
-    /// One run per model and language it serves. A model for one language keeps
-    /// its id as the run name; a multilingual one (issue #663) is `<id>-<lang>`,
-    /// the name `score.ts` reads its transcripts under.
     fn language_runs(
         models: Vec<crate::dictation::protocol::ModelSpec>,
     ) -> Vec<(crate::dictation::protocol::ModelSpec, String, String)> {
@@ -795,13 +761,6 @@ mod tests {
             .collect()
     }
 
-    /// Contextual biasing for a lane run (issue #274), from the environment,
-    /// so a run with and without it differs only in these. `{lang}` in a path
-    /// is the model's language.
-    /// - `BIAS_LABEL`: names the run; its files are `<name>.<label>.json`.
-    /// - `BIAS_CONTEXT`: a text file handed to `set_context` after load.
-    /// - `BIAS_KEYTERMS`: a comma-separated term list, the `keyterms` load option.
-    /// - `BIAS_BOOST`: the `keyterm_boost` load option.
     #[derive(Default)]
     struct Bias {
         label: Option<String>,
@@ -829,7 +788,6 @@ mod tests {
             }
         }
 
-        /// The load options this run adds to the catalog's.
         fn load_spec(
             &self,
             spec: &crate::dictation::protocol::ModelSpec,
@@ -846,7 +804,6 @@ mod tests {
             spec
         }
 
-        /// Hands the context over and returns how long `set_context` took.
         fn apply_context(&self, engine: &mut dyn SpeechEngine) -> Option<f64> {
             let context = self.context.as_ref()?;
             let started = Instant::now();
@@ -911,8 +868,6 @@ mod tests {
         );
     }
 
-    /// Real models, real WAVs, production Runner. Ignored: run with
-    /// `cargo test --release dictation::runner::tests::conformance -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn conformance() {
@@ -973,8 +928,6 @@ mod tests {
             let cpu = cpu_seconds() - cpu_before;
             let cpu_pct = ((cpu / wall * 100.0) * 10.0).round() / 10.0;
 
-            // stop() joins the runner thread, which emits Stopped before it
-            // returns; wait defensively anyway.
             let deadline = Instant::now() + Duration::from_secs(5);
             loop {
                 if messages
@@ -1017,15 +970,6 @@ mod tests {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Phrase conformance (issue #285): what each model hears in the recorded
-    // phrase clips. Clips are fed to the engine straight, in 100 ms chunks
-    // with a poll after each, then finished: the same engine and line mapping
-    // as a live session, without waiting out the audio in real time.
-    // ---------------------------------------------------------------------
-
-    /// The finished lines an engine produces for one clip, in order, with the
-    /// latency the engine reported for each.
     struct ClipTranscript {
         finals: Vec<String>,
         latencies: Vec<Option<u32>>,
@@ -1057,8 +1001,6 @@ mod tests {
         ClipTranscript { finals, latencies }
     }
 
-    /// The same clip through the production Runner at real-time pace, like a
-    /// live microphone. Slower; `PHRASE_REALTIME=1` cross-checks the fast feed.
     fn transcribe_clip_realtime(engine: &SharedEngine, path: &Path) -> Vec<String> {
         engine.lock().unwrap().start().expect("start engine");
         let messages: Arc<Mutex<Vec<HostMessage>>> = Arc::new(Mutex::new(Vec::new()));
@@ -1127,15 +1069,12 @@ mod tests {
             ],
             started: 0,
         };
-        // 0.25 s of audio is three chunks, so three polls.
         let clip = transcribe_clip(&mut engine, &[0.0; 4_000]);
         assert_eq!(clip.finals, vec!["Align.".to_string(), "right".to_string()]);
         assert_eq!(clip.latencies, vec![Some(80), None]);
         assert_eq!(engine.started, 1);
     }
 
-    /// Real models on the recorded phrase clips. Ignored: run with
-    /// `cargo test --release dictation::runner::tests::phrase_transcripts -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn phrase_transcripts() {
@@ -1217,10 +1156,6 @@ mod tests {
         }
     }
 
-    /// How long `set_context` takes on each passage in `BIAS_TIMING` (comma-
-    /// separated paths, `{lang}` for the language), five calls each, median
-    /// and worst. Ignored: run with
-    /// `cargo test --release dictation::runner::tests::set_context_timing -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn set_context_timing() {

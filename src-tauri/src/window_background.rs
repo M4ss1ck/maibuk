@@ -1,28 +1,14 @@
-//! The color the desktop window paints before the page does.
-//!
-//! The main window is created hidden (`visible: false` in `tauri.conf.json`)
-//! and shown from `setup`, but a WebView paints white until its first frame
-//! arrives. Rust cannot read the webview's localStorage, where the theme
-//! lives, so the frontend reports the resolved `--color-background` through
-//! `set_window_background` and this module keeps it beside the rest of the
-//! app's own data, read in `setup` before `show()`. Desktop only: Android
-//! keeps its current launch behavior.
-
 use std::{ffi::OsString, path::Path};
 
 use tauri::window::Color;
 
-/// A single `#rrggbb` string in the app data directory.
 const FILE_NAME: &str = "window-background";
 
-/// `--color-background` in `src/index.css`: light `@theme`, dark `.dark`.
 const LIGHT: Color = Color(250, 250, 249, 255);
 const DARK: Color = Color(28, 25, 23, 255);
 
 pub const INVALID: &str = "WINDOW_BACKGROUND_INVALID";
 
-/// An exactly six-digit `#rrggbb` string, trimmed; anything else is not a color
-/// this module records.
 pub fn parse_hex(s: &str) -> Option<Color> {
     let digits = s.trim().strip_prefix('#')?;
     if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -32,13 +18,11 @@ pub fn parse_hex(s: &str) -> Option<Color> {
     Some(Color(channel(0)?, channel(2)?, channel(4)?, 255))
 }
 
-/// The persisted color, or `None` when the file is missing or corrupt.
 pub fn read_background(dir: &Path) -> Option<Color> {
     let text = std::fs::read_to_string(dir.join(FILE_NAME)).ok()?;
     parse_hex(&text)
 }
 
-/// What the first frame uses before the frontend has reported anything.
 pub fn default_background(dark: bool) -> Color {
     if dark {
         DARK
@@ -47,8 +31,6 @@ pub fn default_background(dark: bool) -> Color {
     }
 }
 
-/// Persist `color` for the next launch. A half-written file would be worse than
-/// the old one, so the write lands on a temp path first.
 fn write_background(dir: &Path, color: Color) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let text = format!("#{:02x}{:02x}{:02x}", color.0, color.1, color.2);
@@ -57,8 +39,6 @@ fn write_background(dir: &Path, color: Color) -> Result<(), String> {
     std::fs::rename(&temp, dir.join(FILE_NAME)).map_err(|error| error.to_string())
 }
 
-/// Record the background the page paints and apply it to the open window so a
-/// theme switch does not flash the old color either.
 #[tauri::command]
 pub fn set_window_background(app: tauri::AppHandle, color: String) -> Result<(), String> {
     use tauri::Manager;
@@ -70,23 +50,16 @@ pub fn set_window_background(app: tauri::AppHandle, color: String) -> Result<(),
         .map_err(|error| error.to_string())?;
     write_background(&dir, parsed)?;
 
-    // The window can be gone (closed to the tray) while a theme change lands.
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_background_color(Some(parsed));
     }
     Ok(())
 }
 
-/// How long the main window waits for its page before showing anyway, so a
-/// stalled load still gets a window.
 pub const REVEAL_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// The flag an autostart/login launch passes; that launch stays in the tray.
 pub const MINIMIZED_ARG: &str = "--minimized";
 
-/// The arguments a restart launches with: this launch's, without
-/// MINIMIZED_ARG. Restart now is a click in the window, so the author expects
-/// the window back even when this launch came from autostart.
 pub fn shown_args(args: Vec<OsString>) -> Vec<OsString> {
     args.into_iter()
         .filter(|arg| arg != MINIMIZED_ARG)
@@ -95,11 +68,6 @@ pub fn shown_args(args: Vec<OsString>) -> Vec<OsString> {
 
 static REVEALED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Show the main window the first time this is called, unless this is an
-/// autostart/login launch (--minimized), whose first show comes from the tray.
-/// WebKitGTK paints a new WebView white until its web process delivers a frame,
-/// whatever background color it was given (#624), so the window is shown once
-/// the page has loaded (or after REVEAL_FALLBACK), never at creation.
 pub fn reveal_main_window(app: &tauri::AppHandle) {
     use tauri::Manager;
 
@@ -111,7 +79,6 @@ pub fn reveal_main_window(app: &tauri::AppHandle) {
     });
 }
 
-/// Runs `show` on the first call only, and never for a minimized launch.
 fn reveal_once(revealed: &std::sync::atomic::AtomicBool, minimized: bool, show: impl FnOnce()) {
     if revealed.swap(true, std::sync::atomic::Ordering::SeqCst) || minimized {
         return;

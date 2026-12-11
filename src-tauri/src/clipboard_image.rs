@@ -1,21 +1,10 @@
-//! The image file a file manager put on the OS clipboard.
-//!
-//! On Linux a copy in the file manager reaches the clipboard as text: a path, a
-//! `file://` URI, or GNOME's `copy\n<uri>` line. The fs scope forbids the
-//! webview from reading that path, so Rust reads the file and hands the bytes
-//! over. The command takes no path argument: the webview can only ever receive
-//! a file the author copied themselves, never an arbitrary one it names.
-
 use std::path::{Path, PathBuf};
 
 use tauri::ipc::Response;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
-/// The largest copied image the command sends to the webview.
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
 
-/// The copied file: its path and MIME type, when the clipboard text names an
-/// image. GNOME's copied-files text starts with the verb on its own line.
 pub fn image_file_from_clipboard_text(text: &str) -> Option<(PathBuf, &'static str)> {
     let line = text
         .lines()
@@ -44,17 +33,6 @@ pub fn image_file_from_clipboard_text(text: &str) -> Option<(PathBuf, &'static s
     Some((path, mime))
 }
 
-/// The copied image file's bytes, read from the path the OS clipboard holds.
-///
-/// The command takes no path argument on purpose: the fs scope keeps the
-/// webview from reading a copied file, and accepting a path would hand it back
-/// the ability to read any file it names. The only path it reads is the one the
-/// author just copied.
-///
-/// A clipboard with no text, or text that names no image, returns an empty
-/// response, meaning "no copied image file". Otherwise the response is the MIME
-/// type, one `\n`, then the file bytes, so the webview can build a blob from the
-/// bytes after the first newline.
 #[tauri::command]
 pub async fn read_clipboard_image_file(app: tauri::AppHandle) -> Result<Response, String> {
     let Ok(text) = app.clipboard().read_text() else {

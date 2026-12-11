@@ -28,6 +28,7 @@ describe("isMarker()", () => {
       "@__PURE__",
       " @vite-ignore ",
       "* @jsxImportSource preact ",
+      " SAFETY: the pointer is valid for the call",
       " deprecated-api: the only Safari IME signal",
       " command-exempt: a drag handle, not an action",
       " time-budget: the WASM model loads for 20 s",
@@ -92,6 +93,14 @@ describe("findComments() in TypeScript", () => {
 
   it("counts only comments that are not markers", () => {
     expect(countComments("// a\n// @ts-expect-error x\nconst a = 1; /* b */\n", "a.ts")).toBe(2);
+  });
+});
+
+describe("SAFETY markers", () => {
+  it("keeps SAFETY comments only in Rust files", () => {
+    const source = "// SAFETY: the pointer is valid\nconst a = 1;\n";
+    expect(findComments(source, "a.ts")[0].marker).toBe(false);
+    expect(findComments(source, "a.rs")[0].marker).toBe(true);
   });
 });
 
