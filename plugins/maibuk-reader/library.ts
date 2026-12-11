@@ -375,8 +375,11 @@ export function createShelfService(client: ReaderClient): ShelfService {
           }))
         ).catch(() => undefined);
       }
-      await deleteDocumentData(client, oldId);
-      if (old.grant !== entry.grant) await releaseGrant(client, old.grant);
+      try {
+        await deleteDocumentData(client, oldId);
+      } finally {
+        if (old.grant !== entry.grant) await releaseGrant(client, old.grant);
+      }
       return true;
     },
 
@@ -524,13 +527,9 @@ export function createShelfService(client: ReaderClient): ShelfService {
     async removeFromShelf(id): Promise<ShelfEntry[]> {
       const shelf = await library.loadShelf();
       const entry = shelf.find((candidate) => candidate.id === id);
-      if (entry !== undefined) {
-        try {
-          await client.files.release({ grant: entry.grant });
-        } catch {}
-      }
       await deleteDocumentData(client, id);
       const next = await library.updateShelf((current) => removeEntry(current, id));
+      if (entry !== undefined) await releaseGrant(client, entry.grant);
       try {
         const collections = await library.loadCollections();
         if (collections.some((collection) => collection.documentIds.includes(id))) {
