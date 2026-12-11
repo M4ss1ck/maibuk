@@ -18,7 +18,6 @@ import type {
   PluginPermissionId,
 } from "@/features/plugins/types";
 import { BENCH_IDENTIFIER, benchConfigOverride } from "@/test/support/plugin-conformance/csp";
-import { readFolderFiles } from "@/test/support/plugin-fixtures";
 import type { PluginsBenchReport } from "../../scripts/plugins-bench-budget.mjs";
 import { startHttpCollector } from "../conformance/collector";
 import {
@@ -28,12 +27,7 @@ import {
   linuxBinaryFor,
 } from "../conformance/linux";
 import type { RunDir } from "../conformance/types";
-import {
-  clonePluginId,
-  clonePluginManifest,
-  clonePluginSeeds,
-  type PluginSeed,
-} from "../support/storage";
+import { clonePluginVariants, pluginFolderFiles, type PluginSeed } from "../support/storage";
 import { type MeasurementFile, type PluginsBenchOptions, assembleReport } from "./report";
 import {
   type LaunchCapture,
@@ -63,60 +57,25 @@ interface SeedFolder {
   granted: readonly PluginPermissionId[];
 }
 
-function withDesktopPlatform(manifestText: string): string {
-  const manifest = JSON.parse(manifestText) as { platforms?: string[] };
-  manifest.platforms = [...new Set([...(manifest.platforms ?? []), "desktop"])];
-  return JSON.stringify(manifest, null, 2);
-}
-
-function folderFilesFor(root: string, from: string, cloneIndex: number | null): PluginFolderFile[] {
-  const dir = resolve(root, PLUGIN_BUILD_DIR, from);
-  if (!existsSync(dir)) {
-    throw new Error(`the built fixture Plugin "${from}" is missing at ${dir}; run the E2E setup`);
-  }
-  const files = readFolderFiles(dir);
-  const sourceManifest = files.find((file) => file.path === "manifest.json");
-  if (sourceManifest === undefined) throw new Error(`fixture "${from}" has no manifest.json`);
-  const sourceText = new TextDecoder().decode(sourceManifest.bytes);
-  let manifestText: string;
-  if (cloneIndex === null) {
-    manifestText = withDesktopPlatform(sourceText);
-  } else {
-    const id = clonePluginId(from as never, cloneIndex);
-    const name = (JSON.parse(sourceText) as { name: string }).name;
-    manifestText = withDesktopPlatform(
-      clonePluginManifest(sourceText, id, `${name} Clone ${cloneIndex}`)
-    );
-  }
-  const rewritten = new TextEncoder().encode(manifestText);
-  return files.map((file) =>
-    file.path === "manifest.json" ? { path: file.path, bytes: rewritten } : file
-  );
-}
-
 export async function seedFoldersFor(
   root: string,
   scenario: WebkitScenario
 ): Promise<SeedFolder[]> {
   const folders: SeedFolder[] = [];
   for (const plan of pluginFoldersFor(scenario)) {
+    const dir = resolve(root, PLUGIN_BUILD_DIR, plan.from);
     if (plan.clones > 0) {
-      const seeds = clonePluginSeeds(plan.from as PluginSeed, plan.clones);
-      if (seeds.size !== plan.clones) {
-        throw new Error(`clonePluginSeeds produced ${seeds.size} of ${plan.clones} clones`);
-      }
-      for (let index = 1; index <= plan.clones; index += 1) {
-        const files = folderFilesFor(root, plan.from, index);
+      for (const clone of clonePluginVariants(plan.from as PluginSeed, plan.clones, dir)) {
         folders.push({
-          id: clonePluginId(plan.from as PluginSeed, index),
-          files,
-          pinnedHash: await hashPluginDirectory(files),
+          id: clone.id,
+          files: clone.files,
+          pinnedHash: await hashPluginDirectory(clone.files),
           granted: plan.granted,
         });
       }
       continue;
     }
-    const files = folderFilesFor(root, plan.from, null);
+    const files = pluginFolderFiles(dir, plan.from);
     folders.push({
       id: plan.from,
       files,

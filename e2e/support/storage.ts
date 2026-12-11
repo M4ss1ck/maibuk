@@ -120,15 +120,60 @@ export function clonePluginManifest(manifestText: string, id: string, name: stri
   return JSON.stringify(manifest, null, 2);
 }
 
-export function clonePluginSeeds(from: PluginSeed, count: number): Set<PluginSeedEntry> {
-  const manifestPath = resolve(pluginSeedDir(from), "manifest.json");
+function withDesktopPlatform(manifestText: string): string {
+  const manifest = JSON.parse(manifestText) as { platforms?: string[] };
+  manifest.platforms = [...new Set([...(manifest.platforms ?? []), "desktop"])];
+  return JSON.stringify(manifest, null, 2);
+}
+
+function manifestTextOf(files: PluginFolderFile[]): string {
+  const manifest = files.find((file) => file.path === "manifest.json");
+  if (manifest === undefined) throw new Error("the fixture Plugin has no manifest.json");
+  return new TextDecoder().decode(manifest.bytes);
+}
+
+function filesWithManifest(files: PluginFolderFile[], manifestText: string): PluginFolderFile[] {
+  const bytes = new TextEncoder().encode(manifestText);
+  return files.map((file) => (file.path === "manifest.json" ? { path: file.path, bytes } : file));
+}
+
+export function pluginFolderFiles(dir: string, from: string = dir): PluginFolderFile[] {
+  if (!existsSync(dir)) {
+    throw new Error(`the built fixture Plugin "${from}" is missing at ${dir}; run the E2E setup`);
+  }
+  const files = readFolderFiles(dir);
+  return filesWithManifest(files, withDesktopPlatform(manifestTextOf(files)));
+}
+
+export interface PluginClone {
+  id: string;
+  manifest: string;
+  files: PluginFolderFile[];
+}
+
+export function clonePluginVariants(
+  from: PluginSeed,
+  count: number,
+  dir: string = pluginSeedDir(from)
+): PluginClone[] {
+  const manifestPath = resolve(dir, "manifest.json");
   if (!existsSync(manifestPath)) {
     throw new Error(
       `the fixture Plugin "${from}" has no built manifest at ${manifestPath}; run the E2E global setup`
     );
   }
-  const sourceManifest = readFileSync(manifestPath, "utf8");
+  const files = readFolderFiles(dir);
+  const sourceManifest = manifestTextOf(files);
   const sourceName = (JSON.parse(sourceManifest) as { name: string }).name;
+  return Array.from({ length: count }, (_, offset) => {
+    const index = offset + 1;
+    const id = clonePluginId(from, index);
+    const manifest = clonePluginManifest(sourceManifest, id, `${sourceName} Clone ${index}`);
+    return { id, manifest, files: filesWithManifest(files, withDesktopPlatform(manifest)) };
+  });
+}
+
+export function clonePluginSeeds(from: PluginSeed, count: number): Set<PluginSeedEntry> {
   const localesDir = resolve(pluginSeedDir(from), "locales");
   const sourceLocales = existsSync(localesDir)
     ? readdirSync(localesDir)
@@ -136,18 +181,16 @@ export function clonePluginSeeds(from: PluginSeed, count: number): Set<PluginSee
         .map((file) => ({ file, text: readFileSync(resolve(localesDir, file), "utf8") }))
     : [];
   const entries = new Set<PluginSeedEntry>();
-  for (let index = 0; index < count; index++) {
-    const id = clonePluginId(from, index + 1);
-    const files: Record<string, string> = {
-      "manifest.json": clonePluginManifest(sourceManifest, id, `${sourceName} Clone ${index + 1}`),
-    };
+  clonePluginVariants(from, count).forEach(({ id, manifest }, offset) => {
+    const index = offset + 1;
+    const files: Record<string, string> = { "manifest.json": manifest };
     for (const { file, text } of sourceLocales) {
       const locale = JSON.parse(text) as Record<string, unknown>;
-      if (typeof locale.name === "string") locale.name = `${locale.name} Clone ${index + 1}`;
+      if (typeof locale.name === "string") locale.name = `${locale.name} Clone ${index}`;
       files[`locales/${file}`] = `${JSON.stringify(locale, null, 2)}\n`;
     }
     entries.add({ name: id, from, files });
-  }
+  });
   return entries;
 }
 
