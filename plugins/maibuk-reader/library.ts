@@ -81,6 +81,18 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function deleteDocumentData(client: ReaderClient, id: string): Promise<void> {
+  const failures: unknown[] = [];
+  for (const key of [positionKey(id), bookmarksKey(id), highlightsKey(id), textOverrideKey(id)]) {
+    try {
+      await client.storage.delete({ key });
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) throw failures[0];
+}
+
 export interface ShelvedFile {
   grant: string;
   name: string;
@@ -363,16 +375,7 @@ export function createShelfService(client: ReaderClient): ShelfService {
           }))
         ).catch(() => undefined);
       }
-      for (const key of [
-        positionKey(oldId),
-        bookmarksKey(oldId),
-        highlightsKey(oldId),
-        textOverrideKey(oldId),
-      ]) {
-        try {
-          await client.storage.delete({ key });
-        } catch {}
-      }
+      await deleteDocumentData(client, oldId);
       if (old.grant !== entry.grant) await releaseGrant(client, old.grant);
       return true;
     },
@@ -526,16 +529,7 @@ export function createShelfService(client: ReaderClient): ShelfService {
           await client.files.release({ grant: entry.grant });
         } catch {}
       }
-      for (const key of [
-        positionKey(id),
-        bookmarksKey(id),
-        highlightsKey(id),
-        textOverrideKey(id),
-      ]) {
-        try {
-          await client.storage.delete({ key });
-        } catch {}
-      }
+      await deleteDocumentData(client, id);
       const next = await library.updateShelf((current) => removeEntry(current, id));
       try {
         const collections = await library.loadCollections();
