@@ -14,10 +14,6 @@ A Plugin tests itself with the kit `@maibuk/plugin-test-kit`, the supported entr
 
 The kit does not simulate the sandbox; the browser lanes prove that. It proves the host logic around a Plugin in the same jsdom the app's other suites use.
 
-## Controlling time
-
-`createTestHost()` takes `now` and `wait` options for a test that schedules System Notifications. `now()` is the clock the host reads, and `wait(ms)` resolves once that much time has passed; the kit uses them for a scheduled deadline and for the one-second gap between sends. Pair them with a manual clock that records every requested wait, so the test asserts the deadline is armed before advancing it, instead of sleeping in real time. A deadline beyond the `setTimeout` ceiling is waited in `MAX_TIMER_DELAY_MS` chunks, so `wait` is called more than once for the same deadline. Without the options the host reads `Date.now()` and waits with `setTimeout`.
-
 ## Driving time
 
 `createTestHost({ now, wait })` injects the clock the host's System Notification service and its in-memory adapter read. `now()` returns milliseconds, and `wait(ms, signal)` resolves only once that much time has passed, rejecting with an `AbortError` when `signal` aborts. Both default to `Date.now` and a `setTimeout` promise, read when they are called, so a suite that fakes timers installs them before scheduling and sees them through the service.

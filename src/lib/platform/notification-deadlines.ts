@@ -84,7 +84,7 @@ export function createNotificationDeadlines(
       if (existing !== undefined) existing.controller.abort();
       const entry: Entry = { notification, controller: new AbortController() };
       entries.set(notification.tag, entry);
-      void arm(entry);
+      void arm(entry).catch(() => undefined);
     },
     cancel(tag) {
       const entry = entries.get(tag);

@@ -59,6 +59,32 @@ describe("createNotificationDeadlines()", () => {
     expect(fire).toHaveBeenCalledExactlyOnceWith(notification);
   });
 
+  it("waits again when the clock has not reached the deadline", async () => {
+    const fire = vi.fn();
+    let time = 0;
+    const releases: (() => void)[] = [];
+    const deadlines = createNotificationDeadlines(fire, {
+      now: () => time,
+      wait: () =>
+        new Promise<void>((release) => {
+          releases.push(release);
+        }),
+    });
+    const notification = { tag: "clock/alarm", title: "Alarm", body: "Wake", at: 500 };
+
+    deadlines.schedule(notification);
+
+    time = 200;
+    releases.shift()?.();
+    await Promise.resolve();
+    expect(fire).not.toHaveBeenCalled();
+
+    time = 500;
+    releases.shift()?.();
+    await Promise.resolve();
+    expect(fire).toHaveBeenCalledExactlyOnceWith(notification);
+  });
+
   it("aborts the injected wait when the deadline is cancelled", async () => {
     const fire = vi.fn();
     let signal: AbortSignal | undefined;

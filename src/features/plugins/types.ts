@@ -436,7 +436,7 @@ export interface TestHostOptions {
   startReason?: PluginStartReason;
   userActivation?: boolean;
   now?: () => number;
-  wait?: (ms: number) => Promise<void>;
+  wait?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
 export interface TestPageOptions {
