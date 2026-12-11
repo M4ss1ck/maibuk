@@ -11,7 +11,6 @@ import {
 
 describe("hexToRgb()", () => {
   it("parses a standard 6-digit hex", () => {
-    // Brand gold, the field's default tint.
     expect(hexToRgb("#F4AC1C")).toEqual({ r: 244, g: 172, b: 28 });
   });
 
@@ -45,7 +44,6 @@ describe("parseArt()", () => {
     const grid = parseArt("AB\nC");
     expect(grid.cols).toBe(2);
     expect(grid.cells.every((row) => row.length === 2)).toBe(true);
-    // The short row is padded with a space, which marks an empty field cell.
     expect(grid.cells[1]).toEqual(["C", " "]);
   });
 
@@ -115,7 +113,6 @@ describe("quietness()", () => {
   });
 
   it("measures corners by distance, not per axis", () => {
-    // 30 px right and 40 px below the corner: 50 px away, 34 past the pad.
     expect(quietness([rect], 230, 340, 16, 48)).toBeCloseTo(1 - 34 / 48);
   });
 

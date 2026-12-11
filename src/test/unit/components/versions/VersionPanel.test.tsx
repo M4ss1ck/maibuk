@@ -19,7 +19,6 @@ const {
   PAGE_SIZE,
 } = vi.hoisted(() => {
   const PAGE_SIZE = 10;
-  // Heads-up: we can't `import` inside vi.hoisted, so we use `require` for zustand.
   const zustand: typeof import("zustand") = require("zustand");
 
   const deleteFn = vi.fn();
@@ -354,7 +353,6 @@ describe("VersionPanel", () => {
 
     const row = await screen.findByRole("row", { name: "First draft" });
     await waitFor(() => expect(row).toHaveFocus());
-    // ADR 0025: a row's actions are reached by arrows, not Tab.
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("button", { name: "Preview" })).toHaveFocus();
 
@@ -529,7 +527,6 @@ describe("VersionPanel", () => {
       name: "Before restoring",
       triggerType: "pre-restore",
     };
-    // The real store writes the pre-restore Checkpoint and reloads the list.
     mockRestoreVersion.mockImplementation(async () => {
       setStoreVersions([preRestore, ...versions]);
     });
@@ -550,7 +547,6 @@ describe("VersionPanel", () => {
     await waitFor(() =>
       expect(screen.getByRole("row", { name: "Before restoring" })).toHaveFocus()
     );
-    // The arrows keep working from there.
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("row", { name: "First draft" })).toHaveFocus();
   });
@@ -577,7 +573,6 @@ describe("VersionPanel", () => {
     const nextName = rows[2].getAttribute("aria-label") ?? "";
 
     await user.keyboard("{Delete}");
-    // Every other row keeps its own Delete button; the confirm is in this row.
     await waitFor(() =>
       expect(
         screen.getByText("Delete this version permanently?").closest('[role="row"]')
@@ -639,7 +634,6 @@ describe("VersionPanel", () => {
       await user.type(input, "a b");
       expect(input).toHaveValue("a b");
 
-      // A caret key inside the field does not move focus out of it.
       await user.keyboard("{ArrowLeft}");
       expect(input).toHaveFocus();
 

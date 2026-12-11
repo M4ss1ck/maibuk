@@ -11,17 +11,11 @@ afterEach(() => {
   editor = null;
 });
 
-/** Editor with the app's real rich-text extension set. */
 function makeEditor(content: string): Editor {
   editor = new Editor({ extensions: createRichTextExtensions(), content });
   return editor;
 }
 
-/**
- * Types `text` at the caret the way a keystroke does: every `handleTextInput`
- * prop gets the first say, then ProseMirror's default `tr.insertText`, which
- * picks the marks at the caret (stored marks, else the boundary-aware marks).
- */
 function type(target: Editor, text: string): void {
   const { view } = target;
   for (const char of text) {
@@ -32,7 +26,6 @@ function type(target: Editor, text: string): void {
   }
 }
 
-/** Text position right after the link label in `<p>(<a>label</a>)</p>`. */
 function positionAfterLink(target: Editor): number {
   let end = -1;
   target.state.doc.descendants((node, pos) => {

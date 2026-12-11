@@ -1,8 +1,3 @@
-// The frame-rate lane cannot drift silently (issue #372): every declared
-// scenario names a seed Library that exists, a budget entry, and a driver,
-// and nothing is budgeted or driven that is not declared. The scenarios
-// themselves never run here; they run only through `pnpm bench:frames`.
-
 import { describe, expect, it } from "vitest";
 import { FRAME_BUDGETS } from "@/test/support/frames/budget";
 import {
@@ -11,8 +6,6 @@ import {
   parseFrameBenchArgs,
 } from "@/test/support/frames/cli";
 import { FRAME_SCENARIOS, scenariosFor } from "@/test/support/frames/scenarios";
-// The @/ alias maps to src/, so e2e/ is out of reach; a relative path is the
-// only way to import the lane's drivers and the seed registry.
 import { FRAME_DRIVERS } from "../../../../e2e/frames/drivers";
 import { SEED_LIBRARIES } from "../../../../e2e/support/seed/libraries";
 
@@ -73,7 +66,6 @@ describe("frame scenarios", () => {
         expect(reason?.length, scenario.id).toBeGreaterThan(20);
       }
     }
-    // A seed file is what the Android source swaps into the test install.
     for (const scenario of scenariosFor("android")) {
       expect(scenario.seed, scenario.id).not.toBe("empty");
     }
@@ -99,19 +91,14 @@ describe("frame scenarios", () => {
     ]);
     for (const scenario of pluginScenarios) {
       expect(scenario.plugins?.length, scenario.id).toBeGreaterThan(0);
-      // The desktop source launches with an empty Plugin Directory: skipped, with a reason.
       expect(scenario.skip?.desktop, scenario.id).toBeTruthy();
       for (const plugin of scenario.plugins ?? []) {
         expect(["fixture-bench", "maibuk-echoes"], scenario.id).toContain(plugin.id);
         expect(plugin.granted.length, scenario.id).toBeGreaterThan(0);
       }
-      // Seeding a Plugin writes the OPFS Plugin Directory, which the probe
-      // (WebKit) and android sources lack: both must be skipped, with a reason.
       expect(scenario.skip?.probe, scenario.id).toBeTruthy();
       expect(scenario.skip?.android, scenario.id).toBeTruthy();
     }
-    // The two fixture-bench scenarios grant the bench fixture's Permissions; the
-    // Echoes scenario installs Echoes with its own.
     const byId = new Map(pluginScenarios.map((s) => [s.id, s]));
     for (const id of ["plugin-remote-ui", "typing-with-highlights"]) {
       expect(byId.get(id)?.plugins).toEqual([
@@ -125,7 +112,6 @@ describe("frame scenarios", () => {
         builtIn: true,
       },
     ]);
-    // Remote UI rendering is scroll only; the typing scenarios record keys.
     expect(byId.get("plugin-remote-ui")?.recordsInput).toBe(false);
     expect(byId.get("typing-with-highlights")?.recordsInput).toBe(true);
     expect(byId.get("typing-with-echoes")?.recordsInput).toBe(true);

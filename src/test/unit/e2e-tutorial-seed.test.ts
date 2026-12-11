@@ -1,11 +1,3 @@
-//
-// The frame-rate lane's desktop source has no init scripts (WebDriver), so it
-// answers the Tutorial offer through `dismissTutorialOnLoadedPage` and reloads.
-// This pins that the value it writes is one the real Tutorial store reads back
-// as a dismissed offer, so the measured app boots without the offer dialog.
-// Node, not jsdom: e2e/support/storage.ts loads esbuild, which jsdom breaks.
-// The store binds localStorage when it is created, so the stub comes first.
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {

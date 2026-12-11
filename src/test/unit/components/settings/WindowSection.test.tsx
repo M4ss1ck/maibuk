@@ -1,7 +1,3 @@
-/**
- * Settings → Window on desktop: Resource Usage in the tray (#668) is off by
- * default and turned on and off with the keyboard alone.
- */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

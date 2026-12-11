@@ -1,10 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// jsdom has no `inert`, so React Aria would hide outside a Modal with
-// aria-hidden and never touch `inert`. Browsers have it, and React Aria sets
-// and restores the property there: give jsdom the browser's reflecting
-// property before React Aria reads it at import.
 vi.hoisted(() => {
   Object.defineProperty(HTMLElement.prototype, "inert", {
     configurable: true,
@@ -33,8 +29,6 @@ function Shell({ offerOpen }: { offerOpen: boolean }) {
       <TutorialBoundary>
         <button type="button">App behind the Tutorial</button>
       </TutorialBoundary>
-      {/* The shell's live region sits beside the boundary, as in App.tsx:
-          React Aria keeps it visible, so it hides the boundary itself. */}
       <div role="status" data-live-announcer="true" />
       <Modal isOpen={offerOpen} onClose={() => {}} title="Take the Tutorial?">
         <button type="button">Start</button>
@@ -58,8 +52,6 @@ describe("TutorialBoundary", () => {
     rerender(<Shell offerOpen={false} />);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    // Closing the offer made React Aria restore the boundary to "not inert";
-    // the boundary takes it back before the next frame.
     await act(async () => {});
     expect(boundary()).toHaveAttribute("inert");
     act(() => useTutorialStore.setState({ status: "running" }));
@@ -71,7 +63,6 @@ describe("TutorialBoundary", () => {
     act(() => useTutorialStore.setState({ status: "running" }));
 
     boundary().removeAttribute("inert");
-    // MutationObserver callbacks run as a microtask.
     await act(async () => {});
     expect(boundary()).toHaveAttribute("inert");
   });

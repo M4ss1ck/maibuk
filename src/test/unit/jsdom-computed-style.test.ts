@@ -2,10 +2,6 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-// jsdom caches computed style (#859). Each change below lands synchronously
-// after a query has warmed that cache, the way a React commit inside `act`
-// does, and the next query must already see it.
-
 let button: HTMLButtonElement;
 
 beforeEach(() => {

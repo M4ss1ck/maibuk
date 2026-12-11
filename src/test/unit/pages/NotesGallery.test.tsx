@@ -58,8 +58,6 @@ vi.mock("../../../features/books/store", () => {
   return { useBookStore };
 });
 
-// A real store, not a static object: the gallery's filter bar now reads and
-// writes settings state, so the double has to re-render on change.
 vi.mock("../../../features/settings/store", async () => {
   const { create } = await import("zustand");
   const { DEFAULT_NOTES_FILTERS } = await import("../../../components/notes/notes-list-model");
@@ -96,8 +94,6 @@ vi.mock("../../../components/notes", async () => {
   };
 });
 
-// The Gallery is virtualized (#562): both sizes and the card height come from
-// the browser, which jsdom reports as 0.
 let restoreVirtualizer: () => void = () => {};
 beforeAll(() => {
   restoreVirtualizer = mockVirtualizer({ rowHeight: GALLERY_CARD_ESTIMATE });
@@ -143,7 +139,6 @@ describe("NotesGallery", () => {
 
   it("enters the note grid with an arrow key before anything has been tabbed to", async () => {
     const user = userEvent.setup();
-    // The arrow-navigation module lands on the Gallery, the Pane entry (ADR 0025 rule 7).
     const uninstall = installArrowNavigation();
     render(<NotesGallery />);
 
@@ -304,8 +299,6 @@ describe("NotesGallery", () => {
     expect(container.firstElementChild).toHaveClass("@container");
     expect(screen.getByRole("grid")).toHaveAttribute("data-layout", "grid");
 
-    // The same container-query widths the CSS grid used: 2 columns up to
-    // @3xl, 3 up to @5xl, then 4.
     expect([767, 768, 1023, 1024].map(galleryColumnsForWidth)).toEqual([2, 3, 3, 4]);
   });
 
@@ -336,7 +329,6 @@ describe("NotesGallery", () => {
     try {
       render(<NotesGallery />);
       const rows = screen.getAllByRole("row");
-      // Two columns, as the measured content box starts at the narrowest one.
       mockRect(rows[0], 0, 176);
       mockRect(rows[1], 0, 176);
       mockRect(rows[2], 192, 368);
@@ -346,7 +338,6 @@ describe("NotesGallery", () => {
       await user.keyboard("{ArrowRight}");
       expect(rows[1]).toHaveFocus();
 
-      // Down stays inside a grid; at the last row it keeps focus there.
       rows[3].focus();
       await user.keyboard("{ArrowDown}");
       expect(rows[3]).toHaveFocus();
@@ -391,9 +382,6 @@ describe("NotesGallery", () => {
   });
 });
 
-// A virtualized 2D grid mounts whole visual rows, so an unmounted grid-order
-// neighbor is never on the same visual row. Left/Right must still read the
-// row's side edge as a grid edge (#562).
 describe("virtualized Notes Gallery arrows (#562): 500 Notes, two columns", () => {
   let restoreTwoColumnLayout: () => void = () => {};
   let restoreScrollEvents: () => void = () => {};
@@ -421,8 +409,6 @@ describe("virtualized Notes Gallery arrows (#562): 500 Notes, two columns", () =
     }));
   });
 
-  // Two columns: card n (1-based aria-rowindex) sits at visual row
-  // floor((n-1)/2), row height 176 + 16 gap.
   const mockRowRects = (rows: HTMLElement[]) => {
     for (const row of rows) {
       const top = Math.floor((Number(row.getAttribute("aria-rowindex")) - 1) / 2) * 192;
@@ -438,8 +424,6 @@ describe("virtualized Notes Gallery arrows (#562): 500 Notes, two columns", () =
       const rows = screen.getAllByRole("row");
       mockRowRects(rows);
       const last = rows[rows.length - 1];
-      // The mounted window ends on the second column, so Right has no card
-      // beside it: the arrow leaves the grid by position (ADR 0025).
       expect((Number(last.getAttribute("aria-rowindex")) - 1) % 2).toBe(1);
 
       last.focus();
@@ -468,8 +452,6 @@ describe("virtualized Notes Gallery arrows (#562): 500 Notes, two columns", () =
       const rows = screen.getAllByRole("row");
       mockRowRects(rows);
       const first = rows[0];
-      // The scrolled window starts on the first column, one row lower than the
-      // top: Left has no card beside it.
       expect((Number(first.getAttribute("aria-rowindex")) - 1) % 2).toBe(0);
 
       first.focus();

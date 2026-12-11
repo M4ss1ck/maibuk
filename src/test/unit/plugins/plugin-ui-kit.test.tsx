@@ -1,9 +1,3 @@
-// The Remote UI kit, part 2 (#439): organization, overlays, feedback, and
-// Plugin CSS, driven through the real remote renderer. Every test mounts the
-// Plugin's SDK tree, drives the host with `user-event`, and asserts the Plugin's
-// handlers fired and the host's own state changed. Interactive rows carry a
-// `@ui-kbd:<tag>` title; non-interactive rows carry `@ui:<tag>`.
-
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
@@ -22,7 +16,6 @@ afterEach(() => {
   harness = null;
 });
 
-/** Tabs the focus forward until a button with this text holds it. */
 async function tabToButton(text: string, max = 8): Promise<HTMLElement> {
   for (let i = 0; i < max; i += 1) {
     await userEvent.tab();
@@ -169,17 +162,13 @@ describe("the Remote UI kit, part 2", () => {
       }
       await harness.mount(<Plugin />);
 
-      // The row is the control: Enter on it expands the panel.
       await userEvent.tab();
       await userEvent.keyboard("{Enter}");
       await screen.findByText("Row one detail");
 
-      // A collection is one Tab stop, so the arrow moves between rows and the
-      // row's Enter is the keyboard path to its Item Menu.
       await userEvent.keyboard("{ArrowDown}");
       await userEvent.keyboard("{Enter}");
       await screen.findByRole("menu");
-      // The programmatic open focuses the menu itself; Down enters its items.
       await userEvent.keyboard("{ArrowDown}");
       await userEvent.keyboard("{Enter}");
 
@@ -203,10 +192,7 @@ describe("the Remote UI kit, part 2", () => {
         </ui.Collection>
       );
 
-      // The ⋯ button is the pointer/touch path: the collection is one Tab stop,
-      // so a touch user opens the menu from this control, not from the row.
       const more = screen.getByRole("button", { name: "More actions for Two" });
-      // A comfortable coarse-pointer target, matching the repo convention.
       expect(more.className).toContain("pointer-coarse:min-h-10");
       expect(more.className).toContain("pointer-coarse:min-w-10");
 
@@ -239,8 +225,6 @@ describe("the Remote UI kit, part 2", () => {
       }
       await harness.mount(<Plugin />);
 
-      // Enter expands an expandable row, so its Item Menu needs the context-menu
-      // gesture (Shift+F10) that Maibuk's other lists use.
       await userEvent.tab();
       await userEvent.keyboard("{Shift>}{F10}{/Shift}");
       await screen.findByRole("menu");
@@ -292,7 +276,6 @@ describe("the Remote UI kit, part 2", () => {
         setRows = set;
         return (
           <ui.Collection label="Echoes" selectionMode="none">
-            {/* Key by the Plugin's own position so the host reuses the remote node and only its id changes. */}
             {rows.map((id, index) => (
               <ui.CollectionRow key={index} id={id} label={id} />
             ))}
@@ -324,7 +307,6 @@ describe("the Remote UI kit, part 2", () => {
         setRows = set;
         return (
           <ui.Collection label="Echoes" selectionMode="none">
-            {/* The report keys a row by its own id, so ignoring one leaves the other ids untouched. */}
             {rows.map((id) => (
               <ui.CollectionRow key={id} id={id} label={id} />
             ))}
@@ -336,7 +318,6 @@ describe("the Remote UI kit, part 2", () => {
       await userEvent.keyboard("{ArrowDown}");
       expect(document.activeElement).toHaveTextContent("night");
 
-      // The report removes the ignored row only; it never remounts the list.
       await act(async () => {
         setRows(["dark", "gloom"]);
       });
@@ -356,7 +337,6 @@ describe("the Remote UI kit, part 2", () => {
         setRows = set;
         return (
           <ui.Collection label="Echoes" selectionMode="none">
-            {/* Key by the Plugin's own position so the host reuses the remote node and only its id changes. */}
             {rows.map((id, index) => (
               <ui.CollectionRow key={index} id={id} label={id} />
             ))}
@@ -412,9 +392,6 @@ describe("the Remote UI kit, part 2", () => {
       harness = renderRemoteUi();
       function Plugin() {
         const [open, setOpen] = useState(false);
-        // The host must close on Escape at once and return focus, before the
-        // Plugin's acknowledgement comes back over the Worker. The Plugin then
-        // sets `isOpen` from the event, so it stays closed.
         return (
           <>
             <ui.Button onPress={() => setOpen(true)}>Open details</ui.Button>
@@ -529,9 +506,6 @@ describe("the Remote UI kit, part 2", () => {
       harness = renderRemoteUi();
       function Plugin() {
         const [open, setOpen] = useState(false);
-        // The Plugin never answers `onOpenChange`, and its Worker is stopped
-        // after the dialog opens: the host must dismiss and return focus on its
-        // own, never waiting for an echo.
         return (
           <>
             <ui.Button onPress={() => setOpen(true)}>Open details</ui.Button>
@@ -579,10 +553,6 @@ describe("the Remote UI kit, part 2", () => {
       harness = renderRemoteUi();
       function Plugin() {
         const [open, setOpen] = useState(false);
-        // The Plugin ignores `onOpenChange` and keeps `isOpen` true. Once its
-        // Worker handles the host's dismissal, the SDK's internal `openSeq`
-        // makes `isOpen` authoritative again, so the still-true `isOpen`
-        // reopens the dialog.
         return (
           <>
             <ui.Button onPress={() => setOpen(true)}>Open details</ui.Button>
@@ -598,8 +568,6 @@ describe("the Remote UI kit, part 2", () => {
       await userEvent.keyboard("{Enter}");
       await screen.findByRole("dialog", { name: "Details" });
 
-      // Escape dismisses at once; the Worker's answer then reopens it, because
-      // the Plugin still says `isOpen` is true.
       await userEvent.keyboard("{Escape}");
       await screen.findByRole("dialog", { name: "Details" });
     });
@@ -624,12 +592,10 @@ describe("the Remote UI kit, part 2", () => {
       await userEvent.keyboard("{Enter}");
       await screen.findByRole("dialog", { name: "Details" });
 
-      // Escape: the host dismisses, the Plugin acknowledges with isOpen=false.
       await userEvent.keyboard("{Escape}");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(document.activeElement).toBe(trigger);
 
-      // The Plugin asks again: isOpen=false -> true is a real reopen.
       await userEvent.keyboard("{Enter}");
       await screen.findByRole("dialog", { name: "Details" });
     });
@@ -643,9 +609,6 @@ describe("the Remote UI kit, part 2", () => {
             <ui.Button onPress={() => setOpen(true)}>Open details</ui.Button>
             <ui.Button
               onPress={() => {
-                // Batched: the net is still true. Under the new contract the
-                // Plugin's `isOpen` is authoritative again once it answers, so
-                // this reopens the host's dialog.
                 setOpen(false);
                 setOpen(true);
               }}
@@ -664,11 +627,9 @@ describe("the Remote UI kit, part 2", () => {
       await userEvent.keyboard("{Enter}");
       await screen.findByRole("dialog", { name: "Details" });
 
-      // Escape: the host dismisses, the Plugin acknowledges with isOpen=false.
       await userEvent.keyboard("{Escape}");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-      // Focus is back on the trigger; Tab to the reopen button and press it.
       await userEvent.tab();
       await userEvent.keyboard("{Enter}");
       await screen.findByRole("dialog", { name: "Details" });
@@ -686,9 +647,6 @@ describe("the Remote UI kit, part 2", () => {
               description="This cannot be undone."
               isOpen={open}
               onOpenChange={(event) => {
-                // Both updates batch into one render, so the net `isOpen` the
-                // Plugin sends is unchanged (true). The SDK's internal openSeq
-                // is what tells the host the Plugin said true again.
                 setOpen(event.detail);
                 setOpen(true);
               }}
@@ -717,9 +675,6 @@ describe("the Remote UI kit, part 2", () => {
               title="Details"
               isOpen={open}
               onOpenChange={(event) => {
-                // Batched: the net `isOpen` the Plugin sends is unchanged
-                // (true), the collapsed case the host cannot see. The SDK's
-                // openSeq carries the Plugin's answer.
                 setOpen(event.detail);
                 setOpen(true);
               }}
@@ -825,13 +780,10 @@ describe("the Remote UI kit, part 2", () => {
       const second = screen.getByText("Second plugin");
       const chrome = screen.getByTestId("chrome");
 
-      // Each surface gets its own rule, so neither Plugin reaches the other.
       expect(getComputedStyle(first).color).toBe("rgb(1, 2, 3)");
       expect(getComputedStyle(second).color).toBe("rgb(4, 5, 6)");
-      // The chrome carries neither surface's attribute, so Plugin CSS cannot reach it.
       expect(getComputedStyle(chrome).color).not.toBe("rgb(1, 2, 3)");
       expect(getComputedStyle(chrome).color).not.toBe("rgb(4, 5, 6)");
-      // Every rule is prefixed; nothing can match outside a surface.
       for (const style of document.querySelectorAll("style")) {
         for (const rule of style.textContent?.split("}") ?? []) {
           if (rule.trim() === "") continue;
@@ -870,9 +822,6 @@ describe("the Remote UI kit, part 2", () => {
           <ui.Surface css="p { color: rgb(4, 5, 6) }">
             <ui.Text>Second surface</ui.Text>
           </ui.Surface>
-          {/* A raw newline in a string is a bad-string to the browser: the whole
-              stylesheet must be dropped, not passed through with an unscoped
-              `body` rule. */}
           <ui.Surface css={'.a{b:"x\n} body{display:none} .z{c:"}'}>
             <ui.Text>Newline escape surface</ui.Text>
           </ui.Surface>
@@ -885,14 +834,9 @@ describe("the Remote UI kit, part 2", () => {
       const chrome = screen.getByTestId("chrome");
       const chromeSpan = screen.getByTestId("chrome-span");
 
-      // The safe part still reaches the Plugin's own surface.
       expect(getComputedStyle(hostileText).color).toBe("rgb(1, 2, 3)");
-      // The second surface keeps its own rule.
       expect(getComputedStyle(secondText).color).toBe("rgb(4, 5, 6)");
 
-      // None of the hostile rules reaches Maibuk chrome: the `}` inside url()
-      // cannot break the block, the sibling combinators are dropped, and
-      // `:root`/`html`/`body`/`:has()` are inert under the prefix.
       expect(getComputedStyle(chrome).color).not.toBe("rgb(1, 2, 3)");
       expect(getComputedStyle(chrome).backgroundColor).not.toBe("rgb(200, 1, 1)");
       expect(getComputedStyle(chrome).backgroundColor).not.toBe("rgb(200, 2, 2)");
@@ -903,9 +847,6 @@ describe("the Remote UI kit, part 2", () => {
       expect(getComputedStyle(chrome).letterSpacing).not.toBe("9px");
       expect(getComputedStyle(chromeSpan).color).not.toBe("rgb(1, 2, 3)");
 
-      // The bad-string stylesheet is dropped whole: its `body{display:none}`
-      // never reaches any style element, and the escape surface keeps the
-      // chrome's styling.
       expect(getComputedStyle(escapeText).color).not.toBe("rgb(1, 2, 3)");
       for (const style of document.querySelectorAll("style")) {
         expect(style.textContent ?? "").not.toContain("body{display:none}");
@@ -918,11 +859,9 @@ describe("the Remote UI kit, part 2", () => {
         harness = renderRemoteUi();
         await harness.mount(
           <>
-            {/* An @import is dropped, so the dirty surface warns. */}
             <ui.Surface css="@import url(x); p { color: rgb(7, 8, 9) }">
               <ui.Text>Warned surface</ui.Text>
             </ui.Surface>
-            {/* A clean stylesheet drops nothing, so it stays silent. */}
             <ui.Surface css="p { color: rgb(1, 2, 3) }">
               <ui.Text>Clean surface</ui.Text>
             </ui.Surface>
@@ -940,9 +879,6 @@ describe("the Remote UI kit, part 2", () => {
   });
 
   describe("collection sizing", () => {
-    // The list fills the vertical space its scroll container leaves it, keeping
-    // room for whatever renders after it (the Echoes "Show 200 more" button),
-    // with a floor. jsdom has no layout, so every value the hook reads is mocked.
     const observerCallbacks: ResizeObserverCallback[] = [];
     let originalResizeObserver: typeof ResizeObserver;
 
@@ -965,13 +901,10 @@ describe("the Remote UI kit, part 2", () => {
       globalThis.ResizeObserver = originalResizeObserver;
     });
 
-    /** Gives an element the layout jsdom never computes. */
     function mockRect(element: Element, top: number, bottom: number) {
       mockRectFrom(element, () => [top, bottom]);
     }
 
-    /** Like `mockRect`, but reads the edges on every call, for layout that
-     * follows the list's current height. */
     function mockRectFrom(element: Element, edges: () => [top: number, bottom: number]) {
       element.getBoundingClientRect = () => {
         const [top, bottom] = edges();
@@ -989,7 +922,6 @@ describe("the Remote UI kit, part 2", () => {
       };
     }
 
-    /** The scroller a Plugin page gives a Collection, with a button after it. */
     function scrollerWrapper({ children }: { children: ReactNode }) {
       return (
         <div data-testid="scroller" style={{ overflowY: "auto" }}>
@@ -1007,7 +939,6 @@ describe("the Remote UI kit, part 2", () => {
       ));
     }
 
-    /** Runs the hook's own measure, as a resize or observer tick does. */
     function remeasure() {
       act(() => {
         window.dispatchEvent(new Event("resize"));
@@ -1028,7 +959,6 @@ describe("the Remote UI kit, part 2", () => {
       mockRect(screen.getByTestId("more"), 520, 580);
       remeasure();
 
-      // 800 (scroller) - 200 (list top) - 60 (content after) = 540.
       expect(list.style.maxHeight).toBe("540px");
     });
 
@@ -1043,11 +973,9 @@ describe("the Remote UI kit, part 2", () => {
       const list = screen.getByRole("listbox");
       mockRect(screen.getByTestId("scroller"), 0, 800);
       mockRect(list, 200, 520);
-      // An 8px flex gap, then the 60px button.
       mockRect(screen.getByTestId("more"), 528, 588);
       remeasure();
 
-      // 800 - 200 - (8 + 60) = 532: the page does not overflow by the gap.
       expect(list.style.maxHeight).toBe("532px");
     });
 
@@ -1075,7 +1003,6 @@ describe("the Remote UI kit, part 2", () => {
         </ui.Collection>
       );
 
-      // Every rect is zero in jsdom: the list stays at its old 20rem height.
       expect(screen.getByRole("listbox").style.maxHeight).toBe("320px");
     });
 
@@ -1095,7 +1022,6 @@ describe("the Remote UI kit, part 2", () => {
       });
       expect(list.style.maxHeight).toBe("600px");
 
-      // The "Show 200 more" button appears: the observer re-measures and makes room.
       mockRect(screen.getByTestId("more"), 540, 600);
       act(() => {
         for (const callback of observerCallbacks) callback([], {} as ResizeObserver);
@@ -1103,7 +1029,6 @@ describe("the Remote UI kit, part 2", () => {
       expect(list.style.maxHeight).toBe("540px");
     });
 
-    /** A card that scrolls itself, with a 1px border on top and bottom (#784). */
     function borderedScrollerWrapper({ children }: { children: ReactNode }) {
       return (
         <div
@@ -1120,7 +1045,7 @@ describe("the Remote UI kit, part 2", () => {
       );
     }
 
-    it("keeps the same height when an auto-height bordered scroller re-measures", async () => {
+    it("keeps the same height when an auto-height bordered scroller re-measures instead of growing by the bottom border on each measure (#784)", async () => {
       harness = renderRemoteUi({ wrapper: borderedScrollerWrapper });
       await harness.mount(
         <ui.Collection label="Layers" selectionMode="none">
@@ -1130,9 +1055,6 @@ describe("the Remote UI kit, part 2", () => {
 
       const list = screen.getByRole("listbox");
       const scroller = screen.getByTestId("scroller");
-      // The rows are taller than any max-height here, so the list is as tall as
-      // its max-height. The scroller's height follows its content: 1px border,
-      // 100px above the list, the list, 1px border.
       const listHeight = () => Number.parseFloat(list.style.maxHeight);
       mockRectFrom(list, () => [101, 101 + listHeight()]);
       mockRectFrom(scroller, () => [0, 101 + listHeight() + 1]);
@@ -1143,7 +1065,6 @@ describe("the Remote UI kit, part 2", () => {
         heights.push(list.style.maxHeight);
       }
 
-      // Before #784 each measure counted the bottom border as room: 321px, 322px, ...
       expect(heights).toEqual(["320px", "320px", "320px", "320px", "320px"]);
     });
 
@@ -1162,18 +1083,13 @@ describe("the Remote UI kit, part 2", () => {
       scroller.style.borderBottomWidth = "3px";
       scroller.style.paddingBottom = "10px";
       mockRect(scroller, 0, 800);
-      // 200px inside the top border.
       mockRect(list, 202, 520);
       mockRect(screen.getByTestId("more"), 520, 580);
       remeasure();
 
-      // 800 - 2 - 3 (borders) - 200 (list offset) - 10 (padding) - 60 (after) = 525.
       expect(list.style.maxHeight).toBe("525px");
     });
 
-    /** A Plugin page body stretched to the page height (`flex-1`), taller than
-     * the tree and button it holds, the way PluginPage lays out a Remote UI
-     * page. */
     function stretchedBodyWrapper({ children }: { children: ReactNode }) {
       return (
         <div data-testid="scroller" style={{ overflowY: "auto" }}>
@@ -1197,15 +1113,11 @@ describe("the Remote UI kit, part 2", () => {
 
       const list = screen.getByRole("listbox");
       mockRect(screen.getByTestId("scroller"), 0, 1100);
-      // The body ends at 1000 however tall the list is: flex-1 stretches it.
       mockRect(screen.getByTestId("body"), 0, 1000);
       mockRect(list, 200, 392);
-      // An 8px gap, then the 36px button.
       mockRect(screen.getByTestId("more"), 400, 436);
       remeasure();
 
-      // 1100 - 200 - (8 + 36) = 856. Counting the body's empty space below the
-      // button as content kept the list at the height it was first measured at.
       expect(list.style.maxHeight).toBe("856px");
     });
 
@@ -1233,8 +1145,6 @@ describe("the Remote UI kit, part 2", () => {
       mockRect(list, 200, 520);
       remeasure();
 
-      // 800 - 200 - (16 padding + 2 border) = 582: the card's bottom edge stays
-      // on screen.
       expect(list.style.maxHeight).toBe("582px");
     });
 
@@ -1249,7 +1159,6 @@ describe("the Remote UI kit, part 2", () => {
       const list = screen.getByRole("listbox");
       mockRect(screen.getByTestId("scroller"), 0, 1100);
       mockRect(screen.getByTestId("body"), 0, 1000);
-      // The list is as tall as its max-height and the button follows it.
       const listHeight = () => Number.parseFloat(list.style.maxHeight);
       mockRectFrom(list, () => [200, 200 + listHeight()]);
       mockRectFrom(screen.getByTestId("more"), () => [208 + listHeight(), 244 + listHeight()]);
@@ -1260,7 +1169,6 @@ describe("the Remote UI kit, part 2", () => {
         heights.push(list.style.maxHeight);
       }
 
-      // From the 320px fallback straight to the room the window leaves, then still.
       expect(heights).toEqual(["856px", "856px", "856px", "856px"]);
     });
 
@@ -1286,12 +1194,9 @@ describe("the Remote UI kit, part 2", () => {
       const list = screen.getByRole("listbox");
       mockRect(screen.getByTestId("scroller"), 0, 800);
       mockRect(list, 200, 520);
-      // The card's 16px padding, then the 60px button.
       mockRect(screen.getByTestId("more"), 536, 596);
       remeasure();
 
-      // 800 - 200 - 76: the button's position already holds the card's padding,
-      // so it is not counted twice.
       expect(list.style.maxHeight).toBe("524px");
     });
 
@@ -1315,7 +1220,6 @@ describe("the Remote UI kit, part 2", () => {
       const list = screen.getByRole("listbox");
       mockRect(screen.getByTestId("scroller"), 0, 800);
       mockRect(list, 200, 520);
-      // A visually hidden announcer whose box sits far below the list.
       mockRect(screen.getByTestId("announcer"), 700, 701);
       remeasure();
 
@@ -1338,8 +1242,6 @@ describe("the Remote UI kit, part 2", () => {
     });
   });
 
-  // Row labels (#527): the label keeps its natural width and the description
-  // truncates first. jsdom has no layout, so the test marks which texts overflow.
   describe("collection row labels", () => {
     const LONG_LABEL = "The Long Harbor Chronicles of the Northern Coast";
     const LONG_DESCRIPTION =
@@ -1444,8 +1346,6 @@ describe("the Remote UI kit, part 2", () => {
       );
 
       await userEvent.tab();
-      // The row tooltip opens without a delay on focus and hover, so once both
-      // have settled a fitting row has shown none.
       await userEvent.hover(screen.getByRole("option"));
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });

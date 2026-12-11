@@ -1,11 +1,3 @@
-// The custom-UI `Frame` component (ADR 0021, #454 unit 1: the declaration
-// contract). A tree that declares `Frame` is accepted whatever the manifest's
-// `customUi` (D2): the host renders the Frame surface, which itself refuses
-// with a localized placeholder when the manifest lacks `customUi`, so the rest
-// of the Plugin keeps running. `src` obeys the same relative-`.html` rules as a
-// page `frame`. `Frame` is non-interactive ("Frames get no accessibility test",
-// #402), so it carries a `@ui:maibuk-frame` semantics test and no keyboard test.
-
 import {
   MUTATION_TYPE_INSERT_CHILD,
   type RemoteMutationRecord,
@@ -36,7 +28,6 @@ function frameElement(extra: Partial<RemoteNodeSerialization> = {}): RemoteNodeS
   } as RemoteNodeSerialization;
 }
 
-/** A run whose manifest may or may not declare `customUi`, with one Frame file. */
 function frameHost(customUi: boolean): PluginFrameHost {
   return {
     manifest: { customUi } as PluginManifest,
@@ -85,8 +76,6 @@ describe("the Frame kit component", () => {
     harness = renderRemoteUi({ frameHost: frameHost(false) });
     await harness.mount(<ui.Frame src="ui/report.html" title="Custom report" />);
 
-    // D2: the kit `Frame` renders a localized placeholder instead of the
-    // iframe; the tree is not refused, so the Plugin is not stopped.
     expect(harness.violations).toEqual([]);
     expect(harness.ui.receiver.root.children).toHaveLength(1);
     expect(screen.getByText("This Plugin cannot use custom UI.")).toBeInTheDocument();

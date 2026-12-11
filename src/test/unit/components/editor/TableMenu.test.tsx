@@ -30,7 +30,6 @@ const TABLE_HTML =
   "</tbody></table>" +
   "<p>after</p>";
 
-/** Position just inside the first textblock containing the needle. */
 function textPos(editor: Editor, needle: string): number {
   let found = -1;
   editor.state.doc.descendants((node, pos) => {
@@ -138,7 +137,6 @@ describe("TableMenu", () => {
     expect(countNodes(editor, "tableCell")).toBe(cellsBefore + rowsBefore);
 
     screen.getByLabelText("editor.addRowAfter").focus();
-    // NB: user-event has no `{Space}` descriptor; a literal " " presses Space.
     await user.keyboard(" ");
     expect(countNodes(editor, "tableRow")).toBe(rowsBefore + 1);
   });

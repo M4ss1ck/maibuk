@@ -7,9 +7,6 @@ import { useNoteStore } from "@/features/notes/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { Notes } from "@/pages/Notes";
 
-// Opening a Note paints its loading state first: the Editor's mount blocks the
-// thread for as long as the Note is long, so nothing may hide behind it.
-
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
   initReactI18next: { type: "3rdParty", init: () => {} },
@@ -26,7 +23,6 @@ vi.mock("@/components/notes", () => ({
 const buildNote = (id: string) =>
   ({ id, title: id, content: "<p>x</p>", tags: [] }) as unknown as Note;
 
-/** A loadNote the test resolves by hand, per Note, the way the store sets currentNote. */
 function controlledLoadNote() {
   const pending = new Map<string, () => void>();
   const loadNote = vi.fn(
@@ -63,7 +59,6 @@ function renderNotes(path: string) {
   );
 }
 
-/** The wait for a painted frame is over once the store has been asked for the Note. */
 const readStarted = (loadNote: (id: string) => unknown, id: string) =>
   waitFor(() => expect(loadNote).toHaveBeenCalledWith(id));
 
@@ -128,7 +123,6 @@ describe("opening a Note", () => {
     act(() => {
       for (const frame of frames) frame(0);
     });
-    // A frame callback runs before its paint: the read waits one more turn.
     expect(loadNote).not.toHaveBeenCalled();
 
     act(() => {
@@ -189,7 +183,6 @@ describe("opening a Note", () => {
     await readStarted(loadNote, "a");
     await finish("a");
 
-    // Away and back before the read of b ended, with b's row reaching the store.
     await act(async () => screen.getByRole("button", { name: "go /notes/b" }).click());
     await readStarted(loadNote, "b");
     await act(async () => screen.getByRole("button", { name: "go /notes/a" }).click());

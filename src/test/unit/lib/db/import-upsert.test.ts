@@ -53,9 +53,7 @@ describe("normaliseToUpsert()", () => {
 });
 
 describe("importDatabase() with foreign keys on (desktop)", () => {
-  it("updates an existing Book without deleting its Chapters or Checkpoints", async () => {
-    // Regression: INSERT OR REPLACE deleted the Book row first, and the
-    // foreign keys desktop enforces cascaded that to everything under it.
+  it("updates an existing Book without deleting its Chapters or Checkpoints, regression: INSERT OR REPLACE deleted the Book row and desktop foreign keys cascaded to everything under it", async () => {
     const db = await createTestDatabase();
     mockCreateDatabase.mockResolvedValue(db);
     await db.execute(
@@ -124,10 +122,7 @@ describe("importDatabase() over split Versions", () => {
     };
   }
 
-  it("turns a split row an older dump's whole-Book row landed on back into inline, and leaves the others split", async () => {
-    // A format-1 dump has no format column, so its upsert rewrites the
-    // snapshot but leaves format = 'split' on a row that now holds the whole
-    // Book; read as split, it would show the manifest instead.
+  it("turns a split row an older dump's whole-Book row landed on back into inline, and leaves the others split, after a format-1 dump with no format column rewrites the snapshot but leaves format = 'split'", async () => {
     const db = await createTestDatabase();
     mockCreateDatabase.mockResolvedValue(db);
     await db.execute(
@@ -167,7 +162,6 @@ describe("importDatabase() over split Versions", () => {
     ]);
     expect((await readVersionSnapshot(db, "v1"))?.snapshot).toEqual(whole);
     expect((await readVersionSnapshot(db, "v2"))?.snapshot).toEqual(snapshot("<p>v2</p>"));
-    // The upgrade converts it again, and it reads the same.
     expect(await convertInlineVersions(db, 10)).toBe(1);
     expect((await readVersionSnapshot(db, "v1"))?.snapshot).toEqual(whole);
   });

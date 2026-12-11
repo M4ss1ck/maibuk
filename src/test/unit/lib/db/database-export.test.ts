@@ -6,7 +6,6 @@ describe("DatabaseAdapter export/import round-trip", () => {
   it("round-trips book_versions rows", async () => {
     const db = await createTestDatabase();
 
-    // Seed data
     await db.execute(`
       INSERT INTO books (id, title, author_name, created_at, updated_at)
       VALUES ('book-1', 'Test Book', 'Author', 1000, 1000)
@@ -17,19 +16,15 @@ describe("DatabaseAdapter export/import round-trip", () => {
       VALUES ('ver-1', 'book-1', 'Draft 1', '{"title":"Test"}', 1000, 'abc123', 'manual', 2000)
     `);
 
-    // Export
     const exported = await db.exportData();
     const sqlDump = new TextDecoder().decode(exported);
 
-    // Verify export contains book_versions
     expect(sqlDump).toContain('INSERT OR REPLACE INTO "book_versions"');
     expect(sqlDump).toContain("ver-1");
 
-    // Create fresh DB and import
     const freshDb = await createTestDatabase();
     await freshDb.executeAtomic(parseSqlStatements(sqlDump));
 
-    // Verify rows
     const versions = await freshDb.select<Record<string, unknown>[]>(
       "SELECT * FROM book_versions WHERE id = ?",
       ["ver-1"]

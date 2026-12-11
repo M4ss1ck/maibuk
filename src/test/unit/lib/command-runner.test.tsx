@@ -51,7 +51,6 @@ function LocationProbe() {
   return null;
 }
 
-/** A screen where global.gotoNotes navigates, with a dismissable dialog over it. */
 function NavigatingHarness({ onCloseCalls }: { onCloseCalls?: string[] }) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
@@ -167,7 +166,6 @@ describe("runCommand()", () => {
     expect(save).not.toHaveBeenCalled();
     expect(await runCommand("global.showHelp", { source: "palette" })).toBe("ran");
     expect(help).toHaveBeenCalledTimes(1);
-    // The dialog stays open: a non-navigating global Command runs over it.
     expect(useModalStore.getState().modalIds).toEqual(["modal-1"]);
   });
 
@@ -232,15 +230,11 @@ describe("runCommand()", () => {
     await user.click(trigger);
     await screen.findByRole("dialog");
 
-    // Outside act: the close path commits and unregisters between macrotasks,
-    // the way it does in production; act would batch it past the wait loop.
     const outcome = await runCommand("global.gotoNotes", { source: "palette" });
     expect(outcome).toBe("ran");
-    // The navigation commits in its own render, after the dialog's: wait for it.
     await screen.findByRole("heading", { name: "Notes" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(path).toBe("/notes");
-    // Focus is back on the trigger that opened the dialog.
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -307,7 +301,6 @@ describe("runCommand()", () => {
     await screen.findByRole("dialog", { name: "Inner" });
     expect(useModalStore.getState().modalIds).toHaveLength(2);
 
-    // Outside act: closers commit between macrotasks, as in production.
     const outcome = await runCommand("global.gotoNotes", { source: "palette" });
     expect(outcome).toBe("ran");
     expect(onCloseCalls).toEqual(["inner", "outer"]);
@@ -334,7 +327,6 @@ describe("runCommand()", () => {
           <button type="button" onClick={() => setIsOpen(true)}>
             Open stuck
           </button>
-          {/* onClose does nothing: the dialog cannot be dismissed. */}
           <Modal isOpen={isOpen} onClose={() => {}} title="Stuck">
             <p>Stuck body</p>
           </Modal>

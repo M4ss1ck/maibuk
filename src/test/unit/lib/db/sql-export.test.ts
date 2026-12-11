@@ -216,7 +216,6 @@ describe("exportSqlDump fallback (Worker unavailable)", () => {
     for (const call of calls) {
       expect(call.sql).toMatch(/WHERE rowid > \? ORDER BY rowid LIMIT \?/);
     }
-    // Tables are read sequentially: every books page precedes the first chapters read.
     const firstChapters = calls.findIndex((call) => call.sql.includes('"chapters"'));
     const lastBooks = calls.reduce(
       (last, call, index) => (call.sql.includes('"books"') ? index : last),
@@ -285,9 +284,6 @@ describe("exportSqlDump fallback (Worker unavailable)", () => {
   });
 });
 
-// Protocol-correct fake: formats with the same pure helpers the real worker
-// uses, so these tests prove the main-thread orchestration (paging order,
-// one-page-in-flight, error propagation, termination).
 class FakeExportWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: Event | string) => void) | null = null;
@@ -468,8 +464,6 @@ describe("exportSqlDump worker path (injected worker)", () => {
     const exportPromise = exportSqlDump(reader, {
       createWorker: () => worker as unknown as Worker,
     });
-    // Wait until init is acknowledged and the first page read is pending,
-    // so no worker request is in flight when the failure lands.
     await vi.waitFor(() => expect(selectCalls).toBe(1));
     expect(worker.posted[0].type).toBe("init");
     worker.onerror?.("boom");

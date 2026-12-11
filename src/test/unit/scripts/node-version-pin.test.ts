@@ -1,10 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// The suite assumes one Node major (vite.config.ts passes Node 26 flags), so
-// every place that picks a Node reads the same pin: the shell's version
-// manager and CI read .node-version, pnpm reads devEngines.runtime and runs
-// scripts on the lockfile's Node even when the shell's `node` is older.
 const pinned = readFileSync(".node-version", "utf8").trim();
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
   devEngines?: { runtime?: { name?: string; version?: string; onFail?: string } };

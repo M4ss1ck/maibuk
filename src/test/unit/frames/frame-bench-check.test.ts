@@ -61,10 +61,6 @@ describe("the frozen frame budget", () => {
     }
   });
 
-  // The Gallery arrow scenario is the one documented exception (#562): every
-  // ArrowDown mounts a new virtualized card row, which can cost a vsync. Its
-  // budget.ts reasons record the before/after runs that justify the two frame
-  // lines; every other scenario stays on the frozen defaults.
   const MOUNTING_SCENARIOS = new Set(["notes-gallery-arrows"]);
 
   it("never loosens a default line", () => {
@@ -103,7 +99,6 @@ describe("the frozen frame budget", () => {
   });
 
   it("judges Plugin Remote UI rendering by the default budget, with no keystrokes", () => {
-    // Keystroke echo through a Plugin is bench:plugins' remoteUiEcho row.
     expect(budgetFor("plugin-remote-ui")).toEqual(budgetFor("scroll"));
   });
 
@@ -145,7 +140,6 @@ describe("checkFrameBench()", () => {
     const check = checkFrameBench(report([{ id: "scroll", runs: [janky, steady()] }]));
     expect(check.ok).toBe(false);
     expect(check.scenarios[0].verdict).toBe("fail");
-    // 5 dropped of 220 pooled frames is 2.3%.
     expect(check.scenarios[0].aggregate?.stats.droppedPct).toBeCloseTo(2.27, 2);
   });
 

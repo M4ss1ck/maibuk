@@ -3,7 +3,6 @@ import { deprecationProblems, isGatedFile } from "../../../../scripts/deprecated
 
 const root = "/repo";
 
-/** A deprecation diagnostic at the first occurrence of `needle` in `source`. */
 function at(file: string, source: string, needle: string, text = `'${needle}' is deprecated.`) {
   return {
     fileName: `${root}/${file}`,

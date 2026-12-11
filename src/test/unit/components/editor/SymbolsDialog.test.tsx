@@ -246,8 +246,8 @@ describe("SymbolsDialog", () => {
     const onClose = vi.fn();
     render(<SymbolsDialog editor={editor} isOpen onClose={onClose} />);
     await screen.findByRole("option", { name: /EM DASH/ });
-    await user.tab(); // search -> category
-    await user.tab(); // category -> grid (no recents yet)
+    await user.tab();
+    await user.tab();
     const firstFocusedOption = document.activeElement;
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).not.toBe(firstFocusedOption);
@@ -344,8 +344,8 @@ describe("SymbolsDialog", () => {
       });
     });
 
-    await user.tab(); // search -> category
-    await user.tab(); // category -> recents
+    await user.tab();
+    await user.tab();
     await user.keyboard("{Home}");
     const firstFocusedRecent = document.activeElement;
     expect(firstFocusedRecent).toBe(recentOptions[0]);
@@ -549,7 +549,6 @@ describe("SymbolsDialog", () => {
       const search = await screen.findByRole("searchbox");
       await waitFor(() => expect(search).toHaveFocus());
 
-      // Focus a Symbol first, so a stale focused Symbol cannot leak into the search field.
       screen.getByRole("option", { name: /DAGGER/ }).focus();
       search.focus();
       await user.keyboard("{Control>}c{/Control}");

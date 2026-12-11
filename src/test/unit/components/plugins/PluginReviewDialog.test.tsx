@@ -1,11 +1,3 @@
-/**
- * The changed-files review dialog (#442). These prove the behavior the plan
- * accepts: the per-file diff (Added / Changed / Removed) and the permission
- * diff (Added / Removed / Now required) are shown, a permission that is now
- * required is checked and locked, an "Older version" copy says so, a
- * permission-only review says `noChanges`, and approving by keyboard hands the
- * chosen optional grants to the store's `markReviewed`.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -104,7 +96,6 @@ function Harness({
   );
 }
 
-/** Tabs until `target` has focus, then asserts it (the dialog traps focus). */
 async function tabTo(user: User, target: HTMLElement, max = 12): Promise<void> {
   for (let i = 0; i < max; i++) {
     if (document.activeElement === target) return;

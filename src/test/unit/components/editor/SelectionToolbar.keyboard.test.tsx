@@ -24,8 +24,6 @@ vi.mock("@/components/editor/extensions/SpellCheck", async () => {
   return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
 });
 
-// The real Editor for the Link round trip below. Only the parts around the
-// Selection toolbar are stubbed; the Link dialog and the bubble stay real.
 vi.mock("@/features/metrics/programmatic", () => ({ setContentSilently: vi.fn() }));
 vi.mock("@/components/editor/EditorToolbar", () => ({ EditorToolbar: () => null }));
 vi.mock("@/components/editor/LinkClickHandler", () => ({ LinkClickHandler: () => null }));
@@ -35,7 +33,6 @@ vi.mock("@/components/editor/MarkdownPasteDialog", () => ({
 }));
 vi.mock("@/components/editor/FootnoteList", () => ({ FootnoteList: () => null }));
 
-// The real strings: the toolbar's accessible name is part of what is asserted.
 vi.mock("react-i18next", async (importOriginal) => {
   const { default: en } = await import("@/locales/en.json");
   const lookup = (key: string): unknown =>
@@ -57,7 +54,6 @@ const TOOLBAR_NAME = "Selection formatting";
 const editors: Editor[] = [];
 const hosts: HTMLElement[] = [];
 
-/** jsdom has no layout, so the bubble needs a visible editor area to sit in. */
 function scrollContainerRect(): DOMRect {
   return {
     x: 0,
@@ -97,8 +93,6 @@ function mountSelectionToolbar(config: ToolbarConfig = DEFAULT_TOOLBAR_CONFIG) {
   editor.view.coordsAtPos = () =>
     ({ top: 100, bottom: 120, left: 50, right: 60 }) as unknown as DOMRect;
 
-  // A field outside the editor: the Command is bound only while the text has
-  // focus, so the tests need somewhere else for focus to go.
   render(
     <>
       <input aria-label="Outside field" />
@@ -108,17 +102,10 @@ function mountSelectionToolbar(config: ToolbarConfig = DEFAULT_TOOLBAR_CONFIG) {
   return { editor, host };
 }
 
-/** A click on the text lands focus on the editor's own DOM node. */
 function focusText(editor: Editor) {
   editor.view.focus();
 }
 
-/**
- * Focuses the editor and selects "Hello". The selection itself comes from the
- * editor's own command: user-event moves the caret but does not extend a
- * selection with Shift (its `moveSelection` has shift as a TODO), so the
- * keyboard gesture that made this selection cannot be simulated here.
- */
 function selectHello(editor: Editor) {
   act(() => {
     focusText(editor);
@@ -155,7 +142,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // Unmount before destroying: a control's cleanup reads the editor's view.
   cleanup();
   for (const editor of editors.splice(0)) editor.destroy();
   for (const host of hosts.splice(0)) host.remove();
@@ -180,10 +166,6 @@ describe("SelectionToolbar keyboard operation", () => {
     expect(editor.state.selection.to).toBe(6);
   });
 
-  // #725: the Command runs in the window capture phase, before ProseMirror has
-  // read a DOM selection a Shift+Arrow just extended, so the kept range came out
-  // short ("T" instead of "The s."). The Command must read the DOM selection
-  // first: the state is behind it here, with no selectionchange dispatched.
   it("keeps the whole selection when Alt+F10 follows a Shift+Arrow ProseMirror has not read yet", () => {
     const { editor } = mountSelectionToolbar();
 
@@ -193,16 +175,11 @@ describe("SelectionToolbar keyboard operation", () => {
     });
     expect(toolbar()).toBeInTheDocument();
 
-    // The DOM selection the browser shows: "Hello", one Shift+Arrow step past
-    // what the editor state has read.
     const text = editor.view.dom.querySelector("p")!.firstChild!;
     document.getSelection()!.setBaseAndExtent(text, 0, text, 5);
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(3);
 
-    // The keydown comes before the selectionchange, as a browser sends them, so
-    // the Command sees the state still behind the DOM. user-event waits between
-    // events and would let jsdom deliver the selectionchange first.
     fireEvent.keyDown(editor.view.dom, { key: "F10", altKey: true });
 
     expect(toolbar().contains(document.activeElement)).toBe(true);
@@ -317,7 +294,6 @@ describe("SelectionToolbar keyboard operation", () => {
   it("fires from a Custom Shortcut instead of the Default one", async () => {
     const user = userEvent.setup();
     act(() => {
-      // A Custom Shortcut is a list of chords, each a list of steps.
       useShortcutSettingsStore
         .getState()
         .setCommandShortcuts("editor.focusSelectionToolbar", [["Alt+F9"]]);
@@ -383,14 +359,12 @@ describe("SelectionToolbar keyboard operation", () => {
 
     await user.keyboard("{Alt>}{F10}{/Alt}");
 
-    // The bubble is still shown, but the text is not what has focus, so the
-    // Command is not a Bound Shortcut and its keys do nothing.
     expect(toolbar()).toBeInTheDocument();
     expect(document.activeElement).toBe(outside);
     expect(isBound()).toBe(false);
   });
 
-  it("stays visible while focus is inside it, and hides again once focus is back in the text", async () => {
+  it("stays visible while focus is inside it when the selection scrolls out of view, and hides again once focus is back in the text", async () => {
     const user = userEvent.setup();
     const { editor, host } = mountSelectionToolbar();
 
@@ -398,8 +372,6 @@ describe("SelectionToolbar keyboard operation", () => {
     await user.keyboard("{Alt>}{F10}{/Alt}");
     expect(toolbar()).toBeInTheDocument();
 
-    // The selection scrolls out of view: the bubble keeps its place while it
-    // owns focus, so its controls stay reachable.
     act(() => {
       editor.view.coordsAtPos = () =>
         ({ top: -400, bottom: -380, left: 50, right: 60 }) as unknown as DOMRect;
@@ -428,7 +400,6 @@ describe("SelectionToolbar keyboard operation", () => {
     );
     await waitFor(() => expect(editor).not.toBeNull());
 
-    // jsdom has no layout: the bubble needs a visible editor area to sit in.
     const scroller = editor!.view.dom.closest(".overflow-auto") as HTMLElement;
     scroller.getBoundingClientRect = scrollContainerRect;
     editor!.view.coordsAtPos = () =>
@@ -443,7 +414,6 @@ describe("SelectionToolbar keyboard operation", () => {
     await user.keyboard("{Alt>}{F10}{/Alt}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Bold" }));
 
-    // The arrow walks the toolbar to the Link command.
     const link = within(toolbar()).getByRole("button", { name: "Insert Link" });
     for (let i = 0; i < 12 && document.activeElement !== link; i++) {
       await user.keyboard("{ArrowRight}");
@@ -536,12 +506,10 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(field);
 
-    // A range of text inside the field owns both arrows.
     field.setSelectionRange(0, 2);
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(field);
 
-    // Shift extends the selection, so the arrows stay in the field.
     field.setSelectionRange(2, 2);
     await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
     expect(document.activeElement).toBe(field);
@@ -564,11 +532,9 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     expect(document.activeElement).toBe(lineHeightField());
     expect(document.activeElement).not.toBe(chevronOf(familyField()));
 
-    // The last field has nowhere further right to go.
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(lineHeightField());
 
-    // Walking across the fields leaves each one's held value alone.
     expect(editor.getHTML()).toBe(before);
   });
 
@@ -580,19 +546,16 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await enterWithFields(user);
     await walkRightTo(user, sizeField());
-    // Walking right into the field put the caret past its last character.
     expect(sizeField().selectionStart).toBe(sizeField().value.length);
 
     await walkRightTo(user, lineHeightField());
     expect(lineHeightField().selectionStart).toBe(lineHeightField().value.length);
 
-    // Walking left into the family field puts the caret before its first character.
     lineHeightField().setSelectionRange(0, 0);
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(familyField());
     expect(familyField().selectionStart).toBe(0);
 
-    // The walk never writes a field's held value into the text.
     expect(editor.getHTML()).toBe(before);
   });
 
@@ -619,13 +582,11 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await enterWithFields(user);
 
-    // Home from a button walks to the first control.
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Italic" }));
     await user.keyboard("{Home}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Bold" }));
 
-    // End from a button walks to the last field, past its chevron.
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(lineHeightField());
   });
@@ -641,7 +602,6 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     await user.keyboard("{ArrowDown}");
     await screen.findByRole("listbox");
 
-    // Down opens on the current 18, the next Downs step to 24, Up goes back to 20.
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowUp}{Enter}");
 
     expect(editor.getHTML()).toContain("font-size: 20px");
@@ -662,13 +622,11 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     expect(sizeField().value).toBe("24");
 
     await user.keyboard("{Escape}");
-    // The list's press discards the typing and the field keeps the caret.
     expect(document.activeElement).toBe(sizeField());
     expect(sizeField().value).toBe("18");
     expect(editor.getHTML()).not.toContain("24px");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 
-    // The next press is the toolbar's: back to the text.
     await user.keyboard("{Escape}");
     expect(editor.view.dom.contains(document.activeElement)).toBe(true);
     expect(editor.state.selection.from).toBe(1);
@@ -705,8 +663,6 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await user.tab();
 
-    // Neither the typed value nor the held one reaches the book: the text is
-    // exactly what it was before the toolbar took focus.
     expect(toolbar().contains(document.activeElement)).toBe(true);
     expect(editor.getHTML()).toBe(before);
   });
@@ -723,7 +679,6 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     await user.keyboard("{Control>}a{/Control}9");
     expect(sizeField().value).toBe("9");
 
-    // The caret sits past the typed character, so the arrow leaves the field.
     await user.keyboard("{ArrowRight}");
 
     expect(document.activeElement).toBe(familyField());
@@ -738,8 +693,6 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await enterWithFields(user);
     await walkRightTo(user, sizeField());
-    // A field that shows a value and commits nothing: the author only tabbed
-    // through it, so the blur must not rewrite the selection.
     expect(sizeField().value).toBe("18");
 
     await user.tab();
@@ -778,8 +731,6 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
   it("opens a field's list from its chevron and applies the pick to the selection", async () => {
     const user = userEvent.setup();
-    // React Aria's press schedules its own frame; the synchronous stub above
-    // breaks its cleanup, so this pointer test runs on the real one.
     vi.unstubAllGlobals();
     const { editor } = mountSelectionToolbar(fieldsConfig());
     selectHello(editor);
@@ -805,13 +756,10 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     await user.keyboard("{Control>}a{/Control}9");
     expect(sizeField().value).toBe("9");
 
-    // An open list hides the rest of the page from the accessibility tree, so
-    // the outside field is found by its label.
     const outside = screen.getByLabelText("Outside field");
     await user.click(outside);
 
     expect(document.activeElement).toBe(outside);
-    // Neither the typed value nor the held one reaches the book.
     expect(editor.getHTML()).toBe(before);
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
@@ -896,7 +844,6 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
     viewport.height = 40;
     act(() => viewport.fire());
 
-    // The keyboard covers the bottom: the bubble rises to stay above it.
     expect(toolbarTop()).toBe(32);
     expect(toolbarTop() + 8).toBeLessThanOrEqual(viewport.height);
   });
@@ -1002,8 +949,6 @@ describe("SelectionToolbar keeps the selection visible", () => {
     const dialog = await screen.findByRole("dialog", { name: "{{label}} options" });
     expect(dialog.contains(document.activeElement)).toBe(true);
 
-    // Focus moved from the bubble into a popover the bubble opened: the
-    // blur-clear must have been cancelled, so the range stays painted.
     expect(editor.view.dom.querySelector(".selection-kept")).toHaveTextContent("Hello");
 
     await user.keyboard("{Escape}");
@@ -1011,8 +956,6 @@ describe("SelectionToolbar keeps the selection visible", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(editor.view.dom.dataset.colorPreview).toBeUndefined();
     expect(editor.isActive("highlight")).toBe(false);
-    // Leaving the picker does not touch the text, so the paint stays until
-    // focus returns to the editor or leaves the toolbar another way.
     expect(editor.view.dom.querySelector(".selection-kept")).toHaveTextContent("Hello");
   });
 
@@ -1030,7 +973,6 @@ describe("SelectionToolbar keeps the selection visible", () => {
     );
     await waitFor(() => expect(editor).not.toBeNull());
 
-    // jsdom has no layout: the bubble needs a visible editor area to sit in.
     const scroller = editor!.view.dom.closest(".overflow-auto") as HTMLElement;
     scroller.getBoundingClientRect = scrollContainerRect;
     editor!.view.coordsAtPos = () =>
@@ -1045,7 +987,6 @@ describe("SelectionToolbar keeps the selection visible", () => {
     await user.keyboard("{Alt>}{F10}{/Alt}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Bold" }));
 
-    // The arrow walks the toolbar to the Link command.
     const link = within(toolbar()).getByRole("button", { name: "Insert Link" });
     for (let i = 0; i < 12 && document.activeElement !== link; i++) {
       await user.keyboard("{ArrowRight}");
@@ -1098,7 +1039,7 @@ describe("SelectionToolbar keeps the selection visible", () => {
 });
 
 describe("SelectionToolbar Text Color", () => {
-  it("colors the selected text from a swatch picked by keyboard", async () => {
+  it("colors the selected text red from a swatch picked by keyboard, the fifth preset chosen by its place in the list", async () => {
     deferAnimationFrames();
     const user = userEvent.setup();
     const { editor } = mountSelectionToolbar({
@@ -1116,8 +1057,6 @@ describe("SelectionToolbar Text Color", () => {
 
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "{{label}} options" });
-    // The fifth preset is red (#EF4444); the labels all interpolate the same
-    // unresolved mock string, so the swatch is chosen by its place in the list.
     const swatch = within(dialog).getAllByRole("option")[5];
     swatch.focus();
     await user.keyboard("{Enter}");

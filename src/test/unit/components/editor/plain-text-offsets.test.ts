@@ -21,10 +21,6 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
 });
 
-// Representative documents: marks, lists, footnotes, images, hard breaks,
-// headings, blockquote, table, and a scene break. The mapping must survive
-// every node kind the schema can hold, because a wrong offset breaks a
-// highlight silently.
 const DOCUMENTS: Record<string, string> = {
   paragraph: "<p>Hello world</p>",
   marks: "<p>Plain <strong>bold</strong> and <em>italic</em> and <code>code</code></p>",
@@ -54,9 +50,6 @@ describe("buildPlainTextMap()", () => {
 });
 
 describe("plain-text offsets map back to editor positions", () => {
-  // Property test: every substring of every text node round-trips through the
-  // plain-text coordinate system, in both directions, for every document
-  // shape. This is the guarantee reads, highlight ranges, and reveal share.
   it("round-trips every substring of every document", () => {
     for (const [name, content] of Object.entries(DOCUMENTS)) {
       const editor = editorFor(content);
@@ -71,7 +64,6 @@ describe("plain-text offsets map back to editor positions", () => {
             const to = segment.textStart + j;
             const expected = map.text.slice(from, to);
 
-            // offsets -> positions -> text
             const pm = plainRangeToPmRange(map, from, to);
             if (i === j) {
               expect(pm, `${name} empty range ${from}:${to}`).toBeNull();
@@ -81,7 +73,6 @@ describe("plain-text offsets map back to editor positions", () => {
             if (pm === null) continue;
             expect(doc.textBetween(pm.from, pm.to), `${name} text ${from}:${to}`).toBe(expected);
 
-            // positions -> offsets (the reverse direction)
             expect(pmToPlainOffset(map, pm.from), `${name} from ${from}`).toBe(from);
             expect(pmToPlainOffset(map, pm.to), `${name} to ${to}`).toBe(to);
           }
@@ -93,7 +84,6 @@ describe("plain-text offsets map back to editor positions", () => {
   it("maps a position inside a gap to the nearest text boundary", () => {
     const editor = editorFor("<p>First</p><p>Second</p>");
     const map = buildPlainTextMap(editor.state.doc);
-    // "First" ends at offset 5; the paragraph break is two plain-text units.
     expect(map.text).toBe("First\n\nSecond");
     expect(plainOffsetToPm(map, 5, "end")).toBe(6);
     expect(plainOffsetToPm(map, 7, "start")).toBe(8);

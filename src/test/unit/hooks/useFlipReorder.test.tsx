@@ -33,8 +33,6 @@ describe("useFlipReorder", () => {
 
   beforeEach(() => {
     applyMotion(false);
-    // Each row sits at index * ROW_HEIGHT inside the content, so its viewport
-    // top is that minus the container's scrollTop. The container is at viewport 0.
     rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element
     ) {
@@ -94,7 +92,6 @@ describe("useFlipReorder", () => {
 
     rerender(<Harness order={["a", "c", "b"]} />);
 
-    // c moved from 80 to 40 (delta +40); b moved from 40 to 80 (delta -40); a stayed at 0.
     expect(animate).toHaveBeenCalledTimes(2);
     const rows = Object.fromEntries(rowsOf(container).map((row) => [row.dataset.key, row]));
     expect(rows.c.animate).toBe(animate);
@@ -109,8 +106,6 @@ describe("useFlipReorder", () => {
   });
 
   it("glides the element named by target and leaves the row's own transform clear", () => {
-    // React Aria measures the wrapper around each row, so a glide on the row
-    // itself would change what that measurement reads (NotesList passes the wrapper).
     function WrappedHarness({ order }: { order: string[] }) {
       const ref = useRef<HTMLDivElement>(null);
       useFlipReorder(ref, order, { target: (row) => row.parentElement ?? row });
@@ -124,7 +119,6 @@ describe("useFlipReorder", () => {
         </div>
       );
     }
-    // Rows sit inside wrappers here, so the row's index comes from the list, not its parent.
     rectSpy.mockImplementation(function (this: Element) {
       const list = this.closest<HTMLElement>('[data-testid="list"]');
       const rows = Array.from(list?.querySelectorAll("[data-key]") ?? []);
@@ -178,7 +172,6 @@ describe("useFlipReorder", () => {
   });
 
   it("glides a row re-sorted mid-glide from where it shows, not from where it was laid out", () => {
-    // A row's box includes its in-flight transform; layout does not.
     const translateOf = (element: Element) =>
       Number(
         /matrix\(1, 0, 0, 1, 0, (-?[\d.]+)\)/.exec((element as HTMLElement).style.transform)?.[1] ??
@@ -206,13 +199,11 @@ describe("useFlipReorder", () => {
     rerender(<Harness order={["c", "b", "a"]} />);
     animate.mockClear();
 
-    // c glided up from 80 to 0 and is still 30px short of its place.
     const c = rowsOf(container).find((row) => row.dataset.key === "c");
     if (!c) throw new Error("no row c");
     c.style.transform = "matrix(1, 0, 0, 1, 0, 30)";
     rerender(<Harness order={["b", "c", "a"]} />);
 
-    // It shows at 30 and now belongs at 40: a 10px glide down, not a jump.
     expect(c.animate).toHaveBeenCalledWith(
       [{ transform: "translateY(-10px)" }, { transform: "translateY(0)" }],
       { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" }
@@ -251,8 +242,6 @@ describe("useFlipReorder", () => {
     const container = getByTestId("list");
     const animate = attachAnimate(container);
 
-    // Same keys in the same order, but row "b" now measures taller, so its
-    // top relative to the container moves. The order signature did not change.
     rectSpy.mockImplementation(function (this: Element) {
       const isContainer = this.getAttribute("data-testid") === "list";
       const index = Array.from(this.parentElement?.children ?? []).indexOf(this);
@@ -289,9 +278,6 @@ describe("useFlipReorder", () => {
   });
 
   it("ignores a key that mounts between two measurements and animates the rows that stayed", () => {
-    // A Virtualizer mounts rows near the viewport as it scrolls, so a key can
-    // appear in the DOM only after the previous measurement. It has no earlier
-    // top to glide from, so it must not animate. The rows that stayed do.
     const animated: string[] = [];
     const saved = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
     Object.defineProperty(HTMLElement.prototype, "animate", {
@@ -305,7 +291,6 @@ describe("useFlipReorder", () => {
       const { rerender } = render(<Harness order={["a", "b", "c"]} />);
       rerender(<Harness order={["x", "a", "c", "b"]} />);
 
-      // a moves 0 to 40 and b moves 40 to 120; c stays at 80 and does not glide.
       expect(animated).not.toContain("x");
       expect(animated.sort()).toEqual(["a", "b"]);
     } finally {

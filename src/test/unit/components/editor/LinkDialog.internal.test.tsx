@@ -1,4 +1,3 @@
-// src/test/unit/components/editor/LinkDialog.internal.test.tsx
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { LinkDialog } from "@/components/editor/LinkDialog";

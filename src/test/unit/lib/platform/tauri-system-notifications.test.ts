@@ -77,7 +77,6 @@ describe("tauriSystemNotifications (notification plugin)", () => {
   });
 
   it("gives two tags whose hashes collide different ids, so one never replaces the other", async () => {
-    // FNV-1a maps both of these to 991592123; a Plugin could pick such an id on purpose.
     await desktop.adapter.show({ tag: "a/229698", title: "One", body: "First" });
     await desktop.adapter.show({ tag: "a/801416", title: "Two", body: "Second" });
     await desktop.adapter.cancel("a/801416");
@@ -204,7 +203,6 @@ describe("tauriSystemNotifications (notification plugin)", () => {
     const at = Date.now() + 60_000;
     await first.adapter.schedule({ tag: "clock/alarm", title: "Alarm", body: "Wake", at });
 
-    // A fresh module has an empty tag table, as a relaunch does.
     const restarted = await load(true);
     plugin.cancel.mockClear();
     await restarted.adapter.cancelAll("clock/");
@@ -292,7 +290,6 @@ describe("tauriSystemNotifications (notification plugin)", () => {
   });
 
   describe("Android taps, which the plugin reports without the notification", () => {
-    /** MainActivity's bridge: hands over the tapped id once. */
     function installBridge(ids: number[]): void {
       Object.defineProperty(window, "MaibukNotificationTaps", {
         value: { take: () => ids.shift() ?? -1 },

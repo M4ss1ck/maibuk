@@ -1,10 +1,3 @@
-/**
- * The web File Grant store (ADR 0036): a picked handle persists in IndexedDB
- * under the Plugin's id and survives a new store instance, the browser's
- * permission answer gates `read`, and a browser without the File System Access
- * API keeps grants for the session only. IndexedDB that fails never breaks a
- * pick: the grant falls back to the session.
- */
 import "fake-indexeddb/auto";
 import { IDBDatabase, IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,14 +14,12 @@ type TestPermission = "denied" | "granted" | "prompt";
 interface TestHandleOptions {
   name: string;
   bytes: string;
-  /** The file entry two handles share when they name the same file. */
   entry?: string;
   permission?: TestPermission;
   missing?: boolean;
   lastModified?: number;
 }
 
-/** A `FileSystemFileHandle` stand-in: named bytes, a shared entry, and a permission answer. */
 class TestHandle {
   readonly kind = "file";
   readonly name: string;
@@ -66,7 +57,6 @@ class TestHandle {
   }
 }
 
-/** A picker queued with the handles its next calls answer, one call per pick. */
 function pickerFor(...picks: (TestHandle[] | Error | DOMException)[]): typeof showOpenFilePicker {
   return vi.fn(async () => {
     const next = picks.shift();
@@ -76,7 +66,6 @@ function pickerFor(...picks: (TestHandle[] | Error | DOMException)[]): typeof sh
   }) as unknown as typeof showOpenFilePicker;
 }
 
-/** Grant ids a test can name: grant-1, grant-2, ... */
 function sequentialIds(): () => string {
   let next = 0;
   return () => {
@@ -85,17 +74,14 @@ function sequentialIds(): () => string {
   };
 }
 
-/** The same `File` the fallback input would hand over. */
 function pickedFile(name: string, bytes: string, lastModified = 1_700_000_000_000): File {
   return new File([bytes], name, { lastModified });
 }
 
-/** A dropped file whose browser handed back a handle promise, as a drop event does. */
 function droppedHandle(file: File, handle: Promise<TestHandle | null> | null): PluginDroppedFile {
   return { file, handle: handle as unknown as Promise<FileSystemHandle | null> | null };
 }
 
-/** A `FileSystemDirectoryHandle` stand-in: a name and entries, walked in the order given. */
 class TestDirectory {
   readonly kind = "directory";
   readonly name: string;
@@ -115,7 +101,6 @@ function directoryPicker(root: TestDirectory): typeof showDirectoryPicker {
   return vi.fn(async () => root) as unknown as typeof showDirectoryPicker;
 }
 
-/** A file the input fallback hands over for a folder pick: its path under the picked folder. */
 function fileInFolder(relativePath: string, bytes: string): File {
   const name = relativePath.split("/").pop() ?? relativePath;
   const file = pickedFile(name, bytes);
@@ -123,7 +108,6 @@ function fileInFolder(relativePath: string, bytes: string): File {
   return file;
 }
 
-/** The grant a pick must return; a cancelled pick fails here, not a later line. */
 async function pickGrant(
   store: PluginFileGrantStore,
   pluginId = "reader"
@@ -135,8 +119,6 @@ async function pickGrant(
 }
 
 beforeEach(() => {
-  // A browser's structured clone keeps a FileSystemFileHandle alive; fake-indexeddb
-  // clones into plain data, which would strip the stand-in handle's methods.
   vi.stubGlobal("structuredClone", (value: unknown) => value);
 });
 
@@ -456,7 +438,6 @@ describe("createWebPluginFileGrantStore()", () => {
       randomId: sequentialIds(),
     });
     const picked = await pickGrant(store);
-    // Reads still work; only the removal's readwrite transaction fails.
     const realTransaction = IDBDatabase.prototype.transaction;
     const refuse = vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(function (
       this: IDBDatabase,
@@ -722,12 +703,11 @@ describe("createWebPluginFileGrantStore(): folder picks", () => {
 });
 
 describe("createWebPluginFileGrantStore(): picking several files", () => {
-  it("opens the picker with several files allowed and grants each file once, in dialog order", async () => {
+  it("opens the picker with several files allowed and grants each file once, in dialog order, including the same file named twice", async () => {
     const indexedDB = new IDBFactory();
     const picker = pickerFor([
       new TestHandle({ name: "a.pdf", bytes: "one" }),
       new TestHandle({ name: "b.pdf", bytes: "two" }),
-      // The same file entry as the first, so the dialog names it twice.
       new TestHandle({ name: "a.pdf", bytes: "one" }),
     ]);
     const store = createWebPluginFileGrantStore({
@@ -805,10 +785,6 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
 
     type StubbedInputs = FakeFileInput[] & { fireFocus(): void };
 
-    /**
-     * A `<input type="file">` stand-in: the dialog answers with `files`, cancels,
-     * or stays open (`"manual"`) until the test fires its listeners by hand.
-     */
     function stubFileInput(answer: File[] | "cancel" | "manual"): StubbedInputs {
       const inputs: StubbedInputs = Object.assign([] as FakeFileInput[], {
         fireFocus: () => {},
@@ -883,9 +859,7 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
       expect(inputs[0]?.multiple).toBe(false);
     });
 
-    // A browser without showDirectoryPicker (Firefox, Safari) imports a folder
-    // through this input (#948): every file under it, filtered by extension.
-    it("picks a folder through a webkitdirectory input and grants each matching file for the session", async () => {
+    it("picks a folder through a webkitdirectory input in a browser without showDirectoryPicker (Firefox, Safari) and grants each matching file for the session", async () => {
       vi.stubGlobal("showDirectoryPicker", undefined);
       const inputs = stubFileInput([
         fileInFolder("Library/a.epub", "one"),

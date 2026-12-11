@@ -17,7 +17,6 @@ function codeBlocks(editor: Editor): ProseMirrorNode[] {
   return blocks;
 }
 
-/** Select from just inside the first block to just inside the last. */
 function selectAllText(editor: Editor) {
   editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
 }

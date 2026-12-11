@@ -27,10 +27,6 @@ function sourceFiles(dir: string): string[] {
 
 const ID = String.raw`[a-z][A-Za-z]*\.[A-Za-z0-9]+`;
 
-/**
- * Ids that some `useShortcuts` entry (`id: "…"`), Item Menu action
- * (`commandId: "…"`), or `useBoundShortcutIds([...])` call declares.
- */
 function declaredBindings(): Set<string> {
   const declared = new Set<string>();
   for (const file of sourceFiles(SRC)) {
@@ -90,7 +86,6 @@ describe("every registry shortcut is really bound", () => {
 
     const dead = ALL_IDS.filter((id) => {
       const definition: CommandDef = COMMANDS[id];
-      // A Command with no built-in Shortcut has no key for the keymap to handle.
       const hasKey = definition.defaults.length > 0 || (definition.fixed ?? []).length > 0;
       return definition.source === "editor-keymap" && hasKey && !handled.has(id);
     });

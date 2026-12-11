@@ -4,9 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorHandle } from "@/components/editor/Editor";
 import { flushPendingEdits, PendingEditsFlushError } from "@/features/sync/pending-edits";
 
-// The mocked Editor stands in for TipTap's coalescer: `burst` holds keystrokes
-// the real Editor has not handed to `onUpdate` yet. It drains them the same two
-// ways the real one does: through the flush handle, and while unmounting.
 const { chapter, otherChapter, chapterState, editorProps, burst, mockUpdateChapter } = vi.hoisted(
   () => {
     const base = {
@@ -189,7 +186,6 @@ async function settle() {
   await act(async () => {});
 }
 
-/** Saves of `content` to `chapterId` made after the first (failed) attempt. */
 function retriesOf(chapterId: string, content: string) {
   return mockUpdateChapter.mock.calls
     .slice(1)
@@ -218,8 +214,6 @@ describe("BookEditor never silently loses an edit", () => {
     act(() => {
       editorProps.current?.onUpdate("<p>Typed, then a voice command moved on</p>");
     });
-    // The navigating Voice Command runs through the Command Runner; its
-    // binding unmounts the editor the way a route change does.
     const unregisterSource = registerCommandSource(() => [
       { id: "global.gotoNotes", onTrigger: () => unmount() },
     ]);
@@ -245,7 +239,6 @@ describe("BookEditor never silently loses an edit", () => {
     });
     unmount();
 
-    // The switch waits for the close work; by then the Checkpoint was taken.
     await settleAuthorLibraryWork();
 
     expect(mockUpdateChapter).toHaveBeenCalledWith("chapter-1", {
@@ -377,7 +370,6 @@ describe("BookEditor never silently loses an edit", () => {
     });
     expect(screen.getByText("editor.notSaved")).toBeInTheDocument();
 
-    // The author moves on to chapter two; the close checkpoint only covers that one.
     chapterState.current = otherChapter;
     rerender(<BookEditor />);
     unmount();

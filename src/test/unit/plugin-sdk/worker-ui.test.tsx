@@ -1,14 +1,4 @@
 // @vitest-environment node
-/**
- * The Plugin-side (Worker) Remote UI round trip, in process (#438). A real
- * `RemoteReceiver` and a `@quilted/threads` thread stand in for the host, and the
- * other end of the MessageChannel is handed to `servePluginUi` exactly as the
- * host's `ui.mount` request would. No transport is mocked: mutations and event
- * calls cross a real `MessageChannel`.
- *
- * This suite is `node`, never `jsdom`: importing `worker-ui` installs the Remote
- * DOM polyfill, which replaces the DOM globals with its own.
- */
 import { PLUGIN_UI_BATCH_MS, frameBatch, servePluginUi } from "@/plugin-sdk/worker-ui";
 import { countRemoteNode, createMountBudget, renderingWithin } from "@/plugin-sdk/ui-node-budget";
 import { PLUGIN_ERROR_MESSAGE } from "@/plugin-sdk/protocol";
@@ -44,7 +34,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The real host end: a receiver, and the thread that feeds it. */
 function createHost() {
   const channel = new MessageChannel();
   channels.push(channel);
@@ -60,11 +49,6 @@ function createHost() {
   return { receiver, port: channel.port2 };
 }
 
-/**
- * The real host end wrapped in the validator, exactly as the host builds it: a
- * `RemoteReceiver` and `createValidatedConnection`, whose `mutate`/`call` are
- * what the Worker reaches over the thread.
- */
 function createValidatedHost() {
   const channel = new MessageChannel();
   channels.push(channel);
@@ -85,7 +69,6 @@ function createValidatedHost() {
   return { receiver, violations, port: channel.port2 };
 }
 
-/** A minimal `PluginClient`: it keeps the one host-request handler. */
 function createClient() {
   let handler: ((method: string, params: unknown) => unknown) | null = null;
   return {
@@ -136,7 +119,7 @@ function Page() {
 }
 
 describe("servePluginUi", () => {
-  it("mounts a page, round-trips events, and unmounts", async () => {
+  it("mounts a page, round-trips events, unmounts, and unmounting an unknown surface is a no-op", async () => {
     const host = createHost();
     const client = createClient();
     servePluginUi(client.client, { pages: { main: Page } });
@@ -154,15 +137,12 @@ describe("servePluginUi", () => {
     });
     expect(element(host.receiver, "maibuk-text-field")?.properties.label).toBe("Search");
 
-    // The host presses the button; the Plugin's counter re-renders and the new
-    // text travels back.
     const button = element(host.receiver, "maibuk-button") as RemoteReceiverElement;
     void (button.eventListeners.press as () => unknown)();
     await vi.waitFor(() => {
       expect(textOf(host.receiver, "maibuk-text")).toContain("count:1");
     });
 
-    // The host types; the Plugin's state echoes the new value.
     const field = element(host.receiver, "maibuk-text-field") as RemoteReceiverElement;
     void (field.eventListeners.change as (detail: string) => unknown)("abc");
     await vi.waitFor(() => {
@@ -174,7 +154,6 @@ describe("servePluginUi", () => {
       expect(host.receiver.root.children).toHaveLength(0);
     });
 
-    // Unmounting an unknown surface is a no-op.
     expect(client.request("ui.unmount", { surface: "main#1" })).toBeNull();
   });
 
@@ -325,10 +304,7 @@ describe("servePluginUi", () => {
     expect(host.violations).toEqual([]);
   });
 
-  it("replaces 1,500 required-prop rows with 1,500 others in one commit without a violation", async () => {
-    // The Echoes Book switch: the old rows are removed and the new ones inserted
-    // in the same flush, which is well over maxRecordsPerBatch, and a later
-    // sibling is removed after the new rows are inserted.
+  it("replaces 1,500 required-prop rows with 1,500 others in one commit without a violation, with a later sibling removed after the new rows are inserted in the same flush", async () => {
     const host = createValidatedHost();
     const client = createClient();
     const rows = 1_500;
@@ -336,9 +312,6 @@ describe("servePluginUi", () => {
     function RowsPage() {
       const [book, setBook] = useState("a");
       showBook = setBook;
-      // The notice in the View below the list goes away in the same commit.
-      // React commits that removal after the list's subtree, so it lands after
-      // the new rows' inserts and before their props.
       return (
         <>
           <ui.Collection label="Echoes" selectionMode="none">
@@ -399,7 +372,6 @@ describe("servePluginUi", () => {
     void (modal().eventListeners.openchange as (open: boolean) => unknown)(false);
     await vi.waitFor(() => {
       expect(modal().properties.openSeq).toBe(1);
-      // The Plugin's own handler still ran: the SDK only adds the counter.
       expect(textOf(host.receiver, "maibuk-text")).toContain("opens:1");
     });
 
@@ -413,10 +385,6 @@ describe("servePluginUi", () => {
   });
 
   it("accepts a page whose required prop arrives behind its insert", async () => {
-    // The regression: the Worker's `createRemoteComponent` sets props after the
-    // element is inserted, so the validator sees the insert without the required
-    // `label` and a same-batch UPDATE_PROPERTY that carries it. The host must not
-    // report a violation and the label must arrive.
     const host = createValidatedHost();
     const client = createClient();
     servePluginUi(client.client, { pages: { main: Page } });
@@ -430,8 +398,6 @@ describe("servePluginUi", () => {
   });
 
   it("does not touch the closed thread when a batch is scheduled after unmount", async () => {
-    // Fake timers: the stale batch rides the code's own frameBatch timer, which
-    // the virtual clock fires deterministically below.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     try {
       const host = createHost();
@@ -448,17 +414,11 @@ describe("servePluginUi", () => {
 
       client.request("ui.mount", { surface: "main#1", page: "main", port: host.port });
 
-      // Watch every call the Worker's thread makes on its host imports; a flush
-      // after teardown would show up here as one more call.
       const call = vi.spyOn(ThreadMessagePort.prototype, "call");
-      // Teardown flushes the observer and closes the mount before it answers,
-      // so the unmount is answered synchronously with no timer to advance.
       expect(client.request("ui.unmount", { surface: "main#1" })).toBeNull();
       expect(flush).toHaveBeenCalledTimes(1);
       const callsAtClose = call.mock.calls.length;
 
-      // A stale `frameBatch` timer fires after teardown and flushes one more
-      // batch; the closed mount ignores it instead of touching the closed thread.
       connection.mutate([[MUTATION_TYPE_UPDATE_TEXT, "node", "late"]]);
       await vi.advanceTimersByTimeAsync(PLUGIN_UI_BATCH_MS);
 
@@ -552,9 +512,6 @@ describe("frameBatch", () => {
   it("keeps 100 batches over one second to at most 63 flushes", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const flush = vi.fn();
-    // `frameBatch` is only one flush per window when its caller, the batching
-    // connection, requests a batch: it schedules the next one and de-dupes the
-    // mutations that arrive behind it.
     const connection = new BatchingRemoteConnection(
       { mutate: (records) => flush(records), call: () => undefined },
       { batch: frameBatch() }

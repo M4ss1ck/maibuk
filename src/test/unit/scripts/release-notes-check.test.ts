@@ -88,10 +88,7 @@ describe("parseAvoidTerms", () => {
     }
   });
 
-  // An _Avoid_ word is avoided for one concept, not everywhere: banning single
-  // words banned plain English ("arrow keys", "cover grid", "how volume keys
-  // work") that past Release Notes use correctly (#1032).
-  it("bans no single plain word from the root glossary", () => {
+  it("bans no single plain word from the root glossary, so plain English that past Release Notes use correctly is not banned (#1032)", () => {
     const terms = parseAvoidTerms(readFileSync(join(ROOT, "GLOSSARY.md"), "utf8"));
 
     expect(terms).toEqual(expect.arrayContaining(["context menu", "selection menu"]));
@@ -133,15 +130,12 @@ describe("loadContext", () => {
   });
 });
 
-// release.sh calls this from a terminal, whose stdin stays open with no data.
-// Reading stdin there hung the release before any AI call.
 describe("--banned", () => {
   it("prints the banned words without waiting on an open stdin", async () => {
     const child = spawn(process.execPath, [
       join(ROOT, "scripts/release-notes-check.mjs"),
       "--banned",
     ]);
-    // stdin stays open on purpose: never child.stdin.end().
     let out = "";
     child.stdout.on("data", (chunk) => {
       out += chunk;

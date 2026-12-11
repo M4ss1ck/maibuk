@@ -12,8 +12,6 @@ import type {
   PasteRuleTarget,
 } from "@/features/settings/types";
 
-// --- Helpers ---
-
 function settings(overrides: Partial<PasteCleanupSettings> = {}): PasteCleanupSettings {
   return {
     preset: "keepAll",
@@ -51,23 +49,17 @@ function clean(html: string, s: PasteCleanupSettings): HTMLElement {
   return parse(cleanPastedHtml(html, s));
 }
 
-// An author highlight as the editor serializes it: the color in both places the
-// Highlight extension reads, and its own inline style with a padding shorthand.
 const HIGHLIGHT_MARK =
   '<mark data-color="rgb(255, 255, 255)" style="background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px;">x</mark>';
 const HIGHLIGHT_MARK_RULE =
   "mark { background-color: rgb(255, 255, 255); border-radius: 0.25em; padding: 0.1em 0px; }";
 
-// #1117: element styles copied verbatim from a web page's clipboard HTML. The
-// page puts the white background on each text span, not on a <mark>.
 const SOURCE_STYLE =
   "color: rgba(0, 0, 0, 0.9); font-family: system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Ubuntu, Oxygen, Cantarell, &quot;Fira Sans&quot;, &quot;Droid Sans&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;; font-size: 14px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: pre-wrap; background-color: rgb(255, 255, 255); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial;";
 const SOURCE_SPAN = (text: string) =>
   `<span style="${SOURCE_STYLE} display: inline !important; float: none;">${text}</span>`;
 const SOURCE_BR = `<br style="box-sizing: border-box; ${SOURCE_STYLE}">`;
 const SOURCE_PASTE_1117 = `${SOURCE_SPAN("Take a look at every code comment in &lt;my codebase | this section of the code&gt;.")}${SOURCE_BR}${SOURCE_BR}${SOURCE_SPAN("Categorise each comment as:")}${SOURCE_BR}${SOURCE_SPAN("- Tautology: simply repeats what is already visible from the code")}`;
-
-// --- Group 1: hygiene (runs under every preset) ---
 
 describe("cleanPastedHtml() — hygiene", () => {
   it("unwraps a Google Docs <b> wrapper", () => {
@@ -147,8 +139,6 @@ describe("cleanPastedHtml() — hygiene", () => {
   });
 });
 
-// --- Group 2: default behavior (keepAll) ---
-
 describe("cleanPastedHtml() — keepAll preset", () => {
   it("preserves source colors, fonts, sizes and indentation", () => {
     const out = clean(
@@ -211,8 +201,6 @@ describe("cleanPastedHtml() — keepAll preset", () => {
     expect(out.querySelector("mark")).not.toBeNull();
   });
 });
-
-// --- Group 3: strip-list + structural categories ---
 
 describe("cleanPastedHtml() — strippedProperties", () => {
   it("strips each listed property and keeps the rest", () => {
@@ -383,8 +371,6 @@ describe("cleanPastedHtml() — category: unwrapFormattingTags", () => {
   });
 });
 
-// --- Group 3b: preset end-to-end ---
-
 describe("cleanPastedHtml() — preset end-to-end", () => {
   it("matchBook strips styling but keeps structure", () => {
     const out = clean(
@@ -409,8 +395,6 @@ describe("cleanPastedHtml() — preset end-to-end", () => {
     expect(out.textContent).toContain("link");
   });
 });
-
-// --- Group 4: custom rule application ---
 
 describe("cleanPastedHtml() — custom rules", () => {
   it("deletes elements matching a tag rule", () => {
@@ -720,8 +704,6 @@ describe("cleanPastedHtml() — custom rules", () => {
   });
 });
 
-// --- Group 5: rule ordering / precedence ---
-
 describe("cleanPastedHtml() — rule ordering", () => {
   const input = '<div class="box"><p>X</p></div>';
   const deleteBox = rule({ target: "cssClass", value: "box", action: "delete" });
@@ -749,8 +731,6 @@ describe("cleanPastedHtml() — rule ordering", () => {
     ).not.toThrow();
   });
 });
-
-// --- Group 6: invalid rule safety ---
 
 describe("cleanPastedHtml() — invalid rule safety", () => {
   it("skips a rule with an invalid CSS selector and still applies later rules", () => {

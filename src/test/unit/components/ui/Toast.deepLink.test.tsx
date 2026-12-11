@@ -5,7 +5,6 @@ import { ToastViewport, toast, forceToastError } from "@/components/ui/Toast";
 describe("Toast deep-link focus-mode bypass", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
-    // Clear any existing toasts by rendering and checking
   });
 
   it("forceToastError is visible while .focus-mode exists, normal toast is not", async () => {
@@ -16,7 +15,6 @@ describe("Toast deep-link focus-mode bypass", () => {
     render(<ToastViewport />);
 
     toast.error("should be blocked");
-    // Normal toast should not appear while focus-mode active
     expect(screen.queryByText("should be blocked")).not.toBeInTheDocument();
 
     forceToastError("deep link error");

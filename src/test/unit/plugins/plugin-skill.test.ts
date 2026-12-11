@@ -1,10 +1,3 @@
-//
-// Holds the Plugin authoring skill (skills/maibuk-plugin/SKILL.md) to the files,
-// scripts, setup commands, and SDK entries it names, so a renamed path, a
-// dropped script, or an unknown SDK subpath fails the gate instead of the
-// author following it. It also pins the frontmatter name to the folder, and the
-// setup script's SKILL_PATH constant to the folder the checkout ships.
-
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,10 +5,8 @@ import { skillFrontmatter, skillReferenceProblems } from "../../support/plugin-s
 
 const root = process.cwd();
 
-/** The skill's folder name, which the frontmatter `name` must equal. */
 const SKILL_FOLDER = "maibuk-plugin";
 
-/** The checkout-relative folder the skill lives in, and `setup.mjs` links. */
 const SKILL_PATH = `skills/${SKILL_FOLDER}`;
 
 const markdown = readFileSync(join(root, SKILL_PATH, "SKILL.md"), "utf8");

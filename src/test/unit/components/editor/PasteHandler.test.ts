@@ -38,7 +38,6 @@ function makeEditor(onMarkdownPaste: ((text: string) => void) | null = null) {
   return editor;
 }
 
-// jsdom has no DataTransfer: this keeps the shapes the paste path reads.
 function makePasteEvent(data: Record<string, string>, files: File[] = []): ClipboardEvent {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
@@ -147,7 +146,6 @@ describe("PasteHandler image paste", () => {
     await vi.waitFor(() => expect(imageSrcs(editor)).toEqual(["data:image/png;base64,cG5n"]));
   });
 
-  // WebKitGTK: a file-manager copy reaches the page as one empty text/uri-list.
   it("inserts the image file a file manager copied, instead of a file:// link", async () => {
     mockReadCopiedImageFile.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
     const editor = makeEditor();
@@ -303,7 +301,6 @@ describe("PasteHandler image paste", () => {
 
     const event = paste(editor, { "text/uri-list": "" });
 
-    // ProseMirror takes over with its own native-paste capture instead.
     expect(mockReadCopiedImageFile).not.toHaveBeenCalled();
     expect(imageSrcs(editor)).toEqual([]);
     expect(event.defaultPrevented).toBe(false);

@@ -38,7 +38,6 @@ function makeEditor() {
   return editor;
 }
 
-/** Positions (node starts) of every taskItem in document order. */
 function taskItemPositions(editor: Editor): number[] {
   const positions: number[] = [];
   editor.state.doc.descendants((node, pos) => {
@@ -47,12 +46,10 @@ function taskItemPositions(editor: Editor): number[] {
   return positions;
 }
 
-/** Collapsed cursor at the start of the index-th taskItem's first paragraph. */
 function cursorAtTaskItem(editor: Editor, index: number) {
   editor.commands.setTextSelection(taskItemPositions(editor)[index] + 2);
 }
 
-/** Collapsed cursor inside `text` at the given offset. */
 function cursorInText(editor: Editor, text: string, offset: number) {
   let from = -1;
   editor.state.doc.descendants((node, pos) => {
@@ -62,7 +59,6 @@ function cursorInText(editor: Editor, text: string, offset: number) {
   editor.commands.setTextSelection(from + offset);
 }
 
-/** Select the full run of `text`. */
 function selectText(editor: Editor, text: string) {
   let from = -1;
   editor.state.doc.descendants((node, pos) => {
@@ -187,12 +183,10 @@ describe("task item deletion", () => {
     expect(editor.getHTML()).toContain('data-type="taskItem"');
     expect(editor.state.doc.textContent).toBe("Previous lineTask text");
 
-    // Desktop deletes just the selected text and keeps the empty task.
     dispatchBackspace(editor);
     expect(editor.getHTML()).toContain('data-type="taskItem"');
     expect(editor.state.doc.textContent).toBe("Previous line");
 
-    // The next deletion at the emptied boundary removes the wrapper.
     cursorAtTaskItem(editor, 0);
     const boundaryDelete = dispatchBeforeinput(editor);
     expect(boundaryDelete.defaultPrevented).toBe(true);
@@ -267,8 +261,6 @@ describe("task item deletion", () => {
 
     const viewComposing = makeEditor();
     const beforeView = viewComposing.getHTML();
-    // `composing` is a prototype getter on EditorView, so shadow it per
-    // instance instead of assigning.
     Object.defineProperty(viewComposing.view, "composing", {
       value: true,
       configurable: true,

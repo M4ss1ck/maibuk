@@ -31,8 +31,6 @@ function buildNote(overrides: Partial<Note>): Note {
 }
 
 describe("NoteListItem tags", () => {
-  // jsdom reports zero element widths, so the row cannot calculate visible tag
-  // space and falls back to the overflow counter.
   it("shows a counter for all tags when tag widths cannot be measured", () => {
     render(
       <ul>
@@ -72,7 +70,6 @@ describe("NoteListItem tags", () => {
     const handle = screen.getByTestId("note-drag-handle");
     expect(handle).not.toHaveClass("absolute");
     expect(handle).toHaveClass("shrink-0");
-    // The handle shares its row with the (flex-1) description.
     expect(handle.parentElement).toHaveTextContent("Preview text");
   });
 

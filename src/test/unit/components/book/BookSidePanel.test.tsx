@@ -139,13 +139,12 @@ describe("BookSidePanel", () => {
     expect(handle).not.toBeNull();
     fireEvent.pointerDown(handle as Element, { clientX: 100 });
     fireEvent.pointerMove(document, { clientX: 50 });
-    // The panel sits on the right, so dragging left widens it, live.
     expect(panel).toHaveStyle({ width: "410px", minWidth: "410px" });
     fireEvent.pointerUp(document);
     expect(onResize).toHaveBeenLastCalledWith(410);
   });
 
-  it("resizes by keyboard arrows through a focusable separator", async () => {
+  it("resizes by keyboard arrows through a focusable separator, with ArrowLeft widening and ArrowRight narrowing on the right", async () => {
     const user = userEvent.setup();
     const onResize = vi.fn();
     const Harness = () => {
@@ -169,7 +168,6 @@ describe("BookSidePanel", () => {
     expect(handle).toHaveAttribute("aria-valuenow", "280");
 
     handle.focus();
-    // The panel sits on the right, so ArrowLeft widens and ArrowRight narrows.
     await user.keyboard("{ArrowLeft}");
     expect(onResize).toHaveBeenLastCalledWith(296);
     expect(handle).toHaveAttribute("aria-valuenow", "296");

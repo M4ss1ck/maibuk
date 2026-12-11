@@ -100,7 +100,6 @@ describe("NotesGallery Filters button", () => {
     render(<NotesGallery />);
 
     expect(screen.getByRole("button", { name: "Filters, 2 active" })).toBeInTheDocument();
-    // The visible text stays "Filters".
     expect(screen.getByText("Filters")).toBeInTheDocument();
   });
 

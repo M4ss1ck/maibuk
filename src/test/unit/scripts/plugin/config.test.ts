@@ -1,9 +1,3 @@
-// The generated configuration for an external Plugin (issue #455): the aliases
-// that resolve the SDK, the test kit, and React to Maibuk's copy, the test-only
-// fallback resolver, and the two TypeScript configs the typecheck step writes.
-// The functions are pure; only `writeGeneratedConfigs` touches the disk, into
-// `<plugin>/.maibuk/`. A root path with spaces must survive every string intact,
-// because the tooling never goes through a shell.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -16,11 +10,8 @@ import {
   writeGeneratedConfigs,
 } from "../../../../../scripts/plugin/config";
 
-/** A Maibuk checkout whose path contains spaces, to prove no string is shell-split. */
 const MAIBUK_ROOT = "/home/author/maibuk checkout";
-/** A Plugin repo whose path contains spaces. */
 const PLUGIN_ROOT = "/home/author/my plugin";
-/** The real checkout, for the fallback resolver test that must resolve a real package. */
 const REAL_MAIBUK_ROOT = resolve(import.meta.dirname, "../../../../..");
 
 const roots: string[] = [];
@@ -35,7 +26,6 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-/** The aliases keyed by `find`, for exact lookups. */
 function aliasMap(maibukRoot: string): Map<string | RegExp, string> {
   return new Map(
     externalAliases(maibukRoot).map((entry) => [entry.find, entry.replacement] as const)
@@ -104,21 +94,18 @@ describe("testFallbackResolver()", () => {
     const vitest = await resolveId.call(context, "vitest", join(root, "index.test.ts"), {});
     expect(vitest?.id).toContain("vitest");
 
-    // A relative specifier is never the fallback's business.
     expect(await resolveId.call(context, "./helper", join(root, "index.test.ts"), {})).toBeNull();
   });
 });
 
 describe("tsconfigForCheck()", () => {
-  it("mirrors Maibuk's compiler options with the Plugin's paths and baseUrl", () => {
+  it("mirrors Maibuk's compiler options with absolute paths (TypeScript 7 removed baseUrl) so a Plugin typecheck does not reject host code reached through the SDK (#915 ES2023 lib)", () => {
     const config = tsconfigForCheck(PLUGIN_ROOT, MAIBUK_ROOT) as {
       compilerOptions: Record<string, unknown>;
       include: string[];
     };
     const { compilerOptions } = config;
 
-    // The mirror follows Maibuk's own tsconfig, or a Plugin's typecheck rejects
-    // host code it reaches through the SDK (#915 raised the lib to ES2023).
     const hostConfig = readFileSync("tsconfig.json", "utf8");
     expect(hostConfig).toContain(`"target": "${compilerOptions.target}"`);
     expect(hostConfig).toContain(
@@ -126,14 +113,11 @@ describe("tsconfigForCheck()", () => {
     );
     expect(compilerOptions.strict).toBe(true);
     expect(compilerOptions.noEmit).toBe(true);
-    // TypeScript 7 removed `baseUrl`; the paths are absolute.
     expect(compilerOptions).not.toHaveProperty("baseUrl");
     expect(config.include).toEqual([
       "../**/*.ts",
       "../**/*.tsx",
       join(MAIBUK_ROOT, "src/**/*.d.ts"),
-      // The `@testing-library/jest-dom` Vitest matcher declarations Maibuk's own
-      // suite loads from `src/test/setup.ts`.
       join(MAIBUK_ROOT, "node_modules/@testing-library/jest-dom/types/vitest.d.ts"),
     ]);
   });
@@ -155,8 +139,6 @@ describe("tsconfigForCheck()", () => {
     expect(paths["react/jsx-runtime"]).toEqual([
       join(MAIBUK_ROOT, "node_modules/@types/react/jsx-runtime"),
     ]);
-    // The fallback lists only the Plugin's own `node_modules`, so a miss falls
-    // back to ordinary resolution for the checkout's own deep dependencies.
     expect(paths["*"]).toEqual([join(PLUGIN_ROOT, "node_modules/*")]);
   });
 });
@@ -174,8 +156,6 @@ describe("tsconfigPaths()", () => {
     expect((config.compilerOptions.paths as Record<string, string[]>)["@/*"]).toEqual([
       join(MAIBUK_ROOT, "src/*"),
     ]);
-    // The editor's program includes the matcher declarations so a Plugin test may
-    // use `toBeInTheDocument` / `toHaveFocus`, like Maibuk's own suite does.
     expect(config.files).toEqual([
       join(MAIBUK_ROOT, "node_modules/@testing-library/jest-dom/types/vitest.d.ts"),
     ]);

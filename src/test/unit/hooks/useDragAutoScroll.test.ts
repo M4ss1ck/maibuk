@@ -58,12 +58,12 @@ describe("useDragAutoScroll", () => {
     vi.restoreAllMocks();
   });
 
-  it("scrolls up when the pointer is near the top edge", () => {
+  it("scrolls up when the pointer is within 48px of the top edge", () => {
     const container = makeContainer({ top: 0, bottom: 500 });
     const ref = { current: container };
     const { result } = renderHook(() => useDragAutoScroll(ref));
 
-    result.current.onDragOver(8); // within 48px of top
+    result.current.onDragOver(8);
     expect(container.scrollTop).toBe(100);
     frames.flushFrame();
     expect(container.scrollTop).toBeLessThan(100);
@@ -76,12 +76,12 @@ describe("useDragAutoScroll", () => {
     expect(container.scrollTop).toBe(afterSecondFrame);
   });
 
-  it("scrolls down when the pointer is near the bottom edge", () => {
+  it("scrolls down when the pointer is within 48px of the bottom edge", () => {
     const container = makeContainer({ top: 0, bottom: 500 });
     const ref = { current: container };
     const { result } = renderHook(() => useDragAutoScroll(ref));
 
-    result.current.onDragOver(495); // within 48px of bottom
+    result.current.onDragOver(495);
     expect(container.scrollTop).toBe(100);
     frames.flushFrame();
     expect(container.scrollTop).toBeGreaterThan(100);
@@ -100,9 +100,6 @@ describe("useDragAutoScroll", () => {
   });
 });
 
-// NotesList wires the hook to its GridList scroll view: a dragover on that view
-// near its bottom edge scrolls it. Here the view is a bare element, with the
-// same listener shape the list uses.
 describe("useDragAutoScroll on a scrolling list view (#550)", () => {
   let frames: ReturnType<typeof installQueuedAnimationFrame>;
 

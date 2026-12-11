@@ -1,8 +1,3 @@
-/**
- * The desktop keychain Plugin secret store (#453): every operation goes through
- * a Rust command, arguments cross in camelCase, and a rejected command is
- * rethrown so Reset settings and Plugin removal can report the failure.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockInvoke = vi.hoisted(() => vi.fn());

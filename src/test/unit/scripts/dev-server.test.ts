@@ -30,7 +30,6 @@ describe("devWatchIgnored", () => {
   });
 
   it("ignores the native build, E2E, docs, Plugin sources, and tool folders", () => {
-    // Root folders listed here are checked in, so they exist on every checkout.
     for (const path of [
       "src-tauri",
       "src-tauri/target/debug/build/out.js",
@@ -52,7 +51,6 @@ describe("devWatchIgnored", () => {
     try {
       writeFileSync(join(repo, "some-new-config.json"), "{}");
       const ignoredHere = devWatchIgnored(repo);
-      // chokidar asks first without stats, so the folder check reads the disk.
       for (const folder of [".some-new-tool", "dist", "coverage"]) {
         mkdirSync(join(repo, folder));
         expect(ignoredHere(join(repo, folder)), folder).toBe(true);
@@ -80,7 +78,6 @@ describe("devWatchIgnored", () => {
   });
 });
 
-/** Every non-test source file under src/. */
 function appSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -89,11 +86,6 @@ function appSources(dir: string): string[] {
   });
 }
 
-/**
- * Imports the guard skips: packages, which Vite never watches anyway, and the
- * conformance fixtures, which only a `VITE_PLUGIN_CONFORMANCE=1` build embeds
- * (see its fixture.ts); the dev server never loads them.
- */
 const NOT_WATCHED = ["node_modules/", "e2e/.output/plugins/"];
 
 const SPECIFIER =
@@ -118,7 +110,6 @@ describe("dev-server guard", () => {
   });
 
   it("finds the imports that reach outside src/", () => {
-    // Proves the scan above is not vacuous: these are known to exist.
     const specifiers = appSources(resolve(root, "src")).flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(SPECIFIER)].map(([, specifier]) => specifier)
     );

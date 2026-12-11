@@ -17,8 +17,6 @@ const { mockSetContentSilently } = vi.hoisted(() => ({
   mockSetContentSilently: vi.fn(),
 }));
 
-// ProseMirror measures the selection while handling real keyboard events, but
-// jsdom does not implement these geometry methods on every possible node.
 const emptyRect: DOMRect = {
   x: 0,
   y: 0,
@@ -131,8 +129,6 @@ function createCoreEditor(content = "<p>Hello world</p>") {
 }
 
 beforeEach(() => {
-  // TipTap's focus command settles the DOM focus on the next animation frame;
-  // run it synchronously so the palette's selection restore lands in the test.
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
     return 0;
@@ -168,9 +164,6 @@ async function renderEditor(content = "", ariaLabel = "Text") {
   return { editor: editor as unknown as TiptapEditor, user, ...view };
 }
 
-/** Types "hello world" with the keyboard; the selection itself comes from the
- * editor's own command (see SelectionToolbar.keyboard.test.tsx:115-120: user-event
- * does not extend a selection with Shift in jsdom; the real gesture rides in a later E2E slice). */
 async function typeHelloWorld(editor: TiptapEditor, user: ReturnType<typeof userEvent.setup>) {
   act(() => {
     editor.view.dom.focus();
@@ -211,7 +204,6 @@ describe("canRunEditorCommand / runEditorCommand", () => {
     const editor = createCoreEditor();
     editor.commands.setTextSelection({ from: 7, to: 12 });
 
-    // No session attached: idle, so nothing to stop.
     expect(canRunEditorCommand(editor, "dictation.stop")).toBe(false);
   });
 

@@ -1,11 +1,3 @@
-//
-// The E2E seed (`e2e/support/storage.ts`) writes the approval record the
-// runtime reads. This proves the record it builds for the `fixture-everything`
-// Plugin is exactly the one the approval flow writes (`approvePluginCopy`), so
-// a spec that seeds "approved" exercises the same bytes a keyboard approval
-// produces (#446). It builds the fixture through the real Built-in build, the
-// same routine the E2E global setup uses, into a throwaway folder.
-
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -49,13 +41,10 @@ describe("the E2E fixture-everything seed", () => {
       pinnedHash,
     };
 
-    // What a spec seeds for the approved fixture: every required Plugin
-    // Permission granted, the optional ones left off.
     const seeded = await buildApproval(seed, {
       pluginId: "fixture-everything",
       granted: [...manifest.permissions.required],
     });
-    // What the approval flow writes for that same choice (optionalGranted: []).
     const written = approvePluginCopy(manifest, pinnedHash, await pluginFileDigests(files), []);
 
     expect(seeded).toEqual(written);

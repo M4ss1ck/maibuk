@@ -3,19 +3,8 @@ import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FIXED_WAIT_BASELINE } from "@/test/time-budget";
 
-// A fixed wait (`await new Promise((r) => setTimeout(r, 0))`, usually named
-// `tick` or `flush`) guesses how many event-loop turns the code under test
-// needs. On an idle laptop the guess holds; on a busy CI runner a MessagePort
-// delivery, a React commit outside act, or a real hash lands a few turns later,
-// and the assertion after it fails at random. The CI flakes of October 2026
-// were all assertions that ran before the work they checked had landed; none
-// was a timeout (docs/research/flaky-tests-2026-10.md). Wait for what you assert
-// instead: `findBy*`, `waitFor`, or `vi.waitFor` (all on the suite's 10 s
-// limit, src/test/setup.ts), or a promise the code resolves when it is done.
-
 const root = resolve(__dirname, "../../..");
 
-/** A sleep built on setTimeout whose callback only resolves a promise. */
 const FIXED_WAIT = /(?<!["'`])\bsetTimeout\(\s*(resolve|res|r|done)\s*[,)]/;
 
 function sourceFiles(dir: string, keep: (name: string) => boolean): string[] {
@@ -27,7 +16,6 @@ function sourceFiles(dir: string, keep: (name: string) => boolean): string[] {
   });
 }
 
-/** Every test file, plus the shared test support a test calls into. */
 function scannedFiles(): string[] {
   const isTest = (name: string) => /\.test\.tsx?$/.test(name);
   const isSource = (name: string) => /\.tsx?$/.test(name);
@@ -42,7 +30,6 @@ function scannedFiles(): string[] {
 function fixedWaitCounts(): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const path of scannedFiles()) {
-    // This file holds the patterns it tests the expression on.
     if (path === __filename) continue;
     const found = readFileSync(path, "utf8")
       .split("\n")
@@ -53,8 +40,6 @@ function fixedWaitCounts(): Record<string, number> {
 }
 
 describe("fixed waits", () => {
-  // The baseline only shrinks: a file not in it may hold none, a listed file
-  // no more than its count, and a file that drops below its count lowers it.
   it("adds no fixed wait to the suite, and the baseline tracks every removal", () => {
     const counts = fixedWaitCounts();
     const grown = Object.entries(counts)

@@ -11,7 +11,6 @@ vi.mock("@/i18n", () => ({
   },
 }));
 
-// jsdom has no scrollIntoView.
 const scrollIntoView = vi.fn();
 Element.prototype.scrollIntoView = scrollIntoView;
 
@@ -48,7 +47,6 @@ describe("WikilinkList", () => {
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
   });
 
-  // The list is capped in height; arrows moved past its fold without scrolling.
   it("scrolls the active option into view as the arrows move it", () => {
     const ref = createRef<WikilinkListHandle>();
     const many: WikilinkCandidate[] = Array.from({ length: 9 }, (_, n) => ({

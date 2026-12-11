@@ -12,14 +12,11 @@ import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginLifecycle, PluginRuntime } from "@/features/plugins/types";
 import { pluginFolder } from "@/test/support/plugin-fixtures";
 
-// Mod resolves to Ctrl off-mac.
 vi.mock("@/lib/platform/detect", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform/detect")>()),
   isMac: () => false,
 }));
 
-// The host renderer is only there for the keyboard test: two plain buttons in
-// the page body, laid out one below the other.
 vi.mock("@/features/plugins/remote-ui", () => ({
   PluginRemoteUiBoundary: () => (
     <>
@@ -58,7 +55,6 @@ const stubLifecycle = {
 
 const cleanups: Array<() => void> = [];
 
-/** jsdom has no layout: each element reads its rect from `data-rect`. */
 const realRect = Element.prototype.getBoundingClientRect;
 function stubRects(): void {
   Element.prototype.getBoundingClientRect = function (this: Element) {
@@ -79,7 +75,6 @@ function stubRects(): void {
   };
 }
 
-/** A page whose own Command takes the bare ArrowDown only when `liftsArrow`. */
 function registerSample(liftsArrow: boolean): void {
   const folder = pluginFolder(
     {},

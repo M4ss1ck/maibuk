@@ -133,7 +133,7 @@ describe("MultiSelectCombobox", () => {
     expect(screen.queryByText('"plot"')).not.toBeInTheDocument();
   });
 
-  it("does not create a custom value on an Enter that commits an IME composition", async () => {
+  it("does not create a custom value on an Enter that commits an IME composition, including Safari keyCode 229", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
@@ -145,14 +145,11 @@ describe("MultiSelectCombobox", () => {
     await user.click(input);
     await user.type(input, "plot");
 
-    // The IME's own Enter: still composing, and Safari's commit Enter that only
-    // `keyCode` 229 tells apart. Neither may create the value.
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(onChange).not.toHaveBeenCalled();
     expect(input).toHaveValue("plot");
 
-    // The author's Enter still creates it.
     await user.keyboard("{Enter}");
     expect(onChange).toHaveBeenCalledWith(["draft", "plot"]);
   });

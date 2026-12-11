@@ -6,8 +6,6 @@ let editor: HTMLDivElement;
 let label: HTMLParagraphElement;
 let handle: HTMLButtonElement;
 
-// jsdom moves the selection onto whatever takes focus, which browsers do not
-// do for a button, so each test focuses first and selects after.
 function select(node: Node, anchorOffset: number, focusOffset = anchorOffset) {
   document.getSelection()!.setBaseAndExtent(node, anchorOffset, node, focusOffset);
 }
@@ -16,7 +14,6 @@ const selection = () => document.getSelection()!;
 const editorText = () => editor.querySelector("p")!.firstChild!;
 
 beforeEach(() => {
-  // The editor and the label sit in inert content, as during a keyboard drag.
   document.body.innerHTML =
     '<section inert><div contenteditable="true"><p>Once upon a time</p></div>' +
     "<p>Chapters of the Book</p></section><button>Reorder</button>";

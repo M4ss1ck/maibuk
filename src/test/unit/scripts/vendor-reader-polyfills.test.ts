@@ -1,11 +1,3 @@
-/**
- * The core-js polyfills Reader ships ahead of pdf.js: chosen from the recent
- * APIs pdf.js calls unguarded, less those the oldest supported engine
- * (READER_ENGINE_FLOOR, Chrome 138, the last Android System WebView on Android
- * 8 and 9) already has. A pdf.js update that starts calling another such API
- * fails the freshness test until `node scripts/vendor-reader.mjs` reruns.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
@@ -19,15 +11,10 @@ import {
   polyfillEntrySource,
 } from "../../../../scripts/vendor-reader.mjs";
 
-/** The vendored pdf.js sources, as Reader ships them. */
 const pdfjsSources = ["pdf.min.mjs", "pdf.worker.min.mjs"].map((name) =>
   readFileSync(join(VENDOR_DIR, "pdfjs", name), "utf8")
 );
 
-/**
- * A fresh realm shaped like the floor engine: the natives Chrome 138 lacks are
- * deleted before the bundle runs, whatever the Node running the test has.
- */
 function floorRealm(): ReturnType<typeof createContext> {
   const realm = createContext({});
   runInContext(

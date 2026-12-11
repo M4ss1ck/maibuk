@@ -151,7 +151,7 @@ describe("the Remote UI renderer", () => {
       expect(committed).toEqual(["start!"]);
     });
 
-    it("does not commit on the Enter that ends an IME composition @ui-kbd:maibuk-text-field", async () => {
+    it("does not commit on the Enter that ends an IME composition, including Safari keyCode 229 @ui-kbd:maibuk-text-field", async () => {
       const committed: string[] = [];
       harness = renderRemoteUi();
       await harness.mount(
@@ -164,14 +164,11 @@ describe("the Remote UI renderer", () => {
       const field = screen.getByRole("textbox", { name: "Title" });
       await userEvent.type(field, "!");
 
-      // The IME's own Enter: still composing, and Safari's commit Enter that
-      // only `keyCode` 229 tells apart. Neither may commit the field.
       fireEvent.keyDown(field, { key: "Enter", isComposing: true });
       fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
       expect(committed).toEqual([]);
       expect(field).toHaveValue("start!");
 
-      // The author's Enter still commits.
       await userEvent.keyboard("{Enter}");
       expect(committed).toEqual(["start!"]);
     });
@@ -210,7 +207,6 @@ describe("the Remote UI renderer", () => {
         <ui.TextField label="Kana" onInput={(event) => seen.push(event.detail)} />
       );
       const field = screen.getByRole("textbox", { name: "Kana" });
-      // An IME commit arrives as one input event with the composed text.
       await userEvent.type(field, "にほん");
       expect(field).toHaveValue("にほん");
       expect(seen.at(-1)).toBe("にほん");
@@ -243,7 +239,6 @@ describe("the Remote UI renderer", () => {
       await userEvent.clear(field);
       await userEvent.type(field, "-");
       await userEvent.keyboard("{Enter}");
-      // Empty and partial input are not numbers; neither 0 nor NaN may be sent.
       expect(seen).toEqual([]);
       expect(seen.every((value) => Number.isFinite(value))).toBe(true);
     });
@@ -265,7 +260,6 @@ describe("the Remote UI renderer", () => {
       const field = screen.getByRole("textbox", { name: "Count" });
       await userEvent.tab();
       expect(field).toHaveFocus();
-      // Type an out-of-range value, then leave the field: the commit is clamped.
       await userEvent.keyboard("{Control>}a{/Control}500");
       await userEvent.tab();
 
@@ -289,14 +283,12 @@ describe("the Remote UI renderer", () => {
       const field = screen.getByRole("textbox", { name: "Count" });
       await userEvent.tab();
       expect(field).toHaveFocus();
-      // In range: the input shows exactly what was typed, never a snapped value.
       await userEvent.keyboard("{Control>}a{/Control}120");
       expect(field).toHaveValue("120");
       await userEvent.tab();
       expect(commits.at(-1)).toBe(120);
       expect(field).toHaveValue("120");
 
-      // Below the minimum: still typed as-is, clamped only once committed.
       await userEvent.tab({ shift: true });
       expect(field).toHaveFocus();
       await userEvent.keyboard("{Control>}a{/Control}5");
@@ -435,7 +427,6 @@ describe("the Remote UI renderer", () => {
           ]}
         />
       );
-      // React Aria names the trigger by its label and its selected value.
       const trigger = screen.getByRole("button", { name: /Palette/ });
       expect(trigger).toHaveTextContent("Okabe-Ito, 8 colors");
       const chips = trigger.querySelectorAll("[data-swatch]");
@@ -720,11 +711,9 @@ describe("the Remote UI renderer", () => {
           <ui.ColorPicker label="Accent" value="#FFFFFF" swatches={["#fff", "#FFFFFF"]} />
         );
         await userEvent.click(screen.getByRole("button", { name: "Accent" }));
-        // "#fff" normalizes to "#FFFFFF", so the picker keys one preset, not two.
         const presets = await screen.findAllByRole("option");
         expect(presets).toHaveLength(1);
         screen.getByRole("option", { name: "Preset color #FFFFFF" });
-        // A duplicate key would make React warn and render an unstable item.
         expect(error.mock.calls.filter((call) => String(call[0]).includes("the same key"))).toEqual(
           []
         );

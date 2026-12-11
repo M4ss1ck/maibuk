@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import en from "@/locales/en.json";
 import es from "@/locales/es.json";
 
-// The Plugin permission copy (#442): the prototype's dictionary (PR #410, map
-// section 3) in both languages, plus the authored plain-language rows for
-// `library:write`, `editor:write`, and `clipboard`.
-
 describe("Plugin permission copy", () => {
   it("names the approval and revocation actions in both locales", () => {
     expect(en.plugins.permissions.approve).toBe("Approve this copy and enable");
@@ -62,7 +58,6 @@ describe("Plugin permission copy", () => {
   });
 
   it("uses the prototype's typographic apostrophes and first/grantIntro copy", () => {
-    // PR #410's dictionary writes a typographic apostrophe, not a straight one.
     expect(en.plugins.permissions.responsibility).toContain("Plugin’s code");
     expect(en.plugins.permissions.responsibility).not.toContain("Plugin's");
     expect(en.plugins.permissions.processDetail).toContain("Maibuk’s Library");

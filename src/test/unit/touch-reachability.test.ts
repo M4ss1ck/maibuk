@@ -2,13 +2,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Touch screens have no hover. Tailwind 4 only applies `hover:` and
-// `group-hover:` under `(hover: hover)`, so a control hidden until hover never
-// appears on Android: notes once had no way to be deleted there. A class
-// string that hides something and reveals it on hover must also say what
-// happens on a coarse pointer (a `pointer-coarse:` class), or be listed below
-// with the touch path that replaces it.
-
 const SRC = join(process.cwd(), "src");
 
 const HIDDEN = /(?:^|\s)(?:opacity-0|invisible|pointer-events-none|hidden)(?=\s|$)/;

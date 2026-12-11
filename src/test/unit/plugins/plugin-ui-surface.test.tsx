@@ -32,11 +32,9 @@ describe("PluginRemoteUiSurface", () => {
     ui.dispose();
   });
 
-  it("catches a renderer error, reports it, and shows a fallback", () => {
+  it("catches a renderer error, reports it, and shows a fallback when an element missing from the map is fed past the validator", () => {
     const onError = vi.fn();
     const ui = createPluginRemoteUi({ onViolation: () => {} });
-    // Bypass the validator to prove the boundary: an element the map lacks
-    // makes Remote DOM throw during render.
     ui.receiver.connection.mutate(
       insert([0, "~", { id: "1", type: 1, element: "maibuk-not-in-map", children: [] }, 0])
     );

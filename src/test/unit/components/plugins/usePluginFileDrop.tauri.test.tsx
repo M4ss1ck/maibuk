@@ -1,9 +1,3 @@
-/**
- * The desktop build of usePluginFileDrop (#828): Tauri reports an OS drop
- * through the webview, never the DOM, so the hook hit-tests the drop point
- * against the page and asks the store to grant the dropped paths.
- */
-
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -46,7 +40,6 @@ function mount(accepts: boolean) {
   element.append(inside);
   const overlay = document.createElement("div");
   document.body.append(element, overlay);
-  // Stands in for layout: the page covers 100-300, a dialog sits over 250-300.
   document.elementFromPoint = (x: number, y: number) => {
     if (x >= 250 && x <= 300 && y >= 250 && y <= 300) return overlay;
     return x >= 100 && x <= 300 && y >= 100 && y <= 300 ? inside : document.body;

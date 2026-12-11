@@ -1,11 +1,3 @@
-/**
- * The host Plugin page's Remote UI transport, in process (#438): a real broker
- * and SDK client stand in for the host↔Worker channel, and a
- * `@quilted/threads` thread stands in for the Worker's side of a mount. The
- * Plugin side here never imports `worker-ui` (which installs the Remote DOM
- * polyfill and must not load in jsdom); it answers `ui.mount` by creating a
- * thread over the transferred port and importing the host's `mutate`.
- */
 import { act, render, screen } from "@testing-library/react";
 import type { RemoteMutationRecord } from "@remote-dom/core";
 import { ThreadMessagePort } from "@quilted/threads";
@@ -13,10 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
 import { createPluginBroker } from "@/features/plugins/broker";
 
-/**
- * The host-side `PluginRemoteUi` instances the boundary created, so a test can
- * observe that the mount was disposed. The wrapper keeps the real receiver.
- */
 const created = vi.hoisted(() => ({ uis: [] as { disposed: boolean }[] }));
 vi.mock("@/features/plugins/remote-ui/receiver", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/plugins/remote-ui/receiver")>();
@@ -50,7 +38,6 @@ import {
   type PluginUiUnmountParams,
 } from "@/plugin-sdk/protocol";
 
-/** The host methods the Plugin side imports over the mount's thread. */
 interface HostUiImports {
   mutate(records: readonly RemoteMutationRecord[]): Promise<void>;
   call(id: string, method: string, ...args: readonly unknown[]): Promise<unknown>;
@@ -70,7 +57,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** One `maibuk-heading` holding one text child, as an insert-child batch. */
 function heading(text: string): RemoteMutationRecord[] {
   return [
     [
@@ -88,7 +74,6 @@ function heading(text: string): RemoteMutationRecord[] {
   ] as unknown as RemoteMutationRecord[];
 }
 
-/** An element the validator refuses, as an insert-child batch. */
 function evil(): RemoteMutationRecord[] {
   return [
     [0, "~", { id: "1", type: 1, element: "maibuk-evil", children: [] }, 0],
@@ -99,11 +84,6 @@ function runtimeOf(broker: PluginBroker): PluginRuntime {
   return { broker, manifest: { customUi: false } } as unknown as PluginRuntime;
 }
 
-/**
- * A host↔Worker pair over one real `MessageChannel`. `plugin` plays the Worker:
- * it receives the mount's transferred port and answers by sending mutations.
- * `unmounts` records the host's `ui.unmount` requests.
- */
 function createRun(plugin: (mount: PluginUiMountParams) => void) {
   const channel = new MessageChannel();
   channels.push(channel);
@@ -133,7 +113,6 @@ function createRun(plugin: (mount: PluginUiMountParams) => void) {
   return { broker, mounts, unmounts };
 }
 
-/** The Worker side of a normal mount: send these mutations to the host. */
 function sends(records: () => RemoteMutationRecord[]) {
   return (mount: PluginUiMountParams) => {
     const thread = new ThreadMessagePort<HostUiImports>(mount.port);
@@ -142,21 +121,17 @@ function sends(records: () => RemoteMutationRecord[]) {
   };
 }
 
-/** One tiny insert-child batch under a fresh id. */
 function tinyInsert(index: number): RemoteMutationRecord[] {
   return [
     [0, "~", { id: `n${index}`, type: 1, element: "maibuk-text", children: [] }, 0],
   ] as unknown as RemoteMutationRecord[];
 }
 
-/** The Worker side of a flooding mount: send `count` tiny batches at once. */
 function floods(count: number) {
   return (mount: PluginUiMountParams) => {
     const thread = new ThreadMessagePort<HostUiImports>(mount.port);
     threads.push(thread);
     for (let i = 0; i < count; i++) {
-      // A reply still in flight when the mount tears down rejects; the test
-      // only asserts the host's reaction, so ignore the transport's own errors.
       void thread.imports.mutate(tinyInsert(i)).catch(() => {});
     }
   };
@@ -282,8 +257,6 @@ describe("the Plugin page's Remote UI transport", () => {
     install(fakeLifecycle({ runtime: runtimeOf(run.broker), status: "starting" }));
 
     renderBoundary();
-    // A mount would be posted during render, before this witness on the same
-    // port, so the witness settling means the Plugin has seen everything sent.
     await expect(run.broker.request("health.check", {})).resolves.toBeNull();
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(run.mounts).toHaveLength(0);
@@ -306,8 +279,6 @@ describe("the Plugin page's Remote UI transport", () => {
       lifecycle.setRuntime(runtimeOf(run.broker), "ready");
     });
     await screen.findByRole("heading", { name: "Body" });
-    // The content can paint before the mount's `then` clears the pending status,
-    // so the status removal is awaited, not read at the instant the heading appears.
     await vi.waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
 
@@ -334,8 +305,6 @@ describe("the Plugin page's Remote UI transport", () => {
     const { unmount } = renderBoundary();
     await screen.findByRole("heading", { name: "Bye" });
     unmount();
-    // The unmount is posted by the effect cleanup inside unmount(); the witness
-    // is queued behind it, so a second ui.unmount would have been sent before it.
     await expect(run.broker.request("health.check", {})).resolves.toBeNull();
     expect(run.unmounts).toHaveLength(1);
   });
@@ -349,15 +318,11 @@ describe("the Plugin page's Remote UI transport", () => {
     const ui = created.uis.at(-1);
     const send = vi.spyOn(run.broker, "request");
 
-    // The Plugin stops: its runtime is gone and the broker no longer answers.
     act(() => {
       run.broker.stop("requested");
       lifecycle.setRuntime(null, "stopped");
     });
 
-    // The boundary tears the mount down (the receiver is disposed) and asks the
-    // stopped Plugin nothing. The cleanup runs in order: mount.unmount() before
-    // dispose, so once disposed the unmount decision has been made, synchronously.
     await vi.waitFor(() => expect(ui?.disposed).toBe(true));
     expect(send.mock.calls.map(([method]) => method)).not.toContain(PLUGIN_UI_UNMOUNT_REQUEST);
     expect(run.unmounts).toHaveLength(0);

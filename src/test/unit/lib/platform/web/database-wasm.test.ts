@@ -18,8 +18,6 @@ describe("loadSqlite3() wasm", () => {
     located.length = 0;
   });
 
-  // The JS glue and its wasm must come from the same release. A CDN that
-  // served the latest sql.js wasm once broke every web Library (#645).
   it("loads the wasm bundled with the installed package, never a remote one", async () => {
     vi.stubGlobal("process", { ...process, versions: { ...process.versions, node: undefined } });
     const { loadSqlite3 } = await import("@/lib/db/sqlite-engine");

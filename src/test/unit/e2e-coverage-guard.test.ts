@@ -1,12 +1,5 @@
-//
-// The coverage guard `pnpm test:e2e` runs before Playwright, run here so CI
-// (which runs Vitest and never Playwright) fails when a route, registry
-// shortcut, or GLOSSARY.md term has no matrix row, or a row has no tagged spec.
-
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-// The @/ alias maps to src/, so e2e/ is out of reach; a relative path is the
-// only way to import the guard from a test.
 import { checkCoverage } from "../../../e2e/guards/coverage";
 import { collectGuardInputs } from "../../../e2e/guards/inputs";
 

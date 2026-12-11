@@ -4,11 +4,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useDialogOverlay } from "@/hooks/useDialogOverlay";
 
-// The hook's wiring, not just the attribute helper: the page is hidden while
-// the dialog is open, a portal mounted under the body is not, and closing
-// releases the page. Keyboard and assistive behaviour is covered by
-// Modal.test.tsx, Layout.test.tsx, and the Command Palette E2E lane.
-
 function Harness({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -68,9 +63,6 @@ describe("useDialogOverlay()", () => {
   });
 });
 
-// WebKit restyles the whole document for any inline style write on <html>:
-// 137 ms on a dense Canvas (CODING_STANDARDS.md, "Scroll lock"). The app shell
-// is fixed to the viewport, so the lock runs only when the page can move.
 describe("the scroll lock", () => {
   const html = document.documentElement;
   const overflow = () => html.style.overflow;

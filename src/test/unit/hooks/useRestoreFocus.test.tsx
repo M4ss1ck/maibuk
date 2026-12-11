@@ -4,10 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { useRestoreFocus } from "@/hooks/useRestoreFocus";
 
-// React Aria's useModalOverlay makes the page outside the dialog `inert` and
-// lifts that in a passive-effect cleanup declared before the restore. jsdom
-// has no `inert`, so the dialog below models it with `disabled` (jsdom
-// refuses focus to disabled buttons), lifted the same way.
 function Harness({ unmountDialog = false }: { unmountDialog?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,11 +55,6 @@ function Dialog({
   );
 }
 
-/**
- * A dialog whose action removes the element it was opened from: the target
- * must be resolved again on close, landing on whatever survives. Models
- * deleting a Note, where focus moves to the next row.
- */
 function RemovedTargetHarness() {
   const [isOpen, setIsOpen] = useState(false);
   const [showFirst, setShowFirst] = useState(true);
@@ -96,11 +87,6 @@ function RemovedTargetHarness() {
   );
 }
 
-/**
- * A dialog whose action disables the control it was opened from: a disabled
- * button cannot take focus, so the target is resolved again. Models Reset all
- * in the Shortcut Editor, which nothing is left to reset after its confirm.
- */
 function DisabledTargetHarness() {
   const [isOpen, setIsOpen] = useState(false);
   const [customized, setCustomized] = useState(true);
@@ -126,11 +112,6 @@ function DisabledTargetHarness() {
   );
 }
 
-/**
- * A dialog that opens from one control but whose action belongs to the editor:
- * focus must return to the editor, not the (now unmounted) opener. Models the
- * Word Lookup prompt handing off to the definition dialog in the Book Editor.
- */
 function HandoffHarness() {
   const [isOpen, setIsOpen] = useState(false);
   const editorRef = useRef<HTMLButtonElement>(null);
@@ -153,12 +134,6 @@ function HandoffHarness() {
   );
 }
 
-/**
- * A non-modal overlay that unmounts its content when it closes, leaving no
- * element behind, as a Popover does once its exit animation ends. Escape closes
- * it without moving focus, which leaves focus where the test put it. Models the
- * host's Plugin Popover (#854).
- */
 function ClosingPopoverHarness() {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -246,11 +221,7 @@ describe("useRestoreFocus", () => {
     expect(screen.getByRole("textbox", { name: "Search" })).toHaveFocus();
   });
 
-  // Focusing the editor scrolled its scroller to the top, then ProseMirror
-  // scrolled the caret back in from below, so closing Edit Link left the
-  // Link's line at the bottom of the screen. jsdom does not scroll, so this
-  // pins the option that stops the browser from doing it.
-  it("restores focus without scrolling the page under the dialog", async () => {
+  it("restores focus without scrolling the page under the dialog when focusing the editor scrolls its scroller to the top and ProseMirror scrolls the caret back in from below", async () => {
     const user = userEvent.setup();
     render(<HandoffHarness />);
     const editor = screen.getByRole("button", { name: "Editor" });
@@ -276,8 +247,6 @@ describe("useRestoreFocus", () => {
     expect(trigger).toHaveFocus();
   });
 
-  // The field mounts with autoFocus and the overlay closes on a later render,
-  // so the restore runs after focus moved out on purpose (#854).
   it("keeps focus a field outside the closing overlay took", async () => {
     const user = userEvent.setup();
     render(<ClosingPopoverHarness />);

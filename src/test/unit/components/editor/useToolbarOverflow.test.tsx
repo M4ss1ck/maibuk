@@ -40,12 +40,10 @@ interface Layout {
   rootPadding?: number;
   laneGap?: number;
   endWidth: number;
-  // Entries as laid out in the measure lane: width, optional horizontal margin, flex gap between them
   entries: { width: number; margin?: number }[];
   entryGap?: number;
 }
 
-/** Builds real elements with the geometry a browser would report for `layout`. */
 function buildLayout({
   rootWidth,
   rootPadding = 0,
@@ -98,7 +96,6 @@ function visibleCountFor(layout: Layout) {
 }
 
 it("admits the longest prefix of whole entries that fit", () => {
-  // available = 300 - 80 = 220; children 100,100,100 -> 2 fit
   expect(
     visibleCountFor({
       rootWidth: 300,
@@ -113,7 +110,6 @@ it("returns 0 when root has not measured yet", () => {
 });
 
 it("subtracts the row's real horizontal padding", () => {
-  // content = 300 - 2 * 16 = 268; available = 268 - 80 = 188 -> only one 100px entry fits
   expect(
     visibleCountFor({
       rootWidth: 300,
@@ -133,7 +129,6 @@ it("subtracts the row's real horizontal padding", () => {
 });
 
 it("reserves the gap between the start and end lanes", () => {
-  // available = 300 - 80 - 4 = 216
   const entries = [{ width: 100 }, { width: 116 }];
   expect(visibleCountFor({ rootWidth: 300, laneGap: 4, endWidth: 80, entries })).toBe(2);
   expect(
@@ -147,8 +142,6 @@ it("reserves the gap between the start and end lanes", () => {
 });
 
 it("counts entry margins and the gaps between entries", () => {
-  // Divider-like entry: 1px wide with 4px margins each side -> 9px, plus two 4px gaps.
-  // Prefix widths: 100, 100+4+9 = 113, 113+4+100 = 217; available = 300 - 80 = 220
   const entries = [{ width: 100 }, { width: 1, margin: 4 }, { width: 100 }];
   expect(visibleCountFor({ rootWidth: 300, endWidth: 80, entryGap: 4, entries })).toBe(3);
   expect(visibleCountFor({ rootWidth: 296, endWidth: 80, entryGap: 4, entries })).toBe(2);
@@ -160,8 +153,7 @@ it("does not admit an entry that overflows by a fraction of a pixel", () => {
   expect(visibleCountFor({ rootWidth: 300.25, endWidth: 80, entries })).toBe(2);
 });
 
-it("keeps its count through a narrowing resize burst until it settles", () => {
-  // Only the settle timer is faked; rAF stays the immediate stub from above.
+it("keeps its count through a narrowing resize burst from a panel drag until it settles", () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { root, result } = renderOverflow({
     rootWidth: 300,
@@ -170,8 +162,6 @@ it("keeps its count through a narrowing resize burst until it settles", () => {
   });
   expect(result.current.visibleCount).toBe(2);
 
-  // A panel drag narrows the row every pointer move. Each observer fire must
-  // not re-measure yet: that forces a layout on every frame (issue #554).
   withRect(root, 0, 100);
   act(() => {
     for (let step = 0; step < 5; step++) resizeCallbacks[0]([], {} as ResizeObserver);
@@ -179,10 +169,8 @@ it("keeps its count through a narrowing resize burst until it settles", () => {
   expect(result.current.visibleCount).toBe(2);
 
   act(() => {
-    // Any wait past the settle delay: the exact value is not the contract.
     vi.advanceTimersByTime(1000);
   });
-  // available = 100 - 80 = 20: no entry fits
   expect(result.current.visibleCount).toBe(0);
 });
 
@@ -204,7 +192,6 @@ it("shows the entries that fit once a widening resize burst settles", () => {
   act(() => {
     vi.advanceTimersByTime(1000);
   });
-  // available = 400 - 80 = 320: all three fit
   expect(result.current.visibleCount).toBe(3);
 });
 

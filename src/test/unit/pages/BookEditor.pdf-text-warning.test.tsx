@@ -2,11 +2,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The Chapter PDF warns before it starts when the built-in fonts cannot render
-// the text (issue #706), and the export that follows renders the text that was
-// checked, never a re-read of the editor. The harness mirrors
-// BookEditor.shortcuts.test.tsx, whose mocked Editor takes onExportPdf.
-
 const { mockGenerateDocumentPdf, mockSaveBinaryFile } = vi.hoisted(() => ({
   mockGenerateDocumentPdf: vi.fn(),
   mockSaveBinaryFile: vi.fn(),

@@ -18,7 +18,6 @@ const BUDGET: FrameBudget = {
   jitterMs: 0.5,
 };
 
-/** `count` frames back to back, each `durations[i % durations.length]` long. */
 function frames(count: number, durations: number[] = [HZ60]): FrameSampleSet["frames"] {
   const out: FrameSampleSet["frames"] = [];
   let at = 1000;
@@ -61,7 +60,6 @@ describe("frameReport()", () => {
   });
 
   it("uses nearest-rank percentiles", () => {
-    // 100 frames: 1..100 ms. Nearest rank: p50 = 50, p95 = 95, p99 = 99.
     const set: FrameSampleSet = {
       refreshIntervalMs: HZ60,
       frames: Array.from({ length: 100 }, (_, i) => ({ startMs: i * 200, durationMs: 100 - i })),
@@ -127,7 +125,6 @@ describe("frameReport()", () => {
   });
 
   it("counts a frame over 1.5 refresh intervals as dropped, with its missed vsyncs", () => {
-    // 1.5 intervals exactly is not dropped; 2 intervals misses 1 vsync, 4 miss 3.
     const set: FrameSampleSet = {
       refreshIntervalMs: HZ60,
       frames: frames(100, [HZ60]).concat([
@@ -144,14 +141,12 @@ describe("frameReport()", () => {
 
   it("passes dropped frames just under 1% and fails at 1%", () => {
     const dropped = { startMs: 99_999, durationMs: HZ60 * 2 };
-    // 1 of 101 frames = 0.99%.
     const under = frameReport(
       { refreshIntervalMs: HZ60, frames: [...frames(100), dropped], longAnimationFrames: [] },
       BUDGET
     );
     expect(under.stats.droppedPct).toBeCloseTo(0.99, 3);
     expect(verdicts(under)["dropped-frames"]).toBe("pass");
-    // 1 of 100 frames = 1%: the budget is "under 1%".
     const at = frameReport(
       { refreshIntervalMs: HZ60, frames: [...frames(99), dropped], longAnimationFrames: [] },
       BUDGET
@@ -167,7 +162,6 @@ describe("frameReport()", () => {
     );
     expect(halfRate.lines.find((l) => l.id === "p95-frame-time")?.limitMs).toBeCloseTo(8.833, 3);
     expect(verdicts(halfRate)["p95-frame-time"]).toBe("fail");
-    // 16.7 ms is 2 intervals at 120 Hz: every frame is dropped.
     expect(halfRate.stats.droppedPct).toBe(100);
     const fullRate = frameReport(
       { refreshIntervalMs: HZ120, frames: frames(120, [HZ120]), longAnimationFrames: [] },
@@ -237,7 +231,6 @@ describe("frameReport()", () => {
       );
       expect(verdicts(report)["input-to-next-frame"]).toBe("pass");
       expect(report.stats.inputs).toBe(40);
-      // 0.5..7.5 three times each, 8.5..15.5 twice: the 38th of 40 is 14.5.
       expect(report.stats.inputP95Ms).toBe(14.5);
     });
 
@@ -288,7 +281,6 @@ describe("frameReport()", () => {
     const HANDLER: FrameBudget = { ...BUDGET, handlerP95Ms: 8, minHandlerSamples: 20 };
 
     it("passes when the handler p95 is under the limit", () => {
-      // 0.5..7.5 repeated five times: the 38th of 40 is 7.5.
       const report = frameReport(
         {
           refreshIntervalMs: HZ60,
@@ -364,19 +356,17 @@ describe("frameReport()", () => {
 });
 
 describe("aggregateSamples()", () => {
-  it("pools every run's frames, inputs, and long animation frames in run order", () => {
+  it("pools every run's frames, inputs, and long animation frames in run order even when a later run's clock starts earlier", () => {
     const run = (offset: number): FrameSampleSet => ({
       refreshIntervalMs: HZ60,
       frames: [{ startMs: offset, durationMs: HZ60 }],
       longAnimationFrames: [{ startMs: offset, durationMs: 60, scripts: [] }],
       inputs: [{ atMs: offset, nextFrameMs: offset + 4 }],
     });
-    // Each run has its own clock: the second run's times may be earlier.
     const pooled = aggregateSamples([run(5000), run(100)]);
     expect(pooled.frames.map((f) => f.durationMs)).toEqual([HZ60, HZ60]);
     expect(pooled.longAnimationFrames).toHaveLength(2);
     expect(pooled.inputs).toHaveLength(2);
-    // Pooled frames stay in presentation order, so the report accepts them.
     expect(frameReport(pooled, { ...BUDGET, minFrames: 1 }).stats.frames).toBe(2);
   });
 

@@ -1,5 +1,3 @@
-// One part of the Shortcut Editor tests, split for #851: the Voice commands edit describe block.
-// The support module registers the mocks, so it is imported first.
 import {
   expectFocusName,
   file,
@@ -19,7 +17,6 @@ describe("Shortcut Editor: Voice commands", () => {
   it("edits a phrase from its row, and Escape leaves the edit without closing", async () => {
     const { user, dialog, field } = await openBoldVoice();
     const list = within(dialog).getByRole("grid");
-    // Tab from the dialog's first control reaches the list's first row.
     while (!list.contains(document.activeElement)) await user.tab();
     const first = document.activeElement;
     await user.keyboard("{ArrowDown}");
@@ -36,7 +33,6 @@ describe("Shortcut Editor: Voice commands", () => {
     ).toBeInTheDocument();
     expect(field).toHaveValue("");
 
-    // The list keeps its focused row; the row's Edit button edits that phrase.
     while (!list.contains(document.activeElement)) await user.tab();
     expect(document.activeElement).toHaveTextContent("make boldface");
     await user.keyboard("{ArrowRight}");

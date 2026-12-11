@@ -14,7 +14,6 @@ const root = resolve(__dirname, "../../..");
 const script = join(root, "scripts/agents-word-budget.mjs");
 const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
 
-/** The text of one `## ` section of AGENTS.md, without its heading. */
 function section(title: string): string {
   const match = agents.match(new RegExp(`\\n## ${title}\\n([\\s\\S]*?)(?=\\n## |$)`));
   if (!match) throw new Error(`AGENTS.md has no "${title}" section`);
@@ -109,9 +108,7 @@ describe("AGENTS.md pointers", () => {
     }
   });
 
-  // The old "Updating AGENTS.md" asked for every new utility here, which is
-  // how the file reached 12,600 words.
-  it("send new utilities and components to the utilities doc, which lists the shared hooks", () => {
+  it("send new utilities and components to the utilities doc, which lists the shared hooks, after the old section asked for every new utility here and AGENTS.md reached 12,600 words", () => {
     expect(section("Updating AGENTS.md")).toContain("`docs/agents/utilities-and-components.md`");
     const utilities = readFileSync(join(root, "docs/agents/utilities-and-components.md"), "utf8");
     expect(utilities).toContain("`useDebouncedCallback(callback, delay)`");

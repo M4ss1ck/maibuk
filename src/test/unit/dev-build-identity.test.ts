@@ -15,7 +15,6 @@ const ICONS = [
   "icons/icon.ico",
 ];
 
-/** Desktop `tauri build` lines that do not pass the release overlay. Android is exempt. */
 function bareTauriBuildLines(text: string): string[] {
   return text
     .split("\n")
@@ -27,7 +26,6 @@ function bareTauriBuildLines(text: string): string[] {
     );
 }
 
-/** `args:` lines of tauri-action steps that do not pass the release overlay. */
 function bareTauriActionArgs(text: string): string[] {
   return text
     .split(/\n(?=\s+- )/)
@@ -117,8 +115,6 @@ describe("dev build identity", () => {
   });
 
   it("keeps the dev window icon small enough for X11 to carry", () => {
-    // The first PNG is the window icon. GDK drops a _NET_WM_ICON over the X
-    // request size (a 512px icon is), and the panel then draws nothing.
     const png = readFileSync(join(root, "src-tauri/icons-dev/icon.png"));
     const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
     expect(Math.max(width, height)).toBeLessThanOrEqual(128);

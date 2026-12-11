@@ -2757,3 +2757,27 @@ Governs: `src-tauri/src/plugins/watch.rs` symbol `is_write`
 In src-tauri/src/plugins/watch.rs, plugin_folder_of returns the first safe non-dot component under root even when that folder no longer exists, so a removal reaches the webview as an unload. The one exception is a loose file directly in the root, which returns None. Checking that the folder still exists would drop the removal event.
 
 Governs: `src-tauri/src/plugins/watch.rs` symbol `plugin_folder_of`
+
+### The path-data-parser patch removes use of the legacy RegExp.$1 static
+
+patches/path-data-parser@0.1.0.patch rewrites tokenize in path-data-parser to read the match array because the package uses RegExp.$1, which not every engine implements. A Maps template built from a rough.js path threw on engines without the static. Reversing the patch crashes Plugins on those engines when the parser tokenizes a path.
+
+Governs: `patches/path-data-parser@0.1.0.patch`
+
+### Reader ships core-js polyfills for recent pdf.js APIs the Chrome 138 floor engine lacks
+
+scripts/vendor-reader.mjs in pdfjsPolyfillModules chooses polyfills from recent APIs pdf.js calls unguarded, less those READER_ENGINE_FLOOR (Chrome 138, the last Android System WebView on Android 8 and 9) already has. A pdf.js update that calls another such API fails the freshness test in src/test/unit/scripts/vendor-reader-polyfills.test.ts until node scripts/vendor-reader.mjs reruns. Reversing the selection leaves Reader calling APIs the oldest supported engine does not provide.
+
+Governs: `scripts/vendor-reader.mjs`
+
+### A Plugin page waits for the launch scan to settle before reporting a missing Plugin
+
+createPluginLifecycle in src/features/plugins/lifecycle.ts installs the lifecycle instance before its launch scan finishes, because the scan waits for the Library, the launch Auto Sync, and the launch Backup. PluginPage in src/pages/PluginPage.tsx therefore shows loading while the scan is pending, since the registry it reads is half-empty until the scan settles, and only then reports a missing Plugin. Reporting not installed during launch calls a Plugin that is about to register missing.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### Checkout resolution prefers the flag, then the env var, then maibuk.local.json
+
+resolveMaibukCheckout in templates/plugin/scripts/maibuk.mjs is the single source the CLI launch and setup.mjs share for finding an external Plugin checkout. The flag wins over the env var, which wins over maibuk.local.json, and a relative path there resolves against the Plugin root. Every refusal names its source, the path tried, and what is missing, and the Fix line depends on the failure kind, so a wrong path names the source while a valid checkout missing dependencies asks for pnpm install. Collapsing the sources or resolving the local config path against the cwd breaks the template launch from another directory (#455).
+
+Governs: `templates/plugin/scripts/maibuk.mjs`

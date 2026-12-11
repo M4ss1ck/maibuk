@@ -23,8 +23,6 @@ const { mockSetContentSilently } = vi.hoisted(() => ({
   mockSetContentSilently: vi.fn(),
 }));
 
-// ProseMirror measures the selection while handling real keyboard events, but
-// jsdom does not implement these geometry methods on every possible node.
 const emptyRect: DOMRect = {
   x: 0,
   y: 0,
@@ -48,7 +46,6 @@ for (const prototype of [Range.prototype, Text.prototype, Comment.prototype]) {
   geometry.getBoundingClientRect ??= () => emptyRect;
 }
 
-// jsdom polyfill — DataTransfer and ClipboardEvent are not defined in jsdom
 if (typeof globalThis.DataTransfer === "undefined") {
   (globalThis as any).DataTransfer = class DataTransfer {
     private data: Record<string, string> = {};
@@ -172,8 +169,6 @@ vi.mock("../../../../components/editor/ImageContextMenu", () => ({
 
 const capturedFootnoteListProps: Record<string, unknown>[] = [];
 
-// Stands in for the Footnotes list after the text: operated in place, with its
-// Item Menu and Edit dialog portaled out of the editor's DOM.
 vi.mock("../../../../components/editor/FootnoteList", async () => {
   const { createPortal } = await vi.importActual<typeof import("react-dom")>("react-dom");
   return {
@@ -239,8 +234,6 @@ describe("Editor", () => {
   });
 
   it("is where F6 lands in its Pane, ahead of the toolbar's controls", async () => {
-    // A Pane holding an editor lands in its text: that is where the author
-    // types, and the toolbar's first control is a font select (ADR 0025 rule 8).
     render(
       <section data-focus-pane="editor" tabIndex={-1} aria-label="Editor">
         <button type="button">Font Size</button>
@@ -281,8 +274,6 @@ describe("Editor", () => {
     act(() => {
       editor!.commands.insertContent("!");
     });
-    // Serialization and word counting are coalesced across a typing burst, so
-    // the parent's statistics land shortly after the keystroke, not during it.
     await waitFor(() => expect(screen.getByTestId("characters")).toHaveTextContent("6"));
     expect(onUpdate).toHaveBeenCalled();
     expect(capturedToolbarProps).toHaveLength(renders);
@@ -305,7 +296,6 @@ describe("Editor", () => {
     expect(bound).toEqual(
       expect.arrayContaining(["editor.bold", "common.redo", "editor.heading2"])
     );
-    // Task lists are a Notes extension, not part of this editor.
     expect(bound).not.toContain("editor.taskList");
 
     unmount();
@@ -352,8 +342,6 @@ describe("Editor", () => {
 
     mockSetContentSilently.mockClear();
 
-    // An external change (not an echo of the editor's own document) must reset
-    // the document so restores/deep-links keep working.
     rerender(
       <Editor
         content={"<p>Restored from a version</p>"}
@@ -464,8 +452,6 @@ describe("Editor", () => {
     await waitFor(() =>
       expect(mockSetContentSilently).toHaveBeenCalledWith(expect.anything(), "<p>Pulled</p>")
     );
-    // The replaced keystroke is no longer pending, so flushing the burst now
-    // hands nothing to a save. A burst still queued would emit here, at once.
     act(() => {
       handle.current!.flush();
     });
@@ -528,7 +514,6 @@ describe("Editor", () => {
     act(() => (lastProps.onSpellCheckLanguageChange as (language: string) => void)("en"));
     expect(onSpellCheckLanguageChange).toHaveBeenCalledWith("en");
 
-    // The host owns its language: a pick shows only once the host passes it back.
     const afterPick = capturedToolbarProps[capturedToolbarProps.length - 1];
     expect(afterPick.spellCheckLanguage).toBe("es");
   });
@@ -565,7 +550,6 @@ describe("Editor", () => {
     const editor = prose.editor;
     if (!editor) throw new Error("no editor mounted");
 
-    // jsdom keyboard events skip ProseMirror's text input path, so type through it.
     const { view } = editor;
     const { from, to } = view.state.selection;
     const handled = view.someProp("handleTextInput", (handler) =>
@@ -617,7 +601,6 @@ describe("Editor", () => {
           pluginEntity={{ kind: "ephemeral", id: "ephemeral" }}
         />
       );
-      // The settings mock's language is "en", the Ephemeral's Spell Check language.
       await waitFor(() =>
         expect(getPluginEditorContent()).toMatchObject({
           status: "ok",
@@ -649,14 +632,11 @@ describe("Editor", () => {
         />
       );
 
-      // Re-registering would drop the highlights; a language change keeps them.
       expect(getPluginEditorContent()).toMatchObject({ language: "es" });
       expect(document.querySelectorAll(".plugin-highlight--info").length).toBeGreaterThan(0);
     });
   });
 
-  // BookEditor passes onEscape (leave the text for the Chapter list); editor
-  // props run before plugin keymaps, so it swallowed dictation.stop's Escape.
   describe("Escape while dictating", () => {
     function attach(status: "idle" | "listening") {
       const stop = vi.fn(async () => {});
@@ -691,7 +671,6 @@ describe("Editor", () => {
 
     it("stops the Dictation Session instead of leaving the text", async () => {
       const stop = attach("listening");
-      // A click would reach ProseMirror's mousedown, which needs elementFromPoint.
       const { onEscape, dom } = await renderWithEscape();
       fireEvent.keyDown(dom, { key: "Escape" });
       expect(stop).toHaveBeenCalledTimes(1);
@@ -700,7 +679,6 @@ describe("Editor", () => {
 
     it("leaves the text as before when no session is listening", async () => {
       const stop = attach("idle");
-      // A click would reach ProseMirror's mousedown, which needs elementFromPoint.
       const { onEscape, dom } = await renderWithEscape();
       fireEvent.keyDown(dom, { key: "Escape" });
       expect(onEscape).toHaveBeenCalledTimes(1);
@@ -830,8 +808,6 @@ describe("Editor", () => {
   });
 
   it("cancels the code block's copied-reset timer when the editor unmounts", async () => {
-    // A timer left pending fires setState after the test environment is torn
-    // down, and Vitest fails the run with "window is not defined".
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
@@ -846,7 +822,6 @@ describe("Editor", () => {
       await userEvent.click(copyButton);
       await screen.findByRole("button", { name: "editor.copied" });
       unmount();
-      // TipTap defers its own editor destroy by 1ms; let that one run.
       vi.advanceTimersByTime(1);
 
       expect(vi.getTimerCount()).toBe(0);
@@ -917,7 +892,6 @@ describe("Editor", () => {
     await userEvent.clear(languageInput);
     await userEvent.type(languageInput, "python");
 
-    // The IME's own Enter and Safari's commit Enter may not save the language.
     fireEvent.keyDown(languageInput, { key: "Enter", isComposing: true });
     fireEvent.keyDown(languageInput, { key: "Enter", keyCode: 229 });
     expect(onUpdate).not.toHaveBeenCalled();
@@ -1018,8 +992,6 @@ describe("Editor", () => {
       </>
     );
     await screen.findByRole("textbox", { name: "Text" });
-    // The focus decision runs in the same effect flush as onEditorReady, which
-    // is declared before it. Once onEditorReady has fired, that flush is over.
     await waitFor(() => expect(ready).not.toBeNull());
     expect(other).toHaveFocus();
   });
@@ -1055,7 +1027,6 @@ describe("Editor", () => {
     const user = userEvent.setup();
     const onEscape = vi.fn();
     const suggestionPluginKey = new PluginKey("testActiveSuggestion");
-    // Mirrors @tiptap/suggestion's state while its popup is open.
     const ActiveSuggestion = Extension.create({
       name: "testActiveSuggestion",
       addProseMirrorPlugins() {
@@ -1138,26 +1109,21 @@ describe("Editor", () => {
       expect(editor).not.toBeNull();
     });
 
-    // Select some text to make the SelectionToolbar appear
     editor!.chain().setTextSelection({ from: 1, to: 5 }).run();
 
-    // Click the "open link dialog" button rendered by SelectionToolbar mock
     await waitFor(() => {
       expect(container.querySelector('[data-testid="open-link-dialog"]')).not.toBeNull();
     });
     const linkBtn = container.querySelector('[data-testid="open-link-dialog"]') as HTMLElement;
     fireEvent.click(linkBtn);
 
-    // LinkDialog should now be open
     await waitFor(() => {
       expect(container.querySelector('[data-testid="link-dialog"]')).not.toBeNull();
     });
 
-    // Press Escape on the editor
     const editorEl = container.querySelector('[contenteditable="true"]') as HTMLElement;
     fireEvent.keyDown(editorEl, { key: "Escape", code: "Escape" });
 
-    // The editor defers structural Escape while its popup is open.
     expect(onEscape).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
@@ -1167,11 +1133,6 @@ describe("Editor", () => {
     expect(onEscape).not.toHaveBeenCalled();
   });
 
-  // Serializing the document and counting its words cost time proportional to
-  // chapter length — measured at ~10ms per keystroke on a 150k-character chapter
-  // on Android, which is most of the typing lag there. Both are display- or
-  // save-bound work that nothing needs per keystroke, so a burst must pay for
-  // them once. See docs/plans/android-editor-latency.md for the measurements.
   it("serializes and counts once per typing burst, not once per keystroke", async () => {
     let editor: TiptapEditor | null = null;
     const onUpdate = vi.fn();
@@ -1200,8 +1161,6 @@ describe("Editor", () => {
         editor!.chain().focus("end").insertContent(character).run();
     });
 
-    // Nothing has been serialized yet: the keystrokes only marked the document
-    // dirty, which is the whole point.
     expect(onUpdate).not.toHaveBeenCalled();
 
     await waitFor(() => expect(onUpdate).toHaveBeenCalled());
@@ -1319,7 +1278,6 @@ describe("Editor", () => {
         vi.advanceTimersByTime(200);
       });
 
-      // 400 ms after the first key, but only 200 after the latest: still typing.
       expect(onUpdate).not.toHaveBeenCalled();
 
       act(() => {
@@ -1361,7 +1319,6 @@ describe("Editor", () => {
       fireEvent.blur(scrollContainer as Element);
     });
 
-    // Synchronously, before the coalescing window would have elapsed.
     expect(onUpdate).toHaveBeenCalledTimes(1);
     expect(onUpdate.mock.calls[0][0]).toContain("HelloX");
     expect(onBlur).toHaveBeenCalled();
@@ -1398,7 +1355,7 @@ describe("Editor", () => {
     expect(onUpdate.mock.calls[0][0]).toContain("HelloZ");
   });
 
-  it("hands the pending burst to the parent when asked to flush", async () => {
+  it("hands the pending burst to the parent when asked to flush, and saves nothing when nothing is pending", async () => {
     let editor: TiptapEditor | null = null;
     const onUpdate = vi.fn();
     const handle = createRef<EditorHandle>();
@@ -1425,13 +1382,9 @@ describe("Editor", () => {
       handle.current!.flush();
     });
 
-    // Synchronously: a sync flush saves right after this returns.
     expect(onUpdate).toHaveBeenCalledTimes(1);
     expect(onUpdate.mock.calls[0][0]).toContain("HelloW");
 
-    // Nothing is pending, so this flush must not save. The witness is a later
-    // change and flush on the same path: its save arrives after the no-op
-    // flush, so the exact call list proves the no-op flush saved nothing.
     act(() => {
       handle.current!.flush();
     });

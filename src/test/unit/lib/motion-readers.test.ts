@@ -2,9 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Issue #900: every JS reader of reduced motion goes through
-// src/lib/motion.ts. Only that file may name the OS media query; anything else
-// reads the root `data-motion` attribute the ThemeProvider sets.
 const SRC = join(process.cwd(), "src");
 const HELPER = join("src", "lib", "motion.ts");
 

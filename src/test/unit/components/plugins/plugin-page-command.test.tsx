@@ -11,7 +11,6 @@ import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginLifecycle, PluginRuntime } from "@/features/plugins/types";
 import { pluginFolder } from "@/test/support/plugin-fixtures";
 
-// Mod resolves to Ctrl off-mac.
 vi.mock("@/lib/platform/detect", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform/detect")>()),
   isMac: () => false,
@@ -57,7 +56,6 @@ function registerSample(): void {
       contributes: {
         commands: [
           { id: "open", label: "Open report", contexts: ["global"], navigates: true },
-          // A Command of the page's own Context: live only on that page.
           { id: "digest", label: "Digest", contexts: ["report"], defaults: [["Mod+Alt+j"]] },
         ],
         pages: [{ id: "report", title: "Sample report", command: "open" }],

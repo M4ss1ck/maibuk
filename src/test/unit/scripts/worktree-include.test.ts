@@ -2,9 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { RUNTIMES } from "../../../../scripts/fetch-dictation-runtime.mjs";
 
-// vendor/ is git-ignored, so a Claude Code worktree checks out without it and
-// `pnpm typecheck` fails on `moonshine-wasm` (tsconfig.json paths). The
-// .worktreeinclude file copies the downloaded runtimes into every new worktree.
 function patterns(): string[] {
   if (!existsSync(".worktreeinclude")) return [];
   return readFileSync(".worktreeinclude", "utf8")

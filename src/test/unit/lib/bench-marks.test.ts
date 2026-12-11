@@ -21,12 +21,11 @@ describe("benchMarksEnabled()", () => {
     expect(benchMarksEnabled()).toBe(true);
   });
 
-  it("is off in a shipped production build with no bench flag", () => {
+  it("is off in a shipped production build with no bench flag, and a value other than exactly 1 stays off", () => {
     vi.stubEnv("DEV", false);
     vi.stubEnv("VITE_PLUGIN_BENCH", undefined);
     expect(benchMarksEnabled()).toBe(false);
 
-    // Only exactly "1" turns it on; any other value stays off.
     vi.stubEnv("VITE_PLUGIN_BENCH", "true");
     expect(benchMarksEnabled()).toBe(false);
   });

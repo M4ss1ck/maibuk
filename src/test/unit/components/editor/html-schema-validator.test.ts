@@ -36,9 +36,7 @@ describe("validateHtml", () => {
   });
 
   it("handles tags with attributes containing >", () => {
-    // The regex-based approach won't perfectly handle this, but should not crash
     const diagnostics = validateHtml('<p title="a>b">text</p>');
-    // We expect it to run without throwing
     expect(Array.isArray(diagnostics)).toBe(true);
   });
 
@@ -123,7 +121,6 @@ describe("findBlockOffsetInHtml", () => {
 
   it("finds nested block tags (list items)", () => {
     const html = "<ul><li>Item 1</li><li>Item 2</li></ul>";
-    // Block 1 = <ul>, Block 2 = first <li>, Block 3 = second <li>
     const result = findBlockOffsetInHtml(html, 2);
     expect(result).not.toBeNull();
     expect(html.slice(result!.from, result!.to)).toBe("<li>Item 1</li>");

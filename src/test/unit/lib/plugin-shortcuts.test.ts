@@ -83,7 +83,6 @@ describe("retained Plugin preferences", () => {
         singleKeyEnabled: true,
       }),
     });
-    // Absent: the preference is stored but no Command exists to run.
     expect(custom()["plugin.echoes.showReport"]).toEqual([["Mod+Alt+9"]]);
 
     register("echoes", echoesRegistration());
@@ -370,7 +369,6 @@ describe("Plugin Shortcut conflicts", () => {
     const otherId = "plugin.other.twin" as const;
     expect(effectiveShortcuts(otherId, {}, false)).toEqual([["Mod+Alt+k"]]);
 
-    // The update adds Ctrl+K: the key is new, so the held binding wins.
     register("echoes", echoesRegistration({ defaults: [["Mod+Alt+r"], ["Mod+Alt+k"]] }));
 
     expect(effectiveShortcuts(otherId, {}, false)).toEqual([["Mod+Alt+k"]]);
@@ -413,8 +411,6 @@ describe("Plugin Shortcut conflicts", () => {
     });
     const thirdId = "plugin.third.twin" as const;
 
-    // echoes' returning binding lost to other and never reserved the key; third
-    // loses to the one active binding too, not to echoes' inactive one.
     expect(effectiveShortcuts(thirdId, {}, false)).toEqual([]);
     expect(inactiveBindings({}, false)).toContainEqual({
       kind: "shortcut",
@@ -429,7 +425,6 @@ describe("Plugin Shortcut conflicts", () => {
 
 describe("a core Default is an existing binding", () => {
   const pluginId = "plugin.echoes.showReport" as const;
-  // editor.insertLink ships Mod+K as an untouched core Default.
 
   it("never strips an untouched core Default for a Plugin", () => {
     register("echoes", echoesRegistration({ defaults: [["Mod+k"]] }));
@@ -522,11 +517,6 @@ describe("no write path lets a core binding take an active Plugin key", () => {
   });
 });
 
-/**
- * The host decision behind #745: a Command scoped only to its own page contexts
- * may take a bare Arrow, and on that page it is Fixed navigation like
- * `coverDesigner.nudge*`, so the sealed global `focus.*` arrows cannot take it.
- */
 describe("a Plugin page's bare Arrow navigation", () => {
   const moveRightId = "plugin.maps.moveRight" as const;
 
@@ -544,7 +534,6 @@ describe("a Plugin page's bare Arrow navigation", () => {
 
     expect(effectiveShortcuts(moveRightId, {}, false)).toEqual([["ArrowRight"]]);
     expect(isFixedShortcut(moveRightId, ["ArrowRight"])).toBe(true);
-    // focus.right still owns ArrowRight everywhere else.
     expect(effectiveShortcuts("focus.right", {}, false)).toEqual([["ArrowRight"]]);
     expect(inactiveBindings({}, false)).toEqual([]);
   });
@@ -561,8 +550,6 @@ describe("a Plugin page's bare Arrow navigation", () => {
 
     expect(isFixedShortcut(moveRightId, ["ArrowRight"])).toBe(false);
     expect(effectiveShortcuts(moveRightId, {}, false)).toEqual([]);
-    // A core Fixed binding holds ArrowRight (the report names the first in
-    // registry order); the Plugin binding is inactive either way.
     expect(inactiveBindings({}, false)).toContainEqual(
       expect.objectContaining({
         kind: "shortcut",
@@ -636,7 +623,6 @@ describe("a Plugin page's bare Arrow navigation", () => {
     expect(press().defaultPrevented).toBe(true);
     expect(onTrigger).toHaveBeenCalledTimes(1);
 
-    // The Cover Designer nudge also leaves the arrow to a text field.
     onTrigger.mockClear();
     const field = document.createElement("input");
     document.body.append(field);

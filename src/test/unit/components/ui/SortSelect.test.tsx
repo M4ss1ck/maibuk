@@ -5,7 +5,6 @@ import type { SVGProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SortSelect } from "@/components/ui/SortSelect";
 
-// Tiny stand-ins for lucide icons, so each option's icon is findable by test id.
 const IconA = (props: SVGProps<SVGSVGElement>) => <svg data-testid="icon-a" {...props} />;
 const IconB = (props: SVGProps<SVGSVGElement>) => <svg data-testid="icon-b" {...props} />;
 const IconC = (props: SVGProps<SVGSVGElement>) => <svg data-testid="icon-c" {...props} />;

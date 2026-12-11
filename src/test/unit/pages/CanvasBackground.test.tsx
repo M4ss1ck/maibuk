@@ -9,9 +9,6 @@ import {
 
 type Transform = [number, number, number];
 
-// A minimal stand-in for React Flow's store: `useStore` re-renders the
-// component through `useSyncExternalStore`, and `useStoreApi().subscribe`
-// drives the imperative pan path, exactly like the real flow store.
 const fakeStore = vi.hoisted(() => {
   type State = { transform: Transform; width: number; height: number };
   const listeners = new Set<(state: State, previous: State) => void>();

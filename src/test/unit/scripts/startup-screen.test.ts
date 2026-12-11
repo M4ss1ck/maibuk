@@ -46,7 +46,6 @@ function generateIndexHtml(html: string): string {
   return startupScreenPlugin({ root }).transformIndexHtml.handler(html);
 }
 
-/** A value read block-locally with a throwaway regex, independent of the script. */
 function tokenInBlock(css: string, block: string, token: string): string {
   const start = css.indexOf(block);
   const end = css.indexOf("}", start);
@@ -54,7 +53,6 @@ function tokenInBlock(css: string, block: string, token: string): string {
   return (match?.[1] ?? "").trim();
 }
 
-/** One declaration read independently of the script, the way `.loading-entrance` declares it. */
 function declarationInRule(css: string, selector: string, property: string): string {
   return tokenInBlock(css, `${selector} {`, property);
 }
@@ -232,7 +230,6 @@ describe("renderStartupScreen()", () => {
 });
 
 describe("window_background.rs", () => {
-  /** One `Color(r, g, b, a)` literal, as the `#rrggbb` the stylesheet uses. */
   function rustColor(name: "LIGHT" | "DARK"): string {
     const match = new RegExp(`const ${name}: Color = Color\\((\\d+), (\\d+), (\\d+), \\d+\\)`).exec(
       RUST_WINDOW_BACKGROUND

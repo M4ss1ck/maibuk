@@ -124,8 +124,7 @@ describe("GlobalShortcuts", () => {
     expect(editorOpen).toBe(true);
   });
 
-  it("binds every global shortcut under its registry id, so the help lists it", () => {
-    // Update Maibuk is bound only while an Update is possible.
+  it("binds every global shortcut under its registry id, so the help lists it, with Update Maibuk bound only while an Update is possible", () => {
     useUpdateStore.setState({ bundleType: "appimage", state: { phase: "idle" } });
     useReleaseStore.setState({ newerReleases: [NEWER] });
     render(<GlobalShortcuts />);
@@ -225,7 +224,7 @@ describe("GlobalShortcuts", () => {
     expect(settingsState.setAlwaysOnTop).toHaveBeenCalledWith(true);
   });
 
-  it("does not register the always-on-top shortcut on Android", () => {
+  it("does not register or disables the always-on-top shortcut on Android", () => {
     platformState.isDesktop = false;
     render(<GlobalShortcuts />);
 
@@ -237,10 +236,8 @@ describe("GlobalShortcuts", () => {
     }>;
     const aotShortcut = configs.find((c) => c.id === "global.toggleAlwaysOnTop");
 
-    // On Android the shortcut should either not be registered or be disabled
     if (aotShortcut) {
       expect(aotShortcut.enabled).toBe(false);
     }
-    // else: not registered at all, which is also acceptable
   });
 });

@@ -4,14 +4,6 @@ import StarterKit from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { DomSelectionSync } from "@/components/editor/extensions/DomSelectionSync";
 
-// A key that moves the caret (End, Home, a click) moves the DOM selection at
-// once, but ProseMirror learns about it from `selectionchange`, which fires a
-// moment later. A Backspace pressed inside that moment reached the keymaps with
-// the old caret at the start of the document, where TipTap's Backspace handling
-// took the key and the browser deleted nothing: the E2E run pressed End then
-// Backspace and the text stayed (Chromium, 8 of 12 runs under load). jsdom has
-// no native editing, so these tests record the caret a keymap sees.
-
 const seen: number[] = [];
 const KeymapProbe = Extension.create({
   name: "keymapProbe",
@@ -33,10 +25,6 @@ afterEach(() => {
   }
 });
 
-// Editor props run before every plugin's handleKeyDown. Editor.tsx's own
-// Escape (leave the text for the Chapter list) is one: it moved focus away
-// before the sync ran, so a selection extended just before Escape lost its
-// last step (editor-text-case, 3 of 20 Chromium runs).
 const leaveOnEscape = {
   handleKeyDown(
     view: { state: { selection: { from: number; to: number } }; dom: HTMLElement },
@@ -64,14 +52,12 @@ function mount(withSync: boolean) {
   return editor;
 }
 
-/** Extends only the DOM selection, the way a native Shift+ArrowRight does. */
 function extendDomSelection(editor: Editor, chars: number) {
   const text = editor.view.dom.querySelector("p")!.firstChild!;
   const selection = document.getSelection()!;
   selection.setBaseAndExtent(text, 0, text, chars);
 }
 
-/** Moves only the DOM caret, the way a native End does, before selectionchange. */
 function moveDomCaretToEnd(editor: Editor) {
   const text = editor.view.dom.querySelector("p")!.firstChild!;
   const range = document.createRange();
@@ -91,7 +77,7 @@ function press(editor: Editor, key: string, init: KeyboardEventInit = {}) {
 const END = "The storm came without warning.".length + 1;
 
 describe("DomSelectionSync", () => {
-  it("hands Backspace, Enter, and shortcuts the caret the DOM already shows", () => {
+  it("hands Backspace, Enter, and shortcuts the caret the DOM already shows, so End then Backspace does not act on the stale caret and delete nothing (Chromium, 8 of 12 runs)", () => {
     const editor = mount(true);
 
     moveDomCaretToEnd(editor);
@@ -108,7 +94,7 @@ describe("DomSelectionSync", () => {
     expect(seen).toEqual([END, END, END]);
   });
 
-  it("syncs before the editor's own key props, so Escape keeps the whole selection", () => {
+  it("syncs before the editor's own key props, so Escape keeps the whole selection (editor-text-case, 3 of 20 Chromium runs)", () => {
     const editor = mount(true);
 
     extendDomSelection(editor, 3);
@@ -118,7 +104,7 @@ describe("DomSelectionSync", () => {
     expect(editor.state.selection.to).toBe(4);
   });
 
-  it("is what makes the difference: without it the keymap sees the stale caret", () => {
+  it("is what makes the difference: without it the keymap sees the stale caret, and jsdom has no native editing so the probe records the caret a keymap sees", () => {
     const editor = mount(false);
     moveDomCaretToEnd(editor);
 

@@ -46,7 +46,7 @@ describe("ShortcutsHelpDialog", () => {
     useDictationStore.setState({ enabled: false, languageOverride: null });
   });
 
-  it("lists what works on this screen first, then the rest by section", async () => {
+  it("lists what works on this screen first, then the rest by section, without repeating a shortcut bound here under other screens", async () => {
     const { dialog } = await openHelp(["global.showHelp", "common.save"]);
 
     const thisScreen = within(dialog).getByRole("region", { name: "shortcuts.onThisScreen" });
@@ -65,7 +65,6 @@ describe("ShortcutsHelpDialog", () => {
       name: "shortcuts.sections.bookEditor",
     });
     expect(within(bookEditor).getByText("shortcuts.saveVersion")).toBeInTheDocument();
-    // Bound here, so not repeated under other screens.
     expect(within(otherScreens).queryByText("shortcuts.save")).not.toBeInTheDocument();
   });
 

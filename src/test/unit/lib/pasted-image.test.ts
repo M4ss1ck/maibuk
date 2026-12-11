@@ -19,7 +19,6 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
   }),
 }));
 
-// jsdom has no DataTransfer: this keeps the shapes the helper reads.
 function pasteEvent({
   files = [],
   items = [],
@@ -34,7 +33,6 @@ function pasteEvent({
     value: {
       files,
       items,
-      // A real event lists "Files" whenever it carries one.
       types: [...(files.length || items.length ? ["Files"] : []), ...Object.keys(data)],
       getData: (type: string) => data[type] ?? "",
     },
@@ -88,16 +86,13 @@ describe("claimPastedImage", () => {
     expect(claimPastedImage(pasteEvent({ files: [pdf] }), { capture: true })).toBeNull();
   });
 
-  // WebKitGTK: a file-manager copy reaches the page as one empty text/uri-list,
-  // and the page cannot read the file it names.
-  it("asks the platform for a file a file manager copied", async () => {
+  it("asks the platform for a file a file manager copied, which WebKitGTK delivers as one empty text/uri-list the page cannot read", async () => {
     const copied = new Blob(["png"], { type: "image/png" });
     mockReadCopiedImageFile.mockResolvedValue(copied);
     const event = pasteEvent({ data: { "text/uri-list": "" } });
 
     const claim = claimPastedImage(event, { capture: false });
 
-    // Claimed before WebKit inserts a file:// link in its place.
     expect(event.defaultPrevented).toBe(true);
     await expect(claim).resolves.toBe(copied);
   });
@@ -119,7 +114,6 @@ describe("claimPastedImage", () => {
   });
 
   describe("an event that carries no data (WebKitGTK's image copy)", () => {
-    // WebKitGTK pastes a copied picture natively as <img src="blob:...">.
     function nativePaste(src: string) {
       const sink = document.activeElement as HTMLElement;
       const img = document.createElement("img");
@@ -144,7 +138,6 @@ describe("claimPastedImage", () => {
 
       const claim = claimPastedImage(event, { capture: true });
 
-      // The default action is what fills the field, so it must run.
       expect(event.defaultPrevented).toBe(false);
       expect(document.activeElement?.getAttribute("contenteditable")).toBe("true");
       nativePaste("blob:http://localhost/1");

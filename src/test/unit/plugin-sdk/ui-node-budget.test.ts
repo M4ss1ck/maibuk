@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Plugin-side node budget, per mount (#516, decision 2a). The host checks
- * the limit per mount, and counts text nodes as well as elements; these tests pin
- * the same measure. The count is enabled here, as the Worker entry enables it.
- */
 import {
   MUTATION_TYPE_INSERT_CHILD,
   MUTATION_TYPE_REMOVE_CHILD,
@@ -44,7 +39,6 @@ function remove(parent: string, index: number): RemoteMutationRecord {
   return [MUTATION_TYPE_REMOVE_CHILD, parent, index] as unknown as RemoteMutationRecord;
 }
 
-/** Makes `count` nodes while `budget` is the mount rendering them. */
 function render(budget: MountBudget, count: number): void {
   renderingWithin(budget, () => {
     for (let index = 0; index < count; index += 1) countRemoteNode();

@@ -197,7 +197,6 @@ describe("normalizeShortcuts", () => {
   });
 
   it("carries a renamed Command id to its current id", () => {
-    // A synthetic entry proves the resolution path for any future rename.
     const renames = COMMAND_RENAMES as Record<string, string>;
     renames["global.oldGoto"] = "global.gotoProjects";
     try {
@@ -326,7 +325,7 @@ describe("serializeShortcutFile / parseShortcutFile", () => {
 });
 
 describe("shortcut settings version 2: custom Voice Commands", () => {
-  it("migrates the version 1 shape and keeps every Custom Shortcut", () => {
+  it("migrates the version 1 shape and keeps every Custom Shortcut, including a record from before versioning", () => {
     const v1 = {
       version: 1,
       custom: { "editor.bold": [["Mod+Shift+k"]], "global.syncNow": [] },
@@ -338,7 +337,6 @@ describe("shortcut settings version 2: custom Voice Commands", () => {
       voice: {},
       singleKeyEnabled: false,
     });
-    // A record from before versioning had the version 1 shape.
     expect(normalizeShortcuts({ custom: { "editor.bold": [["Mod+Shift+k"]] } }).custom).toEqual({
       "editor.bold": [["Mod+Shift+k"]],
     });
@@ -435,7 +433,6 @@ describe("shortcut settings version 2: custom Voice Commands", () => {
       voice: { "editor.bold": { es: ["uno dos", "tres cuatro"] } },
       dropped: [{ id: "editor.italic", language: "es", phrase: "uno dos", reason: "conflict" }],
     });
-    // The Command's own list starts empty, so its defaults never count against it.
     expect(seen[0]).toEqual({ "editor.bold": { es: [] } });
   });
 });

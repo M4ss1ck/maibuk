@@ -49,7 +49,6 @@ const WIRE: WireEntry[] = [
     response: { result: { tools } },
     status: 200,
   },
-  // A client asking twice still shows the model the definitions once.
   {
     method: "tools/list",
     request: { method: "tools/list" },
@@ -115,9 +114,7 @@ describe("the wire", () => {
     expect(tokens).toEqual({
       definitions: Math.ceil(JSON.stringify(tools).length / 4),
       instructions: 2,
-      // "Books 1-1 of 1" (14) and the error sentence (20).
       results: 4 + 5,
-      // "{}" (2) and '{"book":"abc"}' (14).
       arguments: 1 + 4,
       total: Math.ceil(JSON.stringify(tools).length / 4) + 2 + 9 + 5,
     });

@@ -70,7 +70,6 @@ function registerSample(): void {
   cleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
 }
 
-/** Seeds the Chapter the menu item targets; the live read is the store, not a constant. */
 function seedChapters(ids: string[]): void {
   useChapterStore.setState({
     chapters: ids.map<Chapter>((id) => ({ id }) as unknown as Chapter),

@@ -15,7 +15,6 @@ function textOf(node: HastNode): string {
   return (node.children ?? []).map(textOf).join("");
 }
 
-/** The text of every span highlight.js gives `className` in a Markdown code block. */
 function spans(source: string, className: "hljs-emphasis" | "hljs-strong"): string[] {
   const found: string[] = [];
   const walk = (node: HastNode) => {
@@ -62,8 +61,6 @@ describe("Markdown code block highlighting follows CommonMark underscore rules",
     );
   });
 
-  // Differential check against a CommonMark parser: wherever `marked` finds no
-  // underscore emphasis, the highlighter must not paint any either.
   it("agrees with marked on whether a line has underscore emphasis", () => {
     const marked = new Marked({ gfm: true });
     const lines = [

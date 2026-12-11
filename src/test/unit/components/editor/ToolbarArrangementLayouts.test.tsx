@@ -129,7 +129,6 @@ describe("the Toolbar layout by keyboard", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(status()).toHaveTextContent("toolbar.settings.pickedUp"));
     await user.keyboard("{ArrowLeft}");
-    // The preview follows the arrow before the drop.
     expect(shownStart()).toEqual(["history", "font", "d1", "basic-marks", "d2", "headings"]);
     expect(option(preview(), "toolbar.groups.font")).toHaveFocus();
 
@@ -198,7 +197,6 @@ describe("the Toolbar layout by keyboard", () => {
     act(() => option(tray(), "toolbar.settings.dividerSource").focus());
 
     await user.keyboard("{Enter}{ArrowUp}");
-    // Every slot right of here sits beside a divider or at the lane's end.
     await user.keyboard("{ArrowRight}{ArrowRight}");
     await user.keyboard("{Enter}");
 
@@ -224,7 +222,6 @@ describe("the Toolbar layout by keyboard", () => {
     );
 
     await user.keyboard("{Enter}{ArrowDown}");
-    // Carried into the tray, the divider has no option; the Divider source holds focus.
     expect(option(tray(), "toolbar.settings.dividerSource")).toHaveFocus();
     await user.keyboard("{Enter}");
 
@@ -236,7 +233,6 @@ describe("the Toolbar layout by keyboard", () => {
   it("never carries a divider into an empty End by the arrows", async () => {
     const user = userEvent.setup();
     setConfig({ start: [group("history"), divider("d1"), group("font")], end: [] });
-    // The empty End's slot sits on a row of its own below the Start buttons.
     const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element
     ) {
@@ -438,7 +434,6 @@ describe("the Selection layout by keyboard", () => {
 });
 
 describe("moving a carried button between wrapped preview rows", () => {
-  // A row's last slot and the next row's first slot are the same slot.
   const item = (left: number, top: number, before: number | null, after: number | null) => ({
     rect: new DOMRect(left, top, 40, 20),
     before,
@@ -448,7 +443,6 @@ describe("moving a carried button between wrapped preview rows", () => {
 
   it("skips the slot it already holds and takes the next nearest one", () => {
     const items = [item(0, 0, 0, 1), item(50, 40, 1, 2), item(200, 40, 2, 3)];
-    // Carried at slot 1, drawn at the end of the first row.
     expect(verticalMoveTarget(items, { x: 60, y: 10 }, 1, 1, same)).toBe(2);
   });
 
@@ -501,7 +495,6 @@ describe("the Toolbar layout by pointer (React Aria drag-and-drop)", () => {
         { type: "item", key: "basic-marks", dropPosition: "before" },
         "history"
       )
-      // Without History, the leading divider is not shown: Font, Basic marks...
     ).toEqual({ section: "start", index: 1 });
     expect(
       previewSlotOfDropTarget(

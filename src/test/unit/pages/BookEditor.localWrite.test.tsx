@@ -5,11 +5,6 @@ import type { EditorHandle } from "@/components/editor/Editor";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// The dataSafety harness, with the real book/chapter stores, the real Change
-// Feed wiring, and a real in-memory Library: an outside writer (a Plugin, an
-// import, an agent) reaches the open Chapter editor through its store, and
-// typing the writer flushed first is never lost.
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({
@@ -25,9 +20,6 @@ vi.mock("../../../features/links/link-index", () => ({
   reindexSource: mockReindex,
 }));
 
-// The mocked Editor stands in for TipTap's coalescer: `burst` holds keystrokes
-// the real Editor has not handed to `onUpdate` yet. It drains them the same
-// two ways the real one does: through the flush handle, and while unmounting.
 const { editorProps, burst } = vi.hoisted(() => ({
   editorProps: {
     current: null as null | {
@@ -119,8 +111,6 @@ vi.mock("../../../components/editor", async () => {
       editorProps.current = props;
       useImperativeHandle(props.ref, () => ({ flush: drainBurst, focus: () => {} }));
       useEffect(() => () => drainBurst(), []);
-      // The real Editor drops a dirty burst when outside content replaces the
-      // document (ADR 0002); the session must hand the burst over first.
       useEffect(() => {
         burst.current = null;
       }, [props.content]);
@@ -173,7 +163,6 @@ async function storedContent(): Promise<string | null> {
 type SaveChapter = (id: string, input: UpdateChapterInput) => Promise<Chapter | null>;
 let realSaveChapter: SaveChapter | null = null;
 
-/** Records the content of every save the editor's store performs. */
 function trackChapterSaves(): string[] {
   const saved: string[] = [];
   realSaveChapter = useChapterStore.getState().updateChapter;
@@ -186,7 +175,6 @@ function trackChapterSaves(): string[] {
   return saved;
 }
 
-/** Makes the editor's next store save fail, the way a full disk would. */
 function failChapterSaves(): void {
   realSaveChapter = useChapterStore.getState().updateChapter;
   useChapterStore.setState({
@@ -257,8 +245,6 @@ describe("BookEditor after a local write from outside its store", () => {
     act(() => {
       editorProps.current?.onUpdate("<p>Unsaved mine</p>");
     });
-    // No manual flush: the outside write itself must land the pending typing
-    // before it persists, so nothing typed is lost silently.
     await act(async () => {
       await updateChapterRow("chapter-1", { content: "<p>Written outside</p>" }, "local");
     });
@@ -273,8 +259,6 @@ describe("BookEditor after a local write from outside its store", () => {
     render(<BookEditor />);
     await settle();
 
-    // The Editor still holds these keystrokes; the outside write's flush must
-    // drain them through the flush handle before persisting.
     burst.current = "<p>Still coalescing</p>";
     await act(async () => {
       await updateChapterRow("chapter-1", { content: "<p>Written outside</p>" }, "local");
@@ -285,7 +269,7 @@ describe("BookEditor after a local write from outside its store", () => {
     expect(await storedContent()).toBe("<p>Written outside</p>");
   });
 
-  it("refuses an outside write when the pending save fails", async () => {
+  it("refuses an outside write when the pending save fails, persisting and emitting nothing while the editor still holds the text", async () => {
     const signals: ChangeFeedSignal[] = [];
     const off = onChange((signal) => {
       signals.push(signal);
@@ -304,7 +288,6 @@ describe("BookEditor after a local write from outside its store", () => {
     });
     off();
 
-    // Nothing persisted, nothing emitted, and the editor still holds the text.
     expect(await storedContent()).toBe("<p>Original</p>");
     expect(editorProps.current?.content).toBe("<p>Original</p>");
     expect(signals.filter(isEntityChange)).toEqual([]);
@@ -319,7 +302,6 @@ describe("BookEditor after a local write from outside its store", () => {
     });
     expect(editorProps.current?.content).toBe("<p>Written outside</p>");
 
-    // The author types on top of the outside content; the next save carries it.
     act(() => {
       editorProps.current?.onUpdate("<p>Written outside, then mine</p>");
     });
@@ -330,7 +312,7 @@ describe("BookEditor after a local write from outside its store", () => {
     expect(await storedContent()).toBe("<p>Written outside, then mine</p>");
   });
 
-  it("keeps typing done while the outside write awaits the database", async () => {
+  it("keeps typing done while the outside write awaits the Library write, typed after the flush and before the view refresh lands", async () => {
     const saved = trackChapterSaves();
     render(<BookEditor />);
     await settle();
@@ -348,12 +330,10 @@ describe("BookEditor after a local write from outside its store", () => {
     let write!: Promise<unknown>;
     await act(async () => {
       write = updateChapterRow("chapter-1", { content: "<p>Written outside</p>" }, "local");
-      // The write flushed the open editors and is waiting on the database.
       for (let tick = 0; tick < 50 && !reachedDatabase; tick++) await Promise.resolve();
     });
     expect(reachedDatabase).toBe(true);
 
-    // The author types after that flush, before the view refresh lands.
     act(() => {
       editorProps.current?.onUpdate("<p>Typed during the write</p>");
     });
@@ -369,11 +349,10 @@ describe("BookEditor after a local write from outside its store", () => {
 
     expect(saved).toEqual(["<p>Typed during the write</p>"]);
     expect(await storedContent()).toBe("<p>Typed during the write</p>");
-    // The outside content never replaced what the author was writing.
     expect(editorProps.current?.content).not.toBe("<p>Written outside</p>");
   });
 
-  it("keeps a coalescing burst typed while the outside write awaits the database", async () => {
+  it("keeps a coalescing burst typed while the outside write awaits the Library write", async () => {
     const saved = trackChapterSaves();
     render(<BookEditor />);
     await settle();
@@ -395,7 +374,6 @@ describe("BookEditor after a local write from outside its store", () => {
     });
     expect(reachedDatabase).toBe(true);
 
-    // The Editor still holds these keystrokes; they were not in the flush.
     burst.current = "<p>Coalescing during the write</p>";
 
     await act(async () => {

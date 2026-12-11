@@ -192,8 +192,6 @@ describe("SymbolAutocomplete", () => {
       await user.type(screen.getByRole("textbox"), ":smile");
       const listbox = await screen.findByRole("listbox", { name: "Symbols" });
 
-      // TipTap's ReactRenderer wraps the list in a plain div; the caret
-      // container (which carries the clamped left offset) is one level up.
       const container = listbox.parentElement?.parentElement as HTMLElement;
       expect(parseFloat(container.style.left)).toBe(8);
       expect(listbox).toHaveClass("max-w-[calc(100vw-1rem)]");

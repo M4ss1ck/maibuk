@@ -2,10 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The Settings screen had three section styles (cards, bare lists with
-// uppercase titles, top-border separators). Every section now goes through
-// SettingsSection; a hand-written <section> or section heading would bring
-// a fourth style back.
 const DIR = join(process.cwd(), "src/components/settings");
 
 describe("Settings section sources", () => {

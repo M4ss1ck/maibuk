@@ -243,7 +243,6 @@ describe("Notes repeated heading regression (behavioral)", () => {
     screen.getByText("go h2").click();
 
     await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
-    // loadNote must not have been called again - only scroll effect ran
     expect(loadNoteSpy).toHaveBeenCalledTimes(1);
   });
 

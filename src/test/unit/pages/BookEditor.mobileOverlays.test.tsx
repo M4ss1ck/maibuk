@@ -263,9 +263,6 @@ describe("BookEditor mobile overlays", () => {
   });
 
   it("keeps focus on the trigger when the chapters drawer closes before its open-focus frame", async () => {
-    // The opener focuses the drawer one animation frame later. Under load the
-    // drawer can close first; that late frame must not pull focus into the
-    // closed drawer (jsdom does not enforce inert, so the guard is ours).
     const frames: FrameRequestCallback[] = [];
     const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       frames.push(cb);
@@ -373,11 +370,7 @@ describe("BookEditor mobile overlays", () => {
     expect(chaptersButton).toHaveFocus();
   });
 
-  // The drawer is a dialog only while open; closed it is a labelled Pane with
-  // role="region". A permanent dialog role would strand focus: restoreChaptersFocus()
-  // bails when the active element sits inside [role="dialog"], which a closed
-  // drawer would still match.
-  it("pairs aria-modal with the dialog role and drops aria-modal when the drawer closes", async () => {
+  it("pairs aria-modal with the dialog role and drops aria-modal when the drawer closes, with the closed drawer a labelled region and not a permanent dialog", async () => {
     const user = userEvent.setup();
     const { container } = render(<BookEditor />);
 
@@ -388,7 +381,6 @@ describe("BookEditor mobile overlays", () => {
 
     screen.getByRole("button", { name: "chapters.title" }).focus();
     await user.keyboard("{Enter}");
-    // Escape is handled inside the drawer, so wait for focus to land there first.
     await waitFor(() => expect(drawer).toHaveFocus());
     expect(drawer).toHaveAttribute("role", "dialog");
     expect(drawer).toHaveAttribute("aria-modal", "true");

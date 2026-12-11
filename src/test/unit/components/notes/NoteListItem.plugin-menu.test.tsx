@@ -1,9 +1,3 @@
-/**
- * The Notes list row (NoteListItem) carries Maibuk's own actions and then the
- * Plugin Item Menu entries for its kind, with the Note as the target (#437).
- * The menu opens from the keyboard: Enter on the entry has reached the
- * Plugin's Worker with `{ kind: "note", id }`.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -111,7 +105,6 @@ describe("NoteListItem Plugin Item Menu entries", () => {
     const names = within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent);
-    // Maibuk's actions come first; the Plugin's entry is appended after them.
     expect(names[0]).toBe("Rename");
     expect(names[names.length - 1]).toBe("Inspect note");
 
@@ -130,8 +123,6 @@ describe("NoteListItem Plugin Item Menu entries", () => {
 
   it("cancels from the live store read when the Note is gone", async () => {
     registerSample();
-    // The row is rendered from data the store no longer holds: the entry must
-    // not reach the Plugin with a target the host cannot vouch for.
     const user = userEvent.setup();
     const { container } = render(
       <NoteListItem note={buildNote()} isSelected={false} onSelect={vi.fn()} onRename={vi.fn()} />

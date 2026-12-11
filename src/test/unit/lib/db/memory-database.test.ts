@@ -40,9 +40,6 @@ describe("createMemoryDatabase()", () => {
   });
 
   it("opens after the EPUB exporter has loaded, which once replaced SharedArrayBuffer", async () => {
-    // epub-gen-memory's browser bundle assigned a plain object to
-    // window.SharedArrayBuffer; SQLite's bootstrap then threw on its
-    // `instanceof` check and no Tutorial Library could open (#646).
     const real = globalThis.SharedArrayBuffer;
     const { loadEpubGen } = await import("@/features/export/load-epub-gen");
     await loadEpubGen();

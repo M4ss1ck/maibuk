@@ -10,12 +10,7 @@ vi.mock("@tauri-apps/plugin-updater", () => ({ check: mockCheck }));
 
 const { classifyUpdateError, tauriUpdater } = await import("@/lib/platform/tauri/updater");
 
-// The plugin rejects with its Error's Display string (error.rs:96, serialize_str
-// of to_string()). Every message below is copied from the crate versions in
-// Cargo.lock: tauri-plugin-updater 2.10.1, reqwest 0.13.5, minisign-verify
-// 0.2.5, base64 0.22.1, tempfile 3.24.0, and std::io's "<kind> (os error N)".
 const CASES: [message: string, reason: UpdateFailureReason, source: string][] = [
-  // Offline: the feed or the download cannot be reached, or drops mid-stream.
   [
     "error sending request for url (https://github.com/M4ss1ck/maibuk/releases/latest/download/latest.json)",
     "offline",
@@ -38,7 +33,6 @@ const CASES: [message: string, reason: UpdateFailureReason, source: string][] = 
     "offline",
     "updater.rs:691 Error::Network, error.rs:51 wraps it in backticks",
   ],
-  // The feed has nothing for this install: the Download Page.
   [
     "the platform `linux-x86_64-deb` was not found in the response `platforms` object",
     "no-asset",
@@ -75,7 +69,6 @@ const CASES: [message: string, reason: UpdateFailureReason, source: string][] = 
     "no-asset",
     "error.rs:79; Windows install: updater.rs:928 the file is neither exe nor msi",
   ],
-  // Signature: never installs.
   [
     "The signature verification failed",
     "bad-signature",
@@ -94,14 +87,12 @@ const CASES: [message: string, reason: UpdateFailureReason, source: string][] = 
     "bad-signature",
     "error.rs:60 SignatureUtf8, updater.rs:1468",
   ],
-  // deb and rpm: the admin password was not given.
   [
     "Failed to install package",
     "cancelled-auth",
     "pkexec dismissed (updater.rs:1113), zenity/kdialog cancelled (:1126), then terminal sudo with no tty fails: updater.rs:1144",
   ],
   ["Authentication failed or was cancelled", "cancelled-auth", "error.rs:73"],
-  // AppImage in a folder the author cannot write to.
   [
     "Permission denied (os error 13)",
     "not-writable",
@@ -118,7 +109,6 @@ const CASES: [message: string, reason: UpdateFailureReason, source: string][] = 
     "not-writable",
     "error.rs:67, updater.rs:1046",
   ],
-  // Anything else is worded generically and keeps Retry.
   [
     "There is not enough space on the disk. (os error 112)",
     "other",

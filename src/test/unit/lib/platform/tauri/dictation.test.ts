@@ -165,8 +165,6 @@ describe("TauriRecognizerHost", () => {
 
 describe("tauriModelFiles", () => {
   it("reports progress and cancels through the command", async () => {
-    // The backend fails the install once it is told to cancel, as it does for
-    // real: the cancel command is what settles the pending install.
     let failInstall!: (reason: unknown) => void;
     const installFailed = new Promise<never>((_, reject) => {
       failInstall = reject;

@@ -33,7 +33,6 @@ describe("installAlwaysOnTopReapply", () => {
     captured = null;
     platformState.isDesktop = true;
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    // Reset the module-level install guard so each test installs fresh.
     vi.resetModules();
   });
 
@@ -52,28 +51,25 @@ describe("installAlwaysOnTopReapply", () => {
     expect(mockSetAlwaysOnTop).toHaveBeenCalledWith(true);
   });
 
-  it("does nothing when always-on-top is disabled", async () => {
+  it("does nothing when always-on-top is disabled, then re-applies on the same listener once enabled", async () => {
     alwaysOnTopRef.value = false;
     await installFresh();
 
     captured!({ payload: true });
     expect(mockSetAlwaysOnTop).not.toHaveBeenCalled();
 
-    // Witness: the same listener re-applies once the setting is on. It runs
-    // after the ignored focus event, so the negative above is settled.
     alwaysOnTopRef.value = true;
     captured!({ payload: true });
     expect(mockSetAlwaysOnTop).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing when the window loses focus", async () => {
+  it("does nothing when the window loses focus, then re-applies on a later focus event on the same listener", async () => {
     alwaysOnTopRef.value = true;
     await installFresh();
 
     captured!({ payload: false });
     expect(mockSetAlwaysOnTop).not.toHaveBeenCalled();
 
-    // Witness: a later focus event on the same listener does re-apply.
     captured!({ payload: true });
     expect(mockSetAlwaysOnTop).toHaveBeenCalledTimes(1);
   });

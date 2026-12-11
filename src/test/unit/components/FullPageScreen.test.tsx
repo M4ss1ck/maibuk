@@ -27,10 +27,6 @@ describe("FullPageScreen", () => {
   });
 });
 
-// The bottom bars of the full-page editors are only tappable on Android if the
-// pages size themselves against FullPageScreen's padded box. A page root using
-// h-dvh is viewport-tall and pushes its own bottom bar back under the
-// navigation bar, so guard against the class reappearing.
 describe("full-page editor roots", () => {
   const pages = [
     "src/pages/BookEditor.tsx",
@@ -40,7 +36,9 @@ describe("full-page editor roots", () => {
     "src/pages/Ephemeral.tsx",
   ];
 
-  it.each(pages)("%s sizes against its layout wrapper, not the viewport", (page) => {
+  it.each(
+    pages
+  )("%s sizes against its layout wrapper, not the viewport, so its bottom bar stays tappable above the Android navigation bar", (page) => {
     expect(readFileSync(page, "utf8")).not.toContain("h-dvh");
   });
 });

@@ -2,11 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Issue #900: reduced motion is one root attribute (src/lib/motion.ts) rather
-// than a CSS media query, so the stylesheet must key off data-motion="reduce".
 const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
 
-/** The declarations of the first rule whose selector line contains `selector`. */
 function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = css.match(new RegExp(`(?:^|\\n)[ \\t]*${escaped}[^{}]*\\{([^}]*)\\}`));

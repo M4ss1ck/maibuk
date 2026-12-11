@@ -72,7 +72,6 @@ describe("collectPressable and findByName", () => {
     render(<ModalHarness />);
     await user.click(screen.getByRole("button", { name: "Page action" }));
     await screen.findByRole("dialog");
-    // Only the dialog's control matches; the page behind does not.
     expect(findByName("Dialog action").map((el) => el.textContent)).toEqual(["Dialog action"]);
     expect(findByName("Page action")).toEqual([]);
   });
@@ -84,7 +83,6 @@ describe("collectPressable and findByName", () => {
     await waitFor(() =>
       expect(screen.getByRole("menuitem", { name: "Second action" })).toBeInTheDocument()
     );
-    // The menu item matches; a page control with another name never matches it.
     expect(findByName("Second action").map((el) => el.textContent)).toContain("Second action");
     expect(findByName("Second action").some((el) => el.textContent === "Page button")).toBe(false);
   });
@@ -142,14 +140,12 @@ describe("pressByName and pressChoice", () => {
     );
     const result = pressByName("duplicate");
     expect(result).toEqual({ kind: "choices", count: 2 });
-    // Badges render the 1-based numbers.
     await screen.findByText("1");
     expect(screen.getByText("2")).toBeInTheDocument();
     const pressed = pressChoice(2);
     expect(pressed.kind).toBe("pressed");
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
-    // Badges disappear once a choice is pressed.
     await waitFor(() => expect(screen.queryByText("1")).not.toBeInTheDocument());
     expect(useClickChoicesStore.getState().choices).toEqual([]);
     clearChoices();
@@ -191,7 +187,6 @@ describe("Click by Name during a Tutorial run", () => {
         </div>
       </>
     );
-    // The runner marks the app inert; the topmost layer is the Tutorial card.
     expect(findByName("Author action")).toEqual([]);
     expect(findByName("Tutorial action")).toHaveLength(1);
   });

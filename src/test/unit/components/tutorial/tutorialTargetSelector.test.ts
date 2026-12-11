@@ -2,9 +2,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { tutorialTargetSelector } from "@/components/tutorial/TutorialRunner";
 
-// A step's anchor is a token list: one element can carry several step ids, and
-// a selector matches a whole token, never a prefix of one.
-
 describe("tutorialTargetSelector()", () => {
   afterEach(() => {
     for (const element of document.querySelectorAll("[data-tutorial]")) element.remove();

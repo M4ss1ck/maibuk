@@ -132,8 +132,6 @@ vi.mock("@/features/canvas/encodeCanvasImage", async (importOriginal) => {
 
 const { mockReadCopiedImageFile } = vi.hoisted(() => ({ mockReadCopiedImageFile: vi.fn() }));
 
-// The OS clipboard, read only for a file a file manager copied. The page runs
-// as the web build here: drops arrive as DOM events, not Tauri webview events.
 vi.mock("@/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform")>()),
   IS_TAURI: false,
@@ -168,7 +166,6 @@ vi.mock("@xyflow/react", () => ({
   useStore: (selector: (state: typeof mocks.flowState) => unknown) => selector(mocks.flowState),
 }));
 
-// The real keys, so a test can assert the options a key is asked for.
 const { mockT } = vi.hoisted(() => ({ mockT: vi.fn((key: string) => key) }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -179,13 +176,10 @@ vi.mock("react-i18next", async (importOriginal) => ({
 const esFast = MODEL_CATALOG.find((m) => m.languages[0] === "es" && m.tier === "fast")!.id;
 const enFast = MODEL_CATALOG.find((m) => m.languages[0] === "en" && m.tier === "fast")!.id;
 
-// The Bar mounts with the page; keep its startup effect off the real runtime.
 vi.mock("@/features/dictation/runtime", () => ({
   getDictation: async () => ({ session: { toggle: vi.fn() } }),
 }));
 
-// The header hosts the real sync button; isolate the flow here while still
-// verifying its contextual scope wiring through the captured props.
 const syncButtonProps = { current: null as null | { defaultScope?: string } };
 vi.mock("@/components/sync/SyncStatusButton", () => ({
   SyncStatusButton: (props: { defaultScope?: string }) => {
@@ -204,8 +198,6 @@ function deferred() {
   return { promise, resolve };
 }
 
-// Navigation the tests drive: a move between Canvases happens inside the one
-// mounted editor, exactly as the router does it in the app.
 const navigateTo = { current: null as null | ((to: string, state?: unknown) => void) };
 
 function NavigateProbe() {
@@ -268,7 +260,6 @@ function renderCanvas(
   );
 }
 
-/** The page mocks `nodeTypes`, so the placed Label is rendered here on its own. */
 function labelFlowNode(node: LabelCanvasNode) {
   const sides = { connected: false, incoming: false, outgoing: false };
   return (
@@ -329,10 +320,9 @@ describe("Canvas page", () => {
     });
   });
 
-  it("loads the books and Notes the canvas page shares with the Library", () => {
+  it("loads the books and Notes the canvas page shares with the Library, including Notes for a Text Box Link dialog on a Canvas with no references", () => {
     renderCanvas();
     expect(mocks.actions.loadBooks).toHaveBeenCalledTimes(1);
-    // A Text Box's Link dialog offers Notes even on a Canvas with no references.
     expect(mocks.actions.loadNotes).toHaveBeenCalledTimes(1);
   });
 
@@ -369,8 +359,6 @@ describe("Canvas page", () => {
     ]);
     expect(screen.getByRole("button", { name: "nav.backTo" })).toBeInTheDocument();
 
-    // The same Canvas opened again, with nothing handing back: the visit's state
-    // is gone, so the editor is a plain one now.
     await act(async () => {
       navigateTo.current?.("/canvas/canvas-1");
     });
@@ -384,7 +372,6 @@ describe("Canvas page", () => {
     mocks.actions.saveDoc.mockReturnValueOnce(leavingSave.promise);
     renderCanvas();
 
-    // An unsaved edit on canvas-1: the session holds content to Flush on leaving.
     mocks.state.revision = 1;
     fireEvent.change(screen.getByRole("textbox", { name: "canvas.renameCanvas" }), {
       target: { value: "Map edited" },
@@ -394,8 +381,6 @@ describe("Canvas page", () => {
       navigateTo.current?.("/canvas/canvas-2");
     });
 
-    // The leaving save is still in flight: the editor stays on canvas-1's store
-    // state, so loading canvas-2 now would read the wrong Canvas.
     expect(mocks.actions.saveDoc).toHaveBeenCalled();
     expect(mocks.actions.loadCanvas).not.toHaveBeenCalledWith("canvas-2");
 
@@ -497,9 +482,7 @@ describe("Canvas page", () => {
       onNodesChange([{ type: "position", id: "node", position: { x: 97, y: 0 }, dragging: true }]);
     });
 
-    // The dragged node's end edge at 197 lands on the target's start edge at 200.
     expect(mocks.actions.moveNodeLive).toHaveBeenCalledWith("node", { x: 100, y: 0 });
-    // The ReactFlow mock renders no children, so the guide store stands in for the DOM line.
     expect(useSnapGuides.getState().guideX).toBe(200);
 
     act(() => {
@@ -558,14 +541,11 @@ describe("Canvas page", () => {
   });
 
   describe("placement tools", () => {
-    // The mocked store has no reducer, so the tool a key sets is read back from the mocked state.
     function armTool(toolMode: "textBox" | "reference" | "image" | "widget") {
       Object.assign(mocks.state, { toolMode });
     }
 
     beforeEach(() => {
-      // readyState selects an edge, and its inspector then takes focus on mount. The keys
-      // under test are pressed with focus on the page, so they start with nothing selected.
       Object.assign(mocks.state, { selectedEdgeId: null });
     });
 
@@ -635,7 +615,7 @@ describe("Canvas page", () => {
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
     });
 
-    it("places an armed Text Box at the view center with the second Enter", async () => {
+    it("places an armed Text Box at the view center with the second Enter, stepping out by 24 when the center is occupied", async () => {
       const user = userEvent.setup();
       armTool("textBox");
       renderCanvas();
@@ -649,7 +629,6 @@ describe("Canvas page", () => {
           id: expect.any(String),
           kind: "text",
           html: "<p></p>",
-          // The view center (0, 0) is held by the node at (0, 0), so the spot steps out by 24.
           position: { x: 24, y: 24 },
         })
       );
@@ -658,8 +637,6 @@ describe("Canvas page", () => {
 
     it("places an armed Label at the view center and types straight into it", async () => {
       const user = userEvent.setup();
-      // The mocked store has no reducer: these two actions mirror the store's
-      // placement and text commit so the Label's own editor can be exercised.
       mocks.actions.placeLabel.mockImplementation((node: LabelCanvasNode) => {
         const doc = mocks.state.doc as { nodes: LabelCanvasNode[] };
         Object.assign(mocks.state, {
@@ -680,8 +657,6 @@ describe("Canvas page", () => {
       await user.click(screen.getByRole("button", { name: "canvas.addLabel" }));
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("label");
 
-      // The mocked store has no reducer or subscription. Remount with the
-      // armed mode so the page's Enter binding sees it.
       unmount();
       Object.assign(mocks.state, { toolMode: "label" });
       renderCanvas();
@@ -918,7 +893,6 @@ describe("Canvas page", () => {
       expect(mocks.actions.setToolMode).toHaveBeenCalledWith("widget");
     });
 
-    // Walk the dialog by keyboard only: every template is a tab stop in order.
     async function pickTemplate(user: ReturnType<typeof userEvent.setup>, labelKey: string) {
       const dialog = await screen.findByRole("dialog", { name: "canvas.widgetPickerTitle" });
       const button = within(dialog).getByRole("button", { name: labelKey });
@@ -1002,7 +976,6 @@ describe("Canvas page", () => {
   describe("pasting an image", () => {
     const imageFile = () => new File(["png"], "cat.png", { type: "image/png" });
 
-    // jsdom has no DataTransfer: this keeps the shapes the router reads.
     function imageClipboard(file: File): DataTransfer {
       return {
         files: [file] as unknown as FileList,
@@ -1036,14 +1009,12 @@ describe("Canvas page", () => {
         src: "data:image/jpeg;base64,NEW",
         width: 320,
         height: 160,
-        // The pointer left the surface, so the image lands at the view center.
         position: { x: 0, y: 0 },
         fileName: "cat.png",
       });
       expect(mocks.actions.selectNode).toHaveBeenCalledWith(added.id);
     });
 
-    // WebKitGTK gives a file-manager copy only an empty text/uri-list.
     function copiedFileClipboard(): DataTransfer {
       return {
         files: [] as unknown as FileList,
@@ -1093,7 +1064,6 @@ describe("Canvas page", () => {
 
       act(() => {
         document.body.dispatchEvent(event);
-        // The native paste lands in the field focused during the event.
         const img = document.createElement("img");
         img.setAttribute("src", "blob:http://localhost/1");
         (document.activeElement as HTMLElement).append(img);
@@ -1149,11 +1119,7 @@ describe("Canvas page", () => {
       toastError.mockRestore();
     });
 
-    it("leaves a paste that began in a Text Box even after the editor ends editing mid-event", async () => {
-      // WebKitGTK: the event carries only text/uri-list, so ProseMirror's
-      // capturePaste moves focus out of the editor while the paste is still
-      // being dispatched; the Text Box blurs, commits, and stops editing
-      // before the event bubbles up to the document.
+    it("leaves a paste that began in a Text Box even after the editor ends editing mid-event on a WebKitGTK text/uri-list paste", async () => {
       mockReadCopiedImageFile.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
       Object.assign(mocks.state, { editingNodeId: "node" });
       renderCanvas();
@@ -1163,8 +1129,6 @@ describe("Canvas page", () => {
       editor.append(trailingBreak);
       document.body.append(editor);
       editor.focus();
-      // The Text Box commits on that blur and its editor view is destroyed,
-      // which strips contenteditable and detaches the DOM the event targets.
       editor.addEventListener("paste", () => {
         Object.assign(mocks.state, { editingNodeId: null });
         editor.removeAttribute("contenteditable");
@@ -1199,7 +1163,6 @@ describe("Canvas page", () => {
   describe("pasting an HTML document", () => {
     const HTML_DOCUMENT = "<!doctype html><html><head><title>T</title></head><body></body></html>";
 
-    // jsdom has no DataTransfer: this keeps the shapes the handlers read.
     function textClipboard(text: string): DataTransfer {
       return {
         files: [] as unknown as FileList,
@@ -1272,7 +1235,6 @@ describe("Canvas page", () => {
   describe("dropping image files", () => {
     const imageFile = (name: string) => new File(["png"], name, { type: "image/png" });
 
-    // jsdom has no DataTransfer: this keeps the shapes the drop handler reads.
     function fileTransfer(files: File[]): DataTransfer {
       return {
         files: files as unknown as FileList,
@@ -1285,7 +1247,6 @@ describe("Canvas page", () => {
       } as unknown as DataTransfer;
     }
 
-    // jsdom's events carry none of the drag payload, so it is attached directly.
     function dragEvent(type: string, files: File[], at = { x: 100, y: 200 }): Event {
       const event = new Event(type, { bubbles: true, cancelable: true });
       Object.defineProperty(event, "dataTransfer", { value: fileTransfer(files) });
@@ -1310,7 +1271,6 @@ describe("Canvas page", () => {
         if (source.type !== "image/png") throw new CanvasImageError("unsupported");
         return { src: "data:image/png;base64,DROP", width: 640, height: 320 };
       });
-      // Undo is only enabled with history behind it.
       Object.assign(mocks.state, { past: [{ nodes: [], edges: [] }] });
       renderCanvas();
 
@@ -1335,14 +1295,12 @@ describe("Canvas page", () => {
         position: { x: 100, y: 200 },
         fileName: "one.png",
       });
-      // The second image cascades; the skipped text file does not advance it.
       expect(added[1].position).toEqual({ x: 124, y: 224 });
       expect(added[1].fileName).toBe("two.png");
       expect(mocks.actions.selectNode).toHaveBeenCalledWith(added[1].id);
       await waitFor(() => expect(toastError).toHaveBeenCalledWith("canvas.dropSkipped"));
       expect(mockT).toHaveBeenCalledWith("canvas.dropSkipped", { count: 1 });
 
-      // Both images went in through one addNodes, so one Undo takes them back.
       fireEvent.click(screen.getByRole("button", { name: "canvas.undo" }));
       expect(mocks.actions.undo).toHaveBeenCalledTimes(1);
       expect(mocks.actions.addNodes).toHaveBeenCalledTimes(1);
@@ -1365,7 +1323,6 @@ describe("Canvas page", () => {
     it("claims a drop onto a Text Box's editor, so the editor never inlines it", async () => {
       mockEncode.mockResolvedValue({ src: "data:image/png;base64,DROP", width: 640, height: 320 });
       renderCanvas();
-      // Stands in for ProseMirror's own drop handler on a Text Box.
       const editor = document.createElement("div");
       editor.setAttribute("contenteditable", "true");
       const editorDrop = vi.fn();
@@ -1607,7 +1564,6 @@ describe("Canvas page", () => {
     const column = toolArea?.parentElement;
     expect(column?.className).toContain("inset-y-4");
     expect(column?.className).toContain("flex-col");
-    // Two tools' room survives a tall card; the card's slot scrolls instead.
     expect(toolArea?.className).toContain("min-h-24");
     expect(toolArea?.className).toContain("flex-1");
     expect(toolArea?.className).toContain("overflow-y-auto");
@@ -1655,12 +1611,10 @@ describe("Canvas page", () => {
     const mics = document.querySelectorAll('[data-bar-part="mic"]');
     expect(mics).toHaveLength(1);
     const mic = mics[0]!;
-    // readyState selects an edge, so the inspector is the card before the bar.
     const closeButton = screen.getByRole("button", { name: "common.close" });
     const inspector = closeButton.parentElement?.parentElement;
     const inspectorSlot = inspector?.parentElement;
 
-    // Mic → frame → bar root → column, the same column that holds the inspector.
     expect(mic.parentElement?.parentElement?.parentElement).toBe(inspectorSlot?.parentElement);
     expect(inspectorSlot?.parentElement?.className).toContain("inset-y-4");
     expect(
@@ -1705,7 +1659,6 @@ describe("Canvas page", () => {
     const deleteButton = screen.getByRole("button", { name: "canvas.deleteSelection" });
 
     expect(syncButtonProps.current?.defaultScope).toBe("canvases");
-    // Shared sync button sits immediately before Delete Selection in the header.
     expect(syncButton.nextElementSibling).toBe(deleteButton);
   });
 

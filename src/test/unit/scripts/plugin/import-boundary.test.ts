@@ -1,9 +1,3 @@
-// The import boundary an external Plugin must respect (issues #455, #450):
-// only `@maibuk/plugin-sdk` (and subpaths) or a relative file inside the folder
-// may be imported; `@maibuk/plugin-test-kit` stays to test files; Node builtins
-// stay out of source; a private `@/`, an absolute path, another `@maibuk/`
-// package, or a relative path that leaves the folder is a violation reported
-// with its file, line, specifier, and reason.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

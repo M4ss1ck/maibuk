@@ -10,7 +10,6 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 
 const { tauriClipboard } = await import("@/lib/platform/tauri/clipboard");
 
-/** The command's response: the MIME type, one `\n`, then the file bytes. */
 function copiedFileResponse(type: string, bytes: number[]): ArrayBuffer {
   const payload = [...new TextEncoder().encode(`${type}\n`), ...bytes];
   return new Uint8Array(payload).buffer;

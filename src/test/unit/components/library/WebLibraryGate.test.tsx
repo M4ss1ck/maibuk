@@ -4,13 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { WebLibraryGate } from "@/components/library/WebLibraryGate";
 import "@/i18n";
 
-/**
- * The three web Library states the author can meet (ADR 0035). Playwright can
- * preview neither a private window nor a failed move, so the in-memory notice
- * and the migration-failed notices are proven here and by the locked screen's
- * E2E row.
- */
-
 describe("WebLibraryGate", () => {
   it("never opens the app in a tab another tab's Library owns", async () => {
     const open = vi.fn().mockResolvedValue({ kind: "locked" });

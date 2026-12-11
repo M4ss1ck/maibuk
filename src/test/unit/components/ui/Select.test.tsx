@@ -219,7 +219,6 @@ describe("Select", () => {
       expect(trigger).toHaveFocus();
       await user.keyboard("{Enter}");
       const listbox = screen.getByRole("listbox");
-      // The list does not shrink to the narrow trigger.
       expect(listbox.closest("[data-trigger]")).toHaveClass("min-w-32");
       await user.keyboard("{ArrowDown}{Enter}");
       expect(onChange).toHaveBeenCalledWith("banana");

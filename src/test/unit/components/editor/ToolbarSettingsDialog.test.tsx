@@ -74,11 +74,7 @@ beforeEach(() => {
   useSettingsStore.setState({ toolbarConfig: cloneConfig(TEST_CONFIG) });
 });
 
-// ─── helpers ───────────────────────────────────────────────────────────
-
-// These tests drive the List layout; the dialog opens on Toolbar.
 function renderDialog() {
-  // Plugin buttons in the previews read the active route.
   const view = render(
     <MemoryRouter>
       <ToolbarSettingsDialog editor={makeToolbarEditor()} isOpen onClose={vi.fn()} />
@@ -104,7 +100,6 @@ function getDragHandle(row: HTMLElement): HTMLElement {
   return within(row).getByRole("button", { name: "toolbar.settings.dragHandle" });
 }
 
-/** Drops or cancels a keyboard drag; the footer's Close button is outside its drop targets. */
 async function endDrag(user: ReturnType<typeof userEvent.setup>, key: "{Enter}" | "{Escape}") {
   await endKeyboardDrag(
     user,
@@ -146,8 +141,6 @@ function mockStartGridLayout() {
   return startGrid;
 }
 
-// ─── rendering ────────────────────────────────────────────────────────
-
 it("renders two labelled grids with section headers inside and labels for each entry", () => {
   renderDialog();
   expect(findStartGrid()).toBeInTheDocument();
@@ -161,8 +154,6 @@ it("renders two labelled grids with section headers inside and labels for each e
   expect(findRowByName(/toolbar\.groups\.history/)).toBeInTheDocument();
   expect(findRowByName(/toolbar\.groups\.basicMarks/)).toBeInTheDocument();
 });
-
-// ─── visibility toggles ───────────────────────────────────────────────
 
 it("toggles group toolbar visibility via keyboard Space and reflects store state", async () => {
   const user = userEvent.setup();
@@ -299,8 +290,6 @@ it("offers Font and Line Height in the Selection layout's tray", async () => {
   ]);
 });
 
-// ─── contextual add divider controls ───────────────────────────────────
-
 describe("contextual add divider controls", () => {
   it("exposes an Add divider control at eligible middle and end gaps", () => {
     useSettingsStore.setState({
@@ -417,15 +406,12 @@ describe("contextual add divider controls", () => {
   });
 });
 
-// ─── touch: add divider from the row's actions column ─────────────────
-
 describe("add divider below (touch)", () => {
   it("offers Add divider below in the actions column of rows with an eligible gap", () => {
     renderDialog();
 
     const cell = screen.getByTestId("toolbar-divider-below-start-3");
     expect(cell.closest('[role="row"]')).toContainElement(cell);
-    // Hidden with a mouse, where the between-rows control appears on hover.
     expect(cell).toHaveClass("[&>*]:hidden", "pointer-coarse:[&>*]:inline-flex");
     expect(screen.queryByTestId("toolbar-divider-below-start-1")).not.toBeInTheDocument();
   });
@@ -458,8 +444,6 @@ describe("add divider below (touch)", () => {
   });
 });
 
-// ─── direct move up/down buttons ──────────────────────────────────────
-
 it("moves entries up and down via keyboard Enter and disables move buttons at boundaries", async () => {
   const user = userEvent.setup();
   renderDialog();
@@ -477,8 +461,6 @@ it("moves entries up and down via keyboard Enter and disables move buttons at bo
   expect(reordered[0].kind).toBe("divider");
   expect(reordered[1].kind === "group" && reordered[1].id).toBe("history");
 });
-
-// ─── keyboard operation of every control ──────────────────────────────
 
 describe("keyboard operation of every control", () => {
   it("toggles toolbar switch via Space", async () => {
@@ -599,7 +581,6 @@ describe("keyboard operation of every control", () => {
 
     const historyRow = findRowByName(/toolbar\.groups\.history/);
     const dragHandle = getDragHandle(historyRow);
-    // Outside a drag, hovering the row reveals the control.
     const control = screen.getByTestId("toolbar-add-divider-start-3");
     expect(control).toHaveClass("group-hover:opacity-100");
 
@@ -607,7 +588,6 @@ describe("keyboard operation of every control", () => {
     await user.keyboard("{Enter}");
     await waitForKeyboardDrag();
 
-    // During drag, isDragging=true keeps it hidden even under the pointer.
     expect(control).toHaveClass("pointer-events-none", "opacity-0");
     expect(control).not.toHaveClass("group-hover:opacity-100");
 
@@ -616,8 +596,6 @@ describe("keyboard operation of every control", () => {
     expect(useSettingsStore.getState().toolbarConfig.start[0].id).toBe("history");
   });
 });
-
-// ─── keyboard navigation: arrows, home, end ───────────────────────────
 
 describe("keyboard navigation (React Aria GridList)", () => {
   it("ArrowDown moves focus to next row without reordering entries", async () => {
@@ -703,8 +681,6 @@ describe("keyboard navigation (React Aria GridList)", () => {
   });
 });
 
-// ─── keyboard drag-and-drop ───────────────────────────────────────────
-
 describe("keyboard drag-and-drop (React Aria)", () => {
   it("reorders downward and keeps focus on the moved row after drop", async () => {
     const user = userEvent.setup();
@@ -720,7 +696,6 @@ describe("keyboard drag-and-drop (React Aria)", () => {
     const state = useSettingsStore.getState().toolbarConfig;
     expect(state.start[2].kind === "group" && state.start[2].id).toBe("history");
 
-    // After drop, focus is on the moved row
     await waitFor(() => expect(findRowByName(/toolbar\.groups\.history/)).toHaveFocus());
   });
 
@@ -757,7 +732,6 @@ describe("keyboard drag-and-drop (React Aria)", () => {
     dragHandle.focus();
     await user.keyboard("{Enter}");
     await waitForKeyboardDrag();
-    // Tab moves the drag to the End section's own drop target.
     await user.keyboard("{Tab}");
     expect(findEndGrid()).toContainElement(document.activeElement as HTMLElement);
     await endDrag(user, "{Enter}");
@@ -815,8 +789,6 @@ describe("keyboard drag-and-drop (React Aria)", () => {
   });
 });
 
-// ─── pointer reorder ──────────────────────────────────────────────────
-
 describe("pointer drag-and-drop (React Aria)", () => {
   it("reorders within a section by dragging via native drag events", async () => {
     renderDialog();
@@ -864,8 +836,6 @@ describe("pointer drag-and-drop (React Aria)", () => {
   });
 });
 
-// ─── reset & close ────────────────────────────────────────────────────
-
 it("resets to defaults only after the inline confirm step", () => {
   renderDialog();
   const resetButton = screen.getByRole("button", {
@@ -896,8 +866,6 @@ it("calls onClose when the Close button is clicked", () => {
   fireEvent.click(screen.getByRole("button", { name: "toolbar.settings.close", hidden: true }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
-
-// ─── column headers and tooltips ──────────────────────────────────────
 
 describe("column headers and tooltips", () => {
   beforeEach(() => {
@@ -1038,9 +1006,6 @@ describe("column headers and tooltips", () => {
 });
 
 describe("nested row controls by keyboard", () => {
-  // These GridList rows carry no row-level onAction: the assertion is that the
-  // nested control's own action runs exactly once and the lane holds no other
-  // change (no reorder, no selection side effect).
   it.each([
     "{Enter}",
     " ",
@@ -1082,7 +1047,6 @@ describe("runtime Plugin buttons", () => {
         selectionToolbar: [],
       },
     });
-    // The Plugin leaves; its ids stay in the config as retained arrangement.
     unregisters.pop()?.();
   }
 
@@ -1136,8 +1100,6 @@ describe("runtime Plugin buttons", () => {
       unregister = registerToolbarButtons("echoes", { buttons: [{ id: "gone" }] });
     });
     try {
-      // The row appears with its retained arrangement intact, named by its
-      // local id until the wiring slice resolves more.
       const row = findRowByName("gone");
       expect(
         within(row).getByRole("switch", { name: "toolbar.settings.toolbarVisible" })

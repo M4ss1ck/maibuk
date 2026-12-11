@@ -1,14 +1,6 @@
-/**
- * The web Plugin secret store: session-only in memory by default, with a
- * per-Plugin opt-in "remember on this device" that persists that Plugin's
- * credentials in localStorage. A new store over the same storage sees only the
- * remembered Plugins' values; a storage that throws (private mode, quota) or
- * holds corrupt JSON degrades to session-only and never breaks a read.
- */
 import { describe, expect, it } from "vitest";
 import { createWebPluginSecretStore } from "@/lib/platform/web/secrets";
 
-/** A minimal in-memory Storage stand-in. */
 function fakeStorage(): Storage {
   const map = new Map<string, string>();
   return {
@@ -29,7 +21,6 @@ function fakeStorage(): Storage {
   };
 }
 
-/** A Storage whose every access throws, like private mode or a full quota. */
 function brokenStorage(): Storage {
   const fail = () => {
     throw new Error("storage unavailable");
@@ -129,10 +120,8 @@ describe("createWebPluginSecretStore()", () => {
 
     await store.setRemembered("tracer", false);
 
-    // Memory keeps this session's value.
     await expect(store.read("tracer", "token")).resolves.toBe("s3cr3t");
     expect(store.isRemembered("tracer")).toBe(false);
-    // The persisted copy is gone; another Plugin's is untouched.
     expect(JSON.parse(storage.getItem(VALUES_KEY) as string)).toEqual({
       echoes: { token: "kept" },
     });

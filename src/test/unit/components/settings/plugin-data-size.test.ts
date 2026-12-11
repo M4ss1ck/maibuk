@@ -1,8 +1,3 @@
-/**
- * The Plugin data-size formatter (#443): binary units labelled MB/KB, with the
- * number localized so Spanish reads "4,5 MB", and the unit labels read from
- * locale keys (the caller passes `t`) so `plugin-data-size.ts` stays pure.
- */
 import { describe, expect, it } from "vitest";
 import "@/i18n";
 import i18n from "@/i18n";

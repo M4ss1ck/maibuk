@@ -8,12 +8,10 @@ import {
   transformBox,
 } from "@/lib/label-transform";
 
-/** A box centred on the canvas, 40 units wide and 20 units high unless a test says otherwise. */
 function box(overrides: Partial<TransformBox> = {}): TransformBox {
   return { x: 100, y: 50, width: 40, height: 20, rotation: 0, ...overrides };
 }
 
-/** Where a point of a box's own frame sits on the canvas, in Canvas units. */
 function pageOf(frame: TransformBox, local: Point): Point {
   const angle = (frame.rotation * Math.PI) / 180;
   const cos = Math.cos(angle);
@@ -21,7 +19,6 @@ function pageOf(frame: TransformBox, local: Point): Point {
   return [frame.x + local[0] * cos - local[1] * sin, frame.y + local[0] * sin + local[1] * cos];
 }
 
-/** The canvas point of one corner of a box, named the way a handle is. */
 function cornerOf(frame: TransformBox, corner: "nw" | "ne" | "se" | "sw"): Point {
   const halfWidth = frame.width / 2;
   const halfHeight = frame.height / 2;
@@ -35,7 +32,6 @@ describe("transformBox: the resize handles", () => {
     const start = cornerOf(box(), "se");
     expect(start).toEqual([120, 60]);
 
-    // 10 units right and 5 down from the corner: the box grew by both.
     const next = transformBox({
       box: box(),
       handle: "se",
@@ -44,13 +40,10 @@ describe("transformBox: the resize handles", () => {
     });
     expect(next).toEqual({ x: 105, y: 52.5, width: 50, height: 25, rotation: 0 });
 
-    // The opposite corner, the north-west one, still sits where it did.
     expect(cornerOf(next, "nw")).toEqual(cornerOf(box(), "nw"));
   });
 
   it("keeps the aspect from a side with Shift, scaling by the axis it drags", () => {
-    // The east side drawn 10 units in: the width shrinks to three quarters, the
-    // height follows, and the west side stays put.
     const next = transformBox({
       box: box(),
       handle: "e",
@@ -128,7 +121,6 @@ describe("transformBox: the resize handles", () => {
     expect(start[0]).toBeCloseTo(90, 10);
     expect(start[1]).toBeCloseTo(70, 10);
 
-    // 10 units along the canvas's +y is 10 units along the box's own width.
     const next = transformBox({
       box: turned,
       handle: "se",
@@ -141,7 +133,6 @@ describe("transformBox: the resize handles", () => {
     expect(next.x).toBeCloseTo(100, 10);
     expect(next.y).toBeCloseTo(55, 10);
 
-    // The opposite corner, which is the box's north-west one, never moved.
     const held = cornerOf(turned, "nw");
     const still = cornerOf(next, "nw");
     expect(still[0]).toBeCloseTo(held[0], 10);
@@ -159,7 +150,6 @@ describe("transformBox: the resize handles", () => {
     });
     expect(next.width).toBe(1);
     expect(next.height).toBe(1);
-    // The box stays on its own side of the anchor: its left edge is the anchor.
     expect(cornerOf(next, "nw")).toEqual([80, 40]);
   });
 
@@ -181,7 +171,6 @@ describe("transformBox: the resize handles", () => {
 
 describe("transformBox: the rotate handle", () => {
   it("turns the box about its centre by the angle the pointer sweeps", () => {
-    // From straight above the centre round to straight right: a quarter turn.
     const next = transformBox({
       box: box(),
       handle: "rotate",
@@ -209,7 +198,6 @@ describe("transformBox: the rotate handle", () => {
       100 + 10 * Math.cos((degrees * Math.PI) / 180),
       50 + 10 * Math.sin((degrees * Math.PI) / 180),
     ];
-    // 44° is a degree short of 45°, and snaps onto it.
     const snapped = transformBox({
       box: box(),
       handle: "rotate",
@@ -218,7 +206,6 @@ describe("transformBox: the rotate handle", () => {
       snap: true,
     });
     expect(snapped.rotation).toBe(45);
-    // Without Shift the same pointer lands where it points.
     const free = transformBox({
       box: box(),
       handle: "rotate",
@@ -246,7 +233,6 @@ describe("transformBox: the rotate handle", () => {
         String(degrees)
       ).toBe(right);
     }
-    // Three degrees off is a turn the author meant.
     expect(
       transformBox({ box: box(), handle: "rotate", start: [110, 50], point: aim(93) }).rotation
     ).toBeCloseTo(93, 6);

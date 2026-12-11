@@ -1,8 +1,3 @@
-// A whole-page Frame (#454 unit 3, D2): a page contribution that declares
-// `frame` renders `PluginFrame variant="page"` instead of the Remote UI tree,
-// and a page without one keeps the Remote UI path. The manifest → registry
-// hand-off of `frame` is proven here too.
-
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -176,7 +171,6 @@ describe("a page's frame reaches the contributions registry", () => {
   });
 
   it("carries hideTitle onto the page definition, and accepts only true", () => {
-    // `hideTitle: false` is the invalid case, so the type stays open.
     const manifest = (hideTitle: unknown) =>
       ({
         id: "sample",
@@ -200,7 +194,6 @@ describe("a page's frame reaches the contributions registry", () => {
   });
 
   it("carries hideBack onto the page definition, and accepts only true", () => {
-    // `hideBack: false` is the invalid case, so the type stays open.
     const manifest = (hideBack: unknown) =>
       ({
         id: "sample",

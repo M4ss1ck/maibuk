@@ -2,9 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { webDialog } from "@/lib/platform/web/dialog";
 
-// The picker is a transient <input type="file">. The tests capture it when
-// the adapter clicks it and play the browser's part: set files, fire change
-// or cancel.
 function capturePicker(): Promise<HTMLInputElement> {
   return new Promise((resolve) => {
     vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (

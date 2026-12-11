@@ -6,9 +6,6 @@ import type { EditorHandle } from "@/components/editor/Editor";
 import type { Note, UpdateNoteInput } from "@/features/notes";
 import { flushPendingEdits, PendingEditsFlushError } from "@/features/sync/pending-edits";
 
-// The mocked Editor stands in for TipTap's coalescer: `burst` holds keystrokes
-// the real Editor has not handed to `onUpdate` yet. It drains them the same two
-// ways the real one does: through the flush handle, and while unmounting.
 const { editorProps, burst } = vi.hoisted(() => ({
   editorProps: {
     current: null as null | {
@@ -197,7 +194,6 @@ describe("NoteEditor never silently loses an edit", () => {
     });
     expect(screen.getByText("editor.notSaved")).toBeInTheDocument();
 
-    // Still unsaved, so the sync flush retries; this attempt fails too.
     await act(async () => {
       await expect(flushPendingEdits()).rejects.toBeInstanceOf(PendingEditsFlushError);
     });
@@ -213,7 +209,6 @@ describe("NoteEditor never silently loses an edit", () => {
     );
     expect(screen.getByText("editor.saved")).toBeInTheDocument();
 
-    // Saved now: the next flush has nothing to do.
     await act(async () => {
       await flushPendingEdits();
     });
@@ -278,7 +273,6 @@ describe("NoteEditor never silently loses an edit", () => {
     await act(async () => {
       vi.advanceTimersByTime(1000);
     });
-    // Closing retries once, and that fails too.
     unmount();
     await settle();
     expect(onSave).toHaveBeenCalledTimes(2);
@@ -289,7 +283,6 @@ describe("NoteEditor never silently loses an edit", () => {
     expect(onSave).toHaveBeenCalledTimes(3);
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ content: "<p>Stuck</p>" }));
 
-    // Saved: the closed note leaves the Flush.
     await act(async () => {
       await flushPendingEdits();
     });
@@ -318,7 +311,6 @@ describe("NoteEditor never silently loses an edit", () => {
       editorProps.current?.onSpellCheckLanguageChange?.("es");
     });
     await settle();
-    // The store rewrites the whole row, so the two writes must not overlap.
     expect(onSave).toHaveBeenCalledTimes(1);
 
     await act(async () => {

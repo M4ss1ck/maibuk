@@ -13,8 +13,6 @@ const {
   mockUpdateChapter: vi.fn().mockResolvedValue(undefined),
   mockLocationState: { value: null as unknown },
   mockBookLastChapterId: { value: null as string | null },
-  // Stands in for the real Chapter store: switching Chapter re-renders its
-  // readers, so a test sees the Chapter the page makes current.
   mockChapterStore: {
     state: null as Record<string, any> | null,
     listeners: new Set<() => void>(),
@@ -218,10 +216,8 @@ import {
   titleBarShowsLabels,
 } from "@/pages/BookEditor";
 
-/** The Chapter store's starting state, restored between tests that seed it. */
 const defaultChapterStoreState = mockChapterStore.state;
 
-/** Sets the width every element reports, which the title bar reads on mount. */
 function renderAtWidth(width: number) {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
@@ -284,7 +280,6 @@ describe("BookEditor title bar actions", () => {
     const exportBook = titleBarButton("nav.exportBook");
     expect(exportBook).toHaveTextContent("");
 
-    // Tab from the previous action, as an author would, so the tooltip opens on focus.
     titleBarButton("bookSettings.title")?.focus();
     await user.tab({ shift: true });
     await user.tab({ shift: true });
@@ -314,8 +309,6 @@ describe("BookEditor title bar actions", () => {
 
     screen.getByRole("button", { name: "common.more" }).focus();
     await user.keyboard("{Enter}");
-    // jsdom applies no CSS, so the hidden desktop action shares the name; the
-    // menu row is the one without an aria-label.
     const settingsRow = screen
       .getAllByRole("button", { name: "bookSettings.title" })
       .find((button) => !button.hasAttribute("aria-label"));
@@ -336,7 +329,6 @@ describe("BookEditor return target", () => {
     vi.restoreAllMocks();
   });
 
-  /** Tabs from the start of the document until the title-bar button has focus. */
   async function tabToBackButton(name: string) {
     const user = userEvent.setup();
     const button = await waitFor(() => {
@@ -356,7 +348,6 @@ describe("BookEditor return target", () => {
     renderAtWidth(TITLE_BAR_LABELS_MIN);
 
     const { user, button } = await tabToBackButton("nav.backTo");
-    // i18n is mocked to return keys, so the label is the key, not "Back to Plot".
     expect(button).toHaveAccessibleName("nav.backTo");
 
     await user.keyboard("{Enter}");
@@ -364,8 +355,6 @@ describe("BookEditor return target", () => {
   });
 
   it("opens the Chapter a Canvas reference names, not the last edited or last one", async () => {
-    // The reference names c2: neither the Book's last-edited Chapter (c1) nor
-    // the last Chapter in the list (c3).
     const chapters = [
       {
         id: "c1",
@@ -399,8 +388,6 @@ describe("BookEditor return target", () => {
       returnTo: "/canvas/c1",
       returnLabel: "Plot",
     };
-    // The deep-link effect replaces the navigation state with null; model that,
-    // because the return target has to survive it.
     mockNavigateFn.mockImplementation((_to: string, options?: { state?: unknown }) => {
       if (options && "state" in options) mockLocationState.value = options.state;
     });
@@ -434,15 +421,11 @@ describe("BookEditor return target", () => {
       chapterType: "chapter",
       wordCount: 1,
     });
-    // The last Book opened left its Chapters behind; loading this Book empties
-    // the store at once and fills it later, as the real loadChapters does.
     mockChapterStore.state = {
       ...defaultChapterStoreState,
       chapters: [chapter("other", "book-0", 0)],
       currentBookId: "book-0",
       currentChapter: null,
-      // The mocked Book store hands out a new loadBook each render, so the load
-      // effect reruns; only the first call for a Book loads.
       loadChapters: (bookId: string) => {
         if (mockChapterStore.state?.currentBookId === bookId) return Promise.resolve();
         setStore({ chapters: [], currentChapter: null, currentBookId: bookId });

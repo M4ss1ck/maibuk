@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import en from "@/locales/en.json";
 import es from "@/locales/es.json";
 
-// The Plugin management copy (#443): the prototype's approved `words`
-// dictionary (docs/plans/plugin-management-443.prototype.html), minus the
-// prototype-only keys, plus the filter control name and the Command labels.
-
 type Leaf = readonly [path: string, value: string];
 
 function collectLeaves(node: unknown, prefix = ""): Leaf[] {
@@ -16,7 +12,6 @@ function collectLeaves(node: unknown, prefix = ""): Leaf[] {
   );
 }
 
-// A Plugin is never an "extension", "add-on", or "mod".
 const FORBIDDEN = /extension|add-on|\bmod\b/i;
 
 describe("Plugin management copy", () => {

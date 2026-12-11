@@ -40,7 +40,6 @@ describe("LineHeightSelect", () => {
 
     await user.tab();
     expect(screen.getByRole("combobox")).toHaveFocus();
-    // Open the list, walk up from the current 1.75 to 1, then choose it.
     await user.keyboard("{ArrowDown}{ArrowUp}{ArrowUp}{ArrowUp}{Enter}");
 
     expect(html(editor)).toContain('<p style="line-height: 1; --line-height: 1">Hello</p>');

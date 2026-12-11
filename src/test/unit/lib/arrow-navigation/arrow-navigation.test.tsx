@@ -18,13 +18,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installArrowNavigation, keepTabInRowForm } from "@/lib/arrow-navigation";
 import { pressKey } from "@/lib/focus-commands";
 
-// jsdom has no layout: each element reads its rect from `data-rect`
-// ("left top right bottom"); everything else is a zero-size box.
 let rectReads = 0;
 const realRect = Element.prototype.getBoundingClientRect;
 function stubRects() {
   Element.prototype.getBoundingClientRect = function (this: Element) {
-    // Only the module's own reads count; React Aria measures on focus too.
     if (new Error().stack?.includes("/src/lib/arrow-navigation/")) rectReads += 1;
     const [left, top, right, bottom] = (this.getAttribute("data-rect") ?? "0 0 0 0")
       .split(" ")
@@ -119,7 +116,6 @@ function GalleryFixture() {
   );
 }
 
-// The Chapter outline: a vertical toolbar of headings inside its Chapter's row.
 function OutlineFixture() {
   return (
     <main>
@@ -184,7 +180,6 @@ describe("arrow navigation (ADR 0025)", () => {
     expect(button("Pin A")).toHaveFocus();
     await user.keyboard("{ArrowRight}");
     expect(button("Delete A")).toHaveFocus();
-    // Past the last button React Aria would wrap back to the row.
     await user.keyboard("{ArrowRight}");
     expect(button("Bold")).toHaveFocus();
   });
@@ -219,7 +214,6 @@ describe("arrow navigation (ADR 0025)", () => {
     expect(button("Italic")).toHaveFocus();
     expect(rectReads).toBe(0);
 
-    // Up crosses into the title bar and lands on its first control that is not text entry.
     await user.keyboard("{ArrowUp}");
     expect(button("Back")).toHaveFocus();
   });
@@ -254,9 +248,6 @@ describe("arrow navigation (ADR 0025)", () => {
     expect(field).toHaveFocus();
   });
 
-  // React Aria's row takes Left and Right with any modifier, and Up and Down,
-  // from anything inside it: Shift+Left would leave the field instead of
-  // selecting a letter.
   it.each([
     "{Shift>}{ArrowLeft}{/Shift}",
     "{Shift>}{ArrowRight}{/Shift}",
@@ -273,7 +264,6 @@ describe("arrow navigation (ADR 0025)", () => {
     render(<NotesFixture rename />);
     const field = screen.getByRole("textbox", { name: "Rename A" });
     act(() => field.focus());
-    // Kept to read once every handler, React Aria's included, has run.
     const arrows: KeyboardEvent[] = [];
     const record = (event: KeyboardEvent) => {
       if (event.key.startsWith("Arrow")) arrows.push(event);
@@ -324,8 +314,6 @@ describe("arrow navigation (ADR 0025)", () => {
         </section>
       </main>
     );
-    // From an ordinary button the arrow moves on, past the trigger: an owner
-    // is never a target either.
     act(() => button("Plain").focus());
     await user.keyboard("{ArrowRight}");
     expect(button("Target")).toHaveFocus();
@@ -366,14 +354,12 @@ describe("arrow navigation (ADR 0025)", () => {
     const option = await screen.findByRole("option", { name: "Serif" });
     expect(option).toHaveFocus();
 
-    // Two rules hold this: the option is inside the popover (an arrow owner),
-    // and the popover is the topmost layer, which no arrow leaves.
     await user.keyboard("{ArrowRight}");
     expect(option).toHaveFocus();
     expect(screen.getByRole("listbox")).toBeInTheDocument();
   });
 
-  it("leaves a surface marked data-owns-arrows its arrows, focused or inside", async () => {
+  it("leaves a surface marked data-owns-arrows its arrows, focused or inside, while the keys still reach the page handlers such as the Cover Designer nudge", async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -393,7 +379,6 @@ describe("arrow navigation (ADR 0025)", () => {
     act(() => button("Node").focus());
     await user.keyboard("{ArrowLeft}");
     expect(button("Node")).toHaveFocus();
-    // The keys still reach the page's own handlers (the Cover Designer nudge).
     expect(onKey).toHaveBeenCalledTimes(2);
     window.removeEventListener("keydown", onKey);
   });
@@ -412,7 +397,6 @@ describe("arrow navigation (ADR 0025)", () => {
 
     it("reads only the two cards involved when Right moves between cards of a large gallery", async () => {
       const user = userEvent.setup();
-      // 60 cards, five to a visual row of 110 px columns.
       const cards = Array.from({ length: 60 }, (_, i) => {
         const left = (i % 5) * 110;
         const top = Math.floor(i / 5) * 110;
@@ -485,7 +469,6 @@ describe("arrow navigation (ADR 0025)", () => {
       act(() => button("Heading A").focus());
       rectReads = 0;
 
-      // React Aria's row would send Down to Chapter 2; the outline keeps it.
       await user.keyboard("{ArrowDown}");
       expect(button("Heading B")).toHaveFocus();
       await user.keyboard("{ArrowUp}");
@@ -521,11 +504,6 @@ describe("arrow navigation (ADR 0025)", () => {
     });
   });
 
-  // React Aria sends a Tab pressed anywhere in a list out of the list (it
-  // focuses the list's last tabbable, then lets the browser move on). jsdom's
-  // user-event picks the next element itself, so the browser half is proven by
-  // the chapters-rename-type and chapters-delete E2E rows; this pins which Tab
-  // presses the form keeps from the list.
   describe("keepTabInRowForm: a small form inside a list row", () => {
     function RowForm({ onListKey }: { onListKey: () => void }) {
       return (
@@ -568,8 +546,6 @@ describe("arrow navigation (ADR 0025)", () => {
     });
   });
 
-  // The Settings outline keeps the section on screen open: Left cannot
-  // collapse it, so Left leaves from it as from a collapsed section.
   describe("a tree whose open section cannot collapse", () => {
     function OutlineTree({ keepsOpen }: { keepsOpen: boolean }) {
       return (
@@ -626,10 +602,8 @@ describe("arrow navigation (ADR 0025)", () => {
     const samples: number[] = [];
     window.__maibukArrowLeaveMs = samples;
     try {
-      // Inside the toolbar: React Aria moves focus, nothing is timed.
       await user.keyboard("{ArrowRight}");
       expect(samples).toHaveLength(0);
-      // Up leaves the toolbar for the title bar: one sample.
       await user.keyboard("{ArrowUp}");
       expect(button("Back")).toHaveFocus();
       expect(samples).toHaveLength(1);
@@ -663,7 +637,6 @@ describe("arrow navigation (ADR 0025)", () => {
 
       expect(event.defaultPrevented).toBe(true);
       expect(button("Back")).toHaveFocus();
-      // The focus listener burned 20 ms; the sample must not include it.
       expect(now).toBe(1020);
       expect(samples).toHaveLength(1);
       expect(samples[0]).toBeLessThan(20);
@@ -676,8 +649,6 @@ describe("arrow navigation (ADR 0025)", () => {
 
   it("stops the sample at a remembered control before its focus change runs", () => {
     render(<NotesFixture />);
-    // Use Italic in the editor, then leave for the title bar so the next arrow
-    // re-enters the editor through landInPane's remembered-control path.
     act(() => button("Italic").focus());
     act(() => {
       window.dispatchEvent(
@@ -706,8 +677,6 @@ describe("arrow navigation (ADR 0025)", () => {
 
       expect(event.defaultPrevented).toBe(true);
       expect(button("Italic")).toHaveFocus();
-      // The remembered control's focus listener burned 20 ms; the sample
-      // stopped at the probe before it.
       expect(now).toBe(1020);
       expect(samples).toHaveLength(1);
       expect(samples[0]).toBeLessThan(20);
@@ -742,8 +711,6 @@ describe("arrow navigation (ADR 0025)", () => {
 
       expect(event.defaultPrevented).toBe(true);
       expect(row("Card 2")).toHaveFocus();
-      // The grid moves focus itself (arrowOutcome's "move"), and the sample
-      // stops before that focus call, not after its listener.
       expect(now).toBe(1020);
       expect(samples).toHaveLength(1);
       expect(samples[0]).toBeLessThan(20);
@@ -763,8 +730,6 @@ describe("arrow navigation (ADR 0025)", () => {
       );
     });
     expect(button("Back")).toHaveFocus();
-    // The editor's remembered control is gone: tryFocus cannot use it, so
-    // landInPane falls back to the toolbar's first item.
     act(() => button("Italic").remove());
 
     const samples: number[] = [];
@@ -787,7 +752,6 @@ describe("arrow navigation (ADR 0025)", () => {
 
       expect(event.defaultPrevented).toBe(true);
       expect(button("Bold")).toHaveFocus();
-      // The fallback is still timed, and stops before its focus change.
       expect(now).toBe(1020);
       expect(samples).toHaveLength(1);
       expect(samples[0]).toBeLessThan(20);
@@ -804,7 +768,6 @@ describe("arrow navigation (ADR 0025)", () => {
     const samples: number[] = [];
     window.__maibukArrowLeaveMs = samples;
     try {
-      // Down from the last-row toolbar has nowhere to go: not handled.
       const down = new KeyboardEvent("keydown", {
         key: "ArrowDown",
         bubbles: true,
@@ -817,7 +780,6 @@ describe("arrow navigation (ADR 0025)", () => {
       expect(button("Bold")).toHaveFocus();
       expect(samples).toHaveLength(0);
 
-      // With no array set, an arrow that does move focus records nothing.
       delete window.__maibukArrowLeaveMs;
       const up = new KeyboardEvent("keydown", {
         key: "ArrowUp",
@@ -873,7 +835,6 @@ describe("arrow navigation (ADR 0025)", () => {
       </main>
     );
     act(() => button("Delete n0").focus());
-    // The visibility check reads computed styles (jsdom has no checkVisibility).
     let styleReads = 0;
     const realStyle = window.getComputedStyle;
     window.getComputedStyle = (...args) => {
@@ -886,7 +847,6 @@ describe("arrow navigation (ADR 0025)", () => {
       window.getComputedStyle = realStyle;
     }
     expect(button("Bold")).toHaveFocus();
-    // Each check walks up a few ancestors; 400 row buttons would cost thousands.
     expect(styleReads).toBeLessThan(100);
   });
 
@@ -986,9 +946,6 @@ describe("arrow navigation (ADR 0025)", () => {
   });
 });
 
-// A grid whose rows are virtualized: only rows first..last are mounted, and
-// each carries its position in the whole grid (aria-rowindex, 1-based) out of
-// aria-rowcount. Panes sit on either side, so a leave is observable as focus.
 function VirtualGridFixture({
   first,
   last,
@@ -1095,9 +1052,6 @@ describe("virtualized grid rows (aria-rowindex / aria-rowcount)", () => {
     expect(row("Card 5")).toHaveFocus();
   });
 
-  // A multi-column grid mounts whole visual rows, so the unmounted neighbor
-  // beside the row's last (or first) card is on another visual row: the row's
-  // side edge is a true edge even while that neighbor is unmounted (#562).
   it("leaves a multi-column grid through its right edge while the next row is unmounted", async () => {
     const user = userEvent.setup();
     render(<VirtualGridFixture first={5} last={12} count={20} columns={2} />);
@@ -1135,8 +1089,6 @@ describe("virtualized grid rows (aria-rowindex / aria-rowcount)", () => {
   });
 });
 
-// The Customize toolbar previews (#672): a horizontal grid list box whose
-// items wrap onto rows like a toolbar, with the tray below it.
 function WrappedRowFixture() {
   const items = [
     { id: "a", rect: "0 0 40 30" },

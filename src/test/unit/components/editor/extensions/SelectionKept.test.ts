@@ -135,7 +135,6 @@ describe("SelectionKept", () => {
     const editor = createEditor();
     selectRange(editor, 1, 6);
 
-    // Same value twice: the second call is a no-op.
     setSelectionKept(editor, true);
     setSelectionKept(editor, true);
     expect(keptElements(editor)).toHaveLength(1);

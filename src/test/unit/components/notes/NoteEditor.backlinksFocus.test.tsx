@@ -54,8 +54,6 @@ vi.mock("@/components/ThemeToggle", () => ({
 
 vi.mock("@/components/sync/SyncStatusButton", () => ({ SyncStatusButton: () => null }));
 
-// The real Editor handles Escape through `onEscape`; this stand-in keeps the
-// same contract so the NoteEditor's own focus move is what the test proves.
 vi.mock("@/components/editor", () => ({
   Editor: ({ onEscape }: { onEscape?: () => void }) => (
     // biome-ignore lint/a11y/useSemanticElements: stands in for the contenteditable editor surface.

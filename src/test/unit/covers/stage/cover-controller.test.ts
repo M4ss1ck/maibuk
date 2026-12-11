@@ -383,10 +383,9 @@ describe("createCoverController()", () => {
     expect(editor.scene).toBe(scene);
   });
 
-  it("hands out each text box request once, even for an already selected Label", () => {
+  it("hands out each text box request once, even for an already selected Label whose text box closed without a text commit", () => {
     const { editor, controller } = setup(label());
     const requests: (string | null)[] = [];
-    // The stage's push: it takes the pending request, then reads the view.
     const push = () => {
       requests.push(controller.takeEditLabel());
       controller.view();
@@ -394,24 +393,19 @@ describe("createCoverController()", () => {
     editor.subscribe(push);
     controller.subscribe(push);
 
-    // The first double click selects the Label, so the editor publishes too.
     controller.handle({ kind: "editLabel", id: "title" });
     expect(requests).toEqual(["title"]);
-    // Closing without a text commit posts nothing, so the second double click
-    // finds the Label already selected and changes no editor scene.
     controller.handle({ kind: "editLabel", id: "title" });
     expect(requests).toEqual(["title", "title"]);
 
-    // A later scene carries no request: a closed box must not reopen itself.
     controller.setTool("hand");
     expect(requests).toEqual(["title", "title", null]);
   });
 
-  it("closes the text box before the text lands, so the next scene never reopens it", () => {
+  it("closes the text box before the text lands, so the next scene never reopens it, observed mid-dispatch from the editor notification", () => {
     const { editor, controller } = setup(label());
     controller.handle({ kind: "editLabel", id: "title" });
     const seen: (string | null | undefined)[] = [];
-    // The stage redraws from the editor's own notification, mid-dispatch.
     editor.subscribe(() => seen.push(controller.view().editLabel));
     controller.handle({ kind: "labelText", id: "title", text: "Hello" });
     expect(seen).toEqual([null]);
@@ -602,7 +596,6 @@ describe("createCoverController()", () => {
     close(controller.view().panY, -3);
     expect(listener).toHaveBeenCalledTimes(1);
 
-    // A scene-only edit does not change the view.
     controller.handle({ kind: "pour", point: point(400, 400) });
     expect(listener).toHaveBeenCalledTimes(1);
 
@@ -627,7 +620,6 @@ describe("createCoverController()", () => {
     controller.handle({ kind: "pan", dx: 4, dy: -2 });
     controller.zoomBy(2);
     close(controller.view().zoom, 2.5);
-    // Pan is measured from the page centre, so a centre zoom scales it.
     close(controller.view().panX, 2);
     close(controller.view().panY, -1);
 

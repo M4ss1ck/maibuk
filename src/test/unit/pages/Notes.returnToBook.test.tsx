@@ -34,8 +34,6 @@ vi.mock("react-router-dom", () => ({
 }));
 
 vi.mock("../../../features/notes", async () => {
-  // A real, reactive store so selecting another note re-renders the page the
-  // same way the shipped store does.
   const { create } = await import("zustand");
   const buildNote = (id: string, title: string, bookId: string | null) => ({
     id,
@@ -95,8 +93,6 @@ vi.mock("../../../features/markdown", () => ({
 }));
 
 vi.mock("../../../components/notes", async () => {
-  // Mirrors the real NoteEditor contract for `titleBarContainer`: undefined
-  // keeps the bar inline, null renders none, an element portals into it.
   const { createPortal } = await import("react-dom");
   return {
     NotesList: (props: {
@@ -160,7 +156,6 @@ describe("Notes page return-to-book navigation", () => {
       returnTo: "/book/book-1",
       returnLabel: "My Book",
     };
-    // The store is a module singleton; put the first note back each test.
     useNoteStore.setState({ currentNote: useNoteStore.getState().notes[0] });
     (useNoteStore.getState() as unknown as { createNote: Mock }).createNote.mockClear();
   });
@@ -243,12 +238,10 @@ describe("Notes page return-to-book navigation", () => {
 
     expect(titleBar?.tagName).toBe("HEADER");
     expect(titleBar).toHaveAccessibleName("panes.noteTitleBar");
-    // The bar left the editor pane and sits before the notes list.
     expect(content?.contains(titleBar as Node)).toBe(false);
     expect(
       (titleBar as Node).compareDocumentPosition(sidebar as Node) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    // The mock's back control stands in for NoteEditor's Back button.
     expect(
       within(titleBar as HTMLElement).getByRole("button", { name: "back-to-book" })
     ).toBeInTheDocument();
@@ -269,7 +262,6 @@ describe("Notes page return-to-book navigation", () => {
     await waitFor(() =>
       expect(screen.getByTestId("title-bar-title")).toHaveTextContent("Second idea")
     );
-    // The note switch must not remount the Notes list.
     expect(screen.getByTestId("notes-list")).toBe(list);
   });
 });

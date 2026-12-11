@@ -104,7 +104,6 @@ describe("NoteFilterPopover", () => {
     render(<FilterHarness />);
     await openFromKeyboard(user);
 
-    // ArrowDown enters the include list at its first option, "draft".
     await user.keyboard("{ArrowDown}");
     const dialog = screen.getByRole("dialog", { name: "Filters" });
     expect(within(dialog).getByRole("checkbox", { name: "draft" })).toHaveFocus();
@@ -127,9 +126,6 @@ describe("NoteFilterPopover", () => {
 
     expect(useSettingsStore.getState().notesFilters.excludeTags).toEqual(["task"]);
 
-    // The first Escape closes the exclude list, the second the Popover. The
-    // open Popover hides the page from assistive technology, so the trigger
-    // is read by name once it is back on screen.
     await user.keyboard("{Escape}");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(trigger("Filters, 1 active")).toBeInTheDocument());
@@ -183,7 +179,7 @@ describe("NoteFilterPopover", () => {
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
   });
 
-  it("Clear filters empties the criteria and keeps the Popover open", async () => {
+  it("Clear filters empties the criteria, keeps the Popover open, and returns focus to the first field when the button disables itself", async () => {
     const user = userEvent.setup();
     useSettingsStore.setState({
       notesFilters: { ...DEFAULT_NOTES_FILTERS, excludeTags: ["task"] },
@@ -202,11 +198,8 @@ describe("NoteFilterPopover", () => {
     expect(useSettingsStore.getState().notesFilters).toEqual(DEFAULT_NOTES_FILTERS);
     expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
     expect(clear).toBeDisabled();
-    // The pressed button disabled itself, so focus went back to the first
-    // field instead of falling out of the Popover.
     expect(screen.getByPlaceholderText("Any tag")).toHaveFocus();
 
-    // Focus opened the include list: Escape closes it, then the Popover.
     await user.keyboard("{Escape}");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(trigger("Filters")).toHaveFocus());

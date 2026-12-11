@@ -364,8 +364,6 @@ describe("EditorToolbar Escape from a field", () => {
     const user = userEvent.setup();
     const { toolbarConfig: previousConfig, toolbarExpanded: previousExpanded } =
       useSettingsStore.getState();
-    // Only the Size and Font fields, and all of them visible: the lanes would
-    // otherwise measure to zero in jsdom and hide the field.
     useSettingsStore.setState({
       toolbarExpanded: true,
       toolbarConfig: {
@@ -390,8 +388,6 @@ describe("EditorToolbar Escape from a field", () => {
       if (transaction.docChanged) docTransactions++;
     });
 
-    // The mock above stands in for the responsive row in the other tests; this
-    // one needs the real Escape handling that hands focus back to the text.
     const { ResponsiveEditorToolbar: RealResponsiveEditorToolbar } = await vi.importActual<
       typeof import("@/components/editor/toolbar/ResponsiveEditorToolbar")
     >("@/components/editor/toolbar/ResponsiveEditorToolbar");
@@ -415,22 +411,18 @@ describe("EditorToolbar Escape from a field", () => {
       await user.keyboard("{Control>}a{/Control}2");
       expect(sizeField).toHaveValue("2");
 
-      // The first Escape only closes the list: the field keeps the caret and the held value.
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
       expect(sizeField).toHaveFocus();
       expect(sizeField).toHaveValue("18");
 
-      // The next Escape is the toolbar's: back to the text, selection intact.
       await user.keyboard("{Escape}");
-      // TipTap focuses the view on the next animation frame.
       await waitFor(() => expect(editor.view.dom.contains(document.activeElement)).toBe(true));
       expect(editor.state.selection.from).toBe(1);
       expect(editor.state.selection.to).toBe(6);
       expect(docTransactions).toBe(0);
       expect(editor.getHTML()).toBe("<p>Hello world</p>");
     } finally {
-      // Unmount the toolbar before the editor it reads, so its cleanup finds the view.
       unmountToolbar();
       useSettingsStore.setState({
         toolbarConfig: previousConfig,

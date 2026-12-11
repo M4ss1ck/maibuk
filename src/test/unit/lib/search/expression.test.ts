@@ -7,10 +7,6 @@ import {
   type SearchOptions,
 } from "@/lib/search/expression";
 
-// The shared matcher behind Find and Replace and Library Search: literal
-// queries fold accents on both sides with no switch, a Regex runs as written,
-// and every range lands on the original characters, accents included.
-
 const literal = (over: Partial<SearchOptions> = {}): SearchOptions => ({
   caseSensitive: false,
   wholeWord: false,
@@ -71,8 +67,8 @@ describe("findMatchRanges with a literal query", () => {
   });
 
   it("lands on the original characters for composed and decomposed text", () => {
-    const composed = "caf\u00e9"; // é as one code point
-    const decomposed = "café"; // e + combining acute
+    const composed = "caf\u00e9";
+    const decomposed = "café";
     expect(composed.length).toBe(4);
     expect(decomposed.length).toBe(5);
     expect(textOf(composed, findMatchRanges(composed, "cafe", literal()))).toEqual([composed]);
@@ -90,9 +86,7 @@ describe("findMatchRanges with a literal query", () => {
   });
 
   it("keeps Match case working: case-sensitive but still accent-insensitive", () => {
-    // Off: case folds too.
     expect(findMatchRanges("Eléna walked in", "ELENA", literal())).toHaveLength(1);
-    // On: the case must match exactly, the accent still folds.
     expect(findMatchRanges("Eléna walked in", "ELENA", literal({ caseSensitive: true }))).toEqual(
       []
     );

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// src/test/unit/components/editor/Wikilink.test.ts
 import { describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -51,7 +50,6 @@ describe("Wikilink node", () => {
 describe("picking a [[ suggestion", () => {
   type Pick = (candidate: WikilinkCandidate) => void;
 
-  /** An editor whose [[ list hands its pick function to the test. */
   function makeSuggestingEditor({ autoClose }: { autoClose: boolean }) {
     const picks: Pick[] = [];
     const exits: string[] = [];
@@ -82,7 +80,6 @@ describe("picking a [[ suggestion", () => {
       pick: async (candidate: WikilinkCandidate) => {
         await vi.waitFor(() => expect(picks).not.toHaveLength(0));
         picks[picks.length - 1](candidate);
-        // createNote resolves before the Link goes in.
         await Promise.resolve();
         await Promise.resolve();
       },
@@ -108,9 +105,7 @@ describe("picking a [[ suggestion", () => {
     return found;
   };
 
-  // A wikilink node was an atom: its text could not be selected, and right
-  // click had no Link to edit until the Note reloaded it as a Link mark.
-  it("inserts a Link mark, the same Link a reload produces", async () => {
+  it("inserts a Link mark, the same Link a reload produces, not an atom wikilink node", async () => {
     const { editor, pick } = makeSuggestingEditor({ autoClose: false });
     type(editor, " [[Fa");
 
@@ -137,7 +132,6 @@ describe("picking a [[ suggestion", () => {
     type(editor, " [[Fa");
     await pick({ kind: "note", id: "n1", label: "Faro" });
 
-    // "See " is 4 characters; the Link's text starts at position 5.
     editor.commands.setTextSelection({ from: 6, to: 8 });
 
     expect(editor.state.doc.textBetween(6, 8)).toBe("ar");
@@ -156,9 +150,7 @@ describe("picking a [[ suggestion", () => {
     editor.destroy();
   });
 
-  // "]" may sit in a query, so stepping over the auto-closed "]]" kept the
-  // list open on "Fa]]", and Enter made a Note by that name.
-  it("closes the list once ]] is typed by hand, leaving the text as typed", async () => {
+  it("closes the list once ]] is typed by hand, leaving the text as typed and exiting on Fa, not Fa]]", async () => {
     const { editor, exits } = makeSuggestingEditor({ autoClose: true });
     type(editor, " [[Fa");
     await vi.waitFor(() => expect(exits).toHaveLength(0));

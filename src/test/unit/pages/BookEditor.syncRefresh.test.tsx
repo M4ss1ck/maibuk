@@ -189,8 +189,6 @@ describe("BookEditor after a sync pull replaces the open chapter", () => {
     });
     chapterState.current = { ...chapter, content: "<p>Remote</p>", wordCount: 42 };
     rerender(<BookEditor />);
-    // The pull is the store's newer row, but the author's unsaved text is
-    // newer still: it stays on screen and the pending save writes it over.
     expect(editorProps.current?.content).not.toBe("<p>Remote</p>");
     await act(async () => {
       vi.advanceTimersByTime(1500);

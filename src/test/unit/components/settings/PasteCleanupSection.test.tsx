@@ -43,7 +43,6 @@ function seedRule() {
 describe("PasteCleanupSection — open from HTML view", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // jsdom does not implement scrollIntoView (used to reveal the focused rule).
     Element.prototype.scrollIntoView = vi.fn();
     seedRule();
   });
@@ -182,9 +181,6 @@ describe("PasteCleanupSection — open from HTML view", () => {
 
     await user.click(screen.getByRole("button", { name: "settings.pasteCleanup.advanced" }));
 
-    // The property text renders twice per row: the visible label and the
-    // switch's sr-only label. Both live in the same row, so either resolves
-    // to the same grid.
     const grid = screen
       .getAllByText("settings.pasteCleanup.property.background-color")[0]
       .closest(".grid");

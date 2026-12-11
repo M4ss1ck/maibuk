@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { dropTargetFromPoint } from "@/lib/drop-target";
 
-/** Builds a container with rows whose getBoundingClientRect is stubbed. */
 function buildList(rows: Array<{ id: string; top: number; bottom: number }>) {
   const container = document.createElement("div");
   for (const row of rows) {

@@ -61,8 +61,6 @@ import { useSettingsStore } from "@/features/settings/store";
 import { DEFAULT_NOTES_FILTERS } from "@/components/notes/notes-list-model";
 import { runCommand } from "@/lib/command-runner";
 
-// The Gallery's Sort (#524): the shared SortSelect in its labeled look, four
-// Sorts and no Custom, and the Sort Commands act on it.
 describe("NotesGallery Sort", () => {
   beforeEach(() => {
     vi.clearAllMocks();

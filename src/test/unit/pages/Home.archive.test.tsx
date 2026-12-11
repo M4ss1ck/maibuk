@@ -159,7 +159,6 @@ describe("Home archiving", () => {
 
     const pill = screen.getByRole("button", { name: "Draft, Change status of Alpha" });
     expect(pill).toHaveTextContent("Draft");
-    // Only touch screens show it; the mouse keeps the hover-revealed corner button.
     expect(pill).toHaveClass("hidden", "pointer-coarse:inline-flex");
     expect(screen.getByRole("button", { name: "Change status of Alpha" })).toHaveClass(
       "pointer-coarse:hidden"
@@ -170,7 +169,6 @@ describe("Home archiving", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
-    // React Aria's GridList takes focus back to the card the popover belongs to.
     await waitFor(() => expect(screen.getByRole("row", { name: "Alpha" })).toHaveFocus());
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockUpdateBook).not.toHaveBeenCalled();
@@ -196,7 +194,6 @@ describe("Home archiving", () => {
 
   it("keeps focus on that card, not the first one, after picking another card's status", async () => {
     const user = userEvent.setup();
-    // Like the real store: the update hands the Gallery a new books array.
     const view = render(<Home />);
     mockUpdateBook.mockImplementationOnce(async (id: string, input: { status: string }) => {
       storeState.books = storeState.books.map((book) =>

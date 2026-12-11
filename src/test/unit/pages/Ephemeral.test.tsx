@@ -60,7 +60,6 @@ vi.mock("@/components/dictation", () => ({
   DictationBar: () => <div data-testid="dictation-control" />,
 }));
 
-// Stub the heavy TipTap editor with a textarea that mirrors its callbacks.
 vi.mock("@/components/editor", () => ({
   Editor: (props: {
     onUpdate: (html: string) => void;
@@ -117,7 +116,6 @@ describe("Ephemeral page", () => {
       kind: "ephemeral",
       id: "ephemeral",
     });
-    // No language of its own: the editor reports its Spell Check language.
     expect(editorProps[editorProps.length - 1]?.pluginLanguage).toBeUndefined();
   });
 

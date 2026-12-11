@@ -4,10 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import type { Note } from "@/features/notes";
 
-// The Note PDF warns before it starts when the built-in fonts cannot render the
-// text (issue #706), and the export that follows renders the text that was
-// checked, never a re-read of the editor.
-
 const { mockGenerateDocumentPdf, mockSaveBinaryFile } = vi.hoisted(() => ({
   mockGenerateDocumentPdf: vi.fn(),
   mockSaveBinaryFile: vi.fn(),

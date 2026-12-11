@@ -6,11 +6,6 @@ import {
   waitOutcome,
 } from "@/test/support/plugin-conformance/wait";
 
-// The runner's wait policy (#447, D5): the loop stops on `/done`, on the app
-// dying, on the first-contact timeout (no request at all within 90 s — the app
-// never talked to the collector), or on the overall deadline. Pure, so every
-// branch is tested without a build, a socket, or a clock.
-
 const base = {
   elapsedMs: 0,
   deadlineMs: 600_000,

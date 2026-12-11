@@ -2,8 +2,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { dragStartedByKeyboard, inertEditorOutside } from "@/lib/drag-inert";
 
-// jsdom has no `inert` reflection; the attribute is what browsers honour and
-// what park-selection's `closest("[inert]")` reads, so tests use the attribute.
 function buildPage() {
   const app = document.createElement("div");
   app.id = "app";

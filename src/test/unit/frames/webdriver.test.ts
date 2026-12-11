@@ -16,7 +16,6 @@ interface Recorded {
   body: unknown;
 }
 
-/** A fetch stub: records each request and answers with `respond`'s status and JSON body. */
 function fakeFetch(respond: (request: Recorded) => { status?: number; body: unknown }) {
   const requests: Recorded[] = [];
   const fetchImpl: FetchLike = async (url, init) => {
@@ -35,7 +34,6 @@ function fakeFetch(respond: (request: Recorded) => { status?: number; body: unkn
   return { fetchImpl, requests };
 }
 
-/** A session that records `call`s and answers each with `respond`. No HTTP involved. */
 function recordingSession(respond: (path: string, body: unknown) => unknown = () => null) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const session: WebDriverSession = {
@@ -220,8 +218,6 @@ describe("webdriverFramePage", () => {
   });
 
   it("gives every wheel tick its own source, so repeated ticks each scroll their full delta", async () => {
-    // WebKitWebDriver dispatches only the change from a source's last delta:
-    // on one source, a second +100 would scroll 0.
     const { session, calls } = recordingSession();
     const page = webdriverFramePage(session, { origin });
 

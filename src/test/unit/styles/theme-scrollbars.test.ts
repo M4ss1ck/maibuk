@@ -2,13 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Issue #671: in the dark theme the browser drew every scrollbar and native
-// control light, because nothing told it the page was dark and the themed
-// scrollbar was an opt-in class most scroll boxes never took.
 const root = process.cwd();
 const css = readFileSync(join(root, "src/index.css"), "utf8");
 
-/** The declarations of the first top-level rule whose selector is exactly `selector`. */
 function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = css.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`));

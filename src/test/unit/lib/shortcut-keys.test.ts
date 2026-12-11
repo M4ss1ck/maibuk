@@ -185,20 +185,18 @@ describe("stepsFromEvent", () => {
     ]);
   });
 
-  it("tries the exact combo, then the typed symbol, then the physical key", () => {
+  it("tries the exact combo, then the typed symbol, then the physical key, including < typed by Ctrl+Shift+comma on a US keyboard", () => {
     expect(stepsFromEvent(keyEvent({ key: "!", code: "Digit1", shiftKey: true }), false)).toEqual([
       "Shift+!",
       "!",
       "Shift+1",
     ]);
-    // A US keyboard types "<" for Ctrl+Shift+,.
     expect(
       stepsFromEvent(keyEvent({ key: "<", code: "Comma", ctrlKey: true, shiftKey: true }), false)
     ).toEqual(["Mod+Shift+<", "Mod+<", "Mod+Shift+,"]);
   });
 
-  it("matches what a test driver sends for a shifted symbol", () => {
-    // Playwright reports the unshifted key with shiftKey set.
+  it("matches what Playwright sends for a shifted symbol, the unshifted key with shiftKey set", () => {
     expect(
       stepsFromEvent(keyEvent({ key: ",", code: "Comma", ctrlKey: true, shiftKey: true }), false)
     ).toEqual(["Mod+Shift+,", "Mod+,"]);

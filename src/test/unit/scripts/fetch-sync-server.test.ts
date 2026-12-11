@@ -83,7 +83,6 @@ describe("sweepStaleRuns", () => {
     return dir;
   }
 
-  /** The pid of a process that has already exited. */
   function deadPid(): string {
     return String(spawnSync(process.execPath, ["-e", ""]).pid);
   }
@@ -104,7 +103,6 @@ describe("sweepStaleRuns", () => {
 
   it("never kills a recycled pid that is not PocketBase", () => {
     root = mkdtempSync(join(tmpdir(), "sweep-"));
-    // This test process stands in for an unrelated process that reused the pid.
     const dir = run("run-recycled", {
       "owner.pid": deadPid(),
       "pocketbase.pid": String(process.pid),

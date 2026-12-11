@@ -23,7 +23,6 @@ function vocabularyFor(language: "en" | "es") {
   return useDictationStore.getState().vocabulary[language];
 }
 
-/** The add form's two fields; the edit form adds a second, scoped pair. */
 const EN = { heard: "What Dictation hears", written: "Write instead" };
 const ES = { heard: "Lo que oye Dictado", written: "Escribir en su lugar" };
 
@@ -87,7 +86,6 @@ describe("DictationVocabularySection", () => {
     expect(within(list).getByText("a reliano")).toBeInTheDocument();
     expect(within(list).getByText("Aureliano")).toBeInTheDocument();
     expect(vocabularyFor("en")).toEqual([{ heard: "a reliano", written: "Aureliano" }]);
-    // The form is ready for the next word instead of dropping focus to <body>.
     const fields = addFields();
     expect(fields.heard).toHaveFocus();
     expect(fields.heard).toHaveValue("");
@@ -123,7 +121,6 @@ describe("DictationVocabularySection", () => {
 
     await user.keyboard(" buendía");
     await user.tab();
-    // Tabbing into the field selects its text, so typing replaces it.
     await user.keyboard("Aureliano Buendía{Enter}");
 
     expect(vocabularyFor("en")).toEqual([
@@ -150,7 +147,7 @@ describe("DictationVocabularySection", () => {
     expect(screen.queryByRole("form", { name: /Edit/ })).toBeNull();
   });
 
-  it("refuses an edit that would repeat another entry's heard form", async () => {
+  it("refuses an edit that would repeat another entry's heard form and leaves the edit form open with the refusal", async () => {
     const user = userEvent.setup();
     renderSection();
     await addEntry(user, "a reliano", "Aureliano");
@@ -160,14 +157,12 @@ describe("DictationVocabularySection", () => {
     await user.keyboard("{Enter}");
     const fields = editFields("buendía");
     fields.heard.focus();
-    // The field is prefilled; select all and replace with the other entry's sound.
     await user.keyboard("{Control>}a{/Control}a reliano{Enter}");
 
     expect(vocabularyFor("en")).toEqual([
       { heard: "a reliano", written: "Aureliano" },
       { heard: "buendía", written: "Buendía" },
     ]);
-    // The edit form stays open with the refusal so the author can fix it.
     expect(screen.getByRole("alert")).toHaveTextContent(
       "a reliano is already in the Dictation vocabulary."
     );
@@ -195,7 +190,6 @@ describe("DictationVocabularySection", () => {
     expect(vocabularyFor("en")).toEqual([{ heard: "a reliano", written: "Aureliano" }]);
     unmount();
 
-    // The Spanish editor is a separate render: no shared selector, no leakage.
     renderSection("es");
     expect(vocabularyFor("es")).toEqual([]);
     expect(
@@ -230,8 +224,6 @@ describe("DictationVocabularySection", () => {
 describe("DictationVocabularySection Phrase Recording (#270)", () => {
   beforeEach(() => {
     rec.recordPhrase.mockReset();
-    // The record button only exists where Dictation is supported; each case
-    // turns it on once the setup that relies on the old Tab order is done.
     useDictationStore.setState({ support: null });
   });
 
@@ -250,7 +242,6 @@ describe("DictationVocabularySection Phrase Recording (#270)", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(addFields().heard).toHaveValue("a reliano"));
-    // The written form is what the author wants on the page: never recorded.
     expect(addFields().written).toHaveValue("");
   });
 

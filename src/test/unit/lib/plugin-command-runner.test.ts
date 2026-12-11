@@ -29,7 +29,6 @@ describe("a registered but unready Plugin Command", () => {
     expect(await runCommand(commandId, { source: "voice" })).toBe("unavailable");
     expect(onTrigger).not.toHaveBeenCalled();
 
-    // The Plugin becomes ready later: the earlier invocation is gone.
     cleanups.push(registerCommandSource(() => [{ id: commandId, onTrigger }]));
     expect(onTrigger).not.toHaveBeenCalled();
     expect(await runCommand(commandId, { source: "voice" })).toBe("ran");

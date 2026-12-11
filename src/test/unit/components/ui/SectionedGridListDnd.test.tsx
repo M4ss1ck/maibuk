@@ -5,11 +5,6 @@ import { SectionedDropTargetDelegate } from "@/components/ui/SectionedGridListDn
 
 const ROW_HEIGHT = 40;
 
-/**
- * A grid whose rows are appended in `domOrder`, each placed at its `tops` entry
- * (viewport px, the grid itself at top 0). Virtualized lists append rows in an
- * order that is not their visual order, so DOM order is the thing under test.
- */
 function buildGrid(domOrder: string[], tops: Record<string, number>) {
   const grid = document.createElement("div");
   grid.setAttribute("role", "grid");
@@ -49,7 +44,6 @@ function buildGrid(domOrder: string[], tops: Record<string, number>) {
 const anyValid = () => true;
 
 describe("SectionedDropTargetDelegate", () => {
-  // Visual order a(0) b(40) c(80) d(120). Each probe point is inside the list.
   const tops = { a: 0, b: 40, c: 80, d: 120 };
   const probes: Array<[number, DropTarget]> = [
     [10, { type: "item", key: "a", dropPosition: "before" }],

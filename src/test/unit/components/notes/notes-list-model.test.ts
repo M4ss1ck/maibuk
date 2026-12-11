@@ -375,7 +375,6 @@ describe("notes list model", () => {
 
   it("groups by contentUpdatedAt, ignoring a later updatedAt from a non-content change", () => {
     const now = new Date("2026-06-12T12:00:00Z");
-    // Content last edited last year, but re-tagged today (updatedAt bumped).
     const retagged = note({
       id: "retagged",
       title: "Retagged",
@@ -391,7 +390,6 @@ describe("notes list model", () => {
   it("lists each date group's Notes most recently edited first under newest first, whatever their Custom Order", () => {
     const now = new Date("2026-06-12T12:00:00Z");
     const at = (iso: string) => Date.parse(iso) / 1000;
-    // The store hands Notes over pinned first, then in manual order.
     const pinnedMorning = note({
       id: "pinned",
       title: "Alpha",

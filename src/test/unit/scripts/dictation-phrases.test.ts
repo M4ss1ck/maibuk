@@ -47,9 +47,9 @@ describe("clip files", () => {
     expect(wav.readInt16LE(48)).toBe(300);
   });
 
-  it("cuts between two byte offsets and pads both sides with silence", () => {
+  it("cuts between two byte offsets and pads both sides with silence, with an odd end offset rounding down to a whole sample", () => {
     const raw = pcm([10, 20, 30, 40, 50]);
-    const clip = cutClip(raw, 2, 7); // an odd end rounds down to a whole sample
+    const clip = cutClip(raw, 2, 7);
     const pad = CLIP_PAD_SECONDS * CLIP_RATE * 2;
     expect(clip.length).toBe(pad * 2 + 4);
     expect(clip.readInt16LE(pad)).toBe(20);
@@ -112,7 +112,6 @@ function model(
   };
 }
 
-/** Every clip heard as read, except the prose that fires on its own text. */
 function cleanClips(language: DictationLanguage = "en"): Clip[] {
   return phraseItems(language).map((item) => ({
     itemId: item.id,

@@ -12,7 +12,6 @@ interface Run {
   baseNodeModulesIsLink: boolean;
 }
 
-/** Runs the script in a throwaway repo whose base is HEAD, with pnpm and node faked. */
 function runScreenshots({ lockfileDiffers }: { lockfileDiffers: boolean }): Run {
   const root = mkdtempSync(join(tmpdir(), "maibuk-screenshot-test-"));
   const repo = join(root, "repo");
@@ -43,7 +42,6 @@ function runScreenshots({ lockfileDiffers }: { lockfileDiffers: boolean }): Run 
       "-m",
       "fixture"
     );
-    // The branch changed its dependencies after the base commit.
     if (lockfileDiffers) writeFileSync(join(repo, "pnpm-lock.yaml"), "lockfileVersion: branch\n");
     writeFileSync(
       join(bin, "pnpm"),

@@ -22,7 +22,6 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-// ProseMirror's mousedown asks for the element under a touch; jsdom has none.
 document.elementFromPoint ??= () => null;
 
 const editors: Editor[] = [];
@@ -55,7 +54,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** "Before " then the Link text, then " after." Positions: Link spans 8..14. */
 function renderEditor(href: string) {
   const editor = new Editor({
     extensions: createRichTextExtensions(),
@@ -235,8 +233,6 @@ describe("Link Preview", () => {
       );
     });
 
-    // The target's own text, or a Book's cover, says what it is; a type icon
-    // beside it is noise.
     it.each([
       ["a Note", "maibuk://note/n1", /word0/],
       ["a Chapter", "maibuk://chapter/c1", "dawn"],

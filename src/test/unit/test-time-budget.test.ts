@@ -24,8 +24,6 @@ function testFiles(dir: string): string[] {
   });
 }
 
-// A timeout literal: an options object (`{ timeout: 10_000 }`, for a test,
-// a suite, or a wait) or a test's trailing argument (`}, 20_000);`).
 const TIMEOUT_LITERAL = /\btimeout:\s*[\d_]+|\},\s*[\d_]{4,}\)/;
 const MARKER = "time-budget:";
 
@@ -34,9 +32,9 @@ describe("test time budget", () => {
     expect(task.timeout).toBe(TEST_TIMEOUT_MS);
   });
 
-  // The setup file's guard fails a test with its own timeout before it runs,
-  // so this test can only fail through the guard. `fails` turns that into a pass.
-  it.fails("refuses a test that sets its own timeout", { timeout: 20_000 }, () => {});
+  it.fails("refuses a test that sets its own timeout via the setup guard, which fails it before it runs", {
+    timeout: 20_000,
+  }, () => {});
 
   it("allows a longer timeout only to a listed file that exists", () => {
     for (const [file, { timeoutMs, reason }] of Object.entries(TIMEOUT_EXCEPTIONS)) {
@@ -48,9 +46,6 @@ describe("test time budget", () => {
     expect(allowedTimeouts("src/test/unit/anything.test.ts")).toEqual([TEST_TIMEOUT_MS]);
   });
 
-  // The setup file reads the file through `relative(cwd, filepath)`, which on
-  // Windows spells the separators as backslashes while every key is written
-  // with forward slashes, so a listed file would silently lose its raise.
   it("finds a listed file through Windows separators, and still defaults", () => {
     for (const [file, { timeoutMs }] of Object.entries(TIMEOUT_EXCEPTIONS)) {
       expect(allowedTimeouts(file.split("/").join("\\")), file).toEqual([
@@ -61,12 +56,9 @@ describe("test time budget", () => {
     expect(allowedTimeouts("src\\test\\unit\\anything.test.ts")).toEqual([TEST_TIMEOUT_MS]);
   });
 
-  // Per-file raises are how the suite ended up at the edge of every limit:
-  // each one fixed the test that was red that day and hid the next one.
   it("keeps timeout literals out of tests unless a comment says why", () => {
     const unexplained: string[] = [];
     for (const path of testFiles(join(root, "src/test"))) {
-      // This file holds the literals it tests the pattern on.
       if (path === __filename) continue;
       const lines = readFileSync(path, "utf8").split("\n");
       lines.forEach((line, i) => {
@@ -179,7 +171,6 @@ describe("time budget report", () => {
 });
 
 describe("TimeBudgetReporter", () => {
-  // The shape Vitest hands onTestRunEnd, cut down to what the reporter reads.
   function moduleWith(tests: { name: string; duration?: number; timeout: number }[]) {
     return {
       moduleId: "/repo/src/test/integration/slow.test.tsx",
@@ -221,8 +212,6 @@ describe("TimeBudgetReporter", () => {
     const summary = readFileSync(summaryFile, "utf8");
     expect(summary).toContain("| 67% | 40.0 s | 60.0 s |");
     expect(summary).toContain("| 40.1 s | 2 | `src/test/integration/slow.test.tsx` |");
-    // The step log carries the summary verbatim: the job summary is not
-    // readable back through the GitHub API.
     expect(lines[2]).toBe(summary);
   });
 
@@ -252,7 +241,6 @@ describe("TimeBudgetReporter", () => {
     expect(lines).toEqual([]);
   });
 
-  // Each test keeps 67% of its timeout in hand, so only the file sum is over.
   const spread = moduleWith([
     { name: "one", duration: 20_000, timeout: 60_000 },
     { name: "two", duration: 20_000, timeout: 60_000 },

@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 
 const SANDBOX_DIR = join(process.cwd(), "src/lib/sandbox");
 
-// The shared layer must not depend on the Plugin feature or its components:
-// Plugin Frames and bootstrap use it, Canvas Widgets will too.
 const FORBIDDEN_IMPORTS = [
   /from\s*["']@\/features\//,
   /from\s*["']@\/components\/plugins/,

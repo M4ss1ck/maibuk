@@ -130,7 +130,6 @@ describe("Home keyboard navigation", () => {
 
   it("enters the book grid with an arrow key before anything has been tabbed to", async () => {
     const user = userEvent.setup();
-    // The arrow-navigation module lands on the Gallery, the Pane entry (ADR 0025 rule 7).
     const uninstall = installArrowNavigation();
     render(<Home />);
 
@@ -156,7 +155,6 @@ describe("Home keyboard navigation", () => {
   });
 
   it("lists the Books screen shortcuts as bound while it is open", () => {
-    // Enter opens a focused card, so it is only bound when a card exists.
     storeState.books = [buildBook({ id: "b1", title: "One" })];
     render(<Home />);
 

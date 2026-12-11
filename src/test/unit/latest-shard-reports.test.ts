@@ -14,16 +14,13 @@ afterEach(() => {
   scratch = null;
 });
 
-/** One downloaded artifact folder holding a blob report with `content`. */
 function artifact(dir: string, name: string, file: string, content: string) {
   mkdirSync(join(dir, name), { recursive: true });
   writeFileSync(join(dir, name, file), content);
 }
 
 describe("latestShardReports()", () => {
-  // PR #546: "Re-run failed jobs" left a failed and a passing shard-2 report in
-  // the run, and the merge read the failed one, so the coverage gate stayed red.
-  it("keeps only the newest attempt of each shard", () => {
+  it("keeps only the newest attempt of each shard after a re-run left failed and passing reports (PR 546)", () => {
     expect(
       latestShardReports([
         "vitest-blob-1-attempt-1",

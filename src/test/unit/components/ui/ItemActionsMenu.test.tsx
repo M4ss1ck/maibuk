@@ -279,9 +279,6 @@ describe("ItemActionsMenu pointer gestures", () => {
 });
 
 describe("useTouchDragFromHandle", () => {
-  // A touch pointerdown that is never released arms React Aria's long-press
-  // timer. On real timers it can fire after the file's jsdom is torn down,
-  // where PointerEvent no longer exists, and fail the run as an unhandled error.
   beforeEach(() => {
     vi.useFakeTimers();
   });

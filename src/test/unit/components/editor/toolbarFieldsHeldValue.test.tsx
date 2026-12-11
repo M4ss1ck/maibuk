@@ -13,11 +13,6 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-// Issue #724: the Editor Toolbar renders these fields without `shouldFocusEditor`,
-// which leaves the shared Combobox re-committing the value it already holds on
-// blur, Escape and Enter. Each test counts the transactions that change the doc,
-// so a write of the held value is caught even when the HTML would end up equal.
-
 const HELD_SIZE = "18";
 const UNTOUCHED = "<p>Hello world</p>";
 
@@ -35,11 +30,9 @@ afterEach(() => {
 
 interface Harness {
   editor: Editor;
-  // Transactions dispatched since the harness was made that changed the doc.
   docTransactions: () => number;
 }
 
-// A real editor over "Hello world" with "Hello" selected, as the Editor Toolbar sees it.
 function makeHarness(): Harness {
   const element = document.createElement("div");
   const editor = new Editor({
@@ -58,15 +51,12 @@ function makeHarness(): Harness {
   return { editor, docTransactions: () => count };
 }
 
-// Puts the editor's DOM after the rendered field, so Tab out of the field reaches
-// the sibling button first and focus assertions can see the text.
 function mountEditor(editor: Editor) {
   const element = editor.options.element as HTMLElement;
   document.body.appendChild(element);
   containers.push(element);
 }
 
-// Renders a field the way the Editor Toolbar does, with a focusable sibling to Tab to.
 function renderField(field: ReactNode, editor: Editor) {
   const view = render(
     <>
@@ -176,14 +166,12 @@ describe("FontSizeSelect rendered by the Editor Toolbar", () => {
     renderField(<FontSizeSelect editor={editor} value={HELD_SIZE} />, editor);
 
     const user = await focusField();
-    // Down opens the list on the held 18; Down again picks the next size up.
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 
     expect(docTransactions()).toBe(1);
     expect(html(editor)).toContain("font-size: 20px");
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
-    // The commit pulls focus into the text, after React Aria settles the pick.
     await waitFor(() => {
       const active = document.activeElement;
       expect(active === editor.view.dom || editor.view.dom.contains(active)).toBe(true);
@@ -195,7 +183,6 @@ describe("FontSizeSelect rendered by the Editor Toolbar", () => {
     renderField(<FontSizeSelect editor={editor} value={HELD_SIZE} />, editor);
 
     const user = await focusField();
-    // Down opens the list on the held 18; Enter picks it, which changes nothing.
     await user.keyboard("{ArrowDown}{Enter}");
 
     expect(docTransactions()).toBe(0);

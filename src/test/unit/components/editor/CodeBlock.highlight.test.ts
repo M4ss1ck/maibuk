@@ -19,7 +19,6 @@ function makeEditor(content: string) {
 describe("code block syntax highlighting", () => {
   it("registers the shell language and its `sh` alias", () => {
     expect(lowlight.registered("bash")).toBe(true);
-    // `sh` is the alias used by the ```sh fenced-code shortcut.
     const tree = lowlight.highlight("sh", "echo hello");
     const serialized = JSON.stringify(tree);
     expect(serialized).toContain("hljs-");

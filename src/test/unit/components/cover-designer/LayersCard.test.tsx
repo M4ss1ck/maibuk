@@ -150,7 +150,6 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, row: HTMLEleme
   return { trigger, menu };
 }
 
-// A menu item with a Command shows its shortcut hint, which joins the accessible name.
 function startsWith(name: string) {
   return (accessibleName: string) => accessibleName.startsWith(name);
 }
@@ -199,7 +198,6 @@ describe("LayersCard", () => {
     const first = within(rows()[0]).getByRole("button", { name: /Rule/ });
     const second = within(rows()[1]).getByRole("button", { name: /Photo/ });
 
-    // The card's header holds the expand and close buttons before the list.
     await user.tab();
     await user.tab();
     await user.tab();
@@ -260,7 +258,6 @@ describe("LayersCard", () => {
     const editor = createCoverEditor(sceneOf(picture(), line(), label()));
     const { rows } = mount(editor);
 
-    // Bottom-to-top starts as [photo, rule, title]; the second row is the line.
     const middle = await openMenu(user, rows()[1]);
     await choose(user, middle.menu, "cover.svg.layers.moveUp");
     expect(ids(editor)).toEqual(["photo", "title", "rule"]);

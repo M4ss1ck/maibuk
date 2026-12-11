@@ -41,7 +41,6 @@ function Harness({
   );
 }
 
-/** The handle inside the Pane it resizes, the way every screen places it. */
 function PaneHarness() {
   return (
     <>
@@ -149,8 +148,6 @@ describe("ResizeHandle", () => {
 
     fireEvent.pointerDown(handle, { clientX: 100 });
     fireEvent.pointerMove(document, { clientX: 150 });
-    // The drag moves the panel's own width, never the store: one commit per
-    // move re-rendered the whole page and dropped most frames (issue #372 lane).
     expect(panel).toHaveStyle({ width: "330px" });
     expect(handle).toHaveAttribute("aria-valuenow", "330");
     expect(handle).toHaveAttribute("aria-valuetext", "330 pixels");
@@ -202,11 +199,10 @@ describe("ResizeHandle", () => {
     expect(handle).not.toHaveAttribute("data-resizing");
   });
 
-  it("resizes on a touch drag, and a cancelled touch commits where it stopped", () => {
+  it("resizes on a touch drag instead of scrolling the page, and a cancelled touch commits where it stopped", () => {
     const onResize = vi.fn();
     render(<Harness side="right" onResize={onResize} />);
     const handle = getHandle();
-    // A touch on the handle drags it instead of scrolling the page.
     expect(handle).toHaveClass("touch-none");
 
     fireEvent.pointerDown(handle, { clientX: 100, pointerType: "touch" });
@@ -257,8 +253,6 @@ describe("ResizeHandle", () => {
       render(<PaneHarness />);
 
       screen.getByRole("button", { name: "Outside" }).focus();
-      // F6 or a Tutorial step can land on the handle from another Pane, and
-      // Pane memory then names the handle as the Pane's last used control.
       getHandle().focus();
 
       await user.keyboard("{Escape}");

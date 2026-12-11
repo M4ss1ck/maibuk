@@ -151,8 +151,6 @@ describe("MetricsSection", () => {
 
     await screen.findByText("Measuring since May 23, 2026");
     const syncSwitch = screen.getByRole("switch", { name: "Sync metrics" });
-    // Sync requires an authenticated PocketBase session; flipping the toggle
-    // while signed out would only confuse the user.
     expect(syncSwitch).toBeDisabled();
     expect(screen.getByText("Sign in to sync to enable metrics sharing")).toBeInTheDocument();
   });

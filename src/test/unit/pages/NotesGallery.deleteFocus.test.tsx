@@ -37,8 +37,6 @@ vi.mock("../../../features/books/store", () => ({
   useBookStore: (selector: (s: typeof bookState) => unknown) => selector(bookState),
 }));
 
-// A real store, so a confirmed Delete actually removes the Note and the
-// Gallery re-renders without its card.
 vi.mock("../../../features/notes", async () => {
   const { create } = await import("zustand");
   const useNoteStore = create<{
@@ -153,7 +151,6 @@ describe("NotesGallery delete focus", () => {
     await confirmDelete(user);
 
     await waitFor(() => expect(screen.queryByText("Only")).not.toBeInTheDocument());
-    // The header create control is the first "New note" button in the DOM.
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: "notes.newNote" })[0]).toHaveFocus()
     );

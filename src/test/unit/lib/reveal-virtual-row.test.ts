@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REVEAL_VIRTUAL_ROW_FRAMES, revealVirtualRow } from "@/lib/reveal-virtual-row";
 
-/** A rAF queue the test flushes by hand, so each frame is one explicit step. */
 function manualFrames() {
   let nextId = 1;
   const queue = new Map<number, FrameRequestCallback>();

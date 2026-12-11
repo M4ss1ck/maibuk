@@ -59,15 +59,15 @@ describe("command registry", () => {
     expect(typeof lookup(es, labelKey)).toBe("string");
   });
 
-  it.each(COMMAND_IDS)("%s names a Context its prefix agrees with", (id) => {
+  it.each(
+    COMMAND_IDS
+  )("%s names a Context its prefix agrees with, except Focus (global) and Dictation (global or editor)", (id) => {
     const definition: CommandDef = COMMANDS[id];
     const prefix = id.split(".")[0];
     expect(definition.contexts.length).toBeGreaterThan(0);
     if (prefix === "common") expect(definition.contexts.length).toBeGreaterThan(1);
     else if (prefix === "tutorial") expect(definition.contexts).toEqual(["global"]);
-    // Focus is a help section, not a Context: its Commands are global.
     else if (prefix === "focus") expect(definition.contexts).toEqual(["global"]);
-    // Dictation is a feature, not a Context: its Commands are global or editor.
     else if (prefix === "dictation") {
       for (const context of definition.contexts) expect(["global", "editor"]).toContain(context);
     } else expect(definition.contexts).toEqual([prefix]);
@@ -190,14 +190,6 @@ describe("command registry", () => {
   });
 });
 
-/**
- * The Built-in Plugin manifests (#451): their Commands' Default Shortcuts are
- * the Plugin's own, so `findDefaultConflicts` deliberately ignores them (they
- * go inactive on a clash, ADR 0024). A Built-in still ships keys its authors
- * proved free (decision 5), so this gate registers every shipped manifest and
- * refuses a Default Shortcut that clashes with the core registry or another
- * Built-in on either the desktop or the web build.
- */
 describe("built-in Plugin manifest Default Shortcuts", () => {
   const PLUGINS_DIR = join(process.cwd(), "plugins");
   const unregisters: Array<() => void> = [];
@@ -205,7 +197,6 @@ describe("built-in Plugin manifest Default Shortcuts", () => {
     while (unregisters.length > 0) unregisters.pop()?.();
   });
 
-  /** Every Built-in Plugin folder's manifest, parsed with the host's Built-in rules. */
   function builtInManifests(): PluginManifest[] {
     return readdirSync(PLUGINS_DIR, { withFileTypes: true })
       .filter(
@@ -223,7 +214,7 @@ describe("built-in Plugin manifest Default Shortcuts", () => {
     expect(builtInManifests().map((manifest) => manifest.id)).toContain("maibuk-echoes");
   });
 
-  it("ships no Default Shortcut that conflicts on desktop or web", () => {
+  it("ships no Default Shortcut that conflicts on desktop or web, counting Echoes three editor Defaults on both builds", () => {
     const manifests = builtInManifests();
     for (const manifest of manifests) {
       const commands = manifest.contributes?.commands ?? [];
@@ -260,7 +251,6 @@ describe("built-in Plugin manifest Default Shortcuts", () => {
         }
       }
     }
-    // Echoes' three editor Commands each ship one Default Shortcut on both builds.
     expect(checked).toBeGreaterThanOrEqual(6);
     expect(conflicts).toEqual([]);
   });
@@ -298,7 +288,7 @@ describe("Plugin page navigation Arrows", () => {
     );
   }
 
-  it("lifts the first of two Commands claiming the same Arrow on one page, and the second stays a Default", () => {
+  it("lifts the first of two Commands claiming the same Arrow on one page, and the second stays a Default, reported inactive on that Arrow", () => {
     registerClash({
       first: { contexts: ["map"], defaults: [["ArrowRight"]] },
       second: { contexts: ["map"], defaults: [["ArrowRight"]] },
@@ -309,7 +299,6 @@ describe("Plugin page navigation Arrows", () => {
     expect(getCommand("plugin.clash.second")).toMatchObject({
       defaults: [["ArrowRight"]],
     });
-    // The later Command's Arrow loses to the first and is reported inactive.
     expect(isBindingActive("plugin.clash.second", ["ArrowRight"], {}, false)).toBe(false);
     expect(effectiveShortcuts("plugin.clash.second", {}, false)).toEqual([]);
   });

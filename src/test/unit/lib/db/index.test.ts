@@ -18,9 +18,6 @@ const { mockFlushPendingEdits } = vi.hoisted(() => ({
   mockFlushPendingEdits: vi.fn(),
 }));
 
-// A Database File load rebuilds the derived search index; this suite counts
-// the load's own statements, so the rebuild is stubbed (search-index.test.ts
-// covers it against a real Library).
 vi.mock("@/features/search/rebuild", () => ({
   requestSearchRebuild: vi.fn(() => Promise.resolve()),
 }));
@@ -42,8 +39,6 @@ const { mockVersionWrites } = vi.hoisted(() => ({
   mockVersionWrites: { queued: 0 },
 }));
 
-// Passthrough that counts each Version write as it joins the lock, so a test
-// can wait for a dump to reach the queue instead of sleeping.
 vi.mock("@/features/versions/content-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/versions/content-store")>();
   return {
@@ -75,7 +70,6 @@ function mockExistingMigrationColumns(): void {
   });
 }
 
-/** The DELETE statements a mocked execute call received. */
 function deletesFrom(execute: ReturnType<typeof vi.fn>): string[] {
   return execute.mock.calls
     .map(([sql]) => String(sql))
@@ -246,7 +240,6 @@ describe("src/lib/db/index.ts", () => {
       await closeDatabase();
 
       expect(mockDb.close).toHaveBeenCalled();
-      // After close, a new getDatabase should create a new instance
       mockCreateDatabase.mockClear();
       await getDatabase();
       expect(mockCreateDatabase).toHaveBeenCalled();
@@ -292,8 +285,6 @@ describe("src/lib/db/index.ts", () => {
       });
       const dump = exportDatabase();
 
-      // The dump has joined the queue behind the held write. Only the write's
-      // release can let it run.
       await vi.waitFor(() => expect(mockVersionWrites.queued).toBe(2));
       expect(events).not.toContain("export");
 
@@ -340,7 +331,6 @@ describe("src/lib/db/index.ts", () => {
         "DELETE FROM metrics_event_tombstones",
         "DELETE FROM metrics_events",
       ]);
-      // The per-statement path is gone: a failure must clear nothing.
       expect(deletesFrom(mockDb.execute)).toEqual([]);
     });
 
@@ -380,8 +370,6 @@ describe("src/lib/db/index.ts", () => {
         off();
       }
 
-      // A listener reading the Library on the signal sees it already empty;
-      // the page reload that resets the views follows the signal (ADR 0026).
       expect(order).toEqual(["clear", "signal"]);
     });
 
@@ -401,7 +389,6 @@ describe("src/lib/db/index.ts", () => {
         off();
       }
 
-      // The failed transaction rolled back: no table was cleared.
       expect(deletesFrom(mockDb.execute)).toEqual([]);
       expect(signals).toEqual([]);
     });
@@ -427,7 +414,6 @@ describe("src/lib/db/index.ts", () => {
         offCancelled();
       }
 
-      // The stop ran before the clear; a failed clear restarts via cancel.
       expect(order).toEqual(["prepare:resetLibrary", "cancel:resetLibrary"]);
     });
 
@@ -453,8 +439,6 @@ describe("src/lib/db/index.ts", () => {
   });
 
   describe("importDatabase()", () => {
-    // The load's last statement: a whole-Book Version row from the dump that
-    // landed on a split row goes back to inline (ADR 0032).
     const RESTORE_INLINE_VERSIONS = `UPDATE book_versions SET format = 'inline'
          WHERE format = 'split' AND snapshot NOT LIKE '%"chapters":[]%'`;
 
@@ -533,8 +517,6 @@ describe("src/lib/db/index.ts", () => {
         off();
       }
 
-      // A listener reading the Library on the signal sees the loaded rows;
-      // the page reload that resets the views follows the signal (ADR 0026).
       expect(order).toEqual(["load", "signal"]);
     });
 

@@ -58,9 +58,6 @@ describe("lookupWord()", () => {
 });
 
 describe("lookupWord() media", () => {
-  // Trimmed from the real parse output for "thickness": Wiktionary serves
-  // media with protocol-relative URLs, which resolve against the app's own
-  // origin (tauri://thumb.wikimedia.org on desktop) and never load.
   const thicknessHtml = `<div class="mw-parser-output">
     <figure><img src="//thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Pick_thickness.jpg/250px-Pick_thickness.jpg?utm_source=en.wiktionary.org" srcset="//thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Pick_thickness.jpg/500px-Pick_thickness.jpg 1.5x, //thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Pick_thickness.jpg/750px-Pick_thickness.jpg 2x" width="250" height="389"></figure>
     <audio controls preload="none"><source src="//upload.wikimedia.org/wikipedia/commons/transcoded/e/eb/thickness.wav.ogg" type="audio/ogg"></audio>

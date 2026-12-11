@@ -9,10 +9,6 @@ import es from "@/locales/es.json";
 import { computeChecksum } from "@/lib/checksum";
 import type { DownloadedFiles } from "@/lib/verified-download";
 
-// The guard before a PDF export whose text the built-in fonts cannot render:
-// clean text runs at once, text a PDF font covers runs without a warning, and
-// otherwise the warning offers the missing font before the export.
-
 const { mockGetFiles, shortcutBindings } = vi.hoisted(() => ({
   mockGetFiles: vi.fn(),
   shortcutBindings: [] as { id: string; onTrigger: () => void }[],
@@ -180,8 +176,6 @@ describe("usePdfTextWarning", () => {
   });
 
   it("warns when the store says installed but the files are gone", async () => {
-    // Web storage can evict the files after the store read the marker: the
-    // guard must refresh before trusting `installed`, or it exports garbled.
     usePdfFonts.setState({ installed: ["latin"], loaded: true });
     const user = userEvent.setup();
     const run = vi.fn();
@@ -442,8 +436,6 @@ describe("PDF font Commands", () => {
       ["export.downloadPdfFontCjk", "cjk"],
     ] as const;
     for (const [id, fontId] of cases) {
-      // The download size a label promises is the catalog's, before this file
-      // shrinks the pins so a download can run.
       const files = originalBytes.get(fontId) ?? [];
       const size = `${Math.round(files.reduce((total, file) => total + file.bytes, 0) / 1_000_000)} MB`;
       for (const messages of [en, es]) {

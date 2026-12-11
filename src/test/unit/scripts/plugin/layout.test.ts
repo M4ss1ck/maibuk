@@ -1,8 +1,3 @@
-// The layout a packaged Plugin must have (issue #455). The same rules run on a
-// built folder and on its `.zip`: the manifest sits at the root, every file the
-// manifest declares is present, nothing a package must never ship is inside
-// (source, source maps, tests, node_modules), and no file leaks an absolute
-// path the caller forbids.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -30,7 +25,6 @@ interface ManifestOverrides {
   icon?: string;
 }
 
-/** A schema-shaped manifest whose entry, page frame, and .svg icon are declared files. */
 function manifestText(overrides: ManifestOverrides = {}): string {
   return `${JSON.stringify(
     {
@@ -66,7 +60,6 @@ function manifestText(overrides: ManifestOverrides = {}): string {
   )}\n`;
 }
 
-/** A built Plugin folder that passes every layout rule. */
 function makeGoodFolder(): string {
   const root = tempDir("maibuk plugin ");
   write(root, "manifest.json", manifestText());

@@ -7,10 +7,6 @@ import { ExportDialog } from "@/components/export/ExportDialog";
 import { useModalStore } from "@/components/ui/modal-store";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
-// The Book PDF warns before it starts when the built-in fonts cannot render the
-// text (issue #706). EPUB never warns, and an excluded Chapter contributes no
-// text to check.
-
 const { mockGenerateEpub, mockGeneratePdf, mockGetEpubStructure, mockListBookStyles } = vi.hoisted(
   () => ({
     mockGenerateEpub: vi.fn(),

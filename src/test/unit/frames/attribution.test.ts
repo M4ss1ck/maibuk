@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 import { attributeKeyPresses, resolveLongFrameSources } from "@/test/support/frames/attribution";
 import type { LongAnimationFrame } from "@/test/support/frames/frame-report";
 
-// A two-line "bundle". Line 1 is "/* bundle 1 */\n", 15 characters, so line 2
-// starts at char 15 (a dependency's code) and `function p` at char 23, line 2
-// column 8 (the app's).
 const BUNDLE = "/* bundle 1 */\nvar a=1;function p(){}";
 const MAP = (() => {
   const generator = new SourceMapGenerator({ file: "index-abc.js" });
@@ -84,7 +81,7 @@ describe("resolveLongFrameSources()", () => {
 describe("attributeKeyPresses", () => {
   const at = (startMs: number): LongAnimationFrame => ({ startMs, durationMs: 90, scripts: [] });
 
-  it("names a frame after the latest key press at or before its start, numbered per key", () => {
+  it("names a frame after the latest key press at or before its end (start plus duration), numbered per key", () => {
     const inputs = [
       { atMs: 100, nextFrameMs: 110, key: "Enter" },
       { atMs: 200, nextFrameMs: 210, key: "ArrowDown" },
@@ -93,8 +90,6 @@ describe("attributeKeyPresses", () => {
       { atMs: 500, nextFrameMs: 510, key: "Escape" },
     ];
     const labelled = attributeKeyPresses([at(250), at(300), at(399), at(450), at(9000)], inputs);
-    // Each frame runs from its start to start + 90 ms; the press it is named
-    // after is the latest one at or before that end.
     expect(labelled.map((frame) => frame.afterKeyPress)).toEqual([
       "ArrowDown #2",
       "ArrowDown #2",

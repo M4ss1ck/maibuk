@@ -22,7 +22,6 @@ import {
   sweepStalePreviews,
 } from "../../../../e2e/preview-server.mjs";
 
-// Only `spawn` is stubbed, so runPlaywright never starts Playwright; spawnSync stays real.
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   spawn: vi.fn(),
@@ -235,9 +234,7 @@ describe("playwrightEnv", () => {
     expect(env.E2E_BASE_URL).toBe("http://x");
   });
 
-  it("makes localStorage throw in a Node child, so zustand skips persistence", () => {
-    // #881: without the flag, Node 26 returns undefined here and zustand
-    // persist crashes in E2E global setup. Older Node throws either way.
+  it("makes localStorage throw in a Node child, so zustand skips persistence instead of crashing E2E global setup on Node 26 without the flag (#881)", () => {
     const base = { ...process.env };
     delete base.NODE_OPTIONS;
     const child = spawnSync(

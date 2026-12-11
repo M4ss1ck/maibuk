@@ -1,11 +1,3 @@
-/**
- * A Plugin page opened with a return target (#786): it draws the host's
- * "Back to {title}" affordance, so the page that sent the reader here can be
- * reached again from the keyboard. It draws the same way for every page shape:
- * a Host-rendered page, a whole-page Frame, a `hideTitle` page, the stopped
- * panel, and the not-found page. A `hideBack` page draws its own Back while it
- * runs, and gets Maibuk's back on the stopped panel.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,13 +14,11 @@ import {
   pagePlugin,
 } from "@/test/support/plugin-lifecycle-harness";
 
-// The Remote UI body has its own suite; here it only marks that the page rendered.
 vi.mock("@/features/plugins/remote-ui", () => ({
   PluginRemoteUiBoundary: () => <p>Plugin body</p>,
 }));
 
 beforeEach(() => {
-  // user-event waits on real time between key events; let fake time follow it.
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 
@@ -75,7 +65,6 @@ async function openPage(
   return renderPage(state, options);
 }
 
-/** An on-demand page Plugin whose first start runs out of time on its page. */
 async function timedOutOnItsPage(state?: ReturnState, approved?: ReturnType<typeof pagePlugin>[]) {
   const h = await createLifecycleHarness({
     approved: approved ?? [pagePlugin("alpha", { name: "Word Stats", lifecycle: "on-demand" })],

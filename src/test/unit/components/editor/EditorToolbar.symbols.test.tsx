@@ -95,7 +95,6 @@ const { useShortcuts: useRealShortcuts } =
 
 type ShortcutConfig = Parameters<typeof useRealShortcuts>[0][number];
 
-// Import EditorToolbar after mocks that it depends on
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
 import { useModalStore } from "@/components/ui/modal-store";
 import { useSettingsStore } from "@/features/settings/store";

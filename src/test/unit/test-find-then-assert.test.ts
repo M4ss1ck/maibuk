@@ -2,25 +2,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// `expect(await screen.findByText("Saved")).toBeInTheDocument()` reads as a
-// stronger check than the `await` alone and is strictly weaker: a resolved
-// `findBy*` already proves the node is there. The wrapper only adds a window
-// between the find and the presence check, and a re-render in that window
-// detaches the found node, so `toBeInTheDocument` fails at random on CI while
-// the feature under test is fine (#893, plugins/maibuk-mcp/connect-page.test.tsx).
-// Write `await screen.findBy*(...)` alone; it is the assertion. See
-// CODING_STANDARDS.md "An assertion after an action must fail if the action
-// did nothing".
-
 const root = resolve(__dirname, "../../..");
 
-/** `expect(` then `await` then whatever the find query is scoped to. */
 const AWAIT_IN_EXPECT = /expect\(\s*await\s+/g;
 
-/** A find call at the start of the text it is run on. */
 const FIND_CALL = /^findBy\w+\(/;
 
-/** The index of the quote that closes the string opening at `start`. */
 function stringEnd(text: string, start: number): number {
   const quote = text[start];
   for (let i = start + 1; i < text.length; i += 1) {
@@ -33,7 +20,6 @@ function stringEnd(text: string, start: number): number {
   return text.length - 1;
 }
 
-/** The index of the `)` that closes the `(` at `open`, honouring nesting. */
 function callEnd(text: string, open: number): number {
   let depth = 0;
   for (let i = open; i < text.length; i += 1) {
@@ -55,12 +41,9 @@ function callEnd(text: string, open: number): number {
   return -1;
 }
 
-/** The index of the `(` opening the find call that starts at `from`, or -1. */
 function findCallOpen(text: string, from: number): number {
   let at = from;
   while (at < text.length) {
-    // `within(...)` scopes the query; its own arguments may nest
-    // (`within(article(dialog, "0.15.2"))`), so scan them, not a `[^)]*`.
     if (text.startsWith("within(", at)) {
       const close = callEnd(text, at + "within(".length - 1);
       if (close < 0 || text[close + 1] !== ".") return -1;
@@ -69,7 +52,6 @@ function findCallOpen(text: string, from: number): number {
     }
     const call = FIND_CALL.exec(text.slice(at, at + 64));
     if (call) return at + call[0].length - 1;
-    // An identifier path (`screen.`, `view.`, or nothing) before the call.
     const char = text[at];
     if (char === undefined || !/[\w.]/.test(char)) return -1;
     at += 1;
@@ -77,7 +59,6 @@ function findCallOpen(text: string, from: number): number {
   return -1;
 }
 
-/** The 1-based lines where a resolved find sits inside a presence assertion. */
 function findThenAssertLines(text: string): number[] {
   const lines: number[] = [];
   AWAIT_IN_EXPECT.lastIndex = 0;
@@ -103,7 +84,6 @@ function sourceFiles(dir: string, keep: (name: string) => boolean): string[] {
   });
 }
 
-/** Every test file, plus the shared test support a test calls into. */
 function scannedFiles(): string[] {
   const isTest = (name: string) => /\.test\.tsx?$/.test(name);
   const isSource = (name: string) => /\.tsx?$/.test(name);
@@ -116,10 +96,9 @@ function scannedFiles(): string[] {
 }
 
 describe("find-then-assert", () => {
-  it("never wraps a resolved find in a presence assertion", () => {
+  it("never wraps a resolved find in a presence assertion that fails at random on CI when a re-render detaches the node (#893)", () => {
     const hits: string[] = [];
     for (const path of scannedFiles()) {
-      // This file holds the samples the detector is tested on.
       if (path === __filename) continue;
       const file = relative(root, path).split("\\").join("/");
       for (const line of findThenAssertLines(readFileSync(path, "utf8"))) {

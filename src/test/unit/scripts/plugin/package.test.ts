@@ -1,7 +1,3 @@
-// Packaging a built Plugin folder (issue #455): the `.zip` holds the folder's
-// files at its root, sorted by path, and two runs of the same folder produce
-// byte-identical output because every entry carries one fixed time. The parent
-// directory of the zip is created.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -23,7 +19,6 @@ function write(root: string, relPath: string, text: string): void {
   writeFileSync(target, text);
 }
 
-/** A built Plugin folder: a manifest, the entry, an asset, and a locale. */
 function makeBuiltDir(): string {
   const root = tempDir("maibuk built ");
   write(root, "index.js", "export const x = 1;\n");

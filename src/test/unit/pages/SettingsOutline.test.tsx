@@ -80,8 +80,6 @@ vi.mock("../../../features/sync/useSyncFlow", () => ({
   }),
 }));
 
-// Sub-components are covered by their own tests; null them so this page test
-// can assert page-level layout without pulling in their async data loads.
 vi.mock("@/components/settings/BackupSection", () => ({ BackupSection: () => null }));
 vi.mock("@/components/settings/MetricsSection", () => ({ MetricsSection: () => null }));
 vi.mock("@/components/settings/PasteCleanupSection", () => ({ PasteCleanupSection: () => null }));
@@ -95,7 +93,6 @@ vi.mock("@/components/sync/ConflictDialog", () => ({ ConflictDialog: () => null 
 
 const { Settings } = await import("@/pages/Settings");
 
-// Settings reads the route hash (to scroll to a linked section), so it needs a Router.
 function renderSettings(initialEntries: string[] = ["/settings"]) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
@@ -118,8 +115,6 @@ function rowNames() {
     .map((row) => row.getAttribute("aria-label") ?? row.textContent);
 }
 
-// jsdom has no layout: every element sits at 0,0 with no size. These give the
-// section cards tops so the scroll spy has something to measure.
 function layOutSections(tops: Record<string, number>) {
   const scroller = document.querySelector<HTMLElement>(".overflow-auto")!;
   Object.defineProperty(scroller, "scrollHeight", { value: 2400, configurable: true });
@@ -171,7 +166,6 @@ describe("Settings outline", () => {
 
     await user.keyboard("{Enter}");
     expect(document.activeElement).toHaveAttribute("data-settings-section", "shortcuts");
-    // The jumped-to section is current and lists its rows.
     expect(
       within(outlineTree()).getByRole("row", { name: "shortcuts.title, settings.outline.current" })
     ).toBeInTheDocument();
@@ -185,7 +179,6 @@ describe("Settings outline", () => {
     await user.click(within(outlineTree()).getByRole("row", { name: "settings.general" }));
     expect(rowNames()).toContain("settings.language");
     await user.click(within(outlineTree()).getByRole("row", { name: "settings.language" }));
-    // Clicked from the outline, not picked by scrolling.
 
     await waitFor(() =>
       expect(document.activeElement?.closest("[data-settings-row]")).toHaveAttribute(
@@ -246,7 +239,6 @@ describe("Settings outline", () => {
         })
       ).toBeInTheDocument()
     );
-    // No row is picked by scrolling.
     expect(document.querySelector('[role="row"][aria-level="2"].text-primary')).toBeNull();
   });
 
@@ -257,18 +249,14 @@ describe("Settings outline", () => {
     const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 600 });
 
     await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
-    // The jump's own scroll does not move the selection to Shortcuts.
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
-    // The jump lock holds for JUMP_SETTLE_MS after the last jump scroll. Fake time
-    // runs the scroll's requestAnimationFrame measure, then stops just short of the settle.
     await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
     expect(
       within(outlineTree()).getByRole("row", { name: "sync.title, settings.outline.current" })
     ).toBeInTheDocument();
 
-    // Once the jump settles, the author's scroll hands back to the spy.
     await act(() => vi.advanceTimersByTimeAsync(1));
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));

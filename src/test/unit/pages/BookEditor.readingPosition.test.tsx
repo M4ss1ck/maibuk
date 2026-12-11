@@ -177,14 +177,13 @@ describe("BookEditor reading-position wiring", () => {
     mockLocationState.current = null;
   });
 
-  it("passes a chapter-scoped restoreKey to Editor", () => {
+  it("passes a chapter-scoped restoreKey to Editor, with Plugins detecting in the Book's language", () => {
     render(<BookEditor />);
 
     const last = editorProps[editorProps.length - 1];
     expect(last?.restoreKey).toBe("chapter:ch1");
     expect(last?.suppressRestore).toBe(false);
     expect(last?.pluginEntity).toEqual({ kind: "chapter", id: "ch1" });
-    // Plugins detect in the Book's language, not only the Spell Check one.
     expect(last?.pluginLanguage).toBe("en");
   });
 

@@ -27,7 +27,6 @@ async function createRawDb(): Promise<SqliteDatabase> {
   return db;
 }
 
-/** The runner `runAtomic` takes, built the way the in-memory adapter builds it. */
 function runner(db: SqliteDatabase): AtomicDatabase {
   return {
     run: (sql, params) => {
@@ -40,7 +39,6 @@ function runner(db: SqliteDatabase): AtomicDatabase {
   };
 }
 
-/** The full contents of every table, keyed by table name. */
 function snapshot(db: SqliteDatabase): Record<string, Record<string, unknown>[]> {
   const names = db.selectObjects(
     "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
@@ -150,7 +148,7 @@ describe("runAtomic() with bound statements", () => {
   it("stores a bound value with quotes, semicolons and 1 MB exactly", async () => {
     const db = await createRawDb();
     const tricky = "O'Brien; DROP TABLE authors; --";
-    const big = "a'b;".repeat(250_000); // 1,000,000 characters
+    const big = "a'b;".repeat(250_000);
 
     runAtomic(runner(db), [
       { sql: "INSERT INTO authors (id, name) VALUES (?, ?)", params: ["a2", tricky] },

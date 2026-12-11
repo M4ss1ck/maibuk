@@ -182,10 +182,7 @@ describe("CollapsibleHeading", () => {
     editor.destroy();
   });
 
-  it("assigns heading ids on create when the initial doc has none", async () => {
-    // JSON content skips parseHTML, so headings start without an id and must
-    // be backfilled by the onCreate hook. onCreate only fires once mounted,
-    // on the next macrotask, so the editor must be attached and awaited.
+  it("assigns heading ids on create when the initial doc has none, because JSON content skips parseHTML so headings start without one", async () => {
     const element = document.createElement("div");
     document.body.appendChild(element);
     const editor = new Editor({
@@ -280,7 +277,6 @@ describe("CollapsibleHeading", () => {
     editor.view.dispatch(editor.state.tr.setMeta(collapsibleHeadingPluginKey, { toggle: "a" }));
 
     const headings = editor.view.dom.querySelectorAll("h2");
-    // Section under A is hidden, but sibling B at the same level is not.
     expect(headings[1]).not.toHaveClass("heading-section-hidden");
     editor.destroy();
   });

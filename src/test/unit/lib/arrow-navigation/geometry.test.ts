@@ -43,7 +43,6 @@ describe("pickInDirection()", () => {
 
   it("measures the gap from the near edges, not the candidate's size", () => {
     const from = rect(100, 100, 200, 200);
-    // The tall/wide candidate is nearer but its far edge is further away.
     const big = (r: Rect) => candidate("big", r);
     const small = (r: Rect) => candidate("small", r);
 
