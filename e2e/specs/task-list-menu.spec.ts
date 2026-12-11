@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { pressUntilFocused, tabTo } from "../support/keyboard";
+import { expectCaretWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { runPaletteCommand } from "../support/palette";
 import { expect, test } from "../support/test";
 
@@ -45,10 +45,9 @@ test.describe("Task List menu @wf:editor-task-list-menu @sc:editor.moveCheckedTo
 
     await expect(items(page)).toHaveText(["u1", "u2", "c1x"]);
     await expect(editor(page)).toBeFocused();
-    await expect(async () => {
-      await page.keyboard.type("!");
-      await expect(items(page).nth(2)).toHaveText(/^c1x!+$/, { timeout: 100 });
-    }).toPass({ timeout: 3000 });
+    await expectCaretWithin(items(page).nth(2));
+    await page.keyboard.type("!");
+    await expect(items(page).nth(2)).toHaveText("c1x!");
     await expect(items(page).nth(0)).toHaveText("u1");
     await expect(items(page).nth(1)).toHaveText("u2");
   });
