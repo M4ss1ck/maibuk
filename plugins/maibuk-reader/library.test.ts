@@ -24,7 +24,7 @@ import {
   type ShelfEntry,
   type ShelfViewSettings,
 } from "./shelf";
-import { pdfBytes, readerManifest, shelfEntry } from "./test-support";
+import { clientReleasing, pdfBytes, readerManifest, shelfEntry } from "./test-support";
 
 function setup() {
   const storage = new Map<string, unknown>();
@@ -79,9 +79,6 @@ function documentKeys(id: string): string[] {
 }
 
 describe("releaseGrant()", () => {
-  const clientReleasing = (release: (input: { grant: string }) => Promise<null>) =>
-    ({ files: { release } }) as unknown as ReaderClient;
-
   it("ignores a grant the host reports as already gone", async () => {
     const client = clientReleasing(async () => {
       throw Object.assign(new Error("gone"), { code: "file-missing" });

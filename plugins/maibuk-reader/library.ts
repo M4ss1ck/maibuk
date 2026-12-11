@@ -99,7 +99,10 @@ export interface ShelvedFile {
   size: number;
 }
 
-export async function releaseGrant(client: ReaderClient, grant: string): Promise<void> {
+export async function releaseGrant(
+  client: Pick<ReaderClient, "files">,
+  grant: string
+): Promise<void> {
   try {
     await client.files.release({ grant });
   } catch (error) {

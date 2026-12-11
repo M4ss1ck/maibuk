@@ -187,8 +187,11 @@ export async function runImport(
     | { kind: "unreadable"; reason: UnreadableReason }
   >();
   const addedIds: string[] = [];
+  const pendingReleases: string[] = [];
 
-  const letGo = (grant: string) => releaseUnlessHeld(client, library, grant);
+  const letGo = (grant: string) => {
+    pendingReleases.push(grant);
+  };
 
   async function sortOne(file: ShelvedFile): Promise<void> {
     let head: Uint8Array;
@@ -197,7 +200,7 @@ export async function runImport(
       ({ head, print } = await fingerprintBytes(client, file.grant, file.size));
     } catch {
       report.unreadable.push({ name: file.name, reason: "unreadable" });
-      await letGo(file.grant);
+      letGo(file.grant);
       return;
     }
     const first = seen.get(print);
@@ -205,7 +208,7 @@ export async function runImport(
       if (first.kind === "added" || first.kind === "collision") report.duplicates += 1;
       else if (first.kind === "onShelf") report.alreadyOnShelf.push(file.name);
       else report.unreadable.push({ name: file.name, reason: first.reason });
-      await letGo(file.grant);
+      letGo(file.grant);
       return;
     }
 
@@ -220,14 +223,14 @@ export async function runImport(
       if (relinked) {
         seen.set(print, { kind: "onShelf" });
         report.relinked.push(file.name);
-        if (match.grant !== file.grant) await letGo(match.grant);
+        if (match.grant !== file.grant) letGo(match.grant);
         return;
       }
     }
     if (match !== undefined) {
       seen.set(print, { kind: "onShelf" });
       report.alreadyOnShelf.push(file.name);
-      if (match.grant !== file.grant) await letGo(file.grant);
+      if (match.grant !== file.grant) letGo(file.grant);
       return;
     }
 
@@ -237,7 +240,7 @@ export async function runImport(
     if (format === null || reason !== null) {
       seen.set(print, { kind: "unreadable", reason: reason ?? "unsupported" });
       report.unreadable.push({ name: file.name, reason: reason ?? "unsupported" });
-      await letGo(file.grant);
+      letGo(file.grant);
       return;
     }
 
@@ -297,15 +300,16 @@ export async function runImport(
       await sortOne(picked[index]);
     } catch {
       report.unreadable.push({ name: picked[index].name, reason: "unreadable" });
-      await letGo(picked[index].grant);
+      letGo(picked[index].grant);
     }
     report.processed += 1;
     options.onProgress?.(copyReport(report));
   }
   if (index < picked.length) {
     report.cancelled = true;
-    for (const file of picked.slice(index)) await letGo(file.grant);
+    for (const file of picked.slice(index)) letGo(file.grant);
   }
+  await releaseQueued(client, library, pendingReleases);
   if (source.kind === "folder" && source.collect === true) {
     recordFiling(report, source.name, await fileInFolderCollection(library, source.name, addedIds));
   }
@@ -371,12 +375,13 @@ export async function applyCollisionChoices(
   const now = deps.now ?? Date.now;
   const next = copyReport(report);
   const filed: string[] = [];
+  const pendingReleases: string[] = [];
   for (const collision of report.collisions) {
     const choice = choices[collision.id];
     const { file } = collision;
     try {
       if (choice === "skip") {
-        await releaseUnlessHeld(client, library, file.grant);
+        pendingReleases.push(file.grant);
         continue;
       }
       const entry = importedEntry(
@@ -402,13 +407,14 @@ export async function applyCollisionChoices(
         filed.push(entry.id);
       } else {
         next.alreadyOnShelf.push(file.name);
-        await releaseUnlessHeld(client, library, file.grant);
+        pendingReleases.push(file.grant);
       }
     } catch {
       next.unreadable.push({ name: file.name, reason: "unreadable" });
-      await releaseUnlessHeld(client, library, file.grant);
+      pendingReleases.push(file.grant);
     }
   }
+  await releaseQueued(client, library, pendingReleases);
   next.collisions = [];
   if (report.source.kind === "folder" && report.source.collect === true) {
     recordFiling(
@@ -420,8 +426,25 @@ export async function applyCollisionChoices(
   return next;
 }
 
+async function releaseQueued(
+  client: Pick<ReaderClient, "files">,
+  library: Pick<ShelfService, "loadShelf">,
+  grants: readonly string[]
+): Promise<void> {
+  const failures: unknown[] = [];
+  for (const grant of grants) {
+    try {
+      await releaseUnlessHeld(client, library, grant);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, "File Grant release failed");
+}
+
 export async function releaseUnlessHeld(
-  client: ReaderClient,
+  client: Pick<ReaderClient, "files">,
   library: Pick<ShelfService, "loadShelf">,
   grant: string
 ): Promise<void> {
@@ -435,7 +458,7 @@ export async function releaseUnlessHeld(
 }
 
 export interface ImportState {
-  status: "running" | "done";
+  status: "running" | "done" | "failed";
   report: ImportReport;
 }
 
@@ -494,7 +517,7 @@ export function createImporter(deps: ImportDeps): Importer {
         .catch(() => {
           if (controller !== abort) return;
           controller = null;
-          emit({ status: "done", report: latest });
+          emit({ status: "failed", report: latest });
         });
       return true;
     },
@@ -516,7 +539,7 @@ export function createImporter(deps: ImportDeps): Importer {
       controller?.abort();
     },
     dismiss(): void {
-      if (state?.status !== "done" || hasCollisions(state)) return;
+      if (state === null || state.status === "running" || hasCollisions(state)) return;
       emit(null);
     },
     idle(): Promise<void> {

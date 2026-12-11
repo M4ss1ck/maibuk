@@ -24,7 +24,14 @@ import {
   type Collection,
   type ShelfEntry,
 } from "./shelf";
-import { epubBytes, metaEpub, pdfBytes, readerManifest, shelfEntry } from "./test-support";
+import {
+  epubBytes,
+  metaEpub,
+  pdfBytes,
+  readerManifest,
+  shelfEntry,
+  clientReleasing,
+} from "./test-support";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(join(__dirname, "fixtures", name)));
 
@@ -61,8 +68,6 @@ const names = (report: ImportReport) => ({
 });
 
 describe("releaseUnlessHeld()", () => {
-  const clientReleasing = (release: (input: { grant: string }) => Promise<null>) =>
-    ({ files: { release } }) as unknown as ReaderClient;
   const shelfWithout = { loadShelf: async () => [] };
   const shelfHolding = (grant: string) => ({
     loadShelf: async () => [shelfEntry({ id: "doc-1", grant })],
@@ -99,6 +104,67 @@ describe("releaseUnlessHeld()", () => {
     });
     await releaseUnlessHeld(client, shelfHolding("g1"), "g1");
     expect(released).toEqual([]);
+  });
+});
+
+describe("release failures", () => {
+  it("rejects the import instead of folding a release failure into an unreadable file", async () => {
+    const { host, storage, client, library, pickFiles } = setup();
+    try {
+      host.files.queuePick({ name: "Dune.pdf", bytes: pdfBytes("dune") });
+      const entry = await library.openFileFlow();
+      if (entry === null) throw new Error("no Shelf entry");
+      storage.set(SHELF_KEY, [{ ...entry, state: "missing" }]);
+      const grants = await pickFiles([{ name: "Dune copy.pdf", bytes: pdfBytes("dune") }]);
+      const failure = Object.assign(new Error("denied"), { code: "permission-denied" });
+      let releases = 0;
+      const failing = {
+        ...client,
+        files: {
+          ...client.files,
+          release: async () => {
+            releases += 1;
+            if (releases === 1) throw failure;
+            return null;
+          },
+        },
+      } as ReaderClient;
+
+      await expect(runImport({ client: failing, library }, grants, { kind: "files" })).rejects.toBe(
+        failure
+      );
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("ends the importer in a failed state when a release fails", async () => {
+    const { host, client, library } = setup();
+    try {
+      host.files.queuePick({
+        name: "Broken.epub",
+        bytes: new TextEncoder().encode("not a zip"),
+      });
+      const picked = await client.files.pick({ extensions: ["epub"] });
+      if (picked === null) throw new Error("no File Grant");
+      const failing = {
+        ...client,
+        files: {
+          ...client.files,
+          release: async () => {
+            throw Object.assign(new Error("denied"), { code: "permission-denied" });
+          },
+        },
+      } as ReaderClient;
+      const importer = createImporter({ client: failing, library });
+
+      importer.start([picked], { kind: "files" });
+      await importer.idle();
+
+      expect(importer.state?.status).toBe("failed");
+    } finally {
+      await host.stop();
+    }
   });
 });
 

@@ -546,7 +546,7 @@ export interface FrameImportReport {
 }
 
 export interface FrameImportState {
-  status: "running" | "done";
+  status: "running" | "done" | "failed";
   source: "files" | "folder";
   title: string;
   processed: number;

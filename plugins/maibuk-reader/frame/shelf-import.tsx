@@ -89,8 +89,8 @@ export interface ImportCardProps {
 }
 
 export function ImportCard({ state, labels, onCancel, onViewReport, onDismiss }: ImportCardProps) {
-  const done = state.status === "done";
-  const waiting = done && state.report.collisions.length > 0;
+  const finished = state.status !== "running";
+  const waiting = state.status === "done" && state.report.collisions.length > 0;
   return (
     <section
       class="shelf-import-card"
@@ -105,11 +105,11 @@ export function ImportCard({ state, labels, onCancel, onViewReport, onDismiss }:
         countText={state.countsText}
         cancelLabel={labels.importCancel}
         viewReportLabel={labels.importViewReport}
-        complete={done}
+        complete={finished}
         onCancel={onCancel}
         onViewReport={onViewReport}
       />
-      {waiting ? null : done ? (
+      {waiting ? null : finished ? (
         <div class="shelf-import-card__dismiss">
           <IconButton label={labels.importDismiss} icon="close" onClick={onDismiss} />
         </div>
