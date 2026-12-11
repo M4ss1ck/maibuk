@@ -142,7 +142,7 @@ vi.mock("@/components/editor/toolbar/ToolbarSettingsDialog", () => ({
 function makeEditor(selectedText = "") {
   const dom = document.createElement("div");
   return {
-    view: { dom },
+    view: { dom, hasFocus: () => false },
     state: {
       selection: { from: 0, to: selectedText.length },
       doc: { textBetween: () => selectedText },

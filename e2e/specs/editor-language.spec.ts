@@ -22,11 +22,14 @@ async function openEditor(page: Page, chapterText = CHAPTER_TEXT) {
   await page.keyboard.press("Enter");
   await expect(editorText(page)).toContainText(chapterText);
   await expect(editorText(page)).toBeFocused();
+  return chapterText;
 }
 
-async function selectSeededWord(page: Page, word: string) {
+async function selectSeededWord(page: Page, word: string, chapterText: string) {
+  const start = chapterText.indexOf(word);
+  if (start < 0) throw new Error(`"${word}" is not in the seeded chapter text`);
   await page.keyboard.press("Home");
-  for (let i = 0; i < CHAPTER_TEXT.indexOf(word); i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < start; i++) await page.keyboard.press("ArrowRight");
   for (let i = 0; i < word.length; i++) await page.keyboard.press("Shift+ArrowRight");
 }
 
@@ -182,8 +185,8 @@ test.describe("custom dictionary and word lookup @wf:editor-custom-dictionary @w
 
   test("Look up a selected word shows its definition", async ({ page }) => {
     await stubWiktionary(page, "A violent disturbance of the atmosphere.");
-    await openEditor(page);
-    await selectSeededWord(page, "storm");
+    const chapterText = await openEditor(page);
+    await selectSeededWord(page, "storm", chapterText);
     await page.keyboard.press("Control+Shift+d");
 
     const definition = page.getByRole("dialog", { name: "storm" });
@@ -191,8 +194,8 @@ test.describe("custom dictionary and word lookup @wf:editor-custom-dictionary @w
   });
 
   test("an unavailable dictionary says so instead of failing", async ({ page }) => {
-    await openEditor(page);
-    await selectSeededWord(page, "storm");
+    const chapterText = await openEditor(page);
+    await selectSeededWord(page, "storm", chapterText);
     await page.keyboard.press("Control+Shift+d");
 
     const definition = page.getByRole("dialog", { name: "storm" });
