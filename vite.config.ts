@@ -350,6 +350,7 @@ export default defineConfig(() => ({
         "src/features/notes/store.ts",
         "src/features/sync/serializer.ts",
         "src/features/sync/sync-codec.ts",
+        "src/features/sync/sync-codec-dispatch.ts",
         "src/features/sync/sync-codec-handlers.ts",
         "src/features/sync/change-feed.ts",
         "src/features/sync/view-refresh.ts",

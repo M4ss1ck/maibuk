@@ -17,9 +17,20 @@ import {
 } from "@/features/sync/sync-codec-handlers";
 import type { CodecRequest, CodecResponse } from "@/features/sync/sync-codec-types";
 
+type CodecSuccess = Extract<CodecResponse, { ok: true }>;
+
+export interface CodecSuccessOutcome {
+  message: CodecSuccess;
+  transfer?: Transferable[];
+}
+
 export interface CodecOutcome {
   message: CodecResponse;
   transfer?: Transferable[];
+}
+
+function unhandled(msg: never): never {
+  throw new Error(`Unhandled codec op: ${JSON.stringify(msg)}`);
 }
 
 function failure(id: number, error: unknown): CodecResponse {
@@ -31,7 +42,7 @@ function failure(id: number, error: unknown): CodecResponse {
   return { id, ok: false, name, message };
 }
 
-export async function runCodecRequest(msg: CodecRequest): Promise<CodecOutcome> {
+export async function runCodecRequest(msg: CodecRequest): Promise<CodecSuccessOutcome> {
   const { id } = msg;
   switch (msg.op) {
     case "stringify":
@@ -79,6 +90,8 @@ export async function runCodecRequest(msg: CodecRequest): Promise<CodecOutcome> 
           hasData: dumpHasDataSql(new TextDecoder().decode(new Uint8Array(msg.buffer))),
         },
       };
+    default:
+      return unhandled(msg);
   }
 }
 

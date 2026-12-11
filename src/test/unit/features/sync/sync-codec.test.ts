@@ -13,6 +13,7 @@ import {
 } from "@/features/sync/sync-codec-handlers";
 import type { CodecRequest, CodecResponse } from "@/features/sync/sync-codec-types";
 import { executeCodecRequest } from "@/features/sync/sync-codec-dispatch";
+import "@/features/sync/sync-codec.worker";
 import {
   computeChecksumAsync,
   configureSyncCodecForTests,
@@ -163,8 +164,8 @@ describe("sync codec service dispatch", () => {
 
   it("transfers the encrypted buffer in the worker response", async () => {
     useFakeWorker();
-    await encryptToBuffer("payload", "codec-passphrase");
-    expect(created[0].responseTransfers.some((list) => list.length > 0)).toBe(true);
+    const buffer = await encryptToBuffer("payload", "codec-passphrase");
+    expect(created[0].responseTransfers).toContainEqual([buffer]);
   });
 
   it("detects SQL dump data", async () => {
@@ -200,6 +201,30 @@ describe("sync codec service dispatch", () => {
     expect(await dumpHasDataAsync(sql)).toBe(true);
     expect(sql.buffer.byteLength).toBe(before);
     expect(created[0].transfers.some((list) => list.length > 0)).toBe(true);
+  });
+});
+
+describe("sync codec worker shell", () => {
+  it("posts the response with the encrypted buffer transferred", async () => {
+    const post = vi.spyOn(self, "postMessage").mockImplementation(() => {});
+    try {
+      const request: CodecRequest = {
+        id: 7,
+        op: "encrypt",
+        plaintext: "payload",
+        passphrase: "codec-passphrase",
+      };
+      self.onmessage?.(new MessageEvent("message", { data: request }));
+      await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      const [message, options] = post.mock.calls[0] as unknown as [
+        CodecResponse,
+        { transfer?: Transferable[] } | undefined,
+      ];
+      expect(message).toMatchObject({ id: 7, ok: true });
+      expect(options?.transfer).toEqual([(message as Extract<CodecResponse, { ok: true }>).buffer]);
+    } finally {
+      post.mockRestore();
+    }
   });
 });
 

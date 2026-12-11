@@ -111,8 +111,7 @@ function ensureWorker(): Worker | null {
 
 async function runFallback(request: CodecRequest): Promise<SuccessResponse> {
   const { message } = await runCodecRequest(request);
-  if (message.ok) return message;
-  throw toError(message);
+  return message;
 }
 
 async function dispatch(
