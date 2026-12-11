@@ -19,16 +19,10 @@ interface CanvasRichContentMenuProps {
   onOverlayOpenChange?: (open: boolean) => void;
 }
 
-const MENU_WIDTH = 224; // w-56
+const MENU_WIDTH = 224;
 const MENU_FALLBACK_HEIGHT = 240;
 const VIEWPORT_PADDING = 8;
 
-/**
- * Compact "More" menu for canvas text boxes that exposes table, image, and
- * footnote insertion. The menu and its dialogs render through a document-body
- * portal and report their open state so the active node editor does not commit
- * or unmount while an overlay is in play.
- */
 export function CanvasRichContentMenu({ editor, onOverlayOpenChange }: CanvasRichContentMenuProps) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -42,9 +36,6 @@ export function CanvasRichContentMenu({ editor, onOverlayOpenChange }: CanvasRic
     onOverlayOpenChange?.(menuOpen || imageOpen || footnoteOpen);
   }, [menuOpen, imageOpen, footnoteOpen, onOverlayOpenChange]);
 
-  // Keep the portal menu inside the viewport once it has a real size. The
-  // maximums are floored at the padding so a menu taller than the viewport
-  // clamps to the top edge instead of going negative.
   useLayoutEffect(() => {
     if (!menuOpen || !menuRef.current) return;
     const rect = menuRef.current.getBoundingClientRect();
@@ -58,9 +49,6 @@ export function CanvasRichContentMenu({ editor, onOverlayOpenChange }: CanvasRic
     }));
   }, [menuOpen]);
 
-  // Close on outside pointer-down or Escape; Escape returns focus to the
-  // trigger. The keydown stopPropagation keeps the canvas-level Escape
-  // (clear selection) from firing while the menu is open.
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (event: MouseEvent) => {

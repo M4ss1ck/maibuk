@@ -11,8 +11,6 @@ const SIDE_POSITION: Record<Side, Position> = {
   left: Position.Left,
 };
 
-// Push the connection ports a few px outside the node edge so they no longer
-// overlap the resize grips that sit on the edges themselves.
 const SIDE_OFFSET: Record<Side, string> = {
   top: "-mt-2!",
   right: "-mr-2!",
@@ -41,7 +39,6 @@ export function CanvasNodeHandles({
 }: {
   connectedSides: Record<Side, SideConnection>;
   variant: "text" | "card";
-  /** Touch screens have no hover: there a selected node always shows its ports. */
   selected?: boolean;
   locked?: boolean;
 }) {
@@ -54,12 +51,6 @@ export function CanvasNodeHandles({
     <>
       {interactive && (
         <>
-          {/*
-           * Invisible hover halo: extends the node's hover region past its edge
-           * so reaching for the outside connection ports never drops the
-           * group-hover state and flickers the affordances. Sits behind content
-           * (-z-10) and keeps no nodrag so the node body stays draggable.
-           */}
           <div aria-hidden="true" className="pointer-events-auto absolute -inset-3.5 -z-10" />
           {sides.map((side) => (
             <Handle

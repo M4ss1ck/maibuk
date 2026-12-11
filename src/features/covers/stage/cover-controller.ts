@@ -1,15 +1,3 @@
-/**
- * The Controller side of the Cover stage: the Maps editor's Frame message
- * handling (plugins/maibuk-maps/editor.ts, `applyMessage` and its drawing
- * helpers), with Map elements replaced by Cover Layers and every length
- * converted from page millimetres to doc px at `editor.scene.doc.dpi`.
- *
- * The view is owned here as it is in Maps: `zoom` is a factor of the fitted
- * stage, 1 means no zoom, and `panX`/`panY` are page millimetres from the
- * page's centre. The surface keeps its own drawing preview; a refused edit
- * needs no answer of its own because the host re-reads the editor's scene.
- */
-
 import {
   type CoverEditor,
   fromTransformBox,
@@ -29,11 +17,6 @@ const MIN_ZOOM = 0.25;
 const LABEL_NAME_LENGTH = 40;
 const MAX_ZOOM = 4;
 
-/**
- * The localized base names new Layers get. A Layer is numbered per kind
- * ("Rectangle 2" is the second Rectangle), and a Label is listed by this name
- * until its first text names it.
- */
 export interface CoverLayerNames {
   label: string;
   line: string;
@@ -45,28 +28,18 @@ export interface CoverLayerNames {
 export interface CoverControllerOptions {
   strokeColor: () => string;
   fillColor: () => string;
-  /** The width a new Line draws with, in doc px (the tool default, 4). */
   strokeWidth: () => number;
-  /** Read at each insert, so a language change renames the next Layer only. */
   layerNames: () => CoverLayerNames;
 }
 
 export interface CoverController {
   handle(message: FrameToControllerMessage): void;
   view(): CoverStageView;
-  /**
-   * Takes the text box request, or null when none is pending. A request is
-   * one-shot: the stage asks for it once, and a later scene never repeats it.
-   */
   takeEditLabel(): string | null;
   setTool(tool: StageTool): void;
-  /** Zooms about the page centre, as the keyboard and zoom buttons do. */
   zoomBy(factor: number): void;
-  /** The Text tool's Enter: a Label at the view centre with its text box open, as Maps' `insertLabel()`. */
   insertAtViewCentre(): void;
-  /** Restores zoom 1 and a pan of 0,0. */
   fit(): void;
-  /** Slides the view by an offset in page millimetres. */
   panBy(dxMm: number, dyMm: number): void;
   subscribe(listener: () => void): () => void;
 }
@@ -94,11 +67,8 @@ export function createCoverController(
     return { selectedId: editor.selectedId, tool, zoom, panX, panY, editLabel };
   }
 
-  // useSyncExternalStore reads this on every render, so the view is a stable
-  // object until something in it changes rather than a fresh one per read.
   let lastView = snapshot();
 
-  /** Brings `lastView` up to date; true when it changed. */
   function refresh(): boolean {
     const next = snapshot();
     const previous = lastView;
@@ -116,23 +86,15 @@ export function createCoverController(
     return true;
   }
 
-  // Read fresh, so a selection made while nobody listened is still current.
   function view(): CoverStageView {
     refresh();
     return lastView;
   }
 
-  /**
-   * Hands the text box request to the stage, or null when none is pending. A
-   * request is one-shot: reading it clears it, so a later scene never reopens
-   * a box the author already closed.
-   */
   function takeEditLabel(): string | null {
     const id = editLabel;
     if (id === null) return null;
     editLabel = null;
-    // Taking the request is not a view change: the stage has it now, so the
-    // next refresh must not publish the clear as one.
     lastView = { ...lastView, editLabel: null };
     return id;
   }
@@ -141,13 +103,8 @@ export function createCoverController(
     if (refresh()) for (const listener of [...listeners]) listener();
   }
 
-  // An edit elsewhere (a Layers card selection, an undo) changes the view's
-  // selectedId too, so it publishes like a Frame message. The controller only
-  // listens to the editor while someone listens to it: a controller the page
-  // dropped (a new editor, a StrictMode remount) then holds no subscription.
   let stopEditor: (() => void) | null = null;
 
-  /** Adds an empty Label at `at` (doc px), selected, with its text box open. */
   function insertLabel(at: [number, number]): void {
     const layer = newCoverLabel(
       at,
@@ -159,10 +116,6 @@ export function createCoverController(
     editor.dispatch({ type: "add", layer });
   }
 
-  /**
-   * Maps' `viewCentre`: where a keyboard placement lands, the centre of the
-   * view pulled onto the page, since the view can pan past the page edge.
-   */
   function viewCentrePx(): [number, number] {
     const { width, height, dpi } = editor.scene.doc;
     const x = Math.min(width, Math.max(0, width / 2 + mmToPx(panX, dpi)));
@@ -197,11 +150,6 @@ export function createCoverController(
     editor.dispatch({ type: "add", layer: line });
   }
 
-  /**
-   * Layers are numbered per kind ("Rectangle 2" is the second Rectangle,
-   * however many Lines came before), one past the highest number in use, so a
-   * deleted Layer's number is never handed out twice.
-   */
   function nextLineName(kind: string): string {
     const pattern = new RegExp(`^${kind} (\\d+)$`);
     let highest = 0;
@@ -212,7 +160,6 @@ export function createCoverController(
     return `${kind} ${highest + 1}`;
   }
 
-  /** The shared zoom rule: a refused limit never drifts the point being zoomed. */
   function zoomAtPoint(factor: number, point: StagePoint): void {
     if (!Number.isFinite(factor)) return;
     const next = clamp(zoom * factor, MIN_ZOOM, MAX_ZOOM);
@@ -273,11 +220,6 @@ export function createCoverController(
         } else if (layer.kind === "label") {
           const size = message.size === undefined ? undefined : mmToPx(message.size, dpi);
           if (size !== undefined && !(Number.isFinite(size) && size > 0)) return;
-          // A turn only changes the angle: the box stays as it was, so an auto
-          // Label keeps following its text. Every resize writes the box the
-          // preview showed, so the text cannot jump to another place: a corner
-          // or pinch also scales the cap size, a side keeps it and fixes the
-          // wrap width (#800).
           const turned = box.rotation !== layer.rotation;
           const sameSize = size === undefined || Math.abs(size - layer.size) < 1e-6;
           const next = fromTransformBox(box);
@@ -312,8 +254,6 @@ export function createCoverController(
         break;
       }
       case "insert": {
-        // The surface sends this for both the Text and the Insert tools; only
-        // Text places a Label. Insert's card uploads a Picture instead.
         if (tool !== "text") return;
         insertLabel(toPx(message.point, dpi));
         break;
@@ -329,11 +269,7 @@ export function createCoverController(
         const layer = layerById(message.id);
         if (layer?.kind !== "label") return;
         const text = message.text.replace(/\r\n?/g, "\n").trim();
-        // Closed before the edit lands: the editor notifies at once, and a
-        // scene still naming this Label would open its text box again.
         editLabel = null;
-        // A Label still under the name it was born with is listed by its
-        // text, as a Map Label is; a name the author gave stays.
         const firstLine = text.split("\n")[0] ?? "";
         const named = layer.name === options.layerNames().label && firstLine !== "";
         editor.dispatch({
@@ -351,7 +287,6 @@ export function createCoverController(
         if (points.length < 2) return;
         addLine(
           points,
-          // One flag per segment: an open line has one fewer than its points.
           points.slice(1).map(() => false),
           false,
           nextLineName(options.layerNames().line)
@@ -402,8 +337,6 @@ export function createCoverController(
         const color = options.fillColor();
         const before = editor.scene;
         editor.dispatch({ type: "pour", point, color });
-        // A pour that found no face leaves the scene object untouched. There is
-        // nothing to fill, so the page itself takes the colour (D3).
         if (editor.scene === before) {
           editor.dispatch({ type: "setBackground", background: { type: "solid", color } });
         }
@@ -428,7 +361,6 @@ export function createCoverController(
     setTool(next) {
       if (next === tool) return;
       tool = next;
-      // Only Select works on a selection; any other tool drops its outline.
       if (next !== "select") editor.dispatch({ type: "select", id: null });
       publish();
     },

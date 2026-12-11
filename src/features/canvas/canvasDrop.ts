@@ -2,7 +2,6 @@ import { encodeCanvasImage, type EncodedCanvasImage } from "@/features/canvas/en
 import { fitCanvasImageSize } from "@/features/canvas/imageEncoding";
 import type { CanvasNode, CanvasPosition } from "@/features/canvas/types";
 
-/** Canvas units each dropped image is offset by, so a stack of drops stays visible. */
 export const CANVAS_DROP_CASCADE = 24;
 
 const IMAGE_MIME_BY_EXTENSION = new Map([
@@ -16,11 +15,6 @@ const IMAGE_MIME_BY_EXTENSION = new Map([
   ["avif", "image/avif"],
 ]);
 
-/**
- * Turns dropped files into Canvas Image nodes, cascading each placed image from
- * `at` and counting the files the encoder refuses as skipped. Encoding runs one
- * file at a time, and a skipped file does not advance the cascade.
- */
 export async function droppedImageNodes(
   files: File[],
   at: CanvasPosition,
@@ -53,7 +47,6 @@ export async function droppedImageNodes(
   return { nodes, skipped };
 }
 
-/** Names an image MIME type from a file path's extension, so a Tauri drop path can become a File. */
 export function imageMimeFromPath(path: string): string {
   const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   return IMAGE_MIME_BY_EXTENSION.get(extension) ?? "application/octet-stream";

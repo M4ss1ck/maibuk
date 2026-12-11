@@ -24,27 +24,17 @@ import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasNode } from "@/features/canvas/types";
 import { COMMANDS, isCoreCommandId, type CommandDef } from "@/lib/shortcut-registry";
 
-/** A Link in a Text Box, offered by its Item Menu. */
 export interface CanvasNodeLink {
   href: string;
   text: string;
-  /** Its position among the Links the node shows, in document order. */
   index: number;
 }
 
 interface CanvasNodeMenuOptions {
-  /** Disables the node's own actions; Link entries still reach the author. */
   isDisabled: boolean;
   links?: CanvasNodeLink[];
-  /**
-   * The Link under the pointer at the context-menu gesture, set by the node
-   * before it opens the menu. Read only for a pointer open: a keyboard or
-   * long-press gesture never landed on a Link.
-   */
   contextLinkRef?: RefObject<CanvasNodeLink | null>;
-  /** Follows a Link from the menu: internal targets navigate, external ones confirm. */
   onOpenLink?: (link: CanvasNodeLink) => void;
-  /** A node kind's own actions, listed between Connect and Delete. */
   extraActions?: ItemAction[];
 }
 
@@ -94,12 +84,6 @@ function linkActions(
   }));
 }
 
-/**
- * Long-press (touch) or right click on a Canvas node opens its Item Menu: a
- * right click opens it at the cursor, while a keyboard or touch gesture keeps
- * the node as its anchor. No ⋯ button on every node. A Text Box also lists
- * its Links, the keyboard and touch route to a Link that has no pointer.
- */
 export function useCanvasNodeMenu(
   node: CanvasNode,
   {
@@ -114,10 +98,6 @@ export function useCanvasNodeMenu(
   const nodeId = node.id;
   const locked = node.locked === true;
   const anchorRef = useRef<HTMLDivElement>(null);
-  // React Flow puts keyboard focus on the `.react-flow__node` wrapper, an
-  // ancestor of the element this menu is anchored to. Resolving to that
-  // wrapper is what lets the focused node's Commands fire from the keyboard;
-  // another node's wrapper never contains the focused element.
   const commandFocusRef = useMemo<RefObject<HTMLElement | null>>(
     () => ({
       get current() {
@@ -128,11 +108,7 @@ export function useCanvasNodeMenu(
     []
   );
   const [isOpen, setIsOpen] = useState(false);
-  // The Link the open gesture pointed at. Cleared for any open that did not
-  // come from the pointer, and when the menu closes.
   const [contextLink, setContextLink] = useState<CanvasNodeLink | null>(null);
-  // A pointer open replaces the node anchor with a zero-size anchor at the
-  // cursor; keyboard and touch keep the node itself.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   const selectNode = useCanvasStore((state) => state.selectNode);
@@ -148,11 +124,6 @@ export function useCanvasNodeMenu(
     selectNode(nodeId);
     setIsOpen(true);
   };
-  // Every node kind lists the four stacking actions in its Item Menu. A
-  // stacking Command that yields its Default to a Command this node's own
-  // actions already carry stays in the menu but gives up its key here: the
-  // action in extraActions owns that key. The yield is read from the registry,
-  // so the menu never hard-codes the winning Command's id.
   const stackingDefaults: ItemAction[] = [
     {
       id: "bring-forward",
@@ -237,8 +208,6 @@ export function useCanvasNodeMenu(
     ...(isDisabled ? [] : nodeActions),
   ];
   const { itemProps, setOwnerRef } = useItemContextMenu({
-    // Without an action there is nothing to show: a read-only Text Box with no
-    // Links still swallows the browser menu, but opens none of its own.
     isDisabled: actions.length === 0,
     anchorRef,
     onOpen: (source, at) => {
@@ -250,10 +219,8 @@ export function useCanvasNodeMenu(
   });
   useItemCommands(commandFocusRef, actions, { enabled: !isDisabled });
 
-  /** For a gesture the node cannot see itself, such as a right-click inside a Widget frame. */
   const openAt = (point: { x: number; y: number }) => {
     if (actions.length === 0) return;
-    // The gesture cannot land on a Link, so no stale Link action carries over.
     openMenu(null, point);
   };
 

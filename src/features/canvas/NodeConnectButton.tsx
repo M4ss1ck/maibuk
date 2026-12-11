@@ -4,7 +4,6 @@ import { Button } from "react-aria-components";
 import { Tooltip } from "@/components/ui";
 import { useCanvasStore } from "@/features/canvas/store";
 
-/** Side-panel entry to the Connect to… picker for the selected node. */
 export function NodeConnectButton() {
   const { t } = useTranslation();
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId);

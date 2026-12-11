@@ -45,7 +45,6 @@ import { resolveWritingLanguage } from "@/lib/writing-language";
 
 type LightweightFlowNode = Node<CanvasFlowNodeData, "text">;
 
-/** An uncommitted color picker choice for this node, shown until it commits or is discarded. */
 function useNodeColorPreview(nodeId: string) {
   return useCanvasStore((state) =>
     state.colorPreview?.nodeId === nodeId ? state.colorPreview : null
@@ -56,7 +55,6 @@ function textColorStyle(color: string | undefined) {
   return color ? { color } : undefined;
 }
 
-/** The Links a Text Box shows at rest, in document order. */
 function textBoxLinks(html: string | null): CanvasNodeLink[] {
   if (!html) return [];
   return canvasLinkAnchors(html).map(({ href, text }, index) => ({ href, text, index }));
@@ -69,7 +67,6 @@ function ActiveNodeEditor({
 }: {
   node: LightweightCanvasNode;
   onDone: () => void;
-  /** Leave editing and hand focus back to the node (the Escape path). */
   onExit: () => void;
 }) {
   const { t } = useTranslation();
@@ -78,25 +75,18 @@ function ActiveNodeEditor({
   const spellCheckEnabled = useSettingsStore((state) => state.spellCheckEnabled);
   const language = useSettingsStore((state) => state.language);
   const editorAutoClose = useSettingsStore((state) => state.editorAutoClose);
-  // A Canvas has no language of its own; its text follows the app's, like Spell Check.
   const writingLanguage = resolveWritingLanguage({ app: language });
   const openingMarksLanguage = useOpeningMarksLanguage(writingLanguage);
   const writingLanguageGetter = useWritingLanguageGetter(writingLanguage);
   const overlayOpen = useRef(false);
-  // The shared surface's Find bar and dialogs. Read through a ref so the blur
-  // that moves focus into the bar in the same tick it opens sees it open.
   const surfaceOverlayOpen = useRef(false);
-  // A right-click menu that is anchored in this node, open or closing.
   const menuOpen = useRef(false);
   const menuWasOpen = useRef(false);
-  // The Selection toolbar's portal, and the menus' own (hidden) elements.
   const bubbleRef = useRef<HTMLDivElement>(null);
   const menusRef = useRef<HTMLDivElement>(null);
   const [pendingMarkdownPaste, setPendingMarkdownPaste] = useState<string | null>(null);
   const hadText = useRef(false);
 
-  // Writes the editor's HTML under the same pristine rule as leaving: a node
-  // that has never had text stays uncommitted.
   const save = (html: string) => {
     const pristine = useCanvasStore.getState().pristineTextBox?.id === node.id;
     if (!pristine || hadText.current || !isBlankTextBoxHtml(html)) {
@@ -113,26 +103,20 @@ function ActiveNodeEditor({
         autoClose: editorAutoClose,
         openingMarksLanguage,
         writingLanguage: writingLanguageGetter,
-        // Leaving the node writes its HTML back, so opening must not change it.
         nameHeadingsOnOpen: false,
       }),
       Placeholder.configure({
         placeholder: t("canvas.textBoxPlaceholder"),
         emptyEditorClass: "is-editor-empty",
       }),
-      // The shared Find bar searches this node's document and marks the matches.
       SearchReplace,
     ],
     content: node.html,
     onUpdate: ({ editor: updated }) => {
       if (updated.getText().trim()) hadText.current = true;
-      // Replace in the Find bar edits the document while focus is in the bar.
       if (surfaceOverlayOpen.current) save(updated.getHTML());
     },
     editable: true,
-    // No autofocus: TipTap runs it from a timeout after mount, and it resets
-    // any selection the author made since (F2 then Shift+Arrow). The layout
-    // effect below places the caret instead.
     autofocus: false,
     editorProps: {
       attributes: { class: "outline-none", lang: writingLanguage },
@@ -140,24 +124,14 @@ function ActiveNodeEditor({
   });
   useEditorCommandSource(editor);
 
-  // Place the caret at the end and focus during the commit that opens the
-  // editor. A keyboard author's next keystroke (T then typing, F2 then
-  // Shift+Arrow) can arrive before a passive effect or a requestAnimationFrame
-  // in WebKit, so nothing here may be deferred: TipTap's focus command focuses
-  // in a later frame, and a deferred caret move would undo that selection.
   useLayoutEffect(() => {
     if (!editor?.view) return;
     const { state, view } = editor;
     view.dispatch(state.tr.setSelection(Selection.atEnd(state.doc)).scrollIntoView());
     view.focus();
-    // This focus placed the caret itself, so F2 then Home (or Control+Home)
-    // must not be repaired back to the end.
     keepCaretAfterFocus(view);
   }, [editor]);
 
-  // The Find bar belongs to the Canvas viewport: this node sits under the zoom
-  // transform, so an absolute bar inside it would scale and move with the node.
-  // The Canvas page owns the slot; without one (unit tests) it renders in place.
   const [findContainer, setFindContainer] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!editor?.view?.dom) return;
@@ -180,10 +154,6 @@ function ActiveNodeEditor({
     leave();
   };
 
-  // An action or Escape refocuses the text a frame after the menu closes: the
-  // node must stay open for both. An outside click leaves focus elsewhere, and
-  // that click clears the selection, which unmounts this editor, so its text
-  // has to be committed now or it is lost.
   const commitAfterMenu = () => {
     requestAnimationFrame(() => {
       if (!editor || editor.isDestroyed || editor.isFocused) return;
@@ -196,10 +166,6 @@ function ActiveNodeEditor({
         return;
       }
       const active = document.activeElement;
-      // A close leaves focus on the page body, or restores it to the menu's
-      // hidden trigger: neither is the author leaving the node's editor. The
-      // trigger is portaled to the body (a Canvas node's transform would offset
-      // a fixed anchor), so it is outside menusRef and matched by its marker.
       if (
         !active ||
         active === document.body ||
@@ -212,8 +178,6 @@ function ActiveNodeEditor({
     });
   };
 
-  // The Find bar's Escape and every dialog restore focus to the editor. When
-  // one closes without doing that, the author left the node: save and leave.
   const wasOverlayOpen = useRef(false);
   useEffect(() => {
     if (wasOverlayOpen.current && !isOverlayOpen) commitAfterMenu();
@@ -227,18 +191,12 @@ function ActiveNodeEditor({
       <div
         className="canvas-node-content max-w-none"
         style={textColorStyle(colorPreview?.textColor ?? node.textColor)}
-        // EditorContextMenu and ImageContextMenu take focus out of the text, and
-        // the blur that follows arrives before either menu reports opening. Mark
-        // the gesture here, during the capture phase, so that blur does not
-        // commit the node. A link right click opens the Link dialog instead, and
-        // NodeFormatBubble reports that overlay on its own.
         onContextMenuCapture={(event) => {
           if (event.target instanceof Element && editor.view.dom.contains(event.target)) {
             menuOpen.current = true;
           }
         }}
         onKeyDownCapture={(event) => {
-          // Shift+F10 and the ContextMenu key open the same menu from the keyboard.
           if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
             menuOpen.current = true;
           }
@@ -248,37 +206,27 @@ function ActiveNodeEditor({
           editor={editor}
           className="nodrag nopan max-w-none"
           onFocus={() => {
-            // A menu that closed put focus back in the text; the node is live again.
             menuOpen.current = false;
           }}
           onBlur={(event) => {
-            // Focus that stays inside the editor is not leaving it: ProseMirror's
-            // capturePaste focuses a hidden field beside the text while WebKitGTK
-            // pastes a copied picture into it, then inserts the image.
             if (
               event.relatedTarget instanceof Node &&
               event.currentTarget.contains(event.relatedTarget)
             ) {
               return;
             }
-            // Focus moving into this node's Selection toolbar is not leaving
-            // the text: the toolbar acts on the selection made here.
             if (
               event.relatedTarget instanceof Node &&
               bubbleRef.current?.contains(event.relatedTarget)
             ) {
               return;
             }
-            // A combobox's list is portaled out of the bubble, and pressing an
-            // item there still acts on this Text Box's selection.
             if (
               event.relatedTarget instanceof Element &&
               event.relatedTarget.closest('[role="listbox"]')
             ) {
               return;
             }
-            // A surface overlay (the Find bar, a dialog) keeps the node editing:
-            // its focus is still the author writing here, so save but stay.
             if (surfaceOverlayOpen.current) {
               save(editor.getHTML());
               return;
@@ -290,18 +238,11 @@ function ActiveNodeEditor({
             event.stopPropagation();
             if (event.key === "Escape") {
               event.preventDefault();
-              // The bar's Search field has its own Escape; this is the path when
-              // focus is still in the text. Close the bar and stay, so a second
-              // Escape leaves the node.
               if (isFindReplaceOpen) {
                 closeFindReplace();
                 editor.commands.focus();
                 return;
               }
-              // Tab indents inside the editor and a pointer is the only way to
-              // blur, so a keyboard-only author could never save their text.
-              // Escape is the commit path: persist, then leave editing and
-              // return focus to the node so the next Tab continues from there.
               commit(onExit);
             }
           }}
@@ -314,19 +255,12 @@ function ActiveNodeEditor({
         onOverlayOpenChange={(open) => {
           overlayOpen.current = open;
         }}
-        // Focus that leaves the bubble for the canvas ends this node's edit, so
-        // the text goes in now or the unmount drops it.
         onToolbarLeave={() => {
-          // The bubble only reports a leave with no dialog or menu of its own open.
           if (editor.isDestroyed || menuOpen.current || pendingMarkdownPaste !== null) return;
           commit();
         }}
       />
       <ImageContextMenu editor={editor} />
-      {/* Find bar and dialogs: a ContextMenu key typed there must not open this
-          node's own menu through React's portal bubbling. A blanket
-          stopPropagation would also swallow the window-level Escape that closes
-          a dialog, so only the keys this node reads are stopped. */}
       <div
         className="nodrag nopan nowheel"
         onKeyDown={(event) => {
@@ -383,8 +317,6 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
   const pristine = useCanvasStore((state) => state.pristineTextBox?.id === node.id);
   const activateLink = useLinkActivation();
   const [openLink, setOpenLink] = useState<{ href: string; index: number } | null>(null);
-  // The Link under the pointer at a right click. Only a pointer gesture reads
-  // it: a keyboard or long-press menu open never landed on a Link.
   const contextLinkRef = useRef<CanvasNodeLink | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const linkPointerStart = useRef<{ x: number; y: number } | null>(null);
@@ -392,7 +324,6 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
   const links = useMemo(() => textBoxLinks(html), [html]);
   const nodeMenu = useCanvasNodeMenu(node, {
     isDisabled: editorReadOnly || interactivityLocked || editing,
-    // While editing, the editor's own menu owns the right click.
     links: editing ? [] : links,
     contextLinkRef,
     onOpenLink: (link) => {
@@ -400,9 +331,6 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
       if (external) setOpenLink({ href: external, index: link.index });
     },
   });
-  // One object per stored HTML: React 19 rewrites innerHTML whenever this prop
-  // is a new object, which would replace the content (and drop focus inside
-  // it) on every re-render, such as the one focus moving into the node causes.
   const staticContent = useMemo(
     () => ({ __html: html === null ? "" : prepareStaticCanvasHtml(html) }),
     [html]
@@ -418,11 +346,9 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
     const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
     if (!anchor) return;
     event.preventDefault();
-    // A drag that selected the Link's text ends in a click too; keep the selection.
     if (!(document.getSelection()?.isCollapsed ?? true)) return;
     const start = linkPointerStart.current;
     linkPointerStart.current = null;
-    // A press that moved dragged the node; it is not a Link activation.
     if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
     openStaticLink(anchor);
   };
@@ -441,9 +367,6 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
 
   const removeOpenLink = () => {
     if (!openLink) return;
-    // The index came from the Links the node shows; the same sanitizer order
-    // maps it back to the stored anchor, so an href the policy rejects is
-    // skipped rather than unwrapped by mistake.
     const link = canvasLinkAnchors(node.html)[openLink.index];
     if (link) {
       const { anchor } = link;
@@ -463,14 +386,9 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
       } ${selected ? "ring-1 ring-primary/40" : ""}`}
       style={backgroundColor ? { backgroundColor } : undefined}
       onDoubleClick={() => !editorReadOnly && beginNodeEdit(node.id)}
-      // The padding below a new node's first line reads as part of its text box.
-      // A press there must keep the editor focused, or the blur would drop the node.
       onMouseDown={pristine ? (event) => event.preventDefault() : undefined}
       onContextMenu={(event) => {
         const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-        // Only a pointer gesture lands on a Link. Its position among the drawn
-        // anchors carries its identity, so two Links with the same href and text
-        // stay apart.
         const anchors = Array.from(contentRef.current?.querySelectorAll("a[href]") ?? []);
         const index = anchor ? anchors.indexOf(anchor) : -1;
         contextLinkRef.current =
@@ -478,9 +396,6 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
             ? { href: anchor.getAttribute("href") ?? "", text: anchor.textContent ?? "", index }
             : null;
         nodeMenu.itemProps.onContextMenu?.(event);
-        // The browser menu never appears on a Text Box: while editing the
-        // editor's own menu owns the gesture, at rest the node's menu (or, in a
-        // read-only Canvas, its Link entries) is the only one.
         event.preventDefault();
       }}
     >
@@ -525,9 +440,6 @@ export function LightweightNode({ data, selected }: NodeProps<LightweightFlowNod
           node={node}
           onDone={endNodeEdit}
           onExit={() => {
-            // Unmount the editor first, then focus the node it lived in, so
-            // Escape leaves the keyboard author on the node rather than on the
-            // document body.
             flushSync(endNodeEdit);
             nodeMenu.anchorRef.current?.focus();
           }}

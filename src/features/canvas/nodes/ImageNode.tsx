@@ -15,7 +15,6 @@ type ImageFlowNode = Node<CanvasFlowNodeData, "image">;
 
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
 
-/** The size a Canvas Image takes when scaled by a factor, its short edge held at the minimum. */
 function scaleImage(node: ImageCanvasNode, factor: number) {
   return scaleCanvasImageSize({ width: node.width, height: node.height }, factor);
 }
@@ -31,13 +30,8 @@ export function ImageNode({ data, selected }: NodeProps<ImageFlowNode>) {
   const { snapResize } = useCanvasSnap();
   const updateImageNode = useCanvasStore((state) => state.updateImageNode);
   const openImageDialog = useCanvasStore((state) => state.openImageDialog);
-  // The src whose data did not decode. Stored data that no longer decodes
-  // (corrupt sync data) keeps its box and Connections and says so; a
-  // replacement image clears it, since it is a different src.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  // The node menu is a hook, so it is set up before the guard below narrows
-  // the node: a Canvas Image lists these between Connect and Delete.
   const extraActions: ItemAction[] =
     node.kind === "image"
       ? [
@@ -117,8 +111,6 @@ export function ImageNode({ data, selected }: NodeProps<ImageFlowNode>) {
 
       {resizable &&
         CORNERS.map((position) => (
-          // The image never crops, so both edges hold the same floor: the
-          // aspect ratio then keeps the short edge at the minimum.
           <NodeResizeControl
             key={position}
             position={position}

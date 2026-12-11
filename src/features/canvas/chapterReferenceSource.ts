@@ -8,7 +8,6 @@ import type {
   CanvasReferenceSource,
 } from "@/features/canvas/references";
 
-/** What a Chapter card draws: the Chapter as stored, plus the title of its Book. */
 export interface ChapterReferenceValue {
   id: string;
   bookId: string;
@@ -18,11 +17,6 @@ export interface ChapterReferenceValue {
   bookTitle: string;
 }
 
-// The picker can open before the Library has ever read the Books table, so the
-// first answer waits for that read. Only the first good one: the host
-// re-resolves when the store changes, and loading again from inside resolve
-// would loop. loadBooks never rejects; a failed read shows up as the store's
-// error, and must fail the ask rather than answer every Book missing.
 let loaded: Promise<void> | null = null;
 
 function loadOnce(): Promise<void> {
@@ -40,12 +34,10 @@ function loadOnce(): Promise<void> {
   return loaded;
 }
 
-/** Each Book's title, the line a Chapter row shows under its own. */
 function bookTitles(): Map<string, string> {
   return new Map(useBookStore.getState().books.map((book) => [book.id, book.title]));
 }
 
-/** Canvas References pointing at Chapters: rows from every Book, opened at their Book. */
 export const chapterReferenceSource: CanvasReferenceSource = {
   id: "chapter",
   label: "canvas.referenceSources.chapter",

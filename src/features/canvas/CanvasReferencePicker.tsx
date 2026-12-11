@@ -10,16 +10,11 @@ import {
   useCanvasReferenceSources,
 } from "@/features/canvas/references";
 
-/**
- * How long a source's list may take before the picker reports it failed: a
- * source backed by a Plugin or a slow read must not leave its tab blank.
- */
 export const CANVAS_REFERENCE_LIST_TIMEOUT_MS = 5000;
 
 const TAB_CLASS =
   "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 pointer-coarse:py-2 text-sm font-medium outline-none transition-colors text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary data-[selected]:bg-card data-[selected]:text-foreground data-[selected]:shadow-sm";
 
-/** What the active tab's source answered for one query, or that it failed. */
 interface ReferenceListAnswer {
   sourceId: string;
   query: string;
@@ -34,10 +29,6 @@ interface CanvasReferencePickerProps {
   onChoose: (sourceId: string, row: CanvasReferenceRow) => void;
 }
 
-/**
- * One search field over one tab per Canvas Reference source: the active tab
- * lists through its own source, so the picker never knows what a row is.
- */
 export function CanvasReferencePicker({
   isOpen,
   canvasId,
@@ -51,7 +42,6 @@ export function CanvasReferencePicker({
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState<ReferenceListAnswer | null>(null);
 
-  // Every open starts on the first tab with an empty query.
   useEffect(() => {
     if (!isOpen) return;
     setSourceId(firstSourceId);
@@ -63,8 +53,6 @@ export function CanvasReferencePicker({
     if (!isOpen) return;
     const source = sources.find((candidate) => candidate.id === sourceId);
     if (!source) return;
-    // One answer per tab and query: an answer that lands after the tab or the
-    // query moved on is stale and dropped, and so is one that comes too late.
     let live = true;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const settle = (next: ReferenceListAnswer) => {

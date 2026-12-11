@@ -1,6 +1,5 @@
 import type { GradientStop } from "@/features/covers/scene/schema";
 
-/** Return a new array of stops sorted by offset ascending (input untouched). */
 export function sortStops(stops: GradientStop[]): GradientStop[] {
   return [...stops].sort((a, b) => a.offset - b.offset);
 }
@@ -12,10 +11,6 @@ export interface LinearCoords {
   y2: number;
 }
 
-/**
- * Endpoints (in object pixel space) for a linear gradient at `angle` degrees
- * across a `width`×`height` bounding box. 0deg = left→right, 90deg = top→bottom.
- */
 export function linearGradientCoords(angle: number, width: number, height: number): LinearCoords {
   const rad = (angle * Math.PI) / 180;
   const dx = Math.cos(rad);

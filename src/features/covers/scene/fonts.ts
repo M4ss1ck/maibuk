@@ -1,6 +1,5 @@
 import type { CoverScene } from "@/features/covers/scene/schema";
 
-/** Unique font families referenced by the scene's text layers. */
 export function collectFonts(scene: CoverScene): string[] {
   const seen = new Set<string>();
   for (const layer of scene.layers) {
@@ -9,11 +8,6 @@ export function collectFonts(scene: CoverScene): string[] {
   return [...seen];
 }
 
-/**
- * Ensure the given font families are loaded before rendering/exporting, so
- * headless renders match the on-screen editor. No-op where the FontFace API is
- * unavailable (e.g. jsdom). Weights/styles default to a representative set.
- */
 export async function ensureFontsLoaded(families: string[]): Promise<void> {
   const fonts = (globalThis as { document?: { fonts?: FontFaceSet } }).document?.fonts;
   if (!fonts) return;

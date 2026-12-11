@@ -1,11 +1,5 @@
-/**
- * Finds and rewrites the CSS and JS bodies of a Canvas Widget's HTML document.
- */
-
-/** One editable part of a Canvas Widget document. */
 export type WidgetPart = "css" | "js";
 
-/** Offsets of a part's body, between the open tag's ">" and its closing tag. */
 export type PartRange = { from: number; to: number };
 
 const STYLE_OPEN = /<style(?=[\s/>])/gi;
@@ -43,7 +37,6 @@ function openTagEnd(doc: string, at: number): number {
   return gt === -1 ? doc.length : gt + 1;
 }
 
-/** The one left-to-right pass: comments skipped, style/script bodies raw. */
 function scan(doc: string): Scan {
   const found: Scan = {
     style: null,
@@ -84,7 +77,7 @@ function scan(doc: string): Scan {
     }
     if (matchHere(HEAD_CLOSE, doc, i)) {
       if (found.headCloseAt === null) found.headCloseAt = i;
-      i += 6; // "</head".length
+      i += 6;
       continue;
     }
     if (matchHere(HTML_OPEN, doc, i)) {
@@ -94,7 +87,7 @@ function scan(doc: string): Scan {
     }
     if (matchHere(BODY_CLOSE, doc, i)) {
       found.bodyCloseAt = i;
-      i += 6; // "</body".length
+      i += 6;
       continue;
     }
     i++;
@@ -102,20 +95,17 @@ function scan(doc: string): Scan {
   return found;
 }
 
-/** Finds the body ranges of the first CSS part and the last inline JS part. */
 export function findWidgetParts(doc: string): { css: PartRange | null; js: PartRange | null } {
   const found = scan(doc);
   return { css: found.style, js: found.script };
 }
 
-/** Reads a part's body, or "" when the part is absent. */
 export function readWidgetPart(doc: string, part: WidgetPart): string {
   const found = scan(doc);
   const range = part === "css" ? found.style : found.script;
   return range === null ? "" : doc.slice(range.from, range.to);
 }
 
-/** Replaces a part's body, or inserts a new part when it is absent. */
 export function writeWidgetPart(doc: string, part: WidgetPart, text: string): string {
   const found = scan(doc);
   if (part === "css") {

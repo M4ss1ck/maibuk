@@ -81,7 +81,6 @@ function normalizedWidgetFitLimits(value: unknown): WidgetFitLimits | undefined 
   return { minWidth, maxWidth, minHeight, maxHeight };
 }
 
-/** A loaded storage bag keeps its string entries, so one bad value does not cost the rest. */
 function normalizedWidgetStorage(value: unknown): Record<string, string> {
   if (!isRecord(value)) return {};
   const storage: Record<string, string> = {};
@@ -169,8 +168,6 @@ export function isValidCanvasNode(value: unknown): value is CanvasNode {
       value.height > 0
     );
   }
-  // A Widget's whole shape is repaired by normalizeNode; only its identity
-  // has to be sound for it to be kept. The same goes for a Label's settings.
   if (value.kind === "widget") return true;
   if (value.kind === "label") return typeof value.text === "string";
   return false;
@@ -203,7 +200,6 @@ export function normalizeViewport(value: unknown): CanvasViewport {
 }
 
 function normalizeNode(node: CanvasNode): CanvasNode {
-  // Every field past identity is untrusted; `locked` is stored only when true.
   const raw = node as unknown as Record<string, unknown>;
   const lock = raw.locked === true ? { locked: true as const } : {};
 
@@ -235,7 +231,6 @@ function normalizeNode(node: CanvasNode): CanvasNode {
   }
 
   if (node.kind === "widget") {
-    // isValidCanvasNode only checks identity, so every other field is untrusted.
     const fitLimits = normalizedWidgetFitLimits(raw.fitLimits);
     return {
       id: node.id,
@@ -332,7 +327,6 @@ function migrateToCurrent(
     });
   }
 
-  // Only a Canvas that held a noteRef node is flagged; v4 is otherwise v5.
   if (fromVersion < 5) {
     nodes = nodes.map((node) => {
       if (!isRecord(node) || node.kind !== "noteRef" || typeof node.noteId !== "string")

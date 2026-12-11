@@ -53,8 +53,6 @@ export function EdgeInspectorCard({
   const { t } = useTranslation();
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // Land focus on the dismissal control so keyboard users can escape the
-  // inspector immediately without tabbing through the whole card.
   useEffect(() => {
     closeRef.current?.focus();
   }, []);
@@ -88,9 +86,6 @@ export function EdgeInspectorCard({
         onChange={(event) => onLabelChange(event.target.value)}
         onBlur={onLabelCommit}
         onKeyDown={(event) => {
-          // Commit in place instead of blurring: losing focus resets WebKit's
-          // Tab order to the top of the page, so the next Tab never reaches
-          // the controls below (the directed switch).
           if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent)) {
             event.preventDefault();
             onLabelCommit();

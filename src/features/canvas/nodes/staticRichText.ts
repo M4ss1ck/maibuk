@@ -8,12 +8,6 @@ const BLANK_TEXT_TAGS = new Set(
   "P BR DIV SPAN H1 H2 H3 H4 H5 H6 UL OL LI BLOCKQUOTE STRONG B EM I U S CODE PRE MARK A".split(" ")
 );
 
-/**
- * Whether Text Box HTML holds nothing an author could see: no text beyond
- * whitespace, and only elements that show nothing on their own. An element not
- * on the list (an image, a rule, a table) counts as content, so a node is never
- * treated as empty by mistake.
- */
 export function isBlankTextBoxHtml(html: string): boolean {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   if (body.textContent?.trim()) return false;
@@ -22,7 +16,6 @@ export function isBlankTextBoxHtml(html: string): boolean {
   );
 }
 
-/** Sanitize stored canvas node HTML with the canvas link-URI policy. */
 function sanitizeNodeHtml(html: string): string {
   return DOMPurify.sanitize(html, {
     ADD_ATTR: ["class"],
@@ -30,29 +23,17 @@ function sanitizeNodeHtml(html: string): string {
   });
 }
 
-/**
- * The sanitized form of one raw anchor, or null when the canvas policy drops
- * it: a rejected href loses the attribute (or the element), so it is no Link.
- */
 function sanitizedAnchor(anchor: HTMLAnchorElement): HTMLAnchorElement | null {
   const doc = new DOMParser().parseFromString(sanitizeNodeHtml(anchor.outerHTML), "text/html");
   return doc.querySelector<HTMLAnchorElement>("a[href]");
 }
 
-/** A Link a resting Text Box shows, with the anchor stored HTML holds it in. */
 export interface CanvasLinkAnchor {
-  /** The anchor in the stored HTML, for edits that keep the rest of it as it was. */
   anchor: HTMLAnchorElement;
   href: string;
   text: string;
 }
 
-/**
- * The Links a resting Text Box shows, in document order, read through the
- * same sanitizer that renders them (`prepareStaticCanvasHtml`): an anchor whose
- * href the policy rejects is neither listed nor opened, and removing one by
- * this order removes the Link the author saw.
- */
 export function canvasLinkAnchors(html: string): CanvasLinkAnchor[] {
   const doc = new DOMParser().parseFromString(html, "text/html");
   return Array.from(doc.querySelectorAll<HTMLAnchorElement>("a[href]")).flatMap((anchor) => {
@@ -62,27 +43,14 @@ export function canvasLinkAnchors(html: string): CanvasLinkAnchor[] {
   });
 }
 
-/**
- * Prepares stored canvas node HTML for idle (non-editing) rendering so it matches
- * the active editor: sanitizes with the canvas link policy, takes Links out of the
- * Tab order (their keyboard route is the Item Menu), restores hard breaks
- * inside empty paragraphs, sizes Images as the editor does, numbers footnote references in DOM order, and appends a
- * footnote definition section. Footnote definitions are assigned through
- * `textContent`, never interpolated as HTML. Stored HTML remains canonical TipTap
- * output; this transformation is for display only.
- */
 export function prepareStaticCanvasHtml(html: string): string {
   const doc = new DOMParser().parseFromString(sanitizeNodeHtml(html), "text/html");
   const body = doc.body;
 
-  // A resting Link is no Tab stop: its keyboard route is the node's Item Menu
-  // (Shift+F10), which lists the node's Links.
   body.querySelectorAll("a[href]").forEach((anchor) => {
     anchor.setAttribute("tabindex", "-1");
   });
 
-  // An Image draws the box the editor's ImageView draws (its classes, width,
-  // and caption), so it keeps its size when the node stops editing.
   body.querySelectorAll<HTMLElement>("figure[data-image]").forEach((figure) => {
     const box = imageFigureBox({
       alignment: figure.getAttribute("data-alignment"),

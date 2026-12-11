@@ -34,7 +34,6 @@ const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
     <button
       ref={ref}
       type="button"
-      // Only the toggle tools (and lock) carry it; plain actions must not.
       aria-pressed={active}
       className={`${CANVAS_TOOL_BUTTON_BASE_CLASS} ${
         active ? CANVAS_TOOL_BUTTON_ACTIVE_CLASS : CANVAS_TOOL_BUTTON_INACTIVE_CLASS
@@ -55,10 +54,6 @@ function ToolbarDivider() {
   return <div className="h-px w-full bg-border" />;
 }
 
-/**
- * A plain capital A for the Label tool, drawn on lucide's grid and stroke so it
- * sits with the other tool icons: lucide has no single-letter A.
- */
 function CapitalAIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -85,12 +80,10 @@ export function CanvasToolPanel({
   onFitView,
   trailing,
 }: {
-  /** Place with the armed tool at the viewport center: the keyboard's second Enter. */
   onPlaceAtCenter: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFitView: () => void;
-  /** Rendered as the last tool in the card, after its own divider. */
   trailing?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -99,8 +92,6 @@ export function CanvasToolPanel({
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
   const toggleInteractivityLocked = useCanvasStore((state) => state.toggleInteractivityLocked);
 
-  // A click from the keyboard or a screen reader has no pointer position
-  // (detail 0), so a second Enter places; a second click or tap cancels.
   const handlePlacementToolClick = (mode: CanvasToolMode) => (event: MouseEvent) => {
     if (toolMode !== mode) setToolMode(mode);
     else if (event.detail === 0) onPlaceAtCenter();

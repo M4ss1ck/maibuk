@@ -16,17 +16,14 @@ import { FONT_FAMILIES } from "@/lib/fonts";
 import { browserLabelMeasure, layoutLabel } from "@/lib/label-layout";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
-/** One numeric field's draft: edit freely, commit once on Enter or blur. */
 function useNumberDraft(
   value: number,
   isValid: (candidate: number) => boolean,
   commit: (candidate: number) => void
 ) {
   const [draft, setDraft] = useState(String(value));
-  // A value committed on Enter must not be sent again when the field later blurs.
   const committedDraftRef = useRef<string | null>(null);
 
-  // An edit elsewhere changes the stored value; keep the field in step with it.
   useEffect(() => {
     setDraft(String(value));
     committedDraftRef.current = null;
@@ -82,7 +79,6 @@ export function LabelInspectorCard({
   );
   const bendDraft = useNumberDraft(label.bend, Number.isFinite, (bend) => onStyleChange({ bend }));
 
-  // Only a one-line Label has one baseline to bend.
   const oneLine =
     layoutLabel(
       label,
@@ -153,7 +149,6 @@ export function LabelInspectorCard({
           onChange={(event) => bendDraft.setDraft(event.target.value)}
           onBlur={bendDraft.commitDraft}
           onKeyDown={(event) => {
-            // Step in one place so a step is the same in every webview and in jsdom.
             if (event.key === "ArrowUp" || event.key === "ArrowDown") {
               event.preventDefault();
               const input = event.currentTarget;
@@ -179,7 +174,6 @@ export function LabelInspectorCard({
         <ColorPickerControl
           label={t("canvas.labelColor")}
           value={label.color ?? ""}
-          // An unset color draws in the theme's text color, so the swatch shows that.
           fallbackColor={readThemeColor("--color-foreground") || "#000000"}
           presets={CANVAS_COLOR_PRESETS}
           onCommit={(color) => onStyleChange({ color })}

@@ -11,11 +11,6 @@ import {
 import { useCanvasStore } from "@/features/canvas/store";
 import { isPlacementTool, type CanvasNode, type CanvasPosition } from "@/features/canvas/types";
 
-/**
- * Where a Text Box drag puts the node. The drag sets the width only, so the top
- * stays at the press point, and a right-to-left drag keeps its right edge there
- * even when the minimum width pushes the left edge past the pointer.
- */
 export function textBoxDragPlacement(start: CanvasPosition, end: CanvasPosition) {
   const width = Math.max(CANVAS_TEXT_NODE_MIN_WIDTH, Math.abs(end.x - start.x));
   return {
@@ -26,11 +21,6 @@ export function textBoxDragPlacement(start: CanvasPosition, end: CanvasPosition)
 
 type DragStart = { clientX: number; startedAt: number; coarse: boolean };
 
-/**
- * What a press that is not yet a drag becomes after this move. Only sideways travel
- * counts, because a drag sets nothing but the width. A press that sat still past the
- * window stays a click however it moves later (tldraw's Pointing state does the same).
- */
 export function pressAfterMove(
   press: DragStart,
   clientX: number,
@@ -43,7 +33,6 @@ export function pressAfterMove(
   return Math.abs(clientX - press.clientX) >= threshold ? "dragging" : "pressed";
 }
 
-/** The spot itself, or the first step away from it that no item already holds. */
 export function freeSpotNear(position: CanvasPosition, nodes: CanvasNode[]): CanvasPosition {
   let spot = position;
   while (
@@ -63,7 +52,6 @@ type Gesture = DragStart & {
   phase: "pressed" | "dragging" | "click";
 };
 
-/** Takes the press, tap, or drag that places an item while a placement tool is armed. */
 export function PlacementCaptureOverlay({
   surfaceRef,
   onPlace,
@@ -91,11 +79,7 @@ export function PlacementCaptureOverlay({
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    // A second finger neither restarts the gesture nor pinches: no panning while armed.
     if (event.button !== 0 || gesture.current) return;
-    // Canceling the press suppresses its compatibility mouse events. Without
-    // this, a tap's mousedown arrives after the overlay is gone, lands on the
-    // pane, and moves focus to the page, out of a just-placed Label's text.
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = {
@@ -144,7 +128,6 @@ export function PlacementCaptureOverlay({
       left: screen.x - (origin?.left ?? 0),
       top: screen.y - (origin?.top ?? 0),
       width: width * zoom,
-      // Fixed: a drag sets no height, so the preview must not suggest one.
       height: CANVAS_TEXT_NODE_MIN_HEIGHT * zoom,
     };
   })();
@@ -153,7 +136,6 @@ export function PlacementCaptureOverlay({
     <div
       data-testid="canvas-placement-overlay"
       className="absolute inset-0 z-[5]"
-      // Without this a finger drag scrolls or is cancelled by the browser.
       style={{ cursor: "crosshair", touchAction: "none" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

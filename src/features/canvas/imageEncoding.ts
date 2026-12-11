@@ -1,19 +1,13 @@
-/** Longest edge, in pixels, that a rasterized Canvas Image may keep. */
 export const CANVAS_IMAGE_MAX_EDGE = 2048;
 
-/** Byte size at or below which a GIF or SVG is embedded unchanged. */
 export const CANVAS_IMAGE_PASSTHROUGH_MAX_BYTES = 2 * 1024 * 1024;
 
-/** Side of the box a newly placed Canvas Image is fitted into, in Canvas units. */
 export const CANVAS_IMAGE_FIT = 320;
 
-/** Shortest edge a Canvas Image may be resized to, in Canvas units. */
 export const CANVAS_IMAGE_MIN_EDGE = 48;
 
-/** JPEG quality used when rasterizing an opaque Canvas Image. */
 export const CANVAS_IMAGE_JPEG_QUALITY = 0.85;
 
-/** What the editor knows about an image before deciding how to store it. */
 export type ImageEncodingInput = {
   mimeType: string;
   byteLength: number;
@@ -22,13 +16,11 @@ export type ImageEncodingInput = {
   hasAlpha: boolean;
 };
 
-/** Caller overrides for the maximum edge and when an image may pass through. */
 export type ImageEncodingOptions = {
   maxEdge?: number;
   passthroughUnderCap?: boolean;
 };
 
-/** How a Canvas Image should be stored: embedded unchanged or rasterized. */
 export type ImageEncodingPlan =
   | { kind: "passthrough" }
   | {
@@ -39,7 +31,6 @@ export type ImageEncodingPlan =
       height: number;
     };
 
-/** Decides whether an image is embedded unchanged or rasterized, and at what size. */
 export function planImageEncoding(
   input: ImageEncodingInput,
   options?: ImageEncodingOptions
@@ -70,7 +61,6 @@ export function planImageEncoding(
   };
 }
 
-/** Fits an image into the placement box, never upscaling it. */
 export function fitCanvasImageSize(
   width: number,
   height: number
@@ -86,7 +76,6 @@ export function fitCanvasImageSize(
   };
 }
 
-/** Scales an image by a factor, holding its short edge at the minimum when it would fall below. */
 export function scaleCanvasImageSize(
   size: { width: number; height: number },
   factor: number

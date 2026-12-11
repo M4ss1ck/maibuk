@@ -13,7 +13,6 @@ const TEMPLATE_COPY = {
   dice: { label: "canvas.widgetTemplateDice", hint: "canvas.widgetTemplateDiceHint" },
 } as const;
 
-/** A drawn miniature of each template, in theme tokens so it follows light and dark. */
 function TemplateThumbnail({ id }: { id: WidgetTemplate["id"] }) {
   if (id === "blank") {
     return (
@@ -42,7 +41,6 @@ function TemplateThumbnail({ id }: { id: WidgetTemplate["id"] }) {
     return (
       <svg viewBox="0 0 60 80" className="h-full drop-shadow-sm" aria-hidden="true">
         <rect x="0.5" y="0.5" width="59" height="79" rx="6" className="fill-card stroke-border" />
-        {/* The paper tape, torn along its lower edge. */}
         <path
           d="M4 4h52v17l-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2-2.6 2-2.6-2z"
           className="fill-muted/25"
@@ -77,7 +75,6 @@ function TemplateThumbnail({ id }: { id: WidgetTemplate["id"] }) {
     <svg viewBox="0 0 60 80" className="h-full drop-shadow-sm" aria-hidden="true">
       <rect x="0.5" y="0.5" width="59" height="79" rx="6" className="fill-card stroke-border" />
       <rect x="4" y="4" width="52" height="40" rx="3" className="fill-muted/25" />
-      {/* A d20 and a d6, mid-tumble. */}
       <g className="fill-card stroke-foreground" strokeWidth="1.4" strokeLinejoin="round">
         <path d="M22 12l10 6v12l-10 6-10-6V18z" />
         <path d="M22 12v8l10-2M22 20l-10-2M22 20l-6 13M22 20l6 13M16 33h12" fill="none" />
@@ -88,7 +85,6 @@ function TemplateThumbnail({ id }: { id: WidgetTemplate["id"] }) {
         <circle cx="40.5" cy="30.5" r="1.2" />
         <circle cx="43.4" cy="33.6" r="1.2" />
       </g>
-      {/* The die picker row and the Roll button. */}
       {[0, 1, 2, 3, 4].map((index) => (
         <rect
           key={index}
@@ -137,7 +133,6 @@ function TemplateCard({
   );
 }
 
-/** Every Widget insert goes through one of the starting points, in list order. */
 export function WidgetTemplatePicker({
   isOpen,
   onPick,

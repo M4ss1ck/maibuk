@@ -37,12 +37,10 @@ import { useCanvasStore } from "@/features/canvas/store";
 type ReferenceFlowNode = Node<CanvasFlowNodeData, "reference">;
 
 interface CanvasReferenceCardBodyProps {
-  /** The source's answer; only the card body for its kind knows the shape. */
   value: unknown;
   title: string;
 }
 
-/** A Note draws its preview, its Book, and its tags, as its card always has. */
 function NoteReferenceCardBody({ value, title }: CanvasReferenceCardBodyProps) {
   const { t, i18n } = useTranslation();
   const books = useBookStore((state) => state.books);
@@ -73,17 +71,14 @@ function NoteReferenceCardBody({ value, title }: CanvasReferenceCardBodyProps) {
   );
 }
 
-/** A Book draws the Library Book card's face, edge to edge. */
 function BookReferenceCardBody({ value }: CanvasReferenceCardBodyProps) {
   return <BookCardFace book={value as Book} fill />;
 }
 
-/** A Canvas draws the Gallery Canvas card's face. */
 function CanvasReferenceCardBody({ value }: CanvasReferenceCardBodyProps) {
   return <CanvasCardFace canvas={value as Canvas} />;
 }
 
-/** A Chapter draws its preview, its Book, and when it was last edited; it has no tags. */
 function ChapterReferenceCardBody({ value, title }: CanvasReferenceCardBodyProps) {
   const { t, i18n } = useTranslation();
   const chapter = value as ChapterReferenceValue;
@@ -114,7 +109,6 @@ function ChapterReferenceCardBody({ value, title }: CanvasReferenceCardBodyProps
   );
 }
 
-/** A Generic card draws the Plugin source's title and its one line of subtitle (#836). */
 function GenericReferenceCardBody({ value, title }: CanvasReferenceCardBodyProps) {
   const { subtitle } = value as { subtitle?: string };
 
@@ -127,7 +121,6 @@ function GenericReferenceCardBody({ value, title }: CanvasReferenceCardBodyProps
   );
 }
 
-/** What a card kind draws once its source answered: the one place a value is read. */
 const CANVAS_REFERENCE_CARD_BODIES: Record<
   CanvasReferenceCardKind,
   ComponentType<CanvasReferenceCardBodyProps>
@@ -139,7 +132,6 @@ const CANVAS_REFERENCE_CARD_BODIES: Record<
   generic: GenericReferenceCardBody,
 };
 
-/** A state with nothing to draw beyond its label and, sometimes, one line saying why. */
 function ReferenceStateBody({ title, detail }: { title: string; detail?: string }) {
   return (
     <>
@@ -149,10 +141,6 @@ function ReferenceStateBody({ title, detail }: { title: string; detail?: string 
   );
 }
 
-/**
- * The card's image slot (#847): the source's picture edge to edge, or one muted
- * block carrying the source icon, so a card keeps one box either way.
- */
 function PreviewImage({
   preview,
   image,
@@ -160,7 +148,6 @@ function PreviewImage({
 }: {
   preview: "landscape" | "portrait";
   image?: string;
-  /** The source icon the placeholder centers. */
   icon: ReactNode;
 }) {
   const box = preview === "landscape" ? "h-40 w-full shrink-0" : "min-h-0 w-full flex-1";
@@ -188,7 +175,6 @@ function PreviewImage({
   );
 }
 
-/** A Generic card names the source it belongs to, above whatever state body it draws. */
 function ReferenceSourceHeader({ source }: { source: CanvasReferenceSource }) {
   const { t } = useTranslation();
   const SourceIcon = source.icon;
@@ -207,7 +193,6 @@ function ReferenceSourceHeader({ source }: { source: CanvasReferenceSource }) {
 
 export function ReferenceNode({ data, selected }: NodeProps<ReferenceFlowNode>) {
   const node = data.node;
-  // React Flow only routes a reference here, so the card's hooks run below this.
   if (node.kind !== "reference") return null;
   return <CanvasReferenceCard node={node} data={data} selected={selected ?? false} />;
 }
@@ -223,8 +208,6 @@ function CanvasReferenceCard({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  // The Router keeps this Canvas up until the target's page has rendered, which
-  // a dense Canvas drags out. This is the answer to the press in the meantime.
   const [isOpening, setIsOpening] = useState(false);
   const editorReadOnly = useCanvasStore((state) => state.editorReadOnly);
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
@@ -234,24 +217,18 @@ function CanvasReferenceCard({
 
   const source = useCanvasReferenceSource(node.source);
   const resolution = useCanvasReferenceResolution(node.source, node.targetId);
-  // A Plugin source that declares a preview draws its image. The registry keeps
-  // a source after its Plugin unregisters, so an Unavailable card holds its box.
   const known =
     !source && isPluginContributionId(node.source)
       ? getKnownCanvasReferenceSource(node.source)
       : undefined;
   const preview = source ? source.preview : known?.preview;
-  // A source this app does not know still keeps the box its kind would draw: a
-  // Plugin reference is always Generic, anything else borrows the note box.
   const size = preview
     ? CANVAS_REFERENCE_PREVIEW_SIZES[preview]
     : CANVAS_REFERENCE_CARD_SIZES[
         source?.card ?? (isPluginContributionId(node.source) ? "generic" : "note")
       ];
-  // The Book card fills its box edge to edge, like the Library Book card.
   const isBookCard = source?.card === "book";
   const storedLabel = node.label || t("canvas.referenceUntitled");
-  // An Unavailable reference names the Plugin that owns the source when it is installed here.
   const unavailablePlugin = source ? undefined : canvasReferencePluginName(node.source);
   const unavailableDetail = unavailablePlugin
     ? t("canvas.referenceUnavailablePlugin", { name: unavailablePlugin })
@@ -259,14 +236,8 @@ function CanvasReferenceCard({
   const CardBody = source ? CANVAS_REFERENCE_CARD_BODIES[source.card] : null;
   const title = resolution?.status === "present" ? resolution.title || storedLabel : storedLabel;
   const canOpen = Boolean(source) && resolution?.status !== "missing";
-  // Only a Present answer carries a picture; every other state draws the placeholder.
   const image =
     resolution?.status === "present" ? (resolution.value as { image?: string }).image : undefined;
-  // A text card's box is a floor, not a ceiling: a fixed height let the flex
-  // column squeeze its clamped title and preview mid-line (line-clamp hides
-  // overflow, so they shrink to nothing), worse in taller fonts. It grows to
-  // its whole lines instead. Pictures and the Book and Canvas faces fill a
-  // fixed box.
   const growsWithText = !preview && !isBookCard && source?.card !== "canvas";
 
   return (

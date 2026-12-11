@@ -5,7 +5,6 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { Modal } from "@/components/ui/Modal";
 import { useSettingsStore } from "@/features/settings/store";
 
-/** The notice informs only: the Widget is placed whatever the author does with it. */
 export function WidgetRiskNotice({
   isOpen,
   onClose,

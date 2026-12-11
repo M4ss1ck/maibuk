@@ -8,11 +8,6 @@ import type {
   CanvasReferenceSource,
 } from "@/features/canvas/references";
 
-// The picker can open before the Library has ever read the Books table, so the
-// first answer waits for that read. Only the first good one: the host
-// re-resolves when the store changes, and loading again from inside resolve
-// would loop. loadBooks never rejects; a failed read shows up as the store's
-// error, and must fail the ask rather than answer every Book missing.
 let loaded: Promise<void> | null = null;
 
 function loadOnce(): Promise<void> {
@@ -34,7 +29,6 @@ function findBook(id: string): Book | undefined {
   return useBookStore.getState().books.find((book) => book.id === id);
 }
 
-/** Canvas References pointing at Books: same rows, order, and navigation as the Canvas picker. */
 export const bookReferenceSource: CanvasReferenceSource = {
   id: "book",
   label: "canvas.referenceSources.book",

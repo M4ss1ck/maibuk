@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useStore } from "@xyflow/react";
 import { useSnapGuides } from "./canvasSnap";
 
-/** Screen-space overlay for the live snap guides. Render as a child of ReactFlow. */
 export function CanvasSnapGuides() {
   const guideX = useSnapGuides((state) => state.guideX);
   const guideY = useSnapGuides((state) => state.guideY);

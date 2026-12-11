@@ -1,10 +1,8 @@
 import { planImageEncoding, type ImageEncodingOptions } from "@/features/canvas/imageEncoding";
 import { blobToDataUrl } from "@/components/editor/blob-image";
 
-/** An image ready to store in a Canvas Image, with its natural pixel size. */
 export type EncodedCanvasImage = { src: string; width: number; height: number };
 
-/** Why an image could not become a Canvas Image. */
 export class CanvasImageError extends Error {
   constructor(readonly reason: "fetch" | "unsupported") {
     super(reason);
@@ -12,7 +10,6 @@ export class CanvasImageError extends Error {
 }
 
 async function decodeImage(blob: Blob): Promise<HTMLImageElement> {
-  // An <img>, not createImageBitmap: Chromium's createImageBitmap rejects SVG.
   const url = URL.createObjectURL(blob);
   try {
     const image = new Image();
@@ -32,13 +29,6 @@ function hasTransparentPixel(context: CanvasRenderingContext2D, width: number, h
   return false;
 }
 
-/**
- * Takes an image once, either by fetching it (a data: URL from the file picker,
- * or a web URL) or straight from a Blob pasted off the clipboard, and returns it
- * as a data URL per the Canvas Image Encoding: GIF and SVG up to the passthrough
- * cap stay as they are, everything else is redrawn at no more than the size cap
- * as JPEG, or PNG when it has transparency. Never hotlinks.
- */
 export async function encodeCanvasImage(
   source: string | Blob,
   options?: ImageEncodingOptions
@@ -77,7 +67,6 @@ export async function encodeCanvasImage(
   const context = canvas.getContext("2d");
   if (!context) throw new CanvasImageError("unsupported");
   context.drawImage(image, 0, 0, plan.width, plan.height);
-  // Transparency is only known once drawn, so the format is planned again with it.
   const hasAlpha =
     blob.type !== "image/jpeg" && hasTransparentPixel(context, plan.width, plan.height);
   const output = planImageEncoding({ ...input, hasAlpha }, options);

@@ -26,14 +26,8 @@ export function NodeFormatBubble({
   onToolbarLeave,
 }: {
   editor: Editor;
-  /** The bubble's positioned element, so the node can tell its own focus from leaving. */
   bubbleRef?: RefObject<HTMLDivElement | null>;
   onOverlayOpenChange?: (open: boolean) => void;
-  /**
-   * Focus left the bubble for something else. The node commits here: a press on
-   * the canvas clears the selection and unmounts the editor, so text still
-   * uncommitted at that point would be lost.
-   */
   onToolbarLeave?: () => void;
 }) {
   const { t } = useTranslation();
@@ -123,17 +117,12 @@ export function NodeFormatBubble({
     void loadBooks();
   }, [loadBooks]);
 
-  // The bubble stays up while its own toolbar holds focus: the keyboard Command
-  // moves focus out of the text, and the controls must stay reachable. A
-  // selected picture shows its own toolbar where this one would sit, so the
-  // bubble steps aside for it, as the Chapter selection toolbar does.
   const visible =
     (editorFocused || menuOverlayOpen || toolbarFocused) &&
     !linkDialogOpen &&
     !(state.pictureSelected && !toolbarFocused) &&
     pos !== null;
 
-  // Read during a blur, before React has rendered the latest open state.
   const overlayOpenRef = useRef(false);
   overlayOpenRef.current = linkDialogOpen || menuOverlayOpen;
   const {
@@ -148,7 +137,6 @@ export function NodeFormatBubble({
     toolbarRef,
     enabled: visible && editorFocused,
     onFocusChange: setToolbarFocused,
-    // A dialog or menu opened from the bubble is still this node's edit.
     onLeave: () => {
       if (!overlayOpenRef.current) onToolbarLeave?.();
     },
@@ -159,10 +147,7 @@ export function NodeFormatBubble({
   }, [linkDialogOpen, menuOverlayOpen, toolbarFocused, onOverlayOpenChange]);
 
   const updatePosition = useCallback(() => {
-    // A queued frame can land after the node unmounts and destroys its editor.
     if (editor.isDestroyed) return;
-    // Keep the toolbar anchored while a child overlay is open, or while the
-    // toolbar itself holds focus, so its dialogs and controls survive a blur.
     if (!editorFocused && !menuOverlayOpen && !toolbarFocused && !toolbarHasFocus()) {
       setPos(null);
       return;
@@ -186,8 +171,6 @@ export function NodeFormatBubble({
     const toolbarWidth = toolbarElement?.offsetWidth || 320;
     const toolbarHeight = toolbarElement?.offsetHeight || 40;
     const gap = 8;
-    // Cap the bubble at the canvas bounds so it never spills past a narrow
-    // viewport; the toolbar scrolls horizontally inside the cap.
     const maxWidth = Math.max(160, bounds.right - bounds.left - gap * 2);
     const centerX = (start.left + end.right) / 2;
     const left = Math.max(
@@ -208,9 +191,6 @@ export function NodeFormatBubble({
   }, [state.hasSelection, translateX, translateY, updatePosition, zoom]);
 
   useEffect(() => {
-    // A Text Box focuses its view during the commit that mounts this bubble,
-    // before the subscription below exists, so start from the editor's real
-    // state instead of waiting for the next focus event.
     setEditorFocused(editor.isFocused);
     const onFocus = () => setEditorFocused(true);
     const onBlur = () => setEditorFocused(false);
@@ -222,8 +202,6 @@ export function NodeFormatBubble({
     };
   }, [editor]);
 
-  // A right click on a Link, or the long press a touch screen reports the same
-  // way, edits the whole Link, as it does in Chapters and Notes.
   useEffect(() => {
     const dom = editor.view.dom;
     const onContextMenu = (event: MouseEvent) => {
@@ -261,8 +239,6 @@ export function NodeFormatBubble({
             className="fixed z-50"
             style={{ top: holdInView(pos.top), left: pos.left, maxWidth: pos.maxWidth }}
             onPointerDown={(event) => {
-              // A press on a field must reach it, so the caret can go there; any
-              // other press keeps focus in the text the bubble acts on.
               if (!textFieldOf(event.target)) event.preventDefault();
               event.stopPropagation();
             }}

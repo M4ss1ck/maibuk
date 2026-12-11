@@ -25,7 +25,6 @@ const LEVEL_WORDS = {
   log: "canvas.widgetConsoleLogLevel",
 } as const satisfies Record<WidgetConsoleLevel, string>;
 
-/** The forwarded console output of one Widget, below its code and tab panels. */
 export function WidgetConsoleStrip({ nodeId }: { nodeId: string }) {
   const { t } = useTranslation();
   const consoleLogId = useId();
