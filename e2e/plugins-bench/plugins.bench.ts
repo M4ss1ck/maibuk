@@ -1,12 +1,3 @@
-// The Plugins bench as Playwright tests (issue #448): `pnpm bench:plugins` only
-// (e2e/playwright.plugins-bench.config.ts; testDir ./plugins-bench, so the E2E
-// suite and the frame-rate lane never pick this file up). Each test seeds its
-// device once, then takes N samples of one measurement and writes them to
-// PLUGINS_BENCH_OUT/<name>.json, which the runner assembles into the
-// PluginsBenchReport. These are measurements, not specs: the keyboard contract
-// does not apply, and a warm-up load (launch) or warm-up keystrokes (echo and
-// burst) are discarded where the measurement needs one.
-
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
@@ -34,15 +25,12 @@ if (!Number.isInteger(SAMPLES) || SAMPLES < 1) {
   );
 }
 
-/** Loads a measurement needs before it is stable; launch discards them. */
 const WARMUPS = 2;
 const GALLERY_MARK = "app.gallery.first-render";
 const PLUGIN_READY_MARK = "plugin.start:fixture-everything";
 
-/** The on-demand fixture the start-to-ready measurement warms up. */
 const ON_DEMAND_FIXTURE = "fixture-everything-on-demand";
 
-/** fixture-everything's required Plugin Permissions, in manifest order. */
 const EVERYTHING_PERMISSIONS = [
   "library:read",
   "library:write",
@@ -51,25 +39,11 @@ const EVERYTHING_PERMISSIONS = [
   "secrets",
   "network:api.fixture.test",
 ];
-/** fixture-bench's required Plugin Permissions. */
 const BENCH_PERMISSIONS = ["editor:read", "editor:decorate"];
 
-/**
- * The Echoes Built-in Plugin (#450), measured here before #451 lists it in
- * `plugins/builtins.json` (the ground rules keep that file untouched until
- * then). It is on-demand, so the start-to-ready scenario measures it exactly
- * like the fixture: seed its folder, open its page, read `plugin.start:<id>`.
- */
 const ECHOES_PLUGIN = "maibuk-echoes";
-/** Echoes' required Plugin Permissions, in manifest order. */
 const ECHOES_PERMISSIONS = ["library:read", "editor:read", "editor:decorate"];
 
-/**
- * fixture-everything's `stamp` default Shortcut, read from its built manifest
- * (`Mod` is Playwright's `ControlOrMeta`, the host's Mod key). The Command's
- * first visible effect is the notification its Worker shows; the text is the
- * fixture's own, not declared in the manifest.
- */
 function stampShortcut(): string {
   const path = resolve(REPO_ROOT, "e2e/.output/plugins/fixture-everything/manifest.json");
   const manifest = JSON.parse(readFileSync(path, "utf8")) as {
@@ -82,9 +56,7 @@ function stampShortcut(): string {
   return chord.replace(/Mod/g, "ControlOrMeta");
 }
 const STAMP_SHORTCUT = stampShortcut();
-/** The first visible effect of `stamp`: the notification the Plugin shows. */
 const STAMP_EFFECT = "Fixture stamped";
-/** Echo/burst type this many characters; the pace is the only difference. */
 const ECHO_TEXT = Array.from({ length: SAMPLES }, (_, i) =>
   String.fromCharCode(97 + (i % 26))
 ).join("");
@@ -96,7 +68,6 @@ function write(name: string, data: unknown): void {
   writeFileSync(join(OUT, `${name}.json`), JSON.stringify(data));
 }
 
-/** The first Gallery render's start time for this load, waiting for the mark. */
 async function galleryFirstRender(page: Page): Promise<number> {
   await page.waitForFunction(
     (mark) => performance.getEntriesByName(mark).length > 0,
@@ -106,7 +77,6 @@ async function galleryFirstRender(page: Page): Promise<number> {
   return page.evaluate((mark) => performance.getEntriesByName(mark)[0].startTime, GALLERY_MARK);
 }
 
-/** Seeds once (the `page` fixture), warms up, then samples N fresh Gallery loads. */
 async function measureLaunch(page: Page): Promise<number[]> {
   const samples: number[] = [];
   for (let i = 0; i < WARMUPS + SAMPLES; i++) {
@@ -117,7 +87,6 @@ async function measureLaunch(page: Page): Promise<number[]> {
   return samples;
 }
 
-/** The page id and title a Plugin's sidebar entry opens, from its manifest. */
 function pluginSurface(id: string): { pageId: string; title: string } {
   for (const dir of [
     resolve(REPO_ROOT, "e2e/.output/plugins", id),
@@ -134,12 +103,6 @@ function pluginSurface(id: string): { pageId: string; title: string } {
   throw new Error(`no manifest with a page for Plugin "${id}"`);
 }
 
-/**
- * The on-demand ids the shipped Built-ins declare, read at run time
- * (`plugins/builtins.json`, empty today). Unit 4b extends this to seed them as
- * Built-ins; with none, only the on-demand fixture and Echoes (`ECHOES_PLUGIN`,
- * measured explicitly until #451 lists it) are measured.
- */
 function onDemandBuiltinIds(): string[] {
   const path = resolve(REPO_ROOT, "plugins/builtins.json");
   if (!existsSync(path)) return [];
@@ -156,7 +119,6 @@ function onDemandBuiltinIds(): string[] {
   return ids;
 }
 
-/** N fresh loads that reach the Plugin's page, sampling its `plugin.start:<id>`. */
 async function measureStart(page: Page, id: string): Promise<number[]> {
   const surface = pluginSurface(id);
   const measure = `plugin.start:${id}`;
@@ -184,11 +146,6 @@ async function measureStart(page: Page, id: string): Promise<number[]> {
   return samples;
 }
 
-/**
- * Opens the seeded Book and leaves the Chapter list focused, so the open
- * Chapter stays the target `stamp` resolves and the editor (a typing target,
- * where modifier Shortcuts are suppressed) does not hold focus.
- */
 async function openChapter(page: Page): Promise<void> {
   const card = page.getByRole("grid", { name: "Books" }).getByRole("row");
   await expect(card).toHaveCount(1);
@@ -205,12 +162,6 @@ async function openChapter(page: Page): Promise<void> {
   await tabTo(page, grid.getByRole("row", { selected: true }));
 }
 
-/**
- * One `stamp` press: a capture keydown records the chord's own timestamp, a
- * MutationObserver on the document records the first mutation that shows the
- * effect, then the next rAF reads `performance.now()`. The sample is that time
- * minus the keydown.
- */
 async function pressStamp(page: Page): Promise<number> {
   await page.evaluate((effect) => {
     const w = window as unknown as {
@@ -252,7 +203,6 @@ async function pressStamp(page: Page): Promise<number> {
   );
 }
 
-/** Waits until the Plugin is ready, opens a Chapter, then samples N presses. */
 async function measureCommand(page: Page): Promise<number[]> {
   await seedSettings(page, { lastPath: null });
   await page.goto("/");
@@ -265,14 +215,11 @@ async function measureCommand(page: Page): Promise<number[]> {
   const samples: number[] = [];
   for (let i = 0; i < SAMPLES; i++) {
     samples.push(await pressStamp(page));
-    // The notification admits one call every 5 s; wait it out (the 2 s toast
-    // is gone well before), so every press has its own effect to observe.
     await page.waitForTimeout(5_300);
   }
   return samples;
 }
 
-/** Waits until the echo Text reads exactly `value` (e.g. `echo:` when empty). */
 async function waitForEcho(page: Page, value: string): Promise<void> {
   await page.waitForFunction((expected) => {
     const el = [...document.querySelectorAll("p")].find((p) => p.textContent?.startsWith("echo:"));
@@ -280,22 +227,6 @@ async function waitForEcho(page: Page, value: string): Promise<void> {
   }, value);
 }
 
-/**
- * Types `text` into the echo field and, per key, samples keydown -> the echo
- * Text containing that key's prefix, committed to the DOM. `delay` is the typing pace:
- * 120 ms for echo, 0 for the burst. A later echo of a longer prefix still
- * contains this key's prefix, so a burst the Worker coalesces into one update
- * still yields one sample per key. Before arming it types `ECHO_WARMUP_KEYS`
- * warm-up characters, waits for their echo, then clears the field (select all +
- * Backspace) back to an empty echo, so a cold first keystroke (JIT, the first
- * Remote UI update) does not decide p95 — the WebKitGTK echo samples were
- * [22,6,3,3,...] — exactly as launch discards two warm-up loads (issue #448).
- *
- * When the full typed text never echoes within the timeout the text is lost:
- * that is a budget miss (exit 1), not "cannot measure", so this returns
- * `textLost` instead of throwing and the samples gathered before the loss still
- * count.
- */
 async function measureEcho(page: Page, text: string, delay: number): Promise<EchoMeasurement> {
   const field = page.getByRole("textbox", { name: "Echo input" });
   await expect(field).toBeVisible({ timeout: 15_000 });
@@ -318,17 +249,11 @@ async function measureEcho(page: Page, text: string, delay: number): Promise<Ech
     );
     const observer = new MutationObserver(() => {
       if (!w.__benchEcho.armed) return;
-      // The sample ends when the echo is committed to the DOM, not at the next
-      // rAF: the rAF tail adds up to one frame of phase noise that measures the
-      // display, not the Plugin round trip. Keystroke to next frame is
-      // bench:frames' job (its plugin-remote-ui scenario).
       w.__benchEcho.mutations.push({ t: performance.now(), text: el.textContent ?? "" });
     });
     observer.observe(el, { childList: true, characterData: true, subtree: true });
   });
 
-  // Warm up before arming, then clear the field back to an empty echo. The
-  // observer ignores both (armed is still false), so neither reaches the samples.
   const warmup = echoWarmupText(ECHO_WARMUP_KEYS);
   await page.keyboard.type(warmup, { delay });
   await waitForEcho(page, `echo:${warmup}`);
@@ -346,10 +271,6 @@ async function measureEcho(page: Page, text: string, delay: number): Promise<Ech
   });
 
   await page.keyboard.type(text, { delay });
-  // Wait for the observer to have recorded the full value, not just for the
-  // text to show it, so the last (or, in a coalesced burst, the only) sample
-  // is never lost. A timeout means the text was lost: record it as a miss and
-  // keep the samples gathered before it.
   let textLost = false;
   try {
     await page.waitForFunction(
@@ -373,10 +294,6 @@ async function measureEcho(page: Page, text: string, delay: number): Promise<Ech
   const samples: number[] = [];
   for (let i = 0; i < text.length; i++) {
     const expected = `echo:${text.slice(0, i + 1)}`;
-    // "the echo containing that prefix": a later echo of a longer prefix still
-    // contains this key's prefix, so a coalesced burst still yields one sample
-    // per key. An earlier mutation is always shorter, so the first match is the
-    // echo this key produced.
     const mutation = mutations.find((entry) => entry.text.includes(expected));
     if (mutation !== undefined && keys[i] !== undefined) samples.push(mutation.t - keys[i]);
   }
@@ -459,44 +376,21 @@ test.describe("remoteUiBurst: typing into the echo page in a burst", () => {
   });
 });
 
-// --- Echoes highlights (issue #451): the Echoes budget on the real Plugin.
-//
-// One run in the perfLongChapter Book's long Chapter with Echoes' nearby
-// highlights on measures three things: the host share of one highlight update
-// (the `plugin.highlights:<id>` User Timing measure the host emits per
-// `editor.setHighlights`), Echoes' own Worker recompute (the ring the Plugin
-// exposes on its Worker global), and the keystroke-to-decoration refresh
-// latency. Every sample is one content change: typing a fresh word twice in a
-// row makes a nearby echo, so the highlights refresh and the decoration DOM
-// changes.
-
-/** Echoes' recompute ring, exposed on the Plugin Worker global (#451). */
 const ECHOES_RECOMPUTE_GLOBAL = "__maibukEchoesRecomputeMs";
-/** The measure the host emits per `editor.setHighlights` (#451). */
 const ECHOES_HIGHLIGHTS_MEASURE = pluginHighlightsMeasureName(ECHOES_PLUGIN);
-/** Samples discarded before p95, so a cold first refresh never decides it. */
 const ECHOES_WARMUPS = 2;
 
-/** The page probe's state: armed while a sample types, and the last keydown time. */
 interface EchoesProbe {
   armed: boolean;
   lastKey: number;
 }
 
-/** Two uses of one fresh four-letter word in a row make a nearby echo. */
 function echoSampleToken(index: number): string {
   const first = String.fromCharCode(97 + (index % 26));
   const second = String.fromCharCode(97 + (Math.floor(index / 26) % 26));
   return `zq${first}${second}`;
 }
 
-/**
- * Arms the page probe once: it records the last keydown time while armed, so a
- * sample's refresh latency is measured from the last keystroke. The decoration
- * update itself is read from the host's `plugin.highlights:<id>` measure, which
- * `editor.view.dispatch` records after it has synchronously committed the
- * decorations to the DOM (the update happens in the dispatch, not a later paint).
- */
 async function armEchoesProbe(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as { __benchEchoes?: EchoesProbe };
@@ -512,7 +406,6 @@ async function armEchoesProbe(page: Page): Promise<void> {
   });
 }
 
-/** Starts one sample: armed, no key recorded yet. */
 async function armEchoesSample(page: Page): Promise<void> {
   await page.evaluate(() => {
     const probe = (window as unknown as { __benchEchoes: EchoesProbe }).__benchEchoes;
@@ -521,12 +414,10 @@ async function armEchoesSample(page: Page): Promise<void> {
   });
 }
 
-/** Clears the host's per-update measures, so sampling starts from zero. */
 async function clearEchoesMeasures(page: Page): Promise<void> {
   await page.evaluate((name) => performance.clearMeasures(name), ECHOES_HIGHLIGHTS_MEASURE);
 }
 
-/** The host's per-update ms samples. */
 async function readEchoesMeasures(page: Page): Promise<number[]> {
   return page.evaluate(
     (name) => performance.getEntriesByName(name, "measure").map((entry) => entry.duration),
@@ -534,7 +425,6 @@ async function readEchoesMeasures(page: Page): Promise<number[]> {
   );
 }
 
-/** The number of host updates applied so far. */
 async function echoesMeasureCount(page: Page): Promise<number> {
   return page.evaluate(
     (name) => performance.getEntriesByName(name, "measure").length,
@@ -542,10 +432,6 @@ async function echoesMeasureCount(page: Page): Promise<number> {
   );
 }
 
-/**
- * The last keystroke-to-update ms for one armed sample: the first host update
- * recorded at or after the last keydown, ended by `startTime + duration`.
- */
 async function echoesRefreshLatency(page: Page): Promise<number | null> {
   return page.evaluate((name) => {
     const probe = (window as unknown as { __benchEchoes: EchoesProbe }).__benchEchoes;
@@ -555,11 +441,6 @@ async function echoesRefreshLatency(page: Page): Promise<number | null> {
   }, ECHOES_HIGHLIGHTS_MEASURE);
 }
 
-/**
- * The dedicated Workers carrying Echoes' recompute ring. The Plugin Worker runs
- * inside the sandbox frame, so it is found by looking for the ring on each
- * Worker's global rather than by URL.
- */
 async function echoesWorkers(page: Page) {
   const found = [];
   for (const worker of page.workers()) {
@@ -569,9 +450,7 @@ async function echoesWorkers(page: Page) {
         ECHOES_RECOMPUTE_GLOBAL
       );
       if (hasRing) found.push(worker);
-    } catch {
-      // Not a Worker this probe can read; skip it.
-    }
+    } catch {}
   }
   return found;
 }
@@ -602,15 +481,8 @@ interface EchoesHighlightsMeasurement {
   refreshLatencyMs: number[];
 }
 
-/**
- * Opens the long Chapter, toggles Echoes' nearby highlights on with its Default
- * Shortcut, then takes `SAMPLES` highlight updates by typing one fresh word
- * twice per sample, waiting for each refresh.
- */
 async function measureEchoesHighlights(page: Page): Promise<EchoesHighlightsMeasurement> {
   await page.goto("/");
-  // The on-demand Echoes Plugin warm-starts at launch (its Open Echoes Command
-  // is global); its sidebar entry appearing means its Commands are live.
   await expect(navList(page).getByRole("option", { name: /^Echoes/ })).toBeVisible({
     timeout: 60_000,
   });
@@ -627,7 +499,6 @@ async function measureEchoesHighlights(page: Page): Promise<EchoesHighlightsMeas
   await page.keyboard.press("ControlOrMeta+End");
 
   await armEchoesProbe(page);
-  // The Command's Default Shortcut toggles nearby-echo highlights on.
   await page.keyboard.press("Alt+F7");
   await expect(page.locator("[data-plugin-highlight]").first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);
@@ -641,8 +512,6 @@ async function measureEchoesHighlights(page: Page): Promise<EchoesHighlightsMeas
     await armEchoesSample(page);
     const before = await echoesMeasureCount(page);
     const token = echoSampleToken(i);
-    // A leading space keeps each token a separate word, so its two uses are a
-    // nearby echo however the previous sample ended.
     await page.keyboard.type(` ${token} ${token}`);
     await page.waitForFunction(
       ({ name, seen }) => performance.getEntriesByName(name, "measure").length > seen,
@@ -665,8 +534,6 @@ test.describe("echoesHighlights: typing in the long Chapter with Echoes on", () 
     library: "perfLongChapter",
     plugins: [ECHOES_PLUGIN],
     pluginApprovals: [{ pluginId: ECHOES_PLUGIN, granted: ECHOES_PERMISSIONS }],
-    // `maibuk-` is a reserved id prefix, so the folder only parses as a
-    // Built-in; the E2E/bench builds seed the Built-in seam.
     builtInPlugins: [{ id: ECHOES_PLUGIN }],
   });
   test("echoesHighlights", async ({ page }) => {

@@ -1,18 +1,3 @@
-// `pnpm eval:mcp [options]`: the MCP Server Agent eval (#595). For each task
-// it starts the real MCP Server Plugin over a fresh fixture Library (the
-// Plugin test kit, loaded through Vite SSR), opens a real HTTP listener in
-// front of its Plugin Endpoint, runs one headless Claude Code session against
-// it, reads the Library back, and judges the task: every check must hold and
-// the MCP tokens must stay within the task's budget. Prints the table, writes
-// the JSON report and each task's wire log under `.bench/`, and exits 0 all
-// passed, 1 a task failed, 2 a task could not be measured (no `claude`, a
-// crash, a timeout). Paid and never in CI: each task is a real model session.
-//
-// The rules (tasks, budgets, checks, token counting) live in
-// `src/test/support/mcp-eval/` and are proven by
-// `src/test/integration/mcp-eval-tasks.test.ts` without a paid run; this file
-// is the process and socket shell around them.
-
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -40,11 +25,6 @@ import { REPO_ROOT, createSsrServer, installDomGlobals } from "./support/seed/se
 
 type EvalTask = TasksModule.EvalTask;
 
-/**
- * The seeds' DOM globals plus every other jsdom window global Node lacks
- * (MutationObserver and the like): the test kit imports the host's UI
- * modules, which touch them at load, as the Vitest jsdom environment allows.
- */
 function installTestKitGlobals(): void {
   installDomGlobals();
   const window = (globalThis as unknown as { window: Record<string, unknown> }).window;
@@ -53,13 +33,10 @@ function installTestKitGlobals(): void {
     if (name in g) continue;
     try {
       g[name] = window[name];
-    } catch {
-      // A jsdom getter that throws outside a document context; nothing loads it.
-    }
+    } catch {}
   }
 }
 
-/** Environment a nested Claude Code would read as "running inside a session". */
 const NESTED_SESSION_VARIABLES = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"];
 
 function refuse(message: string): never {
@@ -84,7 +61,6 @@ function readBody(request: IncomingMessage): Promise<Uint8Array> {
   });
 }
 
-/** A loopback listener that hands every request to the eval's Plugin Endpoint. */
 async function listen(library: LibraryModule.EvalLibrary): Promise<{ url: string; close(): void }> {
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     void (async () => {
@@ -128,7 +104,6 @@ async function listen(library: LibraryModule.EvalLibrary): Promise<{ url: string
   };
 }
 
-/** Runs headless Claude Code in `cwd`; resolves with its stdout, or rejects on a timeout. */
 function runClaude(
   args: string[],
   cwd: string,

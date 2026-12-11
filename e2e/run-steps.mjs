@@ -1,7 +1,3 @@
-// Steps both E2E runners share: run.mjs (`pnpm test:e2e`) and run-sync.mjs
-// (`pnpm test:e2e:sync`). Each step runs to completion or ends the process
-// with its exit code.
-
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +17,6 @@ export function step(label, command, commandArgs, env = {}) {
   }
 }
 
-/** Coverage guard, its self-tests, and the e2e typecheck. */
 export function preflight({ allowPlanned }) {
   step("coverage guard", "pnpm", [
     "exec",
@@ -33,17 +28,6 @@ export function preflight({ allowPlanned }) {
   step("typecheck e2e/", "pnpm", ["exec", "tsc", "--noEmit", "-p", "e2e"]);
 }
 
-/**
- * The web build both Playwright configs preview; E2E_REUSE_BUILD=1 skips it.
- * The frame-rate lane asks for source maps, to name the code behind a long
- * animation frame.
- * The build imports the vendored Moonshine WASM, so a clean checkout fetches
- * it first (cached by digest, a no-op afterwards).
- *
- * `outDir` lets a lane build to a directory of its own (the Plugins bench's
- * `VITE_PLUGIN_BENCH=1` build must never leak into the E2E build), and `env`
- * adds build-time variables on top of the E2E-only Built-in seed.
- */
 export function buildWeb({ sourcemap = false, outDir = "e2e/.output/web-dist", env = {} } = {}) {
   if (process.env.E2E_REUSE_BUILD === "1") return;
   step("dictation WASM runtime (build input)", "node", [
@@ -64,8 +48,6 @@ export function buildWeb({ sourcemap = false, outDir = "e2e/.output/web-dist", e
       "warn",
       ...(sourcemap ? ["--sourcemap"] : []),
     ],
-    // The E2E-only Built-in seed (src/features/plugins/builtin.ts) is compiled
-    // in only here; every other build drops it.
     { VITE_BUILD_TARGET: "web", VITE_E2E_BUILTIN_SEED: "1", ...env }
   );
 }

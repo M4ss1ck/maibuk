@@ -1,5 +1,3 @@
-// Types for the plain-JavaScript E2E runner steps, so the TypeScript frame
-// runner (e2e/run-frames.ts) can import them.
 export const root: string;
 export function step(
   label: string,

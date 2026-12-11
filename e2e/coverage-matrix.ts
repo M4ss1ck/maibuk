@@ -1,8 +1,3 @@
-// The E2E coverage matrix: the frozen minimum of keyboard workflows the suite
-// proves (issue #199). Rows may be added; none may be removed or weakened
-// without the maintainer. `e2e/guards/run.ts` checks it against GLOSSARY.md,
-// the shortcut registry, App.tsx routes, and the specs before every run.
-
 import type { Exclusion, MatrixRow } from "./guards/types";
 
 export const EXCLUSIONS: Exclusion[] = [
@@ -2381,8 +2376,6 @@ export const ROWS: MatrixRow[] = [
       "Cover Layer",
       "Cover Label",
     ],
-    // Both Commands ship with no default key, so there is no @sc: shortcut to
-    // press; their buttons are driven by Tab and Enter instead.
     shortcuts: [],
     routes: ["/book/:bookId", "/book/:bookId/cover"],
     fixture: "oneBookTwoChapters",
@@ -4673,9 +4666,6 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
 
-  // Sync lane (issue #222): specs in e2e/specs/sync/, run only by
-  // `pnpm test:e2e:sync` against a local PocketBase with the maibuk-sync
-  // migrations. Two browser contexts act as two devices.
   {
     id: "sync-sign-in",
     area: "sync",

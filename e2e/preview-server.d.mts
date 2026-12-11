@@ -1,5 +1,3 @@
-// Types for the plain-JavaScript preview server control, so `tsc` can
-// type-check its tests without enabling `allowJs` project-wide.
 export const PREVIEW_RUNS_DIR: string;
 export const OWNER_PID: string;
 export const PREVIEW_PID: string;

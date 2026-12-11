@@ -1,7 +1,3 @@
-// Shelf paint (issue #945, #917's budget): how long the Reader Frame takes to
-// draw a 500-Document Shelf (the measure is in `shelf-paint.ts`). The runner
-// builds Reader's bundle into its source folder first. Two warm-up loads are
-// thrown away, then each sample is a fresh page.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "../support/test";
@@ -10,12 +6,10 @@ import { benchOut } from "./support";
 
 const WARM_UPS = 2;
 const SAMPLES = Number(process.env.READER_BENCH_SAMPLES ?? 10);
-/** Reader's Frame files; the runner builds `reader.js` into this folder first. */
 function frameDir(): string {
   return resolve("plugins/maibuk-reader/assets/ui");
 }
 
-/** The Worker's `open` message the runner wrote (see `shelf-open.ts`). */
 function openMessage(): { shelf: { entries: unknown[] } } {
   const path = process.env.READER_BENCH_SHELF_OPEN;
   if (!path) throw new Error("READER_BENCH_SHELF_OPEN is required; run `pnpm bench:reader`");
@@ -36,7 +30,6 @@ test("paints a 500-Document Shelf", async ({ page }) => {
     paintMs.push(sample.paintMs);
     cells = sample.cells;
   }
-  // Virtualized: far fewer cells than Documents are drawn.
   expect(cells).toBeGreaterThan(0);
   expect(cells).toBeLessThan(documents);
   writeFileSync(

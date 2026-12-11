@@ -1,10 +1,3 @@
-// Idle cost (issue #653, gate 1): the start-up time and JS heap of the app with
-// Reader disabled, then with Reader enabled and never opened. Two describe
-// blocks, one approval each; the runner compares their medians. Method, as
-// `bench:plugin-start` and the Plugins bench do: two warm-up starts are thrown
-// away, then samples are taken from a page load to the nav the app shows when
-// it is ready (Books, and Reader too when enabled, so the launch scan is
-// included), and the heap is read after a forced GC on that same page.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
@@ -14,11 +7,6 @@ import { benchOut, heapAfterGc, navOption } from "./support";
 const WARM_UPS = 2;
 const SAMPLES = Number(process.env.READER_BENCH_SAMPLES ?? 10);
 
-/**
- * One start: navigate, wait for the app's Books nav, then (when enabled) for
- * Reader's nav, which appears only after its launch scan. Returns both times,
- * so the report can tell the scan's cost from the app's own first paint.
- */
 async function startOnce(
   page: Page,
   readerEnabled: boolean

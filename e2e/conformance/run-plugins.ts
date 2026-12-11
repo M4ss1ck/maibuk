@@ -1,21 +1,3 @@
-// `pnpm conformance:plugins`: the Plugin conformance lane (#447, D5). It starts
-// the collector, builds the fixture-hostile Plugin, then for each platform
-// builds the app with `VITE_PLUGIN_CONFORMANCE=1`, launches it, waits for `/done`
-// (or for the app to die), and writes `.bench/plugins-conformance-<platform>.json`.
-// Exit 0 all pass, 1 a check failed, 2 it could not measure (no display, no
-// device, a build failure, a timeout, an `unmeasured` check). Never in CI: it
-// needs a display, a device, or both.
-//
-// The rules live in `src/test/support/plugin-conformance/` and get unit tests;
-// this file is the process and socket shell around them. It uses the collector's
-// launch plan (#928): the Android main phase runs every check but T8 (`no-t8`),
-// T8's foreground death phase runs T8 alone (`t8-only`), and the relaunches post
-// the launch report only (`launch-only`); Linux runs them all. On Android it also
-// runs two death phases: the foreground one, where T8 kills the renderer and the
-// app restarts itself through ProcessPhoenix, and the background one: background
-// the app, kill its WebView renderer with `su`, wait for a quiet exit, relaunch,
-// and compare the two launch reports (#922, #928).
-
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -89,23 +71,10 @@ import type { ConformanceEngineName, RunningApp, RunDir } from "./types";
 
 const POLL_MS = 250;
 
-/** How long the death phase waits for the app process to exit after its renderer dies. */
 const DEATH_EXIT_TIMEOUT_MS = 15_000;
 
-/**
- * How long the foreground death phase waits for the reborn app's launch report
- * (#928): the blame window the app waits out first, then the allocation until
- * the system kills the renderer, then the ProcessPhoenix rebirth.
- */
 const T8_DEATH_TIMEOUT_MS = 180_000;
 
-/**
- * How many times the foreground death phase tries to measure a renderer death
- * (#1003). The low-memory killer picks between two foreground processes, the app
- * and its renderer; when it takes the app nothing is left to restart it, so that
- * attempt measured no renderer death and is retried. A real recovery miss (the
- * renderer died and the app did not come back) is never retried.
- */
 const T8_ATTEMPTS = 3;
 
 function refuse(message: string): never {
@@ -125,7 +94,6 @@ function git(args: string[]): string {
   }
 }
 
-/** Warn — never refuse — when Cargo.lock moved past the recorded results. */
 function warnOnGate(cargoLockText: string): void {
   const resultsPath = resolve(root, CONFORMANCE_RESULTS_PATH);
   if (!existsSync(resultsPath)) {
@@ -146,7 +114,6 @@ function warnOnGate(cargoLockText: string): void {
 interface StartedPlatform {
   app: RunningApp;
   device?: string;
-  /** Set on Android: the device the death phase drives (#922). */
   androidDevice?: AndroidDevice;
   stackExtra: Omit<ConformanceStack, "tauri" | "wry">;
 }
@@ -189,12 +156,10 @@ interface PlatformResult {
   stack: ConformanceStack;
 }
 
-/** The log file a platform's app writes into the run directory. */
 function appLogPath(platform: ConformanceEngineName, runDir: RunDir): string {
   return resolve(runDir.dir, platform === "linux" ? "linux.log" : "logcat-android.txt");
 }
 
-/** Prints the tail of the app's captured output so a stalled run is diagnosable. */
 function printAppLogTail(platform: ConformanceEngineName, runDir: RunDir): void {
   const path = appLogPath(platform, runDir);
   if (!existsSync(path)) return;
@@ -204,7 +169,6 @@ function printAppLogTail(platform: ConformanceEngineName, runDir: RunDir): void 
   for (const line of tail.split("\n")) console.warn(`[conformance]   ${line}`);
 }
 
-/** The nth launch report the collector saw, waiting up to the timeout, or null. */
 async function waitForLaunch(
   collector: ConformanceCollector,
   count: number,
@@ -219,7 +183,6 @@ async function waitForLaunch(
   }
 }
 
-/** Whether the app died within the timeout: `!isAlive` polled, never unbounded. */
 async function waitForExit(app: RunningApp, timeoutMs: number): Promise<boolean> {
   const startedAt = Date.now();
   for (;;) {
@@ -229,15 +192,6 @@ async function waitForExit(app: RunningApp, timeoutMs: number): Promise<boolean>
   }
 }
 
-/**
- * The Android foreground death phase (#928): under the native Worker T8 kills the
- * renderer in the foreground, so the app restarts itself through ProcessPhoenix.
- * The phase waits out the blame window and runs T8 alone (`t8-only`), then hands
- * the launch reports before and after the death to `foregroundDeathCheck`. Every
- * wait is bounded, so a missing report fails the check instead of hanging. When
- * the low-memory killer took the app instead of its renderer, the attempt is
- * retried up to `T8_ATTEMPTS` times (#1003).
- */
 async function runForegroundDeathPhase(
   device: AndroidDevice,
   runDir: RunDir,
@@ -247,7 +201,6 @@ async function runForegroundDeathPhase(
   try {
     for (let attempt = 1; attempt <= T8_ATTEMPTS; attempt++) {
       collector.reset();
-      // T8 alone: the blame window, then the allocation that kills the renderer.
       collector.setPlan("t8-only");
       console.log(
         `[conformance] android: foreground death phase starting (attempt ${attempt}/${T8_ATTEMPTS})`
@@ -257,12 +210,9 @@ async function runForegroundDeathPhase(
       const { pid, logPath } = app;
 
       const before = await waitForLaunch(collector, 1);
-      // The reborn app posts its report and nothing else; it must not run T8 again.
       collector.setPlan("launch-only");
       const after = await waitForLaunch(collector, 2, T8_DEATH_TIMEOUT_MS);
 
-      // Done with this launch either way; clear it so the finally stop does not
-      // run a second time for this attempt.
       await app.stop();
       app = null;
 
@@ -280,8 +230,6 @@ async function runForegroundDeathPhase(
         `[conformance] android: foreground death phase ${check.id} ${check.status} (attempt ${attempt}/${T8_ATTEMPTS}): ${check.detail}`
       );
 
-      // Only a killed app is retried: the renderer never died, so nothing was
-      // measured. A killed renderer with no rebirth is a real recovery miss.
       if (check.status === "unmeasured" && victim === "app" && attempt < T8_ATTEMPTS) {
         console.log(
           `[conformance] android: the low-memory killer took the app process; retrying the foreground death phase (attempt ${attempt + 1}/${T8_ATTEMPTS})`
@@ -290,8 +238,6 @@ async function runForegroundDeathPhase(
       }
       return check;
     }
-    // T8_ATTEMPTS is at least one, so the loop always returns; this satisfies the
-    // type checker.
     throw new Error("the foreground death phase ran no attempt");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -304,12 +250,6 @@ async function runForegroundDeathPhase(
   }
 }
 
-/**
- * The Android death phase (#922): launch, take the launch report, background the
- * app, kill its renderer, wait for the quiet exit, relaunch, and hand both
- * reports and the exit fact to `backgroundDeathCheck`. Every wait is bounded, so
- * a missing app or report fails the check instead of hanging the lane.
- */
 async function runDeathPhase(
   device: AndroidDevice,
   runDir: RunDir,
@@ -318,7 +258,6 @@ async function runDeathPhase(
   let app: RunningApp | null = null;
   try {
     collector.reset();
-    // The relaunch posts its launch report only; the background phase runs no check.
     collector.setPlan("launch-only");
     console.log("[conformance] android: death phase starting");
     app = await launchAndroidApp({ device, runDir, logName: "logcat-android-death.txt" });
@@ -330,7 +269,6 @@ async function runDeathPhase(
       await backgroundAndKillRenderer(device);
       processExited = await waitForExit(app, DEATH_EXIT_TIMEOUT_MS);
       if (processExited) {
-        // Only a report that arrives after the relaunch counts as `after`.
         const reportsBeforeRelaunch = collector.state().launches.length;
         await relaunchAndroidApp(device);
         after = await waitForLaunch(collector, reportsBeforeRelaunch + 1);
@@ -359,9 +297,6 @@ async function measurePlatform(
   cargoLockText: string
 ): Promise<PlatformResult> {
   collector.reset();
-  // Android's main phase runs every check but T8: T8 kills the renderer in the
-  // foreground under the native Worker, so the foreground death phase owns it
-  // (#928). Linux keeps the default `all`.
   if (platform === "android") collector.setPlan("no-t8");
   const started = await startPlatform(platform, options, runDir);
   console.log(`[conformance] ${platform}: launched; waiting for /done`);
@@ -383,7 +318,6 @@ async function measurePlatform(
     await sleep(POLL_MS);
   }
 
-  // Print why the wait ended, then the app's own output, before stopping it.
   if (stop.kind === "first-contact-timeout") {
     console.warn(
       `[conformance] ${platform}: app never contacted the collector within ${FIRST_CONTACT_TIMEOUT_MS / 1000} s`
@@ -400,18 +334,12 @@ async function measurePlatform(
   const state = collector.state();
   const outcome = finalizeRun(state, { processDied: stop.kind === "process-died" });
   if (stop.kind === "first-contact-timeout") {
-    // Replaces finalizeRun's "no checks arrived": the app produced no request at
-    // all, which is a different failure from a run that started and went quiet.
     outcome.note = "app never contacted the collector";
   }
-  // The death phases are Android-only and run after the main phase settled. Their
-  // checks fold into the written report; a pass never masks a main-phase failure.
-  // The foreground phase runs first: it is the one T8 kills in (#928).
   let leaks = state.leaks;
   if (started.androidDevice !== undefined) {
     for (const runPhase of [runForegroundDeathPhase, runDeathPhase]) {
       const deathCheck = await runPhase(started.androidDevice, runDir, collector);
-      // The relaunches run the probe again, so their leaks count too.
       leaks += collector.state().leaks;
       outcome.checks = [...outcome.checks, deathCheck];
       const deathExit = exitCodeForChecks([deathCheck]);
@@ -421,11 +349,6 @@ async function measurePlatform(
       }
     }
   }
-  // The engine records the engine's own version — WebKitGTK on Linux, System
-  // WebView `versionName` on Android — never the app version (#447 D1). The name
-  // and userAgent come from the run that reported them (the first `/progress` or
-  // `/result` that carried one), so an Android run that died before `/result`
-  // still records the WebView it ran in.
   const engine = mergeRunEngine({
     run: state.engine,
     platform,
@@ -445,8 +368,6 @@ async function measurePlatform(
       ranAt,
       exit: outcome.exitCode,
       device: started.device,
-      // The Plugin timings (#516) arrive on `/result`; absent on a run that died
-      // before `/result`.
       timings: state.result?.timings,
     }),
     stack: stackFromCargoLock(cargoLockText, started.stackExtra),
@@ -493,8 +414,6 @@ async function main(): Promise<void> {
   const cargoLockText = readFileSync(CARGO_LOCK_PATH, "utf8");
   warnOnGate(cargoLockText);
 
-  // Fail fast (and clearly) for an explicit platform; skip an unavailable one
-  // when `all` was asked for.
   const requested = platformsFor(options.platform);
   const platforms: ConformanceEngineName[] = [];
   for (const platform of requested) {
@@ -555,9 +474,6 @@ async function main(): Promise<void> {
         }
       }
     } catch (error) {
-      // A build, install, launch, or wait failure is "cannot measure" (exit 2),
-      // not a crash: the platform is skipped under `all`, refused when asked for
-      // by name.
       const message = error instanceof Error ? error.message : String(error);
       if (options.platform !== "all") refuse(message);
       console.warn(`[conformance] skipping ${platform}: ${message}`);

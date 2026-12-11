@@ -1,8 +1,3 @@
-// The local sync server for the E2E Sync lane (issue #222): PocketBase with
-// the maibuk-sync migrations, on a free port, with a data directory of its
-// own that is deleted when the server stops. run-sync.mjs owns the process;
-// nothing here prints a password, a token, or note content.
-
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -18,17 +13,11 @@ import { join } from "node:path";
 import { syncServerPaths } from "../scripts/fetch-sync-server.mjs";
 import { OWNER_PID, freePort, readPid, sweepRunDirs } from "./preview-server.mjs";
 
-/** Every run directory lives here, named after the runner's pid. */
 export const RUNS_DIR = "e2e/.output/sync-server";
 const SERVER_PID = "pocketbase.pid";
 const READY_TIMEOUT_MS = 20_000;
 const STOP_TIMEOUT_MS = 5_000;
 
-/**
- * Removes what an earlier Sync lane run left behind when its runner died
- * without cleaning up: its PocketBase (only if the pid still is PocketBase),
- * its web server, and its data directory. Returns how many runs it removed.
- */
 export function sweepStaleRuns(root) {
   return sweepRunDirs(join(root, RUNS_DIR), {
     onStale: (dir, probe) => {
@@ -45,9 +34,7 @@ async function waitForHealth(url, child, logFile) {
     try {
       const res = await fetch(`${url}/api/health`);
       if (res.ok) return;
-    } catch {
-      // Not listening yet.
-    }
+    } catch {}
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const log = existsSync(logFile) ? readFileSync(logFile, "utf8").slice(-2000) : "";
@@ -56,12 +43,6 @@ async function waitForHealth(url, child, logFile) {
   );
 }
 
-/**
- * Starts PocketBase with a fresh data directory and one superuser. Returns its
- * URL, the superuser's credentials (for seeding accounts through the admin
- * API), and `stop`, which kills the process and deletes the directory.
- * `stopSync` does the same without waiting, for an `exit` handler.
- */
 export async function startSyncServer(root) {
   const { binary, migrationsDir } = syncServerPaths(root);
   if (!existsSync(binary) || !existsSync(migrationsDir)) {
@@ -78,7 +59,6 @@ export async function startSyncServer(root) {
     email: "superuser@maibuk.test",
     password: randomBytes(18).toString("base64url"),
   };
-  // The upsert applies the system and maibuk-sync migrations before serve.
   execFileSync(binary, ["superuser", "upsert", superuser.email, superuser.password, ...common], {
     stdio: "ignore",
   });

@@ -1,17 +1,7 @@
-// The pure half of the Plugins bench runner (issue #448): argument
-// parsing, the worst-exit-code combination, and assembling a PluginsBenchReport
-// from the per-measurement JSON the bench specs wrote. No I/O here, so the
-// runner's decisions are unit-tested without launching a browser.
-
 import type { PluginsBenchReport } from "../../scripts/plugins-bench-budget.mjs";
 
-/**
- * A lane the runner can measure. `chromium` runs the bench specs in Playwright;
- * `webkitgtk` drives the real Tauri Linux binary (`e2e/plugins-bench/webkitgtk.ts`).
- */
 export type PluginsBenchEngine = "chromium" | "webkitgtk";
 
-/** Every lane, in the order the default run measures them. */
 export const PLUGINS_BENCH_ENGINES: readonly PluginsBenchEngine[] = ["chromium", "webkitgtk"];
 
 export const PLUGINS_BENCH_USAGE = `usage: pnpm bench:plugins [options]
@@ -28,13 +18,9 @@ export class PluginsBenchUsageError extends Error {
 }
 
 export interface PluginsBenchOptions {
-  /** The lanes to run, in order. */
   engines: PluginsBenchEngine[];
-  /** Samples per measurement. */
   samples: number;
-  /** Skip the web build, serving the last one. */
   reuseBuild: boolean;
-  /** Run headless instead of in a window. */
   headless: boolean;
 }
 
@@ -42,7 +28,6 @@ function isEngine(value: string): value is PluginsBenchEngine {
   return (PLUGINS_BENCH_ENGINES as readonly string[]).includes(value);
 }
 
-/** Parses `pnpm bench:plugins` arguments. Pure, so the runner's options are tested. */
 export function parsePluginsBenchArgs(argv: string[]): PluginsBenchOptions {
   const args = argv.filter((arg) => arg !== "--");
   const options: PluginsBenchOptions = {
@@ -92,7 +77,6 @@ export function parsePluginsBenchArgs(argv: string[]): PluginsBenchOptions {
   return options;
 }
 
-/** The file names the bench specs write; the runner assembles the report from them. */
 export const MEASUREMENT_FILES = {
   launchBaseline: "launch-baseline",
   launchInstalled20: "launch-installed20",
@@ -106,7 +90,6 @@ export const MEASUREMENT_FILES = {
   echoRefreshLatency: "echoRefreshLatency",
 } as const;
 
-/** One measurement the bench specs wrote: its base name (no `.json`) and its text. */
 export interface MeasurementFile {
   name: string;
   text: string;
@@ -116,12 +99,6 @@ function isNumberArray(value: unknown): value is number[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "number");
 }
 
-/**
- * One echo/burst measurement file: the per-key samples and whether the lane
- * never saw the full typed text echoed within its timeout. A lost text is a
- * budget miss (the budget check adds a "text kept" row), not "cannot measure",
- * so the samples gathered before the loss are kept and written here too.
- */
 export interface EchoMeasurement {
   samples: number[];
   textLost: boolean;
@@ -141,15 +118,6 @@ function isNumberArrayMap(value: unknown): value is Record<string, number[]> {
   return Object.values(value as Record<string, unknown>).every(isNumberArray);
 }
 
-/**
- * Assembles a PluginsBenchReport from the per-measurement files the specs
- * wrote. A missing file, invalid JSON, or a value of the wrong shape becomes an
- * `unmeasured` reason, so an incomplete run never reads as a pass or a miss.
- *
- * The report's `engine` field is the report's own vocabulary (`chromium` or
- * `webkit`); `webkitgtk` is the lane name, and the `webkitgtk` lane maps it to
- * `webkit` too.
- */
 export function assembleReport(
   engine: PluginsBenchEngine,
   files: readonly MeasurementFile[]
@@ -178,11 +146,6 @@ export function assembleReport(
     }
     return value;
   };
-  /**
-   * One optional measurement's samples. A missing file is empty unless
-   * `required` (the Chromium lane's Echoes rows, #451); a present-but-wrong
-   * shape is always an `unmeasured` reason.
-   */
   const optionalNumbers = (name: string, required: boolean): number[] | undefined => {
     const text = byName.get(name);
     if (text === undefined) {
@@ -222,8 +185,6 @@ export function assembleReport(
 
   const remoteUiEcho = echo(MEASUREMENT_FILES.remoteUiEcho);
   const remoteUiBurst = echo(MEASUREMENT_FILES.remoteUiBurst);
-  // The Echoes highlight rows (#451) are the Chromium lane's own; the WebKitGTK
-  // lane writes none, so they are required only for `chromium`.
   const echoes = engine === "chromium";
   const report: PluginsBenchReport = {
     engine: engine === "webkitgtk" ? "webkit" : "chromium",
@@ -250,11 +211,6 @@ export function assembleReport(
   return report;
 }
 
-/**
- * A report that could not measure anything, for a lane a harness failure kept
- * from running. Every required sample array is empty and `unmeasured` is
- * non-empty, so the budget check exits 2.
- */
 export function unmeasuredReport(
   engine: PluginsBenchEngine,
   reasons: readonly string[]
@@ -272,10 +228,6 @@ export function unmeasuredReport(
   };
 }
 
-/**
- * The worst exit code across lanes: 2 (could not measure) beats 1 (a budget
- * missed) beats 0. An empty list is 0.
- */
 export function combineExitCodes(codes: readonly number[]): 0 | 1 | 2 {
   let worst: 0 | 1 | 2 = 0;
   for (const code of codes) {
@@ -285,13 +237,6 @@ export function combineExitCodes(codes: readonly number[]): 0 | 1 | 2 {
   return worst;
 }
 
-/**
- * Whether the runner must build the source-built fixture Plugins into
- * `e2e/.output/plugins` before it runs a lane. Every run builds them: the
- * WebKitGTK lane reads the folders directly (nothing else builds them when only
- * that engine is asked for), and a `--reuse-build` run skips the build only when
- * every fixture folder is already on disk. Pure, so the decision is unit-tested.
- */
 export function shouldBuildPluginFixtures(reuseBuild: boolean, fixturesExist: boolean): boolean {
   return !(reuseBuild && fixturesExist);
 }

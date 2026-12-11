@@ -1,18 +1,10 @@
-// File collection for the coverage guard. run.ts feeds the real repository
-// through collectGuardInputs; the Vitest mirror
-// (src/test/unit/e2e-coverage-guard.test.ts) calls it too, so CI runs the
-// guard without a browser.
-
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { EXCLUSIONS, ROWS } from "../coverage-matrix";
 import { type GuardInput, parsePluginCommandIds, type SourceFile } from "./coverage";
 
-/** Everything checkCoverage needs except allowPlanned. */
 export type GuardInputs = Omit<GuardInput, "allowPlanned">;
 
-/** Reads the matrix, GLOSSARY.md, the shortcut registry, App.tsx routes and
- * every e2e file under `root` (the repository root). */
 export function collectGuardInputs(root: string): GuardInputs {
   function read(path: string): string {
     return readFileSync(resolve(root, path), "utf8");
@@ -39,8 +31,6 @@ export function collectGuardInputs(root: string): GuardInputs {
       rel.includes("node_modules")
   );
 
-  // Built-in Plugin Commands, from the manifests `plugins/builtins.json` lists
-  // (fixture Plugins under e2e/ are never shipped, so they stay out).
   const builtInIds = JSON.parse(read("plugins/builtins.json")) as { plugins: string[] };
   const builtInPluginCommandIds = builtInIds.plugins.flatMap((id) =>
     parsePluginCommandIds(id, read(`plugins/${id}/manifest.json`))

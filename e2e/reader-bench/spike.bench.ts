@@ -1,16 +1,3 @@
-// Threading spike (issue #653, "Threading (no-jank rule)"): parse the bench's
-// 50 MB PDF with pdf.js core either inline in the Plugin Worker (mode `inline`)
-// or in the Plugin Worker's nested Worker, which is what ships (mode `nested`),
-// and measure how long the Plugin Worker's message loop stalls during the parse.
-// A host health.check reply is answered by that loop, so its stall is the
-// reply delay the Stopped Plugin limit ("no answer") would see.
-//
-// Method: the first `blob:` Worker the page creates is the Plugin Worker (the
-// sandbox boots it from a Blob, and the nested core is created later, at open).
-// A 5 ms timer in that Worker records how late each tick runs while the parse
-// is open. Mode `inline` sets `globalThis.__maibukDebugPdfCoreInline` in the
-// Plugin Worker; nothing else in the app ever sets it. The runner sets
-// READER_BENCH_SPIKE_MODE and writes spike-<mode>.json.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Worker as PlaywrightWorker } from "@playwright/test";
@@ -21,15 +8,12 @@ import { armHostCommand, benchOut, focusDocument, openReader, pageIndicator } fr
 const PDF = "large-document.pdf";
 const PDF_PAGES = 96;
 const MODE = process.env.READER_BENCH_SPIKE_MODE;
-// The runner (`pnpm bench:reader --spike`) names this file and sets the mode for
-// each pass. Without a mode the spec fails at load rather than skipping silently.
 if (MODE !== "nested" && MODE !== "inline") {
   throw new Error(
     "Run the spike with `pnpm bench:reader --spike`, which sets READER_BENCH_SPIKE_MODE"
   );
 }
 
-/** Installed in the Plugin Worker: a 5 ms tick that records its lateness while armed. */
 const INSTALL_PROBE = () => {
   const state = { armed: false, lags: [] as number[], last: performance.now() };
   (globalThis as unknown as { __readerSpike: typeof state }).__readerSpike = state;

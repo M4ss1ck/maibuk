@@ -1,17 +1,10 @@
-// The Worker's `open` message for the 500-Document Shelf paint bench (#945),
-// built by the runner under tsx from Reader's own view model and catalogs. The
-// Playwright spec cannot import these Worker modules: their JSON catalogs need
-// an import attribute its loader insists on, so the runner writes the message
-// to a file and the spec reads it.
 import { frameShelfLabels, frameShelfState } from "../../plugins/maibuk-reader/frame-shelf";
 import type { ShelfEntry } from "../../plugins/maibuk-reader/shelf";
 
-/** How many Documents the bench Shelf holds. */
 export const SHELF_DOCUMENTS = 500;
 
 const FORMATS = ["pdf", "epub", "mobi", "azw3", "fb2", "cbz"] as const;
 
-/** 500 Shelf rows with every status, format, and a spread of dates and progress. */
 function shelfRows(): ShelfEntry[] {
   return Array.from({ length: SHELF_DOCUMENTS }, (_, index) => ({
     id: `bench-${index}`,
@@ -27,7 +20,6 @@ function shelfRows(): ShelfEntry[] {
   }));
 }
 
-/** The `open` message the Worker sends a Frame opening on that Shelf, in English. */
 export function shelfOpenMessage(): Record<string, unknown> {
   return {
     kind: "open",
@@ -36,8 +28,6 @@ export function shelfOpenMessage(): Record<string, unknown> {
     position: null,
     settings: { fontSize: 100, lineWidth: "medium", pdfFit: "width", pdfLayout: "single" },
     size: 0,
-    // The reading view's labels: the Frame's own English strings stand in on a
-    // Shelf open (`session.ts` pulls in pdf.js assets tsx cannot load).
     labels: null,
     shelf: frameShelfState("en", shelfRows()),
     shelfLabels: frameShelfLabels("en"),
