@@ -1,12 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Reader Frame's Shelf (#944 packet 5): the ready grid, its roving focus,
- * the per-row Document menu, and the Remove confirmation, driven through a real
- * Preact tree in jsdom. Every keyboard path is a real `user-event` press and
- * every assertion is the behavior a reader sees (focus, the open layer, the
- * command fired), never an attached handler or an attribute standing in for
- * operability.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -202,11 +194,6 @@ function entry(overrides: Partial<FrameShelfEntry> = {}): FrameShelfEntry {
   };
 }
 
-/**
- * The Worker sends its rows most recently read first; a fixture that leaves
- * `lastReadAt` unset gets times in its own order, so the default Recent sort
- * keeps the order the test wrote.
- */
 function workerOrder(entries: FrameShelfEntry[]): FrameShelfEntry[] {
   return entries.map((row, index) =>
     row.lastReadAt === 0 ? { ...row, lastReadAt: entries.length - index } : row
@@ -236,17 +223,14 @@ interface HarnessProps {
   onRemove?: (documentId: string) => void;
   onRemoveClose?: () => void;
   onNoticeClose?: () => void;
-  /** Omitted keeps the Shelf uncontrolled; given, the caller owns the settings. */
   settings?: ShelfViewSettings;
   onSettingsChange?: (settings: ShelfViewSettings) => void;
-  /** Bumped by the searchShelf Command. */
   searchRequest?: number;
   collections?: FrameCollection[];
   onCollection?: (message: FrameShelfCollectionMessage) => void;
   collectionRequest?: ShelfCollectionRequest | null;
 }
 
-/** The controlled Shelf a real caller draws, with its menu and removal state. */
 function Harness(props: HarnessProps) {
   const { entries = [entry()], status = "ready" } = props;
   const [menuDocumentId, setMenuDocumentId] = useState<string | null>(null);
@@ -288,7 +272,6 @@ function Harness(props: HarnessProps) {
   );
 }
 
-/** A trigger that opens the Remove confirmation, so focus return can be checked. */
 function RemovalCase({
   removal = REMOVAL,
   onRemove = () => {},
@@ -369,7 +352,6 @@ describe("Shelf grid", () => {
     setWidth(390);
     const container = await mount(<Harness entries={many(7)} />);
 
-    // (390 - 2 x 16 gutter - 2 x 12 gap) / 3 columns, floored; the height keeps 2:3.
     const covers = Array.from(container.querySelectorAll<HTMLElement>(".kit-cover"));
     expect(covers[0].style.width).toBe("111px");
     expect(covers[0].style.height).toBe("167px");
@@ -382,7 +364,6 @@ describe("Shelf grid", () => {
   });
 
   it("draws six columns beside the rail at the artboard's 1280 px Wide and keeps the Worker order", async () => {
-    // The artboard's 240 px Collections rail leaves the grid 1040 px.
     setWidth(1280);
     await mount(
       <Harness
@@ -421,7 +402,6 @@ describe("Shelf grid", () => {
     expect(empty?.[0]).toMatch(/text-align:\s*center/);
 
     const format = shelfCss.match(/\.shelf-card__format\s*\{[^}]*\}/);
-    // The drawn badge: 6 px in from the corner, an ink pill from the tokens.
     expect(format?.[0]).toMatch(/right:\s*6px/);
     expect(format?.[0]).toMatch(/background:\s*var\(--format-badge-bg\)/);
     expect(format?.[0]).toMatch(/color:\s*var\(--format-badge-fg\)/);
@@ -461,7 +441,6 @@ describe("Shelf grid", () => {
     expect(covers[2].style.opacity).toBe("1");
     expect(covers[3].style.opacity).toBe("1");
 
-    // The chip carries the alert icon and the "Missing" label, as drawn.
     const chips = screen.getAllByText("Missing");
     expect(chips).toHaveLength(2);
     for (const chip of chips) expect(chip.querySelector("svg")).not.toBeNull();
@@ -488,14 +467,12 @@ describe("Shelf pointer (#965)", () => {
     await press(() => user.click(readable));
     expect(commands).toEqual([["openDocument", "doc-1"]]);
 
-    // A Missing row cannot open, so a click offers Locate instead.
     await press(() => user.click(gone));
     expect(commands).toHaveLength(1);
     const menu = screen.getByRole("menu", { name: "Document actions" });
     expect(within(menu).getByRole("menuitem", { name: "Locate" })).toBeTruthy();
     await press(() => user.keyboard("{Escape}"));
 
-    // More opens the menu and nothing else.
     await press(() => user.click(screen.getByRole("button", { name: "More for Readable" })));
     expect(commands).toHaveLength(1);
     expect(screen.getByRole("menu", { name: "Document actions" })).toBeTruthy();
@@ -534,14 +511,11 @@ describe("Shelf keyboard", () => {
     expect(document.activeElement).toBe(cells[0]);
 
     await press(() => user.keyboard("{Enter}"));
-    // The first is the click that put focus in the grid; Enter opens the same row.
     expect(commands).toEqual([
       ["openDocument", "doc-1"],
       ["openDocument", "doc-1"],
     ]);
 
-    // Tab leaves the grid and Shift+Tab returns: the grid owns exactly one tab
-    // stop, and a More button is pointer-reachable without being another one.
     await press(() => user.tab());
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "After" }));
     await press(() => user.tab({ shift: true }));
@@ -575,7 +549,6 @@ describe("Shelf keyboard", () => {
     );
 
     const cells = screen.getAllByRole("gridcell");
-    // The click that puts focus in the grid opens the readable first row.
     await press(() => user.click(cells[0]));
     expect(commands).toEqual([["openDocument", "doc-1"]]);
     commands.length = 0;
@@ -712,7 +685,6 @@ describe("Document menu", () => {
     await press(() => user.click(screen.getByRole("button", { name: "More for Dune" })));
     const popover = screen.getByRole("dialog", { name: "Dune" });
     expect(popover).toHaveClass("kit-popover");
-    // The rows are drawn inside the Popover, not in a second floating layer.
     expect(within(popover).getByRole("menu", { name: "Document actions" })).toBeInTheDocument();
     await press(() => user.keyboard("{Escape}"));
 
@@ -721,12 +693,9 @@ describe("Document menu", () => {
       window.dispatchEvent(new Event("resize"));
     });
     await press(() => user.click(screen.getByRole("button", { name: "More for Dune" })));
-    // As drawn, the Sheet is named by its Document; the summary is its heading.
     const sheet = screen.getByRole("dialog", { name: "Dune" });
     expect(within(sheet).queryByText("Document actions")).not.toBeInTheDocument();
     expect(sheet).toHaveClass("kit-sheet");
-    // The rows are the Sheet's body: a Menu floating beside it sits under the
-    // Sheet's scrim, where a tap cannot reach it.
     expect(within(sheet).getByRole("menu", { name: "Document actions" })).toBeInTheDocument();
     expect(within(sheet).getByRole("menuitem", { name: "Open" })).toHaveFocus();
     await press(() => user.keyboard("{ArrowDown}"));
@@ -744,17 +713,14 @@ describe("Document menu", () => {
 
     await press(() => user.click(more));
     expect(screen.getByRole("dialog", { name: "Dune" })).toBeInTheDocument();
-    // A press inside the menu (its summary) leaves it open.
     const summary = document.querySelector<HTMLElement>(".shelf-summary");
     if (!summary) throw new Error("no row summary");
     await press(() => user.click(summary));
     expect(screen.getByRole("dialog", { name: "Dune" })).toBeInTheDocument();
 
-    // A press on the Shelf outside the menu closes it.
     await press(() => user.click(container));
     expect(screen.queryByRole("dialog", { name: "Dune" })).not.toBeInTheDocument();
 
-    // More opens the menu and a second press on it closes it.
     await press(() => user.click(more));
     expect(screen.getByRole("dialog", { name: "Dune" })).toBeInTheDocument();
     await press(() => user.click(more));
@@ -986,19 +952,16 @@ describe("Remove confirmation", () => {
   });
 });
 
-/** The settings a test starts from: the default view with the given changes. */
 function view(overrides: Partial<ShelfViewSettings> = {}): ShelfViewSettings {
   return { ...defaultShelfView(), ...overrides };
 }
 
-/** The grid cell whose drawn title is `title`, or undefined when it is not drawn. */
 function gridCell(title: string): HTMLElement | undefined {
   return screen
     .queryAllByRole("gridcell")
     .find((cell) => cell.querySelector(".shelf-card__title")?.textContent === title);
 }
 
-/** The drawn grid cells' titles, in the order they are drawn. */
 function drawnTitles(): Array<string | null | undefined> {
   return screen
     .getAllByRole("gridcell")
@@ -1018,7 +981,6 @@ describe("Shelf views, sort, and filters (#945)", () => {
       return count;
     };
 
-    // The Narrow column count is round((390 - 32) / cover width): 88, 128, 176 px covers.
     expect(await rows("small")).toBe(4);
     expect(await rows("medium")).toBe(3);
     expect(await rows("large")).toBe(2);
@@ -1087,14 +1049,12 @@ describe("Shelf views, sort, and filters (#945)", () => {
     expect(within(dialog).getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(dialog.contains(document.activeElement)).toBe(true);
 
-    // The footer counts what the Shelf shows, out of what it holds.
     expect(
       within(dialog).getByText("Showing 3 of 3. Reader remembers these choices on this device.", {
         exact: true,
       })
     ).toBeInTheDocument();
 
-    // List draws the rows as list rows and hides the cover size group.
     expect(within(dialog).getByRole("radiogroup", { name: "Cover size" })).toBeInTheDocument();
     await press(() => user.click(within(dialog).getByRole("radio", { name: "List" })));
     expect(
@@ -1105,7 +1065,6 @@ describe("Shelf views, sort, and filters (#945)", () => {
     }
     expect(onSettingsChange).toHaveBeenLastCalledWith(expect.objectContaining({ layout: "list" }));
 
-    // Title sorts A to Z; the rows follow it.
     await press(() => user.click(within(dialog).getByRole("radio", { name: "Title" })));
     expect(onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ sort: "title", descending: false })
@@ -1116,7 +1075,6 @@ describe("Shelf views, sort, and filters (#945)", () => {
         .map((cell) => cell.querySelector(".shelf-list__title")?.textContent)
     ).toEqual(["Alpha", "Mid", "Zeta"]);
 
-    // The EPUB chip toggles that format and the footer follows the count.
     await press(() => user.click(within(dialog).getByRole("button", { name: "EPUB" })));
     expect(onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ formats: ["epub"] })
@@ -1238,8 +1196,6 @@ describe("Shelf views, sort, and filters (#945)", () => {
     expect(layer).toContainElement(document.activeElement as HTMLElement);
     const inLayer = document.activeElement;
 
-    // "/" or Ctrl+F typed in the popover reaches the host, which answers with
-    // the Command; the search stays behind the layer.
     await act(() => {
       render(<Harness searchRequest={1} />, container);
     });
@@ -1260,8 +1216,6 @@ describe("Shelf views, sort, and filters (#945)", () => {
     const dune = entry({ id: "doc-1", title: "Dune", author: "Frank Herbert" });
     const emmaEntry = entry({ id: "doc-2", title: "Emma", author: "Jane Austen" });
     const container = await mount(<Harness entries={[dune, emmaEntry]} />);
-    // The rows reorder before the search opens, so focus return must follow
-    // the Document, not the first render's order.
     await act(() => {
       render(<Harness entries={[emmaEntry, dune]} />, container);
     });
@@ -1269,13 +1223,11 @@ describe("Shelf views, sort, and filters (#945)", () => {
     const emma = gridCell("Emma") as HTMLElement;
     act(() => emma.focus());
 
-    // The searchShelf Command ("/" by default) opens the search.
     await act(() => {
       render(<Harness entries={[emmaEntry, dune]} searchRequest={1} />, container);
     });
     expect(screen.getByRole("searchbox", { name: "Search the Shelf" })).toHaveFocus();
     await press(() => user.keyboard("zz"));
-    // No row is drawn while nothing matches, so the row focus came from is gone.
     expect(screen.getByRole("heading", { name: "No Documents match" })).toBeInTheDocument();
     expect(gridCell("Emma")).toBeUndefined();
 
@@ -1415,7 +1367,6 @@ describe("Collections (#946)", () => {
     { id: "col-2", name: "To read next" },
   ];
 
-  /** Three Documents: Dune in Research, Emma in both, Kindred in none. */
   function filed(): FrameShelfEntry[] {
     return [
       entry({ id: "doc-1", title: "Dune", collections: ["col-1"] }),
@@ -1424,7 +1375,6 @@ describe("Collections (#946)", () => {
     ];
   }
 
-  /** The DataTransfer jsdom lacks: what a drag carries, by type. */
   function dragData() {
     const data = new Map<string, string>();
     return {
@@ -1443,11 +1393,9 @@ describe("Collections (#946)", () => {
   }
 
   it("keeps the rail's rows at their height and their counts in the rows' names", () => {
-    // jsdom draws no layout: these are the two rules a browser run caught.
     const item = shelfCss.match(/^\.shelf-rail__item\s*\{[^}]*\}/m)?.[0] ?? "";
     expect(item).toMatch(/flex:\s*none/);
     const rail = shelfCss.slice(shelfCss.indexOf(".shelf-rail {"));
-    // A hidden count drops out of the accessible name; it may only fade.
     expect(rail).not.toMatch(/shelf-rail__count[^{]*\{[^}]*visibility:\s*hidden/);
   });
 
@@ -1496,7 +1444,6 @@ describe("Collections (#946)", () => {
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /Filters\s*1/ })).toBeInTheDocument();
 
-    // Keyboard: Tab reaches All Documents, and Enter shows every Document again.
     const all = within(rail()).getByRole("button", { name: /All Documents/ });
     act(() => {
       all.focus();
@@ -1575,13 +1522,11 @@ describe("Collections (#946)", () => {
     expect(within(dialog).getByRole("alert")).toHaveTextContent(LABELS.duplicateCollection);
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(create).toBeDisabled();
-    // Enter on a refused name does nothing.
     await press(() => user.keyboard("{Enter}"));
     expect(onCollection).not.toHaveBeenCalled();
 
     await press(() => user.clear(field));
     await press(() => user.keyboard("  Poetry "));
-    // An Enter that commits an IME composition is the composition's, not a submit.
     await act(() => {
       fireEvent.keyDown(field, { key: "Enter", isComposing: true });
       fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
@@ -1612,7 +1557,6 @@ describe("Collections (#946)", () => {
     );
     const research = within(rail()).getByRole("button", { name: /^Research/ });
 
-    // Shift+F10 opens the row's menu, the keyboard twin of its More button.
     act(() => {
       research.focus();
     });
@@ -1623,7 +1567,6 @@ describe("Collections (#946)", () => {
     const rename = screen.getByRole("dialog", { name: "Rename Collection" });
     const field = within(rename).getByRole("textbox", { name: "Name" });
     expect(field).toHaveValue("Research");
-    // The Collection's own name, in another case, is not a duplicate.
     await press(() => user.clear(field));
     await press(() => user.keyboard("RESEARCH{Enter}"));
     expect(onCollection).toHaveBeenLastCalledWith({
@@ -1634,7 +1577,6 @@ describe("Collections (#946)", () => {
     });
     expect(screen.queryByRole("dialog", { name: "Rename Collection" })).toBeNull();
 
-    // Filter to it, then delete it: the Shelf goes back to every Document.
     await press(() => user.click(research));
     act(() => {
       research.focus();
@@ -1695,7 +1637,6 @@ describe("Collections (#946)", () => {
     expect(later).toHaveAttribute("aria-checked", "false");
 
     expect(document.activeElement).toBe(within(menu).getByRole("menuitem", { name: "Open" }));
-    // Open, then the two check boxes: the arrow keys walk the rows, not the field.
     await press(() => user.keyboard("{ArrowDown}"));
     expect(document.activeElement).toBe(research);
     await press(() => user.keyboard("{ArrowDown}"));
@@ -1717,7 +1658,6 @@ describe("Collections (#946)", () => {
       member: false,
     });
     expect(screen.getByRole("menu", { name: "Document actions" })).toBeInTheDocument();
-    // From Research, past To read next, to Remove: the field between them is skipped.
     await press(() => user.keyboard("{ArrowDown}{ArrowDown}"));
     expect(document.activeElement).toBe(
       within(menu).getByRole("menuitem", { name: "Remove from Shelf…" })
@@ -1732,13 +1672,11 @@ describe("Collections (#946)", () => {
 
     await press(() => user.click(screen.getByRole("button", { name: "More for Kindred" })));
     const sheet = screen.getByRole("dialog", { name: "Kindred" });
-    // With no Collection yet, the field draws the Collections label itself.
     expect(within(sheet).getByText("Collections")).toBeInTheDocument();
     const field = within(sheet).getByRole("textbox", { name: "New Collection name" });
     const add = within(sheet).getByRole("button", { name: "Add" });
     expect(add).toBeDisabled();
     await press(() => user.click(field));
-    // Keys typed in the field are the field's: no type-ahead jumps to "Open".
     await press(() => user.keyboard("Open shelf"));
     expect(field).toHaveValue("Open shelf");
     expect(document.activeElement).toBe(field);
@@ -1771,7 +1709,6 @@ describe("Collections (#946)", () => {
     const any = within(picker).getByRole("radio", { name: "Any Collection" });
     expect(any).toHaveAttribute("aria-checked", "true");
     expect(document.activeElement).toBe(any);
-    // The arrow keys choose, as Sort by does.
     await press(() => user.keyboard("{ArrowDown}"));
     expect(onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ collection: "col-1" })
@@ -1833,7 +1770,6 @@ describe("Collections (#946)", () => {
     await mount(
       <Harness entries={filed()} collections={COLLECTIONS} onSettingsChange={onSettingsChange} />
     );
-    // Under 960 px the rail is not drawn; the Filters popover holds the choice.
     expect(screen.queryByRole("complementary", { name: "Collections" })).toBeNull();
     await press(() => user.click(screen.getByRole("button", { name: "Filters" })));
     await press(() =>
@@ -1894,7 +1830,6 @@ describe("Collections (#946)", () => {
         onSettingsChange={onSettingsChange}
       />
     );
-    // The empty match and the chip row both offer it; the chip row's is the toolbar's.
     const chips = document.querySelector(".shelf-chips") as HTMLElement;
     await press(() => user.click(within(chips).getByRole("button", { name: "Clear filters" })));
     expect(onSettingsChange).toHaveBeenLastCalledWith(
@@ -1903,7 +1838,6 @@ describe("Collections (#946)", () => {
   });
 });
 
-/** A background Import in progress, with the counts the card and report draw. */
 function running(overrides: Partial<FrameImportState> = {}): FrameImportState {
   return {
     status: "running",
@@ -1931,7 +1865,6 @@ function running(overrides: Partial<FrameImportState> = {}): FrameImportState {
   };
 }
 
-/** A finished Import whose report lists every kind of row. */
 function finished(overrides: Partial<FrameImportState> = {}): FrameImportState {
   return running({
     status: "done",
@@ -1961,7 +1894,6 @@ interface ImportHarnessProps {
   onImport?: (message: FrameShelfImportMessage) => void;
 }
 
-/** The Shelf a real caller draws, with its Import state and report Command. */
 function ImportHarness({
   entries = [entry()],
   importState = null,
@@ -1991,12 +1923,6 @@ function ImportHarness({
   );
 }
 
-/**
- * jsdom and user-event do not activate a focused `<summary>` on Enter, though
- * a browser does: Enter fires the summary's click and the native details
- * toggles. This stands in for that one browser activation, so the real key
- * press still moves focus to the summary and the assertion reads the open state.
- */
 function activateSummaryOnEnter(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target;
@@ -2024,7 +1950,6 @@ describe("Import (#948)", () => {
     expect(chooser).toHaveClass("kit-dialog");
     expect(within(chooser).getByText(LABELS.importDescription)).toBeInTheDocument();
 
-    // The chooser opens on its first option; one Tab reaches Folder.
     await press(() => user.tab());
     expect(document.activeElement).toBe(within(chooser).getByRole("button", { name: /Folder/ }));
     await press(() => user.keyboard("{Enter}"));
@@ -2081,7 +2006,6 @@ describe("Import (#948)", () => {
     const sheet = screen.getByRole("dialog", { name: "Import" });
     expect(sheet).toHaveClass("kit-sheet");
 
-    // The Sheet opens on its Close button, so one Tab reaches Files.
     await press(() => user.tab());
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: /Files/ }));
     await press(() => user.keyboard("{Enter}"));
@@ -2334,7 +2258,6 @@ const persuasion: FrameImportCollision = {
   choiceLabel: "Choice for Persuasion",
 };
 
-/** Six collisions, so the report shows four and offers "Show 2 more collisions". */
 function sixCollisions(): FrameImportCollision[] {
   const titles = ["Dune", "Emma", "Hyperion", "Ulysses", "Beloved", "Kim"];
   return titles.map((title, index) => ({
@@ -2349,13 +2272,11 @@ function sixCollisions(): FrameImportCollision[] {
   }));
 }
 
-/** A finished Import whose report holds the given collisions. */
 function finishedWithCollisions(collisions: FrameImportCollision[]): FrameImportState {
   const base = finished();
   return finished({ report: { ...base.report, collisions } });
 }
 
-/** Opens the report from the done card with View report, by keyboard. */
 async function openReportByKeyboard(
   user: ReturnType<typeof userEvent.setup>
 ): Promise<HTMLElement> {
@@ -2382,12 +2303,10 @@ describe("Import collisions (#949)", () => {
     const firstRow = within(report).getByRole("radiogroup", { name: "Choice for Middlemarch" });
     const secondRow = within(report).getByRole("radiogroup", { name: "Choice for Persuasion" });
 
-    // Nothing is chosen yet, so Apply stays inert: Enter sends nothing.
     await tabTo(user, within(report).getByRole("button", { name: "Apply choices" }));
     await press(() => user.keyboard("{Enter}"));
     expect(onImport).not.toHaveBeenCalled();
 
-    // With nothing chosen, the first radio is the row's tab stop.
     await tabTo(user, within(firstRow).getByRole("radio", { name: "Keep both" }));
     await press(() => user.keyboard("{ArrowRight}"));
     expect(
@@ -2491,7 +2410,6 @@ describe("Import collisions (#949)", () => {
     await tabTo(user, within(report).getByRole("button", { name: "Show 2 more collisions" }));
     await user.keyboard("{Enter}");
     expect(within(report).getAllByRole("radiogroup", { name: /^Choice for / })).toHaveLength(6);
-    // The button leaves; focus lands on the first row it revealed.
     expect(
       within(within(report).getByRole("radiogroup", { name: "Choice for Beloved" })).getByRole(
         "radio",
@@ -2518,7 +2436,6 @@ describe("Import collisions (#949)", () => {
     expect(within(sheet).getAllByRole("radiogroup", { name: /^Choice for / })).toHaveLength(2);
     expect(within(sheet).getByText(middlemarch.existingText)).toBeInTheDocument();
     expect(within(sheet).getByText(persuasion.existingText)).toBeInTheDocument();
-    // The count and both buttons sit in the Sheet's footer, never squeezed into its title row.
     const header = sheet.querySelector(".kit-sheet__header") as HTMLElement;
     const footer = sheet.querySelector(".kit-sheet__footer") as HTMLElement;
     expect(within(header).queryByRole("button", { name: "Apply choices" })).toBeNull();

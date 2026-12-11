@@ -1,4 +1,3 @@
-/** CodeBlock's highlighter and indenting (#956). */
 import { describe, expect, it } from "vitest";
 import { indentLines } from "./code-block";
 import { highlightCss, highlightHtml, toLines } from "./highlight";

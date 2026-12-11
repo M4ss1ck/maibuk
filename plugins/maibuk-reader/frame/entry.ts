@@ -1,35 +1,3 @@
-/* The Reader Frame's entry (#653, #941): the UI wiring that composes the
- `frame/` modules and draws the reading surface. The Frame's only host channel
- is `window.maibuk.port`: the Worker sends `open` with the Document, its
- Reading Position, the Reader settings, the file's size, and localized labels.
- For a PDF it also transfers the pdf.js display source, the viewer CSS, and one
- end of a MessageChannel wired to the pdf.js core Worker. For every other
- format it carries foliate's parsers and DOMPurify as source the Frame imports
- from `blob:` URLs.
-
- The Frame then draws one of three views: pdf.js pages, a Flowing view for a
- reflowable EPUB, MOBI, AZW3, or FB2 (one sanitized section at a time, paged
- with CSS multi-columns), or a Page view for a CBZ or a fixed-layout EPUB
- (one image or pre-paginated section at a time). It answers nothing itself; the
- protocol client in `protocol.ts` asks the Worker for byte ranges with `read`,
- and for archive entries with `zip-list` / `zip-entry`.
-
- The `frame/` folder is bundled into one classic script, not a module: a
- relative `import` cannot resolve in the Frame's opaque origin, so
- `scripts/build-plugin.ts` inlines the folder into `assets/ui/reader.js`.
- Nothing under `frame/` may import a Worker-side file such as
- `../frame-protocol.ts` or `../shelf.ts`: those run in the Plugin Worker, so
- the Frame declares the shapes it needs itself (`types.ts`, `protocol.ts`).
- pdf.js's display module, foliate's parsers, and DOMPurify are imported from
- `blob:` URLs the `open` message carries, and the core Worker is the Worker's
- business, not the Frame's (the Frame CSP forbids `worker-src`).
-
- The wire shapes mirror `frame-protocol.ts`. Tests inject stubs and layout
- seams through `globalThis.__readerTestHooks`; production never defines it.
-
- This is the TypeScript source; `scripts/build-plugin.ts` bundles it to the
- classic script `assets/ui/reader.js`, which the Frame's HTML loads. */
-
 import { timeLeft, watchReadingActivity } from "./reading-time";
 import {
   mountApp,
@@ -523,9 +491,7 @@ const STRINGS: Record<string, Record<string, string>> = {
   },
 };
 
-/** How far a wheel gesture pushes past a page's edge before it turns the page. */
 const WHEEL_PAGE_THRESHOLD = 50;
-/** A pause this long between wheel events starts a new gesture. */
 const WHEEL_GESTURE_GAP_MS = 180;
 
 function el(id: string): any {
@@ -535,13 +501,10 @@ function el(id: string): any {
 const hostWindow = window as Window & { maibuk?: { port?: MessagePort } };
 const port = hostWindow.maibuk && hostWindow.maibuk.port;
 const protocol = createFrameProtocol(port);
-/** The open Document's reading speed from Reading Stats (#963), or null. */
 let readingSpeed: number | null = null;
-/** Tells the Worker whether Reader is in use, for Reading Sessions (#963). */
 const readingActivity = port ? watchReadingActivity((message) => protocol.post(message)) : null;
 const { post, requestBytes, requestZipList, requestZipEntry } = protocol;
 const archive = createArchive({ requestZipList, requestZipEntry });
-/* The Document's title, author, page count, and cover, posted once per open. */
 const meta = createMeta({
   post,
   pdf: () => pdf.document(),
@@ -552,8 +515,6 @@ const meta = createMeta({
   isPageMode,
   mediaTypeFor: (name) => sanitizer.mediaTypeFor(name),
 });
-/* The Shelf's cover jobs: imported Documents' own covers, drawn one at a time
-   after the Import added them (#948). */
 const covers = createCovers({
   post,
   requestBytes,
@@ -563,8 +524,6 @@ const covers = createCovers({
   importPdfjs,
   mediaTypeFor: (name) => sanitizer.mediaTypeFor(name),
 });
-/* The Reading Position: the message each view reports, debounced once the author
-   settles. */
 const positionEngine = createPosition({
   post,
   debounceMs: positionDebounceMs,
@@ -579,9 +538,6 @@ const positionEngine = createPosition({
   sectionWords: (index) => flowEngine.sectionWords(index),
   pageWords: (index) => (pdf.isOpen() ? pdf.pageWords(index) : flowEngine.sectionWords(index)),
 });
-/* The Preact app draws the search bar, the Contents panel, and its tree; the
-   Frame adopts those elements once the app mounts, before any Document opens,
-   so the non-React engines keep their element accessors. */
 let searchBar: HTMLElement | null = null;
 let searchInput: HTMLInputElement | null = null;
 let searchStatus: HTMLElement | null = null;
@@ -593,11 +549,8 @@ let contentsTree: HTMLElement | null = null;
 const viewer = el("viewer");
 const stage = el("stage");
 
-/* The Contents panel: the outline tree, its keyboard navigation, and where its
-   entries land. */
 const contents = createContents({
   panel: () => contentsPanel,
-  // The app owns the toolbar toggle's aria-expanded and post-close focus.
   button: () => null,
   tree: () => contentsTree,
   t: (key) => t(key),
@@ -608,13 +561,10 @@ const contents = createContents({
   goToFlowSection,
 });
 
-/* The Find surface: the search bar, matching in either view, and the marks and
-   stepping between hits. */
 const find = createFind({
   bar: () => searchBar,
   input: () => searchInput,
   status: () => searchStatus,
-  // The app owns the toolbar toggle's post-close focus.
   toggle: () => null,
   nextButton: () => searchNextButton,
   previousButton: () => searchPreviousButton,
@@ -637,8 +587,6 @@ const find = createFind({
   schedulePosition: () => positionEngine.schedule(),
 });
 
-/* The Comic view: a CBZ's pages, the neighbours prefetched around the one on
-   screen, and the page cache that keeps them. */
 const comic = createComic({
   archive,
   mediaTypeFor: (name) => sanitizer.mediaTypeFor(name),
@@ -674,12 +622,8 @@ let settings: ReaderSettings = {
   pdfLayout: "single",
   statusBar: true,
 };
-/* The open Document's text settings override (#954), or null when it follows
-   the defaults, and which of the two the text settings sheet edits. */
 let textOverride: TextSettings | null = null;
 let textScope: TextScope = "all";
-/* The imported fonts (#955): the list, which have registered, which are gone
-   (file or File Grant lost), and which are being read. */
 let importedFonts: FrameFont[] = [];
 const loadedFonts = new Set<string>();
 const goneFonts = new Set<string>();
@@ -697,7 +641,6 @@ let viewGeneration = 0;
 let resizeTimer = 0;
 let passwordResolver: ((value: string | undefined) => void) | null = null;
 
-/* Documents: foliate's parsers, the archive, and the three views. */
 let foliate: any = null;
 let purify: any = null;
 let currentDocument: any = null;
@@ -710,18 +653,9 @@ let wheelTurned = false;
 
 let pageLabels: string[] | null = null;
 
-/* The Shelf row whose Document the Frame last asked the Worker to open, so a
-   Back that switches to the Shelf puts focus back on that row. Cleared when the
-   Shelf open arrives; a row the refreshed Shelf no longer carries is dropped
-   then too. */
 let shelfOpenDocumentId: string | null = null;
-/* The Shelf row the author last selected, which a host Command acts on. */
 let shelfSelectedDocumentId: string | null = null;
 
-/* The reading Commands, which all act on an open Document. The Shelf lives in
-   this same page now (#944), so the host can send one while nothing is open:
-   each is a no-op then, the way the toolbar it drives is hidden. `backToShelf`
-   stays out of the set because on the Shelf it only asks for the Shelf again. */
 const READING_COMMANDS: ReadonlySet<string> = new Set([
   "nextPage",
   "previousPage",
@@ -757,10 +691,6 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
   "codeView",
 ]);
 
-/* The chrome the Preact app draws: labels, toolbar state, page indicator, zoom
-   level, message, password prompt, and the Shelf. `entry.ts` owns the state and
-   hands it over the bridge; the app renders it and calls back through the
-   actions. */
 let chrome: ChromeState = {
   view: "document",
   labels: labelsFromStrings(),
@@ -835,7 +765,6 @@ let chrome: ChromeState = {
 
 const chromeListeners = new Set<(state: ChromeState) => void>();
 
-/** Records the chrome state and hands it to every mounted app listener. */
 function publishChrome(next: ChromeState) {
   chrome = next;
   for (const listener of chromeListeners) listener(next);
@@ -1017,7 +946,6 @@ const bridge: FrameBridge = {
       post({ kind: "shelf-remove", documentId });
     },
     shelfViewChange: (settings) => {
-      // The Frame draws the change at once; the Worker stores it for next time.
       bridge.setShelfView(settings);
       post({ kind: "shelf-view", settings });
     },
@@ -1030,13 +958,9 @@ const bridge: FrameBridge = {
   },
 };
 
-/* The engines toggle their surface's `hidden` themselves; the observer turns
-   that DOM state into chrome the app draws (aria-expanded, the bar's
-   visibility), whether the close came from the app, Escape, or the tree. */
 let surfacesObserver: MutationObserver | null = null;
 let focusToken = 0;
 
-/** Reads the two surfaces' current visibility from the DOM. */
 function surfacesFromDom() {
   return {
     contentsOpen: Boolean(contentsPanel && !contentsPanel.hidden),
@@ -1044,11 +968,6 @@ function surfacesFromDom() {
   };
 }
 
-/**
- * Publishes the surfaces' DOM state to the app, when it differs. A surface
- * that just closed asks the app to put focus back on its toolbar toggle,
- * unless the close is a silent reset (`suppressFocus`).
- */
 function publishSurfaces(options: { suppressFocus?: boolean } = {}) {
   const open = surfacesFromDom();
   const before = chrome.surfaces;
@@ -1064,7 +983,6 @@ function publishSurfaces(options: { suppressFocus?: boolean } = {}) {
   bridge.setSurfaces({ ...open, focus });
 }
 
-/** Adopts the elements the app just drew and observes their visibility. */
 function adoptSurfaces() {
   searchBar = el("search-bar");
   searchInput = el("search-input") as HTMLInputElement | null;
@@ -1082,13 +1000,10 @@ function adoptSurfaces() {
   }
 }
 
-/** Hides the message area, keeping its text and tone for the next failure. */
 function hideMessage() {
   bridge.setMessage({ ...chrome.message, hidden: true });
 }
 
-/* The PDF engine: pdf.js through the Worker, the page slots and Continuous
-   scroll, the zoom and fit math, and the render cache. */
 const pdf = createPdf({
   stage: () => stage,
   viewer: () => viewer,
@@ -1148,7 +1063,6 @@ function t(key: string, values?: Record<string, string | number>): string {
   return values ? fill(template, values) : template;
 }
 
-/** The label strings the Preact toolbar, search bar, and prompts draw. */
 function labelsFromStrings(): ChromeLabels {
   return {
     stats: providedLabels?.stats ?? {},
@@ -1359,10 +1273,8 @@ function setLabels() {
   if (searchBar && !searchBar.hidden) find.updateStatus();
 }
 
-/** The Preact app's appearance listeners; nothing else redraws with it. */
 const appearanceListeners = new Set<(next: Appearance) => void>();
 
-/** Records Maibuk's appearance and redraws the Preact app in it. */
 function applyAppearance(next: Appearance) {
   appearance = next;
   applyReadingTheme();
@@ -1371,11 +1283,6 @@ function applyAppearance(next: Appearance) {
   if (hasDocument()) publishReading();
 }
 
-/**
- * Puts the Reading Theme the page shows on the Frame's root, synchronously, so
- * a Document's first paint is already in it (#953). The Shelf has none and
- * keeps Maibuk's Light or Dark.
- */
 function applyReadingTheme() {
   const root = document.documentElement;
   if (chrome.view === "document") {
@@ -1383,13 +1290,11 @@ function applyReadingTheme() {
   } else delete root.dataset.readingTheme;
 }
 
-/** Hands the Preact app every appearance change; returns its unsubscribe. */
 function subscribeAppearance(listener: (next: Appearance) => void): () => void {
   appearanceListeners.add(listener);
   return () => appearanceListeners.delete(listener);
 }
 
-/** Brings the toolbar in line with the open Document and where the author is. */
 function updateControls() {
   const open = hasDocument();
   const doc = pdf.document();
@@ -1414,12 +1319,10 @@ function isErrorLike(value: unknown): value is { name?: unknown; message?: unkno
   return typeof value === "object" && value !== null;
 }
 
-/** The uint16 at `offset`, big-endian (PalmDB and MOBI headers). */
 function u16be(bytes: Uint8Array, offset: number) {
   return (((bytes[offset] ?? 0) << 8) | (bytes[offset + 1] ?? 0)) >>> 0;
 }
 
-/** The uint32 at `offset`, big-endian (PalmDB and MOBI headers). */
 function u32be(bytes: Uint8Array, offset: number) {
   return (
     (((bytes[offset] ?? 0) << 24) |
@@ -1430,7 +1333,6 @@ function u32be(bytes: Uint8Array, offset: number) {
   );
 }
 
-/** The ASCII text at `offset`, or "" when the bytes are too short. */
 function ascii(bytes: Uint8Array, offset: number, length: number): string {
   if (bytes.length < offset + length) return "";
   let text = "";
@@ -1440,27 +1342,19 @@ function ascii(bytes: Uint8Array, offset: number, length: number): string {
   return text;
 }
 
-/** Whether any Document is open, PDF or document. */
 function hasDocument() {
   return Boolean(pdf.document() || currentDocument);
 }
 
-/** Whether the current Document turns whole pages rather than columns. */
 function isPageMode() {
   return Boolean(pdf.document()) || mode === "fixed" || mode === "comic";
 }
 
-/* Messaging ------------------------------------------------------------- */
-
-/** Hands one port message to the protocol client, which settles or dispatches it. */
 function onMessage(event: MessageEvent) {
   protocol.receive(event.data);
 }
 
-/* Opening --------------------------------------------------------------- */
-
 async function handleOpen(message: FrameOpenMessage) {
-  // Any open ends the Shelf's cover job; the Worker asks again when the Shelf draws.
   covers.cancel();
   entry = message.entry || null;
   position = message.position || null;
@@ -1510,14 +1404,9 @@ async function handleOpen(message: FrameOpenMessage) {
   document.body.dataset.bars = "hidden";
   publishReading();
   if (view === "shelf") {
-    // The Shelf owns the surface; the reading stage, viewer, message area, and
-    // password prompt stay hidden, so no "No Document open" shows.
     if (viewer) viewer.hidden = true;
     if (stage) stage.hidden = true;
     hideMessage();
-    // Back from a Document restores focus to the row that opened it. The Shelf
-    // arrives loading first, so this lands before its rows do; the component
-    // focuses the row once the refreshed state draws it.
     bridge.setFocusDocumentId(shelfOpenDocumentId);
     shelfOpenDocumentId = null;
     return;
@@ -1555,16 +1444,11 @@ function resetDocument() {
   bridge.setPassword({ visible: false, wrong: false });
   if (stage) stage.hidden = true;
   find.close(false);
-  // Opening another Document closes the bar without moving focus.
   publishSurfaces({ suppressFocus: true });
 }
 
-/* Documents: archive, parsers, Flowing and Page views ----------------------- */
 const sanitizer = (globalThis as any).ReaderSanitizer;
 
-/* The Flowing engine: one sanitized section at a time, its columns, the CFI and
-   character offsets they report, and the Page view a pre-paginated EPUB draws
-   with the same renderer. */
 const flowEngine = createFlow({
   stage: () => stage,
   viewer: () => viewer,
@@ -1599,8 +1483,6 @@ const flowEngine = createFlow({
   },
 });
 
-/* The Flowing view's navigation, routed to the engine under the names Find and
-   Contents already take. */
 function loadFlowSection(index: number, page?: number, anchor?: FlowAnchor | null) {
   return flowEngine.loadFlowSection(index, page, anchor);
 }
@@ -1617,7 +1499,6 @@ async function goToFlowSection(index: number, anchor?: unknown) {
   await flowEngine.goToFlowSection(index, (anchor as FlowAnchor | null) ?? null);
 }
 
-/** Imports foliate's bundled parsers from the `blob:` URL the `open` carries. */
 async function importFoliate(source: string) {
   if (hooks && typeof hooks.importFoliate === "function") return hooks.importFoliate(source);
   const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
@@ -1628,7 +1509,6 @@ async function importFoliate(source: string) {
   }
 }
 
-/** Imports DOMPurify's browser build from the `blob:` URL the `open` carries. */
 async function importPurify(source: string) {
   if (hooks && typeof hooks.importPurify === "function") return hooks.importPurify(source);
   const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
@@ -1640,17 +1520,10 @@ async function importPurify(source: string) {
   }
 }
 
-/** The module or its default export, whichever DOMPurify arrived as. */
 function purifyFrom(module: any) {
   return module && module.default ? module.default : module;
 }
 
-/* Opening documents --------------------------------------------------------- */
-
-/**
- * Opens one non-PDF Document and picks its view: Flowing for reflowable text,
- * Page for a CBZ or a pre-paginated EPUB.
- */
 async function openDocument(
   resources: FrameFoliate,
   saved: ReadingPosition | null,
@@ -1718,7 +1591,6 @@ async function openDocument(
   }
 }
 
-/** Maps an open failure to the message the author sees and the Worker stores. */
 function failDocument(error: unknown) {
   const code = errorCode(error);
   if (code === "drm") {
@@ -1732,7 +1604,6 @@ function failDocument(error: unknown) {
   fail("corrupt", t("errorDamaged"));
 }
 
-/** Refuses a MOBI or AZW3 whose PalmDOC header carries an encryption flag. */
 async function checkMobiDrm() {
   if (fileSize < 100) throw new DocumentError("corrupt", "This file is too small");
   let head = await requestBytes(0, Math.min(fileSize, 100));
@@ -1746,16 +1617,12 @@ async function checkMobiDrm() {
     throw new DocumentError("drm", "This Document is protected by DRM");
 }
 
-/* Time ------------------------------------------------------------------ */
-/** The clock the Flowing search slices by and the wheel gesture measures, testable through `hooks`. */
 function nowMs(): number {
   if (hooks && typeof hooks.now === "function") return hooks.now();
   return performance.now();
 }
 
-/** Updates the page indicator for the Document now shown. */
 function updateIndicator() {
-  // A page turn leaves the selection menu over text no longer there.
   if (selectionMenu) {
     selectionMenu = null;
     selected = null;
@@ -1795,21 +1662,12 @@ function updateIndicator() {
   }
 }
 
-/** In Continuous scroll, the PDF engine syncs the current page to the scroll. */
 function onViewerScroll() {
   pdf.handleScroll();
 }
 
-/* Full screen ----------------------------------------------------------- */
-
-/**
- * The host fills the screen with the Frame on request (`frame-fullscreen`)
- * and reports every change back; a sandboxed Frame's own Fullscreen API is
- * refused in WebKit.
- */
 let fullscreen = false;
 
-/** Every Frame lives in the host, which owns full screen. */
 function fullscreenAvailable() {
   return typeof parent !== "undefined";
 }
@@ -1828,13 +1686,6 @@ function onHostMessage(event: MessageEvent) {
   updateControls();
 }
 
-/* Wheel ----------------------------------------------------------------- */
-
-/**
- * The wheel scrolls a page taller than the viewport and turns the page once
- * the author pushes past its edge, one page per gesture. Ctrl or Cmd with the
- * wheel zooms. Continuous scroll just scrolls.
- */
 function onWheel(event: WheelEvent) {
   if (chrome.view === "shelf") return;
   if (!hasDocument()) return;
@@ -1882,9 +1733,7 @@ function destroyDocument() {
   if (currentDocument && typeof currentDocument.destroy === "function") {
     try {
       currentDocument.destroy();
-    } catch {
-      /* Already gone. */
-    }
+    } catch {}
   }
   currentDocument = null;
   flowEngine.reset();
@@ -1901,11 +1750,6 @@ function destroyDocument() {
   }
 }
 
-/* Navigation, zoom, position ------------------------------------------- */
-
-/**
- * `atEnd` opens a tall page at its bottom, the way paging back by wheel expects.
- */
 function goToPage(index: number, options: { atEnd?: boolean } = {}) {
   if (pdf.isOpen()) {
     pdf.goToPage(index, options);
@@ -1970,14 +1814,12 @@ function zoomBy(factor: number) {
   setZoom(clamp(baseScale * factor, 0.5, 4));
 }
 
-/* Password and errors --------------------------------------------------- */
 function showPassword(wrong: boolean) {
   stage.hidden = true;
   hideMessage();
   bridge.setPassword({ visible: true, wrong });
 }
 
-/** Asks for the password the PDF engine needs, resolving with what was submitted. */
 function requestPassword(wrong: boolean): Promise<string | undefined> {
   showPassword(wrong);
   return new Promise((resolve) => {
@@ -1993,8 +1835,6 @@ function handleLoadError(error: unknown) {
     return;
   }
   if (name === "LoadTimeoutError") {
-    // Transient: a slow provider is not a damaged file, so the Worker leaves
-    // the Shelf row openable and the author can try again.
     fail("timeout", t("errorTimeout"));
     return;
   }
@@ -2027,7 +1867,6 @@ function showMessage(message: string, isError: boolean) {
   bridge.setMessage({ hidden: false, text: message, error: isError });
 }
 
-/** Takes the password the prompt submitted and hands it to a waiting engine. */
 function onPasswordSubmit(value: string) {
   bridge.setPassword({ visible: false, wrong: false });
   if (passwordResolver) {
@@ -2036,24 +1875,20 @@ function onPasswordSubmit(value: string) {
     resolve(value);
     return;
   }
-  // No request is waiting: the form was shown outside a load, so retry one.
   pdf.retry(value);
 }
 
-/* Commands and keyboard ------------------------------------------------- */
 function runCommand(id: string) {
   if (id === "showStats") {
     if (chrome.view === "shelf") bridge.setShelfTab("stats");
     return;
   }
   if (id === "documentStats") {
-    // On the Shelf it names the row whose menu is open; while reading, the open Document.
     const target = chrome.view === "shelf" ? chrome.menuDocumentId : (entry?.id ?? null);
     if (target !== null) bridge.setDocumentStatsId(target);
     return;
   }
   if (chrome.view === "shelf") {
-    // On the Shelf, Find searches the Shelf, as Ctrl or Cmd+F does there.
     if (id === "findInDocument" || id === "searchShelf") {
       bridge.requestShelfSearch();
       return;
@@ -2071,7 +1906,6 @@ function runCommand(id: string) {
       return;
     }
     if (id === "viewImportReport") {
-      // Only a finished Import has a report; the Shelf ignores the request otherwise.
       if (chrome.importState?.status === "done") bridge.requestImportReport();
       return;
     }
@@ -2185,8 +2019,6 @@ function runCommand(id: string) {
       return;
     case "removeFromShelf":
     case "locateDocument":
-      // A host Command acts on the Shelf row the author selected, never on a
-      // Document: the Frame only forwards it while the Shelf is the view.
       if (chrome.view !== "shelf") return;
       if (shelfSelectedDocumentId === null) {
         post({ kind: "shelf-command", id });
@@ -2201,15 +2033,11 @@ function runCommand(id: string) {
 
 function onKeyDown(event: KeyboardEvent) {
   if (event.defaultPrevented) return;
-  // Ctrl or Cmd+F is Find in Document's Default Shortcut. Handled here, it
-  // keeps the browser's find bar shut while focus is in the Frame; on the
-  // Shelf the Command searches the Shelf.
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f") {
     event.preventDefault();
     runCommand("findInDocument");
     return;
   }
-  // Ctrl or Cmd+Shift+U is Code view's Default Shortcut (#957).
   if (
     (event.ctrlKey || event.metaKey) &&
     event.shiftKey &&
@@ -2221,9 +2049,7 @@ function onKeyDown(event: KeyboardEvent) {
     runCommand("codeView");
     return;
   }
-  // The Shelf's grid and its layers own every other key, Escape included.
   if (chrome.view === "shelf") return;
-  // Shift+F10 or the Menu key opens the selection menu over selected text (#959).
   if (
     (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) &&
     openSelectionMenu(true)
@@ -2231,9 +2057,6 @@ function onKeyDown(event: KeyboardEvent) {
     event.preventDefault();
     return;
   }
-  // Escape closes the top layer only (the kit's menus and sheets take it
-  // first, in the capture phase), then hides the bars, then leaves full
-  // screen. It never leaves the Document (#950).
   if (event.key === "Escape") {
     event.preventDefault();
     if (searchBar && !searchBar.hidden) {
@@ -2253,7 +2076,6 @@ function onKeyDown(event: KeyboardEvent) {
   }
   const target = event.target;
   const modified = event.ctrlKey || event.metaKey || event.altKey;
-  // Enter on the page shows or hides the bars; on a control it stays the control's.
   if (event.key === "Enter" && !modified && hasDocument() && isOnPage(target)) {
     event.preventDefault();
     setBars(!barsShown);
@@ -2263,7 +2085,6 @@ function onKeyDown(event: KeyboardEvent) {
     if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
       return;
     }
-    // B, Shift+B, Shift+H, and T work from the page and from the side panel (#958, #961).
     if (!modified && hasDocument() && !target.closest('[role="dialog"]')) {
       const key = event.key.toLowerCase();
       if (key === "h" && event.shiftKey) {
@@ -2280,8 +2101,6 @@ function onKeyDown(event: KeyboardEvent) {
       }
     }
     if (contentsPanel && contentsPanel.contains(target)) return;
-    // A control in an open sheet or dialog keeps its own keys: Space toggles a
-    // switch and the arrows move a range there, never the page (#954).
     if (target.closest('[role="dialog"]')) return;
   }
   if (!hasDocument()) return;
@@ -2340,7 +2159,6 @@ function onKeyDown(event: KeyboardEvent) {
   }
 }
 
-/* Touch ----------------------------------------------------------------- */
 let pointerStart: { x: number; y: number } | null = null;
 
 function onPointerDown(event: PointerEvent) {
@@ -2356,8 +2174,6 @@ function onPointerUp(event: PointerEvent) {
   const start = pointerStart;
   pointerStart = null;
   if (!hasDocument()) return;
-  // A drag or a long-press that selected text opens the selection menu, and a
-  // tap on a Highlight opens its note (#959); neither turns the page.
   if (openSelectionMenu(false)) return;
   const mark = event
     .composedPath()
@@ -2373,8 +2189,6 @@ function onPointerUp(event: PointerEvent) {
   const layout = toTapZoneLayout(settings.tapZones);
   const deltaX = event.clientX - start.x;
   const deltaY = event.clientY - start.y;
-  // A mouse drags to select text and pages with the keys or the wheel; the
-  // tap zones and swipes are for touch. Off turns neither.
   if (!mouse && Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
     if (layout === "off") return;
     if (deltaX < 0) nextPage();
@@ -2384,8 +2198,6 @@ function onPointerUp(event: PointerEvent) {
   if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) return;
   const rect = viewer.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
-  // The Tap Zone Layout's 3x3 grid (#951): 96 px bands top and bottom, and
-  // the center cell always toggles the bars.
   const action = tapZoneAction(
     mouse ? "off" : layout,
     event.clientX - rect.left,
@@ -2400,22 +2212,15 @@ function onPointerUp(event: PointerEvent) {
   else if (action === "forward") nextPage();
 }
 
-/* Reading chrome (#950) ------------------------------------------------- */
-
-/** How near the top or bottom edge a mouse on Wide shows the bars. */
 const HOVER_EDGE = 64;
 
 let barsShown = false;
-/** The Tap Zone Layout picker is open (#951). */
 let tapZonePicker = false;
-/** The volume keys turn pages on this device (#999): the Worker's latest claim. */
 let volumeKeys = false;
-/* The text settings sheet is open (#953). */
 let textSettings = false;
 let chapterStarts: ChapterStart[] = [];
 let chaptersToken = 0;
 
-/** Whether a key's target is the page itself, not a control or a field. */
 function isOnPage(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return true;
   if (target === document.body || target === document.documentElement) return true;
@@ -2424,23 +2229,16 @@ function isOnPage(target: EventTarget | null): boolean {
   );
 }
 
-/** Shows or hides the top and bottom bars. */
 function setBars(shown: boolean) {
   if (!hasDocument() && shown) return;
   if (barsShown === shown) return;
   barsShown = shown;
   document.body.dataset.bars = shown ? "shown" : "hidden";
-  // Focus never stays in a bar that goes inert.
   const active = document.activeElement;
   if (!shown && active instanceof HTMLElement && active.closest(".reading-bar")) active.blur();
   publishReading();
 }
 
-/**
- * On Wide, a mouse near the top or bottom edge shows the bars. Hover only shows
- * them: the author dismisses them, so a panel or the search bar opened from a
- * bar never loses its bar under the mouse.
- */
 function onPointerMove(event: PointerEvent) {
   if (event.pointerType !== "mouse" || chrome.view === "shelf" || !hasDocument()) return;
   if (barsShown || window.innerWidth < WIDE_MIN_WIDTH) return;
@@ -2449,7 +2247,6 @@ function onPointerMove(event: PointerEvent) {
   }
 }
 
-/** Where the author is: the page or section index, the count, and the progress. */
 function readingPosition() {
   const doc = pdf.document();
   if (doc) {
@@ -2478,7 +2275,6 @@ function readingPosition() {
   };
 }
 
-/** Hands the app the status bar, bars, scrubber, and chapter state. */
 function publishReading() {
   followCodeView();
   const at = hasDocument() ? readingPosition() : null;
@@ -2488,8 +2284,6 @@ function publishReading() {
     at && at.count > 0
       ? chapterStarts.map((start) => ({ title: start.title, fraction: start.index / at.count }))
       : [];
-  // The page is a focusable landmark named for the Document and its chapter,
-  // so the keyboard reaches it while the bars are hidden.
   const name = entry ? entry.title : "";
   viewer?.setAttribute(
     "aria-label",
@@ -2517,7 +2311,6 @@ function publishReading() {
     codeView: codeViewOpen && hasDocument(),
     codeViewSource,
     customStyleReport:
-      // A PDF-only Frame never loads the sanitizer.
       (customStyleOpen || textSettings) && sanitizer
         ? sanitizer.customStyle(textSettingsOf(scopeSettings()).customStyle)
         : { css: "", rules: 0, removed: [] },
@@ -2538,17 +2331,14 @@ function publishReading() {
   });
 }
 
-/** Re-reads where the chapters start once an outline shows. */
 async function refreshChapters() {
   const token = ++chaptersToken;
   const starts = await contents.chapters();
-  // A later open or outline owns the chapters now.
   if (token !== chaptersToken) return;
   chapterStarts = starts;
   publishReading();
 }
 
-/** Moves to the chapter before (-1) or after (1) the one shown. */
 function goToChapter(direction: -1 | 1) {
   const at = readingPosition();
   if (!at) return;
@@ -2561,7 +2351,6 @@ function goToChapter(direction: -1 | 1) {
   else goToPage(target.index);
 }
 
-/** Moves to the scrubber's value: a page number, or a percent of a Flowing Document. */
 async function seek(value: number) {
   const at = readingPosition();
   if (!at) return;
@@ -2578,7 +2367,6 @@ async function seek(value: number) {
   }
 }
 
-/** Switches the status bar on or off and remembers it for every Document. */
 function toggleStatusBar() {
   settings = { ...settings, statusBar: settings.statusBar === false };
   post({ kind: "settings", settings });
@@ -2586,23 +2374,19 @@ function toggleStatusBar() {
   onResize();
 }
 
-/** Opens or closes the Tap Zone Layout picker. */
 function setTapZonePicker(open: boolean) {
   if (open && !hasDocument()) return;
   tapZonePicker = open;
-  // The preview shows the page as it reads, with the bars out of the way.
   if (open) setBars(false);
   publishReading();
 }
 
-/** Switches the Tap Zone Layout and remembers it for every Document. */
 function setTapZones(layout: TapZoneLayout) {
   settings = { ...settings, tapZones: layout };
   post({ kind: "settings", settings });
   publishReading();
 }
 
-/** Opens or closes the text settings sheet. */
 function setTextSettings(open: boolean) {
   if (open && !hasDocument()) return;
   textSettings = open;
@@ -2610,9 +2394,6 @@ function setTextSettings(open: boolean) {
   publishReading();
 }
 
-/* Fonts (#955) ------------------------------------------------------------ */
-
-/** Opens the font picker over the text settings sheet, or goes back to the sheet. */
 function setFontPicker(open: boolean) {
   if (open && !hasDocument()) return;
   if (open) textSettings = true;
@@ -2620,17 +2401,12 @@ function setFontPicker(open: boolean) {
   publishReading();
 }
 
-/** Asks the Worker to pick a font file; its answer arrives as `fonts`. */
 function importFont() {
   fontImport = "running";
   post({ kind: "font-import" });
   publishReading();
 }
 
-/**
- * The font the page draws in: the one picked, or Publisher while an imported
- * font's bytes are on their way and once its file is gone.
- */
 function pageFont(): string {
   const font = readingSettings().font ?? "publisher";
   const id = userFontId(font);
@@ -2638,13 +2414,11 @@ function pageFont(): string {
   return loadedFonts.has(id) && importedFonts.some((item) => item.id === id) ? font : "publisher";
 }
 
-/** Whether the Document is set to an imported font no longer on this device. */
 function fontFallback(): boolean {
   const id = userFontId(readingSettings().font ?? "publisher");
   return id !== null && (goneFonts.has(id) || !importedFonts.some((item) => item.id === id));
 }
 
-/** Reads and registers the picked imported font, then repaginates in it. */
 function ensureFont() {
   const id = userFontId(readingSettings().font ?? "publisher");
   if (id === null || loadedFonts.has(id) || goneFonts.has(id) || readingFonts.has(id)) return;
@@ -2659,10 +2433,6 @@ function ensureFont() {
   });
 }
 
-/**
- * The family the book sets, for the Publisher row's note, when its own styles
- * name it; null when the book sets none or no reflowable page shows.
- */
 function publisherFontName(): string | null {
   const content = mode === "flow" ? flowEngine.state()?.content : null;
   if (!content || pageFont() !== "publisher") return null;
@@ -2678,7 +2448,6 @@ function publisherFontName(): string | null {
   return css.includes(family) || paragraph.getAttribute("style")?.includes(family) ? family : null;
 }
 
-/** Switches the Reading Theme and remembers it for every Document. */
 function setReadingTheme(theme: ReadingTheme) {
   settings = { ...settings, readingTheme: theme };
   post({ kind: "settings", settings });
@@ -2686,16 +2455,10 @@ function setReadingTheme(theme: ReadingTheme) {
   publishReading();
 }
 
-/** The settings the open Document reads in: the defaults with its override on top. */
 function readingSettings(): ReaderSettings {
   return textOverride ? { ...settings, ...textOverride } : settings;
 }
 
-/**
- * Stores settings an engine changed (a font-size step, a PDF fit): the text
- * settings go to the Document's override when it has one, the rest to the
- * defaults.
- */
 function storeSettings(next: ReaderSettings) {
   if (textOverride && entry) {
     textOverride = textSettingsOf(next);
@@ -2706,14 +2469,12 @@ function storeSettings(next: ReaderSettings) {
   publishReading();
 }
 
-/** Re-paginates a reflowable section after a text change, keeping the Reading Position. */
 function relayoutText() {
   const state = flowEngine.state();
   if (mode === "flow" && state)
     void flowEngine.repaginateFlow(flowEngine.flowCfi(), state.index, state.pageIndex);
 }
 
-/** Changes one text setting in the scope the sheet edits, then repaginates. */
 function setTextSetting(patch: Partial<TextSettings>) {
   textSettingFor(patch);
   ensureFont();
@@ -2731,11 +2492,6 @@ function textSettingFor(patch: Partial<TextSettings>) {
   publishReading();
 }
 
-/**
- * Switches what the sheet edits. "This Document" gives the Document its own
- * copy of the defaults; "All Documents" edits the defaults, and a Document
- * with an override keeps reading in it.
- */
 function setTextScope(scope: TextScope) {
   flushCustomStyle();
   if (scope === "document" && !textOverride && entry) {
@@ -2747,36 +2503,24 @@ function setTextScope(scope: TextScope) {
   publishReading();
 }
 
-/* Custom Style (#956) ------------------------------------------------------ */
-
-/* Highlights (#959) ----------------------------------------------------- */
 let highlights: Highlight[] | null = [];
-/** The selected stretch the selection menu acts on, read when it opened. */
 let selected: Stretch | null = null;
 let selectionMenu: SelectionMenuState | null = null;
 let highlightEditor: HighlightEditorState | null = null;
 let lookUp: LookUpState | null = null;
-/** Counts lookups, so an answer for a word the author moved on from is dropped. */
 let lookUpGeneration = 0;
 
 interface Stretch {
   section: number;
   start: number;
   end: number;
-  /** The text with its white space collapsed, as a Highlight quotes it. */
   text: string;
-  /** The text as selected, for Copy. */
   raw: string;
   rect: { top: number; bottom: number; left: number; right: number };
 }
 
 type ComposedRanges = (...args: unknown[]) => StaticRange[];
 
-/**
- * The selection inside the Flowing view's shadow root, or null. A document's
- * selection reaches into a shadow root only through getComposedRanges (or
- * Chromium's older ShadowRoot.getSelection).
- */
 function selectionInPage(): Range | null {
   if (pdf.isOpen()) return pdfSelection();
   const flow = flowEngine.state();
@@ -2791,7 +2535,6 @@ function selectionInPage(): Range | null {
     try {
       found = composed.call(selection, { shadowRoots: [flow.shadow] })[0] ?? null;
     } catch {
-      // Safari 17 takes the shadow roots as arguments.
       try {
         found = composed.call(selection, flow.shadow)[0] ?? null;
       } catch {
@@ -2816,10 +2559,6 @@ function selectionInPage(): Range | null {
   return range;
 }
 
-/**
- * Find's current match, as a Range: the keyboard's way to select text (#959).
- * Ctrl+F, the words, Enter, then Shift+F10 opens the selection menu over it.
- */
 function currentFindRange(): Range | null {
   const flow = flowEngine.state();
   const hit = pdf.isOpen()
@@ -2833,11 +2572,6 @@ function currentFindRange(): Range | null {
   return range;
 }
 
-/**
- * The selected stretch of the section on screen, or null when nothing is
- * selected there. While focus is in Find's field, its current match comes
- * first; otherwise the page's selection does, and the match backs it up.
- */
 function readSelection(): Stretch | null {
   const inFind = searchBar !== null && searchBar.contains(document.activeElement);
   const ranges = inFind
@@ -2850,11 +2584,6 @@ function readSelection(): Stretch | null {
   return null;
 }
 
-/**
- * The page a PDF selection is on and that page's text layer (#960). A
- * Highlight in a PDF is anchored by the page index and the character offsets
- * into the text layer's text, which pdf.js lays out the same at any scale.
- */
 function pdfPageOf(node: Node): { index: number; layer: HTMLElement } | null {
   const element = node instanceof Element ? node : node.parentElement;
   const layer = element?.closest<HTMLElement>(".textLayer");
@@ -2863,7 +2592,6 @@ function pdfPageOf(node: Node): { index: number; layer: HTMLElement } | null {
   return { index: Number(slot.dataset.page), layer };
 }
 
-/** The page's selection when it lies in one PDF page's text layer, or null. */
 function pdfSelection(): Range | null {
   const range =
     hooks && typeof hooks.selectionRange === "function"
@@ -2886,7 +2614,6 @@ function stretchOf(range: Range): Stretch | null {
   const raw = range.toString();
   const text = raw.replace(/\s+/g, " ").trim();
   if (!at || text === "") return null;
-  // jsdom draws no layout and gives a Range no box.
   const box =
     typeof range.getBoundingClientRect === "function"
       ? range.getBoundingClientRect()
@@ -2900,7 +2627,6 @@ function stretchOf(range: Range): Stretch | null {
   };
 }
 
-/** The lowest edge of the Find bar and the top bar, when shown, so the menu never covers them. */
 function menuCeiling(): number {
   let ceiling = 8;
   for (const bar of [searchBar, document.querySelector(".reading-bar--top")]) {
@@ -2911,7 +2637,6 @@ function menuCeiling(): number {
   return ceiling;
 }
 
-/** Shows the selection menu over the selected text; false when nothing is selected. */
 function openSelectionMenu(keyboard: boolean): boolean {
   if (!hasDocument() || highlightEditor) return false;
   const stretch = readSelection();
@@ -2928,11 +2653,6 @@ function closeSelectionMenu() {
   publishReading();
 }
 
-/**
- * The stretch an action works on: the one the menu opened over, or else the
- * live selection, as a Command run from the palette finds it. The menu
- * closes and the selection clears, so the new Highlight shows.
- */
 function takeSelection(): Stretch | null {
   const stretch = selected ?? readSelection();
   selected = null;
@@ -2952,7 +2672,6 @@ function repaintHighlights() {
   paintHighlights(flow.content, highlights ?? [], flow.index, appearance.eink);
 }
 
-/** Draws one PDF page's Highlights into its text layer (#960). */
 function paintPdfHighlights(layer: HTMLElement, index: number) {
   paintHighlights(layer, highlights ?? [], index, appearance.eink);
 }
@@ -2979,7 +2698,6 @@ function newHighlight(stretch: Stretch, color: HighlightColor): Highlight {
   };
 }
 
-/** Highlights the selection; over an existing Highlight, recolors that one. */
 function highlightSelection(color: HighlightColor) {
   const stretch = takeSelection();
   if (!stretch || highlights === null) return;
@@ -2991,7 +2709,6 @@ function highlightSelection(color: HighlightColor) {
   );
 }
 
-/** Opens the note editor on the Highlight under the selection, or on a new one. */
 function noteSelection() {
   const stretch = takeSelection();
   if (!stretch || highlights === null) return;
@@ -3002,7 +2719,6 @@ function noteSelection() {
   publishReading();
 }
 
-/** The language a lookup uses: the Document's own (EPUB, FB2, MOBI, or PDF metadata), else the app language. */
 async function documentLanguage(): Promise<unknown> {
   const pdfDocument = pdf.document();
   if (pdfDocument) {
@@ -3018,7 +2734,6 @@ async function documentLanguage(): Promise<unknown> {
   return currentDocument?.metadata?.language;
 }
 
-/** Looks the selected word up (story 94): the popover opens loading, then shows what the host found. */
 async function lookUpSelection() {
   const stretch = takeSelection();
   if (!stretch) return;
@@ -3055,15 +2770,10 @@ function saveHighlight(color: HighlightColor, note: string) {
   );
 }
 
-/** The chapter a section is in, as the Contents name it; "" before the first. */
 function chapterOf(section: number): string {
   return chapterStarts.filter((start) => start.index <= section).at(-1)?.title ?? "";
 }
 
-/**
- * Goes to a Highlight from the list and opens its note editor, where the
- * author edits or deletes it (#961). Narrow, the sheet closes so the page shows.
- */
 function openHighlight(id: string) {
   const highlight = highlights?.find((candidate) => candidate.id === id);
   if (!highlight || !hasDocument()) return;
@@ -3083,7 +2793,6 @@ function openHighlight(id: string) {
   openHighlightEditor(id);
 }
 
-/** Hands the Worker the Document's Highlights for a Note or a Markdown file (#961). */
 function sendHighlights(target: "note" | "markdown") {
   if (!entry || !highlights || highlights.length === 0) return;
   const groups = groupHighlights(highlights, chapterOf);
@@ -3104,7 +2813,6 @@ function deleteHighlight() {
   storeHighlights(highlights.filter((highlight) => highlight.id !== editing.highlight.id));
 }
 
-/** Shift released after a keyboard selection opens the menu on it, focus inside. */
 function onKeyUp(event: KeyboardEvent) {
   if (event.key !== "Shift" || selectionMenu || chrome.view !== "document") return;
   const target = event.target as HTMLElement | null;
@@ -3112,25 +2820,19 @@ function onKeyUp(event: KeyboardEvent) {
   openSelectionMenu(true);
 }
 
-/** A long-press on touch selects a word; the selection menu replaces the browser's own. */
 function onContextMenu(event: Event) {
   if (openSelectionMenu(false)) event.preventDefault();
 }
 
-/* Code view (#957): the section on screen, read-only, as the file has it and
-   as Reader draws it. It follows the section as the author turns pages. */
-/* Bookmarks (#958) ------------------------------------------------------ */
 let bookmarks: Bookmark[] | null = [];
 let sidePanel: SidePanelTab = "contents";
 
-/** The id of the Bookmark at the spot on screen, or null. */
 function bookmarkHere(): string | null {
   if (!hasDocument() || bookmarks === null) return null;
   const here = positionEngine.message().position;
   return bookmarks.find((bookmark) => samePlace(bookmark.position, here))?.id ?? null;
 }
 
-/** The chapter and page or percent a new Bookmark is listed under. */
 function bookmarkWhere(): string {
   const at = readingPosition();
   const index = at ? at.index : -1;
@@ -3144,7 +2846,6 @@ function bookmarkWhere(): string {
   return [chapter, spot].filter((part) => part !== "").join(" · ");
 }
 
-/** The first words on the page; "" for a page with no text (a PDF or a CBZ page). */
 function bookmarkText(): string {
   if (mode !== "flow") return "";
   const range = flowEngine.rangeForFlowPage();
@@ -3185,7 +2886,6 @@ function removeBookmark(id: string) {
   storeBookmarks(bookmarks.filter((bookmark) => bookmark.id !== id));
 }
 
-/** Goes to a Bookmark's spot; Narrow, the sheet closes so the page shows. */
 function jumpToBookmark(id: string) {
   const bookmark = bookmarks?.find((candidate) => candidate.id === id);
   if (!bookmark || !hasDocument()) return;
@@ -3203,10 +2903,6 @@ function jumpToBookmark(id: string) {
   if (window.innerWidth < 600) contents.toggle(false);
 }
 
-/**
- * T and Shift+B: opens the side panel on a tab, or closes it when that tab
- * already shows. Focus lands on the tab's first row, or on the tab itself.
- */
 function showSidePanel(tab: SidePanelTab) {
   const open = Boolean(contentsPanel && !contentsPanel.hidden);
   if (open && sidePanel === tab) {
@@ -3216,8 +2912,6 @@ function showSidePanel(tab: SidePanelTab) {
   sidePanel = tab;
   publishReading();
   if (!open) contents.toggle(true);
-  // The app draws the tab on a later render; focus follows it there, trying
-  // for a few frames until the tab's rows or the tab itself are drawn.
   cancelSidePanelFocus();
   let tries = 0;
   const land = () => {
@@ -3235,7 +2929,6 @@ function showSidePanel(tab: SidePanelTab) {
   sidePanelFocus = window.setTimeout(land, 0);
 }
 
-/** The pending focus step: a timer id, or a frame id negated; 0 when none. */
 let sidePanelFocus = 0;
 
 function cancelSidePanelFocus() {
@@ -3246,10 +2939,8 @@ function cancelSidePanelFocus() {
 
 let codeViewOpen = false;
 let codeViewSource: CodeViewSource | null = null;
-/** The Flowing state Code view last read, so a new section reads again. */
 let codeViewFor: unknown = null;
 
-/** Opens Code view on a reflowable Document; PDF and comics have no markup. */
 function setCodeViewOpen(open: boolean) {
   if (open && (!hasDocument() || mode !== "flow")) return;
   if (!open) {
@@ -3273,7 +2964,6 @@ function closeCodeView() {
   codeViewFor = null;
 }
 
-/** Reads the section on screen again when it is not the one Code view shows. */
 function followCodeView() {
   const state = flowEngine.state();
   if (!codeViewOpen || !state || state === codeViewFor) return;
@@ -3284,26 +2974,20 @@ function followCodeView() {
       codeViewSource = source;
       publishReading();
     },
-    () => {
-      // An unreadable section keeps the last source on screen.
-    }
+    () => {}
   );
 }
 
 let customStyleOpen = false;
-/** The Custom Style when the editor opened or changed scope, which Revert restores. */
 let customStyleOpened = "";
-/** Typing is drawn at once, stored and re-paginated once it pauses. */
 let customStyleTimer: ReturnType<typeof setTimeout> | undefined;
 let customStylePending = false;
 const CUSTOM_STYLE_PAUSE_MS = 300;
 
-/** The settings in the scope the text settings and Custom Style edit. */
 function scopeSettings(): ReaderSettings {
   return textScope === "document" ? readingSettings() : settings;
 }
 
-/** Opens the Custom Style editor in place of the text settings sheet, or closes it. */
 function setCustomStyleOpen(open: boolean) {
   if (open && (!hasDocument() || mode !== "flow")) return;
   if (open) {
@@ -3316,7 +3000,6 @@ function setCustomStyleOpen(open: boolean) {
   publishReading();
 }
 
-/** Changes the Custom Style in the scope edited; the store and the page follow the pause. */
 function setCustomStyle(css: string) {
   if (textScope === "document" && entry) {
     textOverride = { ...textSettingsOf(readingSettings()), customStyle: css };
@@ -3327,7 +3010,6 @@ function setCustomStyle(css: string) {
   publishReading();
 }
 
-/** Stores a changed Custom Style and draws the page in it. */
 function flushCustomStyle() {
   clearTimeout(customStyleTimer);
   if (!customStylePending) return;
@@ -3338,7 +3020,6 @@ function flushCustomStyle() {
   relayoutText();
 }
 
-/** Drops the Document's override, so it follows the defaults again. */
 function resetTextOverride() {
   if (!textOverride || !entry) return;
   textOverride = null;
@@ -3349,7 +3030,6 @@ function resetTextOverride() {
   publishReading();
 }
 
-/* Leaving --------------------------------------------------------------- */
 function leave() {
   if (destroyed) return;
   setBars(false);
@@ -3367,7 +3047,6 @@ function leave() {
 function onPageHide() {
   positionEngine.flush();
   destroyDocument();
-  // Gone without a Back: the Worker releases the pdf.js core it holds for us.
   post({ kind: "closed" });
 }
 
@@ -3413,7 +3092,6 @@ function cleanup() {
   if (mountedRoot) unmountApp(mountedRoot);
 }
 
-/* Wiring ---------------------------------------------------------------- */
 setLabels();
 
 document.addEventListener("keydown", onKeyDown);
@@ -3429,10 +3107,8 @@ viewer.addEventListener("scroll", onViewerScroll, { passive: true });
 window.addEventListener("message", onHostMessage);
 updateControls();
 
-/** The root the app mounted into, so `cleanup` can unmount it. */
 let mountedRoot: HTMLElement | null = null;
 
-/** Mounts the app, then adopts the surfaces it drew and binds the search bar. */
 function startApp(root: HTMLElement) {
   mountedRoot = root;
   mountApp(root, appearance, subscribeAppearance, bridge);
@@ -3440,14 +3116,10 @@ function startApp(root: HTMLElement) {
   find.bind();
 }
 
-/* The Preact app mounts into `#app-root` and draws the appearance, toolbar,
-   search bar, Contents panel, message area, and password prompt (#942). */
 const appRoot = el("app-root");
 if (appRoot) {
   startApp(appRoot);
 } else {
-  // `#app-root` follows this script in the Frame's HTML, so a fresh parse has
-  // not reached it yet; mount once the document is complete.
   document.addEventListener(
     "DOMContentLoaded",
     () => {
@@ -3474,8 +3146,6 @@ protocol.onVolumeKeys = (delivered) => {
 };
 protocol.onShelf = (state) => {
   bridge.setShelf(state);
-  // A fresh Shelf ends the removal confirmation it may have changed, and a row
-  // that is gone no longer holds the focus a Back asked for.
   bridge.setShelfRemoval(null);
   const focus = chrome.focusDocumentId;
   if (focus !== null && !state.entries.some((row) => row.id === focus)) {

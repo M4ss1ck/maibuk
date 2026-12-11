@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Stats tab's By Document table, rendered through a real Preact tree in
- * jsdom with the shipped `shelf.css`: every cell has to stay a table cell, or
- * it drops out of the row's height and draws its bottom border mid-row.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,9 +33,6 @@ function entry(id: string, title: string): FrameShelfEntry {
 let host: HTMLElement | null = null;
 
 afterEach(() => {
-  // Unmount inside act: outside it Preact 11 runs effect cleanups on a timer,
-  // and when the file ends first that timer fires against a torn-down jsdom
-  // window (CI: "frameWindow.removeEventListener is not a function").
   const removed = vi.spyOn(window, "removeEventListener");
   const target = host;
   if (target) act(() => render(null, target));
@@ -87,8 +79,6 @@ describe("By Document table", () => {
     for (const row of rows) {
       const cells = [...row.children];
       expect(cells).toHaveLength(6);
-      // A `display: block` cell sizes to its own text, not the row: it ends
-      // short of the row and its border lands above the row's.
       expect(cells.map((cell) => getComputedStyle(cell).display)).toEqual(
         cells.map(() => "table-cell")
       );

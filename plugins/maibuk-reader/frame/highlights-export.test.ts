@@ -21,7 +21,6 @@ const highlight = (over: Partial<Highlight>): Highlight => ({
 const chapters = ["Prelude", "Chapter I", "Chapter I"];
 const chapterOf = (section: number) => chapters[section] ?? "";
 
-// Stored out of order: the export follows the Document, not the store.
 const fixture: Highlight[] = [
   highlight({
     section: 2,

@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* The text settings sheet (#954): how reflowable text reads, for All Documents
-   or for This Document. A Narrow Frame draws a Sheet, a Wide one a Dialog. The
-   Reading Theme row is global whatever the scope (#953); the Font row opens the
-   font picker (#955) as the sheet's second page. `entry.ts` owns the settings
-   and the Document's override. */
 
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChromeLabels } from "./app";
@@ -20,10 +15,8 @@ import type {
 } from "./types";
 import { useLayoutMode } from "./use-layout-mode";
 
-/** What the sheet edits: the defaults every Document follows, or the open one's override. */
 export type TextScope = "all" | "document";
 
-/** The text settings in `settings`, each absent or unknown field at its default. */
 export function textSettingsOf(settings: Partial<ReaderSettings>): TextSettingsValue {
   const alignments: TextAlignment[] = ["publisher", "left", "justify"];
   const spacings: ParagraphSpacing[] = ["publisher", "none", "spaced"];
@@ -48,12 +41,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 interface TextSettingsProps {
   open: boolean;
-  /** The open Document's title, for the "uses its own settings" note. */
   title: string;
-  /** Whether the open Document reflows; a PDF or comic shows the Reading Theme alone. */
   reflowable: boolean;
   scope: TextScope;
-  /** The text settings in the scope shown. */
   text: TextSettingsValue;
   theme: ReadingTheme;
   eink: boolean;
@@ -64,12 +54,10 @@ interface TextSettingsProps {
   onReset: () => void;
   onClose: () => void;
   fonts: FontPickerState;
-  /** How many rules the Custom Style in this scope holds (#956). */
   customStyleRules: number;
   onCustomStyle: () => void;
 }
 
-/** One labelled on/off row, its note under the label. */
 function SwitchRow(props: {
   id: string;
   label: string;
@@ -100,7 +88,6 @@ function SwitchRow(props: {
   );
 }
 
-/** One labelled range with its value drawn after it. */
 function RangeRow(props: {
   id: string;
   label: string;
@@ -150,13 +137,11 @@ function RangeRow(props: {
   );
 }
 
-/** The text settings sheet, drawn in Maibuk Light or Dark. */
 export function TextSettings(props: TextSettingsProps) {
   const { mode } = useLayoutMode();
   const fontRow = useRef<HTMLButtonElement>(null);
   const picker = props.open && props.fonts.picker;
   const wasPicker = useRef(picker);
-  // Back from the font picker returns focus to the Font row that opened it.
   useLayoutEffect(() => {
     if (wasPicker.current && !picker) fontRow.current?.focus();
     wasPicker.current = picker;
@@ -340,8 +325,6 @@ export function TextSettings(props: TextSettingsProps) {
       </div>
     </>
   );
-  // The font picker is the sheet's second page: one layer, its body swapped,
-  // so Esc and Back return to the sheet and focus never leaves the layer.
   const page = picker ? (
     <FontPicker
       fonts={fonts}
@@ -357,7 +340,6 @@ export function TextSettings(props: TextSettingsProps) {
   );
   const close = picker ? () => fonts.onPicker(false) : props.onClose;
   const title = picker ? labels.textFont : labels.textSettings;
-  // Without the picker, `close` is the layer's own `onClose`, which Done calls.
   return (
     <ResponsiveLayer
       open

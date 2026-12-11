@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* The reading view's chrome (#950): the one-line status bar under the page, and
-   the top and bottom bars a center tap, Enter, M, or a hovering mouse brings up.
-   The bars stay mounted while hidden, inert and out of the accessibility tree,
-   so they can slide and fade both ways. `entry.ts` owns their state; this file
-   only draws it and calls back through the actions. */
 
 import type { RefObject } from "preact";
 import { useRef, useState } from "preact/hooks";
@@ -20,14 +15,12 @@ import { fill } from "./shelf-query";
 import { tapZoneName } from "./tap-zones";
 import { useLayoutMode } from "./use-layout-mode";
 
-/** The progress line: "p. 3 of 812", or a percent in a Flowing view. */
 function progressText(labels: ChromeLabels, progress: ReadingProgress): string {
   return progress.kind === "page"
     ? fill(labels.statusPage, { page: progress.page, count: progress.count })
     : fill(labels.statusPercent, { percent: progress.percent });
 }
 
-/** The chapter a fraction of the Document falls in, or null before the first. */
 function chapterAt(reading: ReadingState, fraction: number): string | null {
   let title: string | null = null;
   for (const chapter of reading.chapters) {
@@ -36,12 +29,10 @@ function chapterAt(reading: ReadingState, fraction: number): string | null {
   return title;
 }
 
-/** The status bar: the chapter (or the Document's title) and the progress. */
 export function StatusBar({ state }: { state: ChromeState }) {
   const { reading, labels } = state;
   if (state.view !== "document" || !reading.statusBar || reading.progress === null) return null;
   return (
-    // The hidden page indicator announces page turns; this line stays quiet.
     <div class="reading-status" role="status" aria-live="off" aria-label={labels.readingStatus}>
       <span class="reading-status__chapter">{reading.chapter ?? reading.title}</span>
       <span class="reading-status__progress">
@@ -68,7 +59,6 @@ interface ScrubberProps {
   onSeek: (value: number) => void;
 }
 
-/** The progress scrubber: a native range with chapter ticks behind it. */
 function Scrubber({ reading, labels, progress, draft, onDraft, onSeek }: ScrubberProps) {
   const paged = progress.kind === "page";
   const min = paged ? 1 : 0;
@@ -81,8 +71,6 @@ function Scrubber({ reading, labels, progress, draft, onDraft, onSeek }: Scrubbe
     : fill(labels.statusPercent, { percent: value });
   const valueText = chapter === null ? position : fill(labels.withChapter, { position, chapter });
 
-  // The keys move the Reading Position directly, one page (or percent) at a
-  // time, a tenth with Page Up and Down, and to either end with Home and End.
   const onKeyDown = (event: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 } as const;
     const big = Math.max(1, Math.round((max - min) / 10));
@@ -121,8 +109,6 @@ function Scrubber({ reading, labels, progress, draft, onDraft, onSeek }: Scrubbe
         onKeyDown={onKeyDown}
         onInput={(event) => onDraft(Number(event.currentTarget.value))}
         onChange={(event) => {
-          // Read first: the Frame renders synchronously, so clearing the draft
-          // puts the shown position back into the input at once.
           const next = Number(event.currentTarget.value);
           onDraft(null);
           onSeek(next);
@@ -132,7 +118,6 @@ function Scrubber({ reading, labels, progress, draft, onDraft, onSeek }: Scrubbe
   );
 }
 
-/** The More reading options rows: zoom or text size, fit, layout, status bar. */
 function moreItems(state: ChromeState): MenuItem[] {
   const { labels, toolbar, reading } = state;
   const items: MenuItem[] = toolbar.flowing
@@ -180,7 +165,6 @@ function moreItems(state: ChromeState): MenuItem[] {
   return items;
 }
 
-/** Runs one More reading options row. */
 function runMoreItem(id: string, actions: ChromeActions) {
   const run: Record<string, () => void> = {
     decreaseFontSize: actions.zoomOut,
@@ -205,7 +189,6 @@ interface ReadingBarsProps {
   findToggleRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** The top bar and the bottom bar, drawn for the Frame's layout mode. */
 export function ReadingBars({
   state,
   actions,
@@ -250,7 +233,6 @@ export function ReadingBars({
       onClose={closeMenu}
       label={labels.moreOptions}
       items={moreItems(state)}
-      // The Menu closes itself after a plain row; a check box row stays open.
       onSelect={(id) => runMoreItem(id, actions)}
     />
   );
@@ -274,7 +256,6 @@ export function ReadingBars({
           progress.kind === "page" ? (draft - 1) / Math.max(1, progress.count) : draft / 100
         ) ?? "");
 
-  // The Shelf draws its own header; the reading bars belong to a Document.
   if (state.view !== "document") return null;
   return (
     <>

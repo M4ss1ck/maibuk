@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The words the Frame counts on a page for words per minute (#964): Maibuk's
- * own word rule over text, and the words a page's markup shows.
- */
 
 import { describe, expect, it } from "vitest";
 import { countWords, shownWords } from "./reading-time";

@@ -1,14 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The dev-only bootstrap for the Reader component gallery (#943 unit 5). It
- * reads the screenshot query params, writes the same document-root attributes
- * and tokens the real Frame uses, and mounts the public Gallery.
- *
- * `theme=dark` picks Maibuk Dark; `reading=light|sepia|dark|black` picks the
- * Reading Theme; `eink=1` turns E-ink Mode on; `motion=reduce` stops motion.
- * E-ink Mode offers Light and Black only, so any other Reading Theme
- * normalizes to Light, matching Page.dc.html.
- */
 
 import { render } from "preact";
 import { Gallery } from "./gallery";
@@ -19,7 +9,6 @@ export type GalleryReadingTheme = "light" | "sepia" | "dark" | "black";
 
 export type GalleryMotion = "reduce" | "no-preference";
 
-/** The environment the gallery page draws with. */
 export interface GalleryEnvironment {
   colorScheme: GalleryColorScheme;
   reading: GalleryReadingTheme;
@@ -33,7 +22,6 @@ function isReadingTheme(value: string): value is GalleryReadingTheme {
   return (READING_THEMES as readonly string[]).includes(value);
 }
 
-/** Reads the gallery's query params, defaulting to Maibuk Light and reading light. */
 export function readGalleryEnvironment(search: string): GalleryEnvironment {
   const params = new URLSearchParams(search);
   const colorScheme: GalleryColorScheme = params.get("theme") === "dark" ? "dark" : "light";
@@ -46,11 +34,6 @@ export function readGalleryEnvironment(search: string): GalleryEnvironment {
   return { colorScheme, reading, eink, motion };
 }
 
-/**
- * Writes the Frame's document-root signals. `FrameRoot` publishes
- * `data-color-scheme`, `data-eink`, and `data-motion`; the host publishes the
- * Reading Theme and the `--maibuk-*` tokens the Frame inherits.
- */
 export function applyGalleryEnvironment(
   environment: GalleryEnvironment,
   root: HTMLElement = document.documentElement

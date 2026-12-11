@@ -1,17 +1,10 @@
 /** @jsxImportSource preact */
-/*
- * Bookmarks (#958): the spots the author marks on purpose, and the list in the
- * side panel that jumps to or removes one. `entry.ts` owns the list and posts
- * every change to the Worker, which stores it; this module only compares
- * Reading Positions, dates each row, and draws the list.
- */
 
 import type { ComponentChildren } from "preact";
 import { Icon, IconButton } from "./kit";
 import { fill } from "./shelf-query";
 import type { Bookmark, ReadingPosition } from "./types";
 
-/** Whether two Reading Positions name the same spot, by their format's own locator. */
 export function samePlace(a: ReadingPosition, b: ReadingPosition): boolean {
   if (a.kind === "page" && b.kind === "page") return a.page === b.page;
   if (a.kind === "cfi" && b.kind === "cfi") return a.cfi === b.cfi;
@@ -21,7 +14,6 @@ export function samePlace(a: ReadingPosition, b: ReadingPosition): boolean {
   return false;
 }
 
-/** "Today", "Yesterday", or a short day and month in the app language. */
 export function bookmarkWhen(
   createdAt: number,
   now: number,
@@ -54,9 +46,7 @@ export interface BookmarksLabels {
 }
 
 export interface BookmarksPanelProps {
-  /** Newest first; null when the Worker could not read them. */
   bookmarks: Bookmark[] | null;
-  /** The Bookmark at the spot on screen, or null. */
   here: string | null;
   labels: BookmarksLabels;
   language: string;
@@ -64,7 +54,6 @@ export interface BookmarksPanelProps {
   onRemove(id: string): void;
 }
 
-/** The Bookmarks tab of the side panel, as drawn in "Reading · desktop + Bookmarks". */
 export function BookmarksPanel(props: BookmarksPanelProps) {
   const { bookmarks, labels } = props;
   const now = Date.now();

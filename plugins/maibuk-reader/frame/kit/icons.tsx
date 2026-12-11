@@ -1,14 +1,5 @@
 /** @jsxImportSource preact */
-/**
- * The Reader Frame's icon inventory (#943 unit 2). The names and path data are
- * the design sheet's, in its gallery order, followed by the four toolbar
- * controls the gallery lacks, drawn on the same 24 px grid at 20 px with a
- * 1.75 stroke, round caps and joins, which the sheet allows. The gallery's
- * dots for `more` and `moreV` are the one exception the sheet corrects: the
- * stroke stays 1.75 for every icon.
- */
 
-/** The path data every icon draws, keyed by the name screens use. */
 const ICON_PATHS = {
   back: "M15 18l-6-6 6-6",
   fwd: "M9 18l6-6-6-6",
@@ -65,18 +56,14 @@ const ICON_PATHS = {
     "M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3",
 } as const;
 
-/** Every icon screens may ask for, in the design sheet's gallery order. */
 export type IconName = keyof typeof ICON_PATHS;
 
-/** The inventory as a list, in artboard order, for galleries and cross-checks. */
 export const ICON_NAMES = Object.keys(ICON_PATHS) as IconName[];
 
-/** The props every icon takes: its inventory name. */
 export interface IconProps {
   name: IconName;
 }
 
-/** One inventory icon at 20 px, hidden from assistive technology inside its control. */
 export function Icon({ name }: IconProps) {
   return (
     <svg

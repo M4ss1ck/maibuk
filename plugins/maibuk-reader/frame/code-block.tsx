@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* CodeBlock (#956): the one highlighting editor Custom Style (editable) and
-   Code view (#957, read-only) share. Line numbers, wrapping off, JetBrains
-   Mono 13/20. Editable, a transparent textarea lies exactly over the drawn
-   tokens, so typing, selection, the caret, and the screen reader are the
-   browser's own; the drawn lines only paint. */
 
 import type { Ref } from "preact";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
@@ -23,23 +18,15 @@ const TOKEN_CLASS: Record<TokenKind, string> = {
 export interface CodeBlockProps {
   value: string;
   language: "css" | "html";
-  /** The id of the element that names the code. */
   labelledBy: string;
-  /** Read-only draws a focusable, selectable block with no input (Code view). */
   readOnly?: boolean;
-  /** Source ranges drawn struck through, their lines tinted (the sanitizer's removals). */
   marks?: readonly CodeMark[];
   onChange?: (value: string) => void;
   inputRef?: Ref<HTMLTextAreaElement>;
 }
 
-/** A pending caret or selection to restore once the edited value is drawn. */
 type Selection = [number, number];
 
-/**
- * `value` with the lines `start..end` touches indented by two spaces, or
- * outdented by up to two, and the selection moved with the text.
- */
 export function indentLines(
   value: string,
   start: number,
@@ -86,8 +73,6 @@ export function CodeBlock(props: CodeBlockProps) {
     const { selectionStart: start, selectionEnd: end } = area;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Tab") {
-      // Tab indents and Shift+Tab outdents, as in any code editor; Esc first
-      // moves focus out of the editor, so Tab still leaves it from there.
       event.preventDefault();
       if (start === end && !event.shiftKey) {
         edit(value.slice(0, start) + INDENT + value.slice(end), [start + 2, start + 2]);
@@ -96,7 +81,6 @@ export function CodeBlock(props: CodeBlockProps) {
       const result = indentLines(value, start, end, event.shiftKey);
       if (result.value !== value) edit(result.value, result.selection);
     } else if (event.key === "Enter" && !event.shiftKey) {
-      // A new line keeps the indent, one step deeper after an opening brace.
       event.preventDefault();
       const lineStart = value.lastIndexOf("\n", start - 1) + 1;
       const indent = /^[ \t]*/.exec(value.slice(lineStart, start))?.[0] ?? "";

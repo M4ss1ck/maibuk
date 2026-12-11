@@ -1,12 +1,3 @@
-/**
- * The Reader Frame's design tokens (#943 unit 1), held to the spec sheet one
- * value at a time: the chrome tokens and their host sources, the four Reading
- * Themes, the Highlight fills and E-ink underlines, the type scale, radii, the
- * 4 px spacing grid, scrims, motion, and the layer order. The rules are read
- * from the stylesheet as text because the contract is the token surface other
- * Reader screens consume, not this unit's implementation.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

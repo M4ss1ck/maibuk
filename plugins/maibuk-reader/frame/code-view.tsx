@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* Code view (#957): a read-only look at how the section on screen is built,
-   as the file has it and as Reader draws it after the sanitizer. Wide draws a
-   600 px panel at the Frame's right, the page beside it, as Custom Style does;
-   Narrow draws it as a full-height sheet. `entry.ts` reads the section and
-   follows it as pages turn; copying goes through the Worker's clipboard. */
 
 import { createPortal } from "preact";
 import { useRef, useState } from "preact/hooks";
@@ -21,14 +16,12 @@ const TABS: readonly Tab[] = ["markup", "styles"];
 
 interface CodeViewProps {
   open: boolean;
-  /** The section on screen, or null while it is read. */
   source: CodeViewSource | null;
   labels: ChromeLabels;
   onCopy: (text: string) => void;
   onClose: () => void;
 }
 
-/** The text one version and tab shows. */
 export function codeText(source: CodeViewSource | null, version: Version, tab: Tab): string {
   if (!source) return "";
   if (tab === "markup") return version === "file" ? source.markupFile : source.markupShown;
@@ -54,7 +47,6 @@ export function CodeView(props: CodeViewProps) {
   const sourceLabel = tab === "markup" ? labels.codeViewMarkup : labels.codeViewStyles;
   const fileName = source ? (tab === "markup" ? source.markupPath : source.stylesPath) : "";
 
-  /** Copies the author's selection inside the code, or else the version shown. */
   function copy() {
     const selection = window.getSelection();
     const inside =
@@ -66,7 +58,6 @@ export function CodeView(props: CodeViewProps) {
     props.onCopy(inside ? selection.toString() : text);
   }
 
-  /** Arrow keys move between the two tabs, Home and End to the first and last. */
   function onTabKey(event: KeyboardEvent) {
     const current = TABS.indexOf(tab);
     const moves: Record<string, number> = {

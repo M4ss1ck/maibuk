@@ -1,13 +1,3 @@
-/**
- * The Reader Frame's Find engine (#941), unit-tested in Node: the pure
- * `countMatches` the Page view search counts a page's hits with. The search
- * semantics are the ones the Frame has today, asserted literally: every
- * occurrence counts, case-insensitively, one after another, so an overlapping
- * occurrence is not counted; no whole-word or accent rule applies. The DOM half
- * (`createFind`) stays at the Frame bundle seam, proven by `frame.test.ts` and
- * `frame-books.test.ts`.
- */
-
 import { describe, expect, it } from "vitest";
 import { countMatches } from "./find";
 

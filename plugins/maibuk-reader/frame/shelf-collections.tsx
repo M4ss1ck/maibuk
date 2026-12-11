@@ -1,14 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Shelf's Collections (#946): the Wide rail that lists them with their
- * counts and takes a dragged Document, the single-choice picker the "View and
- * filters" surfaces open, the Collection menu (Rename, Delete), and the New,
- * Rename, and Delete dialogs. Every part is controlled: it draws what the Shelf
- * gives it and hands each choice back, and the Worker stores the change.
- *
- * Copy comes from the Worker's catalogs through `FrameShelfLabels`; the kit
- * draws every control, so color, focus ring, and motion live in `kit.css`.
- */
 
 import type { TargetedDragEvent, TargetedKeyboardEvent } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
@@ -16,26 +6,16 @@ import { Button, Icon, IconButton, Menu, Popover, ResponsiveLayer, Sheet } from 
 import { fill } from "./shelf-query";
 import type { FrameCollection, FrameShelfLabels } from "./types";
 
-/** The drag type a Shelf cell carries: the dragged Document's id. */
 export const DOCUMENT_DRAG_TYPE = "application/x-maibuk-document";
 
-/** The rail's small icon buttons, 28 px as the artboard draws its New button. */
 const SMALL_BUTTON = { width: "28px", height: "28px" } as const;
 
-/**
- * The longest Collection name the Worker keeps, in characters. This and the
- * duplicate check below mirror `collectionName` and `sameCollectionName` in the
- * Worker's `shelf.ts`: the Frame is its own bundle and cannot import them, and
- * the Worker stays the judge (it trims, cuts by code point, and refuses).
- */
 const NAME_LIMIT = 100;
 
-/** A name as the Worker stores it, folded for the duplicate check. */
 function nameKey(name: string): string {
   return name.trim().toLocaleLowerCase();
 }
 
-/** Whether `name` is another Collection's name, ignoring case and the ends' spaces. */
 export function duplicateName(
   name: string,
   collections: readonly FrameCollection[],
@@ -47,39 +27,27 @@ export function duplicateName(
   );
 }
 
-/** True when a key press asks for the context menu: Shift+F10 or the ContextMenu key. */
 export function isContextMenuKey(event: TargetedKeyboardEvent<HTMLElement>): boolean {
   return event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
 }
 
-/** The props the rail takes. */
 export interface CollectionRailProps {
   labels: FrameShelfLabels;
   collections: readonly FrameCollection[];
   counts: ReadonlyMap<string, number>;
-  /** Every Document on the Shelf, for the All Documents row. */
   total: number;
-  /** The filtered Collection's id, or null for All Documents. */
   active: string | null;
   onChoose: (collectionId: string | null) => void;
   onCreate: () => void;
-  /** Opens the Collection menu from a row's More button or its context menu key. */
   onMenu: (collection: FrameCollection, anchor: HTMLElement) => void;
-  /** A Document was dropped on a Collection. */
   onFile: (collectionId: string, documentId: string) => void;
 }
 
-/** Whether a drag carries a Shelf Document. */
 function carriesDocument(event: TargetedDragEvent<HTMLElement>): boolean {
   const types = event.dataTransfer?.types;
   return types !== undefined && Array.from(types).includes(DOCUMENT_DRAG_TYPE);
 }
 
-/**
- * The Wide Collections rail, as "Shelf · desktop · grid M" draws it: All
- * Documents, the Collections label with its New button, a row per Collection
- * with its count, and the drag hint at the foot.
- */
 export function CollectionRail({
   labels,
   collections,
@@ -111,7 +79,6 @@ export function CollectionRail({
         <IconButton
           label={labels.newCollection}
           icon="plus"
-          // Drawn at 28 px beside the label, as the rail artboard sizes it.
           style={SMALL_BUTTON}
           onClick={onCreate}
         />
@@ -186,11 +153,9 @@ export function CollectionRail({
   );
 }
 
-/** The props the Collection picker takes. */
 export interface CollectionPickerProps {
   labels: FrameShelfLabels;
   collections: readonly FrameCollection[];
-  /** The filtered Collection's id, or null for Any Collection. */
   active: string | null;
   wide: boolean;
   anchor: { current: HTMLElement | null };
@@ -198,12 +163,6 @@ export interface CollectionPickerProps {
   onClose: () => void;
 }
 
-/**
- * The single-choice Collection filter: Any Collection, then each Collection.
- * One Tab stop on the chosen row; the arrow keys move and choose, as Sort by
- * does, and a click or Enter chooses and closes. A Popover on Wide, a Sheet
- * over the options Sheet on Narrow.
- */
 export function CollectionPicker({
   labels,
   collections,
@@ -223,7 +182,6 @@ export function CollectionPicker({
     choices.findIndex((choice) => choice.id === active)
   );
 
-  // The keyboard path starts on the current choice, not the layer's first control.
   useEffect(() => {
     radios.current[chosenIndex]?.focus();
   }, []);
@@ -304,7 +262,6 @@ export function CollectionPicker({
   );
 }
 
-/** The props the Collection menu takes. */
 export interface CollectionMenuProps {
   labels: FrameShelfLabels;
   collection: FrameCollection;
@@ -315,7 +272,6 @@ export interface CollectionMenuProps {
   onClose: () => void;
 }
 
-/** Rename and Delete for one Collection: a Popover on Wide, a Sheet on Narrow. */
 export function CollectionMenu({
   labels,
   collection,
@@ -349,28 +305,20 @@ export function CollectionMenu({
   );
 }
 
-/** The dialog the Shelf shows for one Collection change, or none. */
 export type CollectionDialogState =
   | { kind: "create"; documentId?: string }
   | { kind: "rename"; collection: FrameCollection }
   | { kind: "delete"; collection: FrameCollection };
 
-/** The props the Collection dialogs take. */
 export interface CollectionDialogProps {
   labels: FrameShelfLabels;
   dialog: CollectionDialogState;
   collections: readonly FrameCollection[];
-  /** The name the author confirmed, trimmed, for a create or a rename. */
   onSubmit: (name: string) => void;
   onDelete: (collection: FrameCollection) => void;
   onClose: () => void;
 }
 
-/**
- * New Collection, Rename Collection, and the Delete confirmation: a Dialog on
- * Wide, a Sheet on Narrow. The name field refuses a blank name and says so
- * inline when another Collection already has it.
- */
 export function CollectionDialog({
   labels,
   dialog,
@@ -416,7 +364,6 @@ export function CollectionDialog({
   const duplicate =
     !blank && duplicateName(name, collections, renaming ? dialog.collection.id : undefined);
   const errorId = `${formId}-error`;
-  /** Submits `value`, read from the field itself so a key pressed before a render sees it. */
   const submit = (value: string) => {
     const trimmed = value.trim();
     if (trimmed === "") return;
@@ -443,7 +390,6 @@ export function CollectionDialog({
           aria-invalid={duplicate}
           aria-describedby={duplicate ? errorId : undefined}
           onInput={(event) => setName(event.currentTarget.value)}
-          // The submit button sits in the layer's actions, outside the form.
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
             // deprecated-api: Safari's IME-commit Enter has isComposing false; keyCode 229 is its only tell.
@@ -483,19 +429,12 @@ export function CollectionDialog({
   );
 }
 
-/** The props the Document menu's New Collection field takes. */
 export interface NewCollectionFieldProps {
   labels: FrameShelfLabels;
-  /** Draws the Collections label above the field, when no Collection row draws it. */
   withLabel: boolean;
   onAdd: (name: string) => void;
 }
 
-/**
- * The Document menu's New Collection field and its Add button, as "Document
- * menu with Collections" draws them: Add makes the Collection (or reuses one of
- * the same name) and files the Document in it. Enter in the field adds too.
- */
 export function NewCollectionField({ labels, withLabel, onAdd }: NewCollectionFieldProps) {
   const [name, setName] = useState("");
   const blank = name.trim() === "";

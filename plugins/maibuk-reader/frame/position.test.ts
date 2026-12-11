@@ -1,15 +1,3 @@
-/**
- * The Reader Frame's Reading Position engine (#941), unit-tested in Node: the
- * two pure fraction helpers it exports and the message `createPosition` builds
- * for each view. The fractions are the ones the Frame reports today, asserted
- * literally: a section's fraction is `pageIndex / pages` (not
- * `pageIndex / (pages - 1)`), a Document's fraction is the section index plus
- * that page fraction over the section count, clamped to 0..1, and anything
- * missing (no Flowing layout, no Document, a section of one page or none)
- * reports 0. The debounce and the timer stay at the Frame bundle seam, proven
- * by `frame.test.ts` and `frame-books.test.ts`.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   createPosition,
@@ -19,12 +7,10 @@ import {
   type FlowPositionGeometry,
 } from "./position";
 
-/** A Flowing layout: `pages` columns into section `index`, showing `pageIndex`. */
 function flowGeometry(index: number, pageIndex: number, pages: number): FlowPositionGeometry {
   return { index, pageIndex, pages };
 }
 
-/** The accessors `createPosition` reads, in a fixed view, for message tests. */
 function deps(overrides: Partial<FramePositionDeps> = {}): FramePositionDeps {
   return {
     post: () => {},
@@ -73,12 +59,10 @@ describe("flowFraction()", () => {
   });
 
   it("adds the page fraction to the section index over the section count", () => {
-    // (4 + 5/10) / 10
     expect(flowFraction(flowGeometry(4, 5, 10), 10)).toBe(0.45);
   });
 
   it("reports the last page of the last section as section fraction, not 1", () => {
-    // (9 + 9/10) / 10
     expect(flowFraction(flowGeometry(9, 9, 10), 10)).toBeCloseTo(0.99, 10);
   });
 
@@ -116,7 +100,6 @@ describe("createPosition().message()", () => {
     expect(message).toEqual({
       kind: "position",
       position: { kind: "cfi", cfi: "epubcfi(/6/8!/4/2)" },
-      // (2 + 1/4) / 10
       progress: { fraction: 0.225 },
     });
   });

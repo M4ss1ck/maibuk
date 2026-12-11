@@ -1,73 +1,43 @@
-/**
- * The Reader Frame's Find surface (#941): the search bar's own state and
- * chrome, the Flowing and Page view searches, the marks each view draws on a
- * hit, and the stepping between hits. `entry.ts` supplies the bar's elements,
- * the view state the matching reads (the open pdf.js Document, the foliate
- * Document and its Flowing layout, the rendered pages), and the navigation a
- * hit needs (turning a page, loading a Flowing section), so the engine knows
- * nothing about the toolbar or how a page is drawn.
- *
- * A match is one occurrence of the query, counted case-insensitively, one
- * after another: an overlapping occurrence does not count, and no whole-word
- * or accent rule applies. The Page view stores one match per page, with how
- * many times the query occurs on it; the Flowing view stores the section and
- * the character offset where each match starts, counted over the same text
- * nodes the highlighter walks.
- *
- * Like the rest of `frame/`, this is inlined into one classic script; it may
- * import only Frame-local modules.
- */
-
 import { hooks } from "./hooks";
 
-/** One fixed-page search match: a page and how many times the query occurs on it. */
 interface PageSearchMatch {
   page: number;
   count: number;
 }
 
-/** One flowing search match: the section and the character offset in it. */
 interface FlowSearchMatch {
   section: number;
   offset: number;
 }
 
-/** A search result, shaped by the view the Document is drawn in. */
 type SearchMatch = PageSearchMatch | FlowSearchMatch;
 
-/** One pdf.js text item, as far as a search reads it. */
 export interface FindTextItem {
   str?: unknown;
 }
 
-/** One pdf.js page, as far as a search reads it. */
 export interface FindPdfPage {
   getTextContent(): Promise<{ items: FindTextItem[] }>;
 }
 
-/** The pdf.js Document, as far as a search reads it. */
 export interface FindPdfDocument {
   numPages: number;
   getPage(number: number): Promise<FindPdfPage>;
 }
 
-/** One foliate section, as far as a flowing search reads it. */
 export interface FindSection {
   linear?: string;
   createDocument(): Promise<Document>;
 }
 
-/** The foliate Document, as far as a flowing search reads it. */
 export interface FindDocument {
   sections: FindSection[];
 }
 
-/** One match foliate's search reports: where it starts in the text it searched. */
 export interface FindSearchResult {
   range: { startOffset: number };
 }
 
-/** foliate's search helper, as far as the Flowing view uses it. */
 export interface FindFoliate {
   search(
     texts: string[],
@@ -76,7 +46,6 @@ export interface FindFoliate {
   ): Iterable<FindSearchResult>;
 }
 
-/** The Flowing view's current section and layout, as far as search reads it. */
 export interface FindFlow {
   index: number;
   pageIndex: number;
@@ -89,94 +58,52 @@ export interface FindFlow {
   gap: number;
 }
 
-/** One rendered page, as far as a repaint reads it. */
 export interface FindRenderedPage {
   textLayer: HTMLElement;
 }
 
-/** The elements, view state, and navigation `entry.ts` gives the engine. */
 export interface FrameFindDeps {
-  /** The search bar, whose `hidden` shows and hides it. */
   bar(): HTMLElement | null;
-  /** The query field. */
   input(): HTMLInputElement | null;
-  /** The "1 of 3" status line. */
   status(): HTMLElement | null;
-  /** The toolbar button that opens the bar, which gets focus back when it closes. */
   toggle(): HTMLElement | null;
-  /** The Next, Previous, and Close controls inside the bar. */
   nextButton(): HTMLElement | null;
   previousButton(): HTMLElement | null;
   closeButton(): HTMLElement | null;
-  /** One localized string, with its interpolated values. */
   t(key: string, values?: Record<string, string | number>): string;
-  /** Whether the Document is drawn in the Flowing view. */
   flowing(): boolean;
-  /** Whether the Frame was destroyed, which abandons a search in flight. */
   destroyed(): boolean;
-  /** The open pdf.js Document, or null. */
   pdf(): FindPdfDocument | null;
-  /** The open foliate Document, or null. */
   document(): FindDocument | null;
-  /** foliate's parsers, or null before a Document opens. */
   foliate(): FindFoliate | null;
-  /** The Flowing view's current section and layout, or null. */
   flow(): FindFlow | null;
-  /** Every rendered page, with the text layer its marks are drawn in. */
   pages(): Iterable<[number, FindRenderedPage]>;
-  /** The element the PDF pages are drawn in, where the current mark is revealed. */
   stage(): HTMLElement | null;
-  /** Every non-empty text node under a root, in document order. */
   textNodes(root: ParentNode): Text[];
-  /** The current time, through the test seam. */
   now(): number;
-  /** Turns a page, zero-based. */
   goToPage(index: number): void;
-  /** Loads one Flowing section, optionally to a page. */
   loadFlowSection(index: number, page?: number): Promise<void>;
-  /** Shows one Flowing page of the loaded section. */
   applyFlowPage(page: number): void;
-  /** The Flowing page that holds a character offset in a section. */
   pageForCharOffset(doc: Document, offset: number): number;
-  /** Schedules the Reading Position the view now shows. */
   schedulePosition(): void;
 }
 
-/** The engine: the search bar's chrome and the two views' matching. */
 export interface FrameFind {
-  /** Shows the bar, restores its query, and reports where the search stands. */
-  /** Opens the bar; with a query, searches for it at once (#959). */
   open(query?: string): void;
-  /** Hides the bar, drops the search, and clears every mark. */
   close(restoreFocus: boolean): void;
-  /** Searches the bar's query, or steps to the next match when it is the one searched. */
   next(backwards: boolean): void;
-  /** Reports "current of total" in the status line. */
   updateStatus(): void;
-  /** Clears the search state and the status line, as opening another Document does. */
   reset(): void;
-  /** Abandons a search in flight, leaving what is on screen alone. */
   invalidate(): void;
-  /** Redraws the Flowing view's marks for the current query. */
   highlightFlow(): void;
-  /** Removes the Flowing view's marks. */
   clearFlowHighlights(): void;
-  /** Removes every mark, in both views. */
   clearHighlights(): void;
-  /** Repaints one page's marks for the current query. */
   paintPdfMatches(container: HTMLElement, index: number): void;
-  /** Repaints every rendered page's marks and reveals the current one. */
   repaintPdfMatches(): void;
-  /** Scrolls the shown page's current mark into view. */
   revealPdfMatch(): void;
-  /** Binds the bar's own controls: Next, Previous, Close, Enter, and typing. */
   bind(): void;
 }
 
-/**
- * How many times `query` occurs in `text`: case-insensitively, counting each
- * hit once and skipping past it, so overlapping occurrences do not count.
- */
 export function countMatches(text: string, query: string): number {
   if (query === "") return 0;
   const haystack = text.toLocaleLowerCase();
@@ -194,15 +121,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Waits a turn of the event loop, so a long search does not block the Frame. */
 function yieldToLoop() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-/**
- * The Find engine over the bar and view `deps` supplies: the search state, the
- * search in either view, the marks each view draws, and the stepping order.
- */
 export function createFind(deps: FrameFindDeps): FrameFind {
   const state = {
     query: "",
@@ -280,8 +202,6 @@ export function createFind(deps: FrameFindDeps): FrameFind {
         const sectionDoc = await section.createDocument();
         const body =
           sectionDoc.body || sectionDoc.querySelector("body") || sectionDoc.documentElement;
-        // Join the same text nodes the Flowing view pages by, so a match's
-        // offset still names the same character when the page is computed.
         text = deps
           .textNodes(body)
           .map((node) => node.nodeValue || "")
@@ -328,10 +248,6 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     }
   }
 
-  /**
-   * The character offset of the current match when it lies in the section on
-   * screen, or -1. Offsets count the same text nodes `highlightFlow` walks.
-   */
   function currentFlowOffset(): number {
     const flow = deps.flow();
     if (!flow || state.index < 0) return -1;
@@ -339,12 +255,6 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     return match && match.section === flow.index ? match.offset : -1;
   }
 
-  /**
-   * Turns to the Flowing page that holds the current mark. The estimate in
-   * `pageForCharOffset` is by character count, which images and headings skew,
-   * so the mark's own column decides. Columns are measured only when there is
-   * layout to measure.
-   */
   function revealFlowHit(): void {
     const flow = deps.flow();
     if (!flow) return;
@@ -371,8 +281,6 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     if (!flow || state.query === "") return;
     const needle = state.query.toLocaleLowerCase();
     const current = currentFlowOffset();
-    // `base` is the section offset where the node starts, the same count the
-    // search's match offsets use.
     let base = 0;
     for (const node of deps.textNodes(flow.content)) {
       const text = node.nodeValue || "";
@@ -411,11 +319,6 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     }
   }
 
-  /**
-   * Marks each match of `query` in the text under `container`. The `current`
-   * ordinal, counted in document order across the container, gets the
-   * `is-current` class as well.
-   */
   function highlightText(container: HTMLElement, query: string, current: number = -1): void {
     if (!query) return;
     const needle = query.toLocaleLowerCase();
@@ -463,14 +366,12 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     clearFlowHighlights();
   }
 
-  /** Every Page view match is one occurrence; the search's index counts them all. */
   function pdfMatchTotal(): number {
     let total = 0;
     for (const match of state.matches as PageSearchMatch[]) total += match.count;
     return total;
   }
 
-  /** The page an occurrence sits on, and its place among that page's matches. */
   function pdfMatchAt(index: number): { page: number; ordinal: number } | null {
     let first = 0;
     for (const match of state.matches as PageSearchMatch[]) {
@@ -480,23 +381,17 @@ export function createFind(deps: FrameFindDeps): FrameFind {
     return null;
   }
 
-  /**
-   * Repaints one page's marks for the current query, flagging the current
-   * occurrence when it sits on this page.
-   */
   function paintPdfMatches(container: HTMLElement, index: number): void {
     unwrapHits(container);
     const at = state.index >= 0 ? pdfMatchAt(state.index) : null;
     highlightText(container, state.query, at && at.page === index ? at.ordinal : -1);
   }
 
-  /** Repaints every rendered page, then brings the current mark into view. */
   function repaintPdfMatches(): void {
     for (const [index, rendered] of deps.pages()) paintPdfMatches(rendered.textLayer, index);
     revealPdfMatch();
   }
 
-  /** Scrolls the shown page's current mark into view, if it has one. */
   function revealPdfMatch(): void {
     const stage = deps.stage();
     const hit = stage ? stage.querySelector(".reader-search-hit.is-current") : null;
@@ -587,7 +482,6 @@ export function createFind(deps: FrameFindDeps): FrameFind {
       }
       return;
     }
-    // A search still running has no current match yet.
     if (state.index < 0) return;
     if (deps.flowing()) {
       status.textContent = deps.t("searchMatches", {

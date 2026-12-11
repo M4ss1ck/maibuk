@@ -1,8 +1,4 @@
 /** @jsxImportSource preact */
-/* The Stats tab and Document stats (#964): Reading Stats drawn beside the
-   Shelf. The Worker sends the stored record; everything here is arithmetic
-   over it and the Shelf rows, so a removed Document's time still counts in
-   the heatmap and totals while its row leaves the table. */
 
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -13,7 +9,6 @@ import { useLayoutMode } from "./use-layout-mode";
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY_MS = 24 * HOUR;
-/** Below a minute counted, a speed says nothing (as Reading Stats decide). */
 const SPEED_MIN_MS = MIN;
 
 export type StatsLabels = Record<string, string>;
@@ -28,13 +23,11 @@ function label(labels: StatsLabels, key: string, values?: Record<string, string 
   return values ? fill(template, values) : template;
 }
 
-/** A local day as Reading Stats key it, `YYYY-MM-DD`. */
 export function dayKey(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** "31 h 12 min", "6 h", or "9 min", as the artboards write a duration. */
 export function duration(labels: StatsLabels, ms: number): string {
   const minutes = Math.round(ms / MIN);
   const hours = Math.floor(minutes / 60);
@@ -44,17 +37,11 @@ export function duration(labels: StatsLabels, ms: number): string {
   return label(labels, "hoursMinutes", { hours, minutes: String(rest).padStart(2, "0") });
 }
 
-/**
- * Words per minute over the pages Reading Stats counted words on, or null
- * until a minute of them is in (a Document read before Reader counted words
- * has none).
- */
 function wordsPerMinute(words: number | undefined, wordMs: number | undefined): number | null {
   if (words === undefined || wordMs === undefined || !(wordMs >= SPEED_MIN_MS)) return null;
   return (words / wordMs) * MIN;
 }
 
-/** "248 wpm", as the artboards write a speed, or "Not yet". */
 function speedText(labels: StatsLabels, words: number | undefined, wordMs: number | undefined) {
   const wpm = wordsPerMinute(words, wordMs);
   return wpm === null
@@ -70,7 +57,6 @@ function dateText(language: string, ms: number, year = false): string {
   }).format(new Date(ms));
 }
 
-/** The shade a day's minutes take: none, up to 15, 30, 60, and more. */
 function level(minutes: number): number {
   if (minutes <= 0) return 0;
   if (minutes <= 15) return 1;
@@ -90,7 +76,6 @@ interface HeatWeek {
   days: (HeatDay | null)[];
 }
 
-/** One column per week from the Monday on or before 1 January; days outside the year or after today stay blank. */
 function heatWeeks(
   stats: FrameReadingStats,
   year: number,
@@ -135,7 +120,6 @@ function heatWeeks(
   return weeks;
 }
 
-/** The Shelf and Stats tabs, as the top bar draws them. */
 export function ReaderTabs({
   tab,
   labels,
@@ -194,18 +178,15 @@ function sortValue(row: Row, key: SortKey): number | string {
 }
 
 export interface StatsViewProps {
-  /** undefined while loading; null when the Worker could not read them. */
   stats: FrameReadingStats | null | undefined;
   entries: readonly FrameShelfEntry[];
   labels: StatsLabels;
   language: string;
   tabs: ComponentChildren;
   onOpenDocument: (documentId: string) => void;
-  /** Today, for tests; the clock otherwise. */
   now?: number;
 }
 
-/** The Stats tab: totals, a calendar heatmap of daily reading, and the per-Document table. */
 export function StatsView({
   stats,
   entries,
@@ -254,7 +235,6 @@ export function StatsView({
         doc.finishedAt < to.getTime()
     ).length;
   const finished = finishedIn(new Date(year, 0, 1), new Date(year + 1, 0, 1));
-  // Every Document's counted words over the time spent on them, removed ones included.
   const totalWords = documents.reduce((sum, doc) => sum + (doc.words ?? 0), 0);
   const totalWordMs = documents.reduce((sum, doc) => sum + (doc.wordMs ?? 0), 0);
   const elapsed =
@@ -301,7 +281,6 @@ export function StatsView({
 
   const weeks = heatWeeks(stats, year, today, labels, language);
   const weekday = new Intl.DateTimeFormat(language, { weekday: "short" });
-  // 2024-01-01 was a Monday; rows run Monday to Sunday, and Mon, Wed, Fri, Sun are named.
   const weekdayNames = [0, 1, 2, 3, 4, 5, 6].map((index) =>
     index % 2 === 0 ? weekday.format(new Date(2024, 0, 1 + index)) : ""
   );
@@ -496,13 +475,11 @@ export interface DocumentStatsProps {
   stats: FrameReadingStats | null | undefined;
   labels: StatsLabels;
   language: string;
-  /** Minutes left in the chapter, when this Document is open and has one ahead. */
   chapterMinutes: number | null;
   onClose: () => void;
   now?: number;
 }
 
-/** Per-Document stats: time left, totals, and the last 14 days; a sheet on Narrow, a dialog on Wide. */
 export function DocumentStats({
   entry,
   stats,

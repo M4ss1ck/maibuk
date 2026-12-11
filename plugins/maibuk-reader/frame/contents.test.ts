@@ -1,15 +1,6 @@
-/**
- * The Reader Frame's Contents engine (#941), unit-tested in Node: the two pure
- * outline functions it exports. `flattenOutline` walks an outline depth-first
- * in draw order; `documentOutline` normalizes the TOC foliate hands the Frame.
- * The DOM half (`createContents`) stays at the Frame bundle seam, proven by
- * `frame.test.ts` and `frame-books.test.ts`.
- */
-
 import { describe, expect, it } from "vitest";
 import { documentOutline, flattenOutline, type OutlineItem } from "./contents";
 
-/** A foliate-style outline: three levels, in the order the tree draws them. */
 const NESTED: OutlineItem[] = [
   {
     title: "One",
