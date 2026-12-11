@@ -30,6 +30,31 @@ function importSpecifiers(text: string): string[] {
   return specifiers;
 }
 
+function typeOnlyClause(clause: string): boolean {
+  const trimmed = clause.trim();
+  if (/^type\s/.test(trimmed)) return true;
+  const named = trimmed.match(/^\{([\s\S]*)\}$/);
+  if (named === null) return false;
+  const bindings = named[1]
+    .split(",")
+    .map((binding) => binding.trim())
+    .filter((binding) => binding.length > 0);
+  return bindings.length > 0 && bindings.every((binding) => binding.startsWith("type "));
+}
+
+function runtimeModuleEdges(text: string): string[] {
+  const edges: string[] = [];
+  for (const match of text.matchAll(
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)|\bimport\s+["']([^"']+)["']/g
+  )) {
+    edges.push(match[1] ?? match[2]);
+  }
+  for (const match of text.matchAll(/\b(?:import|export)\s+([^"';]*?)\bfrom\s*["']([^"']+)["']/g)) {
+    if (!typeOnlyClause(match[1])) edges.push(match[2]);
+  }
+  return edges;
+}
+
 function staysInside(fromFile: string, specifier: string): boolean {
   const target = resolve(dirname(fromFile), specifier);
   const inside = relative(ROOT, target);
@@ -63,6 +88,22 @@ describe("Reader import boundary", () => {
       }
     }
     expect(violations).toEqual([]);
+  });
+
+  it("keeps import-report.ts free of runtime imports so the node project can load it", () => {
+    const text = readFileSync(join(ROOT, "import-report.ts"), "utf8");
+    expect(runtimeModuleEdges(text)).toEqual([]);
+  });
+
+  it("counts only non-type imports and re-exports as runtime edges", () => {
+    expect(runtimeModuleEdges('import type { A } from "./a";')).toEqual([]);
+    expect(runtimeModuleEdges('import { type A, type B } from "./a";')).toEqual([]);
+    expect(runtimeModuleEdges('export type { A } from "./a";')).toEqual([]);
+    expect(runtimeModuleEdges('import { A } from "./a";')).toEqual(["./a"]);
+    expect(runtimeModuleEdges('import A, { type B } from "./a";')).toEqual(["./a"]);
+    expect(runtimeModuleEdges('import "./a";')).toEqual(["./a"]);
+    expect(runtimeModuleEdges('export * from "./a";')).toEqual(["./a"]);
+    expect(runtimeModuleEdges('const module = import("./a");')).toEqual(["./a"]);
   });
 
   it("loads the Worker's Remote DOM polyfill before any other SDK import", () => {
