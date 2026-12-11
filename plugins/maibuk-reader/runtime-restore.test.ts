@@ -28,7 +28,13 @@ function emptyRuntime() {
 type ReaderEntryClient = Parameters<typeof openReaderEntry>[0];
 
 function clientWith(openPage: ReaderEntryClient["navigation"]["openPage"]): ReaderEntryClient {
-  return { navigation: { openEntity: vi.fn(), openPage, return: vi.fn() } };
+  return {
+    navigation: {
+      openEntity: vi.fn<ReaderEntryClient["navigation"]["openEntity"]>(),
+      openPage,
+      return: vi.fn<ReaderEntryClient["navigation"]["return"]>(),
+    },
+  };
 }
 
 describe("openReaderEntry()", () => {
