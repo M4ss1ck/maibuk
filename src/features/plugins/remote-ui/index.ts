@@ -1,6 +1,3 @@
-// The Remote UI host renderer's public API (#438). `src/pages/PluginPage.tsx`
-// imports this lazily; the test harness imports the SDK components it renders.
-
 export { createEchoTracker, ECHO_HISTORY_LIMIT } from "@/features/plugins/remote-ui/echo";
 export type { PluginEchoTracker } from "@/features/plugins/remote-ui/echo";
 export { createPluginRemoteUi } from "@/features/plugins/remote-ui/receiver";

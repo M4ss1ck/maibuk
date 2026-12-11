@@ -1,10 +1,3 @@
-/**
- * The test-only conformance page (#447, D3). It exists so the native build can
- * be driven to the route and the checks run in-page; it has no UI beyond a
- * status line (a `role="status"` the Keyboard lane can read), and it is imported
- * lazily only under `VITE_PLUGIN_CONFORMANCE=1`.
- */
-
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 

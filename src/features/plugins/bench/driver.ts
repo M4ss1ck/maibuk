@@ -1,24 +1,3 @@
-/**
- * The Plugins bench in-app driver (issue #448).
- *
- * The WebKitGTK half of `bench:plugins` cannot use Playwright (its WebKit is
- * not the WebKitGTK build the shell ships), so it drives the **real Tauri
- * Linux binary** instead. `main.tsx` imports this module dynamically only in a
- * build made with `VITE_PLUGIN_BENCH_DRIVER=1`, after the seed was read and its
- * approvals written (`seed.ts`) and after the Plugin lifecycle was installed.
- *
- * There is no Playwright here, so the interplay is synthetic: navigation goes
- * through `history.pushState` (the app's browser data router reacts to
- * `popstate`), a Shortcut is a dispatched `KeyboardEvent`, and typing is a
- * `keydown` plus a native-setter value write plus an `input` event plus
- * `keyup` — the same things Playwright would do. Every sample posts to the
- * runner's collector (the same `node:http` shell the conformance lane reuses).
- *
- * This module is measurement plumbing, like `ConformancePage.tsx` for the
- * conformance lane: the pure pieces it stands on (`measure.ts`) carry the unit
- * tests.
- */
-
 import { BENCH_COLLECTOR_PATHS } from "@/features/plugins/bench/protocol";
 import {
   dispatchShortcut,
@@ -41,36 +20,22 @@ import {
 import { getPluginsBenchSeed } from "@/features/plugins/bench/seed";
 import type { PluginsBenchSeed } from "@/features/plugins/bench/types";
 
-/** How long a single measurement may take before the lane gives up. */
 const MEASURE_TIMEOUT_MS = 45_000;
-/** How long a Plugin may take to become ready before the lane gives up. */
 const READY_TIMEOUT_MS = 30_000;
-/** The echo page's full tree (1,000 rows); the measurement waits for it. */
 const ROW_SENTINEL = "Row 1000";
-/** The echo typing pace: 120 ms for echo, 0 for a burst. */
 const ECHO_PACE_MS = 120;
-/**
- * The notification throttle admits one call every 5 s, so two `stamp` presses
- * need this gap between them (the 2 s toast is gone well before).
- */
 const STAMP_GAP_MS = 5_300;
-/** The first visible effect of `stamp`: the notification the fixture shows. */
 const STAMP_EFFECT = "Fixture stamped";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Navigates the app the way the browser data router observes (pushState + popstate). */
 function navigateTo(to: string): void {
   window.history.pushState({}, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-/**
- * Closes any modal (the first-launch Tutorial offer), which hides the Shortcut
- * listeners the command measurement needs. Escape is the Modal's own dismiss.
- */
 async function closeOverlays(): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const dialog = document.querySelector('[role="dialog"]');
@@ -88,7 +53,6 @@ async function closeOverlays(): Promise<void> {
   }
 }
 
-/** POSTs one payload to the collector; a missing or slow collector never breaks the app. */
 async function post(seed: PluginsBenchSeed, path: string, body?: unknown): Promise<void> {
   try {
     await fetch(`${seed.collectorUrl}${path}`, {
@@ -96,12 +60,9 @@ async function post(seed: PluginsBenchSeed, path: string, body?: unknown): Promi
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch {
-    // The runner records a collector failure as unmeasured; the app stays up.
-  }
+  } catch {}
 }
 
-/** A short description of the app's Plugin and route state, for a failed run. */
 async function diagnosePlugins(seed: PluginsBenchSeed): Promise<string> {
   const parts = [
     `mode=${seed.mode}`,
@@ -125,10 +86,6 @@ async function diagnosePlugins(seed: PluginsBenchSeed): Promise<string> {
   return parts.join(" ");
 }
 
-/**
- * Arms a MutationObserver and runs `arm`; resolves with the `performance.now()`
- * of the next rAF after a `[role="status"]` carrying `effect` first appears.
- */
 function firstVisibleEffect(effect: string, arm: () => void): Promise<number> {
   return new Promise<number>((resolve, reject) => {
     const observer = new MutationObserver(() => {
@@ -149,7 +106,6 @@ function firstVisibleEffect(effect: string, arm: () => void): Promise<number> {
   });
 }
 
-/** One `stamp` press: keydown to the next rAF after the notification shows. */
 async function pressStamp(chord: ReturnType<typeof parseChord>): Promise<number> {
   const target = document.activeElement ?? document.body;
   const started = performance.now();
@@ -161,7 +117,6 @@ function stampChordOf(seed: PluginsBenchSeed): ReturnType<typeof parseChord> {
   return parseChord(seed.stampShortcut ?? "Mod+Alt+e");
 }
 
-/** Resolves once a Plugin's `plugin.start:<id>` measure exists. */
 function waitForPluginReady(pluginId: string): Promise<number> {
   return pollFor(() => readMeasureDuration(pluginStartMeasure(pluginId)), {
     timeoutMs: READY_TIMEOUT_MS,
@@ -169,7 +124,6 @@ function waitForPluginReady(pluginId: string): Promise<number> {
   });
 }
 
-/** Waits until the echo page's input and its echo Text are both in the DOM. */
 async function waitForEchoPage(): Promise<{ input: HTMLInputElement; element: Element }> {
   return pollFor(
     () => {
@@ -183,17 +137,6 @@ async function waitForEchoPage(): Promise<{ input: HTMLInputElement; element: El
   );
 }
 
-/**
- * Types `text` into the echo field, one synthetic keystroke per character, and
- * returns one keydown->echo-commit sample per key. `pace` is the gap between
- * keys: 120 ms for echo, 0 for the burst. Before sampling it types
- * `ECHO_WARMUP_KEYS` warm-up characters, waits for their echo, then clears the
- * field through the native setter + `input` path, so a cold first keystroke
- * (JIT, the first Remote UI update) does not decide p95 (issue #448). When the
- * full typed text never echoes within the timeout the text is lost: that is a
- * budget miss (exit 1), not "cannot measure", so it is recorded in `textLost`
- * and the samples gathered before the loss still count.
- */
 async function measureEcho(
   input: HTMLInputElement,
   element: Element,
@@ -219,14 +162,11 @@ async function measureEcho(
       timeoutMs: MEASURE_TIMEOUT_MS,
       sleep,
     });
-    // Clear the field (select all + Backspace) through the same native-setter +
-    // input path a keystroke uses, then wait for the echo to read "echo:".
     dispatchTypingKey(input, "Backspace", "");
     await pollFor(() => (element.textContent === "echo:" ? true : null), {
       timeoutMs: MEASURE_TIMEOUT_MS,
       sleep,
     });
-    // Drop the warm-up's echoes: the measured phase starts from the clear.
     mutations.length = 0;
 
     for (let i = 0; i < text.length; i += 1) {
@@ -240,7 +180,6 @@ async function measureEcho(
         sleep,
       });
     } catch {
-      // The full text never echoed: record the loss and keep the samples so far.
       textLost = true;
     }
   } finally {
@@ -270,9 +209,6 @@ async function measureCommand(seed: PluginsBenchSeed): Promise<number[]> {
   const pluginId = "fixture-everything";
   await waitForPluginReady(pluginId);
   await closeOverlays();
-  // The Book editor route puts a Book in the Command's target context, so the
-  // target `stamp` Command is enabled; the id need not resolve to a Book
-  // (the Plugin reads `null` and names the kind), so the Library stays empty.
   navigateTo("/book/plugins-bench");
   await sleep(500);
   await closeOverlays();
@@ -312,11 +248,6 @@ async function runMode(seed: PluginsBenchSeed): Promise<EchoSamples> {
   }
 }
 
-/**
- * Runs the seeded measurement once and posts it, then `/done`. `main.tsx`
- * calls this fire-and-forget after the lifecycle is installed; the runner
- * reads `/done` and kills the process.
- */
 export async function runPluginsBenchDriver(): Promise<void> {
   const seed = getPluginsBenchSeed();
   if (seed === null) return;

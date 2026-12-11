@@ -1,65 +1,18 @@
-/**
- * The Frame's host document and its in-document shim (ADR 0021, D1, D4). The
- * Frame is the second UI path: an iframe with `sandbox="allow-scripts"` only
- * (opaque origin, never `allow-same-origin`) whose document is *this* fixed
- * host code, never Plugin bytes. The host posts one `frame-load` message with
- * the Plugin's verified files, and the shim turns them into `blob:` URLs
- * *inside* the Frame — a host-origin `blob:` URL is not loadable from an opaque
- * origin, which is why the bootstrap frame's blobs are made where they load
- * too. The host never parses Frame traffic; the Frame talks to its Worker only
- * through the transferred port exposed as `window.maibuk.port`.
- *
- * `frameShim` is a real function serialized into the `srcdoc` with
- * `Function.prototype.toString`, so it is unit-testable in jsdom by calling it
- * directly. It is therefore self-contained: it references nothing from this
- * module at runtime, and its message kinds are literals that the exported
- * constants below must match (a test asserts the generated document carries
- * them).
- */
-
 import { SANDBOX_BASE_CSP_DIRECTIVES, buildCsp } from "@/lib/sandbox/csp";
 import { hostDocument } from "@/lib/sandbox/document";
 
-/** The Frame CSP (D4); its base directives live in SANDBOX_BASE_CSP_DIRECTIVES. */
 export const FRAME_CSP = buildCsp(SANDBOX_BASE_CSP_DIRECTIVES);
 
-/** Host to Frame: the one load message, carrying the hashed set and the tokens. */
 export const FRAME_LOAD_MESSAGE = { kind: "frame-load" } as const;
-/** Host to Frame: a live theme-token update; the shim applies it any time. */
 export const FRAME_THEME_MESSAGE = { kind: "frame-theme" } as const;
-/**
- * Host to Frame: focus has moved from the Frame to a host control. The shim
- * drops the Frame's focused element (see the handler for why).
- */
 export const FRAME_HOST_FOCUS_MESSAGE = { kind: "frame-host-focus" } as const;
-/** Frame to host: the only message the host accepts from a Frame window. */
 export const FRAME_READY_MESSAGE = { kind: "frame-ready" } as const;
 
-/**
- * Frame -> host: `{ kind: "frame-fullscreen", on: boolean }` asks the host to
- * fill the screen with this Frame, or to stop. The host answers every change,
- * its own Escape included, with `{ kind: "frame-fullscreen-state", on }`.
- * The host owns it because a sandboxed Frame's own Fullscreen API is refused
- * in WebKit.
- */
 export const FRAME_FULLSCREEN_MESSAGE = "frame-fullscreen";
 export const FRAME_FULLSCREEN_STATE_MESSAGE = "frame-fullscreen-state";
 
-/**
- * Frame -> host: `{ kind: "frame-key", key, code, altKey, ctrlKey, metaKey,
- * shiftKey, repeat, typing }` for a keydown the Frame's own code did not
- * handle. The host replays it on the iframe so every host Command runs as if
- * the key were pressed on a host control; `typing` says the key came from a
- * Frame field, by the same rule as `isTypingTarget()`.
- */
 export const FRAME_KEY_MESSAGE = "frame-key";
 
-/**
- * The shim the Frame document runs. It accepts messages only from
- * `window.parent`, one `frame-load` and any later `frame-theme`; creates the
- * Plugin's `blob:` URLs in-frame; rewrites relative CSS and HTML references;
- * defines a frozen `window.maibuk.port`; and posts `frame-ready`.
- */
 export function frameShim(win: Window): void {
   // biome-ignore lint/suspicious/noRedundantUseStrict: serialized into a classic <script>, not redundant there.
   "use strict";
@@ -72,8 +25,6 @@ export function frameShim(win: Window): void {
     return typeof value === "object" && value !== null;
   }
 
-  // The typing rule of src/lib/keyboard.ts, copied inline because the shim is
-  // serialized into the Frame and cannot import anything.
   function isTypingTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     if (target.isContentEditable) return true;
@@ -86,14 +37,10 @@ export function frameShim(win: Window): void {
     return Boolean(target.closest("[contenteditable='true']"));
   }
 
-  // A reference the Frame must neither rewrite nor load: an inline `data:` URL
-  // or a bare fragment. These are allowed by the CSP and stay as written.
   function isInline(reference: string): boolean {
     return reference.startsWith("data:") || reference.startsWith("#");
   }
 
-  // Resolves `specifier` against the folder-relative file `fromPath`; null when
-  // it escapes the folder or is not a plain relative path.
   function resolvePath(fromPath: string, specifier: string): string | null {
     const segments = fromPath.split("/").slice(0, -1);
     for (const part of specifier.split("/")) {
@@ -108,8 +55,6 @@ export function frameShim(win: Window): void {
     return segments.length === 0 ? null : segments.join("/");
   }
 
-  // The blob URL of the file a relative reference names, or null. Inline
-  // references are left alone; a remote or scheme reference is never resolvable.
   function blobUrlFor(fromPath: string, reference: string): string | null {
     if (reference === "" || isInline(reference)) return null;
     if (reference.startsWith("//") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(reference)) return null;
@@ -119,8 +64,6 @@ export function frameShim(win: Window): void {
 
   const urlPattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
 
-  // A style sheet: a relative `url()` becomes its blob URL; anything else is
-  // left untouched so it fails closed under the CSP.
   function rewriteCss(css: string, cssPath: string): string {
     return css.replace(urlPattern, (match, _quote: string, reference: string) => {
       const url = blobUrlFor(cssPath, reference.trim());
@@ -128,8 +71,6 @@ export function frameShim(win: Window): void {
     });
   }
 
-  // An inline `style` value: a relative `url()` becomes its blob URL; a
-  // declaration whose reference cannot be resolved is dropped whole.
   function rewriteInlineStyle(style: string, basePath: string): string {
     const kept: string[] = [];
     for (const declaration of style.split(";")) {
@@ -151,7 +92,6 @@ export function frameShim(win: Window): void {
     return kept.join(";");
   }
 
-  // One URL-bearing attribute: an unresolvable reference is removed.
   function rewriteReference(element: Element, attribute: string, basePath: string): void {
     const reference = element.getAttribute(attribute);
     if (reference === null || isInline(reference)) return;
@@ -164,12 +104,6 @@ export function frameShim(win: Window): void {
     return new TextDecoder().decode(bytes as ArrayBufferView);
   }
 
-  // Adopts a parsed head or body into the live document. A script is re-created
-  // with `createElement` so it runs, in document order (`async=false`) and with
-  // its `type` kept. A relative import inside a module script is *not*
-  // supported: a `blob:` module cannot resolve relative specifiers in an opaque
-  // origin, and reusing the host's module graph would need the lexer in-frame,
-  // so it fails closed instead (docs/agents/utilities-and-components.md).
   function adopt(source: HTMLElement, target: HTMLElement): void {
     for (const child of Array.from(source.childNodes)) {
       if (child.nodeType === 1 && (child as Element).tagName.toLowerCase() === "script") {
@@ -229,8 +163,6 @@ export function frameShim(win: Window): void {
     const htmlPath = typeof message.html === "string" ? message.html : "";
     const files = Array.isArray(message.files) ? message.files : [];
     blobUrls = createUrls(files);
-    // A style sheet is rewritten in-frame after the URLs exist, then its own
-    // blob URL is replaced by one holding the rewritten text.
     for (const file of files) {
       if (!isRecord(file) || typeof file.path !== "string" || file.type !== "text/css") continue;
       const previous = blobUrls.get(file.path);
@@ -252,7 +184,6 @@ export function frameShim(win: Window): void {
   }
 
   win.addEventListener("message", (event: MessageEvent) => {
-    // Only the host window may talk to this frame.
     if (event.source !== parent) return;
     const message = event.data;
     if (!isRecord(message)) return;
@@ -261,13 +192,6 @@ export function frameShim(win: Window): void {
       return;
     }
     if (message.kind === "frame-host-focus") {
-      // Firefox keeps the Frame's last focused element after focus leaves for
-      // the host, and a Tab back in restores it; from there Shift+Tab never
-      // reaches the host again, so a keyboard user is trapped in the Frame.
-      // Dropping it makes the next Tab in start at the Frame's edge, as in
-      // Chromium and WebKit. The host sends this only for a host control, never
-      // for the window losing focus, so a field keeps focus across an app
-      // switch; a Tab back in that beat the message leaves the document focused.
       if (doc.hasFocus()) return;
       const active = doc.activeElement as HTMLElement | null;
       if (active !== null && active !== doc.body && typeof active.blur === "function") {
@@ -280,9 +204,6 @@ export function frameShim(win: Window): void {
     load(event, message);
   });
 
-  // Every keydown the Frame's own code did not handle reaches the host as a
-  // Command key (#760). Bubble phase on the window, so the Frame's handlers run
-  // first: one that calls `preventDefault()` keeps the key inside the Frame.
   win.addEventListener("keydown", (event: KeyboardEvent) => {
     if (event.defaultPrevented) return;
     parent.postMessage(
@@ -302,7 +223,6 @@ export function frameShim(win: Window): void {
   });
 }
 
-/** The Frame's `srcdoc`: the CSP meta tag and the serialized shim, nothing else. */
 export const FRAME_DOCUMENT = hostDocument(
   FRAME_CSP,
   `<script>

@@ -1,14 +1,3 @@
-/**
- * Mounts one Plugin's Remote UI host side over the mount's `MessagePort` and
- * disposes it on unmount, so a stopped or navigated-away Plugin leaves no
- * receiver, thread, or violation callback behind. The receiver and thread are
- * created after mount (never during render), which keeps the StrictMode
- * double-mount from disposing the live one.
- *
- * The Worker imports `mutate` and `call` from this side of the thread, so the
- * host exports both, forwarding to the validated connection.
- */
-
 import type { RemoteMutationRecord } from "@remote-dom/core";
 import { ThreadMessagePort } from "@quilted/threads";
 import { useEffect, useRef, useState } from "react";
@@ -34,13 +23,9 @@ export function usePluginRemoteUi(
     let cancelled = false;
     const created = createPluginRemoteUi({
       onViolation: (violation) => handler.current(violation),
-      // A kit `Frame` inside this tree renders the sandboxed surface from the
-      // same run's verified folder and hands port B to this Worker (#454).
       frameHost: runtime,
     });
     const mount = openPluginUiMount(runtime.broker, pageId, kind);
-    // The thread listens through `addEventListener`, which a MessagePort only
-    // dispatches after `start()`.
     mount.port.start();
     const thread = new ThreadMessagePort(mount.port, {
       exports: {
@@ -50,8 +35,6 @@ export function usePluginRemoteUi(
       },
     });
     setUi(created);
-    // A refused mount (the Plugin never installed its handler) shows the
-    // could-not-display text; it does not stop the Plugin.
     mount.mounted.then(
       () => {
         if (!cancelled) setMounted(true);

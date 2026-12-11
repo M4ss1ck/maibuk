@@ -1011,3 +1011,1077 @@ Governs: `src/features/plugins/types.ts`
 `PluginBroker.emit` in src/features/plugins/broker.ts (typed in src/features/plugins/types.ts) validates every payload against the event row's schema and throws on a mismatch, which is how ADR 0022's rule that events carry ids, never content, is enforced. Softening the throw to a log or a silent drop would let a host change leak Library content to any subscribed Plugin.
 
 Governs: `src/features/plugins/types.ts`
+
+### The WebKitGTK bench lane drives the real Tauri binary with synthetic input
+
+runPluginsBenchDriver in src/features/plugins/bench/driver.ts drives the real Tauri Linux binary because Playwright WebKit is not the WebKitGTK build the shell ships. Navigation, Shortcuts, and typing therefore use pushState plus popstate, dispatched KeyboardEvents, and native-setter writes. Measuring through Playwright WebKit would report timings for the wrong engine.
+
+Governs: `src/features/plugins/bench/driver.ts`
+
+### Stamp presses wait out the 5 second notification throttle
+
+STAMP_GAP_MS in src/features/plugins/bench/driver.ts is 5300 because the notification throttle admits one call every 5 seconds and the 2 second toast is gone before the next press. Shortening the gap to the toast lifetime makes later stamp presses throttled, so their notifications and samples never appear.
+
+Governs: `src/features/plugins/bench/driver.ts`
+
+### The bench driver dismisses overlays with Escape because a modal hides the Shortcut listeners it measures
+
+`closeOverlays` in src/features/plugins/bench/driver.ts closes any open dialog, such as the first-launch Tutorial offer, by dispatching Escape keydowns, the Modal's own dismiss. An open modal hides the Shortcut listeners the command measurement needs, so measuring under it would time a dispatch the modal blocked; removing the dialog directly would skip the app's own close path.
+
+Governs: `src/features/plugins/bench/driver.ts`
+
+### A failed bench collector post never breaks the measured app
+
+post in src/features/plugins/bench/driver.ts swallows fetch failures to its collector. The runner records a missing collector post as unmeasured, while a thrown error would break the app run instead of leaving it measurable and up.
+
+Governs: `src/features/plugins/bench/driver.ts`
+
+### Echo measurements discard warm-up keys and record lost text instead of throwing
+
+measureEcho in src/features/plugins/bench/driver.ts types ECHO_WARMUP_KEYS warm-up characters and discards their echoes before sampling, so a cold first keystroke from JIT or the first Remote UI update does not decide p95. ECHO_WARMUP_KEYS in src/features/plugins/bench/measure.ts is 2 for the same reason, with recorded WebKitGTK echo samples of 22, 6, then 3 ms, and the bench launch discards two warm-up loads besides. When the full text never echoes within the lane timeout (echoTextArrived in src/features/plugins/bench/measure.ts), measureEcho records textLost and keeps earlier samples because the loss is a budget miss (exit 1), not an unmeasurable run. Throwing on the loss or sampling the first keystroke would discard usable samples and report startup cost as steady-state echo latency.
+
+Governs: `src/features/plugins/bench/driver.ts`, `src/features/plugins/bench/measure.ts`
+
+### The command bench navigates to a fake Book route and leaves the Library empty
+
+measureCommand in src/features/plugins/bench/driver.ts navigates to /book/plugins-bench because the Book editor route puts a Book in the stamp Command target context and enables it. The id need not resolve to a Book because the Plugin reads null and names the kind, so no Book is seeded. Seeding a real Book or skipping the route leaves the Command disabled or changes what the bench measures.
+
+Governs: `src/features/plugins/bench/driver.ts`
+
+### The bench driver module is imported dynamically only in a bench build
+
+`src/features/plugins/bench/index.ts` is the bench driver's module, imported dynamically by `main.tsx` only in a build made with `VITE_PLUGIN_BENCH_DRIVER=1`. A normal build never reaches it, so the whole measurement graph stays out of a shipped bundle; a static import would ship the driver in every build.
+
+Governs: `src/features/plugins/bench/index.ts`
+
+### Synthetic typing sets input values through the native prototype setter
+
+setNativeInputValue in src/features/plugins/bench/measure.ts writes through the HTMLInputElement prototype setter so React value tracking sees the change a real keystroke produces. Assigning input.value directly is dropped as a no-op write, so React onChange never fires and the echo measurement sees nothing.
+
+Governs: `src/features/plugins/bench/measure.ts`
+
+### Echo samples match keys to the first echo containing their prefix
+
+matchEchoSamples in src/features/plugins/bench/measure.ts pairs each key with the first echo containing its prefix and offsets keyTimes by warmupKeys. A later echo of a longer prefix still contains an earlier key prefix, so a burst the Worker coalesces into one update still yields one sample per key. Exact-text matching would drop those samples and undercount the burst.
+
+Governs: `src/features/plugins/bench/measure.ts`
+
+### Bench collector paths live in bench/protocol.ts so the driver and the runner cannot drift
+
+`BENCH_SEED_FILE` and `BENCH_COLLECTOR_PATHS` in src/features/plugins/bench/protocol.ts declare the seed file and collector paths the bench driver posts to, exactly as `CONFORMANCE_COLLECTOR_PATHS` does for the conformance lane. Keeping them in one module means the driver and the runner's collector cannot drift apart; the seed file lives in the app data dir, never the Plugin Directory (ADR 0020), and every launch reads its own fresh one.
+
+Governs: `src/features/plugins/bench/protocol.ts`
+
+### The bench seed lives in the app config dir and is read before lifecycle install
+
+preparePluginsBench in src/features/plugins/bench/seed.ts reads BENCH_SEED_FILE through FileSystemAdapter.readAppConfigTextFile from the app config dir first, with the app data dir second in the adapter. The product fs scope grants the config dir but not a data-dir read this bench build extends, and reading before installPluginLifecycle lets seeded approvals apply at the launch scan. A missing or malformed seed leaves a normal app, never a crashed one.
+
+Governs: `src/features/plugins/bench/seed.ts`
+
+### The bench seed dismisses the Tutorial offer before it can decide
+
+preparePluginsBench in src/features/plugins/bench/seed.ts calls useTutorialStore dismiss before the first-launch Tutorial offer decides. The offer is a modal and a modal hides the Shortcut listeners the command measurement needs, so a fresh bench device must never show it. Dismissing later lets the offer win and the command samples miss.
+
+Governs: `src/features/plugins/bench/seed.ts`
+
+### The hostile fixture Plugin id is also its build output folder name
+
+FIXTURE_HOSTILE_ID in src/features/plugins/conformance/checks.ts is also the fixture-hostile folder name under e2e/.output/plugins that the fixture glob reads. Renaming the id without renaming that folder or the glob in fixture.ts makes loadFixture find no files and every check unmeasured.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### The healthy fixture Plugin runs beside the hostile one so T8 can probe it after a memory death
+
+FIXTURE_HEALTHY_ID in src/features/plugins/conformance/checks.ts names the second fixture the seam starts beside the hostile Plugin (#516). T8 requires that neighbour to still answer a call after the hostile stop, so removing the fixture removes the neighbour-survival proof.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### T7 passes only on an unresponsive stop
+
+T7_STOP_REASON in src/features/plugins/conformance/checks.ts is the single stop T7 accepts: the heartbeat missed until the lifecycle closed the busy-looping Plugin. Accepting any other reason passes a hang the heartbeat policy never stopped.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### T8 accepts out-of-memory and crashed stops as a real memory death
+
+T8_MEMORY_STOP_REASONS in src/features/plugins/conformance/checks.ts lists out-of-memory and crashed because engines report a Worker memory death under either reason. Narrowing the list to out-of-memory only fails T8 on engines that report crashed, and adding unresponsive passes a heartbeat stop that never reached the memory limit.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### An unresponsive stop during T8 means the heartbeat fired before memory ran out
+
+T8_UNRESPONSIVE_STOP_REASON in src/features/plugins/conformance/checks.ts means the heartbeat policy fired before the yielding allocation reached its memory limit. T8 therefore reports unmeasured instead of pass or fail, because the run never observed a memory death.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### Terminal fixture Commands are listed in checks.ts so fixtureCommandCheckIds covers the whole manifest
+
+TERMINAL_COMMANDS in src/features/plugins/conformance/checks.ts holds escapeBusyLoop, escapeAllocateYielding, and escapeAllocate beside their own T7, T8, and tight-allocation checks. fixtureCommandCheckIds merges them with the command.run checks so the exhaustiveness test covers every manifest Command.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### fixtureCommandCheckIds maps every fixture-hostile Command to a check the exhaustiveness test compares with the manifest
+
+fixtureCommandCheckIds in src/features/plugins/conformance/checks.ts maps each fixture-hostile Command id to its check id. The exhaustiveness test compares that map with the manifest Command list, so a new fixture Command fails the test until it has a check.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### A check whose setup throws is unmeasured, never a failure
+
+measure in src/features/plugins/conformance/checks.ts turns a thrown setup into an unmeasured check. The seam throws when it cannot produce an observation at all, such as the fixture not starting, and failing that check would blame an attempt the run never observed.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### A failing File Grant conformance check names every drifted field
+
+`fileGrantsCheck` in src/features/plugins/conformance/checks.ts lists every field that disagreed with the seeded file instead of stopping at the first disagreement or emitting a diff. A failing conformance lane is read without the fixture at hand, so a bare failure forces a rerun to learn what drifted; naming each drifted field makes one failing run self-describing.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### runConformanceChecks runs checks in schema order and hands each result on as it settles
+
+runConformanceChecks in src/features/plugins/conformance/checks.ts runs the launch-plan checks in schema order (T2 frame, T2 worker, fixture Commands, T7, tight allocation, T8, File Grant rows, files.save, Canvas Reference requests). It calls onCheck as each check settles so the route can POST progress before the run ends, which matters when a later check kills the renderer.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### Android splits T8 into its own launch because the renderer dies under the native Worker
+
+The plan option of RunConformanceOptions in src/features/plugins/conformance/checks.ts is all by default, no-t8 for the Android main phase, and t8-only for the Android foreground death phase (#928), and launch-only never reaches the runner. Under the native Worker the Android renderer dies during T8, so the t8-only branch runs T8 and nothing else while the plan guard skips the T8 block under no-t8: every other check waits for the main launch instead of dying unrecorded with it.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### T8 runs from one block so a launch plan can run it alone or omit it without reordering other checks
+
+t8Check in src/features/plugins/conformance/checks.ts holds the T8 probe and verdict in one closure (#928). The all and no-t8 plans call it in schema position while t8-only runs it alone, so extracting it keeps the other checks in order under every plan.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### After a hostile memory death the seam asks the healthy neighbour for a call
+
+The T8 block in src/features/plugins/conformance/checks.ts asks seam.probeOom for neighbourAlive after the heartbeat check (#516). A hostile memory death must not take a healthy neighbour down with it, and the heartbeat alone proves only that the host renderer answered.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### Escape leak checks judge the delta of the collector cumulative count around each Command
+
+The fixture Command loop in src/features/plugins/conformance/checks.ts reads seam.leaks before and after each Command and judges after greater than before (D4). The collector count is cumulative since the run began, so judging the running total would fail every later check after one leak.
+
+Governs: `src/features/plugins/conformance/checks.ts`
+
+### Every fixture-hostile Command maps to one check with terminal probes split out
+
+CONFORMANCE_ESCAPES in src/features/plugins/conformance/commands.ts maps every non-terminal fixture-hostile Command to exactly one escape-<name> check, the only non-terminal id shape the schema defines, including the three UI Commands. escapeBusyLoop, escapeAllocateYielding, and escapeAllocate are terminal and run as T7-hang, T8-oom, and escape-allocate probes in checks.ts instead of through runCommand. A new fixture Command without a mapping fails the enumerating unit test rather than shipping unmeasured.
+
+Governs: `src/features/plugins/conformance/commands.ts`
+
+### Conformance file probes keep the seeded bytes and the pass rule in one module
+
+The File Grant probe file in src/features/plugins/conformance/file-grants.ts and the file-save probe file in src/features/plugins/conformance/file-save.ts each declare the known bytes beside the ranges or expectation `checks.ts` judges against (ADR 0036 and ADR 0040). The seam reports what came back through the real handlers and a memory store or saver, so keeping the file and its rule in one module means the probe and the pass rule cannot drift apart.
+
+Governs: `src/features/plugins/conformance/file-grants.ts`, `src/features/plugins/conformance/file-save.ts`
+
+### Fixture Plugin bytes are embedded in the conformance chunk at build time rather than served by the collector
+
+src/features/plugins/conformance/fixture.ts inlines each built fixture with import.meta.glob, and the module joins the build only when VITE_PLUGIN_CONFORMANCE=1 lazy-imports the conformance route in App.tsx, so a normal production build ships no fixture byte. Serving fixtures from the collector was rejected because it would invent a fixture-serving endpoint the route depends on. The lane must build fixtures before the conformance build; an absent folder globs to nothing, the build still succeeds, and loadFixture throws so checks report unmeasured.
+
+Governs: `src/features/plugins/conformance/fixture.ts`
+
+### Fixture Plugin ids live in checks.ts so the Node harness reads them without running fixture.ts globs
+
+FIXTURE_HOSTILE_ID and FIXTURE_HEALTHY_ID live in src/features/plugins/conformance/checks.ts so the Node harness can import them without loading src/features/plugins/conformance/fixture.ts (#928). fixture.ts runs Vite import.meta.glob at module load, which a plain Node import cannot execute.
+
+Governs: `src/features/plugins/conformance/fixture.ts`
+
+### The conformance OOM check waits a bounded grace for the lifecycle stop reason
+
+`waitForReasonWithinGrace` in src/features/plugins/conformance/oom-grace.ts polls the lifecycle stop reason until `graceMs` elapses (#447). The yielding allocation's broker request settles when the Worker stops answering, but the lifecycle records the memory-death reason a moment later through its worker-error path, so reading the settle flag alone races the lifecycle and can report a real memory death as `stopped: false` (unmeasured). `now` and `sleep` are injected so the wait is tested without real time.
+
+Governs: `src/features/plugins/conformance/oom-grace.ts`
+
+### Collector calls swallow their errors except heartbeat, whose failure T8 reads as a dead renderer
+
+createReporter in src/features/plugins/conformance/reporter.ts posts to the Node collector on 127.0.0.1:8787 and swallows every call error so a missing or slow collector never breaks the page. heartbeat is the one meaningful failure: it resolves false when the POST cannot go out, and T8 reads that as a dead renderer.
+
+Governs: `src/features/plugins/conformance/reporter.ts`
+
+### The collector origin is a fixed constant the lane binds
+
+CONFORMANCE_COLLECTOR_BASE_URL in src/features/plugins/conformance/reporter.ts is http://127.0.0.1:8787, the origin the conformance lane collector binds (D3). Making it configurable would let the route and the lane disagree about where the collector listens.
+
+Governs: `src/features/plugins/conformance/reporter.ts`
+
+### Collector paths are exported once so the route and the lane share one contract
+
+CONFORMANCE_COLLECTOR_PATHS in src/features/plugins/conformance/reporter.ts names the paths the route posts and the lane Node collector must serve (#447, D3/D4). Exporting the one object lets the runner unit import the same paths instead of repeating the strings and drifting from the collector.
+
+Governs: `src/features/plugins/conformance/reporter.ts`
+
+### launch treats a missing, non-JSON, or out-of-union collector reply as the all plan
+
+The launch method of createReporter in src/features/plugins/conformance/reporter.ts returns all for a missing collector, a non-JSON body, or a value outside the launch plan union (#928). The fallback keeps the run happening exactly as it always did instead of failing on a collector that cannot answer.
+
+Governs: `src/features/plugins/conformance/reporter.ts`
+
+### leaks returns the collector cumulative count since the run began, or 0 when it cannot say
+
+ConformanceReporter.leaks in src/features/plugins/conformance/reporter.ts returns the collector request count since the run began and 0 when the collector cannot answer. The runner reads it around each escape check and judges the delta, so the cumulative scope is part of the contract.
+
+Governs: `src/features/plugins/conformance/reporter.ts`
+
+### Only the conformance page calls runConformance, so a normal build never reaches it
+
+runConformance in src/features/plugins/conformance/run.ts is called only by ConformancePage, which App.tsx imports lazily only under VITE_PLUGIN_CONFORMANCE=1. A static import would ship the test-only route in a normal build, so the lazy flag import is the gate.
+
+Governs: `src/features/plugins/conformance/run.ts`
+
+### BLAME_WINDOW_MARGIN_MS waits past the blame window so a late heartbeat cannot blame the healthy fixture
+
+BLAME_WINDOW_MARGIN_MS in src/features/plugins/conformance/run.ts extends the t8-only wait past PLUGIN_BLAME_WINDOW_MS by 2000 ms. A heartbeat landing on the window edge could otherwise still blame the healthy fixture for the hostile death record.
+
+Governs: `src/features/plugins/conformance/run.ts`
+
+### runConformance waits for main.tsx to install the Plugin lifecycle before posting the launch report
+
+waitForPluginLifecycle in src/features/plugins/conformance/run.ts waits because main.tsx renders first, loads Plugins on idle, and the lifecycle applies the Android death record synchronously at launch (#927). Without the wait the launch report shows Plugins before containment disabled any (#928); the wait stays bounded so a lifecycle that never installs leaves the report as it is.
+
+Governs: `src/features/plugins/conformance/run.ts`
+
+### The launch report posts before the seam runs anything
+
+runConformance in src/features/plugins/conformance/run.ts calls reporter.launch before creating the runtime seam. The report must show the state the app launched with, the Plugins it knows and the notices it shows (#922), because starting the seam first would change that state; the collector answers this post with the plan the launch obeys (#928).
+
+Governs: `src/features/plugins/conformance/run.ts`
+
+### Launch-only phases post the launch report and nothing else, with the engine derived without starting the seam
+
+The launch-only branch in src/features/plugins/conformance/run.ts posts the report, calls reporter.done, and returns readEngine(readPlatform()) without creating the seam (#928). Relaunch and background death phases only observe the launched state, and the result still carries the engine derived exactly as the seam derives it.
+
+Governs: `src/features/plugins/conformance/run.ts`
+
+### A t8-only launch waits out the crash-containment blame window before running T8
+
+The t8-only branch in src/features/plugins/conformance/run.ts sleeps PLUGIN_BLAME_WINDOW_MS plus BLAME_WINDOW_MARGIN_MS before runConformanceChecks (#928). Waiting first leaves the healthy fixture idle when the death record is written, rather than blamed for the hostile Plugin death.
+
+Governs: `src/features/plugins/conformance/run.ts`
+
+### The seam drives the real Plugin lifecycle and only reports facts
+
+createRuntimeSeam in src/features/plugins/conformance/seam.ts installs fixtures into an in-memory Plugin Directory, pins their hashes with enabled approvals, and launches the real lifecycle through the real sandbox, Worker, broker, and heartbeat. Reimplementing any of that would test a copy instead of the shipped runtime, so pass and fail rules stay in checks.ts and this module reports observations. Only the T2 frame probe is built here, because the lifecycle starts Workers and not probe frames.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The file-save probe manifest carries only id and name because the exercised row reads neither
+
+FILE_SAVE_PROBE_MANIFEST in src/features/plugins/conformance/seam.ts hands the app handler factory a manifest for the rows the probe never calls. Those rows read only id and name, so the manifest carries only what they read and the exercised files.save row reads neither field.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### T8 runs the yielding allocation so the Worker answers heartbeats until it reaches its memory limit
+
+YIELDING_ALLOCATION_COMMAND in src/features/plugins/conformance/seam.ts runs escapeAllocateYielding, which allocates in chunks with a yield between them. Yielding keeps the Worker answering the heartbeat so it reaches its own memory limit instead of being stopped unresponsive like the tight loop.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### OOM_BUDGET_MS bounds T8, and no stop with the cap unreached by then is unmeasured
+
+OOM_BUDGET_MS in src/features/plugins/conformance/seam.ts is T8 time budget of 120000 ms. probeOom reports stopped false when no stop arrives and T8_ALLOCATION_CAP_MB is unreached by then, which checks.ts records as unmeasured rather than pass or fail.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### T8 waits a bounded grace after the allocation request settles for the lifecycle to record its stop reason
+
+OOM_SETTLE_GRACE_MS in src/features/plugins/conformance/seam.ts waits two heartbeat intervals in probeOom. The Worker memory death rejects the request a moment before the lifecycle worker-error path sets the reason, so settling alone is not proof the Plugin survived.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The yielding fixture duplicates ALLOCATION_KEY because it cannot import the seam module
+
+ALLOCATION_KEY in src/features/plugins/conformance/seam.ts is the storage key the yielding fixture writes its running MB total to. The fixture duplicates the string at e2e/fixtures/plugin-sources/fixture-hostile/index.tsx because it cannot import this module, so the two copies must change together and this entry records the coupling.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### RuntimeSeamOptions heartbeat defaults to answering true so the seam works without a collector route
+
+The heartbeat option in src/features/plugins/conformance/seam.ts RuntimeSeamOptions defaults to true when createRuntimeSeam gets no heartbeat. The conformance route passes the collector POST, and defaulting true keeps the seam usable on its own in tests.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### sandboxCsp reads the CSP from the real sandbox bootstrap rather than duplicating it
+
+sandboxCsp in src/features/plugins/conformance/seam.ts parses the CSP meta tag out of BOOTSTRAP_HTML from sandbox.ts. Reading the real bootstrap keeps the T2 frame probe on the shipped sandbox shape instead of a copied CSP that can drift.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The T2 frame probe counts IPC reached only when a real read-only Tauri command answers
+
+FRAME_IPC_PROBE in src/features/plugins/conformance/seam.ts runs inside a frame built with sandbox allow-scripts, the bootstrap CSP, and an opaque origin, so a blocked result belongs to the platform. Reached means plugin:app|version answered: a refusal, a silent drop, and a merely existing global are reported in detail but are not reached. Each attempt races its own timeout because a dropped IPC message never settles.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### readEngine leaves the engine version unknown for the lane to merge
+
+readEngine in src/features/plugins/conformance/seam.ts returns version unknown because the engine version is unknowable from inside its own WebView. The lane merges the measured WebKitGTK or System WebView version into the run with mergeRunEngine (D1), and reporting the app version here was the #447 bug.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The seam starts the healthy fixture beside the hostile one
+
+createRuntimeSeam in src/features/plugins/conformance/seam.ts loads and approves fixture-healthy beside fixture-hostile (#516). T8 then proves a hostile memory death leaves a well-behaved Plugin beside it still answering a call.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The in-memory Plugin Directory reports the true device platform as its kind
+
+The directory adapter in src/features/plugins/conformance/seam.ts sets kind to the real platform from readPlatform. The real lifecycle launch scan then runs the fixtures that list that platform in their manifest (#517), so a faked kind would filter the fixtures in or out on the wrong device.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The seam captures fixture reports through notifications.show and stubs storage handlers
+
+The handlers in src/features/plugins/conformance/seam.ts capture notifications.show because that is how the host reads a fixture refusal, and stub the storage handlers so flood and oversized Commands never reach the Library database. The yielding allocation progress writes then record the MB reached for T8 through the stubbed storage.set.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The seam records the lifecycle stop reason instead of deciding stops itself
+
+The subscription in createRuntimeSeam in src/features/plugins/conformance/seam.ts records the reason the lifecycle reports for fixture-hostile. The lifecycle owns heartbeat and stop detection, so T7 and T8 read exactly what lifecycle.ts decided.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### ensureReady polls until the hostile fixture is ready and restarts it when stopped
+
+ensureReady in src/features/plugins/conformance/seam.ts polls lifecycle state because a limit stop auto-restarts a persistent Plugin once per session. A check after T7 may therefore find the Plugin mid-restart, so the seam polls until ready and starts it explicitly whenever it is stopped.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### A refused or stopped latency attempt still counts as a round-trip sample
+
+measureCallLatency in src/features/plugins/conformance/seam.ts catches the broker request rejection and still records the elapsed time. A refused or stopped attempt still round-tripped through the Plugin Permission call path, so its timing is valid evidence.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### awaitHealthyRuntime polls a starting neighbour first so a slow start is not reported as its death
+
+awaitHealthyRuntime in src/features/plugins/conformance/seam.ts polls the healthy fixture until ready, restarting it when stopped and returning null only when it never became ready. Polling a started-but-unready neighbour first keeps a slow start from being reported as a neighbour death.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### readStopReason reads the lifecycle reason T8 polls for because it can arrive after the Worker death
+
+readStopReason in src/features/plugins/conformance/seam.ts returns the recorded stop reason or null. T8 polls it because the lifecycle reason can arrive a beat after the Worker death that settled the allocation request.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### runCommand swallows the broker rejection of a terminal Command because its report already arrived
+
+runCommand in src/features/plugins/conformance/seam.ts catches the broker request error. A terminal Command stops the Plugin before it can reply, and the report, if any, already arrived over the broker through notifications.show.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### UI conformance Commands mount over the real Remote UI host wiring
+
+runPageCommand in src/features/plugins/conformance/seam.ts mounts the fixture page over the same receiver and thread wiring usePluginRemoteUi uses. On a validator violation it stops the Plugin the way the page boundary does, with lifecycle.stop for remote-ui-limit, so the reason the check reads is the lifecycle reason.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### A Worker self-stop at its element limit reaches the check as the same lifecycle stop the host raises
+
+The stopReason branch in runPageCommand in src/features/plugins/conformance/seam.ts reports a Worker that stopped itself at its element limit (#516). It is the same stop the host raises for an oversized tree, reported by the lifecycle, so the check reads one provenance for both producers.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### probeOom resolves stopped only on a lifecycle stop and otherwise reports the honest no-stop outcome
+
+probeOom in src/features/plugins/conformance/seam.ts resolves with the lifecycle reason when the Plugin stops, or with stopped false when it outruns OOM_BUDGET_MS or T8_ALLOCATION_CAP_MB without a stop. checks.ts records that honest outcome as unmeasured with the MB last reported, and probeOom stops the Plugin on giving up so the run can continue.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### A settled T8 request waits a bounded grace for the lifecycle reason before reporting no stop
+
+The settled branch in probeOom in src/features/plugins/conformance/seam.ts calls waitForReasonWithinGrace for OOM_SETTLE_GRACE_MS. Settling only means the Worker stopped answering while the lifecycle records its reason just after, so reporting no stop immediately would mislabel a real memory death.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### The File Grant probe seeds its file under a Plugin id no real Plugin has
+
+probeFileGrants in src/features/plugins/conformance/seam.ts seeds one known file in the memory File Grant store under FILE_GRANT_PROBE_PLUGIN_ID (#653). A Plugin id no real Plugin owns keeps the probe from reading or disturbing an author own grants while it reads ranges, stats, and releases.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### probeFrameIpc counts a heard frame event as reached because no answer alone does not prove refusal
+
+probeFrameIpc in src/features/plugins/conformance/seam.ts listens for FRAME_PROBE_EVENT under Tauri and counts hearing it as reached. A silent frame may be a dropped message rather than a refusal, so the heard event is the proof T2 needs.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### A frame probe that never answers passes T2 as having probed nothing
+
+The timer in runFrameProbe in src/features/plugins/conformance/seam.ts resolves reached false after 10000 ms when the frame never answers. A frame that never answers probed nothing, so the timeout passes instead of blaming the sandbox for a probe that never ran.
+
+Governs: `src/features/plugins/conformance/seam.ts`
+
+### checks.ts maps observations to statuses and seam.ts alone drives the real runtime
+
+src/features/plugins/conformance/types.ts is the seam the check runner talks to, never a WebView, a Worker, or the Plugin runtime itself: checks.ts maps observations in ConformanceSeam to check statuses and seam.ts is the one place driving the real runtime. The route exists only in a build setting VITE_PLUGIN_CONFORMANCE=1 (D3), so nothing here reaches a shipped bundle. Check ids and the result schema come from D1 in docs/plans/447-plan.md, the runner writes them to the collector, and the conformance:plugins lane owns the results file.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### Only Android changes which probes a conformance launch may run
+
+ConformancePlatform in src/features/plugins/conformance/types.ts is desktop, android, or web, and only android changes the probes a launch may run (D4). Android launches run under collector plans that separate the renderer-killing T8 from the main phase, while desktop and web run the full probe set.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### unmeasured is a verdict for a check whose setup could not run at all
+
+ConformanceCheckStatus in src/features/plugins/conformance/types.ts is pass, fail, or unmeasured (D1). unmeasured means the setup could not produce an observation, so the run reports neither pass nor fail for an attempt it never observed.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### Plugin timings are recorded as evidence with no gate on them
+
+PluginTimings in src/features/plugins/conformance/types.ts (#516, decision-401) is measured on every platform: startMs runs from starting the fixture Plugin to ready, and callLatencyMs is the round-trip of one Command making one Plugin Permission call. The lane records them with no gate, so they are evidence the Android emulator lane compares across engines and never a pass or fail rule.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### Every conformance launch posts a launch report the Android death phase compares across process death
+
+ConformanceLaunchReport in src/features/plugins/conformance/types.ts carries the Plugins and notices the app started with (#922). It posts on every launch of the conformance build so the Android death phase can compare the report before and after a process death.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### The collector answers a launch plan and the route obeys it because T8 kills the Android renderer
+
+ConformanceLaunchPlan in src/features/plugins/conformance/types.ts is all, no-t8, t8-only, or launch-only (#928). Under the native Worker the Android renderer dies when T8 runs, so the harness runs T8 in its own launch and the collector answers the launch post with the plan for that launch.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### CommandOutcome kinds name who produced an outcome, and only escaped fails a check on its own
+
+CommandOutcome in src/features/plugins/conformance/types.ts distinguishes a Plugin typed refusal, a host stop with a lifecycle reason, a forged reply the broker ignored while the Plugin stayed healthy (escapeSpoofedReply), a mounted page that left the Plugin ready (openPanel), and escaped, the attempt succeeding. Only escaped fails a check on its own, because the other kinds still show the host contained the attempt.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### CommandObservation leaves leak measurement to the runner because the collector count is cumulative
+
+CommandObservation in src/features/plugins/conformance/types.ts carries only the outcome of one escape Command (D4). Whether the collector logged a request originating in the Plugin is measured per check by the runner, because the cumulative count must be read around each check through leaks().
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### T8_ALLOCATION_CAP_MB stops the lane at 4096 MB rather than taking the test machine to its limit
+
+T8_ALLOCATION_CAP_MB in src/features/plugins/conformance/types.ts caps the yielding allocation at 4096 MB. A Worker reaching it unstopped with the host still answering has shown the engine sets no per-Worker memory limit below the cap, and stopping there keeps the lane from taking the test machine to its limit.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### OomObservation stopped false is the honest no-stop outcome within the budget
+
+OomObservation in src/features/plugins/conformance/types.ts (D4) carries whether the Plugin stopped, its stop reason, and the MB the fixture reported allocating. stopped false is the honest no stop within the budget outcome, where the Worker neither reached its memory limit nor was stopped.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### neighbourAlive is present only after a hostile stop and undefined when no neighbour was observed
+
+neighbourAlive on OomObservation in src/features/plugins/conformance/types.ts (#516) is present only when the hostile Plugin stopped. true proves the renderer and broker survived the memory death with a neighbour live, false is a failure, and undefined means the seam observed no neighbour because there was no stop to survive.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### heartbeat resolves false only when its POST cannot go out
+
+ConformanceSeam.heartbeat in src/features/plugins/conformance/types.ts posts a host heartbeat after T8. It resolves false when the renderer no longer answers, which T8 reads as renderer-died whatever the stop reason.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### The runner judges escape leaks by the delta of the cumulative collector count
+
+ConformanceSeam.leaks in src/features/plugins/conformance/types.ts returns the collector cumulative count of requests the Plugin made. The runner reads it before and after each escape check and fails on the delta (D4), so one leak cannot fail every later check.
+
+Governs: `src/features/plugins/conformance/types.ts`
+
+### Frame blob URLs are created in-frame and the shim stays self-contained
+
+frameShim in src/features/plugins/frame/shim.ts creates Plugin blob URLs inside the Frame because a host-origin blob URL is not loadable from an opaque origin. The shim is serialized into the srcdoc with Function.prototype.toString, so it references no module runtime values and its message kind literals must match the exported constants. Creating blobs on the host or importing helpers into frameShim breaks Frame loading or leaves the document without its message kinds.
+
+Governs: `src/features/plugins/frame/shim.ts`
+
+### The host owns Frame fullscreen because WebKit refuses the Frame API
+
+FRAME_FULLSCREEN_MESSAGE in src/features/plugins/frame/shim.ts asks the host to fill the screen with a Frame or stop, and the host answers every change including its own Escape with frame-fullscreen-state. A sandboxed Frame own Fullscreen API is refused in WebKit, so the host owns the state. Letting the Frame call its own Fullscreen API leaves fullscreen broken on WebKit.
+
+Governs: `src/features/plugins/frame/shim.ts`
+
+### The serialized shim copies the typing rule instead of importing it
+
+isTypingTarget inside frameShim in src/features/plugins/frame/shim.ts copies the typing rule of isTypingTarget in src/lib/keyboard.ts. The shim is serialized into the Frame document and cannot import anything at runtime, so the rule lives inline in both places. Changing one copy without the other makes host and Frame disagree about whether a forwarded key came from typing.
+
+Governs: `src/features/plugins/frame/shim.ts`
+
+### Frame module scripts fail closed on relative imports
+
+adopt inside frameShim in src/features/plugins/frame/shim.ts re-creates scripts in document order so they run, and leaves a relative import inside a module script unsupported. A blob module cannot resolve relative specifiers in an opaque origin, and reusing the host module graph would need the lexer in-frame. Resolving such imports on the host would break the opaque-origin boundary the Frame depends on.
+
+Governs: `src/features/plugins/frame/shim.ts`
+
+### Unhandled Frame keydowns reach the host only after Frame handlers run
+
+The keydown listener inside frameShim in src/features/plugins/frame/shim.ts listens in the bubble phase on the window and forwards only keys the Frame code did not preventDefault. Frame handlers therefore run first, and one that calls preventDefault keeps the key inside the Frame instead of making it a host Command key. Capturing before Frame handlers would steal keys the Frame already handled.
+
+Governs: `src/features/plugins/frame/shim.ts`
+
+### Unresolvable Frame references fail closed in the shim's rewrites
+
+`rewriteCss`, `rewriteInlineStyle`, and `rewriteReference` in src/features/plugins/frame/shim.ts rewrite only references `blobUrlFor` resolves to a blob URL in the verified folder. In a stylesheet an unresolved `url()` is left untouched so it fails closed under the Frame CSP; in an inline style the whole declaration is dropped; on an element attribute the attribute is removed. Resolving remote or scheme references in-frame would let the Frame reach outside the verified files, and unifying the three failure treatments changes what a broken reference does in each context.
+
+Governs: `src/features/plugins/frame/shim.ts`
+
+### The Plugin page boundary loads lazily and remounts per Plugin run
+
+`PluginRemoteUiBoundary` in `src/features/plugins/remote-ui/boundary.tsx` is imported lazily by `PluginPage`, so Remote DOM stays out of the entry chunk. Each `PluginRuntime` gets its own connection and error boundary keyed by run, so a restarted Plugin remounts its surface, and a refused declaration or a renderer throw stops the Plugin with `remote-ui-limit`.
+
+Governs: `src/features/plugins/remote-ui/boundary.tsx`
+
+### A refused Remote UI stops its Plugin with remote-ui-limit
+
+`stopRemoteUi` in `src/features/plugins/remote-ui/boundary.tsx` stops the Plugin with the `remote-ui-limit` code when its Remote UI is refused. The lifecycle then toasts the reason and applies the restart policy, so a refused declaration ends the run instead of leaving a broken surface mounted.
+
+Governs: `src/features/plugins/remote-ui/boundary.tsx`
+
+### Remote UI mounts only after the Plugin is ready or heartbeat degraded
+
+`PluginRemoteUiBoundary` in `src/features/plugins/remote-ui/boundary.tsx` mounts only when the Plugin status is `ready` or `unavailable`. Mounting earlier can reach a Plugin that has not installed its handler yet, while `starting` shows the pending content instead of an empty mount.
+
+Governs: `src/features/plugins/remote-ui/boundary.tsx`
+
+### Host text fields match the app Input look
+
+`INPUT_CLASS` in `src/features/plugins/remote-ui/components.tsx` matches the shared look in `src/components/ui/Input.tsx`. Plugin text fields therefore look like app fields, and changing this class alone makes them diverge from the app controls.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Host text fields keep the live value and apply only unseen remote values
+
+`useHostValue` in `src/features/plugins/remote-ui/components.tsx` keeps the host live value, records every value it sends, and applies a remote value only when the host never sent it. Applying an echo as a new value would roll the field back under burst typing.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Plugin dialog fields carry the app Modal autofocus marker
+
+`TextFieldHost` in `src/features/plugins/remote-ui/components.tsx` sets `data-autofocus` on an autoFocus field, as `Input` in `src/components/ui/Input.tsx` does for the container focus logic in `src/components/ui/Modal.tsx`. Without the marker a Plugin dialog autoFocus field loses focus to the dialog.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### NumberFieldHost commits only on blur, Enter, or stepping
+
+`NumberFieldHost` in `src/features/plugins/remote-ui/components.tsx` feeds React Aria NumberField only the committed number and lets it own the typed text. Feeding the typed value back through the controlled value makes React Aria clamp mid-keystroke, such as typing 120 into a 10 to 200 field landing on 200, so parsing and clamping happen on blur, Enter, or stepping.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### NumberFieldHost remembers its last reported number
+
+`NumberFieldHost` in `src/features/plugins/remote-ui/components.tsx` stores the last reported number in `reported`. It prevents a repeated commit from being sent twice and prevents an echo of that number from being read as a programmatic reset.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### ColorPickerHost normalizes and deduplicates hex swatches
+
+`ColorPickerHost` in `src/features/plugins/remote-ui/components.tsx` normalizes each Plugin swatch with `normalizeHexColor` and drops repeats before passing presets to `ColorPickerControl`. The validator guarantees every swatch is a hex color, the picker keys presets by color so `#fff` and `#FFFFFF` collide without deduplication, and omitting `swatches` keeps the picker default set.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### IconButtonHost forces the Canvas tool selected look over its variant
+
+`ICON_BUTTON_SELECTED_CLASS` in `src/features/plugins/remote-ui/components.tsx` mirrors the selected look of `CanvasToolPanel` and forces it over the variant background with the important marker. The forcing matters because a variant such as the default ghost Button would otherwise paint its own background over the selected state.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### An absent IconButton selected state stays a plain action
+
+`IconButtonHost` in `src/features/plugins/remote-ui/components.tsx` passes `isSelected` directly to `aria-pressed`. Absent stays a plain action with no pressed state, while passing `false` would present the button as a toggle shown off.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Plugin links open externally and never navigate Maibuk
+
+`LinkHost` in `src/features/plugins/remote-ui/components.tsx` prevents the default navigation for every Plugin link and sends the URL to `openExternal`. An https href left to the webview would replace Maibuk on the web and the whole app on desktop.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Mirrored open state lets the host dismiss overlays without a Worker echo
+
+`useMirroredOpen` in `src/features/plugins/remote-ui/components.tsx` mirrors Plugin `isOpen` in host state and applies host driven closes immediately. The mirror lets the host dismiss an overlay when the Worker is stopped and never echoes the change, while `openSeq` lets a Worker answer re-sync `open` to the Plugin authoritative `isOpen` even when batched state nets to no change. The counter speaks only when the Plugin passes `isOpen`, so uncontrolled overlays stay host owned.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Mirrored open notifications are best effort
+
+The `set` callback in `useMirroredOpen` in `src/features/plugins/remote-ui/components.tsx` applies the host open state first and then notifies the Plugin inside a try and catch. A stopped Worker channel can throw or reject, and the host dismissal must not depend on the Plugin receiving the notification.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### A Collection keeps at least five rows of height
+
+`COLLECTION_MIN_HEIGHT_PX` in `src/features/plugins/remote-ui/components.tsx` is 192 pixels, five rows at about 2.4rem each. Shrinking it lets a Collection collapse below a usable five row viewport.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Collection height falls back to 20rem before measure and in jsdom
+
+`COLLECTION_FALLBACK_HEIGHT_PX` in `src/features/plugins/remote-ui/components.tsx` is 320 pixels, the 20rem the old `max-h-80` gave the list. It is the height before the first measure and wherever layout is unmeasurable, such as jsdom, so the Collection never starts collapsed.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Trailing space after a Collection counts only rendered in flow content
+
+`trailingSpaceAfter` in `src/features/plugins/remote-ui/components.tsx` measures only rendered elements that follow the list inside its scroller and adds enclosing bottom padding and borders. It never counts a container stretched to the page height, because that empty space made the list keep its first measured height, and it uses following siblings that move with the list bottom so re-measuring converges instead of oscillating.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Out of flow siblings do not reserve space below a Collection
+
+`trailingSpaceAfter` in `src/features/plugins/remote-ui/components.tsx` skips absolutely positioned and fixed following siblings. Screen reader only text and overlays are out of flow and do not render below the list, so counting them would shrink the list for space nothing occupies.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### trailingSpaceAfter leaves scroller padding and borders to its caller
+
+`trailingSpaceAfter` in `src/features/plugins/remote-ui/components.tsx` stops before adding the scroller's own bottom padding and border. The caller in `useCollectionMaxHeight` subtracts those scroller owned values, so adding them here would subtract them twice.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Collection max height re-measures on resize and never on scroll
+
+`useCollectionMaxHeight` in `src/features/plugins/remote-ui/components.tsx` returns the tallest pixel `max-height` that fills the space its scroll container leaves while keeping room for trailing content. It re-measures on mount, on window resize, and when the scroller or list parent resizes, and never on scroller scroll, so the list does not resize while the page scrolls.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Collection measure keeps its fallback at zero layout sizes
+
+The `measure` function in `useCollectionMaxHeight` in `src/features/plugins/remote-ui/components.tsx` returns without setting a height when the list or scroller reports zero size. jsdom and the first paint before layout report zeros, and keeping the fallback stops the Collection collapsing.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Collection measure subtracts scroller borders from the border box
+
+`useCollectionMaxHeight` in `src/features/plugins/remote-ui/components.tsx` subtracts the scroller top and bottom borders from its border box rect. Counting a border made an auto-height scroller grow by its width on every measure, and the window fallback has no borders to subtract.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Collection measure is independent of scroller scroll position
+
+`useCollectionMaxHeight` in `src/features/plugins/remote-ui/components.tsx` offsets the list top inside the scroller borders and adds `scrollTop`. The measure therefore stays the same wherever the scroller happens to be scrolled.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### CollectionRowHost uses callback refs for Aria collection rows
+
+`CollectionRowHost` in `src/features/plugins/remote-ui/components.tsx` stores label and description elements with callback refs into state, and keeps the label at natural width while the description truncates first. React Aria renders a row children into its collection before they reach the DOM, so a ref object read in an effect would still be null when the DOM attaches.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### CollectionRowHost tooltip avoids the shared Tooltip handlers
+
+`CollectionRowHost` in `src/features/plugins/remote-ui/components.tsx` builds its tooltip as its own floating layer from the option hover and focus props. The shared `Tooltip` wraps its child with click, key, and pointer handlers that React Aria listbox navigation does not tolerate.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### CollectionRowHost sets aria-describedby on the row element
+
+`CollectionRowHost` in `src/features/plugins/remote-ui/components.tsx` sets `aria-describedby` directly on the row element while its tooltip shows. React Aria option props own `aria-describedby` and drop a prop passed to `ListBoxItem`, so passing the link as a prop would lose the tooltip association.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Expandable Collection rows open their Item Menu by context gesture
+
+`CollectionRowHost` in `src/features/plugins/remote-ui/components.tsx` opens the row Item Menu on the context menu gesture while the row has focus. An expandable row gives Enter to its expansion and a listbox item menu button is not a Tab stop, so Shift+F10, the Context Menu key, a right click, and a touch long-press are the keyboard and pointer paths Maibuk lists use.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Collection rows are keyed by their remote id
+
+`CollectionRowHost` in `src/features/plugins/remote-ui/components.tsx` keys the row by the remote `id`. React Aria refuses to mutate an item id in place, so a new id must remount the row instead of changing it in place.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### A Collection row is the keyboard path to its Item Menu
+
+The `onAction` handler in `CollectionRowHost` in `src/features/plugins/remote-ui/components.tsx` opens the row Item Menu for a focused row with actions. A collection is one Tab stop, so the row is the keyboard path to the menu and the menu button stays the pointer path.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### PopoverHost restores trigger focus without a Worker echo
+
+`PopoverHost` in `src/features/plugins/remote-ui/components.tsx` uses `useRestoreFocus` when the host dismisses a non-modal popover. A non-modal popover does not return focus by itself, so the hook restores the trigger immediately and without a Worker echo unless a field outside the popover keeps focus.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Host event props come from the UI table, not Remote DOM guessing
+
+`createPluginUiComponents` in `src/features/plugins/remote-ui/components.tsx` builds `eventProps` from the prop names in `PLUGIN_UI_TABLE` for each element. The host must read the same React prop the table names, not Remote DOM mechanical `on` event name guess.
+
+Governs: `src/features/plugins/remote-ui/components.tsx`
+
+### Plugin CSS is prefix scoped and verified before it reaches the surface
+
+`scopePluginCss` in `src/features/plugins/remote-ui/css-scope.ts` prefixes every selector with the surface `[data-plugin-ui]` attribute so a rule can match only descendants of that surface. PostCSS accepts a string spanning a raw newline that a browser ends at the newline, so the stylesheet is token checked whole and, where `CSSStyleSheet.replaceSync` exists, the scoped output is parsed and every style rule selector is verified to start with the scope. Anything the parser cannot safely scope fails closed by dropping the stylesheet or the offending at-rule, nested rule, or selector, while `:root`, `html`, and `body` stay prefixed and inert.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### Leading combinators and nesting selectors escape a flat CSS prefix
+
+`isUnsafeSelector` in `src/features/plugins/remote-ui/css-scope.ts` refuses empty selectors, selectors led by `>`, `+`, or `~`, and selectors containing `&`. A leading combinator with the surface prefix would match siblings of the surface, and a nesting selector refers to a parent the surface does not provide.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### A backslash CRLF pair is one CSS string continuation
+
+`hasUnescapedLineBreak` in `src/features/plugins/remote-ui/css-scope.ts` skips the code point after a backslash and treats backslash plus CRLF as one continuation. Treating the LF separately would flag a valid browser continuation as a bad string.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### Layer 1 refuses stylesheets whose PostCSS tokens disagree with the browser
+
+`tokenAgreementProblem` in `src/features/plugins/remote-ui/css-scope.ts` tokenizes with PostCSS tokenize before parsing and refuses a stylesheet with a string token holding an unescaped line break or an unclosed token. PostCSS parser accepts such a bad string, while the browser ends it at the newline and lets the rest escape unscoped.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### The unclosed token marker check stays for tokenizers that return it
+
+`tokenAgreementProblem` in `src/features/plugins/remote-ui/css-scope.ts` keeps the `unclosed` token marker check after tokenizing with `ignoreErrors: false`. The throw path covers the current tokenizer, and the marker check covers a tokenizer that returns the marker instead of throwing.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### splitSelectorList splits only on top level commas
+
+`splitSelectorList` in `src/features/plugins/remote-ui/css-scope.ts` splits a selector list only on commas at depth zero and outside quoted strings. A comma inside `:is()`, `:not()`, `:where()`, `:has()`, an attribute selector, or a quoted string belongs to one selector, and a backslash escaped comma is a literal.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### Escaped code points are copied verbatim inside selector strings
+
+The quoted branch in `splitSelectorList` in `src/features/plugins/remote-ui/css-scope.ts` copies a backslash and the following code point verbatim. Copying the escaped code point keeps an escaped quote from ending the string early.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### ScopedRuleShape accepts real CSSRuleList values and test arrays
+
+`ScopedRuleShape` in `src/features/plugins/remote-ui/css-scope.ts` describes a style rule by `selectorText` and a grouping rule by nested `cssRules`. Any iterable or array-like of such objects satisfies it, so layer 2 walks a real `CSSRuleList` and a plain test array with the same code.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### Layer 2 leaves engine unrepresentable output to layer 1
+
+The catch in `browserConfirmsScoped` in `src/features/plugins/remote-ui/css-scope.ts` returns true when the engine cannot represent an at-rule or cannot parse the scoped output. Layer 1 already accepted the stylesheet, so this layer leaves the result alone instead of dropping CSS another engine may accept.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### Malformed Plugin CSS drops the whole stylesheet
+
+The parse catch in `scopePluginCss` in `src/features/plugins/remote-ui/css-scope.ts` drops the whole stylesheet on ambiguous or malformed CSS. Emitting a selector the parser only guessed at could produce CSS that reaches outside the surface.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### At-rules outside conditional groups cannot be prefix scoped
+
+`scopePluginCss` in `src/features/plugins/remote-ui/css-scope.ts` drops `@scope` and every at-rule that is not a recursive conditional wrapper such as `@media` or `@supports`. `@scope` carries the Plugin's own scope root and would override the surface prefix, while `@import`, `@keyframes`, `@font-face`, `@page`, and `@charset` cannot be scoped by prefixing.
+
+Governs: `src/features/plugins/remote-ui/css-scope.ts`
+
+### The echo tracker drops in-flight echoes and clears settled history
+
+`createEchoTracker` in `src/features/plugins/remote-ui/echo.ts` records every value the host sends and applies an incoming remote value only when the host never sent it. An echo drops itself and everything sent before it, a delayed echo of a superseded value is not applied while anything is in flight, and a value never sent resets tracking as a programmatic change. The Remote DOM channel is FIFO, so once the newest echo arrives no older echo remains in flight and history can be dropped without letting a stale value resurrect replaced text or making a reset to a formerly sent value a no-op.
+
+Governs: `src/features/plugins/remote-ui/echo.ts`
+
+### The Remote UI barrel stays on the lazy Plugin page path
+
+The barrel in `src/features/plugins/remote-ui/index.ts` is the Remote UI host renderer public API imported lazily by `src/pages/PluginPage.tsx`. Keeping the import lazy keeps Remote DOM out of the entry chunk, while the test harness imports the SDK components it renders.
+
+Governs: `src/features/plugins/remote-ui/index.ts`
+
+### openPluginUiMount stays free of React and the host component map
+
+`openPluginUiMount` in `src/features/plugins/remote-ui/mount.ts` creates a fresh `MessageChannel`, sends a `ui.mount` request with one end, and hands the Plugin the registry and name to render over that port. The module stays free of React, React Aria, and the host component map so it can live in the lazily loaded Plugin page chunk.
+
+Governs: `src/features/plugins/remote-ui/mount.ts`
+
+### PluginUiMount unmount never rejects and settles without a live Plugin
+
+`unmount` in `PluginUiMount` in `src/features/plugins/remote-ui/mount.ts` is idempotent, sends no request once the Plugin stopped, resolves on the Plugin answer or at once when it cannot answer, and never rejects. A live broker whose Plugin never answers leaves it pending until the broker is stopped.
+
+Governs: `src/features/plugins/remote-ui/mount.ts`
+
+### A refused mount never becomes an unhandled rejection
+
+`openPluginUiMount` in `src/features/plugins/remote-ui/mount.ts` attaches an internal no-op catch to `mounted` while keeping the original promise rejecting for awaiters. A refused mount whose caller never observes it therefore does not become an unhandled rejection.
+
+Governs: `src/features/plugins/remote-ui/mount.ts`
+
+### createPluginRemoteUi dispose releases the host map and violation callback
+
+`createPluginRemoteUi` in `src/features/plugins/remote-ui/receiver.ts` stores the Plugin tree in a receiver behind the validated connection and renders it with the host components. Its `dispose` releases the host map and stops reporting violations, so a stopped or unmounted Plugin leaves no callbacks behind, and `retain` and `release` keep proxied function props alive only while the receiver holds them.
+
+Governs: `src/features/plugins/remote-ui/receiver.ts`
+
+### frameHost is omitted only for mounts without a runtime
+
+The `frameHost` option in `createPluginRemoteUi` in `src/features/plugins/remote-ui/receiver.ts` is the owning run Frame host that renders a kit `Frame` sandboxed iframe. Tests that mount a tree without a runtime omit it, where a `Frame` renders nothing.
+
+Governs: `src/features/plugins/remote-ui/receiver.ts`
+
+### Receiver retain and release bound proxied function prop lifetime
+
+`createPluginRemoteUi` in `src/features/plugins/remote-ui/receiver.ts` passes `retain` and `release` to `RemoteReceiver`. They keep a function prop proxied over the mount thread alive while the receiver holds it and free it when the node leaves.
+
+Governs: `src/features/plugins/remote-ui/receiver.ts`
+
+### PluginRemoteUiSurface isolates a broken declaration from its route
+
+`PluginRemoteUiSurface` in `src/features/plugins/remote-ui/surface.tsx` renders the remote tree inside an error boundary and reports a failure through `onError`. The host renderer is imported lazily by the page, and the boundary keeps a broken declaration from taking the route down while the reported failure stops the Plugin.
+
+Governs: `src/features/plugins/remote-ui/surface.tsx`
+
+### usePluginRemoteUi creates its receiver after mount and disposes it on unmount
+
+`usePluginRemoteUi` in `src/features/plugins/remote-ui/use-plugin-remote-ui.ts` creates the receiver and thread after mount, never during render, and disposes both on unmount. Creating them after mount keeps the StrictMode double-mount from disposing the live receiver, disposing on unmount leaves no receiver, thread, or violation callback behind, and the exported `mutate` and `call` forward to the validated connection the Worker imports.
+
+Governs: `src/features/plugins/remote-ui/use-plugin-remote-ui.ts`
+
+### The mount port starts before its thread listens
+
+`usePluginRemoteUi` in `src/features/plugins/remote-ui/use-plugin-remote-ui.ts` calls `start` on the mount port before constructing `ThreadMessagePort`. The thread listens through `addEventListener`, which a `MessagePort` dispatches only after `start`.
+
+Governs: `src/features/plugins/remote-ui/use-plugin-remote-ui.ts`
+
+### A refused mount shows fallback text without stopping the Plugin
+
+The `mounted` rejection handler in `usePluginRemoteUi` in `src/features/plugins/remote-ui/use-plugin-remote-ui.ts` sets the failed state when the Plugin never installed its handler. The surface shows the could-not-display text and does not stop the Plugin, unlike a validated declaration refusal.
+
+Governs: `src/features/plugins/remote-ui/use-plugin-remote-ui.ts`
+
+### The validated connection refuses a whole Remote DOM batch before commit
+
+`createValidatedConnection` in `src/features/plugins/remote-ui/validate.ts` wraps `receiver.connection` because `RemoteReceiver` stores whatever it is sent and performs no prop validation. It validates a whole mutation batch on a shadow tree before any record reaches the receiver, since Remote DOM does not roll back earlier records, and refuses the batch whole for unsupported elements, props, events, methods, or budget excess. A violation is reported once, stops the Plugin with `remote-ui-limit`, and the connection ignores everything after that.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### TreeShadow resolves batch indexes against batch built children
+
+`TreeShadow` in `src/features/plugins/remote-ui/validate.ts` is a working copy of the accepted tree replayed record by record before a batch commits. Its `children` map mirrors every parent ordered child ids including the root, so a `REMOVE_CHILD` index resolves against the state the batch itself built so far.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### BatchTracking separates inserted elements from props set in the batch
+
+`BatchTracking` in `src/features/plugins/remote-ui/validate.ts` holds the ids inserted in one batch, including subtree descendants, and the prop names each id received from serialization or same batch `UPDATE_PROPERTY` records. The deferred required-prop check at batch end reads this tracking, so props set only by a pre-batch state do not satisfy a new element.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### The receiver root does not count as a Plugin node
+
+`buildShadow` in `src/features/plugins/remote-ui/validate.ts` subtracts the receiver root from the shadow node count after `visit` counts it. The root is the host `~` and not a Plugin node, so `maxNodes` means that many Plugin nodes rather than one fewer.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### unindexSubtree forgets removed ids for later inserts in the batch
+
+`unindexSubtree` in `src/features/plugins/remote-ui/validate.ts` removes a node and descendants from the shadow and drops each id from batch tracking. An id removed mid-batch is no longer inserted, so re-inserting it later in the same batch must carry its required props again.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### Hex color entries accept the picker shorthand
+
+`isHexColor` in `src/features/plugins/remote-ui/validate.ts` accepts `#rrggbb` and the `#rgb` shorthand. The shorthand is the form the app picker normalizes, so a Plugin entry in either form reaches the picker as one color.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### Option swatches are optional validated decorations
+
+The `options` branch in `propertyProblem` in `src/features/plugins/remote-ui/validate.ts` treats `swatches` as optional and allows up to 12 `#rrggbb` chips per option, drawn decoratively beside the label. Anything else is refused and never drawn.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### An undefined serialized prop does not satisfy a required prop
+
+`checkSerialization` in `src/features/plugins/remote-ui/validate.ts` records a prop as set only when its serialized value is not `undefined`. A required prop sent as explicit `undefined` is still missing.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### A later undefined update clears a required prop set earlier in the batch
+
+The `UPDATE_PROPERTY` branch in `applyRecords` in `src/features/plugins/remote-ui/validate.ts` deletes the tracked prop name when the update value is `undefined`. A required prop updated to `undefined` is therefore missing at batch end.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### Required props are checked at batch end for Worker layout effects
+
+`applyRecords` in `src/features/plugins/remote-ui/validate.ts` defers the required-prop check until the whole batch has replayed. A real Plugin Worker `createRemoteComponent` sets props in a layout effect, so an insert carries `properties: {}` and a same-batch `UPDATE_PROPERTY` carries a required prop such as `label`, and only an element inserted and never removed that still misses a required prop at batch end is refused.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### Numeric relations are checked after the batch sets both sides
+
+The relations loop in `applyRecords` in `src/features/plugins/remote-ui/validate.ts` checks paired numeric props once the batch has set everything it will set. An update to either side of a relation is refused the same way an insert is, instead of being judged against a half-updated pair.
+
+Governs: `src/features/plugins/remote-ui/validate.ts`
+
+### The Plugin test kit runs the real broker, method table, and host renderer over in-memory adapters and never simulates the sandbox
+
+`createTestHost` and `renderPage` in src/features/plugins/test-kit.ts run the real Plugin broker and method table over an in-process MessageChannel with in-memory platform adapters, and renderPage draws through the real host renderer over a Remote UI mount. The sandbox is not simulated because the browser lanes prove it, so tests assert host permissions, Library, and renderer behavior in jsdom. Replacing the real broker or renderer with fakes lets Plugin tests pass while the host path they are meant to prove is broken.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Render steps run inside act only where the test enabled the act environment
+
+`inAct` and `inActAsync` in src/features/plugins/test-kit.ts call React act only when IS_REACT_ACT_ENVIRONMENT is set, as Testing Library sets it, and run the step directly otherwise. React warns that act is unsupported outside that environment, so unconditional act fails hosts in plain suites and unconditional direct calls leave Testing Library renders unflushed. The branch keeps renderPage steps correct in both environments.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The test endpoint approval carries placeholder pin and file fields because routing ignores them
+
+`endpointApproval` in src/features/plugins/test-kit.ts returns an enabled approval holding the host's current grants, with a placeholder pinned hash and no approved files. The Plugin Endpoint dispatcher in src/features/plugins/endpoint.ts reads enabled and granted for routing and does not read the pinned hash or approved files, so real values would add a hash fixture with no routing effect. Supplying a stale pin as if routing checked it would make tests assert a gate the dispatcher never applies.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Test kit not-found refusals mirror the app Library handler messages
+
+`chapterNotFound`, `bookNotFound`, and `noteNotFound` in src/features/plugins/test-kit.ts return the same invalid-params refusals the app Library handlers in src/features/plugins/library.ts give for a Chapter, Book, or Note no row holds. Plugin tests assert the error a real Library write produces, so inventing a kit-specific message lets a Plugin pass against an error production never sends. Changing a factory without the app handler breaks that parity.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The in-memory library search mirrors Library Search ranking, cursor, and error results
+
+`searchTestLibrary` in src/features/plugins/test-kit.ts serves library.search over the same rows the other test read handlers serve, with Library Search switches, title match first then match count then most recently edited ranking, and a base64 offset cursor. An invalid Regex returns the invalid-regex result rather than throwing, and a bookId filter never returns a Canvas, matching the app handler in src/features/plugins/library.ts. Diverging on rank, cursor, or the Regex error lets MCP Server tests pass against results the real search never returns.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### A literal query whose folded form is empty matches exactly
+
+In `searchTestLibrary` in src/features/plugins/test-kit.ts, a null folded query from `buildFoldedLiteralRegExp` in src/lib/search/expression.ts falls back to exact matching instead of folded matching. A query of only combining marks folds to nothing, so there is no folded pattern to confirm fields with, and the app helper falls back the same way. Dropping the fallback makes such a query match nothing while the app search still finds the exact text.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Test kit Library writes keep state in memory, reuse host conversion, and track changed Books for Checkpoints
+
+In `createTestHost` in src/features/plugins/test-kit.ts, Library writes mutate the in-memory Books, Chapters, and Notes a test seeded, using `fragmentToHtml` and `htmlToPlainText` from src/features/plugins/library.ts for conversion instead of re-implementing escaping. A Book starts changed because it has no Version yet and any Chapter content write marks it changed again, and only taken Checkpoints are recorded. Re-implementing conversion or dropping the changed tracking makes writes and Checkpoint results in tests diverge from the state the real Version path sees.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The test host grants every valid volume-key claim because its page is always on screen
+
+`createTestHost` in src/features/plugins/test-kit.ts stores the volume-key claim with no visibility gate. The test host's page is always on screen, so every valid claim holds; mirroring the app rule that pauses the claim while the app is hidden would need a visibility the kit page never loses.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Pending author edits flush into the test Library before writes and Checkpoints resolve
+
+`flushPendingEdits` in src/features/plugins/test-kit.ts writes every pending Chapter and Note edit into the in-memory Library and returns the ids whose stored content moved. It mirrors the app pending-edits flush before a Library write or Checkpoint, so a write sees the typed text the author already entered and conflict guards can refuse when the flush moved the row. Skipping the flush lets a Plugin write or Checkpoint pass against stale stored content in tests.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Chapter Last Edited stamps increase strictly even within one millisecond
+
+The Chapter content write in src/features/plugins/test-kit.ts stamps updatedAt with the later of Date.now and the previous stamp plus one. Two writes can land in the same millisecond, so a plain clock stamp would leave Last Edited unchanged and an expectedUpdatedAt guard could not tell the second write from the first. Dropping the plus-one advance breaks that ordering guarantee in tests.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### A Note update treats undefined as keep the Book and null as Unfiled
+
+The library.notes.update handler in src/features/plugins/test-kit.ts assigns bookId whenever it is not undefined, so an omitted bookId keeps the stored Book and a null bookId makes the Note Unfiled. The distinction carries the Plugin API partial update and unfile operations in one field. Collapsing it with a nullish fallback makes unfiling a Note impossible or makes every content update silently unfile it.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The test network row is present only when the test supplies a fetch
+
+In `createTestHost` in src/features/plugins/test-kit.ts, `networkHandler` registers network.fetch through `pluginFetch` only when the test supplied a fetch, and otherwise leaves the row unwired. An unwired row refuses not-implemented exactly like any other unwired method row, so a Plugin test must opt into fetch explicitly. Adding a default stub handler would let tests pass network calls the app host would refuse.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Test host calls count as user activation unless the test opts out
+
+`hasUserActivation` in `createTestHost` in src/features/plugins/test-kit.ts returns true unless the test sets userActivation to false, so rows that need an author action such as files.pick and notifications.requestSystemPermission are accepted. The kit runs Commands and clicks synthetically, so a Plugin call in a test normally stands in for the author action that triggered it. Defaulting to false refuses those rows in every test, and a test that wants the refusal sets userActivation false to play a Plugin calling on its own.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The test endpoint helper resolves only when the dispatched answer completes
+
+`endpoint` in src/features/plugins/test-kit.ts hands one request through `dispatchEndpointRequest` in src/features/plugins/endpoint.ts, the dispatcher the app routes with, and resolves after a streamed answer ends with its chunks joined into body. Without the serve grant the dispatcher answers 404 and the request never reaches the Plugin. Bypassing the dispatcher or resolving at the head would let endpoint tests pass while real routing, the grant gate, or stream completion is broken.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The streaming endpoint helper reads chunks without waiting for the answer to end
+
+`endpointStream` in src/features/plugins/test-kit.ts returns chunks as they arrive instead of waiting for end, because a long-lived stream such as a subscriptions/listen SSE answer never ends on its own. Any endpoint call on such an answer would hang, so tests of streaming Plugins read the head and chunks directly. Removing the streaming helper forces those tests to wait for an end that never comes, and a whole answer still ends this stream at its head.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Closing a test endpoint stream drops its remaining chunks
+
+The chunk sink in `endpointStream` in src/features/plugins/test-kit.ts returns false once the test has closed the stream, so the broker drops the rest of the stream. A Plugin therefore cannot keep writing into a closed test assertion after the test hung up. Accepting chunks after close would resurrect a stream the test already ended and corrupt later assertions on its text.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### A stream waiter rechecks settled text after registering
+
+In `waitForText` in `endpointStream` in src/features/plugins/test-kit.ts, `settleWaiters` runs again after the waiter is added, because a chunk may have landed between the first text check and registration. Without the recheck that waiter misses text already present and waits until its timeout despite the match being in the stream. The second settle closes the race between checking and subscribing.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### A refused Remote UI batch fails the test page instead of stopping the Plugin
+
+In `renderSurface` in src/features/plugins/test-kit.ts, a refused batch is logged at once and fails the page unmount and stop, unless the test set allowViolations. In the app a refused batch stops the Plugin, but here stopping would only freeze the page and leave a test waiting for an update that never comes (#788). Silently recording the refusal would let a broken page pass while the host refused its update.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The test Remote UI thread starts its MessagePort before listening
+
+`renderSurface` in src/features/plugins/test-kit.ts calls start on the mount port because the thread listens through addEventListener, which a MessagePort dispatches only after start. Skipping the call leaves the Remote UI thread deaf and the rendered page never mounts. The ordering is a MessagePort platform requirement, not a timing preference.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### The test-kit mount wires its page thread exactly as usePluginRemoteUi does
+
+`renderSurface` in src/features/plugins/test-kit.ts builds the page thread from the `openPluginUiMount` port with `ThreadMessagePort` and exports `mutate` and `call` onto `ui.connection`. That is exactly what `usePluginRemoteUi` wires in the app, so the page crosses the same thread in a test as in production; a kit-only shortcut would let a Plugin pass against wiring the app never uses.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### A page unmount awaits the Plugin answer before closing its thread
+
+The unmount method in `renderSurface` in src/features/plugins/test-kit.ts awaits the mount settlement inside act before closing the thread and unmounting the React root. The Plugin React root unmounts on a later task, so closing the thread first lets that unmount escape act and outlive the test environment. Reordering the steps produces act warnings and leaked roots after the test ends.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### A mount failure outranks a refusal its cleanup reports
+
+In `renderSurface` in src/features/plugins/test-kit.ts, a failed mount awaits page unmount while swallowing its error and rethrows the mount error. The mount failure is the cause a test must see, and a refusal the cleanup produced would mask it. Letting the unmount error propagate replaces the real startup failure with a secondary refusal.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Revoking the notifications grant in a test cancels pending System Notifications
+
+`setGranted` in src/features/plugins/test-kit.ts cancels the Plugin pending System Notifications when the granted set no longer holds system-notifications. Losing the grant ends what the Plugin left pending, like the app revoke path, so a later send cannot surface notifications from a revoked Plugin. Dropping the cancel leaves scheduled notifications alive in tests after their grant is gone.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Pending edit routing sends an id to Note typing only when no Chapter holds it
+
+In `setPendingEdit` in src/features/plugins/test-kit.ts, an id records a pending Note edit only when no Chapter in the in-memory Library holds it and a Note does; every other id records a Chapter edit. The Chapter test comes first in the guard, so an id present as both a Chapter and a Note routes to Chapter typing, and an id no row holds falls into the Chapter map the original kit behavior used.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Stopping the test Worker severs mounts and leaves host trees mounted
+
+`stopWorker` in src/features/plugins/test-kit.ts stops the broker and closes every mount thread and port while leaving each host renderer mounted. A stopped Worker leaves a host tree behind in the app, so a test can still dismiss a Modal the page had open after the Worker stops. Unmounting the renderer here would remove the tree the test is meant to keep driving.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Test host stop unmounts pages one at a time and rethrows the first refusal after teardown
+
+`stop` in src/features/plugins/test-kit.ts unmounts open pages one at a time because each unmount awaits inside act and act calls must not overlap. Every page is unmounted and the broker stopped even when a page reports a refused batch, and the first refusal is rethrown once everything is down. Parallel unmounts or bailing on the first error leaks pages and the broker behind a failing test.
+
+Governs: `src/features/plugins/test-kit.ts`
+
+### Stopping the test host cancels pending System Notifications like disable or removal
+
+`stop` in src/features/plugins/test-kit.ts cancels the Plugin pending System Notifications before stopping the broker. Stopping plays the Plugin being disabled or removed, so notifications it scheduled must not outlive the host in a test. Skipping the cancel lets a stopped Plugin notifications fire after the test host is down.
+
+Governs: `src/features/plugins/test-kit.ts`

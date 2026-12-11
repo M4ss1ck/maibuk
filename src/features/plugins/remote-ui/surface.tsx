@@ -1,10 +1,3 @@
-/**
- * The React surface a Plugin page mounts to draw its remote tree. The host
- * renderer is imported by the page lazily (it is only needed when a Plugin page
- * opens), and an error boundary keeps a broken declaration from taking the
- * route down: it reports the failure, which stops the Plugin.
- */
-
 import { Component, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RemoteRootRenderer } from "@remote-dom/react/host";
