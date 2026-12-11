@@ -2570,8 +2570,17 @@ describe("Plugin lifecycle: activity reports (#926)", () => {
 
     frame.holdAnswers = true;
     const pending = h.lifecycle.runtime("alpha")?.broker.request("command.run", { id: "open" });
-    expect(pending).toBeDefined();
-    const stopped = expect(pending).rejects.toMatchObject({ code: "plugin-stopped" });
+    if (!pending) throw new Error("command.run was not requested");
+    const settled: { done: boolean; error?: unknown } = { done: false };
+    void pending.then(
+      () => {
+        settled.done = true;
+      },
+      (error: unknown) => {
+        settled.done = true;
+        settled.error = error;
+      }
+    );
     await advance(0);
 
     await advance(HEARTBEAT_INTERVAL_MS);
@@ -2580,7 +2589,12 @@ describe("Plugin lifecycle: activity reports (#926)", () => {
 
     h.lifecycle.dispose();
 
-    await stopped;
+    await advanceUntil(() => settled.done, "the pending command.run rejection");
+    expect(settled.error).toMatchObject({
+      name: "PluginApiError",
+      code: "plugin-stopped",
+      message: "Plugin stopped: requested",
+    });
   });
 
   it("reports a reached surface and a heartbeat tick while it stays warm", async () => {
