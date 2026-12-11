@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
 import { createTestHost } from "@/features/plugins/test-kit";
-import { createPluginClient, type PluginFrame } from "@/plugin-sdk";
+import { createPluginClient } from "@/plugin-sdk";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
 import en from "./locales/runtime/en.json";
@@ -135,34 +135,21 @@ function startHost(options: { language?: string; storage?: Map<string, unknown> 
   openHosts.push(host);
 
   const client = createPluginClient(host.port);
-  const handoff: { deliver: ((frame: PluginFrame) => void) | null } = { deliver: null };
-  const realOnFrame = client.onFrame;
-  client.onFrame = (handler) => {
-    handoff.deliver = handler;
-    return realOnFrame(handler);
-  };
   const ready = startClock(client, servePluginUi);
 
-  let mounted = 0;
   function mountFrame(): ClockFrame {
-    const channel = new MessageChannel();
-    const messages: WorkerToFrameMessage[] = [];
-    channel.port2.onmessage = (event: MessageEvent) => {
-      messages.push(event.data as WorkerToFrameMessage);
-    };
+    const mounted = host.mountFrame("assets/ui/clock.html");
     const frame: ClockFrame = {
-      messages,
+      get messages() {
+        return mounted.messages as WorkerToFrameMessage[];
+      },
       send(message) {
-        channel.port2.postMessage(message);
+        mounted.send(message);
       },
       close() {
-        channel.port2.postMessage({ kind: "closed" });
+        mounted.send({ kind: "closed" });
       },
     };
-    const deliver = handoff.deliver;
-    if (deliver === null) throw new Error("startClock registered no Frame handler");
-    mounted += 1;
-    deliver({ id: `frame-${mounted}`, src: "assets/ui/clock.html", port: channel.port1 });
     openFrames.push(frame);
     return frame;
   }

@@ -11,9 +11,9 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import { createTestHost } from "@/features/plugins/test-kit";
-import type { PluginManifest } from "@/features/plugins/types";
+import type { PluginManifest, TestFrame } from "@/features/plugins/types";
 import { PLUGIN_READY_MESSAGE } from "@/plugin-sdk/protocol";
-import { createPluginClient, type PluginEndpointRequest } from "@/plugin-sdk";
+import { createPluginClient, type PluginEndpointRequest, type PluginFrame } from "@/plugin-sdk";
 import { ui } from "@/plugin-sdk/ui";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
 import "@/i18n";
@@ -2830,5 +2830,100 @@ describe("createTestHost() file saves (ADR 0040)", () => {
     } finally {
       await host.stop();
     }
+  });
+});
+
+async function expectNoFrameDelivery(frame: TestFrame, workerPort: MessagePort): Promise<void> {
+  const before = frame.messages.length;
+  const barrier = new MessageChannel();
+  const arrived = new Promise<void>((resolve) => {
+    barrier.port2.onmessage = () => resolve();
+  });
+  workerPort.postMessage({ kind: "after-close" });
+  barrier.port1.postMessage("barrier");
+  await arrived;
+  expect(frame.messages).toHaveLength(before);
+  barrier.port1.close();
+  barrier.port2.close();
+}
+
+describe("createTestHost() frames", () => {
+  it("hands a mounted Frame to an onFrame handler with a working port in both directions", async () => {
+    const host = createTestHost({ manifest: fixtureManifest() });
+    try {
+      const client = createPluginClient(host.port);
+      const frames: PluginFrame[] = [];
+      client.onFrame((frame) => frames.push(frame));
+
+      const frame = host.mountFrame("ui/clock.html");
+      await vi.waitFor(() => expect(frames).toHaveLength(1));
+      expect(frames[0].id).toBe(frame.id);
+      expect(frames[0].id).toMatch(/^frame:\d+$/);
+      expect(frames[0].src).toBe("ui/clock.html");
+
+      const fromFrame: unknown[] = [];
+      frames[0].port.onmessage = (event: MessageEvent) => fromFrame.push(event.data);
+      frame.send("to the worker");
+      await vi.waitFor(() => expect(fromFrame).toEqual(["to the worker"]));
+
+      frames[0].port.postMessage("to the frame");
+      await vi.waitFor(() => expect(frame.messages).toEqual(["to the frame"]));
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("gives each mounted Frame a distinct id, and only handlers registered before it receive it", async () => {
+    const host = createTestHost({ manifest: fixtureManifest() });
+    try {
+      const client = createPluginClient(host.port);
+      const early: PluginFrame[] = [];
+      client.onFrame((frame) => early.push(frame));
+
+      const first = host.mountFrame("ui/a.html");
+      await vi.waitFor(() => expect(early).toHaveLength(1));
+      const second = host.mountFrame("ui/b.html");
+      await vi.waitFor(() => expect(early).toHaveLength(2));
+
+      const late: PluginFrame[] = [];
+      client.onFrame((frame) => late.push(frame));
+      const third = host.mountFrame("ui/c.html");
+      await vi.waitFor(() => expect(early).toHaveLength(3));
+      expect(late.map((frame) => frame.id)).toEqual([third.id]);
+      expect(new Set([first.id, second.id, third.id]).size).toBe(3);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("closes every mounted Frame when the host stops, and mounts no more", async () => {
+    const host = createTestHost({ manifest: fixtureManifest() });
+    const client = createPluginClient(host.port);
+    const frames: PluginFrame[] = [];
+    client.onFrame((frame) => frames.push(frame));
+    const frame = host.mountFrame("ui/a.html");
+    await vi.waitFor(() => expect(frames).toHaveLength(1));
+    expect(frame.closed).toBe(false);
+
+    await host.stop();
+    expect(frame.closed).toBe(true);
+    await expectNoFrameDelivery(frame, frames[0].port);
+    expect(() => host.mountFrame("ui/b.html")).toThrow("The test host has stopped");
+  });
+
+  it("closes every mounted Frame when the worker stops, and mounts no more", async () => {
+    const host = createTestHost({ manifest: fixtureManifest() });
+    const client = createPluginClient(host.port);
+    const frames: PluginFrame[] = [];
+    client.onFrame((frame) => frames.push(frame));
+    const frame = host.mountFrame("ui/a.html");
+    await vi.waitFor(() => expect(frames).toHaveLength(1));
+    expect(frame.closed).toBe(false);
+
+    host.stopWorker();
+    expect(frame.closed).toBe(true);
+    await expectNoFrameDelivery(frame, frames[0].port);
+    expect(() => host.mountFrame("ui/b.html")).toThrow("The Plugin Worker has stopped");
+    await host.stop();
   });
 });

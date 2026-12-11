@@ -20,6 +20,22 @@ The kit does not simulate the sandbox; the browser lanes prove that. It proves t
 
 The deadline scheduler asks `wait` for a deadline in chunks of `MAX_TIMER_DELAY_MS` (2 147 483 647, the largest `setTimeout` delay), re-reading `now` after each chunk, and it fires only once `now()` has reached the deadline. A test clock therefore advances to the requested deadline before it resolves that wait, and never resolves one early. A suite that starts its clock at 0 and schedules at 100 proves nothing: 100 is already past for a real `Date.now()`, so a real-clock implementation fires at once and passes. Start the clock at `Date.now()` and schedule ahead of it instead.
 
+## Mounting a Frame
+
+A Plugin with custom UI receives its Frame through `client.onFrame(handler)`. `host.mountFrame(src)` mounts one the way the app does: it posts the host's frame handoff to the Plugin, so the SDK delivers a `PluginFrame` with a unique `id`, the `src` you asked for, and the port to the Frame. The returned handle collects what the Plugin sends to the Frame in `messages`, `send(message)` writes to the Plugin as the Frame would, and `close()` closes the Frame's port. `host.stop()` and `host.stopWorker()` close any Frame still mounted.
+
+~~~ts
+const client = createPluginClient(host.port);
+const frames: PluginFrame[] = [];
+client.onFrame((frame) => frames.push(frame));
+
+const frame = host.mountFrame("ui/report.html");
+await vi.waitFor(() => expect(frames).toHaveLength(1));
+frame.send({ kind: "refresh" });
+await vi.waitFor(() => expect(frame.messages).toContainEqual({ kind: "refreshed" }));
+frame.close();
+~~~
+
 ## Requesting the Plugin Endpoint
 
 A Plugin holding the `serve` Permission answers the requests an outside Agent sends to `http://127.0.0.1:<port>/plugin/<pluginId>/…`. `endpoint()` hands the Plugin one such request without a socket: call `host.endpoint({ method, path, headers, body })`, where `path` is relative to the Plugin Endpoint (`/mcp`, `mcp?x=1`) and the kit prefixes `/plugin/<pluginId>`, so the Plugin sees the full path. `method` defaults to `GET`, headers may be a record or `[name, value]` pairs (pairs keep duplicates), and a string body arrives as UTF-8 bytes, with `text()` on the Plugin side for the common case.

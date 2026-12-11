@@ -449,6 +449,15 @@ export interface TestPage {
   unmount(): Promise<void>;
 }
 
+export interface TestFrame {
+  readonly id: string;
+  readonly src: string;
+  readonly messages: unknown[];
+  readonly closed: boolean;
+  send(message: unknown): void;
+  close(): void;
+}
+
 export interface TestEndpointRequest {
   method?: string;
   path: string;
@@ -516,6 +525,7 @@ export interface TestHost {
   endpointStream(request: TestEndpointRequest): TestEndpointStream;
   renderPage(page: string, options?: TestPageOptions): Promise<TestPage>;
   renderSettingsRow(rowId: string, options?: TestPageOptions): Promise<TestPage>;
+  mountFrame(src: string): TestFrame;
   stopWorker(): void;
   stop(): Promise<void>;
 }
