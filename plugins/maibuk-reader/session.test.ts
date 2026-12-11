@@ -1413,7 +1413,7 @@ describe("shelf view", () => {
     }
   });
 
-  it("swallows a failed write without a message to the Frame, and still writes the next view", async () => {
+  it("reports a failed write without a message to the Frame, and still writes the next view", async () => {
     const storage = new Map<string, unknown>();
     const harness = setup({ view: "shelf", storage });
     const set = harness.client.storage.set.bind(harness.client.storage);

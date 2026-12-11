@@ -1057,7 +1057,9 @@ export function createReaderSession(deps: ReaderSessionDeps): ReaderSession {
       );
       const updated = next.find((candidate) => candidate.id === current.id);
       if (updated !== undefined && entry?.id === current.id) entry = updated;
-    } catch {}
+    } catch {
+      reportSaveFailure();
+    }
   }
 
   async function applyMeta(message: FrameMetaMessage): Promise<void> {

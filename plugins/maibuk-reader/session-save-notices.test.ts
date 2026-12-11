@@ -12,6 +12,7 @@ import {
   FONTS_KEY,
   IMPORT_COLLECT_KEY,
   SETTINGS_KEY,
+  SHELF_KEY,
   SHELF_VIEW_KEY,
   bookmarksKey,
   highlightsKey,
@@ -96,6 +97,7 @@ async function refused(
     storage.refuse = (candidate) => candidate === key;
     send(harness);
     await vi.waitFor(() => expect(harness.host.notifications).toEqual([NOTICE]));
+    for (let i = 0; i < 2; i += 1) await new Promise((resolve) => setImmediate(resolve));
     expect(storage.get(key)).toEqual(drawn);
     expect(harness.messages).toHaveLength(messages);
   } finally {
@@ -158,6 +160,16 @@ describe("Refused Reader saves (#1304)", () => {
 
   it("reports a refused Reading Position save", async () => {
     await refused(new RefusingStorage(), positionKey(dune.id), (harness) =>
+      harness.send({
+        kind: "position",
+        position: { kind: "section", index: 0, fraction: 0.2 },
+        progress: { fraction: 0.2 },
+      })
+    );
+  });
+
+  it("reports a refused Reading Position progress save", async () => {
+    await refused(new RefusingStorage([[SHELF_KEY, [dune]]]), SHELF_KEY, (harness) =>
       harness.send({
         kind: "position",
         position: { kind: "section", index: 0, fraction: 0.2 },
@@ -239,6 +251,7 @@ describe("Refused Reader saves (#1304)", () => {
         FONTS_KEY,
         [{ id: "font-1", name: "Literata", fileName: "literata.ttf", size: 10, grant: "g-font" }],
       ],
+      [SHELF_KEY, [dune]],
     ]);
     const harness = setup(storage);
     try {
@@ -254,6 +267,7 @@ describe("Refused Reader saves (#1304)", () => {
         highlightsKey(dune.id),
         textOverrideKey(dune.id),
         positionKey(dune.id),
+        SHELF_KEY,
       ]);
       storage.refuse = (key) => keys.has(key);
       harness.send({ kind: "shelf-view", settings: DEFAULT_SHELF_VIEW });
