@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * `manage_chapter` through the Plugin test kit: what the Agent sees and what the
- * Library holds afterwards. The tool changes one Chapter's title, Chapter Type,
- * or Chapter Status, moves it, or deletes it, so every test asserts the row the
- * write produced and the Checkpoint the write took.
- */
 
 import { describe, expect, it, vi } from "vitest";
 import { BOOK_STATUSES } from "@/features/books/types";
@@ -77,7 +71,6 @@ function makeChapter(id: string, bookId: string, order: number, title = `Chapter
   };
 }
 
-/** One Book with three Chapters, in order, as `get_book` prints them. */
 function threeChapterLibrary() {
   const books = [makeBook("bookalpha1", 1000, "The Book")];
   const chapters = [
@@ -88,7 +81,6 @@ function threeChapterLibrary() {
   return { books, chapters };
 }
 
-/** The Book's Chapters in stored order, as a fresh read reports them. */
 async function orderInLibrary(host: any, key: string): Promise<string[]> {
   const answer = await callTool(host, key, "get_book", { book: "bookalpha1" }, 9);
   return textOf(answer)
@@ -97,7 +89,6 @@ async function orderInLibrary(host: any, key: string): Promise<string[]> {
     .map((line) => line.split(" ")[1]);
 }
 
-/** The 8-character id prefix `get_book` prints for a Chapter id. */
 function short(id: string): string {
   return id.slice(0, 8);
 }
@@ -195,7 +186,6 @@ describe("manage_chapter", () => {
       const answer = await callTool(host, key, "manage_chapter", { chapter: chapterId, position });
       expect(isError(answer)).toBe(false);
       expect(await orderInLibrary(host, key)).toEqual(expected.map(short));
-      // The stored order is 0-based and contiguous, like the host's rows.
       expect([...chapters].sort((a, b) => a.order - b.order).map((entry) => entry.id)).toEqual(
         expected
       );
@@ -306,13 +296,11 @@ describe("manage_chapter", () => {
   });
 });
 
-/** One Book with no Chapters, the fields `update_book` changes. */
 function oneBookLibrary() {
   const books = [makeBook("bookalpha1", 1000, "The Book")];
   return { books, chapters: [] };
 }
 
-/** The Book fields `update_book` may change, as the Library holds them. */
 function bookState(book: any) {
   return {
     title: book.title,

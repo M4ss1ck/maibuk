@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Stopwatch core on its own: the behavior the page's suite cannot reach
- * with a page mounted. Storage that is not the shape `time.ts` writes must not
- * leave a broken Stopwatch behind, a restart must find the one that ran before
- * it, and a change made before a slow load resolves must survive that load.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -13,15 +7,12 @@ import { createStopwatch } from "./stopwatch";
 import { clockManifest } from "./test-support";
 import { elapsedMs } from "./time";
 
-/** Every host a test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** Pins the device clock the Stopwatch reads at `now`. */
 function at(now: number): void {
   vi.spyOn(Date, "now").mockReturnValue(now);
 }
 
-/** Opens the Stopwatch over `storage` once loaded, on a host the test stops later. */
 async function openStopwatch(storage: Map<string, unknown>) {
   const host = createTestHost({ manifest: clockManifest(), storage });
   openHosts.push(host);
@@ -30,7 +21,6 @@ async function openStopwatch(storage: Map<string, unknown>) {
   return { host, stopwatch };
 }
 
-/** The default Stopwatch a malformed or empty storage leaves in place. */
 const IDLE = { status: "idle" };
 
 describe("Clock Stopwatch core", () => {
@@ -68,7 +58,6 @@ describe("Clock Stopwatch core", () => {
     const { stopwatch } = await openStopwatch(storage);
 
     expect(stopwatch.snapshot()).toEqual(state);
-    // The restart stored no count: the elapsed time still comes from startedAt.
     expect(elapsedMs(stopwatch.snapshot(), 3_000)).toBe(2_500);
   });
 

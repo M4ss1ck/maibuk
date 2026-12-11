@@ -1,10 +1,3 @@
-/**
- * Builds the per-request MCP server this Plugin answers Agents with. A fresh
- * instance serves every Connection request (the SDK's stateless legs share no
- * protocol state), so `startMcp` calls `buildMcpServer` from its factory for
- * each one; both eras serve the same tools, so they can never drift apart.
- */
-
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { PluginClient } from "@/plugin-sdk";
@@ -22,20 +15,9 @@ import {
   updateBook,
 } from "./structure";
 
-/**
- * What the server tells every Agent about the Library: what it holds, and
- * that ids may be shortened to an 8+ character prefix. The SDK advertises it
- * on both the legacy `initialize` result and the modern `server/discover`
- * result.
- */
 const SERVER_INSTRUCTIONS =
   "Maibuk MCP Server. The Library holds the author's Books; each Book holds ordered Chapters and Notes with Tags. To find a word, name, or passage, call search_library first and read its hits, instead of reading every Chapter. Tools take a Book, Chapter, or Note id, or an 8+ character prefix of one; an ambiguous prefix answers with its candidates. Lists are plain-text lines with a cursor and a total. Reads come in windows of characters; pass the returned next offset to continue.";
 
-/**
- * The id of the most specific item the call names: a Note over its Chapter
- * over its Book. Nothing else from the arguments is kept, so no Chapter or
- * Note text, title, find string, or tool output reaches the Activity log.
- */
 function itemOf(args: unknown): string | null {
   if (typeof args !== "object" || args === null) return null;
   const named = args as Record<string, unknown>;
@@ -46,11 +28,6 @@ function itemOf(args: unknown): string | null {
   return null;
 }
 
-/**
- * Wraps one tool handler so every call lands in the Activity log: the entry is
- * written once the answer is known, and a handler that throws is logged as an
- * error before the throw carries on.
- */
 function recorded(
   record: ActivityRecorder,
   tool: string,
@@ -69,34 +46,6 @@ function recorded(
   };
 }
 
-/**
- * Builds a fresh MCP server named `maibuk` with the final tool set. The
- * `tools/list` and `server/discover` results carry the SDK's cache hints
- * (`ttlMs`, `cacheScope`); the values repeat the SDK defaults, stated here so
- * the advertised caching is a choice rather than an accident.
- *
- * The server advertises `capabilities.tools.listChanged`, so a modern Agent
- * may open a `subscriptions/listen` stream for the tool list: the entry
- * publishes `notifications/tools/list_changed` through the handler's notifier
- * whenever the author grants or revokes the write Plugin Permission, and the
- * legacy stateless era (which has no listen stream) keeps the
- * `tools/list` `ttlMs: 0` cache hint as its fallback.
- *
- * `writeGuard` is bound per request by the Plugin entry: the server instance
- * itself is fresh per request, but the guard carries the current request's
- * Connection (see `./plugin`), so the write tools checkpoint the right Book
- * no matter how long the serving handler lives.
- *
- * `canWrite` is the same request's write Plugin Permission: the read tools
- * always register, in order, and the write tools register only while the
- * author grants `library:write`. The SDK refuses a call to a tool that is not
- * listed as an unknown tool, so a read-only Agent cannot reach the write path
- * at all.
- *
- * `record` is the Activity recorder bound to the same request's Connection:
- * every handler runs through it, so each answered call becomes one Activity
- * with none of the author's text (see `./activity`).
- */
 export function buildMcpServer(
   client: PluginClient,
   writeGuard: WriteGuard,
@@ -114,8 +63,6 @@ export function buildMcpServer(
       },
     }
   );
-  // Read tools register in the order `tools/list` advertises: list_books,
-  // get_book, read_chapter, list_notes, read_note, then search_library.
   server.registerTool(
     "list_books",
     {
@@ -218,9 +165,6 @@ export function buildMcpServer(
     },
     recorded(record, "search_library", async (args) => searchLibrary(client, args as any))
   );
-  // The write tools register only while the author grants `library:write`
-  // (see `canWrite` above): a read-only Agent lists and calls the read tools
-  // alone, and the SDK refuses a call to an unlisted tool as an unknown tool.
   if (canWrite) {
     server.registerTool(
       "edit_chapter",

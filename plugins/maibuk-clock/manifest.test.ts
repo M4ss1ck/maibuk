@@ -3,10 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parsePluginLocale, parsePluginManifest } from "@/features/plugins/manifest-validate";
 
-// The Clock manifest: persistent on desktop, web, and Android, asking only for
-// System Notifications, with the Open Clock page Command and the Start or pause
-// the Timer Command. The host pre-grants a Built-in's permissions and still
-// leaves it off until the author turns it on, so nothing here declares that.
 describe("Clock manifest", () => {
   const text = readFileSync(join(__dirname, "manifest.json"), "utf8");
 

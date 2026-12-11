@@ -1,8 +1,3 @@
-/**
- * The `read_chapter` tool for the maibuk-mcp Plugin: one Chapter's content in
- * character windows. Pure-ish handler over a `PluginClient`, like `get_book`.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import {
@@ -14,7 +9,6 @@ import {
   titleOrUntitled,
 } from "./library";
 
-/** Arguments for `read_chapter`. */
 export interface ReadChapterArgs {
   chapter: string;
   format?: "text" | "html";
@@ -25,10 +19,6 @@ export interface ReadChapterArgs {
 type ChapterRow = Awaited<ReturnType<PluginClient["library"]["chapters"]["list"]>>[number];
 type BookRow = Awaited<ReturnType<PluginClient["library"]["books"]["list"]>>[number];
 
-/**
- * The candidate line an ambiguous Chapter prefix answers with, shared by the
- * tools that resolve a Chapter ref: short id, title, and its Book.
- */
 export function chapterCandidate(
   chapter: ChapterRow,
   booksById: Map<string, BookRow>,

@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Pomodoro Cycle core on its own: the behavior the page's suite cannot
- * reach with a page mounted. Storage that is not the shape `cycle.ts` writes
- * must not leave a broken Cycle behind, and the phase end must count the
- * Pomodoro, advance as the settings say, and keep the Alert in step.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -13,13 +7,10 @@ import { DEFAULT_POMODORO_SETTINGS, INITIAL_CYCLE } from "./cycle";
 import { createPomodoro, POMODORO_NOTIFICATION_ID } from "./pomodoro";
 import { clockManifest } from "./test-support";
 
-/** The tag the host scopes the Pomodoro's Alert under. */
 const POMODORO_TAG = `maibuk-clock/${POMODORO_NOTIFICATION_ID}`;
 
-/** Every host a test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** The stored snapshot, or none. */
 function storedSnapshot(storage: Map<string, unknown>): Record<string, unknown> | undefined {
   const value = storage.get("pomodoro");
   return typeof value === "object" && value !== null
@@ -27,7 +18,6 @@ function storedSnapshot(storage: Map<string, unknown>): Record<string, unknown> 
     : undefined;
 }
 
-/** Takes the clock over so a phase end can be advanced to without waiting. */
 function jumpTo(now: number): void {
   vi.useFakeTimers({
     now,
@@ -36,14 +26,12 @@ function jumpTo(now: number): void {
   });
 }
 
-/** Starts a host over `storage`, remembering it for the teardown. */
 function openHost(storage: Map<string, unknown>) {
   const host = createTestHost({ manifest: clockManifest(), storage });
   openHosts.push(host);
   return host;
 }
 
-/** The default Cycle a malformed or empty storage leaves in place. */
 const DEFAULT_SNAPSHOT = {
   state: INITIAL_CYCLE,
   settings: DEFAULT_POMODORO_SETTINGS,
@@ -52,7 +40,6 @@ const DEFAULT_SNAPSHOT = {
 
 describe("Clock Pomodoro core", () => {
   afterEach(async () => {
-    // The Plugin's teardown waits on a real task, which a fake clock never runs.
     vi.useRealTimers();
     const pending = openHosts.splice(0);
     for (const host of pending) await host.stop();
@@ -213,7 +200,6 @@ describe("Clock Pomodoro core", () => {
       })
     );
     expect(pomodoro.snapshot().today.count).toBe(1);
-    // The ended phase's Alert is left to fire: nothing withdraws it.
     expect(
       host.systemNotifications.log.filter(
         (entry) => entry.kind === "cancelled" && entry.tag === POMODORO_TAG
@@ -249,8 +235,6 @@ describe("Clock Pomodoro core", () => {
       title: "Clock: Short break",
       body: "Your break ended. Time for the next Pomodoro.",
     });
-    // Scheduling the break under the same id must not swallow the Pomodoro's
-    // own Alert, which fires first.
     expect(host.systemNotifications.log).toContainEqual(
       expect.objectContaining({
         kind: "sent",
@@ -302,7 +286,6 @@ describe("Clock Pomodoro core", () => {
     await pomodoro.load();
     pomodoro.setSettings({ longBreakEvery: 2 });
 
-    // Pomodoro 1, Short Break, Pomodoro 2, Long Break: each started, then skipped.
     for (let step = 0; step < 4; step++) {
       pomodoro.start();
       pomodoro.skip();
@@ -334,7 +317,6 @@ describe("Clock Pomodoro core", () => {
     const pomodoro = createPomodoro(createPluginClient(host.port));
     await pomodoro.load();
 
-    // An idle Pomodoro skipped, then its Short Break started and skipped.
     pomodoro.skip();
     pomodoro.start();
     pomodoro.skip();
@@ -405,7 +387,6 @@ describe("Clock Pomodoro core", () => {
     await pomodoro.load();
     pomodoro.start();
 
-    // The third Pomodoro runs; shortening the cycle to two ends it at the next break.
     pomodoro.setSettings({ longBreakEvery: 2 });
     pomodoro.skip();
 

@@ -1,12 +1,5 @@
-/**
- * Shared helpers for the maibuk-mcp Plugin's tools: the Tutorial refusal,
- * short ids, paging, ref resolution, excerpts, and content windows. Every
- * tool builds on these, so their sentences stay identical everywhere.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 
-/** Whether a Plugin API failure refuses with `library-unavailable`. */
 export function isLibraryUnavailable(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -22,12 +15,6 @@ function libraryUnavailableResult(): CallToolResult {
   return { content: [{ type: "text", text: LIBRARY_UNAVAILABLE_TEXT }], isError: true };
 }
 
-/**
- * What a write tool answers when the author made the Plugin read-only: either
- * the tool was never listed, or a revoke raced the call and the host refused
- * the write. The sentence names the read tools, so the Agent knows what to do
- * instead of retrying the write.
- */
 export const READ_ONLY_TEXT =
   "The author made this Plugin read-only, so it cannot change the Library; use the read tools.";
 
@@ -35,11 +22,6 @@ function readOnlyResult(): CallToolResult {
   return { content: [{ type: "text", text: READ_ONLY_TEXT }], isError: true };
 }
 
-/**
- * Whether a Plugin API failure refuses with `permission-denied` on the
- * Library write Plugin Permission: the host refused `updateContent` or
- * `checkpoint` because a revoke raced the call.
- */
 export function isWritePermissionDenied(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -49,7 +31,6 @@ export function isWritePermissionDenied(error: unknown): boolean {
   );
 }
 
-/** Whether a Plugin API failure refuses with code "conflict". */
 export function isConflict(error: unknown): boolean {
   return (
     typeof error === "object" && error !== null && (error as { code?: unknown }).code === "conflict"
@@ -60,18 +41,10 @@ function errorResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
-/** The `YYYY-MM-DD` date for milliseconds since the epoch. */
 export function isoDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/**
- * Runs `fn`, turning a thrown `library-unavailable` error into the Tutorial
- * refusal, and a `library:write` `permission-denied` into the read-only
- * refusal (a revoke raced the call: the write tool ran, but the host refused
- * its write). A `permission-denied` on any other Plugin Permission is not a
- * write racing a revoke, so it propagates to the caller.
- */
 export async function libraryCall(fn: () => Promise<CallToolResult>): Promise<CallToolResult> {
   try {
     return await fn();
@@ -82,11 +55,6 @@ export async function libraryCall(fn: () => Promise<CallToolResult>): Promise<Ca
   }
 }
 
-/**
- * Short id for `id` among its siblings: the shortest prefix of at least 8
- * characters that no other sibling id starts with. An id shorter than 8
- * characters is returned whole.
- */
 export function shortId(id: string, siblings: readonly string[]): string {
   if (id.length < 8) return id;
   for (let length = 8; length <= id.length; length += 1) {
@@ -101,11 +69,6 @@ function titleOrUntitled(title: string): string {
   return title === "" ? "Untitled" : title;
 }
 
-/**
- * One excerpt line's text: whitespace runs collapsed to one space and
- * trimmed, cut to 150 UTF-16 units with `…` when longer (149 when unit 150
- * would split a surrogate pair). Empty when there is no text.
- */
 export function excerptOf(text: string): string {
   const collapsed = text.replace(/\s+/g, " ").trim();
   if (collapsed.length <= 150) return collapsed;
@@ -115,11 +78,6 @@ export function excerptOf(text: string): string {
   return `${collapsed.slice(0, end)}…`;
 }
 
-/**
- * One page of a `<noun> <from>-<to> of <total>` list: the same paging the
- * Book tools always had (limit default 20, clamped to 1..50; base64 offset
- * cursor), generalised over any rows. Only page rows reach `lines`.
- */
 export async function pageLines<T>(options: {
   rows: T[];
   cursor?: string;
@@ -180,11 +138,6 @@ export async function pageLines<T>(options: {
   return { content: [{ type: "text", text: lines.join("\n") }] };
 }
 
-/**
- * Resolves one id or 8+ character prefix among `rows`: the same resolution
- * `get_book` always had. An exact id wins; one prefix match resolves; several
- * answer with their candidate lines.
- */
 export function resolveRef<T extends { id: string }>(options: {
   ref: string;
   rows: T[];
@@ -223,11 +176,6 @@ export function resolveRef<T extends { id: string }>(options: {
   return { result: errorResult(lines.join("\n")) };
 }
 
-/**
- * One window over `content`: length default 20000, clamped to 1..50000. An
- * offset past the end reports `pastEnd` (offset == total is an empty window);
- * the end never splits a surrogate pair. `nextOffset` tells where to continue.
- */
 export function readWindow(
   content: string,
   offset?: number,
@@ -253,10 +201,6 @@ export function readWindow(
   };
 }
 
-/**
- * The refusal for a 1-based Chapter position outside 1..`max` (the numbering
- * `get_book` prints), or null when `position` is absent or in range.
- */
 export function positionRefusal(position: number | undefined, max: number): CallToolResult | null {
   if (position === undefined) return null;
   if (Number.isInteger(position) && position >= 1 && position <= max) return null;

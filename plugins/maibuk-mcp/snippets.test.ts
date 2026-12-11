@@ -9,13 +9,6 @@ import {
   SNIPPET_KINDS,
 } from "./snippets";
 
-/**
- * The setup snippets (#594): the exact text each Agent needs, with the Plugin
- * Endpoint's MCP address and the stored Key filled in. The vendors' own docs
- * were checked on 2026-10-21; these literals are the contract, so a change to
- * one shape fails here before it reaches a page.
- */
-
 const BASE = "http://127.0.0.1:51789/plugin/maibuk-mcp/";
 const URL = "http://127.0.0.1:51789/plugin/maibuk-mcp/mcp";
 const KEY = "0123456789abcdef0123456789abcdef";

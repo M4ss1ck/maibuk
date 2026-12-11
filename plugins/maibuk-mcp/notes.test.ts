@@ -329,14 +329,9 @@ describe("delete_note", () => {
       expect(header.text).toContain("Note notealph: The Note");
       expect(header.text).toContain("Book: bookalph  The Book");
       expect(header.text).toContain("Tags: plot, idea");
-      // The whole text, never a window: the body is longer than a read window.
       expect(content.text).toBe(body);
-      // The HTML restores formatting a plain-text write would lose.
       expect(html.text).toBe(`HTML:\n<p>${body}</p>`);
 
-      // The test kit keeps the Library in memory and only its
-      // `library.notes.delete` removes a row, so an empty list is the Delete
-      // path and nothing else.
       const listed = await callTool(host, key, "list_notes", {});
       expect(textOf(listed)).toBe("No Notes match.");
       const reread = await callTool(host, key, "read_note", { note: "notealpha1" });

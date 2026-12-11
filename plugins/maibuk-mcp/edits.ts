@@ -1,11 +1,3 @@
-/**
- * The `edit_chapter` tool for the maibuk-mcp Plugin, with the pure edit logic
- * `edit_note` shares: find-and-replace of one exact piece of a Chapter's text,
- * or an append to its end. Both edits work on the stored HTML, so an Agent
- * changes a few characters instead of sending the whole Chapter back, and
- * every byte it did not name stays where it was.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import { bookLine } from "./books";
@@ -20,12 +12,10 @@ import {
   titleOrUntitled,
 } from "./library";
 
-/** Arguments for `edit_chapter`. */
 export interface EditChapterArgs extends EditModeArgs {
   chapter: string;
 }
 
-/** The arguments an edit reads its one mode from; a Chapter or a Note adds its id. */
 export interface EditModeArgs {
   find?: string;
   replace?: string;
@@ -35,12 +25,6 @@ export interface EditModeArgs {
 
 type ChapterRow = Awaited<ReturnType<PluginClient["library"]["chapters"]["list"]>>[number];
 
-/**
- * The text as the stored HTML writes it: the editor's serializer escapes `&`,
- * `<`, and `>`, and writes a non-breaking space as `&nbsp;`. Quotes stay
- * literal in text nodes, so escaping them would stop a find that contains one
- * from matching. Mirrored here because a Plugin imports no host code.
- */
 function escapeAsStoredHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -49,11 +33,6 @@ function escapeAsStoredHtml(text: string): string {
     .replace(/\u00a0/g, "&nbsp;");
 }
 
-/**
- * The paragraphs the host makes of `{text}` content: blank lines split
- * paragraphs, a single newline becomes a `<br>`, and only `&`, `<`, and `>`
- * are escaped. Mirrors the host's `plainTextToEditorHtml`.
- */
 function paragraphsOf(text: string): string {
   const escapeBlock = (value: string) =>
     value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -63,25 +42,15 @@ function paragraphsOf(text: string): string {
     .join("");
 }
 
-/**
- * The tag-free stretches of an HTML string and where its entities sit: the map
- * a find needs to tell text from markup, so a find that names tag or attribute
- * characters never edits the markup itself.
- */
 interface HtmlTextMap {
-  /** Half-open `[start, end)` ranges outside every `<...>` tag. */
   runs: Array<[number, number]>;
-  /** Half-open `[start, end)` ranges of `&name;` and `&#123;` entities. */
   entities: Array<[number, number]>;
 }
 
-/** The longest entity the HTML spec names, with room to spare. */
 const ENTITY_SCAN_LENGTH = 40;
 
-/** `&name;`, `&#123;`, or `&#x1F;`, anchored at the start of the slice. */
 const ENTITY_PATTERN = /^&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/;
 
-/** Where the tag starting at `start` ends, or the string's end for an unclosed one. */
 function tagEnd(html: string, start: number): number {
   if (html.startsWith("<!--", start)) {
     const close = html.indexOf("-->", start + 4);
@@ -101,13 +70,11 @@ function tagEnd(html: string, start: number): number {
   return html.length;
 }
 
-/** Where the entity starting at `at` ends, or null when the `&` opens none. */
 function entityEnd(html: string, at: number): number | null {
   const match = ENTITY_PATTERN.exec(html.slice(at, at + ENTITY_SCAN_LENGTH));
   return match ? at + match[0].length : null;
 }
 
-/** Walks the HTML once, collecting its text runs and its entities. */
 function scanHtml(html: string): HtmlTextMap {
   const runs: Array<[number, number]> = [];
   const entities: Array<[number, number]> = [];
@@ -137,7 +104,6 @@ function scanHtml(html: string): HtmlTextMap {
   return { runs, entities };
 }
 
-/** Whether `[start, end)` is text: inside one run, holding whole entities only. */
 function isTextSpan(map: HtmlTextMap, start: number, end: number): boolean {
   const insideRun = map.runs.some(([runStart, runEnd]) => runStart <= start && end <= runEnd);
   if (!insideRun) return false;
@@ -148,11 +114,6 @@ function isTextSpan(map: HtmlTextMap, start: number, end: number): boolean {
   return !splitsEntity;
 }
 
-/**
- * Every index where `needle` occurs as text. A raw hit inside a tag, an
- * attribute, or the middle of an entity is not text, so it never counts and
- * never gets edited.
- */
 function textMatchIndexes(html: string, needle: string, map: HtmlTextMap): number[] {
   const found: number[] = [];
   let at = html.indexOf(needle);
@@ -167,30 +128,17 @@ function textMatchIndexes(html: string, needle: string, map: HtmlTextMap): numbe
   return found;
 }
 
-/** One edit's mode, resolved from the arguments before any Library call. */
 export type EditMode =
   | { kind: "replace"; find: string; replace: string }
   | { kind: "append"; text: string; format: "text" | "html" };
 
-/**
- * The words an edit's sentences use for the row it changes. `edit_chapter` and
- * `edit_note` share the same pure edit logic, so it names the row and the read
- * tool an Agent copies the exact text from instead of hard-coding either.
- */
 export interface EditTerms {
-  /** The row's noun as a sentence names it, such as `Chapter` or `Note`. */
   noun: string;
-  /** The read tool that returns its text, such as `read_chapter`. */
   readTool: string;
 }
 
-/** How `edit_chapter` names the row it changes. */
 const CHAPTER_TERMS: EditTerms = { noun: "Chapter", readTool: "read_chapter" };
 
-/**
- * Resolves the arguments to exactly one mode. The modes never mix, so an Agent
- * that sends both learns which shape to send instead of guessing what won.
- */
 export function editModeOf(
   args: EditModeArgs,
   terms: EditTerms
@@ -231,12 +179,6 @@ export function editModeOf(
   return { kind: "replace", find, replace };
 }
 
-/**
- * The pure part of an edit: turns the stored HTML and plain text plus the
- * resolved mode into the new HTML and the success sentence, or into a refusal
- * result (no match, a match that crosses markup, or several matches). No
- * Library call happens here, so the same edit can be re-run on a fresh row.
- */
 export function applyEdit(
   html: string,
   plainText: string,
@@ -278,7 +220,6 @@ export function applyEdit(
   };
 }
 
-/** The row an edit reads and rewrites: the fields the shared guarded edit needs. */
 export interface EditableRow {
   id: string;
   title: string;
@@ -286,29 +227,16 @@ export interface EditableRow {
   content: { html: string; text: string };
 }
 
-/** What a guarded edit reads, writes, and refuses against, so both edit tools share it. */
 export interface GuardedEditOptions {
-  /** The row as the edit first read it. */
   initial: EditableRow;
   mode: EditMode;
   terms: EditTerms;
-  /** Takes the row's Book Checkpoint, or refuses; null means the write may proceed. */
   ensureCheckpoint(): Promise<CallToolResult | null>;
-  /** Reads the row again; null when it no longer exists. */
   read(): Promise<EditableRow | null>;
-  /** Writes the new HTML guarded by the `updatedAt` the edit was computed from. */
   write(html: string, expectedUpdatedAt: number): Promise<unknown>;
-  /** The refusal when a re-read finds the row gone. */
   missing: CallToolResult;
 }
 
-/**
- * The guarded edit both `edit_chapter` and `edit_note` run: applies the edit to
- * the stored HTML, refuses before any Checkpoint when it cannot apply, takes
- * the Checkpoint once, then writes under `expectedUpdatedAt` and re-reads and
- * re-applies on a conflict up to three times. A refused edit takes no
- * Checkpoint and a failed Checkpoint leaves the content unchanged.
- */
 export async function guardedEdit(options: GuardedEditOptions): Promise<CallToolResult> {
   const { initial, mode, terms, ensureCheckpoint, read, write, missing } = options;
 
@@ -318,9 +246,6 @@ export async function guardedEdit(options: GuardedEditOptions): Promise<CallTool
   let updatedHtml = first.html;
   let sentence = first.sentence;
 
-  // After every refusal (validation, no match, several matches) and before
-  // the write, so a refused write takes no Checkpoint and a failed Checkpoint
-  // leaves the content unchanged.
   const checkpoint = await ensureCheckpoint();
   if (checkpoint !== null) return checkpoint;
 
@@ -346,8 +271,6 @@ export async function guardedEdit(options: GuardedEditOptions): Promise<CallTool
     }
   }
 
-  // Re-read after the write: the host stamps Last Edited itself, and the
-  // Agent passes this value back as expectedLastEdited later.
   const stored = await read();
   const lastEdited = new Date((stored ?? current).updatedAt).toISOString();
   return {
@@ -391,13 +314,6 @@ export async function resolveChapter(
   return { full };
 }
 
-/**
- * The Connection's pre-write Checkpoint (#591), bound per request by the
- * Plugin entry (see `./server`): the entry remembers which Books this
- * Connection already checkpointed, so `ensureCheckpoint` calls the host only
- * for the Connection's first write to a Book. Null means the write may
- * proceed; a result refuses it instead.
- */
 export interface WriteGuard {
   ensureCheckpoint(bookId: string): Promise<CallToolResult | null>;
 }
@@ -434,7 +350,6 @@ export async function editChapter(
   });
 }
 
-/** Arguments for `write_chapter`: replace mode names `chapter`, create mode names `book`. */
 export interface WriteChapterArgs {
   chapter?: string;
   book?: string;
@@ -445,12 +360,10 @@ export interface WriteChapterArgs {
   html?: string;
 }
 
-/** The refusal a whole-content write gives when the row changed since its read. */
 export function changedSinceMessage(lastEdited: string, terms: EditTerms): string {
   return `The ${terms.noun} changed since you read it (Last Edited is now ${lastEdited}); call ${terms.readTool} again and redo the change.`;
 }
 
-/** The content a write sends: `{text}`, `{html}`, or null when neither is given. */
 export function contentOf(args: {
   text?: string;
   html?: string;
@@ -527,8 +440,6 @@ export async function writeChapter(
       const refusal = positionRefusal(args.position, count + 1);
       if (refusal !== null) return refusal;
 
-      // After all validation and the Book resolve, before the create: a
-      // refused create takes no Checkpoint, and a failed Checkpoint refuses it.
       const checkpoint = await writeGuard.ensureCheckpoint(bookId);
       if (checkpoint !== null) return checkpoint;
 
@@ -582,8 +493,6 @@ export async function writeChapter(
       return errorResult(changedSinceMessage(current, CHAPTER_TERMS));
     }
 
-    // After the expectedLastEdited check and before the write: a refused
-    // write takes no Checkpoint, and a failed Checkpoint refuses the write.
     const checkpoint = await writeGuard.ensureCheckpoint(full.bookId);
     if (checkpoint !== null) return checkpoint;
 

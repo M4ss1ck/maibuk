@@ -1,11 +1,3 @@
-/**
- * The MCP Server page's live half (#594, part 2) through the supported Plugin
- * test kit: the connected count beside the heading, the Connections list, and
- * the Activity log. A Connection is opened by a real `initialize` from a named
- * Agent and ended by the idle timeout under fake timers; every entry comes from
- * a real tool call, so what the page shows is what the server answered.
- */
-
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
@@ -29,10 +21,8 @@ import {
 
 const PORT = 51_790;
 
-/** The fake clock the timed suite starts at. */
 const START = Date.UTC(2026, 9, 20, 9, 0, 0);
 
-/** A Book, its Chapter, and its Note, as the Agent finds them. */
 function liveLibrary() {
   const books = [
     {
@@ -66,7 +56,6 @@ function liveLibrary() {
   return { books, chapters, notes } as any;
 }
 
-/** A host with this Plugin, serving the page over the Remote UI entry. */
 function pageHost(options: { language?: string; library?: unknown } = {}) {
   const storage = new Map<string, unknown>();
   const host = createTestHost({
@@ -80,7 +69,6 @@ function pageHost(options: { language?: string; library?: unknown } = {}) {
   return { host, storage };
 }
 
-/** The Agent's legacy `initialize` handshake, self-reporting `name`. */
 function initializeFrom(name: string, id: unknown = 1) {
   return {
     jsonrpc: "2.0",
@@ -94,17 +82,14 @@ function initializeFrom(name: string, id: unknown = 1) {
   };
 }
 
-/** The Agent's legacy `tools/list` body. */
 function toolsListBody(id: unknown = 1) {
   return { jsonrpc: "2.0", id, method: "tools/list", params: {} };
 }
 
-/** The Agent's legacy `tools/call` body. */
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
 }
 
-/** Takes over the clock and the Plugin's own timers for one test. */
 function freezeClock(at: number): void {
   vi.useFakeTimers({
     now: at,
@@ -112,18 +97,10 @@ function freezeClock(at: number): void {
   });
 }
 
-/**
- * How the page's last-activity label writes one distance, in the app's English
- * locale: the same formatter the panel reads.
- */
 function relativeLabel(value: number, unit: Intl.RelativeTimeFormatUnit): string {
   return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(value, unit);
 }
 
-/**
- * Polls the host's tree until the page shows what the test asserts, instead of
- * guessing how many event-loop turns the Remote UI mount needs.
- */
 async function untilVisible(check: () => void): Promise<void> {
   // time-budget: the Remote UI mount paints slower than vi.waitFor's one-second default.
   await vi.waitFor(check, { timeout: 5_000 });
@@ -162,7 +139,6 @@ describe("MCP Server live page", () => {
       });
       expect(screen.getByText(en.connectionsEmpty)).toBeInTheDocument();
 
-      // The Plugin's teardown waits on a real task, which a fake clock never runs.
       vi.useRealTimers();
       await page.unmount();
     } finally {
@@ -175,7 +151,6 @@ describe("MCP Server live page", () => {
     const { host, storage } = pageHost({ library: liveLibrary() });
     try {
       const key = await waitForStoredKey(storage);
-      // The fake clock owns the panel's repaint interval, so it goes first.
       freezeClock(START);
       const page = await host.renderPage(CONNECT_PAGE_ID);
       await mcpRequest(host, key, initializeFrom("Claude Code"));
@@ -185,18 +160,15 @@ describe("MCP Server live page", () => {
         expect(within(connections).getByText(relativeLabel(0, "second"))).toBeInTheDocument();
       });
 
-      // No request moves the Connection: only the panel's own repaint can.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(RELATIVE_TICK_MS * 2);
       });
-      // The repaint crosses the Remote UI channel, a real task the fake clock does not run.
       await untilVisible(() => {
         const connections = screen.getByRole("table", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(-1, "minute"))).toBeInTheDocument();
         expect(within(connections).queryByText(relativeLabel(0, "second"))).toBeNull();
       });
 
-      // The Plugin's teardown waits on a real task, which a fake clock never runs.
       vi.useRealTimers();
       await page.unmount();
     } finally {
@@ -215,7 +187,6 @@ describe("MCP Server live page", () => {
         expect(screen.getByText(en.noConnections)).toBeInTheDocument();
       });
 
-      // The clock moves on inside one repaint window, then the Agent calls.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_000);
       });
@@ -227,7 +198,6 @@ describe("MCP Server live page", () => {
       });
       expect(screen.queryByText(relativeLabel(5, "second"))).toBeNull();
 
-      // The Plugin's teardown waits on a real task, which a fake clock never runs.
       vi.useRealTimers();
       await page.unmount();
     } finally {
@@ -251,7 +221,6 @@ describe("MCP Server live page", () => {
       expect(within(log).getByText(en.resultOk)).toBeInTheDocument();
       expect(within(log).getByText("Claude Code")).toBeInTheDocument();
 
-      // A second Agent's call opens its own Connection and lands on its own row.
       const second = await mcpRequest(host, key, initializeFrom("Codex", 3));
       expect(second.status).toBe(200);
       await mcpRequest(host, key, toolsCall("list_books", {}, 4));
@@ -261,7 +230,6 @@ describe("MCP Server live page", () => {
         expect(screen.getByText(en.connectedMany.replace("{count}", "2"))).toBeInTheDocument();
       });
 
-      // A failing call reads as Error, and the newest row heads the table.
       await mcpRequest(host, key, toolsCall("read_note", { note: "missingnote" }, 5));
       const fresh = screen.getByRole("table", { name: en.activityLabel });
       await within(fresh).findByText(en.resultError);
@@ -270,8 +238,6 @@ describe("MCP Server live page", () => {
       expect(rows[1]?.textContent).toContain("missingnote");
       expect(rows[rows.length - 1]?.textContent).toContain("read_note");
 
-      // A request that names no Agent reads Unnamed Agent, and a call that names
-      // no item reads the dash placeholder.
       await mcpRequest(
         host,
         key,
@@ -296,8 +262,6 @@ describe("MCP Server live page", () => {
     const { host, storage } = pageHost({ library: liveLibrary() });
     try {
       const key = await waitForStoredKey(storage);
-      // A request waits for the start's stored log, so this drives the live log
-      // directly instead of racing the load.
       await mcpRequest(host, key, toolsListBody());
       for (let index = 0; index < ACTIVITY_LIMIT; index += 1) {
         recordActivity({
@@ -317,7 +281,6 @@ describe("MCP Server live page", () => {
       expect(tables).toHaveLength(1);
       const rows = tables[0]?.querySelectorAll("tbody tr") ?? [];
       expect(rows).toHaveLength(ACTIVITY_LIMIT);
-      // Newest first: the last recorded call heads the table, not the first.
       expect(rows[0]?.textContent).toContain(`tool_${ACTIVITY_LIMIT - 1}`);
       expect(rows[ACTIVITY_LIMIT - 1]?.textContent).toContain("tool_0");
       expect(page.violations.filter((violation) => violation.code === "too-many-nodes")).toEqual(

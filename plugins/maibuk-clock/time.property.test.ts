@@ -15,11 +15,6 @@ import {
   type TimerState,
 } from "./time";
 
-/**
- * A length, a start, and stretches of running and resting time. The stretches
- * are the pause/resume cycle as the author would drive it: run, pause, run,
- * pause, always forward in time.
- */
 const stretchArbitrary = fc.record({
   length: fc.integer({ min: 0, max: 3_600_000 }),
   startNow: fc.integer({ min: -1_000_000, max: 1_000_000 }),
@@ -29,7 +24,6 @@ const stretchArbitrary = fc.record({
   ),
 });
 
-/** A run whose end the `now` values are certain to cross, however late. */
 const reconcileArbitrary = fc.record({
   length: fc.integer({ min: 1, max: 3_600_000 }),
   startNow: fc.integer({ min: -1_000_000, max: 1_000_000 }),
@@ -164,7 +158,6 @@ const MS_PER_DAY = 86_400_000;
 const EARLIEST_NOW_MS = Date.UTC(2023, 0, 1);
 const LATEST_NOW_MS = Date.UTC(2026, 0, 1);
 
-/** A zone's offset at an instant, read like `getTimezoneOffset()` out of `Intl`. */
 function zoneOffsetAt(timeZone: string): OffsetAt {
   const format = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -196,12 +189,10 @@ function zoneOffsetAt(timeZone: string): OffsetAt {
 
 const newYorkOffsetAt = zoneOffsetAt("America/New_York");
 
-/** A zone that never steps. */
 function fixedOffset(offset: number): OffsetAt {
   return () => offset;
 }
 
-/** A fixed offset, or a real zone whose DST steps the Alarm has to survive. */
 const zoneArbitrary: fc.Arbitrary<OffsetAt> = fc.oneof(
   fc.integer({ min: -1_440, max: 1_440 }).map(fixedOffset),
   fc.constant(newYorkOffsetAt)
@@ -219,12 +210,10 @@ const alarmNowArbitrary = fc.record({
   zone: zoneArbitrary,
 });
 
-/** Minutes from local midnight to the Alarm's time. */
 function alarmMinuteOfDay(alarm: AlarmTime): number {
   return alarm.hour * 60 + alarm.minute;
 }
 
-/** The local weekdays and minutes-of-day the same offset works out. */
 function localWeekday(zone: OffsetAt, epochMs: number): number {
   const local = epochMs - zone(epochMs) * MS_PER_MINUTE;
   const day = Math.floor(local / MS_PER_DAY);
@@ -250,7 +239,6 @@ describe("alarm properties", () => {
         const target = alarmMinuteOfDay(alarm);
         const actual = localMinuteOfDay(zone, result);
         if (actual !== target) {
-          // Only a spring-forward gap explains another time: the Alarm fires at the gap's end.
           expect(actual).toBeGreaterThan(target);
           expect(localMinuteOfDay(zone, result - 1)).toBeLessThan(target);
         }

@@ -1,18 +1,3 @@
-/**
- * Clock's Frame wire protocol (#886): the messages the Plugin Worker and the
- * Clock Frame exchange over the Frame's MessagePort. The host never parses them
- * (`docs/plugins/frame-ui.md`), so this file is the one place both sides agree
- * on. `assets/ui/clock.js` mirrors these shapes as JSDoc typedefs and cannot
- * import this module: a Frame script is a classic script in an opaque origin,
- * so a relative import would fail closed.
- *
- * Every message starts with `kind`. The Worker owns the Timer, the Pomodoro,
- * the Stopwatch, the Alarms, and the labels, and answers every change with the
- * whole state as raw JSON; the Frame owns the markup, the keyboard, and every
- * derived display. The Worker drops any Frame message it cannot validate.
- * Imports only `@/plugin-sdk` types and this Plugin's files.
- */
-
 import type { PluginClient } from "@/plugin-sdk";
 import type { Alarm, AlarmInput, ClockAlarms } from "./alarms";
 import { isValidPomodoroSettings, type PomodoroSettings } from "./cycle";
@@ -24,23 +9,18 @@ import { type ClockTab, type ClockTabState, isClockTab } from "./tab";
 import type { ClockTimer, TimerSnapshot } from "./timer";
 import { MAX_TIMER_LENGTH_MS, type StopwatchState } from "./time";
 
-/* Worker -> Frame */
-
-/** The localized strings the Frame shows, rebuilt in the app language. */
 export interface FrameLabelsMessage {
   kind: "labels";
   language: string;
   labels: Record<ClockKey, string>;
 }
 
-/** The System Notification facts the Frame's banner draws. */
 export interface FrameNotificationStatus {
   permission: string;
   canScheduleWhileClosed: boolean;
   exactTiming: boolean;
 }
 
-/** Everything the Frame derives its display from, as raw JSON states. */
 export interface FrameStateMessage {
   kind: "state";
   timer: TimerSnapshot;
@@ -48,9 +28,7 @@ export interface FrameStateMessage {
   stopwatch: StopwatchState;
   alarms: Alarm[];
   notifications: FrameNotificationStatus | null;
-  /** The tab this device last opened; the Frame follows it only when it changes. */
   tab: ClockTab;
-  /** The hour cycle this device shows every time of day in. */
   hourCycle: HourCycle;
 }
 
@@ -59,9 +37,6 @@ export type WorkerToFrameMessage =
   | FrameStateMessage
   | { kind: "pomodoro.openSettings" };
 
-/* Frame -> Worker */
-
-/** One control the author pressed; the Worker drops anything malformed. */
 export type FrameToWorkerMessage =
   | { kind: "timer.start" }
   | { kind: "timer.pause" }
@@ -85,16 +60,10 @@ export type FrameToWorkerMessage =
   | { kind: "hourCycle.set"; hourCycle: HourCycle }
   | { kind: "closed" };
 
-/** A whole clock field, from zero through `max`. */
 function isClockField(value: unknown, max: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
 }
 
-/**
- * One validated Alarm input, with its weekdays deduped and sorted, or null when
- * a field is missing or out of range. The Alarms module clamps what it is given,
- * so a malformed day would silently become another Alarm here.
- */
 function alarmInput(value: unknown): AlarmInput | null {
   if (typeof value !== "object" || value === null) return null;
   const input = value as Record<string, unknown>;
@@ -105,19 +74,12 @@ function alarmInput(value: unknown): AlarmInput | null {
   return { hour, minute, label, weekdays: [...new Set(weekdays)].sort((a, b) => a - b) };
 }
 
-/**
- * Holds the one open-settings request between the Command and a Frame that may
- * not have received its labels yet. `request` raises a flag and tells the
- * listeners; `take` reads the flag once and clears it, so a request reaches one
- * Frame once.
- */
 export interface SettingsRequest {
   request(): void;
   take(): boolean;
   subscribe(listener: () => void): () => void;
 }
 
-/** A fresh settings request: pending on `request`, handed out once by `take`. */
 export function createSettingsRequest(): SettingsRequest {
   let pending = false;
   const listeners = new Set<() => void>();
@@ -140,15 +102,6 @@ export function createSettingsRequest(): SettingsRequest {
   };
 }
 
-/**
- * Wires one mounted Clock Frame to the modules the Worker holds: sends the
- * labels and the whole state on connect, sends the state again on every module
- * change and after the notification status is read, runs the Frame's intents,
- * and re-sends the labels on `language.changed`. A pending settings request is
- * posted once the labels have gone out, so the Frame has its words before it
- * opens the dialog. Returns the dispose, which the Frame's own `closed` also
- * runs. Client errors are swallowed, as `runtime.tsx` does today.
- */
 export function connectClockFrame(
   port: MessagePort,
   deps: {
@@ -184,7 +137,6 @@ export function connectClockFrame(
     sendSettingsRequest();
   }
 
-  /** Posts the open-settings signal once, only after the labels are out. */
   function sendSettingsRequest(): void {
     if (disposed || !labelsSent) return;
     if (!settingsRequest.take()) return;
@@ -216,9 +168,7 @@ export function connectClockFrame(
     for (const unsubscribe of unsubscribes.splice(0)) void unsubscribe();
     try {
       port.close();
-    } catch {
-      // A port that never started has nothing to close.
-    }
+    } catch {}
   }
 
   function handle(value: unknown): void {
@@ -237,7 +187,6 @@ export function connectClockFrame(
       case "timer.setLength": {
         const { length } = value as { length: unknown };
         if (typeof length !== "number" || !Number.isFinite(length) || length < 0) return;
-        // A length the Duration input could never express would freeze the readout.
         if (length > MAX_TIMER_LENGTH_MS) return;
         timer.setLength(length);
         return;

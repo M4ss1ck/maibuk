@@ -1,42 +1,8 @@
 // @ts-check
-/* The Clock Frame (#886): the four panels (Pomodoro, Timer, Stopwatch, Alarms),
-   the section bar they share, the notifications banner, the live region, and the
-   three modal dialogs (the Alarms' editor, the Alarm delete confirmation, and
-   the Pomodoro settings). The Frame's only host channel is `window.maibuk.port`: the Worker sends the localized
-   labels and the whole state as raw JSON, and the Frame answers with one control
-   message per press. Labels may arrive after the first state, so the page stays
-   empty until both have arrived.
-
-   The Frame owns its keyboard: the tabs, the dialogs' focus trap and Escape, and
-   nothing else, so every other key reaches the host's Commands.
-
-   The wire shapes mirror `frame-protocol.ts`. It is a classic script, not a
-   module: a relative `import` cannot resolve in the Frame's opaque origin. */
 
 (() => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: the Frame loads this file as a classic script, not a module.
   "use strict";
-
-  /**
-   * @typedef {{ status: "idle", length: number } | { status: "running", length: number, endsAt: number } | { status: "paused", length: number, remaining: number } | { status: "ended", length: number, endedAt: number }} TimerState
-   * @typedef {{ state: TimerState, recent: number[] }} TimerSnapshot
-   * @typedef {"pomodoro" | "shortBreak" | "longBreak"} Phase
-   * @typedef {{ pomodoroMinutes: number, shortBreakMinutes: number, longBreakMinutes: number, longBreakEvery: number, autoStartBreaks: boolean, autoStartPomodoros: boolean }} PomodoroSettings
-   * @typedef {{ phase: Phase, pomodoro: number } & ({ status: "idle" } | { status: "running", endsAt: number } | { status: "paused", remaining: number } | { status: "ended", endedAt: number })} CycleState
-   * @typedef {{ day: number, count: number }} TodayCount
-   * @typedef {{ state: CycleState, settings: PomodoroSettings, today: TodayCount }} PomodoroSnapshot
-   * @typedef {{ length: number, total: number }} Lap
-   * @typedef {{ status: "idle" } | { status: "running", startedAt: number, banked: number, laps: Lap[] } | { status: "paused", banked: number, laps: Lap[] }} StopwatchState
-   * @typedef {{ id: string, hour: number, minute: number, label: string, weekdays: number[], enabled: boolean, nextAt: number | null }} Alarm
-   * @typedef {{ permission: string, canScheduleWhileClosed: boolean, exactTiming: boolean }} FrameNotificationStatus
-   * @typedef {{ kind: "labels", language: string, labels: Record<string, string> }} FrameLabelsMessage
-   * @typedef {{ kind: "state", timer: TimerSnapshot, pomodoro: PomodoroSnapshot, stopwatch: StopwatchState, alarms: Alarm[], notifications: FrameNotificationStatus | null, tab: string, hourCycle: 12 | 24 }} FrameStateMessage
-   * @typedef {FrameLabelsMessage | FrameStateMessage | FrameOpenSettingsMessage} WorkerToFrameMessage
-   * @typedef {{ progress: number, title: string, subtitle: string, target: "pomodoro" | "stopwatch" }} AlsoData
-   * @typedef {{ id: string | null, hour: number, minute: number, label: string, weekdays: number[], time: string | null }} AlarmDraft
-   * @typedef {{ id: string, opener: HTMLElement | null, backdrop: "focus" | "close", close: () => void }} OpenDialog
-   * @typedef {{ kind: "pomodoro.openSettings" }} FrameOpenSettingsMessage
-   */
 
   const SVG_NS = "http://www.w3.org/2000/svg";
   const TABS = ["pomodoro", "timer", "stopwatch", "alarms"];
@@ -76,13 +42,11 @@
 
   const PLAY_PATH = "M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z";
 
-  /** The elements' icon paths the Alarms' edit and delete buttons draw. */
   const ICON_PATHS = {
     edit: ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"],
     remove: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6"],
   };
 
-  /** The settings Reset fills, mirroring `DEFAULT_POMODORO_SETTINGS` in `cycle.ts`. */
   const DEFAULT_POMODORO_SETTINGS = {
     pomodoroMinutes: 25,
     shortBreakMinutes: 5,
@@ -92,13 +56,11 @@
     autoStartPomodoros: false,
   };
 
-  /** The Frame's mirror of the Worker's `POMODORO_LIMITS` (`cycle.ts`): the range each field takes. */
   const POMODORO_LIMITS = {
     minutes: { min: 1, max: 99 },
     longBreakEvery: { min: 1, max: 12 },
   };
 
-  /** The settings dialog's number fields: the setting each edits, the range it takes, and the message key an invalid one shows. */
   const SETTINGS_FIELDS = [
     ["settings-pomodoro", "pomodoroMinutes", POMODORO_LIMITS.minutes, "minutesRange"],
     ["settings-short", "shortBreakMinutes", POMODORO_LIMITS.minutes, "minutesRange"],
@@ -106,21 +68,10 @@
     ["settings-every", "longBreakEvery", POMODORO_LIMITS.longBreakEvery, "countRange"],
   ];
 
-  /**
-   * The range the Alarm editor's hour takes in `cycle`: 1-12 on a 12-hour
-   * clock, 0-23 otherwise.
-   * @param {12 | 24} cycle
-   * @returns {{ min: number, max: number }}
-   */
   function alarmHourRangeFor(cycle) {
     return cycle === 12 ? { min: 1, max: 12 } : { min: 0, max: MAX_ALARM_HOUR };
   }
 
-  /**
-   * The Alarm editor's time fields: the range each takes on the clock the
-   * Frame shows now, and the message key an invalid one shows.
-   * @returns {Array<[string, { min: number, max: number }, string]>}
-   */
   function alarmFields() {
     return [
       ["alarm-hour", alarmHourRangeFor(hourCycle), "countRange"],
@@ -128,12 +79,6 @@
     ];
   }
 
-  /**
-   * Re-checks one Alarm editor field against the range its clock takes now.
-   * @param {string} id
-   * @param {boolean} show
-   * @returns {boolean}
-   */
   function checkAlarmField(id, show) {
     for (const [fieldId, range, messageKey] of alarmFields()) {
       if (fieldId === id) return checkField(fieldId, range, messageKey, show);
@@ -141,47 +86,35 @@
     return false;
   }
 
-  /** The settings dialog's switches and the setting each toggles. */
   const SETTINGS_SWITCHES = [
     ["settings-auto-breaks", "autoStartBreaks"],
     ["settings-auto-pomodoros", "autoStartPomodoros"],
   ];
 
-  /** The class that hides Reset without taking it out of the row's layout. */
   const RESET_HIDDEN_CLASS = "reset-hidden";
 
-  /** @param {string} id @returns {HTMLElement} */
   function el(id) {
     const node = document.getElementById(id);
     if (node === null) throw new Error(`missing #${id}`);
-    return /** @type {HTMLElement} */ (node);
+    return node;
   }
 
-  /** @param {string} id @returns {SVGElement} */
   function svgElement(id) {
     const node = document.getElementById(id);
     if (node === null) throw new Error(`missing #${id}`);
-    return /** @type {SVGElement} */ (node);
+    return node;
   }
 
-  /**
-   * Replaces each `{name}` hole in a localized string.
-   * @param {string} template
-   * @param {Record<string, string | number>} values
-   * @returns {string}
-   */
   function fill(template, values) {
     return template.replace(/\{(\w+)\}/g, (match, name) =>
       Object.hasOwn(values, name) ? String(values[name]) : match
     );
   }
 
-  /** @param {number} value @returns {string} */
   function pad2(value) {
     return value < 10 ? `0${value}` : `${value}`;
   }
 
-  /** @param {number} total @returns {string} */
   function formatWholeSeconds(total) {
     const seconds = total % SECONDS_PER_MINUTE;
     const minutes = Math.floor(total / SECONDS_PER_MINUTE) % MINUTES_PER_HOUR;
@@ -190,17 +123,14 @@
     return `${hours}:${pad2(minutes)}:${pad2(seconds)}`;
   }
 
-  /** @param {number} ms @returns {string} */
   function formatDuration(ms) {
     return formatWholeSeconds(Math.ceil(Math.max(0, ms) / MS_PER_SECOND));
   }
 
-  /** @param {number} ms @returns {string} */
   function formatElapsed(ms) {
     return formatWholeSeconds(Math.floor(Math.max(0, ms) / MS_PER_SECOND));
   }
 
-  /** The Stopwatch's "hh:mm:ss" digits, counted down to the whole second. @param {number} ms @returns {string} */
   function formatStopwatch(ms) {
     const total = Math.floor(Math.max(0, ms) / MS_PER_SECOND);
     const hours = Math.floor(total / SECONDS_PER_HOUR);
@@ -208,30 +138,25 @@
     return `${pad2(hours)}:${pad2(minutes)}:${pad2(total % SECONDS_PER_MINUTE)}`;
   }
 
-  /** The Stopwatch's ".cc" hundredths. @param {number} ms @returns {string} */
   function formatHundredths(ms) {
     const hundredths = Math.floor((Math.max(0, ms) % MS_PER_SECOND) / HUNDREDTH_MS);
     return `.${pad2(hundredths)}`;
   }
 
-  /** A Lap or a Stopwatch instant as the Laps table reads it: "hh:mm:ss.cc". @param {number} ms @returns {string} */
   function formatLap(ms) {
     return `${formatStopwatch(ms)}${formatHundredths(ms)}`;
   }
 
-  /** @param {number} day 0=Sunday through 6 @returns {string} */
   function weekdayName(day) {
     const key = WEEKDAY_KEYS[((day % DAYS_PER_WEEK) + DAYS_PER_WEEK) % DAYS_PER_WEEK];
     return key === undefined ? "" : label(key);
   }
 
-  /** @param {Alarm} alarm @returns {string} */
   function alarmTimeText(alarm) {
     const at = new Date(2000, 0, 1, alarm.hour, alarm.minute).getTime();
     return formatClockTime(at, new Date(at).getTimezoneOffset(), hourCycle);
   }
 
-  /** @param {Alarm} alarm @returns {string} */
   function alarmRepeatText(alarm) {
     if (alarm.weekdays.length === 0) return label("repeatOnce");
     const days = [];
@@ -241,14 +166,6 @@
     return days.join(", ");
   }
 
-  /**
-   * The Alarm's name for its controls: its time alone, or its time, label, and
-   * weekdays when another Alarm shares the time and the bare time would be
-   * ambiguous.
-   * @param {Alarm} alarm
-   * @param {Alarm[]} list
-   * @returns {string}
-   */
   function alarmName(alarm, list) {
     const time = alarmTimeText(alarm);
     const shared = list.some(
@@ -258,15 +175,8 @@
     return [time, alarm.label, alarmRepeatText(alarm)].filter((part) => part !== "").join(", ");
   }
 
-  /**
-   * The "Next alarm ..." line for the nearest enabled Alarm, or null when none
-   * is on.
-   * @param {number} now
-   * @returns {string | null}
-   */
   function nextAlarmText(now) {
     if (!frameState) return null;
-    /** @type {number | null} */
     let soonest = null;
     for (const alarm of frameState.alarms) {
       if (!alarm.enabled || alarm.nextAt === null) continue;
@@ -279,7 +189,6 @@
       (soonest - new Date(soonest).getTimezoneOffset() * MS_PER_MINUTE) / MS_PER_DAY
     );
     const ahead = day - today;
-    /** @type {string} */
     let dayWord;
     if (ahead <= 0) dayWord = label("today");
     else if (ahead === 1) dayWord = label("tomorrow");
@@ -291,12 +200,6 @@
     });
   }
 
-  /**
-   * How long until the next Alarm, writing only the parts above zero: "2 h",
-   * "2 h 5 min", or "5 min".
-   * @param {number} minutes
-   * @returns {string}
-   */
   function timeUntilText(minutes) {
     const h = Math.floor(minutes / MINUTES_PER_HOUR);
     const m = minutes % MINUTES_PER_HOUR;
@@ -305,12 +208,6 @@
     return fill(label("inHoursMinutes"), { h, m });
   }
 
-  /**
-   * The Lap indexes the Laps table tags, or -1 for each when there are fewer
-   * than two Laps or every Lap took the same time. A tie keeps the first Lap.
-   * @param {Lap[]} laps
-   * @returns {{ fastest: number, slowest: number }}
-   */
   function lapBounds(laps) {
     if (laps.length < 2) return { fastest: -1, slowest: -1 };
     let fastest = 0;
@@ -323,15 +220,10 @@
     return { fastest, slowest };
   }
 
-  /** @param {number} value @param {number} max @returns {number} */
   function clamp(value, max) {
     return Math.min(Math.max(Number.isFinite(value) ? Math.trunc(value) : 0, 0), max);
   }
 
-  /**
-   * @param {number} ms
-   * @returns {{ hours: number, minutes: number, seconds: number }}
-   */
   function splitDuration(ms) {
     const total = Math.max(0, Math.ceil(ms / MS_PER_SECOND));
     return {
@@ -341,12 +233,6 @@
     };
   }
 
-  /**
-   * @param {number} hours
-   * @param {number} minutes
-   * @param {number} seconds
-   * @returns {number}
-   */
   function joinDuration(hours, minutes, seconds) {
     return Math.round(
       clamp(hours, MAX_HOURS) * MS_PER_HOUR +
@@ -355,12 +241,6 @@
     );
   }
 
-  /**
-   * @param {number} epochMs
-   * @param {number} offsetMinutes
-   * @param {12 | 24} hourCycle
-   * @returns {string}
-   */
   function formatClockTime(epochMs, offsetMinutes, hourCycle) {
     const localMs = epochMs - offsetMinutes * MS_PER_MINUTE;
     const minutesOfDay =
@@ -374,16 +254,10 @@
     return `${hours12}:${pad2(minutes)} ${hours < 12 ? label("am") : label("pm")}`;
   }
 
-  /** @returns {number} */
   function offsetNow() {
     return new Date().getTimezoneOffset();
   }
 
-  /**
-   * @param {TimerState} state
-   * @param {number} now
-   * @returns {number}
-   */
   function remainingTimer(state, now) {
     switch (state.status) {
       case "running":
@@ -397,12 +271,6 @@
     }
   }
 
-  /**
-   * @param {CycleState} state
-   * @param {PomodoroSettings} settings
-   * @param {number} now
-   * @returns {number}
-   */
   function remainingCycle(state, settings, now) {
     switch (state.status) {
       case "idle":
@@ -416,11 +284,6 @@
     }
   }
 
-  /**
-   * @param {Phase} phase
-   * @param {PomodoroSettings} settings
-   * @returns {number}
-   */
   function phaseLength(phase, settings) {
     switch (phase) {
       case "pomodoro":
@@ -432,7 +295,6 @@
     }
   }
 
-  /** @param {StopwatchState} state @param {number} now @returns {number} */
   function elapsedStopwatch(state, now) {
     switch (state.status) {
       case "running":
@@ -444,21 +306,11 @@
     }
   }
 
-  /**
-   * @param {TodayCount} today
-   * @param {number} now
-   * @param {number} offsetMinutes
-   * @returns {number}
-   */
   function todayCount(today, now, offsetMinutes) {
     const day = Math.floor((now - offsetMinutes * MS_PER_MINUTE) / MS_PER_DAY);
     return today.day === day ? today.count : 0;
   }
 
-  /**
-   * @param {number} every
-   * @returns {Phase[]}
-   */
   function cycleSteps(every) {
     const steps = [];
     const count = Math.max(1, Math.trunc(every));
@@ -469,11 +321,6 @@
     return steps;
   }
 
-  /**
-   * @param {CycleState} state
-   * @param {number} every
-   * @returns {number}
-   */
   function cycleIndex(state, every) {
     if (state.phase === "pomodoro") return (state.pomodoro - 1) * 2;
     if (state.phase === "shortBreak") return (state.pomodoro - 1) * 2 + 1;
@@ -482,15 +329,10 @@
 
   const port = window.maibuk ? window.maibuk.port : null;
 
-  /** @type {Record<string, string> | null} */
   let labels = null;
-  /** @type {12 | 24} */
   let hourCycle = 24;
-  /** @type {FrameStateMessage | null} */
   let frameState = null;
-  /** @type {string} */
   let activeTab = "pomodoro";
-  /** True until the author picks a tab here; until then the Frame follows the Worker's stored tab. */
   let followStoredTab = true;
   let tickHandle = 0;
   let rafHandle = 0;
@@ -500,46 +342,36 @@
   let lapBarKeys = "";
   let daysKey = "";
   let stopwatchIcon = "";
-  /** @type {AlarmDraft | null} */
   let editor = null;
-  /** The modal dialog that is open, if any: one at a time. @type {OpenDialog | null} */
   let dialog = null;
-  /** The Alarm the delete confirmation asks about, or null while it is closed. @type {string | null} */
   let deleteId = null;
-  /** The Alarm just deleted, kept until the redrawn list can take focus. @type {{ id: string, index: number } | null} */
   let pendingRemoveFocus = null;
 
-  /** @param {string} key @returns {string} */
   function label(key) {
     const value = labels ? labels[key] : undefined;
     return typeof value === "string" ? value : "";
   }
 
-  /** @param {string} id @param {string} text */
   function setText(id, text) {
     const node = el(id);
     if (node.textContent !== text) node.textContent = text;
   }
 
-  /** @param {string} id @param {string} name @param {string} value */
   function setAttr(id, name, value) {
     const node = el(id);
     if (node.getAttribute(name) !== value) node.setAttribute(name, value);
   }
 
-  /** @param {string} phase @returns {string} */
   function phaseLabel(phase) {
     if (phase === "pomodoro") return label("pomodoro");
     if (phase === "shortBreak") return label("shortBreak");
     return label("longBreak");
   }
 
-  /** @param {Record<string, unknown>} message */
   function post(message) {
     if (port) port.postMessage(message);
   }
 
-  /** @param {string} id @param {string} kind */
   function drawIcon(id, kind) {
     const icon = svgElement(id);
     icon.replaceChildren();
@@ -560,13 +392,11 @@
     icon.append(path);
   }
 
-  /** @param {string} id @param {number} progress */
   function drawRing(id, progress) {
-    const ring = /** @type {SVGCircleElement} */ (svgElement(id));
+    const ring = svgElement(id);
     ring.setAttribute("stroke-dashoffset", String(RING_CIRCUMFERENCE * (1 - progress)));
   }
 
-  /** @param {string} id @param {number} progress */
   function drawTicks(id, progress) {
     const group = svgElement(id);
     if (group.childElementCount === 0) {
@@ -590,7 +420,6 @@
     }
   }
 
-  /** @param {string} name @param {boolean} focus */
   function selectTab(name, focus) {
     activeTab = name;
     for (const key of TABS) {
@@ -608,7 +437,6 @@
     scheduleAnimation();
   }
 
-  /** The author picked a tab: show it and have the Worker keep it for this device. @param {string} name @param {boolean} focus */
   function chooseTab(name, focus) {
     followStoredTab = false;
     selectTab(name, focus);
@@ -667,7 +495,7 @@
     setText("pomodoro-settings-save", label("save"));
     el("pomodoro-settings-close").setAttribute("aria-label", label("cancel"));
     for (const [id, , limits] of SETTINGS_FIELDS) {
-      const input = /** @type {HTMLInputElement} */ (el(id));
+      const input = el(id);
       input.min = String(limits.min);
       input.max = String(limits.max);
     }
@@ -677,7 +505,6 @@
 
   function drawTabs() {
     if (!frameState) return;
-    /** @type {Record<string, string>} */
     const statuses = {
       pomodoro: frameState.pomodoro.state.status,
       timer: frameState.timer.state.status,
@@ -703,7 +530,6 @@
 
   function drawLive() {
     if (!frameState) return;
-    /** @type {string} */
     let text = "";
     const timerState = frameState.timer.state;
     if (timerState.status === "ended") {
@@ -722,7 +548,6 @@
     setText("pomodoros-today", fill(label("pomodorosToday"), { n: count }));
   }
 
-  /** @param {CycleState} state @param {PomodoroSettings} settings @param {number} remaining */
   function drawCycle(state, settings, remaining) {
     const current = cycleIndex(state, settings.longBreakEvery);
     const items = cycleSteps(settings.longBreakEvery).map((phase, index) => {
@@ -768,7 +593,6 @@
     setText("pomodoro-time", digits);
     el("pomodoro-time").setAttribute("aria-label", fill(label("timeLeft"), { time: digits }));
 
-    /** @type {string} */
     let sub;
     if (state.status === "ended") {
       sub = fill(label("phaseEnded"), { phase: phaseLabel(state.phase) });
@@ -808,18 +632,15 @@
     setAttr("pomodoro-settings-open", "aria-label", `${label("pomodoroSettings")}, ${summary}`);
   }
 
-  /** @param {string} id @param {number} value */
   function setInput(id, value) {
-    /** @type {HTMLInputElement} */ (el(id)).value = pad2(value);
+    el(id).value = pad2(value);
   }
 
-  /** @param {string} id @returns {number} */
   function readInput(id) {
-    const value = Number.parseInt(/** @type {HTMLInputElement} */ (el(id)).value, 10);
+    const value = Number.parseInt(el(id).value, 10);
     return Number.isFinite(value) ? value : 0;
   }
 
-  /** @param {number[]} recent @param {number} length */
   function drawRecent(recent, length) {
     el("recent-block").hidden = recent.length === 0;
     const chips = recent.map((value) => {
@@ -891,10 +712,6 @@
     el("timer-reset").hidden = false;
   }
 
-  /**
-   * Draws the Laps table, newest first, with the Fastest and Slowest Lap tagged.
-   * @param {Lap[]} laps
-   */
   function drawLaps(laps) {
     const shown = laps.length > 0;
     el("laps-panel").hidden = !shown;
@@ -914,7 +731,6 @@
       ordinal.className = "number";
       ordinal.textContent = String(index + 1);
       group.append(ordinal);
-      /** @type {"fastest" | "slowest" | null} */
       let tag = null;
       if (index === bounds.fastest) tag = "fastest";
       else if (index === bounds.slowest) tag = "slowest";
@@ -937,14 +753,7 @@
     el("laps-body").replaceChildren(...rows);
   }
 
-  /**
-   * Draws one bar per Lap, with the Lap in progress in the primary color.
-   * @param {Lap[]} laps
-   * @param {boolean} running
-   * @param {number} current
-   */
   function drawLapBars(laps, running, current) {
-    /** @param {number} ms @returns {number} */
     const flexOf = (ms) => Math.max(1, Math.floor(ms / MS_PER_SECOND));
     const strip = el("stopwatch-bars");
     const key = `${laps.map((lap) => Math.round(lap.length)).join(",")}|${running}`;
@@ -956,7 +765,6 @@
       return;
     }
     lapBarKeys = key;
-    /** @type {number[]} */
     const lengths = laps.map((lap) => lap.length);
     if (running) lengths.push(current);
     strip.hidden = lengths.length === 0;
@@ -1011,10 +819,6 @@
     drawLaps(laps);
   }
 
-  /**
-   * @param {AlsoData} data
-   * @returns {HTMLElement}
-   */
   function buildAlsoRow(data) {
     const row = document.createElement("div");
     row.className = "also-row";
@@ -1060,10 +864,6 @@
     return row;
   }
 
-  /**
-   * @param {HTMLElement} row
-   * @param {AlsoData} data
-   */
   function applyAlsoRow(row, data) {
     const title = row.querySelector(".also-title");
     if (title) title.textContent = data.title;
@@ -1073,18 +873,16 @@
     if (value) {
       value.setAttribute("stroke-dashoffset", String(MINI_CIRCUMFERENCE * (1 - data.progress)));
     }
-    const button = /** @type {HTMLButtonElement | null} */ (row.querySelector("button"));
+    const button = row.querySelector("button");
     if (button) {
       button.textContent = label("open");
       button.setAttribute("aria-label", `${label("open")}: ${data.title}`);
     }
   }
 
-  /** @returns {AlsoData[]} */
   function alsoData() {
     if (!frameState) return [];
     const now = Date.now();
-    /** @type {AlsoData[]} */
     const rows = [];
     const pomodoro = frameState.pomodoro;
     if (pomodoro.state.status === "running" || pomodoro.state.status === "paused") {
@@ -1127,7 +925,7 @@
     const list = el("also-running-list");
     if (keys === alsoKeys) {
       rows.forEach((data, index) => {
-        applyAlsoRow(/** @type {HTMLElement} */ (list.children[index]), data);
+        applyAlsoRow(list.children[index], data);
       });
       return;
     }
@@ -1138,7 +936,6 @@
   function drawAlerts() {
     if (!frameState) return;
     const notifications = frameState.notifications;
-    /** @type {string | null} */
     let message = null;
     if (notifications) {
       if (!notifications.canScheduleWhileClosed) message = label("alertsNeedOpen");
@@ -1148,7 +945,6 @@
     if (message !== null) setText("alerts-text", message);
   }
 
-  /** @param {keyof typeof ICON_PATHS} kind @returns {HTMLButtonElement} */
   function iconButton(kind) {
     const button = document.createElement("button");
     button.type = "button";
@@ -1172,13 +968,11 @@
     return button;
   }
 
-  /** @param {string} id @returns {Alarm | null} */
   function currentAlarm(id) {
     if (!frameState) return null;
     return frameState.alarms.find((alarm) => alarm.id === id) ?? null;
   }
 
-  /** @param {Alarm} alarm @returns {AlarmDraft} */
   function alarmDraft(alarm) {
     return {
       id: alarm.id,
@@ -1190,10 +984,6 @@
     };
   }
 
-  /**
-   * @param {Alarm} alarm
-   * @returns {HTMLElement}
-   */
   function buildAlarmRow(alarm) {
     const item = document.createElement("li");
     item.className = "alarm";
@@ -1247,12 +1037,6 @@
     return item;
   }
 
-  /**
-   * The seven weekday chips, on for the days the Alarm repeats on. Each letter
-   * is the first character of the localized short weekday name.
-   * @param {Alarm} alarm
-   * @returns {HTMLElement[]}
-   */
   function repeatChips(alarm) {
     return WEEKDAY_KEYS.map((name, day) => {
       const chip = document.createElement("span");
@@ -1263,10 +1047,6 @@
     });
   }
 
-  /**
-   * @param {HTMLElement} repeat the row's repeat container
-   * @param {Alarm} alarm
-   */
   function applyRepeat(repeat, alarm) {
     const text = alarmRepeatText(alarm);
     const key = `${alarm.weekdays.join(",")}|${text}`;
@@ -1281,11 +1061,6 @@
     repeat.replaceChildren(...repeatChips(alarm));
   }
 
-  /**
-   * @param {HTMLElement} row
-   * @param {Alarm} alarm
-   * @param {Alarm[]} list
-   */
   function applyAlarmRow(row, alarm, list) {
     row.className = alarm.enabled ? "alarm" : "alarm off";
     const time = row.querySelector(".alarm-time");
@@ -1314,11 +1089,6 @@
     }
   }
 
-  /**
-   * Puts focus on the Delete button of the row that took the deleted Alarm's
-   * place, else on the row before it, so a deletion never drops focus to body.
-   * @param {number} index
-   */
   function focusAfterRemove(index) {
     const rows = el("alarm-list").querySelectorAll("li");
     const row = rows[index] instanceof HTMLElement ? rows[index] : rows[index - 1];
@@ -1345,7 +1115,7 @@
     setSwitch("alarm-hour-cycle", hourCycle === 24);
     el("alarm-meridiem").hidden = hourCycle === 24;
     const hourRange = alarmHourRangeFor(hourCycle);
-    const hourInput = /** @type {HTMLInputElement} */ (el("alarm-hour"));
+    const hourInput = el("alarm-hour");
     hourInput.min = String(hourRange.min);
     hourInput.max = String(hourRange.max);
 
@@ -1367,28 +1137,23 @@
     }
   }
 
-  /** @returns {HTMLInputElement[]} */
   function dayInputs() {
     return Array.from(el("alarm-days").querySelectorAll("input"));
   }
 
-  /** @returns {HTMLInputElement[]} */
   function meridiemInputs() {
     return Array.from(el("alarm-meridiem").querySelectorAll("input"));
   }
 
-  /** @returns {"am" | "pm"} */
   function meridiemValue() {
     const checked = meridiemInputs().find((input) => input.checked);
     return checked && checked.value === "pm" ? "pm" : "am";
   }
 
-  /** @param {"am" | "pm"} value */
   function setMeridiem(value) {
     for (const input of meridiemInputs()) input.checked = input.value === value;
   }
 
-  /** Draws the seven weekday toggles, keeping the ones already checked. */
   function drawDays() {
     const key = WEEKDAY_KEYS.map((name) => label(name)).join("|");
     if (key === daysKey) return;
@@ -1421,7 +1186,6 @@
     );
   }
 
-  /** @returns {AlarmDraft} */
   function newAlarmDraft() {
     const local = new Date();
     return {
@@ -1434,16 +1198,11 @@
     };
   }
 
-  /**
-   * Shows a modal dialog, remembering what opened it and how it closes.
-   * @param {OpenDialog} next
-   */
   function showDialog(next) {
     dialog = next;
     el(next.id).hidden = false;
   }
 
-  /** Hides the open dialog and gives focus back to the control that opened it. */
   function hideDialog() {
     if (dialog === null) return;
     const { id, opener } = dialog;
@@ -1452,22 +1211,14 @@
     if (opener !== null && document.contains(opener)) opener.focus();
   }
 
-  /**
-   * Opens the editor with a draft, and remembers the control to give focus back
-   * to once it closes.
-   * @param {AlarmDraft} draft
-   * @param {HTMLElement | null} opener
-   */
   function openEditor(draft, opener) {
     editor = { ...draft };
-    const hour = /** @type {HTMLInputElement} */ (el("alarm-hour"));
+    const hour = el("alarm-hour");
     hour.value =
       hourCycle === 12 ? String(draft.hour % 12 === 0 ? 12 : draft.hour % 12) : pad2(draft.hour);
-    // Chosen in either cycle: a flip to 12-hour over an empty hour keeps this
-    // choice, so Save never reads AM from a group with nothing checked.
     setMeridiem(draft.hour < 12 ? "am" : "pm");
-    /** @type {HTMLInputElement} */ (el("alarm-minute")).value = pad2(draft.minute);
-    /** @type {HTMLInputElement} */ (el("alarm-label")).value = draft.label;
+    el("alarm-minute").value = pad2(draft.minute);
+    el("alarm-label").value = draft.label;
     for (const input of dayInputs()) input.checked = draft.weekdays.includes(Number(input.value));
     for (const [id] of alarmFields()) setFieldError(id, "");
     showDialog({ id: "alarm-editor", opener, backdrop: "focus", close: closeEditor });
@@ -1475,14 +1226,8 @@
     el("alarm-label").focus();
   }
 
-  /**
-   * Rewrites the open editor's hour in `next`, keeping the time of day, and
-   * rewords an error it already shows against the new range. Text that is not
-   * a whole number in the old range stays exactly as typed.
-   * @param {12 | 24} next
-   */
   function convertEditorHour(next) {
-    const input = /** @type {HTMLInputElement} */ (el("alarm-hour"));
+    const input = el("alarm-hour");
     const typed = input.value;
     if (isFieldValueValid(typed, alarmHourRangeFor(hourCycle))) {
       const hour = Number(typed);
@@ -1498,17 +1243,10 @@
     }
   }
 
-  /**
-   * The one place an hour cycle change lands: converts an open editor, then
-   * redraws. A press and a Worker state both come through here, so the switch
-   * and the fields never disagree.
-   * @param {12 | 24} next
-   */
   function applyHourCycle(next) {
     if (next === hourCycle) return;
     if (editor !== null) convertEditorHour(next);
     hourCycle = next;
-    // "Edit <time>" names the stored Alarm, so its time is rewritten in the new cycle.
     const edited = editor !== null && editor.id !== null ? currentAlarm(editor.id) : null;
     if (editor !== null && edited !== null) {
       editor.time = alarmTimeText(edited);
@@ -1523,11 +1261,6 @@
     hideDialog();
   }
 
-  /**
-   * Posts the editor's Alarm, or, when the hour or minute is out of range,
-   * shows each field's message, focuses the first, and stays open: Save never
-   * corrects a value the author typed.
-   */
   function saveEditor() {
     if (editor === null) return;
     const firstInvalid = firstInvalidField(alarmFields());
@@ -1535,14 +1268,13 @@
       el(firstInvalid).focus();
       return;
     }
-    const typedHour = Number(/** @type {HTMLInputElement} */ (el("alarm-hour")).value);
+    const typedHour = Number(el("alarm-hour").value);
     const hour =
       hourCycle === 12 ? (typedHour % 12) + (meridiemValue() === "pm" ? 12 : 0) : typedHour;
     const input = {
-      // Parsed as the check read them, so "1e1" posts the 10 it was checked as.
       hour,
-      minute: Number(/** @type {HTMLInputElement} */ (el("alarm-minute")).value),
-      label: /** @type {HTMLInputElement} */ (el("alarm-label")).value,
+      minute: Number(el("alarm-minute").value),
+      label: el("alarm-label").value,
       weekdays: dayInputs()
         .filter((input) => input.checked)
         .map((input) => Number(input.value))
@@ -1553,12 +1285,6 @@
     closeEditor();
   }
 
-  /**
-   * Asks before deleting: the confirmation names the Alarm, and its focus
-   * starts on Cancel so a stray Enter keeps the Alarm.
-   * @param {string} id
-   * @param {HTMLElement} opener the row's Delete button, which focus returns to on Cancel
-   */
   function openDeleteConfirm(id, opener) {
     const alarm = currentAlarm(id);
     if (alarm === null || frameState === null) return;
@@ -1577,12 +1303,9 @@
     hideDialog();
   }
 
-  /** Deletes the Alarm; focus lands where `focusAfterRemove` puts it once the Worker drops the row. */
   function confirmDelete() {
     const id = deleteId;
     if (id === null) return;
-    // The Alarm may have gone while the question was open: nothing to delete,
-    // and no redraw will come to take focus, so Cancel's path closes it.
     if (currentAlarm(id) === null) {
       closeDeleteConfirm();
       return;
@@ -1593,21 +1316,12 @@
     closeDeleteConfirm();
   }
 
-  /**
-   * The controls a dialog's Tab key reaches: not hidden, not out of the Tab
-   * order, and not a Hidden Reset, which keeps its box but leaves the keyboard.
-   * @param {HTMLElement} root
-   * @returns {HTMLElement[]}
-   */
   function focusableIn(root) {
-    /** @type {HTMLElement[]} */
     const items = [];
     for (const node of root.querySelectorAll("button, input, [tabindex]")) {
       if (!(node instanceof HTMLElement) || node.closest("[hidden]") !== null) continue;
       if (node.getAttribute("tabindex") === "-1") continue;
       if (node instanceof HTMLInputElement && node.type === "hidden") continue;
-      // Reset is hidden by a class: check it beside the computed style, so the
-      // Tab order never depends on the style block alone.
       if (node.classList.contains(RESET_HIDDEN_CLASS)) continue;
       if (window.getComputedStyle(node).visibility === "hidden") continue;
       items.push(node);
@@ -1615,7 +1329,6 @@
     return items;
   }
 
-  /** @param {KeyboardEvent} event */
   function onDialogKeyDown(event) {
     if (dialog === null) return;
     if (event.key === "Escape") {
@@ -1631,7 +1344,6 @@
     const last = items[items.length - 1];
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !root.contains(active)) {
-      // A click on the backdrop leaves focus on the body: Tab comes back in.
       event.preventDefault();
       first.focus();
     } else if (event.shiftKey && active === first) {
@@ -1643,17 +1355,9 @@
     }
   }
 
-  /**
-   * A press on a dialog's backdrop is that dialog's own business: the Alarm
-   * editor pulls focus back onto its first control and stays open, while the
-   * Pomodoro settings close and discard their edits, and the delete
-   * confirmation closes as Cancel would.
-   * @param {PointerEvent} event
-   */
   function onBackdropPointerDown(event) {
     if (dialog === null || !(event.target instanceof HTMLElement)) return;
     if (event.target !== el(dialog.id)) return;
-    // A press on the backdrop must never take focus off the dialog's opener.
     event.preventDefault();
     if (dialog.backdrop === "close") {
       dialog.close();
@@ -1663,12 +1367,6 @@
     if (items.length > 0) items[0].focus();
   }
 
-  /**
-   * True when two settings hold the same six values.
-   * @param {PomodoroSettings} a
-   * @param {PomodoroSettings} b
-   * @returns {boolean}
-   */
   function sameSettings(a, b) {
     return (
       a.pomodoroMinutes === b.pomodoroMinutes &&
@@ -1680,31 +1378,22 @@
     );
   }
 
-  /** @param {string} id @returns {boolean} */
   function switchOn(id) {
     return el(id).getAttribute("aria-checked") === "true";
   }
 
-  /** @param {string} id @param {boolean} on */
   function setSwitch(id, on) {
     el(id).setAttribute("aria-checked", on ? "true" : "false");
   }
 
-  /** @param {string} value @param {{ min: number, max: number }} range @returns {boolean} */
   function isFieldValueValid(value, range) {
     if (value.trim() === "") return false;
     const number = Number(value);
     return Number.isInteger(number) && number >= range.min && number <= range.max;
   }
 
-  /**
-   * Marks one dialog field invalid or clears it: the input's aria-invalid,
-   * the message under it, and the aria-describedby link between the two.
-   * @param {string} id
-   * @param {string} message
-   */
   function setFieldError(id, message) {
-    const input = /** @type {HTMLInputElement} */ (el(id));
+    const input = el(id);
     const node = el(`${id}-error`);
     if (message === "") {
       input.removeAttribute("aria-invalid");
@@ -1717,32 +1406,15 @@
     node.textContent = message;
   }
 
-  /**
-   * Re-checks one dialog field and refreshes its error. A keystroke passes
-   * `show` false, so a field whose error is hidden never raises a new one
-   * mid-typing; a shown error still clears the moment the value is valid.
-   * @param {string} id
-   * @param {{ min: number, max: number }} range
-   * @param {string} messageKey
-   * @param {boolean} show
-   * @returns {boolean}
-   */
   function checkField(id, range, messageKey, show) {
-    const value = /** @type {HTMLInputElement} */ (el(id)).value;
+    const value = el(id).value;
     const valid = isFieldValueValid(value, range);
     if (valid) setFieldError(id, "");
     else if (show) setFieldError(id, fill(label(messageKey), { min: range.min, max: range.max }));
     return valid;
   }
 
-  /**
-   * Checks every field of one dialog, showing each one's message, and returns
-   * the first invalid field's id, or null when all hold valid values.
-   * @param {ReadonlyArray<readonly [string, { min: number, max: number }, string]>} fields
-   * @returns {string | null}
-   */
   function firstInvalidField(fields) {
-    /** @type {string | null} */
     let first = null;
     for (const [id, range, messageKey] of fields) {
       if (!checkField(id, range, messageKey, true) && first === null) first = id;
@@ -1750,17 +1422,14 @@
     return first;
   }
 
-  /** Clears every settings field's error, which opening and Reset both do. */
   function clearSettingsErrors() {
     for (const [id] of SETTINGS_FIELDS) setFieldError(id, "");
   }
 
-  /** What the settings dialog's fields hold right now, parsed the way Save posts it. */
   function settingsFromFields() {
-    /** @type {PomodoroSettings} */
     const settings = { ...DEFAULT_POMODORO_SETTINGS };
     for (const [id, key] of SETTINGS_FIELDS) {
-      settings[key] = Number(/** @type {HTMLInputElement} */ (el(id)).value);
+      settings[key] = Number(el(id).value);
     }
     for (const [id, key] of SETTINGS_SWITCHES) {
       settings[key] = switchOn(id);
@@ -1768,17 +1437,15 @@
     return settings;
   }
 
-  /** @param {PomodoroSettings} settings */
   function fillSettings(settings) {
     for (const [id, key] of SETTINGS_FIELDS) {
-      /** @type {HTMLInputElement} */ (el(id)).value = String(settings[key]);
+      el(id).value = String(settings[key]);
     }
     for (const [id, key] of SETTINGS_SWITCHES) {
       setSwitch(id, settings[key]);
     }
   }
 
-  /** Shows Reset only while the fields hold something other than the defaults. */
   function drawResetButton() {
     el("pomodoro-settings-reset").classList.toggle(
       RESET_HIDDEN_CLASS,
@@ -1786,7 +1453,6 @@
     );
   }
 
-  /** @param {HTMLElement | null} opener */
   function openSettings(opener) {
     if (!frameState) return;
     fillSettings(frameState.pomodoro.settings);
@@ -1809,7 +1475,6 @@
     hideDialog();
   }
 
-  /** Fills the defaults and posts nothing; Reset has just left the Tab order. */
   function resetSettings() {
     if (dialog === null) return;
     fillSettings(DEFAULT_POMODORO_SETTINGS);
@@ -1844,7 +1509,6 @@
     }
   }
 
-  /** Draws each animation frame while the Stopwatch runs and its tab shows, and no other time. */
   function animationFrame() {
     rafHandle = 0;
     if (!frameState) return;
@@ -1883,9 +1547,8 @@
     scheduleAnimation();
   }
 
-  /** @param {MessageEvent} event */
   function onMessage(event) {
-    const data = /** @type {WorkerToFrameMessage} */ (event.data);
+    const data = event.data;
     if (!data || typeof data !== "object") return;
     if (data.kind === "labels") {
       labels = data.labels;
@@ -1895,15 +1558,11 @@
       if (followStoredTab && TABS.includes(data.tab) && data.tab !== activeTab) {
         selectTab(data.tab, false);
       }
-      // One render per state: the hour cycle change draws itself, a plain one
-      // falls through to the draw below.
       const next = data.hourCycle === 12 ? 12 : 24;
       if (next === hourCycle) renderAll();
       else applyHourCycle(next);
       return;
     } else if (data.kind === "pomodoro.openSettings") {
-      // The Worker holds this until the labels and state are out, so the Frame
-      // is already drawn: select the tab and open the dialog without a redraw.
       chooseTab("pomodoro", false);
       openSettings(el("pomodoro-settings-open"));
       return;
@@ -1913,10 +1572,8 @@
     renderAll();
   }
 
-  /** @param {KeyboardEvent} event */
   function onTabKeyDown(event) {
     const index = TABS.indexOf(activeTab);
-    /** @type {string | null} */
     let next = null;
     switch (event.key) {
       case "ArrowRight":
@@ -1949,15 +1606,8 @@
     });
   }
 
-  /** The keys a field keeps from the host, which would otherwise turn them into focus moves. */
   const FIELD_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
 
-  /**
-   * Keeps the caret and step keys inside the Frame's own fields. preventDefault
-   * also stops a number field's native step, so the Frame steps the value itself
-   * and fires the same `input` a typed value would.
-   * @param {KeyboardEvent} event
-   */
   function onFieldKeyDown(event) {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
@@ -2006,13 +1656,11 @@
 
   el("add-alarm").addEventListener("click", () => openEditor(newAlarmDraft(), el("add-alarm")));
   el("alarms-hour-cycle").addEventListener("click", () => {
-    // Draw at once; the state the Worker sends back confirms it.
     const next = switchOn("alarms-hour-cycle") ? 12 : 24;
     post({ kind: "hourCycle.set", hourCycle: next });
     applyHourCycle(next);
   });
   el("alarm-hour-cycle").addEventListener("click", () => {
-    // The switch saves at once, so closing the editor cannot undo it.
     const next = switchOn("alarm-hour-cycle") ? 12 : 24;
     post({ kind: "hourCycle.set", hourCycle: next });
     applyHourCycle(next);

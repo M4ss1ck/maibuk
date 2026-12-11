@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Clock Frame's shell (#886) in jsdom: the real `assets/ui/clock.js` loaded
- * against the real `assets/ui/clock.html` markup and a stand-in
- * `window.maibuk.port`. Each behavior is driven by `user-event` key presses and
- * asserted by what the Frame drew and what it posted to the Worker, never by an
- * attribute the browser would keep on its own.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,7 +16,6 @@ const SCRIPT = readFileSync(join(__dirname, "assets/ui/clock.js"), "utf8");
 const EN = en as Record<string, string>;
 const ES = es as Record<string, string>;
 
-/** One `window.maibuk.port`: records what the Frame posts, delivers what the Worker sends. */
 class FakePort {
   onmessage: ((event: MessageEvent) => void) | null = null;
   readonly messages: Record<string, unknown>[] = [];
@@ -32,13 +24,11 @@ class FakePort {
   postMessage(message: Record<string, unknown>): void {
     this.messages.push(message);
   }
-  /** Hands the Frame one Worker -> Frame message. */
   deliver(message: Record<string, unknown>): void {
     this.onmessage?.({ data: message } as MessageEvent);
   }
 }
 
-/** Loads the Frame's markup and script with a stand-in port. */
 function loadFrame(): FakePort {
   document.documentElement.innerHTML = HTML.replace(/^<!doctype html>\s*/i, "");
   const port = new FakePort();
@@ -47,12 +37,10 @@ function loadFrame(): FakePort {
   return port;
 }
 
-/** The `labels` message the Worker sends, catalog keys as they ship. */
 function labelsMessage(catalog: Record<string, string>, language: string): Record<string, unknown> {
   return { kind: "labels", language, labels: { ...catalog } };
 }
 
-/** A whole Clock state, with today's day computed for the current clock. */
 function stateMessage(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const now = Date.now();
   const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
@@ -74,9 +62,7 @@ function stateMessage(overrides: Record<string, unknown> = {}): Record<string, u
     stopwatch: { status: "idle" },
     alarms: [],
     notifications: { permission: "granted", canScheduleWhileClosed: true, exactTiming: true },
-    // A device whose stored tab is the Timer: the panel tests below start there.
     tab: "timer",
-    // The 24-Hour Clock off: the time tests below read 12-hour times.
     hourCycle: 12,
     ...overrides,
   };
@@ -89,7 +75,6 @@ interface RenderOptions {
   state?: Record<string, unknown>;
 }
 
-/** Loads the Frame and delivers the labels and the state, in that order. */
 function renderFrame(options: RenderOptions = {}): FakePort {
   const port = loadFrame();
   port.deliver(labelsMessage(options.labels ?? EN, options.language ?? "en"));
@@ -100,52 +85,44 @@ function renderFrame(options: RenderOptions = {}): FakePort {
   return port;
 }
 
-/** The element with `id`, which the loaded markup always carries. */
 function el(id: string): HTMLElement {
   const element = document.getElementById(id);
   if (element === null) throw new Error(`missing #${id}`);
   return element;
 }
 
-/** Every message of one kind, in the order the Frame posted them. */
 function posted(port: FakePort, kind: string): Record<string, unknown>[] {
   return port.messages.filter((message) => message.kind === kind);
 }
 
-/** A keyboard-only user with no inter-key delay. */
 function keyboardUser(): User {
   return userEvent.setup({ delay: null });
 }
 
-/** The one element matching `selector` inside `root`. */
 function find(root: HTMLElement, selector: string): HTMLElement {
   const element = root.querySelector(selector);
   if (!(element instanceof HTMLElement)) throw new Error(`missing ${selector}`);
   return element;
 }
 
-/** The weekday toggle at `day`, 0=Sunday through 6. */
 function dayToggle(day: number): HTMLInputElement {
   const input = el("alarm-days").querySelectorAll("input")[day];
   if (!(input instanceof HTMLInputElement)) throw new Error(`missing day ${day}`);
   return input;
 }
 
-/** The Alarm editor's AM or PM radio. */
 function meridiem(value: "am" | "pm"): HTMLInputElement {
   const input = el("alarm-meridiem").querySelector(`input[value="${value}"]`);
   if (!(input instanceof HTMLInputElement)) throw new Error(`missing meridiem ${value}`);
   return input;
 }
 
-/** An input's value, which the Frame writes and the author types into. */
 function inputValue(id: string): string {
   const input = el(id);
   if (!(input instanceof HTMLInputElement)) throw new Error(`#${id} is not an input`);
   return input.value;
 }
 
-/** One Alarm the Worker holds, owed its occurrence. */
 function alarmMessage(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: "a1",
@@ -587,7 +564,6 @@ describe("Clock Frame", () => {
     expect(posted(port, "alarm.remove")).toEqual([{ kind: "alarm.remove", id: "a1" }]);
     expect(el("alarm-delete").hidden).toBe(true);
 
-    // The Worker drops the Alarm and sends the list without it.
     port.deliver(stateMessage({ alarms: [] }));
     expect(el("alarm-list").querySelectorAll("li")).toHaveLength(0);
     expect(document.activeElement).toBe(el("add-alarm"));
@@ -607,7 +583,6 @@ describe("Clock Frame", () => {
     expect(el("alarm-delete").hidden).toBe(false);
     expect(confirm).toHaveAccessibleName("Delete this alarm?");
     expect(confirm).toHaveAccessibleDescription("Alarm 6:30 AM will be deleted.");
-    // Focus starts on Cancel, so a second Enter keeps the Alarm.
     expect(document.activeElement).toBe(el("alarm-delete-cancel"));
     await user.keyboard("{Enter}");
     expect(el("alarm-delete").hidden).toBe(true);
@@ -730,7 +705,6 @@ describe("Clock Frame", () => {
     expect(document.activeElement).toBe(el("alarm-hour"));
     expect(posted(port, "alarm.edit")).toEqual([]);
 
-    // A valid value clears its message as it is typed.
     await user.clear(el("alarm-hour"));
     await user.type(el("alarm-hour"), "23");
     expect(el("alarm-hour")).toHaveAccessibleDescription("");
@@ -796,7 +770,6 @@ describe("Clock Frame", () => {
     await user.keyboard("{Enter}");
     await user.clear(el("alarm-minute"));
     await user.type(el("alarm-minute"), "99");
-    // Mid-typing raises nothing; leaving the field does.
     expect(el("alarm-minute")).toHaveAccessibleDescription("");
     await user.tab();
     expect(el("alarm-minute")).toHaveAccessibleDescription("Between 0 and 59");
@@ -871,8 +844,6 @@ describe("Clock Frame", () => {
     const first = rows[0] as HTMLElement;
     const second = rows[1] as HTMLElement;
 
-    // Both draw 6:30 AM, so each control names itself with the time, the label,
-    // and the repeat that tell it from the other.
     expect(find(first, '[role="switch"]').getAttribute("aria-label")).toBe(
       "Alarm 6:30 AM, Morning pages, Mon"
     );
@@ -890,8 +861,6 @@ describe("Clock Frame", () => {
       "Delete 6:30 AM, Once"
     );
 
-    // The longer names are what the keyboard reaches: the second Alarm's switch
-    // turns that one off, and the first Alarm's Edit opens its own fields.
     await tabTo(user, find(second, '[role="switch"]'));
     await user.keyboard(" ");
     expect(posted(port, "alarm.setEnabled")).toEqual([
@@ -934,9 +903,6 @@ describe("Clock Frame", () => {
     await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(el("alarm-label"));
 
-    // The format row sits between the time fields and the Label; on a
-    // 12-hour clock the AM/PM group stands in front of it, and on a 24-hour
-    // clock the hidden group is skipped.
     await tabTo(user, el("alarm-hour"));
     expect(document.activeElement).toBe(el("alarm-hour"));
     await user.tab();
@@ -970,11 +936,9 @@ describe("Clock Frame", () => {
     await user.keyboard("{Enter}");
     expect(el("alarm-editor").hidden).toBe(false);
 
-    // A press on the backdrop moves focus to the body: the Frame pulls it back.
     await user.pointer({ target: el("alarm-editor"), keys: "[MouseLeft]" });
     expect(el("alarm-editor").contains(document.activeElement)).toBe(true);
 
-    // From the body, Tab lands on the dialog's first control; Escape still closes.
     (document.activeElement as HTMLElement).blur();
     expect(document.activeElement).toBe(document.body);
 
@@ -992,7 +956,6 @@ describe("Clock Frame", () => {
     });
     expect(find(el("alarm-list"), ".alarm-time").textContent).toBe("1:05 PM");
 
-    // The suffix comes from the catalog, not from a string baked into the Frame.
     port.deliver(labelsMessage({ ...EN, pm: "p. m." }, "en"));
     expect(find(el("alarm-list"), ".alarm-time").textContent).toBe("1:05 p. m.");
   });
@@ -1033,13 +996,10 @@ describe("Clock Frame", () => {
   });
 
   it("counts no Pomodoros today after local midnight, with the Pomodoro tab open", async () => {
-    // `shouldAdvanceTime` lets user-event's own zero-delay timeout run, which
-    // its React wrapper always sets even when the suite fakes the clock.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       vi.setSystemTime(new Date(2026, 10, 16, 23, 59, 30));
       const state = stateMessage();
-      // An idle Cycle: nothing runs, so only the open Pomodoro tab keeps the tick.
       state.pomodoro = {
         ...(state.pomodoro as Record<string, unknown>),
         state: { phase: "pomodoro", pomodoro: 1, status: "idle" },
@@ -1052,7 +1012,6 @@ describe("Clock Frame", () => {
       expect(el("panel-pomodoro").hidden).toBe(false);
       expect(el("pomodoros-today").textContent).toBe("Pomodoros today: 3");
 
-      // The tick crosses local midnight: the count is yesterday's, so it reads zero.
       vi.advanceTimersByTime(60_000);
       expect(el("pomodoros-today").textContent).toBe("Pomodoros today: 0");
     } finally {
@@ -1181,7 +1140,6 @@ describe("Clock Frame", () => {
 });
 
 describe("Clock Frame 24-Hour Clock switch", () => {
-  /** Opens the Alarms tab by keyboard, where the hour cycle switch sits. */
   async function openAlarms(user: User): Promise<void> {
     await user.tab();
     await user.keyboard("{End}");
@@ -1195,7 +1153,6 @@ describe("Clock Frame 24-Hour Clock switch", () => {
     const user = keyboardUser();
     await openAlarms(user);
 
-    // The Alarms panel is empty: the switch stays beside the message.
     expect(el("no-alarms").hidden).toBe(false);
     expect(el("alarms-hour-cycle-label").textContent).toBe("24-hour clock");
     expect(el("alarms-hour-cycle")).toHaveAccessibleName("24-hour clock");
@@ -1223,7 +1180,6 @@ describe("Clock Frame 24-Hour Clock switch", () => {
 
     await openAlarms(user);
     await tabTo(user, el("add-alarm"));
-    // The switch is the next Tab stop after Add alarm.
     await user.tab();
     expect(document.activeElement).toBe(el("alarms-hour-cycle"));
 
@@ -1259,13 +1215,11 @@ describe("Clock Frame 24-Hour Clock switch", () => {
 });
 
 describe("Clock Frame alarm editor hour cycle", () => {
-  /** Opens the Alarms tab by keyboard, where the editor's controls sit. */
   async function openAlarms(user: User): Promise<void> {
     await user.tab();
     await user.keyboard("{End}");
   }
 
-  /** Opens the one Alarm's editor from the list. */
   async function openEdit(user: User): Promise<void> {
     const edit = el("alarm-list").querySelector('[aria-label^="Edit "]');
     if (!(edit instanceof HTMLElement)) throw new Error("missing Edit");
@@ -1273,14 +1227,12 @@ describe("Clock Frame alarm editor hour cycle", () => {
     await user.keyboard("{Enter}");
   }
 
-  /** Opens Add alarm from the Alarms tab. */
   async function openAdd(user: User): Promise<void> {
     await openAlarms(user);
     await tabTo(user, el("add-alarm"));
     await user.keyboard("{Enter}");
   }
 
-  /** Picks AM or PM with the arrow keys the radio group answers to. */
   async function pickMeridiem(user: User, value: "am" | "pm"): Promise<void> {
     if (meridiem(value).checked) return;
     const checked = [meridiem("am"), meridiem("pm")].find((input) => input.checked);
@@ -1312,7 +1264,6 @@ describe("Clock Frame alarm editor hour cycle", () => {
       { kind: "alarm.edit", id: "a1", input: { hour: 13, minute: 5, label: "", weekdays: [1] } },
     ]);
 
-    // Reopen and move the choice to AM: 1 AM saves hour 1.
     await openEdit(user);
     expect(meridiem("pm").checked).toBe(true);
     await tabTo(user, meridiem("pm"));
@@ -1363,7 +1314,6 @@ describe("Clock Frame alarm editor hour cycle", () => {
     await tabTo(user, el("alarm-hour-cycle"));
     expect(document.activeElement).toBe(el("alarm-hour-cycle"));
     await user.keyboard(" ");
-    // The title names the stored Alarm in the cycle now shown.
     expect(el("alarm-editor-title").textContent).toBe("Edit 13:05");
 
     expect(posted(port, "hourCycle.set")).toEqual([{ kind: "hourCycle.set", hourCycle: 24 }]);
@@ -1549,7 +1499,6 @@ describe("Clock Frame open tab", () => {
     await user.keyboard("{End}");
     expect(el("panel-alarms").hidden).toBe(false);
 
-    // A state already in flight before the Worker heard the pick.
     port.deliver(stateMessage({ tab: "pomodoro" }));
     expect(el("panel-alarms").hidden).toBe(false);
     expect(document.activeElement).toBe(el("tab-alarms"));
@@ -1562,7 +1511,6 @@ describe("Clock Frame open tab", () => {
 });
 
 describe("Clock Frame Pomodoro settings", () => {
-  /** The six settings at their defaults: what Reset fills and hides itself for. */
   const DEFAULTS = {
     pomodoroMinutes: 25,
     shortBreakMinutes: 5,
@@ -1572,14 +1520,12 @@ describe("Clock Frame Pomodoro settings", () => {
     autoStartPomodoros: false,
   };
 
-  /** The whole Clock state with the Pomodoro settings replaced. */
   function settingsState(settings: Record<string, unknown> = DEFAULTS): Record<string, unknown> {
     const state = stateMessage();
     const pomodoro = state.pomodoro as Record<string, unknown>;
     return { ...state, pomodoro: { ...pomodoro, settings } };
   }
 
-  /** Opens the Pomodoro tab and the settings dialog from the lengths row by keyboard. */
   async function openSettings(user: User): Promise<void> {
     await user.tab();
     await user.keyboard("{ArrowLeft}");
@@ -1742,19 +1688,16 @@ describe("Clock Frame Pomodoro settings", () => {
     const user = keyboardUser();
     await openSettings(user);
 
-    // At the defaults, Shift+Tab from Cancel skips the hidden Reset.
     await tabTo(user, el("pomodoro-settings-cancel"));
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(el("settings-auto-pomodoros"));
 
-    // One field away from the defaults puts Reset back in the Tab order.
     await user.clear(el("settings-pomodoro"));
     await user.type(el("settings-pomodoro"), "30");
     await tabTo(user, el("settings-auto-pomodoros"));
     await user.tab();
     expect(document.activeElement).toBe(el("pomodoro-settings-reset"));
 
-    // Reset fills the defaults and posts nothing; it leaves the Tab order again.
     await user.keyboard("{Enter}");
     expect(inputValue("settings-pomodoro")).toBe("25");
     expect(inputValue("settings-short")).toBe("5");
@@ -1860,7 +1803,6 @@ describe("Clock Frame Pomodoro settings", () => {
 });
 
 describe("Clock Frame mirrored Pomodoro settings", () => {
-  /** One mirrored object literal, evaluated from the Frame script's own source. */
   function mirrored(name: string): Record<string, unknown> {
     const match = SCRIPT.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\n  \\});`));
     if (match?.[1] === undefined) throw new Error(`missing ${name}`);
