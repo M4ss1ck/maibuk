@@ -411,7 +411,9 @@ function loadFrame(name: string, options: OpenOptions = {}): Frame {
   const frame: Frame = {
     port,
     cleanups,
-    preactOptions,
+    get preactOptions() {
+      return preactOptions;
+    },
     open(openOptions: OpenOptions = {}) {
       const shelf = openOptions.shelf ?? options.shelf;
       const language = openOptions.language ?? options.language ?? "en";
@@ -2653,12 +2655,12 @@ describe("Bookmarks in reflowable and comic Documents (#958)", () => {
     );
     expect(el("bookmarks-panel")).not.toBeNull();
     const torn = frame;
-    actOnFrame(torn.preactOptions, () => {
-      for (const cleanup of torn.cleanups) cleanup();
-    });
-    torn.cleanups.length = 0;
     const frames = vi.spyOn(window, "requestAnimationFrame");
     try {
+      actOnFrame(torn.preactOptions, () => {
+        for (const cleanup of torn.cleanups) cleanup();
+      });
+      torn.cleanups.length = 0;
       vi.advanceTimersByTime(1000);
       expect(frames).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(document.body);

@@ -354,7 +354,9 @@ function loadFrame(
     port,
     pdfPort,
     cleanups,
-    preactOptions,
+    get preactOptions() {
+      return preactOptions;
+    },
     open(options: Record<string, unknown> = {}) {
       port.deliver({
         kind: "open",
@@ -1373,7 +1375,12 @@ describe("reading chrome (#950)", () => {
     const saved = frame?.port.messages.filter((message) => message.kind === "settings").at(-1);
     expect(saved).toMatchObject({ settings: { statusBar: false } });
 
-    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    const previous = frame;
+    if (previous) {
+      actOnFrame(previous.preactOptions, () => {
+        for (const cleanup of previous.cleanups) cleanup();
+      });
+    }
     frame = loadFrame(createPdfStub({ outline: OUTLINE }));
     frame.open({
       settings: { fontSize: 100, lineWidth: "medium", pdfFit: "width", statusBar: false },
@@ -1531,7 +1538,12 @@ describe("Tap Zone Layouts (#951)", () => {
   const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" };
 
   async function openAt(tapZones: string | undefined, height = 800) {
-    for (const cleanup of frame?.cleanups ?? []) cleanup();
+    const previous = frame;
+    if (previous) {
+      actOnFrame(previous.preactOptions, () => {
+        for (const cleanup of previous.cleanups) cleanup();
+      });
+    }
     frame = loadFrame(createPdfStub());
     frame.open({ settings: { ...SETTINGS, tapZones } });
     await vi.waitFor(() => expect(indicator()).toBe("1 of 12"));

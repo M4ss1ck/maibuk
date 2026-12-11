@@ -1133,9 +1133,9 @@ Governs: `plugins/maibuk-reader/frame/stats.test.tsx`
 
 ### Frame tests flush the bundled Preact's deferred cleanups through its own options object
 
-In plugins/maibuk-reader/frame.test.ts and frame-books.test.ts, the Frame script is a classic bundle with its own inlined Preact, so act from the test's Preact patches only the test's options object and leaves the bundle's effect cleanups queued past jsdom teardown. entry.ts hands the bundle's options to __readerTestHooks.onPreactOptions when present, and actOnFrame in test-support mirrors act's synchronous requestAnimationFrame and debounceRendering on that object before unmounting. A fixed 50 ms wait raced the framework timer, and relying on act alone lets window.removeEventListener run after the window is gone.
+In plugins/maibuk-reader/frame.test.ts and frame-books.test.ts, the Frame script is a classic bundle with its own inlined Preact, so act from the test's Preact patches only the test's options object and leaves the bundle's effect cleanups queued past jsdom teardown. entry.ts hands the bundle's options to __readerTestHooks.onPreactOptions when present, and actOnFrame in test-support collects the bundle's requestAnimationFrame and debounceRendering callbacks and drains them after act runs the teardown, the way act drains the test's own options. A fixed 50 ms wait raced the framework timer, and relying on act alone lets window.removeEventListener run after the window is gone.
 
-Governs: `plugins/maibuk-reader/test-support.ts`, `plugins/maibuk-reader/frame/hooks.ts`, `plugins/maibuk-reader/frame/entry.ts`
+Governs: `plugins/maibuk-reader/test-support.ts`, `plugins/maibuk-reader/frame/hooks.ts`, `plugins/maibuk-reader/frame/entry.ts`, `plugins/maibuk-reader/frame.test.ts`, `plugins/maibuk-reader/frame-books.test.ts`
 
 ### Stats counts a removed Document time in totals and the heatmap while its table row leaves
 

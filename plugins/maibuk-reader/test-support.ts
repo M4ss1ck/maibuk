@@ -30,16 +30,27 @@ const encoder = new TextEncoder();
 export type PreactOptions = typeof import("preact").options;
 
 export function actOnFrame(options: PreactOptions | null, callback: () => void): void {
-  if (!options) {
-    act(callback);
-    return;
-  }
+  if (!options) throw new Error("actOnFrame needs the Frame's Preact options");
   const requestAnimationFrame = options.requestAnimationFrame;
   const debounceRendering = options.debounceRendering;
-  options.requestAnimationFrame = (flush) => flush();
-  options.debounceRendering = (render) => render();
+  const flushes: (() => void)[] = [];
+  let drain: (() => void) | null = null;
+  const rerender = () => {
+    const pending = drain;
+    drain = null;
+    pending?.();
+  };
+  options.requestAnimationFrame = (flush) => flushes.push(flush);
+  options.debounceRendering = (render) => {
+    drain = render;
+  };
   try {
     act(callback);
+    rerender();
+    while (flushes.length > 0) {
+      for (const flush of flushes.splice(0)) flush();
+      rerender();
+    }
   } finally {
     options.requestAnimationFrame = requestAnimationFrame;
     options.debounceRendering = debounceRendering;
