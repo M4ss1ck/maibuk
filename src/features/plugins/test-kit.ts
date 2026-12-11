@@ -371,8 +371,6 @@ export function createTestHost(options: TestHostOptions): TestHost {
   const systemNotificationService = createPluginSystemNotifications({
     adapter: systemNotificationDevice,
     fallback: (message) => notifications.push({ variant: "info", message }),
-    now: options.now,
-    wait: options.wait,
     clock: { now: options.now, wait: options.wait },
   });
   systemNotificationService.onClick((pluginId) => {

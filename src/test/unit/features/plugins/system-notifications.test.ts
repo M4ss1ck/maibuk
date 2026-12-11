@@ -27,8 +27,7 @@ function build(adapter: SystemNotificationAdapter, clock = createClock()) {
   const service = createPluginSystemNotifications({
     adapter,
     fallback,
-    now: clock.now,
-    wait: clock.wait,
+    clock: { now: clock.now, wait: clock.wait },
   });
   return { service, fallback, clock };
 }
@@ -442,15 +441,17 @@ describe("sends queued behind the one-second budget (#870 review)", () => {
     const service = createPluginSystemNotifications({
       adapter,
       fallback: vi.fn(),
-      now: () => time,
-      wait: (ms) =>
-        new Promise<void>((resolve) => {
-          waiting = true;
-          release = () => {
-            time += ms;
-            resolve();
-          };
-        }),
+      clock: {
+        now: () => time,
+        wait: (ms) =>
+          new Promise<void>((resolve) => {
+            waiting = true;
+            release = () => {
+              time += ms;
+              resolve();
+            };
+          }),
+      },
     });
 
     await service.send(clockPlugin, { id: "a", title: "A", body: "" });

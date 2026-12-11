@@ -2161,13 +2161,16 @@ describe("createTestHost() System Notifications", () => {
     return host.systemNotifications.log.map((entry) => entry.tag);
   }
 
-  function createClock() {
-    let time = 0;
+  function createManualClock(start = 0) {
+    let time = start;
+    const waits: number[] = [];
     const sleeps: { at: number; release: () => void }[] = [];
     return {
+      waits,
       now: () => time,
       wait: (ms: number, signal?: AbortSignal) =>
         new Promise<void>((release) => {
+          waits.push(ms);
           const sleep = { at: time + ms, release };
           sleeps.push(sleep);
           signal?.addEventListener(
@@ -2441,7 +2444,7 @@ describe("createTestHost() System Notifications", () => {
   });
 
   it("fires a scheduled one at its deadline", async () => {
-    const clock = createClock();
+    const clock = createManualClock(Date.now());
     const host = createTestHost({
       manifest: notificationsManifest(),
       now: clock.now,
@@ -2453,10 +2456,13 @@ describe("createTestHost() System Notifications", () => {
         id: "alarm",
         title: "Wake up",
         body: "Stretch",
-        at: clock.now() + 100,
+        at: clock.now() + 60_000,
       });
 
-      clock.advance(100);
+      expect(clock.waits).toContain(60_000);
+      expect(host.systemNotifications.active.has("tracer/alarm")).toBe(false);
+
+      clock.advance(60_000);
 
       await vi.waitFor(() => {
         expect(host.systemNotifications.active.get("tracer/alarm")).toEqual({
@@ -2464,6 +2470,39 @@ describe("createTestHost() System Notifications", () => {
           body: "Stretch",
         });
         expect(host.systemNotifications.scheduled.has("tracer/alarm")).toBe(false);
+      });
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("falls back to a toast at the deadline when permission is denied", async () => {
+    const clock = createManualClock(Date.now());
+    const host = createTestHost({
+      manifest: notificationsManifest(),
+      now: clock.now,
+      wait: clock.wait,
+    });
+    try {
+      host.systemNotifications.setPermission("denied");
+      const client = createPluginClient(host.port);
+      await client.notifications.system({
+        id: "alarm",
+        title: "Wake up",
+        body: "Stretch",
+        at: clock.now() + 60_000,
+      });
+
+      expect(clock.waits).toContain(60_000);
+      expect(host.notifications).toEqual([]);
+
+      clock.advance(60_000);
+
+      await vi.waitFor(() => {
+        expect(host.notifications).toContainEqual({
+          variant: "info",
+          message: "Tracer Fixture: Wake up. Stretch",
+        });
       });
     } finally {
       await host.stop();

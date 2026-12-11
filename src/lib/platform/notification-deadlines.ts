@@ -49,7 +49,7 @@ export function createNotificationDeadlines(
   fire: (notification: NotificationDeadline) => void,
   clock: NotificationDeadlineClock = {}
 ): NotificationDeadlines {
-  const now = clock.now ?? Date.now;
+  const now = clock.now ?? (() => Date.now());
   const wait = clock.wait ?? defaultWait;
   const entries = new Map<string, Entry>();
 
@@ -64,10 +64,12 @@ export function createNotificationDeadlines(
           continue;
         }
         await wait(Math.max(remaining, 0), signal);
-      } catch {
-        return;
+      } catch (error) {
+        if (signal.aborted) return;
+        throw error;
       }
       if (signal.aborted) return;
+      if (now() < entry.notification.at) continue;
       if (entries.get(entry.notification.tag) === entry) {
         entries.delete(entry.notification.tag);
       }

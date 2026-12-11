@@ -33,8 +33,6 @@ export interface PluginSystemNotifications {
 interface PluginSystemNotificationsDeps {
   adapter: SystemNotificationAdapter;
   fallback: (text: string) => void;
-  now?: () => number;
-  wait?: (ms: number) => Promise<void>;
   clock?: NotificationDeadlineClock;
 }
 
@@ -47,8 +45,8 @@ function defaultWait(ms: number): Promise<void> {
 export function createPluginSystemNotifications(
   deps: PluginSystemNotificationsDeps
 ): PluginSystemNotifications {
-  const now = deps.now ?? Date.now;
-  const wait = deps.wait ?? defaultWait;
+  const now = deps.clock?.now ?? (() => Date.now());
+  const wait = deps.clock?.wait ?? defaultWait;
   const chains = new Map<string, Promise<unknown>>();
   const deliveredAt = new Map<string, number>();
   const pending = new Map<string, Map<string, { viaHost: boolean }>>();
