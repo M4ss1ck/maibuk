@@ -3212,6 +3212,7 @@ export const ROWS: MatrixRow[] = [
       "the theme tokens change in the Frame live on a theme switch",
       "the UI language reaches the Frame",
       "Tab from the preceding control reaches the Frame",
+      "the Frame controls pass axe with no violations",
       "the Frame self-navigates to a data: document and logs nothing",
       "the Frame self-navigates to a blob: document and logs nothing",
     ],

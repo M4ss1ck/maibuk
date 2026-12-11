@@ -1,5 +1,5 @@
 .frame-title {
-  color: rgb(12, 34, 56);
+  color: var(--maibuk-color-foreground);
   font-size: 20px;
 }
 
@@ -13,4 +13,27 @@ body {
   background: var(--maibuk-color-background);
   color: var(--maibuk-color-foreground);
   font-family: var(--maibuk-font-sans);
+}
+
+.frame-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.frame-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.frame-field button,
+.frame-field select {
+  padding: 4px 8px;
+  border: 1px solid var(--maibuk-color-foreground);
+  border-radius: 4px;
+  background: var(--maibuk-color-background);
+  color: var(--maibuk-color-foreground);
+  font: inherit;
 }

@@ -1,4 +1,5 @@
 import type { FrameLocator, Page } from "@playwright/test";
+import { expectNoAxeViolations, frameOf } from "../support/axe";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { loggedRequests } from "../support/request-log";
@@ -62,7 +63,7 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     await openFramePage(page);
     await expect(page.getByText(NOTICE)).toHaveCount(0);
     const frame = pageFrame(page);
-    await expect(frame.getByTestId("css-applied")).toHaveCSS("color", "rgb(12, 34, 56)");
+    await expect(frame.getByTestId("css-applied")).toHaveCSS("font-size", "20px");
     await expect(frame.getByTestId("image")).toHaveText(/^[1-9]\d*$/);
     await capture(page, "plugin-frame-page");
     await expectNoLeak(before);
@@ -132,6 +133,27 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const iframe = iframeElement(page, "page");
     await tabTo(page, iframe, { max: 80 });
     await expect(iframe).toBeFocused();
+  });
+
+  test("the Frame controls pass axe with no violations", async ({ page }) => {
+    await openFramePage(page);
+    const iframe = iframeElement(page, "page");
+    const frame = await frameOf(iframe);
+    await expectNoAxeViolations(frame);
+
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
+    await expect(frame.getByTestId("scheme")).toHaveText("dark");
+
+    await tabTo(page, iframe, { max: 80 });
+    await expect(iframe).toBeFocused();
+    await pressUntilFocused(page, "Tab", frame.getByRole("switch", { name: "Notifications" }), {
+      max: 3,
+    });
+    await pressUntilFocused(page, "Tab", frame.getByRole("combobox", { name: "Reading speed" }), {
+      max: 3,
+    });
+    await expectNoAxeViolations(frame);
   });
 
   test("the Frame self-navigates to a data: document and logs nothing", async ({ page }) => {

@@ -23,6 +23,7 @@
   }
 
   function showLanguage(language) {
+    document.documentElement.lang = language;
     const greeting = GREETINGS[language] || GREETINGS.en;
     write("lang", `${language}|${greeting}`);
   }
@@ -175,6 +176,16 @@
     if (image.complete && image.naturalWidth > 0) write("image", String(image.naturalWidth));
   }
 
+  const toggle = document.querySelector('[data-testid="switch"]');
+  if (toggle) {
+    toggle.addEventListener("click", () => {
+      const on = toggle.getAttribute("aria-checked") === "true";
+      toggle.setAttribute("aria-checked", String(!on));
+      toggle.textContent = on ? "Off" : "On";
+    });
+  }
+
+  document.documentElement.lang = "en";
   readTokens();
   const port = window.maibuk && window.maibuk.port;
   if (port) {

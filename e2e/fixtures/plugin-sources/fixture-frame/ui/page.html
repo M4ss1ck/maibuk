@@ -21,6 +21,28 @@
     <p data-testid="probe-image">pending</p>
     <p data-testid="probe-tauri">pending</p>
     <p data-testid="probe-parent-dom">pending</p>
+    <section class="frame-controls" aria-label="Fixture controls">
+      <div class="frame-field">
+        <span id="switch-label">Notifications</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-labelledby="switch-label"
+          data-testid="switch"
+        >
+          Off
+        </button>
+      </div>
+      <div class="frame-field">
+        <label for="reading-speed">Reading speed</label>
+        <select id="reading-speed" data-testid="select">
+          <option value="slow">Slow</option>
+          <option value="normal" selected>Normal</option>
+          <option value="fast">Fast</option>
+        </select>
+      </div>
+    </section>
     <script src="page.js"></script>
   </body>
 </html>
