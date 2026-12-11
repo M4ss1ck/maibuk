@@ -132,7 +132,6 @@ function scene(overrides: Partial<CoverSceneV2> = {}): CoverSceneV2 {
   };
 }
 
-/** Two nested closed lines, with a Fill in the ring between them. */
 function ringScene(): CoverSceneV2 {
   return scene({
     layers: [
@@ -163,7 +162,6 @@ function ringScene(): CoverSceneV2 {
   });
 }
 
-/** Half an em per character, plus the label's letter spacing. */
 const measure: CoverMeasure = (item) => (text) =>
   text.length * item.size * 0.5 + text.length * item.letterSpacing;
 
@@ -229,7 +227,6 @@ describe("coverLayerSvg() labels", () => {
       20 + FABRIC_BASELINE_FACTOR * 40,
       20 + 48 + FABRIC_BASELINE_FACTOR * 40,
     ]);
-    // Baseline sits below the box top, the way Fabric's text does.
     expect(FABRIC_BASELINE_FACTOR).toBeGreaterThan(0);
     expect(FABRIC_BASELINE_FACTOR).toBeLessThan(1);
   });
@@ -253,10 +250,7 @@ describe("coverLayerSvg() labels", () => {
     }
   });
 
-  it("measures a Label in the same fallback family the SVG draws it in", () => {
-    // Without the generic family, a missing system font measures in the canvas
-    // default (serif) while the SVG draws in sans-serif: the box came out up to
-    // 8% narrower than the drawn text in Chromium and WebKitGTK (#1113).
+  it("measures a Label in the same fallback family the SVG draws it in, the missing-font regression where canvas serif measured 8% narrower (#1113)", () => {
     const fonts: string[] = [];
     const ctx = {
       set font(value: string) {
@@ -291,7 +285,6 @@ describe("coverLayerSvg() labels", () => {
   it("aligns an auto Label within its laid-out width, not the stored one", () => {
     const item = label({ text: "ab", width: 100, sizing: "auto", align: "right" });
     const text = one(parseFragment(coverLayerSvg(item, measure, images)), "text");
-    // The fake measure gives 0.5 * size per character: 2 * 20 = 40.
     expect(Number(one(text, "tspan").getAttribute("x"))).toBe(50);
   });
 

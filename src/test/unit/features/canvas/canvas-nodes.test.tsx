@@ -11,10 +11,8 @@ import { installPointerEvent, touchLongPress, touchTap } from "@/test/support/po
 
 installPointerEvent();
 
-/** Two frames of jsdom's 16 ms loop: the span a fake clock needs to drain a frame. */
 const TWO_FRAMES_MS = 32;
 
-/** A Text Box uses Link navigation, so it needs the Router the app provides. */
 function renderNode(ui: Parameters<typeof render>[0]) {
   return render(ui, { wrapper: MemoryRouter });
 }
@@ -162,7 +160,6 @@ function canvasRow(overrides: Partial<Canvas> = {}): Canvas {
   };
 }
 
-/** The answers the source store holds for one target. */
 function answer(
   source: string,
   targetId: string,
@@ -275,7 +272,6 @@ describe("Canvas custom nodes", () => {
     for (const handle of screen.getAllByTestId("handle")) {
       expect(handle.className).toContain("pointer-coarse:opacity-100");
       expect(handle.className).toContain("pointer-coarse:h-5!");
-      // With a mouse, ports stay a hover affordance, as before.
       expect(handle.className).toContain("group-hover:opacity-100");
     }
   });
@@ -305,12 +301,6 @@ describe("Canvas custom nodes", () => {
 
   describe("node Item Menu", () => {
     afterEach(() => {
-      // jsdom 31 runs requestAnimationFrame from a setInterval it caches for the
-      // window, and it clears the interval only from inside that tick. A tick
-      // scheduled on the fake clock leaves a handle real timers can never clear,
-      // so the window never animates again and React Aria's deferred focus,
-      // which waits for a frame, never lands. Let the fake loop drain itself
-      // first, over TWO_FRAMES_MS.
       if (vi.isFakeTimers()) {
         act(() => {
           vi.advanceTimersByTime(TWO_FRAMES_MS);
@@ -351,7 +341,6 @@ describe("Canvas custom nodes", () => {
         clientY: 250,
       });
       await screen.findByRole("menu");
-      // The Popover is anchored to a fixed, zero-size point at the cursor.
       const cursorAnchor = [
         ...document.body.querySelectorAll<HTMLElement>("span[aria-hidden]"),
       ].find((span) => span.style.position === "fixed");
@@ -434,7 +423,6 @@ describe("Canvas custom nodes", () => {
       fireEvent.contextMenu(screen.getByText("Linked"));
       const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
       expect(menu).toBeInTheDocument();
-      // Focus moves into the menu (the menu or its first item, by input modality).
       await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
       const deleteItem = screen.getByRole("menuitem", { name: "common.delete" });
       for (let step = 0; step < 7 && document.activeElement !== deleteItem; step++) {
@@ -633,7 +621,6 @@ describe("Canvas custom nodes", () => {
       },
       {
         name: "unavailable",
-        // A non-Plugin source keeps the note box; a Plugin id takes the generic one (#836).
         data: referenceData({ source: "retired.map", targetId: "item-1" }),
       },
       { name: "unresolved", data: referenceData() },
@@ -661,7 +648,6 @@ describe("Canvas custom nodes", () => {
       "unresolved",
     ]);
     for (const box of boxes) {
-      // The card's height is a floor its text grows past, never a fixed box.
       expect({ width: box.width, minHeight: box.minHeight, height: box.height }).toEqual({
         width: `${CANVAS_REFERENCE_CARD_SIZES.note.width}px`,
         minHeight: `${CANVAS_REFERENCE_CARD_SIZES.note.height}px`,
@@ -897,7 +883,6 @@ describe("Canvas custom nodes", () => {
 
     expect(boxes.map((box) => box.name)).toEqual(["present", "missing", "unresolved"]);
     for (const box of boxes) {
-      // The card's height is a floor its text grows past, never a fixed box.
       expect({ width: box.width, minHeight: box.minHeight, height: box.height }).toEqual({
         width: `${CANVAS_REFERENCE_CARD_SIZES.chapter.width}px`,
         minHeight: `${CANVAS_REFERENCE_CARD_SIZES.chapter.height}px`,
@@ -1029,7 +1014,6 @@ describe("Canvas custom nodes", () => {
     await user.keyboard("{Enter}");
     await user.keyboard("{Enter}");
 
-    // The first location and the one the press pushed.
     expect(visited.size).toBe(2);
   });
 

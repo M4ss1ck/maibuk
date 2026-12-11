@@ -22,7 +22,6 @@ const spec = (id: string, platforms: ModelSpec["platforms"] = ["web"]): ModelSpe
   source: "https://example.test/model",
 });
 
-/** Files whose completion marker exists for the ids in `complete`. */
 function fakeFiles(complete: string[] = []): ModelFiles & { installed: Set<string> } {
   const installed = new Set(complete);
   return {

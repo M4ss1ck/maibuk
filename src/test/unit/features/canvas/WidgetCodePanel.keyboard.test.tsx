@@ -44,7 +44,6 @@ const { translations } = vi.hoisted(() => ({
 
 let capturedOptions: CodeMirrorOptions | null = null;
 
-/** The code editor's own Mod-Enter, as CodeMirror's keymap would run it. */
 function pressModEnter() {
   capturedOptions?.keys?.find((binding) => binding.key === "Mod-Enter")?.run();
 }
@@ -120,7 +119,6 @@ function openAndRender() {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs until `target` is the active element. */
 async function tabToFocused(user: User, target: () => HTMLElement | null) {
   for (let step = 0; step < 30; step += 1) {
     if (target() === document.activeElement) return;
@@ -241,7 +239,6 @@ describe("WidgetCodePanel", () => {
 
     await user.keyboard("{Escape}");
 
-    // findByRole throws when the prompt never opens.
     await screen.findByRole("dialog", { name: "canvas.widgetCodeUnsavedTitle" });
     expect(useCanvasStore.getState().widgetCodeNodeId).toBe(widget.id);
   });

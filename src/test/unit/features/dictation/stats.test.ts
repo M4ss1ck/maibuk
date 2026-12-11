@@ -18,7 +18,6 @@ const summary = (
 
 describe("createLineStats()", () => {
   it("reports the median engine latency of recent lines", () => {
-    // Capacity 3 keeps 300, 200, 50: the oldest line (100) has left the ring.
     const stats = createLineStats(3);
     for (const ms of [100, 300, 200, 50]) stats.record(ms);
     expect(stats.summary()).toEqual(summary({ lines: 4, medianLatencyMs: 200 }));
@@ -41,7 +40,6 @@ describe("createLineStats()", () => {
 
   it("reports the median interpreter delay, upper middle value kept", () => {
     const stats = createLineStats(3);
-    // Capacity 3 keeps 300, 200, 50: the oldest line (100) has left the ring.
     for (const ms of [100, 300, 200, 50]) stats.recordInterpreter(ms, 0);
     const { medianInterpreterMs, maxInterpreterMs } = stats.summary();
     expect(medianInterpreterMs).toBe(200);
@@ -70,7 +68,6 @@ describe("createLineStats()", () => {
     stats.record(60);
     stats.recordInterpreter(8, 1);
     stats.recordInterpreter(9, 2);
-    // The interpreter runs per interpreted line; `lines` still counts engine lines.
     expect(stats.summary()).toEqual(
       summary({
         lines: 2,

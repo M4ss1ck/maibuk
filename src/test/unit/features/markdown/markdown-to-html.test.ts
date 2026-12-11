@@ -64,7 +64,6 @@ describe("markdownToEditorHtml()", () => {
   });
 
   it("unwraps genuinely unsupported elements but keeps their text", () => {
-    // A raw <div> wrapper is not in the schema; its text must survive.
     const html = markdownToEditorHtml("text with `inline code` here");
     expect(html).toContain("<code>inline code</code>");
   });

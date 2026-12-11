@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// --- Mock getDatabase ---
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase } = vi.hoisted(() => ({
@@ -36,7 +35,6 @@ async function seedChapter(
   );
 }
 
-// Helper: seed a book row so FK constraints pass
 async function seedBook(db: DatabaseAdapter, bookId = "book-1") {
   const now = Math.floor(Date.now() / 1000);
   await db.execute(
@@ -84,7 +82,7 @@ describe("useChapterStore", () => {
 
       expect(chapter.title).toBe("Chapter 1");
       expect(chapter.bookId).toBe("book-1");
-      expect(chapter.order).toBe(0); // first chapter → order 0
+      expect(chapter.order).toBe(0);
       expect(chapter.chapterType).toBe("chapter");
       expect(chapter.wordCount).toBe(0);
       expect(chapter.status).toBe("draft");
@@ -205,7 +203,6 @@ describe("useChapterStore", () => {
         title: "Ch 2",
       });
 
-      // Reset local state
       useChapterStore.setState({ chapters: [], currentBookId: null });
 
       await useChapterStore.getState().loadChapters("book-1");
@@ -216,7 +213,6 @@ describe("useChapterStore", () => {
     });
 
     it("clears previous chapters and currentChapter on load", async () => {
-      // Simulate some pre-existing state
       useChapterStore.setState({
         chapters: [
           {
@@ -238,7 +234,6 @@ describe("useChapterStore", () => {
 
       await useChapterStore.getState().loadChapters("book-1");
 
-      // Should now be empty since book-1 has no chapters
       expect(useChapterStore.getState().chapters).toHaveLength(0);
     });
 
@@ -349,8 +344,6 @@ describe("useChapterStore", () => {
         content: "<h2>Heading</h2><p>Body</p>",
       });
 
-      // The store stamps heading ids; the Edit Session recognizes its own echo by
-      // comparing what the store publishes with exactly this value.
       expect(stored?.content).toMatch(/<h2 id="[^"]+">Heading<\/h2>/);
       const published = useChapterStore.getState().chapters.find((c) => c.id === created.id);
       expect(published?.content).toBe(stored?.content);
@@ -399,7 +392,6 @@ describe("useChapterStore", () => {
       });
 
       const chapter = useChapterStore.getState().chapters.find((c) => c.id === created.id);
-      // "Title One bold word" = 4 words
       expect(chapter?.wordCount).toBe(4);
     });
 
@@ -534,7 +526,6 @@ describe("useChapterStore", () => {
         title: "Third",
       });
 
-      // Reverse the order
       await useChapterStore.getState().reorderChapters("book-1", [ch3.id, ch2.id, ch1.id]);
 
       const { chapters } = useChapterStore.getState();

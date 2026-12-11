@@ -65,8 +65,6 @@ describe("prepareStaticCanvasHtml", () => {
         .parseFromString(prepareStaticCanvasHtml(html), "text/html")
         .querySelector("figure");
 
-    // The editor's ImageView draws a figure with these classes and its width;
-    // a resting node has to draw the same box, or the image changes size.
     it("keeps the size and alignment the editor gave it", () => {
       const shown = render(figure('data-alignment="left" data-width="40%"'));
 

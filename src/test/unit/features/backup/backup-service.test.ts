@@ -74,7 +74,7 @@ const librarySwitch = await import("@/features/tutorial/library-switch");
 
 function createMockAdapter(): BackupAdapter {
   const store = new Map<string, { sql: Uint8Array; entry: BackupEntry }>();
-  let counter = 0; // Deterministic timestamps to avoid flaky sort ordering
+  let counter = 0;
   return {
     saveBackup: vi.fn(async (filename, sql) => {
       store.set(filename, {
@@ -139,9 +139,6 @@ describe("BackupService", () => {
       }
       return [];
     });
-    // Mocked dumps stand for current-format Backups, which carry a Canvases
-    // section. Legacy Backups are covered end to end in
-    // src/test/integration/backup-restore-canvases.test.ts.
     mockParseSqlLineComments.mockReturnValue(["Books", "Notes", "Canvases"]);
     mockBookState.books = [{ id: "book-1" }];
     mockChapterState.currentBookId = "book-1";
@@ -292,7 +289,6 @@ describe("BackupService", () => {
 
   describe("pruneBackups", () => {
     it("deletes oldest backup when over limit", async () => {
-      // Use deterministic filenames via direct adapter calls
       await mockAdapter.saveBackup(
         "maibuk-backup-daily-2026-03-15T10-00-00.sql",
         new TextEncoder().encode("sql")
@@ -359,7 +355,6 @@ describe("BackupService", () => {
         new TextEncoder().encode("sql")
       );
 
-      // Prune to 4 total — should delete daily backups, keep pre-sync and pre-restore
       await service.pruneBackups(4);
 
       const list = await mockAdapter.listBackups();
@@ -390,7 +385,6 @@ describe("BackupService", () => {
       await service.pruneBackups(2);
 
       const list = await mockAdapter.listBackups();
-      // Should have deleted daily backups first (most represented), keeping manual
       const dailyCount = list.filter((e) => e.trigger === "daily").length;
       const manualCount = list.filter((e) => e.trigger === "manual").length;
       expect(manualCount).toBe(1);
@@ -527,7 +521,6 @@ describe("BackupService", () => {
         "DELETE FROM notes",
         "DELETE FROM canvases",
         "DELETE FROM sync_tombstones",
-        // Sync bases describe the replaced library, so a restore drops them.
         "DELETE FROM sync_state",
         'INSERT INTO "books" VALUES ("book-1")',
         'INSERT OR REPLACE INTO "chapters" VALUES ("chapter-1")',
@@ -626,7 +619,6 @@ describe("BackupService", () => {
       await expect(failure).rejects.toThrow(
         "RESTORE_FAILED: Restore failed on statement 1/1: UNIQUE constraint failed"
       );
-      // The wrapped errors keep the engine's error (and its stack) as their cause.
       await expect(failure).rejects.toMatchObject({
         cause: {
           message: expect.stringMatching(/^Restore failed on statement/),
@@ -695,7 +687,6 @@ describe("BackupService", () => {
         off();
       }
 
-      // A listener reading the stores on the signal sees the restored Library.
       expect(order).toEqual(["books", "notes", "canvases", "chapters", "signal"]);
     });
 
@@ -816,8 +807,6 @@ describe("BackupService", () => {
         off();
       }
 
-      // The transaction committed, so the Restore is complete and announces
-      // itself even though a subsequent view re-read failed.
       expect(mockDb.executeAtomic).toHaveBeenCalledTimes(1);
       expect(signals).toEqual([{ scope: "all", reason: "restore" }]);
     });
@@ -866,7 +855,6 @@ describe("BackupService", () => {
     });
 
     it("skips pre-restore snapshot when current database is empty but still restores", async () => {
-      // generateSqlDump returns comment-only dump (empty DB)
       mockGenerateSqlDump.mockResolvedValue(
         new TextEncoder().encode(
           "-- Maibuk Database Export\n-- Exported at: 2026-03-15\n\n-- Books\n\n-- Chapters\n"
@@ -883,9 +871,7 @@ describe("BackupService", () => {
 
       await service.restoreBackup("maibuk-backup-manual-2026-03-15T10-00-00.sql");
 
-      // Should NOT have saved a useless pre-restore backup
       expect(mockAdapter.saveBackup).not.toHaveBeenCalled();
-      // But restore should still proceed
       expect(mockDb.executeAtomic).toHaveBeenCalledTimes(1);
       const skippedStatements = mockDb.executeAtomic.mock.calls[0][0] as string[];
       expect(skippedStatements.slice(0, 10)).toEqual([

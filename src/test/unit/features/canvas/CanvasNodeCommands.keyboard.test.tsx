@@ -55,11 +55,6 @@ function textBox(id: string): LightweightCanvasNode {
   return { id, kind: "text", html: `<p>${id}</p>`, position: { x: 0, y: 0 } };
 }
 
-/**
- * A Text Box inside the wrapper React Flow gives every node: `.react-flow__node`
- * is the element React Flow focuses for keyboard selection, and it is an
- * ancestor of the div the node's Item Menu is anchored to.
- */
 function FlowNode({ id }: { id: string }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a Canvas node wrapper is a div, as React Flow renders it.
@@ -79,9 +74,6 @@ function nodeLocked(id: string): true | undefined {
 }
 
 beforeEach(() => {
-  // `canvasNode.delete` and `canvasNode.connect` ship no default key
-  // (src/lib/shortcut-registry.ts), so the author assigns one: the Custom
-  // Shortcut is its only keyboard route, and the one these tests drive.
   useShortcutSettingsStore.setState({
     shortcuts: {
       version: 2,
@@ -166,7 +158,6 @@ describe("a Canvas node's Commands from the keyboard", () => {
     expect(useCanvasStore.getState().selectedNodeId).not.toBe("first");
   });
 
-  /** Three Text Boxes, with the middle one focused for the stacking keys. */
   function renderThreeTextBoxes() {
     useCanvasStore.setState({
       doc: {
@@ -204,7 +195,6 @@ describe("a Canvas node's Commands from the keyboard", () => {
     const user = renderThreeTextBoxes();
     await focusMiddle(user);
 
-    // user-event escapes a literal [ by doubling it.
     await user.keyboard("[[");
 
     expect(nodeIds()).toEqual(["middle", "first", "last"]);
@@ -223,7 +213,6 @@ describe("a Canvas node's Commands from the keyboard", () => {
     const user = renderThreeTextBoxes();
     await focusMiddle(user);
 
-    // user-event escapes a literal [ by doubling it.
     await user.keyboard("{Control>}[[{/Control}");
 
     expect(nodeIds()).toEqual(["middle", "first", "last"]);
@@ -237,8 +226,6 @@ describe("a Canvas node's Commands from the keyboard", () => {
     const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
     await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
 
-    // A menu entry with a Shortcut appends its hint to the accessible name, so
-    // match the label as a literal substring rather than requiring an exact name.
     const item = screen.getByRole("menuitem", { name: /canvas\.sendToBack/ });
     for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
       await user.keyboard("{ArrowDown}");
@@ -262,8 +249,6 @@ describe("a Canvas node's Commands from the keyboard", () => {
 
     await user.keyboard("{Control>}{Shift>}C{/Shift}{/Control}");
 
-    // The Connect action (CanvasNodeMenu.tsx) arms the connection picker for
-    // that node and selects it.
     expect(useCanvasStore.getState().connectSourceNodeId).toBe("first");
     expect(useCanvasStore.getState().selectedNodeId).toBe("first");
   });

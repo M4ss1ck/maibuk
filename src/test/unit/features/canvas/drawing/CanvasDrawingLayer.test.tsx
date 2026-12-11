@@ -30,8 +30,6 @@ describe("CanvasDrawingLayer", () => {
     const { container } = render(<CanvasDrawingLayer />);
 
     const svg = container.querySelector("svg") as SVGSVGElement;
-    // An outer <svg> with a zero width or height is not rendered at all, so
-    // saved Drawings were invisible in Chromium webviews.
     expect(parseFloat(svg.style.width)).toBeGreaterThan(0);
     expect(parseFloat(svg.style.height)).toBeGreaterThan(0);
     expect(svg.querySelector("path")).toHaveAttribute("stroke", "#ef4444");

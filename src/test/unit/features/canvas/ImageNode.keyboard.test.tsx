@@ -66,12 +66,6 @@ function nodeProps(node: ImageCanvasNode) {
   } as Parameters<typeof ImageNode>[0];
 }
 
-/**
- * A Canvas Image inside the wrapper React Flow gives every node:
- * `.react-flow__node` is the element React Flow focuses for keyboard
- * selection, and it is an ancestor of the div the node's Item Menu is
- * anchored to.
- */
 function FlowNode({ node }: { node: ImageCanvasNode }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a Canvas node wrapper is a div, as React Flow renders it.
@@ -98,7 +92,6 @@ async function focusNode(user: ReturnType<typeof userEvent.setup>, id = "image")
   expect(screen.getByLabelText(`flow node ${id}`)).toHaveFocus();
 }
 
-/** Opens the focused node's Item Menu the way a keyboard author does: Shift+F10. */
 async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Shift>}{F10}{/Shift}");
   const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
@@ -107,8 +100,6 @@ async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function pickMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
-  // A menu entry with a Shortcut appends its hint to the accessible name, so
-  // match the label as a literal substring rather than requiring an exact name.
   const pattern = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const item = screen.getByRole("menuitem", { name: pattern });
   for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
@@ -124,8 +115,6 @@ async function chooseMenuItem(user: ReturnType<typeof userEvent.setup>, name: st
 }
 
 beforeEach(() => {
-  // `canvasNode.replaceImage` and `canvasNode.editAltText` ship no default key;
-  // Larger and Smaller ship "=" and "-", which need Single-key Shortcuts on.
   useShortcutSettingsStore.setState({
     shortcuts: { version: 2, custom: {}, voice: {}, singleKeyEnabled: true },
   });
@@ -237,9 +226,7 @@ describe("item lock", () => {
 
     await chooseMenuItem(user, "canvas.lockItem");
     expect(storedImage().locked).toBe(true);
-    // React Flow hands the node its new data after a store change.
     rerender(<FlowNode node={storedImage()} />);
-    // Closing the menu hands focus back to the node; reopen only once it has.
     await waitFor(() => expect(screen.getByLabelText("flow node image")).toHaveFocus());
 
     const lockedMenu = await openItemMenu(user);

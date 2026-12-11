@@ -47,7 +47,6 @@ describe("embeddedPdfFontFamilies()", () => {
     const registered = mockRegister.mock.calls[0][0];
     expect(registered.family).toBe("Noto Serif");
     expect(registered.fonts[0].src).toMatch(/^data:font\/ttf;base64,/);
-    // No italic files: the italic style borrows the regular bytes.
     expect(registered.fonts[2].src).toBe(registered.fonts[0].src);
     expect(registered.fonts[3].src).toBe(registered.fonts[1].src);
   });

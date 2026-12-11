@@ -7,8 +7,6 @@ const fake = vi.hoisted(() => ({
   listB: vi.fn(),
 }));
 
-// The real registry with its Note source would read the Notes store: two fake
-// sources keep every list answer under the test's control.
 vi.mock("@/features/canvas/references", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/canvas/references")>();
   const { StickyNote } = await import("lucide-react");
@@ -135,7 +133,6 @@ describe("CanvasReferencePicker keyboard", () => {
     renderPicker();
     await screen.findByRole("option", { name: /^Alpha/ });
 
-    // Search field, then the tab list, then the rows.
     await user.tab();
     expect(screen.getByRole("tab", { name: "canvas.referenceSources.book" })).toHaveFocus();
     await user.tab();

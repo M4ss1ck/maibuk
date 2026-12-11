@@ -286,7 +286,6 @@ describe("sceneToV2()", () => {
     expect(label.width).toBeCloseTo(572.9578, 3);
     expect(label.bend).toBeCloseTo(76.7618, 3);
     expect(label.height).toBe(80);
-    // The v1 centre, turned about the v1 top-left: (100, 200) + R(30°)(300, 40).
     expect(label.x + label.width / 2).toBeCloseTo(339.80762, 4);
     expect(label.y + label.height / 2).toBeCloseTo(384.64102, 4);
     expect(label.rotation).toBe(30);

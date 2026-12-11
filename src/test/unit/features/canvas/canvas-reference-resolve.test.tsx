@@ -18,12 +18,6 @@ import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasNode } from "@/features/canvas/types";
 import { type Note, useNoteStore } from "@/features/notes";
 
-/**
- * The answers a Canvas Reference gets live only in memory: one ask per source
- * when the Canvas opens, a fresh ask when the source says it changed, and
- * nothing written into the Canvas document or the canvas store.
- */
-
 function referenceNode(id: string, source: string, targetId: string): CanvasNode {
   return { id, kind: "reference", source, targetId, position: { x: 0, y: 0 } };
 }

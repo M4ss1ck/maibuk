@@ -11,20 +11,15 @@ import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
 import { forgetEditor, lastFocusedEditor } from "@/components/editor/editor-command-source";
 
-// jsdom does not implement elementFromPoint, which ProseMirror calls during
-// mousedown handling. Polyfill it to avoid uncaught exceptions.
 if (typeof document.elementFromPoint === "undefined") {
   document.elementFromPoint = () => null;
 }
 
-// The shared rich-text factory includes the worker-backed spell-check extension,
-// which jsdom cannot instantiate. Replace it with a no-op for these DOM tests.
 vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
   const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
   return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
 });
 
-// The Commands' labels come from the key, and a count renders its numbers.
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
@@ -80,7 +75,6 @@ function connectedSides() {
 function renderNode(html = "<p>Idea</p>") {
   const node = textBox(html);
   return render(
-    // React Flow wraps every node in this container; the Find bar portals to it.
     <MemoryRouter>
       <div className="react-flow">
         <LightweightNode
@@ -99,7 +93,6 @@ function renderNode(html = "<p>Idea</p>") {
   );
 }
 
-/** The node's live ProseMirror contenteditable. */
 function findEditor(container: HTMLElement) {
   return waitFor(() => {
     const element = container.querySelector<HTMLElement>("[contenteditable='true']");
@@ -259,8 +252,6 @@ describe("a Text Box's shared editor surface", () => {
     const { container } = renderNode();
     const editor = await findEditor(container);
     await user.click(editor);
-    // Mod+A is a ProseMirror command, so the selection lands in the editor
-    // state without relying on a Shift+Arrow gesture user-event cannot make.
     await user.keyboard("{Control>}a{/Control}");
 
     expect(await runCommand("editor.textColor", { source: "palette" })).toBe("ran");

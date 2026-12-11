@@ -67,7 +67,6 @@ function nodeProps(node: LabelCanvasNode) {
   } as Parameters<typeof LabelNode>[0];
 }
 
-/** The wrapper React Flow focuses, an ancestor of the div the node draws. */
 function FlowNode({ node }: { node: LabelCanvasNode }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a Canvas node wrapper is a div, as React Flow renders it.
@@ -290,7 +289,6 @@ describe("a focused Canvas Label's turn and scale Commands", () => {
     return useCanvasStore.getState().doc.nodes.map((node) => node.id);
   }
 
-  /** Three nodes, Label in the middle, so stacking has somewhere to move it. */
   function renderThreeNodes() {
     const nodes = [
       labelNode({ id: "first" }),
@@ -327,7 +325,6 @@ describe("a focused Canvas Label's turn and scale Commands", () => {
 
     expect(storedLabel()?.rotation).toBe(15);
     expect(useCanvasStore.getState().past).toHaveLength(1);
-    // React Flow feeds the committed node back as data on the next render.
     rerender(<FlowNode node={storedLabel()!} />);
     const drawn = screen.getByLabelText("flow node label").firstElementChild as HTMLElement;
     expect(drawn.style.transform).toBe("rotate(15deg)");
@@ -377,7 +374,6 @@ describe("a focused Canvas Label's turn and scale Commands", () => {
     const { user } = renderFocused(labelNode({ sizing: "fixed" }));
     await focusNode(user);
 
-    // user-event escapes a literal [ by doubling it.
     await user.keyboard("[[");
 
     expect(storedLabel()?.size).toBeCloseTo(24 / 1.1);
@@ -408,7 +404,6 @@ describe("a focused Canvas Label's turn and scale Commands", () => {
     const user = renderThreeNodes();
     await focusMiddle(user);
 
-    // user-event escapes a literal [ by doubling it.
     await user.keyboard("{Control>}[[{/Control}");
 
     expect(nodeIds()).toEqual(["label", "first", "last"]);

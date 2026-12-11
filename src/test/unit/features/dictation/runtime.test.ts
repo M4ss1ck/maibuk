@@ -46,7 +46,6 @@ function deferred() {
   return { promise, resolve };
 }
 
-/** Model files that mark a spec complete once it installs; `hold` defers one spec's install. */
 function fakeModelFiles(initiallyComplete: string[] = []) {
   const complete = new Set<string>(initiallyComplete);
   const held = new Map<string, Promise<void>>();
@@ -71,7 +70,6 @@ function fakeModelFiles(initiallyComplete: string[] = []) {
   };
   return {
     files,
-    /** Defers `id`'s install until the returned gate is resolved. */
     hold: (id: string) => {
       const gate = deferred();
       held.set(id, gate.promise);
@@ -80,7 +78,6 @@ function fakeModelFiles(initiallyComplete: string[] = []) {
   };
 }
 
-/** A host that loads and listens, so a Session can reach its picked model. */
 function listeningHost() {
   return {
     ...createUnsupportedHost("platform"),
@@ -268,7 +265,6 @@ describe("getDictation()", () => {
     control.listener?.({ type: "final", text: "Pon esto fuerte." });
     expect(voice).toHaveBeenCalledWith({ id: "editor.bold", polarity: "on" });
 
-    // The author's list replaced the defaults: the old phrase is text now.
     voice.mockClear();
     control.listener?.({ type: "final", text: "poner negrita" });
     expect(voice).not.toHaveBeenCalled();
@@ -326,15 +322,12 @@ describe("getDictation()", () => {
     control.listener?.({ type: "final", text: "all caps on hello", latencyMs: 5 });
     expect(applied).toEqual(["HELLO"]);
 
-    // Spanish has no installed model: the recording is refused before anything pauses.
     await expect(session.recordPhrase("es")).resolves.toEqual({
       kind: "error",
       code: "model_missing",
       language: "es",
     });
 
-    // The next line still runs through the selected English model's
-    // interpreter (caps lock on): raw text would have kept its casing.
     control.listener?.({ type: "final", text: "world", latencyMs: 5 });
     expect(applied).toEqual(["HELLO", "WORLD"]);
     await session.stop();
@@ -388,7 +381,6 @@ describe("install()", () => {
     expect(state.selectedModel).toEqual({ en: accurate.id });
     expect(state.downloads).toEqual({});
 
-    // The Session runs on the model the automatic selection picked.
     runtime.session.register({
       id: "chapter",
       language: () => "en",
@@ -447,7 +439,6 @@ describe("install()", () => {
 
     await runtime.remove(accurate.id);
 
-    // The stored id stays put; the resolution rule is what moves the Session to fast.
     expect(useDictationStore.getState().selectedModel.en).toBe(accurate.id);
     runtime.session.register({
       id: "chapter",
@@ -490,7 +481,6 @@ describe("install()", () => {
     expect(state.installed).toContain(accurate.id);
     expect(state.installed).toContain(fast.id);
 
-    // Two models of one language are installed: the preference is what picks.
     runtime.session.register({
       id: "chapter",
       language: () => "en",
@@ -515,7 +505,6 @@ describe("install()", () => {
     await runtime.install(fast);
     const gate = hold(accurate.id);
     const installing = runtime.install(accurate);
-    // The author answers Fast again while Accurate is still downloading.
     useDictationStore.getState().setSelectedModel("en", fast.id);
     gate.resolve();
     await installing;
@@ -532,8 +521,6 @@ describe("install()", () => {
     const runtime = await getDictation();
     const accurate = catalogModel("en", "accurate");
     const fast = catalogModel("en", "fast");
-    // Holds the read-back every download finishes with, so the second
-    // completion lands while the first install's refresh is still pending.
     const readGate = deferred();
     const isComplete = files.isComplete;
     files.isComplete = async (spec) => {
@@ -551,8 +538,6 @@ describe("install()", () => {
     fastGate.resolve();
     await vi.waitFor(() => expect(useDictationStore.getState().downloads).toEqual({}));
 
-    // Both downloads are read while neither refresh has run: the first
-    // completion's selection is what the second one sees.
     const state = useDictationStore.getState();
     expect(state.selectedModel.en).toBe(accurate.id);
     expect(state.installed).toContain(accurate.id);

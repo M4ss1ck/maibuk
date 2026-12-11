@@ -289,3 +289,27 @@ Governs: `src-tauri/src/library_db.rs` symbol `init`
 src-tauri/src/library_db.rs `library_search_fts5_index_works_through_the_authorizer` mirrors the statements in `src/features/search/schema.ts` and the rebuild path in `src/features/search/rebuild.ts`. FTS5 runs `PRAGMA main.data_version` inside its constructor, so the authorizer allows that pragma or the index open fails with code 23, and the second install takes the FTS5 xConnect path instead of xCreate. Changing the authorizer or the mirrored statements without the other breaks Library Search on desktop.
 
 Governs: `src-tauri/src/library_db.rs` symbol `library_search_fts5_index_works_through_the_authorizer`
+
+### deleteBookRow and removeBookRow delete a Book in one atomic batch
+
+In src/features/books/write.ts, deleteBookRow and removeBookRow pass the bookDependentDeletes statements, the books row delete and SWEEP_VERSION_CONTENT from src/features/versions/content-store.ts to one executeAtomic call. A refused Book delete rolls every dependent delete back instead of leaving partial deletions committed. Splitting the deletes into a best-effort loop leaves dependents gone while the Book remains.
+
+Governs: `src/features/books/write.ts`
+
+### Tables with a book_id that survive a Book delete are listed in BOOK_ID_TABLES_THAT_SURVIVE
+
+In src/test/unit/features/books/delete-dependents-cover-schema.test.ts, BOOK_ID_TABLES_THAT_SURVIVE names each table that carries book_id but that bookDependentDeletes in src/features/books/write.ts must not delete, with the reason it survives. The guard holds the delete list to the created schema, so any other book_id table must be deleted with the Book. Dropping the exception list lets a surviving table be deleted with its Book or lets a new table orphan rows on the web.
+
+Governs: `src/test/unit/features/books/delete-dependents-cover-schema.test.ts`
+
+### book_version_chapters survives a Chapter delete because it belongs to a Version
+
+In src/test/unit/features/books/delete-dependents-cover-schema.test.ts, CHAPTER_ID_TABLES_THAT_SURVIVE lists book_version_chapters as the one table naming a Chapter that chapterDependentDeletes in src/features/chapters/write.ts does not delete. The manifest rows belong to a Version, and SWEEP_VERSION_CONTENT in src/features/versions/content-store.ts removes rows no Version references. Deleting them with the live Chapter destroys Version content the Version still owns.
+
+Governs: `src/test/unit/features/books/delete-dependents-cover-schema.test.ts`
+
+### Backup test entries take strictly increasing timestamps from a counter
+
+In src/test/unit/features/backup/backup-concurrency.test.ts and src/test/unit/features/backup/backup-service.test.ts, createMockAdapter stamps each saved entry with new Date(Date.now() + counter++ * 1000) from a local counter. The strictly increasing createdAt values keep Backup list ordering deterministic, so sort assertions never depend on two saves landing in the same millisecond. Stamping with plain Date.now() makes same-millisecond saves tie and flakes the ordering.
+
+Governs: `src/test/unit/features/backup/backup-concurrency.test.ts`, `src/test/unit/features/backup/backup-service.test.ts`

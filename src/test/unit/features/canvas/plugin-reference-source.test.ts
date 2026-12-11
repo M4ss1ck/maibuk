@@ -10,11 +10,6 @@ import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginContributionId } from "@/features/plugins/types";
 import { pluginFolder } from "@/test/support/plugin-fixtures";
 
-/**
- * Opening a Plugin Canvas Reference lands on the Plugin's own page (#786), and
- * that page carries the Canvas it was opened from as its return target.
- */
-
 const { mockOpenPluginCanvasReference } = vi.hoisted(() => ({
   mockOpenPluginCanvasReference: vi.fn(),
 }));
@@ -39,7 +34,6 @@ function referenceDef(): PluginCanvasReferenceSourceDef {
   };
 }
 
-/** Registers one installed Plugin that declares the page the open lands on. */
 function installPagePlugin(): void {
   const folder = pluginFolder(
     {},
@@ -59,7 +53,6 @@ function installPagePlugin(): void {
   cleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
 }
 
-/** The Plugin's own open request opens its page, as a real Plugin's does. */
 function pluginOpensItsPage(def: PluginCanvasReferenceSourceDef): void {
   mockOpenPluginCanvasReference.mockImplementation(async () => {
     await openPluginPage(def.pluginId, PAGE_ID, def.pluginId);

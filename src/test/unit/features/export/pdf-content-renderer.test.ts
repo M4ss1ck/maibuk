@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-// Stub @react-pdf/renderer so createElement gets real React elements with keys
 vi.mock("@react-pdf/renderer", () => ({
   Text: "Text",
   View: "View",
@@ -16,10 +15,6 @@ import { mapCssFontToPdf } from "@/features/export/pdf-content-renderer";
 import { createPdfStyles } from "@/features/export/pdf-styles";
 import { DEFAULT_PDF_OPTIONS } from "@/features/export/types";
 
-/**
- * Extract all `key` values from a flat ReactNode array (one level deep).
- * Skips plain strings (text nodes have no key).
- */
 function extractKeys(nodes: unknown[]): (string | number | null)[] {
   return nodes
     .filter(
@@ -41,7 +36,6 @@ function collectText(node: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Every `Image` element in a rendered tree, whatever block wraps it. */
 function collectImages(
   node: unknown,
   out: Array<{ props?: { src?: unknown } }> = []
@@ -58,10 +52,6 @@ function collectImages(
   return out;
 }
 
-/**
- * Recursively collect every `key` from an element tree.
- * Returns them grouped by parent so we can check siblings.
- */
 function collectSiblingKeys(node: unknown): (string | number | null)[][] {
   if (node === null || typeof node !== "object") return [];
   const el = node as { key?: string | number | null; props?: { children?: unknown } };
@@ -89,14 +79,11 @@ function collectSiblingKeys(node: unknown): (string | number | null)[][] {
   return groups;
 }
 
-/** Check that no sibling group has duplicate keys */
 function assertNoDuplicateSiblingKeys(nodes: unknown[]) {
-  // Check the top-level array itself
   const topKeys = extractKeys(nodes);
   const topDuplicates = topKeys.filter((k, idx) => topKeys.indexOf(k) !== idx);
   expect(topDuplicates, `Duplicate keys in top-level nodes: ${topDuplicates}`).toEqual([]);
 
-  // Check every nested sibling group
   for (const node of nodes) {
     const groups = collectSiblingKeys(node);
     for (const group of groups) {
@@ -123,9 +110,7 @@ describe("renderHtmlContent() key uniqueness", () => {
     assertNoDuplicateSiblingKeys(nodes);
   });
 
-  it("assigns unique keys when a span wraps inline elements (pass-through case)", () => {
-    // This is the exact pattern that caused the i-0 collision:
-    // <em> gets key i-0, then <span>'s child <em> also gets key i-0
+  it("assigns unique keys when a span wraps inline elements (pass-through case), the exact i-0 collision pattern", () => {
     const html = "<p><em>word1</em> <span><em>word2</em></span></p>";
     const nodes = renderHtmlContent(html, styles);
     assertNoDuplicateSiblingKeys(nodes);
@@ -170,7 +155,6 @@ describe("renderHtmlContent() key uniqueness", () => {
   });
 
   it("assigns unique keys with adjacent unknown inline elements (pass-through)", () => {
-    // <abbr> and <cite> are unknown inline elements that pass-through like span
     const html = "<p><abbr><em>A</em></abbr><cite><em>B</em></cite></p>";
     const nodes = renderHtmlContent(html, styles);
     assertNoDuplicateSiblingKeys(nodes);
@@ -199,14 +183,10 @@ describe("renderSceneBreak (PDF)", () => {
 });
 
 describe("image blocks (PDF)", () => {
-  // A Chapter's planted Map is a data-URI image the editor stores as a
-  // `figure[data-image]` wrapping the `img` (#753, the image node's
-  // `renderHTML`), so the PDF renderer is fed that shape and draws PNG and JPEG
-  // data URIs alike.
   it.each([
     ["PNG", "data:image/png;base64,AA"],
     ["JPEG", "data:image/jpeg;base64,BB"],
-  ])("renders a data-URI %s figure in Chapter HTML as an Image", (_kind, src) => {
+  ])("renders a data-URI %s figure in Chapter HTML as an Image, the figure[data-image] shape the editor stores a planted Map as (#753)", (_kind, src) => {
     const tree = renderHtmlContent(
       `<p>Before</p><figure data-image=""><img src="${src}" alt="Map"><figcaption></figcaption></figure><p>After</p>`,
       styles
@@ -217,8 +197,6 @@ describe("image blocks (PDF)", () => {
     expect(images[0]?.props?.src).toBe(src);
   });
 
-  // The sanitizer feeds the PDF renderer the figure's export class (the
-  // alignment word) and the image's stored width as an inline percent.
   it.each([
     ["left", "flex-start"],
     ["center", "center"],
@@ -285,10 +263,6 @@ describe("code blocks (PDF)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// mapCssFontToPdf()
-// ---------------------------------------------------------------------------
-
 describe("mapCssFontToPdf()", () => {
   it("maps serif fonts to Times-Roman", () => {
     expect(mapCssFontToPdf("Literata, serif")).toBe("Times-Roman");
@@ -326,21 +300,11 @@ describe("mapCssFontToPdf()", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Inline style rendering (color, font-family, font-size, highlights)
-// ---------------------------------------------------------------------------
-
 describe("renderHtmlContent() inline style preservation", () => {
-  /**
-   * Helper to extract the `style` prop from the first inline child
-   * of the first paragraph node. Handles both single-child and array-children
-   * (React stores a single child directly, not in an array).
-   */
   function getFirstInlineStyle(nodes: unknown[]): Record<string, unknown> | undefined {
     const paragraph = nodes[0] as { props?: { children?: unknown } };
     const rawChildren = paragraph?.props?.children;
     const children = Array.isArray(rawChildren) ? rawChildren : rawChildren ? [rawChildren] : [];
-    // First child that is an element (skip plain text)
     const inlineEl = children.find(
       (c): c is { props: { style: Record<string, unknown> } } =>
         c !== null &&
@@ -380,7 +344,6 @@ describe("renderHtmlContent() inline style preservation", () => {
     const nodes = renderHtmlContent(html, styles);
     const inlineStyle = getFirstInlineStyle(nodes);
     expect(inlineStyle).toBeDefined();
-    // 24px * 0.75 = 18pt
     expect(inlineStyle?.fontSize).toBe(18);
   });
 
@@ -392,7 +355,7 @@ describe("renderHtmlContent() inline style preservation", () => {
     expect(inlineStyle).toBeDefined();
     expect(inlineStyle?.color).toBe("#3B82F6");
     expect(inlineStyle?.fontFamily).toBe("Helvetica");
-    expect(inlineStyle?.fontSize).toBe(12); // 16px * 0.75 = 12pt
+    expect(inlineStyle?.fontSize).toBe(12);
   });
 
   it("prepends the mapped inline font-family to the embedded families", () => {
@@ -427,12 +390,10 @@ describe("renderHtmlContent() inline style preservation", () => {
   it("passes through spans without inline styles (no wrapper)", () => {
     const html = "<p><span>plain text</span></p>";
     const nodes = renderHtmlContent(html, styles);
-    // The span should be a pass-through — text is directly in the paragraph
     const paragraph = nodes[0] as { props?: { children?: unknown[] } };
     const rawChildren = paragraph?.props?.children;
     const children = Array.isArray(rawChildren) ? rawChildren : rawChildren ? [rawChildren] : [];
     expect(children.length).toBeGreaterThan(0);
-    // Should contain plain text, not a styled Text element
     const hasStyledChild = children.some(
       (c) =>
         c !== null &&
@@ -473,12 +434,7 @@ describe("renderHtmlContent() inline style preservation", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Block-level line height
-// ---------------------------------------------------------------------------
-
 describe("renderHtmlContent() block line height", () => {
-  /** First list item View rendered for a list node. */
   function getListItem(nodes: unknown[]): { props?: { style?: unknown; children?: unknown } } {
     const list = nodes[0] as { props?: { children?: unknown } };
     const rawItems = list?.props?.children;
@@ -486,7 +442,6 @@ describe("renderHtmlContent() block line height", () => {
     return items[0] as { props?: { style?: unknown; children?: unknown } };
   }
 
-  /** The content Text (key "text") of the first list item. */
   function getListItemContent(nodes: unknown[]): { props?: { style?: unknown } } {
     const item = getListItem(nodes);
     const rawChildren = item.props?.children;

@@ -172,8 +172,6 @@ describe("NodeFormatBubble", () => {
   it("shows its actions when the editor was focused before the bubble subscribed", async () => {
     const editor = buildEditor({ empty: true, isFocused: false });
 
-    // A Text Box focuses its view during the commit that mounts the bubble, so
-    // the focus lands before the bubble's passive effect subscribes.
     function FocusBeforeMount() {
       useLayoutEffect(() => {
         editor.view.focus();
@@ -297,7 +295,6 @@ describe("NodeFormatBubble", () => {
       element: host,
     });
     realEditors.push(editor);
-    // jsdom has no layout: give the selection coordinates the bubble can use.
     editor.view.coordsAtPos = () =>
       ({ top: 100, bottom: 120, left: 50, right: 60 }) as unknown as DOMRect;
 
@@ -306,15 +303,11 @@ describe("NodeFormatBubble", () => {
 
     await user.keyboard("{Control>}a{/Control}");
 
-    // The keyboard made a non-empty selection, so the bubble offers its actions.
     expect(editor.state.selection.empty).toBe(false);
     await screen.findByRole("button", { name: "Format selection" });
   });
 
-  // A selected picture shows its own toolbar just above it, where this bubble
-  // would sit and cover it, so the bubble steps aside while the picture is
-  // selected and comes back when the caret returns to the text.
-  it("steps aside while a picture is selected", async () => {
+  it("steps aside while a picture is selected and comes back when the caret returns to the text", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const Picture = Node.create({

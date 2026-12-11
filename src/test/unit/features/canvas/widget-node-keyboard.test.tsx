@@ -47,8 +47,6 @@ const originalTransform = typeof DOMMatrixReadOnly === "undefined" ? undefined :
 const originalRect = Element.prototype.getBoundingClientRect;
 
 beforeAll(() => {
-  // React Flow reads the viewport transform through DOMMatrixReadOnly and
-  // sizes its wrapper from getBoundingClientRect; jsdom has neither behaviour.
   if (typeof DOMMatrixReadOnly === "undefined") {
     vi.stubGlobal(
       "DOMMatrixReadOnly",
@@ -123,13 +121,11 @@ async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
   };
 }
 
-/** Opens the focused node's Item Menu the way a keyboard author does: Shift+F10. */
 async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Shift>}{F10}{/Shift}");
   return screen.findByRole("menu", { name: "canvas.nodeActions" });
 }
 
-/** Fires the one load handshake and returns the MessagePort the Widget received. */
 function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
   const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
   fireEvent.load(frame);
@@ -146,7 +142,6 @@ function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
 
 async function chooseActivateWidget(user: ReturnType<typeof userEvent.setup>) {
   await openItemMenu(user);
-  // The item's accessible name includes its Enter shortcut hint.
   const item = screen.getByRole("menuitem", { name: /canvas\.activateWidget/ });
   for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
     await user.keyboard("{ArrowDown}");
@@ -163,7 +158,6 @@ describe("a Canvas Widget in a real React Flow", () => {
     await user.tab();
     expect(node).toHaveFocus();
 
-    // Enter activates the Widget, so the author selects with Space first.
     await user.keyboard(" {ArrowRight}");
 
     await waitFor(() =>
@@ -280,8 +274,6 @@ describe("a Canvas Widget in a real React Flow", () => {
     const { frame, onNodesChange } = await renderWidgetFlow();
     const root = frame.parentElement as HTMLElement;
 
-    // A bare dblclick: user-event's pointer sequence trips a jsdom-only
-    // d3-drag exception in React Flow before the double-click reaches us.
     fireEvent.dblClick(root);
 
     await waitFor(() => expect(frame).toHaveFocus());
@@ -292,8 +284,6 @@ describe("a Canvas Widget in a real React Flow", () => {
     const { frame } = await renderWidgetFlow();
     const root = frame.parentElement as HTMLElement;
 
-    // Only the click's native pointerType matters here; pointer sequences
-    // trip the same jsdom-only d3-drag exception in React Flow.
     const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
     Object.defineProperty(tap, "pointerType", { value: "touch" });
     fireEvent(root, tap);
@@ -341,7 +331,6 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("turns the frame's pointers off when the Widget document holds Alt over the port", async () => {
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);
-    // Alt reaches the Widget document only while the frame holds focus.
     act(() => frame.focus());
 
     await act(async () => {
@@ -358,11 +347,8 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("hands the pointer back once a host pointer event shows Alt released", async () => {
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);
-    // Alt reaches the Widget document only while the frame holds focus.
     act(() => frame.focus());
 
-    // Alt went down in the frame, then focus left it (an Alt-drag, or the
-    // window losing focus), so no Alt up ever arrives over the port.
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
     });
@@ -377,8 +363,6 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("relays a Widget wheel to the React Flow pane so the Canvas can zoom", async () => {
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);
-    // d3-zoom listens on the pane and stops the wheel there, so that is the
-    // React Flow container the relayed event has to reach.
     const pane = frame.closest(".react-flow__pane") as HTMLElement;
     expect(pane).not.toBeNull();
     const onWheel = vi.fn();
@@ -424,8 +408,6 @@ describe("a Canvas Widget in a real React Flow", () => {
   });
 
   it("ignores Escape and Alt from a Widget document that does not hold focus", async () => {
-    // A hostile Widget could post these at will: unfocused, they must not move
-    // focus out of whatever the author is typing in, or switch the frame off.
     const { frame } = await renderWidgetFlow({ ...widget, live: true });
     const port = captureWidgetPort(frame);
     const field = document.createElement("input");
@@ -466,7 +448,6 @@ describe("a Canvas Widget in a real React Flow", () => {
       port?.postMessage({ ...wheel, deltaY: -1 });
     });
 
-    // Only the last, well-formed wheel reaches the pane.
     await waitFor(() => expect(onWheel).toHaveBeenCalledTimes(1));
     expect((onWheel.mock.calls[0][0] as WheelEvent).deltaY).toBe(-1);
   });

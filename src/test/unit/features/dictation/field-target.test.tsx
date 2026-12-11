@@ -21,8 +21,6 @@ function makeTextarea(): HTMLTextAreaElement {
   return el;
 }
 
-// document.execCommand stubbed the way a browser implements it: insertText and
-// delete edit the focused field, undo/redo walk a small value stack.
 function stubExecCommand() {
   const undoStacks = new WeakMap<HTMLInputElement | HTMLTextAreaElement, string[]>();
   const redoStacks = new WeakMap<HTMLInputElement | HTMLTextAreaElement, string[]>();
@@ -79,8 +77,6 @@ function stubExecCommand() {
   return fn;
 }
 
-// Whether the fallback path set the value through the native setter (what
-// lets React's controlled inputs notice), rather than the execCommand path.
 function spyNativeValueSetter() {
   const proto = HTMLInputElement.prototype;
   const descriptor = Object.getOwnPropertyDescriptor(proto, "value")!;
@@ -163,12 +159,10 @@ describe("createFieldTarget", () => {
       expect(el.value).toBe("Hello world");
       expect(exec).toHaveBeenCalledTimes(1);
       expect(exec).toHaveBeenCalledWith("insertText", false, "Hello world");
-      // The replaced range is selected first, then the command runs.
       expect(setSelection.mock.calls[0]).toEqual([0, 0]);
       expect(exec.mock.invocationCallOrder[0]).toBeGreaterThan(
         setSelection.mock.invocationCallOrder[0]
       );
-      // The native path ran: the fallback setter never did.
       expect(setter.calls).toEqual([]);
       target.apply([{ kind: "text", text: "again" }]);
       expect(exec).toHaveBeenCalledTimes(2);
@@ -204,7 +198,6 @@ describe("createFieldTarget", () => {
       if (el.selectionStart !== null) el.setSelectionRange(el.value.length, el.value.length);
       const target = createFieldTarget(el, "text");
       target.apply([{ kind: "text", text: "example" }]);
-      // Appended at the end (with the usual separating space: "@" takes one).
       expect(el.value).toBe("me@ example");
       expect(setter.calls).toContain("me@ example");
     } finally {
@@ -270,7 +263,6 @@ describe("createFieldTarget", () => {
     expect(target.scratch?.()).toBe("removed");
     expect(el.value).toBe("");
     target.apply([{ kind: "text", text: "Hello there." }]);
-    // The author typed inside the dictated sentence: positions no longer hold.
     await user.keyboard(" typed");
     expect(target.scratch?.()).toBe("refused");
     expect(el.value).toBe("Hello there. typed");
@@ -320,7 +312,6 @@ describe("createFieldTarget", () => {
     const user = userEvent.setup();
     const el = makeInput();
     const target = createFieldTarget(el, "text");
-    // Not focused yet.
     expect(target.isAvailable?.()).toBe(false);
     await user.click(el);
     expect(target.isAvailable?.()).toBe(true);
@@ -328,7 +319,6 @@ describe("createFieldTarget", () => {
     inert.setAttribute("inert", "");
     document.body.appendChild(inert);
     inert.appendChild(el);
-    // Focus is lost moving across containers; focus again inside [inert].
     await user.click(el);
     expect(target.isAvailable?.()).toBe(false);
     document.body.appendChild(el);
@@ -478,7 +468,6 @@ describe("installDictationFieldTracker", () => {
     resetDictationHubForTests();
     installSpySession();
     const a = makeInput();
-    // Autofocus before install, not a user: no focusin fires after install listens.
     a.focus();
     expect(register).not.toHaveBeenCalled();
     uninstall = installDictationFieldTracker();

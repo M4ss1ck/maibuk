@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EPUB_STYLES } from "@/features/export/epub-styles";
 
-/** Returns the declarations of the one rule whose selector matches exactly. */
 function rule(selector: string): string {
   const css = EPUB_STYLES.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

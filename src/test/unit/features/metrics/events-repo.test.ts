@@ -218,20 +218,17 @@ describe("metrics events repository", () => {
     );
     expect(aggregates).toHaveLength(Math.ceil(total / MAX_SOURCE_EVENTS_PER_SEGMENT));
 
-    // No segment exceeds the cap.
     for (const aggregate of aggregates) {
       const ids = (aggregate.payload as { sourceEventIds: string[] }).sourceEventIds;
       expect(ids.length).toBeLessThanOrEqual(MAX_SOURCE_EVENTS_PER_SEGMENT);
     }
 
-    // Segments partition the day's events: every raw id appears exactly once.
     const allIds = aggregates.flatMap(
       (aggregate) => (aggregate.payload as { sourceEventIds: string[] }).sourceEventIds
     );
     expect(allIds).toHaveLength(total);
     expect(new Set(allIds).size).toBe(total);
 
-    // Word totals are preserved across the split.
     const typedWords = aggregates.reduce(
       (sum, aggregate) => sum + (aggregate.payload as { typedWords: number }).typedWords,
       0

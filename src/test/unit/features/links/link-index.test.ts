@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// src/test/unit/features/links/link-index.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
@@ -39,7 +38,6 @@ describe("link-index", () => {
     );
     expect(rows[0].c).toBe(2);
 
-    // Re-index with fewer links -> old rows gone.
     await reindexSource({
       sourceType: "note",
       sourceId: "src",

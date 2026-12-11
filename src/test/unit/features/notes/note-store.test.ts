@@ -6,7 +6,6 @@ import {
   resetPendingEditsForTests,
 } from "@/features/sync/pending-edits";
 
-// --- Mock getDatabase ---
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase } = vi.hoisted(() => ({
@@ -25,7 +24,6 @@ function originalSelect(): SelectFn {
   return testDb.select.bind(testDb) as SelectFn;
 }
 
-/** Hold the first notes SELECT open, after it has captured its rows. */
 function holdFirstNotesRead(): { release: () => void; captured: Promise<void> } {
   const original = originalSelect();
   let held = false;
@@ -52,7 +50,6 @@ function holdFirstNotesRead(): { release: () => void; captured: Promise<void> } 
   return { release, captured };
 }
 
-/** Record every SELECT that reads the notes table. */
 function countNotesSelects(): string[] {
   const original = originalSelect();
   const calls: string[] = [];
@@ -508,7 +505,6 @@ describe("useNoteStore", () => {
         newer,
         note.id,
       ]);
-      // A newer read applies first; the held one must not replace it.
       await useNoteStore.getState().refreshNotes();
 
       held.release();

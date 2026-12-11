@@ -1,9 +1,3 @@
-/**
- * buildWidgetDocument(): the shim and CSP are injected into the author's own
- * HTML without rewriting any of the author's bytes, at the earliest usable
- * point in the document. Pure string tests, no DOM needed.
- */
-
 import { describe, expect, it } from "vitest";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
 import { widgetShim } from "@/features/canvas/widgetShim";
@@ -12,7 +6,6 @@ const CSP = "default-src 'none'";
 const TOKENS = { "--maibuk-color-primary": "red" };
 const STORAGE = {};
 
-/** The exact bytes buildWidgetDocument() must place in the author's HTML. */
 function injection(
   tokens: Record<string, string> = TOKENS,
   csp: string = CSP,

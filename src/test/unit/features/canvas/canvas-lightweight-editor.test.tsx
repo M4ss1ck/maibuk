@@ -42,7 +42,6 @@ vi.mock("@xyflow/react", () => ({
 vi.mock("../../../../features/canvas/store", () => {
   const useCanvasStore = (selector: (state: Record<string, unknown>) => unknown) =>
     selector(mocks.state);
-  // The commit path reads the pristine marker straight from the store.
   useCanvasStore.getState = () => mocks.state;
   return { useCanvasStore };
 });
@@ -103,10 +102,6 @@ function renderNode(node: Record<string, unknown> = textBox()) {
   return render(nodeElement(node));
 }
 
-/**
- * A mock editor that can place a caret when it opens. The document is a real
- * ProseMirror one, because the opening effect asks Selection for the end of it.
- */
 function mockOpenEditor() {
   const schema = new Schema({
     nodes: {
@@ -180,7 +175,6 @@ describe("LightweightNode editor lifecycle", () => {
   it("shows the placeholder in an idle Text Box with no text", () => {
     renderNode(textBox({ html: "<p></p>" }));
 
-    // The real i18n loads here, so the placeholder shows its English copy (en.json).
     expect(screen.getByText("Type something…")).toBeInTheDocument();
     expect(mocks.useEditor).not.toHaveBeenCalled();
   });
@@ -214,10 +208,6 @@ describe("LightweightNode editor lifecycle", () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
-    // flushSync commits synchronously; a passive effect (or TipTap's
-    // requestAnimationFrame) would not have run yet. The keystroke after T or
-    // F2 arrives this early in WebKit, so the caret must already be placed and
-    // the view already focused.
     flushSync(() => {
       root.render(nodeElement());
     });
@@ -245,18 +235,15 @@ describe("LightweightNode editor lifecycle", () => {
     renderNode(textBox({ textColor: "#ef4444", backgroundColor: "#f59e0b" }));
 
     await waitFor(() => expect(mocks.useEditor).toHaveBeenCalled());
-    // The TipTap root must not carry the content scope class (avoids nested scopes).
     expect(mocks.useEditor.mock.calls[0][0].editorProps.attributes.class).not.toContain(
       "canvas-node-content"
     );
-    // The active editor is wrapped in a color-scoped content container.
     const content = screen.getByTestId("editor-content").closest(".canvas-node-content");
     expect(content).not.toBeNull();
     expect(content).toHaveStyle({ color: "#ef4444" });
     expect(screen.getByTestId("editor-content").closest(".group")).toHaveStyle({
       backgroundColor: "#f59e0b",
     });
-    // The outer node group carries no inline color.
     expect(screen.getByTestId("editor-content").closest(".group")).not.toHaveStyle({
       color: "#ef4444",
     });
@@ -353,8 +340,6 @@ describe("LightweightNode editor lifecycle", () => {
 
     fireEvent.keyDown(screen.getByTestId("editor-content"), { key: "Escape" });
 
-    // Tab indents inside the editor and a keyboard-only author cannot blur, so
-    // Escape is the commit path: without it the typed text would be lost.
     expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p>Idea edited</p>" });
     expect(mocks.endNodeEdit).toHaveBeenCalled();
   });
@@ -375,9 +360,6 @@ describe("LightweightNode editor lifecycle", () => {
   });
 
   it("keeps editing while ProseMirror's paste capture holds focus inside the editor", async () => {
-    // WebKitGTK gives a copied picture only to a native paste, so ProseMirror's
-    // capturePaste focuses a hidden field it appends beside the text, then
-    // inserts the image 50ms later. Committing on that blur lost the image.
     mocks.state.editingNodeId = "node";
     mockOpenEditor();
     renderNode();

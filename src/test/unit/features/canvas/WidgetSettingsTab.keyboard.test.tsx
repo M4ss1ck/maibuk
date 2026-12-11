@@ -47,7 +47,6 @@ function stored(): WidgetCanvasNode {
   return node;
 }
 
-/** Tab, not focus(), to the target: the test drives the keyboard only. */
 async function tabTo(user: User, target: () => HTMLElement | null) {
   for (let step = 0; step < 60; step += 1) {
     if (target() === document.activeElement) return;
@@ -88,7 +87,6 @@ beforeEach(() => {
 describe("WidgetSettingsTab keyboard", () => {
   it("toggles Live and all five permission switches with Space", async () => {
     const user = userEvent.setup();
-    // The notice has its own test; dismissing it keeps the Tab walk on the tab.
     useSettingsStore.setState({ widgetNetworkNoticeDismissed: true });
 
     const rows: { name: string; read: (node: WidgetCanvasNode) => boolean }[] = [

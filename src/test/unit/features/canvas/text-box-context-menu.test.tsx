@@ -55,8 +55,6 @@ vi.mock("../../../../features/canvas/store", () => {
 });
 
 vi.mock("../../../../features/canvas/nodes/NodeFormatBubble", () => ({
-  // The real bubble portals its toolbar to the body; the test needs a focusable
-  // control inside the element the node treats as the bubble.
   NodeFormatBubble: ({ bubbleRef }: { bubbleRef?: { current: HTMLElement | null } }) => (
     <div
       ref={(element) => {
@@ -127,11 +125,9 @@ function renderEditingNode() {
   );
 }
 
-/** The parts of a Tiptap Editor the context menu reads. */
 function fakeEditor(misspelling: { word: string; from: number; to: number } | null = null) {
   const dom = document.createElement("div");
   dom.tabIndex = -1;
-  // The opening effect asks Selection for the end of a real document.
   const schema = new Schema({
     nodes: {
       doc: { content: "paragraph+" },
@@ -148,13 +144,10 @@ function fakeEditor(misspelling: { word: string; from: number; to: number } | nu
   const focus = vi.fn(() => ({ insertContentAt, run }));
   const editor = {
     isFocused: false,
-    // TipTap's focus command defers a frame (see its `focus` command). Off by
-    // default so the mount's own focus lands before the test drives the menu.
     deferFocusCommand: false,
     isDestroyed: false,
     isEditable: true,
     getHTML: vi.fn(() => "<p>Idea</p>"),
-    // The shared surface reads these while its Find bar is closed.
     getAttributes: () => ({}),
     on: vi.fn(),
     off: vi.fn(),
@@ -164,7 +157,6 @@ function fakeEditor(misspelling: { word: string; from: number; to: number } | nu
       posAtCoords: vi.fn(() => ({ pos: 2, inside: 0 })),
       posAtDOM: vi.fn(() => 1),
       coordsAtPos: vi.fn(() => ({ top: 10, bottom: 20, left: 10, right: 10 })),
-      // ProseMirror's own focus lands at once.
       focus: vi.fn(() => dom.focus()),
     },
     state: {
@@ -192,7 +184,6 @@ function fakeEditor(misspelling: { word: string; from: number; to: number } | nu
     })),
   };
 
-  // ProseMirror marks the editor focused on the DOM event, as the real one does.
   dom.addEventListener("focus", () => {
     editor.isFocused = true;
   });
@@ -243,10 +234,8 @@ describe("Text Box context menu while editing", () => {
     });
     dom.dispatchEvent(event);
 
-    // The browser menu never appears, and the editor's own menu does.
     expect(event.defaultPrevented).toBe(true);
     await screen.findByRole("menu");
-    // The menu took focus from the text: that blur must not commit the node.
     expect(mocks.updateTextBox).not.toHaveBeenCalled();
 
     const copy = screen.getByRole("menuitem", { name: "Copy" });
@@ -255,11 +244,9 @@ describe("Text Box context menu while editing", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     await nextFrame();
 
-    // The action closed the menu and the text holds focus again: still editing.
     expect(mocks.updateTextBox).not.toHaveBeenCalled();
     expect(mocks.endNodeEdit).not.toHaveBeenCalled();
 
-    // With the menu gone, leaving the text commits as it always did.
     editor.isFocused = false;
     fireEvent.focusOut(screen.getByTestId("editor-content"));
     expect(mocks.updateTextBox).toHaveBeenCalledWith("node", { html: "<p>Idea</p>" });
@@ -272,8 +259,6 @@ describe("Text Box context menu while editing", () => {
     renderEditingNode();
 
     act(() => dom.focus());
-    // Let the mount's own focus settle, then make the focus command behave as
-    // TipTap's does: it lands in the next frame, not this one.
     await nextFrame();
     editor.deferFocusCommand = true;
 
@@ -294,8 +279,6 @@ describe("Text Box context menu while editing", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     await nextFrame();
 
-    // The Text Box decides in the frame the menu closes whether to keep
-    // editing; focus must already be back by then.
     expect(editor.isFocused).toBe(true);
     expect(document.activeElement).toBe(dom);
     expect(mocks.updateTextBox).not.toHaveBeenCalled();
@@ -306,8 +289,6 @@ describe("Text Box context menu while editing", () => {
     const { editor, dom } = fakeEditor({ word: "Idea", from: 1, to: 5 });
     mocks.useEditor.mockReturnValue(editor);
     renderEditingNode();
-    // The menu hides the page from the accessibility tree while it is open, so
-    // the trigger is taken before it opens.
     const trigger = screen.getByRole("button", { name: "Editor options" });
 
     act(() => dom.focus());
@@ -321,12 +302,9 @@ describe("Text Box context menu while editing", () => {
 
     const item = await screen.findByRole("menuitem", { name: "Add to Dictionary" });
     act(() => item.focus());
-    // Synchronous, so no frame runs between the close and the focus move below.
     fireEvent.keyDown(item, { key: "Enter" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
-    // The action does not focus the text itself, so React Aria hands focus
-    // back to the menu's hidden trigger: that is not leaving the node.
     act(() => trigger.focus());
     await nextFrame();
 
@@ -340,8 +318,6 @@ describe("Text Box context menu while editing", () => {
     mocks.useEditor.mockReturnValue(editor);
     renderEditingNode();
     render(<button type="button">Elsewhere</button>);
-    // Query before the menu opens: its modal popover hides the page from the
-    // accessibility tree while it is up.
     const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
 
     act(() => dom.focus());
@@ -355,8 +331,6 @@ describe("Text Box context menu while editing", () => {
 
     const copy = await screen.findByRole("menuitem", { name: "Copy" });
     act(() => copy.focus());
-    // An actual press outside the menu: it dismisses the popover, and the
-    // author's control keeps the focus the press gave it.
     await user.pointer({ target: elsewhere, keys: "[MouseLeft]" });
     act(() => elsewhere.focus());
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
@@ -421,7 +395,6 @@ describe("Text Box context menu while editing", () => {
     const { container } = renderEditingNode();
     const node = container.querySelector<HTMLElement>(".group");
     expect(node).not.toBeNull();
-    // React Flow makes the real node wrapper focusable; the test has no wrapper.
     node!.tabIndex = 0;
     act(() => node!.focus());
 

@@ -193,7 +193,6 @@ describe("findAliasRefusal()", () => {
     expect(
       findAliasRefusal({ language: "en", entryId: "comma", alias: "Literal comma", settings })
     ).toEqual({ kind: "escape", entryId: "literal", word: "literal" });
-    // "literales" is another word, not the escape word.
     expect(
       findAliasRefusal({ language: "es", entryId: "coma", alias: "literales", settings })
     ).toBeNull();
@@ -227,7 +226,6 @@ describe("findAliasRefusal()", () => {
         settings: withAlias,
       })
     ).toEqual({ kind: "shadow", entryId: "nuevoParrafo", conflict: "nuevo párrafo" });
-    // Folded equality is a duplicate, not a shadow: no accents needed.
     expect(
       findAliasRefusal({
         language: "es",
@@ -236,7 +234,6 @@ describe("findAliasRefusal()", () => {
         settings: withAlias,
       })
     ).toEqual({ kind: "duplicate", entryId: "nuevoParrafo" });
-    // The whole phrase is a duplicate, not a shadow.
     expect(
       findAliasRefusal({
         language: "es",
@@ -245,7 +242,6 @@ describe("findAliasRefusal()", () => {
         settings: withAlias,
       })
     ).toEqual({ kind: "duplicate", entryId: "nuevoParrafo" });
-    // A phrase the escape alias does not start stays available.
     expect(
       findAliasRefusal({
         language: "es",
@@ -257,9 +253,6 @@ describe("findAliasRefusal()", () => {
   });
 
   it("refuses an escape alias that starts a default phrase too", () => {
-    // Defaults are never dropped on load, so this is not needed for storage to
-    // survive; they count anyway so one rule holds for every phrase, and the
-    // author is told before a longer alias would be refused as an escape.
     expect(
       findAliasRefusal({ language: "es", entryId: "literal", alias: "nueva", settings })
     ).toEqual({ kind: "shadow", entryId: "nuevaLinea", conflict: "nueva línea" });
@@ -344,9 +337,6 @@ describe("normalizeSpokenPunctuationSettings()", () => {
     const normalized = normalizeSpokenPunctuationSettings({
       es: {
         aliases: {
-          // A default phrase, a phrase starting with the escape word, an
-          // escape-alias prefix, an escape alias shadowing a default, a
-          // duplicate, and one good phrase.
           coma: ["punto", "literal coma", "textual coma", "comita", "comita"],
           literal: ["textual", "nueva"],
         },
@@ -390,10 +380,6 @@ describe("normalizeSpokenPunctuationSettings()", () => {
       };
     };
 
-    // Pairs that collide through the escape word in both directions, a
-    // duplicate, and phrases that stay clear of each other. Each order's
-    // accepted adds are spelled out, so the property cannot pass by refusing
-    // everything.
     const orders: {
       adds: [DictationLanguage, string, string][];
       aliases: Partial<Record<DictationLanguage, Record<string, string[]>>>;

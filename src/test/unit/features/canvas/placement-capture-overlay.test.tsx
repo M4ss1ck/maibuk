@@ -10,8 +10,6 @@ import {
 import { useCanvasStore } from "@/features/canvas/store";
 import type { CanvasNode, CanvasToolMode } from "@/features/canvas/types";
 
-// Canvas coordinates are screen pixels divided by the zoom, so the mock keeps
-// the zoom in one place and the tests can change it per case.
 const flow = vi.hoisted(() => ({ zoom: 1 }));
 
 vi.mock("@xyflow/react", () => ({
@@ -135,8 +133,6 @@ describe("PlacementCaptureOverlay", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     flow.zoom = 1;
-    // Event timeStamps come from Date.now() in jsdom, so faking Date controls the
-    // press window without touching timers the pointer code never uses.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1000);
     if (typeof HTMLElement.prototype.setPointerCapture !== "function") {

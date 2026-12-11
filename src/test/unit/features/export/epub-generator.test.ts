@@ -2,14 +2,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
-// Mock epub-gen-memory before importing the generator
 const mockEpub = vi.hoisted(() => vi.fn());
 vi.mock("epub-gen-memory/bundle", () => ({
   default: mockEpub,
 }));
 
-// Mock processChapterHtml so we can verify it's called without pulling in
-// the full sanitizer dependency
 const mockProcessChapterHtml = vi.hoisted(() => vi.fn((html: string) => html));
 vi.mock("../../../../features/export/html-sanitizer", () => ({
   processChapterHtml: mockProcessChapterHtml,
@@ -46,14 +43,12 @@ describe("getEpubFilename()", () => {
     const longTitle = "A".repeat(150);
     const book = buildBook({ title: longTitle });
     const filename = getEpubFilename(book);
-    // 100 chars + ".epub" = 105
     expect(filename.length).toBeLessThanOrEqual(105);
   });
 
   it("collapses consecutive spaces from removed characters into single underscore", () => {
     const book = buildBook({ title: "Book:  Two  Spaces" });
     const filename = getEpubFilename(book);
-    // Colon removed, then \s+ collapses into a single underscore
     expect(filename).toBe("Book_Two_Spaces.epub");
   });
 });
@@ -109,7 +104,6 @@ describe("generateEpub()", () => {
       await generateEpub(book, chapters, defaultOptions);
 
       const epubChapters = mockEpub.mock.calls[0][1];
-      // Skip cover page if present, check order of content chapters
       const contentChapters = epubChapters.filter((ch: { title: string }) => ch.title !== "");
       expect(contentChapters[0].title).toBe("First");
       expect(contentChapters[1].title).toBe("Second");
@@ -217,7 +211,7 @@ describe("generateEpub()", () => {
 
       const epubChapters = mockEpub.mock.calls[0][1];
       const contentChapters = epubChapters.filter((ch: { title: string }) => ch.title !== "");
-      expect(contentChapters[0].title).toBe("Prologue"); // no number
+      expect(contentChapters[0].title).toBe("Prologue");
       expect(contentChapters[1].title).toBe("Chapter 1: Opening");
       expect(contentChapters[2].title).toBe("Chapter 2: Rising");
     });
@@ -370,7 +364,6 @@ describe("generateEpub()", () => {
       const book = buildBook();
       const chapters = [buildChapter()];
 
-      // Should not throw
       await expect(generateEpub(book, chapters, defaultOptions)).resolves.toBeInstanceOf(Blob);
     });
   });

@@ -26,7 +26,6 @@ import {
 } from "@/features/dictation/voice-commands";
 import { COMMAND_IDS, getCommand } from "@/lib/shortcut-registry";
 
-/** Every language the model catalog can dictate, so a new one cannot ship without a vocabulary. */
 const LANGUAGES = [
   ...new Set(MODEL_CATALOG.flatMap((spec) => spec.languages)),
 ] as DictationLanguage[];
@@ -59,7 +58,6 @@ describe("Voice Command defaults", () => {
       }
       expect(vocabulary.fillers.length).toBeGreaterThan(0);
       for (const filler of vocabulary.fillers) {
-        // The matcher skips fillers one word at a time, so none may be a phrase.
         expect(wordsOf(filler), `${language}: ${filler}`).toHaveLength(1);
       }
     }
@@ -223,8 +221,6 @@ describe("matchVoiceCommand()", () => {
     expect(match("es", "el título uno")).toBeNull();
     expect(match("en", "he waited for a period of time")).toBeNull();
     expect(match("en", "make the sentence bold")).toBeNull();
-    // The articles "the"/"a" are not English fillers: these are prose, not
-    // Commands (the short shapes without them stay in the #285 prose set).
     expect(match("en", "Use the code.")).toBeNull();
     expect(match("en", "Center the text.")).toBeNull();
     expect(match("en", "Stop the list.")).toBeNull();
@@ -404,8 +400,6 @@ describe("Voice Command heard forms", () => {
   });
 
   it("lets the raw line win over a rewrite", () => {
-    // Rewritten, "quitad negrita" is bold's "quitar negrita"; as said, it is
-    // the author's own italic phrase, and that runs first.
     const table = buildVoiceCommandTable("es", { "editor.italic": { es: ["quitad negrita"] } });
     expect(matchVoiceCommand(table, phraseWords("quitad negrita"))?.id).toBe("editor.italic");
   });
@@ -419,7 +413,6 @@ describe("Voice Command heard forms", () => {
       "subrayado",
       "mundo",
     ]);
-    // The two-word form is taken before a shorter form that starts it.
     const overlapping = [
       { from: ["su", "brallado"], to: ["subrayado"] },
       { from: ["su"], to: ["suyo"] },
@@ -428,8 +421,6 @@ describe("Voice Command heard forms", () => {
   });
 
   it("keeps every heard key clear of a default, a target, a filler, and Spoken Punctuation", () => {
-    // A heard form may also stand for a word of a whole-line default, like
-    // the focus key in "pulsar tab" (issue #324).
     for (const language of LANGUAGES) {
       const vocabulary = VOICE_VOCABULARY[language];
       const verbs = new Set(
@@ -501,8 +492,6 @@ describe("label-derived whole-line phrases (ADR 0016)", () => {
 
   it("lets an explicit phrase win over the label", () => {
     expect(match("en", "open dictionary")).toEqual({ id: "editor.dictionary", polarity: null });
-    // "Look up word" is the Dictionary's label, but it answers to its
-    // explicit phrase; the line runs Word Lookup instead.
     expect(match("en", "Look up word.")).toEqual({ id: "editor.lookUp", polarity: null });
   });
 

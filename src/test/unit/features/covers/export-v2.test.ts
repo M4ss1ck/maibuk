@@ -32,7 +32,6 @@ const doc: CoverDoc = {
 };
 
 const pictureDataUrl = "data:image/png;base64,AAAA";
-// A valid 1x1 PNG, so pdf-lib can embed the rasterizer's stand-in output.
 const pngDataUrl =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+Rkh1AAAAAElFTkSuQmCC";
 const pngBytes = dataUrlToBytes(pngDataUrl);

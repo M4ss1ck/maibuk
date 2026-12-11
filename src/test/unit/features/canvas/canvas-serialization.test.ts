@@ -197,7 +197,6 @@ describe("canvas document serialization", () => {
 });
 
 describe("a Canvas saved before the Text Box rename (#1083)", () => {
-  // Written as v0.29.0 stored it: the Text Box's stored kind is still "text".
   const savedBeforeRename = JSON.stringify({
     schemaVersion: 6,
     nodes: [

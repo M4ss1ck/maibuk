@@ -40,7 +40,6 @@ const EN_CASES: Case[] = [
   [["three", "apples"], { value: 3, length: 1 }],
   [["and", "one"], null],
   [["one", "billion"], { value: 1, length: 1 }],
-  // Own cases: connectors and scale boundaries.
   [["one", "hundred", "and", "bread"], { value: 100, length: 2 }],
   [["two", "thousand", "and"], { value: 2000, length: 2 }],
   [["two", "thousand", "and", "five"], { value: 2005, length: 4 }],
@@ -96,7 +95,6 @@ const ES_CASES: Case[] = [
   [["mil", "millones"], { value: 1000, length: 1 }],
   [["ciento"], null],
   [["pan"], null],
-  // Own cases: connectors and scale boundaries.
   [["cero", "uno"], { value: 0, length: 1 }],
   [["treinta", "y"], { value: 30, length: 1 }],
   [["y", "uno"], null],

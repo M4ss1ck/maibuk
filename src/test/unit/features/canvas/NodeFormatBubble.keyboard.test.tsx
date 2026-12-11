@@ -17,8 +17,6 @@ vi.mock("@/components/editor/extensions/SpellCheck", async () => {
   return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
 });
 
-// The real FormattingButtons (the controls the keyboard must reach); only the
-// editors that open dialogs are stubbed.
 vi.mock("@/components/editor", async () => {
   const { FormattingButtons } = await import("@/components/editor/FormattingButtons");
   return { FormattingButtons, LinkClickHandler: () => null, LinkDialog: () => null };
@@ -49,7 +47,6 @@ vi.mock("@xyflow/react", () => ({
     selector({ transform: [0, 0, 1] }),
 }));
 
-// The real strings: the controls' accessible names are part of what is asserted.
 vi.mock("react-i18next", async (importOriginal) => {
   const { default: en } = await import("@/locales/en.json");
   const lookup = (key: string): unknown =>
@@ -92,7 +89,6 @@ function mountBubble(options: { onToolbarLeave?: () => void; withOutsideField?: 
     element,
   });
   editors.push(editor);
-  // jsdom has no layout: give the selection coordinates the bubble can use.
   editor.view.coordsAtPos = () =>
     ({ top: 100, bottom: 120, left: 50, right: 60 }) as unknown as DOMRect;
 
@@ -105,7 +101,6 @@ function mountBubble(options: { onToolbarLeave?: () => void; withOutsideField?: 
   return editor;
 }
 
-/** Focuses the text and selects "Hello", the way Shift+Arrow leaves it. */
 function selectHello(editor: Editor) {
   act(() => {
     editor.view.focus();
@@ -130,7 +125,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // Unmount before destroying: a control's cleanup reads the editor's view.
   cleanup();
   for (const editor of editors.splice(0)) editor.destroy();
   for (const host of hosts.splice(0)) host.remove();
@@ -151,8 +145,6 @@ describe("NodeFormatBubble keyboard operation", () => {
     expect(document.activeElement).toBe(within(toolbar()).getByRole("button", { name: "Bold" }));
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
-    // The browser paints no selection while focus is in the bubble: the
-    // selection-kept decoration does.
     expect(editor.view.dom.querySelector(".selection-kept")).toHaveTextContent("Hello");
   });
 
@@ -215,8 +207,6 @@ describe("NodeFormatBubble keyboard operation", () => {
 
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "{{label}} options" });
-    // The fifth preset is red (#EF4444); the labels all interpolate the same
-    // unresolved mock string, so the swatch is chosen by its place in the list.
     const swatch = within(dialog).getAllByRole("option")[5];
     swatch.focus();
     await user.keyboard("{Enter}");
@@ -224,8 +214,6 @@ describe("NodeFormatBubble keyboard operation", () => {
     expect(editor.getHTML()).toContain("rgb(239, 68, 68)");
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
-    // A Text Box shows its bubble only while it is being edited: the bubble
-    // and the editor it edits are both still mounted.
     expect(toolbar()).toBeInTheDocument();
     expect(editor.isDestroyed).toBe(false);
     expect(editor.view.dom.isConnected).toBe(true);
@@ -273,15 +261,12 @@ describe("NodeFormatBubble with the Font and Line Height fields", () => {
     await walkRightTo(user, sizeField());
     expect(sizeField().selectionStart).toBe(sizeField().value.length);
 
-    // Right at the edge crosses to Line Height, skipping the chevrons.
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(document.activeElement).toBe(lineHeightField());
 
-    // End inside the field is the field's own, so the caret keeps it.
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(lineHeightField());
 
-    // Escape hands focus back to the text with the selection intact.
     await user.keyboard("{Escape}");
     expect(editor.view.dom.contains(document.activeElement)).toBe(true);
     expect(editor.state.selection.from).toBe(1);
@@ -302,7 +287,6 @@ describe("NodeFormatBubble with the Font and Line Height fields", () => {
     expect(toolbar()).toBeInTheDocument();
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
-    // The pick returned focus to the text, so the native selection paints again.
     await waitFor(() => expect(editor.view.dom.contains(document.activeElement)).toBe(true));
   });
 
@@ -337,7 +321,6 @@ describe("NodeFormatBubble with the Font and Line Height fields", () => {
     expect(editor.view.dom.contains(document.activeElement)).toBe(true);
     expect(toolbar()).toBeInTheDocument();
 
-    // The next real leave is reported once, so the Escape reported none.
     await user.click(sizeField());
     await user.click(screen.getByLabelText("Outside field"));
     await waitFor(() => expect(onToolbarLeave).toHaveBeenCalledTimes(1));

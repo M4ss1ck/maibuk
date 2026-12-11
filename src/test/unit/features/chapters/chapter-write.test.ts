@@ -142,8 +142,6 @@ describe("chapter write path", () => {
   it("still notifies for persisted rows when a reorder partially fails", async () => {
     await seedChapter("ch-1", "book-1", 0);
     await seedChapter("ch-2", "book-1", 1);
-    // Fail the second statement: the first row already persisted and its
-    // notification must not be lost with the failure.
     const realDb = testDb;
     let calls = 0;
     const diskFull = new Error("disk full");
@@ -170,7 +168,6 @@ describe("chapter write path", () => {
       offSignals();
     }
 
-    // Only the persisted write is described; no bulk completion is announced.
     expect(signals).toEqual([{ entity: "book", id: "book-1", origin: "local", kind: "metadata" }]);
     expect(changes).toEqual([{ entity: "book", id: "book-1", origin: "local", kind: "metadata" }]);
   });
@@ -225,7 +222,6 @@ describe("chapter write path", () => {
       ["ch-2"]
     );
     expect(foreign[0].order).toBe(0);
-    // Nothing in book-1 persisted either, so nothing is announced.
     expect(changes).toEqual([]);
   });
 
@@ -238,9 +234,7 @@ describe("chapter write path", () => {
     mockReindex.mockImplementation(() => gate);
 
     const saveA = updateChapterRow("ch-1", { content: "<p>Alpha</p>" }, "local");
-    // Park A inside its deferred indexing, after it captured its own read.
     await vi.waitFor(() => expect(mockReindex).toHaveBeenCalledTimes(1));
-    // B persists fully while A is parked, then parks itself.
     const saveB = updateChapterRow("ch-1", { content: "<p>Beta</p>" }, "local");
     await vi.waitFor(() => expect(mockReindex).toHaveBeenCalledTimes(2));
     release();
@@ -266,7 +260,6 @@ describe("chapter write path", () => {
     await expect(updateChapterRow("ch-1", { content: "<p>Edited</p>" }, "local")).rejects.toThrow(
       "disk full"
     );
-    // The chapter row persisted, so its notification stands.
     expect(changes).toEqual([{ entity: "book", id: "book-1", origin: "local", kind: "content" }]);
     const persisted = await realDb.select<{ content: string }[]>(
       "SELECT content FROM chapters WHERE id = ?",
@@ -275,8 +268,6 @@ describe("chapter write path", () => {
     expect(persisted[0].content).toBe("<p>Edited</p>");
     expect((await readBookStamps("book-1")).content_updated_at).toBe(1000);
 
-    // Retry the same content with a healthy database: equal content reads as
-    // metadata, yet the stale parent stamp is repaired.
     mockGetDatabase.mockResolvedValue(realDb);
     changes.length = 0;
     const repaired = await updateChapterRow("ch-1", { content: "<p>Edited</p>" }, "local");
@@ -295,8 +286,6 @@ describe("chapter write path", () => {
       execute: realDb.execute.bind(realDb),
       select: async <T>(sql: string, params?: unknown[]): Promise<T> => {
         selects++;
-        // Existing-row read and parent-stamp read succeed; the post-write
-        // read-back fails after the durable write.
         if (selects > 2) throw new Error("read failed");
         return realDb.select<T>(sql, params);
       },

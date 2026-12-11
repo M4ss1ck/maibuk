@@ -114,7 +114,6 @@ describe("buildEntityItems()", () => {
 
     expect(items.find((item) => item.kind === "note")?.label).toBe("Untitled note");
     expect(items.find((item) => item.kind === "canvas")?.label).toBe("Untitled canvas");
-    // Books and Chapters have no untitled fallback in the app today.
     expect(items.find((item) => item.kind === "book")?.label).toBe("");
   });
 });

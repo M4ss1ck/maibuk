@@ -5,7 +5,6 @@ import { WidgetConsoleStrip } from "@/features/canvas/WidgetConsoleStrip";
 import { useCanvasStore } from "@/features/canvas/store";
 import type { WidgetConsoleLevel } from "@/features/canvas/widgetShim";
 
-// The real strings: the controls' accessible names are part of what is asserted.
 vi.mock("react-i18next", async () => {
   const { default: en } = await import("@/locales/en.json");
   const lookup = (key: string): unknown =>
@@ -24,7 +23,6 @@ vi.mock("react-i18next", async () => {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs until `target` is the active element, as an author would reach it. */
 async function tabToFocused(user: User, target: () => HTMLElement | null) {
   for (let step = 0; step < 30; step += 1) {
     if (target() === document.activeElement) return;

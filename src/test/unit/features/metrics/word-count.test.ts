@@ -26,9 +26,6 @@ const CJK_CASES: Array<[string, number]> = [
   ["世界！", 2],
 ];
 
-// Ten lines of English and Spanish prose: em dashes, curly quotes, inverted
-// punctuation, hyphens, and ellipses. None of it is Han or kana, so it must
-// keep counting exactly as it did before.
 const PROSE = [
   "The first draft sat on the desk — a stack of pages, dog-eared and heavy.",
   "“Where does this chapter go?” she asked, and the room went quiet…",

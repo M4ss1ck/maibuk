@@ -10,25 +10,19 @@ describe("internal link round-trip", () => {
       ["c2", "text/chap2.xhtml"],
     ]);
 
-    // 1. Author content with an internal heading link.
     const authored = '<p><a href="maibuk://heading/c2/h-5">see</a></p>';
 
-    // 2. Export rewrite -> relative href#fragment.
     const exported = rewriteInternalLinksForExport(authored, {
       chapterHref,
       firstChapterHref: "text/chap1.xhtml",
     });
     expect(exported).toContain('href="text/chap2.xhtml#h-5"');
 
-    // 3. Re-import: simulate the exported XHTML as chapter c1's content,
-    //    with the same spine layout. The exported href is package-relative,
-    //    so the importing chapter's base href is its own path.
     const reimported = rewriteImportedInternalLinks([
       { chapterId: "c1", href: "text/chap1.xhtml", content: exported },
       { chapterId: "c2", href: "text/chap2.xhtml", content: "" },
     ]);
 
-    // 4. The link points back at the same heading id in the target chapter.
     expect(reimported[0].content).toContain('href="maibuk://heading/c2/h-5"');
   });
 

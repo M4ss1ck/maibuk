@@ -7,7 +7,6 @@ let testDb: DatabaseAdapter;
 const { mockGetDatabase } = vi.hoisted(() => ({ mockGetDatabase: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDatabase: mockGetDatabase }));
 
-// Import after mock
 const { selectFirstValidUrl, resolveBatch } = await import("@/features/deep-link/resolve");
 const { resolveParsedLink } = await import("@/features/links/resolve-target");
 
@@ -15,7 +14,6 @@ describe("deep-link resolve", () => {
   beforeEach(async () => {
     testDb = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(testDb);
-    // seed books/chapters/notes
     const now = Math.floor(Date.now() / 1000);
     await testDb.execute(
       `INSERT INTO books (id, title, author_name, created_at, updated_at) VALUES ('b1','Book One','Author',?,?)`,
@@ -95,7 +93,6 @@ describe("deep-link resolve", () => {
 
   describe("resolveBatch - staleness does not continue to later URLs", () => {
     it("stale valid URL stops scanning, fallback applied", async () => {
-      // n-missing is first valid but missing -> should fallback to /notes, not pick next valid book
       const outcome = await resolveBatch(["maibuk://note/missing", "maibuk://book/b1"]);
       expect(outcome).toEqual({
         to: "/notes",
@@ -151,7 +148,6 @@ describe("deep-link resolve", () => {
     });
 
     it("heading with chapter missing heading -> fallback to chapter open", async () => {
-      // c2 has no h-1
       const o = await resolveBatch(["maibuk://heading/c2/h-1"]);
       expect(o?.to).toBe("/book/b1");
       if (o && o.to) {
@@ -191,7 +187,6 @@ describe("deep-link resolve", () => {
     it("encoded heading id round-trips", async () => {
       const tricky = "a/b c";
       const now = Math.floor(Date.now() / 1000);
-      // c1 already has h-1, add a chapter with tricky heading
       await testDb.execute(
         `INSERT INTO chapters (id, book_id, title, content, "order", created_at, updated_at) VALUES ('c3','b1','Ch Three','<h1 id="${tricky}">T</h1>',2,?,?)`,
         [now, now]
@@ -204,7 +199,6 @@ describe("deep-link resolve", () => {
     });
 
     it("chapter without book ownership check still resolves via book_id row", async () => {
-      // c1 belongs to b1, but URI no longer carries bookId, so no ownership rejection
       const o = await resolveBatch(["maibuk://chapter/c1"]);
       expect(o).toEqual({
         to: "/book/b1",

@@ -36,9 +36,6 @@ vi.mock("../../../../features/sync/client", () => ({
   pushMetricsTombstoneRow: mockPushTombstone,
 }));
 vi.mock("../../../../features/sync/crypto", async (importOriginal) => {
-  // The codec fallback reaches the real base64 helpers through
-  // sync-codec-handlers' re-export — pass them through so mocked encrypt /
-  // decrypt round-trips keep working.
   const actual = await importOriginal<typeof import("@/features/sync/crypto")>();
   return {
     encrypt: mockEncrypt,
@@ -217,8 +214,6 @@ describe("metrics sync", () => {
       };
       const event = buildEvent({ id: "late-kill-1", deviceId: "device-b" });
 
-      // Simulate: tombstone arrives first, then event in same batch
-      // applyMetricsBatch processes tombstones before events
       await applyMetricsBatch({
         events: [event],
         tombstones: [tombstone],
@@ -322,7 +317,6 @@ describe("metrics sync", () => {
       mockPullTombstones.mockResolvedValue([]);
       mockPushEvent.mockResolvedValue(undefined);
       mockPushTombstone.mockResolvedValue(undefined);
-      // Fake crypto: encrypt produces JSON bytes, decrypt returns JSON string.
       mockEncrypt.mockImplementation(async (plaintext: string) =>
         new TextEncoder().encode(plaintext)
       );
@@ -335,12 +329,9 @@ describe("metrics sync", () => {
       await syncMetricsRows("pass");
 
       expect(mockPushEvent).toHaveBeenCalledTimes(1);
-      // Push payload uses `client_id`, not `id` — PB auto-generates its own
-      // system id and dedups via the (user, client_id) unique index.
       expect(mockPushEvent.mock.calls[0][0].client_id).toMatch(
         /^aggregate:daily:v1:device-a:2026-05-23:/
       );
-      // Verify they're no longer in the unpushed queue.
       const stillUnpushed = await testDb.select<{ id: string }[]>(
         "SELECT id FROM metrics_events WHERE pushed_at IS NULL"
       );
@@ -356,8 +347,6 @@ describe("metrics sync", () => {
         })
       );
       await insertEvents(testDb, events);
-      // This suite doesn't clear mock call history between tests; reset so the
-      // count below reflects only this test's pushes.
       mockPushEvent.mockReset();
 
       let inFlight = 0;
@@ -373,15 +362,12 @@ describe("metrics sync", () => {
         inFlight--;
       });
 
-      // Pushes park on the gate. Waiting for two in flight proves the overlap
-      // directly; a serial sync never gets there and this waitFor fails.
       const run = syncMetricsRows("pass");
       await vi.waitFor(() => expect(inFlight).toBeGreaterThan(1));
       openPushGate();
       await run;
 
       expect(mockPushEvent).toHaveBeenCalledTimes(25);
-      // Serial one-at-a-time would keep maxInFlight at 1; bounded parallel lifts it.
       expect(maxInFlight).toBeGreaterThan(1);
       expect(maxInFlight).toBeLessThanOrEqual(10);
 

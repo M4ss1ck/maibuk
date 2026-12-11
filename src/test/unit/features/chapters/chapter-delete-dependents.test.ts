@@ -1,7 +1,3 @@
-// Deleting a Chapter has to remove the rows that hang off it itself: the web
-// leaves foreign_keys off, and `links` has no foreign key at all, so neither
-// dependents table cascades there. Both modes are covered so the delete stays
-// correct on desktop (cascade on) and web (cascade off).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
@@ -79,8 +75,6 @@ async function epubMetaChapterIds(): Promise<string[]> {
 describe.each(["OFF", "ON"])("deleteChapterRow with foreign_keys = %s", (mode) => {
   beforeEach(async () => {
     testDb = await createTestDatabase();
-    // createTestDatabase mirrors desktop and turns them on; the web leaves
-    // them off, which is the case that needs the hand-written deletes.
     await testDb.execute(`PRAGMA foreign_keys = ${mode}`);
     mockGetDatabase.mockReset();
     mockGetDatabase.mockResolvedValue(testDb);
@@ -92,7 +86,6 @@ describe.each(["OFF", "ON"])("deleteChapterRow with foreign_keys = %s", (mode) =
     await seedChapter("ch-b", "book-1", 1);
     await seedLink("link-a", "chapter", "ch-a", "note", "note-9");
     await seedLink("link-b", "chapter", "ch-b", "note", "note-9");
-    // Inbound: a Note points at chapter A; it belongs to the Note, not the Chapter.
     await seedLink("link-inbound", "note", "note-1", "chapter", "ch-a");
     await seedEpubMeta("ch-a", 0);
     await seedEpubMeta("ch-b", 1);
@@ -105,14 +98,10 @@ describe.each(["OFF", "ON"])("deleteChapterRow with foreign_keys = %s", (mode) =
   it("deletes the links and EPUB metadata of the deleted chapter only", async () => {
     await deleteChapterRow("ch-a", "local");
 
-    // No row hangs off A: the chapter's own link is gone.
     expect(await linkSourceIds()).not.toContain("ch-a");
     expect(await epubMetaChapterIds()).not.toContain("ch-a");
-    // B is untouched.
     expect(await linkSourceIds()).toContain("ch-b");
     expect(await epubMetaChapterIds()).toContain("ch-b");
-    // The Note's inbound link to A survives: deleting a Chapter must not
-    // strip a Note's reference from the link index.
     expect(await linkSourceIds()).toContain("note-1");
   });
 });

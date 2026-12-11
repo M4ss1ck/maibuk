@@ -35,7 +35,6 @@ const registration: PluginRegistration = {
 describe("buildCommandItems with Plugin Commands", () => {
   it("lists a registered Command from the live snapshot and drops it when unregistered", () => {
     register("echoes", registration);
-    // Registered but unready: with no runnable binding the palette stays empty.
     expect(commandStates().has(commandId)).toBe(false);
     expect(
       buildCommandItems({ snapshot: commandStates(), t, language: "en", customVoice: {} })

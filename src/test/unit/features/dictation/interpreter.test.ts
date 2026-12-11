@@ -19,7 +19,6 @@ interface FixtureCase {
   before: string;
   capabilities?: Capabilities;
   state?: InterpreterState;
-  /** The author's Dictation Vocabulary for this case. */
   vocabulary?: { heard: string; written: string }[];
   expected: {
     edits: { kind: string; text?: string }[];
@@ -348,12 +347,10 @@ describe("interpret() Dictation Vocabulary", () => {
 
   it("matches whole words, folding case and accents", () => {
     const table = tableWith([{ heard: "buendia", written: "Buendía" }]);
-    // Case and accents fold on the heard side; the written form keeps its own.
     expect(run("A BUENDÍA punto", table).result).toEqual({
       kind: "edits",
       edits: [{ kind: "text", text: "A Buendía." }],
     });
-    // "mariano" is one word, so an entry for "ariano" never reaches inside it.
     const owner = tableWith([{ heard: "ariano", written: "Ariano" }]);
     expect(run("mariano punto", owner).result).toEqual({
       kind: "edits",
@@ -430,7 +427,6 @@ describe("interpret() scratch that", () => {
   const enTable = buildPhraseTable("en");
   const caps: Capabilities = { casing: false, punctuation: false, streaming: true };
 
-  /** The whole-line rule as the author sees it: the line is a scratch request. */
   const isScratch = (line: string, table: ReturnType<typeof buildPhraseTable>) =>
     interpret({ line, before: "", capabilities: caps, table, state: INITIAL_INTERPRETER_STATE })
       .result.kind === "scratch";
@@ -477,8 +473,6 @@ describe("interpret() scratch that", () => {
   });
 
   it("returns a scratch result that drops the carried charges and keeps all caps", () => {
-    // The charges came from what scratch removes; the text before the caret
-    // decides the next word's capital. All caps is the author's lock.
     const state = { capitalizeNext: true, noSpaceNext: true, allCaps: true };
     const out = interpret({
       line: "Borra eso.",
@@ -531,8 +525,6 @@ describe("interpret() Voice Commands", () => {
   });
 
   it("resolves the Search Library Command from its label (#638)", () => {
-    // The phrase comes from the label, so the Command's own name opens
-    // Library Search without a dedicated Voice Command spec.
     expect(run("search library", enTable).result).toEqual({
       kind: "voice_command",
       id: "global.searchLibrary",

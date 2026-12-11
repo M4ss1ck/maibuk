@@ -89,7 +89,6 @@ function renderTextBox(html: string) {
 
 const linkedHtml = '<p>Read <a href="https://example.com/notes">notes</a></p>';
 
-/** An anchor the canvas sanitizer rejects, before a Link it keeps. */
 const rejectedThenLiveHtml =
   '<p><a href="javascript:alert(1)">A</a><a href="https://example.com/b">B</a></p>';
 
@@ -109,7 +108,6 @@ function nodeElement(html: string) {
   );
 }
 
-/** The node the way React Flow renders it: a focusable wrapper around it. */
 function inFlowNode(html: string) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a Canvas node wrapper is a div, as React Flow renders it.
@@ -146,7 +144,6 @@ describe("resting Text Box links", () => {
     renderTextBox(linkedHtml);
     const link = screen.getByRole("link", { name: "notes" });
 
-    // fireEvent returns false when the default action (browser navigation) was prevented.
     expect(fireEvent.click(link)).toBe(false);
     expect(screen.getByRole("dialog", { name: "editor.openLink" })).toBeInTheDocument();
   });
@@ -194,7 +191,6 @@ describe("resting Text Box links", () => {
     const { rerender } = renderInFlowNode(linkedHtml);
     const link = screen.getByRole("link", { name: "notes" });
 
-    // Focus inside the node re-renders it (the node menu tracks focus within).
     link.focus();
     await waitFor(() => expect(link).toHaveFocus());
     rerender(inFlowNode(linkedHtml));
@@ -269,8 +265,6 @@ describe("resting Text Box links", () => {
     );
     mockItemMenuLayout(container);
 
-    // React Flow puts focus on the node wrapper, so the keyboard gesture lands
-    // there; the node's own element never sees it.
     const flowNode = screen.getByRole("group");
     flowNode.focus();
     expect(flowNode).toHaveFocus();
@@ -365,13 +359,11 @@ describe("resting Text Box links", () => {
     const { container } = renderTextBox(rejectedThenLiveHtml);
     mockItemMenuLayout(container);
 
-    // The node renders only B as a Link: the rejected href is not one.
     expect(screen.queryByRole("link", { name: "A" })).not.toBeInTheDocument();
 
     fireEvent.contextMenu(screen.getByText("A").closest("p") as HTMLParagraphElement);
 
     const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
-    // One surviving Link gets the single Open Link entry, not a named list.
     expect(within(menu).getByRole("menuitem", { name: "editor.openLink" })).toBeInTheDocument();
     expect(
       within(menu).queryByRole("menuitem", { name: "canvas.openLinkNamed:A" })
@@ -418,7 +410,6 @@ describe("resting Text Box links", () => {
     );
     mockItemMenuLayout(container);
 
-    // The pointer gesture landed on a Link, so its menu offers that Link.
     fireEvent.contextMenu(screen.getByRole("link", { name: "Read" }));
     const first = await screen.findByRole("menu", { name: "canvas.nodeActions" });
     expect(within(first).getByRole("menuitem", { name: "editor.copyUrl" })).toBeInTheDocument();
@@ -428,7 +419,6 @@ describe("resting Text Box links", () => {
       expect(screen.queryByRole("menu", { name: "canvas.nodeActions" })).not.toBeInTheDocument()
     );
 
-    // The keyboard gesture never landed on a Link: the earlier one must not linger.
     screen.getByRole("group").focus();
     await user.keyboard("{Shift>}{F10}{/Shift}");
 

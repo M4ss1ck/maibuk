@@ -35,7 +35,6 @@ describe("looksLikeMarkdown()", () => {
   });
 
   it("requires two distinct signal types, not one repeated", () => {
-    // Three list items = one signal type → not enough on its own.
     expect(looksLikeMarkdown("- one\n- two\n- three")).toBe(false);
   });
 

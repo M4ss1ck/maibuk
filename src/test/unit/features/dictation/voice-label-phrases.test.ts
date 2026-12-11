@@ -1,7 +1,3 @@
-// Gate for ADR 0016: every Command answers to its label. A Command without
-// verb phrases or explicit whole-line phrases derives its default from its
-// label in that Dictation Language; each default must be two words or more,
-// collide with nothing, and be owned by exactly one Command.
 import { describe, expect, it } from "vitest";
 import { labelPhrase, VOICE_LABEL_EXCLUSIONS } from "@/features/dictation/label-phrases";
 import { normalizeWord, phraseWords } from "@/features/dictation/normalize";
@@ -26,7 +22,6 @@ function wholeLineEntries(language: DictationLanguage): WholeLineEntry[] {
   );
 }
 
-/** Normalized whole-line phrases claimed by more than one Command. */
 function findSharedWholeLinePhrases(entries: readonly WholeLineEntry[]): string[] {
   const owners = new Map<string, string[]>();
   for (const { id, phrase } of entries) {
