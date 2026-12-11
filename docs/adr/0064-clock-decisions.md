@@ -10,7 +10,7 @@ Decisions in the Clock Built-in Plugin (plugins/maibuk-clock/), recovered from c
 
 ### The alarm schedule cap reserves one host slot each for the Timer and the Pomodoro
 
-ALARM_SCHEDULE_CAP in plugins/maibuk-clock/alarms.ts is 18 because the host allows 20 pending scheduled System Notifications per Plugin (ADR 0042) and TIMER_NOTIFICATION_ID in timer.ts and POMODORO_NOTIFICATION_ID in pomodoro.ts each hold one. Raising the cap to 20 lets alarm sends take the Timer or Pomodoro slot and pushes the last scheduled sends past the host limit.
+ALARM_SCHEDULE_CAP in plugins/maibuk-clock/alarms.ts is 18 because the host allows 20 pending scheduled System Notifications per Plugin (ADR 0042) and TIMER_NOTIFICATION_ID in timer.ts and the Pomodoro's one live phase Alert in pomodoro.ts each hold one. Raising the cap to 20 lets alarm sends take the Timer or Pomodoro slot and pushes the last scheduled sends past the host limit.
 
 Governs: `plugins/maibuk-clock/alarms.ts`
 
@@ -248,9 +248,9 @@ The holdEnd helper in createPomodoro in plugins/maibuk-clock/pomodoro.ts recheck
 
 Governs: `plugins/maibuk-clock/pomodoro.ts`
 
-### The ended Clock Pomodoro phase Alert is left to fire
+### Each Clock Pomodoro phase Alert gets its own id and is withdrawn after it fires
 
-In the holdEnd callback in createPomodoro in plugins/maibuk-clock/pomodoro.ts the ended phase System Notification is not cancelled, and only a running auto-started phase schedules its own. Cancelling every ended phase Alert would withdraw the notification the author is waiting for. The only Alert scheduled at that point is the next phase one.
+In createPomodoro in plugins/maibuk-clock/pomodoro.ts every scheduled phase Alert takes an id built from its phase and endsAt, and the module tracks the ids of its live Alerts. A second send under the same id replaces the ended phase's Alert (ADR 0042), which is why the end timer used to run a grace delay past the deadline. The phase and endsAt id also lets a restarted Worker re-arm the same Alert the previous process left with the OS instead of adding a second one. With unique ids the end timer fires at the deadline, and when the platform reports exact timing the ended Alert's id is cancelled on the next tick so ids do not pile up toward the 20 pending limit; an inexact platform may deliver minutes late, so its id is left alone rather than withdrawn before delivery. Pause, reset and skip cancel every tracked live id, and the host cancels the rest when the Plugin is disabled.
 
 Governs: `plugins/maibuk-clock/pomodoro.ts`
 

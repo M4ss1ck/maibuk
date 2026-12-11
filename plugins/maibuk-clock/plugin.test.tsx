@@ -29,7 +29,7 @@ const START = Date.now();
 
 const TIMER_TAG = "maibuk-clock/timer";
 
-const POMODORO_TAG = "maibuk-clock/pomodoro";
+const POMODORO_TAG_PREFIX = "maibuk-clock/pomodoro-";
 
 interface StoredTimer {
   state: { status: string; length: number; endsAt?: number; remaining?: number; endedAt?: number };
@@ -76,6 +76,18 @@ function storedAlarms(storage: Map<string, unknown>): Alarm[] {
 
 function alarmTag(alarm: Alarm): string {
   return `maibuk-clock/${alarmNotificationId(alarm.id)}`;
+}
+
+function pomodoroTags(host: ReturnType<typeof createTestHost>): string[] {
+  return [...host.systemNotifications.scheduled.keys()].filter((tag) =>
+    tag.startsWith(POMODORO_TAG_PREFIX)
+  );
+}
+
+function onlyPomodoroTag(host: ReturnType<typeof createTestHost>): string {
+  const tags = pomodoroTags(host);
+  expect(tags).toHaveLength(1);
+  return tags[0];
 }
 
 function shownTime(hour: number, minute: number): string {
@@ -416,20 +428,21 @@ describe("Clock runtime", () => {
     expect(storedCycle(storage)?.state).toMatchObject({ phase: "pomodoro", pomodoro: 1 });
     await eventually(() => {
       const state = storedCycle(storage)?.state;
-      expect(host.systemNotifications.scheduled.get(POMODORO_TAG)?.at).toBe(state?.endsAt);
+      expect(host.systemNotifications.scheduled.get(onlyPomodoroTag(host))?.at).toBe(state?.endsAt);
     });
-    expect(host.systemNotifications.scheduled.get(POMODORO_TAG)).toMatchObject({
+    expect(host.systemNotifications.scheduled.get(onlyPomodoroTag(host))).toMatchObject({
       title: `Clock: ${en.pomodoro}`,
     });
   });
 
-  it("ends the Pomodoro into an idle Short Break, counts it, and leaves its Alert to fire", async () => {
+  it("ends the Pomodoro into an idle Short Break, counts it, and lets its Alert fire before withdrawing it", async () => {
     const { host, storage, ready } = startHost();
     freezeClock();
     await ready;
 
     await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: TOGGLE_POMODORO });
-    await eventually(() => expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(true));
+    await eventually(() => expect(pomodoroTags(host)).toHaveLength(1));
+    const tag = onlyPomodoroTag(host);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(25 * 60_000);
@@ -442,11 +455,13 @@ describe("Clock runtime", () => {
       })
     );
     expect(storedToday(storage)?.count).toBe(1);
-    expect(
-      host.systemNotifications.log.filter(
-        (entry) => entry.kind === "cancelled" && entry.tag === POMODORO_TAG
-      )
-    ).toEqual([]);
+    const log = host.systemNotifications.log;
+    await eventually(() => {
+      const sent = log.findIndex((entry) => entry.kind === "sent" && entry.tag === tag);
+      const cancelled = log.findIndex((entry) => entry.kind === "cancelled" && entry.tag === tag);
+      expect(sent).toBeGreaterThanOrEqual(0);
+      expect(cancelled).toBeGreaterThan(sent);
+    });
   });
 
   it("counts a started Pomodoro the page skips", async () => {
@@ -593,7 +608,7 @@ describe("Clock runtime", () => {
         status: "running",
       })
     );
-    expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(true);
+    expect(pomodoroTags(host)).toHaveLength(1);
   });
 
   it("stops the Pomodoro settings row's number fields at the shared maxima", async () => {
@@ -771,19 +786,18 @@ describe("Clock runtime", () => {
     await eventually(() => expect(storedCycle(storage)?.state.status).toBe("running"));
     await eventually(() => {
       const state = storedCycle(storage)?.state;
-      expect(host.systemNotifications.scheduled.get(POMODORO_TAG)?.at).toBe(state?.endsAt);
+      expect(host.systemNotifications.scheduled.get(onlyPomodoroTag(host))?.at).toBe(state?.endsAt);
     });
+    const tag = onlyPomodoroTag(host);
 
     await expect(
       host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: TOGGLE_POMODORO })
     ).resolves.toBeNull();
     await eventually(() => expect(storedCycle(storage)?.state.status).toBe("paused"));
-    await eventually(() =>
-      expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(false)
-    );
+    await eventually(() => expect(pomodoroTags(host)).toEqual([]));
     expect(host.systemNotifications.log.at(-1)).toMatchObject({
       kind: "cancelled",
-      tag: POMODORO_TAG,
+      tag,
     });
     expect(host.pageNavigations).toEqual([]);
   });
