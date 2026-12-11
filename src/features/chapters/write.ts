@@ -1,15 +1,3 @@
-// Narrow write path for Chapters (ADR 0005): every mutation of the chapters
-// table goes through here — normalize, persist, return the stored Chapter,
-// emit the Change. Chapter edits belong to their containing Book, so Changes
-// use entity "book" with the containing book's id. Stores and the sync
-// serializer all call these; nobody hand-signals. The optional `viewMeta`
-// marks a store's own write (STORE_VIEW): view refresh skips it because that
-// store re-reads its view itself.
-//
-// A chapter content change (title, body, synopsis) advances the containing
-// Book's Last Edited; metadata changes (type, status, inclusion, order) do
-// not. Equal-content updates never advance it.
-
 import { getDatabase } from "@/lib/db";
 import type { AtomicStatement } from "@/lib/platform/types";
 import { assertWritableId } from "@/features/tutorial/library-switch";
@@ -67,7 +55,6 @@ async function readChapter(id: string): Promise<Chapter | null> {
   return rows.length > 0 ? toChapter(rows[0]) : null;
 }
 
-/** Shared normalization for local writes and snapshot writes. */
 export function normalizeChapterContent(content: string): { html: string; wordCount: number } {
   const normalized = assignHeadingIds(content);
   const text = normalized.html.replace(/<[^>]*>/g, " ");
@@ -77,7 +64,6 @@ export function normalizeChapterContent(content: string): { html: string; wordCo
   };
 }
 
-/** Bump the containing Book's sync clock and Last Edited after a content change. */
 async function touchParentBook(bookId: string, now: number): Promise<void> {
   const db = await getDatabase();
   await db.execute("UPDATE books SET updated_at = ?, content_updated_at = ? WHERE id = ?", [
@@ -101,7 +87,6 @@ async function readBookStamps(bookId: string): Promise<BookStamps | null> {
   return rows[0] ?? null;
 }
 
-/** Read every Book/Chapter the import result needs, in gallery order. */
 export async function fetchStoredChapters(bookId: string): Promise<Chapter[]> {
   const db = await getDatabase();
   const rows = await db.select<Record<string, unknown>[]>(
@@ -144,9 +129,6 @@ export async function createChapterRow(
     ]
   );
 
-  // A new chapter (with its title) is new content for the containing Book.
-  // The chapter row already persisted: its signal is kept even if the parent
-  // touch fails, and the failure is surfaced instead of swallowed.
   let parentError: unknown = null;
   try {
     await touchParentBook(input.bookId, now);
@@ -154,9 +136,6 @@ export async function createChapterRow(
     parentError = error;
   }
 
-  // Capture this save's stored result before unrelated awaits (reindex,
-  // emission): a later save must not replace it with newer content. A
-  // read-back failure after the durable write still emits below.
   let stored: Chapter | null = null;
   try {
     stored = await readChapter(id);
@@ -182,11 +161,6 @@ export async function createChapterRow(
   return own;
 }
 
-/**
- * Resolves with the chapter as stored (content normalized), or null when the
- * row no longer exists. Always reads back from the database, so callers get
- * the normalized content even when the chapter is not loaded in the store.
- */
 export async function updateChapterRow(
   id: string,
   input: UpdateChapterInput,
@@ -218,11 +192,6 @@ export async function updateChapterRow(
     (input.synopsis !== undefined && (input.synopsis ?? undefined) !== existing.synopsis);
   const kind: ChangeKind = contentChanged ? "content" : "metadata";
 
-  // A retry of the same content after a failed parent touch must repair the
-  // Book's timestamp: when the Book's Last Edited predates the chapter's own
-  // last update, that earlier content edit never touched the parent. A
-  // consistent equal-content rewrite (parent stamp current) still touches
-  // nothing.
   const hasContentKeys =
     input.title !== undefined || input.content !== undefined || input.synopsis !== undefined;
   const bookStamps = hasContentKeys ? await readBookStamps(existing.bookId) : null;
@@ -267,8 +236,6 @@ export async function updateChapterRow(
 
   const updateSql = `UPDATE chapters SET ${updates.join(", ")} WHERE id = ?`;
   if (normalizedContent !== undefined) {
-    // The index follows the save in the same atomic batch: a failed index
-    // write leaves the Chapter unchanged rather than silently unsearchable.
     await db.executeAtomic([
       { sql: updateSql, params: values as (string | number | null)[] },
       ...chapterSearchStatements({ id, bookId: existing.bookId, content: normalizedContent }, now),
@@ -277,9 +244,6 @@ export async function updateChapterRow(
     await db.execute(updateSql, values);
   }
 
-  // Capture this save's stored result before unrelated awaits (parent touch,
-  // reindex, emission): a later save must not replace it with newer content.
-  // A read-back failure after the durable write still emits below.
   let stored: Chapter | null = null;
   try {
     stored = await readChapter(id);
@@ -301,9 +265,6 @@ export async function updateChapterRow(
     updatedAt: new Date(now * 1000),
   };
 
-  // Only real content edits move the containing Book's Last Edited: the
-  // recomputed word count alone must not. The failure is surfaced after the
-  // emission below instead of swallowed.
   let parentError: unknown = null;
   if (shouldTouchParent) {
     try {
@@ -314,8 +275,6 @@ export async function updateChapterRow(
   }
 
   if (normalizedContent !== undefined) {
-    // The link index is derived data: a failure there must not turn a
-    // persisted save into a failure.
     await reindexSource({
       sourceType: "chapter",
       sourceId: id,
@@ -328,7 +287,6 @@ export async function updateChapterRow(
   return own;
 }
 
-/** Deletes the rows hanging off the Chapters that `chapterIdsSql` selects. The web leaves foreign_keys off and `links` has no foreign key, so no cascade removes them. */
 export function chapterDependentDeletes(
   chapterIdsSql: string,
   params: readonly (string | number | null)[]
@@ -359,9 +317,6 @@ export async function deleteChapterRow(
     { sql: "DELETE FROM chapters WHERE id = ?", params: [id] },
   ]);
   if (rows.length > 0) {
-    // Removing a chapter removes content: the Book's Last Edited moves. The
-    // deletion already persisted, so its signal is kept even if the parent
-    // touch fails, and the failure is surfaced instead of swallowed.
     const now = nowSeconds();
     let parentError: unknown = null;
     try {
@@ -390,10 +345,6 @@ export async function reorderChapterRows(
   const db = await getDatabase();
   const now = nowSeconds();
 
-  // Update each chapter's order — each statement auto-commits individually.
-  // Only rows that actually persisted earn a notification: zero durable
-  // writes means zero Changes. The book scope keeps a reorder from touching
-  // (and notifying for) another Book's chapters.
   let persisted = 0;
   for (let i = 0; i < chapterIds.length; i++) {
     let affected = 0;

@@ -31,3 +31,128 @@ Governs: `src/components/StartupRedirect.tsx`
 REDUCED_MOTION_QUERY in src/lib/motion.ts is the only JS naming of the OS reduced-motion media query, and prefersReducedMotion in the same file reads the root data-motion attribute. ThemeProvider in src/components/ThemeProvider.tsx sets that attribute from the OS query and author settings, so a direct media query elsewhere bypasses the encoded author choice. The guard test in src/test/unit/lib/motion-readers.test.ts keeps every other JS reader on the attribute.
 
 Governs: `src/lib/motion.ts`
+### Every screen but Home loads on first visit.
+
+React Router transitions keep the current screen mounted while the next chunk loads in src/App.tsx, so lazy screens parse only on first visit. Eager imports would parse the Cover Designer, Canvas, and editor code at launch and slow and enlarge startup.
+
+Governs: `src/App.tsx`
+
+### The conformance route registers only in its flag build.
+
+Rollup statically replaces the inline import.meta.env read in src/App.tsx, so a normal build drops CONFORMANCE_ENABLED, ConformancePage, and the route. A literal route path would enter ROUTE_CONTEXTS and the E2E coverage matrix and would ship the __conformance string, and a flat / route would lose to the Layout index route and never redirect.
+
+Governs: `src/App.tsx`
+
+### Plain text fields register as Dictation targets for the app lifetime.
+
+src/App.tsx installs installDictationFieldTracker once at the App root, so focused plain fields stay Dictation targets while screens mount and unmount. Installing it per screen would lose dictation in plain fields on screens that do not install it.
+
+Governs: `src/App.tsx`
+
+### Window focus return restores focus visibly.
+
+Browsers hand focus back without a focus ring when the window returns, so src/App.tsx installs installFocusReturn for the app lifetime. Removing it leaves keyboard focus invisible after a window switch.
+
+Governs: `src/App.tsx`
+
+### One repository constant feeds Release reads and download links.
+
+src/constants.ts defines REPOSITORY once and derives DOWNLOAD_PAGE from it, so Release checks and author links cannot point at different repositories. Hardcoding separate strings would let the two drift apart.
+
+Governs: `src/constants.ts`
+
+### Six screen pixels turn a placement click into a drag.
+
+CANVAS_PLACEMENT_DRAG_THRESHOLD in src/constants.ts measures horizontal travel in screen pixels before a placement click becomes a drag. Without the threshold, ordinary placement clicks that move slightly would drag instead of place.
+
+Governs: `src/constants.ts`
+
+### A pointer inside the threshold after the window still counts as a click.
+
+CANVAS_PLACEMENT_DRAG_WINDOW_MS in src/constants.ts bounds how long a pointer can stay within CANVAS_PLACEMENT_DRAG_THRESHOLD and still place however it moves later. Without the window, a slow press that drifts during placement becomes a drag instead of a click.
+
+Governs: `src/constants.ts`
+
+### Keyboard placement steps off occupied spots by a fixed offset.
+
+CANVAS_PLACEMENT_OFFSET in src/constants.ts moves a keyboard placement away from a spot another Canvas item already holds. Without the offset, keyboard placement stacks new items exactly on occupied spots.
+
+Governs: `src/constants.ts`
+
+### The Text Box starting height mirrors min-h-24 and keeps new nodes focusable.
+
+CANVAS_TEXT_NODE_MIN_HEIGHT in src/constants.ts matches the Text Box min-h-24 (6rem) and gives React Flow a starting height before measurement. A hidden or zero-height node cannot receive focus when its editor opens.
+
+Governs: `src/constants.ts`
+
+### The relaunch hint stays long enough to read both paths.
+
+TUTORIAL_RELAUNCH_HINT_DURATION_MS in src/constants.ts lasts 8000 ms so authors can read Settings, Tutorial, and Keyboard shortcuts after a dismiss. A shorter toast vanishes before either path is readable.
+
+Governs: `src/constants.ts`
+
+### A recent Version suppresses a close Checkpoint.
+
+VERSION_CLOSE_COALESCE_SECONDS in src/constants.ts skips a close Checkpoint when the Book already has a Version within the window. Without coalescing, closing a Book right after a Version writes a duplicate Checkpoint.
+
+Governs: `src/constants.ts`
+
+### The Shortcut Editor caps editable Shortcuts per Command at three.
+
+MAX_SHORTCUTS_PER_COMMAND in src/constants.ts caps editable Shortcuts at three to keep the Shortcut Editor row readable, while the stored model stays unlimited under ADR 0012. Removing the cap lets one Command overflow its editor row with editable Shortcuts.
+
+Governs: `src/constants.ts`
+
+### Link Preview constants size the snippet, delay, and cover thumbnail.
+
+src/constants.ts sets LINK_PREVIEW_SNIPPET_CHARS, LINK_PREVIEW_DELAY_MS, and LINK_PREVIEW_COVER_PX as the visible character count, the Tooltip hover and caret delay, and the Book cover thumbnail longest side. Changing one without the others breaks the preview density and timing balance.
+
+Governs: `src/constants.ts`
+
+### Cached Link Previews expire because a Backup restore emits no Change.
+
+LINK_PREVIEW_CACHE_MS in src/constants.ts bounds cached Link Preview data because a Backup restore emits no Change to invalidate it. Without the expiry, a restored Library keeps showing pre-restore preview text indefinitely.
+
+Governs: `src/constants.ts`
+
+### Interpolation escaping stays off because React escapes values.
+
+escapeValue is false in the i18next init in src/i18n.ts because React already escapes rendered values. Turning escaping on double escapes interpolated text in the UI.
+
+Governs: `src/i18n.ts`
+
+### Boot seeds Plugin sidebar entries from the last launch snapshot.
+
+seedPluginSidebarFromSnapshot runs before the first render in src/main.tsx because approvals and the snapshot are synchronous reads, while the Plugin Directory scan runs after render. Without the seed, enabled Plugin sidebar entries miss the first frame.
+
+Governs: `src/main.tsx`
+
+### Boot records the startup logo entrance for the first LoadingScreen.
+
+captureStartupScreen in src/main.tsx records how far the inline startup logo entrance progressed before React renders, so LoadingScreen resumes it. Restarting the entrance under React makes the logo jump or replay visibly.
+
+Governs: `src/main.tsx`
+
+### A data router lets screens block navigation with unsaved changes.
+
+createBrowserRouter in src/main.tsx provides the data router that useBlocker needs, and its single splat route hands every URL to App Routes. A plain browser router without data APIs cannot block navigation while a screen holds unsaved changes.
+
+Governs: `src/main.tsx`
+
+### Boot ends after React replaces the startup screen frame.
+
+endBooting runs after the first render in src/main.tsx because the startup screen already painted that frame, so the first theme switch animates normally once React owns the screen. Ending booting earlier suppresses the first theme switch animation.
+
+Governs: `src/main.tsx`
+
+### Approved Plugins load after the first render without delaying launch.
+
+loadPlugins runs on requestIdleCallback in src/main.tsx because the Plugin Directory scan must not delay launch under issue #401, and the lifecycle under #436 starts persistent Plugins after the Library, launch Auto Sync, and launch Backup while on-demand Plugins wait for a reachable surface. The inline VITE_PLUGIN_BENCH_DRIVER read lets Rollup drop the bench driver from normal builds, so only the native bench:plugins WebKitGTK build emits it. Loading Plugins synchronously delays first render and ships bench code in every build.
+
+Governs: `src/main.tsx`
+
+### PostCSS tokenizer types support the css-scope precheck.
+
+In src/types/postcss-tokenize.d.ts the local module declaration supplies types PostCSS omits for its internal tokenizer. The css-scope pre-check uses the tokenizer to reject strings the browser ends at a raw newline, a CSS Syntax Level 3 bad-string, before PostCSS parses them. Without the declaration the import stays untyped and the bad-string check has no typed entry point.
+
+Governs: `src/types/postcss-tokenize.d.ts`

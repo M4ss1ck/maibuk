@@ -13,7 +13,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The same rule the inline script applies: only custom-property strings. */
 function readVars(value: Record<string, unknown>): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [key, entry] of Object.entries(value)) {
@@ -45,11 +44,6 @@ function readBootTheme(): BootTheme {
   }
 }
 
-/**
- * Record what the first frame should paint, so the inlined boot script in
- * index.html reads it before the app loads. Best effort: storage may be
- * denied or full, and that must never break the caller.
- */
 export function writeBootTheme(patch: {
   mode?: BootTheme["mode"];
   vars?: Record<string, string>;
@@ -60,10 +54,7 @@ export function writeBootTheme(patch: {
     if (patch.mode !== undefined) next.mode = patch.mode;
     if (patch.vars !== undefined) next.vars = patch.vars;
     if (patch.eink !== undefined) next.eink = patch.eink;
-    // Off is the absence of the key, like records written before E-ink Mode.
     const { eink, ...withoutEink } = next;
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(eink ? next : withoutEink));
-  } catch {
-    // The snapshot only shortens the first paint; losing it is not an error.
-  }
+  } catch {}
 }

@@ -17,10 +17,6 @@ import { IS_DESKTOP } from "@/lib/platform";
 import { useShortcuts } from "@/lib/shortcuts";
 
 const EPHEMERAL_TUTORIAL_ANCHORS: EditorTutorialAnchors = { text: "ephemeral.editor" };
-/**
- * The Ephemeral as Plugins see it: it has no Library row, so one fixed id. It
- * reports its Spell Check language, having none of its own.
- */
 const EPHEMERAL_PLUGIN_ENTITY: PluginEditorEntity = { kind: "ephemeral", id: "ephemeral" };
 
 export function Ephemeral() {
@@ -56,11 +52,6 @@ export function Ephemeral() {
   const pinRef = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
 
-  // Tab indents inside the editor, so Escape is the way out. Without a handler
-  // a keyboard author would be trapped in the text and never reach the header
-  // actions; leaving lands on the primary one, Create note. While the buffer is
-  // empty Create note is disabled, so focus falls through to the next enabled
-  // header control instead of staying trapped in the editor.
   const handleEditorEscape = useCallback(() => {
     const preferred = [createNoteRef.current, pinRef.current];
     const firstEnabled = preferred.find((element) => element !== null && !element.disabled);

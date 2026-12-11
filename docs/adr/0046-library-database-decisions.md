@@ -4,7 +4,7 @@ status: accepted
 
 # Library database decisions
 
-Decisions behind the Library's SQLite layer, its exports and Backups, and the sync bookkeeping kept beside it, recovered from code comments under ADR 0045. Each one names the code it governs.
+Decisions behind the Library's SQLite layer, its exports and Backups, the sync bookkeeping kept beside it, the Book and Chapter write paths in src/features/books and src/features/chapters, and import and markdown conversion in src/features/import and src/features/markdown, recovered from code comments under ADR 0045. Each one names the code it governs.
 
 ## Decisions
 
@@ -313,3 +313,260 @@ Governs: `src/test/unit/features/books/delete-dependents-cover-schema.test.ts`
 In src/test/unit/features/backup/backup-concurrency.test.ts and src/test/unit/features/backup/backup-service.test.ts, createMockAdapter stamps each saved entry with new Date(Date.now() + counter++ * 1000) from a local counter. The strictly increasing createdAt values keep Backup list ordering deterministic, so sort assertions never depend on two saves landing in the same millisecond. Stamping with plain Date.now() makes same-millisecond saves tie and flakes the ordering.
 
 Governs: `src/test/unit/features/backup/backup-concurrency.test.ts`, `src/test/unit/features/backup/backup-service.test.ts`
+### Rejects stale book reads by ticket and epoch
+
+src/features/books/store.ts applyRead and readFreshBooks reject a read issued before a newer applied read or a store write, so fresher books state stays in place.
+
+Governs: `src/features/books/store.ts`
+
+### Write epoch invalidates earlier book reads
+
+src/features/books/store.ts writeEpoch rises on every books-setting store write, and applyRead treats a differing epoch at issue as a stale write.
+
+Governs: `src/features/books/store.ts`
+
+### Books read retries once and then applies anyway
+
+src/features/books/store.ts readFreshBooks re-reads once after a stale-write outcome, and a second stale-write outcome still marks the ticket applied so books data reaches the store.
+
+Governs: `src/features/books/store.ts`
+
+### Refresh keeps the open editor mounted
+
+src/features/books/store.ts refreshBooks re-reads through readFreshBooks without flipping isLoading or updating last_opened_at, so an open BookEditor stays mounted on fresh rows.
+
+Governs: `src/features/books/store.ts`
+
+### Last opened stays navigation state with no Change
+
+src/features/books/store.ts loadBook updates last_opened_at by direct execute and emits no Change, keeping opening a book out of the sync change contract.
+
+Governs: `src/features/books/store.ts`
+
+### Derived word count never moves Last Edited
+
+src/features/books/store.ts updateWordCount calls books/write.ts updateBookWordCountRow, which updates word_count and updated_at only, so a recompute never moves Last Edited or emits a Change.
+
+Governs: `src/features/books/store.ts`
+
+### Last Edited moves only on content changes
+
+src/features/books/types.ts Book.contentUpdatedAt records user-facing Last Edited, and books/write.ts bookContentChanged plus chapters/write.ts touchParentBook move it only for title, details, cover, and chapter text changes.
+
+Governs: `src/features/books/types.ts`
+
+### Content clock stays separate from sync clock
+
+src/features/books/write.ts createBookRow and updateBookRow set content_updated_at only for content changes and always bump updated_at as the sync conflict clock.
+
+Governs: `src/features/books/write.ts`
+
+### Legacy rows fall back to updated_at for Last Edited
+
+src/features/books/write.ts toBook maps a null content_updated_at to updated_at, so rows created before the column existed still show a Last Edited.
+
+Governs: `src/features/books/write.ts`
+
+### Read-back failure still emits the durable write
+
+src/features/books/write.ts createBookRow catches a readBook failure after insert, falls back to the inserted values, and emits the Change before returning.
+
+Governs: `src/features/books/write.ts`
+
+### Search fields share the save atomic batch
+
+src/features/books/write.ts updateBookRow computes final title, subtitle, and description before executeAtomic, and bookSearchStatements join that same batch as the book update.
+
+Governs: `src/features/books/write.ts`
+
+### Stored result is captured before emission awaits
+
+src/features/books/write.ts updateBookRow reads the stored book before emitChange, so a later save does not replace the value this call returns.
+
+Governs: `src/features/books/write.ts`
+
+### Word count recompute skips Last Edited and Change
+
+src/features/books/write.ts updateBookWordCountRow executes only word_count and updated_at, so the derived recompute never moves content_updated_at and emits no Change.
+
+Governs: `src/features/books/write.ts`
+
+### Remote delete records no tombstone
+
+src/features/books/write.ts removeBookRow deletes without recordTombstone because the server already holds the deletion, so a later pull can still bring the book back.
+
+Governs: `src/features/books/write.ts`
+
+### Snapshot apply classifies before preserving Last Edited
+
+src/features/books/write.ts applyBookSnapshotData normalizes chapters, classifies against current rows, preserves existing Last Edited on metadata-only pulls, stamps local restores as fresh edits, and link-indexes without failing the apply.
+
+Governs: `src/features/books/write.ts`
+
+### Snapshot classification uses normalized content
+
+src/features/books/write.ts applyBookSnapshotData normalizes snapshot chapters first, then compares normalized title, content, and synopsis against current rows to classify the Change.
+
+Governs: `src/features/books/write.ts`
+
+### Duplicate chapter ids refuse the snapshot
+
+src/features/books/write.ts applyBookSnapshotData rejects a repeated chapter id before writing, because the later ON CONFLICT upsert would silently replace the earlier chapter.
+
+Governs: `src/features/books/write.ts`
+
+### Metadata pull preserves Last Edited
+
+src/features/books/write.ts applyBookSnapshotData keeps bookContentUpdatedAt from the existing row on a same-book same-chapters pull while bookUpdatedAt follows the snapshot.
+
+Governs: `src/features/books/write.ts`
+
+### Book upsert never uses INSERT OR REPLACE
+
+src/features/books/write.ts applyBookSnapshotData inserts books with ON CONFLICT DO UPDATE and never INSERT OR REPLACE, so desktop foreign_keys cannot cascade-delete Checkpoints, assets, and EPUB structure.
+
+Governs: `src/features/books/write.ts`
+
+### Atomic errors unwrap for the author message
+
+src/features/books/write.ts applyBookSnapshotData reads AtomicStatementError detail in the chapter catch, so the thrown message keeps engine detail beside chapter position and title.
+
+Governs: `src/features/books/write.ts`
+
+### Persisted snapshot progress still emits on failure
+
+src/features/books/write.ts applyBookSnapshotData emits the book Change in the applyChapters catch before rethrowing, because the book row and earlier chapters already persist.
+
+Governs: `src/features/books/write.ts`
+
+### Snapshot result is captured before unrelated awaits
+
+src/features/books/write.ts applyBookSnapshotData reads stored book and chapters before link indexing and emitChange, so a later save does not replace the rows this apply returns.
+
+Governs: `src/features/books/write.ts`
+
+### Derived link index failure never fails a persisted apply
+
+src/features/books/write.ts applyBookSnapshotData awaits reindexSource with a catch per chapter, so derived link index data never turns a persisted snapshot apply into a failure.
+
+Governs: `src/features/books/write.ts`
+
+### Chapter refresh keeps selection and editor mounted
+
+src/features/chapters/store.ts refreshChapters returns early for a non-loaded book, never flips isLoading, and replaces the open chapter with its fresh row, so the editor stays mounted in place.
+
+Governs: `src/features/chapters/store.ts`
+
+### Removed open chapter clears selection for auto-select
+
+src/features/chapters/store.ts refreshChapters sets currentChapter to the fresh row by open id or null, so BookEditor auto-select picks a surviving chapter after a pull removes the open one.
+
+Governs: `src/features/chapters/store.ts`
+
+### Chapter Changes use the containing Book entity
+
+src/features/chapters/write.ts createChapterRow, updateChapterRow, deleteChapterRow, and reorderChapterRows emit Changes with entity book and the containing Book id, so a Chapter edit counts as a Book edit for sync.
+
+Governs: `src/features/chapters/write.ts`
+
+### Chapter content changes advance Book Last Edited
+
+src/features/chapters/write.ts updateChapterRow sets contentChanged only for title, body, and synopsis changes, and touchParentBook advances the containing Book Last Edited only then.
+
+Governs: `src/features/chapters/write.ts`
+
+### Local and snapshot writes share normalization
+
+src/features/chapters/write.ts normalizeChapterContent serves updateChapterRow, and books/write.ts applyBookSnapshotData imports the same helper for snapshot chapters.
+
+Governs: `src/features/chapters/write.ts`
+
+### Persisted chapter signal survives parent touch failure
+
+src/features/chapters/write.ts createChapterRow captures parentError from touchParentBook, emits the content Change for the persisted chapter, then throws the parent failure instead of swallowing it.
+
+Governs: `src/features/chapters/write.ts`
+
+### Chapter result is captured before emission awaits
+
+src/features/chapters/write.ts createChapterRow reads the stored chapter before emitChange, so a later save does not replace the chapter this create returns.
+
+Governs: `src/features/chapters/write.ts`
+
+### Retry repairs a missed parent Last Edited touch
+
+src/features/chapters/write.ts updateChapterRow compares book content stamp with the chapter stamp before the write, and shouldTouchParent repairs the book only when the earlier content edit never touched it.
+
+Governs: `src/features/chapters/write.ts`
+
+### Chapter save and index share one atomic batch
+
+src/features/chapters/write.ts updateChapterRow runs the chapter UPDATE and chapterSearchStatements in one executeAtomic batch, so an index failure never leaves a silently unsearchable persisted chapter.
+
+Governs: `src/features/chapters/write.ts`
+
+### Updated chapter is captured before later awaits
+
+src/features/chapters/write.ts updateChapterRow reads the stored chapter before touchParentBook, reindexSource, and emitChange, so a later save does not replace the chapter this update returns.
+
+Governs: `src/features/chapters/write.ts`
+
+### Word count alone never moves Book Last Edited
+
+src/features/chapters/write.ts updateChapterRow gates touchParentBook on shouldTouchParent, emits before throwing parentError, so a recomputed word count alone never moves the containing Book Last Edited.
+
+Governs: `src/features/chapters/write.ts`
+
+### Derived link index failure never fails a persisted save
+
+src/features/chapters/write.ts updateChapterRow awaits reindexSource with a catch after the durable update, so derived link index data never fails the persisted chapter save.
+
+Governs: `src/features/chapters/write.ts`
+
+### Chapter delete keeps its signal after parent failure
+
+src/features/chapters/write.ts deleteChapterRow deletes in an atomic batch, tries the parent book stamp, emits the content Change, and then throws any parent failure.
+
+Governs: `src/features/chapters/write.ts`
+
+### Reorder notifies only for persisted book-scoped rows
+
+src/features/chapters/write.ts reorderChapterRows scopes each UPDATE by book_id, counts rowsAffected, emits a metadata Change only when persisted is greater than zero, and emits that progress before rethrowing a failed statement.
+
+Governs: `src/features/chapters/write.ts`
+
+### cleanupPartialImport deletes failed imports without a tombstone
+
+cleanupPartialImport in src/features/import/epub-import-service.ts removes a half-imported Book through removeBookRow with local origin and records no tombstone because the failed import never syncs.
+
+Governs: `src/features/import/epub-import-service.ts`
+
+### cleanupPartialImport never masks the import error
+
+cleanupPartialImport in src/features/import/epub-import-service.ts swallows cleanup failures so importEpubProject rethrows the original import error.
+
+Governs: `src/features/import/epub-import-service.ts`
+
+### rewriteImportedInternalLinks accepts package-relative hrefs
+
+rewriteImportedInternalLinks in src/features/import/internal-link-rewrite.ts falls back to the original href as a package-relative path when the resolved path misses, so hrefs from a previous export still resolve.
+
+Governs: `src/features/import/internal-link-rewrite.ts`
+
+### looksLikeMarkdown requires strong or two distinct signals
+
+looksLikeMarkdown in src/features/markdown/detect-markdown.ts returns true only for one strong signal or two distinct weak signals so plain prose with a stray dash or number stays plain text.
+
+Governs: `src/features/markdown/detect-markdown.ts`
+
+### markdownToEditorHtml mirrors import normalisation
+
+markdownToEditorHtml in src/features/markdown/markdown-to-html.ts demotes headings deeper than h3 and unwraps disallowed elements because it mirrors import normalisation in xhtml-to-editor.
+
+Governs: `src/features/markdown/markdown-to-html.ts`
+
+### ALLOWED_ELEMENTS follows the editor schema
+
+ALLOWED_ELEMENTS in src/features/markdown/markdown-to-html.ts limits markdown conversion to block and inline elements the editor schema understands, unwrapping anything outside that set.
+
+Governs: `src/features/markdown/markdown-to-html.ts`

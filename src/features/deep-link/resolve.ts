@@ -1,4 +1,3 @@
-// src/features/deep-link/resolve.ts - delegates to resolve-target
 import { parseLinkUri } from "@/features/links/link-uri";
 import type { ParsedLink } from "@/features/links/types";
 import {

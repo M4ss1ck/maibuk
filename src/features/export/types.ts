@@ -16,12 +16,9 @@ export const DEFAULT_EXPORT_OPTIONS: EpubExportOptions = {
   prependChapterTitles: true,
 };
 
-// --- PDF Export ---
-
 export type PdfPageSize = "A4" | "LETTER" | "A5";
 export type PdfMarginPreset = "standard" | "wide" | "narrow";
 
-/** Default font for PDF structural elements (TOC, chapter titles, page numbers). */
 export const PDF_BASE_FONT = "Times-Roman";
 
 export interface PdfExportOptions {

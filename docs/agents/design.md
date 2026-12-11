@@ -120,3 +120,229 @@ itself; the shim does not, so a Plugin's own choice is never overridden (#674).
 A Frame whose scheme differs from the host's gets an opaque backdrop in its own
 scheme and light native controls (`docs/plugins/frame-ui.md`, "Theme tokens").
 
+
+## CSS decisions recovered from src/index.css comments
+
+These rules were recovered from `src/index.css` comments under ADR 0045. Token documentation belongs here, not in an ADR.
+
+### Tailwind scans only src for classes.
+
+In src/index.css the Tailwind import scopes class scanning to src. Scanning the whole repo makes every edit under e2e or docs rebuild the stylesheet in dev and leaks Markdown only theme tokens into the build. Narrowing the source undoes both effects.
+
+Governs: `src/index.css`
+
+### Motion variants follow the root data-motion attribute.
+
+In src/index.css the motion-reduce and motion-safe custom variants key off the root data-motion attribute from src/lib/motion.ts instead of the media query. Every motion utility therefore follows the same app switch as the reduced motion reset. Replacing the attribute with the media query desynchronizes utilities from the reset.
+
+Governs: `src/index.css`
+
+### The update background token stays opaque in light mode.
+
+In src/index.css --color-update-bg stays opaque because the New chip sits over the Settings wordmark. A translucent value lets the wordmark show through the chip. The dark token carries the matching opacity rule.
+
+Governs: `src/index.css`
+
+### The light color-scheme rule precedes the dark rules.
+
+In src/index.css the :root color-scheme rule comes before .dark because both carry one class of specificity. Browsers draw native scrollbars, form controls, date pickers, and select popups from color-scheme rather than app tokens. Moving the rule after .dark lets the dark scheme win in light mode.
+
+Governs: `src/index.css`
+
+### Firefox scrollbar rules stay behind the webkit absence check.
+
+In src/index.css the scrollbar-width and scrollbar-color rules sit inside @supports not selector(::-webkit-scrollbar). Chromium accepts those properties too and then draws arrow buttons and ignores the rounded thumb below. Removing the guard breaks the Chromium thumb in engines that support the webkit pseudo elements.
+
+Governs: `src/index.css`
+
+### The webkit scrollbar corner stays transparent.
+
+In src/index.css ::-webkit-scrollbar-corner sets a transparent background where vertical and horizontal scrollbars meet. The engine otherwise paints the corner white. Removing the rule reintroduces a white square in dark themes.
+
+Governs: `src/index.css`
+
+### Paragraph spacing derives from the line height variable.
+
+In src/index.css .editor-content sets --line-height and derives paragraph and list spacing below from it. Blocks that set their own line height set the variable too. Inlining the spacing or dropping the variable breaks the shared spacing formula.
+
+Governs: `src/index.css`
+
+### Canvas nodes mirror editor table styling within a bounded scope.
+
+In src/index.css the canvas node rules mirror table cell borders and headers because the editor versions scope to .editor-content. Tables, images, footnotes, and scene breaks otherwise share main editor styling through global rules. These selectors never touch resize controls, connection handles, portals, or dialogs, and widening them breaks those controls.
+
+Governs: `src/index.css`
+
+### Dragging a connection reveals every node handle.
+
+In src/index.css .canvas-connecting forces handle opacity to one while a connection drags. Handles are otherwise hover only and text nodes have no border hinting where a connection attaches. Hiding handles during the drag hides the available targets.
+
+Governs: `src/index.css`
+
+### Selected connections keep their color and show a halo.
+
+In src/index.css a selected Connection keeps its own stroke color and reads as a halo through drop-shadow filters. Changing the stroke instead lets a picked color override the selection signal. The halo preserves the author color while showing selection.
+
+Governs: `src/index.css`
+
+### Uncolored selected connections keep the theme line color.
+
+In src/index.css --xy-edge-stroke-selected resolves to the default theme line color for uncolored Connections. The drop-shadow halo on the selected edge path carries the selection signal. Setting the selected stroke to the primary color conflates uncolored lines with the accent color.
+
+Governs: `src/index.css`
+
+### Paragraph margin scales with line height.
+
+In src/index.css paragraph and nested list margins use (var(--line-height) - 1) * 4/3 em. The formula yields exactly 1em at the default 1.75 and 0 at line height 1, so Enter at line height 1 spaces like Shift+Enter lines. A fixed margin breaks spacing at other line heights.
+
+Governs: `src/index.css`
+
+### List items keep line height one and pass the real value inward.
+
+In src/index.css .editor-content li keeps line-height 1 while its p, ul, ol, and div children take var(--line-height). The li marker sits on the first line at the li line height, so a shorter paragraph value would prop the marker open. Setting the real value on the li misaligns the marker.
+
+Governs: `src/index.css`
+
+### The task list menu button reserves space on the first row.
+
+In src/index.css the outermost Task List positions its Item Menu at the right end of the first row with padding reserved on the first child. The reservation keeps the button from covering text. Removing the padding lets the menu overlap the first row content.
+
+Governs: `src/index.css`
+
+### The task checkbox uses an optical vertical offset.
+
+In src/index.css the task list label uses position relative with a -0.3em top offset. The nudge aligns the checkbox with the visual center of the text rather than its baseline. Removing the offset misaligns the checkbox against the rendered text.
+
+Governs: `src/index.css`
+
+### The dictation partial keeps text contrast in both themes.
+
+In src/index.css .dictation-partial uses the muted foreground color at italic style for the in-progress spoken line. The chosen color keeps the partial legible as text at WCAG 4.5:1 in both light and dark themes. A lighter muted value drops the spoken line below text contrast.
+
+Governs: `src/index.css`
+
+### Plugin highlights stack underlines without entering the document.
+
+In src/index.css each plugin-highlight kind carries its own underline shape, color, and offset as view only decorations outside the document. Distinct offsets let overlapping Plugins stack underlines instead of drawing over each other, so every highlight stays discoverable. Sharing one offset hides all but the top highlight.
+
+Governs: `src/index.css`
+
+### Table row hover uses a partial border tint.
+
+In src/index.css tr:hover td fills with 40 percent of --color-table-border through color-mix. A full strength fill hides the cell borders the hover tints. Raising the mix to full strength erases the grid under the pointer.
+
+Governs: `src/index.css`
+
+### Empty image captions collapse until interaction.
+
+In src/index.css an empty image caption collapses to zero height when the figure is neither hovered, selected, nor focus within. The collapse stops a captionless picture from reserving blank space, while hover, focus, or selection reveals the add a caption affordance. Always showing the row reserves blank space under every captionless image.
+
+Governs: `src/index.css`
+
+### Unresized pictures draw at natural width under the page cap.
+
+In src/index.css .natural-width sizes the figure to fit-content capped at 100 percent and resets the img width to auto. A picture never resized therefore draws at its own width, and its caption wraps to the picture instead of widening the figure. The default full width image breaks that sizing.
+
+Governs: `src/index.css`
+
+### Small picture captions wrap between words only.
+
+In src/index.css the natural width caption sets overflow-wrap and word-break to normal with inline size containment. Under a small picture the caption therefore wraps between words and never inside one, unlike the anywhere wrapping of editor body text. Restoring anywhere breaks words mid caption.
+
+Governs: `src/index.css`
+
+### The image toolbar keeps its natural width.
+
+In src/index.css .image-floating-toolbar sets width to max-content. A small picture figure is narrower than its toolbar, so a constrained width wraps or clips the toolbar buttons. Removing max-content squeezes the toolbar to the figure width.
+
+Governs: `src/index.css`
+
+### Link previews render inert editor styled text.
+
+In src/index.css .link-preview-snippet renders the target opening text in editor typography at card size with a bottom fade mask when truncated. Links inside the preview look like Links through .link-preview-link styling but cannot be followed. Making preview links followable or dropping the fade changes the preview contract.
+
+Governs: `src/index.css`
+
+### The footnote section clears floating dictation controls.
+
+In src/index.css .footnote-section reserves 4.5rem bottom padding. The reserve lets the last footnote entry scroll above the floating Dictation controls at the bottom right. Removing the padding hides the last entry behind the controls.
+
+Governs: `src/index.css`
+
+### Focused footnotes scroll clear of dictation controls.
+
+In src/index.css .footnote-item sets scroll-margin-bottom to 4.5rem. A focused entry therefore scrolls clear of the floating Dictation controls instead of landing behind them. Removing the margin hides the focused entry during keyboard navigation.
+
+Governs: `src/index.css`
+
+### Reduced motion keeps end events firing under the attribute reset.
+
+In src/index.css the data-motion reduce reset from src/lib/motion.ts uses 0.01ms durations rather than none. Animation and transition end events therefore still fire for waiting code, and forwards entrances end visible. Switching to none strands listeners and hides forwards entrances.
+
+Governs: `src/index.css`
+
+### Reduced motion keeps a still indeterminate progress band.
+
+In src/index.css the reduced motion progress-update indeterminate state disables the sweep animation and centers the band. A still band in the middle still communicates working with unknown size. Removing the band leaves the indeterminate bar blank under reduced motion.
+
+Governs: `src/index.css`
+
+### The tutorial floater drops the doubled Joyride shadow.
+
+In src/index.css the tutorial portal floater clears filter with !important. The Tutorial card draws its own shadow and the inline Joyride drop-shadow doubles it. Leaving the inline filter in place renders a doubled shadow around the card.
+
+Governs: `src/index.css`
+
+### Kept selections stay painted while focus sits in the toolbar.
+
+In src/index.css .selection-kept paints the toolbar acted range with a tint plus an inset underline. The browser stops painting ::selection once focus leaves the editor text for the selection toolbar. The underline carries the 3:1 non-text contrast while the tint stays a hint, so dropping the decoration loses the range and its contrast.
+
+Governs: `src/index.css`
+
+### E-ink rules follow dark rules at equal specificity.
+
+In src/index.css every .eink rule sits after its .dark source because ThemeProvider toggles class eink on html beside dark. Non-token rules use the polarity tokens where background is paper and foreground is ink, so they invert with .eink.dark. Moving eink rules before dark lets dark tokens win at equal specificity.
+
+Governs: `src/index.css`
+
+### E-ink editor surfaces change only token driven defaults.
+
+In src/index.css the .eink editor overrides restyle uncolored highlights, code blocks, and diffs through tokens. Author colored marks keep their inline style and therefore keep their colors on e-ink. Forcing colors over inline author marks recolors content the author chose.
+
+Governs: `src/index.css`
+
+### E-ink removes shadows and backdrop blur globally.
+
+In src/index.css .eink forces box-shadow, text-shadow, and backdrop-filter to none with !important against Tailwind utilities. Every shadow and backdrop blur reads as a gray smear on e-ink paper. Keeping utility shadows grays the flat paper surface.
+
+Governs: `src/index.css`
+
+### E-ink pins overlay scrims to paper.
+
+In src/index.css .eink pins bg-black, bg-background, and bg-card alpha utilities to the paper background with !important. Alpha washes turn into gray haze on e-ink screens. Leaving the translucent utilities lets overlays smear across the page.
+
+Governs: `src/index.css`
+
+### E-ink muted fills keep an ink edge.
+
+In src/index.css .bg-muted gains a 1px foreground outline under .eink. Muted fills equal the paper background in the e-ink palette, so the outline keeps their edge visible. Removing the outline merges muted regions into the page.
+
+Governs: `src/index.css`
+
+### E-ink switch and toggle state gains ink edges.
+
+In src/index.css .eink .switch-thumb gains a foreground border and pressed toggles gain a foreground outline. State drawn by a white thumb or a shadow alone vanishes on e-ink paper. Without the ink edges the switch position and pressed state have no visible signal.
+
+Governs: `src/index.css`
+
+### E-ink forces the Joyride overlay and spotlight back.
+
+In src/index.css .eink clears the Joyride overlay background and blend mode and restyles the spotlight with !important against inline styles. The scrim and blend mode otherwise hide the Tutorial target on e-ink. Leaving the inline values hides the element the Tutorial points at.
+
+Governs: `src/index.css`
+
+### E-ink carries state with borders instead of color.
+
+In src/index.css .eink destructive, status, and banner utilities swap fills for foreground borders with weight changes. Meaning without color requires borders to carry destructive, status, and banner state on the grayscale palette. Color only fills vanish into the paper tokens.
+
+Governs: `src/index.css`

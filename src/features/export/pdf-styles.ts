@@ -1,9 +1,3 @@
-/**
- * PDF styles for @react-pdf/renderer export.
- *
- * Creates a React-PDF StyleSheet configured by PdfExportOptions.
- * All dimensions are in points (1pt ≈ 1/72 inch).
- */
 import { StyleSheet } from "@react-pdf/renderer";
 import type { PdfExportOptions, PdfMarginPreset } from "@/features/export/types";
 import { PDF_BASE_FONT } from "@/features/export/types";
@@ -24,13 +18,10 @@ export function getMargins(preset: PdfMarginPreset) {
 export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string[]) {
   const margins = MARGIN_PRESETS[options.margins];
   const fontFamily = fontFamilies ?? PDF_BASE_FONT;
-  // react-pdf picks the first family that can draw each code point, so code
-  // stays monospace for ASCII while the embedded font draws the rest.
   const codeFontFamily = fontFamilies ? ["Courier", ...fontFamilies] : "Courier";
   const baseFontSize = 12;
 
   return StyleSheet.create({
-    // --- Page styles ---
     coverPage: {
       flexDirection: "column",
       alignItems: "center",
@@ -46,7 +37,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       color: "#000",
     },
 
-    // --- Cover ---
     coverImage: {
       width: "100%",
       height: "100%",
@@ -73,7 +63,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       marginTop: 72,
     },
 
-    // --- Table of Contents ---
     tocContainer: {
       marginBottom: 24,
     },
@@ -93,7 +82,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       textDecoration: "none",
     },
 
-    // --- Chapters ---
     chapterContainer: {},
     chapterHeader: {
       textAlign: "center",
@@ -116,7 +104,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       lineHeight: 1.2,
     },
 
-    // --- Typography ---
     paragraph: {
       marginBottom: 9,
       textAlign: "justify",
@@ -167,7 +154,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       minPresenceAhead: 40,
     },
 
-    // --- Lists ---
     list: {
       marginTop: 12,
       marginBottom: 12,
@@ -189,7 +175,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       lineHeight: 1.6,
     },
 
-    // --- Blockquote ---
     blockquote: {
       marginTop: 18,
       marginBottom: 18,
@@ -206,7 +191,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       lineHeight: 1.6,
     },
 
-    // --- Code ---
     codeBlock: {
       backgroundColor: "#f4f4f5",
       borderRadius: 4,
@@ -226,7 +210,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       backgroundColor: "#f4f4f5",
     },
 
-    // --- Scene break ---
     sceneBreak: {
       marginTop: 24,
       marginBottom: 24,
@@ -239,14 +222,12 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       textAlign: "center",
     },
 
-    // --- Images ---
     image: {
       maxWidth: "100%",
       marginTop: 18,
       marginBottom: 18,
     },
 
-    // --- Tables ---
     table: {
       marginTop: 12,
       marginBottom: 12,
@@ -273,7 +254,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       fontFamily,
     },
 
-    // --- Endnotes ---
     endnotes: {
       marginTop: 36,
       borderTopWidth: 1,
@@ -292,7 +272,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
       lineHeight: 1.5,
     },
 
-    // --- Inline styles ---
     bold: { fontWeight: "bold" },
     italic: { fontStyle: "italic" },
     underline: { textDecoration: "underline" },
@@ -300,7 +279,6 @@ export function createPdfStyles(options: PdfExportOptions, fontFamilies?: string
     footnoteRef: { fontSize: 8 },
     link: { color: "#000", textDecoration: "none" },
 
-    // --- Page number ---
     pageNumber: {
       position: "absolute",
       bottom: margins.bottom / 2,

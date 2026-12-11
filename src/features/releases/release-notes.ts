@@ -1,8 +1,3 @@
-// Release Notes are Keep a Changelog markdown: the bundled CHANGELOG.md, and
-// each published Release's body on GitHub (the same section, without its
-// heading). The grammar is small and fixed, so it is parsed into data and
-// rendered as text; nothing here ever becomes HTML.
-
 export const SECTION_KINDS = [
   "added",
   "changed",
@@ -10,7 +5,6 @@ export const SECTION_KINDS = [
   "removed",
   "fixed",
   "security",
-  // scripts/lib/changelog.sh files commits it cannot classify here.
   "other",
 ] as const;
 
@@ -22,24 +16,19 @@ export type InlineSegment =
   | { kind: "link"; text: string; href: string };
 
 export interface ReleaseSection {
-  /** null: notes that did not follow the grammar, shown as plain items. */
   kind: SectionKind | null;
   items: InlineSegment[][];
 }
 
 export interface ReleaseNotes {
-  /** Without the leading "v": "0.10.1". */
   number: string;
-  /** ISO date (YYYY-MM-DD), or null when the source has none. */
   date: string | null;
   sections: ReleaseSection[];
-  /** The Release's page on GitHub, known only for fetched Releases. */
   url?: string;
 }
 
 export interface ParsedChangelog {
   releases: ReleaseNotes[];
-  /** Lines the grammar did not accept, 1-based. Empty for a well-formed file. */
   problems: { line: number; text: string }[];
 }
 
@@ -58,7 +47,6 @@ export function parseInline(text: string): InlineSegment[] {
     if (match[1] !== undefined) {
       segments.push({ kind: "code", text: match[1] });
     } else {
-      // Only https links leave the app; anything else reads as its text.
       const href = match[3];
       segments.push(
         href.startsWith("https://")
@@ -82,15 +70,10 @@ interface SectionsResult {
   problems: { line: number; text: string }[];
 }
 
-/**
- * Parses the `### Kind` / `- item` body of one Release. `firstLine` is the
- * 1-based line number of `lines[0]`, so problems point into the source file.
- */
 function parseSections(lines: string[], firstLine: number): SectionsResult {
   const sections: ReleaseSection[] = [];
   const problems: { line: number; text: string }[] = [];
   let section: ReleaseSection | null = null;
-  // Raw item text, joined with continuation lines before inline parsing.
   let pending: string[] = [];
 
   const flushItems = () => {
@@ -131,11 +114,6 @@ function parseSections(lines: string[], firstLine: number): SectionsResult {
   return { sections: sections.filter((s) => s.items.length > 0), problems };
 }
 
-/**
- * The whole CHANGELOG.md. Text before the first Release (the title and
- * preamble) and a closing `>` note are not Release Notes and are skipped;
- * every other line must fit the grammar or it is reported as a problem.
- */
 export function parseChangelog(markdown: string): ParsedChangelog {
   const lines = markdown.split(/\r?\n/);
   const releases: ReleaseNotes[] = [];
@@ -154,7 +132,6 @@ export function parseChangelog(markdown: string): ParsedChangelog {
       return;
     }
     const body = lines.slice(start + 1, end);
-    // The closing note ("Older releases are listed on…") ends the file.
     const isLast = position === starts.length - 1;
     const kept = isLast ? body.filter((line) => !line.startsWith(">")) : body;
     const result = parseSections(kept, start + 2);
@@ -165,11 +142,6 @@ export function parseChangelog(markdown: string): ParsedChangelog {
   return { releases, problems };
 }
 
-/**
- * One published Release's body. A body that does not follow the grammar (a
- * Release edited by hand on GitHub) is still shown: its non-empty lines become
- * plain items, so a Release is never hidden for its formatting.
- */
 export function parseReleaseBody(body: string): ReleaseSection[] {
   const lines = body.split(/\r?\n/);
   const { sections, problems } = parseSections(lines, 1);

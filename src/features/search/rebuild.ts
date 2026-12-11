@@ -1,24 +1,3 @@
-/**
- * The whole-index rebuild, as a background job.
- *
- * It reads the Library in pages, yields between pages so typing never waits,
- * and reports whether it is running. It runs after a schema change that
- * requires it, after a Restore, and on first launch when the index is empty
- * but the Library is not.
- *
- * The Tutorial Library has its own in-memory database and no rebuild: the job
- * skips while the Tutorial is active, like every other Library background job.
- *
- * The load is one bulk pass (#639). The FTS triggers stand down for its
- * duration: they would re-index the whole Library one row at a time, and the
- * final `rebuild` command recreates the index from `search_text` once instead.
- * Saving during a rebuild still works: every save writes `search_text`, the
- * sweep after the page loads re-reads every item saved since the pass began,
- * and the final `rebuild` indexes whatever the table holds. The in-progress
- * marker and the dropped triggers are what a later launch looks at to finish
- * an interrupted pass.
- */
-
 import type { AtomicStatement } from "@/lib/platform/types";
 import { getDatabase } from "@/lib/db";
 import { isTutorialLibraryActive } from "@/features/tutorial/library-switch";
@@ -44,7 +23,6 @@ import {
   rebuildSearchRowsStatements,
 } from "@/features/search/statements";
 
-/** Bumped whenever a stored index no longer matches what extraction produces. */
 export const SEARCH_INDEX_VERSION = 2;
 
 export const SEARCH_INDEX_VERSION_KEY = "search_index_version";
@@ -72,7 +50,6 @@ export function isSearchIndexRebuilding(): boolean {
   return rebuilding;
 }
 
-/** Calls the listener whenever a rebuild starts or finishes. */
 export function subscribeSearchIndexStatus(listener: StatusListener): () => void {
   listeners.add(listener);
   return () => {
@@ -245,13 +222,6 @@ async function rebuildCanvases(): Promise<void> {
   }
 }
 
-/**
- * Re-reads every item saved since the pass began. A page read before a save
- * carries older text, and its write can land after the save's own; rewriting
- * the saved items from the Library as it is now removes that ordering hazard.
- * Every save in between also wrote `search_text`, so the final FTS rebuild
- * indexes it even when this sweep did not need to.
- */
 async function sweepSavedItems(since: number): Promise<void> {
   const db = await getDatabase();
   const [books, chapters, notes, canvases] = await Promise.all([
@@ -298,12 +268,6 @@ async function sweepSavedItems(since: number): Promise<void> {
   ]);
 }
 
-/**
- * Best effort after a failed pass: recreate the FTS index from what the table
- * holds, bring the triggers back, and record a stale version so the next launch
- * starts over. If even this fails the marker stays set and the launch check
- * answers it.
- */
 async function closeInterruptedRebuild(): Promise<void> {
   try {
     const db = await getDatabase();
@@ -319,18 +283,11 @@ async function closeInterruptedRebuild(): Promise<void> {
 }
 
 async function rebuildOnce(): Promise<void> {
-  // The Tutorial Library is in memory and never searched; a rebuild started
-  // for the author's Library must not read sample data either.
   if (isTutorialLibraryActive()) return;
 
   const db = await getDatabase();
-  // Anything saved from here on is re-read by the sweep at the end.
   const startedAt = nowSeconds() - 1;
 
-  // One batch: mark the pass, stand the FTS triggers down, empty the content
-  // table, and empty the FTS index the cheap way instead of one delete entry
-  // per row. Clearing first keeps the rebuild idempotent: rows for items
-  // deleted while the app was closed do not survive.
   await db.executeAtomic([
     settingStatement(SEARCH_REBUILD_MARKER_KEY, "1"),
     ...dropSearchTriggerStatements(),
@@ -345,9 +302,6 @@ async function rebuildOnce(): Promise<void> {
     await rebuildCanvases();
     await sweepSavedItems(startedAt);
 
-    // One batch: FTS reindexes the whole content table in one pass, the
-    // triggers come back, the marker clears, and the version says the index is
-    // current. A save lands before this batch or after it, never inside it.
     await db.executeAtomic([
       SEARCH_FTS_REBUILD,
       ...createSearchTriggerStatements(),
@@ -364,21 +318,12 @@ async function rebuildLoop(): Promise<void> {
   do {
     restartRequested = false;
     await rebuildOnce();
-    // A Restore (or another caller) asked again while this pass was running:
-    // that pass may have read pre-Restore rows, so run after it.
   } while (restartRequested);
 }
 
-/**
- * Starts a rebuild unless one is already running. A second request while one
- * runs asks for another pass once it finishes, which is what a Restore needs.
- */
 export function requestSearchRebuild(): Promise<void> {
   if (currentRun) {
     restartRequested = true;
-    // If the running pass already checked the flag before this request
-    // arrived, start one more after it settles; a Restore must never be
-    // answered by a pass that began before its data landed.
     return currentRun.then(() => (restartRequested ? requestSearchRebuild() : undefined));
   }
   setRebuilding(true);
@@ -389,7 +334,6 @@ export function requestSearchRebuild(): Promise<void> {
   return currentRun;
 }
 
-/** Resolves once no rebuild is running or waiting. */
 export async function awaitSearchIndexRebuild(): Promise<void> {
   while (currentRun) {
     await currentRun;
@@ -398,7 +342,6 @@ export async function awaitSearchIndexRebuild(): Promise<void> {
 
 interface IndexState {
   version: number | null;
-  /** A rebuild was interrupted before it restored the triggers. */
   interrupted: boolean;
 }
 
@@ -423,13 +366,6 @@ async function countRows(sql: string): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
-/**
- * The launch check: rebuild when the stored index version is not the current
- * one (a schema change that needs it, or the first launch after the feature
- * shipped), when the last pass was interrupted (its marker is still set and
- * the triggers may have been down for saves ever since), and when the index is
- * empty while the Library is not.
- */
 export async function ensureSearchIndex(): Promise<void> {
   if (isTutorialLibraryActive()) return;
 
@@ -454,10 +390,6 @@ export async function ensureSearchIndex(): Promise<void> {
   }
 }
 
-/**
- * Wires the background check at launch. Returns an uninstaller for symmetry
- * with the other installers; the job holds no timer between runs.
- */
 export function installSearchIndex(): () => void {
   void ensureSearchIndex().catch((error) => {
     console.warn("[search] building the Library index failed:", error);
@@ -465,7 +397,6 @@ export function installSearchIndex(): () => void {
   return () => {};
 }
 
-/** Test hook: forgets an in-flight run and its listeners. */
 export function resetSearchIndexForTests(): void {
   rebuilding = false;
   currentRun = null;

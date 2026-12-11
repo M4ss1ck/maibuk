@@ -1,15 +1,3 @@
-/**
- * PDF Generator Service
- *
- * Generates PDF files from book and chapter data using @react-pdf/renderer.
- * Returns a Blob that can be saved directly to disk — no browser print dialog.
- *
- * Workarounds for react-pdf 4.3.x bugs:
- * - lineHeight uses unitless ratios (react-pdf multiplies by fontSize internally)
- * - Page numbers stamped post-render via pdf-lib instead of render callback
- * - Text sanitized to remove control chars / unpaired surrogates
- * - Hyphenation callback registered to chunk long words
- */
 import { createElement } from "react";
 import { pdf, Font } from "@react-pdf/renderer";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -21,27 +9,12 @@ import { embeddedPdfFontFamilies } from "@/features/export/pdf-font-registration
 import { getMargins } from "@/features/export/pdf-styles";
 import { bookPdfText, hyphenateWord } from "@/features/export/pdf-text-support";
 
-// ---------------------------------------------------------------------------
-// Text sanitisation — prevents pdfkit coordinate overflow on malformed text
-// ---------------------------------------------------------------------------
-
-/**
- * Strips control characters (except \n \r \t) and unpaired UTF-16 surrogates
- * that can produce NaN / Infinity in pdfkit glyph metrics.
- */
 export function sanitizePdfText(text: string): string {
-  // Remove control chars (C0/C1) except \t \n \r
-  // eslint-disable-next-line no-control-regex
   let clean = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, "");
-  // Remove unpaired surrogates
   clean = clean.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "");
   clean = clean.replace(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
   return clean;
 }
-
-// ---------------------------------------------------------------------------
-// Hyphenation callback — chunks very long words to prevent coordinate overflow
-// ---------------------------------------------------------------------------
 
 let hyphenationRegistered = false;
 
@@ -50,10 +23,6 @@ function ensureHyphenation() {
   Font.registerHyphenationCallback(hyphenateWord);
   hyphenationRegistered = true;
 }
-
-// ---------------------------------------------------------------------------
-// pdf-lib page number stamping (avoids react-pdf render callback bug)
-// ---------------------------------------------------------------------------
 
 async function stampPageNumbers(
   rawBlob: Blob,
@@ -72,7 +41,6 @@ async function stampPageNumbers(
   for (let i = startIndex; i < pages.length; i++) {
     const page = pages[i];
     const { width } = page.getSize();
-    // Display page number relative to content pages (skip cover)
     const displayNumber = skipFirstPage ? i : i + 1;
     const text = String(displayNumber);
     const textWidth = font.widthOfTextAtSize(text, fontSize);
@@ -89,10 +57,6 @@ async function stampPageNumbers(
   return new Blob([stampedBytes.buffer as ArrayBuffer], { type: "application/pdf" });
 }
 
-/**
- * Generates a PDF file from book data.
- * Returns a Blob that can be saved to file.
- */
 export async function generatePdf(
   book: Book,
   chapters: Chapter[],
@@ -103,7 +67,6 @@ export async function generatePdf(
 
   onProgress?.("Preparing chapters...");
 
-  // Filter and sort chapters for export
   const exportChapters = chapters
     .filter((ch) => ch.isIncludedInExport)
     .sort((a, b) => a.order - b.order);
@@ -112,7 +75,6 @@ export async function generatePdf(
     throw new Error("No chapters selected for export");
   }
 
-  // Sanitise text fields to prevent pdfkit coordinate overflow
   const sanitizedBook: Book = {
     ...book,
     title: sanitizePdfText(book.title),
@@ -131,14 +93,11 @@ export async function generatePdf(
     fontFamilies,
   });
 
-  // PdfDocument returns a <Document> element — safe cast for pdf() type constraint
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let blob = await pdf(element as any).toBlob();
 
-  // Stamp page numbers post-render to avoid the react-pdf render callback bug
   if (options.includePageNumbers) {
     onProgress?.("Adding page numbers...");
-    blob = await stampPageNumbers(blob, options, /* skipFirstPage (cover) */ true);
+    blob = await stampPageNumbers(blob, options, true);
   }
 
   onProgress?.("PDF generated successfully!");
@@ -146,9 +105,6 @@ export async function generatePdf(
   return blob;
 }
 
-/**
- * Gets the suggested filename for the PDF export.
- */
 export function getPdfFilename(book: Book): string {
   const sanitizedTitle = book.title
     .replace(/[<>:"/\\|?*]/g, "")

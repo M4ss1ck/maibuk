@@ -2787,3 +2787,80 @@ Governs: `templates/plugin/scripts/maibuk.mjs`
 In e2e/specs/plugins-bench-fixtures.spec.ts, the editor highlights test opens the fixture-bench echo page and leaves it by keyboard before focusing the Chapter because the Plugin highlight subscription to editor.focusChanged carries no replay in src/features/plugins/api-table.ts. Opening the Chapter first leaves the Worker with no focus event to paint from and no highlight spans appear.
 
 Governs: `e2e/specs/plugins-bench-fixtures.spec.ts`
+### The Plugin Remote UI renderer loads only with a Plugin page.
+
+In src/pages/PluginPage.tsx, PluginRemoteUiBoundary is a lazy import of the remote UI host renderer. Splitting it out of the entry chunk keeps the renderer out of startup until a Plugin page opens.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### PluginPage is the Shortcut Context for Plugin page Commands.
+
+In src/pages/PluginPage.tsx, PluginPage binds pluginPageCommandBindings only while a Plugin page route mounts and marks the page reachable through usePluginSurface. Scoping those bindings to this route keeps page Commands from firing elsewhere, and a Stopped Plugin shows its panel with Try again instead of the body.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### A file drag over a Plugin page keeps embedded Frames from swallowing the drop.
+
+In src/pages/PluginPage.tsx, acceptsFileDrop from usePluginFileDrop adds pointer-events-none to iframes in the page container. A file dropped on the page belongs to this Plugin, and an embedded Frame would otherwise consume the drop.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### A page scoped bare Arrow Fixed Shortcut owns arrows in the Plugin page body.
+
+In src/pages/PluginPage.tsx, ownsArrows marks the host rendered body when a page scoped Command has a Fixed Shortcut. registerPluginCommands can give such a Command a bare Arrow, so the body owns its arrows while page lists and menus inside it keep theirs.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### A refused Plugin page falls back to the sidebar entry from the last launch.
+
+In src/pages/PluginPage.tsx, savedEntry reads getPluginSidebarEntries when no page is registered and a stopped state exists. The launch scan registers no page for a refused Plugin, so the saved entry lets its page say why it is stopped.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### PluginPage reads its return target from this visit navigation state.
+
+In src/pages/PluginPage.tsx, returnTo and returnLabel come from location.state for the current visit. Reading them there keeps the return target alive for exactly the visit, Back and Forward included, instead of leaking into later visits.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### PluginPage reports its shown return target to the Plugin through navigation events.
+
+In src/pages/PluginPage.tsx, the effect calls setShownPluginReturnTarget with the current return target. The Plugin hears it through navigation.returnTargetChanged, so a hideBack page can draw its own Back button.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### PluginPage holds a volume key claim only while the page is on screen.
+
+In src/pages/PluginPage.tsx, the effect returns showPluginPage for the shown Plugin page. The cleanup ends the volume key claim when the page leaves, so a hidden page cannot keep consuming volume keys.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### PluginPage keeps focus on the page when the stopped panel unmounts.
+
+In src/pages/PluginPage.tsx, the showPanel effect focuses headingRef when the panel disappears and focus falls to document body. Without it, removing the focused Try again button drops focus to the document.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### PluginPage treats a missing page as loading until the launch scan finishes.
+
+In src/pages/PluginPage.tsx, the lifecycle null and unscanned branch renders the loading title. The lifecycle installs in idle time and its scan waits for the Library, launch Auto Sync, and launch Backup, so the contributions registry is still empty and a missing page does not mean not installed.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### A whole page Frame owns scrolling while a self drawn heading keeps a screen reader title.
+
+In src/pages/PluginPage.tsx, isFrame fills the page column with hidden overflow and hideTitle applies sr-only to the heading. The Frame scrolls inside itself so the page around it never scrolls, and keeping the title for screen readers preserves route focus naming.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### Maibuk suppresses its Back button only while a hideBack Plugin page runs.
+
+In src/pages/PluginPage.tsx, drawsBack turns Maibuk Back off when page.hideBack holds and no stopped panel shows. The stopped panel draws Back itself, so a stopped page keeps a way back.
+
+Governs: `src/pages/PluginPage.tsx`
+
+### The Plugin page body is a flex item so a fill Frame takes the remaining height.
+
+In src/pages/PluginPage.tsx, the host rendered body div uses flex flex-1 flex-col with only child flex sizing. The page is a column and the tree single root fills it before its own panels hand the remaining height to a fill embedded Frame.
+
+Governs: `src/pages/PluginPage.tsx`

@@ -10,24 +10,12 @@ import type { Language } from "@/features/settings/types";
 import type { StringTranslate } from "@/lib/locale-keys";
 import { localizedPluginManifest, usePluginManagementStore } from "@/features/plugins/management";
 
-/**
- * One Plugin card the Plugins section renders, named for the outline and the
- * Command Palette: its card row id, its localized name, and its localized
- * description (empty for a legacy Settings owner, which declares none).
- */
 export interface PluginCardEntry {
   id: string;
   label: string;
   description: string;
 }
 
-/**
- * The Plugin cards the Plugins section renders, in the order it renders them:
- * the known Plugins by name, then any Plugin that only declares Settings rows
- * (a legacy owner) by its display name. Read from the management store and the
- * Settings-rows registry, so the outline and the palette name a card exactly
- * as its row does.
- */
 export function pluginCardEntries(language: Language): PluginCardEntry[] {
   const plugins = usePluginManagementStore.getState().plugins;
   const entries = Object.values(plugins).sort((a, b) =>
@@ -53,27 +41,18 @@ export function pluginCardEntries(language: Language): PluginCardEntry[] {
   return cards;
 }
 
-/** One section of the Settings outline, with the rows it lists. */
 export interface OutlineSection {
   id: string;
   label: string;
   rows: { id: string; label: string }[];
-  /** Whether its rows are listed: the selected section, or every match while searching. */
   open: boolean;
 }
 
-/** What the outline marks as current: a section, and a row only after a click. */
 export interface OutlineSelection {
   section: string | null;
   row: string | null;
 }
 
-/**
- * The outline's entries: the sections the screen renders, each with its rows
- * on this platform. With a query, only sections whose label matches (with all
- * their rows) or that have a matching row (with only those rows) remain, all
- * open; without one, only `openSection` lists its rows.
- */
 export function buildOutline(
   sections: readonly SettingsSectionDef[],
   options: {
@@ -82,7 +61,6 @@ export function buildOutline(
     translate: StringTranslate;
     query: string;
     openSection: string | null;
-    /** The Plugins section's cards, in the order the screen renders them. */
     pluginCards?: readonly PluginCardEntry[];
   }
 ): OutlineSection[] {
@@ -94,10 +72,6 @@ export function buildOutline(
       const coreRows = section.rows
         .filter((row) => rowOnPlatform(row, options.platform))
         .map((row) => ({ id: row.id, label: options.translate(row.labelKey) }));
-      // The Plugins section lists one entry per card beside its core rows,
-      // instead of the runtime Plugin Settings rows (which the palette still
-      // finds). The cards arrive already localized and ordered by the caller,
-      // so the outline matches the screen without reading the store here.
       const cardRows =
         section.id === PLUGINS_SECTION.id
           ? (options.pluginCards ?? []).map((card) => ({ id: card.id, label: card.label }))
@@ -111,7 +85,6 @@ export function buildOutline(
     });
 }
 
-// Case- and accent-insensitive, so "metricas" finds "Métricas".
 function normalize(text: string): string {
   return text
     .normalize("NFD")
@@ -120,10 +93,6 @@ function normalize(text: string): string {
     .trim();
 }
 
-/**
- * The first item whose top is inside [viewTop, viewBottom); when none starts
- * there, the last one that started above viewTop (the one covering the top).
- */
 export function firstStartingInView<T>(
   items: readonly T[],
   topOf: (item: T) => number | null,
@@ -134,19 +103,12 @@ export function firstStartingInView<T>(
   for (const item of items) {
     const top = topOf(item);
     if (top === null) continue;
-    // A pixel of slack: a jump lands the section exactly at viewTop, and
-    // sub-pixel layout can put it a fraction above.
     if (top >= viewTop - 1 && top < viewBottom) return item;
     if (top < viewTop) covering = item;
   }
   return covering;
 }
 
-/**
- * Who decides the selection while the page scrolls. A click pins its entry;
- * the scroll its jump causes keeps the pin, and the first scroll after that
- * jump settles is the author's own, which hands control back to the spy.
- */
 export interface OutlinePin {
   pinned: OutlineSelection | null;
   jumping: boolean;
@@ -170,14 +132,6 @@ export function reduceOutlinePin(state: OutlinePin, event: OutlinePinEvent): Out
   }
 }
 
-/**
- * The outline's section-change motion: one phase at a time, never overlapping.
- * `collapsing` folds the shown section's rows away before the highlight moves;
- * `expanding` grows the new section's rows after it. `shown` is the section
- * whose rows are on screen, not necessarily the current selection: the rows
- * remain the old ones through `collapsing`, and the machine rests with the new
- * one.
- */
 export type OutlineTransition =
   | { phase: "idle"; shown: string | null }
   | { phase: "collapsing"; shown: string; next: string | null }
@@ -190,24 +144,6 @@ export type OutlineTransitionEvent =
 
 export const INITIAL_OUTLINE_TRANSITION: OutlineTransition = { phase: "idle", shown: null };
 
-/**
- * The sequential section-change motion. From `idle`, an animated change to a
- * section that has never been shown enters `collapsing`; `collapsed` advances it
- * to `expanding`, and `expanded` rests.
- *
- * A change that arrives mid-phase is a retarget, not a new change to start over
- * from: the phase already running keeps the space it has and the newest target
- * replaces the one it was going to. A collapse takes the new target as its own,
- * a change back to the section it is folding reverses into expanding it, and a
- * change while a section is growing reverses into folding that section away from
- * wherever its rows have got to. There is no queue: the newest target wins.
- *
- * A quiet change (a search, reduced motion) settles at once from anywhere,
- * including when it names the section the phase is already showing, where an
- * equality check placed first would leave the phase running behind it.
- * `collapsed` and `expanded` are ignored outside their phase, so a late finish
- * from a superseded phase changes nothing.
- */
 export function reduceOutlineTransition(
   state: OutlineTransition,
   event: OutlineTransitionEvent
@@ -217,25 +153,20 @@ export function reduceOutlineTransition(
       if (!event.animate) return { phase: "idle", shown: event.section };
       if (state.phase === "idle") {
         if (state.shown === event.section) return state;
-        // Nothing to fold away: the new section is simply the one shown.
         if (state.shown === null) return { phase: "idle", shown: event.section };
         return { phase: "collapsing", shown: state.shown, next: event.section };
       }
       if (state.phase === "collapsing") {
         if (event.section === state.next) return state;
-        // Back to the section being folded: grow it again from where it is.
         if (event.section === state.shown) return { phase: "expanding", shown: state.shown };
         return { phase: "collapsing", shown: state.shown, next: event.section };
       }
-      // expanding: the same section is nothing to do, anything else folds it away.
       if (event.section === state.shown) return state;
-      // An expanding phase with no section has nothing to fold; it only settles.
       if (state.shown === null) return { phase: "idle", shown: event.section };
       return { phase: "collapsing", shown: state.shown, next: event.section };
     }
     case "collapsed":
       if (state.phase !== "collapsing") return state;
-      // Nothing left to show: the fold was the whole of the change.
       if (state.next === null) return { phase: "idle", shown: null };
       return { phase: "expanding", shown: state.next };
     case "expanded":

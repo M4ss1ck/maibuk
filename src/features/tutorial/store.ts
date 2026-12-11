@@ -11,11 +11,9 @@ import type {
 export type TutorialStatus = "idle" | "entering" | "running" | "exiting";
 
 export interface TutorialRun {
-  /** Set when the run covers a single section (Settings row, help dialog). */
   only: TutorialSectionId | null;
   position: TutorialPosition;
   origin: TutorialOrigin;
-  /** Route the author was on; the run ends there. */
   returnTo: string;
 }
 
@@ -29,18 +27,14 @@ export const EMPTY_TUTORIAL_PROGRESS: TutorialProgress = {
 };
 
 interface TutorialStore {
-  /** Device-local and persisted; never synced, backed up, or cleared by Reset (ADR 0004). */
   progress: TutorialProgress;
   status: TutorialStatus;
   run: TutorialRun | null;
   setStatus: (status: TutorialStatus) => void;
   beginRun: (run: TutorialRun) => void;
-  /** Moves the run and records the position for "Continue the Tutorial". */
   setPosition: (position: TutorialPosition) => void;
   markSectionCompleted: (section: TutorialSectionId, at?: number) => void;
-  /** Ends the run: finishing, skipping, or closing records what that means for the device. */
   endRun: (reason: TutorialExitReason, at?: number) => void;
-  /** "Not now" on the first-launch offer. */
   dismiss: (at?: number) => void;
   resetProgress: () => void;
 }
@@ -59,8 +53,6 @@ export const useTutorialStore = create<TutorialStore>()(
       setPosition: (position) =>
         set((state) => ({
           run: state.run ? { ...state.run, position } : state.run,
-          // Only a whole run is continued on the next launch; an interrupted
-          // single-section run leaves nothing to offer.
           progress:
             state.run?.only === null
               ? { ...state.progress, lastSection: position.section, lastStep: position.step }
@@ -88,13 +80,10 @@ export const useTutorialStore = create<TutorialStore>()(
             progress.skippedAt = run.position;
             progress.lastSection = null;
             progress.lastStep = null;
-            // Only a run the Tutorial offered on its own counts as a dismiss;
-            // skipping a relaunch ends that run and changes nothing else.
             if (run.origin === "offer" && progress.dismissedAt === null) {
               progress.dismissedAt = at;
             }
           }
-          // "closed" keeps lastSection so the next launch offers to continue.
           return { progress, run: null };
         }),
 
@@ -118,16 +107,10 @@ export const useTutorialStore = create<TutorialStore>()(
   )
 );
 
-/**
- * Whether a Tutorial run is under way. Shortcuts and Voice Commands act only
- * while this is false (ADR 0008), whether read from a subscription or the
- * plain store.
- */
 export function isTutorialStatusActive(status: TutorialStatus): boolean {
   return status !== "idle";
 }
 
-/** Nothing recorded on this device: no dismiss, no finished run, no section done, no run left open. */
 export function isTutorialProgressEmpty(progress: TutorialProgress): boolean {
   return (
     progress.dismissedAt === null &&

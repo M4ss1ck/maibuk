@@ -48,7 +48,6 @@ export function buildProjectEpubPackage(input: BuildProjectEpubPackageInput): Pr
   const assetPathById = new Map(
     input.assets.map((asset) => [asset.id, `assets/${sanitizeAssetFilename(asset.filename)}`])
   );
-  // Build href map for internal link rewrite.
   const chapterHref = new Map<string, string>();
   exportChapters.forEach((chapter, index) => {
     chapterHref.set(chapter.id, `chapters/chapter-${index + 1}.xhtml`);

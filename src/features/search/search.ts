@@ -1,18 +1,3 @@
-/**
- * Library Search: the one public read of the device-local index.
- *
- * It narrows candidates through the FTS5 `trigram` index (with diacritics
- * removed) for a literal query of three or more characters, and scans the
- * plain-text table for a shorter query or a Regex, then confirms every match
- * in JS with the same expression Find and Replace uses. That is what keeps a
- * snippet, a count, and the editor's own matches in agreement, and why a
- * match never spans a block. Literal matching is accent-insensitive by
- * default; a Regex pins the exact accents.
- *
- * One result per item, ranked by a title match, then match count, then most
- * recently edited, then the open Book as a tiebreaker.
- */
-
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import {
   buildFoldedLiteralRegExp,
@@ -34,11 +19,9 @@ import type {
 
 export const DEFAULT_SEARCH_LIMIT = 20;
 
-/** Characters of context kept before and after the best match. */
 const SNIPPET_BEFORE = 40;
 const SNIPPET_AFTER = 80;
 
-/** A literal query this long can go through the trigram index. */
 const INDEX_MIN_CHARS = 3;
 
 const FIELD_RANK = { title: 0, subtitle: 1, description: 2, content: 3, card: 4 } as const;
@@ -82,12 +65,6 @@ function placeholders(count: number): string {
   return Array.from({ length: count }, () => "?").join(", ");
 }
 
-/**
- * Escapes a literal query as an FTS5 string. Quoted, every operator is
- * literal; the trigram tokenizer (with diacritics removed) turns it into
- * accent-insensitive substring matching, which is a superset of what the
- * shared matcher will confirm.
- */
 function ftsPhrase(query: string): string {
   return `"${query.replace(/"/g, '""')}"`;
 }
@@ -132,7 +109,6 @@ async function indexedRows(
   ]);
 }
 
-/** Groups matching blocks into one item each, keeping the best block. */
 function groupMatches(
   rows: readonly IndexRow[],
   term: string,
@@ -140,14 +116,10 @@ function groupMatches(
   regex: RegExp
 ): ItemMatch[] {
   const items = new Map<string, ItemMatch>();
-  // A literal query compiles once; every block folds and runs it. A null
-  // folded query (only combining marks) matches exactly, like before.
   const folded =
     options.regex || term.length === 0 ? null : buildFoldedLiteralRegExp(term, options);
 
   for (const row of rows) {
-    // The shared matcher confirms every candidate: a literal query folds
-    // accents on both sides, a Regex runs against the text as written.
     const ranges = options.regex
       ? matchRanges(regex, row.text)
       : folded !== null
@@ -207,7 +179,6 @@ function rankMatches(
     const aOpen = inOpenBook(a, openBookId);
     const bOpen = inOpenBook(b, openBookId);
     if (aOpen !== bOpen) return aOpen ? -1 : 1;
-    // A stable order keeps a page boundary from moving between two calls.
     const byKind = a.kind.localeCompare(b.kind);
     return byKind !== 0 ? byKind : a.itemId.localeCompare(b.itemId);
   });
@@ -311,8 +282,6 @@ function toResult(item: ItemMatch, details: Map<string, ItemDetails>): SearchRes
   return {
     kind: item.kind,
     ids,
-    // A stale index row can outlive its row for a moment; the block text is
-    // the only title left, so show it rather than an empty row.
     title: detail?.title ?? item.best.text,
     matchCount: item.matchCount,
     snippet: buildSnippet(item.best),
@@ -341,7 +310,6 @@ function decodeCursor(cursor: string | null | undefined): number {
   }
 }
 
-/** Runs one Library Search and returns one result per item, with a page cursor. */
 export async function searchLibrary(
   db: DatabaseAdapter,
   options: SearchLibraryOptions

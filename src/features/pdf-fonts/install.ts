@@ -25,11 +25,6 @@ function pin(font: PdfFont): string {
     .join(":");
 }
 
-/**
- * Verifies every file before touching the device: nothing is written when any
- * download is wrong. The marker goes last, so a partial install reads as not
- * installed.
- */
 export async function installPdfFont(
   font: PdfFont,
   files: DownloadedFiles,
@@ -50,7 +45,6 @@ export async function installPdfFont(
   }
 }
 
-/** The installed styles, or null when this font's current pins are not on disk. */
 export async function readInstalledPdfFont(
   font: PdfFont,
   files: DownloadedFiles

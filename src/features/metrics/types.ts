@@ -1,9 +1,3 @@
-// `writing` and `time` are *data-collection* categories — toggling them off
-// stops the corresponding events from being written and purges existing rows.
-// `engagement` is a *view-only* preference — it controls whether the WPM /
-// dashboard section is rendered on /metrics. There are no `engagement.*`
-// event types; engagement metrics are derived from `session.*` (gated by
-// `time`).
 export type MetricsCategory = "writing" | "time" | "engagement";
 
 export type EventType =
@@ -14,8 +8,8 @@ export type EventType =
   | "session.ended"
   | "session.active"
   | "aggregate.daily"
-  | "ai.inserted" // reserved -- not emitted in v1
-  | "ai.edited"; // reserved -- not emitted in v1
+  | "ai.inserted"
+  | "ai.edited";
 
 export interface WritingMetricPayload {
   words: number;

@@ -19,17 +19,11 @@ export type SettingsReveal =
   | { kind: "plugin"; pluginId: string };
 
 export interface SettingsRowDef {
-  /** camelCase, unique across all sections. */
   id: string;
-  /** i18n key of the row's visible label. */
   labelKey: LocaleStringKey;
-  /** i18n key of its description, when it has one. */
   descriptionKey?: LocaleStringKey;
-  /** i18n key whose value is a string ARRAY of extra search terms. */
   keywordsKey?: LocaleArrayKey;
-  /** Omitted = every platform. */
   platforms?: readonly SettingsPlatform[];
-  /** What must open before the row's control exists. */
   reveal?: SettingsReveal;
 }
 
@@ -43,8 +37,6 @@ export function currentSettingsPlatform(): SettingsPlatform {
   if (IS_ANDROID) return "android";
   if (IS_DESKTOP) return "desktop";
   if (IS_WEB) return "web";
-  // iOS and unknown Tauri targets behave like the web screen: no desktop-only
-  // rows and no Android-only rows.
   return "web";
 }
 
@@ -55,32 +47,22 @@ export function rowOnPlatform(
   return row.platforms === undefined || row.platforms.includes(platform);
 }
 
-/**
- * The Settings row id of a Plugin's own card in the Plugins section outline.
- * Derived as `pluginCard.<pluginId>`, so it never collides with a Plugin
- * Settings row (`plugin.<id>.<local>`) or a core row id, and never contains a
- * colon (the outline's row keys split on `:`).
- */
 export type PluginCardRowId = `pluginCard.${string}`;
 
 const PLUGIN_CARD_PREFIX = "pluginCard.";
 
-/** The card row id of a Plugin in the Plugins section. */
 export function pluginCardRowId(pluginId: string): PluginCardRowId {
   return `${PLUGIN_CARD_PREFIX}${pluginId}`;
 }
 
-/** The Plugin id of a card row id, or null when the id is not a card row. */
 export function pluginIdOfCardRow(id: string): string | null {
   if (!id.startsWith(PLUGIN_CARD_PREFIX)) return null;
   const pluginId = id.slice(PLUGIN_CARD_PREFIX.length);
   return PLUGIN_ID_PATTERN.test(pluginId) ? pluginId : null;
 }
 
-/** A Plugin Settings row id, derived by the host as `plugin.<pluginId>.<localId>`. */
 export type PluginSettingsRowId = `plugin.${string}.${string}`;
 
-/** The shape of a Plugin Settings row id, whether or not its Plugin is registered. */
 export function isPluginSettingsRowId(value: string): value is PluginSettingsRowId {
   return isPluginContributionId(value);
 }
@@ -93,20 +75,15 @@ export function localIdOfSettingsRow(value: string): string | null {
   return localIdOfContribution(value);
 }
 
-/** One Settings row a Plugin declares; metadata only, no Worker needed. */
 export interface PluginSettingsRowDeclaration {
-  /** The Plugin-local id: `[a-z][a-zA-Z0-9]{0,47}`, unique in the Plugin. */
   id: string;
-  /** The label in the Plugin's default language. */
   label: string;
   description?: string;
   keywords?: readonly string[];
   platforms?: readonly SettingsPlatform[];
 }
 
-/** A declared Plugin Settings row with its derived full id and reveal. */
 export interface PluginSettingsRowDef {
-  /** The full id: `plugin.<pluginId>.<localId>`. */
   id: PluginSettingsRowId;
   pluginId: string;
   localId: string;
@@ -117,21 +94,14 @@ export interface PluginSettingsRowDef {
   reveal: { kind: "plugin"; pluginId: string };
 }
 
-/**
- * A synthetic Settings row for a Plugin's card: no core declaration, only the
- * id the reveal searches for and the accordion it opens. `findSettingsRow`
- * returns one so a card id resolves like any other row.
- */
 export interface PluginCardRowDef {
   id: PluginCardRowId;
   reveal: { kind: "plugin"; pluginId: string };
 }
 
 export interface PluginSettingsRegistration {
-  /** The displayed Plugin name, for accordion ordering. */
   displayName: string;
   rows: readonly PluginSettingsRowDeclaration[];
-  /** Same-Plugin row renames: old local id → new local id. */
   rowRenames?: Readonly<Record<string, string>>;
 }
 
@@ -151,8 +121,6 @@ interface RegisteredSettingsPlugin {
 const settingsPlugins = new Map<string, RegisteredSettingsPlugin>();
 let settingsRegistrationOrder = 0;
 const settingsRowsListeners = new Set<() => void>();
-// The owners snapshot for useSyncExternalStore: referentially stable between
-// registry changes, recomputed on demand after one.
 let cachedOwners: PluginSettingsOwner[] | null = null;
 
 function notifySettingsRowsChange(): void {
@@ -160,7 +128,6 @@ function notifySettingsRowsChange(): void {
   for (const listener of [...settingsRowsListeners]) listener();
 }
 
-/** Runs after every settings register and unregister. Returns unregister. */
 export function onSettingsRowsChange(listener: () => void): () => void {
   settingsRowsListeners.add(listener);
   return () => {
@@ -168,13 +135,6 @@ export function onSettingsRowsChange(listener: () => void): () => void {
   };
 }
 
-/**
- * Admits a Plugin's Settings rows into the shared registry. The host derives
- * every full id as `plugin.<pluginId>.<localId>`, so a declaration can never
- * name another owner's row. Metadata only: search finds these rows without
- * running the Plugin. Registering the same Plugin again updates it in place.
- * Returns unregister.
- */
 export function registerPluginSettingsRows(
   pluginId: string,
   registration: PluginSettingsRegistration
@@ -240,12 +200,6 @@ function isMaibukOwner(pluginId: string): boolean {
   return pluginId === "maibuk" || pluginId.startsWith("maibuk-");
 }
 
-/**
- * Every known Plugin Settings owner, ordered Maibuk first, then owner display
- * name, owner id for ties. Declared order within an owner is kept in its rows.
- * The result is cached for useSyncExternalStore and refreshed on every
- * registry change; do not mutate it.
- */
 export function getPluginSettingsOwners(): PluginSettingsOwner[] {
   if (cachedOwners !== null) return cachedOwners;
   const owners = registeredSettingsPlugins().map((plugin) => ({
@@ -264,17 +218,14 @@ export function getPluginSettingsOwners(): PluginSettingsOwner[] {
   return owners;
 }
 
-/** A Plugin's declared rows, in declared order, or [] when unknown. */
 export function getPluginSettingsRows(pluginId: string): PluginSettingsRowDef[] {
   return [...(settingsPlugins.get(pluginId)?.rows ?? [])];
 }
 
-/** Every runtime row, grouped by owner order then declared order. */
 export function getAllPluginSettingsRows(): PluginSettingsRowDef[] {
   return getPluginSettingsOwners().flatMap((owner) => getPluginSettingsRows(owner.pluginId));
 }
 
-/** A runtime row by its full id, with its owner, or undefined. */
 export function findPluginSettingsRow(
   id: string
 ): { pluginId: string; displayName: string; row: PluginSettingsRowDef } | undefined {
@@ -287,10 +238,6 @@ export function findPluginSettingsRow(
   return { pluginId, displayName: plugin.displayName, row };
 }
 
-/**
- * Applies a registered Plugin's rename map to a stored row id. A Plugin that
- * is absent keeps its stored ids as they are.
- */
 export function resolvePluginSettingsRowRename(value: string): string {
   const pluginId = pluginIdOfSettingsRow(value);
   if (pluginId === null) return value;

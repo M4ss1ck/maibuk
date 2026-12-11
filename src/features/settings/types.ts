@@ -35,7 +35,6 @@ export const EDITOR_ZOOM_MAX = 300;
 export const EDITOR_ZOOM_STEP = 10;
 export const DEFAULT_EDITOR_ZOOM = 100;
 
-/** Snap a zoom percent to the 10% grid and clamp to [30, 300]. */
 export function clampEditorZoom(percent: number): number {
   if (!Number.isFinite(percent)) return DEFAULT_EDITOR_ZOOM;
   const snapped = Math.round(percent / EDITOR_ZOOM_STEP) * EDITOR_ZOOM_STEP;
@@ -45,14 +44,12 @@ export function clampEditorZoom(percent: number): number {
 export const MAIN_SIDEBAR_MIN_WIDTH = 200;
 export const MAIN_SIDEBAR_MAX_WIDTH = 480;
 
-/** Resize bounds of the Notes list, the Chapter list, and the Book side panel. */
 export const SIDE_PANEL_MIN_WIDTH = 200;
 export const SIDE_PANEL_MAX_WIDTH = 480;
 
 export const EDITOR_CONTENT_WIDTH_MIN = 480;
 export const EDITOR_CONTENT_WIDTH_MAX = 1400;
 export const EDITOR_CONTENT_WIDTH_STEP = 20;
-/** Sentinel meaning "fill the pane"; resolves to 100% via CSS min(). */
 export const EDITOR_CONTENT_WIDTH_FULL = 100000;
 export const DEFAULT_EDITOR_CONTENT_WIDTH = 720;
 
@@ -74,7 +71,6 @@ export const EDITOR_CONTENT_WIDTH_PRESETS: EditorContentWidthPreset[] = [
   { labelKey: "editor.widthFull", value: EDITOR_CONTENT_WIDTH_FULL },
 ];
 
-/** Snap a width to the step grid and clamp to [MIN, MAX]; pass the Full sentinel through. */
 export function clampEditorContentWidth(px: number): number {
   if (!Number.isFinite(px)) return DEFAULT_EDITOR_CONTENT_WIDTH;
   if (px >= EDITOR_CONTENT_WIDTH_FULL) return EDITOR_CONTENT_WIDTH_FULL;
@@ -94,7 +90,6 @@ export const EDITOR_PAGE_PADDING_MAX = 96;
 export const EDITOR_PAGE_PADDING_STEP = 8;
 export const DEFAULT_EDITOR_PAGE_PADDING = 32;
 
-/** Snap a page-padding value to the step grid and clamp to [MIN, MAX]. */
 export function clampEditorPagePadding(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_EDITOR_PAGE_PADDING;
   const snapped = Math.round(value / EDITOR_PAGE_PADDING_STEP) * EDITOR_PAGE_PADDING_STEP;
@@ -150,48 +145,38 @@ export interface PasteCleanupSettings {
 }
 
 export interface Settings {
-  // App UI settings
   appFontSize: FontSize;
   appFont: FontFamily;
   primaryColor: string;
 
-  // General settings
   autoSave: boolean;
   alwaysOnTop: boolean;
   launchOnStartup: boolean;
   closeToTray: boolean;
-  // Resource Usage in the tray (#668): desktop only, off by default.
   trayResourceUsage: boolean;
   language: Language;
   spellCheckEnabled: boolean;
   customDictionary: string[];
   dictionaryOpenInBrowser: boolean;
 
-  // Plugin development mode (#442): device-local, off by default. When on, a
-  // watched Plugin folder's completed builds reload the Plugin automatically.
   pluginDevelopmentMode: boolean;
 
-  // Scene break settings
   lastSceneBreak: SceneBreakDescriptor;
   sceneBreakPresets: SceneBreakDescriptor[];
 
-  // Footnote / side panel settings
   showInlineFootnotes: boolean;
   showOutlineRail: boolean;
   showNotesChapter: boolean;
   bookSidePanelTab: "footnotes" | "notes";
   hideKeyboardHints: boolean;
 
-  // Export settings
   defaultExportFormat: ExportFormat;
 
-  // Backup settings
   backupRetention: number;
   backupDirectory: string | null;
   backupListPage: number;
   backupListPageSize: BackupListPageSize;
 
-  // Editor layout settings
   mainSidebarWidth: number;
   sidebarWidth: number;
   notesSidebarWidth: number;
@@ -218,17 +203,13 @@ export interface Settings {
   htmlEditorDarkTheme: HtmlEditorTheme;
   htmlPanelHeight: number;
 
-  // Editor zoom (view-only, decoupled from content font size)
   editorZoom: number;
 
-  // Paste cleanup settings
   pasteCleanup: PasteCleanupSettings;
   promptMarkdownOnPaste: boolean;
 
-  // Writing metrics settings
   metrics: MetricsSettings;
 
-  // Sync automatically after local edits and at launch (when logged in with a stored passphrase)
   autoSync: boolean;
 }
 
@@ -259,7 +240,6 @@ export const PASTE_RULE_TARGET_VALUES: PasteRuleTarget[] = [
 
 export const PASTE_RULE_ACTION_VALUES: PasteRuleAction[] = ["removeStyle", "unwrap", "delete"];
 
-/** A worked example for each rule target, shown as the value-input placeholder. */
 export const PASTE_RULE_TARGET_META: Record<PasteRuleTarget, { example: string }> = {
   fontFamily: { example: "-webkit-standard" },
   textColor: { example: "rgb(51, 51, 51)" },
@@ -270,7 +250,6 @@ export const PASTE_RULE_TARGET_META: Record<PasteRuleTarget, { example: string }
   cssSelector: { example: 'span[style*="font-size"]' },
 };
 
-/** CSS properties the matchBook preset strips from pasted content. */
 export const BOOK_STRIP_PROPERTIES: string[] = [
   "color",
   "background-color",
@@ -285,7 +264,6 @@ export const BOOK_STRIP_PROPERTIES: string[] = [
   "text-indent",
 ];
 
-/** Curated properties surfaced as labelled toggles in the strip-styles UI. */
 export const PASTE_STRIP_COMMON_PROPERTIES = [
   "color",
   "background-color",

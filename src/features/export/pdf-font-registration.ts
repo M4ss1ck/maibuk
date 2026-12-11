@@ -1,10 +1,3 @@
-/**
- * Registers the embedded fonts a PDF needs with @react-pdf/renderer.
- *
- * Imported statically only by the two PDF generators, so react-pdf and the
- * font bytes never join the shell bundle. A font is registered once per
- * session: re-registering appends to the family and the first source wins.
- */
 import { Font } from "@react-pdf/renderer";
 import { PDF_FONT_CATALOG, pdfFontPlan } from "@/features/pdf-fonts/catalog";
 import { isPdfFontInstalled, readInstalledPdfFont } from "@/features/pdf-fonts/install";
@@ -24,7 +17,6 @@ function register(font: PdfFont, data: InstalledPdfFont): void {
 
   const regular = dataSource(font, data.regular);
   const bold = dataSource(font, data.bold);
-  // A missing style throws in react-pdf, so it borrows the nearest one.
   Font.register({
     family: font.family,
     fonts: [
@@ -41,10 +33,6 @@ function register(font: PdfFont, data: InstalledPdfFont): void {
   registered.add(font.family);
 }
 
-/**
- * The families the stylesheet must use for `text`, in catalog order, or
- * undefined when the built-in fonts can render it.
- */
 export async function embeddedPdfFontFamilies(text: string): Promise<string[] | undefined> {
   const files = await getPdfFontFiles();
 
@@ -52,9 +40,7 @@ export async function embeddedPdfFontFamilies(text: string): Promise<string[] | 
   for (const font of PDF_FONT_CATALOG) {
     try {
       if (await isPdfFontInstalled(font, files)) installed.push(font.id);
-    } catch {
-      // Storage that cannot answer reads as nothing installed.
-    }
+    } catch {}
   }
 
   const plan = pdfFontPlan(text, installed);
@@ -68,13 +54,10 @@ export async function embeddedPdfFontFamilies(text: string): Promise<string[] | 
     }
     try {
       const data = await readInstalledPdfFont(font, files);
-      // A font whose bytes fail to read counts as not installed.
       if (!data) continue;
       register(font, data);
       stack.push(font);
-    } catch {
-      // Same: an unreadable font is not embedded this run.
-    }
+    } catch {}
   }
 
   return stack.length > 0 ? stack.map((font) => font.family) : undefined;

@@ -1,11 +1,6 @@
 import type { Settings } from "@/features/settings/types";
 import type { SettingsRowId } from "@/components/settings/settings-sections";
 
-/**
- * Which Settings row shows each Settings store key, or "internal" for UI
- * state no author would look for (sidebar widths, filters, view modes, last
- * path, presets...). A new key fails tsc until it is classified here.
- */
 export const SETTINGS_KEY_ROWS = {
   appFontSize: "appFontSize",
   appFont: "appFont",

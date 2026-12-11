@@ -31,21 +31,16 @@ export const SHORTCUT_STORAGE_KEY = "maibuk-shortcuts";
 
 interface ShortcutSettingsStore {
   shortcuts: ShortcutSettings;
-  /** An empty list is "No shortcut"; the defaults again delete the entry. */
   setCommandShortcuts: (id: CommandId, shortcuts: readonly Shortcut[]) => void;
   resetCommandShortcuts: (id: CommandId) => void;
-  /** An empty list is "No Voice Command"; the defaults again delete the entry. */
   setCommandVoicePhrases: (
     id: CommandId,
     language: DictationLanguage,
     phrases: readonly string[]
   ) => void;
   resetCommandVoicePhrases: (id: CommandId, language: DictationLanguage) => void;
-  /** Resets every Custom Shortcut and custom Voice Command. */
   resetAllShortcuts: () => void;
-  /** Erases one Plugin's retained Custom Shortcuts and custom Voice Commands. */
   erasePluginPreferences: (pluginId: string) => void;
-  /** Loading a Shortcut File replaces both kinds of binding. */
   replaceCustomShortcuts: (custom: CustomShortcuts, voice?: CustomVoiceCommands) => void;
   setSingleKeyShortcutsEnabled: (enabled: boolean) => void;
 }
@@ -70,11 +65,6 @@ function withoutLanguage(
   return next;
 }
 
-/**
- * Custom Shortcuts and the Single-key Shortcuts switch, kept on this device
- * only (ADR 0012). A store of its own, so everything that shows or matches keys
- * depends on this and not on the whole settings module.
- */
 export const useShortcutSettingsStore = create<ShortcutSettingsStore>()(
   persist(
     (set) => ({
@@ -174,8 +164,6 @@ export const useShortcutSettingsStore = create<ShortcutSettingsStore>()(
     {
       name: SHORTCUT_STORAGE_KEY,
       partialize: (state) => ({ shortcuts: state.shortcuts }),
-      // Whatever is stored (an older shape, a hand-edited value) is normalized
-      // before any key reads it.
       merge: (persisted, current) => ({
         ...current,
         shortcuts: normalizeShortcuts(
@@ -186,8 +174,6 @@ export const useShortcutSettingsStore = create<ShortcutSettingsStore>()(
   )
 );
 
-// A Plugin that registers with renames moves its retained preferences to the
-// declared ids in the same turn (ADR 0024).
 onCommandRegistryChange(() => {
   const state = useShortcutSettingsStore.getState();
   const next = applyPluginRenames(state.shortcuts);

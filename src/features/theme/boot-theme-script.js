@@ -1,6 +1,3 @@
-/* Inlined into the <head> of index.html to paint the first frame before the
-   app loads. One guard loop over vars, never per-token code. The Embed route
-   owns its theme through ?theme and never paints the snapshot. */
 (function bootTheme() {
   var mode = "system";
   var vars = {};
@@ -30,9 +27,7 @@
           vars = record.vars;
           eink = record.eink === true;
         }
-      } catch (_err) {
-        /* unreadable record: keep the defaults */
-      }
+      } catch (_err) {}
     }
     dark = mode === "dark";
     if (mode === "system") {
@@ -47,7 +42,5 @@
         d.style.setProperty(keys[i], vars[keys[i]]);
       }
     }
-  } catch (_err) {
-    /* storage or DOM unavailable: the app still boots */
-  }
+  } catch (_err) {}
 })();

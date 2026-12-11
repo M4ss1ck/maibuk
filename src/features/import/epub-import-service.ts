@@ -99,7 +99,6 @@ export async function importEpubProject(input: {
     });
     await insertChapterEpubMeta(chapterMappings);
 
-    // Return the rows as stored, after normalization and the link rewrite.
     const storedBook = await fetchStoredBook(book.id);
     if (!storedBook) throw new Error(`Book not found after import: ${book.id}`);
     const storedChapters = await fetchStoredChapters(book.id);
@@ -112,18 +111,8 @@ export async function importEpubProject(input: {
   }
 }
 
-/**
- * Remove a half-imported book through the shared book removal path. Records
- * no tombstone: a failed import was never synced, so there is nothing to push
- * and nothing for Auto Sync's scheduled run to delete remotely. The Change is
- * a local write (ADR 0026 rejects mislabelling local writes as remote), so it
- * refreshes the views and no phantom book lingers. Best-effort: the original
- * import error takes precedence.
- */
 async function cleanupPartialImport(bookId: string): Promise<void> {
   try {
     await removeBookRow(bookId, "local");
-  } catch {
-    // The import already failed; a cleanup failure must not mask it.
-  }
+  } catch {}
 }

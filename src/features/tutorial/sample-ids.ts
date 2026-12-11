@@ -1,6 +1,3 @@
-// Ids of the Tutorial Library's sample content. Every one starts with the
-// `tutorial-` prefix the write paths refuse outside the Tutorial (ADR 0008).
-
 export const SAMPLE_IDS = {
   novel: "tutorial-book-novel",
   prologue: "tutorial-chapter-prologue",

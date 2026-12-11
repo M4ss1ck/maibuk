@@ -24,7 +24,6 @@ export function computeAggregate(
     return computeHeatmap(rows);
   }
   if (key === "streak:current") {
-    // Legacy path retained for callers that still pass raw events (tests, etc.)
     return computeStreak(rows, params);
   }
   return computeDashboard(rows);
@@ -68,9 +67,6 @@ export function mergeAggregatePayloads(
   }
 
   if (key === "streak:current") {
-    // Streak is computed in one shot from day-aggregated SQL, never paginated.
-    // If pagination is ever applied here it would produce wrong results because
-    // streak math is not linear across chunk boundaries.
     return payloads[0];
   }
 
@@ -96,10 +92,6 @@ export function mergeAggregatePayloads(
 }
 
 function computeHeatmap(rows: MetricEvent[]): HeatmapAggregate {
-  // Heatmap shows writing-day *intensity*, not net delta. Deletions don't
-  // subtract from a day's intensity — a heavy-edit day that types 5,000 words
-  // and deletes 3,000 is still a productive day for the heatmap. Only typed +
-  // pasted words contribute.
   const byDate = new Map<string, { words: number; events: number }>();
   for (const row of rows) {
     if (row.eventType === "aggregate.daily") {

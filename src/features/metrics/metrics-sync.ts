@@ -116,22 +116,11 @@ export async function applyMetricsBatch(snapshot: MetricsSyncBlob): Promise<void
   }
 }
 
-// --- Row-level sync ---------------------------------------------------------
-// New transport: metrics sync uses generic objects. Raw local events are
-// compacted into immutable daily aggregate segments before upload; tombstones
-// remain row-level so category purges keep tombstone-wins semantics.
-
 const PUSH_BATCH_SIZE = 200;
-// Upload events/tombstones a few at a time instead of one network round-trip
-// each. A backlog of N rows would otherwise drain as N serial requests, which
-// is what made the first sync hang for a long time.
 const PUSH_CONCURRENCY = 10;
 const EVENT_WATERMARK_KEY = "maibuk.metrics.lastEventPullAt";
 const TOMBSTONE_WATERMARK_KEY = "maibuk.metrics.lastTombstonePullAt";
 
-// Push each chunk's network requests in parallel (the slow part), then mark the
-// rows pushed serially — concurrent local DB writes can race and lose an update,
-// which would leave a row unpushed and re-uploaded on the next pass.
 async function pushInChunks<T>(
   items: T[],
   push: (item: T) => Promise<void>,
@@ -158,10 +147,7 @@ function writeWatermark(key: string, value: string): void {
   if (!value) return;
   try {
     localStorage.setItem(key, value);
-  } catch {
-    // localStorage unavailable — accept that next pull will refetch a tail
-    // window. Server enforces tombstone-wins so this is safe.
-  }
+  } catch {}
 }
 
 function maxIso(values: string[]): string {
@@ -181,8 +167,6 @@ export async function syncMetricsRows(
 
   let touchedAggregateCache = false;
 
-  // 1. PULL tombstones first so tombstone-wins applies to any concurrently
-  //    pulled events.
   const tombstoneSince = readWatermark(TOMBSTONE_WATERMARK_KEY);
   const remoteTombstones = await pullMetricsTombstoneRowsSince(tombstoneSince);
   for (const remote of remoteTombstones) {
@@ -199,7 +183,6 @@ export async function syncMetricsRows(
     writeWatermark(TOMBSTONE_WATERMARK_KEY, maxIso(remoteTombstones.map((row) => row.updated)));
   }
 
-  // 2. PULL events. Decrypt each payload before applying.
   const eventSince = readWatermark(EVENT_WATERMARK_KEY);
   const remoteEvents = await pullMetricsEventRowsSince(eventSince);
   const processedEventUpdates: string[] = [];
@@ -214,7 +197,6 @@ export async function syncMetricsRows(
     writeWatermark(EVENT_WATERMARK_KEY, maxIso(processedEventUpdates));
   }
 
-  // 3. PUSH local-only tombstones.
   while (true) {
     const batch = await listUnpushedTombstones(db, PUSH_BATCH_SIZE);
     if (batch.length === 0) break;
@@ -231,11 +213,8 @@ export async function syncMetricsRows(
     );
   }
 
-  // 4. Compact local-only raw events before pushing. This keeps sync volume
-  // bounded after normal writing, first-device backlogs, and cutover resets.
   await compactUnpushedRawMetricEvents(db);
 
-  // 5. PUSH local-only events.
   const totalEvents = await countUnpushedEvents(db);
   let pushedEvents = 0;
   while (true) {
@@ -277,9 +256,6 @@ async function decodeRemoteEvent(
     const decrypted = await decryptBase64ToText(remote.encrypted_payload, passphrase);
     payload = await parseJsonAsync<MetricPayload>(decrypted);
   } catch {
-    // Skip rows we can't decrypt — wrong passphrase or corrupted ciphertext.
-    // They stay on the server; another device with the right key can still
-    // see them.
     return null;
   }
   return {
@@ -299,10 +275,6 @@ async function encryptPayload(payload: MetricPayload, passphrase: string): Promi
   return encryptToBase64Async(await stringifySnapshotAsync(payload), passphrase);
 }
 
-// Used by the one-time blob → rows migration. Decrypts any legacy
-// `metrics_sync` blob, applies it locally (with cache invalidation), and
-// marks the local events / tombstones as already-pushed so we don't double-
-// upload them under the new schema.
 export async function applyLegacyBlobAndMarkPushed(snapshot: MetricsSyncBlob): Promise<void> {
   const db = await getDatabase();
   const pushedAt = new Date().toISOString();

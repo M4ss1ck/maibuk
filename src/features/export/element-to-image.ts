@@ -2,16 +2,6 @@ import { toBlob } from "html-to-image";
 
 const EXPORT_PADDING = 48;
 
-/**
- * Rasterizes a live editor-content element to PNG bytes.
- *
- * Padding and a solid background are applied to the element for the duration
- * of the capture and restored afterwards. html-to-image sizes its canvas from
- * the *original* element's client box, so the padding must live on the real
- * element (not just the internal clone) for the export to get even margins on
- * all sides. The editor's tall min-height is collapsed so the image is cropped
- * to the actual content, and editing chrome is filtered out.
- */
 export async function elementToPngBytes(element: HTMLElement): Promise<Uint8Array> {
   const backgroundColor = getComputedStyle(document.body).backgroundColor || "#ffffff";
 

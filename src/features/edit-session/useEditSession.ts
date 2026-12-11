@@ -8,23 +8,16 @@ import {
 } from "@/features/edit-session/create-edit-session";
 
 export interface UseEditSessionOptions<T> {
-  /** One Edit Session per key: opening another Chapter or Note closes the old one. */
   sessionKey: string;
-  /** The item's content as the store holds it right now. */
   content: T;
-  /** Writes the content for `sessionKey` and resolves with it as stored. */
   save: (content: T, sessionKey: string) => Promise<T>;
-  /** Hands over input the editor still holds, synchronously. */
   beforeFlush?: () => void;
-  /** Must be stable; shares ordering with the item's other writes. */
   queue?: AsyncQueue;
 }
 
 export interface UseEditSessionResult<T> {
-  /** The open Edit Session. Read it at event time; it changes with `sessionKey`. */
   sessionRef: RefObject<EditSession<T> | null>;
   status: EditSessionStatus;
-  /** What the editor shows: the content it opened with, or an outside change since. */
   editorContent: T;
 }
 
@@ -58,14 +51,10 @@ export function useEditSession<T>({
       onExternal: (next) => setShown({ key, content: next }),
       queue,
     });
-    // Left pointing at this session after it closes: the editor hands over its
-    // last keystrokes while unmounting, and they belong to this session.
     sessionRef.current = session;
     setStatus(session.getStatus());
     const stopStatus = session.subscribe(setStatus);
 
-    // A closed session stays registered until its text is saved, so a close
-    // whose save failed is retried by the next Flush instead of forgotten.
     const unregister = registerPendingEditsFlush(() => session.flush());
     const releaseIfSaved = () => {
       if (!session.isDisposed() || session.hasUnsavedChanges()) return;

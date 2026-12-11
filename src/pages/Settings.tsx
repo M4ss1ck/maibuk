@@ -39,11 +39,6 @@ const SECTION_COMPONENTS = {
   plugins: PluginsSection,
 } satisfies Record<(typeof SETTINGS_SECTIONS)[number]["id"], ComponentType>;
 
-/**
- * How long a reveal waits on a Plugin row body: the Plugin startup budget
- * (`STARTUP_TIMEOUT_MS`). Past it the Plugin failed to start or never answered
- * its mount, and the row is revealed without a control to focus.
- */
 const PLUGIN_ROW_WAIT_MS = 10_000;
 
 const FOCUSABLE_IN_ROW =
@@ -68,19 +63,13 @@ function usePendingSettingsRow() {
     } else if (row.reveal?.kind === "plugin") {
       useSettingsRevealStore.getState().setPluginOpen(row.reveal.pluginId, true);
     }
-    // A dictationLanguage reveal needs nothing: the rows live in the tabs'
-    // selected panel, which is already mounted.
 
     let attempts = 0;
     let frame = 0;
     const requestedAt = performance.now();
     const tryFocus = () => {
-      // Initial loading above the target can move it after a native scroll.
-      // Wait for that layout before spending the missing-row frame budget.
       const sectionHeading = document.querySelector(`[data-settings-section="${section.id}"]`);
       if (sectionHeading) {
-        // A Plugin row body loads on its own clock and may never finish, so it
-        // never holds a reveal of another row.
         const loadingAbove = [
           ...document.querySelectorAll(
             '[data-settings-loading]:not([data-settings-loading="plugin"])'
@@ -102,21 +91,16 @@ function usePendingSettingsRow() {
         (loading.getAttribute("data-settings-loading") !== "plugin" ||
           performance.now() - requestedAt < PLUGIN_ROW_WAIT_MS)
       ) {
-        // The requested row itself (the Backup list, a Plugin body) is still loading.
         frame = requestAnimationFrame(tryFocus);
         return;
       }
       attempts += 1;
       const control = rowElement?.querySelector<HTMLElement>(FOCUSABLE_IN_ROW);
       if (rowElement && !control && row.reveal?.kind === "plugin" && attempts < 10) {
-        // A Plugin row's control arrives a few frames after its mount settles,
-        // over the Remote UI connection.
         frame = requestAnimationFrame(tryFocus);
         return;
       }
       if (rowElement) {
-        // jsdom has no layout; the call is a no-op guard there. Focus first
-        // without scrolling, so the scroll is the only movement.
         control?.focus({ preventScroll: true });
         if (align === "section") {
           document
@@ -129,8 +113,6 @@ function usePendingSettingsRow() {
         return;
       }
       if (attempts >= 10) {
-        // The row is state-dependent (e.g. a logged-out sync row) and never
-        // mounted: fall back to its section's heading.
         document.querySelector<HTMLElement>(`[data-settings-section="${section.id}"]`)?.focus();
         useSettingsRevealStore.getState().clearRow();
         return;
@@ -142,8 +124,6 @@ function usePendingSettingsRow() {
   }, [pendingRowId]);
 }
 
-// Its own component so a request re-renders this null child, not every
-// Settings section, before the first focus attempt.
 function PendingSettingsRow() {
   usePendingSettingsRow();
   return null;
@@ -155,10 +135,6 @@ export function Settings() {
   const { primaryColor } = useSettings();
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // A link to /settings#<section id> opens that section through the row
-  // request, which waits for the loading above it: a scroll fired at mount
-  // landed short once the Backup list grew. location.key repeats it on a
-  // second navigation to the same hash.
   useEffect(() => {
     const section = SETTINGS_SECTIONS.find((s) => `#${s.id}` === location.hash);
     const first = section?.rows[0];

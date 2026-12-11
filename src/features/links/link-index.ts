@@ -1,4 +1,3 @@
-// src/features/links/link-index.ts
 import { getDatabase } from "@/lib/db";
 import { extractLinks } from "@/features/links/link-uri";
 

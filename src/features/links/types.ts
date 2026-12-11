@@ -10,7 +10,6 @@ export type ParsedLink =
 export type ExtractedLink = ParsedLink & { label: string };
 
 export interface LinkPreviewSnippet {
-  /** Sanitized formatted HTML, safe to render. */
   html: string;
   truncated: boolean;
 }
@@ -20,7 +19,6 @@ export interface LinkPreviewHeading {
   snippet: LinkPreviewSnippet;
 }
 
-/** What a Link Preview shows; `heading: null` is a heading no longer in its text. */
 export type LinkPreviewData =
   | { kind: "note"; title: string; snippet: LinkPreviewSnippet }
   | { kind: "chapter"; bookTitle: string; chapterTitle: string; snippet: LinkPreviewSnippet }

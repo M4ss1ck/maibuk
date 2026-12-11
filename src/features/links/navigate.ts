@@ -1,4 +1,3 @@
-// src/features/links/navigate.ts
 import { resolveLinkTarget, type LinkToastKey } from "@/features/links/resolve-target";
 
 type NavigateFn = (to: string, options?: { state?: unknown }) => void;

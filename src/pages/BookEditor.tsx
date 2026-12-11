@@ -97,22 +97,12 @@ const CHAPTER_EDITOR_TUTORIAL_ANCHORS: EditorTutorialAnchors = {
   text: "book-editor.text",
 };
 
-/**
- * The Book title bar width at which Export, Design Cover, and Book Settings
- * show their labels beside their icons. Below it they are icon-only (from the
- * `@4xl` container width, 56rem) or live in the More menu.
- */
 export const TITLE_BAR_LABELS_MIN = 1152;
 
 export function titleBarShowsLabels(width: number): boolean {
   return width >= TITLE_BAR_LABELS_MIN;
 }
 
-/**
- * Whether the title bar is wide enough for labelled actions, read from its own
- * box. Takes the element itself (from a callback ref) because the bar unmounts
- * in Focus mode and while the Book loads.
- */
 function useTitleBarLabels(bar: HTMLElement | null) {
   const [showLabels, setShowLabels] = useState(false);
 
@@ -132,11 +122,6 @@ function useTitleBarLabels(bar: HTMLElement | null) {
   return showLabels;
 }
 
-/**
- * Splits a label into two lines at the space that keeps the longer line
- * shortest ("Configuración del Libro" becomes "Configuración" / "del Libro").
- * Done in code, not with CSS wrapping, so every engine draws the same lines.
- */
 export function splitTitleBarLabel(label: string): [string] | [string, string] {
   const words = label.trim().split(/\s+/);
   if (words.length < 2) return [label.trim()];
@@ -157,11 +142,6 @@ interface TitleBarActionProps {
   tutorialId?: string;
 }
 
-/**
- * An icon button in the Book title bar that adds its label, wrapped onto two
- * lines, when the bar has room. The visible label and the accessible name are
- * the same string, and the tooltip only appears while the label is hidden.
- */
 function TitleBarAction({ label, icon, showLabel, onPress, tutorialId }: TitleBarActionProps) {
   return (
     <Tooltip content={label} disabled={showLabel}>
@@ -188,11 +168,6 @@ function TitleBarAction({ label, icon, showLabel, onPress, tutorialId }: TitleBa
   );
 }
 
-/**
- * Focus the mobile chapters drawer from the frame after it opens. The drawer
- * can close before that frame runs; its `inert` attribute then says so, and the
- * focus restored to the trigger stays put.
- */
 function focusOpenMobileChapters(pane: HTMLElement | null) {
   if (pane && !pane.hasAttribute("inert")) pane.focus();
 }
@@ -206,7 +181,6 @@ export function BookEditor() {
     (location.state as { scrollToHeadingId?: string } | null)?.scrollToHeadingId
   );
 
-  // Stores
   const {
     currentBook,
     isLoading: isBookLoading,
@@ -228,13 +202,8 @@ export function BookEditor() {
     setCurrentChapter,
   } = useChapterStore();
 
-  // Local state
   const [focusMode, setFocusMode] = useState(false);
-  // A Chapter the author just created opens with the caret in its text; any
-  // other Chapter takes focus only when it was lost (the Book just opened).
   const [focusEditorForChapterId, setFocusEditorForChapterId] = useState<string | null>(null);
-  // A Library Search text row opened this chapter: the handoff Find and
-  // Replace opens with, cleared once the editor applied it.
   const [findHandoff, setFindHandoff] = useState<{
     chapterId: string;
     handoff: SearchHandoff;
@@ -383,7 +352,6 @@ export function BookEditor() {
   }, [showMobileMenu, moreMenuModalId]);
 
   const handleEditorEscape = useCallback(() => {
-    // Esc in the toolbar hands focus back to the text, not the Chapter list.
     if (document.activeElement?.closest('[role="toolbar"]')) {
       editorHandleRef.current?.focus();
       return;
@@ -409,7 +377,6 @@ export function BookEditor() {
         setSidebarWidth(256);
       }
       requestAnimationFrame(() => {
-        // The named Chapter list inside the wrapper, which F6 also stops on.
         const pane = chapterPaneRef.current;
         (pane?.querySelector<HTMLElement>('[data-focus-pane="chapter-list"]') ?? pane)?.focus();
       });
@@ -485,7 +452,6 @@ export function BookEditor() {
     },
     [updateChapter]
   );
-  // One Edit Session per open chapter; switching chapters closes and flushes the old one.
   const {
     sessionRef,
     status: saveStatus,
@@ -497,8 +463,6 @@ export function BookEditor() {
     beforeFlush: () => editorHandleRef.current?.flush(),
   });
 
-  // The editor coalesces serialization across a typing burst, so the session can
-  // lag the document by a fraction of a second. Exports read the live document.
   const tocEditorRef = useRef<TiptapEditor | null>(null);
   const getLatestContent = useCallback(() => {
     const editor = tocEditorRef.current;
@@ -508,7 +472,6 @@ export function BookEditor() {
 
   const { guardPdfText, pdfTextWarning } = usePdfTextWarning();
 
-  // Load book and chapters
   useEffect(() => {
     if (bookId) {
       loadBook(bookId);
@@ -516,20 +479,15 @@ export function BookEditor() {
     }
   }, [bookId, loadBook, loadChapters]);
 
-  // Auto-select chapter: restore last edited or default to last chapter
   useEffect(() => {
-    // Wait for both book and chapters to be loaded for the correct book
     if (chapters.length > 0 && !currentChapter && currentBook && currentBook.id === bookId) {
       const lastEditedChapter = currentBook.lastChapterId
         ? chapters.find((c) => c.id === currentBook.lastChapterId)
         : null;
-      // Use last edited chapter if found, otherwise default to last chapter
       setCurrentChapter(lastEditedChapter ?? chapters[chapters.length - 1]);
     }
   }, [chapters, currentChapter, currentBook, bookId, setCurrentChapter]);
 
-  // A Canvas that opened this Book hands back where to return, kept in state so
-  // the deep-link effect below clearing the navigation state does not drop it.
   const [returnTarget, setReturnTarget] = useState<{ to: string; label: string } | null>(null);
   useEffect(() => {
     const state = location.state as {
@@ -544,7 +502,6 @@ export function BookEditor() {
     ? t("nav.backTo", { title: returnTarget.label })
     : t("nav.backToHome");
 
-  // Deep-link: open target chapter and scroll to heading from navigation state
   useEffect(() => {
     const state = location.state as {
       openChapterId?: string;
@@ -552,17 +509,11 @@ export function BookEditor() {
       searchHandoff?: SearchHandoff;
       reveal?: PluginRevealRange;
     } | null;
-    // Chapters left from the last Book opened are not this Book's: wait for its
-    // own, or the target is never found and the request is cleared.
     if (!state?.openChapterId || chapters.length === 0 || currentBookId !== bookId) return;
 
     const target = chapters.find((c) => c.id === state.openChapterId);
     if (target) {
       setCurrentChapter(target);
-      // A Library Search text row opened this chapter: Find and Replace opens
-      // with its query and the switches the matches were counted with. The
-      // switches live in the shared store the panel reads, so they are set
-      // before the editor mounts.
       if (state.searchHandoff) {
         useSearchSwitchesStore.setState({
           matchCase: state.searchHandoff.matchCase,
@@ -571,14 +522,11 @@ export function BookEditor() {
         });
         setFindHandoff({ chapterId: target.id, handoff: state.searchHandoff });
       }
-      // A Plugin's `navigation.openEntity(..., reveal)` lands the caret on its
-      // spot once this Chapter's editor mounts (the host queues the range).
       if (state.reveal) {
         requestEditorReveal({ kind: "chapter", id: target.id }, state.reveal);
       }
       if (state.scrollToHeadingId) {
         const headingId = state.scrollToHeadingId;
-        // Wait for the editor to render the chapter, then scroll to the anchor.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             document.getElementById(headingId)?.scrollIntoView({
@@ -589,15 +537,9 @@ export function BookEditor() {
         });
       }
     }
-    // Clear the navigation state so re-renders don't re-trigger.
     navigate(location.pathname, { replace: true, state: null });
   }, [chapters, currentBookId, bookId, location, navigate, setCurrentChapter]);
 
-  // The toolbar clears an applied handoff through `onHandoffApplied`, once its
-  // panel has the query: clearing on chapter match instead would drop a
-  // handoff that arrives before the editor (and its toolbar) has mounted.
-  // Only a handoff its chapter is gone from is cleared here, so a later
-  // visit finds nothing to reopen.
   const handleHandoffApplied = useCallback(() => setFindHandoff(null), []);
   useEffect(() => {
     if (findHandoff && currentChapter && currentChapter.id !== findHandoff.chapterId) {
@@ -605,14 +547,12 @@ export function BookEditor() {
     }
   }, [findHandoff, currentChapter]);
 
-  // Update word count display and sync editor content ref when chapter changes
   useEffect(() => {
     if (currentChapter) {
       setWordCount(currentChapter.wordCount);
     }
   }, [currentChapter?.id]);
 
-  // Calculate total book word count when chapters change
   useEffect(() => {
     if (bookId && chapters.length > 0) {
       const totalWords = chapters.reduce((sum, c) => sum + c.wordCount, 0);
@@ -620,7 +560,6 @@ export function BookEditor() {
     }
   }, [bookId, chapters, updateWordCount]);
 
-  // Compute book-wise footnote start index for the current chapter
   const footnoteStartIndex = useMemo(() => {
     if (!currentChapter) return 1;
     let count = 0;
@@ -635,7 +574,6 @@ export function BookEditor() {
     return count + 1;
   }, [chapters, currentChapter]);
 
-  // Total book word count for auto-checkpoint
   const totalBookWordCount = useMemo(
     () => chapters.reduce((sum, c) => sum + c.wordCount, 0),
     [chapters]
@@ -647,12 +585,10 @@ export function BookEditor() {
     enabled: !!currentBook,
   });
 
-  // Land the open chapter's unsaved text before something reads the database.
   const flushEditorContent = useCallback(async () => {
     await sessionRef.current?.flush();
   }, [sessionRef]);
 
-  // Export the current chapter as a Markdown file
   const handleExportMarkdown = useCallback(async () => {
     if (!currentChapter) return;
     const html = getLatestContent() || currentChapter.content || "";
@@ -666,7 +602,6 @@ export function BookEditor() {
     }
   }, [currentChapter, t, getLatestContent]);
 
-  // Export the current chapter as a PDF file
   const handleExportPdf = useCallback(() => {
     if (!currentChapter) return;
     const html = getLatestContent() || currentChapter.content || "";
@@ -689,7 +624,6 @@ export function BookEditor() {
     });
   }, [currentChapter, t, getLatestContent, guardPdfText]);
 
-  // Export the current chapter as a PNG image
   const handleExportImage = useCallback(async () => {
     if (!currentChapter || !tocEditor) return;
     try {
@@ -708,13 +642,10 @@ export function BookEditor() {
     }
   }, [currentChapter, tocEditor, t]);
 
-  // Ctrl+S and the Save button: save now, even when nothing changed.
   const handleSaveNow = useCallback(async () => {
     try {
       await sessionRef.current?.save();
-    } catch {
-      // Logged by saveChapterContent and shown as Not saved.
-    }
+    } catch {}
   }, [sessionRef]);
 
   const handleContentUpdate = useCallback(
@@ -724,36 +655,29 @@ export function BookEditor() {
     [sessionRef]
   );
 
-  // The Edit Session adopted an outside change (a Pull, a Restore) and the
-  // editor now shows it.
   const handleExternalContent = useCallback((_content: string, count: number) => {
     setWordCount(count);
   }, []);
 
-  // Handle word count changes
   const handleWordCountChange = useCallback((count: number) => {
     setWordCount(count);
   }, []);
 
-  // Handle editor stats changes (selection-aware)
   const handleStatsChange = useCallback((stats: EditorStats) => {
     setEditorStats(stats);
   }, []);
 
-  // Receive the editor instance for the table-of-contents panel
   const handleEditorReady = useCallback((editor: TiptapEditor | null) => {
     tocEditorRef.current = editor;
     setTocEditor(editor);
   }, []);
 
-  // Chapter management handlers
   const handleSelectChapter = useCallback(
     (chapter: Chapter) => {
       metricsService.endSession();
       void metricsService.flushNow();
       setFocusEditorForChapterId(null);
       setCurrentChapter(chapter);
-      // Save as last edited chapter for this book
       if (bookId) {
         updateBook(bookId, { lastChapterId: chapter.id });
       }
@@ -773,7 +697,6 @@ export function BookEditor() {
         void metricsService.flushNow();
         setFocusEditorForChapterId(newChapter.id);
         setCurrentChapter(newChapter);
-        // Save as last edited chapter
         updateBook(bookId, { lastChapterId: newChapter.id });
       }
     },
@@ -811,7 +734,6 @@ export function BookEditor() {
 
           if (target) {
             if (abandonIfStale()) return;
-            // Fresh order from the store (createChapter appended the new ones).
             const createdIds = new Set(created.map((c) => c.id));
             const ids = useChapterStore
               .getState()
@@ -848,7 +770,6 @@ export function BookEditor() {
     [bookId, createChapter, updateChapter, reorderChapters, setCurrentChapter, updateBook, t]
   );
 
-  // Keyboard path to the same import a file drop does; new Chapters go last.
   const handleImportFromFiles = useCallback(async () => {
     const files = await pickTextFiles();
     if (files.length > 0) await handleImportFiles(files, null);
@@ -857,7 +778,6 @@ export function BookEditor() {
   const handleDeleteChapter = useCallback(
     async (id: string) => {
       await deleteChapter(id);
-      // Select another chapter if we deleted the current one
       if (currentChapter?.id === id) {
         const remaining = chapters.filter((c) => c.id !== id);
         metricsService.endSession();
@@ -889,12 +809,10 @@ export function BookEditor() {
     [updateChapter]
   );
 
-  // Toggle focus mode
   const toggleFocusMode = useCallback(() => {
     setFocusMode((prev) => !prev);
   }, []);
 
-  // Handle book info update
   const handleUpdateBookInfo = useCallback(
     async (input: Parameters<typeof updateBook>[1]) => {
       if (bookId) {
@@ -911,7 +829,6 @@ export function BookEditor() {
     [bookId, updateBook]
   );
 
-  // Handle book deletion
   const handleDeleteBook = useCallback(async () => {
     if (bookId) {
       await deleteBook(bookId);
@@ -919,7 +836,6 @@ export function BookEditor() {
     }
   }, [bookId, deleteBook, navigate]);
 
-  // Manual save-version: flush then create a named version
   const handleSaveVersion = useCallback(async () => {
     if (!bookId) return;
     await flushEditorContent();
@@ -942,8 +858,6 @@ export function BookEditor() {
     }
   }, [bookId, saveVersionName, t]);
 
-  // Close trigger: keyed on bookId only so it fires on book change/unmount,
-  // not on chapter switches (which would otherwise re-run via flushEditorContent's identity).
   const flushEditorContentRef = useRef(flushEditorContent);
   useEffect(() => {
     flushEditorContentRef.current = flushEditorContent;
@@ -952,11 +866,7 @@ export function BookEditor() {
     return () => {
       if (!bookId) return;
       metricsService.endSession();
-      // A Book of the Tutorial Library takes no Checkpoint (ADR 0008).
       if (isTutorialLibraryActive()) return;
-      // Fire-and-forget: the unmount cleanup cannot await reliably. Tracked so
-      // a Tutorial switch waits for it instead of finishing it in the other
-      // Library.
       void trackAuthorLibraryWork(
         (async () => {
           await metricsService.flushNow();
@@ -1051,7 +961,6 @@ export function BookEditor() {
 
   return (
     <div className={`flex flex-col h-full overflow-hidden ${focusMode ? "focus-mode" : ""}`}>
-      {/* Title bar - hidden in focus mode */}
       {!focusMode && (
         <TooltipGroup>
           {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: a top-level <header> is the banner landmark, which takes aria-label; Biome cannot infer the role. */}
@@ -1062,9 +971,7 @@ export function BookEditor() {
             ref={setTitleBar}
             className="@container h-12 shrink-0 border-b border-border flex items-center px-2 sm:px-4 gap-2 md:gap-4"
           >
-            {/* Navigation group: one gap-1 rhythm, like the actions group */}
             <div className="flex shrink-0 items-center gap-1">
-              {/* Mobile chapter toggle */}
               <Tooltip content={t("chapters.title")}>
                 <button
                   type="button"
@@ -1093,7 +1000,6 @@ export function BookEditor() {
                 </button>
               </Tooltip>
 
-              {/* Desktop sidebar toggle */}
               <Tooltip
                 content={showSidebar ? t("chapters.hideSidebar") : t("chapters.showSidebar")}
                 shortcut="bookEditor.toggleSidebar"
@@ -1134,9 +1040,7 @@ export function BookEditor() {
               )}
             </div>
 
-            {/* Actions group: every item sits gap-1 apart */}
             <div className="flex shrink-0 items-center gap-1">
-              {/* Save status */}
               <span data-tutorial="book-editor.save-status" className="inline-flex">
                 <SaveStatus
                   status={saveStatus}
@@ -1147,7 +1051,6 @@ export function BookEditor() {
                 />
               </span>
 
-              {/* Sync */}
               <span data-tutorial="book-editor.sync" className="inline-flex">
                 <SyncStatusButton defaultScope="books" />
               </span>
@@ -1175,7 +1078,6 @@ export function BookEditor() {
                 </button>
               </Tooltip>
 
-              {/* Word count - hidden on narrow content */}
               <div className="hidden @2xl:block px-2 text-sm text-muted-foreground whitespace-nowrap">
                 {editorStats?.hasSelection ? (
                   <Tooltip content={t("editor.selectionStats")}>
@@ -1191,7 +1093,6 @@ export function BookEditor() {
                 )}
               </div>
 
-              {/* Desktop action buttons */}
               <div className="hidden @4xl:flex items-center gap-1">
                 <TitleBarAction
                   label={t("nav.exportBook")}
@@ -1214,7 +1115,6 @@ export function BookEditor() {
                   onPress={() => setShowSettingsDialog(true)}
                 />
 
-                {/** Theme toggle */}
                 <ThemeToggle variant="dropdown" />
 
                 {IS_DESKTOP && (
@@ -1232,7 +1132,6 @@ export function BookEditor() {
                   </Tooltip>
                 )}
 
-                {/* Focus mode toggle */}
                 <Tooltip content={t("nav.focusMode")} shortcut="bookEditor.focusMode">
                   <button
                     type="button"
@@ -1246,7 +1145,6 @@ export function BookEditor() {
                 </Tooltip>
               </div>
 
-              {/* Mobile more menu */}
               <div className="relative @4xl:hidden">
                 <Tooltip content={t("common.more")}>
                   <button
@@ -1375,7 +1273,6 @@ export function BookEditor() {
       )}
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Mobile chapter drawer overlay */}
         {showMobileChapters && !focusMode && (
           <div
             {...mobileChaptersUnderlayProps}
@@ -1384,18 +1281,9 @@ export function BookEditor() {
           />
         )}
 
-        {/* Chapter sidebar */}
         {!focusMode && (
           <>
-            {/* Mobile drawer */}
             <FocusScope contain={showMobileChapters}>
-              {/* The drawer is a dialog only while open: role and aria-modal are
-                  set together, so aria-modal never appears without the role. A
-                  static role="dialog" is not an option - restoreChaptersFocus()
-                  skips focus restore when the active element is inside
-                  [role="dialog"], so a permanent dialog role strands focus in
-                  the closed drawer. The closed drawer is a labelled Pane, so it
-                  carries role="region" (its aria-label needs a role). */}
               {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is resolved by the same condition as aria-modal, which Biome cannot infer */}
               <div
                 ref={mobilePaneRef}
@@ -1442,7 +1330,6 @@ export function BookEditor() {
               </div>
             </FocusScope>
 
-            {/* Desktop sidebar — width controlled by drag */}
             <div
               ref={chapterPaneRef}
               className="hidden md:flex h-full relative shrink-0"
@@ -1485,17 +1372,12 @@ export function BookEditor() {
           </>
         )}
 
-        {/* Main editor area. Not an `@container`: the Chapter pane drag resizes
-            it on every pointer move, and on WebKit a size container here cost
-            a frame per step (issue #554). `relative z-0` gives it its own
-            stacking context, which keeps that drag inside the budget. */}
         <main
           className="flex-1 flex flex-col min-h-0 min-w-0 relative z-0"
           data-focus-pane="editor-main"
           tabIndex={-1}
           aria-label={t("panes.editorMain")}
         >
-          {/* Editor */}
           {currentChapter ? (
             <Editor
               ref={editorHandleRef}
@@ -1551,7 +1433,6 @@ export function BookEditor() {
             </div>
           )}
 
-          {/* Focus mode exit hint (hover, keyboard devices) */}
           {focusMode && !hideKeyboardHints && (
             <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-full text-sm opacity-0 hover:opacity-100 transition-opacity pointer-coarse:hidden">
               {t("editor.press")} <kbd className="px-2 py-0.5 bg-white/20 rounded mx-1">Esc</kbd>{" "}
@@ -1560,7 +1441,6 @@ export function BookEditor() {
             </div>
           )}
 
-          {/* Touch screens have neither hover nor Esc: keep a quiet way out on screen. */}
           {focusMode && (
             <button
               type="button"
@@ -1573,7 +1453,6 @@ export function BookEditor() {
           )}
         </main>
 
-        {/* Book Side Panel (footnotes + book notes) */}
         <BookSidePanel
           isOpen={showNotesChapter && !focusMode}
           activeTab={bookSidePanelTab}
@@ -1594,7 +1473,6 @@ export function BookEditor() {
 
       {pdfTextWarning}
 
-      {/* Export Dialog */}
       <ExportDialog
         isOpen={showExportDialog}
         onClose={() => setShowExportDialog(false)}
@@ -1602,7 +1480,6 @@ export function BookEditor() {
         chapters={chapters}
       />
 
-      {/* Book Settings Dialog */}
       <BookSettingsDialog
         isOpen={showSettingsDialog}
         onClose={() => setShowSettingsDialog(false)}
@@ -1611,7 +1488,6 @@ export function BookEditor() {
         onDelete={handleDeleteBook}
       />
 
-      {/* Version Panel */}
       {bookId && showVersionPanel && (
         <Suspense fallback={null}>
           <VersionPanel
@@ -1623,7 +1499,6 @@ export function BookEditor() {
         </Suspense>
       )}
 
-      {/* Save Version Name Dialog */}
       <Modal
         isOpen={showSaveVersionDialog}
         onClose={() => setShowSaveVersionDialog(false)}

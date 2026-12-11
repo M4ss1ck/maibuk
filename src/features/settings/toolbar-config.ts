@@ -39,12 +39,9 @@ export type ToolbarGroupId =
 
 export type ToolbarSection = "start" | "end";
 
-/** A Plugin toolbar button id, derived by the host as `plugin.<pluginId>.<localId>`. */
 export type PluginToolbarButtonId = `plugin.${string}.${string}`;
-/** Any toolbar button: a core group or a Plugin button. */
 export type ToolbarEntryId = ToolbarGroupId | PluginToolbarButtonId;
 
-/** The shape of a Plugin toolbar button id, whether or not its Plugin is registered. */
 export function isPluginToolbarButtonId(value: string): value is PluginToolbarButtonId {
   return isPluginContributionId(value);
 }
@@ -73,11 +70,9 @@ export type ToolbarEntry = ToolbarGroupPreference | ToolbarDividerPreference;
 export interface ToolbarConfig {
   start: ToolbarEntry[];
   end: ToolbarEntry[];
-  /** The Selection Toolbar's own order (ADR 0038); retained ids of absent Plugins keep their slots. */
   selectionToolbar: ToolbarEntryId[];
 }
 
-/** Canonical left-to-right order. Also the "append new groups" order for normalize. */
 export const ALL_GROUP_IDS = [
   "history",
   "font",
@@ -107,11 +102,6 @@ export const ALL_GROUP_IDS = [
   "export",
 ] as const satisfies readonly ToolbarGroupId[];
 
-/**
- * The Toolbar Buttons that may sit in the Selection Toolbar. Eligibility is
- * not default membership: `DEFAULT_SELECTION_TOOLBAR_IDS` decides what a new
- * or reset config holds, so a group can become addable without moving.
- */
 export const FLOATING_ELIGIBLE_IDS: ReadonlySet<string> = new Set([
   "basic-marks",
   "headings",
@@ -123,7 +113,6 @@ export const FLOATING_ELIGIBLE_IDS: ReadonlySet<string> = new Set([
   "line-height",
 ]);
 
-/** The Selection Toolbar's default buttons, in their default order. */
 export const DEFAULT_SELECTION_TOOLBAR_IDS: readonly ToolbarGroupId[] = [
   "basic-marks",
   "headings",
@@ -131,27 +120,19 @@ export const DEFAULT_SELECTION_TOOLBAR_IDS: readonly ToolbarGroupId[] = [
   "link-code",
 ];
 
-/**
- * The buttons the pre-ADR-0038 `floatingVisible` flag could have marked. Only
- * those flags upgrade; a group that became eligible later never joins an
- * existing author's Selection Toolbar.
- */
 const LEGACY_FLOATING_ELIGIBLE_IDS: ReadonlySet<string> = new Set(DEFAULT_SELECTION_TOOLBAR_IDS);
 
-/** The old flag could mark a core default or any Plugin button. */
 function isLegacyFloatingEligible(id: string): boolean {
   return LEGACY_FLOATING_ELIGIBLE_IDS.has(id) || isPluginToolbarButtonId(id);
 }
 
 const GROUP_ID_SET = new Set<string>(ALL_GROUP_IDS);
 
-/** Whether a toolbar button may appear in the selection toolbar. Plugin buttons always may. */
 export function isFloatingEligible(id: string): boolean {
   if (isPluginToolbarButtonId(id)) return true;
   return (FLOATING_ELIGIBLE_IDS as ReadonlySet<string>).has(id);
 }
 
-/** `D` marks a default divider boundary; strings are group ids in default (Start) order. */
 const DEFAULT_START_LAYOUT: (ToolbarGroupId | "D")[] = [
   "history",
   "D",
@@ -236,21 +217,15 @@ export function resetToolbarConfig(): ToolbarConfig {
   return makeDefaultConfig();
 }
 
-/** One toolbar button a Plugin declares; the host derives its full id. */
 export interface PluginToolbarButtonDeclaration {
-  /** The Plugin-local id: `[a-z][a-zA-Z0-9]{0,47}`, unique in the Plugin. */
   id: string;
-  /** The local Command id this button runs; resolved by the wiring slice. */
   command?: string;
-  /** A Lucide icon name, a relative `.svg` path, or inline elements (#531); resolved by the wiring slice. */
   icon?: PluginIconSpec;
-  /** A Toggle Button: shows on or off as the Plugin sets it with `toolbar.setPressed`. */
   toggle?: boolean;
 }
 
 export interface PluginToolbarRegistration {
   buttons: readonly PluginToolbarButtonDeclaration[];
-  /** Same-Plugin button renames: old local id → new local id. */
   buttonRenames?: Readonly<Record<string, string>>;
 }
 
@@ -261,16 +236,12 @@ interface RegisteredToolbarPlugin {
   buttons: readonly PluginToolbarButtonDef[];
 }
 
-/** One live Plugin toolbar button: its derived id plus what its declaration carried. */
 export interface PluginToolbarButtonDef {
   id: PluginToolbarButtonId;
   pluginId: string;
   localId: string;
-  /** The local Command id this button runs; labels resolve through the Command registry. */
   command?: string;
-  /** A Lucide icon name, a relative `.svg` path, or inline elements (#531). */
   icon?: PluginIconSpec;
-  /** A Toggle Button: its pressed state is the Plugin's, set with `toolbar.setPressed`. */
   toggle?: boolean;
 }
 
@@ -288,7 +259,6 @@ export function toolbarRegistryRevision(): number {
   return toolbarRevision;
 }
 
-/** Runs after every toolbar register and unregister. Returns unregister. */
 export function onToolbarRegistryChange(listener: () => void): () => void {
   toolbarListeners.add(listener);
   return () => {
@@ -296,12 +266,6 @@ export function onToolbarRegistryChange(listener: () => void): () => void {
   };
 }
 
-/**
- * Admits a Plugin's toolbar buttons into the shared registry. The host derives
- * every full id as `plugin.<pluginId>.<localId>`, so a declaration can never
- * name another owner's button. Registering the same Plugin again updates it in
- * place, keeping its place in the append order. Returns unregister.
- */
 export function registerToolbarButtons(
   pluginId: string,
   registration: PluginToolbarRegistration
@@ -331,7 +295,6 @@ export function registerToolbarButtons(
   const renames = collapseContributionRenames(registration.buttonRenames ?? {}, declared, "button");
   const previous = toolbarPlugins.get(pluginId);
   const token = Symbol(pluginId);
-  // Token guards a stale unregister after a re-register, like Commands.
   const record: RegisteredToolbarPlugin & { token: symbol } = {
     pluginId,
     order: previous?.order ?? toolbarRegistrationOrder++,
@@ -355,28 +318,20 @@ function registeredToolbarPlugins(): RegisteredToolbarPlugin[] {
   return [...toolbarPlugins.values()].sort((a, b) => a.order - b.order);
 }
 
-/** Every live Plugin toolbar button, in registration then declaration order. */
 export function registeredToolbarButtons(): PluginToolbarButtonDef[] {
   return registeredToolbarPlugins().flatMap((plugin) => [...plugin.buttons]);
 }
 
-/** Every live Plugin toolbar button id, in registration then declaration order. */
 export function registeredToolbarButtonIds(): PluginToolbarButtonId[] {
   return registeredToolbarButtons().map((button) => button.id);
 }
 
-/**
- * Whether a toolbar entry renders: core groups always do; a `plugin.` button
- * only while its Plugin is registered. Absent Plugin ids stay in the config
- * as retained arrangement but render nothing until the Plugin returns.
- */
 export function isLiveToolbarEntry(id: string): boolean {
   if (GROUP_ID_SET.has(id)) return true;
   if (!isPluginToolbarButtonId(id)) return false;
   return registeredToolbarButtonIds().includes(id);
 }
 
-/** The rename maps of every registered Plugin, for settings migration. */
 export function pluginToolbarButtonRenames(): ReadonlyMap<
   string,
   Readonly<Record<string, string>>
@@ -384,11 +339,6 @@ export function pluginToolbarButtonRenames(): ReadonlyMap<
   return new Map(registeredToolbarPlugins().map((plugin) => [plugin.pluginId, plugin.renames]));
 }
 
-/**
- * Applies a registered Plugin's rename map to a stored button id. A Plugin
- * that is absent keeps its stored ids as they are: the arrangement is retained
- * for its return.
- */
 export function resolveToolbarButtonRename(value: string): string {
   const pluginId = pluginIdOfToolbarButton(value);
   if (pluginId === null) return value;
@@ -397,22 +347,12 @@ export function resolveToolbarButtonRename(value: string): string {
   return renamed === undefined ? value : `${PLUGIN_PREFIX}${pluginId}.${renamed}`;
 }
 
-/**
- * A stored id to the button it names today, or null when it names nothing.
- * Unknown ids under `plugin.` are kept as they are (retained preference);
- * everything else unknown is dropped.
- */
 export function resolveStoredToolbarButtonId(rawId: string): ToolbarEntryId | null {
   const renamed = resolveToolbarButtonRename(rawId);
   if (GROUP_ID_SET.has(renamed)) return renamed as ToolbarGroupId;
   return isPluginToolbarButtonId(renamed) ? renamed : null;
 }
 
-/**
- * Moves retained preferences to a registered Plugin's renamed button ids.
- * A Plugin that is absent has no rename map, so its ids stay as they are.
- * Returns the same config object when nothing changes.
- */
 export function applyToolbarButtonRenames(config: ToolbarConfig): ToolbarConfig {
   if (pluginToolbarButtonRenames().size === 0) return config;
   let changed = false;
@@ -429,8 +369,6 @@ export function applyToolbarButtonRenames(config: ToolbarConfig): ToolbarConfig 
       return { entry, next, owned: next === entry.id };
     })
   );
-  // Ids with an entry of their own: a migrated old id pointing at one is
-  // dropped, so the declared entry's own flags win wherever it sits.
   const ownedIds = new Set<string>();
   for (const lane of mapped) {
     for (const info of lane) {
@@ -472,13 +410,6 @@ export function applyToolbarButtonRenames(config: ToolbarConfig): ToolbarConfig 
   return { start: nextStart, end: nextEnd, selectionToolbar: nextSelection };
 }
 
-/**
- * Appends every registered Plugin button missing from the config to the end
- * of Start, preserving the author's arrangement. An author's visibility and
- * Selection Toolbar slots for a retained button survive its absence because
- * `normalizeToolbarConfig` keeps unknown `plugin.` ids. A new button joins the
- * Selection Toolbar too, at its end.
- */
 export function withRegisteredToolbarButtons(config: ToolbarConfig): ToolbarConfig {
   const known = new Set<string>();
   for (const entry of [...config.start, ...config.end]) {
@@ -501,8 +432,6 @@ export function normalizeToolbarConfig(value: unknown): ToolbarConfig {
   }
   const seenGroups = new Set<string>();
   const seenDividers = new Set<string>();
-  // Before ADR 0038 each entry carried a `floatingVisible` flag; an upgrade
-  // reads them once to build the Selection Toolbar's own list.
   const legacyFloating = new Set<string>();
 
   const normalizeLane = (lane: unknown): ToolbarEntry[] => {
@@ -656,11 +585,6 @@ export function setGroupToolbarVisible(
   return mapGroups(config, id, { toolbarVisible: visible });
 }
 
-/**
- * The List switch (ADR 0038): removes a button from the Selection Toolbar, or
- * inserts it after the Selection Toolbar's last button that comes before it in
- * the Editor Toolbar, or first when none does.
- */
 export function setSelectionToolbarMember(
   config: ToolbarConfig,
   id: ToolbarEntryId,
@@ -705,7 +629,6 @@ export function removeDivider(
   return withLane(config, section, next);
 }
 
-/** The Selection Toolbar's buttons that render now, in its own order. */
 export function liveSelectionToolbarIds(config: ToolbarConfig): ToolbarEntryId[] {
   return config.selectionToolbar.filter((id) => isFloatingEligible(id) && isLiveToolbarEntry(id));
 }
@@ -727,11 +650,7 @@ export function suppressOrphanDividers(entries: ToolbarEntry[]): ToolbarEntry[] 
   return result;
 }
 
-/** What the Editor Toolbar renders of a lane: shown, live buttons, and no orphan dividers. */
 export function displayedToolbarEntries(entries: ToolbarEntry[]): ToolbarEntry[] {
-  // Retained buttons of absent Plugins stay in the config but render nothing:
-  // dropping them before orphan suppression leaves no empty boundary and no
-  // doubled dividers.
   return suppressOrphanDividers(
     entries.filter(
       (entry) => entry.kind === "divider" || (entry.toolbarVisible && isLiveToolbarEntry(entry.id))
@@ -739,29 +658,21 @@ export function displayedToolbarEntries(entries: ToolbarEntry[]): ToolbarEntry[]
   );
 }
 
-/** A place between shown entries: `index` counts the entries the author sees in that lane. */
 export interface ToolbarSlot {
   section: ToolbarSection;
   index: number;
 }
 
-/** The lane index a shown slot stands for: just before the shown entry at that slot. */
 function laneIndexOfSlot<T>(lane: T[], shown: T[], index: number): number {
   if (index < shown.length) return lane.indexOf(shown[index]);
   return shown.length === 0 ? lane.length : lane.indexOf(shown[shown.length - 1]) + 1;
 }
 
-/** Whether a Toolbar Divider may sit at a shown slot: never at a lane's end, never beside another. */
 export function toolbarSlotAcceptsDivider(shown: ToolbarEntry[], index: number): boolean {
   if (index <= 0 || index >= shown.length) return false;
   return shown[index - 1].kind !== "divider" && shown[index].kind !== "divider";
 }
 
-/**
- * Moves an entry to a shown slot of the Editor Toolbar, showing it if it was
- * hidden. A divider not in the config yet (pulled from the Divider source) is
- * added there.
- */
 export function placeToolbarEntry(
   config: ToolbarConfig,
   entry: ToolbarEntry,
@@ -781,7 +692,6 @@ export function placeToolbarEntry(
   return withLane(without, slot.section, lane);
 }
 
-/** Dropped outside the toolbar: a button hides in place, a divider is deleted. */
 export function hideToolbarEntry(config: ToolbarConfig, id: string): ToolbarConfig {
   const apply = (lane: ToolbarEntry[]): ToolbarEntry[] =>
     lane.flatMap((entry) => {
@@ -791,14 +701,6 @@ export function hideToolbarEntry(config: ToolbarConfig, id: string): ToolbarConf
   return { ...config, start: apply(config.start), end: apply(config.end) };
 }
 
-/**
- * Deletes the dividers a move made redundant: one that the Editor Toolbar
- * rendered before the move (in either lane of `before`) and no longer renders
- * after it, because the move left it side by side with another divider or at a
- * lane's edge. A divider that was never rendered, such as one beside a hidden
- * button or one stored at a lane's edge, is kept, so it returns if the button
- * is shown again. Returns `config` itself when nothing is removed.
- */
 export function mergeToolbarDividers(config: ToolbarConfig, before: ToolbarConfig): ToolbarConfig {
   const wasShown = new Set(
     [...displayedToolbarEntries(before.start), ...displayedToolbarEntries(before.end)].flatMap(
@@ -818,7 +720,6 @@ export function mergeToolbarDividers(config: ToolbarConfig, before: ToolbarConfi
   return { ...config, start, end };
 }
 
-/** Moves a button to a shown slot of the Selection Toolbar, adding it if it was out. */
 export function placeSelectionToolbarEntry(
   config: ToolbarConfig,
   id: ToolbarEntryId,

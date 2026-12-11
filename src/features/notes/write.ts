@@ -1,14 +1,3 @@
-// Narrow write path for Notes (ADR 0005): every mutation of the notes table
-// goes through here — normalize, persist, return the stored Note, emit the
-// Change. Stores, Version Restore, Import, and the sync serializer all call
-// these; nobody hand-signals. View updates stay in the Zustand store. The
-// optional `viewMeta` marks a store's own write (STORE_VIEW): view refresh
-// skips it because that store re-reads its view itself.
-//
-// Each statement auto-commits on its own (the Tauri pool cannot hold
-// BEGIN/COMMIT across calls), so multi-write paths emit for data already
-// persisted before rethrowing a partial failure.
-
 import { getDatabase } from "@/lib/db";
 import { assertWritableId } from "@/features/tutorial/library-switch";
 import { recordTombstone } from "@/features/sync/tombstones";
@@ -69,14 +58,12 @@ export function toNote(row: Record<string, unknown>): Note {
     collapsedHeadings: parseCollapsedHeadings(row.collapsed_headings),
     createdAt: row.created_at as number,
     updatedAt: row.updated_at as number,
-    // Fall back to updated_at for rows created before the column existed.
     contentUpdatedAt: (row.content_updated_at as number | null) ?? (row.updated_at as number),
   };
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/** A Book Note writes in its Book's language; an Unfiled Note in the app's. */
 async function defaultNoteLanguage(db: DatabaseAdapter, bookId: string | null): Promise<string> {
   if (bookId) {
     const rows = await db.select<{ language: string | null }[]>(
@@ -156,17 +143,10 @@ export async function createNoteRow(
   } catch {
     stored = null;
   }
-  // A read-back failure after the durable write still emits below.
   await emitChange({ entity: "note", id, origin, kind: "content" }, viewMeta);
   return stored ?? note;
 }
 
-/**
- * Resolves with the note as stored, or null when it no longer exists.
- * Title/content edits are content Changes (they move Last Edited);
- * tagging, pinning, filing, language, and reordering are metadata Changes.
- * updated_at always bumps as the sync conflict clock.
- */
 export async function updateNoteRow(
   input: UpdateNoteInput,
   origin: ChangeOrigin,
@@ -211,16 +191,12 @@ export async function updateNoteRow(
         updated.id,
       ],
     },
-    // Note body text is searchable; title matches stay the palette's own job.
     ...noteSearchStatements(
       { id: updated.id, bookId: updated.bookId, content: updated.content },
       now
     ),
   ]);
 
-  // Capture this save's stored result before unrelated awaits (reindex,
-  // emission): a later save must not replace it with newer content. A
-  // read-back failure after the durable write still emits below.
   let stored: Note | null = null;
   try {
     stored = await readNote(updated.id);
@@ -230,8 +206,6 @@ export async function updateNoteRow(
   const own: Note = stored ?? updated;
 
   if (input.content !== undefined) {
-    // The link index is derived data: a failure there must not turn a
-    // persisted save into a failure.
     await reindexSource({
       sourceType: "note",
       sourceId: updated.id,
@@ -242,7 +216,6 @@ export async function updateNoteRow(
   return own;
 }
 
-/** Local delete: records a tombstone so sync carries the deletion. */
 export async function deleteNoteRow(
   id: string,
   origin: ChangeOrigin,
@@ -267,11 +240,6 @@ export async function deleteNoteRow(
   await emitChange({ entity: "note", id, origin, kind: "content" }, viewMeta);
 }
 
-/**
- * Removal of a note deleted on another device. Records no tombstone (the
- * server already has the deletion, and a tombstone would block pulling the
- * note back if another device restores it).
- */
 export async function removeNoteRow(id: string, origin: ChangeOrigin): Promise<void> {
   assertWritableId(id);
   await flushForOutsideWrite(origin);
@@ -297,8 +265,6 @@ export async function reorderNoteRows(
     typeof item === "string" ? { id: item, pinned: undefined } : item
   );
 
-  // Only rows that actually persisted earn a notification: zero durable
-  // writes means zero Changes, and unpersisted ids are never announced.
   const persistedIds: string[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const item = ordered[i];
@@ -330,10 +296,6 @@ export async function reorderNoteRows(
   }
 }
 
-/**
- * Collapsed headings are editor view state, invisible to sync (the checksum
- * normalizes them out), so saving them emits no Change.
- */
 export async function saveCollapsedHeadingsRow(
   noteId: string,
   collapsedHeadings: string[]
@@ -346,14 +308,6 @@ export async function saveCollapsedHeadingsRow(
   ]);
 }
 
-/**
- * Replace the local note row with a synced snapshot (pull or local restore).
- * The device's collapsed headings win over the snapshot's: they are view
- * state, not content. A metadata-only change preserves the existing Last
- * Edited instead of adopting the snapshot's clock; legacy snapshots without
- * contentUpdatedAt fall back to updatedAt only when the content actually
- * changed. Resolves with the note as stored.
- */
 export async function applyNoteSnapshotData(
   snapshot: NoteSnapshot,
   origin: ChangeOrigin
@@ -373,9 +327,6 @@ export async function applyNoteSnapshotData(
       ? JSON.stringify(existing.collapsedHeadings)
       : (note.collapsedHeadings ?? "[]");
 
-  // Classify against the current row so a metadata-only Pull keeps its kind
-  // and timestamp. A fresh row (or a local restore, which reads as a new
-  // local edit) is always content.
   const now = nowSeconds();
   let kind: ChangeKind = "content";
   const updatedAt = origin === "local" ? now : note.updatedAt;
@@ -407,13 +358,9 @@ export async function applyNoteSnapshotData(
         contentUpdatedAt,
       ],
     },
-    // A synced or restored Note is searchable exactly like a local save.
     ...noteSearchStatements({ id: note.id, bookId: note.bookId, content: note.content }, now),
   ]);
 
-  // Capture this apply's stored result before the emission's awaits: a later
-  // save must not replace it. A read-back failure after the durable write
-  // still emits below.
   let stored: Note | null = null;
   try {
     stored = await readNote(note.id);

@@ -1,4 +1,3 @@
-/** Release numbers as numbers: "v0.10.1" → [0, 10, 1]. A missing part counts as 0. */
 function parts(number: string): number[] {
   return number
     .trim()
@@ -7,7 +6,6 @@ function parts(number: string): number[] {
     .map((part) => Number.parseInt(part, 10) || 0);
 }
 
-/** Negative when `a` is the older Release, positive when it is the newer one. */
 export function compareReleaseNumbers(a: string, b: string): number {
   const left = parts(a);
   const right = parts(b);

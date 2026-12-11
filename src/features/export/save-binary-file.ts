@@ -1,6 +1,5 @@
 import { IS_WEB, getDialog, getFileSystem } from "@/lib/platform";
 
-/** Slugifies a title into a safe filename with the given extension. */
 export function exportFilename(title: string, extension: string): string {
   const slug = title
     .trim()
@@ -10,11 +9,6 @@ export function exportFilename(title: string, extension: string): string {
   return `${slug || "untitled"}.${extension}`;
 }
 
-/**
- * Saves binary data to disk. On the web build it triggers a download; on
- * desktop it opens a native save dialog. Returns true if a file was written,
- * false if the user cancelled the desktop dialog.
- */
 export async function saveBinaryFile(
   filename: string,
   bytes: Uint8Array,

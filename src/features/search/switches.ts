@@ -4,11 +4,8 @@ import { persist } from "zustand/middleware";
 export const SEARCH_SWITCHES_STORAGE_KEY = "maibuk-search-switches";
 
 export interface SearchSwitches {
-  /** Match the query's case exactly; off ignores case. Literal queries always ignore accents. */
   matchCase: boolean;
-  /** Match whole words only. */
   wholeWord: boolean;
-  /** Read the query as a regular expression. */
   regex: boolean;
 }
 
@@ -27,12 +24,6 @@ function normalizeSwitches(raw: unknown): SearchSwitches {
   };
 }
 
-/**
- * The Library Search and Find and Replace switches as one shared state, kept
- * on this device only like Recent and Custom Shortcuts: toggling in the
- * palette field changes the editor panel's search and vice versa. Never
- * synced, never in Backups.
- */
 export const useSearchSwitchesStore = create<SearchSwitchesState>()(
   persist(
     (set) => ({
