@@ -19,7 +19,6 @@ export interface SpellCheckDictionariesState {
   remove: (language: string) => Promise<void>;
 }
 
-// Not persisted: the installed files are the truth on this device.
 export const useSpellCheckDictionaries = create<SpellCheckDictionariesState>((set, get) => ({
   installed: [],
   downloading: [],

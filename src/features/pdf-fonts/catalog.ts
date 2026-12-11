@@ -1,11 +1,3 @@
-// The two families the PDF exporter can embed are pinned to upstream commits
-// and never mirrored. Re-pinning a file is an edit here; an old copy on a
-// device then reads as not installed.
-//
-// `coverage` is the intersection of the fontkit `characterSet` over every file
-// of that font (all four Latin styles, both CJK styles), so a listed code point
-// exists in every style the exporter may ask for. Re-pinning a file must
-// regenerate these ranges.
 import { builtInFontsCanRender } from "@/features/export/pdf-text-support";
 import type { PdfFont, PdfFontId, PdfFontPlan } from "@/features/pdf-fonts/types";
 import type { PinnedFile } from "@/lib/verified-download";
@@ -87,13 +79,11 @@ export const PDF_FONT_CATALOG: readonly PdfFont[] = [
   },
 ];
 
-/** The i18n key naming what each font can show. */
 export const PDF_FONT_NAME_KEYS = {
   latin: "settings.pdfFontLatinName",
   cjk: "settings.pdfFontCjkName",
 } as const;
 
-/** Download size in decimal megabytes, for display. */
 export function pdfFontSizeMb(font: PdfFont): number {
   const { regular, bold, italic, boldItalic } = font.files;
   const files = [regular, bold, italic, boldItalic].filter((file) => file !== undefined);
@@ -134,12 +124,6 @@ function covers(coverage: string, codePoint: number): boolean {
 const CONTROL = /\p{Cc}/u;
 const SOFT_HYPHEN = 0xad;
 
-/**
- * What the PDF needs to render `text`: which installed fonts to embed, whether
- * anything stays uncovered, and which uninstalled fonts would fix that.
- * A font joins the stack only for code points earlier ones do not cover, so a
- * Latin-only book never loads the CJK font.
- */
 export function pdfFontPlan(text: string, installedIds: readonly PdfFontId[]): PdfFontPlan {
   if (builtInFontsCanRender(text)) return { stack: [], missing: false, offers: [] };
 
@@ -165,9 +149,6 @@ export function pdfFontPlan(text: string, installedIds: readonly PdfFontId[]): P
   }
 
   const uncovered = points.filter((codePoint) => !covered.has(codePoint));
-  // With no font embedded the built-in fonts still draw the WinAnsi characters,
-  // so only the characters they cannot show justify a download (Latin does not
-  // fix an emoji). Once a font is embedded every uncovered character is a gap.
   const offered =
     stack.length === 0
       ? uncovered.filter((codePoint) => !builtInFontsCanRender(String.fromCodePoint(codePoint)))
@@ -176,8 +157,6 @@ export function pdfFontPlan(text: string, installedIds: readonly PdfFontId[]): P
     offered.filter((codePoint) => !covered.has(codePoint) && covers(font.coverage, codePoint));
 
   const offers: PdfFont[] = [];
-  // Pick the font that adds the most uncovered code points first, so mixed
-  // text suggests CJK before Latin and a Polish book suggests Latin alone.
   const candidates = PDF_FONT_CATALOG.filter((font) => !installedIds.includes(font.id));
   while (true) {
     let best: PdfFont | null = null;

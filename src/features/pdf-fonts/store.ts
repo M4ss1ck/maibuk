@@ -14,7 +14,6 @@ export interface PdfFontsState {
   remove: (id: PdfFontId) => Promise<void>;
 }
 
-// Not persisted: the installed files are the truth on this device.
 export const usePdfFonts = create<PdfFontsState>((set, get) => ({
   installed: [],
   downloading: [],

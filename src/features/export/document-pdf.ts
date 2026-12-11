@@ -1,10 +1,3 @@
-/**
- * Generates a standalone PDF from a single chapter or note.
- *
- * Reuses the book-export PDF pipeline (react-pdf styles + HTML content
- * renderer) so a single document exports with the same typography as a full
- * book, but without cover, table of contents, or chapter numbering.
- */
 import { createElement } from "react";
 import { pdf, Font, Document, Page, Text, View } from "@react-pdf/renderer";
 import { createPdfStyles } from "@/features/export/pdf-styles";
@@ -23,10 +16,6 @@ function ensureHyphenation() {
   hyphenationRegistered = true;
 }
 
-/**
- * Builds a PDF Blob from a single document's HTML. A centered title is
- * rendered as a header when provided.
- */
 export async function generateDocumentPdf(html: string, title: string): Promise<Blob> {
   ensureHyphenation();
 

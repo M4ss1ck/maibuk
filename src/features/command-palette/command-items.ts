@@ -11,11 +11,8 @@ import type { LocaleArrayKey } from "@/lib/locale-keys";
 import type { PaletteItem, PaletteTranslate } from "@/features/command-palette/palette-index";
 
 export interface BuildCommandItemsOptions {
-  /** Every bound Command and its state, read before the palette opened. */
   snapshot: ReadonlyMap<CommandId, "runnable" | "disabled">;
-  /** Labels and keyword lists, resolved through locale keys. */
   t: PaletteTranslate;
-  /** The UI language; both app languages take Voice Commands. */
   language: DictationLanguage;
   customVoice: CustomVoiceCommands;
 }
@@ -26,11 +23,6 @@ function keywordsOf(t: BuildCommandItemsOptions["t"], key: LocaleArrayKey): stri
   return raw.filter((entry): entry is string => typeof entry === "string");
 }
 
-/**
- * One palette item per listed Command. Only Commands are built here; Books,
- * Chapters, Notes, Canvases, nested pages, Settings rows, and entry-point
- * buttons arrive in later slices through their own builders beside this one.
- */
 export function buildCommandItems({
   snapshot,
   t,

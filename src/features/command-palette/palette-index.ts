@@ -11,10 +11,6 @@ export type PaletteItemKind =
   | "canvas"
   | "settingsRow";
 export type PalettePage = "root" | "chapters" | "books" | "notes" | "canvases";
-/**
- * What the palette lists: Commands (Commands mode) or the Library's work
- * (Library Search). The mode follows the input, never a switch.
- */
 export type PaletteMode = "commands" | "library";
 export type PaletteSectionId =
   | "recent"
@@ -43,29 +39,20 @@ export const PALETTE_SECTION_ORDER: readonly PaletteSectionId[] = [
 
 export const PALETTE_SECTION_CAP = 50;
 
-/** How many rows an empty query lists on root: Recent first, then Suggested. */
 export const PALETTE_EMPTY_ROOT_LIMIT = 10;
 
-/** The character that puts the palette in Commands mode; it is never searched. */
 export const PALETTE_COMMAND_PREFIX = ">";
 
-/** Which mode the typed input asks for: a leading `>` means Commands. */
 export function paletteModeOf(input: string): PaletteMode {
   return input.startsWith(PALETTE_COMMAND_PREFIX) ? "commands" : "library";
 }
 
-/** What to search for: the input without the Commands prefix. */
 export function paletteQueryText(input: string): string {
   return input.startsWith(PALETTE_COMMAND_PREFIX)
     ? input.slice(PALETTE_COMMAND_PREFIX.length)
     : input;
 }
 
-/**
- * The kinds each mode lists. A nested page narrows Library Search, so it
- * belongs to that mode alone; Commands mode never lists the author's work and
- * Library Search never lists Commands or Settings rows.
- */
 const MODE_KINDS: Readonly<Record<PaletteMode, ReadonlySet<PaletteItemKind>>> = {
   commands: new Set<PaletteItemKind>(["command", "settingsRow"]),
   library: new Set<PaletteItemKind>(["page", "book", "chapter", "note", "canvas"]),
@@ -75,10 +62,6 @@ function modeKeeps(item: PaletteItem, mode: PaletteMode): boolean {
   return MODE_KINDS[mode].has(item.kind);
 }
 
-/**
- * What an empty Commands mode offers besides Recent, in order. A key the
- * screen does not offer, or cannot run now, is skipped.
- */
 export const PALETTE_SUGGESTED_COMMAND_KEYS: readonly string[] = [
   "command:bookList.newBook",
   "command:notes.newNote",
@@ -91,10 +74,6 @@ export const PALETTE_SUGGESTED_COMMAND_KEYS: readonly string[] = [
   "command:global.gotoMetrics",
 ];
 
-/**
- * What an empty Library Search offers besides Recent: the nested pages, in the
- * order the kinds are named, how the author learns each one is browsable here.
- */
 export const PALETTE_SUGGESTED_PAGE_KEYS: readonly string[] = [
   "page:chapters",
   "page:books",
@@ -102,7 +81,6 @@ export const PALETTE_SUGGESTED_PAGE_KEYS: readonly string[] = [
   "page:canvases",
 ];
 
-/** Labels, descriptions, and keyword lists, resolved through locale keys. */
 export type PaletteTranslate = KeyTranslate;
 
 export interface PaletteItem {
@@ -115,21 +93,12 @@ export interface PaletteItem {
   detail?: string;
   bookId?: string;
   targetPage?: PalettePage;
-  /**
-   * Text-section only: the best snippet with its highlight ranges, and the
-   * total matches across the item. Title rows never carry these.
-   */
   snippet?: {
     text: string;
     highlights: readonly (readonly [number, number])[];
   };
   matchCount?: number;
-  /** Text-section Canvas rows only: the card the snippet's block belongs to. */
   cardId?: string;
-  /**
-   * Text-section only: the accessible name, naming the kind, title, Book,
-   * and snippet text. Title rows name themselves through their label.
-   */
   accessibleName?: string;
 }
 
@@ -205,8 +174,6 @@ function pageKeeps(item: PaletteItem, query: PaletteQuery): boolean {
     case "canvases":
       return item.kind === "canvas";
     case "chapters":
-      // The Chapters page narrows to the open Book's Chapters in the Book
-      // Editor; outside it there is no open Book, so it lists every Chapter.
       return (
         item.kind === "chapter" && (query.openBookId == null || item.bookId === query.openBookId)
       );
@@ -271,8 +238,6 @@ export function preparePaletteIndex(items: readonly PaletteItem[]): PaletteIndex
 interface ScoredEntry {
   entry: PreparedPaletteItem;
   score: number;
-  // The raw fuzzysort result is kept so its `indexes` copy materializes only
-  // for survivors in toResult, not for every match.
   labelMatch: FuzzysortResult | null;
 }
 
@@ -292,8 +257,6 @@ function scoreEntry(
   foldedQuery: string,
   chapterBoostBookId: string | null
 ): ScoredEntry | null {
-  // Single-character queries skip the ordered scan: fuzzysort's own
-  // bitflags check rejects entries missing the character faster.
   if (foldedQuery.length > 1 && !isSubsequence(entry.foldedHaystack, foldedQuery)) return null;
   const labelMatch = fuzzysort.single(trimmed, entry.labelTarget);
   let bestTermScore: number | null = null;
@@ -347,8 +310,6 @@ function insertBounded(list: ScoredEntry[], hit: ScoredEntry): void {
   const hitRank = hit.entry.labelRank;
   const hitKey = hit.entry.item.key;
   if (list.length >= PALETTE_SECTION_CAP) {
-    // Fast path with the same order as below: most hits are worse than the
-    // current cutoff, so one inlined compare rejects them without a search.
     const worst = list[list.length - 1];
     if (hitScore < worst.score) return;
     if (hitScore === worst.score) {
@@ -405,8 +366,6 @@ export function searchPalette(index: PaletteIndex, query: PaletteQuery): Palette
         suggested.push({ item: entry.item, score: 0, highlights: [] });
       }
       if (suggested.length > 0) {
-        // Library Search suggests pages, Commands mode suggests Commands, so
-        // the header names what the author can come back to.
         sections.push({ id: commandsMode ? "suggested" : "pages", results: suggested });
       }
       return sections;
@@ -422,8 +381,6 @@ export function searchPalette(index: PaletteIndex, query: PaletteQuery): Palette
   }
 
   const foldedQuery = fold(trimmed);
-  // Hoisted out of the per-entry loop: the open-Book chapter boost applies at
-  // most to chapters of one Book.
   const chapterBoostBookId =
     (query.page === "root" || query.page === "chapters") && query.openBookId != null
       ? query.openBookId
@@ -469,9 +426,6 @@ export function searchPalette(index: PaletteIndex, query: PaletteQuery): Palette
     if (sectionId === "recent") continue;
     const list = bySection.get(sectionId);
     if (!list || list.length === 0) continue;
-    // insertBounded maintains this same order; re-sort through the canonical
-    // comparator so compareResults defines the final order (linear: the input
-    // is already ordered).
     list.sort(compareResults);
     sections.push({ id: sectionId, results: list.map((scored) => toResult(scored)) });
   }

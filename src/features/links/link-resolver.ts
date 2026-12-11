@@ -1,4 +1,3 @@
-// src/features/links/link-resolver.ts
 import type { LinkTargetType } from "@/features/links/types";
 import { parseLinkUri } from "@/features/links/link-uri";
 
@@ -12,7 +11,7 @@ export interface ResolverData {
 
 export interface ResolvedTarget {
   type: LinkTargetType;
-  id: string; // noteId | bookId | chapterId
+  id: string;
   headingId?: string;
   title: string;
   bookId?: string;
@@ -109,10 +108,6 @@ export function resolveByTitle(title: string, data: ResolverData): ResolvedTarge
   return null;
 }
 
-/**
- * Resolves a link by URI (preferred) with a label/title fallback (D2).
- * `hrefOrTitle` may be a `maibuk://` URI or a raw title (freshly typed [[Title]]).
- */
 export function resolveLink(
   hrefOrTitle: string,
   label: string | undefined,

@@ -12,7 +12,6 @@ function darken(hex: string, amount: number): string {
   return `#${channels.join("")}`.toUpperCase();
 }
 
-/** The four primary properties an accent color sets on the document root. */
 export function accentColorVars(color: string): Record<string, string> {
   const hover = darken(color, 0.12);
   return {
@@ -23,7 +22,6 @@ export function accentColorVars(color: string): Record<string, string> {
   };
 }
 
-/** Apply a committed or transient accent without writing the settings store. */
 export function applyAccentColor(color: string): void {
   const root = document.documentElement;
   for (const [property, value] of Object.entries(accentColorVars(color))) {

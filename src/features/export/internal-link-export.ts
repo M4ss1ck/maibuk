@@ -1,7 +1,7 @@
 import { parseLinkUri } from "@/features/links/link-uri";
 
 export interface ExportLinkContext {
-  chapterHref: Map<string, string>; // chapterId -> package-relative href
+  chapterHref: Map<string, string>;
   firstChapterHref: string;
 }
 
@@ -30,14 +30,13 @@ export function rewriteInternalLinksForExport(html: string, ctx: ExportLinkConte
       }
       case "note":
       case "noteHeading":
-        resolved = null; // notes are never exported
+        resolved = null;
         break;
     }
 
     if (resolved) {
       anchor.setAttribute("href", resolved);
     } else {
-      // Unresolvable target: keep the text, drop the dead href.
       anchor.removeAttribute("href");
     }
   }

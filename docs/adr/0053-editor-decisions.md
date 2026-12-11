@@ -484,3 +484,8 @@ Governs: `e2e/specs/editor-clipboard.spec.ts`
 In e2e/specs/editor-tools.spec.ts the unclosed-tag test types <div> and then presses Delete six times before asserting the warning. closeBrackets auto-inserts the closing tag as <div> is typed, so the typed text alone is closed and removing the Delete loop never reaches the unclosed state the warning assertion needs.
 
 Governs: `e2e/specs/editor-tools.spec.ts`
+### hangulSyllableName follows the Unicode Hangul syllable name algorithm.
+
+src/features/symbols/names.ts CHOSEONG, JUNGSEONG, and JONGSEONG encode the Unicode standard algorithm from UAX #42 chapter 3.12. hangulSyllableName in the same file combines the three indices for a Hangul syllable code point. Replacing the algorithm with a different jamo order gives wrong names for algorithmic Hangul syllables.
+
+Governs: `src/features/symbols/names.ts`

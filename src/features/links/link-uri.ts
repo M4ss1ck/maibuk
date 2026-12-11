@@ -24,7 +24,6 @@ export function formatLinkUri(link: ParsedLink): string {
 export function parseLinkUri(href: string | null | undefined): ParsedLink | null {
   if (!isInternalLink(href)) return null;
   const raw = (href as string).slice(PREFIX.length);
-  // Strict: no empty, no query/fragment, no repeated or trailing slash
   if (raw.length === 0) return null;
   if (raw.includes("?") || raw.includes("#")) return null;
   if (raw.startsWith("/") || raw.endsWith("/")) return null;

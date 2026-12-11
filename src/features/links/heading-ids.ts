@@ -15,7 +15,6 @@ export function newHeadingId(): string {
 }
 
 function hash32(input: string): string {
-  // FNV-1a
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
     hash ^= input.charCodeAt(i);
@@ -24,12 +23,6 @@ function hash32(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-/**
- * Ids for headings, in document order. A heading stored without an id gets one
- * derived from its text and how many id-less headings with that text precede
- * it, so every reader of the same content names it alike: the link picker, the
- * link resolver, an editor opening it, and the save that finally stores it.
- */
 export function deriveHeadingIds(headings: { id: string | null; text: string }[]): string[] {
   const used = new Set(headings.map((heading) => heading.id).filter(Boolean));
   const occurrences = new Map<string, number>();

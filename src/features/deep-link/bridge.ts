@@ -1,4 +1,3 @@
-// src/features/deep-link/bridge.ts - buffered singleton, FIFO, StrictMode-safe
 import { IS_TAURI } from "@/lib/platform";
 
 let installed = false;
@@ -55,7 +54,6 @@ async function ensureTransportInitialized(): Promise<void> {
     }
     bootstrapSettled = true;
 
-    // Drain pendingBuffer with single replay suppression
     let suppressedOnce = false;
     for (const batch of pendingBuffer) {
       if (!suppressedOnce && bootstrapUrls && arraysEqual(batch, bootstrapUrls)) {
@@ -88,7 +86,6 @@ async function processQueue(): Promise<void> {
   if (!handlerRef) return;
   if (!bootstrapSettled) return;
   if (!coldGateReleased) return;
-  // If bootstrap was not consumed via getDeepLinkBootstrap, enqueue it now
   if (bootstrapUrls && !bootstrapConsumed) {
     bootstrapConsumed = true;
     queue.unshift(bootstrapUrls);

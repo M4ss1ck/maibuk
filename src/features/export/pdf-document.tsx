@@ -1,8 +1,3 @@
-/**
- * React-PDF Document component for PDF export.
- *
- * Renders a complete book as a multi-page PDF using @react-pdf/renderer.
- */
 import { createElement, cloneElement, type ReactNode } from "react";
 import { Document, Page, View, Text, Image, Link } from "@react-pdf/renderer";
 import type { Book } from "@/features/books/types";
@@ -22,7 +17,6 @@ export interface PdfDocumentProps {
 export function PdfDocument({ book, chapters, options, fontFamilies }: PdfDocumentProps) {
   const styles = createPdfStyles(options, fontFamilies);
 
-  // Chapters that have chapterType === "chapter" only (for numbering)
   const chapterTypeOnly = chapters.filter((ch) => ch.chapterType === "chapter");
 
   return createElement(
@@ -33,14 +27,12 @@ export function PdfDocument({ book, chapters, options, fontFamilies }: PdfDocume
       language: book.language || "en",
     },
 
-    // ---- Cover page (no margins, full bleed) ----
     createElement(
       Page,
       { size: options.pageSize, style: styles.coverPage },
       renderCover(book, styles)
     ),
 
-    // ---- Content pages (margins, page numbers, flowing content) ----
     createElement(
       Page,
       {
@@ -49,10 +41,8 @@ export function PdfDocument({ book, chapters, options, fontFamilies }: PdfDocume
         wrap: true,
       },
 
-      // Table of Contents
       ...(options.includeTableOfContents ? [renderToc(chapters, styles)] : []),
 
-      // Chapters
       ...chapters.map((chapter, index) =>
         renderChapter(
           chapter,
@@ -60,17 +50,12 @@ export function PdfDocument({ book, chapters, options, fontFamilies }: PdfDocume
           chapterTypeOnly,
           options,
           styles,
-          // Add page break before each chapter (and after TOC)
           index > 0 || options.includeTableOfContents
         )
       )
     )
   );
 }
-
-// ---------------------------------------------------------------------------
-// Cover
-// ---------------------------------------------------------------------------
 
 function renderCover(book: Book, styles: ReturnType<typeof createPdfStyles>) {
   if (book.coverImagePath) {
@@ -80,7 +65,6 @@ function renderCover(book: Book, styles: ReturnType<typeof createPdfStyles>) {
     });
   }
 
-  // Text-only cover
   const children: ReactNode[] = [
     createElement(Text, { key: "title", style: styles.coverTitle }, book.title),
   ];
@@ -95,10 +79,6 @@ function renderCover(book: Book, styles: ReturnType<typeof createPdfStyles>) {
 
   return createElement(View, null, ...children);
 }
-
-// ---------------------------------------------------------------------------
-// Table of Contents
-// ---------------------------------------------------------------------------
 
 function renderToc(chapters: Chapter[], styles: ReturnType<typeof createPdfStyles>) {
   const tocChapters = chapters.filter((ch) => ch.chapterType !== "frontmatter");
@@ -123,10 +103,6 @@ function renderToc(chapters: Chapter[], styles: ReturnType<typeof createPdfStyle
   );
 }
 
-// ---------------------------------------------------------------------------
-// Chapter
-// ---------------------------------------------------------------------------
-
 function renderChapter(
   chapter: Chapter,
   index: number,
@@ -139,13 +115,11 @@ function renderChapter(
 
   const contentNodes = renderHtmlContent(content, styles);
 
-  // Chapter number (only for "chapter" type when numbering is enabled)
   const chapterNumber =
     options.numberChapters && chapter.chapterType === "chapter"
       ? chapterTypeOnly.findIndex((ch) => ch.id === chapter.id) + 1
       : null;
 
-  // Re-key content nodes so they don't collide with the header sibling
   const keyedContent = contentNodes.map((node, i) => {
     if (node && typeof node === "object" && "type" in node) {
       return cloneElement(node as React.ReactElement, { key: `content-${i}` });
@@ -161,12 +135,10 @@ function renderChapter(
       break: addBreak,
     },
 
-    // Chapter header
     createElement(
       View,
       { key: "header", style: styles.chapterHeader, minPresenceAhead: 100 },
 
-      // Chapter number label
       ...(chapterNumber !== null
         ? [
             createElement(
@@ -177,11 +149,9 @@ function renderChapter(
           ]
         : []),
 
-      // Chapter title
       createElement(Text, { key: "ch-title", style: styles.chapterTitle }, chapter.title)
     ),
 
-    // Chapter content
     ...keyedContent
   );
 }

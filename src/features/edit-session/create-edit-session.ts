@@ -8,15 +8,10 @@ export interface EditSessionClock {
 }
 
 export interface EditSessionOptions<T> {
-  /** The content as stored when the editor opened. */
   initial: T;
-  /** Writes the content and resolves with it exactly as stored (ADR 0002). */
   save: (content: T) => Promise<T>;
-  /** Content changed outside this editor (a Pull, a Restore), with nothing newer unsaved: show it. */
   onExternal?: (content: T) => void;
-  /** Hands over input the editor still holds, synchronously, before a Flush. */
   beforeFlush?: () => void;
-  /** Serializes these saves with other writes to the same item. */
   queue?: AsyncQueue;
   clock?: EditSessionClock;
   equals?: (a: T, b: T) => boolean;
@@ -25,20 +20,10 @@ export interface EditSessionOptions<T> {
 }
 
 export interface EditSession<T> {
-  /** The author changed the content; it is saved once they pause. */
   update(content: T): void;
-  /**
-   * Content arrived from the store. The session's own save coming back is
-   * ignored; outside content replaces what the editor holds only when no
-   * newer edit is unsaved. Newer edits are kept and their pending save writes
-   * them on top of the incoming content.
-   */
   externalContent(content: T): void;
-  /** Save now, including held input, whether or not anything changed. Rejects when it fails. */
   save(): Promise<void>;
-  /** Save what is unsaved, or wait for the save already running. Rejects when it fails. */
   flush(): Promise<void>;
-  /** Flush and close. Content updated after this is saved at once. */
   dispose(): Promise<void>;
   getContent(): T;
   getStatus(): EditSessionStatus;
@@ -66,11 +51,7 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
   const listeners = new Set<(status: EditSessionStatus) => void>();
 
   let content = options.initial;
-  // What the store holds as far as this session knows: its last save's result,
-  // or the outside content it adopted. Its own echo matches this exactly.
   let stored = options.initial;
-  // Edits are counted so a save that started before a newer keystroke does not
-  // mark that keystroke as saved.
   let edits = 0;
   let savedEdits = 0;
   let status: EditSessionStatus = "idle";
@@ -90,7 +71,6 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
       status = next;
       for (const listener of listeners) listener(status);
     }
-    // A closed editor shows nothing, so it leaves no timer behind.
     if (next === "saved" && !disposed) {
       statusTimer = clock.setTimeout(() => {
         statusTimer = null;
@@ -109,7 +89,6 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
   function runSave(): Promise<void> {
     savesInFlight += 1;
     const task = queue.enqueue(async () => {
-      // Read at run time: a save queued behind another carries the newest text.
       const editsAtStart = edits;
       const text = content;
       setStatus("saving");
@@ -132,11 +111,8 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
     return task;
   }
 
-  // The store publishes a save before the save resolves, so content arriving
-  // mid-save cannot be judged until the stored result is known.
   function decidePendingIncoming() {
     if (pendingIncoming === null) return;
-    // Its own save's echo, possibly still waiting while a newer save runs.
     if (equals(pendingIncoming.content, stored)) {
       pendingIncoming = null;
       return;
@@ -149,13 +125,9 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
 
   function adoptIfOutside(incoming: T) {
     if (disposed || equals(incoming, stored)) return;
-    // The editor may still hold input that has not reached this session: hand
-    // it over first so it counts as the author's newest text (ADR 0002).
     options.beforeFlush?.();
     stored = incoming;
     if (equals(incoming, content) || edits !== savedEdits) {
-      // Edits newer than the last save win over the incoming content: keep
-      // the author's text and let its pending save write it on top.
       return;
     }
     cancelScheduledSave();
@@ -178,8 +150,6 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
       content = next;
       edits += 1;
       if (disposed) {
-        // The editor drains its last keystrokes while it unmounts, after the
-        // session closed; a timer scheduled now would never be waited for.
         void runSave().catch(ignore);
         return;
       }
@@ -193,8 +163,6 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
     externalContent(incoming) {
       if (disposed) return;
       if (savesInFlight > 0) {
-        // An echo of a save that already landed can arrive after a newer save
-        // began; only an outside change waits for the running saves to settle.
         pendingIncoming = equals(incoming, stored) ? null : { content: incoming };
         return;
       }

@@ -1,13 +1,3 @@
-/**
- * HTML-to-React-PDF content renderer.
- *
- * Converts sanitized HTML strings (from processChapterHtml) into
- * React-PDF element trees that can be embedded inside a <Page>.
- *
- * Inline styles (color, font-family, font-size, background-color) are
- * extracted from <span> and <mark> elements and mapped to react-pdf styles
- * so that the exported PDF preserves the look of the writing editor.
- */
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { Text, View, Image, Link } from "@react-pdf/renderer";
 import type { PdfStyles } from "@/features/export/pdf-styles";
@@ -19,10 +9,6 @@ import {
   type ImageAlignment,
 } from "@/components/editor/image-figure-box";
 
-// ---------------------------------------------------------------------------
-// CSS → react-pdf style helpers
-// ---------------------------------------------------------------------------
-
 interface ParsedInlineStyles {
   color?: string;
   fontFamily?: string | string[];
@@ -30,10 +16,6 @@ interface ParsedInlineStyles {
   backgroundColor?: string;
 }
 
-/**
- * Maps CSS font-family values to react-pdf built-in font families.
- * react-pdf ships with Times-Roman, Helvetica, and Courier.
- */
 export function mapCssFontToPdf(cssFontFamily: string): string {
   const lower = cssFontFamily.toLowerCase();
 
@@ -56,24 +38,14 @@ export function mapCssFontToPdf(cssFontFamily: string): string {
     return "Helvetica";
   }
 
-  // Serif fallback (Literata, Georgia, Times New Roman, etc.)
   return "Times-Roman";
 }
 
-/**
- * The families the sheet embeds, or undefined when it draws text with the
- * built-in fonts. An inline `font-family` keeps its mapped family first and
- * falls back to these for the code points that family cannot draw.
- */
 export function embeddedFontFamilies(styles: PdfStyles): string[] | undefined {
   const family = styles.paragraph.fontFamily;
   return Array.isArray(family) ? family : undefined;
 }
 
-/**
- * Parses a DOM element's inline `style` attribute into react-pdf-compatible
- * style properties.
- */
 function parseInlineStyles(el: Element, families: string[] | undefined): ParsedInlineStyles {
   const styleStr = el.getAttribute("style");
   if (!styleStr) return {};
@@ -103,7 +75,6 @@ function parseInlineStyles(el: Element, families: string[] | undefined): ParsedI
       case "font-size": {
         const match = value.match(/^(\d+(?:\.\d+)?)\s*px$/);
         if (match) {
-          // Convert px to pt (1px ≈ 0.75pt)
           result.fontSize = parseFloat(match[1]) * 0.75;
         }
         break;
@@ -117,11 +88,6 @@ function parseInlineStyles(el: Element, families: string[] | undefined): ParsedI
   return result;
 }
 
-/**
- * Reads an element's own inline `line-height` from its style attribute.
- * Returns a finite positive unitless number, converting a percentage
- * ("150%") to 1.5. Missing values, px, and "normal" return undefined.
- */
 function blockLineHeight(el: Element): number | undefined {
   const value = inlineDeclaration(el, "line-height");
   if (value === undefined) return undefined;
@@ -131,7 +97,6 @@ function blockLineHeight(el: Element): number | undefined {
   return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
 }
 
-/** The value of one declaration in an element's own style attribute. */
 function inlineDeclaration(el: Element, property: string): string | undefined {
   for (const prop of (el.getAttribute("style") ?? "").split(";")) {
     const colonIdx = prop.indexOf(":");
@@ -143,10 +108,6 @@ function inlineDeclaration(el: Element, property: string): string | undefined {
   return undefined;
 }
 
-/**
- * Converts a ParsedInlineStyles object into a react-pdf style object,
- * omitting undefined values.
- */
 function toReactPdfStyle(parsed: ParsedInlineStyles): ComponentProps<typeof View>["style"] | null {
   if (!parsed.color && !parsed.fontFamily && !parsed.fontSize && !parsed.backgroundColor) {
     return null;
@@ -159,10 +120,6 @@ function toReactPdfStyle(parsed: ParsedInlineStyles): ComponentProps<typeof View
   };
 }
 
-/**
- * Parses an HTML string and returns React-PDF elements.
- * The HTML is expected to be pre-sanitized by processChapterHtml().
- */
 export function renderHtmlContent(html: string, styles: PdfStyles): ReactNode[] {
   if (!html) return [];
 
@@ -174,10 +131,6 @@ export function renderHtmlContent(html: string, styles: PdfStyles): ReactNode[] 
 
   return renderBlockChildren(container, styles);
 }
-
-// ---------------------------------------------------------------------------
-// Block-level rendering
-// ---------------------------------------------------------------------------
 
 function renderBlockChildren(node: Element, styles: PdfStyles, keyPrefix = "b"): ReactNode[] {
   const result: ReactNode[] = [];
@@ -194,7 +147,6 @@ function renderBlockChildren(node: Element, styles: PdfStyles, keyPrefix = "b"):
 }
 
 function renderBlockNode(node: Node, styles: PdfStyles, key: string): ReactNode {
-  // Skip bare text nodes at block level (whitespace between elements)
   if (node.nodeType === Node.TEXT_NODE) {
     const text = node.textContent?.trim();
     if (text) {
@@ -262,14 +214,9 @@ function renderBlockNode(node: Node, styles: PdfStyles, key: string): ReactNode 
     case "br":
       return createElement(Text, { key }, "\n");
     default:
-      // Unknown block element — try rendering children
       return createElement(View, { key }, ...renderBlockChildren(el, styles, key));
   }
 }
-
-// ---------------------------------------------------------------------------
-// Specific block renderers
-// ---------------------------------------------------------------------------
 
 const FIGURE_ALIGN_ITEMS: Record<ImageAlignment, "flex-start" | "center" | "flex-end"> = {
   left: "flex-start",
@@ -277,7 +224,6 @@ const FIGURE_ALIGN_ITEMS: Record<ImageAlignment, "flex-start" | "center" | "flex
   right: "flex-end",
 };
 
-/** The figure's side, read from the sanitizer's `align-*` class. */
 function figureAlignment(el: Element): ImageAlignment {
   const alignClass = Array.from(el.classList).find((name) => name.startsWith("align-"));
   return imageAlignment(alignClass?.slice("align-".length));
@@ -347,7 +293,6 @@ function renderList(
 }
 
 function renderBlockquote(el: Element, styles: PdfStyles, key: string): ReactNode {
-  // Blockquote may contain <p> elements or raw text
   const children = el.querySelectorAll("p");
   if (children.length > 0) {
     const paragraphs: ReactNode[] = [];
@@ -363,7 +308,6 @@ function renderBlockquote(el: Element, styles: PdfStyles, key: string): ReactNod
     return createElement(View, { key, style: styles.blockquote }, ...paragraphs);
   }
 
-  // Fallback: raw text content
   return createElement(
     View,
     { key, style: styles.blockquote },
@@ -415,7 +359,6 @@ function renderImage(el: Element, styles: PdfStyles, key: string): ReactNode {
 function renderTable(el: Element, styles: PdfStyles, key: string): ReactNode {
   const rows: ReactNode[] = [];
 
-  // Gather rows from <thead>, <tbody>, or directly under <table>
   const allRows = el.querySelectorAll("tr");
 
   for (let r = 0; r < allRows.length; r++) {
@@ -448,7 +391,6 @@ function renderEndnotes(el: Element, styles: PdfStyles, key: string): ReactNode 
 
   for (const backlink of el.querySelectorAll(ENDNOTE_BACKLINK)) backlink.remove();
 
-  // Title
   const h2 = el.querySelector("h2");
   if (h2) {
     children.push(
@@ -460,7 +402,6 @@ function renderEndnotes(el: Element, styles: PdfStyles, key: string): ReactNode 
     );
   }
 
-  // Individual endnote paragraphs
   const notes = el.querySelectorAll(".endnote");
   for (let i = 0; i < notes.length; i++) {
     const note = notes[i];
@@ -475,10 +416,6 @@ function renderEndnotes(el: Element, styles: PdfStyles, key: string): ReactNode 
 
   return createElement(View, { key, style: styles.endnotes }, ...children);
 }
-
-// ---------------------------------------------------------------------------
-// Inline rendering
-// ---------------------------------------------------------------------------
 
 function renderInlineChildren(node: Element, styles: PdfStyles): ReactNode[] {
   const result: ReactNode[] = [];
@@ -593,7 +530,6 @@ function renderInlineChildren(node: Element, styles: PdfStyles): ReactNode[] {
       case "mark": {
         const parsed = parseInlineStyles(el, embeddedFontFamilies(styles));
         const bgColor = parsed.backgroundColor || "#ffff00";
-        // Preserve any other inline styles on the mark itself
         result.push(
           createElement(
             Text,
@@ -612,8 +548,6 @@ function renderInlineChildren(node: Element, styles: PdfStyles): ReactNode[] {
         break;
       }
       case "span": {
-        // Extract inline styles (color, font-family, font-size, background-color)
-        // so the PDF preserves the same look as the writing editor.
         const spanStyle = toReactPdfStyle(parseInlineStyles(el, embeddedFontFamilies(styles)));
         if (spanStyle) {
           result.push(
@@ -624,7 +558,6 @@ function renderInlineChildren(node: Element, styles: PdfStyles): ReactNode[] {
             )
           );
         } else {
-          // No styles — pass-through into the SAME result array & counter
           for (let c = 0; c < el.childNodes.length; c++) {
             processNode(el.childNodes[c]);
           }
@@ -644,7 +577,6 @@ function renderInlineChildren(node: Element, styles: PdfStyles): ReactNode[] {
         result.push("\n");
         break;
       default:
-        // Unknown inline element — process children into same array
         for (let c = 0; c < el.childNodes.length; c++) {
           processNode(el.childNodes[c]);
         }

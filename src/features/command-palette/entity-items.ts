@@ -11,14 +11,12 @@ import type { LocaleStringKey } from "@/lib/locale-keys";
 
 export interface BuildEntityItemsOptions {
   books: readonly Pick<Book, "id" | "title">[];
-  /** Chapter titles across all Books, without their content. */
   chapters: readonly ChapterTitle[];
   notes: readonly Pick<Note, "id" | "title" | "bookId">[];
   canvases: readonly Pick<Canvas, "id" | "title">[];
   t: PaletteTranslate;
 }
 
-/** The label an untitled entity gets, per kind, from the screen that shows it. */
 const UNTITLED_KEY = {
   note: "notes.untitled",
   canvas: "canvas.untitled",
@@ -30,12 +28,6 @@ function titled(title: string, untitledKey: LocaleStringKey, t: PaletteTranslate
   return typeof fallback === "string" && fallback !== "" ? fallback : title;
 }
 
-/**
- * Books, Chapters, Notes, and Canvases as palette items. A Chapter carries its
- * Book's title and id: the detail tells two "Chapter 1" results apart, and the
- * id is what the ranking boost and the Chapter page filter on. A Book Note
- * carries its Book's title too; an Unfiled Note has none to show.
- */
 export function buildEntityItems({
   books,
   chapters,
@@ -97,7 +89,6 @@ export interface BuildPageItemsOptions {
   t: PaletteTranslate;
 }
 
-/** The nested pages Library Search narrows to, in the order its empty list shows them. */
 const PALETTE_PAGES = [
   "chapters",
   "books",
@@ -105,11 +96,6 @@ const PALETTE_PAGES = [
   "canvases",
 ] as const satisfies readonly PalettePage[];
 
-/**
- * The nested pages: each one narrows Library Search to one kind and is a root
- * result that sets the page instead of opening anything. The Chapters page
- * lists the open Book's Chapters in the Book Editor, every Chapter elsewhere.
- */
 export function buildPageItems({ t }: BuildPageItemsOptions): PaletteItem[] {
   return PALETTE_PAGES.map((page) => {
     const label = t(`commandPalette.pages.${page}`);

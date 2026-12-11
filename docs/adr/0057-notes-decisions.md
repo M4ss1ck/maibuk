@@ -4,7 +4,7 @@ status: accepted
 
 # Notes decisions
 
-Decisions in the Notes screens (src/components/notes/ and the Quick Note in src/components/book/): the virtualized Notes list and tree, its drag-and-drop, the Note Filter, and the Note editor. They were recovered from code comments under ADR 0045.
+Decisions in the Notes screens (src/components/notes/ and the Quick Note in src/components/book/): the virtualized Notes list and tree, its drag-and-drop, the Note Filter, and the Note editor, plus the Ephemeral buffer in src/features/ephemeral/. They were recovered from code comments under ADR 0045.
 
 ## Decisions
 
@@ -259,3 +259,129 @@ Governs: `src/pages/NotesGallery.tsx`
 In src/pages/NotesGallery.tsx, the Virtualizer wraps a single GridList that owns the overflow scrolling. The Virtualizer then mounts cards near the viewport instead of every Note in the Library.
 
 Governs: `src/pages/NotesGallery.tsx`
+
+### Unset language falls back to the app language
+
+src/features/ephemeral/store.ts EphemeralState.language holds the picked Spell Check language and falls back to the app language while unset.
+
+Governs: `src/features/ephemeral/store.ts`
+
+### Ephemeral buffer stays unpersisted
+
+src/features/ephemeral/store.ts useEphemeralStore remains unpersisted so the buffer lives only in memory for the current session.
+
+Governs: `src/features/ephemeral/store.ts`
+
+### Reset keeps the language
+
+src/features/ephemeral/store.ts EphemeralState.reset clears text and word count and keeps the language.
+
+Governs: `src/features/ephemeral/store.ts`
+
+### readTicket drops older note reads
+
+readTicket in src/features/notes/store.ts tickets each note read so an older read never replaces fresher rows with a stale Newest order.
+
+Governs: `src/features/notes/store.ts`
+
+### writeEpoch invalidates reads issued before a write
+
+writeEpoch in src/features/notes/store.ts bumps on store writes that set notes so an earlier read knows its rows predate the write.
+
+Governs: `src/features/notes/store.ts`
+
+### readFreshNotes applies a second stale-write read anyway
+
+readFreshNotes in src/features/notes/store.ts retries once after a stale write and applies the second result anyway so the store never sits without data.
+
+Governs: `src/features/notes/store.ts`
+
+### loadNotes flushes editors before reading
+
+loadNotes in src/features/notes/store.ts flushes pending editor edits before reading notes and logs a failed flush without blocking the read because editors hold keystrokes for about a second.
+
+Governs: `src/features/notes/store.ts`
+
+### saveCollapsedHeadings emits no Change
+
+saveCollapsedHeadings in src/features/notes/store.ts saves collapsed headings as editor view state and emits no Change.
+
+Governs: `src/features/notes/store.ts`
+
+### normalizeNoteTags mirrors Tag Editor and Plugin API rules
+
+normalizeNoteTags in src/features/notes/tags.ts trims tags, drops empty and exact duplicate tags in given order, and mirrors the Tag Editor rule in the Plugin API.
+
+Governs: `src/features/notes/tags.ts`
+
+### Multi-statement note writes emit Changes for persisted rows before rethrowing partial failures.
+
+In src/features/notes/write.ts, the write-path header records that the Tauri pool cannot hold BEGIN/COMMIT across calls, so each statement auto-commits. Multi-write paths therefore emit Changes for rows already persisted before a partial failure is rethrown. Reversing this either loses notifications for durable writes or claims Changes for writes that never persisted.
+
+Governs: `src/features/notes/write.ts`
+
+### Legacy note rows without content_updated_at fall back to updated_at.
+
+In src/features/notes/write.ts, toNote falls back to updated_at when content_updated_at is null. Rows created before the column existed carry no content timestamp, so the fallback keeps Last Edited meaningful. Removing the fallback leaves those rows with no contentUpdatedAt value.
+
+Governs: `src/features/notes/write.ts`
+
+### updateNoteRow maps title and content edits to content Changes and bumps updated_at on every write
+
+In src/features/notes/write.ts, updateNoteRow tags title and content edits as content Changes and tagging, pinning, filing, language, and reordering as metadata Changes, and it bumps updated_at on every write. The kind decides whether Last Edited moves, and updated_at is the sync conflict clock compared against Sync Base on every device. Tagging metadata edits as content would move Last Edited on reorganizing edits, and skipping the bump would stop the conflict clock advancing so a later edit can lose as unchanged.
+
+Governs: `src/features/notes/write.ts`
+
+### Note search indexes body text only and leaves title matching to the palette.
+
+In src/features/notes/write.ts, updateNoteRow passes only content to noteSearchStatements. Body text belongs in the Library Search index, while title matches remain the palette's own job. Indexing titles here duplicates palette matching and changes which results the index returns.
+
+Governs: `src/features/notes/write.ts`
+
+### Each note save captures its stored result before later awaits.
+
+In src/features/notes/write.ts, updateNoteRow captures the read-back result before reindexSource and emitChange await. A later save can otherwise replace the result with newer content before the first save returns. A read-back failure still emits the Change because the durable write already persisted.
+
+Governs: `src/features/notes/write.ts`
+
+### A failed note link reindex does not fail a persisted save.
+
+In src/features/notes/write.ts, updateNoteRow treats reindexSource as derived data and logs its failure. The note row is already durable, so turning a link-index failure into a save failure misreports the outcome. Reversing this makes callers retry or discard saves that actually persisted.
+
+Governs: `src/features/notes/write.ts`
+
+### Remote note removal records no tombstone.
+
+In src/features/notes/write.ts, removeNoteRow deletes the local row without recordTombstone. The server already carries the deletion, and a new tombstone blocks pulling the note back if another device restores it. Recording one breaks that restore path.
+
+Governs: `src/features/notes/write.ts`
+
+### Note reorder announces only rows that actually persisted.
+
+In src/features/notes/write.ts, reorderNoteRows collects ids with rowsAffected greater than zero before emitChange runs. Zero durable writes earn zero Changes, and unpersisted ids are never announced. Announcing every requested id signals changes that sync and views cannot find.
+
+Governs: `src/features/notes/write.ts`
+
+### Collapsed heading saves emit no Change.
+
+In src/features/notes/write.ts, saveCollapsedHeadingsRow writes collapsedHeadings without emitChange. Collapsed headings are editor view state that the sync checksum normalizes out, so they never travel as content. Emitting a Change turns local view toggling into spurious sync traffic.
+
+Governs: `src/features/notes/write.ts`
+
+### Snapshot applies preserve device view state and metadata-only timestamps.
+
+In src/features/notes/write.ts, applyNoteSnapshotData keeps the existing row's collapsedHeadings over the snapshot's. A metadata-only snapshot preserves the existing contentUpdatedAt instead of adopting the snapshot clock, and content changes alone use updatedAt for legacy snapshots without contentUpdatedAt. Reversing any part overwrites view state, moves Last Edited on metadata edits, or misdates legacy content changes.
+
+Governs: `src/features/notes/write.ts`
+
+### Snapshot applies classify Changes against the current local row.
+
+In src/features/notes/write.ts, applyNoteSnapshotData compares title and content with the existing row for non-local origins. That comparison keeps a metadata-only Pull metadata and preserves its Last Edited timestamp. A fresh row or local restore always counts as a content edit.
+
+Governs: `src/features/notes/write.ts`
+
+### Each snapshot apply captures its stored result before emission awaits.
+
+In src/features/notes/write.ts, applyNoteSnapshotData captures the read-back result before emitChange awaits, so a later save cannot replace it. A read-back failure still emits because the durable write already persisted. Removing the capture returns another save's content to this caller.
+
+Governs: `src/features/notes/write.ts`

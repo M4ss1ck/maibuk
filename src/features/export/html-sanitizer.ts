@@ -1,16 +1,5 @@
-/**
- * HTML Sanitizer for EPUB Export
- *
- * Converts Tiptap editor HTML to EPUB-compatible HTML by:
- * - Converting footnotes to endnotes format
- * - Converting scene breaks to export-safe elements
- * - Stripping editor-specific CSS classes
- * - Preserving standard HTML formatting
- */
-
 import { imageAlignment, imageWidthPercent } from "@/components/editor/image-figure-box";
 
-/** The link back from an endnote to its marker: an arrow the PDF's built-in fonts cannot show. */
 export const ENDNOTE_BACKLINK = '.endnote a[href^="#fnref-"]';
 
 interface Footnote {
@@ -24,10 +13,6 @@ interface SanitizeResult {
   footnotes: Footnote[];
 }
 
-/**
- * Gives an Image figure its export class and inline width. EPUB readers cannot
- * read the editor's data-alignment and data-width, which the next step strips.
- */
 function carryImageFigureLayout(html: string): string {
   if (!html.includes("<figure")) return html;
 
@@ -97,10 +82,6 @@ function convertSceneBreaks(html: string): string {
   return doc.body.innerHTML;
 }
 
-/**
- * Sanitizes Tiptap HTML content for EPUB export.
- * Returns the sanitized HTML and extracted footnotes.
- */
 export function sanitizeHtmlForEpub(html: string): SanitizeResult {
   if (!html) {
     return { html: "", footnotes: [] };
@@ -110,8 +91,6 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
   const footnotes: Footnote[] = [];
   let footnoteCounter = 0;
 
-  // Extract and convert footnotes
-  // New format (inline node): <sup data-footnote="" data-footnote-content="..." data-footnote-id="..."></sup>
   sanitized = sanitized.replace(
     /<sup[^>]*data-footnote(?:="")?[^>]*data-footnote-content="([^"]*)"[^>]*data-footnote-id="([^"]*)"[^>]*>(?:.*?)<\/sup>/gi,
     (_match, content, id) => {
@@ -125,7 +104,6 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
     }
   );
 
-  // Also handle sup footnotes where attributes are in different order
   sanitized = sanitized.replace(
     /<sup[^>]*data-footnote-id="([^"]*)"[^>]*data-footnote-content="([^"]*)"[^>]*data-footnote(?:="")?[^>]*>(?:.*?)<\/sup>/gi,
     (_match, id, content) => {
@@ -139,7 +117,6 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
     }
   );
 
-  // Legacy format (mark-based): <span data-footnote data-footnote-content="..." data-footnote-id="...">text</span>
   sanitized = sanitized.replace(
     /<span[^>]*data-footnote[^>]*data-footnote-content="([^"]*)"[^>]*data-footnote-id="([^"]*)"[^>]*>(.*?)<\/span>/gi,
     (_match, content, id, text) => {
@@ -153,29 +130,21 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
     }
   );
 
-  // Convert scene breaks (variant-aware: text -> p, image -> figure)
   sanitized = convertSceneBreaks(sanitized);
 
-  // Strip editor-specific classes while preserving the elements
   sanitized = sanitized.replace(/class="[^"]*editor-[^"]*"/gi, "");
   sanitized = sanitized.replace(/class="[^"]*ProseMirror[^"]*"/gi, "");
 
-  // Clean up empty class attributes
   sanitized = sanitized.replace(/class=""/g, "");
   sanitized = sanitized.replace(/class="\s+"/g, "");
 
-  // Keep an Image figure's alignment and width now that data-* attributes go
   sanitized = carryImageFigureLayout(sanitized);
 
-  // Remove data attributes that aren't needed (except for scene-break hr)
   sanitized = sanitized.replace(/\s+data-[^=]+="[^"]*"/gi, (match) => {
-    // Keep scene-break class on hr
     if (match.includes("scene-break")) return "";
     return "";
   });
 
-  // Remove CSS custom property declarations (--name: value) from inline styles;
-  // EPUB validators reject them. Drop the whole style attribute if nothing remains.
   sanitized = sanitized.replace(
     /(\s*style=")([^"]*)(")/gi,
     (_match: string, open: string, declarations: string, close: string) => {
@@ -194,22 +163,14 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
     }
   );
 
-  // Convert highlight marks to standard mark element
   sanitized = sanitized.replace(
     /<mark[^>]*data-color="([^"]*)"[^>]*>(.*?)<\/mark>/gi,
     '<mark style="background-color: $1">$2</mark>'
   );
 
-  // Clean up any remaining Tiptap-specific elements
-  // Remove font-family and font-size inline styles that might not render well
-  // (keep them for now, e-readers typically handle them okay)
-
   return { html: sanitized, footnotes };
 }
 
-/**
- * Generates the endnotes section HTML from collected footnotes.
- */
 export function generateEndnotesHtml(footnotes: Footnote[]): string {
   if (footnotes.length === 0) {
     return "";
@@ -229,28 +190,18 @@ export function generateEndnotesHtml(footnotes: Footnote[]): string {
 </section>`;
 }
 
-/**
- * Helper to decode HTML entities in footnote content.
- */
 function decodeHtmlEntities(text: string): string {
   const textarea = document.createElement("textarea");
   textarea.innerHTML = text;
   return textarea.value;
 }
 
-/**
- * Combines sanitized chapter HTML with its endnotes.
- */
 export function processChapterHtml(html: string): string {
   const { html: sanitizedHtml, footnotes } = sanitizeHtmlForEpub(html);
   const endnotesHtml = generateEndnotesHtml(footnotes);
-  // Clean up any malformed list HTML to prevent Paged.js errors
   return cleanupListHtml(sanitizedHtml + endnotesHtml);
 }
 
-/**
- * Cleans up malformed list HTML.
- */
 function cleanupListHtml(html: string): string {
   if (!html) return html;
 
@@ -260,7 +211,6 @@ function cleanupListHtml(html: string): string {
 
   if (!container) return html;
 
-  // Fix orphaned <li> elements
   const allLis = container.querySelectorAll("li");
   allLis.forEach((li) => {
     const parent = li.parentElement;

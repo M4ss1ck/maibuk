@@ -4,7 +4,7 @@ status: accepted
 
 # Library screen decisions
 
-Decisions in the smaller Library screens: the projects page, Export, Metrics, Release Notes, and the Version panel, plus the Book editor and Ephemeral screens in src/pages/BookEditor.tsx and src/pages/Ephemeral.tsx. They were recovered from code comments under ADR 0045.
+Decisions in the smaller Library screens: the projects page, Export, Metrics, Release Notes, and the Version panel, plus the Book editor and Ephemeral screens in src/pages/BookEditor.tsx and src/pages/Ephemeral.tsx, and the PDF fonts in src/features/pdf-fonts/. They were recovered from code comments under ADR 0045.
 
 ## Decisions
 
@@ -235,3 +235,441 @@ Governs: `src/pages/Home.tsx`
 In src/pages/Home.tsx the grid focus capture accepts a data-key row only when gridRef contains it. React focus events bubble through portals, so a card status popover option also carries data-key outside the grid. Accepting portal rows corrupts focusedBookIdRef with popover options.
 
 Governs: `src/pages/Home.tsx`
+
+### Single documents reuse the book PDF pipeline
+
+src/features/export/document-pdf.ts generateDocumentPdf reuses the book PDF pipeline and omits cover, contents, and chapter numbering.
+
+Governs: `src/features/export/document-pdf.ts`
+
+### Endnote arrow stays out of PDFs
+
+src/features/export/html-sanitizer.ts ENDNOTE_BACKLINK selects the endnote arrow link that built-in PDF fonts cannot draw.
+
+Governs: `src/features/export/html-sanitizer.ts`
+
+### Image layout carries into export classes
+
+src/features/export/html-sanitizer.ts carryImageFigureLayout copies alignment and width to classes and inline style before data attributes are stripped.
+
+Governs: `src/features/export/html-sanitizer.ts`
+
+### Custom properties strip for EPUB validation
+
+src/features/export/html-sanitizer.ts sanitizeHtmlForEpub removes CSS custom properties that EPUB validators reject and drops an empty style attribute.
+
+Governs: `src/features/export/html-sanitizer.ts`
+
+### List repair prevents Paged.js errors
+
+src/features/export/html-sanitizer.ts processChapterHtml repairs orphan list items so Paged.js rendering stays valid.
+
+Governs: `src/features/export/html-sanitizer.ts`
+
+### Heavy exporters load on demand
+
+src/features/export/index.ts index barrel omits re-exports for the PDF and image exporters so screens avoid loading them upfront.
+
+Governs: `src/features/export/index.ts`
+
+### Chapter href map keys and values
+
+src/features/export/internal-link-export.ts ExportLinkContext.chapterHref maps each chapter id to a package relative href.
+
+Governs: `src/features/export/internal-link-export.ts`
+
+### Inline styles preserve the editor look in PDFs
+
+src/features/export/pdf-content-renderer.tsx renderHtmlContent converts sanitized HTML and inline span and mark styles so PDFs keep the editor look.
+
+Governs: `src/features/export/pdf-content-renderer.tsx`
+
+### Embedded families follow the mapped family
+
+src/features/export/pdf-content-renderer.tsx embeddedFontFamilies returns embedded families that follow a mapped inline family for missing code points.
+
+Governs: `src/features/export/pdf-content-renderer.tsx`
+
+### Line height returns undefined for unsupported values
+
+src/features/export/pdf-content-renderer.tsx blockLineHeight returns a finite positive unitless line height and undefined for missing, px, or normal values.
+
+Governs: `src/features/export/pdf-content-renderer.tsx`
+
+### Renderer expects sanitized HTML
+
+src/features/export/pdf-content-renderer.tsx renderHtmlContent expects HTML that processChapterHtml sanitizes first.
+
+Governs: `src/features/export/pdf-content-renderer.tsx`
+
+### Fonts register once outside the shell bundle
+
+src/features/export/pdf-font-registration.ts embeddedPdfFontFamilies registers each family once per session and stays out of the shell bundle through generator only imports.
+
+Governs: `src/features/export/pdf-font-registration.ts`
+
+### Font families follow catalog order
+
+src/features/export/pdf-font-registration.ts embeddedPdfFontFamilies returns families for text in catalog order or undefined when built-in fonts suffice.
+
+Governs: `src/features/export/pdf-font-registration.ts`
+
+### Storage errors read as no installed font
+
+src/features/export/pdf-font-registration.ts embeddedPdfFontFamilies treats storage errors as no installed font.
+
+Governs: `src/features/export/pdf-font-registration.ts`
+
+### Unreadable fonts skip this run
+
+src/features/export/pdf-font-registration.ts embeddedPdfFontFamilies skips fonts it cannot read for the current run.
+
+Governs: `src/features/export/pdf-font-registration.ts`
+
+### createPdfStyles measures dimensions in points
+
+createPdfStyles in src/features/export/pdf-styles.ts treats every StyleSheet dimension as points and takes its settings from PdfExportOptions.
+
+Governs: `src/features/export/pdf-styles.ts`
+
+### codeFontFamily puts Courier first
+
+createPdfStyles in src/features/export/pdf-styles.ts puts Courier before embedded families in codeFontFamily because react-pdf picks the first family that can draw each code point.
+
+Governs: `src/features/export/pdf-styles.ts`
+
+### builtInFontsCanRender gates embedded PDF fonts
+
+builtInFontsCanRender in src/features/export/pdf-text-support.ts decides embedded PDF font use because pdfkit standard fonts keep only the low byte outside WinAnsi.
+
+Governs: `src/features/export/pdf-text-support.ts`
+
+### WIN_ANSI_CHARS mirrors the encoder table
+
+WIN_ANSI_CHARS in src/features/export/pdf-text-support.ts mirrors the pdfkit encoder by decoding all 256 windows-1252 bytes instead of listing characters by hand.
+
+Governs: `src/features/export/pdf-text-support.ts`
+
+### bookPdfText skips metadata when a cover image is present
+
+bookPdfText in src/features/export/pdf-text-support.ts excludes title, authorName, and subtitle when coverImagePath is set because a cover image replaces the text cover and those strings are never drawn.
+
+Governs: `src/features/export/pdf-text-support.ts`
+
+### hyphenateWord breaks CJK runs per character
+
+hyphenateWord in src/features/export/pdf-text-support.ts gives every CJK character a zero-width break because react-pdf layout otherwise drops text past the first line.
+
+Governs: `src/features/export/pdf-text-support.ts`
+
+### mergeAggregatePayloads never paginates streaks
+
+mergeAggregatePayloads in src/features/metrics/aggregates/compute.ts returns the first streak payload unchanged because streak math is not linear across chunks and streaks compute in one shot from day totals.
+
+Governs: `src/features/metrics/aggregates/compute.ts`
+
+### computeHeatmap measures intensity not net words
+
+computeHeatmap in src/features/metrics/aggregates/compute.ts counts only typed and pasted words because deletions do not subtract from a writing day intensity.
+
+Governs: `src/features/metrics/aggregates/compute.ts`
+
+### MAX_SOURCE_EVENTS_PER_SEGMENT bounds synced meta
+
+MAX_SOURCE_EVENTS_PER_SEGMENT in src/features/metrics/events-repo.ts caps source events per daily segment at 250 so the encrypted meta payload with source ids stays under the sync server per-field limit.
+
+Governs: `src/features/metrics/events-repo.ts`
+
+### compactUnpushedRawMetricEvents splits aggregates losslessly
+
+compactUnpushedRawMetricEvents in src/features/metrics/events-repo.ts caps each daily segment because aggregates embed source ids for cross-device dedup in synced meta and the read side sums aggregates per date.
+
+Governs: `src/features/metrics/events-repo.ts`
+
+### syncMetricsRows compacts events and keeps tombstones row-level
+
+syncMetricsRows in src/features/metrics/metrics-sync.ts sends compacted immutable daily segments through generic objects while tombstones stay row-level so category purges keep tombstone-wins semantics.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### PUSH_CONCURRENCY batches metrics uploads
+
+PUSH_CONCURRENCY in src/features/metrics/metrics-sync.ts pushes ten rows at a time because one request per row lets a backlog drain as serial requests and hangs the first sync.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### pushInChunks marks rows pushed serially
+
+pushInChunks in src/features/metrics/metrics-sync.ts pushes a chunk in parallel then marks rows pushed serially because concurrent local database writes can race and lose an update.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### writeWatermark tolerates unavailable localStorage
+
+writeWatermark in src/features/metrics/metrics-sync.ts swallows a localStorage failure because the next pull refetches a tail window and the server enforces tombstone-wins.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### syncMetricsRows pulls tombstones before events
+
+syncMetricsRows in src/features/metrics/metrics-sync.ts pulls tombstones first so tombstone-wins applies to concurrently pulled events.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### syncMetricsRows compacts before pushing events
+
+syncMetricsRows in src/features/metrics/metrics-sync.ts compacts local raw events before pushing so sync volume stays bounded after writing, first-device backlogs, and cutover resets.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### decodeRemoteEvent leaves undecryptable rows on the server
+
+decodeRemoteEvent in src/features/metrics/metrics-sync.ts returns null for undecryptable rows so they stay on the server for a device with the right key.
+
+Governs: `src/features/metrics/metrics-sync.ts`
+
+### purgeMetricCategory invalidates all aggregate caches
+
+purgeMetricCategory in src/features/metrics/purge.ts invalidates every aggregate cache after a category purge because enumerating affected aggregates can go stale for future keys.
+
+Governs: `src/features/metrics/purge.ts`
+
+### MetricsCategory separates data collection from view preference
+
+MetricsCategory in src/features/metrics/types.ts treats writing and time as data-collection categories that purge rows when off and engagement as a view-only preference derived from session events gated by time.
+
+Governs: `src/features/metrics/types.ts`
+
+### EventType reserves ai.inserted and ai.edited
+
+EventType in src/features/metrics/types.ts reserves ai.inserted and ai.edited without emitting them in v1.
+
+Governs: `src/features/metrics/types.ts`
+
+### CJK_PUNCTUATION excludes letters and numbers through its lookahead
+
+CJK_PUNCTUATION in src/features/metrics/word-count.ts excludes letters and numbers in CJK and fullwidth blocks through the lookahead in countWords.
+
+Governs: `src/features/metrics/word-count.ts`
+
+### countWords avoids Intl.Segmenter for stable stored counts
+
+countWords in src/features/metrics/word-count.ts uses its own token rules instead of Intl.Segmenter because ICU versions make devices store different counts for the same Chapter and sync reads them as edits.
+
+Governs: `src/features/metrics/word-count.ts`
+
+### PDF font pins stay upstream and coverage lists only code points in every style.
+
+In src/features/pdf-fonts/catalog.ts, PDF_FONT_CATALOG pins Latin and CJK files to upstream commits and never mirrors them. The coverage ranges are the intersection of fontkit characterSet over every file of a font, so listed code points exist in every style the exporter may request. Re-pinning without regenerating coverage or changing pins silently misreports what installed fonts cover, and an old device copy reads as not installed.
+
+Governs: `src/features/pdf-fonts/catalog.ts`
+
+### A PDF font joins the embed stack only for code points earlier fonts do not cover.
+
+In src/features/pdf-fonts/catalog.ts, pdfFontPlan adds a font only when addedBy returns code points not already covered. A Latin-only book therefore never loads the CJK font. Scanning every installed font into the stack embeds unused fonts and inflates the PDF.
+
+Governs: `src/features/pdf-fonts/catalog.ts`
+
+### Download offers ignore code points the built-in PDF fonts render when no font is embedded.
+
+In src/features/pdf-fonts/catalog.ts, pdfFontPlan filters uncovered points through builtInFontsCanRender when stack is empty. Built-in fonts still draw WinAnsi characters, so only characters they cannot show justify a download and Latin does not fix an emoji. Once a font is embedded every uncovered character counts as a gap.
+
+Governs: `src/features/pdf-fonts/catalog.ts`
+
+### PDF font offers pick the font covering the most uncovered code points first.
+
+In src/features/pdf-fonts/catalog.ts, pdfFontPlan greedily selects the candidate that adds the most offered code points. Mixed text therefore suggests CJK before Latin and a Polish book suggests Latin alone. Catalog order alone offers the weaker font first and can suggest a download that leaves the common script uncovered.
+
+Governs: `src/features/pdf-fonts/catalog.ts`
+
+### PDF font installation verifies all files before writing and marks completion last.
+
+In src/features/pdf-fonts/install.ts, installPdfFont fetches and verifies every pinned file before any write, then writes files before the pin marker. A wrong download writes nothing and a partial install reads as not installed. Writing first or marking first exposes a broken font as installed.
+
+Governs: `src/features/pdf-fonts/install.ts`
+
+### The PDF fonts store stays unpersisted because installed files are the device truth.
+
+In src/features/pdf-fonts/store.ts, usePdfFonts holds installed ids only in memory; refresh derives them from getPdfFontFiles through isPdfFontInstalled. Persisting the list lets it drift from files deleted, replaced, or re-pinned on the device. Removing the in-memory derivation makes the store report fonts that are not on disk.
+
+Governs: `src/features/pdf-fonts/store.ts`
+
+### PdfFont coverage lists code points present in every file of the font.
+
+In src/features/pdf-fonts/types.ts, PdfFont.coverage holds hex start-end ranges present in every one of its files. The exporter asks for arbitrary styles, so a code point listed from only one style renders with a fallback glyph in another style. A union instead of the intersection overstates coverage.
+
+Governs: `src/features/pdf-fonts/types.ts`
+
+### The PDF embed stack follows catalog order.
+
+In src/features/pdf-fonts/types.ts, PdfFontPlan.stack lists fonts to embed in catalog order. pdfFontPlan in src/features/pdf-fonts/catalog.ts builds the stack by scanning PDF_FONT_CATALOG, so order stays deterministic across calls. Reordering breaks deterministic plans that embedders compare.
+
+Governs: `src/features/pdf-fonts/types.ts`
+
+### One file-naming rule names changelogs in the loader, guard, and raw URLs.
+
+In src/features/releases/bundled.ts, loadersByLocale accepts only paths whose slice matches releaseNotesFile(locale) from src/features/releases/release-notes-parity.ts. The same rule names the file in the parity guard and in the raw URL a newer Release reads. Independent naming makes one path find a file another path misses.
+
+Governs: `src/features/releases/bundled.ts`
+
+### Release notes language extraction mirrors src/i18n.ts base-language handling.
+
+In src/features/releases/bundled.ts, releaseNotesLanguage splits on the first hyphen, trims, and lowercases. It mirrors the base-language extraction in src/i18n.ts, turning es-ES into es. Reading the full tag instead misses the CHANGELOG.es.md loader.
+
+Governs: `src/features/releases/bundled.ts`
+
+### Cached bundled notes stay synchronously available for English and fileless languages.
+
+In src/features/releases/bundled.ts, cachedBundledReleaseNotes returns BUNDLED_RELEASES immediately for en or a locale with no loader. That readiness lets the dialog read notes synchronously on first render while other languages load. Making English wait on a loader leaves the first render empty.
+
+Governs: `src/features/releases/bundled.ts`
+
+### Bundled release notes fall back to English so the notes dialog is never empty.
+
+In src/features/releases/bundled.ts, loadBundledReleaseNotes returns BUNDLED_RELEASES while a language loads, when it has no file, and when loading fails. The bundled English notes keep the dialog populated in every failure mode. Propagating the load failure shows an empty notes dialog.
+
+Governs: `src/features/releases/bundled.ts`
+
+### Release checks read Releases rather than tags.
+
+In src/features/releases/release-check.ts, RELEASES_URL calls the GitHub Releases endpoint because release.yml publishes a Release only after every platform builds. A tag exists as soon as it is pushed, and drafts never reach an unauthenticated caller. Reading tags offers builds whose platforms are not ready or hides them behind drafts.
+
+Governs: `src/features/releases/release-check.ts`
+
+### The changelog fallback bypasses the unauthenticated GitHub API rate limit.
+
+In src/features/releases/release-check.ts, CHANGELOG_FALLBACK_URL reads the English changelog from raw.githubusercontent on main. Unauthenticated callers get 60 API requests an hour per IP and shared addresses can spend them, while the raw host is not counted and answers CORS-open in every webview. In the window before release.yml publishes, that fallback can list a Release the Update and Download Page do not offer yet.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Localized release note URLs use the CORS-open raw host at the release tag.
+
+In src/features/releases/release-check.ts, localizedReleaseNotesUrl builds the raw.githubusercontent URL at the given tag with releaseNotesFile(locale). The raw host answers CORS-open so every webview can fetch it. Using the API host subjects language switches to the unauthenticated rate limit.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Release tags add v to the stored release number.
+
+In src/features/releases/release-check.ts, releaseTag prefixes v to a ReleaseNotes.number. Releases are tagged v<number> while ReleaseNotes.number drops the v in src/features/releases/release-notes.ts. Dropping the prefix fetches a tag that does not exist.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Localized fetch caches empty answers from the file but retries failed requests.
+
+In src/features/releases/release-check.ts, fetchLocalizedReleaseNotesResult marks 404, unreadable grammar, and files listing other Releases as cacheable empty answers. Network errors and other non-OK statuses return cacheable false so the caller retries instead of caching the miss. Caching failures hides localized notes until a new release arrives.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Localized fetch answers an empty map on failure so callers fall back to English.
+
+In src/features/releases/release-check.ts, fetchLocalizedReleaseNotes returns an empty map for English, missing files, unreadable files, and failed requests. Callers then show the Release English body rather than hiding the update. Throwing instead of answering empty breaks that fallback contract.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Localized newer release loading shares one request per language and newest tag.
+
+In src/features/releases/release-check.ts, loadLocalizedNewerReleases deduplicates through PENDING and reads only the newest tag file. The language switch and update check share the request, and a language switch costs no Releases API call. Repeating requests spends the unauthenticated rate limit and can store stale notes.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Localized notes are stored only when the newer release list has not been replaced.
+
+In src/features/releases/release-check.ts, loadLocalizedNewerReleases checks the store newest number before setLocalizedNewerReleases. A check that ran meanwhile replaces the list, so notes fetched for the old list do not belong to the new one. Storing them attaches the wrong language notes to current releases.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Release checks repeat within half an hour so hotfixes reach long-running apps.
+
+In src/features/releases/release-check.ts, RELEASE_CHECK_INTERVAL_MS is 30 minutes. A hotfix should reach a long-running app within half an hour even without a relaunch. A longer interval delays hotfix notices past that bound.
+
+Governs: `src/features/releases/release-check.ts`
+
+### The changelog fallback returns null when the file cannot answer for newer releases.
+
+In src/features/releases/release-check.ts, newerReleasesFromChangelog maps CHANGELOG_FALLBACK_URL through parseChangelog and returns null on a failed read or grammar problems. The page it reads is the one release.yml publishes for that tag. Returning an empty list instead of null discards the last known update list.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Release checks keep the last known update when a request fails.
+
+In src/features/releases/release-check.ts, checkForNewerReleases falls back to newerReleasesFromChangelog when GitHub refuses, including a spent rate limit. A failed request leaves the stored list untouched, so going offline does not retract an update the author was told about. Clearing the list on failure hides available updates.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Dev-build detection returns false where no Tauri identifier exists.
+
+In src/features/releases/release-check.ts, defaultIsDevBuild catches import and identifier failures from @tauri-apps/api/app and returns false. On the web and in jsdom there is no Tauri identifier to read. Treating that platform failure as a dev build disables release checks in the web build.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Release checks run at launch and on visibility after the interval, never on web or dev builds.
+
+In src/features/releases/release-check.ts, installReleaseCheck runs once at launch and again when the app becomes visible after RELEASE_CHECK_INTERVAL_MS. The web build is served from main and has nothing to download, and a .dev identifier build must not offer to install a Release over itself. Checking either build offers an update path that cannot apply.
+
+Governs: `src/features/releases/release-check.ts`
+
+### Translated changelogs mirror English releases, sections, and item counts one to one.
+
+In src/features/releases/release-notes-parity.ts, the header defines parity as the same Releases in the same order, the same section kinds in the same order, and the same item count per section. This module is the pure comparison the guard runs over repository files and parsed notes never reach a reader through it. Relaxing the invariant lets a translation drop or reorder release content silently.
+
+Governs: `src/features/releases/release-notes-parity.ts`
+
+### releaseNotesFile is the single naming rule for changelog files.
+
+In src/features/releases/release-notes-parity.ts, releaseNotesFile returns CHANGELOG.md for en and CHANGELOG.<locale>.md otherwise. The bundled loader, the parity guard, and raw URLs for newer Releases all name files through it. Independent naming drifts so one path finds a file another path misses.
+
+Governs: `src/features/releases/release-notes-parity.ts`
+
+### Section keys pair repeated kinds by occurrence.
+
+In src/features/releases/release-notes-parity.ts, keyedSections names each section by kind and occurrence index. Two Added blocks in one Release therefore pair in order instead of collapsing into one entry in compareSections. Keying by kind alone compares the wrong blocks and reports false mismatches.
+
+Governs: `src/features/releases/release-notes-parity.ts`
+
+### Release notes parse as text data and never become HTML.
+
+In src/features/releases/release-notes.ts, bundled CHANGELOG.md and each published Release body share one Keep a Changelog grammar without the heading. The small fixed grammar parses into data rendered as text, so nothing here ever becomes HTML. Rendering changelog markup as HTML widens the injection surface for hand-edited release bodies.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### The other section kind mirrors unclassifiable commits in changelog.sh.
+
+In src/features/releases/release-notes.ts, SECTION_KINDS includes other because scripts/lib/changelog.sh files commits it cannot classify there. The kind keeps those notes visible under a known heading. Dropping it turns generated other sections into grammar problems.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### A null section kind marks notes that fell back to plain items.
+
+In src/features/releases/release-notes.ts, ReleaseSection.kind uses null for notes that did not follow the Release Notes grammar. parseReleaseBody shows those lines as plain items instead of dropping the Release. Giving fallback lines a named kind mislabels unclassified content.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### Only https release-note links leave the app.
+
+In src/features/releases/release-notes.ts, parseInline downgrades non-https inline links to text segments. Anything else reads as its link text. Keeping http or other schemes creates outbound links the app does not vet.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### parseSections takes firstLine so problems point into the source file.
+
+In src/features/releases/release-notes.ts, parseSections offsets problem lines by firstLine, the 1-based position of the first input line. Callers in parseChangelog and parseReleaseBody pass their source offsets. Dropping the offset reports grammar problems on wrong lines.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### Changelog parsing skips preamble and closing note but reports other bad lines.
+
+In src/features/releases/release-notes.ts, parseChangelog skips text before the first Release and filters > lines only in the last release body. Every other malformed line becomes a problem. Treating the preamble or closing note as grammar breaks parsing of a well-formed file.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### A hand-edited release body still shows as plain items.
+
+In src/features/releases/release-notes.ts, parseReleaseBody converts non-empty lines to plain items when the grammar does not fit. A Release edited by hand on GitHub therefore stays visible. Rejecting malformed bodies hides a published Release for its formatting.
+
+Governs: `src/features/releases/release-notes.ts`
+
+### A new newer-release list clears localized notes for the old list.
+
+In src/features/releases/store.ts, setNewerReleases replaces newerReleases and resets localizedNewerReleases to a new Map. Notes a language answered for the old list are not the new list's notes, and the check reads them again for the current language. Keeping them attaches stale translations to different releases.
+
+Governs: `src/features/releases/store.ts`

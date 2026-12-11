@@ -1,20 +1,9 @@
-// Every app language ships one changelog file, and each is a translation of
-// the English one, one to one: same Releases in the same order, same section
-// kinds in the same order, same number of items per section. This is the pure
-// comparison the guard runs over the files in the repo; the parsed notes
-// themselves never reach a reader through it.
-
 import type {
   ParsedChangelog,
   ReleaseNotes,
   ReleaseSection,
 } from "@/features/releases/release-notes";
 
-/**
- * The Release Notes file a locale ships: `CHANGELOG.md` for English, one
- * `CHANGELOG.<locale>.md` per other language. The loader, this guard, and the
- * raw URL a newer Release reads all name files through it.
- */
 export function releaseNotesFile(locale: string): string {
   return locale === "en" ? "CHANGELOG.md" : `CHANGELOG.${locale}.md`;
 }
@@ -31,10 +20,6 @@ function sectionName(section: ReleaseSection): string {
   return section.kind ?? "plain";
 }
 
-/**
- * Each section named by kind and occurrence, so two `Added` blocks in one
- * Release still pair up in order instead of collapsing into one.
- */
 function keyedSections(sections: ReleaseSection[]): { key: string; count: number }[] {
   const seen = new Map<string, number>();
   return sections.map((section) => {
@@ -71,12 +56,6 @@ function compareSections(
   }
 }
 
-/**
- * What a translated changelog gets wrong against the English one, one message
- * per difference naming the file, the Release, and the mismatch. An empty
- * list is parity. `locale` is the changelog's language ("es"), so the message
- * names the file the author would have to open.
- */
 export function compareReleaseNotesParity(
   english: ParsedChangelog,
   translated: ParsedChangelog,

@@ -32,7 +32,6 @@ function cutAtWord(text: string, budget: number): string {
   return (lastSpace > 0 ? head.slice(0, lastSpace) : text.slice(0, budget)).trimEnd();
 }
 
-/** Cuts `root` after `maxChars` visible characters; true when something was cut. */
 function truncate(root: Node, maxChars: number): boolean {
   const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let used = 0;
@@ -51,8 +50,6 @@ function truncate(root: Node, maxChars: number): boolean {
 
 const DROPPED = "img, figure, sup[data-footnote], script, style";
 
-// The snippet sits beside the editor, so nothing in it may be followed, take
-// an id the editor's headings own, or render at heading size.
 function clean(root: HTMLElement): void {
   const doc = root.ownerDocument;
   for (const sceneBreak of Array.from(root.querySelectorAll("[data-scene-break]"))) {
@@ -85,15 +82,9 @@ function clean(root: HTMLElement): void {
 }
 
 const OUTLINE_HEADING_OPEN = /<h[1-3][\s>]/gi;
-// Raw HTML read per attempt. Markup outweighs text, so a window is many times
-// the visible budget; a window that still shows too little text doubles.
 const FIRST_WINDOW = 2_000;
-// A window cut mid-tag or mid-entity can garble its last characters: keep
-// them past the cut.
 const WINDOW_TAIL_MARGIN = 32;
 
-// A slice of a text to preview. A heading's section starts at the heading
-// itself, so one parse reads both its text and what follows it.
 interface Section {
   html: string;
   start: number;
@@ -106,7 +97,6 @@ function nextOutlineHeading(html: string, from: number): number {
   return OUTLINE_HEADING_OPEN.exec(html)?.index ?? html.length;
 }
 
-// Fast path: the heading's stored id, found without parsing the whole text.
 function sectionByStoredId(html: string, headingId: string): Section | null {
   if (!/^[\w-]+$/.test(headingId)) return null;
   const marker = `id="${headingId}"`;
@@ -122,8 +112,6 @@ function sectionByStoredId(html: string, headingId: string): Section | null {
   return { html, start: open, end: nextOutlineHeading(html, after), leadingHeading: true };
 }
 
-// A heading stored without an id is named by its derived id, which needs
-// every heading before it: parse the whole text.
 function sectionByDerivedId(html: string, headingId: string): Section | null {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const headings = Array.from(doc.body.querySelectorAll("h1, h2, h3"));
@@ -151,7 +139,6 @@ function render(
   windowCut: boolean,
   leadingHeading: boolean
 ): Rendered | null {
-  // RETURN_DOM hands back the parsed <body>, so the window is parsed once.
   const body = DOMPurify.sanitize(fragment, { RETURN_DOM: true }) as HTMLElement;
   let headingText = "";
   if (leadingHeading) {
@@ -177,7 +164,6 @@ function renderSection(section: Section, maxChars: number): Rendered {
   }
 }
 
-/** The opening of a text as safe formatted HTML of at most `maxChars` visible characters. */
 export function extractSnippet(
   html: string,
   options: ExtractSnippetOptions = {}
@@ -187,10 +173,6 @@ export function extractSnippet(
   return renderSection(section, maxChars).snippet;
 }
 
-/**
- * A heading's text and the opening of the part under it, up to the next
- * heading. Null when the heading is not in the text.
- */
 export function extractHeadingPreview(
   html: string,
   headingId: string,
@@ -211,13 +193,10 @@ interface CachedPreview {
 const cache = new Map<string, CachedPreview>();
 let unsubscribe: (() => void) | null = null;
 
-/** Drops every cached Link Preview (a saved Change or a Library switch). */
 export function clearLinkPreviewCache(): void {
   cache.clear();
 }
 
-// Any saved Change may rename or delete a target, and Changes are rare next
-// to hovers, so clearing everything is both correct and cheap.
 function ensureSubscribed(): void {
   if (unsubscribe) return;
   unsubscribe = onChange(() => clearLinkPreviewCache());
@@ -316,11 +295,6 @@ async function read(href: string): Promise<LinkPreviewData> {
   }
 }
 
-/**
- * What the Link at `href` points to, read once and kept until a saved Change,
- * a Library switch, or `LINK_PREVIEW_CACHE_MS` (a restore emits no Change).
- * Never rejects.
- */
 export function loadLinkPreview(href: string): Promise<LinkPreviewData> {
   ensureSubscribed();
   const cached = cache.get(href);

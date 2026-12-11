@@ -86,9 +86,6 @@ import {
 const STORAGE_KEY = "maibuk-settings";
 const isWebBuild = import.meta.env.VITE_BUILD_TARGET === "web";
 
-// Check if this is first load (no persisted settings) - evaluated once at module load.
-// The write paths read the app language from here, and the E2E seed builder runs
-// them in Node, where there is no localStorage.
 const isFirstLoad = typeof localStorage === "undefined" || !localStorage.getItem(STORAGE_KEY);
 
 interface SettingsStore extends Settings {
@@ -101,7 +98,6 @@ interface SettingsStore extends Settings {
   setCloseToTray: (enabled: boolean) => void;
   setTrayResourceUsage: (enabled: boolean) => void;
   setPluginDevelopmentMode: (enabled: boolean) => void;
-  /** Returns every setting to its shipped default; Reset settings (#442). */
   resetSettings: () => void;
   setDefaultExportFormat: (format: ExportFormat) => void;
   setBackupRetention: (retention: number) => void;
@@ -118,10 +114,8 @@ interface SettingsStore extends Settings {
   setShowNotesChapter: (enabled: boolean) => void;
   setBookSidePanelTab: (tab: "footnotes" | "notes") => void;
   setHideKeyboardHints: (enabled: boolean) => void;
-  /** Device-local: the first-widget risk notice stops appearing once dismissed. */
   widgetRiskNoticeDismissed: boolean;
   setWidgetRiskNoticeDismissed: (dismissed: boolean) => void;
-  /** Device-local: the Widget network notice stops appearing once dismissed. */
   widgetNetworkNoticeDismissed: boolean;
   setWidgetNetworkNoticeDismissed: (dismissed: boolean) => void;
   setMainSidebarWidth: (width: number) => void;
@@ -140,11 +134,9 @@ interface SettingsStore extends Settings {
   setSelectionToolbarMember: (id: ToolbarEntryId, member: boolean) => void;
   placeToolbarEntry: (entry: ToolbarEntry, slot: ToolbarSlot) => void;
   hideToolbarEntry: (id: string) => void;
-  /** Drops the dividers a move left redundant, judged against the config from before the move. */
   mergeToolbarDividers: (before: ToolbarConfig) => void;
   placeSelectionToolbarEntry: (id: ToolbarEntryId, index: number) => void;
   removeSelectionToolbarEntry: (id: ToolbarEntryId) => void;
-  /** Puts back a toolbar configuration taken earlier: a cancelled move in the Customize toolbar dialog. */
   restoreToolbarConfig: (config: ToolbarConfig) => void;
   addToolbarDivider: (section: ToolbarSection, index?: number) => void;
   removeToolbarDivider: (section: ToolbarSection, dividerId: string) => void;
@@ -269,13 +261,6 @@ const defaultSettings: Settings = {
   autoSync: true,
 };
 
-/**
- * Coerce a persisted `pasteCleanup` blob into a valid PasteCleanupSettings.
- * Older or malformed shapes (e.g. a pre-strip-list blob with no
- * `strippedProperties`) self-heal here so a settings schema change can never
- * crash the editor. For a non-custom preset the options are rebuilt from the
- * preset table; a custom preset is coerced field by field.
- */
 export function normalizePasteCleanup(value: unknown): PasteCleanupSettings {
   const candidate = (value && typeof value === "object" ? value : {}) as Partial<
     Record<keyof PasteCleanupSettings, unknown>
@@ -369,9 +354,6 @@ export const useSettingsStore = create<SettingsStore>()(
       setCloseToTray: (closeToTray) => set({ closeToTray }),
       setTrayResourceUsage: (trayResourceUsage) => set({ trayResourceUsage }),
       setPluginDevelopmentMode: (pluginDevelopmentMode) => set({ pluginDevelopmentMode }),
-      // Reset settings (#442, plan decision 7): every setting returns to its
-      // shipped default — the toolbar layout included — and the app language
-      // follows. Session location (`lastPath`/`lastNoteId`) is not a setting.
       resetSettings: () => {
         const language = defaultSettings.language;
         i18n.changeLanguage(language);
@@ -703,8 +685,6 @@ export const useSettingsStore = create<SettingsStore>()(
           ),
         }));
       },
-      // The Tutorial moves between screens on its own; where it went is not
-      // where the author was (ADR 0008).
       setLastPath: (lastPath) => {
         if (isTutorialRunInProgress()) return;
         set({ lastPath });
@@ -716,10 +696,6 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: STORAGE_KEY,
-      // Normalise `pasteCleanup` on every rehydrate so a persisted blob from an
-      // older settings schema (the only nested-object setting) self-heals
-      // instead of crashing the editor. Other settings are flat primitives
-      // that the default shallow merge handles safely.
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<SettingsStore>;
         return {
@@ -743,13 +719,11 @@ export const useSettingsStore = create<SettingsStore>()(
           }
 
           if (isFirstLoad) {
-            // First load: detect system locale and apply it
             detectSystemLocale().then((detectedLang) => {
               i18n.changeLanguage(detectedLang);
               useSettingsStore.setState({ language: detectedLang });
             });
           } else if (state?.language) {
-            // Subsequent loads: always sync i18n with persisted language
             i18n.changeLanguage(state.language);
           }
         };
@@ -762,9 +736,6 @@ export function useSettings() {
   return useSettingsStore();
 }
 
-// A Plugin that registers toolbar buttons appends the new ones to the
-// author's order, and renames move retained preferences to the declared ids
-// in the same turn. An absent Plugin's ids stay in the config untouched.
 onToolbarRegistryChange(() => {
   const config = useSettingsStore.getState().toolbarConfig;
   const renamed = applyToolbarButtonRenames(config);

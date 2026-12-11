@@ -1,8 +1,3 @@
-// Builds the Tutorial Library's sample content (ADR 0008) through the same
-// per-entity write paths real content uses, so a schema change breaks the
-// Tutorial in tests instead of in an author's hands. Called only while the
-// Tutorial Library is active; every id carries the `tutorial-` prefix.
-
 import {
   applyBookSnapshotData,
   updateBookRow,
@@ -31,7 +26,6 @@ import type { StringKeyPath } from "@/lib/locale-keys";
 
 export type TutorialSampleKey = StringKeyPath<typeof en.tutorial.sample>;
 
-/** Reads one `tutorial.sample.*` string in the author's language. */
 export type SampleText = (key: TutorialSampleKey) => string;
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -154,7 +148,6 @@ async function applySampleNote(args: {
     },
     "local"
   );
-  // Content goes through the editing path, which indexes Links (Backlinks).
   await updateNoteRow(
     { id: args.id, content: args.content, wordCount: htmlWordCount(args.content) },
     "local"
@@ -164,7 +157,6 @@ async function applySampleNote(args: {
 async function insertSampleWritingSessions(nowMs: number): Promise<void> {
   const events: MetricEvent[] = [];
   const record = (batch: MetricEvent[]) => events.push(...batch);
-  // Three Writing Sessions on the last three days, so Metrics has a Streak to show.
   for (const [daysAgo, minutes, words] of [
     [2, 35, 620],
     [1, 50, 910],
@@ -197,13 +189,6 @@ async function insertSampleWritingSessions(nowMs: number): Promise<void> {
   await insertEvents(await getDatabase(), events);
 }
 
-/**
- * Seeds the active Tutorial Library: three Books (In Progress with a Prologue,
- * a Part, two Chapters, a Checkpoint, a Named Version and a Cover; one
- * Completed; one Archived), Book and Unfiled Notes with Tags, a pin, a Link
- * and its Backlink and a checklist, a Canvas with every item kind, and a few
- * Writing Sessions.
- */
 export async function buildTutorialLibrary(
   text: SampleText,
   language: string,
@@ -259,7 +244,6 @@ export async function buildTutorialLibrary(
     `<h2>${escapeHtml(text("novel.chapterOne.headingStorm"))}</h2>` +
     paragraph(text("novel.chapterOne.storm"));
 
-  // The novel was opened last, so it leads the Gallery.
   await applySampleBook({
     id: SAMPLE_IDS.novel,
     title: text("novel.title"),
@@ -298,7 +282,6 @@ export async function buildTutorialLibrary(
     ],
   });
 
-  // History: a Checkpoint of the first draft, one more line, then a Named Version.
   const versions = useVersionStore.getState();
   await versions.createVersion({ bookId: SAMPLE_IDS.novel, triggerType: "auto-idle" });
   await updateChapterRow(

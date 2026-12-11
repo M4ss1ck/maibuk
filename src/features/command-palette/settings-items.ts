@@ -14,9 +14,7 @@ import { currentUILanguage } from "@/features/plugins/contributions-registry";
 
 export interface BuildSettingsItemsOptions {
   t: PaletteTranslate;
-  /** Rows the platform this build runs on does not have are left out. */
   platform: SettingsPlatform;
-  /** The language the Plugins section names its cards in. Defaults to the UI language. */
   language?: Language;
 }
 
@@ -31,13 +29,6 @@ function labelOf(t: PaletteTranslate, key: LocaleStringKey, fallback: string): s
   return typeof label === "string" && label !== "" ? label : fallback;
 }
 
-/**
- * One palette item per declared Settings row, read from the same ordered list
- * the Settings screen renders (ADR 0018), so the two can never drift. A row is
- * found by its label, its description, and its keywords; its section is the
- * detail that says where choosing it lands. Runtime Plugin rows join with
- * their metadata only, without running the Plugin.
- */
 export function buildSettingsItems({
   t,
   platform,
@@ -62,8 +53,6 @@ export function buildSettingsItems({
       });
     }
   }
-  // The Plugins section also renders runtime rows from the registry; they join
-  // with their literal metadata, without running the Plugin.
   const pluginsLabel = labelOf(t, PLUGINS_SECTION.labelKey, PLUGINS_SECTION.id);
   for (const row of getAllPluginSettingsRows()) {
     if (!rowOnPlatform(row, platform)) continue;
@@ -80,8 +69,6 @@ export function buildSettingsItems({
       detail: pluginsLabel,
     });
   }
-  // And one item per Plugin card, so choosing it scrolls to the card and
-  // expands it; its description is the search term, its section the detail.
   for (const card of pluginCardEntries(language ?? currentUILanguage())) {
     items.push({
       key: `settingsRow:${card.id}`,

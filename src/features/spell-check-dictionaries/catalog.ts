@@ -1,7 +1,3 @@
-// Only the languages within the #708 budget on Hunspell WASM are listed. The
-// pins follow #663 decision 7: every file comes from the upstream wooorm
-// repository and is never mirrored. Re-pinning a file is an edit here; an old
-// copy on a device then reads as not installed.
 import type {
   DictionaryScript,
   SpellCheckDictionary,
@@ -116,7 +112,6 @@ export const DICTIONARY_CATALOG: readonly SpellCheckDictionary[] = [
 const COMMIT = /[0-9a-f]{40}/;
 const SHA256 = /^[0-9a-f]{64}$/;
 
-/** Problems with a catalog, one message each; empty when valid. */
 export function validateCatalog(catalog: readonly SpellCheckDictionary[]): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
@@ -138,7 +133,6 @@ export function validateCatalog(catalog: readonly SpellCheckDictionary[]): strin
   return problems;
 }
 
-/** Download size in decimal megabytes, for display. */
 export function dictionarySizeMb(entry: SpellCheckDictionary): number {
   return Math.round((entry.aff.bytes + entry.dic.bytes) / 1_000_000);
 }

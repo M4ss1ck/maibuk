@@ -1,7 +1,3 @@
-/**
- * Default CSS styles for EPUB content.
- * These styles ensure proper typography and formatting in e-readers.
- */
 export const EPUB_STYLES = `
 /* Base typography */
 body {

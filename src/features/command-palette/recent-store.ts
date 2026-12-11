@@ -6,12 +6,9 @@ export const PALETTE_RECENT_STORAGE_KEY = "maibuk-command-palette-recent";
 const MAX_RECENT_KEYS = 10;
 
 interface CommandPaletteRecentState {
-  /** Item keys (`${kind}:${id}`), most recent first, at most 10. */
   keys: string[];
-  /** Moves the key to the top, trimming to 10; ignored during a Tutorial run. */
   record: (key: string) => void;
   remove: (key: string) => void;
-  /** Keeps only keys still listed, order kept; no write when nothing changed. */
   prune: (liveKeys: readonly string[]) => void;
 }
 
@@ -28,11 +25,6 @@ function normalizeKeys(raw: unknown): string[] {
   return keys;
 }
 
-/**
- * The palette's Recent list, kept on this device only (ADR 0004): one
- * device's habits never follow the author elsewhere. Never synced, never in
- * Backups.
- */
 export const useCommandPaletteRecentStore = create<CommandPaletteRecentState>()(
   persist(
     (set) => ({

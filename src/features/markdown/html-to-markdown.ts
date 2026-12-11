@@ -1,16 +1,6 @@
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 
-/**
- * Converts Maibuk editor HTML into Markdown for export.
- *
- * A DOM pre-pass translates Maibuk-specific constructs that Turndown wouldn't
- * understand — scene breaks become a `* * *` thematic line, footnotes become
- * inline `[^n]` references with definitions appended — and strips editor-only
- * wrappers (figure/figcaption around images). Turndown + the GFM plugin then
- * handle the standard HTML.
- */
-
 const turndown = new TurndownService({
   headingStyle: "atx",
   hr: "* * *",

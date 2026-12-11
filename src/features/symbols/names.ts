@@ -1,4 +1,3 @@
-/** Unicode standard Hangul syllable name algorithm (UAX #42 / chapter 3.12). */
 const CHOSEONG = [
   "G",
   "GG",

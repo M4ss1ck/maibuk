@@ -1,18 +1,7 @@
 import { Marked } from "marked";
 
-/**
- * Converts Markdown into HTML the Maibuk editor renders correctly.
- *
- * `marked` produces standard HTML; we then constrain it to the editor's node
- * set: headings deeper than h3 are demoted, and any element outside the
- * allow-list is unwrapped (its children are kept). This mirrors the import
- * normalisation in `xhtml-to-editor` so pasted/imported Markdown lands as
- * clean, supported content.
- */
-
 const marked = new Marked({ gfm: true, breaks: false });
 
-/** Block + inline elements the editor schema understands. */
 const ALLOWED_ELEMENTS = new Set([
   "A",
   "BLOCKQUOTE",

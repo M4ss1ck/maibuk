@@ -1,8 +1,3 @@
-// The Tutorial's content: nine sections in order, each a list of look-only
-// steps. A step points at the element carrying `data-tutorial="<step id>"`;
-// labels and classes are never targets, because copy and styling change.
-// Each step lists the glossary terms it teaches (the coverage gate).
-
 import { DOWNLOAD_PAGE } from "@/constants";
 import { SAMPLE_IDS } from "@/features/tutorial/sample-ids";
 import type {
@@ -210,11 +205,6 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
   },
 ];
 
-/**
- * Glossary terms no step teaches, each with the reason. With the step terms
- * above this accounts for every term in GLOSSARY.md: the coverage gate fails
- * when a new term appears in neither place.
- */
 export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Outline rail":
     "appears by itself beside the text once it has two headings; the Outline step already teaches heading jumps",
@@ -301,7 +291,6 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
     "decorative: painted behind a Canvas and never an outcome the author acts on, so no step can point at it",
 };
 
-/** The step the Settings → Tutorial row is anchored to; the whole Tutorial ends there. */
 export const TUTORIAL_SETTINGS_ROW_STEP = "settings.tutorial";
 
 export function getSection(id: TutorialSectionId): TutorialSection {
@@ -314,12 +303,10 @@ export function stepRoute(section: TutorialSection, stepIndex: number): string {
   return section.steps[stepIndex]?.route ?? section.route;
 }
 
-/** The sections a run covers: all of them in order, or one when started at a single section. */
 export function sectionsForRun(only: TutorialSectionId | null): readonly TutorialSection[] {
   return only ? [getSection(only)] : TUTORIAL_SECTIONS;
 }
 
-/** The position after `position` in a run, or null when it is the run's last step. */
 export function nextPosition(
   position: TutorialPosition,
   only: TutorialSectionId | null
@@ -335,7 +322,6 @@ export function nextPosition(
   return following ? { section: following.id, step: 0 } : null;
 }
 
-/** The position before `position`; Back crosses into the previous section's last step. */
 export function previousPosition(
   position: TutorialPosition,
   only: TutorialSectionId | null
@@ -348,7 +334,6 @@ export function previousPosition(
   return preceding ? { section: preceding.id, step: preceding.steps.length - 1 } : null;
 }
 
-/** The section whose screen `pathname` is, for "Tutorial for this screen". */
 export function sectionForPath(pathname: string): TutorialSectionId {
   if (pathname === "/notes" || pathname.startsWith("/notes/")) return "notes";
   if (pathname === "/canvas") return "canvas-gallery";

@@ -1,15 +1,3 @@
-// Narrow write path for Books and their Chapters (ADR 0005): every mutation
-// of the books/chapters tables goes through here — normalize, persist, return
-// the stored model, emit the Change. Stores, Version Restore, Import, and the
-// sync serializer all call these; nobody hand-signals. The optional `viewMeta`
-// marks a store's own write (STORE_VIEW): view refresh skips it because that
-// store re-reads its view itself.
-//
-// Last Edited for a Book lives in content_updated_at (the Note pattern):
-// title, subtitle, description, and cover changes move it, as do chapter
-// text/title changes; organizational fields (status, order, filing, tags) do
-// not. updated_at stays the sync conflict clock and always bumps.
-
 import { getDatabase } from "@/lib/db";
 import type { AtomicStatement } from "@/lib/platform/types";
 import { SWEEP_VERSION_CONTENT, withVersionWrites } from "@/features/versions/content-store";
@@ -59,7 +47,6 @@ export function toBook(row: Record<string, unknown>): Book {
     status: row.status as BookStatus,
     createdAt: new Date((row.created_at as number) * 1000),
     updatedAt: new Date((row.updated_at as number) * 1000),
-    // Fall back to updated_at for rows created before the column existed.
     contentUpdatedAt: new Date(
       ((row.content_updated_at as number | null) ?? (row.updated_at as number)) * 1000
     ),
@@ -76,12 +63,10 @@ async function readBook(id: string): Promise<Book | null> {
   return rows.length > 0 ? toBook(rows[0]) : null;
 }
 
-/** Read every Book the import result needs. */
 export async function fetchStoredBook(id: string): Promise<Book | null> {
   return readBook(id);
 }
 
-/** Book fields that carry what the book says (title, details, cover). */
 function bookContentChanged(
   input: UpdateBookInput,
   existing: {
@@ -148,7 +133,6 @@ export async function createBookRow(
   } catch {
     stored = null;
   }
-  // A read-back failure after the durable write still emits below.
   const own: Book = stored ?? {
     id,
     title: input.title,
@@ -172,7 +156,6 @@ export async function createBookRow(
   return own;
 }
 
-/** Resolves with the book as stored, or null when it no longer exists. */
 export async function updateBookRow(
   id: string,
   input: UpdateBookInput,
@@ -242,8 +225,6 @@ export async function updateBookRow(
 
   values.push(id);
 
-  // The searchable fields after this save, computed before the write so the
-  // index rows share its atomic batch.
   const finalTitle = input.title !== undefined ? input.title : existing.title;
   const finalSubtitle = input.subtitle !== undefined ? input.subtitle : existing.subtitle;
   const finalDescription =
@@ -265,9 +246,6 @@ export async function updateBookRow(
     ),
   ]);
 
-  // Capture this save's stored result before the emission's awaits: a later
-  // save must not replace it. A read-back failure after the durable write
-  // still emits below.
   let stored: Book | null = null;
   try {
     stored = await readBook(id);
@@ -296,10 +274,6 @@ export async function updateBookRow(
   return own;
 }
 
-/**
- * Derived word-count recompute: bumps the sync clock like before, but never
- * moves Last Edited and emits no Change.
- */
 export async function updateBookWordCountRow(id: string, wordCount: number): Promise<Book | null> {
   assertWritableId(id);
   const db = await getDatabase();
@@ -314,7 +288,6 @@ export async function updateBookWordCountRow(id: string, wordCount: number): Pro
   return readBook(id);
 }
 
-/** The rows hanging off a Book, deleted by hand: the web leaves foreign_keys off, so no cascade removes them. */
 export function bookDependentDeletes(id: string): AtomicStatement[] {
   return [
     ...chapterDependentDeletes("SELECT id FROM chapters WHERE book_id = ?", [id]),
@@ -331,7 +304,6 @@ export function bookDependentDeletes(id: string): AtomicStatement[] {
   ];
 }
 
-/** Local delete: records a tombstone so sync carries the deletion. */
 export async function deleteBookRow(
   id: string,
   origin: ChangeOrigin,
@@ -348,8 +320,6 @@ export async function deleteBookRow(
       title: rows[0].title,
     });
   }
-  // Its Chapters, Versions, and every row hanging off the Book go with it: web
-  // has no foreign keys to cascade, and the sync removes their remote copies.
   await withVersionWrites(() =>
     db.executeAtomic([
       ...bookDependentDeletes(id),
@@ -360,17 +330,10 @@ export async function deleteBookRow(
   await emitChange({ entity: "book", id, origin, kind: "content" }, viewMeta);
 }
 
-/**
- * Removal of a book deleted on another device. Records no tombstone (the
- * server already has the deletion, and a tombstone would block pulling the
- * book back if another device restores it).
- */
 export async function removeBookRow(id: string, origin: ChangeOrigin): Promise<void> {
   assertWritableId(id);
   await flushForOutsideWrite(origin);
   const db = await getDatabase();
-  // One transaction: the Book, its Chapters, and every row hanging off it go
-  // together, with the content only its Versions referenced.
   await withVersionWrites(() =>
     db.executeAtomic([
       ...bookDependentDeletes(id),
@@ -386,19 +349,6 @@ export interface AppliedBook {
   chapters: Chapter[];
 }
 
-/**
- * Replace the local book and its chapters with a synced snapshot (pull or
- * local restore). Chapter content goes through the same normalization as
- * local writes, and applied chapters are link-indexed through the shared
- * helper (index failures never fail the apply).
- *
- * The Change kind is classified against the current rows: a metadata-only
- * Pull keeps its kind and preserves the existing Last Edited (legacy
- * snapshots without contentUpdatedAt fall back to updatedAt only when the
- * content actually changed). A local restore reads as a fresh local edit:
- * timestamps move to now and the kind is content. Resolves with the rows as
- * stored.
- */
 export async function applyBookSnapshotData(
   snapshot: BookSnapshot,
   origin: ChangeOrigin
@@ -409,22 +359,14 @@ export async function applyBookSnapshotData(
   const db = await getDatabase();
   const { book, chapters } = snapshot;
 
-  // Each statement is auto-committed individually. The pre-sync backup
-  // is the safety net if something fails mid-apply (tauri-plugin-sql uses
-  // a connection pool, so BEGIN/COMMIT across separate execute() calls
-  // cannot be relied upon).
   const now = nowSeconds();
 
-  // Snapshot writes share normalization with local writes: classify the
-  // normalized incoming content against the current rows.
   const normalizedChapters = chapters.map((ch) => {
     if (ch.content == null) return ch;
     const normalized = normalizeChapterContent(ch.content);
     return { ...ch, content: normalized.html, wordCount: normalized.wordCount };
   });
 
-  // Chapters are upserted by id, so a repeated id would silently replace an
-  // earlier chapter. Refuse the snapshot before anything is written.
   const seenChapterIds = new Set<string>();
   normalizedChapters.forEach((ch, i) => {
     if (seenChapterIds.has(ch.id)) {
@@ -485,15 +427,10 @@ export async function applyBookSnapshotData(
       });
     if (sameBook && sameChapters) {
       kind = "metadata";
-      // A metadata-only Pull adopts the snapshot's sync clock but preserves
-      // the existing Last Edited.
       bookContentUpdatedAt = existingBook.content_updated_at ?? existingBook.updated_at;
     }
   }
 
-  // Upsert book. Never INSERT OR REPLACE: REPLACE deletes the row first, and
-  // on desktop (sqlx enables foreign_keys) that cascades to the Book's
-  // Checkpoints, assets, and EPUB structure.
   await db.executeAtomic([
     {
       sql: `INSERT INTO books (
@@ -542,10 +479,6 @@ export async function applyBookSnapshotData(
   ]);
 
   const applyChapters = async (): Promise<void> => {
-    // Drop only the chapters the snapshot no longer has, then upsert the
-    // rest in place. Their dependents (link index rows, EPUB metadata) are
-    // deleted by hand in the same transaction: the web leaves foreign_keys
-    // off, so no cascade removes them there.
     const droppedChaptersSql =
       "SELECT id FROM chapters WHERE book_id = ? AND id NOT IN (SELECT value FROM json_each(?))";
     const droppedChapterParams = [book.id, JSON.stringify(normalizedChapters.map((ch) => ch.id))];
@@ -591,15 +524,12 @@ export async function applyBookSnapshotData(
               chapterUpdatedAt,
             ],
           },
-          // A pulled or restored Chapter is searchable exactly like a local save.
           ...chapterSearchStatements(
             { id: ch.id, bookId: ch.bookId, content: ch.content },
             chapterUpdatedAt
           ),
         ]);
       } catch (error) {
-        // executeAtomic wraps engine errors; unwrap so the author still reads
-        // the engine's own detail next to the Chapter's position and title.
         const detail =
           error instanceof AtomicStatementError
             ? error.detail
@@ -617,15 +547,10 @@ export async function applyBookSnapshotData(
   try {
     await applyChapters();
   } catch (error) {
-    // The book row (and possibly earlier chapters) already persisted; their
-    // notification must not be lost with the failure.
     await emitChange({ entity: "book", id: book.id, origin, kind });
     throw error;
   }
 
-  // Capture this apply's stored result before unrelated awaits (indexing,
-  // emission): a later save must not replace it. A read-back failure after
-  // the durable writes still emits below.
   let storedBook: Book | null = null;
   let storedChapters: Chapter[] = [];
   try {
@@ -683,8 +608,6 @@ export async function applyBookSnapshotData(
 
   for (const ch of ownChapters) {
     if (ch.content == null) continue;
-    // The link index is derived data: a failure there must not turn a
-    // persisted apply into a failure.
     await reindexSource({
       sourceType: "chapter",
       sourceId: ch.id,

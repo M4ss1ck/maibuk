@@ -30,7 +30,6 @@ export function getCycledTheme(theme: Theme, prefersDark: boolean): Theme {
   return prefersDark ? "light" : "dark";
 }
 
-// Apply theme to document
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
 
@@ -42,11 +41,9 @@ export function applyTheme(theme: Theme) {
   }
 }
 
-// Hook to sync theme with document
 export function useTheme() {
   const { theme, setTheme } = useThemeStore();
 
-  // Apply theme on mount and when it changes
   if (typeof window !== "undefined") {
     applyTheme(theme);
   }

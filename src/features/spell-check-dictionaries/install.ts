@@ -10,11 +10,6 @@ function pin(entry: SpellCheckDictionary): string {
   return `${entry.aff.sha256}:${entry.dic.sha256}`;
 }
 
-/**
- * Verifies both files before touching the device: nothing is written when
- * either download is wrong. The marker goes last, so a partial install reads
- * as not installed.
- */
 export async function installDictionary(
   entry: SpellCheckDictionary,
   files: DownloadedFiles,
@@ -33,7 +28,6 @@ export async function installDictionary(
   }
 }
 
-/** The installed pair, or null when this entry's current pins are not on disk. */
 export async function readInstalledDictionary(
   entry: SpellCheckDictionary,
   files: DownloadedFiles

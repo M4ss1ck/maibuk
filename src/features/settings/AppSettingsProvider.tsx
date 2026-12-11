@@ -52,7 +52,6 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
   }, [primaryColor]);
 
   useEffect(() => {
-    // Ensure i18n language is synchronized with settings language
     if (language && language !== i18n.language) {
       i18n.changeLanguage(language);
     }

@@ -16,7 +16,6 @@ export type LinkTarget = {
 
 export type LinkOutcome = LinkTarget | { to: null; toastKey: LinkToastKey };
 
-// A heading stored without an id is found by the id the editor and link picker derive for it.
 function hasHeading(html: string | null | undefined, headingId: string): boolean {
   try {
     return assignHeadingIds(html).headings.some((heading) => heading.id === headingId);

@@ -6,7 +6,6 @@ import { serializeShortcutFile, type CustomShortcuts } from "@/lib/shortcut-reso
 export const SHORTCUT_FILE_NAME = "maibuk-shortcuts.json";
 const JSON_FILTER = { name: "JSON", extensions: ["json"] };
 
-/** Saves a Shortcut File; false when the author cancelled the desktop dialog. */
 export function saveShortcutFile(
   custom: CustomShortcuts,
   voice: CustomVoiceCommands = {}
@@ -15,7 +14,6 @@ export function saveShortcutFile(
   return saveBinaryFile(SHORTCUT_FILE_NAME, bytes, "application/json", JSON_FILTER);
 }
 
-/** The text of a Shortcut File the author picks, or null when they cancel. */
 export async function pickShortcutFileText(): Promise<string | null> {
   let data: Uint8Array | null = null;
   if (IS_WEB) {

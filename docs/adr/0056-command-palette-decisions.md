@@ -103,3 +103,146 @@ Governs: `src/test/unit/features/command-palette/load-entities.test.ts`
 allRows in src/test/unit/features/command-palette/settings-items.test.ts returns every declared settings row widened so optional fields are readable. Platform filtering in the settings item tests reads those optional fields on rows from every section. Keeping the narrow declared row shape would make the off-platform rows unreadable to the test.
 
 Governs: `src/test/unit/features/command-palette/settings-items.test.ts`
+### Command snapshot is frozen before opening
+
+src/features/command-palette/command-items.ts BuildCommandItemsOptions.snapshot carries bound Command state read before the palette opened, and buildCommandItems lists commands from that frozen map.
+
+Governs: `src/features/command-palette/command-items.ts`
+
+### Chapter items carry book identity for ranking and filtering
+
+src/features/command-palette/entity-items.ts buildEntityItems sets chapter detail from the book title map and bookId from the chapter row, so palette-index.ts ranking boost and pageKeeps filter on that book identity.
+
+Governs: `src/features/command-palette/entity-items.ts`
+
+### Page order mirrors the empty-list suggested order
+
+src/features/command-palette/entity-items.ts PALETTE_PAGES lists chapters, books, notes, canvases in the same order as palette-index.ts PALETTE_SUGGESTED_PAGE_KEYS.
+
+Governs: `src/features/command-palette/entity-items.ts`
+
+### Library Search reads through one seam
+
+src/features/command-palette/library-search.ts searchLibrary delegates to palette-index.ts searchPalette with mode library, so title matches keep one palette index path.
+
+Governs: `src/features/command-palette/library-search.ts`
+
+### Text results stop at the refine limit
+
+src/features/command-palette/library-search.ts TEXT_SEARCH_LIMIT caps listed text rows at 50 before asking to refine.
+
+Governs: `src/features/command-palette/library-search.ts`
+
+### Scan queries wait while indexed queries run at once
+
+src/features/command-palette/library-search.ts TEXT_SEARCH_DEBOUNCE_MS sets a 200 ms pause for scan-path queries, and isTextScanQuery keeps literal queries of 3 or more characters on the immediate indexed path.
+
+Governs: `src/features/command-palette/library-search.ts`
+
+### Three literal characters reach the trigram index
+
+src/features/command-palette/library-search.ts TEXT_SEARCH_INDEX_MIN_CHARS sets 3, and isTextScanQuery routes shorter literal queries to the scan path like the search module.
+
+Governs: `src/features/command-palette/library-search.ts`
+
+### Scan queries wait and cancel on the next keystroke
+
+src/features/command-palette/library-search.ts isTextScanQuery returns true for regex or under 3 characters, and those scan queries wait for a typing pause and cancel on the next keystroke while longer literal queries run immediately.
+
+Governs: `src/features/command-palette/library-search.ts`
+
+### Text rows hand off like title rows with a text key
+
+src/features/command-palette/library-search.ts buildTextResults prefixes keys with text:, joins kind title book and snippet into accessibleName, sets detail from bookTitles, and preserves result rank order for the caller handoff.
+
+Governs: `src/features/command-palette/library-search.ts`
+
+### Palette loads names without publishing to stores
+
+src/features/command-palette/load-entities.ts loadPaletteEntities selects id and title columns in each list existing order and returns plain arrays, so no store refresh re-renders the app behind the palette.
+
+Governs: `src/features/command-palette/load-entities.ts`
+
+### Palette mode follows input never a switch
+
+src/features/command-palette/palette-index.ts paletteModeOf returns commands only for a leading PALETTE_COMMAND_PREFIX and library otherwise, so mode follows typed input.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
+### Empty root lists ten recent then suggested rows
+
+src/features/command-palette/palette-index.ts PALETTE_EMPTY_ROOT_LIMIT caps combined recent and suggested empty-root results at 10 in searchPalette.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
+### Suggested page order mirrors the page builders
+
+src/features/command-palette/palette-index.ts PALETTE_SUGGESTED_PAGE_KEYS lists page chapters, books, notes, canvases in the same order as entity-items.ts PALETTE_PAGES.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
+### Fuzzysort indexes materialize only for survivors
+
+src/features/command-palette/palette-index.ts ScoredEntry.labelMatch retains the raw result, and toResult reads labelMatch.indexes only for scored survivors.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
+### Empty section id names pages or commands by mode
+
+src/features/command-palette/palette-index.ts searchPalette assigns the suggested empty-root section id pages in library mode and suggested in commands mode, so the header names what the author can come back to.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
+### Canonical comparator defines the final palette order
+
+src/features/command-palette/palette-index.ts searchPalette sorts each insertBounded list with compareResults before mapping to results, so compareResults defines final order over score, labelRank, and key.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
+### Recent keys stay most recent first capped at ten
+
+src/features/command-palette/recent-store.ts CommandPaletteRecentState.keys holds most recent keys first, and record plus normalizeKeys cap the list at MAX_RECENT_KEYS 10.
+
+Governs: `src/features/command-palette/recent-store.ts`
+
+### Recent list stays on this device only
+
+src/features/command-palette/recent-store.ts useCommandPaletteRecentStore persists only keys under PALETTE_RECENT_STORAGE_KEY through zustand persist, so Recent keys stay on this device and never enter sync or backups.
+
+Governs: `src/features/command-palette/recent-store.ts`
+
+### Runtime plugin rows join without running plugins
+
+src/features/command-palette/settings-items.ts buildSettingsItems reads getAllPluginSettingsRows literal label, description, and keywords for runtime rows and never invokes the plugin to build palette metadata.
+
+Governs: `src/features/command-palette/settings-items.ts`
+
+### Plugin card items target the card row
+
+src/features/command-palette/settings-items.ts buildSettingsItems emits settingsRow keys for pluginCardEntries with description terms and plugins section detail, so selection lands on the plugin card.
+
+Governs: `src/features/command-palette/settings-items.ts`
+
+### Palette defaults to Commands mode
+
+src/features/command-palette/store.ts CommandPaletteOpenOptions.mode defaults to Commands so F1 opens Commands mode.
+
+Governs: `src/features/command-palette/store.ts`
+
+### Opener is the focus return target
+
+src/features/command-palette/store.ts CommandPaletteState.opener holds the element focused at open so focus returns there.
+
+Governs: `src/features/command-palette/store.ts`
+
+### Snapshot reads before the dialog mounts
+
+src/features/command-palette/store.ts CommandPaletteState.snapshot is read in open while the opener still has focus.
+
+Governs: `src/features/command-palette/store.ts`
+
+### Palette state stays transient
+
+src/features/command-palette/store.ts useCommandPaletteStore remains unpersisted so the palette starts closed.
+
+Governs: `src/features/command-palette/store.ts`

@@ -3,7 +3,7 @@ import { resolveHref } from "@/features/import/xhtml-to-editor";
 
 export interface ImportedChapter {
   chapterId: string;
-  href: string; // package-relative path of this chapter's source document
+  href: string;
   content: string;
 }
 
@@ -12,7 +12,6 @@ function isExternal(href: string): boolean {
 }
 
 export function rewriteImportedInternalLinks(chapters: ImportedChapter[]): ImportedChapter[] {
-  // Map package-relative document path (no fragment) -> chapterId.
   const byPath = new Map<string, string>();
   for (const c of chapters) {
     byPath.set(stripFragment(c.href), c.chapterId);
@@ -27,7 +26,6 @@ export function rewriteImportedInternalLinks(chapters: ImportedChapter[]): Impor
       const original = anchor.getAttribute("href");
       if (!original || isExternal(original)) continue;
 
-      // Same-document fragment link.
       if (original.startsWith("#")) {
         anchor.setAttribute(
           "href",
@@ -45,10 +43,9 @@ export function rewriteImportedInternalLinks(chapters: ImportedChapter[]): Impor
       const [path, frag] = resolved.split("#", 2);
       let targetId = byPath.get(path);
       if (!targetId) {
-        // The href may already be package-relative (e.g. from a previous export).
         targetId = byPath.get(stripFragment(original));
       }
-      if (!targetId) continue; // unknown target -> leave as-is
+      if (!targetId) continue;
 
       anchor.setAttribute(
         "href",
