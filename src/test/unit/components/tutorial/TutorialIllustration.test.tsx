@@ -14,11 +14,6 @@ import "@/i18n";
 import en from "@/locales/en.json";
 import es from "@/locales/es.json";
 
-// The illustration is copy the interpreter must actually produce (no
-// microphone, no model): the same Spoken Punctuation table a session builds
-// turns the spoken line into the written one. The English model punctuates
-// itself, so its side of the pair is a line the model would write.
-
 const STATE = INITIAL_INTERPRETER_STATE;
 
 function run(language: "en" | "es", line: string, before = "") {
@@ -50,7 +45,6 @@ describe("the Dictation illustration's copy", () => {
     });
   });
 
-  // The English copy names both a spoken break and "scratch that".
   it("turns an English spoken break into a paragraph, not the words", () => {
     expect(run("en", "Hello, how are you? New paragraph.").result).toEqual({
       kind: "edits",

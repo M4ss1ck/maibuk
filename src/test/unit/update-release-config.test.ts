@@ -1,9 +1,3 @@
-//
-// Guard for Update's release wiring (ADR 0037). A config edit can silently
-// break Update for every install: a missing public key, unsigned updater
-// files, or an Arch build that keeps the AppImage marker. This reads the repo
-// from disk so `pnpm test:guards` catches it.
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -22,7 +16,6 @@ function job(name: string): string {
   return next < 0 ? release.slice(start) : release.slice(start, start + 1 + next);
 }
 
-/** The job's tauri-action step, comment lines removed: only that step's env signs the build. */
 function tauriActionStep(name: string): string {
   const steps = job(name).split(/\n(?= {6}- )/);
   const step = steps.find((text) => /\n\s+uses: tauri-apps\/tauri-action@/.test(text));
@@ -66,8 +59,6 @@ describe("Update release config", () => {
   });
 
   it("gives the Windows cross-build the NSIS header Tauri's installer includes", () => {
-    // Ubuntu's nsis 3.08 lacks Win/RestartManager.nsh, which Tauri 2.12's
-    // template includes; makensis aborts without it.
     const windows = job("build-windows");
     const install = windows.indexOf("Win/RestartManager.nsh");
     expect(install, "build-windows does not install RestartManager.nsh").toBeGreaterThan(-1);
@@ -93,8 +84,6 @@ describe("Update release config", () => {
         "updater:allow-download-and-install",
       ])
     );
-    // tauri-build rejects a permission whose plugin is absent on the target,
-    // so the macOS-wide desktop capability must not carry it.
     expect(read("src-tauri/capabilities/desktop.json")).not.toContain("updater");
     expect(read("src-tauri/capabilities/android.json")).not.toContain("updater");
   });

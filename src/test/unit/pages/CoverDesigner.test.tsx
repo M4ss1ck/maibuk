@@ -95,7 +95,6 @@ function openCover(cover: CoverScene | { schemaVersion: number }): void {
   };
 }
 
-/** The Layers card is shut until the belt asks for it, as in Maps. */
 function openLayers(): void {
   fireEvent.click(screen.getByRole("button", { name: "cover.svg.layers.title" }));
 }
@@ -112,7 +111,6 @@ function renderPage() {
   return result;
 }
 
-/** The mocked store is not reactive: a fresh location re-renders the page with the new Book. */
 async function bookArrives(
   router: ReturnType<typeof createMemoryRouter>,
   cover: CoverScene = v1Cover()
@@ -145,8 +143,6 @@ async function selectAndOpenProperties(user: ReturnType<typeof userEvent.setup>,
   within(menu).getByRole("menuitem", { name: "cover.svg.layers.properties" }).focus();
   await user.keyboard("{Enter}");
   await screen.findByRole("region", { name: "cover.svg.properties.title" });
-  // React Aria hands focus back to a menu trigger that the re-render replaced.
-  // Move it to the stage so the next key press is delivered to the document.
   screen.getByRole("application", { name: "cover.svg.stageLabel" }).focus();
 }
 
@@ -195,7 +191,6 @@ const TOOL_KEYS = [
   ["cover.svg.toolBucket", "b"],
 ] as const;
 
-/** A tiny PNG header is enough: the ingest is mocked, so no decoder runs. */
 function pngFile(): File {
   return new File([Uint8Array.from([137, 80, 78, 71])], "tiny.png", { type: "image/png" });
 }
@@ -240,10 +235,8 @@ describe("CoverDesigner", () => {
     render(<RouterProvider router={router} />);
     expect(screen.getByText("common.loading")).toBeInTheDocument();
 
-    // 5x8 differs from the 6x9 page used before a Cover loads.
     await bookArrives(router, createDefaultScene("5x8"));
 
-    // 100% means the view was fitted to the measured stage area and to this Cover's page.
     await waitFor(() =>
       expect(screen.getByTestId("cover-svg-zoom-percent").textContent).toBe("100%")
     );
@@ -313,13 +306,11 @@ describe("CoverDesigner", () => {
     renderPage();
     await screen.findByTestId("cover-page");
     await user.keyboard("b");
-    // The Bucket's colour is a tool default, shown in Properties.
     await user.click(await screen.findByRole("button", { name: "cover.props.fill" }));
     const hex = await screen.findByRole("textbox", { name: "colorPicker.hexValue" });
     await user.clear(hex);
     await user.type(hex, "#ff0000");
     await user.keyboard("{Enter}");
-    // Enter commits but keeps the popover open; Escape closes it.
     await user.keyboard("{Escape}");
 
     const surface = screen.getByRole("application", { name: "cover.svg.stageLabel" });
@@ -501,7 +492,6 @@ describe("CoverDesigner", () => {
 
     try {
       await user.keyboard("i");
-      // Insert is a tool with a card, and its key opens the chooser at once.
       expect(click).toHaveBeenCalledTimes(1);
       await screen.findByRole("button", { name: "cover.svg.uploadPicture" });
 
@@ -518,7 +508,6 @@ describe("CoverDesigner", () => {
           .getAllByRole("listitem")
           .some((item) => item.textContent?.includes("Picture"))
       ).toBe(true);
-      // The picture is in and selected, so the page hands the author Select.
       expect(screen.getByRole("button", { name: "cover.svg.toolSelect" })).toHaveAttribute(
         "aria-pressed",
         "true"
@@ -538,7 +527,6 @@ describe("CoverDesigner", () => {
     renderPage();
     await screen.findByTestId("cover-stage");
     const input = screen.getByTestId("cover-insert-input") as HTMLInputElement;
-    // The error shows in the Insert card, which only exists while Insert is the tool.
     await user.keyboard("i");
 
     await user.upload(input, pngFile());

@@ -26,8 +26,6 @@ describe("AsciiBanner", () => {
     env = setupAsciiCanvas({ reduceMotion: false });
     render(<AsciiBanner />);
 
-    // The IntersectionObserver stub reports the banner visible immediately, so
-    // the entrance loop should request frames.
     await waitFor(() => expect(env.raf).toHaveBeenCalled());
   });
 
@@ -53,8 +51,6 @@ describe("AsciiBanner", () => {
     banner.dispatchEvent(new MouseEvent("mousemove", { clientX: 40, clientY: 15 }));
 
     env.ctx.fillText.mockClear();
-    // A timestamp far past the entrance marks it complete, enabling the hover
-    // brightening/distortion branch.
     env.flushFrame(performance.now() + 1_000_000);
 
     expect(env.ctx.fillText).toHaveBeenCalled();

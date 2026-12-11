@@ -15,12 +15,6 @@ const { Heatmap } = await import("@/components/metrics/Heatmap");
 const YEAR = new Date().getFullYear();
 const CELL = 20;
 
-/**
- * jsdom has no layout, so every cell reports a zero rectangle and React Aria's
- * spatial Up/Down navigation finds nothing. Give each row a rectangle from the
- * grid coordinates the component placed it at, so the real keyboard delegate
- * runs against a real geometry.
- */
 function stubCellRects() {
   for (const row of screen.getAllByRole("row")) {
     const element = row as HTMLElement;
@@ -57,7 +51,7 @@ describe("Heatmap keyboard navigation", () => {
     expect(day(`${YEAR}-01-01`, 5)).toBeInTheDocument();
   });
 
-  it("moves focus between days with the arrow keys and names the focused day", async () => {
+  it("moves focus between days with Left and Right across weeks and Up and Down within the week, naming the focused day", async () => {
     const user = userEvent.setup({ delay: null });
     render(
       <Heatmap
@@ -76,13 +70,11 @@ describe("Heatmap keyboard navigation", () => {
     first.focus();
     expect(first).toHaveFocus();
 
-    // Left/Right move across weeks (the same weekday of the next week).
     await user.keyboard("{ArrowRight}");
     expect(day(`${YEAR}-01-08`, 9)).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
     expect(first).toHaveFocus();
 
-    // Up/Down move within the week (the next day of the same column).
     await user.keyboard("{ArrowDown}");
     expect(day(`${YEAR}-01-02`, 0)).toHaveFocus();
     await user.keyboard("{ArrowUp}");

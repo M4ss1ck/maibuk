@@ -38,7 +38,6 @@ function Fixture() {
 const pane = (id: string) => document.querySelector<HTMLElement>(`[data-focus-pane="${id}"]`)!;
 const button = (name: string) => screen.getByRole("button", { name });
 
-// A keydown first makes React Aria's modality "keyboard", as a real key press would.
 function keyboardFocus(el: HTMLElement) {
   fireEvent.keyDown(document.body, { key: "Tab" });
   act(() => el.focus());
@@ -50,7 +49,6 @@ beforeEach(() => {
   applyMotion(false);
   animate = vi.fn();
   HTMLElement.prototype.animate = animate as unknown as HTMLElement["animate"];
-  // jsdom has no layout; give every Pane a box so the slide has something to measure.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0,
     top: 0,
@@ -109,7 +107,6 @@ describe("PaneFocusFrame", () => {
     expect(pane("list")).not.toHaveAttribute("data-pane-active");
     expect(frame.style.opacity).toBe("0");
 
-    // Back on a control, the ring returns without a slide: focus never left the Pane.
     keyboardFocus(button("In list"));
     expect(pane("list")).toHaveAttribute("data-pane-active");
     expect(animate).not.toHaveBeenCalled();
@@ -173,15 +170,13 @@ describe("PaneFocusFrame", () => {
     expect(screen.queryByTestId("pane-badge")).toBeNull();
   });
 
-  it("keeps the badge when F6 lands on a resize handle in the Pane it names", () => {
-    // Pane memory is what makes F6 return to the handle.
+  it("keeps the badge when F6 lands on a resize handle in the Pane it names, and Shift+F6 returns to the handle", () => {
     const uninstall = installArrowNavigation();
     onTestFinished(uninstall);
     render(<Fixture />);
     keyboardFocus(screen.getByRole("separator", { name: "Resize list" }));
     keyboardFocus(button("In editor"));
     fireEvent.keyDown(document.body, { key: "F6" });
-    // Shift+F6 back: the list's last-used control is its resize handle.
     act(() => {
       cyclePanes(false);
     });
@@ -240,23 +235,20 @@ describe("PaneFocusFrame", () => {
     render(<Fixture />);
     const text = screen.getByRole("textbox", { name: "Text" });
     keyboardFocus(text);
-    // jsdom cannot move a caret, so the keys are dispatched rather than typed.
     for (const key of ["ArrowLeft", "Home", "End", "PageDown", "Shift", "Control", "F6", "Tab"]) {
       fireEvent.keyDown(text, { key });
     }
     expect(pane("editor")).toHaveAttribute("data-pane-active");
   });
 
-  it("lets Escape hide the ring wherever focus sits, even when a control stops the key", async () => {
+  it("lets Escape hide the ring wherever focus sits, even when a control stops the key, without moving focus from the control", async () => {
     const user = userEvent.setup();
     render(<Fixture />);
     keyboardFocus(button("In list"));
-    // React Aria lists stop Escape when it clears a selection.
     button("In list").addEventListener("keydown", (event) => event.stopPropagation());
     await user.keyboard("{Escape}");
     expect(pane("list")).not.toHaveAttribute("data-pane-active");
     expect(screen.getByTestId("pane-frame").style.opacity).toBe("0");
-    // Focus stays put: Escape hides the ring, it does not drop the author's place.
     expect(button("In list")).toHaveFocus();
   });
 });

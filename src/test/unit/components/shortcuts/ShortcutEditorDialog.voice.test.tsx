@@ -1,5 +1,3 @@
-// One part of the Shortcut Editor tests, split for #851: the Voice commands describe block.
-// The support module registers the mocks, so it is imported first.
 import {
   expectFocusName,
   findDialogTitled,
@@ -32,7 +30,6 @@ describe("Shortcut Editor: Voice commands", () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
     await user.keyboard("{Escape}");
     await vi.waitFor(() => expect(opener).toHaveFocus());
-    // The Shortcut Editor is still open underneath.
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
   });
 

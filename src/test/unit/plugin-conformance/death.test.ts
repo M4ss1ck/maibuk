@@ -9,10 +9,6 @@ import {
   t8DeathVictim,
 } from "@/test/support/plugin-conformance/death";
 
-// The Android death phase's background-death rule (#922). Pure, so every branch
-// is tested without a device, an adb, or a WebView: the app is launched,
-// backgrounded, its renderer killed, and relaunched by the process shell.
-
 function report(
   plugins: { id: string; enabled: boolean }[],
   notices: string[] = []
@@ -86,9 +82,6 @@ describe("backgroundDeathCheck", () => {
   });
 });
 
-// The Android foreground death rule (#928): T8 kills the renderer in the
-// foreground and the app restarts itself; the rule compares the launch report
-// before T8 with the one after the rebirth.
 const fixtureBefore = report([
   { id: FIXTURE_HOSTILE_ID, enabled: true },
   { id: FIXTURE_HEALTHY_ID, enabled: true },
@@ -189,9 +182,6 @@ describe("foregroundDeathCheck", () => {
   });
 });
 
-// The victim rule (#1003): the Android T8 phase reads the logcat to tell
-// whether the app process or its WebView renderer died first, so a run where the
-// low-memory killer took the app itself is reported as unmeasured.
 const START_PROC_4542 =
   "11-30 08:16:22.745 I/ActivityManager( 1626): Start proc 4542:com.massick.maibuk/u0a79 for activity com.massick.maibuk/.MainActivity";
 const APP_DIED_4542 =

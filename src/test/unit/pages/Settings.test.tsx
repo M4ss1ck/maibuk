@@ -76,8 +76,6 @@ vi.mock("../../../features/sync/useSyncFlow", () => ({
   }),
 }));
 
-// Sub-components are covered by their own tests; null them so this page test
-// can assert page-level layout without pulling in their async data loads.
 vi.mock("@/components/settings/BackupSection", () => ({ BackupSection: () => null }));
 vi.mock("@/components/settings/MetricsSection", () => ({ MetricsSection: () => null }));
 vi.mock("@/components/settings/PasteCleanupSection", () => ({ PasteCleanupSection: () => null }));
@@ -92,7 +90,6 @@ vi.mock("@/components/sync/ConflictDialog", () => ({ ConflictDialog: () => null 
 const { Settings } = await import("@/pages/Settings");
 const { useSettingsStore } = await import("@/features/settings/store");
 
-// Settings reads the route hash (to scroll to a linked section), so it needs a Router.
 function renderSettings(initialEntries: string[] = ["/settings"]) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
@@ -125,24 +122,17 @@ describe("Settings page — container-aware layout", () => {
     } as never);
   });
 
-  it("marks the content wrapper as the container, not the page shell", () => {
+  it("marks the content wrapper as the container, not the page shell, and marks the scroll area as a container so the outline follows panel width", () => {
     renderSettings();
 
     const wrapper = document.querySelector(".max-w-2xl");
     expect(wrapper).not.toBeNull();
     expect(wrapper).toHaveClass("@container");
-    // Page-shell padding stays a viewport decision.
     expect(wrapper).toHaveClass("p-4", "sm:p-8");
-    // The scroll area is a container too: the outline beside the sections
-    // appears once the panel (not the viewport) is wide enough.
     expect(document.querySelector(".overflow-auto")).toHaveClass("@container");
   });
 
-  // Regression: the hash scrolled two frames after mount, before the Backup
-  // list above Dictation had loaded; its growth left the page on Editor. The
-  // hash now goes through the row request, which waits for that loading
-  // (SettingsRows.test covers the request's scroll and focus).
-  it("requests the Dictation section's first row when linked by hash", () => {
+  it("requests the Dictation section's first row when linked by hash, after a regression where a late-loading Backup list left the page on Editor", () => {
     const requestRow = vi.spyOn(useSettingsRevealStore.getState(), "requestRow");
     try {
       renderSettings(["/settings#dictation"]);
@@ -215,7 +205,7 @@ describe("Settings page — container-aware layout", () => {
     expect(button("settings.system")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("uses container variants for setting rows", () => {
+  it("uses container variants for setting rows, with the sync server row waiting for the roomier threshold because its input is fixed at 320px", () => {
     renderSettings();
 
     const themeRow = screen.getByRole("button", { name: "settings.light" }).closest(".py-3");
@@ -229,8 +219,6 @@ describe("Settings page — container-aware layout", () => {
     );
     expect(themeRow).not.toHaveClass("sm:flex-row");
 
-    // The sync server row hosts a fixed 320px input, so it waits for the
-    // roomier container threshold.
     const syncRow = screen.getByPlaceholderText("sync.example.com").closest(".py-3");
     expect(syncRow).not.toBeNull();
     expect(syncRow).toHaveClass("@xl:flex-row", "@xl:items-center", "@xl:gap-4");
@@ -241,7 +229,6 @@ describe("Settings page — container-aware layout", () => {
     renderSettings();
 
     const headings = [...document.querySelectorAll<HTMLElement>("[data-settings-section]")];
-    // Every section the web build shows (Window is desktop-only).
     expect(headings.map((h) => h.dataset.settingsSection)).toEqual([
       "appearance",
       "general",
@@ -321,9 +308,6 @@ describe("Settings page — sync server URL", () => {
     syncState.setApiUrl.mockClear();
   });
 
-  // Signing in from the Log In dialog sets the server URL while Settings is
-  // open. The field used to keep its first, empty value and write it back on
-  // blur, pointing every later Sync at the app's own origin (issue #222).
   it("follows a server URL set elsewhere and does not write a stale one back on blur", async () => {
     const user = userEvent.setup();
     const { rerender } = renderSettings();

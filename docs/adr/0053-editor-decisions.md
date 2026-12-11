@@ -460,3 +460,9 @@ Governs: `src/components/editor/useCodeMirror.ts`
 QuickNoteEditor in src/components/book/QuickNoteEditor.tsx passes isFindReplaceOpenRef and closeFindReplaceRef into the editor's handleKeyDown, because the TipTap editor and its editorProps are built once on mount. Reading React state there would capture the first render's values, so Escape would never see an open Find bar and would leave the editor instead of closing the bar.
 
 Governs: `src/components/book/QuickNoteEditor.tsx`
+
+### A picture with no stored width is drawn at its own width capped at the page width
+
+In src/components/editor/image-figure-box.ts, imageFigureBox gives a picture with no parsable percent width the natural-width class instead of an inline width, and the .natural-width rules in src/index.css draw it at the picture own width capped at the page width. A figure with no width of its own otherwise draws at 100 percent, so a pasted 64px picture filled the page. Removing the class or giving unsized pictures a percent width brings that full page drawing back.
+
+Governs: `src/components/editor/image-figure-box.ts`

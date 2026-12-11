@@ -2,11 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Issue #901: E-ink Mode keeps the semantic tokens but pins them to a
-// three-value black/white/gray palette. ThemeProvider puts class "eink" on
-// <html> beside "dark", so every `.dark ...` override needs an identical `.eink`
-// counterpart; equal specificity alone does not reach rules the selector text
-// never matches.
 const source = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
 
 interface Rule {
@@ -22,7 +17,6 @@ function normalize(selector: string): string {
   return selector.replace(/\s+/g, " ").trim();
 }
 
-/** Split a selector list on top-level commas, keeping :is(...) intact. */
 function splitSelectors(prelude: string): string[] {
   const selectors: string[] = [];
   let depth = 0;
@@ -40,7 +34,6 @@ function splitSelectors(prelude: string): string[] {
   return selectors.filter(Boolean);
 }
 
-/** Every style rule in the sheet, recursing into @layer/@supports/@media. */
 function parseRules(css: string): Rule[] {
   const rules: Rule[] = [];
   const walk = (from: number, to: number) => {
@@ -74,7 +67,6 @@ function parseRules(css: string): Rule[] {
   return rules;
 }
 
-/** The body of the first `@name { ... }` block, brace matched. */
 function atRuleBody(css: string, atRule: string): string {
   const start = css.indexOf(atRule);
   if (start === -1) return "";
@@ -89,7 +81,6 @@ function atRuleBody(css: string, atRule: string): string {
   return css.slice(open + 1, close - 1);
 }
 
-/** `--color-*` custom properties declared in a rule body. */
 function colorTokens(body: string): Map<string, string> {
   const tokens = new Map<string, string>();
   for (const declaration of body.split(";")) {
@@ -111,7 +102,6 @@ const css = stripComments(source);
 const rules = parseRules(css);
 const themeTokens = [...colorTokens(atRuleBody(css, "@theme")).keys()];
 
-/** Tokens declared by every rule whose selector list contains `selector`. */
 function declaredTokens(selector: string): Map<string, string> {
   const tokens = new Map<string, string>();
   for (const rule of rules) {
@@ -155,8 +145,6 @@ describe("E-ink palette", () => {
     for (const rule of rules) {
       for (const selector of rule.selectors) {
         if (!/\.dark\b/.test(selector)) continue;
-        // `.eink.dark` is itself a `.dark` selector; the e-ink rules are the
-        // counterparts being checked, not dark sources to mirror.
         if (/\.eink\b/.test(selector)) continue;
         const counterpart = normalize(selector.replace(/\.dark\b/g, ".eink"));
         if (!allSelectors.has(counterpart)) missing.add(counterpart);
@@ -165,9 +153,7 @@ describe("E-ink palette", () => {
     expect([...missing]).toEqual([]);
   });
 
-  // On paper a white Switch thumb and a shadow-drawn pressed state both vanish,
-  // so each carries an ink edge instead.
-  it("draws the Switch thumb and pressed toggles in ink", () => {
+  it("draws the Switch thumb and pressed toggles in ink, with an ink edge because a white thumb and a shadow-drawn pressed state vanish on paper", () => {
     const switchSource = readFileSync(join(process.cwd(), "src/components/ui/Switch.tsx"), "utf8");
     expect(switchSource).toContain("switch-thumb");
     const rules = parseRules(stripComments(source));

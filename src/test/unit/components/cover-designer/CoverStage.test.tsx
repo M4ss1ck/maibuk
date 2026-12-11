@@ -19,8 +19,6 @@ const { capturedPort, capturedStrings } = vi.hoisted(() => ({
   capturedStrings: { current: null as CoverStageStrings | null },
 }));
 
-// Like i18next, a count given to `t` is written into the text, so a template
-// the surface must fill in itself would show up here already filled.
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: { count?: number }) =>
@@ -114,7 +112,6 @@ function mount(
   };
 }
 
-/** The first scene arrives on a microtask, after the surface mounted its root. */
 async function firstScene(): Promise<HTMLElement> {
   return screen.findByTestId("cover-page");
 }
@@ -131,7 +128,6 @@ afterEach(() => {
 describe("CoverStage", () => {
   it("mounts one surface and paints the page once the first scene arrives", async () => {
     mount();
-    // The surface element is the named, focusable stage, as #surface is in Maps.
     const stage = screen.getByRole("application", { name: "cover.svg.stageLabel" });
     expect(screen.getByTestId("cover-stage").querySelectorAll("[data-cover-surface]")).toEqual(
       expect.objectContaining({ length: 1, 0: stage })
@@ -210,14 +206,11 @@ describe("CoverStage", () => {
     expect(handle.mock.calls.map(([message]) => message.kind)).toEqual(["select", "zoom", "pan"]);
   });
 
-  it("paints a Bucket pour from a keyboard Enter on the surface", async () => {
+  it("paints a Bucket pour from a keyboard Enter on the surface, reached by Tab rather than focused by hand", async () => {
     const { editor, controller } = mount();
     await firstScene();
-    // The page owns the active tool; the host only relays the scene it is given.
     act(() => controller.setTool("bucket"));
 
-    // Tab reaches the stage, and its own keys work from there: nothing is
-    // focused by hand, so a key the host swallowed would fail here.
     const user = userEvent.setup();
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("application"));

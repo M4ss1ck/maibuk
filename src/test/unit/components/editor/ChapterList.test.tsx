@@ -182,7 +182,6 @@ function DeleteHarness({
 }: {
   initialChapters: Chapter[];
   initialCurrentId?: string;
-  /** Milliseconds before the selection moves, as BookEditor moves it after an awaited delete. */
   deferSelection?: number;
   onDelete: (chapterId: string) => void;
 }) {
@@ -224,7 +223,6 @@ async function tabToControl(user: ReturnType<typeof userEvent.setup>, control: H
   expect(control).toHaveFocus();
 }
 
-/** Arrow from a focused row into its nested controls. */
 async function arrowToControl(user: ReturnType<typeof userEvent.setup>, control: HTMLElement) {
   for (let index = 0; index < 10 && document.activeElement !== control; index++) {
     await user.keyboard("{ArrowRight}");
@@ -232,10 +230,6 @@ async function arrowToControl(user: ReturnType<typeof userEvent.setup>, control:
   expect(control).toHaveFocus();
 }
 
-/**
- * The delete confirmation focuses No one frame after it opens. A Tab pressed
- * before that frame can land after it and move focus off No, so wait first.
- */
 async function confirmationFocused(noButton: HTMLElement) {
   await waitFor(() => expect(noButton).toHaveFocus());
 }
@@ -298,9 +292,7 @@ describe("ChapterList", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  // A browser starts a row drag, not a text selection, when the mouse drags
-  // inside a draggable row; the open rename field has to be plain text.
-  it("makes no row draggable while a Chapter title is being renamed, and restores it after", async () => {
+  it("makes no row draggable while a Chapter title is being renamed, and restores it after, because a browser starts a row drag rather than a text selection inside a draggable row", async () => {
     const user = userEvent.setup();
     renderCL({
       chapters: [
@@ -321,7 +313,6 @@ describe("ChapterList", () => {
     await waitFor(() => expect(draggableRows()).toHaveLength(2));
   });
 
-  // ---------------------------------------------------------------------------
   describe("keyboard DnD reorder", () => {
     it("cancels keyboard reorder with Escape", async () => {
       const user = userEvent.setup();
@@ -367,8 +358,6 @@ describe("ChapterList", () => {
       expect(screen.getByRole("row", { name: "First" })).toHaveFocus();
     });
 
-    // The editor's outside is inert for the length of a keyboard drag (#551):
-    // React Aria's ariaHideOutside would otherwise flip it on every row mount.
     describe("the editor while a keyboard drag runs", () => {
       let mounted: HTMLElement | null = null;
       afterEach(() => {
@@ -452,10 +441,6 @@ describe("ChapterList", () => {
       });
     });
 
-    // The caret an author left in the editor is parked for the drag (#377);
-    // parkInertSelection() is tested in park-selection.test.ts (jsdom), and
-    // the caret's return in Chromium and WebKit by the
-    // chapters-reorder-keyboard E2E row.
     describe("the editor's selection", () => {
       it("is parked when Enter lifts the row and restored on Escape", async () => {
         const user = userEvent.setup();
@@ -490,7 +475,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("keyboard navigation (rows)", () => {
     it("ArrowDown/ArrowUp navigate between rows", async () => {
       const user = userEvent.setup();
@@ -542,7 +526,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("activation", () => {
     it("Enter activates the focused row", async () => {
       const user = userEvent.setup();
@@ -617,9 +600,8 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("Tab navigation to nested controls", () => {
-    it("runs a Chapter Item Menu Command from its Shortcut while a row has focus", async () => {
+    it("runs a Chapter Item Menu Command from its Shortcut while a row has focus, reached by keyboard navigation rather than programmatic focus", async () => {
       const user = userEvent.setup();
       useShortcutSettingsStore.setState({
         shortcuts: {
@@ -632,8 +614,6 @@ describe("ChapterList", () => {
       const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
       renderCL({ chapters, currentChapterId: chapters[0].id });
 
-      // Keyboard navigation into the grid, not programmatic focus: the
-      // Commands must follow the row React Aria focuses.
       for (let i = 0; i < 20 && !screen.getByRole("grid").contains(document.activeElement); i++) {
         await user.tab();
       }
@@ -674,7 +654,6 @@ describe("ChapterList", () => {
     });
 
     it("arrows reach drag handle, edit, delete, item menu, and outline controls", async () => {
-      // jsdom applies no CSS; in the app whichever set is display:none is skipped.
       const user = userEvent.setup();
       const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
       renderCL({ chapters, currentChapterId: chapters[0].id, editor: { state: {} } });
@@ -739,14 +718,12 @@ describe("ChapterList", () => {
       await user.keyboard("{Escape}");
 
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-      // React Aria's GridList takes focus back to the row the menu belongs to.
       const row = screen.getByRole("row", { name: "First" });
       await waitFor(() => expect(row.contains(document.activeElement)).toBe(true));
       await arrowToControl(user, trigger);
     });
   });
 
-  // ---------------------------------------------------------------------------
   it.each([
     "normal",
     "compact",
@@ -804,7 +781,6 @@ describe("ChapterList", () => {
       renderCL({ chapters, currentChapterId: "ch-1" });
       const row = screen.getAllByRole("row")[0];
 
-      // A native listener on the row only hears drags the guard lets through.
       const reachedRow = vi.fn();
       row.addEventListener("dragstart", reachedRow);
       const dragFrom = (origin: Element, pointerType: string) => {
@@ -813,8 +789,6 @@ describe("ChapterList", () => {
         fireEvent.dragStart(row);
         return reachedRow.mock.calls.length > 0;
       };
-      // React Aria makes its drag button ignore pointers: a touch on the grip
-      // reaches whatever is under it, which must still count as the handle.
       const grip = screen.getByRole("button", { name: "chapters.reorder" }).querySelector("svg")!;
 
       expect(dragFrom(screen.getByText("First"), "touch")).toBe(false);
@@ -823,7 +797,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("import from files", () => {
     it("offers a keyboard path to import Markdown and text files", async () => {
       const user = userEvent.setup();
@@ -883,7 +856,7 @@ describe("ChapterList", () => {
       expect(onCreate).toHaveBeenCalledWith("New Chapter", "chapter");
     });
 
-    it("ignores an IME Enter when creating a Chapter", async () => {
+    it("ignores an IME Enter when creating a Chapter, including Safari commit Enter", async () => {
       const user = userEvent.setup();
       const onCreate = vi.fn();
       renderCL({ onCreateChapter: onCreate });
@@ -891,7 +864,6 @@ describe("ChapterList", () => {
       const input = screen.getByPlaceholderText("chapters.chapterTitlePlaceholder");
       await user.type(input, "New Chapter");
 
-      // The IME's own Enter and Safari's commit Enter may not create a Chapter.
       fireEvent.keyDown(input, { key: "Enter", isComposing: true });
       fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
       expect(onCreate).not.toHaveBeenCalled();
@@ -958,7 +930,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("inline edit", () => {
     it("submits edit on Enter via edit form Save button", async () => {
       const user = userEvent.setup();
@@ -976,7 +947,7 @@ describe("ChapterList", () => {
       expect(onUpdate).toHaveBeenCalledWith("ch-1", "Updated Title", "chapter");
     });
 
-    it("ignores an IME Enter when renaming a Chapter", async () => {
+    it("ignores an IME Enter when renaming a Chapter, including Safari commit Enter", async () => {
       const user = userEvent.setup();
       const onUpdate = vi.fn();
       const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
@@ -988,7 +959,6 @@ describe("ChapterList", () => {
       await user.clear(input);
       await user.type(input, "Updated Title");
 
-      // The IME's own Enter and Safari's commit Enter may not save the rename.
       fireEvent.keyDown(input, { key: "Enter", isComposing: true });
       fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
       expect(onUpdate).not.toHaveBeenCalled();
@@ -1014,9 +984,6 @@ describe("ChapterList", () => {
     });
 
     it("keeps focus on Chapter Type after a pick, so Tab goes on to Save", async () => {
-      // The pick list is portaled outside the Chapter list; React Aria would
-      // treat focus coming back to the trigger as re-entering the list and
-      // move it to the row, leaving the form unreachable.
       const user = userEvent.setup();
       const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
       renderCL({ chapters, currentChapterId: chapters[0].id, onUpdateChapter: vi.fn() });
@@ -1066,7 +1033,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("delete confirmation", () => {
     it("focuses the safe No button when the confirmation opens", async () => {
       const user = userEvent.setup();
@@ -1145,7 +1111,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("compact/normal toggle", () => {
     it("toggles to compact view", async () => {
       const user = userEvent.setup();
@@ -1167,7 +1132,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("current chapter styling", () => {
     it("highlights the active chapter row", () => {
       renderCL();
@@ -1200,7 +1164,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("outline rendering", () => {
     it("shows outline toggle only on active chapter", () => {
       renderCL({ editor: { state: {} } });
@@ -1245,11 +1208,7 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("external markdown file drop", () => {
-    // Rows are laid out by the Virtualizer, which needs a scroll-view size under jsdom.
-    // 40px rows with the 4px gap and 8px padding put row 2 at y 52-92, the band
-    // mockGridLayout gives it, so the drop coordinates below keep their halves.
     let restoreLayout: () => void = () => {};
     let restoreRowHeight: () => void = () => {};
     beforeAll(() => {
@@ -1430,7 +1389,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("word count summary", () => {
     it("shows total word count", () => {
       renderCL();
@@ -1445,7 +1403,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("empty state", () => {
     it("shows empty message when no chapters", () => {
       renderCL({ chapters: [] });
@@ -1479,7 +1436,6 @@ describe("ChapterList", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
   describe("chapter type display", () => {
     it("renders localized chapter type labels", async () => {
       const user = userEvent.setup();
@@ -1505,9 +1461,6 @@ describe("ChapterList", () => {
   });
 
   describe("pointer reorder", () => {
-    // Rows are laid out by the Virtualizer, which needs a scroll-view size under jsdom.
-    // 40px rows with the 4px gap and 8px padding put row 2 at y 52-92, the band
-    // mockGridLayout gives it, so the drop coordinates below keep their halves.
     let restoreLayout: () => void = () => {};
     let restoreRowHeight: () => void = () => {};
     beforeAll(() => {
@@ -1624,7 +1577,6 @@ describe("nested row controls by keyboard", () => {
   });
 });
 
-// #550: the Chapter list is virtualized, so only rows near the viewport mount.
 describe("virtualized Chapter list (#550)", () => {
   let restoreLayout: () => void = () => {};
   let restoreRowHeight: () => void = () => {};
@@ -1687,11 +1639,7 @@ describe("virtualized Chapter list (#550)", () => {
       />
     );
 
-    // The last mounted row sits at the viewport's bottom edge, so the row after
-    // it is not mounted: the case the delete focus has to reveal. At 200px a
-    // row at the centre (ch-150) would keep its neighbour mounted.
     await screen.findByRole("row", { name: "Chapter 1" });
-    // The Virtualizer measures in a second pass: wait until more than the first rows are mounted.
     await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(3));
     const lastKey = screen.getAllByRole("row").at(-1)?.getAttribute("data-key") ?? "";
     const neighbourKey = `ch-${Number(lastKey.replace("ch-", "")) + 1}`;
@@ -1712,7 +1660,7 @@ describe("virtualized Chapter list (#550)", () => {
     await waitFor(() => expect(document.activeElement).toHaveAttribute("data-key", neighbourKey));
   });
 
-  it("keeps focus on the neighbour when the selection moves to the top after the delete resolves", async () => {
+  it("keeps focus on the neighbour when the selection moves to the top after the delete resolves, without scrolling the focused row out and dropping focus to the body", async () => {
     restoreLayout = mockVirtualizerLayout({ height: 400 });
     restoreRowHeight = mockRowScrollHeight(72);
     restoreScrollEvents = mockScrollEventOnScrollTopWrite();
@@ -1736,8 +1684,6 @@ describe("virtualized Chapter list (#550)", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByRole("row", { name: "Chapter 151" })).toHaveFocus());
 
-    // The selection moves to the top after the delete resolves. That must not
-    // scroll the focused row out of the mounted set and drop focus to <body>.
     await waitFor(() =>
       expect(screen.getByRole("row", { name: "Chapter 1" })).toHaveAttribute(
         "aria-selected",
@@ -1767,14 +1713,12 @@ describe("virtualized Chapter list (#550): long list", () => {
     restoreScrollEvents();
   });
 
-  /** Keys of the rows the Virtualizer has mounted, in list order. */
   const mountedKeys = () =>
     screen
       .getAllByRole("row")
       .map((row) => row.getAttribute("data-key") ?? "")
       .filter(Boolean);
 
-  /** The Virtualizer measures in a second pass: wait until the list is past the first rows. */
   const waitForMountedBottom = async () => {
     await waitFor(() => expect(mountedKeys().length).toBeGreaterThan(3));
   };

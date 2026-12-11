@@ -178,10 +178,7 @@ function GridCard({ name, onDelete }: { name: string; onDelete: () => void }) {
 }
 
 describe("useItemCommands inside a React Aria collection", () => {
-  // A collection item renders first in a hidden pass that builds the
-  // collection; the ref reaches the visible row only after that pass's
-  // effects ran. Focus on the visible row must still bind the item.
-  it("binds the item's Commands while its visible row has focus", async () => {
+  it("binds the item's Commands while its visible row has focus after the hidden collection pass", async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
     render(

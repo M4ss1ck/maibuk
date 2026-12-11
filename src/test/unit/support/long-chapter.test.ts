@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-// The #401 long Chapter is one shared document: the unit bench, the Plugin
-// editor tests, and the frame-rate seed all build it from
-// `src/test/support/long-chapter.ts`, and this gate pins its shape and its
-// word count so the copy can never drift from the number the frame budget
-// (#401) was measured against.
 
 import { describe, expect, it } from "vitest";
 import { htmlToPlainText } from "@/components/editor/html-to-text";
@@ -21,7 +16,7 @@ describe("the long Chapter", () => {
     expect(paragraphs).toHaveLength(LONG_CHAPTER_PARAGRAPHS);
   });
 
-  it("is 19771 words by countWords", () => {
+  it("is 19771 words by countWords, the count the #401 frame budget was measured against, so shared copies do not drift", () => {
     expect(countWords(htmlToPlainText(longChapterHtml()))).toBe(19771);
   });
 });

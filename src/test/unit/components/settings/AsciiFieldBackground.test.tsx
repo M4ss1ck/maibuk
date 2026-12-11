@@ -17,7 +17,6 @@ describe("AsciiFieldBackground", () => {
 
     const wrapper = container.querySelector("[aria-hidden='true']");
     expect(wrapper).not.toBeNull();
-    // The field sits behind the Settings UI; it must not swallow clicks/scroll.
     expect(wrapper).toHaveClass("pointer-events-none");
   });
 
@@ -59,13 +58,10 @@ describe("AsciiFieldBackground", () => {
     const t0 = performance.now();
     moveMouse(100, 100);
 
-    // A frame right after the move is still "active" and keeps animating.
     env.raf.mockClear();
     env.flushFrame(t0);
     expect(env.raf).toHaveBeenCalled();
 
-    // A frame well past the hold + fade window settles to zero influence and
-    // does not schedule another — the loop stops instead of snapping off.
     env.raf.mockClear();
     env.flushFrame(t0 + 5000);
     expect(env.raf).not.toHaveBeenCalled();
@@ -101,7 +97,6 @@ describe("AsciiFieldBackground — quiet zone", () => {
     renderWithQuietZone();
     await waitFor(() => expect(env.ctx.fillText).toHaveBeenCalled());
 
-    // Just outside the pad: the shimmer runs, with the outline's cells at rest.
     moveMouse(470, 200);
     expect(env.raf).toHaveBeenCalled();
     env.ctx.fillText.mockClear();

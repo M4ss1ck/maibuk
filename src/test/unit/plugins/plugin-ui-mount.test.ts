@@ -14,7 +14,6 @@ afterEach(() => {
   }
 });
 
-/** The real broker and SDK client over one in-process MessageChannel. */
 function harness() {
   const channel = new MessageChannel();
   channels.push(channel);
@@ -87,11 +86,6 @@ describe("openPluginUiMount", () => {
       if (method === "health.check") return "pong";
       throw new Error("no such page");
     });
-    // Deliberately never observe `mounted` until after the rejection settles;
-    // vitest fails the run on an unhandled rejection, so this test only passes
-    // when the module attaches its own no-op handler. The refusal and the
-    // witness are replies on one port, which the host reads in order: the
-    // witness settling means the refusal has settled first.
     const mount = openPluginUiMount(broker, "page.refused");
     await expect(broker.request("health.check", {})).resolves.toBe("pong");
     await expect(mount.mounted).rejects.toMatchObject({ message: "no such page" });
@@ -111,12 +105,9 @@ describe("openPluginUiMount", () => {
 
     const close = vi.spyOn(mount.port, "close");
     const first = mount.unmount();
-    // A repeated unmount is already settled: there is nothing to wait for.
     await expect(mount.unmount()).resolves.toBeUndefined();
     await expect(first).resolves.toBeUndefined();
 
-    // The second unmount sends nothing. The witness is queued behind any unmount
-    // that was sent, so once it resolves the host has seen every request.
     await expect(broker.request("health.check", {})).resolves.toBe("pong");
     expect(requests.map((request) => request.method)).toEqual([
       PLUGIN_UI_MOUNT_REQUEST,
@@ -138,9 +129,6 @@ describe("openPluginUiMount", () => {
     const mount = openPluginUiMount(broker, "page.four");
     await mount.mounted;
     const close = vi.spyOn(mount.port, "close");
-    // A stopped broker takes no messages, so no event could witness a skipped send.
-    // unmount() decides synchronously, and the send is the broker's request call;
-    // it still resolves, since nothing can answer.
     const send = vi.spyOn(broker, "request");
     broker.stop("requested");
 

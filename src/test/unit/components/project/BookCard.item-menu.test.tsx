@@ -1,9 +1,3 @@
-/**
- * The Book Item Menu on the Book Gallery card (#744): it holds the Plugins'
- * Book entries, opens from the keyboard Context Menu gesture (Shift+F10) on
- * the focused card, and runs the entry with the Book as the target. With no
- * Plugin entry, the card has no Item Menu at all.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GridList } from "react-aria-components/GridList";
@@ -139,7 +133,6 @@ describe("BookCard Item Menu", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    // React Aria gives focus back on a frame after the menu unmounts.
     await waitFor(() => expect(screen.getByRole("row", { name: "Tides of Ash" })).toHaveFocus());
     expect(brokerRequest).not.toHaveBeenCalled();
   });

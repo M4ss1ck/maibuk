@@ -27,7 +27,6 @@ function makeEditor(content = "<p>Hello</p>", withTaskList = false): Editor {
   return editor;
 }
 
-/** Cursor at the first occurrence of `text`. */
 function cursorInText(editor: Editor, text: string, offset = 0) {
   let from = -1;
   editor.state.doc.descendants((node, pos) => {
@@ -39,8 +38,6 @@ function cursorInText(editor: Editor, text: string, offset = 0) {
   editor.commands.setTextSelection(from + offset);
 }
 
-// Browsers and jsdom always serialize a style attribute with a trailing
-// semicolon; strip it so assertions read the style content the editor set.
 function html(editor: Editor): string {
   return editor.getHTML().replace(/;"/g, '"');
 }
@@ -126,7 +123,6 @@ describe("LineHeight block attribute", () => {
 
     editor.chain().setLineHeight("2").run();
 
-    // Editing a heading also stores its id (HeadingId).
     expect(html(editor)).toMatch(
       /<h2 id="h-[0-9a-f]{8}" style="line-height: 2; --line-height: 2">Title<\/h2>/
     );

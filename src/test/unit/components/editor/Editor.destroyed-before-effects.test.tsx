@@ -3,9 +3,6 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { Editor } from "@/components/editor/Editor";
 
-// useEditor destroys a new editor on a 1 ms timer unless its effect has run. In
-// a time-sliced render (a lazy route's Suspense retry) the timer fires first, and
-// the page went blank. This fires it at the same point, deterministically.
 vi.mock("@tiptap/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tiptap/react")>();
   let timerFired = false;

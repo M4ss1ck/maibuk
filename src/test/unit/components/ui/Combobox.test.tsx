@@ -62,13 +62,10 @@ describe("Combobox", () => {
       expect(onChange).toHaveBeenCalledWith("Georgia");
     });
 
-    it("calls onChange when the value it already holds is picked from the list", async () => {
+    it("calls onChange when the value it already holds is picked from the list with the field focused", async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
 
-      // A pick with the field focused is the author's own change, even when it
-      // repeats the held value; only a blur re-commit is skipped (that is what
-      // `SelectionToolbar` relies on).
       render(<Combobox value="Arial" onChange={onChange} options={options} ariaLabel="Font" />);
 
       const input = screen.getByRole("combobox");
@@ -155,7 +152,7 @@ describe("Combobox", () => {
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     });
 
-    it("does not commit on an Enter that commits an IME composition", async () => {
+    it("does not commit on an Enter that commits an IME composition, including Safari keyCode 229", async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
 
@@ -173,14 +170,11 @@ describe("Combobox", () => {
       await user.click(input);
       await user.keyboard("{Control>}a{/Control}Georgia");
 
-      // The IME's own Enter: still composing, and Safari's commit Enter that
-      // only `keyCode` 229 tells apart. Neither may commit the typed text.
       fireEvent.keyDown(input, { key: "Enter", isComposing: true });
       fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
       expect(onChange).not.toHaveBeenCalled();
       expect(input).toHaveValue("Georgia");
 
-      // The author's Enter still commits.
       await user.keyboard("{Enter}");
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledWith("Georgia");
@@ -197,8 +191,6 @@ describe("Combobox", () => {
       await user.keyboard("{Control>}a{/Control}Hel");
       await user.keyboard("{Escape}");
 
-      // Without explicitCommitOnly, React Aria commits the held value on the
-      // revert, as it always has.
       expect(onChange).toHaveBeenCalledWith("Arial");
     });
   });
@@ -243,7 +235,7 @@ describe("Combobox", () => {
       expect(onChange).toHaveBeenCalledWith("MyFont");
     });
 
-    it("does not accept a custom value on an Enter that commits an IME composition", async () => {
+    it("does not accept a custom value on an Enter that commits an IME composition, including Safari keyCode 229", async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
 
@@ -253,14 +245,11 @@ describe("Combobox", () => {
       await user.click(input);
       await user.type(input, "MyFont");
 
-      // The IME's own Enter: still composing, and Safari's commit Enter that
-      // only `keyCode` 229 tells apart. Neither may commit the typed text.
       fireEvent.keyDown(input, { key: "Enter", isComposing: true });
       fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
       expect(onChange).not.toHaveBeenCalled();
       expect(input).toHaveValue("MyFont");
 
-      // The author's Enter still commits.
       await user.keyboard("{Enter}");
       expect(onChange).toHaveBeenCalledWith("MyFont");
     });

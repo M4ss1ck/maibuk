@@ -1,11 +1,3 @@
-/**
- * The Plugin network adapters (#453): on the web, `getPluginFetch()` serves the
- * browser's own `fetch`, subject to CORS; off the web build it serves the http
- * plugin's `fetch`, which runs in Rust. The plugin ignores the standard
- * `redirect` option the shared request sets, so the adapter adds
- * `maxRedirections: 0` to turn redirect following off in its Rust client, so a
- * granted host cannot forward the request or an injected secret elsewhere.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockFetch = vi.hoisted(() => vi.fn());

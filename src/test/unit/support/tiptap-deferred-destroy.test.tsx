@@ -3,10 +3,6 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-// TipTap's useEditor destroys its editor in a setTimeout after unmount. If
-// that runs after the file's jsdom is gone, a plugin view's destroy() reads
-// `window` and the run fails with an unhandled error (#1105). The shared
-// setup must let it run before the next test starts.
 let mounted: Editor | null = null;
 
 function TipTap() {

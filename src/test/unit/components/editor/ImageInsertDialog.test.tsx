@@ -45,8 +45,6 @@ describe("ImageInsertDialog", () => {
     expect(selected?.type.name).toBe("image");
   });
 
-  // Picking the image nearest the caret chose an existing neighbour whenever
-  // one sat closer than the inserted image (audit of #225).
   it.each([
     ["at the start of a short paragraph before an image", '<p>x</p><img src="old.png">', 1],
     ["right after an existing image", '<img src="old.png"><p>x</p>', 3],
@@ -83,7 +81,6 @@ describe("ImageInsertDialog", () => {
       if (node.type.name === "image") imagePositions.push(pos);
     });
     expect(imagePositions).toHaveLength(2);
-    // The new image lands before the paragraph; the old one stays after it.
     expect(editor.state.selection.from).toBe(imagePositions[0]);
   });
 });
@@ -177,7 +174,7 @@ describe("ImageInsertDialog with a submit handler", () => {
     }
   });
 
-  it("hands the image to the handler, then closes once it resolves", async () => {
+  it("hands the image to the handler, ignores a second Insert while the first is working, then closes once it resolves", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     let release: () => void = () => {};
@@ -200,7 +197,6 @@ describe("ImageInsertDialog with a submit handler", () => {
       fileName: undefined,
     });
 
-    // Insert cannot start a second run while the first is still working.
     await user.click(screen.getByRole("button", { name: "common.insert" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();

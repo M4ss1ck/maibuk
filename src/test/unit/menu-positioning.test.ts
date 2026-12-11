@@ -2,10 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// A native button does not consume MenuTrigger's React Aria context. Without
-// an explicit triggerRef, its Popover gets no calculated CSS top/left and
-// renders at the viewport origin. This gate covers every native menu anchor,
-// including future call sites; browser tests prove the resulting layout.
 const SRC = join(process.cwd(), "src");
 
 function sourceFiles(directory: string): string[] {

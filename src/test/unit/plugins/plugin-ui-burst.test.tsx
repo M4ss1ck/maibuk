@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe("burst typing over 1,000 updating rows", () => {
-  it("never loses text and applies a Clear once the echoes have drained", async () => {
+  it("never loses text and applies a Clear once the echoes have drained (regression: permanent sent history made Clear a no-op)", async () => {
     let setValue: (next: string) => void = () => {};
     function Plugin() {
       const [value, set] = useState("");
@@ -36,15 +36,9 @@ describe("burst typing over 1,000 updating rows", () => {
     await harness.mount(<Plugin />);
     const field = screen.getByRole("textbox", { name: "Query" });
 
-    // A burst with no delay: the host owns the live value, so every keystroke
-    // shows even while 1,000 rows re-render behind it. The Backspace sends ""
-    // to the Plugin, so "" is in the host's sent history by the time Clear runs.
     await userEvent.type(field, "a{Backspace}abc");
     expect(field).toHaveValue("abc");
 
-    // The Plugin's Clear. The channel is FIFO: by now every echo has drained,
-    // so the reset is real and must reach the field (regression: the permanent
-    // history made this a no-op and the field stayed "abc").
     await act(async () => {
       setValue("");
     });

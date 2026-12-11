@@ -30,7 +30,6 @@ import type {
 } from "@/features/covers/stage/frame-protocol";
 
 const doc = { width: 1200, height: 1800, dpi: 300, bleed: 0, safeMargin: 0 };
-/** One line is always 600 doc px wide, whatever its text or the stored box. */
 const measure: CoverMeasure = () => (line) => (line.length === 0 ? 0 : 600);
 
 const strings: CoverStageStrings = {
@@ -174,7 +173,6 @@ function markupOf(message: ReturnType<typeof coverFrameScene>, id: string): Mark
   return shape;
 }
 
-/** The x and y an export markup writes to its `<image>` tag. */
 function imageXY(svg: string): [number, number] {
   const tag = svg.match(/<image [^>]*>/)?.[0];
   const x = tag?.match(/\bx="(-?[\d.]+)"/)?.[1];
@@ -183,7 +181,6 @@ function imageXY(svg: string): [number, number] {
   return [Number(x), Number(y)];
 }
 
-/** The angle and centre of a group's box-centre rotation. */
 function rotationOf(svg: string): [number, number, number] {
   const match = svg.match(/rotate\((-?[\d.]+) (-?[\d.]+) (-?[\d.]+)\)/);
   if (match === null) throw new Error("markup has no rotation");
@@ -307,8 +304,7 @@ describe("coverFrameScene()", () => {
       });
     });
 
-    it("is the picture's turned box flattened, as the align buttons measure it", () => {
-      // A quarter turn swaps the sides about the box's centre: cx 160, cy 85.
+    it("is the picture's turned box flattened, as the align buttons measure it, for a quarter turn about the box centre", () => {
       const message = coverFrameScene(scene([picture({ rotation: 90 })]), view(), strings, measure);
       const bounds = elementOf(message, "picture").bounds;
       expect(bounds?.x).toBeCloseTo(pxToMm(85, 300), 6);

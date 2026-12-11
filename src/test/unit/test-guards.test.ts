@@ -30,7 +30,6 @@ describe("readsRepoFiles()", () => {
 });
 
 describe("guardTests()", () => {
-  // The suite-wide guards that failed CI after a run narrowed to the touched files.
   it("includes every guard that scans the repo", () => {
     const files = guardTests(root);
     expect(files).toContain("src/test/unit/test-fixed-waits.test.ts");

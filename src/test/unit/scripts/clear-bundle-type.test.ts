@@ -8,14 +8,12 @@ import { clearBundleType } from "../../../../scripts/clear-bundle-type.mjs";
 const SCRIPT = resolve(import.meta.dirname, "../../../../scripts/clear-bundle-type.mjs");
 const PREFIX = "__TAURI_BUNDLE_TYPE_VAR_";
 const CONSTANTS = ["DEB", "RPM", "APP", "MSI", "NSS"];
-/** The constants' order in the v0.19.1 release binary, built with fat LTO and one codegen unit. */
 const LTO_CONSTANTS = ["APP", "MSI", "NSS", "DEB", "RPM"];
 
 const marker = (suffix: string) => Buffer.from(`${PREFIX}${suffix}`, "latin1");
 const filler = (length: number, seed: number) =>
   Buffer.from(Array.from({ length }, (_, i) => (i * 31 + seed) & 0xff));
 
-/** A synthetic binary: filler, the five constants, filler, then the sixth marker, filler. */
 function fakeBinary(sixth: string, constants: string[] = CONSTANTS): Buffer {
   return Buffer.concat([
     filler(64, 1),
@@ -25,15 +23,10 @@ function fakeBinary(sixth: string, constants: string[] = CONSTANTS): Buffer {
   ]);
 }
 
-/**
- * A synthetic binary with only the value marker: newer compilers (rustc 1.99 in
- * CI) inline the five comparison constants, so the full strings are gone.
- */
 function singleMarkerBinary(value: string): Buffer {
   return Buffer.concat([filler(64, 1), marker(value), filler(96, 3)]);
 }
 
-/** Offset of the sixth marker's suffix bytes in a buffer built by fakeBinary. */
 function sixthSuffixOffset(buffer: Buffer): number {
   const at = buffer.lastIndexOf(Buffer.from(PREFIX, "latin1"));
   return at + PREFIX.length;

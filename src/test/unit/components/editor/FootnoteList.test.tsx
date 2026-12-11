@@ -54,10 +54,8 @@ async function renderList(content = THREE, startIndex?: number) {
   return user;
 }
 
-/** Tabs into the grid (it is one Tab stop) and arrows down to the entry. */
 async function focusRow(user: ReturnType<typeof userEvent.setup>, text: string) {
   const target = row(text);
-  // The editor text comes first in Tab order.
   for (let i = 0; i < 5 && !grid().contains(document.activeElement); i++) await user.tab();
   for (let i = 0; i < 5 && document.activeElement !== target; i++)
     await user.keyboard("{ArrowDown}");
@@ -70,7 +68,6 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole("menu");
 }
 
-/** Arrows to a menu item and presses Enter, as React Aria focuses the menu first. */
 async function chooseMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
   const item = screen.getByRole("menuitem", { name });
   for (let i = 0; i < 4 && document.activeElement !== item; i++) await user.keyboard("{ArrowDown}");

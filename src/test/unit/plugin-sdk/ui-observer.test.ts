@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Plugin-side mutation observer (#788): every structural change a tick makes
- * reaches the host's `RemoteReceiver` with indexes that are right where each
- * record lands, so the host's tree equals the Plugin's DOM after every tick.
- * Remote DOM's own `RemoteMutationObserver` reads indexes from the DOM as it is
- * when the callback runs (Shopify/remote-dom#560), so a tick that removes one
- * child and inserts another below it makes the host remove the wrong node.
- */
 
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -23,24 +15,18 @@ import type { PluginUiViolation } from "@/features/plugins/remote-ui/validate";
 import { installPluginUiElements } from "@/plugin-sdk/ui";
 import { PluginUiMutationObserver } from "@/plugin-sdk/ui-observer";
 
-/** The host's tree as nested ids, the way the receiver holds it. */
 function hostTree(node: RemoteReceiverRoot | RemoteReceiverNode): unknown[] {
   return "children" in node
     ? node.children.map((child) => ("children" in child ? [child.id, hostTree(child)] : child.id))
     : [];
 }
 
-/** The Plugin's DOM as nested ids, in the same shape as `hostTree`. */
 function domTree(node: Node): unknown[] {
   return Array.from(node.childNodes).map((child) =>
     child.nodeType === Node.ELEMENT_NODE ? [remoteId(child), domTree(child)] : remoteId(child)
   );
 }
 
-/**
- * Waits until the host's tree equals the Plugin's DOM: the observer's records
- * reach it on a microtask after the mutations, never synchronously.
- */
 function synced(receiver: RemoteReceiver, container: Node, message?: string): Promise<void> {
   return vi.waitFor(
     () => {
@@ -69,7 +55,6 @@ describe("PluginUiMutationObserver", () => {
     container.append(a, b, c, d);
     await synced(receiver, container);
 
-    // React's commit for #788: drop C (index 2), then insert X at index 1.
     const x = document.createElement("span");
     c.remove();
     container.insertBefore(x, b);
@@ -163,7 +148,6 @@ describe("PluginUiMutationObserver", () => {
     await synced(receiver, container);
     sent.length = 0;
 
-    // A keyed list reorder: the host keeps B, C, and D mounted (and focused).
     container.append(a);
     await synced(receiver, container);
 
@@ -193,7 +177,6 @@ describe("PluginUiMutationObserver", () => {
   });
 
   it("matches the DOM after every tick of seeded random churn", async () => {
-    // A small deterministic PRNG (mulberry32), so a failure reproduces.
     let seed = 788;
     const random = () => {
       seed = (seed + 0x6d2b79f5) | 0;
@@ -204,9 +187,6 @@ describe("PluginUiMutationObserver", () => {
     };
     const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)] as T;
 
-    // Through the host's validated connection, with kit elements, so the test
-    // also proves the host refuses nothing. The clock advances a second per
-    // batch, so the batch-rate cap never trips on a test this fast.
     installPluginUiElements();
     let clock = 0;
     const violations: PluginUiViolation[] = [];
@@ -225,8 +205,6 @@ describe("PluginUiMutationObserver", () => {
     for (let tick = 0; tick < 200; tick++) {
       const steps = 1 + Math.floor(random() * 8);
       for (let step = 0; step < steps; step++) {
-        // Only parents that are still under the container, and never a parent
-        // into its own subtree.
         const live = parents.filter((parent) => container.contains(parent));
         const parent = pick(live);
         const kids = Array.from(parent.childNodes);
@@ -239,7 +217,6 @@ describe("PluginUiMutationObserver", () => {
           const node = pick(kids);
           if (!parents.includes(node as HTMLElement)) node.remove();
         } else {
-          // A move: any child into any live parent that is not inside it.
           const node = pick(kids);
           const into = pick(live.filter((target) => !node.contains(target)));
           const siblings = Array.from(into.childNodes).filter((sibling) => sibling !== node);

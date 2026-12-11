@@ -1,9 +1,3 @@
-/**
- * Reset settings in Settings → Advanced (#442, plan decision 7): an
- * alertdialog opened by keyboard, Escape cancels with nothing reset, and
- * confirming clears settings, Custom Shortcuts, and approvals while leaving the
- * Plugin Directory and the Library alone.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,7 +56,6 @@ const alertMock = vi.fn<(message?: string) => void>();
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs until `target` has focus, then asserts it. */
 async function tabTo(user: User, target: HTMLElement, max = 14): Promise<void> {
   for (let i = 0; i < max; i++) {
     if (document.activeElement === target) return;
@@ -162,7 +155,6 @@ describe("AdvancedSection Reset settings", () => {
       within(dialog).getByRole("button", { name: "Reset settings and delete credentials" })
     ).toBeInTheDocument();
 
-    // Escape cancels: nothing is reset and focus returns to the trigger.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(refresh).not.toHaveBeenCalled();
@@ -175,7 +167,6 @@ describe("AdvancedSection Reset settings", () => {
     expect(resetDatabase).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(trigger);
 
-    // Confirm resets everything the action owns.
     await tabTo(user, trigger);
     await user.keyboard("{Enter}");
     const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", {
@@ -189,7 +180,6 @@ describe("AdvancedSection Reset settings", () => {
     expect(useSettingsStore.getState().pluginDevelopmentMode).toBe(false);
     expect(useShortcutSettingsStore.getState().shortcuts.custom).toEqual({});
     expect(listPluginApprovals()).toHaveLength(0);
-    // The Library is never reset by Reset settings.
     expect(resetDatabase).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
@@ -216,10 +206,8 @@ describe("AdvancedSection Reset settings", () => {
     await tabTo(user, confirm);
     await user.keyboard("{Enter}");
 
-    // The UI reports the failure…
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent(/could not be deleted/i);
-    // …and every other step still ran.
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     expect(useSettingsStore.getState().appFontSize).toBe(16);
     expect(useShortcutSettingsStore.getState().shortcuts.custom).toEqual({});

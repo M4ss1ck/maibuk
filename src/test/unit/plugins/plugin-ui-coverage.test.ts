@@ -1,13 +1,3 @@
-//
-// The coverage gate: every public component in the UI kit table has a test
-// rendered from a real remote tree (#438). An interactive row must have a
-// keyboard test (`@ui-kbd:<tag>`) driven by key presses; a non-interactive row
-// keeps a semantics test (`@ui:<tag>`). The gate scans the test suite for
-// those titles in files that drive `renderRemoteUi`, not a shared registry,
-// because Vitest isolates each file; a table row without the right tag fails
-// here. Requiring the rendering harness is what keeps the gate from being
-// satisfied by a unit test that never mounts the remote renderer.
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -27,7 +17,6 @@ function testFiles(dir: string): string[] {
 const UI_TAG = /@ui:([\w-]+)/g;
 const KBD_TAG = /@ui-kbd:([\w-]+)/g;
 
-/** Tag → the test files that carry it in a title, for one tag prefix. */
 function coveredTags(tag: RegExp): Map<string, string[]> {
   const covered = new Map<string, string[]>();
   for (const file of testFiles(TEST_ROOT)) {
@@ -41,7 +30,6 @@ function coveredTags(tag: RegExp): Map<string, string[]> {
   return covered;
 }
 
-/** Files that mount the remote renderer, so a tag in them is a rendered test. */
 function renderingFiles(): Set<string> {
   return new Set(
     testFiles(TEST_ROOT)
@@ -50,7 +38,6 @@ function renderingFiles(): Set<string> {
   );
 }
 
-/** Tags from the table whose required test is missing from a rendering file. */
 function missingCoverage(
   table: readonly Pick<PluginUiElement, "tag" | "interactive">[],
   uiTags: Map<string, string[]>,

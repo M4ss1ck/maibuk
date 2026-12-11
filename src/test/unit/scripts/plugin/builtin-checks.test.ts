@@ -1,8 +1,3 @@
-// Every Built-in Plugin passes `plugin:check`'s static steps that CI does not
-// otherwise run. Lint is `biome check`, formatter included, while the repo's
-// `pnpm lint` is `biome lint` only; the import boundary refuses host modules a
-// Plugin may not reach. Both regressed in maibuk-mcp unnoticed, found only by
-// running `plugin:check` by hand (#646).
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";

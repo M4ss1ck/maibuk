@@ -12,7 +12,6 @@ function makeEditor(content: string) {
   });
 }
 
-/** Simulate typing `text` at the current cursor, firing input rules. */
 function type(editor: Editor, text: string) {
   const { from, to } = editor.state.selection;
   editor.view.someProp("handleTextInput", (handler) =>
@@ -96,7 +95,7 @@ describe("SmartItalic asterisk rule (immediate + escape)", () => {
 describe("SmartItalic preserves explicit italics", () => {
   it("still italicizes part of a word via toggleItalic on a selection", () => {
     const editor = makeEditor("<p>functional</p>");
-    editor.commands.setTextSelection({ from: 1, to: 5 }); // "func"
+    editor.commands.setTextSelection({ from: 1, to: 5 });
 
     editor.commands.toggleItalic();
 

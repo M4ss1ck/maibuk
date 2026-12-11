@@ -15,7 +15,6 @@ vi.mock("../../../../lib/spellcheck", () => ({
   spellCheckService: { suggest: vi.fn().mockResolvedValue([]) },
 }));
 
-/** Builds an editor mock whose current block yields `blockText`. */
 function buildEditor(blockText: string) {
   const dom = document.createElement("div");
   dom.innerHTML = "<p>some text</p>";

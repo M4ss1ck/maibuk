@@ -1,9 +1,3 @@
-//
-// Holds the Plugin authoring docs (docs/plugins/) to the rules the code keeps:
-// every required page exists, links resolve, commands name real scripts and
-// files, apiVersion examples match the shipped Plugin API, and the prose avoids
-// the words the glossary bans for a Plugin.
-
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -23,7 +17,6 @@ import {
 const root = process.cwd();
 const docsDir = join(root, "docs", "plugins");
 
-/** The pages docs/plugins/README.md indexes. */
 const REQUIRED_DOCS = [
   "README.md",
   "quickstart.md",
@@ -36,14 +29,12 @@ const REQUIRED_DOCS = [
   "ui-reference.md",
 ] as const;
 
-/** Docs outside docs/plugins/ the same rules cover. */
 const EXTRA_DOCS = [
   "templates/plugin/README.md",
   "plugins/README.md",
   "skills/maibuk-plugin/SKILL.md",
 ];
 
-/** Whole words the glossary avoids for a Plugin, case-insensitive. */
 const AVOIDED_TERMS = /\b(extensions?|add-ons?|addon|mods?)\b/gi;
 
 function docFilePaths(): string[] {
@@ -56,7 +47,6 @@ function docFilePaths(): string[] {
   return [...inDocs, ...EXTRA_DOCS.map((doc) => join(root, doc))];
 }
 
-/** A command path resolves at the repo root or inside templates/plugin/. */
 function commandPathExists(commandPath: string): boolean {
   return (
     existsSync(join(root, commandPath)) || existsSync(join(root, "templates/plugin", commandPath))

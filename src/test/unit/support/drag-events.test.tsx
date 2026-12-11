@@ -9,9 +9,6 @@ import {
   waitForKeyboardDrag,
 } from "@/test/support/drag-events";
 
-// The setup file's afterEach relies on endLeakedKeyboardDrag to stop one
-// leaked keyboard drag from hiding every later test's screen.
-
 function ReorderList() {
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
@@ -35,7 +32,6 @@ function ReorderList() {
 async function liftBravo() {
   const user = userEvent.setup();
   render(<ReorderList />);
-  // Taken before the drag hides it: a hidden element has no accessible name.
   const outside = screen.getByRole("button", { name: "Outside" });
   screen.getByRole("row", { name: "Bravo" }).focus();
   await user.keyboard("{ArrowRight}");
@@ -50,7 +46,6 @@ describe("endLeakedKeyboardDrag", () => {
     expect(await endLeakedKeyboardDrag()).toBeNull();
   });
 
-  // Escape pressed before the drag's first frame is the leak it exists for.
   it("ends a drag left before its first frame", async () => {
     await liftBravo();
     expect(isVirtualDragging()).toBe(true);

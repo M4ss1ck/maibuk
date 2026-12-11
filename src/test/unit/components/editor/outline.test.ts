@@ -28,7 +28,6 @@ const schema = new Schema({
   },
 });
 
-// A heading node with no `level` attribute at all, to exercise the fallback.
 const schemaWithoutLevel = new Schema({
   nodes: {
     ...baseNodes,
@@ -96,7 +95,7 @@ describe("railLineWidth()", () => {
     expect(railLineWidth(1)).toBe(24);
     expect(railLineWidth(2)).toBe(18);
     expect(railLineWidth(3)).toBe(12);
-    expect(railLineWidth(6)).toBe(8); // floors at 8
+    expect(railLineWidth(6)).toBe(8);
   });
 });
 

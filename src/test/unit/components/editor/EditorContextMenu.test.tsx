@@ -78,8 +78,6 @@ function renderRealEditor(content: string) {
   return editor;
 }
 
-// Resolves after the frames already scheduled have run, and the one they
-// schedule: the close refocuses in a frame, and TipTap's focus in the next.
 function waitForFrames() {
   return act(
     () =>
@@ -140,17 +138,12 @@ describe("EditorContextMenu", () => {
     expect(editor.getHTML()).toContain("receive");
   });
 
-  it("keeps the menu alive when a later suggestion lookup reorders the list", async () => {
-    // Regression: suggestion items were keyed by word but identified by index,
-    // so a re-render that moved a word to another index threw
-    // "Cannot change the id of an item" and blanked the app.
+  it("keeps the menu alive when a later suggestion lookup reorders items keyed by word but identified by index, and when a reopen lands in the frame after close without a late refocus closing it", async () => {
     const { spellCheckService } = await import("@/lib/spellcheck");
     const resolvers: Array<(value: string[]) => void> = [];
     vi.mocked(spellCheckService.suggest).mockImplementation(
       () => new Promise<string[]>((resolve) => resolvers.push(resolve))
     );
-    // No delay between presses: the reopen lands inside the frame after the
-    // first menu closes, the timing that once let a late refocus close it.
     const user = userEvent.setup({ delay: null });
     const editor = renderRealEditor("<p>teh</p>");
     editor.storage.spellCheck = {
@@ -176,8 +169,6 @@ describe("EditorContextMenu", () => {
   });
 
   it("leaves focus on the control the author moved to when the menu closes", async () => {
-    // Regression: closing on blur refocused the editor a frame later, pulling
-    // focus back from wherever the author had clicked or tabbed to.
     const user = userEvent.setup();
     renderRealEditor("<p>Plain text</p>");
     render(<button type="button">Elsewhere</button>);
@@ -193,10 +184,7 @@ describe("EditorContextMenu", () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
-  it("shows no suggestions after loading when the lookup finds none", async () => {
-    // Regression: the loading and empty items shared an unkeyed slot, so React
-    // reused the loading item and React Aria threw "Cannot change the id of an
-    // item" when the lookup came back empty, blanking the app.
+  it("shows no suggestions after loading when the lookup finds none, after loading and empty items shared an unkeyed slot and React Aria threw over the reused item id, blanking the app", async () => {
     const { spellCheckService } = await import("@/lib/spellcheck");
     vi.mocked(spellCheckService.suggest).mockResolvedValue([]);
     const user = userEvent.setup();

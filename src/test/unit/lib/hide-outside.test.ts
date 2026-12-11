@@ -2,9 +2,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { hideOutsidePortal } from "@/lib/hide-outside";
 
-// Hiding with `aria-hidden` is what assistive technology reads; the overlay's
-// underlay blocks the pointer and FocusScope keeps Tab inside the dialog.
-
 function portalWithSiblings() {
   const root = document.createElement("div");
   root.id = "root";

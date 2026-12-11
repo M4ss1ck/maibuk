@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { collectFootnotes, Footnote } from "@/components/editor/extensions/Footnote";
 
-// The React node view needs a mounted EditorContent; the commands do not.
 const HeadlessFootnote = Footnote.extend({ addNodeView: () => null });
 
 const fn = (id: string, content: string) =>
@@ -115,11 +114,6 @@ describe("deleteFootnote", () => {
   });
 });
 
-// History merges an edit into the previous undo step when it comes within
-// 500 ms and touches the same place. A Footnote command is a discrete action
-// from a menu or dialog, so it is always its own step: deleting a Footnote
-// right after inserting it must not make one undo revert both (the E2E run
-// hit this in Chromium, which runs the steps faster than that).
 describe("Footnote commands as undo steps", () => {
   it("restores a Footnote deleted right after it was inserted", () => {
     const editor = makeEditor("<p>One</p>");

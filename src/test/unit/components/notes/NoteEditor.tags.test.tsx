@@ -125,7 +125,6 @@ describe("NoteEditor tags", () => {
     await user.click(await screen.findByRole("button", { name: "research" }));
 
     await waitFor(() => {
-      // Content belongs to the Edit Session; a tag save must not rewrite it.
       expect(onSave).toHaveBeenCalledWith({
         id: "note-1",
         tags: ["draft", "research"],

@@ -1,10 +1,3 @@
-/**
- * The Plugin changed-files notice (#442). The management store lists the
- * changed copies (and Built-in updates); the notice renders each with the two
- * actions a toast cannot hold. These prove Review navigates to Settings >
- * Plugins and asks for the Plugin's review dialog, and Dismiss clears the
- * notification — both by keyboard.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -80,7 +73,6 @@ describe("PluginChangeNotices", () => {
 
     await waitFor(() => expect(path).toBe("/settings"));
     expect(useSettingsRevealStore.getState().pendingPluginReviewId).toBe("echoes");
-    // Review clears the notice; the dialog takes over.
     expect(usePluginManagementStore.getState().notifications).toEqual([]);
   });
 
@@ -109,7 +101,6 @@ describe("PluginChangeNotices", () => {
         "Plugin data exceeds 50 MB. Large data can slow Library saving on web and enlarge Backups."
       )
     ).toBeInTheDocument();
-    // The size warning is not an update offer: no Review action and no update copy.
     expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
     expect(screen.queryByText(/Update available/)).toBeNull();
 

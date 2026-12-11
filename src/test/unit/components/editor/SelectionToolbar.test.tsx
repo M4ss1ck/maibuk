@@ -119,7 +119,6 @@ describe("SelectionToolbar", () => {
     });
     const { editor } = makeEditor();
     const { container } = render(
-      // Plugin toolbar buttons read the active route.
       <MemoryRouter>
         <SelectionToolbar editor={editor as never} onLinkClick={vi.fn()} />
       </MemoryRouter>

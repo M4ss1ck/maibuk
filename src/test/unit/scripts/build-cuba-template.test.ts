@@ -1,9 +1,3 @@
-/**
- * The Cuba Template build script (#755): the pure steps that turn Natural
- * Earth's admin-1 provinces into the generated module. Every test feeds
- * hand-made rings, so none of them downloads the 40 MB source.
- */
-
 import { describe, expect, it } from "vitest";
 import type { MapPoint } from "../../../../plugins/maibuk-maps/maps";
 import {
@@ -15,7 +9,6 @@ import {
   simplifyArc,
 } from "../../../../scripts/build-cuba-template";
 
-/** A closed square ring, counter-clockwise, with its first point repeated at the end. */
 function square(left: number, bottom: number, size = 1): MapPoint[] {
   return [
     [left, bottom],
@@ -78,7 +71,6 @@ const ISOS = [
   "CU-99",
 ];
 
-/** Sixteen disjoint Cuban provinces, plus a feature from another country the selector must ignore. */
 function sourceFeatures(): CubaFeature[] {
   const features = NAMES.map((name, index) =>
     polygonFeature(name, ISOS[index], square(index * 2, 20))
@@ -153,8 +145,6 @@ describe("buildTopology()", () => {
   });
 
   it("simplifies a junction-free closed coast ring and keeps it closed", () => {
-    // One province on an island no neighbour touches: a square whose edges are
-    // split by midpoints, so it arrives as a closed arc with no junction to cut.
     const ring: MapPoint[] = [
       [0, 0],
       [0.5, 0],
@@ -176,7 +166,6 @@ describe("buildTopology()", () => {
     const data = buildCubaModuleData([{ iso: "CU-01", name: "Only", rings: [ring] }]);
     expect(data.coasts).toHaveLength(1);
     const [coast] = data.coasts;
-    // Douglas-Peucker drops the midpoints and keeps the four corners.
     expect(coast.length).toBeLessThan(ring.length - 1);
     const xs = coast.map(([x]) => x);
     const ys = coast.map(([, y]) => y);

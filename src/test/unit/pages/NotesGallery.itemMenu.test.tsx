@@ -113,14 +113,12 @@ describe("Notes gallery Item Menu (how phones reach note actions)", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it("replaces the first Note's Item Menu when a different Note is right-clicked", async () => {
+  it("replaces the first Note's Item Menu when a different Note is right-clicked, with other Notes left interactive while a menu is open", async () => {
     const user = userEvent.setup();
     render(<NotesGallery />);
     await user.pointer({ target: screen.getByText("First"), keys: "[MouseRight]" });
     await screen.findByRole("menu");
 
-    // Other Notes must remain interactive while an Item Menu is open. jsdom
-    // cannot hit-test inert content, which browsers exclude from pointer events.
     const second = screen.getByRole("row", { name: "Second" });
     expect(second.closest("[inert]")).toBeNull();
     await user.pointer({ target: within(second).getByText("Second"), keys: "[MouseRight]" });
@@ -184,7 +182,6 @@ describe("Notes gallery Item Menu (how phones reach note actions)", () => {
     );
     await user.keyboard("{Enter}");
 
-    // No language key at all: a move must not overwrite the Note's own.
     expect(noteState.updateNote).toHaveBeenCalledWith({ id: "n2", bookId: null });
   });
 

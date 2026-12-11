@@ -1,13 +1,7 @@
-/**
- * The web Plugin File Saver (ADR 0040): the browser's save picker writes the
- * bytes where the author chooses, and a browser without it (or one that refuses
- * the picker) hands the file to the browser's download instead.
- */
 import { ReadableStream, WritableStream } from "node:stream/web";
 import { describe, expect, it, vi } from "vitest";
 import { createWebPluginFileSaver } from "@/lib/platform/web/file-save";
 
-/** A `Blob` whose stream yields exactly `chunks`, which jsdom's own Blob cannot. */
 function blobOf(...chunks: Uint8Array[]): Blob {
   return {
     stream: () =>

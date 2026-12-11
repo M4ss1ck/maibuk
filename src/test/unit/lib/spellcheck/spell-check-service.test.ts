@@ -6,7 +6,6 @@ import {
 } from "@/lib/spellcheck/SpellCheckService";
 import type { WorkerRequest, WorkerResponse } from "@/lib/spellcheck/types";
 
-/** A Worker that knows "hola" plus every word added to it after init. */
 class FakeSpellWorker {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null = null;
   terminated = false;

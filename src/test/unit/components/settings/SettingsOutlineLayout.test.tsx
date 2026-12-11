@@ -76,8 +76,6 @@ describe("SettingsOutlineLayout", () => {
     expect(progressLine()).toBeNull();
   });
 
-  // The menu bar's progress line changes on every scroll frame; the outline
-  // tree has a hundred items and must not re-render with it.
   it("a scroll that moves only the progress line leaves the outline alone", async () => {
     const { getByTestId, container } = render(<Page />);
     const scroller = getByTestId("scroller");

@@ -391,3 +391,9 @@ Governs: `src/components/library/WebLibraryGate.tsx`
 In src/test/unit/features/deep-link/bridge.test.ts, deferred returns a promise the test resolves or rejects by hand. Settling by hand keeps the bridge pending state exact at each assertion instead of racing timers, so a pending-state check cannot pass or flake on a timer tick. Replacing it with timed delays makes the bridge tests timing-sensitive.
 
 Governs: `src/test/unit/features/deep-link/bridge.test.ts`
+
+### The dev window icon stays no larger than 128px for X11
+
+The dev build identity in src/test/unit/dev-build-identity.test.ts pins src-tauri/icons-dev/icon.png as the first PNG for the dev window and keeps it no larger than 128px, small enough for X11 to carry. GDK drops a _NET_WM_ICON larger than the X request size, so a 512px icon leaves the panel drawing no window icon. Enlarging the PNG past 128px breaks the dev window icon on X11 even where other platforms still show it.
+
+Governs: `src-tauri/icons-dev/icon.png`

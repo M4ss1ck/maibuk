@@ -2,8 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-// The keyboard-or-pointer input kind is set by real key and pointer presses in
-// ChapterList.test.tsx and drag-inert.test.ts; this file only controls it.
 const { mockPark, mockKeyboard } = vi.hoisted(() => ({
   mockPark: vi.fn(),
   mockKeyboard: { value: true },

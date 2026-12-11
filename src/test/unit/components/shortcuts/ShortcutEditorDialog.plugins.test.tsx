@@ -1,5 +1,3 @@
-// One part of the Shortcut Editor tests, split for #851: nested row controls and Plugin Commands.
-// The support module registers the mocks, so it is imported first.
 import {
   custom,
   expectFocusName,
@@ -15,9 +13,6 @@ import { effectiveShortcuts } from "@/lib/shortcut-resolve";
 import { registerPluginCommands } from "@/lib/shortcut-registry";
 
 describe("nested row controls by keyboard", () => {
-  // These GridList rows carry no row-level onAction: the assertion is that the
-  // nested Voice button's own action (opening the Voice dialog) runs and no
-  // row activation happens alongside it.
   it.each([
     "{Enter}",
     " ",
@@ -95,9 +90,7 @@ describe("Plugin Commands in the Shortcut Editor", () => {
     expect(screen.getByText("shortcuts.fixed.navigation")).toBeInTheDocument();
   });
 
-  it("shows a conflicting Plugin Default Shortcut as inactive", async () => {
-    // The core binding is a Custom Shortcut: an existing binding, so the
-    // Plugin's Default stays inactive (a core Default would be the newcomer).
+  it("shows a conflicting Plugin Default Shortcut as inactive when the core binding is an existing Custom Shortcut", async () => {
     useShortcutSettingsStore
       .getState()
       .setCommandShortcuts("common.save", [["Mod+s"], ["Mod+Alt+s"]]);
@@ -116,7 +109,6 @@ describe("Plugin Commands in the Shortcut Editor", () => {
     expect(screen.getAllByText("shortcutEditor.inactive").length).toBeGreaterThan(0);
   });
 
-  /** Moves through a row's controls with ArrowRight until Reset has focus. */
   async function focusReset(user: ReturnType<typeof userEvent.setup>) {
     for (let press = 0; press < 8; press += 1) {
       if (
@@ -133,7 +125,6 @@ describe("Plugin Commands in the Shortcut Editor", () => {
     registerEchoes([["Mod+s"]]);
     useShortcutSettingsStore.getState().setCommandShortcuts("common.save", [["Mod+Alt+s"]]);
     const pluginId = "plugin.echoes.showReport" as const;
-    // Save no longer uses Mod+S, so the Plugin's binding is active.
     expect(effectiveShortcuts(pluginId, custom(), false)).toEqual([["Mod+s"]]);
 
     const { user } = await openEditor();
@@ -142,11 +133,9 @@ describe("Plugin Commands in the Shortcut Editor", () => {
     await user.keyboard("{Enter}");
 
     expect(screen.getByRole("alert")).toHaveTextContent("shortcutEditor.conflict.message");
-    // Nothing changes until Replace.
     expect(custom()["common.save"]).toEqual([["Mod+Alt+s"]]);
     expect(effectiveShortcuts(pluginId, custom(), false)).toEqual([["Mod+s"]]);
 
-    // Replace is focused first: Enter takes the key for Save.
     await user.keyboard("{Enter}");
     expect(custom()["common.save"]).toBeUndefined();
     expect(custom()[pluginId]).toEqual([]);
@@ -167,9 +156,7 @@ describe("Plugin Commands in the Shortcut Editor", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("shortcutEditor.conflict.message");
 
-    // Cancel is the second button in the notice.
     const cancel = within(alert).getByRole("button", { name: "common.cancel" });
-    // The row's arrow navigation reaches the notice's second button.
     await user.keyboard("{ArrowRight}");
     expect(cancel).toHaveFocus();
     await user.keyboard("{Enter}");

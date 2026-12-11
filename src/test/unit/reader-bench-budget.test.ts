@@ -1,9 +1,3 @@
-// The Reader performance gates (issue #653) judge a saved report, so their
-// rules are pinned here: iframe attribution counts only when every iframe in
-// the page is Reader's, a long task counts only inside a Reader action, the
-// start-up and heap deltas use the Plugins bench's noise rule, and a missing
-// measurement is "unmeasured", never a pass or a fail. The bench itself is
-// `pnpm bench:reader`, which is never part of the test suite.
 import { describe, expect, it } from "vitest";
 import {
   LONG_TASK_MS,
@@ -122,7 +116,6 @@ describe("reader bench budget", () => {
   });
 
   it("fails start-up when the enabled median is past the noise threshold", () => {
-    // 500 ms baseline: threshold max(5% = 25 ms, 20 ms) = 25 ms; a 40 ms delta fails.
     const result = checkReaderBench(report({ enabledStartup: [540, 541, 539] }));
     expect(result.gates.find((gate) => gate.id === "idle-startup")?.ok).toBe(false);
     expect(result.ok).toBe(false);
@@ -139,8 +132,6 @@ describe("reader bench budget", () => {
   });
 
   it("passes the memory gate when Reader's growth over the control is within 10% of its baseline", () => {
-    // Reader: 20 -> 23 MiB (+3). Control: 19 -> 21.5 MiB (+2.5). Reader-attributable
-    // growth = 3 - 2.5 = 0.5 MiB = 2.5% of Reader's 20 MiB baseline.
     const result = checkReaderBench(
       report({
         baseline: 20 * MIB,
@@ -156,7 +147,6 @@ describe("reader bench budget", () => {
   });
 
   it("fails the memory gate when Reader grows more than 10% of its baseline beyond the control", () => {
-    // Reader: 20 -> 23.5 MiB (+3.5). Control: 20 -> 21 MiB (+1). Growth = 2.5 MiB = 12.5%.
     const result = checkReaderBench(
       report({
         baseline: 20 * MIB,
@@ -171,7 +161,6 @@ describe("reader bench budget", () => {
   });
 
   it("passes at exactly 10% of the baseline", () => {
-    // Reader: 20 -> 22 MiB (+2). Control: 20 -> 20 MiB. Growth = 2 MiB = exactly 10%.
     const result = checkReaderBench(
       report({
         baseline: 20 * MIB,
@@ -185,7 +174,6 @@ describe("reader bench budget", () => {
   });
 
   it("clamps the growth at zero when the control grows more than Reader", () => {
-    // Reader: 20 -> 21 MiB (+1). Control: 20 -> 23 MiB (+3). Raw difference -2 MiB, clamped to 0.
     const result = checkReaderBench(
       report({
         baseline: 20 * MIB,
@@ -199,7 +187,6 @@ describe("reader bench budget", () => {
   });
 
   it("reports both raw ratios beside the gate", () => {
-    // Reader 19.04 -> 23.46 MiB (1.23x); control 19.04 -> 21.32 MiB (1.12x).
     const result = checkReaderBench(
       report({
         baseline: 19.04 * MIB,
@@ -315,7 +302,6 @@ describe("reader bench budget", () => {
   });
 
   it("passes the Shelf paint gate when the median paint is under 1000 ms", () => {
-    // The absolute target from #917, not a delta: a 500-Document Shelf paints in under 1 s.
     const result = checkReaderBench(
       report({
         shelf: { documents: 500, warmUps: 2, paintMs: [380, 400, 420], cells: 40 },

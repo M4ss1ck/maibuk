@@ -26,8 +26,6 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-// ProseMirror measures the selection while handling real keyboard events, but
-// jsdom does not implement these geometry methods on every possible node.
 const emptyRect: DOMRect = {
   x: 0,
   y: 0,
@@ -76,8 +74,6 @@ function SurfaceHost({ editor, label }: { editor: Editor; label: string }) {
 }
 
 beforeEach(() => {
-  // TipTap's focus command settles the DOM focus on the next animation frame;
-  // run it synchronously so the selection lands in the test.
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
     return 0;
@@ -188,8 +184,6 @@ describe("useIsActiveEditor", () => {
 
 describe("useEditorCommandSource", () => {
   it("notes an editor that already holds focus when the source mounts", () => {
-    // A Text Box focuses its editor in a layout effect, before this passive
-    // effect subscribes to focus events: no focus event follows.
     const other = createEditor();
     noteEditorFocused(other);
     const editor = createEditor();

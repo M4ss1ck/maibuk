@@ -16,8 +16,6 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-// The side panel changes Footnotes through the editor's commands; the editor's
-// own node view is not on screen here.
 const HeadlessFootnote = Footnote.extend({ addNodeView: () => null });
 
 const fn = (id: string, content: string) =>
@@ -200,7 +198,7 @@ describe("FootnotesView", () => {
     await waitFor(() => expect(row("Other chapter")).toHaveFocus());
   });
 
-  it("opens another Chapter to edit its Footnote, then changes it in that Chapter's editor", async () => {
+  it("opens another Chapter to edit its Footnote, then changes it in that Chapter's editor, starting from a new editor mounted before its text loads", async () => {
     const user = userEvent.setup();
     const openEditor = makeEditor(`<p>A${fn("a", "Saved first")}</p>`);
     const onSelectChapter = vi.fn();
@@ -220,7 +218,6 @@ describe("FootnotesView", () => {
     expect(onSelectChapter).toHaveBeenCalledWith(two);
     expect(texts(openEditor)).toEqual(["Saved first"]);
 
-    // The Book Editor switches Chapter; the old editor is still passed for a render.
     rerender(
       <FootnotesView
         chapters={[one, two]}
@@ -229,7 +226,6 @@ describe("FootnotesView", () => {
         editor={openEditor}
       />
     );
-    // The new editor mounts before its text loads.
     const chapterTwoEditor = makeEditor("<p></p>");
     rerender(
       <FootnotesView
@@ -279,7 +275,7 @@ describe("FootnotesView", () => {
     await waitFor(() => expect(screen.queryByText("Other chapter")).not.toBeInTheDocument());
   });
 
-  it("drops a pending change when the author opens yet another Chapter first", async () => {
+  it("drops a pending change when the author opens yet another Chapter first, before the target Chapter text has loaded", async () => {
     const user = userEvent.setup();
     const onSelectChapter = vi.fn();
     const { rerender } = render(
@@ -292,7 +288,6 @@ describe("FootnotesView", () => {
     await focusRow(user, "Other chapter");
     await runFromMenu(user, "editor.deleteFootnote");
 
-    // The target Chapter opens, but its text has not loaded when the author moves on.
     const loading = makeEditor("<p></p>");
     rerender(
       <FootnotesView

@@ -73,7 +73,6 @@ describe("findExecutable()", () => {
   });
 
   it("skips PATH entries whose candidate is not a file", () => {
-    // isFile is the only judge: a PATH entry the predicate rejects is skipped.
     expect(
       findExecutable("tauri-driver", {
         ...base,

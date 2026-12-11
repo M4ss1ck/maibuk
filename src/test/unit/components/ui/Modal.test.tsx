@@ -592,10 +592,6 @@ describe("Modal", () => {
 });
 
 describe("Modal initial focus", () => {
-  // Enter on a native <button> fires a click with detail 0, which React Aria
-  // reads as a virtual (screen reader) click; it then defers the dialog's
-  // autofocus until running CSS transitions end, and in a real browser gives
-  // up once the inert page blurs the trigger. Focus must still enter.
   function Harness() {
     const [open, setOpen] = useState(false);
     return (
@@ -613,7 +609,7 @@ describe("Modal initial focus", () => {
     );
   }
 
-  it("puts focus in the dialog even while a CSS transition is running", async () => {
+  it("puts focus in the dialog even while a CSS transition is running after a virtual click on its native trigger button", async () => {
     render(<Harness />);
     const trigger = screen.getByRole("button", { name: "Open settings" });
     const animating = document.createElement("div");

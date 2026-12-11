@@ -71,7 +71,6 @@ describe("ChapterOutline", () => {
     await user.keyboard("{ArrowDown}");
     expect(buttons[2]).toHaveFocus();
 
-    // Clamps at the last heading instead of scrolling away.
     await user.keyboard("{ArrowDown}");
     expect(buttons[2]).toHaveFocus();
 
@@ -81,14 +80,11 @@ describe("ChapterOutline", () => {
     await user.keyboard("{ArrowUp}");
     expect(buttons[0]).toHaveFocus();
 
-    // Clamps at the first heading.
     await user.keyboard("{ArrowUp}");
     expect(buttons[0]).toHaveFocus();
   });
 
   describe("inside a Chapter list row", () => {
-    // ChapterList renders the outline inside the active Chapter's row, where
-    // React Aria would send Up/Down from any child to the next row.
     let uninstall: () => void;
     beforeEach(() => {
       uninstall = installArrowNavigation();

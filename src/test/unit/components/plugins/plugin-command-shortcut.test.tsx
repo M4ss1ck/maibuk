@@ -1,12 +1,3 @@
-/**
- * A target Command's Shortcut, pressed while its item's row has focus, runs
- * that row's target (#437, the #397 contract). `useItemCommands` is what binds
- * it: the Item Menu's actions carry their `commandId`, and the row that has
- * focus binds them, so pressing the Command's keys is the Item Menu's run with
- * the row's item. Nothing must happen while the Plugin is not ready, or while
- * focus is outside the row (the global PluginCommands binding keeps a target
- * Command disabled, #395).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -99,11 +90,6 @@ function registerSample(): void {
   cleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
 }
 
-/**
- * The four-ways fixture: one target Command that declares both a screen Context
- * (`global`) and an item Context (`chapterItem`). Both the app shell's screen
- * binding and the focused row's binding match it (#446).
- */
 function registerFourWays(): void {
   const folder = pluginFolder(
     {},
@@ -150,10 +136,7 @@ function buildNote(): Note {
 }
 
 function renderChapterList(): void {
-  // `pluginTargetIsLive` re-reads the store, not the render props.
   useChapterStore.setState({ chapters: [buildChapter({ id: "ch-1", title: "First" })] });
-  // The app shell's global binding is mounted too, so "focus outside the row"
-  // fails on that binding if it ever stops keeping a target Command disabled.
   render(
     <MemoryRouter initialEntries={["/book/book-1"]}>
       <Routes>
@@ -179,11 +162,6 @@ function renderChapterList(): void {
   );
 }
 
-/**
- * The Book editor with Chapter A open in it and both Chapter rows rendered, so
- * a test can focus either row. The app shell's screen binding and a row's
- * `useItemCommands` binding both match the same target Command.
- */
 function renderBookEditor(): void {
   const chapterA = buildChapter({ id: "ch-1", title: "First" });
   const chapterB = buildChapter({ id: "ch-2", title: "Second" });
@@ -312,8 +290,6 @@ describe("a target Command's Shortcut on its focused row", () => {
     const user = userEvent.setup();
     renderBookEditor();
 
-    // Chapter A is open in the editor; Chapter B's row has focus. The row is the
-    // more specific Context, so the Command runs on B, once (#446).
     const rowB = screen.getByRole("row", { name: "Second" });
     rowB.focus();
     expect(rowB).toHaveFocus();
@@ -331,8 +307,6 @@ describe("a target Command's Shortcut on its focused row", () => {
     const user = userEvent.setup();
     renderBookEditor();
 
-    // No row is focused: the app shell's screen binding is the only match and
-    // runs against the Chapter open in the editor.
     const outside = document.createElement("button");
     outside.type = "button";
     outside.textContent = "Outside";

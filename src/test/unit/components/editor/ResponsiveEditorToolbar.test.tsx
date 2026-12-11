@@ -77,8 +77,6 @@ beforeEach(() => {
 
 function renderToolbar(onExitToolbar?: () => void, fixedUtilities = <div>fixed</div>) {
   return render(
-    // Plugin toolbar buttons read the active route; the toolbar always lives
-    // under the app router.
     <MemoryRouter>
       <ResponsiveEditorToolbar
         editor={makeToolbarEditor()}
@@ -348,7 +346,6 @@ it("hands Escape to the exit callback, but not while a combobox list is open", a
 it("leaves Escape to a portaled popover opened from the toolbar", async () => {
   const user = userEvent.setup();
   const onExitToolbar = vi.fn();
-  // Popovers render in a portal, but React still bubbles their events through the toolbar.
   renderToolbar(onExitToolbar, createPortal(<input aria-label="Hex color" />, document.body));
 
   screen.getByRole("textbox", { name: "Hex color" }).focus();

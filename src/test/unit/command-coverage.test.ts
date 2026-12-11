@@ -3,22 +3,10 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isCommandId } from "@/lib/shortcut-registry";
 
-// Every action an author can run should be a Command they can bind to a
-// Shortcut. This scan fails when a new menu entry, Item Menu action, toolbar
-// button or color picker ships without a `commandId` / `data-command` /
-// `shortcut`, or without a stated `data-command-exempt` / `// command-exempt:`
-// reason. Attributes are not commands; naming the Command is what makes the
-// action bindable, findable in the Shortcut help, and testable.
-
 const SRC = join(process.cwd(), "src");
 
-// ItemActionsMenu renders the Item Menu itself: its own MenuItem is the shared
-// implementation, not an app menu entry, so it is not scanned.
 const SKIP_ITEM_MENU = "components/ui/ItemActionsMenu.tsx";
 
-// CanvasToolPanel defines its own ToolbarButton (a plain canvas tool button,
-// not the editor toolbar primitive), so its `<ToolbarButton` tags are not the
-// ones this guard is about.
 const SKIP_TOOLBAR_BUTTON = "features/canvas/CanvasToolPanel.tsx";
 
 function sourceFiles(dir: string): string[] {
@@ -29,7 +17,6 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Blanks string literals and comments so only code braces remain. */
 function maskNonCode(source: string): string {
   const out = source.split("");
   let state: "code" | "line" | "block" | "single" | "double" | "template" = "code";
@@ -71,7 +58,6 @@ function maskNonCode(source: string): string {
       }
       continue;
     }
-    // string states
     if (ch === "\\") {
       out[i] = " ";
       if (next !== undefined && next !== "\n") out[i + 1] = " ";
@@ -124,7 +110,6 @@ function matchingBrace(masked: string, open: number): number {
   return -1;
 }
 
-/** The opening tag text at `start`, up to and including its closing `>`. */
 function tagText(source: string, start: number): string {
   let depth = 0;
   let quote: string | null = null;

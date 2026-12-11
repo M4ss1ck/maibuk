@@ -103,8 +103,6 @@ describe("NoteEditor after a sync pull replaces the document", () => {
       editorProps.current?.onUpdate("<p>Typed before the pull</p>");
     });
     rerender(<NoteEditor note={buildNote({ content: "<p>Remote</p>" })} onSave={onSave} />);
-    // The pull is the store's newer row, but the author's unsaved text is
-    // newer still: it stays on screen and the pending save writes it over.
     expect(editorProps.current?.content).not.toBe("<p>Remote</p>");
     await act(async () => {
       vi.advanceTimersByTime(1500);
@@ -115,7 +113,7 @@ describe("NoteEditor after a sync pull replaces the document", () => {
     );
   });
 
-  it("lets an automatic sync land the pending save before it reads the database", async () => {
+  it("lets an automatic sync land the pending save before it reads the Library and does not flush unmounted editors", async () => {
     vi.useFakeTimers();
     const { flushPendingEdits } = await import("@/features/sync/pending-edits");
     const onSave = vi.fn<(input: UpdateNoteInput) => Promise<void>>().mockResolvedValue();
@@ -132,7 +130,6 @@ describe("NoteEditor after a sync pull replaces the document", () => {
       expect.objectContaining({ content: "<p>Typed just before the sync</p>" })
     );
 
-    // Unmounted editors are no longer flushed.
     unmount();
     onSave.mockClear();
     await flushPendingEdits();
@@ -145,7 +142,6 @@ describe("NoteEditor after a sync pull replaces the document", () => {
 
     const pulled = buildNote({ content: "<p>Pulled from another device</p>", wordCount: 4 });
     rerender(<NoteEditor note={pulled} onSave={onSave} />);
-    // The Editor applies the pulled document and reports its word count.
     act(() => {
       editorProps.current?.onExternalContent?.("<p>Pulled from another device</p>", 4);
     });

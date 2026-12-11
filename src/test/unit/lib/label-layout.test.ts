@@ -96,7 +96,6 @@ describe("host Label layout", () => {
 });
 
 describe("Label bend path", () => {
-  /** The middle of a 40-unit chord at (20, 30), upright and flat. */
   const chord = (over: Partial<{ x: number; y: number; rotation: number }> = {}) => ({
     x: 20,
     y: 30,
@@ -106,8 +105,6 @@ describe("Label bend path", () => {
 
   it("draws the baseline as a quadratic bowed by its bend", () => {
     expect(labelBendPath(40, 0, 30)).toBe("M 0 30 Q 20 30 40 30");
-    // A bend of 8 lifts the apex 8 units above the chord, so the control point,
-    // which a quadratic only reaches half way to, sits 16 units above it.
     expect(labelBendPath(40, 8, 30)).toBe("M 0 30 Q 20 14 40 30");
     expect(labelBendPath(40, -3, 30)).toBe("M 0 30 Q 20 36 40 30");
   });
@@ -118,25 +115,17 @@ describe("Label bend path", () => {
 
   it("reads a pointer's distance from the chord as the bend it asks for", () => {
     const flat = chord();
-    // Eight units straight above the chord's middle is a bend of 8: the same
-    // sagitta `labelBendPath` bows the name by.
     expect(bendFromPoint(flat, [20, 22])).toBe(8);
-    // The other side of the chord bows the name the other way.
     expect(bendFromPoint(flat, [20, 38])).toBe(-8);
-    // A point on the chord's line is a straight name, whether it sits between
-    // the ends or past them: the handle measures the chord's line, not its ends.
     expect(bendFromPoint(flat, [20, 30])).toBe(0);
     expect(bendFromPoint(flat, [60, 22])).toBe(8);
   });
 
   it("reads the bend in the label's own turned frame, not the page's", () => {
-    // A quarter turn clockwise makes the label's top face page +x, so eight
-    // units that way is the bend, exactly as the baseline bows it.
     const turned = chord({ rotation: 90 });
     expect(bendFromPoint(turned, [28, 30])).toBe(8);
     expect(bendFromPoint(turned, [12, 30])).toBe(-8);
     expect(bendFromPoint(turned, [20, 30])).toBe(0);
-    // The apex the baseline draws reads back as the bend it was drawn from.
     const angle = (turned.rotation * Math.PI) / 180;
     const apex: [number, number] = [turned.x + 8 * Math.sin(angle), turned.y - 8 * Math.cos(angle)];
     expect(bendFromPoint(turned, apex)).toBe(8);

@@ -30,7 +30,6 @@ vi.mock("@/hooks/usePluginSurface", async (importOriginal) => {
   };
 });
 
-/** Plugin ids a sidebar entry declared an intent for (hover, focus, or press). */
 const intended: string[] = [];
 
 const stubLifecycle = {
@@ -65,7 +64,6 @@ function registerSample(): void {
   cleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
 }
 
-/** The #482 repro, registered without the validator (which now refuses it). */
 function registerRepro(): void {
   cleanups.push(
     registerPluginContributions({
@@ -116,11 +114,9 @@ describe("Plugin sidebar entry via keyboard", () => {
     const entry = within(nav).getByRole("option", { name: /Sample report/ });
     expect(entry).toBeInTheDocument();
 
-    // Arrow to the Plugin entry from the first option, Enter opens its page.
     const books = within(nav).getByRole("option", { name: /^Books/ });
     books.focus();
     await user.keyboard("{ArrowDown}");
-    // Arrow until the Plugin entry has focus (it follows Maibuk's entries).
     for (let i = 0; i < 10 && document.activeElement !== entry; i += 1) {
       await user.keyboard("{ArrowDown}");
     }
@@ -132,10 +128,7 @@ describe("Plugin sidebar entry via keyboard", () => {
     });
   });
 
-  // #482: a sidebar entry whose page Command the platform filter dropped used
-  // to reach the shell, where its Shortcut hint read a Command that is not in
-  // the registry and crashed every route under Layout.
-  it("renders every route when a contribution's Command was filtered out", () => {
+  it("does not crash every route under Layout when a sidebar entry's page Command was filtered out (#482)", () => {
     registerRepro();
 
     expect(() =>
@@ -155,8 +148,6 @@ describe("Plugin sidebar entry via keyboard", () => {
     expect(within(nav).queryByRole("option", { name: /Page/ })).toBeNull();
   });
 
-  // The first frame knows the enabled Plugins' entries: they come from the last
-  // launch's snapshot, before the scan registers the page Command.
   it("shows a saved entry in the first render and swaps in the scanned one", () => {
     savePluginApproval({
       pluginId: "sample",
@@ -179,7 +170,6 @@ describe("Plugin sidebar entry via keyboard", () => {
     writePluginSidebarSnapshot([saved]);
     seedPluginSidebarFromSnapshot();
 
-    // The seeded entry's Command is not registered: reading its Shortcut would throw.
     expect(() => renderShell()).not.toThrow();
     const nav = screen.getByRole("listbox", { name: "Primary navigation" });
     expect(within(nav).getByRole("option", { name: /Saved report/ })).toBeInTheDocument();

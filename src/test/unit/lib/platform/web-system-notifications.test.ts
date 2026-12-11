@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SystemNotificationAdapter } from "@/lib/platform/types";
 
-/** The fake the tests install as `Notification`, mirroring the browser's shape. */
 class FakeNotification {
   static permission: NotificationPermission = "default";
   static requestPermission = vi.fn(async (): Promise<NotificationPermission> => {

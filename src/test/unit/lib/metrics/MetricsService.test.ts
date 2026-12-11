@@ -257,7 +257,6 @@ describe("MetricsService", () => {
   });
 
   it("computes streak through the day-aggregated worker message", async () => {
-    // Three consecutive days, all above the default threshold.
     await insertEvents(testDb, [
       {
         ...buildEvent(),
@@ -297,7 +296,6 @@ describe("MetricsService", () => {
     expect(payload.currentStreak).toBe(3);
     expect(payload.longestStreak).toBe(3);
     expect(worker.posted.some((message) => message.type === "computeStreakFromDays")).toBe(true);
-    // No raw-event computeAggregate path used for streak any more.
     expect(
       worker.posted.some(
         (message) => message.type === "computeAggregate" && message.key === "streak:current"
@@ -306,9 +304,6 @@ describe("MetricsService", () => {
   });
 
   it("invalidates a cached heatmap when the year's window_start no longer matches", async () => {
-    // Cache stamped with a stale windowStart (e.g. left over from a previous
-    // computation of a different key collision, or schema drift). New compute
-    // should re-run rather than returning the stale payload.
     await insertEvents(testDb, [buildEvent()]);
     await upsertCache(testDb, {
       cacheKey: "heatmap:2026",
@@ -381,7 +376,6 @@ describe("MetricsService", () => {
     });
 
     await service.init();
-    // Default idle threshold is 30s; a 60s gap forces a fresh session.
     service.markActive("book-1", new Date("2026-05-23T12:00:00.000Z"));
     service.markActive("book-1", new Date("2026-05-23T12:01:00.000Z"));
 

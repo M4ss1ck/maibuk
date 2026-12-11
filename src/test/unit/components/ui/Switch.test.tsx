@@ -82,8 +82,6 @@ describe("Switch", () => {
       const label = screen.getByRole("switch").closest("label")!;
       const classes = label.className.split(/\s+/);
 
-      // The track stays a 24px pill on touch; a min-height on it turned the
-      // Plugin switches into tall circles on phones.
       expect(classes).toEqual(
         expect.arrayContaining(["h-6", "w-11", "pointer-coarse:after:-inset-3"])
       );

@@ -1,9 +1,3 @@
-// The custom-UI `Frame` surface (#454 unit 3, ADR 0021): refusals without
-// `customUi` or on a platform where Frames are off, the reused custom-UI
-// notice, the sandboxed iframe and its one `frame-load`, the `frame-ready`
-// handshake accepted only from the Frame's own window, and teardown. Frames
-// get no accessibility test beyond the tab-order test (#402).
-
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -111,9 +105,7 @@ describe("PluginFrame", () => {
     expect(answers).toHaveBeenLastCalledWith({ kind: "frame-fullscreen-state", on: false }, "*");
   });
 
-  it("puts the native window in full screen with its Frame and takes it out again (#917 story 47)", () => {
-    // On desktop this fills the screen; on Android the same call hides the
-    // system bars (system-bars.test.ts), so the Frame owns the whole display.
+  it("puts the native window in full screen with its Frame and takes it out again on Frame exit and on leaving the page (#917 story 47)", () => {
     vi.mocked(setWindowFullscreen).mockClear();
     const { container, unmount } = renderFrame(frameHost(), { variant: "page" });
     const iframe = container.querySelector("iframe") as HTMLIFrameElement;
@@ -131,11 +123,9 @@ describe("PluginFrame", () => {
     ask(true);
     expect(vi.mocked(setWindowFullscreen).mock.calls).toEqual([[true]]);
 
-    // The Frame's own exit restores the window.
     ask(false);
     expect(vi.mocked(setWindowFullscreen).mock.calls).toEqual([[true], [false]]);
 
-    // Leaving the page while full screen restores it too.
     ask(true);
     unmount();
     expect(vi.mocked(setWindowFullscreen).mock.calls).toEqual([[true], [false], [true], [false]]);
@@ -201,7 +191,6 @@ describe("PluginFrame", () => {
     const [frameId, src, port] = (host.sendFrame as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(String(frameId)).toMatch(/^frame:/);
     expect(src).toBe("ui/index.html");
-    // Port B is the other end of the channel, never the port posted to the Frame.
     expect(port).not.toBe(transfer[0]);
   });
 
@@ -232,8 +221,6 @@ describe("PluginFrame", () => {
     iframe.dispatchEvent(new Event("load"));
     iframe.dispatchEvent(new Event("load"));
 
-    // The first frame-load's MessageChannel is done once the Frame reloads: its
-    // two ports are closed before the second channel is created.
     expect(close).toHaveBeenCalledTimes(2);
     expect(host.sendFrame).toHaveBeenCalledTimes(2);
     close.mockRestore();
@@ -299,8 +286,6 @@ describe("PluginFrame", () => {
     expect(document.activeElement).toBe(iframe);
   });
 
-  // The shim drops its focused element on this message, so Firefox cannot
-  // restore it on the next Tab in and trap Shift+Tab inside the Frame.
   it("tells the Frame when Shift+Tab moves focus out to a host control", async () => {
     const user = userEvent.setup();
     const { container } = render(
@@ -351,10 +336,6 @@ describe("PluginFrame", () => {
   });
 });
 
-// The live theme-token bridge (#454 unit U4, D3). jsdom does not apply the
-// stylesheet, so a real theme flip (which swaps values through `.dark`) is
-// simulated the way the app's own writers do it: the inline custom property on
-// the root changes, which is the attribute the hook observes.
 describe("PluginFrame theme tokens", () => {
   function loadedFrame() {
     document.documentElement.style.setProperty("--color-primary", "#101010");
@@ -381,16 +362,14 @@ describe("PluginFrame theme tokens", () => {
     expect(message.tokens["--maibuk-color-scheme"]).toBe("light");
   });
 
-  it("posts nothing before load, then exactly one frame-theme per change", async () => {
+  it("posts nothing before load, load carries the changed value, then exactly one frame-theme per change", async () => {
     const { iframe, postMessage } = loadedFrame();
 
-    // A change before the Frame is loaded is not posted.
     await act(async () => {
       document.documentElement.style.setProperty("--color-primary", "#202020");
     });
     expect(postMessage).not.toHaveBeenCalled();
 
-    // Load carries the changed value.
     await act(async () => {
       iframe.dispatchEvent(new Event("load"));
     });
@@ -401,7 +380,6 @@ describe("PluginFrame theme tokens", () => {
     };
     expect(loadMessage.tokens["--maibuk-color-primary"]).toBe("#202020");
 
-    // A change after load posts exactly one frame-theme with the new value.
     await act(async () => {
       document.documentElement.style.setProperty("--color-primary", "#303030");
     });
@@ -421,7 +399,6 @@ describe("PluginFrame theme tokens", () => {
     });
     const afterLoad = postMessage.mock.calls.length;
 
-    // Re-writing the same value is not a change.
     await act(async () => {
       document.documentElement.style.setProperty("--color-primary", "#101010");
     });
@@ -445,10 +422,6 @@ describe("PluginFrame theme tokens", () => {
   });
 });
 
-// The Frame-to-host key bridge (#760): the shim forwards every key its document
-// did not handle, and the host replays it on the iframe so the ordinary
-// `useShortcuts` dispatcher runs it like a host key. A Frame is simulated by
-// dispatching a window message from its own contentWindow, as above.
 describe("PluginFrame forwarded keys", () => {
   const PLUGIN_ID = "maps-test";
   const undoId = `plugin.${PLUGIN_ID}.undo` as CommandId;
@@ -488,7 +461,6 @@ describe("PluginFrame forwarded keys", () => {
     source: Window | null = iframe.contentWindow
   ) {
     act(() => {
-      // A key reaches the Frame only while the Frame holds focus.
       if (document.activeElement !== iframe && source === iframe.contentWindow) iframe.focus();
       window.dispatchEvent(
         new MessageEvent("message", { data: { kind: FRAME_KEY_MESSAGE, ...data }, source })
@@ -549,8 +521,6 @@ describe("PluginFrame forwarded keys", () => {
   });
 
   it("replays no forwarded key once focus has left the Frame", () => {
-    // A busy Frame posts the key late: by then Shift+Tab has moved focus to a
-    // host control, and replaying the key would act on that control instead.
     const onTrigger = vi.fn();
     const { container } = render(
       <>

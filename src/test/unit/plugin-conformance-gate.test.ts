@@ -17,14 +17,12 @@ import { WINDOWS_FRAME_CHECK_IDS as APP_WINDOWS_FRAME_CHECK_IDS } from "@/featur
 const cargoLock = readFileSync(CARGO_LOCK_PATH, "utf8");
 const results = JSON.parse(readFileSync(GATE_RESULTS_PATH, "utf8"));
 
-/** The real lock with one gated package's version rewritten. */
 function withVersion(text: string, pkg: string, from: string, to: string): string {
   const marker = `name = "${pkg}"\nversion = "${from}"`;
   expect(text, `Cargo.lock has no ${pkg} ${from}`).toContain(marker);
   return text.replace(marker, `name = "${pkg}"\nversion = "${to}"`);
 }
 
-/** The real lock with one gated package's whole `[[package]]` block dropped. */
 function withoutPackage(pkg: string): string {
   const from = cargoLock.indexOf(`\n[[package]]\nname = "${pkg}"\n`);
   expect(from, `Cargo.lock has no ${pkg} package`).toBeGreaterThan(-1);
@@ -100,7 +98,6 @@ describe("checkConformanceGate()", () => {
   });
 });
 
-/** A committed `platforms.windows` slot with every Frame check passing. */
 function windowsRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     ranAt: "2026-10-15T00:00:00.000Z",
@@ -114,7 +111,6 @@ function windowsRecord(overrides: Record<string, unknown> = {}): Record<string, 
   };
 }
 
-/** The real results with one `platforms.windows` slot added. */
 function withWindowsRecord(record: unknown): typeof results {
   return {
     ...results,

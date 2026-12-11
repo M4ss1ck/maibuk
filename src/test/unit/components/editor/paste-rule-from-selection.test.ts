@@ -115,8 +115,6 @@ describe("inferPasteRuleFromSelection", () => {
     });
   });
 
-  // End-to-end: the whole point of the feature — a rule built from a selected
-  // inline style must actually strip that style when the paste engine runs.
   it("produces a rule that removes the selected inline style on paste", () => {
     const inferred = inferPasteRuleFromSelection(
       'style="font-family: -webkit-standard; font-size: medium; color: rgb(0, 0, 0);"'
@@ -243,9 +241,7 @@ describe("inferPasteRuleFromSelection", () => {
     );
   });
 
-  it("treats selector-like text as a CSS selector", () => {
-    // A `[style*=...]` attribute selector must pass through verbatim and must
-    // not be mistaken for a `style="..."` attribute and unwrapped.
+  it("treats selector-like text as a CSS selector, passing [style*=...] through verbatim", () => {
     for (const selector of [
       'span[style*="font-size"]',
       '[style*="font-size"]',

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { noteDateLabel, noteFullDate } from "@/components/notes/timeAgo";
 
-// Intl can put a narrow no-break space before the AM/PM marker; compare on plain spaces.
 const normalize = (value: string) => value.replace(/\s/g, " ");
 
 const seconds = (date: Date) => date.getTime() / 1000;

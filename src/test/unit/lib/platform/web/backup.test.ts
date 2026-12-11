@@ -8,7 +8,6 @@ describe("WebBackupAdapter", () => {
   let adapter: BackupAdapter;
 
   beforeEach(async () => {
-    // Clear IndexedDB before each test
     indexedDB.deleteDatabase("maibuk-backups");
     adapter = await createWebBackup();
   });
@@ -45,8 +44,6 @@ describe("WebBackupAdapter", () => {
     });
 
     it("lists multiple backups sorted newest first", async () => {
-      // The adapter stamps createdAt from the clock, so the clock is set per
-      // save: the order under test is the stamp order, not a sleep's luck.
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-03-15T14:30:00Z"));
       await adapter.saveBackup(

@@ -65,7 +65,6 @@ vi.mock("../../../../lib/platform", () => ({
 
 const { noteNavigateMock, editorExtensions } = vi.hoisted(() => ({
   noteNavigateMock: vi.fn(),
-  // Every extraExtensions list the editor was rendered with, oldest first.
   editorExtensions: [] as unknown[][],
 }));
 
@@ -182,7 +181,6 @@ describe("NoteEditor", () => {
 
     render(<NoteEditor note={buildNote({ language: "pt-BR" })} onSave={onSave} />);
 
-    // A content save must arrive after anything mounting could have written.
     fireEvent.click(screen.getByRole("button", { name: "Apply editor update" }));
     await act(async () => {
       await vi.runAllTimersAsync();
@@ -225,8 +223,6 @@ describe("NoteEditor", () => {
     }
   });
 
-  // TipTap keeps the extensions an editor was created with, so a [[ list
-  // built from the first render never saw a Note made after the editor opened.
   it("suggests a Note created after the editor opened", async () => {
     useNoteStore.setState({ notes: [buildNote({ id: "note-1", title: "Faro" })] });
     editorExtensions.length = 0;
@@ -395,7 +391,6 @@ describe("NoteEditor", () => {
       const header = slot.querySelector('header[data-focus-pane="note-title-bar"]');
       expect(header).not.toBeNull();
       expect(header).toHaveAccessibleName("panes.noteTitleBar");
-      // It left the editor's own tree.
       expect(container.querySelector('[data-focus-pane="note-title-bar"]')).toBeNull();
     });
 

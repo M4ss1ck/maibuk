@@ -14,8 +14,6 @@ describe("Toast", () => {
   });
 
   afterEach(() => {
-    // Flush all pending auto-dismiss setTimeout callbacks so the
-    // internal Zustand store is empty before the next test.
     act(() => {
       vi.runAllTimers();
     });
@@ -117,14 +115,13 @@ describe("Toast", () => {
         toast.success("Four");
       });
 
-      // First toast should have been dropped
       expect(screen.queryByText("One")).not.toBeInTheDocument();
       expect(screen.getByText("Two")).toBeInTheDocument();
       expect(screen.getByText("Three")).toBeInTheDocument();
       expect(screen.getByText("Four")).toBeInTheDocument();
     });
 
-    it("keeps a sticky toast when three timed toasts arrive after it", () => {
+    it("keeps a sticky toast when three timed toasts arrive after it and evicts the oldest timed toast", () => {
       render(<ToastViewport />);
 
       act(() => {
@@ -134,14 +131,11 @@ describe("Toast", () => {
         toast.success("Three");
       });
 
-      // The oldest timed toast is evicted, never the sticky one.
       expect(screen.getByText("Pinned")).toBeInTheDocument();
       expect(screen.queryByText("One")).not.toBeInTheDocument();
       expect(screen.getByText("Two")).toBeInTheDocument();
       expect(screen.getByText("Three")).toBeInTheDocument();
 
-      // A sticky toast survives the outer afterEach's runAllTimers, so close
-      // this one to leave the store empty for the next test.
       fireEvent.click(screen.getByRole("button", { name: "common.close" }));
       expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
     });
@@ -149,7 +143,6 @@ describe("Toast", () => {
 
   describe("focus mode suppression", () => {
     it("does not show toast when focus mode is active", () => {
-      // Add focus-mode element to DOM
       const focusEl = document.createElement("div");
       focusEl.className = "focus-mode";
       document.body.appendChild(focusEl);
@@ -162,7 +155,6 @@ describe("Toast", () => {
 
       expect(screen.queryByText("Suppressed")).not.toBeInTheDocument();
 
-      // Cleanup
       document.body.removeChild(focusEl);
     });
   });
@@ -208,8 +200,6 @@ describe("Toast", () => {
 
       expect(screen.getByText("Pinned")).toBeInTheDocument();
 
-      // Sticky toasts survive the outer afterEach's runAllTimers, so close
-      // this one to leave the store empty for the next test.
       fireEvent.click(screen.getByRole("button", { name: "common.close" }));
       expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
     });

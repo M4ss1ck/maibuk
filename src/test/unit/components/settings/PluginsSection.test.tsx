@@ -1,9 +1,3 @@
-/**
- * The Plugins Settings section (#442): one row per known Plugin, its origin
- * and state badges, the enable/approve action and the permission approval
- * dialog it opens, and the revoke controls for an approved copy — all driven
- * by keyboard. With zero Plugins the existing empty state stays.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -139,7 +133,6 @@ function seed(...entries: PluginManagementEntry[]): void {
   });
 }
 
-/** A Plugin secret store whose overrides stand in for the registered one. */
 function secretStore(overrides: Partial<PluginSecretStore> = {}): PluginSecretStore {
   return {
     set: async () => {},
@@ -152,7 +145,6 @@ function secretStore(overrides: Partial<PluginSecretStore> = {}): PluginSecretSt
   };
 }
 
-/** Tabs until `target` has focus, then asserts it. */
 async function tabTo(user: User, target: HTMLElement, max = 14): Promise<void> {
   for (let i = 0; i < max; i++) {
     if (document.activeElement === target) return;
@@ -162,24 +154,17 @@ async function tabTo(user: User, target: HTMLElement, max = 14): Promise<void> {
 }
 
 async function openRow(user: User, name = "Echoes"): Promise<void> {
-  // The disclosure trigger's accessible name carries the badges too, so a
-  // substring match finds the row by its name alone.
   const trigger = screen.getByRole("button", { name: new RegExp(name) });
   await tabTo(user, trigger);
   await user.keyboard("{Enter}");
 }
 
-/** Expands the nested Permissions accordion inside an open card. */
 async function openPermissions(user: User): Promise<void> {
   const trigger = screen.getByRole("button", { name: /Plugin permissions/ });
   await tabTo(user, trigger, 40);
   await user.keyboard("{Enter}");
 }
 
-/**
- * Installs a fake lifecycle reporting one state per Plugin id, so the row's
- * Stopped Plugin read (#618) comes from the lifecycle rather than the store.
- */
 function installStoppedLifecycle(states: Record<string, PluginLifecycleState | null>): void {
   const lifecycle = {
     launchScanned: () => true,
@@ -246,10 +231,8 @@ describe("PluginsSection", () => {
     expect(screen.getByRole("button", { name: /Echoes/ })).toBeInTheDocument();
     expect(screen.getByText("Built-in")).toBeInTheDocument();
     expect(screen.getByText("Review required")).toBeInTheDocument();
-    // The startup error becomes an issue badge; the full text lives in the panel.
     expect(screen.getByText("Failed to start")).toBeInTheDocument();
     expect(screen.getByText("Echoes failed to start.")).toBeInTheDocument();
-    // The old Enabled / Off status badge is gone.
     expect(screen.queryByText("Off")).toBeNull();
     expect(screen.queryByText("Enabled")).toBeNull();
   });
@@ -293,8 +276,6 @@ describe("PluginsSection", () => {
     usePluginManagementStore.setState({ approve });
     render(<PluginsSection />);
 
-    // Turning the header switch on for a copy that needs review opens the
-    // approval flow; the switch itself stays off until the store says enabled.
     const toggle = screen.getByRole("switch", { name: "Enable Echoes" });
     await tabTo(user, toggle);
     await user.keyboard(" ");
@@ -302,7 +283,6 @@ describe("PluginsSection", () => {
     const approveButton = await screen.findByRole("button", {
       name: "Approve this copy and enable",
     });
-    // The prototype's "first" copy frames the decision above the permission rows.
     expect(
       screen.getByText(
         "Required permissions must be accepted to enable this Plugin. Optional permissions can stay off. No access is granted until you approve."
@@ -384,7 +364,6 @@ describe("PluginsSection", () => {
     const optional = screen.getByRole("checkbox", {
       name: "Connect to api.example.com · Optional",
     });
-    // A changed copy must be reviewed first: the inline toggle is not operable.
     expect(optional).toBeDisabled();
     await user.keyboard(" ");
     expect(approve).not.toHaveBeenCalled();
@@ -450,8 +429,6 @@ describe("PluginsSection", () => {
     render(<PluginsSection />);
 
     await openRow(user);
-    // The row anchor carries the declaration's label; the live controls come
-    // from the Plugin's own Remote UI body (proved in the test below).
     const row = document.querySelector('[data-settings-row="plugin.echoes.threshold"]');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("Echo threshold")).toBeInTheDocument();
@@ -480,9 +457,6 @@ describe("PluginsSection", () => {
       '[data-settings-row="plugin.echoes.threshold"]'
     );
     expect(row).not.toBeNull();
-    // The stacked shell: label and description on top, the Plugin's body below
-    // at full width — never the label-left/control-right shell the simple rows
-    // use, which left the label floating in a wide column beside tall controls.
     expect(row).toHaveClass("flex-col");
     expect(row).toHaveClass("py-3");
     expect(row).not.toHaveClass("@lg:flex-row");
@@ -533,12 +507,11 @@ describe("PluginsSection", () => {
     await user.keyboard("{Enter}");
 
     expect(keepMyCopy).toHaveBeenCalledWith("echoes");
-    // The update stays offered, and nothing was notified again.
     expect(screen.getByText("Update available")).toBeInTheDocument();
     expect(usePluginManagementStore.getState().notifications).toEqual([]);
   });
 
-  it("replaces a modified copy only after confirming in the dialog", async () => {
+  it("replaces a modified copy only after confirming in the dialog, and Escape cancels without replacing", async () => {
     const user = userEvent.setup();
     seed(
       entry({
@@ -561,12 +534,10 @@ describe("PluginsSection", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toBeInTheDocument();
 
-    // Escape cancels: nothing replaced.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(replaceBuiltIn).not.toHaveBeenCalled();
 
-    // Reopen and confirm.
     await tabTo(user, screen.getByRole("button", { name: "Replace modified copy" }));
     await user.keyboard("{Enter}");
     const confirm = await screen.findByRole("alertdialog");
@@ -592,7 +563,6 @@ describe("PluginsSection", () => {
     usePluginManagementStore.setState({ markReviewed });
     render(<PluginsSection />);
 
-    // The header switch opens the changed-files review for a review-required copy.
     const toggle = screen.getByRole("switch", { name: "Enable Echoes" });
     await tabTo(user, toggle);
     await user.keyboard(" ");
@@ -704,7 +674,6 @@ describe("Plugin card header (#442)", () => {
     await user.keyboard(" ");
 
     await screen.findByRole("dialog");
-    // The switch follows the store, so it stays off until the copy is approved.
     expect(toggle).not.toBeChecked();
   });
 
@@ -758,7 +727,6 @@ describe("Plugin card header (#442)", () => {
     render(<PluginsSection />);
 
     expect(screen.getByText("Failed to start")).toBeInTheDocument();
-    // The old status badge is gone and the switch replaces its role.
     expect(screen.queryByText("Enabled")).toBeNull();
     expect(screen.queryByText("Off")).toBeNull();
     expect(screen.getByRole("switch", { name: "Enable Echoes" })).toBeInTheDocument();
@@ -784,8 +752,6 @@ describe("Plugin card body (#442)", () => {
 
     await openRow(user);
 
-    // The panel's first child is the description, so a reader meets what the
-    // Plugin is before its notices and controls.
     const trigger = screen.getByRole("button", { name: /^Echoes/ });
     const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
     expect(panel).not.toBeNull();
@@ -800,7 +766,6 @@ describe("Plugin card body (#442)", () => {
     const trigger = screen.getByRole("button", { name: /^Echoes/ });
     const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
     expect(panel).not.toBeNull();
-    // jsdom cannot run the animation; the transition classes are the contract.
     expect(panel).toHaveClass("motion-reduce:transition-none");
     expect(panel?.className).toContain("transition-[height,opacity]");
     expect(panel?.className).toContain("h-(--disclosure-panel-height)");
@@ -820,10 +785,6 @@ describe("Plugin card body (#442)", () => {
     await openRow(user);
     const card = screen.getByRole("button", { name: /^Echoes/ });
     const permissions = screen.getByRole("button", { name: /Plugin permissions/ });
-    // `hidden="until-found"` maps to `content-visibility: hidden`. WebKitGTK
-    // can repaint a reopened card with the nested closed panel's stale, open
-    // height until something forces layout. jsdom cannot paint, so the
-    // override classes are the contract; the WebKitGTK repro is in #1039.
     for (const trigger of [card, permissions]) {
       const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
       expect(panel).not.toBeNull();
@@ -844,8 +805,6 @@ describe("Plugin card body (#442)", () => {
     render(<PluginsSection />);
 
     await openRow(user);
-    // The card mounted collapsed; its Permissions accordion must start closed
-    // and take no space, with the height variable pinned to 0px.
     const permissions = await screen.findByRole("button", { name: /Plugin permissions/ });
     expect(permissions).toHaveAttribute("aria-expanded", "false");
     const panel = document.getElementById(permissions.getAttribute("aria-controls") ?? "");
@@ -944,8 +903,6 @@ describe("Plugin card body (#442)", () => {
     expect(
       screen.getByText("Approve this Plugin's permissions to turn it on.")
     ).toBeInTheDocument();
-    // Today's row hides the list without an approval record; only the trigger
-    // and the explanation remain.
     expect(screen.queryByRole("checkbox", { name: /Read your Library/ })).toBeNull();
   });
 
@@ -1009,7 +966,6 @@ describe("Plugin card body (#442)", () => {
   });
 });
 
-/** ArrowDown until the filter option owns focus, then assert it. */
 async function focusFilterOption(user: User, option: HTMLElement): Promise<void> {
   for (
     let i = 0;
@@ -1118,7 +1074,6 @@ describe("Plugin management (#443)", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Alpha/ })).toBeNull());
-    // Beta stays: ANY semantics, and it still matches Built-in / Available.
     expect(screen.getByRole("button", { name: /^Beta/ })).toBeInTheDocument();
   });
 
@@ -1265,8 +1220,6 @@ describe("Plugin management (#443)", () => {
     platformState.kind = "android";
     render(<PluginsSection />);
 
-    // Android runs Plugins that list "android", so Add Plugin is enabled and
-    // explains where those Plugins live.
     const addButton = screen.getByRole("button", { name: "Add Plugin" });
     expect(addButton).toBeEnabled();
     expect(
@@ -1404,7 +1357,6 @@ describe("Plugin management (#443)", () => {
 
     await openRow(user);
     expect(screen.getByText("Echoes stopped unexpectedly.")).toBeInTheDocument();
-    // The Stopped Plugin read owns the notice; the stored startup error stays out.
     expect(screen.queryByText("This Plugin's manifest is not valid.")).toBeNull();
     expect(screen.queryByText("Failed to start")).toBeNull();
   });
@@ -1601,7 +1553,6 @@ describe("Plugin management (#443)", () => {
     render(<PluginsSection />);
 
     expect(screen.getByText("Removed")).toBeInTheDocument();
-    // A row whose files are gone has no enable state to report and no switch.
     expect(screen.queryByText("Off")).toBeNull();
     expect(screen.queryByText("Enabled")).toBeNull();
     expect(screen.queryByRole("switch", { name: /Enable / })).toBeNull();
@@ -1625,7 +1576,6 @@ describe("Plugin management (#443)", () => {
     expect(screen.getByText("Approved copy")).toBeInTheDocument();
     expect(screen.getByText("Custom Shortcuts and Voice Commands")).toBeInTheDocument();
     expect(screen.getByText("Retained")).toBeInTheDocument();
-    // Files, saved credentials (read from the store), and the approved copy.
     await waitFor(() => expect(screen.getAllByText("Present")).toHaveLength(3));
   });
 
@@ -1637,7 +1587,6 @@ describe("Plugin management (#443)", () => {
     await openRow(user);
 
     expect(screen.getByText("Absent")).toBeInTheDocument();
-    // Saved credentials and the approved copy are both gone after removal.
     expect(screen.getAllByText("None")).toHaveLength(2);
     expect(screen.getByText("Retained")).toBeInTheDocument();
     expect(screen.getByText("Manually add the Plugin again to use it.")).toBeInTheDocument();
@@ -1683,7 +1632,6 @@ describe("Plugin management (#443)", () => {
         removed: true,
       })
     );
-    // Gamma is a Stopped Plugin: the restart Command reads the same Stopped read.
     savePluginApproval(approval({ pluginId: "gamma", enabled: true }));
     installStoppedLifecycle({ gamma: { status: "stopped", reason: "crashed", refusal: null } });
     usePluginManagementStore.setState({ dataSizes: { gamma: 4096 } });
@@ -1734,13 +1682,11 @@ describe("Plugin management (#443)", () => {
 describe("Plugin credential storage on web (#453 unit 5)", () => {
   const REMEMBER = "Remember credentials on this device";
 
-  /** The value beside one expanded-row fact, read by its label. */
   function factValue(label: string): string {
     const dt = screen.getByText(label);
     return dt.nextElementSibling?.textContent ?? "";
   }
 
-  /** An approved entry whose manifest declares the secrets permission. */
   function secretsEntry(): PluginManagementEntry {
     return entry({
       manifest: manifest({ permissions: { required: [], optional: ["secrets"] } }),
@@ -1830,10 +1776,6 @@ describe("Plugin credential storage on web (#453 unit 5)", () => {
   });
 });
 
-/**
- * Installs a fake lifecycle whose one Plugin is ready, so the Settings section
- * mounts the Plugin's Remote UI body the way the app does when it is running.
- */
 function installReadyLifecycle(pluginId: string, runtime: PluginRuntime): void {
   const ready = { status: "ready", startReason: "enable" } as const;
   const lifecycle = {
@@ -1876,7 +1818,6 @@ describe("Plugin Settings row body (#450)", () => {
 
     host = createTestHost({ manifest: manifest() });
 
-    /** The Settings row body the Plugin serves under the row's Plugin-local id. */
     function ThresholdBody() {
       const [on, setOn] = useState(false);
       return (
@@ -1904,8 +1845,6 @@ describe("Plugin Settings row body (#450)", () => {
     await openRow(user);
 
     const control = await screen.findByRole("switch", { name: "Echo threshold" });
-    // The Plugin's body (holding the control) is a sibling after the stacked
-    // row's label block, so it takes the full width below the label.
     const row = control.closest<HTMLElement>('[data-settings-row="plugin.echoes.threshold"]');
     expect(row).toHaveClass("flex-col");
     expect(row).not.toHaveClass("@lg:flex-row");

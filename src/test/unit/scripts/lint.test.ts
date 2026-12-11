@@ -8,8 +8,6 @@ describe("lintFindings()", () => {
     expect(lintFindings(JSON.stringify({ summary: { ...clean, changed: 0 } }))).toBe(0);
   });
 
-  // `biome check --error-on-warnings` exits 0 on infos, which is why the gate
-  // reads the summary instead of the exit code.
   it("counts infos as findings", () => {
     expect(lintFindings(JSON.stringify({ summary: { ...clean, infos: 1 } }))).toBe(1);
   });

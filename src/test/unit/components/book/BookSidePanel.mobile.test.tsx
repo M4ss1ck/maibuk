@@ -83,9 +83,7 @@ describe("BookSidePanel mobile sheet", () => {
     expect(trigger).toHaveFocus();
   });
 
-  it("focuses its active tab when the menu item that opened it unmounts in the same render", async () => {
-    // The title bar's More menu opens the panel and closes itself in one
-    // render: the focused menu item is removed while the sheet mounts (#479).
+  it("focuses its active tab when the menu item that opened it unmounts in the same render, when the title bar More menu opens the panel and closes itself (#479)", async () => {
     const { rerender } = render(
       <>
         <button type="button">Book Notes</button>

@@ -77,7 +77,6 @@ describe("the ⋯ button", () => {
       "editor.moveCheckedToTop",
       "editor.moveCheckedToBottom",
     ]);
-    // Already at the top, so that entry is disabled and focus lands on the other.
     expect(items[0]).toHaveAttribute("aria-disabled", "true");
     expect(document.activeElement).toBe(items[1]);
 
@@ -131,7 +130,6 @@ describe("the ⋯ button", () => {
     ));
     await screen.findByRole("button", { name: "editor.taskListActions" });
 
-    // New node views redraw the whole document, as an Editor re-render's options can.
     act(() => {
       editor.view.setProps({
         nodeViews: { horizontalRule: () => ({ dom: document.createElement("hr") }) },

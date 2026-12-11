@@ -11,7 +11,6 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 const { tauriClipboard } = await import("@/lib/platform/tauri/clipboard");
 const { webClipboard } = await import("@/lib/platform/web/clipboard");
 
-/** jsdom ships no Clipboard API; each test installs the shape it needs. */
 function stubNavigatorClipboard(clipboard: {
   readText?: () => Promise<string>;
   writeText?: (text: string) => Promise<void>;

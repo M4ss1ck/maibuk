@@ -12,7 +12,6 @@ import {
   openingMarkOffset,
 } from "@/components/editor/extensions/OpeningMarks";
 
-/** Where the opener lands, drawn into the text as `|`, or null. */
 function placed(before: string): string | null {
   const offset = openingMarkOffset(before);
   return offset === null ? null : `${before.slice(0, offset)}|${before.slice(offset)}`;
@@ -145,7 +144,6 @@ function makeEditor(content: string, extra: Editor["options"]["extensions"] = []
   return editor;
 }
 
-/** Types like ProseMirror does: handleTextInput first, else the default insert. */
 function type(target: Editor, text: string) {
   for (const char of text) {
     const { from, to } = target.state.selection;

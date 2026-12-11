@@ -106,9 +106,6 @@ describe("ImageContextMenu", () => {
   });
 
   it("anchors the menu at the viewport, outside the editor's subtree", () => {
-    // A Canvas node sits under a CSS transform, which becomes the containing
-    // block for a fixed-position anchor: the anchor has to be portaled to the
-    // body so its viewport coordinates still mean the viewport.
     const { container } = renderMenu();
 
     const anchor = screen.getByRole("button", { name: "editor.imageOptions" });
@@ -165,8 +162,6 @@ describe("ImageContextMenu", () => {
 
     await user.keyboard("{Enter}");
 
-    // Closing the menu must not pull focus back to the editor, or the dialog's
-    // focus containment lands on its Close button instead of the field.
     await waitFor(() =>
       expect(screen.getByRole("textbox", { name: "editor.imageAltText" })).toHaveFocus()
     );

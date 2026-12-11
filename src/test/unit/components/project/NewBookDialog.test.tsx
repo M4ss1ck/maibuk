@@ -36,10 +36,6 @@ function renderDialog() {
   };
 }
 
-// Enter inside a field submits through the footer button's `form` attribute.
-// user-event only looks for submit buttons inside the <form>, so Enter-in-field
-// submission is proven in real browsers by e2e/specs/books-create.spec.ts;
-// here the keyboard reaches the Create Book button with Tab.
 describe("NewBookDialog validation", () => {
   beforeEach(() => {
     createBook.mockReset();

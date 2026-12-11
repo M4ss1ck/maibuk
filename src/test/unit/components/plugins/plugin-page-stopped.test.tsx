@@ -1,8 +1,3 @@
-/**
- * A Stopped Plugin's page (#618): the body is replaced by a panel that says
- * why, with Try again (or Review in Settings) and Plugin settings, all reached
- * by keyboard. Driven over a real lifecycle with fake Plugin frames.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,7 +22,6 @@ import {
   pagePlugin,
 } from "@/test/support/plugin-lifecycle-harness";
 
-// The Remote UI body has its own suite; here it only marks that the page rendered.
 vi.mock("@/features/plugins/remote-ui", () => ({
   PluginRemoteUiBoundary: () => <p>Plugin body</p>,
 }));
@@ -35,7 +29,6 @@ vi.mock("@/features/plugins/remote-ui", () => ({
 const ON_DEMAND = { name: "Word Stats", lifecycle: "on-demand" as const };
 
 beforeEach(() => {
-  // user-event waits on real time between key events; let fake time follow it.
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 
@@ -61,7 +54,6 @@ function keyboard() {
   return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 }
 
-/** An on-demand page Plugin whose first start runs out of time on its page. */
 async function timedOutOnItsPage() {
   const h = await createLifecycleHarness({
     approved: [pagePlugin("alpha", ON_DEMAND)],
@@ -88,7 +80,7 @@ describe("a Stopped Plugin's page", () => {
     expect(screen.getByRole("button", { name: "Plugin settings" })).toBeInTheDocument();
   });
 
-  it("Try again from the keyboard shows Starting…, then the page once the Plugin is ready", async () => {
+  it("Try again from the keyboard shows Starting…, then the page once the Plugin is ready, without dropping focus to the document when the button unmounts", async () => {
     const h = await timedOutOnItsPage();
     const user = keyboard();
 
@@ -106,7 +98,6 @@ describe("a Stopped Plugin's page", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByText("Word Stats stopped")).toBeNull();
     await screen.findByText("Plugin body");
-    // Focus stays on the page, not dropped to the document with the button.
     expect(screen.getByRole("heading", { name: "Report" })).toHaveFocus();
   });
 

@@ -11,7 +11,6 @@ vi.mock("@/features/settings/store", () => ({
     selector({ hideKeyboardHints: false }),
 }));
 
-// The private path focusReturn imports: this fails first if React Aria moves it.
 import {
   getInteractionModality,
   setInteractionModality,
@@ -36,8 +35,6 @@ function Fixture() {
 const pane = () => document.querySelector<HTMLElement>('[data-focus-pane="editor"]')!;
 const frame = () => screen.getByTestId("pane-frame");
 
-// What the browser does when another app takes the window (Alt+Tab, a taskbar
-// click): the focused control blurs and the document loses focus.
 function leaveWindow(el: HTMLElement) {
   act(() => {
     el.blur();
@@ -45,8 +42,6 @@ function leaveWindow(el: HTMLElement) {
   });
 }
 
-// Coming back, the browser restores focus to that same control, with no key
-// or pointer event in the page first.
 function returnToWindow(el: HTMLElement) {
   act(() => {
     fireEvent.focus(window);
@@ -54,8 +49,6 @@ function returnToWindow(el: HTMLElement) {
   });
 }
 
-// A bare event: Testing Library's fireEvent.focus and fireEvent.blur also
-// dispatch focusin and focusout, which WebKitGTK does not fire here.
 function raw(target: EventTarget, type: "focus" | "blur") {
   target.dispatchEvent(new FocusEvent(type));
 }
@@ -127,8 +120,6 @@ describe("installFocusReturn", () => {
     await user.tab();
     expect(bold).toHaveAttribute("data-focus-visible");
 
-    // The Linux desktop app's webview blurs the control and the window with
-    // no focusout, then fires window and control focus twice with no focusin.
     act(() => {
       raw(bold, "blur");
       raw(window, "blur");
@@ -137,7 +128,6 @@ describe("installFocusReturn", () => {
       raw(window, "focus");
       raw(bold, "focus");
     });
-    // React Aria reads the second, trusted focus as virtual, which shows rings.
     act(() => setInteractionModality("virtual"));
     act(() => {
       raw(window, "focus");
@@ -155,7 +145,6 @@ describe("installFocusReturn", () => {
     const bold = screen.getByRole("button", { name: "Bold" });
     await user.tab();
     leaveWindow(bold);
-    // A key in the page first means the author, not the browser, moved focus.
     fireEvent.keyDown(document.body, { key: "Tab" });
     returnToWindow(bold);
 
@@ -168,7 +157,6 @@ describe("installFocusReturn", () => {
     render(<Fixture />);
     const bold = screen.getByRole("button", { name: "Bold" });
     await user.tab();
-    // The iframe element takes focus in this document, then the window blurs.
     act(() => {
       screen.getByTitle("Plugin").focus();
       fireEvent.blur(window);
@@ -184,8 +172,6 @@ describe("installFocusReturn", () => {
     render(<Fixture />);
     await user.tab();
     const plugin = screen.getByTitle("Plugin");
-    // The author is inside the Plugin when the window blurs; the engine may not
-    // fire focus on the iframe element itself, so only activeElement says so.
     act(() => {
       plugin.focus();
       fireEvent.blur(window);

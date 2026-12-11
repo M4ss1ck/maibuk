@@ -463,7 +463,6 @@ describe("PropertiesCard", () => {
     const { editor, dispatch } = mountLabel();
     const toggle = screen.getByRole("switch", { name: "cover.props.shadow" });
 
-    // The colour appears beside the toggle, with no visible label of its own.
     expect(screen.queryByRole("button", { name: "cover.svg.props.shadowColor" })).toBeNull();
     await user.click(toggle);
     expect((layerOf(editor, "txt") as CoverLabel).shadow).toEqual({
@@ -483,7 +482,6 @@ describe("PropertiesCard", () => {
 
   it("labels the dropdowns and colour swatches like the number fields", () => {
     mountLabel();
-    // Every control in the grid starts with the same visible label row.
     expect(screen.getByText("cover.props.fontFamily")).toBeInTheDocument();
     expect(screen.getByText("cover.props.fill")).toBeInTheDocument();
   });

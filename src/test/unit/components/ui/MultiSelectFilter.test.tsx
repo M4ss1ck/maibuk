@@ -30,7 +30,6 @@ function renderFilter(value: Kind[], onChange = vi.fn()) {
   return { onChange, trigger: screen.getByRole("button", { name: /Filter by kind/i }) };
 }
 
-/** ArrowDown until the option owns focus, then assert it. */
 async function focusOption(user: User, option: HTMLElement) {
   for (let i = 0; i < options.length + 1 && document.activeElement !== option; i++) {
     await user.keyboard("{ArrowDown}");

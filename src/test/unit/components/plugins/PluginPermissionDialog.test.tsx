@@ -1,10 +1,3 @@
-/**
- * The Plugin permission approval dialog (#442). These prove the behavior the
- * prototype accepted: required Plugin Permissions are checked and locked,
- * optional ones are toggled on by default and can be turned off, approving is
- * a keyboard action, Escape closes and returns focus to the trigger, and the
- * copy is shown in both languages.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -50,7 +43,6 @@ function Harness({
   );
 }
 
-/** Tabs until `target` has focus, then asserts it (the dialog traps focus). */
 async function tabTo(user: User, target: HTMLElement, max = 12): Promise<void> {
   for (let i = 0; i < max; i++) {
     if (document.activeElement === target) return;
@@ -103,8 +95,6 @@ describe("PluginPermissionDialog", () => {
       name: "Connect to api.example.com · Optional",
     });
 
-    // The locked required box is not in the tab order: tabbing reaches the
-    // optional one without ever focusing the required one.
     const reached: Element[] = [];
     for (let i = 0; i < 6 && document.activeElement !== optional; i++) {
       await user.tab();

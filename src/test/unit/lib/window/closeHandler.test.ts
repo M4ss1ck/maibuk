@@ -49,7 +49,6 @@ describe("installWindowCloseHandler", () => {
     captured = null;
     platformState.isDesktop = true;
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    // Reset the module-level install guard so each test installs fresh.
     vi.resetModules();
   });
 

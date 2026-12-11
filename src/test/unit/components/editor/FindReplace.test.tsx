@@ -14,7 +14,6 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-// jsdom cannot scroll: the panel scrolls the active match into view.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
 
 const editors: Editor[] = [];
@@ -25,8 +24,6 @@ function renderFindReplace(onClose: () => void, content = "", onParentKeyDown?: 
     extensions: [...createRichTextExtensions(), SearchReplace],
   });
   editors.push(editor);
-  // The parent stands in for the surface that encloses the bar (the Book side
-  // panel), whose own Escape handler dismisses it.
   const result = render(
     <div onKeyDown={onParentKeyDown}>
       <EditorContent editor={editor} />
@@ -65,7 +62,6 @@ describe("FindReplace", () => {
     await user.keyboard("{Alt>}c{/Alt}");
     await waitFor(() => expect(document.querySelectorAll(".search-result")).toHaveLength(1));
     expect(useSearchSwitchesStore.getState().matchCase).toBe(true);
-    // The switch key never reaches the field as text.
     expect(find).toHaveValue("cat");
     unmount();
   });
@@ -151,7 +147,6 @@ describe("FindReplace", () => {
       );
     expect(activeIndex()).toBe(0);
 
-    // The IME's own Enter and Safari's commit Enter may not step to the next match.
     fireEvent.keyDown(find, { key: "Enter", isComposing: true });
     fireEvent.keyDown(find, { key: "Enter", keyCode: 229 });
     expect(activeIndex()).toBe(0);
@@ -173,7 +168,6 @@ describe("FindReplace", () => {
     await user.click(replace);
     await user.keyboard("dog");
 
-    // The IME's own Enter and Safari's commit Enter may not replace the match.
     fireEvent.keyDown(replace, { key: "Enter", isComposing: true });
     fireEvent.keyDown(replace, { key: "Enter", keyCode: 229 });
     expect(editor.getText()).toBe("cat sat cat");
@@ -226,7 +220,6 @@ describe("FindReplace", () => {
     await user.click(screen.getByPlaceholderText("editor.find"));
     await user.keyboard("{Escape}");
 
-    // The bar owns this Escape: an enclosing panel must not also close.
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onParentKeyDown).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement).toBe(editor.view.dom));

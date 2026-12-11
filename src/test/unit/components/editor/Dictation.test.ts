@@ -15,8 +15,6 @@ const focus = vi.fn();
 const stop = vi.fn(async () => {});
 let status: "idle" | "listening" = "idle";
 
-// TipTap emits "create" (and runs extension `onCreate`) on a macrotask, so the
-// editor must settle before an editor becomes a registered target.
 async function makeEditor(content = "<p>Hola</p>", language = "es") {
   const editor = new Editor({
     extensions: createRichTextExtensions({
@@ -25,9 +23,8 @@ async function makeEditor(content = "<p>Hola</p>", language = "es") {
     content,
   });
   await new Promise<void>((resolve) => editor.on("create", () => resolve()));
-  // jsdom only fires focus events for elements connected to the document.
   document.body.appendChild(editor.view.dom);
-  editor.commands.setTextSelection(editor.state.doc.content.size - 1); // end of the paragraph
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
   return editor;
 }
 
@@ -88,12 +85,10 @@ describe("Dictation extension", () => {
     editor.destroy();
   });
 
-  it("reports unavailable behind a modal layer and available otherwise", async () => {
+  it("reports unavailable behind a modal layer and available otherwise, treating an aria-hidden editor as absent on the orphan path", async () => {
     const editor = await makeEditor("<p>x</p>", "es");
     expect(targets).toHaveLength(1);
     expect(targets[0].isAvailable?.()).toBe(true);
-    // A modal over the editor hides its DOM with aria-hidden: the Session
-    // must treat it as absent and take the orphan path.
     const modal = document.createElement("div");
     modal.setAttribute("aria-hidden", "true");
     document.body.appendChild(modal);
@@ -207,7 +202,7 @@ describe("Dictation extension", () => {
 
   it("replaces a range selection", async () => {
     const editor = await makeEditor("<p>Hola gente</p>");
-    editor.commands.setTextSelection({ from: 6, to: 11 }); // "gente"
+    editor.commands.setTextSelection({ from: 6, to: 11 });
     targets[0].apply([{ kind: "text", text: "mundo" }]);
     expect(editor.getText()).toBe("Hola mundo");
     editor.destroy();
@@ -217,14 +212,10 @@ describe("Dictation extension", () => {
     const editor = await makeEditor();
     targets[0].showPartial("mun");
     editor.commands.insertContent(" y");
-    // The partial never entered the document, so typing could not displace it...
     expect(editor.getText()).toBe("Hola y");
-    // ...and it stays visible, now after the typed text at the caret.
     expect(dictationPluginKey.getState(editor.state)?.partial).toBe("mun");
     const plugin = dictationPluginKey.get(editor.state)!;
     const decorations = plugin.props.decorations!.call(plugin, editor.state);
-    // The set also holds the has-dictation-partial line decoration, which
-    // starts before the caret; pick the widget by its key.
     const [widget] = (decorations as DecorationSet).find(undefined, undefined, (spec) =>
       String(spec.key).startsWith("dictation:")
     );

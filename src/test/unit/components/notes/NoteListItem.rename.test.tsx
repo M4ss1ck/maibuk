@@ -100,7 +100,7 @@ describe("NoteListItem title editing", () => {
     expect(onRename).toHaveBeenCalledWith(note, "New title");
   });
 
-  it("ignores an IME Enter when saving a renamed note title", async () => {
+  it("ignores IME and Safari commit Enters when saving a renamed note title and keeps the field in edit mode", async () => {
     const user = userEvent.setup();
     const onRename = vi.fn();
     const note = buildNote();
@@ -119,8 +119,6 @@ describe("NoteListItem title editing", () => {
     await user.clear(input);
     await user.type(input, "New title");
 
-    // The IME's own Enter and Safari's commit Enter may not save the rename,
-    // nor hand focus back to the row: the field stays in edit mode.
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(onRename).not.toHaveBeenCalled();

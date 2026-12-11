@@ -15,7 +15,6 @@ beforeEach(() => {
   failWrite = null;
 });
 
-/** The slice of OPFS the adapter uses, faked in memory. */
 interface FakeEntry {
   kind: "file" | "directory";
   bytes?: Uint8Array;
@@ -190,7 +189,6 @@ describe("createWebPluginDirectory()", () => {
 
 const encoder = new TextEncoder();
 
-/** Builds a `.zip` from POSIX-relative paths, as the adapter's unzip reads it. */
 function zip(files: Record<string, string>): Uint8Array {
   const data: Record<string, Uint8Array> = {};
   for (const [name, contents] of Object.entries(files)) data[name] = encoder.encode(contents);
@@ -199,7 +197,6 @@ function zip(files: Record<string, string>): Uint8Array {
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
-/** The byte offset of every central-directory file header in a `.zip`. */
 function centralDirectoryOffsets(data: Uint8Array): number[] {
   const offsets: number[] = [];
   for (let index = 0; index + 4 <= data.length; index++) {
@@ -215,7 +212,6 @@ function centralDirectoryOffsets(data: Uint8Array): number[] {
   return offsets;
 }
 
-/** Forges one central-directory entry's declared uncompressed size. */
 function setDeclaredUncompressedSize(data: Uint8Array, offset: number, size: number): void {
   new DataView(data.buffer, data.byteOffset + offset + 24, 4).setUint32(0, size, true);
 }
@@ -291,8 +287,6 @@ describe("createWebPluginDirectory(): install and remove (#443)", () => {
 
   it("refuses a zip whose declared uncompressed size exceeds the per-file cap", async () => {
     const data = zip({ "manifest.json": '{"id":"tracer"}', "big.bin": "x" });
-    // Forge the first central-directory entry's uncompressed size past the
-    // 64 MB per-file cap; the filter must reject before inflating it.
     const [first] = centralDirectoryOffsets(data);
     setDeclaredUncompressedSize(data, first, MAX_FILE_BYTES + 1);
     mockOpenWithData.mockResolvedValue({ name: "bomb.zip", data });
@@ -305,7 +299,6 @@ describe("createWebPluginDirectory(): install and remove (#443)", () => {
     const files: Record<string, string> = { "manifest.json": '{"id":"tracer"}' };
     for (let index = 0; index < 5; index++) files[`f${index}.bin`] = "x";
     const data = zip(files);
-    // Each entry is under the per-file cap; together they pass the total cap.
     for (const offset of centralDirectoryOffsets(data)) {
       setDeclaredUncompressedSize(data, offset, 60 * 1024 * 1024);
     }

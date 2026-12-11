@@ -9,13 +9,10 @@ import { useSettingsStore } from "@/features/settings/store";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
 
-// jsdom does not implement elementFromPoint, which ProseMirror calls during
-// mousedown handling. Polyfill it to avoid uncaught exceptions.
 if (typeof document.elementFromPoint === "undefined") {
   document.elementFromPoint = () => null;
 }
 
-// Labels come from the key; a count keeps the numbers it interpolates.
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
@@ -25,8 +22,6 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-// The shared rich-text factory includes the worker-backed spell-check extension,
-// which jsdom cannot instantiate. Replace it with a no-op for these DOM tests.
 vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
   const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
   return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };

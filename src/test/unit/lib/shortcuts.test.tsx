@@ -154,8 +154,6 @@ describe("useShortcuts modal blocking", () => {
 
     renderHook(() => useShortcuts([{ id: "common.save", onTrigger }]));
 
-    // React Spectrum pressables (React Aria menus, listboxes, toolbars) stop
-    // keydown propagation, which would otherwise hide shortcut keys.
     const pressable = document.createElement("button");
     pressable.addEventListener("keydown", (event) => event.stopPropagation());
     document.body.appendChild(pressable);
@@ -170,8 +168,6 @@ describe("useShortcuts modal blocking", () => {
   });
 
   it("fires F6 and Shift+F6 even when a pressable stops keydown propagation", async () => {
-    // F6 lands on a Pane's control, often a React Aria button; the next F6
-    // must still move on (ADR 0025).
     useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
     const { useShortcuts } = await import("@/lib/shortcuts");
     const forward = vi.fn();
@@ -295,8 +291,6 @@ describe("useShortcuts capture phase and typing targets", () => {
 
     renderHook(() => useShortcuts([{ id: "common.save", onTrigger }]));
 
-    // A modifier combo reaches both the capture listener and the bubble
-    // listener; the shared handled set keeps it from triggering twice.
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
 
     expect(onTrigger).toHaveBeenCalledTimes(1);
@@ -324,7 +318,6 @@ describe("useShortcuts leaves a focused widget's own bare keys alone", () => {
     first.focus();
     const user = userEvent.setup();
 
-    // The ListBox keeps propagation but preventDefault()s the arrow it owns.
     await user.keyboard("{ArrowDown}");
     expect(onTrigger).not.toHaveBeenCalled();
 
@@ -563,12 +556,11 @@ describe("useShortcuts resolves keys from the registry and Custom Shortcuts", ()
     expect(onTrigger).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a Latin layout's own letter instead of the physical key", async () => {
+  it("keeps a Latin layout's own letter instead of the physical key (Dvorak types o at the QWERTY s position)", async () => {
     const { useShortcuts } = await import("@/lib/shortcuts");
     const onTrigger = vi.fn();
     renderHook(() => useShortcuts([{ id: "common.save", onTrigger }]));
 
-    // Dvorak: the key printed "s" in QWERTY position types "o".
     press({ key: "o", code: "KeyS", ctrlKey: true });
     expect(onTrigger).not.toHaveBeenCalled();
   });
@@ -585,7 +577,6 @@ describe("useShortcuts resolves keys from the registry and Custom Shortcuts", ()
 
     platform.mac = true;
     const { unmount } = renderHook(() => useShortcuts([{ id: "common.save", onTrigger }]));
-    // Only the macOS binding reads Cmd+S; the other still wants Ctrl.
     press({ key: "s", metaKey: true });
     expect(onTrigger).toHaveBeenCalledTimes(2);
     unmount();

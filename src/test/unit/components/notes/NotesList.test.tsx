@@ -36,9 +36,6 @@ import {
 
 installPointerEvent();
 
-// The Notes list is virtualized (#550): a Virtualizer lays rows out from the
-// scroll view's size, which jsdom reports as 0, so no row would mount. Every
-// row here is NOTE_ROW_ESTIMATE px tall; the long-list suite below narrows the viewport.
 let restoreVirtualizer: () => void = () => {};
 beforeAll(() => {
   restoreVirtualizer = mockVirtualizer({ rowHeight: NOTE_ROW_ESTIMATE });
@@ -95,8 +92,6 @@ vi.mock("react-i18next", () => ({
 }));
 
 beforeEach(() => {
-  // The view/group toggles persist via the settings store; reset to defaults
-  // so tree-mode tests don't leak state into later list-mode tests.
   useSettingsStore.setState({
     notesListView: "list",
     notesTreeGroupMode: "book",
@@ -278,8 +273,6 @@ describe("NotesList", () => {
       expect(props.onSelectNote).not.toHaveBeenCalled();
     });
 
-    // A browser starts a row drag, not a text selection, when the mouse drags
-    // inside a draggable row; the open rename field has to be plain text.
     it("makes no row draggable while a Note title is being renamed, and restores it after", async () => {
       const user = userEvent.setup();
       const props = {
@@ -628,7 +621,6 @@ describe("NotesList", () => {
 
     unmount();
     render(<NotesList {...props} />);
-    // View/group mode persist too, so the list reopens in collapsed tree mode.
     expect(screen.queryByText("Note one")).not.toBeInTheDocument();
   });
 
@@ -986,12 +978,10 @@ describe("NotesList", () => {
     }
     const dataTransfer = createDataTransfer();
 
-    // Drop on the same group -> no-op
     fireEvent.dragStart(source, { dataTransfer });
     fireEvent.drop(screen.getByTestId("book-group-book-a"), { dataTransfer });
     expect(onReassignNoteBook).not.toHaveBeenCalled();
 
-    // Drop on unfiled -> null
     fireEvent.dragStart(source, { dataTransfer });
     fireEvent.drop(screen.getByTestId("book-group-unfiled"), { dataTransfer });
     expect(onReassignNoteBook).toHaveBeenCalledWith("a", null);
@@ -1056,7 +1046,6 @@ describe("NotesList reorder", () => {
   };
   const handleOf = (id: string) => within(noteRow(id)).getByRole("button", { name: "Reorder" });
 
-  /** Arrow from the row into its controls until its reorder button has focus. */
   async function arrowToHandle(user: ReturnType<typeof userEvent.setup>, id: string) {
     noteRow(id).focus();
     const handle = handleOf(id);
@@ -1078,9 +1067,7 @@ describe("NotesList reorder", () => {
     expect(document.activeElement).toHaveAccessibleName(name);
   }
 
-  /** Drops (Enter) or cancels (Escape), then waits for React Aria to end the drag. */
   async function endDrag(user: ReturnType<typeof userEvent.setup>, key: "{Enter}" | "{Escape}") {
-    // The New note button sits outside the drop targets, so the drag hides it.
     await endKeyboardDrag(
       user,
       key,
@@ -1088,7 +1075,6 @@ describe("NotesList reorder", () => {
     );
   }
 
-  /** Rows 40px tall, 50px apart, in document order. */
   function mockNoteLayout() {
     const grid = screen.getByRole("grid");
     const rows = [...document.querySelectorAll<HTMLElement>('[role="row"][data-key]')];
@@ -1100,7 +1086,6 @@ describe("NotesList reorder", () => {
   }
 
   describe("by keyboard", () => {
-    // A caret left in the Note editor is parked for the drag (#377).
     it("parks the editor's selection while a Note is lifted, and restores it on drop or cancel", async () => {
       mockParkSelection.mockReset().mockReturnValue(mockRestoreSelection);
       mockRestoreSelection.mockReset();
@@ -1250,7 +1235,6 @@ describe("NotesList reorder", () => {
     it("a touch drag starts from the grip, never from the row body", () => {
       renderReorderList([buildNote({ id: "a", title: "Alpha" })]);
       const row = noteRow("a");
-      // A native listener on the row only hears drags the touch guard lets through.
       const reachedRow = vi.fn();
       row.addEventListener("dragstart", reachedRow);
       const touchDragFrom = (origin: Element) => {
@@ -1259,8 +1243,6 @@ describe("NotesList reorder", () => {
         fireEvent.dragStart(row);
         return reachedRow.mock.calls.length > 0;
       };
-      // React Aria makes its drag button ignore pointers: a touch on the grip
-      // reaches whatever is under it, which must still count as the handle.
       const grip = handleOf("a").querySelector("svg")!;
 
       expect(touchDragFrom(screen.getByText("Alpha"))).toBe(false);
@@ -1409,7 +1391,6 @@ describe("NotesList item menu", () => {
     return trigger;
   }
 
-  /** A controlled list whose Delete actually removes the Note. */
   function DeleteHarness() {
     const [notes, setNotes] = useState([
       buildNote({ id: "a", title: "Alpha", order: 0 }),
@@ -1546,9 +1527,6 @@ describe("NotesList item menu", () => {
     expect(props.onReassignNoteBook).toHaveBeenCalledWith("a", "book-a");
   });
 
-  // jsdom applies no CSS: with a mouse the ⋯ button is display:none and arrows
-  // still reach it, on touch the hover icons are; both sit in the row's arrow
-  // order.
   async function arrowFromFirstRowTo(user: ReturnType<typeof userEvent.setup>, name: string) {
     const row = screen.getAllByRole("row").filter((item) => item.hasAttribute("data-key"))[0];
     row.focus();
@@ -1665,7 +1643,6 @@ describe("NotesList item menu", () => {
   });
 });
 
-// #550: the list view is virtualized, so only rows near the viewport mount.
 const LONG_LIST_SIZE = 500;
 const longNotes = () =>
   Array.from({ length: LONG_LIST_SIZE }, (_, index) =>
@@ -1676,7 +1653,6 @@ const mountedKeys = () =>
     (row) => row.dataset.key ?? ""
   );
 
-/** A controlled 500-note list whose Delete removes the Note. */
 function LongDeleteHarness() {
   const [notes, setNotes] = useState(longNotes);
   return (
@@ -1697,10 +1673,8 @@ describe("virtualized Notes list (#550): small viewport", () => {
 
   const savedScrollIntoView = HTMLElement.prototype.scrollIntoView;
   beforeAll(() => {
-    // A 400px scroll view fits about five NOTE_ROW_ESTIMATE-tall rows.
     restoreSmallLayout = mockVirtualizerLayout({ height: 400 });
     restoreScrollEvents = mockScrollEventOnScrollTopWrite();
-    // jsdom has no scrollIntoView; the reveal path calls it on a mounted row.
     HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   afterAll(() => {
@@ -1803,8 +1777,6 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     const novelToggle = screen.getByRole("button", { name: "Novel" });
     const addNote = screen.getByRole("button", { name: "Add note" });
 
-    // Forward Tab from the Date control reaches the Novel header row, its
-    // toggle, then Add note: the DOM order main had.
     dateToggle.focus();
     await user.tab();
     expect(mountedTreeGroupHeaders()[0]).toHaveFocus();
@@ -1813,7 +1785,6 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     await user.tab();
     expect(addNote).toHaveFocus();
 
-    // Shift+Tab walks the same row back out to the Date control.
     await user.tab({ shift: true });
     expect(novelToggle).toHaveFocus();
     await user.tab({ shift: true });
@@ -1821,7 +1792,6 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     await user.tab({ shift: true });
     expect(dateToggle).toHaveFocus();
 
-    // Enter on the header row itself toggles, as does Enter on its toggle.
     mountedTreeGroupHeaders()[0].focus();
     await user.keyboard("{Enter}");
     expect(screen.queryByText("Book note")).not.toBeInTheDocument();
@@ -1834,7 +1804,6 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     await user.keyboard("{Enter}");
     await screen.findByText("Book note");
 
-    // The Unfiled group's toggle is on the same forward Tab pass.
     dateToggle.focus();
     let reachedUnfiled = false;
     for (let press = 0; press < 12 && !reachedUnfiled; press += 1) {
@@ -1856,15 +1825,12 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     const novelToggle = screen.getByRole("button", { name: "Novel" });
     const addNote = screen.getByRole("button", { name: "Add note" });
 
-    // The grid is one Tab stop: with a selected Note it resumes on that row,
-    // so a forward Tab passes over the Book group's header controls.
     screen.getByRole("button", { name: "Date" }).focus();
     await user.tab();
     expect(selectedRow).toHaveFocus();
     expect(novelToggle).not.toHaveFocus();
     expect(addNote).not.toHaveFocus();
 
-    // Arrows are how the header controls are reached from the selected row.
     await user.keyboard("{ArrowUp}");
     const header = mountedTreeGroupHeaders()[0];
     expect(header).toHaveFocus();
@@ -1897,7 +1863,6 @@ describe("virtualized Notes tree (#562): small viewport", () => {
       />
     );
 
-    // One row per group header, then that group's Notes, then the next header.
     const rows = mountedTreeRows();
     const headers = mountedTreeGroupHeaders();
     expect(rows.map((row) => row.dataset.noteId)).toEqual(["a", "b"]);
@@ -1921,8 +1886,6 @@ describe("virtualized Notes list (#550): delete focus", () => {
     const user = userEvent.setup();
     render(<LongDeleteHarness />);
 
-    // The last mounted row sits at the viewport's bottom edge, so the row
-    // after it is not mounted: the case the delete focus has to reveal.
     const lastMounted = Math.max(...mountedKeys().map((key) => Number(key.slice(1))));
     const neighbourKey = `n${lastMounted + 1}`;
     expect(mountedKeys()).not.toContain(neighbourKey);

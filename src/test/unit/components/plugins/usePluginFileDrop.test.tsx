@@ -1,9 +1,3 @@
-/**
- * #828: a file dropped on a Plugin's page reaches that Plugin, and only while
- * its broker accepts `files.dropped`. A page that does not accept leaves the
- * drop as if nothing were listening, so it never swallows another surface's
- * file.
- */
 import { fireEvent, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

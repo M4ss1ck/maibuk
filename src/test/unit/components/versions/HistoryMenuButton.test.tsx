@@ -56,8 +56,6 @@ describe("HistoryMenuButton", () => {
     const user = userEvent.setup();
     renderButton();
 
-    // The open menu is modal and hides the rest of the page from the
-    // accessibility tree, so hold the trigger from before it opens.
     const trigger = screen.getByRole("button", { name: "More version actions" });
     await user.click(trigger);
     await screen.findByRole("menu");
@@ -107,7 +105,6 @@ describe("HistoryMenuButton", () => {
     const trigger = screen.getByRole("button", { name: "More version actions" });
     await user.click(trigger);
     const saveItem = await screen.findByRole("menuitem", { name: /Save version/ });
-    // The Menu focuses its first item a frame after it opens.
     await waitFor(() => expect(saveItem).toHaveFocus());
 
     await user.keyboard("{Escape}");
@@ -132,7 +129,6 @@ describe("HistoryMenuButton", () => {
     const user = userEvent.setup();
     renderButton();
 
-    // The primary "Open version history" button comes first, then the menu trigger.
     await user.tab();
     await user.tab();
     await user.keyboard("{ArrowDown}");
@@ -178,8 +174,6 @@ describe("HistoryMenuButton", () => {
     const trigger = screen.getByRole("button", { name: "More version actions" });
     trigger.focus();
     await user.keyboard("{Enter}");
-    // The Menu focuses its first item a frame after it opens; Escape must come
-    // from that item, not from the trigger.
     const saveItem = await screen.findByRole("menuitem", { name: /Save version/ });
     await waitFor(() => expect(saveItem).toHaveFocus());
     await user.keyboard("{Escape}");

@@ -1,7 +1,3 @@
-// The `plugin:check` command line (issue #455): argument parsing, the plan's
-// step order, and `runCheck`'s stop-at-the-first-failure and exit code. The
-// steps are stubbed here, so no real toolchain runs; the tools themselves are
-// exercised by the slow lane (U3).
 import { describe, expect, it } from "vitest";
 import {
   CHECK_ORDER,
@@ -11,7 +7,6 @@ import {
   type StepResult,
 } from "../../../../../scripts/plugin/cli";
 
-/** A step that records its name and returns a fixed result. */
 function stubStep(
   name: string,
   ran: string[],

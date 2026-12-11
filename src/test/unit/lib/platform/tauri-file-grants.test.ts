@@ -1,10 +1,3 @@
-/**
- * The desktop File Grant store (ADR 0036): every operation goes through a Rust
- * command with arguments in camelCase, a refused command becomes a
- * `PluginApiError` carrying its stable code, and no message ever names a path.
- * The Rust side checks the grant, so `requestAccess` answers true without
- * crossing IPC.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockInvoke = vi.hoisted(() => vi.fn());
@@ -156,7 +149,6 @@ describe("createTauriPluginFileGrantStore()", () => {
   });
 
   it("turns a file-missing refusal into a PluginApiError with the file-missing code", async () => {
-    // Tauri rejects a `Result::Err(String)` command with the bare string.
     mockInvoke.mockRejectedValue("file-missing: the file behind this File Grant is gone");
     const store = createTauriPluginFileGrantStore();
 

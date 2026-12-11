@@ -2,11 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// ADR 0025: each list is one Tab stop and its row actions are reached by
-// arrows. React Aria's default "arrow" behavior does exactly that. A GridList
-// or Tree that opts back into keyboardNavigationBehavior="tab" turns every row
-// into its own Tab stop again, so Left/Right never reach the row's buttons.
-// This gate covers every list, including future call sites.
 const SRC = join(process.cwd(), "src");
 
 function sourceFiles(directory: string): string[] {

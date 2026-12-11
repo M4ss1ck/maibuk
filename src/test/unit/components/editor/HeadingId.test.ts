@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// src/test/unit/components/editor/HeadingId.test.ts
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -95,7 +94,6 @@ describe("HeadingId extension", () => {
     await created(editor);
 
     editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-    // jsdom has no ClipboardEvent.
     editor.view.pasteHTML('<h2 id="h-keep">Stable</h2>', new Event("paste") as ClipboardEvent);
 
     const ids = headingIds(editor);

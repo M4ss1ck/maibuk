@@ -39,7 +39,6 @@ function build(content: string): Editor {
   return editor;
 }
 
-/** The list structure only: `[x]`/`[ ]` per Task Item, text per paragraph. */
 function outline(node: ProseMirrorNode): string {
   if (node.isTextblock) return node.textContent;
   const children: string[] = [];
@@ -48,7 +47,6 @@ function outline(node: ProseMirrorNode): string {
   });
   const inner = children.join(" ");
   if (node.type.name === "taskItem") return `${node.attrs.checked ? "[x]" : "[ ]"}(${inner})`;
-  // The trailing empty paragraph every document ends with.
   if (node.type.name === "doc") return inner.trim();
   if (node.type.name === "taskList") return `{${inner}}`;
   return `${node.type.name}(${inner})`;
@@ -73,7 +71,6 @@ describe("moving checked items", () => {
 
     editor.commands.moveCheckedToBottom(textPos(editor, "B"));
 
-    // The issue's example, where A's nested list is already in order.
     expect(outline(editor.state.doc)).toBe("{[ ](B) [x](A {[ ](A1) [x](A2)})}");
   });
 

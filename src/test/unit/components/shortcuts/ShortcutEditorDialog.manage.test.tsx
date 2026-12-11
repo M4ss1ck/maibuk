@@ -1,5 +1,3 @@
-// One part of the Shortcut Editor tests, split for #851: search switches, remove and reset, single-key, filters, Shortcut File.
-// The support module registers the mocks, so it is imported first.
 import {
   custom,
   expectFocusName,
@@ -22,7 +20,6 @@ describe("Shortcut Editor", () => {
 
     const grid = screen.getByRole("grid");
     expect(within(grid).getByText("editor.matchCase")).toBeInTheDocument();
-    // The Default Shortcut is Alt+C on this (non-Mac) platform.
     expect(grid.textContent ?? "").toContain("Alt");
     expect(grid.textContent ?? "").toContain("C");
 
@@ -60,7 +57,7 @@ describe("Shortcut Editor", () => {
     expect(custom()["global.syncNow"]).toBeUndefined();
   });
 
-  it("resets everything after confirming in an alert dialog", async () => {
+  it("resets everything after confirming in an alert dialog and lands focus on search when Reset all disables", async () => {
     useShortcutSettingsStore.setState({
       shortcuts: {
         version: 2,
@@ -82,13 +79,10 @@ describe("Shortcut Editor", () => {
 
     await user.keyboard("{Enter}");
     await findDialogTitled("shortcutEditor.resetAllTitle");
-    // Focus starts on the close button; the confirm button is last in the footer.
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toHaveTextContent("shortcutEditor.resetAll");
     await user.keyboard("{Enter}");
     expect(custom()).toEqual({});
-    // Nothing is left to reset, so Reset all is disabled and cannot take focus
-    // back; it lands on search instead of falling to <body>.
     expect(resetAll).toBeDisabled();
     expect(screen.getByRole("searchbox")).toHaveFocus();
   });
@@ -96,7 +90,6 @@ describe("Shortcut Editor", () => {
   it("turns single-key Shortcuts off from the switch", async () => {
     const { user } = await openEditor();
     const toggle = screen.getByRole("switch", { name: "shortcutEditor.singleKey" });
-    // Sighted authors see the same name beside the switch.
     expect(
       screen.getByText("shortcutEditor.singleKey", { selector: "span[aria-hidden]" })
     ).not.toHaveClass("sr-only");

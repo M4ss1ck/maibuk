@@ -33,7 +33,6 @@ describe("createAsyncQueue()", () => {
       return "second";
     });
 
-    // Let both tasks register, then release the gate.
     await Promise.resolve();
     await Promise.resolve();
     expect(order).toEqual(["first-start"]);

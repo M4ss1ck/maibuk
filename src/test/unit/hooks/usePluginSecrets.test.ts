@@ -1,16 +1,9 @@
 // @vitest-environment jsdom
-/**
- * usePluginSecrets (#453): the saved-credential state one Plugin row shows. The
- * remember flag is re-read inside the effect that refreshes the names, so a
- * store registered after the first render, or a row reopened later, shows the
- * true remembered state rather than the mount-time one.
- */
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerPluginSecretStore, type PluginSecretStore } from "@/features/plugins/secret-store";
 import { usePluginSecrets } from "@/hooks/usePluginSecrets";
 
-/** A Plugin secret store whose overrides stand in for the registered one. */
 function store(overrides: Partial<PluginSecretStore> = {}): PluginSecretStore {
   return {
     set: async () => {},
@@ -45,7 +38,6 @@ describe("usePluginSecrets()", () => {
     );
     expect(result.current.remembered).toBe(false);
 
-    // The store registers after the first render, as it does on the web build.
     registerPluginSecretStore(store({ isRemembered: () => true, setRemembered: async () => {} }));
     rerender({ active: true });
 

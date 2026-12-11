@@ -128,7 +128,6 @@ function bulkDeleteButton(count: number): HTMLElement {
 
 describe("BackupSection", () => {
   afterEach(() => {
-    // Only vi.spyOn spies (toast, console); hoisted vi.fn mocks keep their setup.
     vi.restoreAllMocks();
   });
 
@@ -228,7 +227,6 @@ describe("BackupSection", () => {
 
   describe("backup directory", () => {
     beforeEach(() => {
-      // jsdom never has window focus; the app window does while the author types.
       vi.spyOn(document, "hasFocus").mockReturnValue(true);
     });
 
@@ -238,7 +236,6 @@ describe("BackupSection", () => {
       const input = await screen.findByLabelText("backup.directoryLabel");
       const shown = useSettingsStore.getState().backupDirectory ?? platformState.defaultDirectory;
       await waitFor(() => expect(input).toHaveValue(shown));
-      // The default directory resolves once; custom-directory tests compare against it.
       await waitFor(() => expect(mockGetDefaultBackupDirectory).toHaveBeenCalled());
       await act(async () => {});
       return { user, input };
@@ -596,8 +593,6 @@ describe("BackupSection", () => {
       render(<BackupSection />);
 
       const created = new Date(2026, 2, 14, 9, 5, 3);
-      // Some ICU versions put a no-break space in "a. m."; the text matcher
-      // collapses the page's whitespace but not ours, so collapse it here too.
       const shown = (language: string) => formatBackupDate(created, language).replace(/\s+/g, " ");
       await screen.findByText(shown("es"));
       expect(screen.queryByText(shown("en"))).not.toBeInTheDocument();
@@ -637,7 +632,6 @@ describe("BackupSection", () => {
         const firstCell = row.firstElementChild as HTMLElement;
         expect(within(firstCell).getByRole("checkbox")).toBeInTheDocument();
         expect(firstCell).toHaveClass("w-10");
-        // A flex box centers the checkbox on both axes; inline content would sit on the text baseline.
         expect(firstCell.firstElementChild).toHaveClass("flex", "items-center", "justify-center");
       }
     });
@@ -793,7 +787,6 @@ describe("BackupSection", () => {
       const shifted = threeBackupPage();
       shifted.entries = shifted.entries.slice(0, 2);
       mockAdapter.listBackupsPage.mockResolvedValue(shifted);
-      // Deleting another row through its own button refreshes the page.
       const manualRow = screen.getByText("manual").closest("tr") as HTMLElement;
       await user.click(within(manualRow).getByRole("button", { name: "backup.deleteBackup" }));
 

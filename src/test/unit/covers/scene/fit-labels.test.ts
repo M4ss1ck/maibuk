@@ -50,7 +50,6 @@ function sceneWith(layers: CoverLayer[]): CoverSceneV2 {
   };
 }
 
-/** The x of each drawn text run, the attribute the Svg derives from the box and align. */
 function drawnXs(layer: CoverLayer): string[] {
   const svg = coverLayerSvg(layer, measure);
   return [...svg.matchAll(/<(?:text|tspan)\b[^>]*\bx="([^"]*)"/g)].map((match) => match[1]);

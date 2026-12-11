@@ -23,7 +23,6 @@ const { DEFAULT_SHORTCUT_SETTINGS, inactiveBindings } = await import("@/lib/shor
 const { registerPluginCommands } = await import("@/lib/shortcut-registry");
 const { runCommand } = await import("@/lib/command-runner");
 
-/** Undo is a whole-line Voice Command, so the dialog has phrases to list. */
 const COMMAND = "common.undo";
 
 let settle: ((result: PhraseRecordingResult) => void) | null;
@@ -36,7 +35,6 @@ function renderDialog() {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs (or Shift+Tabs) until `isFocused()` is true, keyboard-only. */
 async function tabUntil(user: User, isFocused: () => boolean, { backwards = false } = {}) {
   for (let i = 0; i < 40; i++) {
     if (isFocused()) return;
@@ -48,7 +46,6 @@ async function tabUntil(user: User, isFocused: () => boolean, { backwards = fals
 const recordButton = () => screen.getByRole("button", { name: "Record phrase" });
 const phraseField = () => screen.getByRole("textbox");
 
-/** The Phrase Recording status line, asserted through its role so it is a live region. */
 function expectStatus(text: string) {
   expect(screen.getByText(text)).toHaveAttribute("role", "status");
 }
@@ -84,7 +81,6 @@ describe("VoiceCommandsDialog Phrase Recording (#270)", () => {
     const user = userEvent.setup();
     renderDialog();
 
-    // Switch to the Spanish tab by keyboard before recording.
     const spanish = screen.getByRole("tab", { name: "Spanish" });
     const english = screen.getByRole("tab", { name: "English" });
     await tabUntil(user, () => document.activeElement === english);
@@ -98,19 +94,16 @@ describe("VoiceCommandsDialog Phrase Recording (#270)", () => {
     expectStatus("Listening in Spanish. Say the phrase once; Escape cancels.");
   });
 
-  it("fills the field with what was heard and lists it only after Add", async () => {
+  it("fills the field with what was heard and lists it only after Add, using a phrase no Command already answers to", async () => {
     const user = userEvent.setup();
     renderDialog();
     await startRecording(user);
 
-    // "press tab" is the label phrase of the focus.next Command, so the conflict
-    // check refuses it; a phrase the Command does not already answer to lands.
     await act(async () => settle?.({ kind: "heard", text: "undo everything" }));
 
     expect(phraseField()).toHaveValue("undo everything");
     expectStatus("Heard: undo everything");
     expect(phraseField()).toHaveFocus();
-    // Nothing was added yet: the phrase list does not hold it.
     expect(screen.queryByText("undo everything")).toBeNull();
 
     await user.keyboard("{Enter}");
@@ -163,7 +156,6 @@ describe("VoiceCommandsDialog Phrase Recording (#270)", () => {
     await vi.waitFor(() => expect(rec.recordPhrase).toHaveBeenCalled());
     await act(async () => settle?.({ kind: "cancelled" }));
 
-    // The footer's Close, not the header's (both share the name).
     const close = screen.getAllByRole("button", { name: "Close" }).at(-1)!;
     await tabUntil(user, () => document.activeElement === close);
     await expect(runCommand("dictation.recordPhrase", { source: "voice" })).resolves.toBe(
@@ -234,10 +226,7 @@ describe("nested row controls by keyboard", () => {
     expect(remove).toHaveFocus();
     await user.keyboard(key);
 
-    // The button's own action ran: the phrase is gone from the list.
     expect(screen.queryByText(phrase)).toBeNull();
-    // The row's action (startEdit) did not run: the field still adds,
-    // it does not hold the removed phrase for editing.
     expect(phraseField()).toHaveValue("");
     expect(phraseField()).toHaveAccessibleName(/New voice command/);
   });
@@ -282,10 +271,8 @@ describe("Plugin binding conflicts on Voice reset", () => {
     await pressReset(user);
 
     expect(screen.getByRole("alert")).toHaveTextContent(/dark theme/i);
-    // Nothing changes until Replace.
     expect(voice()["global.themeDark"]).toEqual({ en: ["gloomy mode on"] });
 
-    // Replace is focused first: Enter takes the phrase for the core Command.
     await user.keyboard("{Enter}");
     expect(voice()["global.themeDark"]).toBeUndefined();
     expect(voice()[pluginId]).toEqual({ en: [] });
@@ -306,7 +293,6 @@ describe("Plugin binding conflicts on Voice reset", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/make bold/i);
 
-    // Cancel is the second button in the notice.
     const cancel = within(alert).getByRole("button", { name: "Cancel" });
     for (let press = 0; press < 6 && document.activeElement !== cancel; press += 1) {
       await user.tab();

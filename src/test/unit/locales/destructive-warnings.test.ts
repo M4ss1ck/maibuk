@@ -2,14 +2,8 @@ import { describe, expect, it } from "vitest";
 import en from "@/locales/en.json";
 import es from "@/locales/es.json";
 
-// These warnings once promised things the code never did ("Your original data
-// was not modified", "delete all books, chapters, and settings"). Each
-// assertion pins a fact checked against the code it describes.
-
 describe("destructive action warnings", () => {
   it("Reset keeps app settings and names what a safety backup cannot bring back", () => {
-    // resetDatabase() clears the database only; app settings live in local
-    // storage. Backups do not carry metrics, and restore skips cover templates.
     expect(en.settings.resetDatabaseConfirm).toContain("Your settings are kept.");
     expect(en.settings.resetDatabaseConfirm).toContain(
       "writing metrics, cover templates, and imported EPUB details can't be recovered"
@@ -26,8 +20,6 @@ describe("destructive action warnings", () => {
   });
 
   it("Reset settings names what it clears and what it keeps", () => {
-    // resetAllSettings clears the settings store, Shortcuts, approvals, and
-    // credentials; it never touches Plugin files or Library data.
     expect(en.settings.resetBody).toContain("Saved credentials are deleted.");
     expect(en.settings.resetBody).toContain("Installed Plugin files and Library data stay.");
     expect(en.settings.resetBody).toContain("Third-party Plugins need approval again.");
@@ -41,8 +33,6 @@ describe("destructive action warnings", () => {
   });
 
   it("a failed restore does not claim the library is untouched", () => {
-    // replaceRestoreData deletes before it inserts, so a failure can leave a
-    // partial library; the Pre-restore backup is the way back.
     for (const message of [en.backup.restoreFailed, es.backup.restoreFailed]) {
       expect(message).not.toMatch(/not modified|no fueron modificados/i);
     }

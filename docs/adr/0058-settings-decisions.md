@@ -85,3 +85,27 @@ Governs: `src/components/settings/BackupSection.tsx`
 The Backup Directory row in src/components/settings/BackupSection.tsx commits the draft from the row's onBlur only when relatedTarget is outside the row and document.hasFocus() is true. Moving between the field and Choose folder keeps the draft because it is the picker's starting folder, and a native picker or confirmation taking window focus must not commit a half-typed path.
 
 Governs: `src/components/settings/BackupSection.tsx`
+
+### The Settings outline stays memoized while the section menu progress line updates on scroll
+
+SettingsOutlineLayout in src/components/settings/SettingsOutlineLayout.tsx renders MemoizedSettingsOutline, a memo wrapper around SettingsOutline, beside SettingsSectionMenu. The progress value from useSettingsOutline changes on every scroll frame while the outline tree holds about a hundred rows, so a parent rerender must not reach the tree. Removing the memo wrapper makes the outline rerender on every scroll frame and reintroduces the scroll cost the layout avoids.
+
+Governs: `src/components/settings/SettingsOutlineLayout.tsx`
+
+### The Settings outline animates row height and offset only
+
+useOutlineMotion in src/components/settings/useOutlineMotion.ts animates Settings outline rows through edgeKeyframes from src/features/settings/outline-edge.ts with height keyframes whose offset only places each keyframe in its own timeline. Stacked rows share their edges, so scaling a row stretches its label, transforming it draws it over its neighbour, and fading it leaves a hole where the rows should be. Replacing height motion with scale, transform, or opacity breaks the single edge sweep and shows stretched, overlapping, or missing labels.
+
+Governs: `src/components/settings/useOutlineMotion.ts`
+
+### A Settings outline row painting under a pixel is clipped forwards at once instead of animated
+
+sweepRows in src/components/settings/useOutlineMotion.ts gives a fold with under a pixel left a zero duration forwards animation at 0px rather than the reversal duration floor. There is nothing visible to animate over that distance, and the row remains clipped until React removes it. Dropping the forwards clip lets the cancelled grow hand the row back its natural height for a frame, so the row pops back before removal.
+
+Governs: `src/components/settings/useOutlineMotion.ts`
+
+### useOutlineMotion watches the Settings tree DOM for rows React Aria commits after layout effects
+
+useOutlineMotion in src/components/settings/useOutlineMotion.ts observes the Settings outline scroller with a MutationObserver and grows rows it has not seen yet. React Aria Tree commits its rows in renders of its own after the outline layout effect runs, so rows found only in that effect paint at full height before growing. Removing the DOM watch brings back that paint before grow flash for rows the tree adds outside an outline render.
+
+Governs: `src/components/settings/useOutlineMotion.ts`

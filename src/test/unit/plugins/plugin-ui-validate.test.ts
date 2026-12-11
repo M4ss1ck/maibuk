@@ -78,9 +78,7 @@ describe("the connection validator", () => {
     expect(violations[0]?.code).toBe("invalid-prop");
   });
 
-  it("accepts a Select with as many options as the limit allows", () => {
-    // A Book with a few hundred Chapters lists them all in a scope picker; the
-    // old 200-option cap stopped the Plugin that drew it (Echoes).
+  it("accepts a Select with as many options as the limit allows, so a scope picker can list a Book's few hundred Chapters (the old 200-option cap stopped Echoes)", () => {
     const options = Array.from({ length: PLUGIN_UI_LIMITS.maxOptions }, (_, index) => ({
       value: `c${index}`,
       label: `Chapter ${index + 1}`,
@@ -491,9 +489,6 @@ describe("the connection validator", () => {
   });
 
   it("accepts a required prop set by an update in the same batch", () => {
-    // A real Plugin Worker inserts the element with `properties: {}` and sets
-    // its props from a layout effect, so the required prop arrives as an
-    // UPDATE_PROPERTY behind the insert in the same batch.
     const { receiver, violations, connection } = setup();
     connection.mutate([
       insert(element("1", "maibuk-text-field")),
@@ -577,8 +572,6 @@ describe("the connection validator", () => {
       insert(element("row-a", "maibuk-button"), 0),
       insert(element("row-b", "maibuk-button"), 1),
     ]);
-    // A keyed reorder moves row-b in front of row-a and disables it before the
-    // batch is delivered.
     connection.mutate([
       [MUTATION_TYPE_REMOVE_CHILD, ROOT, 1],
       [MUTATION_TYPE_INSERT_CHILD, ROOT, element("row-b", "maibuk-button"), 0],
@@ -595,7 +588,6 @@ describe("the connection validator", () => {
       insert(element("2", "maibuk-evil"), 1),
     ]);
     expect(violations[0]?.code).toBe("unknown-element");
-    // The valid first record was not committed: a later update on it is unknown.
     connection.mutate([[MUTATION_TYPE_UPDATE_PROPERTY, "1", "isDisabled", true]]);
     expect(receiver.root.children).toHaveLength(0);
   });
@@ -740,8 +732,6 @@ describe("the connection validator", () => {
   });
 
   it("counts only Plugin nodes toward the node cap, not the receiver root", () => {
-    // The receiver root is the host's `~`, so a budget of N accepts N Plugin
-    // nodes: it refuses the (N+1)th, not the Nth.
     const atBudget = setup({
       ...PLUGIN_UI_LIMITS,
       maxNodes: 3,

@@ -10,7 +10,6 @@ const install = vi.fn(async () => {});
 const remove = vi.fn(async () => {});
 const cancelInstall = vi.fn();
 const openExternal = vi.fn(async (_url: string) => {});
-// Canary and Nemotron exist only on tauri-linux; the rest of the file renders the web list.
 let platformName: "web" | "tauri-linux" = "web";
 const defaultSummary: LineStatsSummary = {
   lines: 3,
@@ -43,13 +42,11 @@ const { DictationSection } = await import("@/components/settings/DictationSectio
 
 const esFast = MODEL_CATALOG.find((m) => m.languages[0] === "es" && m.tier === "fast")!;
 const esAccurate = MODEL_CATALOG.find((m) => m.languages[0] === "es" && m.tier === "accurate")!;
-// The tier-keyed record an older build wrote, spelled apart so no search finds the old name in the source.
 const LEGACY_TIER_KEY = "preferredTier";
 const enFast = MODEL_CATALOG.find((m) => m.languages[0] === "en" && m.tier === "fast")!;
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs until `target` is the active element. */
 async function tabToFocused(user: User, target: () => HTMLElement | null) {
   for (let i = 0; i < 30; i++) {
     if (target() === document.activeElement) return;
@@ -58,7 +55,6 @@ async function tabToFocused(user: User, target: () => HTMLElement | null) {
   expect(target()).toHaveFocus();
 }
 
-/** Opens the Dictation settings on the Spanish tab, as the override does. */
 function onSpanish() {
   useDictationStore.setState({ languageOverride: "es" });
 }
@@ -140,8 +136,6 @@ describe("DictationSection", () => {
     expect(cancelInstall).toHaveBeenCalledWith(esFast.id);
   });
 
-  // The row's action button swapped elements on every state change, dropping
-  // keyboard focus to <body> (found by the dictation E2E spec).
   it("keeps focus on the row's action through download, install, and remove", async () => {
     const { act } = await import("@testing-library/react");
     const user = userEvent.setup();
@@ -307,7 +301,6 @@ describe("DictationSection", () => {
     expect(saved).not.toBeNull();
     unmount();
 
-    // A fresh launch starts from defaults; persist then restores the record.
     useDictationStore.setState({ enabled: true, selectedModel: {} });
     localStorage.setItem("maibuk-dictation", saved!);
     await act(async () => {
@@ -344,7 +337,6 @@ describe("DictationSection", () => {
     expect(screen.getByRole("tab", { name: "English" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Spanish" })).toHaveAttribute("aria-selected", "false");
 
-    // Only the selected language's panel is mounted.
     expect(screen.getByRole("heading", { name: "Models" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: /English.*Fast/i })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: /Spanish.*Fast/i })).toBeNull();
@@ -467,7 +459,6 @@ describe("Dictation bar size", () => {
     const options = within(group()).getAllByRole("radio");
     expect(options.map((o) => o.getAttribute("value"))).toEqual(["hidden", "compact", "full"]);
     expect(within(group()).getByRole("radio", { name: "Full" })).toBeChecked();
-    // Compact and Full show the bar itself; Hidden is a word.
     expect(group().querySelectorAll("[data-dictation-bar-preview]")).toHaveLength(2);
     expect(group()).toHaveTextContent("Hidden");
   });

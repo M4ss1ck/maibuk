@@ -85,7 +85,6 @@ function registerSample(): void {
   cleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
 }
 
-/** The #482 repro, registered without the validator (which now refuses it). */
 function registerRepro(): void {
   cleanups.push(
     registerPluginContributions({
@@ -95,7 +94,6 @@ function registerRepro(): void {
   );
 }
 
-/** The button lives in the editor toolbar, so it always renders under the router. */
 function renderButton(id: string, path = "/book/b1"): void {
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -104,7 +102,6 @@ function renderButton(id: string, path = "/book/b1"): void {
   );
 }
 
-/** A Chapter open in the editor is the item the author is in. */
 function seedOpenChapter(id: string): void {
   useChapterStore.setState({ currentChapter: { id } as unknown as Chapter });
 }
@@ -167,9 +164,6 @@ describe("PluginToolbarButton with targets (#395, #446)", () => {
     registerSample();
 
     renderButton("plugin.sample.targetButton");
-    // Visible for discovery (#395: editor buttons remain visible), but unavailable:
-    // an Item Menu supplies its item as the target, and with no suitable item in
-    // context the Command is unavailable rather than guessed.
     const button = screen.getByRole("button", { name: "Targeted" });
     expect(button).toBeInTheDocument();
     expect(button).toBeDisabled();
@@ -236,11 +230,8 @@ describe("PluginToolbarButton with targets (#395, #446)", () => {
   });
 });
 
-// #482: a toolbar button whose Command the platform filter dropped used to
-// reach the editor toolbar, where reading its Command's label threw and
-// crashed the toolbar.
 describe("PluginToolbarButton with a filtered Command (#482)", () => {
-  it("renders nothing instead of reading a Command the registry does not hold", () => {
+  it("renders nothing instead of crashing the editor toolbar by reading a Command the registry does not hold", () => {
     registerRepro();
 
     expect(() => renderButton("plugin.probe.b")).not.toThrow();
@@ -248,9 +239,6 @@ describe("PluginToolbarButton with a filtered Command (#482)", () => {
   });
 });
 
-// An `editor` Context Command acts on the target editor; with none on screen
-// (the Embed editor registers none) the button is unavailable instead of a
-// silent no-op.
 describe("PluginToolbarButton for an editor Command", () => {
   function mountEditor(): Editor {
     const editor = new Editor({ extensions: createRichTextExtensions(), content: "<p>one</p>" });

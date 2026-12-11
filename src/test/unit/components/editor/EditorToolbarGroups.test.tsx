@@ -193,7 +193,7 @@ describe("EditorToolbarGroups", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("shows a regional tag as it is and lets the author pick another one by keyboard", async () => {
+  it("shows a regional tag as it is, changing nothing when the already selected tag is activated, and lets the author pick another one by keyboard", async () => {
     const user = userEvent.setup();
     const onSpellCheckLanguageChange = vi.fn();
     render(
@@ -217,7 +217,6 @@ describe("EditorToolbarGroups", () => {
     await waitFor(() => expect(portuguese).toHaveFocus());
     expect(portuguese).toBeChecked();
 
-    // Activating the item already selected changes nothing.
     await user.keyboard("{Enter}");
     expect(onSpellCheckLanguageChange).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
@@ -226,8 +225,6 @@ describe("EditorToolbarGroups", () => {
     await user.keyboard("{Enter}");
     const reopened = await screen.findByRole("menuitemradio", { name: /Brasil/ });
     await waitFor(() => expect(reopened).toHaveFocus());
-    // The dictionary section follows the languages, so walk to Español rather
-    // than assume the tag is the last option.
     const spanish = screen.getByRole("menuitemradio", { name: /Español/ });
     for (let i = 0; i < 20 && document.activeElement !== spanish; i++) {
       await user.keyboard("{ArrowDown}");

@@ -1,10 +1,3 @@
-/**
- * The lifecycle installs before its launch scan finishes (it waits for the
- * Library, the launch Auto Sync, and the launch Backup), so a Plugin page
- * mounted during launch must show loading until the scan has settled — the
- * registry it reads is half-empty until then — and only then report a
- * missing Plugin.
- */
 import { afterEach, describe, expect, it } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -52,7 +45,7 @@ afterEach(() => {
 });
 
 describe("PluginPage while the launch scan is pending", () => {
-  it("shows loading until the scan settles, then reports the missing Plugin", async () => {
+  it("shows loading until the scan settles, then reports the missing Plugin, not a missing Plugin while the registry it reads is half-empty", async () => {
     let settleLaunch!: () => void;
     const gate = new Promise<void>((resolve) => {
       settleLaunch = resolve;
@@ -64,7 +57,7 @@ describe("PluginPage while the launch scan is pending", () => {
       dataVersions: { get: async () => null, set: async () => undefined },
     });
     setPluginLifecycleInstance(lifecycle);
-    void lifecycle.launch(); // PARKED at the launch gate; the instance is installed
+    void lifecycle.launch();
 
     renderPage();
     expect(screen.getByRole("heading").textContent).not.toMatch(/not installed/i);
@@ -112,7 +105,7 @@ describe("PluginPage while the launch scan is pending", () => {
       dataVersions: { get: async () => null, set: async () => undefined },
     });
     setPluginLifecycleInstance(lifecycle);
-    void lifecycle.launch(); // PARKED at the launch gate
+    void lifecycle.launch();
 
     renderPage();
     expect(screen.getByText(/loading|Cargando/i)).toBeInTheDocument();

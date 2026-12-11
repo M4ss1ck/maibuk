@@ -1,5 +1,3 @@
-// The guard reads the shipped changelogs from disk and expects every Release
-// to follow the Release Notes rules.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";

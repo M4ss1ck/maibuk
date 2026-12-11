@@ -27,7 +27,6 @@ const punctuating: ModelSpec["capabilities"] = {
 };
 const bare: ModelSpec["capabilities"] = { casing: false, punctuation: false, streaming: true };
 
-/** Renders one language's list, expanded (the collapse has its own tests). */
 function renderSection(language: "en" | "es" = "en") {
   const view = render(
     <SpokenPunctuationSection
@@ -35,7 +34,6 @@ function renderSection(language: "en" | "es" = "en") {
       capabilities={language === "en" ? punctuating : bare}
     />
   );
-  // Collapsed, the disclosure trigger is the only button; its name follows the UI language.
   fireEvent.click(screen.getByRole("button", { expanded: false }));
   return view;
 }
@@ -46,7 +44,6 @@ function settingsFor(language: "en" | "es"): SpokenPunctuationLanguageSettings {
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs (or Shift+Tabs) until `target` is the active element. */
 async function tabToFocused(
   user: User,
   target: () => HTMLElement | null,
@@ -106,10 +103,8 @@ describe("SpokenPunctuationSection", () => {
     expect(
       within(within(coma).getByRole("list", { name: "Phrases for coma" })).getByText("coma")
     ).toBeInTheDocument();
-    // Grouped default phrases arrive together.
     const punto = screen.getByRole("group", { name: "punto" });
     expect(within(punto).getByText("punto y seguido")).toBeInTheDocument();
-    // A layout entry says what it inserts in words.
     const paragraph = screen.getByRole("group", { name: "nuevo párrafo" });
     expect(within(paragraph).getByText("New paragraph")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "comma" })).toBeNull();
@@ -152,7 +147,6 @@ describe("SpokenPunctuationSection", () => {
   it("follows the model's capabilities for the initial switch state", () => {
     renderSection();
     const comma = screen.getByRole("group", { name: "comma" });
-    // English models punctuate, so marks start off; layout phrases start on.
     expect(within(comma).getByRole("switch", { name: "comma" })).not.toBeChecked();
     const paragraph = screen.getByRole("group", { name: "new paragraph" });
     expect(within(paragraph).getByRole("switch", { name: "new paragraph" })).toBeChecked();
@@ -162,7 +156,6 @@ describe("SpokenPunctuationSection", () => {
     const user = userEvent.setup();
     renderSection();
     const comma = screen.getByRole("group", { name: "comma" });
-    // The switch starts off for English; switch it on, then off again.
     const toggle = within(comma).getByRole("switch", { name: "comma" });
     toggle.focus();
     await user.keyboard(" ");
@@ -189,7 +182,7 @@ describe("SpokenPunctuationSection", () => {
     expect(comma).toBeEnabled();
   });
 
-  it("adds an extra phrase and removes it again by keyboard", async () => {
+  it("adds an extra phrase and removes it again by keyboard, returning focus to the field when the remove button unmounts", async () => {
     const user = userEvent.setup();
     renderSection();
     const comma = screen.getByRole("group", { name: "comma" });
@@ -207,7 +200,6 @@ describe("SpokenPunctuationSection", () => {
     expect(field).toHaveFocus();
     expect(field).toHaveValue("");
 
-    // Shift+Tab from the field lands on the new phrase's remove button.
     const remove = within(comma).getByRole("button", {
       name: "Remove comma please from comma",
     });
@@ -217,7 +209,6 @@ describe("SpokenPunctuationSection", () => {
 
     expect(within(comma).queryByText("comma please")).toBeNull();
     expect(settingsFor("en").aliases.comma).toBeUndefined();
-    // The button unmounted; focus moved into the field, not to <body>.
     expect(field).toHaveFocus();
   });
 
@@ -314,7 +305,7 @@ describe("SpokenPunctuationSection", () => {
     expect(field).toHaveFocus();
   });
 
-  it("resets one entry's switch and phrases to the defaults", async () => {
+  it("resets one entry's switch and phrases to the defaults, returning focus to the field when the Reset button unmounts", async () => {
     const user = userEvent.setup();
     renderSection();
     const comma = screen.getByRole("group", { name: "comma" });
@@ -326,7 +317,6 @@ describe("SpokenPunctuationSection", () => {
     await user.keyboard("comma please{Enter}");
     expect(within(comma).getByText("comma please")).toBeInTheDocument();
 
-    // The field is empty, so Tab skips the disabled Add and lands on Reset.
     const reset = within(comma).getByRole("button", {
       name: "Reset comma to its default switch and phrases",
     });
@@ -338,7 +328,6 @@ describe("SpokenPunctuationSection", () => {
     expect(toggle).not.toBeChecked();
     expect(settingsFor("en").entries.comma).toBeUndefined();
     expect(settingsFor("en").aliases.comma).toBeUndefined();
-    // The Reset button unmounted; focus moved into the field, not to <body>.
     expect(field).toHaveFocus();
   });
 
@@ -381,8 +370,6 @@ describe("SpokenPunctuationSection", () => {
     it("toggles the master switch with Space without expanding the list", async () => {
       const user = userEvent.setup();
       renderCollapsed();
-      // Query once: each getByRole walks the hidden panel's ~50 controls, and a
-      // re-query per Tab pushed this past the 5s timeout on a loaded CI runner.
       const master = masterSwitch();
 
       await tabToFocused(user, () => master);
@@ -450,7 +437,6 @@ describe("SpokenPunctuationSection Phrase Recording (#270)", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(commaField).toHaveValue("comma please"));
-    // The recording belongs to this entry's field, and nothing was submitted.
     const period = screen.getByRole("group", { name: "period" });
     expect(within(period).getByRole("textbox", { name: "Add a phrase to period" })).toHaveValue("");
     expect(settingsFor("en").aliases?.comma).toBeUndefined();

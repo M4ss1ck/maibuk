@@ -72,7 +72,6 @@ function callbacks(overrides: Partial<ToolbarGroupCallbacks> = {}): ToolbarGroup
   };
 }
 
-/** Presses an arrow until `target` has focus, like an author would. */
 async function pressUntilFocused(
   user: ReturnType<typeof userEvent.setup>,
   key: string,

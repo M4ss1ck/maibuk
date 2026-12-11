@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// A hovered table row was filled with --color-table-border, the color of the
-// cell borders, so every border inside the row disappeared on hover.
 const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
 
 function ruleBody(selector: string): string {

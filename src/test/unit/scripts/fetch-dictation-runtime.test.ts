@@ -39,7 +39,6 @@ describe("fetch-dictation-runtime pins", () => {
   });
 });
 
-// A fetch Response stand-in whose body streams the given chunks.
 function streamedResponse(chunks: Uint8Array[]) {
   let index = 0;
   return {
@@ -70,7 +69,6 @@ describe("fetch-dictation-runtime crc32c", () => {
   });
 
   it("computes the canonical Castagnoli check vector", () => {
-    // "123456789" is the standard CRC32C check value 0xe3069283.
     expect(crc32cBase64(new TextEncoder().encode("123456789"))).toBe("4waSgw==");
     expect(crc32cBase64(new Uint8Array(0))).toBe("AAAAAA==");
   });

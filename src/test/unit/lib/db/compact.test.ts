@@ -13,10 +13,6 @@ import { createTestDatabase } from "@/test/support/db-test-context";
 const PAGE = 4096;
 const minFreePages = COMPACT_MIN_FREE_BYTES / PAGE;
 
-// Crossing the production thresholds needs a Library over 32 MB, which costs
-// seconds of WASM on a loaded CI runner. These tests inject the same shape of
-// thresholds into a small Library, so the real VACUUM path still runs; the
-// production predicates are covered by the shouldCompact() tests above.
 const TINY_THRESHOLDS: CompactThresholds = {
   minFreeBytes: 1024 * 1024,
   minFreeRatio: COMPACT_MIN_FREE_RATIO,

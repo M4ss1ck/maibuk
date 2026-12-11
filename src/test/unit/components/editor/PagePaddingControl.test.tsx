@@ -161,7 +161,6 @@ describe("PagePaddingControl", () => {
     const input = screen.getByLabelText("editor.pagePadding px");
     fireEvent.input(input, { target: { value: "64" } });
 
-    // The IME's own Enter and Safari's commit Enter may not commit the value.
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(onChange).not.toHaveBeenCalled();
@@ -184,7 +183,6 @@ describe("PagePaddingControl", () => {
     const input = screen.getByLabelText("editor.pagePaddingTop px");
     fireEvent.input(input, { target: { value: "56" } });
 
-    // The IME's own Enter and Safari's commit Enter may not commit the side.
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(onChange).not.toHaveBeenCalled();

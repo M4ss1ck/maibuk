@@ -139,7 +139,7 @@ describe("WidthControl", () => {
     });
   });
 
-  it("ignores an IME Enter in the width input", () => {
+  it("ignores an IME Enter and Safari commit Enter in the width input", () => {
     render(<WidthControl />);
     fireEvent.click(screen.getByRole("button", { name: "editor.contentWidth" }));
     fireEvent.click(screen.getByRole("button", { name: "editor.contentWidth px" }));
@@ -147,7 +147,6 @@ describe("WidthControl", () => {
     const input = screen.getByRole("textbox", { name: "editor.contentWidth px" });
     fireEvent.change(input, { target: { value: "731" } });
 
-    // The IME's own Enter and Safari's commit Enter may not commit the width.
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(useSettingsStore.getState().editorContentWidth).toBe(720);

@@ -1,9 +1,3 @@
-// The Built-in Plugin build pipeline (issue #444): a sample built through the
-// test-only ids list lands as an installable folder whose `index.json` hash the
-// app recomputes, an excluded platform is omitted, the empty shipped list writes
-// an index with no fixtures, and the gzip bundle-size gate reports the offender.
-// A Plugin that declares `frameEntry` (issue #940) gets its TypeScript Frame
-// entry bundled as one classic script beside the entry, opt-in.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,11 +32,6 @@ function readIndex(outRoot: string): { plugins: Array<Record<string, unknown>> }
   return JSON.parse(readFileSync(join(outRoot, "index.json"), "utf8"));
 }
 
-/**
- * Writes the index `checkFrameBundleSize()` reads for a build that bundled only
- * one Plugin's Frame entry: its real manifest, hash, and files, as the app
- * would see them, without building the Plugin's entry too.
- */
 async function writeFrameOnlyIndex(
   outRoot: string,
   id: string,
@@ -92,9 +81,7 @@ describe("buildBuiltInPlugins()", () => {
     expect(index.plugins).toHaveLength(1);
     const [entry] = index.plugins as unknown as [{ id: string; hash: string; files: string[] }];
     expect(entry.id).toBe("sample-builtin");
-    // The hash is the one the app computes over the built folder, byte for byte.
     expect(entry.hash).toBe(await hashPluginDirectory(readFolderFiles(pluginDir)));
-    // The file list is the built folder's paths, sorted.
     expect(entry.files).toEqual(built);
   });
 
@@ -114,7 +101,6 @@ describe("buildBuiltInPlugins()", () => {
 
   it("ships a Built-in for the android target when its platforms list android (#517)", async () => {
     const outRoot = tempOutRoot();
-    // sample-builtin lists android; desktop-only does not.
     const index = await buildBuiltInPlugins({
       sourceRoot: FIXTURE_ROOT,
       ids: ["sample-builtin", "desktop-only"],
@@ -126,8 +112,6 @@ describe("buildBuiltInPlugins()", () => {
     expect(() => readdirSync(join(outRoot, "desktop-only"))).toThrow();
   });
 
-  // Issue #444: an id a previous target shipped must not survive into this
-  // target's output, or a Release build would install a Built-in it excludes.
   it("empties outRoot so an id excluded for this target does not survive a previous run", async () => {
     const outRoot = tempOutRoot();
     await buildBuiltInPlugins({
@@ -170,8 +154,6 @@ describe("buildBuiltInPlugins()", () => {
       target: "web",
     });
 
-    // maibuk-mcp lists only "desktop", so the web build ships Echoes, Reader,
-    // Maps, and Clock.
     const names = readdirSync(outRoot);
     expect(names.sort()).toEqual([
       "index.json",
@@ -212,7 +194,6 @@ describe("a Built-in Plugin with a Frame entry (#940)", () => {
       { id: string; hash: string; files: string[] },
     ];
     expect(entry.files).toEqual(built);
-    // The bundle is part of the folder the app hashes, not a build leftover.
     expect(entry.hash).toBe(await hashPluginDirectory(readFolderFiles(pluginDir)));
   });
 
@@ -242,11 +223,8 @@ describe("a Built-in Plugin with a Frame entry (#940)", () => {
     });
 
     const bundle = readFileSync(join(outRoot, "frame-builtin/assets/frame.js"), "utf8");
-    // A classic script: no top-level ESM export or import the opaque Frame
-    // origin could not resolve, and no external Preact import left behind.
     expect(bundle).not.toMatch(/^\s*(?:export|import)\b/mu);
     expect(bundle).not.toMatch(/from\s*["']preact["']/u);
-    // The fixture's Preact component and the runtime that renders it are inside.
     expect(bundle).toContain("frame-builtin");
     expect(bundle).toMatch(/_diff|__k|createElement/u);
   });
@@ -289,10 +267,6 @@ describe("checkBundleSize()", () => {
   });
 
   it("gives maibuk-mcp, maibuk-reader, and maibuk-maps the raised budgets", () => {
-    // The MCP SDK plus zod alone exceed the 150 KB default, Reader carries
-    // pdf.js, its core-js polyfills, and the foliate-js parsers as raw source
-    // strings, and Maps carries @turf/polygonize, its base Stamp art, and its
-    // bundled Map Label fonts inlined for SVG and PNG export.
     expect(BUNDLE_SIZE_LIMIT_OVERRIDES).toEqual({
       "maibuk-mcp": 240 * 1024,
       "maibuk-reader": 750 * 1024,
@@ -311,7 +285,6 @@ describe("checkFrameBundleSize()", () => {
       target: "web",
     });
 
-    // Incompressible junk, so the gzip size sits above the whole allowance.
     writeFileSync(
       join(outRoot, "frame-builtin/assets/frame.js"),
       randomBytes(FRAME_BUNDLE_HEADROOM_BYTES + 4096)
@@ -378,7 +351,6 @@ describe("defaultTarget()", () => {
 
   it("defaults to desktop when neither environment variable is set", () => {
     expect(defaultTarget({})).toBe("desktop");
-    // An empty Tauri platform falls through, like an absent one.
     expect(defaultTarget({ TAURI_ENV_PLATFORM: "" })).toBe("desktop");
   });
 });

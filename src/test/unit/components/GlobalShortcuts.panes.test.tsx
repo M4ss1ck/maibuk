@@ -64,13 +64,12 @@ describe("GlobalShortcuts pane cycling", () => {
     vi.clearAllMocks();
   });
 
-  it("enters, advances in DOM order, and wraps with F6", async () => {
+  it("enters, advances in DOM order, and wraps with F6, landing on a Pane control or on an empty Pane itself", async () => {
     const user = userEvent.setup();
     render(<PaneFixture />);
     const outside = document.querySelector("button")!;
     outside.focus();
 
-    // A Pane with a control lands on it; an empty Pane takes focus itself.
     await user.keyboard("{F6}");
     expect(screen.getByRole("button", { name: "Inside first" })).toHaveFocus();
     await user.keyboard("{F6}");
@@ -197,12 +196,11 @@ describe("GlobalShortcuts pane cycling", () => {
       );
     }
 
-    it("stops on the outer pane and then on the nested one, in DOM order", async () => {
+    it("stops on the outer pane and then on the nested one, in DOM order, with the editor landing in its text rather than the Footnotes control inside it", async () => {
       const user = userEvent.setup();
       render(<TextFixture />);
       pane("chapters").focus();
 
-      // The editor lands in its text, never on the Footnotes control inside it.
       await user.keyboard("{F6}");
       expect(screen.getByTestId("text")).toHaveFocus();
       await user.keyboard("{F6}");
@@ -211,7 +209,7 @@ describe("GlobalShortcuts pane cycling", () => {
       expect(pane("chapters")).toHaveFocus();
     });
 
-    it("moves from the text to the nested pane, and back out of it", async () => {
+    it("moves from the text to the nested pane, and back out of it, returning to the text the editor remembers rather than the Footnotes control used since", async () => {
       const user = userEvent.setup();
       render(<TextFixture />);
       screen.getByTestId("text").focus();
@@ -222,7 +220,6 @@ describe("GlobalShortcuts pane cycling", () => {
       expect(pane("chapters")).toHaveFocus();
       await user.keyboard("{Shift>}{F6}{/Shift}");
       expect(screen.getByRole("button", { name: "Entry" })).toHaveFocus();
-      // The editor remembers its text, not the Footnotes control used since.
       await user.keyboard("{Shift>}{F6}{/Shift}");
       expect(screen.getByTestId("text")).toHaveFocus();
     });

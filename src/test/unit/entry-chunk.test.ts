@@ -4,25 +4,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * The entry chunk must not carry the Plugin manifest validator. `zod` and the
- * manifest schema are only needed when a Plugin is validated, which happens
- * after the first render inside the dynamic `lifecycle` import (main.tsx:24).
- * A static import chain from `src/main.tsx` that reaches `zod`,
- * `manifest-schema.ts`, or `manifest-validate.ts` ships the whole validator in
- * the first chunk and pays for it on every launch (#437).
- *
- * This walks the static value-import graph, resolving `@/` and relative
- * specifiers, and ignores `import()` expressions and type-only imports, which
- * the bundler erases. It stands in for the reviewed check: `pnpm build:web`,
- * then grep "ZodError" in the entry script named in `dist/index.html`.
- */
-
 const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const FORBIDDEN_FILES = ["manifest-schema.ts", "manifest-validate.ts"];
 
-/** `import`/`export` statements that keep a runtime dependency (not `import type`). */
 const VALUE_IMPORT_PATTERNS = [
   /\bimport\s+(?!type\b)[^;]*?\bfrom\s+["']([^"']+)["']/g,
   /\bimport\s+["']([^"']+)["']/g,

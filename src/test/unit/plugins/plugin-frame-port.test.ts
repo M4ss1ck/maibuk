@@ -1,13 +1,4 @@
 // @vitest-environment jsdom
-// The SDK's Frame handoff (#454, D1, decision: the broker MessagePort). The
-// host posts one reserved envelope carrying the Frame's port; the SDK settles
-// it before RPC dispatch and exposes it through `client.onFrame`. These tests
-// prove the delivery, the unsubscribe, and that no RPC handler ever sees it.
-//
-// A MessagePort delivers on its own schedule, not after one timer turn: on a
-// loaded runner a message can land several macrotasks later. Each test waits
-// for a delivery it can observe, and a "never called" check waits for a later
-// message on the same port first (a port delivers in order).
 
 import { describe, expect, it, vi } from "vitest";
 import { PLUGIN_FRAME_MESSAGE, createPluginClient, type PluginFrame } from "@/plugin-sdk";
@@ -38,8 +29,6 @@ describe("client.onFrame (#454)", () => {
 
     expect(frames[0].id).toBe("frame:1");
     expect(frames[0].src).toBe("ui/report.html");
-    // The delivered port is the Frame's own port: a message posted on it
-    // reaches the end the host kept.
     const received: unknown[] = [];
     frameChannel.port2.onmessage = (event) => received.push(event.data);
     frames[0].port.postMessage("ping");
@@ -52,7 +41,6 @@ describe("client.onFrame (#454)", () => {
     const handler = vi.fn();
     const off = client.onFrame(handler);
     off();
-    // Still subscribed: once it sees the Frame, the removed handler had its chance.
     const witness = vi.fn();
     client.onFrame(witness);
 

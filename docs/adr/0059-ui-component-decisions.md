@@ -115,3 +115,9 @@ Governs: `src/components/ui/Toast.tsx`
 In src/components/ui/Tooltip.tsx, TOOLTIP_Z_INDEX is 100001 because React Aria's useOverlayPosition gives every Popover an inline z-index of 100000. A lower value paints a Tooltip behind the Popover it explains.
 
 Governs: `src/components/ui/Tooltip.tsx`
+
+### The Switch track stays a 24px pill and grows its touch target with an inset pseudo-element
+
+Switch in src/components/ui/Switch.tsx keeps its track at h-6 w-11 and uses pointer-coarse:after:-inset-3 to grow the touch target on coarse pointers. A min-height or height on the track itself turned Plugin switches into tall circles on phones. Growing the track instead of the pseudo-element reintroduces that shape on touch devices.
+
+Governs: `src/components/ui/Switch.tsx`

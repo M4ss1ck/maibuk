@@ -1,6 +1,3 @@
-// Each source parser against a captured real-world fixture
-// (src/test/fixtures/frames/), plus malformed and empty input.
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -24,8 +21,6 @@ function fixture(name: string): string {
 }
 
 describe("Chromium trace", () => {
-  // Headless Chromium 1243 tracing a page whose rAF loop blocks the main
-  // thread for 60 ms every 40 frames: vsync slots 1..89 of the renderer.
   const events = JSON.parse(fixture("chromium-trace-blocking-page.json")) as TraceEvent[];
 
   it("reads the refresh interval from the compositor's BeginFrame spacing", () => {
@@ -45,16 +40,12 @@ describe("Chromium trace", () => {
   it("turns each 60 ms block into one long frame and accounts for every vsync slot", () => {
     const { frames, refreshIntervalMs } = parseChromiumTrace(events);
     const slots = frames.map((frame) => Math.round(frame.durationMs / refreshIntervalMs));
-    // Slots 41-42 and 83-84 were dropped outright; the blocks land in the
-    // frames presented at slots 43 (4 slots since 39) and 85 (3 since 82).
     expect(slots.filter((n) => n > 1)).toEqual([4, 3]);
     expect(slots.reduce((sum, n) => sum + n, 0)).toBe(89);
     expect(frames).toHaveLength(84);
   });
 
   it("keeps a late main frame that still lands every vsync at one slot per frame", () => {
-    // After the first block Chromium presents each main frame one vsync late
-    // (a PARTIAL and an ALL per slot) without missing a vsync.
     const { frames, refreshIntervalMs } = parseChromiumTrace(events);
     const between = frames.slice(45, 75).map((f) => Math.round(f.durationMs / refreshIntervalMs));
     expect(new Set(between)).toEqual(new Set([1]));
@@ -76,8 +67,6 @@ describe("Chromium trace", () => {
     const at = (seq: number) => base + seq * 16_667;
     const trace: TraceEvent[] = [
       { name: "process_name", ph: "M", pid: 7, ts: 0, args: { name: "Renderer" } },
-      // Twelve steady slots, an idle gap (no reporters for 13-49), then a
-      // keystroke whose frame drops slot 50 and presents at 51.
       ...Array.from({ length: 12 }, (_, i) =>
         slot(i + 1, "STATE_PRESENTED_ALL", at(i + 1), at(i + 1) + 2000)
       ).flat(),
@@ -111,8 +100,6 @@ describe("Chromium trace", () => {
     const trace: TraceEvent[] = [
       { name: "process_name", ph: "M", pid: 7, ts: 0, args: { name: "Renderer" } },
       ...Array.from({ length: 12 }, (_, i) => slot(i + 1, "STATE_PRESENTED_ALL")).flat(),
-      // A keystroke at slot 30 whose frames are dropped twice, then nothing
-      // more is wanted: its update never reached the screen on its own.
       ...slot(30, "STATE_DROPPED"),
       ...slot(30, "STATE_DROPPED", 1),
       ...slot(31, "STATE_DROPPED"),
@@ -145,10 +132,6 @@ describe("Chromium trace", () => {
 });
 
 describe("Chromium trace of the app, typing on a 180 Hz display", () => {
-  // Headed Chromium 151, the typing scenario on the perfLongChapter seed,
-  // vsync slots 1760-1829. Each keystroke's frame misses its own slot
-  // (DROPPED) and lands with the next one; at 1827 the frame is dropped twice
-  // and nothing presents before the page goes idle.
   const events = JSON.parse(fixture("chromium-trace-typing-180hz.json")) as TraceEvent[];
 
   it("reads 180 Hz from the BeginFrame spacing, not 60", () => {
@@ -164,13 +147,10 @@ describe("Chromium trace of the app, typing on a 180 Hz display", () => {
 });
 
 describe("Android gfxinfo framestats", () => {
-  // `dumpsys gfxinfo com.massick.maibuk framestats` on an Android 14 x86_64
-  // emulator (software GPU) after six swipes through the app's WebView.
   const dump = fixture("gfxinfo-framestats-android14.txt");
 
   it("reads every completed row from IntendedVsync to FrameCompleted", () => {
     const { frames, flaggedRows } = parseGfxinfoFramestats([dump]);
-    // Figures from awk over the same file: 96 rows, one still in flight.
     expect(frames).toHaveLength(95);
     expect(flaggedRows).toBe(0);
     const sorted = frames.map((f) => f.durationMs).sort((a, b) => a - b);
@@ -185,17 +165,14 @@ describe("Android gfxinfo framestats", () => {
     expect(parseGfxinfoFramestats([dump, dump]).frames).toEqual(once);
   });
 
-  it("drops rows with non-zero Flags", () => {
+  it("drops rows with non-zero Flags, counting the same flagged row once when the dump is read twice", () => {
     const flagged = dump.replace(/\n0,38307,/, "\n1,38307,");
     const { frames, flaggedRows } = parseGfxinfoFramestats([flagged, flagged]);
     expect(frames).toHaveLength(94);
-    // Read twice, still one row.
     expect(flaggedRows).toBe(1);
   });
 
   it("drops rows from before the reset, which belong to the warm-up", () => {
-    // Stats since moves to the 11th row's IntendedVsync: the 10 rows before it
-    // are older than the reset and are not part of the measured window.
     const eleventh = dump.split("---PROFILEDATA---")[1].trim().split("\n")[11].split(",")[2];
     const later = dump.replace(/Stats since: \d+ns/g, `Stats since: ${eleventh}ns`);
     const { frames, staleRows } = parseGfxinfoFramestats([later]);
@@ -242,8 +219,6 @@ describe("rAF probe", () => {
   };
 
   it("reads a steady refresh interval from a quiet page, finer than WebKit's 1 ms clock", () => {
-    // Headless WebKit ticks rAF on a timer near 16 ms; its clock reads whole
-    // milliseconds, so the deltas are 16s and 17s and the interval falls between.
     expect(new Set(dump.calibration)).toEqual(new Set([16, 17]));
     const interval = refreshIntervalFromCadence(dump.calibration);
     expect(interval).toBeGreaterThan(16);
@@ -287,7 +262,6 @@ describe("rAF probe", () => {
               sourceCharPosition: 1200,
               duration: 65,
             },
-            // The engine says -1 when it does not know where the script starts.
             {
               invoker: "rAF",
               sourceURL: "app.js",

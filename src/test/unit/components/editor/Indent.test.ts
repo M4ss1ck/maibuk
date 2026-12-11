@@ -8,9 +8,6 @@ import StarterKit from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { Indent } from "@/components/editor/extensions/Indent";
 
-// ── jsdom polyfills for ProseMirror scrollToSelection ──
-// ProseMirror's domAtPos can return text nodes on which it calls
-// getClientRects / getBoundingClientRect; these are undefined in jsdom.
 const dummyDOMRect: DOMRect = {
   x: 0,
   y: 0,
@@ -114,7 +111,6 @@ function setIndent(editor: TiptapEditor, indent: number): void {
   editor.commands.setIndent(indent);
 }
 
-/** Find a listItem containing text and set cursor inside it. */
 function selectItemWithText(editor: TiptapEditor, text: string): void {
   let targetPos = 0;
   editor.state.doc.descendants((node, pos) => {
@@ -271,7 +267,6 @@ describe("Indent extension keyboard shortcuts", () => {
       const before = getIndent(editor);
       editor.view.dom.focus();
       pressTab(editor);
-      // Indent must not change (Indent extension returns false for tables)
       expect(getIndent(editor)).toBe(before);
       expect(document.activeElement).toBe(editor.view.dom);
     });

@@ -1,8 +1,3 @@
-// The localized Release Notes read the real i18n instance, so this file cannot
-// live beside ReleaseNotesDialog.test.tsx, whose `vi.mock("react-i18next")` is
-// hoisted for its whole module. The behavior under test is a language switch,
-// which only the real instance can make.
-
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
@@ -45,7 +40,6 @@ interface FetchLog {
   urls: string[];
 }
 
-/** Answers the Releases API with `NEWER_ENGLISH`, and everything else through `file`. */
 function stubFetch(file?: () => Response | Promise<Response>): FetchLog {
   const urls: string[] = [];
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
@@ -124,8 +118,6 @@ describe("Release Notes dialog in the app language", () => {
 
     const dialog = renderOpenDialog();
 
-    // No `findBy` and no wait: the state starts from the parsed cache, so the
-    // English bullet is never in the DOM, not even for one render.
     const latest = article(dialog, "0.15.2");
     expect(within(latest).getByText(SPANISH)).toBeInTheDocument();
     expect(within(latest).queryByText(ENGLISH)).not.toBeInTheDocument();

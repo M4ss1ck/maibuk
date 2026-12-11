@@ -1,5 +1,3 @@
-// One part of the Shortcut Editor tests, split for #851: open, change, record, cancel, fixed key, conflicts.
-// The support module registers the mocks, so it is imported first.
 import {
   custom,
   expectFocusName,
@@ -71,7 +69,6 @@ describe("Shortcut Editor", () => {
   it("records a two-key sequence from Add", async () => {
     const { user } = await openEditor();
     await focusRow(user, "shortcuts.syncNow");
-    // Change, Remove, then Add.
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
     expectFocusName(/^shortcutEditor\.add /);
     await user.keyboard("{Enter}");
@@ -146,7 +143,6 @@ describe("Shortcut Editor", () => {
     await user.keyboard("{Enter}");
 
     expect(custom()["global.syncNow"]).toEqual([["g"]]);
-    // The conflict is the other Command's own sequence, not the recorded key.
     expect(custom()["global.gotoProjects"]).toEqual([]);
     expect(custom()["global.gotoNotes"]).toEqual([]);
     expect(custom()["editor.bold"]).toBeUndefined();

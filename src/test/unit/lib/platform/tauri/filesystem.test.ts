@@ -34,7 +34,6 @@ describe("tauriFileSystem.readAppConfigTextFile", () => {
     );
     expect(mockReadTextFile).toHaveBeenCalledTimes(1);
     expect(mockReadTextFile).toHaveBeenCalledWith("seed.json", { baseDir: 14 });
-    // The app data dir is never touched once the config dir answered.
     expect(mockAppDataDir).not.toHaveBeenCalled();
   });
 

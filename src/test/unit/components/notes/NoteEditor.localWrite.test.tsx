@@ -6,11 +6,6 @@ import type { Note, UpdateNoteInput } from "@/features/notes";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// The NoteEditor dataSafety harness with the real Note store, the real Change
-// Feed wiring, and a real in-memory Library: a local write from outside the
-// store flushes the editor's pending saves before it persists, so keystrokes
-// the author still holds are never dropped silently.
-
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase, mockReindex } = vi.hoisted(() => ({
@@ -26,9 +21,6 @@ vi.mock("../../../../features/links/link-index", () => ({
   reindexSource: mockReindex,
 }));
 
-// The mocked Editor stands in for TipTap's coalescer: `burst` holds keystrokes
-// the real Editor has not handed to `onUpdate` yet. It drains them the same two
-// ways the real one does: through the flush handle, and while unmounting.
 const { editorProps, burst } = vi.hoisted(() => ({
   editorProps: {
     current: null as null | {
@@ -107,8 +99,6 @@ vi.mock("../../../../components/editor", async () => {
       editorProps.current = props;
       useImperativeHandle(props.ref, () => ({ flush: drainBurst, focus: () => {} }));
       useEffect(() => () => drainBurst(), []);
-      // The real Editor drops a dirty burst when outside content replaces the
-      // document (ADR 0002); the session must hand the burst over first.
       useEffect(() => {
         burst.current = null;
       }, [props.content]);
@@ -157,7 +147,6 @@ async function storedContent(): Promise<string | null> {
 type SaveNote = (input: UpdateNoteInput) => Promise<Note | null>;
 let realSaveNote: SaveNote | null = null;
 
-/** Records the content of every save the editor's store performs. */
 function trackNoteSaves(): string[] {
   const saved: string[] = [];
   realSaveNote = useNoteStore.getState().updateNote;
@@ -170,7 +159,6 @@ function trackNoteSaves(): string[] {
   return saved;
 }
 
-/** Makes the editor's next store save fail, the way a full disk would. */
 function failNoteSaves(): void {
   realSaveNote = useNoteStore.getState().updateNote;
   useNoteStore.setState({
@@ -222,8 +210,6 @@ describe("NoteEditor after a local write from outside its store", () => {
     act(() => {
       editorProps.current?.onUpdate("<p>Unsaved mine</p>");
     });
-    // No manual flush: the outside write itself must land the pending typing
-    // before it persists, so nothing typed is lost silently.
     await act(async () => {
       await updateNoteRow({ id: "note-1", content: "<p>Written outside</p>" }, "local");
     });
@@ -290,12 +276,10 @@ describe("NoteEditor after a local write from outside its store", () => {
     let write!: Promise<unknown>;
     await act(async () => {
       write = updateNoteRow({ id: "note-1", content: "<p>Written outside</p>" }, "local");
-      // The write flushed the open editors and is waiting on the database.
       for (let tick = 0; tick < 50 && !reachedDatabase; tick++) await Promise.resolve();
     });
     expect(reachedDatabase).toBe(true);
 
-    // The author types after that flush, before the view refresh lands.
     act(() => {
       editorProps.current?.onUpdate("<p>Typed during the write</p>");
     });
@@ -336,7 +320,6 @@ describe("NoteEditor after a local write from outside its store", () => {
     });
     expect(reachedDatabase).toBe(true);
 
-    // The Editor still holds these keystrokes; they were not in the flush.
     burst.current = "<p>Coalescing during the write</p>";
 
     await act(async () => {

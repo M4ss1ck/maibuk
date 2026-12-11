@@ -105,7 +105,7 @@ describe("Release Notes dialog", () => {
     expect(document.activeElement).toBe(badge());
   });
 
-  it("prepends newer Releases marked New and downloads the newest from the footer", async () => {
+  it("prepends newer Releases marked New and downloads the newest from the footer, with unparsed notes shown without a section heading", async () => {
     const user = userEvent.setup();
     useReleaseStore.setState({ newerReleases: NEWER });
     renderApp();
@@ -118,7 +118,6 @@ describe("Release Notes dialog", () => {
     expect(within(articles[0]).getByText("releases.new")).toBeInTheDocument();
     expect(within(articles[1]).getByText("releases.new")).toBeInTheDocument();
     expect(within(articles[2]).queryByText("releases.new")).not.toBeInTheDocument();
-    // Notes that did not parse still show, without a section heading.
     expect(within(articles[1]).getByText("Hand-written notes")).toBeInTheDocument();
     expect(within(articles[1]).queryByRole("heading", { level: 4 })).toBeNull();
 

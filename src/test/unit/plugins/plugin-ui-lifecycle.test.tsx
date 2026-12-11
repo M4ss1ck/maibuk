@@ -9,11 +9,6 @@ const INSERTS = [
   [0, "~", { id: "1", type: 1, element: "maibuk-evil", children: [] }, 0],
 ] as unknown as RemoteMutationRecord[];
 
-/**
- * A runtime whose broker never answers a mount: the hook under test only needs
- * a broker to open the mount over (and a manifest for `customUi`), and every
- * reply is irrelevant here.
- */
 function fakeRuntime(): Pick<PluginRuntime, "broker" | "manifest" | "files" | "sendFrame"> {
   return {
     broker: {

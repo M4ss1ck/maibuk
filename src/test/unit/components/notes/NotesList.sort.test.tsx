@@ -1,5 +1,3 @@
-// The Notes sidebar's Sort (#524, ADR 0028): a view in both modes, and
-// leaving a list Sort keeps the order it showed as the Custom Order.
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -109,7 +107,6 @@ function renderList(notes: Note[], overrides: Partial<Parameters<typeof NotesLis
   return { props, rerender };
 }
 
-/** Note ids in display order, per list section. */
 function sectionIds() {
   return Object.fromEntries(
     screen
@@ -128,7 +125,6 @@ function sectionIds() {
   );
 }
 
-/** Note ids in display order inside one tree group (its virtualized section). */
 function groupIds(name: string) {
   const header = screen
     .getAllByText(name, { exact: true })

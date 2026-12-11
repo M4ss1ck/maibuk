@@ -1,11 +1,3 @@
-/**
- * The Tauri Plugin File Saver (ADR 0040): Rust shows the save dialog and
- * writes the bytes to a sibling `.part` file, so the webview only learns a
- * token. On desktop each chunk crosses IPC as raw bytes in order; Android
- * cannot deliver raw IPC, so each chunk crosses as base64 in a JSON body with
- * the token beside it. The commit ends the save, and any failure aborts it
- * before the error reaches the Plugin.
- */
 import { ReadableStream } from "node:stream/web";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { base64ToBytes } from "@/plugin-sdk/protocol";
@@ -14,12 +6,10 @@ const mockInvoke = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
 
-/** The Android JSON path's chunk limit, in decoded bytes. */
 const ANDROID_CHUNK_BYTES = 512 * 1024;
 
 type CreateSaver = typeof import("@/lib/platform/tauri/file-save")["createTauriPluginFileSaver"];
 
-/** Loads the saver with the platform's Android flag set as the test needs. */
 async function loadSaver(android: boolean): Promise<CreateSaver> {
   vi.resetModules();
   vi.doMock("@/lib/platform", () => ({ IS_ANDROID: android }));
@@ -27,7 +17,6 @@ async function loadSaver(android: boolean): Promise<CreateSaver> {
   return module.createTauriPluginFileSaver;
 }
 
-/** A `Blob` whose stream yields exactly `chunks`, which jsdom's own Blob cannot. */
 function blobOf(...chunks: Uint8Array[]): Blob {
   return {
     stream: () =>
@@ -40,7 +29,6 @@ function blobOf(...chunks: Uint8Array[]): Blob {
   } as unknown as Blob;
 }
 
-/** The arguments each `plugin_files_save_write` call carried. */
 function writeCalls(): unknown[] {
   return mockInvoke.mock.calls
     .filter(([command]) => command === "plugin_files_save_write")
@@ -108,7 +96,6 @@ describe("createTauriPluginFileSaver()", () => {
     expect(writes[1].token).toBe(7);
     expect(base64ToBytes(writes[0].data)).toEqual(first);
     expect(base64ToBytes(writes[1].data)).toEqual(second);
-    // The token travels in the body, so no header (and no raw bytes) is sent.
     for (const call of mockInvoke.mock.calls) {
       if (call[0] === "plugin_files_save_write") expect(call[2]).toBeUndefined();
     }

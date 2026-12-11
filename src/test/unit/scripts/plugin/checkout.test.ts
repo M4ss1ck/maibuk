@@ -1,11 +1,3 @@
-// Checkout resolution for an external Plugin repo (issue #455). The logic lives
-// in the template's `scripts/maibuk.mjs` (the single source both the CLI launch
-// and `setup.mjs` share): the flag wins over the env var which wins over
-// `maibuk.local.json`; a relative path there resolves against the Plugin root.
-// Every refusal names its source, the path tried, and what is missing; the
-// `Fix:` line depends on the failure kind (a wrong path names the source, a
-// valid checkout whose deps are missing asks for `pnpm install`); a path with
-// spaces works.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,7 +16,6 @@ function tempDir(prefix = "maibuk plugin root "): string {
   return root;
 }
 
-/** Fills a folder with everything a valid Maibuk checkout needs, creating it first. */
 function fillCheckout(root: string): string {
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, "package.json"), `${JSON.stringify({ name: "maibuk" })}\n`);
@@ -38,12 +29,10 @@ function fillCheckout(root: string): string {
   return root;
 }
 
-/** A valid Maibuk checkout folder whose path contains spaces. */
 function makeCheckout(): string {
   return fillCheckout(tempDir("maibuk checkout "));
 }
 
-/** A structurally valid checkout (name, CLI, SDK entry) whose deps are not installed. */
 function checkoutWithoutDeps(prefix: string): string {
   const root = tempDir(prefix);
   writeFileSync(join(root, "package.json"), `${JSON.stringify({ name: "maibuk" })}\n`);
@@ -54,14 +43,12 @@ function checkoutWithoutDeps(prefix: string): string {
   return root;
 }
 
-/** The exact `Fix:` line each source prints when it did not name a Maibuk checkout. */
 const STRUCTURAL_FIX = {
   flag: "Fix: pass the path of a Maibuk checkout to --maibuk.",
   env: "Fix: correct or unset MAIBUK_CHECKOUT, or run node scripts/setup.mjs --maibuk <path/to/maibuk>.",
   local: "Fix: node scripts/setup.mjs --maibuk <path/to/maibuk>.",
 } as const;
 
-/** The message `resolveMaibukCheckout` throws for `run`, asserting the error type. */
 function refusal(run: () => unknown): string {
   try {
     run();
@@ -72,7 +59,6 @@ function refusal(run: () => unknown): string {
   throw new Error("expected resolveMaibukCheckout to throw");
 }
 
-/** Calls the resolver the way each of the three sources would. */
 function viaSource(
   source: "flag" | "env" | "local",
   checkout: string,
@@ -190,16 +176,12 @@ describe("resolveMaibukCheckout()", () => {
 
       expect(message).toContain("node_modules is missing; dependencies are not installed");
       expect(message).toContain(`Fix: run "pnpm install" in ${checkout}.`);
-      // The bullet says what is missing; `pnpm install` appears once, in the Fix line.
       expect(message.match(/pnpm install/g)).toHaveLength(1);
     });
   }
 
-  it("(b) an incomplete node_modules (only .pnpm): names the launcher and the install fix", () => {
+  it("(b) an incomplete node_modules (only .pnpm) with the tsx launcher absent names the launcher and the install fix instead of a raw MODULE_NOT_FOUND stack trace", () => {
     const pluginRoot = tempDir();
-    // A checkout is otherwise complete, but its `node_modules` holds only the
-    // store folder: the launcher the bootstrap spawns is absent, which used to
-    // reach node as a raw MODULE_NOT_FOUND stack trace.
     const checkout = checkoutWithoutDeps("maibuk partial modules ");
     mkdirSync(join(checkout, "node_modules/.pnpm"), { recursive: true });
 

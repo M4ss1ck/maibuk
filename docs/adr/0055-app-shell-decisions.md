@@ -25,3 +25,9 @@ Governs: `src/components/Layout.tsx`
 src/components/StartupRedirect.tsx restores the last path with navigate() and then sets its checked gate inside startTransition. React Router updates its location in a transition, so an urgent state update would render the gated children at / first and briefly mount the Library screen before the restored route.
 
 Governs: `src/components/StartupRedirect.tsx`
+
+### Only src/lib/motion.ts names the OS reduced-motion media query
+
+REDUCED_MOTION_QUERY in src/lib/motion.ts is the only JS naming of the OS reduced-motion media query, and prefersReducedMotion in the same file reads the root data-motion attribute. ThemeProvider in src/components/ThemeProvider.tsx sets that attribute from the OS query and author settings, so a direct media query elsewhere bypasses the encoded author choice. The guard test in src/test/unit/lib/motion-readers.test.ts keeps every other JS reader on the attribute.
+
+Governs: `src/lib/motion.ts`

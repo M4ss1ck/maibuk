@@ -172,7 +172,6 @@ vi.mock("../../../lib/db", () => ({
   getDatabase: vi.fn(),
 }));
 
-// ── Component mocks ──
 vi.mock("../../../components/editor", () => ({
   ChapterList: () => <div data-testid="chapter-list" />,
   Editor: ({ onEscape }: { onEscape?: () => void }) => (
@@ -283,7 +282,7 @@ describe("BookEditor shortcuts", () => {
     expect(mockNavigateFn).toHaveBeenCalledWith("/");
   });
 
-  it("fires save and save-version shortcuts while editor content is focused", async () => {
+  it("fires save and save-version shortcuts while editor content is focused, with the Version save flushing only unsaved text", async () => {
     const user = userEvent.setup();
     enableRealShortcuts();
     render(<BookEditor />);
@@ -299,7 +298,6 @@ describe("BookEditor shortcuts", () => {
     editor.focus();
     await user.keyboard("{Control>}{Alt>}s{/Alt}{/Control}");
     await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
-    // Saving a Version flushes only unsaved text; the chapter was just saved.
     expect(mockUpdateChapter).not.toHaveBeenCalled();
   });
 
@@ -390,7 +388,6 @@ describe("BookEditor shortcuts", () => {
     expect(screen.getByRole("region", { name: "Target pane" })).toHaveFocus();
   });
 
-  // ── Existing coverage ──
   it("renders an h1 with data-route-heading and a main landmark", () => {
     const { container } = render(<BookEditor />);
     const headings = screen.getAllByRole("heading", { level: 1 });
@@ -435,12 +432,10 @@ describe("BookEditor shortcuts", () => {
     expect(titleBar!.contains(editorMain)).toBe(false);
     expect(titleBar!.querySelector('[data-focus-pane="chapters"]')).toBeNull();
 
-    // Desktop chapter pane is the visible one; the first is the mobile drawer.
     const desktopChapters = container.querySelectorAll<HTMLElement>(
       '[data-focus-pane="chapters"]'
     )[1];
     expect(desktopChapters).toBeDefined();
-    // The title bar comes before the chapter pane in document order.
     expect(
       titleBar!.compareDocumentPosition(desktopChapters!) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -458,11 +453,7 @@ describe("BookEditor shortcuts", () => {
     expect(container.querySelector('[data-focus-pane="book-title-bar"]')).toBeNull();
   });
 
-  // Regression: the "saved" badge scheduled a bare setTimeout to fall back to
-  // "idle". It outlived unmount, so the callback dispatched a React update after
-  // the test environment was torn down and the run died with
-  // "ReferenceError: window is not defined".
-  it("clears the pending save-status reset when the editor unmounts", async () => {
+  it("clears the pending save-status reset when the editor unmounts (regression: the bare setTimeout outlived unmount and died with window is not defined)", async () => {
     const setSpy = vi.spyOn(globalThis, "setTimeout");
     const clearSpy = vi.spyOn(globalThis, "clearTimeout");
     try {
@@ -474,7 +465,6 @@ describe("BookEditor shortcuts", () => {
       await user.keyboard("{Control>}s{/Control}");
       await waitFor(() => expect(mockUpdateChapter).toHaveBeenCalled());
 
-      // The 2s reset is the only timer the save path schedules at that delay.
       const resetTimers = setSpy.mock.results
         .filter((_, i) => setSpy.mock.calls[i][1] === 2000)
         .map((result) => result.value);

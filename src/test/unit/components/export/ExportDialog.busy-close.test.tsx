@@ -5,11 +5,6 @@ import { ExportDialog } from "@/components/export/ExportDialog";
 import { useModalStore } from "@/components/ui/modal-store";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
-// A busy export refuses every close path: the modal's registered closer (what
-// a navigating Command calls, issue #328) as well as Cancel. It used to refuse
-// only while "saving", so the whole generation step could be dismissed and
-// the download still fired after the dialog was gone.
-
 const { mockGenerateEpub, mockGetEpubStructure, mockListBookStyles } = vi.hoisted(() => ({
   mockGenerateEpub: vi.fn(),
   mockGetEpubStructure: vi.fn(),

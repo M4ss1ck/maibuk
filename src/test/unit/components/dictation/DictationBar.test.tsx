@@ -30,7 +30,6 @@ const listeningSnapshot = {
 };
 
 function renderControl(className?: string) {
-  // The live region lives in the app shell beside the control.
   return render(
     <MemoryRouter initialEntries={["/book/b1"]}>
       <Routes>
@@ -167,7 +166,7 @@ describe("DictationBar", () => {
     expect(toggle).not.toHaveBeenCalled();
   });
 
-  it("the settings button opens Settings on the Dictation section", async () => {
+  it("the settings button opens Settings on the Dictation section, waiting for Settings to load before scrolling unlike a bare hash link", async () => {
     const user = userEvent.setup();
     renderControl();
     await user.tab();
@@ -175,8 +174,6 @@ describe("DictationBar", () => {
     await user.tab();
     await user.keyboard("{Enter}");
     await screen.findByText("settings page");
-    // The row request waits for Settings to finish loading before it scrolls,
-    // which a bare hash link did not.
     expect(useSettingsRevealStore.getState()).toMatchObject({
       pendingRowId: "dictationEnabled",
       pendingAlign: "section",
@@ -200,7 +197,6 @@ describe("DictationBar", () => {
 
     const widthClass = picker.closest("[data-bar-part]")?.className ?? "";
     expect(widthClass).toContain("w-20");
-    // A comfortable touch target on coarse pointers.
     expect(picker).toHaveClass("w-full", "pointer-coarse:min-h-12");
 
     await user.keyboard("{Enter}{ArrowDown}{Enter}");
@@ -208,7 +204,6 @@ describe("DictationBar", () => {
     const english = screen.getByRole("button", { name: /dictation language/i });
     expect(english).toHaveTextContent("en");
     expect(english).toHaveAccessibleName(/English/);
-    // React Aria returns focus to the picker on the next frame.
     await waitFor(() => expect(english).toHaveFocus());
 
     await user.keyboard("{Enter}{ArrowDown}{Enter}");
@@ -248,7 +243,7 @@ describe("DictationBar", () => {
 });
 
 describe("DictationBar collapse", () => {
-  it("collapses to the microphone by keyboard and expands back", async () => {
+  it("collapses to the microphone by keyboard and expands back, with the same button staying focused so Space again undoes it", async () => {
     const user = userEvent.setup();
     renderControl();
     await user.tab();
@@ -264,7 +259,6 @@ describe("DictationBar collapse", () => {
     expect(screen.queryByRole("button", { name: "Dictation settings" })).toBeNull();
     expect(screen.getByRole("button", { name: /start dictation/i })).toBeInTheDocument();
     const expand = screen.getByRole("button", { name: "Expand dictation bar" });
-    // The same button stays focused, so Enter again undoes it.
     expect(expand).toHaveFocus();
     expect(expand).toHaveAttribute("aria-expanded", "false");
     expect(useDictationStore.getState().barCollapsed).toBe(true);
@@ -388,7 +382,6 @@ describe("DictationBarPreview", () => {
     const preview = container.querySelector("[data-dictation-bar-preview]")!;
     expect(preview).toHaveAttribute("aria-hidden", "true");
     expect(preview).not.toHaveClass("fixed");
-    // Same parts, same classes: the preview is the bar's real size.
     const previewParts = [...preview.querySelectorAll("[data-bar-part]")].map((el) => [
       el.getAttribute("data-bar-part"),
       el.className,

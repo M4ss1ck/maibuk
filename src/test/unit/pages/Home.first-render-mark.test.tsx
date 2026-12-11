@@ -57,7 +57,6 @@ const originalMark = timing.mark;
 
 const mark = vi.fn();
 
-/** A fresh `@/pages/Home` module, so the page-load mark flag starts clean. */
 async function renderHome() {
   vi.resetModules();
   const { Home } = await import("@/pages/Home");
@@ -89,12 +88,10 @@ describe("Home first-render mark", () => {
     expect(mark).toHaveBeenCalledTimes(1);
     expect(mark).toHaveBeenCalledWith("app.gallery.first-render");
 
-    // Re-mount the same module's Gallery: the page-load flag must hold.
     first.view.unmount();
     render(<first.Home />);
     await waitFor(() => expect(screen.getByText("Alpha")).toBeInTheDocument());
 
-    // The flag guards a remount inside the same page load.
     expect(mark).toHaveBeenCalledTimes(1);
   });
 

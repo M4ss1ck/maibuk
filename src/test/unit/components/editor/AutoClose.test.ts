@@ -33,7 +33,6 @@ function commitComposedQuote(editor: Editor, at: number) {
 
 describe("AutoClose", () => {
   it.each([
-    // [typed key, expected open glyph, expected close glyph]
     ["(", "(", ")"],
     ["[", "[", "]"],
     ["{", "{", "}"],
@@ -129,7 +128,6 @@ describe("AutoClose", () => {
 
   it("remains active inside an inline code mark", () => {
     const editor = makeEditor("<p><code>foo</code></p>");
-    // Position 2 is between 'f' and 'oo' inside the <code> mark.
     editor.commands.setTextSelection(2);
 
     expect(type(editor, "(")).toBe(true);
@@ -179,14 +177,11 @@ describe("AutoClose", () => {
       cancelable: true,
       bubbles: true,
     });
-    // jsdom may not expose a writable isComposing in the constructor options;
-    // force it via Object.defineProperty so the handler sees composition.
     Object.defineProperty(event, "isComposing", { value: true });
 
     const prevented = !el.dispatchEvent(event);
 
     expect(prevented).toBe(false);
-    // The editor document should be unchanged — autoclose must not engage.
     expect(editor.getText()).toBe("");
     editor.destroy();
   });
@@ -342,7 +337,6 @@ describe("AutoClose double quotes in the writing language", () => {
     });
   }
 
-  /** The document text with the caret drawn into it as `|`. */
   function textWithCaret(editor: Editor): string {
     const text = editor.getText();
     const position = editor.state.selection.from - 1;

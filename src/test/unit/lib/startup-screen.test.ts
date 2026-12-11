@@ -41,13 +41,11 @@ describe("endBooting()", () => {
 });
 
 describe("startupEntranceDelay()", () => {
-  /** The inline screen index.html paints, with a stubbed entrance animation. */
   function mountStartupScreen(currentTime?: number | null): void {
     const screen = document.createElement("div");
     screen.id = "startup-screen";
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     if (currentTime !== undefined) {
-      // jsdom has no Element.getAnimations; the browser returns the running entrance.
       Object.defineProperty(svg, "getAnimations", {
         value: () => [{ currentTime }],
         configurable: true,
@@ -107,11 +105,10 @@ describe("startupEntranceDelay()", () => {
     expect(startupEntranceDelay(() => 2000)).toBeNull();
   });
 
-  it("holds the end state when the entrance finished while waiting for the first render", () => {
+  it("holds the end state when the entrance finished while waiting for the first render, instead of restarting the entrance under React", () => {
     mountStartupScreen(200);
     captureStartupScreen(document, () => 0);
 
-    // A null here would restart the entrance under React: the flicker #624 removes.
     expect(startupEntranceDelay(() => 400)).toBe("-600ms");
   });
 

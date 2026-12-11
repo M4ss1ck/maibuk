@@ -263,9 +263,6 @@ describe("OutlineRail", () => {
   });
 
   it("focuses the text before it scrolls to the heading", async () => {
-    // WebKit cancels a running smooth scroll when the text takes focus, and
-    // Tiptap's focus command waits a frame: a click moved the caret and left
-    // the page where it was. The scroll must start with focus already there.
     const user = userEvent.setup();
     const editor = makeEditor(CONTENT);
     render(<Harness editor={editor} />);

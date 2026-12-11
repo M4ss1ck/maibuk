@@ -236,16 +236,14 @@ describe("ImageView", () => {
     document.body.style.userSelect = "";
   });
 
-  it("leaves an IME Enter in the image caption for the IME", () => {
+  it("leaves an IME Enter in the image caption for the IME and blocks a plain Enter from starting a new line in the caption", () => {
     renderImage();
     const caption = document.querySelector(".image-caption");
     if (!(caption instanceof HTMLElement)) throw new Error("Missing image caption");
 
-    // An IME's Enter must not be swallowed: the composition needs it to commit.
     expect(fireEvent.keyDown(caption, { key: "Enter", isComposing: true })).toBe(true);
     expect(fireEvent.keyDown(caption, { key: "Enter", keyCode: 229 })).toBe(true);
 
-    // The author's Enter still never starts a new line in the caption.
     expect(fireEvent.keyDown(caption, { key: "Enter" })).toBe(false);
   });
 
@@ -380,9 +378,6 @@ describe("ImageView", () => {
       } as unknown as NodeViewProps["node"],
     });
 
-  // A pasted 64px picture once filled the page: a figure with no width of its
-  // own drew at 100%. It draws at the picture's own width, which CSS caps at
-  // the page (.natural-width in index.css).
   it.each([
     null,
     "auto",
@@ -404,7 +399,6 @@ describe("ImageView", () => {
     expect(figure).toHaveStyle({ width: "50%" });
   });
 
-  // jsdom never loads a picture; mark it loaded so its drawn width counts.
   function loadPicture() {
     const picture = document.querySelector("img");
     if (!picture) throw new Error("Missing picture");
@@ -445,7 +439,6 @@ describe("ImageView", () => {
     renderImage(props);
     loadPicture();
 
-    // The picture is drawn 500px wide on a 1000px page: 50%.
     const decrease = screen.getByRole("button", { name: "editor.decreaseImageWidth" });
     const increase = screen.getByRole("button", { name: "editor.increaseImageWidth" });
     expect(decrease).toBeEnabled();
@@ -465,8 +458,6 @@ describe("ImageView", () => {
     expect(screen.getByRole("button", { name: "editor.decreaseImageWidth" })).toBeEnabled();
   });
 
-  // A 64px picture on a 1000px page is drawn at 6%: smaller than a step allows,
-  // so it cannot shrink, and growing starts from 6%, not from the 10% floor.
   it("grows a picture smaller than the minimum one step from its own size", async () => {
     drawFigureAt(64);
     const user = userEvent.setup();
@@ -488,8 +479,6 @@ describe("ImageView", () => {
     expect(screen.getByRole("button", { name: "editor.increaseImageWidth" })).toBeDisabled();
   });
 
-  // A centered picture grows on both sides, so a corner drag counts twice; a
-  // picture pinned to one side grows only on the dragged side.
   it.each([
     ["left", "se", 50, "55%"],
     ["right", "sw", -50, "55%"],

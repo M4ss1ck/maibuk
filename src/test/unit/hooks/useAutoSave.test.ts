@@ -59,14 +59,12 @@ describe("useDebouncedCallback()", () => {
       vi.advanceTimersByTime(200);
     });
 
-    // Should not have been called yet (200ms after second call)
     expect(callback).not.toHaveBeenCalled();
 
     act(() => {
       vi.advanceTimersByTime(100);
     });
 
-    // Now 300ms after second call
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledWith("second");
   });
@@ -88,7 +86,7 @@ describe("useDebouncedCallback()", () => {
     expect(callback).not.toHaveBeenCalled();
   });
 
-  it("cancel() drops the pending call", () => {
+  it("cancel() drops the pending call and a later call is scheduled normally", () => {
     const callback = vi.fn();
     const { result } = renderHook(() => useDebouncedCallback(callback, 300));
 
@@ -100,7 +98,6 @@ describe("useDebouncedCallback()", () => {
 
     expect(callback).not.toHaveBeenCalled();
 
-    // A call after cancel() is scheduled normally.
     act(() => {
       result.current("fresh");
       vi.advanceTimersByTime(300);
@@ -163,7 +160,6 @@ describe("useDebouncedCallback()", () => {
       },
     });
 
-    // Update the callback
     rerender({
       cb: () => {
         counter = 2;
@@ -208,7 +204,6 @@ describe("useAutoSave()", () => {
       result.current.save("data1");
     });
 
-    // Not yet called (debounced)
     expect(saveFn).not.toHaveBeenCalled();
   });
 
@@ -239,7 +234,6 @@ describe("useAutoSave()", () => {
       vi.advanceTimersByTime(500);
     });
 
-    // Allow microtasks to complete
     await act(async () => {
       await vi.runAllTimersAsync();
     });

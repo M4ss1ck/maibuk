@@ -3,8 +3,6 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Button as AriaButton } from "react-aria-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-// Guards the private path: Tab order comes from React Aria itself, so an
-// upgrade that moves it fails here instead of silently reordering Tab.
 import { getFocusableTreeWalker } from "react-aria/private/focus/FocusScope";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ItemActionsMenu } from "@/components/ui/ItemActionsMenu";
@@ -232,7 +230,6 @@ describe("focus.activate in a form field", () => {
           <input aria-label="Agree" type="checkbox" />
           <textarea aria-label="Notes" />
         </form>
-        {/* The New Book dialog's button sits outside its form, tied by `form`. */}
         {withButton && (
           <button type="submit" form="book-form" disabled={submitDisabled}>
             Create

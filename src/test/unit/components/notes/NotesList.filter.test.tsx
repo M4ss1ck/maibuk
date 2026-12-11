@@ -188,7 +188,6 @@ describe("NotesList Note Filter", () => {
     ];
     renderList({ notes: filed, books });
 
-    // Alpha is filtered out, so its Book group goes and the one with notes stays.
     expect(screen.queryByTestId("book-group-book-a")).not.toBeInTheDocument();
     expect(screen.getByTestId("book-group-book-b")).toBeInTheDocument();
     expect(screen.queryByTestId("book-group-unfiled")).not.toBeInTheDocument();
@@ -211,7 +210,6 @@ describe("NotesList Note Filter", () => {
   });
 
   it("binds the Note Filter Commands on this screen", () => {
-    // Clear filters is bound only while there is something to clear.
     setFilters({ tags: ["task"] });
     renderList();
 
@@ -234,7 +232,6 @@ describe("NotesList Note Filter", () => {
     const user = userEvent.setup();
     renderList();
     const editor = document.createElement("div");
-    // jsdom has no contentEditable property; the attribute is what the app reads.
     editor.setAttribute("contenteditable", "true");
     editor.tabIndex = 0;
     document.body.append(editor);

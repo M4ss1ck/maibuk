@@ -2,13 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Launch parses and holds only what the first screen needs (RAM, PR #680).
-// These read the sources, because a single static import puts a whole
-// screen or library back into the launch chunk without any test noticing.
-
 const read = (path: string) => readFileSync(resolve(__dirname, "../../..", path), "utf8");
 
-/** The specifiers a file imports statically (not `import()`, not `import type`). */
 function staticImports(source: string): string[] {
   return [...source.matchAll(/^import (?!type )[^;]*?from "([^"]+)";/gms)].map((m) => m[1] ?? "");
 }
@@ -20,7 +15,6 @@ describe("launch chunk", () => {
   });
 });
 
-/** The modules behind PDF and image export: @react-pdf and html-to-image, about 1.5 MB. */
 const EXPORT_RUNTIMES = [
   "@/features/export/pdf-generator",
   "@/features/export/document-pdf",

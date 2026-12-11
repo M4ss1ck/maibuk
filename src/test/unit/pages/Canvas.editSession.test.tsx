@@ -81,8 +81,6 @@ vi.mock("../../../features/canvas/drawing/DrawingCaptureOverlay", () => ({
   DrawingCaptureOverlay: () => null,
 }));
 
-// The header now hosts the real sync button; keep edit-session tests isolated
-// from the sync flow while still accepting its contextual scope wiring.
 vi.mock("@/components/sync/SyncStatusButton", () => ({
   SyncStatusButton: (_props: { defaultScope?: string }) => <button type="button">sync</button>,
 }));
@@ -123,7 +121,6 @@ async function settle(): Promise<void> {
   await act(async () => {});
 }
 
-/** Flush microtask chains until the editor settles (flow or error screen). */
 async function settleRender(): Promise<void> {
   for (let i = 0; i < 25; i++) {
     await act(async () => {});
@@ -187,7 +184,6 @@ describe("Canvas Edit Session", () => {
       vi.advanceTimersByTime(1500);
     });
     await settle();
-    // The debounced save resolves through the shared write queue; wait for it.
     const lastSave = saveDocSpy.mock.results[saveDocSpy.mock.results.length - 1];
     if (lastSave) await act(async () => void (await lastSave.value));
     await settle();
@@ -227,8 +223,6 @@ describe("Canvas Edit Session", () => {
     });
     await settle();
 
-    // The outside write flushed the session first: the pending edit reached
-    // its save (and the store) before the outside doc landed.
     expect(saveDocSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         nodes: expect.arrayContaining([expect.objectContaining({ id: "mine" })]),
@@ -245,8 +239,6 @@ describe("Canvas Edit Session", () => {
     await settleRender();
     expect(screen.getByTestId("flow")).toBeInTheDocument();
 
-    // The label already reads "saved" before the move, so it proves nothing;
-    // assert no save is attempted instead.
     const saveDocSpy = vi.spyOn(useCanvasStore.getState(), "saveDoc");
     saveDocSpy.mockClear();
     act(() => {
@@ -327,8 +319,6 @@ describe("Canvas Edit Session", () => {
     await settle();
 
     expect(useCanvasStore.getState().doc.nodes.map((node) => node.id)).toEqual(["remote-1"]);
-    // Let the session run past its save delay: nothing local to save, so the
-    // pulled doc stands and no clock moves.
     await act(async () => {
       vi.advanceTimersByTime(2000);
     });
@@ -360,7 +350,6 @@ describe("Canvas Edit Session", () => {
     expect(screen.getByText("canvas.newerCanvasTitle")).toBeInTheDocument();
     expect(screen.queryByText("canvas.replaceWithEmptyCanvas")).not.toBeInTheDocument();
 
-    // Let any session timer run: the read-only doc is never written back.
     await act(async () => {
       vi.advanceTimersByTime(2000);
     });

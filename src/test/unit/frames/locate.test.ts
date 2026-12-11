@@ -100,14 +100,13 @@ describe("locateAll", () => {
     ]);
   });
 
-  it("excludes aria-hidden, hidden and display:none subtrees from role matches", () => {
+  it("excludes aria-hidden, hidden and display:none subtrees from role matches, while CSS locators do not filter by accessibility, as in Playwright", () => {
     mount(`
       <div aria-hidden="true"><button id="h1">Hidden</button></div>
       <div hidden><button id="h2">Hidden two</button></div>
       <button id="h3" style="display:none">Css hidden</button>
       <button id="shown">Shown</button>`);
     expect(locateAll([{ kind: "role", role: "button" }])).toEqual([byId("shown")]);
-    // CSS locators do not filter by accessibility, as in Playwright.
     expect(locateAll([{ kind: "css", selector: "#h1" }])).toEqual([byId("h1")]);
   });
 
@@ -185,7 +184,6 @@ describe("locateAll", () => {
   it("keeps only the visible matches with visible()", () => {
     mount(`<button id="v1">Save</button><button id="v2">Save</button>`);
     const visibleButton = byId("v2");
-    // jsdom has no layout: give one button a box, leave the other empty.
     vi.spyOn(visibleButton, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 40, 20));
     const save: LocateStep = { kind: "role", role: "button", name: "Save", exact: true };
     expect(locateAll([save])).toHaveLength(2);
@@ -198,7 +196,6 @@ describe("locateAll", () => {
       `<section role="dialog" id="d" style="display: contents"><input id="i" type="search" aria-label="Find by name"></section>` +
         `<section role="dialog" id="e" style="display: contents"><span>empty</span></section>`
     );
-    // jsdom has no layout: only the first dialog's child gets a box.
     vi.spyOn(byId("i"), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 30));
     const dialog: LocateStep = { kind: "role", role: "dialog" };
     expect(locateAll([dialog, { kind: "visible" }])).toEqual([byId("d")]);
