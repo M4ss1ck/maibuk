@@ -100,6 +100,7 @@ export interface ProgressCardProps {
   onCancel: () => void;
   onViewReport: () => void;
   complete: boolean;
+  reportable?: boolean;
   class?: string;
 }
 
@@ -113,6 +114,7 @@ export function ProgressCard({
   onCancel,
   onViewReport,
   complete,
+  reportable = true,
   class: extra,
 }: ProgressCardProps) {
   return (
@@ -124,9 +126,11 @@ export function ProgressCard({
       <div class="kit-progress-card__row">
         <span class="kit-progress-card__count">{countText}</span>
         {complete ? (
-          <Button variant="secondary" onClick={onViewReport}>
-            {viewReportLabel}
-          </Button>
+          reportable ? (
+            <Button variant="secondary" onClick={onViewReport}>
+              {viewReportLabel}
+            </Button>
+          ) : null
         ) : (
           <Button variant="ghost" onClick={onCancel}>
             {cancelLabel}

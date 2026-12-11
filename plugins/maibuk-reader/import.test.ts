@@ -612,6 +612,39 @@ describe("collisions (#949)", () => {
     }
   });
 
+  it("rejects when a collision's File Grant cannot be released", async () => {
+    const ctx = setup();
+    const { host, client, library, pickFolder } = ctx;
+    try {
+      await shelfWithMiddlemarch(ctx);
+      const report = await runImport(
+        { client, library },
+        await pickFolder([
+          { name: "middlemarch-2.epub", bytes: metaEpub("Middlemarch", "George Eliot", "second") },
+        ]),
+        folder
+      );
+      const failure = Object.assign(new Error("denied"), { code: "permission-denied" });
+      const failing = {
+        ...client,
+        files: {
+          ...client.files,
+          release: async () => {
+            throw failure;
+          },
+        },
+      } as ReaderClient;
+
+      await expect(
+        applyCollisionChoices({ client: failing, library }, report, {
+          [report.collisions[0].id]: "skip",
+        })
+      ).rejects.toBe(failure);
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("Replace keeps the old Document's Collections and drops its Reading Position, Bookmarks, and Highlights", async () => {
     const ctx = setup();
     const { host, client, library, pickFolder, shelf, storage } = ctx;

@@ -106,6 +106,7 @@ export function ImportCard({ state, labels, onCancel, onViewReport, onDismiss }:
         cancelLabel={labels.importCancel}
         viewReportLabel={labels.importViewReport}
         complete={finished}
+        reportable={state.status === "done"}
         onCancel={onCancel}
         onViewReport={onViewReport}
       />
