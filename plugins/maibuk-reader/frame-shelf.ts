@@ -1,13 +1,3 @@
-/**
- * The Shelf's Frame view model (#944): the rows, labels, and removal copy the
- * Worker hands its Frame over the wire. Everything here is a plain value in and
- * a plain value out, built from the Shelf row, Reader's runtime catalogs, and
- * the same progress rules the host-rendered page used.
- *
- * The File Grant and Fingerprint stay in the Worker: `FrameShelfEntry` carries
- * only what the Frame draws, so the author's file never leaks across the port.
- */
-
 import type {
   FrameImportState,
   FrameShelfEntry,
@@ -28,13 +18,8 @@ import {
   shelfStatus,
 } from "./shelf";
 
-/** The generated cover's eight tone pairs. */
 const TONE_COUNT = 8;
 
-/**
- * One of the generated cover's eight tones, stable for a Document id: the same
- * Document keeps its cover color across launches and reorders.
- */
 export function shelfTone(id: string): number {
   let hash = 0x811c9dc5;
   for (let index = 0; index < id.length; index++) {
@@ -44,10 +29,6 @@ export function shelfTone(id: string): number {
   return (hash >>> 0) % TONE_COUNT;
 }
 
-/**
- * The progress line for one row, localized: New until the Document is opened,
- * then its page or percentage (0% before a position is saved).
- */
 function progressText(language: string, entry: ShelfEntry, status: ShelfStatus): string {
   if (status === "finished") {
     return translate(language, "shelf.frame.finishedLabel");
@@ -67,11 +48,6 @@ function progressText(language: string, entry: ShelfEntry, status: ShelfStatus):
   return format(translate(language, "shelf.progress.percent"), { percent: summary.percent });
 }
 
-/**
- * The whole percentage the drawn progress bar shows, or null when the Shelf
- * knows nothing yet. A page out of its count becomes the same whole percentage
- * the text does not spell out; a finished Document is always full.
- */
 function progressPercent(entry: ShelfEntry, status: ShelfStatus): number | null {
   const progress = entry.progress;
   if (status === "new") return null;
@@ -84,11 +60,6 @@ function progressPercent(entry: ShelfEntry, status: ShelfStatus): number | null 
   return Math.min(100, Math.max(0, summary.percent));
 }
 
-/**
- * The state line for a file Reader cannot read, or null when it is readable.
- * The glossary calls a browser permission re-request a Missing Document too, so
- * `needs-permission` wears the same chip; an unreadable file says what it is.
- */
 function statusText(language: string, entry: ShelfEntry): string | null {
   switch (entry.state) {
     case "missing":
@@ -101,10 +72,6 @@ function statusText(language: string, entry: ShelfEntry): string | null {
   }
 }
 
-/**
- * The file size the Fingerprint's leading `${size}:` carries, localized, or null
- * when the Fingerprint does not start with a whole byte count.
- */
 function sizeLabel(language: string, fingerprint: string): string | null {
   const colon = fingerprint.indexOf(":");
   if (colon < 0) return null;
@@ -114,11 +81,6 @@ function sizeLabel(language: string, fingerprint: string): string | null {
   return Number.isFinite(bytes) ? sizeText(language, bytes) : null;
 }
 
-/**
- * The time left to finish one Document at the speed it is read, localized, or
- * null until the Document is reading with a known speed and position. Never
- * less than a minute; from an hour on, the nearest whole hour.
- */
 function timeLeftLabel(
   language: string,
   entry: ShelfEntry,
@@ -137,7 +99,6 @@ function timeLeftLabel(
   return format(translate(language, "shelf.frame.hoursLeft"), { hours });
 }
 
-/** One Shelf row as the Frame draws it. */
 export function frameShelfEntry(
   language: string,
   entry: ShelfEntry,
@@ -165,12 +126,6 @@ export function frameShelfEntry(
   };
 }
 
-/**
- * A ready Shelf and every row it draws, localized in one language, with the
- * author's Collections (#946). Each row names the Collections it is filed in;
- * an id a Collection keeps for a Document no longer on the Shelf draws nothing.
- * `stats` (when given) gives each row its time left.
- */
 export function frameShelfState(
   language: string,
   entries: readonly ShelfEntry[],
@@ -196,7 +151,6 @@ export function frameShelfState(
   };
 }
 
-/** The localized Shelf strings the Frame shows. */
 export function frameShelfLabels(language: string): FrameShelfLabels {
   return {
     shelf: translate(language, "page.shelf"),
@@ -334,32 +288,23 @@ export function frameShelfLabels(language: string): FrameShelfLabels {
   };
 }
 
-/** The real counts that disappear with a Document. */
 export interface ShelfRemovalCounts {
   bookmarks: number;
   highlights: number;
   notes: number;
 }
 
-/** The localized Remove from Shelf confirmation: its title, body, and stats line. */
 export interface ShelfRemovalCopy {
   title: string;
   body: string;
   stats: string;
 }
 
-/** A count with its singular or plural noun, such as "1 Bookmark" or "3 Bookmarks". */
 function countNoun(language: string, count: number, one: ReaderKey, other: ReaderKey): string {
   const noun = translate(language, count === 1 ? one : other);
   return `${count} ${noun}`;
 }
 
-/**
- * The Remove from Shelf copy for one Document, built from the Bookmarks,
- * Highlights, and notes the Worker really found. Reading Stats stay: the last
- * line names the Document's reading time from Reading Stats, as Document stats
- * shows it, or says they are kept when it is under half a minute (#1000).
- */
 export function shelfRemovalCopy(
   language: string,
   title: string,
@@ -377,8 +322,6 @@ export function shelfRemovalCopy(
           { count: counts.notes }
         );
   const singular = counts.bookmarks === 1 || counts.highlights === 1;
-  // Spanish names the nouns in the placeholder, so every count gets them; the
-  // English plural template already spells "Bookmarks" and "Highlights".
   const nounPhrases = singular || baseLanguage(language) === "es";
   return {
     title: format(translate(language, "shelf.frame.removeTitle"), { title }),
@@ -413,7 +356,6 @@ export function shelfRemovalCopy(
   };
 }
 
-/** "14 h 20 min", "6 h", or "9 min", as Document stats writes a duration. */
 function readingDuration(language: string, ms: number): string {
   const minutes = Math.round(ms / 60_000);
   const hours = Math.floor(minutes / 60);
@@ -433,12 +375,10 @@ const UNREADABLE_REASON: Readonly<Record<UnreadableReason, ReaderKey>> = {
   unreadable: "shelf.import.reason.unreadable",
 };
 
-/** A count in its singular or plural template, such as "1 file found". */
 function countText(language: string, count: number, one: ReaderKey, other: ReaderKey): string {
   return format(translate(language, count === 1 ? one : other), { count });
 }
 
-/** The card's title: what is being imported, or that it finished or was cancelled. */
 function importTitle(
   language: string,
   status: ImportState["status"],
@@ -457,7 +397,6 @@ function importTitle(
   return format(translate(language, key), { name: source.name });
 }
 
-/** "96 added · 22 already on Shelf · 3 relinked · 1 unreadable"; a zero past "added" stays out. */
 function importCounts(language: string, report: ImportReport): string {
   const parts = [
     countText(
@@ -491,7 +430,6 @@ function importCounts(language: string, report: ImportReport): string {
   return parts.join(" · ");
 }
 
-/** Where the files came from, how many, and when the Import finished or was cancelled. */
 function importSubtitle(language: string, report: ImportReport): string {
   const { source } = report;
   const parts = [
@@ -510,7 +448,6 @@ function importSubtitle(language: string, report: ImportReport): string {
   return parts.join(" · ");
 }
 
-/** The line about files the Import found twice and added once, or "". */
 function duplicatesText(language: string, report: ImportReport): string {
   if (report.duplicates <= 0) return "";
   return report.source.kind === "folder"
@@ -528,7 +465,6 @@ function duplicatesText(language: string, report: ImportReport): string {
       );
 }
 
-/** A size in megabytes with one decimal, never below 0.1, such as "2.4 MB". */
 function sizeText(language: string, bytes: number): string {
   const megabytes = Math.max(0.1, bytes / (1024 * 1024));
   const size = new Intl.NumberFormat(language, {
@@ -538,21 +474,18 @@ function sizeText(language: string, bytes: number): string {
   return format(translate(language, "shelf.import.fileSize"), { size });
 }
 
-/** A fraction as a whole percentage, such as "34%" (or "34 %" in Spanish). */
 function percentText(language: string, fraction: number): string {
   return new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 0 }).format(
     fraction
   );
 }
 
-/** "A, B and C" with the catalog's own "and". */
 function joinItems(language: string, items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
   const and = translate(language, "shelf.import.and");
   return `${items.slice(0, -1).join(", ")} ${and} ${items[items.length - 1]}`;
 }
 
-/** One collision with every string the report draws (#949). */
 function frameCollision(language: string, collision: ImportCollision): FrameImportCollision {
   const { existing } = collision;
   const status = shelfStatus(existing);
@@ -613,11 +546,6 @@ function frameCollision(language: string, collision: ImportCollision): FrameImpo
   };
 }
 
-/**
- * The background Import as the Shelf's card and report draw it (#948), every
- * string localized here so the Frame only lays it out. File names stay as the
- * host gave them; the host never hands Reader a path.
- */
 export function frameImportState(language: string, state: ImportState): FrameImportState {
   const { report, status } = state;
   return {

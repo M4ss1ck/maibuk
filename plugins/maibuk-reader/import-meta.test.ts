@@ -47,26 +47,25 @@ function cbz(files: Record<string, string>): Uint8Array {
   return zipSync(out);
 }
 
-/** A PalmDB file with one MOBI record0, a 232-byte MOBI header, and an optional EXTH block. */
 function mobi(opts: {
   encoding: number;
   fullName: string;
   exth: Array<[number, Uint8Array]> | null;
 }): Uint8Array {
-  const r0 = 86; // 78-byte PalmDB header, then one 8-byte record-info entry
+  const r0 = 86;
   const mobiLen = 232;
   const exthBytes = opts.exth
     ? opts.exth.reduce((sum, [, data]) => sum + 8 + data.byteLength, 12)
     : 0;
-  const exthStart = 16 + mobiLen; // relative to record0
+  const exthStart = 16 + mobiLen;
   const nameOff = exthStart + exthBytes;
   const name = Uint8Array.from(opts.fullName, (c) => c.charCodeAt(0));
   const total = r0 + nameOff + name.byteLength;
   const buf = new Uint8Array(total);
   const dv = new DataView(buf.buffer);
-  dv.setUint16(76, 1); // record count
-  dv.setUint32(78, r0); // record 0 offset
-  dv.setUint16(r0, 1); // PalmDOC compression
+  dv.setUint16(76, 1);
+  dv.setUint32(78, r0);
+  dv.setUint16(r0, 1);
   buf.set(strToU8("MOBI"), r0 + 16);
   dv.setUint32(r0 + 20, mobiLen);
   dv.setUint32(r0 + 28, opts.encoding);
@@ -90,7 +89,6 @@ function mobi(opts: {
   return buf;
 }
 
-/** Latin-1 bytes: each character is one byte, which is how a PDF literal stores Western text. */
 const latin1 = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 
 describe("readFileMeta: epub", () => {
@@ -268,7 +266,6 @@ describe("readFileMeta: mobi and azw3", () => {
   });
 
   it("reads the committed fixture", async () => {
-    // No EXTH block: the title is the full name in record0 ("Notes").
     expect(await meta(fixture("story.mobi"), "mobi")).toEqual({ title: "Notes", author: "" });
   });
 });
@@ -311,7 +308,6 @@ describe("readFileMeta: pdf", () => {
 
   it("reads the committed fixture without throwing", async () => {
     const result = await meta(fixture("twelve-pages.pdf"), "pdf");
-    // Its outline names chapters with /Title; it has no information dictionary title.
     expect(result).toEqual({ title: "", author: "" });
   });
 });
@@ -336,7 +332,6 @@ describe("readFileMeta: resilience", () => {
     const failing = async () => {
       throw new Error("disk gone");
     };
-    // Size exceeds the head, so the PDF path must read the tail and the read rejects.
     await expect(readFileMeta(failing, 200, "pdf", new Uint8Array(100))).resolves.toEqual({
       title: "",
       author: "",

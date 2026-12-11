@@ -1,17 +1,3 @@
-/**
- * Reader's fixtures (#653): the committed files must still be exactly what
- * `scripts/generate-fixtures.mjs` writes, and each must carry the structure the
- * Reader tests rely on — PDFs with twelve pages that each draw their number, an
- * outline and page labels; a password PDF that really opens with `reader`; an
- * EPUB with two spine chapters, a fixed-layout one, and an encrypted one; a CBZ
- * of eight pages; an FB2; and MOBI/AZW3 files whose PalmDB headers carry the
- * version and encryption flag the Reader reads. The PDFs are parsed by the
- * vendored pdf.js itself, the engine Reader runs, through the helpers below;
- * `pdf-lib` and `openZip` read the structure beside it. The two bench-only image
- * fixtures (#925) are generated per run, so only their zip shape and size are
- * checked here.
- */
-
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,7 +16,6 @@ afterAll(() => {
   rmSync(generated, { recursive: true, force: true });
 });
 
-/** Every fixture the generator writes, in a stable order. */
 const FIXTURES = [
   "twelve-pages.pdf",
   "password.pdf",
@@ -45,10 +30,6 @@ const FIXTURES = [
   "drm.mobi",
 ];
 
-/**
- * Runs the committed generator in a scratch directory laid out like the Plugin
- * folder — `scripts/` beside `fixtures/` — and returns the bytes it wrote.
- */
 function regenerate(): Record<string, Buffer> {
   const scripts = join(generated, "scripts");
   const output = join(generated, "fixtures");
@@ -59,29 +40,24 @@ function regenerate(): Record<string, Buffer> {
   return Object.fromEntries(FIXTURES.map((name) => [name, readFileSync(join(output, name))]));
 }
 
-/** The committed bytes of one fixture. */
 function fixture(name: string): Uint8Array {
   return new Uint8Array(readFileSync(join(HERE, name)));
 }
 
-/** One page's text, as pdf.js reports it. */
 interface PdfTextPage {
   getTextContent(): Promise<{ items: { str?: string }[] }>;
 }
 
-/** A loaded pdf.js document: the page count and one page's text. */
 interface PdfDocument {
   numPages: number;
   getPage(pageNumber: number): Promise<PdfTextPage>;
 }
 
-/** The task `getDocument` returns; destroying it tears down the fake Worker. */
 interface PdfLoadingTask {
   promise: Promise<PdfDocument>;
   destroy(): Promise<void>;
 }
 
-/** The slice of pdf.js this file drives. */
 interface PdfJs {
   getDocument(params: Record<string, unknown>): PdfLoadingTask;
   GlobalWorkerOptions: { workerSrc: string };
@@ -90,12 +66,6 @@ interface PdfJs {
 
 let pdfjsModule: Promise<PdfJs> | null = null;
 
-/**
- * The vendored pdf.js, loaded into the plain Node test. Its browser build needs
- * what a Worker supplies: the core-js polyfills Node lacks
- * (`Uint8Array.prototype.toHex`), `self`, and a `workerSrc` pointing at the
- * vendored worker so pdf.js's fake Worker can start. Loaded once per file.
- */
 function pdfjs(): Promise<PdfJs> {
   pdfjsModule ??= (async () => {
     const vendor = join(__dirname, "vendor", "pdfjs");
@@ -111,7 +81,6 @@ function pdfjs(): Promise<PdfJs> {
   return pdfjsModule;
 }
 
-/** Opens one committed fixture with pdf.js, or rejects with its PasswordException. */
 async function openPdf(name: string, password?: string): Promise<PdfLoadingTask> {
   const module = await pdfjs();
   return module.getDocument({
@@ -121,19 +90,16 @@ async function openPdf(name: string, password?: string): Promise<PdfLoadingTask>
   });
 }
 
-/** The text on one page of an open pdf.js document. */
 async function pageText(document: PdfDocument, pageNumber: number): Promise<string> {
   const page = await document.getPage(pageNumber);
   const content = await page.getTextContent();
   return content.items.map((item) => item.str ?? "").join("");
 }
 
-/** A ranged read over `bytes`, the way the Worker opens an archive. */
 function ranged(bytes: Uint8Array) {
   return async (offset: number, length: number) => bytes.subarray(offset, offset + length);
 }
 
-/** The big-endian uint16/uint32 a PalmDB header stores. */
 function u16be(bytes: Uint8Array, offset: number): number {
   return ((bytes[offset] as number) << 8) | (bytes[offset + 1] as number);
 }
@@ -167,7 +133,6 @@ describe("the fixture generator", () => {
     expect(pdf.getPageCount()).toBe(12);
     const source = readFileSync(join(HERE, "twelve-pages.pdf"), "latin1");
     expect(source).toContain("/Outlines");
-    // Roman prelims for pages 1 and 2, then decimal from page 3 on.
     expect(source).toContain("/PageLabels << /Nums [0 << /S /r >> 2 << /S /D >>] >>");
     expect(source).toContain("(Chapter One)");
     expect(source).toContain("(A Section)");
@@ -222,7 +187,6 @@ describe("the fixture generator", () => {
     const module = await pdfjs();
     const task = await openPdf("password.pdf", "wrong");
     const error = await task.promise.catch((thrown: unknown) => thrown);
-    // INCORRECT_PASSWORD: the password was read and did not match.
     expect(error).toBeInstanceOf(module.PasswordException);
     expect((error as { code?: number }).code).toBe(2);
     await task.destroy().catch(() => undefined);
@@ -232,7 +196,6 @@ describe("the fixture generator", () => {
     const module = await pdfjs();
     const task = await openPdf("password.pdf");
     const error = await task.promise.catch((thrown: unknown) => thrown);
-    // NEED_PASSWORD: the document opens only after the reader supplies one.
     expect(error).toBeInstanceOf(module.PasswordException);
     expect((error as { code?: number }).code).toBe(1);
     await task.destroy().catch(() => undefined);
@@ -294,7 +257,6 @@ describe("the CBZ", () => {
     const pages = archive.entries.map(({ name }) => name).filter((name) => name.endsWith(".png"));
     expect(pages).toEqual(Array.from({ length: 8 }, (_, index) => `page-${index + 1}.png`));
     const first = await archive.read("page-1.png");
-    // A PNG signature, so the Frame can turn the entry into a blob image.
     expect(Array.from(first.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   });
 });
@@ -310,10 +272,8 @@ describe("the FB2", () => {
 });
 
 describe("the MOBI-family headers", () => {
-  /** The PalmDB type, the MOBI version, and the PalmDOC encryption flag. */
   function palmHeader(name: string) {
     const bytes = fixture(name);
-    // Record 0 starts where the PalmDB's first record offset points.
     const record = u32be(bytes, 78);
     const type = latin1.decode(bytes.slice(60, 68));
     const version = u32be(bytes, record + 36);
@@ -343,7 +303,6 @@ describe("the MOBI-family headers", () => {
 
   it("marks story.azw3 KF8, so Reader reports it damaged without INDX tables", () => {
     expect(palmHeader("story.azw3")).toMatchObject({ type: "BOOKMOBI", version: 8 });
-    // No INDX record: the pointer the KF8 reader needs stays empty.
     const bytes = fixture("story.azw3");
     expect(u32be(bytes, u32be(bytes, 78) + 244)).toBe(0xffffffff);
   });

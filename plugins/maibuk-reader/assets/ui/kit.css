@@ -1,12 +1,3 @@
-/* The Reader Frame's kit (#943 unit 2): Button, IconButton, Segmented, Chip,
-   Switch and Slider. Every color comes from tokens.css; this file states no
-   color of its own. Reading-aware controls draw in `--chrome-*`, the Segmented
-   track and thumb in `--muted`/`--card`, and selected or accented controls in
-   `--primary`, so a Reading Theme and E-ink Mode take the kit over with the
-   rest of the chrome. Motion uses the token durations, which E-ink Mode and
-   reduced motion resolve to zero. */
-
-/* One visible focus ring for every kit control. */
 .kit-button:focus-visible,
 .kit-icon-button__button:focus-visible,
 .kit-segmented__option:focus-visible,
@@ -18,7 +9,6 @@
   outline-offset: 2px;
 }
 
-/* Button: 36 px high, 8 px radius, 14/500. */
 .kit-button {
   display: inline-flex;
   align-items: center;
@@ -84,7 +74,6 @@
   color: var(--chrome-bg);
 }
 
-/* IconButton: the square target comes from useLayoutMode on the element. */
 .kit-icon-button {
   position: relative;
   display: inline-flex;
@@ -124,7 +113,6 @@
   cursor: not-allowed;
 }
 
-/* The Wide-only tooltip, placed under its button. */
 .kit-tooltip {
   position: absolute;
   top: calc(100% + var(--space-1));
@@ -143,7 +131,6 @@
   pointer-events: none;
 }
 
-/* Segmented: muted track, 3 px pad, card thumb. */
 .kit-segmented {
   display: inline-flex;
   padding: 3px;
@@ -183,7 +170,6 @@
   box-shadow: var(--shadow-page);
 }
 
-/* Chip: a 32 px pill; pressed fills with ink. */
 .kit-chip {
   display: inline-flex;
   align-items: center;
@@ -241,7 +227,6 @@ button.kit-chip {
   background: var(--chrome-border);
 }
 
-/* Switch: a 40x24 track, label at the left, the whole row is the control. */
 .kit-switch {
   display: flex;
   align-items: center;
@@ -305,7 +290,6 @@ button.kit-chip {
   transform: translateX(16px);
 }
 
-/* Slider: native range with the accent, a tabular value at the right. */
 .kit-slider {
   display: flex;
   align-items: center;
@@ -330,11 +314,6 @@ button.kit-chip {
   text-align: right;
   white-space: nowrap;
 }
-
-/* Overlays and Menu (#943 unit 3). Sheet and Dialog sit on the sheet-and-dialog
-   layer over a scrim; Popover and Menu sit on the popover layer and are
-   positioned by the Frame. Every color comes from tokens.css; E-ink Mode and
-   reduced motion drop the shadows and motion and draw borders in full ink. */
 
 .kit-layer {
   position: fixed;
@@ -363,7 +342,6 @@ button.kit-chip {
   transition: var(--motion-scrim);
 }
 
-/* Sheet: Narrow only. 16 px top radii, a grab handle, the title row, and Done. */
 .kit-sheet {
   position: relative;
   display: flex;
@@ -395,7 +373,6 @@ button.kit-chip {
   min-height: 56px;
 }
 
-/* Nothing drawn in the header: the body's own heading sits under the grab. */
 .kit-sheet__header--bare {
   min-height: 0;
 }
@@ -418,7 +395,6 @@ button.kit-chip {
   line-height: var(--type-body-line);
 }
 
-/* Sheet footer: under the scrolling body, divided from it, never scrolled away. */
 .kit-sheet__footer {
   flex: none;
   margin-top: auto;
@@ -426,7 +402,6 @@ button.kit-chip {
   border-top: 1px solid var(--chrome-border);
 }
 
-/* Dialog: Wide only, centered, capped at 640 px, actions right-aligned. */
 .kit-dialog {
   position: relative;
   width: 100%;
@@ -463,7 +438,6 @@ button.kit-chip {
   margin-top: var(--space-4);
 }
 
-/* Popover: Wide only, 12 px radius, positioned by the Frame under its trigger. */
 .kit-popover {
   position: fixed;
   z-index: var(--z-popover);
@@ -480,7 +454,6 @@ button.kit-chip {
   line-height: var(--type-body-line);
 }
 
-/* Menu: rows 40 px (44 px under a coarse pointer), icon + label + shortcut. */
 .kit-menu {
   position: fixed;
   z-index: var(--z-popover);
@@ -494,16 +467,11 @@ button.kit-chip {
   box-shadow: var(--shadow-page);
 }
 
-/* A Popover or Menu opened while a Sheet or Dialog is already on the stack is
-   nested: only that instance moves one step above the modal layer so it clears
-   the modal and its scrim. Plain Popover and Menu stay on --z-popover. */
 .kit-popover--nested,
 .kit-menu--nested {
   z-index: calc(var(--z-dialog) + 1);
 }
 
-/* An inline Menu is the body of the Sheet or Popover that holds it: that
-   container already draws the surface, so the rows sit flat inside it. */
 .kit-menu.kit-menu--inline {
   position: static;
   z-index: auto;
@@ -608,7 +576,6 @@ button.kit-chip {
   }
 }
 
-/* E-ink Mode and reduced motion: no shadows, no motion, full-ink borders. */
 [data-eink="true"] .kit-sheet,
 [data-motion="reduce"] .kit-sheet,
 [data-eink="true"] .kit-dialog,
@@ -623,7 +590,6 @@ button.kit-chip {
   transition: none;
 }
 
-/* The container already draws the ink border around an inline Menu. */
 [data-eink="true"] .kit-menu.kit-menu--inline,
 [data-motion="reduce"] .kit-menu.kit-menu--inline {
   border: 0;
@@ -634,14 +600,6 @@ button.kit-chip {
   animation: none;
   transition: none;
 }
-
-/* Cover and ProgressCard (#943 unit 4). A generated Cover draws the
-   artboard's tone surface with a spine shade; a pending cover draws the muted
-   dashed surface; a real image fades in over the generated cover with the
-   120 ms Cover motion token. ProgressCard floats at the Shelf's bottom-right
-   on the import layer. Every color and the cover shadow come from
-   tokens.css; E-ink Mode and reduced motion drop the shade, shadow and fade,
-   and draw the pending border in full ink. */
 
 .kit-cover {
   position: relative;
@@ -658,8 +616,6 @@ button.kit-chip {
   height: 100%;
 }
 
-/* The generated surface: tone background and ink from the cover tokens, the
-   padding and gap from the size, and the artboard's left-edge spine shade. */
 .kit-cover__generated {
   display: flex;
   flex-direction: column;
@@ -690,7 +646,6 @@ button.kit-chip {
   opacity: 0.85;
 }
 
-/* The pending surface: muted fill, dashed border, format label and title. */
 .kit-cover__pending {
   display: flex;
   flex-direction: column;
@@ -713,8 +668,6 @@ button.kit-chip {
   line-height: 1.2;
 }
 
-/* A real cover arrives over the placeholder in 120 ms; an error removes it and
-   the generated cover stays. */
 .kit-cover__image {
   position: absolute;
   inset: 0;
@@ -733,7 +686,6 @@ button.kit-chip {
   }
 }
 
-/* ProgressCard: floating at the Shelf's bottom-right on the import layer. */
 .kit-progress-card {
   position: fixed;
   right: var(--space-4);
@@ -781,14 +733,11 @@ button.kit-chip {
   line-height: var(--type-small-line);
 }
 
-/* E-ink Mode and reduced motion: no cover fade, no shadows. The pending
-   border turns full ink through its token. */
 [data-eink="true"] .kit-cover__image,
 [data-motion="reduce"] .kit-cover__image {
   animation: none;
 }
 
-/* A Menu's labelled group, as the Document menu's Collections draw it (#946). */
 .kit-menu__section {
   margin: 0;
   padding: var(--space-3) var(--space-2) var(--space-1);

@@ -1,10 +1,3 @@
-/**
- * Reader's SHA-256 (#653). The Fingerprint hashes the first and last 64 KB of
- * every Document the author opens, so the digest has to be the FIPS 180-4 one:
- * these are the standard's own vectors, plus a random buffer checked against
- * Node's implementation.
- */
-
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createSha256, sha256Hex } from "./sha256";

@@ -1,54 +1,25 @@
-/**
- * Writes Reader's small fixtures (#653): PDFs, EPUBs, a CBZ, an FB2, and
- * MOBI/AZW3 files. Every object is written by hand here, with no third-party
- * code and no fonts or images, so the files stay tiny, readable, and
- * deterministic: running this script again leaves the tree unchanged.
- *
- * The password file uses PDF's Standard security handler, revision 2 (RC4,
- * 40-bit), which the format documents in full; MD5 and RC4 are implemented
- * below because no PDF library is a Reader dependency. `qpdf` is not needed.
- *
- * The archives are stored-entry zips written by {@link buildZip}, and the
- * images are the smallest valid PNGs {@link buildPng} can produce. The MOBI and
- * AZW3 files carry a PalmDB header, a PalmDOC header, and one text record; the
- * AZW3 marks itself KF8 without the INDX tables a real KF8 needs, so it exercises
- * the unreadable path rather than a full parse.
- *
- * Run: node plugins/maibuk-reader/scripts/generate-fixtures.mjs
- *
- * It sits in `scripts/`, not beside the fixtures: the Plugin tooling's import
- * boundary refuses Node builtins outside test files, and `scripts/` is the one
- * folder it never walks. The files it writes still land in `../fixtures`.
- */
-
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
-/** The `fixtures/` folder beside this script's own `scripts/` folder. */
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
 
-/** The user and owner passwords the password fixture opens with. */
 export const PASSWORD = "reader";
 const OWNER_PASSWORD = "maibuk";
 
-/** The 32-byte password padding from the PDF specification (Algorithm 2). */
 const PASSWORD_PADDING = Uint8Array.from([
   0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41, 0x64, 0x00, 0x4e, 0x56, 0xff, 0xfa, 0x01, 0x08,
   0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80, 0x2f, 0x0c, 0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
 ]);
 
-/** MD5's per-round left-rotation schedule. */
 const MD5_SHIFTS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
 
-/** MD5's sine-derived constants. */
 const MD5_K = Array.from(
   { length: 64 },
   (_, index) => Math.floor(Math.abs(Math.sin(index + 1)) * 2 ** 32) >>> 0
 );
 
-/** MD5 of `input`, as 16 bytes. Enough for PDF's R2 password hashing. */
 export function md5(input) {
   const bytes = Uint8Array.from(input);
   const bitLength = bytes.length * 8;
@@ -111,7 +82,6 @@ export function md5(input) {
   return digest;
 }
 
-/** RC4 of `data` under `key`. */
 export function rc4(key, data) {
   const state = new Uint8Array(256);
   for (let index = 0; index < 256; index += 1) state[index] = index;
@@ -136,12 +106,6 @@ export function rc4(key, data) {
   return out;
 }
 
-/**
- * `password`, padded to the 32 bytes the Standard security handler hashes:
- * the password's bytes first, then as much of the padding string as fills the
- * rest (Algorithm 2 step a). Putting the padding first would shift it by the
- * password's length and hash the wrong bytes.
- */
 function paddedPassword(password) {
   const bytes = new TextEncoder().encode(password).slice(0, 32);
   const padded = new Uint8Array(32);
@@ -150,17 +114,11 @@ function paddedPassword(password) {
   return padded;
 }
 
-/** The `/O` entry: the user password encrypted under the owner key (Algorithm 3). */
 function ownerEntry(userPassword, ownerPassword) {
   const key = md5(paddedPassword(ownerPassword)).slice(0, 5);
   return rc4(key, paddedPassword(userPassword));
 }
 
-/**
- * The file encryption key for a user password (Algorithm 2, revision 2): MD5
- * over the padded password, the 32-byte `/O` entry, `/P` as four little-endian
- * bytes, and the first file identifier, keeping the first five bytes.
- */
 function fileKey(userPassword, owner, permissions, fileId) {
   const input = new Uint8Array(32 + owner.length + 4 + fileId.length);
   input.set(paddedPassword(userPassword), 0);
@@ -170,7 +128,6 @@ function fileKey(userPassword, owner, permissions, fileId) {
   return md5(input).slice(0, 5);
 }
 
-/** The `/U` entry: the padding encrypted under the file key (Algorithm 4). */
 function userEntry(userPassword, owner, permissions, fileId) {
   return rc4(fileKey(userPassword, owner, permissions, fileId), PASSWORD_PADDING);
 }
@@ -181,7 +138,6 @@ function hex(bytes) {
   return text;
 }
 
-/** The bytes of an even-length hex string, as {@link FILE_ID} and `/O` use. */
 function hexToBytes(text) {
   const bytes = new Uint8Array(text.length / 2);
   for (let index = 0; index < bytes.length; index += 1) {
@@ -190,10 +146,6 @@ function hexToBytes(text) {
   return bytes;
 }
 
-/**
- * Assembles a classic xref-table PDF from object bodies, in order, with a fixed
- * trailer so the file is byte-for-byte reproducible.
- */
 function buildPdf(bodies, trailerEntries) {
   let text = "%PDF-1.4\n";
   const offsets = [];
@@ -209,20 +161,13 @@ function buildPdf(bodies, trailerEntries) {
   return Buffer.from(text, "latin1");
 }
 
-/** A fixed file identifier, so the trailer carries one without a timestamp. */
 const FILE_ID = "00112233445566778899AABBCCDDEEFF";
 
-/** A page's content stream: its page number in Helvetica, near the top-left. */
 function pageNumberContent(pageNumber) {
   const text = `BT\n/F1 24 Tf\n72 720 Td\n(${pageNumber}) Tj\nET\n`;
   return `<< /Length ${Buffer.byteLength(text, "latin1")} >>\nstream\n${text}endstream`;
 }
 
-/**
- * Twelve pages: roman prelims, then 1..10, each drawing its page number, an
- * outline, and one nested section. Object 15 is the Helvetica font, objects
- * 16..27 are one content stream per page, and the outline follows at 28.
- */
 export function buildTwelvePagePdf() {
   const bodies = [
     "<< /Type /Catalog /Pages 2 0 R /Outlines 28 0 R " +
@@ -251,7 +196,6 @@ export function buildTwelvePagePdf() {
   return buildPdf(bodies, `/Root 1 0 R /ID [<${FILE_ID}><${FILE_ID}>]`);
 }
 
-/** Two blank pages behind a Standard security handler, revision 2. */
 export function buildPasswordPdf() {
   const R = 2;
   const keyLength = 5;
@@ -270,9 +214,6 @@ export function buildPasswordPdf() {
   return buildPdf(bodies, `/Root 1 0 R /Encrypt 5 0 R /ID [<${FILE_ID}><${FILE_ID}>]`);
 }
 
-/* Archives ---------------------------------------------------------------- */
-
-/** CRC-32's lookup table, as the zip format defines it. */
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let index = 0; index < 256; index += 1) {
@@ -285,7 +226,6 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-/** CRC-32 of `bytes`, which every zip entry records. */
 export function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
@@ -294,12 +234,6 @@ export function crc32(bytes) {
 
 const UTF8 = new TextEncoder();
 
-/**
- * A zip whose entries are all stored (method 0), written by hand so the bytes
- * never depend on a library's timestamp or compression level. `files` is an
- * array of `{ name, data }`, with `data` a string or bytes, in archive order;
- * EPUB requires `mimetype` first and stored, and every entry here is stored.
- */
 export function buildZip(files) {
   const locals = [];
   const centrals = [];
@@ -312,10 +246,10 @@ export function buildZip(files) {
     const local = Buffer.alloc(30 + name.length);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6); // UTF-8 names
-    local.writeUInt16LE(0, 8); // stored
-    local.writeUInt16LE(0, 10); // fixed DOS time
-    local.writeUInt16LE(0x0021, 12); // fixed DOS date: 1980-01-01
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0x0021, 12);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(data.length, 18);
     local.writeUInt32LE(data.length, 22);
@@ -353,7 +287,6 @@ export function buildZip(files) {
   return Buffer.concat([...locals, directory, eocd]);
 }
 
-/** One PNG chunk: length, type, data, and the CRC over type and data. */
 function pngChunk(type, data) {
   const chunk = Buffer.alloc(12 + data.length);
   chunk.writeUInt32BE(data.length, 0);
@@ -365,13 +298,12 @@ function pngChunk(type, data) {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** A solid-colour RGB PNG, small enough to stay a few hundred bytes. */
 export function buildPng(width, height, colour) {
   const [red, green, blue] = colour;
   const stride = width * 3 + 1;
   const raw = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y += 1) {
-    raw[y * stride] = 0; // filter: none
+    raw[y * stride] = 0;
     for (let x = 0; x < width; x += 1) {
       const at = y * stride + 1 + x * 3;
       raw[at] = red;
@@ -382,8 +314,8 @@ export function buildPng(width, height, colour) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
-  header[8] = 8; // bit depth
-  header[9] = 2; // colour type: truecolour
+  header[8] = 8;
+  header[9] = 2;
   return Buffer.concat([
     PNG_SIGNATURE,
     pngChunk("IHDR", header),
@@ -392,8 +324,6 @@ export function buildPng(width, height, colour) {
   ]);
 }
 
-/* EPUB -------------------------------------------------------------------- */
-
 const CONTAINER_XML = `<?xml version="1.0" encoding="utf-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles>
@@ -401,7 +331,6 @@ const CONTAINER_XML = `<?xml version="1.0" encoding="utf-8"?>
   </rootfiles>
 </container>`;
 
-/** One EPUB XHTML section. `body` is trusted fixture markup, not user input. */
 function xhtml(title, body, head = "") {
   return `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">
@@ -416,7 +345,6 @@ function xhtml(title, body, head = "") {
 </html>`;
 }
 
-/** A nav document whose table of contents points at `entries`. */
 function navDocument(entries) {
   const items = entries
     .map(([label, href]) => `        <li><a href="${href}">${label}</a></li>`)
@@ -493,7 +421,6 @@ const FLOW_OPF = `<?xml version="1.0" encoding="utf-8"?>
   </spine>
 </package>`;
 
-/** A reflowable EPUB: two chapters, a style sheet, a cover, and hostile markup. */
 export function buildFlowingEpub() {
   return buildZip([
     { name: "mimetype", data: "application/epub+zip" },
@@ -536,7 +463,6 @@ const FIXED_OPF = `<?xml version="1.0" encoding="utf-8"?>
   </spine>
 </package>`;
 
-/** One pre-paginated plate: a fixed viewport and a single image. */
 function fixedPage(title, source) {
   return xhtml(
     title,
@@ -545,7 +471,6 @@ function fixedPage(title, source) {
   );
 }
 
-/** A fixed-layout EPUB: two pre-paginated pages sized 600×800. */
 export function buildFixedLayoutEpub() {
   return buildZip([
     { name: "mimetype", data: "application/epub+zip" },
@@ -569,7 +494,6 @@ const ENCRYPTION_XML = `<?xml version="1.0" encoding="utf-8"?>
   </enc:EncryptedData>
 </encryption>`;
 
-/** An EPUB whose content is DRM-encrypted: Reader must refuse it. */
 export function buildEncryptedEpub() {
   return buildZip([
     { name: "mimetype", data: "application/epub+zip" },
@@ -582,14 +506,10 @@ export function buildEncryptedEpub() {
   ]);
 }
 
-/** Bytes that are not a zip at all: no end-of-central-directory record. */
 export function buildCorruptEpub() {
   return Buffer.from("PK\u0003\u0004this is not a readable archive", "latin1");
 }
 
-/* CBZ --------------------------------------------------------------------- */
-
-/** A comic book: eight PNG pages, named so natural order matters. */
 export function buildComicBook() {
   const files = [{ name: "mimetype", data: "application/vnd.comicbook+zip" }];
   for (let index = 1; index <= 8; index += 1) {
@@ -601,11 +521,8 @@ export function buildComicBook() {
   return buildZip(files);
 }
 
-/* FB2 --------------------------------------------------------------------- */
-
 const FB2_COVER = buildPng(16, 24, [60, 140, 90]).toString("base64");
 
-/** A FictionBook with two sections and an embedded cover. */
 export function buildFb2() {
   return Buffer.from(
     `<?xml version="1.0" encoding="utf-8"?>
@@ -642,49 +559,40 @@ export function buildFb2() {
   );
 }
 
-/* MOBI and AZW3 ----------------------------------------------------------- */
-
-/** The PalmDB header is 78 bytes, then one 8-byte offset per record, then a gap. */
 const PDB_HEADER_SIZE = 78;
 const PDB_GAP = 2;
 const MOBI_TEXT_RECORD_SIZE = 4096;
 
-/**
- * A PalmDB container with one text record. The PalmDOC header carries the
- * compression (1, none), the text length, the record count, and the encryption
- * flag; the MOBI header carries the identifier, version, and title.
- */
 function buildPalmDoc({ title, text, version, encryption = 0 }) {
   const textBytes = UTF8.encode(text);
   const titleBytes = UTF8.encode(title);
   const headerLength = version >= 8 ? 264 : 232;
   const titleOffset = 16 + headerLength;
 
-  // PalmDB, PalmDOC, and MOBI headers store every number big-endian.
   const record0 = Buffer.alloc(titleOffset + titleBytes.length);
-  record0.writeUInt16BE(1, 0); // PalmDOC compression: none
+  record0.writeUInt16BE(1, 0);
   record0.writeUInt32BE(textBytes.length, 4);
-  record0.writeUInt16BE(1, 8); // one text record
+  record0.writeUInt16BE(1, 8);
   record0.writeUInt16BE(MOBI_TEXT_RECORD_SIZE, 10);
   record0.writeUInt16BE(encryption, 12);
 
   record0.write("MOBI", 16, "latin1");
   record0.writeUInt32BE(headerLength, 20);
-  record0.writeUInt32BE(2, 24); // Mobipocket book
-  record0.writeUInt32BE(65001, 28); // UTF-8
-  record0.writeUInt32BE(1, 32); // unique id
+  record0.writeUInt32BE(2, 24);
+  record0.writeUInt32BE(65001, 28);
+  record0.writeUInt32BE(1, 32);
   record0.writeUInt32BE(version, 36);
   record0.writeUInt32BE(titleOffset, 84);
   record0.writeUInt32BE(titleBytes.length, 88);
-  record0.writeUInt32BE(0xffffffff, 108); // no resources
-  record0.writeUInt32BE(0, 128); // no EXTH
-  record0.writeUInt32BE(0, 240); // no trailing entries
-  record0.writeUInt32BE(0xffffffff, 244); // no INDX
+  record0.writeUInt32BE(0xffffffff, 108);
+  record0.writeUInt32BE(0, 128);
+  record0.writeUInt32BE(0, 240);
+  record0.writeUInt32BE(0xffffffff, 244);
   if (version >= 8) {
-    record0.writeUInt32BE(0xffffffff, 192); // FDST
-    record0.writeUInt32BE(0xffffffff, 248); // fragment index
-    record0.writeUInt32BE(0xffffffff, 252); // skeleton index
-    record0.writeUInt32BE(0xffffffff, 260); // guide index
+    record0.writeUInt32BE(0xffffffff, 192);
+    record0.writeUInt32BE(0xffffffff, 248);
+    record0.writeUInt32BE(0xffffffff, 252);
+    record0.writeUInt32BE(0xffffffff, 260);
   }
   Buffer.from(titleBytes).copy(record0, titleOffset);
 
@@ -701,7 +609,7 @@ function buildPalmDoc({ title, text, version, encryption = 0 }) {
   pdb.write("Maibuk fixture", 0, "latin1");
   pdb.write("BOOK", 60, "latin1");
   pdb.write("MOBI", 64, "latin1");
-  pdb.writeUInt32BE(1, 68); // unique id seed
+  pdb.writeUInt32BE(1, 68);
   pdb.writeUInt16BE(records.length, 76);
   for (const [index, offset] of offsets.entries()) {
     pdb.writeUInt32BE(offset, 78 + index * 8);
@@ -709,54 +617,33 @@ function buildPalmDoc({ title, text, version, encryption = 0 }) {
   return Buffer.concat([pdb, ...records]);
 }
 
-/** The HTML one MOBI text record carries. */
 const MOBI_TEXT = `<html><head><guide></guide></head><body>
   <h1>Notes</h1>
   <p>The desert keeps its own record of the journey.</p>
   <p>A second paragraph follows the first.</p>
 </body></html>`;
 
-/** A readable MOBI 6 book: uncompressed text, no DRM, no images. */
 export function buildMobi() {
   return buildPalmDoc({ title: "Notes", text: MOBI_TEXT, version: 6 });
 }
 
-/** A MOBI whose PalmDOC header says its text is encrypted. */
 export function buildDrmMobi() {
   return buildPalmDoc({ title: "Locked", text: MOBI_TEXT, version: 6, encryption: 2 });
 }
 
-/**
- * An AZW3 that marks itself KF8 (version 8) without the INDX tables a real KF8
- * needs. Reader detects the format, finds no readable skeleton, and reports the
- * file as damaged; a valid KF8 fixture would need hand-built INDX/SKEL/FRAG
- * tables, which no test here depends on.
- */
 export function buildAzw3() {
   return buildPalmDoc({ title: "Plates", text: MOBI_TEXT, version: 8 });
 }
 
-/* Large, bench-only fixtures ---------------------------------------------- */
-
-/**
- * The bench PDF's page count and embedded image size. 96 pages of one raw RGB
- * image each is about 50 MB (96 × 420 × 420 × 3 bytes), the size issue #653's
- * performance gate names. The images are uncompressed on purpose: the file is
- * large because it carries large image streams, like a scanned book, without
- * spending generation time on a compressor.
- */
 export const LARGE_PDF_PAGES = 96;
 export const LARGE_PDF_IMAGE = 420;
 
-/** The bench EPUB's section count: issue #653 asks for at least 300. */
 export const LARGE_EPUB_SECTIONS = 320;
 
-/** Escapes a PDF literal string's delimiters and backslash. */
 function pdfString(text) {
   return text.replace(/([\\()])/g, "\\$1");
 }
 
-/** A deterministic RGB image body: a diagonal gradient, so no page is blank. */
 function gradientRgb(width, height) {
   const raw = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y += 1) {
@@ -770,11 +657,6 @@ function gradientRgb(width, height) {
   return raw;
 }
 
-/**
- * Assembles a PDF from object bodies, each a string or a Buffer, with a classic
- * xref table and a fixed trailer. Unlike {@link buildPdf}, a body may carry
- * raw image bytes, so the large fixture never has to be base64 or latin1 text.
- */
 function buildPdfFromBodies(bodies, trailerEntries) {
   const parts = [Buffer.from("%PDF-1.5\n", "latin1")];
   let offset = parts[0].length;
@@ -800,7 +682,6 @@ function buildPdfFromBodies(bodies, trailerEntries) {
   return Buffer.concat(parts);
 }
 
-/** The page's text lines: dense enough that extraction is real work. */
 function largePageText(pageNumber) {
   const lines = [];
   for (let line = 0; line < 40; line += 1) {
@@ -813,16 +694,8 @@ function largePageText(pageNumber) {
   return lines;
 }
 
-/**
- * A ~50 MB PDF: every page carries one uncompressed 420×420 RGB image plus a
- * dense text layer, so opening, paging, and searching it exercises the parser
- * and the renderer. `wanderlust` appears on pages 1, 31, 61, and 91, the word the
- * bench searches for.
- */
 export function buildLargePdf({ pages = LARGE_PDF_PAGES, imageSize = LARGE_PDF_IMAGE } = {}) {
   const image = gradientRgb(imageSize, imageSize);
-  // Object 1 is the catalog, 2 the page tree, 3 the font; each page then owns
-  // three objects: the page, its content stream, and its image.
   const bodies = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "",
@@ -867,7 +740,6 @@ export function buildLargePdf({ pages = LARGE_PDF_PAGES, imageSize = LARGE_PDF_I
   return buildPdfFromBodies(bodies, `/Root 1 0 R /ID [<${FILE_ID}><${FILE_ID}>]`);
 }
 
-/** The large EPUB's one section, with `wanderlust` in a few of them. */
 function largeSection(index, total) {
   const n = index + 1;
   const marker =
@@ -885,11 +757,6 @@ function largeSection(index, total) {
   );
 }
 
-/**
- * A large reflowable EPUB: {@link LARGE_EPUB_SECTIONS} sections, a nav with one
- * entry per section, a stylesheet, and the word `wanderlust` in sections 2,
- * 150, and 290, the word the bench searches for.
- */
 export function buildLargeEpub({ sections = LARGE_EPUB_SECTIONS } = {}) {
   const files = [
     { name: "mimetype", data: "application/epub+zip" },
@@ -935,24 +802,17 @@ export function buildLargeEpub({ sections = LARGE_EPUB_SECTIONS } = {}) {
   return buildZip(files);
 }
 
-/**
- * A deterministic noisy RGB PNG: `colour` plus three seeded pseudo-random bits
- * per channel, drawn from a small LCG so two seeds never give the same bytes.
- * Low-bit noise defeats the long runs deflate exploits, so 800×1200 comes out
- * around a megabyte, the size the Android emulator lane wants from a page image.
- */
 function buildNoisyPng(width, height, colour, seed) {
   let state = seed >>> 0;
   const next = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state;
   };
-  // The LCG's high bits carry the entropy; its low bits repeat quickly.
   const noise = () => (next() >>> 29) - 4;
   const stride = width * 3 + 1;
   const raw = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y += 1) {
-    raw[y * stride] = 0; // filter: none
+    raw[y * stride] = 0;
     for (let x = 0; x < width; x += 1) {
       const at = y * stride + 1 + x * 3;
       raw[at] = colour[0] + noise();
@@ -963,8 +823,8 @@ function buildNoisyPng(width, height, colour, seed) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
-  header[8] = 8; // bit depth
-  header[9] = 2; // colour type: truecolour
+  header[8] = 8;
+  header[9] = 2;
   return Buffer.concat([
     PNG_SIGNATURE,
     pngChunk("IHDR", header),
@@ -973,13 +833,11 @@ function buildNoisyPng(width, height, colour, seed) {
   ]);
 }
 
-/** One page of a bench image fixture: 800×1200, shaded by the page number. */
 function benchPagePng(index) {
   const colour = [64 + ((index * 37) % 128), 64 + ((index * 53) % 128), 64 + ((index * 71) % 128)];
   return buildNoisyPng(800, 1200, colour, index + 1);
 }
 
-/** One reflowable chapter holding its own plate, sized for the emulator lane. */
 function imageChapter(index, total) {
   const n = index + 1;
   return xhtml(
@@ -992,13 +850,6 @@ function imageChapter(index, total) {
   );
 }
 
-/**
- * A reflowable EPUB 3 for the Android emulator lane: {@link chapters} short
- * chapters, each an `<img>` of its own deterministic 800×1200 noisy PNG with a
- * distinct seed, a nav with one entry per chapter, and a stylesheet. Like the
- * other large builders it is generated per bench run, never written to
- * `fixtures/`, and lands around 20 MB.
- */
 export function buildImageEpub({ chapters = 20 } = {}) {
   const files = [
     { name: "mimetype", data: "application/epub+zip" },
@@ -1046,12 +897,6 @@ export function buildImageEpub({ chapters = 20 } = {}) {
   return buildZip(files);
 }
 
-/**
- * A comic book for the Android emulator lane: {@link pages} 800×1200 PNG pages,
- * each its own deterministic noisy image with a distinct seed, named like
- * {@link buildComicBook} so natural file-name order still applies. Generated
- * per bench run, never written to `fixtures/`, and around 20 MB.
- */
 export function buildLargeComicBook({ pages = 20 } = {}) {
   const files = [{ name: "mimetype", data: "application/vnd.comicbook+zip" }];
   for (let index = 0; index < pages; index += 1) {
@@ -1060,7 +905,6 @@ export function buildLargeComicBook({ pages = 20 } = {}) {
   return buildZip(files);
 }
 
-/** Every fixture this script writes, keyed by file name. */
 export function buildAll() {
   return {
     "twelve-pages.pdf": buildTwelvePagePdf(),

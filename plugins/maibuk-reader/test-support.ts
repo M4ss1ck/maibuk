@@ -1,11 +1,3 @@
-/**
- * Test-only helpers shared by the Reader suites. It reads the `manifest.json`
- * the build ships and parses it the way the host validates it, and it builds
- * the small byte arrays and Shelf rows the tests seed. Never imported by the
- * runtime: the Built-in build bundles only the entry and its import graph, and
- * the import-boundary test skips this file the way it skips a `.test` file.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type userEvent from "@testing-library/user-event";
@@ -14,15 +6,12 @@ import type { PluginManifest } from "@/features/plugins/types";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import type { DocumentFormat, ShelfEntry } from "./shelf";
 
-/** A `user-event` instance, as `userEvent.setup()` returns it. */
 export type User = ReturnType<typeof userEvent.setup>;
 
-/** Tabs forward until `element` has focus, so every action is reached by keyboard. */
 export async function tabTo(user: User, element: HTMLElement, max = 40): Promise<void> {
   for (let i = 0; i < max && document.activeElement !== element; i++) await user.tab();
 }
 
-/** The Reader manifest the build ships, parsed with the host's Built-in rules. */
 export function readerManifest(): PluginManifest {
   const result = parsePluginManifest(readFileSync(join(__dirname, "manifest.json"), "utf8"), {
     builtIn: true,
@@ -31,23 +20,12 @@ export function readerManifest(): PluginManifest {
   return result.manifest;
 }
 
-/** A fresh in-memory storage with no Shelf written yet. */
 export function readerStorage(): Map<string, unknown> {
   return new Map();
 }
 
 const encoder = new TextEncoder();
 
-/**
- * Inflates raw deflate bytes with the platform's `DecompressionStream`, the
- * way the Frame inflates an entry the Worker hands it stored.
- */
-/**
- * Waits out the Frame bundle's Preact, which runs unmount cleanups after the
- * next paint: a timer of at most 35 ms, then one more task. A test file that
- * ends sooner lets jsdom tear the window down first, and the cleanup throws on
- * a `window.removeEventListener` that is gone. Use as a file's `afterAll`.
- */
 export function afterPreactCleanups(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 50));
 }
@@ -63,11 +41,6 @@ export async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8A
   return new Uint8Array(await new Response(inflated).arrayBuffer());
 }
 
-/**
- * The same archive with every entry deflated, except `mimetype`, which an EPUB
- * keeps stored. The committed fixtures are all stored, so a test that must see
- * the Frame inflate an entry opens this copy.
- */
 export function deflatedArchive(bytes: Uint8Array): Uint8Array {
   const entries = unzipSync(bytes);
   const out: Record<string, [Uint8Array, { level: 0 | 6 }]> = {};
@@ -77,17 +50,14 @@ export function deflatedArchive(bytes: Uint8Array): Uint8Array {
   return zipSync(out);
 }
 
-/** A tiny PDF: enough magic for sniffing, no pages to render yet. */
 export function pdfBytes(text = "Reader test"): Uint8Array {
   return encoder.encode(`%PDF-1.7\n${text}\n%%EOF\n`);
 }
 
-/** A tiny EPUB: a zip's local-file header and the given name decide its format. */
 export function epubBytes(text = "Reader test"): Uint8Array {
   return encoder.encode(`PK\x03\x04${text}`);
 }
 
-/** One Shelf row, with the defaults a newly opened Document carries. */
 export function shelfEntry(
   overrides: Partial<ShelfEntry> & Pick<ShelfEntry, "id" | "grant">
 ): ShelfEntry {
@@ -104,10 +74,6 @@ export function shelfEntry(
   };
 }
 
-/**
- * A small readable EPUB whose OPF names `title` and `author`, so an Import
- * reads them (#949). `text` changes its bytes, and so its Fingerprint.
- */
 export function metaEpub(title: string, author: string, text = "Reader test"): Uint8Array {
   const xml = (value: string) => encoder.encode(value);
   return zipSync({
@@ -124,11 +90,6 @@ export function metaEpub(title: string, author: string, text = "Reader test"): U
   });
 }
 
-/**
- * A minimal TrueType file (#955): the sfnt header and one `name` table naming
- * `family` (name 1, Windows UTF-16BE). Enough for Reader to recognise the file
- * as a font and read its family; it draws no glyphs.
- */
 export function fontBytes(family: string): Uint8Array {
   const text = new Uint8Array(family.length * 2);
   for (let i = 0; i < family.length; i += 1) {

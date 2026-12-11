@@ -1,20 +1,9 @@
 // @ts-check
-/* Sanitizing and rewriting one EPUB section (#653). Book markup is untrusted:
-   it may carry scripts, handlers, forms, frames, or URLs that reach the
-   network, and the archive's own images, styles, and fonts are files the Frame
-   asks the Worker for. This classic script (loaded before `reader.js`) does the
-   two jobs in the Frame: DOMPurify strips everything dangerous, then every
-   remaining relative reference is turned into a `blob:` URL from the archive.
-
-   It is a separate file so the rules are testable on their own: the tests load
-   it with `new Function(source)()` and hand it a DOMPurify instance. It never
-   touches the port or the reading UI. */
 
 (() => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: the Frame loads this file as a classic script, not a module.
   "use strict";
 
-  /** The tags that can execute, submit, embed, or restyle the whole Frame. */
   const FORBID_TAGS = [
     "script",
     "iframe",
@@ -34,43 +23,25 @@
     "meta",
   ];
 
-  /**
-   * The URL schemes an attribute may keep: `blob:` and `data:` for images the
-   * Frame already made, and relative references for archive files. Any other
-   * scheme, `javascript:` above all, is dropped by DOMPurify.
-   */
   const ALLOWED_URI_REGEXP = /^(?:(?:blob|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i;
 
-  /** A reference that reaches the network: `http:`, `https:`, or `//host`. */
   const EXTERNAL_PATTERN = /^(?:https?:)?\/\//i;
 
-  /** A reference that runs code when followed. */
   const SCRIPT_PATTERN = /^(?:javascript|vbscript):/i;
 
-  /** A scheme prefix, which a relative archive path never carries. */
   const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 
-  /** Widths of the reading column, in `em`, for each Reader setting. */
   const LINE_WIDTHS = { narrow: "30em", medium: "38em", wide: "48em" };
 
-  /** @param {string} value @returns {boolean} */
   function isExternal(value) {
     const trimmed = value.trim();
     return EXTERNAL_PATTERN.test(trimmed) || /^https?:/i.test(trimmed);
   }
 
-  /** @param {string} value @returns {boolean} */
   function isScriptUrl(value) {
     return SCRIPT_PATTERN.test(value.replace(/[\u0000-\u0020]/g, ""));
   }
 
-  /**
-   * The archive path `reference` names from the file at `base`, or null when it
-   * is external, a `data:`/`blob:` URL, empty, or only a fragment.
-   * @param {string} base
-   * @param {string} reference
-   * @returns {string | null}
-   */
   function resolvePath(base, reference) {
     const trimmed = reference.trim();
     if (trimmed === "" || trimmed.startsWith("#")) return null;
@@ -87,7 +58,6 @@
     const segments = decoded.startsWith("/")
       ? decoded.slice(1).split("/")
       : (directory + decoded).split("/");
-    /** @type {string[]} */
     const parts = [];
     for (const segment of segments) {
       if (segment === "" || segment === ".") continue;
@@ -97,12 +67,6 @@
     return parts.join("/");
   }
 
-  /**
-   * Removes an attribute that would reach the network or run code, and filters
-   * `srcset` candidate by candidate. Relative URLs stay for the rewrite pass.
-   * @param {Element} element
-   * @param {string} name
-   */
   function scrubAttribute(element, name) {
     const value = element.getAttribute(name);
     if (value === null) return;
@@ -124,12 +88,6 @@
     }
   }
 
-  /**
-   * Strips external `@import`s and `url()`s from a style sheet or inline style,
-   * leaving relative references for {@link rewriteCss}.
-   * @param {string} css
-   * @returns {string}
-   */
   function scrubCss(css) {
     return css
       .replace(/@import\s+(?:url\(\s*)?["']?([^"')\s]+)["']?\s*\)?[^;]*;?/gi, (match, url) =>
@@ -140,14 +98,6 @@
       );
   }
 
-  /**
-   * Strips everything the Frame must never run or fetch, in place. Protocol
-   * relative and external URLs go first, because DOMPurify would let some of
-   * them through, then DOMPurify removes scripts, handlers, forms, and frames.
-   * @param {Document} doc
-   * @param {{ sanitize: (node: Node, options?: Record<string, unknown>) => unknown }} purify
-   * @returns {Document}
-   */
   function sanitizeDocument(doc, purify) {
     for (const element of Array.from(doc.querySelectorAll("[src], [href], [poster], [data]"))) {
       for (const name of ["src", "href", "poster", "data"]) scrubAttribute(element, name);
@@ -168,8 +118,6 @@
     for (const style of Array.from(doc.querySelectorAll("style"))) {
       if (style.textContent !== null) style.textContent = scrubCss(style.textContent);
     }
-    // An XHTML section parsed as XML has no `body` property; sanitize the
-    // document element in that case, and the whole section stays untrusted.
     const target = doc.body || doc.querySelector("body") || doc.documentElement;
     purify.sanitize(target, {
       IN_PLACE: true,
@@ -181,7 +129,6 @@
     return doc;
   }
 
-  /** @param {string} path @returns {string} */
   function mediaTypeFor(path) {
     const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
     if (extension === "png") return "image/png";
@@ -197,17 +144,8 @@
     return "application/octet-stream";
   }
 
-  /**
-   * Replaces every relative `url()` in `css` with the `blob:` URL the archive
-   * hands back for it. `data:` and `blob:` URLs pass through; a reference that
-   * resolves to nothing becomes `url("")`, so the rule fails closed.
-   * @param {string} css
-   * @param {{ base: string, assetUrl: (path: string, type: string) => Promise<string | null> }} options
-   * @returns {Promise<string>}
-   */
   async function rewriteCss(css, options) {
     const pattern = /url\(\s*(["']?)([^"')]+)\1\s*\)/gi;
-    /** @type {RegExpExecArray[]} */
     const matches = [];
     let match = pattern.exec(css);
     while (match !== null) {
@@ -233,18 +171,6 @@
     return result;
   }
 
-  /**
-   * Turns every relative reference in a sanitized section into a `blob:` URL
-   * from the archive, and inlines its linked style sheets as `<style>` elements
-   * so the shadow root scopes them. The caller owns the returned object URLs.
-   * @param {Document} doc
-   * @param {{
-   *   base: string,
-   *   assetUrl: (path: string, type: string) => Promise<string | null>,
-   *   assetText: (path: string) => Promise<string | null>,
-   * }} options
-   * @returns {Promise<void>}
-   */
   async function rewriteDocument(doc, options) {
     const { base, assetUrl, assetText } = options;
     const targets = Array.from(
@@ -301,23 +227,6 @@
     }
   }
 
-  /**
-   * The CSS Reader draws inside the shadow root around the book's own. The
-   * book's rules stay scoped to the section; these override the reading
-   * typography and draw the text in the Reading Theme's ink (or the app's live foreground
-   * token), over the page's own background, so a theme switch recolors an open
-   * section.
-   *
-   * With `base` (a reflowable section, #954) the text size is `base` px scaled
-   * by the font size, and the author's line height, alignment, hyphenation,
-   * and paragraph spacing win over the book's own rules. Without it (a
-   * fixed-layout page) only the scale applies.
-   * @param {{ fontSize: number, lineWidth: string, lineHeight?: number,
-   *   alignment?: string, hyphenation?: boolean, paragraphSpacing?: string }} settings
-   * @param {number} [base]
-   * @param {string | null} [family] the font-family picked over the Publisher font (#955)
-   * @returns {string}
-   */
   function readingCss(settings, base, family) {
     const scale = Math.max(0.6, Math.min(2, (settings.fontSize || 100) / 100));
     const width = LINE_WIDTHS[settings.lineWidth] || LINE_WIDTHS.medium;
@@ -356,31 +265,19 @@
     return rules.join("\n");
   }
 
-  /** What Custom Style may not keep: `@import`, `image-set()`, and `url()`. */
   const CUSTOM_STYLE_LOADS =
     /@import\b[^;]*;?|(?:-webkit-)?image-set\((?:[^()]|\([^()]*\))*\)|url\(\s*(["']?)([^"')]*)\1\s*\)/gi;
 
-  /** Grouping at-rules whose blocks hold more rules, not declarations. */
   const GROUPING_RULE = /^@(?:media|supports|layer|container|scope|document)\b/i;
 
-  /** @param {string} text @returns {string} */
   function withoutComments(text) {
     return text.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
   }
 
-  /**
-   * `!important` on each declaration of `css`'s style rules, and `html`,
-   * `body`, and `:root` turned into `.reader-flow`, the page's own root in the
-   * shadow tree. At-rule descriptors (`@font-face`, `@page`) and keyframes stay
-   * as written, since `!important` there drops the declaration.
-   * @param {string} css
-   * @returns {{ css: string, rules: number }}
-   */
   function importantCss(css) {
     let out = "";
     let segment = "";
     let rules = 0;
-    /** @type {("group" | "rule" | "at" | "keyframes")[]} */
     const stack = [];
     for (let index = 0; index < css.length; index += 1) {
       const char = css[index];
@@ -395,7 +292,6 @@
         segment += css.slice(index, end + 1);
         index = end;
       } else if (/^url\(/i.test(css.slice(index, index + 4))) {
-        // An unquoted url() may hold `;` (a data: URL), which ends nothing here.
         const close = css.indexOf(")", index);
         const stop = close === -1 ? css.length : close + 1;
         segment += css.slice(index, stop);
@@ -403,7 +299,6 @@
       } else if (char === "{") {
         const prelude = withoutComments(segment).trim();
         const parent = stack[stack.length - 1];
-        /** @type {"group" | "rule" | "at" | "keyframes"} */
         let kind = "rule";
         if (parent === "keyframes") kind = "at";
         else if (GROUPING_RULE.test(prelude)) kind = "group";
@@ -435,22 +330,7 @@
     return { css: out + segment, rules };
   }
 
-  /**
-   * The author's Custom Style (#956), made safe and made to win. Every
-   * `@import`, every `url()` that is not a `data:` URL, and every `image-set()`
-   * naming a file is removed and reported with its line: Custom Style has no
-   * archive to resolve against and must never reach the network. The rest goes
-   * in a cascade layer with `!important` on each declaration. Important
-   * declarations in a layer beat unlayered important ones whatever their
-   * specificity, so these rules win over Publisher Styles and the text
-   * settings; the Frame draws this style before the book's so the layer is
-   * declared first, which for important declarations is the strongest.
-   * @param {string} source
-   * @returns {{ css: string, rules: number,
-   *   removed: { line: number, start: number, end: number, text: string }[] }}
-   */
   function customStyle(source) {
-    /** @type {{ line: number, start: number, end: number, text: string }[]} */
     const removed = [];
     const scrubbed = String(source).replace(CUSTOM_STYLE_LOADS, (match, _quote, url, offset) => {
       const lower = match.toLowerCase();
@@ -469,8 +349,7 @@
     return { css: `@layer reader-custom-style {\n${css}\n}`, rules, removed };
   }
 
-  // The Frame reads this global; there is no module system to export it.
-  /** @type {any} */ (globalThis).ReaderSanitizer = {
+  globalThis.ReaderSanitizer = {
     FORBID_TAGS,
     ALLOWED_URI_REGEXP,
     LINE_WIDTHS,

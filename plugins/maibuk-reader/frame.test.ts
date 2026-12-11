@@ -1,13 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Reader Frame's Page view (#653) in jsdom: the real `assets/ui/reader.js`
- * loaded against the real `assets/ui/reader.html` markup, a stand-in
- * `window.maibuk.port`, and a stub pdf.js module injected through the
- * `globalThis.__readerTestHooks` seam the script exposes for tests. The stub
- * never parses anything: it reports pages, labels, an outline, metadata, or the
- * error the test asks for, so each behavior can be driven by `user-event` key
- * presses and asserted by what the Frame drew and posted to the Worker.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +13,6 @@ import { fill } from "./frame/shelf-query";
 const HTML = readFileSync(join(__dirname, "assets/ui/reader.html"), "utf8");
 const SCRIPT = readFileSync(join(__dirname, "assets/ui/reader.js"), "utf8");
 
-/** The `labels` map the Worker builds from its runtime catalogs. */
 function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
   stats: Record<string, string>;
 } {
@@ -38,7 +28,6 @@ function labelsFrom(catalog: Record<string, string>): Record<string, string> & {
 const LABELS = labelsFrom(en as Record<string, string>);
 const LABELS_ES = labelsFrom(es as Record<string, string>);
 
-/** The `shelfLabels` map the Worker builds from its runtime catalog. */
 function shelfLabelsFrom(catalog: Record<string, string>) {
   return {
     shelf: catalog["page.shelf"],
@@ -124,7 +113,6 @@ function shelfLabelsFrom(catalog: Record<string, string>) {
 const SHELF_LABELS = shelfLabelsFrom(en as Record<string, string>);
 const SHELF_LABELS_ES = shelfLabelsFrom(es as Record<string, string>);
 
-/** One Shelf row the Worker hands the Frame. */
 const SHELF_ENTRY = {
   id: "doc-1",
   title: "Dune",
@@ -137,10 +125,8 @@ const SHELF_ENTRY = {
   tone: 3,
 };
 
-/** One page label set: roman prelims, then 1..10, as the fixture carries. */
 const LABELS_WITH_PRELIMS = ["i", "ii", ...Array.from({ length: 10 }, (_, i) => String(i + 1))];
 
-/** A page's viewport in the stub: US Letter at 72 dpi. */
 function viewport(scale: number): { width: number; height: number } {
   return { width: 612 * scale, height: 792 * scale };
 }
@@ -150,21 +136,15 @@ interface StubOptions {
   labels?: string[] | null;
   outline?: { title: string; dest: unknown[]; items?: unknown[] }[] | null;
   metadata?: { Title?: string; Author?: string };
-  /** When set, the first open rejects until this password arrives. */
   password?: string;
-  /** When set, the document waits for `onPassword` like pdf.js does. */
   pendingPassword?: boolean;
-  /** When set, opening fails with this error name. */
   failWith?: string;
-  /** When set, `getDocument().promise` never settles. */
   hang?: boolean;
-  /** With `hang`, send this many `onProgress` events this far apart. */
   progressEveryMs?: number;
   progressCount?: number;
   text?: (pageNumber: number) => string;
 }
 
-/** The stub pdf.js display module the Frame imports instead of the blob. */
 function createPdfStub(options: StubOptions = {}) {
   const pages = options.pages ?? 12;
   const documents: { password?: string; rangeChunkSize?: number }[] = [];
@@ -205,7 +185,6 @@ function createPdfStub(options: StubOptions = {}) {
       return null;
     }
     async getPageIndex(ref: unknown) {
-      // A numeric destination is the page index itself, as pdf.js reads it.
       return typeof ref === "number" ? ref : 0;
     }
     async destroy() {}
@@ -231,7 +210,6 @@ function createPdfStub(options: StubOptions = {}) {
 
   class StubTextLayer {
     constructor(readonly options: Record<string, unknown>) {}
-    /** Like pdf.js, one span per text item, so search marks have text to land in. */
     async render() {
       const source = this.options.textContentSource as { items: { str: string }[] };
       const container = this.options.container as HTMLElement;
@@ -315,11 +293,9 @@ function createPdfStub(options: StubOptions = {}) {
   };
 }
 
-/** One `window.maibuk.port`: records what the Frame posts, answers reads. */
 class FakePort {
   onmessage: ((event: MessageEvent) => void) | null = null;
   readonly messages: Record<string, unknown>[] = [];
-  /** When false, a `read` gets no answer, the way a stalled provider behaves. */
   answerReads = true;
   constructor(private readonly fileSize: number) {}
   start(): void {}
@@ -332,13 +308,11 @@ class FakePort {
     const buffer = new ArrayBuffer(length);
     queueMicrotask(() => this.deliver({ kind: "bytes", id: message.id, buffer }));
   }
-  /** Hands the Frame one Worker -> Frame message. */
   deliver(message: Record<string, unknown>): void {
     this.onmessage?.({ data: message } as MessageEvent);
   }
 }
 
-/** A stand-in for the pdf.js core port transferred inside `open`. */
 class FakePdfPort {
   readonly start = vi.fn();
   readonly close = vi.fn();
@@ -351,7 +325,6 @@ interface Frame {
   open(options?: Record<string, unknown>): void;
 }
 
-/** Loads the Frame's markup and script with the stub pdf.js. */
 function loadFrame(
   stub: ReturnType<typeof createPdfStub>,
   fileSize = 4096,
@@ -394,25 +367,21 @@ function loadFrame(
   };
 }
 
-/** The element with `id`, which the loaded markup always carries. */
 function el(id: string): HTMLElement {
   const element = document.getElementById(id);
   if (element === null) throw new Error(`missing #${id}`);
   return element;
 }
 
-/** Shows the reading bars (#950) if they are hidden, the way M does. */
 async function showBars(user: ReturnType<typeof userEvent.setup>) {
   if (!document.querySelector('.reading-bar--top[data-shown="true"]')) await user.keyboard("m");
 }
 
-/** Opens More reading options from the shown bars. */
 async function openReadingMenu(user: ReturnType<typeof userEvent.setup>) {
   await showBars(user);
   await user.click(el("reading-more"));
 }
 
-/** The zoom level the reading menu's Zoom in row shows; leaves the menu closed. */
 async function zoomShown(user: ReturnType<typeof userEvent.setup>): Promise<string> {
   await openReadingMenu(user);
   const row = within(document.body).getByRole("menuitem", { name: new RegExp(LABELS.zoomIn) });
@@ -520,7 +489,6 @@ describe("leaving", () => {
           kind: "position",
           position: { kind: "page", page: 1, zoom: "width" },
           progress: { page: 2, pageCount: 12 },
-          // "Page 1", the page the turn left.
           words: 2,
         },
       ]);
@@ -620,10 +588,6 @@ describe("search", () => {
     const user = userEvent.setup();
     await user.keyboard("{Control>}f{/Control}");
     await user.type(el("search-input"), "spice");
-    // An Enter the IME owns searches nothing: still composing, and Safari's
-    // commit Enter that only `keyCode` 229 tells apart.
-    // The search handler claims its Enter with preventDefault, synchronously,
-    // so an unclaimed event proves it ran nothing.
     expect(fireEvent.keyDown(el("search-input"), { key: "Enter", isComposing: true })).toBe(true);
     expect(fireEvent.keyDown(el("search-input"), { key: "Enter", keyCode: 229 })).toBe(true);
     expect(el("search-status").textContent).toBe("");
@@ -652,8 +616,6 @@ describe("search", () => {
     await user.type(el("search-input"), "spice");
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(el("search-status").textContent).toBe("1 of 3"));
-    // Page 1 holds two matches; the first is current and page 3 waits its turn.
-    // The shown page's marks: the neighbors drawn ahead wait in hidden slots.
     const marks = () =>
       Array.from(
         el("stage").querySelectorAll<HTMLElement>(".pdf-page:not([hidden]) .reader-search-hit")
@@ -726,23 +688,19 @@ describe("contents", () => {
 
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(items()[1]);
-    // Chapter Two is expanded, so Right enters its child.
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(items()[2]);
     await user.keyboard("{Home}");
     expect(document.activeElement).toBe(items()[0]);
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(items()[2]);
-    // Enter on a focused entry activates it like a click does.
     await user.keyboard("{Home}");
     await user.keyboard("{Enter}");
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("4 of 12"));
-    // Selecting an entry lands on its destination and keeps focus on it.
     await user.click(items()[0]);
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("4 of 12"));
     expect(document.activeElement).toBe(items()[0]);
 
-    // Escape inside the tree closes only the panel and returns focus.
     await user.keyboard("{Escape}");
     expect(el("contents").hidden).toBe(true);
     await vi.waitFor(() =>
@@ -780,7 +738,6 @@ describe("find focus", () => {
     expect(el("find-toggle").closest("[inert]")).not.toBeNull();
     await user.keyboard("{Escape}");
     expect(el("search-bar").hidden).toBe(true);
-    // The inert toolbar's toggle cannot take focus; the page does.
     await vi.waitFor(() => expect(document.activeElement).toBe(el("viewer")));
     await user.keyboard("{Shift>}H{/Shift}");
     await vi.waitFor(() => expect(el("contents").hidden).toBe(false));
@@ -818,7 +775,6 @@ describe("pdf.js failures", () => {
     frame.open();
     const form = el("password-form");
     await vi.waitFor(() => expect(form.hidden).toBe(false));
-    // Run the clock well past the 20ms deadline while the form is open.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       await vi.advanceTimersByTimeAsync(100);
@@ -836,8 +792,6 @@ describe("pdf.js failures", () => {
   });
 
   it("opens a password PDF by Enter and by the Open button without submitting a form", async () => {
-    // The Frame sandbox has no `allow-forms`, so a real browser blocks every
-    // form submission: the password must travel without one.
     const submits: Event[] = [];
     const onSubmit = (event: Event) => submits.push(event);
     document.addEventListener("submit", onSubmit, true);
@@ -850,8 +804,6 @@ describe("pdf.js failures", () => {
 
       const user = userEvent.setup();
       await user.type(el("password-input"), "hunter2");
-      // An Enter the IME owns sends nothing: still composing, and Safari's
-      // commit Enter that only `keyCode` 229 tells apart.
       fireEvent.keyDown(el("password-input"), { key: "Enter", isComposing: true });
       fireEvent.keyDown(el("password-input"), { key: "Enter", keyCode: 229 });
       expect(form.hidden).toBe(false);
@@ -977,8 +929,6 @@ describe("labels", () => {
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     frame.port.deliver({ kind: "language", language: "es", labels: LABELS_ES });
-    // Zoom, fit, and full screen are named from the live view state rather
-    // than once at boot, so the port must recompute them in Spanish too.
     const user = userEvent.setup();
     await openReadingMenu(user);
     const body = within(document.body);
@@ -1010,7 +960,6 @@ describe("labels", () => {
 });
 
 describe("appearance", () => {
-  /** The div the Preact app draws inside the Frame's `#app-root`. */
   function drawnRoot(): HTMLElement {
     const drawn = el("app-root").firstElementChild;
     if (!(drawn instanceof HTMLElement)) throw new Error("the app root drew nothing");
@@ -1025,7 +974,6 @@ describe("appearance", () => {
     expect(drawnRoot().dataset.colorScheme).toBe("dark");
     expect(drawnRoot().dataset.eink).toBe("true");
 
-    // The author turns to page 2; the change must redraw the app, not the Document.
     await userEvent.setup().keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("2 of 12"));
 
@@ -1039,9 +987,6 @@ describe("appearance", () => {
 });
 
 describe("PDF range reads", () => {
-  // #1004: pdf.js reads every top-level page dict to find the last page of a
-  // flat page tree, one range chunk each; at 1 MB a 50 MB scan read the whole
-  // file before its first page. pdf.js's own 64 KB default reads a tenth of it.
   it("asks pdf.js for chunks no larger than its 64 KB default", async () => {
     const stub = createPdfStub();
     frame = loadFrame(stub);
@@ -1052,7 +997,6 @@ describe("PDF range reads", () => {
 });
 
 describe("toolbar and paging", () => {
-  /** The canvas drawn into a page's slot, once it has rendered. */
   const slotCanvas = (index: number) =>
     document.querySelector<HTMLCanvasElement>(`.pdf-page[data-page="${index}"] canvas`);
 
@@ -1061,7 +1005,6 @@ describe("toolbar and paging", () => {
     frame.open();
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     await showBars(userEvent.setup());
-    // The Reading Theme swatches ("A") and Text settings ("Aa") draw text (#953).
     const buttons = Array.from(
       document.querySelectorAll(
         '.reading-bar button:not([role="radio"]):not(#text-settings-toggle)'
@@ -1203,7 +1146,6 @@ describe("toolbar and paging", () => {
     expect(toggle.getAttribute("aria-label")).toBe(LABELS.fullScreen);
     await user.click(toggle);
     expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: true }, "*");
-    // Nothing changes until the host answers.
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     const answer = (on: boolean) =>
       window.dispatchEvent(
@@ -1215,7 +1157,6 @@ describe("toolbar and paging", () => {
     answer(true);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(toggle.getAttribute("aria-label")).toBe(LABELS.exitFullScreen);
-    // Escape hides the bars first, then leaves full screen, never the Document.
     await user.keyboard("{Escape}");
     expect(post).toHaveBeenLastCalledWith({ kind: "frame-fullscreen", on: true }, "*");
     await user.keyboard("{Escape}");
@@ -1233,7 +1174,6 @@ describe("reading chrome (#950)", () => {
     { title: "Chapter II", dest: [3] },
     { title: "Chapter III", dest: [6] },
   ];
-  // `loadFrame` replaces the body, so queries go through the live one.
   const page = () => within(document.body);
   const toolbar = () => page().queryByRole("banner", { name: LABELS.readingToolbar });
   const controls = () => page().queryByRole("region", { name: LABELS.readingControls });
@@ -1262,8 +1202,6 @@ describe("reading chrome (#950)", () => {
     expect(bar?.textContent).toContain("Chapter I");
     expect(bar?.textContent).toContain("p. 1 of 12");
 
-    // With the bars hidden the page itself takes focus, named for the chapter.
-    // (jsdom ignores `inert`, so Tab may stop on hidden bar buttons first here.)
     const main = page().getByRole("main", { name: "Dune, Chapter I" });
     const tabber = userEvent.setup();
     for (let step = 0; step < 20 && document.activeElement !== main; step += 1) await tabber.tab();
@@ -1283,7 +1221,6 @@ describe("reading chrome (#950)", () => {
     expect(controls()).not.toBeNull();
     await tap(200, 400);
     expect(toolbar()).toBeNull();
-    // The top band and the side columns are not the center cell.
     await tap(200, 40);
     expect(toolbar()).toBeNull();
     await tap(390, 400);
@@ -1377,8 +1314,6 @@ describe("reading chrome (#950)", () => {
     expect(controls()).not.toBeNull();
     expect(toolbar()).not.toBeNull();
 
-    // Hover only shows them: a mouse that moves away or leaves the Frame leaves
-    // them up, and they hide when the author dismisses them.
     await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
     expect(toolbar()).not.toBeNull();
     fireEvent.mouseLeave(document.documentElement);
@@ -1402,7 +1337,6 @@ describe("reading chrome (#950)", () => {
     expect(el("search-bar").hidden).toBe(false);
     await user.pointer({ target: el("viewer"), coords: { clientX: 500, clientY: height / 2 } });
     expect(toolbar()).not.toBeNull();
-    // The search bar stays where it opened, so its close button is still under the mouse.
     await user.click(el("search-close"));
     expect(el("search-bar").hidden).toBe(true);
     expect(toolbar()).not.toBeNull();
@@ -1438,8 +1372,6 @@ describe("reading chrome (#950)", () => {
     await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 12"));
     expect(status()).toBeNull();
 
-    // The keyboard switches it back on: End reaches Document stats, the last row;
-    // the status bar sits above it, and Enter checks it.
     const again = userEvent.setup();
     await again.keyboard("m");
     await again.click(
@@ -1468,7 +1400,6 @@ describe("reading chrome (#950)", () => {
         frame?.port.messages.filter((message) => message.kind === "settings").at(-1)
       ).toMatchObject({ settings: { pdfLayout: "continuous" } })
     );
-    // A checkbox row keeps the menu open, so the next row is right there.
     await user.click(page().getByRole("menuitemcheckbox", { name: LABELS.fitPage }));
     expect(
       page().getByRole("menuitemcheckbox", { name: LABELS.fitPage }).getAttribute("aria-checked")
@@ -1524,7 +1455,6 @@ describe("Reading Sessions and time left (#963)", () => {
   ];
   const MIN = 60_000;
   const port = () => (frame as Frame).port;
-  // A quarter of the twelve pages, one chapter, in nine minutes.
   const SPEED = 0.25 / (9 * MIN);
   const status = () => within(document.body).queryByRole("status", { name: LABELS.readingStatus });
 
@@ -1541,10 +1471,8 @@ describe("Reading Sessions and time left (#963)", () => {
     await vi.waitFor(() =>
       expect(status()?.textContent).toContain("p. 1 of 12 · 9 min left in chapter")
     );
-    // Reading Stats learn a faster speed; the estimate follows.
     port().deliver({ kind: "reading-speed", documentId: "doc-1", speed: SPEED * 2 });
     await vi.waitFor(() => expect(status()?.textContent).toContain("5 min left in chapter"));
-    // Another Document's speed changes nothing here.
     port().deliver({ kind: "reading-speed", documentId: "doc-2", speed: SPEED / 10 });
     await Promise.resolve();
     expect(status()?.textContent).toContain("5 min left in chapter");
@@ -1568,7 +1496,6 @@ describe("Reading Sessions and time left (#963)", () => {
     await openAt();
     const activity = () => port().messages.filter((m) => m.kind === "activity");
     await vi.waitFor(() => expect(activity().at(-1)).toEqual({ kind: "activity", active: true }));
-    // Focus moves to a Chapter beside the Frame.
     focused.mockReturnValue(false);
     window.dispatchEvent(new Event("blur"));
     await vi.waitFor(() => expect(activity().at(-1)).toEqual({ kind: "activity", active: false }));
@@ -1595,7 +1522,6 @@ describe("Tap Zone Layouts (#951)", () => {
   const SETTINGS = { fontSize: 100, lineWidth: "medium", pdfFit: "width" };
 
   async function openAt(tapZones: string | undefined, height = 800) {
-    // A second open in one test first tears down the Frame before it.
     for (const cleanup of frame?.cleanups ?? []) cleanup();
     frame = loadFrame(createPdfStub());
     frame.open({ settings: { ...SETTINGS, tapZones } });
@@ -1622,7 +1548,6 @@ describe("Tap Zone Layouts (#951)", () => {
       { keys: "[/TouchA]", target: el("viewer"), coords: { clientX: to, clientY: 400 } },
     ]);
 
-  /** What a tap did: the page moved back or forward, or the bars came up. */
   async function tapResult(user: ReturnType<typeof userEvent.setup>, x: number, y: number) {
     const before = Number(indicator()?.split(" ")[0]);
     await tap(user, x, y);
@@ -1646,7 +1571,6 @@ describe("Tap Zone Layouts (#951)", () => {
   it.each(PRESETS)("sends each of the nine cells' action in %s", async (layout, expected) => {
     await openAt(layout);
     const user = userEvent.setup();
-    // Start mid-Document so a Back tap has somewhere to go.
     for (let step = 0; step < 5; step += 1) await user.keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(indicator()).toBe("6 of 12"));
     const rows = [];
@@ -1663,8 +1587,6 @@ describe("Tap Zone Layouts (#951)", () => {
     const user = userEvent.setup();
     for (let step = 0; step < 5; step += 1) await user.keyboard("{ArrowRight}");
     await vi.waitFor(() => expect(indicator()).toBe("6 of 12"));
-    // The middle column: Back in the top band, the menu in the middle row,
-    // Forward in the bottom band.
     expect(await tapResult(user, 150, 95)).toBe("B");
     expect(await tapResult(user, 150, 97)).toBe("M");
     expect(await tapResult(user, 150, height - 97)).toBe("M");
@@ -1758,8 +1680,6 @@ describe("Tap Zone Layouts (#951)", () => {
     expect(page().queryByRole("dialog")).toBeNull();
     expect(page().queryByRole("img", { name: LABELS.tapZonePreview })).toBeNull();
 
-    // The choice is remembered: the next open taps by it, and the Command
-    // brings the picker back with it checked, here as a Wide Dialog.
     await openAt("updown");
     setWidth(1024);
     frame?.port.deliver({ kind: "command", id: "chooseTapZoneLayout" });
@@ -1802,7 +1722,6 @@ describe("a page shown again", () => {
 });
 
 describe("cover jobs on the Shelf (#948)", () => {
-  /** Opens the Frame on the Shelf, as the Worker does while an Import adds Documents. */
   function openShelf(current: Frame): void {
     current.port.deliver({
       kind: "open",
@@ -1843,7 +1762,6 @@ describe("cover jobs on the Shelf (#948)", () => {
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((read) => read.documentId === "doc-7")).toBe(true);
     expect(pdfPort.start).toHaveBeenCalled();
-    // #1004: a cover reads small chunks too, or a flat page tree reads the whole file.
     expect(stub.documents[0].rangeChunkSize).toBe(65536);
   });
 });
@@ -1931,7 +1849,6 @@ describe("Reading Themes and E-ink reading (#953)", () => {
     ).toEqual([LABELS.readingThemeLight, LABELS.readingThemeBlack]);
     expect(checked()?.textContent).toBe(label);
     expect(storedThemes()).toEqual([]);
-    // E-ink Mode goes off: the stored Reading Theme comes back.
     frame?.port.deliver({ kind: "appearance", appearance: { colorScheme: "light", eink: false } });
     await vi.waitFor(() => expect(root().dataset.readingTheme).toBe(stored));
     expect(within(themes()).getAllByRole("radio")).toHaveLength(4);
@@ -2018,7 +1935,6 @@ describe("Bookmarks in a PDF (#958)", () => {
     ).not.toBeNull();
     expect(within(document.body).getByText(LABELS.bookmarkToday)).not.toBeNull();
     await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]));
-    // The page on screen is b2's: its row says "here".
     expect(rows()[1].textContent).toContain(fill(LABELS.bookmarkHere, { where: "p. 1" }));
 
     await user.keyboard("{Enter}");
@@ -2076,7 +1992,6 @@ describe("Bookmarks in a PDF (#958)", () => {
 });
 
 describe("Highlights in a PDF with a text layer (#960)", () => {
-  /** The range the test selected, handed to the Frame through its test hook. */
   let pick: Range | null = null;
   const hooks = { selectionRange: () => pick?.cloneRange() ?? null };
   const shownLayer = () =>
@@ -2182,7 +2097,6 @@ describe("Highlights in a PDF with a text layer (#960)", () => {
   it("redraws a saved Highlight after a zoom, a fit change, and Continuous scroll", async () => {
     const user = await openPdf({ highlights: [SAVED] });
     await vi.waitFor(() => expect(marked(shownLayer())).toBe("spice"));
-    // pdf.js sizes the layer's text from the scale, so the marks sit on the drawn glyphs.
     const scaleOf = () => Number(shownLayer().style.getPropertyValue("--total-scale-factor"));
     expect(scaleOf()).toBeGreaterThan(0);
     const before = scaleOf();
@@ -2193,7 +2107,6 @@ describe("Highlights in a PDF with a text layer (#960)", () => {
     await vi.waitFor(() =>
       expect(document.querySelectorAll(".pdf-page:not([hidden])").length).toBe(4)
     );
-    // Only the first page carries it, at the same words.
     await vi.waitFor(() => expect(marked()).toBe("spice"));
     expect(marked(el("stage").querySelector('.pdf-page[data-page="0"]') as HTMLElement)).toBe(
       "spice"

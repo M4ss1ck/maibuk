@@ -1,29 +1,17 @@
-/**
- * Imported fonts (#955), the Worker's side: the author picks a TTF, OTF, or
- * WOFF2 file and Reader keeps its File Grant, like a Document's. Only the grant
- * and the font's name go to Plugin storage; the bytes are read from the file
- * each time a Frame draws with it, so an imported font stays on this device and
- * out of Backups.
- */
-
 import { type ReaderClient, releaseGrant } from "./library";
 import { FONTS_KEY, type ImportedFont, parseImportedFonts } from "./shelf";
 
-/** The font files the picker offers. */
 export const FONT_EXTENSIONS = ["ttf", "otf", "woff2"] as const;
 
-/** A font file larger than this is refused rather than read into the Frame. */
 export const FONT_MAX_BYTES = 16 * 1024 * 1024;
 
-/** Refuses a picked file that is not a font Reader can draw. */
 export class FontImportError extends Error {
   readonly code = "font-unreadable" as const;
 }
 
-const SFNT_TAGS = new Set([0x00010000, 0x4f54544f /* OTTO */, 0x74727565 /* true */]);
-const WOFF2_TAG = 0x774f4632; /* wOF2 */
+const SFNT_TAGS = new Set([0x00010000, 0x4f54544f, 0x74727565]);
+const WOFF2_TAG = 0x774f4632;
 
-/** A file name's stem as a family: "EBGaramond-Regular.otf" reads "EB Garamond". */
 export function familyFromFileName(fileName: string): string {
   const stem = fileName.replace(/\.[^.]+$/, "").replace(/[-_ ]?(Regular|Roman|Book)$/i, "");
   const spaced = stem
@@ -34,11 +22,6 @@ export function familyFromFileName(fileName: string): string {
   return spaced || fileName;
 }
 
-/**
- * The family a TTF or OTF file declares in its `name` table: the typographic
- * family (name 16) when present, else the family (name 1). Null for WOFF2,
- * whose tables are compressed, or a table that cannot be read.
- */
 export function familyFromFont(bytes: Uint8Array): string | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.byteLength < 12 || !SFNT_TAGS.has(view.getUint32(0))) return null;
@@ -47,7 +30,7 @@ export function familyFromFont(bytes: Uint8Array): string | null {
   for (let i = 0; i < tables; i += 1) {
     const at = 12 + i * 16;
     if (at + 16 > bytes.byteLength) return null;
-    if (view.getUint32(at) === 0x6e616d65 /* name */) nameOffset = view.getUint32(at + 8);
+    if (view.getUint32(at) === 0x6e616d65) nameOffset = view.getUint32(at + 8);
   }
   if (nameOffset < 0 || nameOffset + 6 > bytes.byteLength) return null;
   const count = view.getUint16(nameOffset + 2);
@@ -76,31 +59,21 @@ export function familyFromFont(bytes: Uint8Array): string | null {
   return found.get(16) ?? found.get(1) ?? null;
 }
 
-/** Whether `bytes` open as a TTF, OTF, or WOFF2 font. */
 export function isFontFile(bytes: Uint8Array): boolean {
   if (bytes.byteLength < 12) return false;
   const tag = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0);
   return SFNT_TAGS.has(tag) || tag === WOFF2_TAG;
 }
 
-/** The imported fonts, their File Grants kept in Plugin storage. */
 export interface FontStore {
-  /** The imported fonts; an unreadable store lists none. */
   list(): Promise<ImportedFont[]>;
-  /**
-   * Picks a font file and keeps its File Grant. Null when the author cancels;
-   * a file that is not a font is released and throws {@link FontImportError}.
-   */
   importFont(): Promise<ImportedFont | null>;
-  /** Forgets one imported font and releases its File Grant. */
   remove(id: string): Promise<ImportedFont[]>;
-  /** The font file's bytes, read through its File Grant. Throws when the file is gone. */
   read(id: string): Promise<ArrayBuffer>;
 }
 
 let fontSequence = 0;
 
-/** A Plugin-local id for a new imported font. */
 function newFontId(): string {
   fontSequence += 1;
   return `${Date.now().toString(36)}-${fontSequence.toString(36)}`;

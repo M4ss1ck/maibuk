@@ -6,7 +6,6 @@
   box-sizing: border-box;
 }
 
-/* `hidden` has to win over the `display` rules the Frame's panels set. */
 [hidden] {
   /* biome-ignore lint/complexity/noImportantStyles: the id-selector panel rules (#search-bar, #password-form) outrank [hidden] without it */
   display: none !important;
@@ -27,10 +26,6 @@ body {
   overflow: hidden;
 }
 
-/* Reading chrome (#950). The page takes the whole Frame; the bars overlay it
-   and slide 8 px and fade in, with no motion in E-ink Mode or reduced motion.
-   Hidden bars stay mounted (inert) so they animate both ways. They draw in
-   Maibuk Light or Dark (--chrome-*), apart from the Reading Theme. */
 #app-root {
   position: relative;
   z-index: var(--z-bars);
@@ -201,7 +196,6 @@ body {
   accent-color: var(--chrome-fg);
 }
 
-/* The status bar: one line, never wrapping, under the page. */
 .reading-status {
   flex: none;
   height: 28px;
@@ -242,8 +236,6 @@ body {
   white-space: nowrap;
 }
 
-/* The Preact app draws the search bar and the Contents panel into these
-   roots; `display: contents` keeps them in the layout their markup held. */
 #search-root,
 #contents-root {
   display: contents;
@@ -289,7 +281,6 @@ body {
   background: var(--card);
 }
 
-/* The search bar and the Contents panel open below a shown top bar. */
 body[data-bars="shown"] #search-bar {
   top: 56px;
 }
@@ -348,8 +339,6 @@ body[data-bars="shown"] #contents {
   box-shadow: var(--shadow-page);
 }
 
-/* A Flowing Document reads as one page: the area around its text column
-   takes the page's color, so the column needs no visible edge. */
 body[data-mode="flow"] #viewer {
   background: var(--bg);
 }
@@ -358,8 +347,6 @@ body[data-mode="flow"] #stage {
   box-shadow: none;
 }
 
-/* A PDF stage holds one slot per page: one shown at a time, or all of
-   them stacked in Continuous scroll. Rendered pages stay in their slot. */
 #stage.pdf-pages {
   display: flex;
   flex-direction: column;
@@ -381,8 +368,6 @@ body[data-mode="flow"] #stage {
   background: var(--pdf-page);
 }
 
-/* pdf.js puts the selectable text over the canvas; the viewer CSS that
-   travels with the display source carries the rest of the text-layer rules. */
 #text-layer {
   position: absolute;
   inset: 0;
@@ -406,16 +391,11 @@ body[data-mode="flow"] #stage {
   color: var(--pfg);
 }
 
-/* A PDF's Highlights (#960) sit in pdf.js's text layer, whose text is
-   transparent over the drawn page: the note dot, drawn in currentColor, takes the ink color and stays
-   in the line instead of being placed like the layer's own spans. The page
-   is always white, so the dot takes the PDF page's ink, never Maibuk's. */
 .textLayer .reader-hl-dot {
   position: static;
   color: var(--pdf-ink);
 }
 
-/* The message sits on the page, so it takes the Reading Theme's meta. */
 #message {
   margin: 2rem auto;
   max-width: 34rem;
@@ -438,7 +418,6 @@ body[data-mode="flow"] #stage {
   border-radius: 0.75rem;
   border: 1px solid var(--border);
   background: var(--card);
-  /* Maibuk's card over the page: its ink is Maibuk's, not the viewer's. */
   color: var(--fg);
 }
 
@@ -461,9 +440,6 @@ body[data-mode="flow"] #stage {
   color: var(--danger);
 }
 
-/* Tap Zone Layout (#951): the preview over the real page and the picker. The
-   preview sits under the picker's layer, whose scrim is clear so the page
-   stays readable behind it. */
 .tap-zone-preview {
   position: fixed;
   inset: 0;
@@ -638,12 +614,6 @@ body[data-mode="flow"] #stage {
   border-width: 3px;
 }
 
-/* Reading Themes (#953): while a Document is open, the page, the area around a
-   Flowing view's text column, and the gutter around a PDF or CBZ page take the
-   Reading Theme's page color. A PDF or CBZ page itself is never recolored.
-   Only the viewer takes the theme's ink: the body keeps Maibuk's, so the
-   panels, search bar, and sheets around the page inherit Maibuk's ink on
-   Maibuk's surfaces. */
 :root[data-reading-theme] body,
 :root[data-reading-theme] #viewer,
 :root[data-reading-theme] body[data-mode="flow"] #viewer,
@@ -657,8 +627,6 @@ body[data-mode="flow"] #stage {
   color: var(--reading-ink);
 }
 
-/* The Reading Theme radio group: four "A" swatches, or in E-ink Mode a Light
-   and a Black button with their names. */
 .reading-themes {
   display: flex;
   gap: 12px;
@@ -745,8 +713,6 @@ body[data-mode="flow"] #stage {
   outline-offset: -2px;
 }
 
-/* The text settings sheet is drawn in Maibuk Light or Dark, not in the
-   Reading Theme; its swatch ring sits on the sheet's card. */
 .text-settings {
   --chrome-bg: var(--card);
   --chrome-fg: var(--fg);
@@ -786,12 +752,10 @@ body[data-mode="flow"] #stage {
   font-size: 14px;
 }
 
-/* Text settings (#954): the scope switch, steppers, ranges, and switches. */
 .text-settings__scope {
   padding: 0 0 12px;
 }
 
-/* A long key ("Paragraph spacing") wraps its words, never under its control. */
 .text-settings__row > .text-settings__key {
   min-width: min-content;
 }
@@ -926,7 +890,6 @@ body[data-mode="flow"] #stage {
   border: 1px solid var(--fg);
 }
 
-/* The Font row and the font picker (#955), as FontPicker.dc.html draws them. */
 .text-settings__link {
   display: flex;
   align-items: center;
@@ -1112,8 +1075,6 @@ body[data-mode="flow"] #stage {
   border-color: var(--fg);
 }
 
-/* Code view (#957), in Maibuk Light or Dark: the Custom Style panel's
-   geometry, read-only. */
 .code-view {
   --chrome-bg: var(--card);
   --chrome-fg: var(--fg);
@@ -1271,9 +1232,6 @@ body[data-mode="flow"] #stage {
   white-space: nowrap;
 }
 
-/* The Custom Style editor (#956), in Maibuk Light or Dark. Wide: a 600 px
-   panel at the right, no scrim, the page beside it the live preview. Narrow:
-   a full-height sheet. */
 .custom-style {
   --chrome-bg: var(--card);
   --chrome-fg: var(--fg);
@@ -1429,7 +1387,6 @@ body[data-mode="flow"] #stage {
   padding: 14px var(--space-6) 18px;
 }
 
-/* CodeBlock (#956): line numbers, wrapping off, JetBrains Mono 13/20. */
 .code-block {
   display: flex;
   flex: 1;
@@ -1522,8 +1479,6 @@ body[data-mode="flow"] #stage {
   text-decoration: line-through;
 }
 
-/* The side panel (#958): Contents and Bookmarks tabs, 340 px Wide; a bottom
-   sheet Narrow. */
 #contents.side-panel,
 #contents.side-panel--sheet {
   width: 340px;
@@ -1726,7 +1681,6 @@ body[data-bars="shown"] #contents.side-panel {
   color: var(--mfg);
 }
 
-/* The ribbon is drawn on the page, so it takes the Reading Theme's ink. */
 .page-bookmark {
   position: fixed;
   top: 56px;
@@ -1737,8 +1691,6 @@ body[data-bars="shown"] #contents.side-panel {
   pointer-events: none;
 }
 
-/* The selection menu (#959): over the selected text in the Reading Theme's
-   colors, a row of color swatches above Note, Copy, and Find in Document. */
 .selection-menu {
   position: fixed;
   z-index: var(--z-popover);
@@ -1824,7 +1776,6 @@ body[data-bars="shown"] #contents.side-panel {
   border-color: var(--chrome-fg);
 }
 
-/* The Highlight note editor (#959): a sheet on Narrow, a dialog on Wide. */
 .highlight-editor__head {
   display: flex;
   align-items: center;
@@ -1883,7 +1834,6 @@ body[data-bars="shown"] #contents.side-panel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* The check sits on a light swatch in either Maibuk theme. */
   color: var(--swatch-ink);
   cursor: pointer;
 }
@@ -1933,9 +1883,6 @@ body[data-bars="shown"] #contents.side-panel {
   border: 3px solid var(--fg);
 }
 
-/* Highlights list (#961), as drawn in "Highlights list". The panel is drawn
-   in Maibuk Light or Dark, so its chips and buttons take the panel's tokens,
-   not the Reading Theme's page: a pressed chip's text is the card. */
 .highlights {
   --chrome-bg: var(--card);
   --chrome-meta: var(--mfg);
@@ -2058,8 +2005,6 @@ body[data-bars="shown"] #contents.side-panel {
   background: var(--card);
 }
 
-/* The drawn row is 390 px wide; in the 340 px panel each label keeps one
-   line by sizing to its content with a tighter inset. */
 .highlights__actions .kit-button {
   flex: 1 1 auto;
   height: 44px;
@@ -2073,8 +2018,6 @@ body[data-bars="shown"] #contents.side-panel {
   height: 20px;
 }
 
-/* The Look up popover (#962): Word Lookup in the Reading Theme's colors. A
-   bottom sheet on Narrow, a popover 8 px from the selection on Wide. */
 .look-up {
   box-sizing: border-box;
   background: var(--chrome-bg);

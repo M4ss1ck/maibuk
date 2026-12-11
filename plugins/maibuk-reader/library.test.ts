@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Shelf service (#653) through the Plugin test kit's File Grant fakes: a
- * pick is fingerprinted and added once, a Missing Document is marked from
- * `files.stat`, removal releases the grant and forgets the Reading Position, and
- * locating a file again only reattaches a matching Fingerprint.
- */
 
 import { createPluginClient } from "@/plugin-sdk";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -37,7 +31,6 @@ function setup() {
   };
 }
 
-/** An in-memory storage adapter over a Map, for a fake client. */
 function fakeStorage(map: Map<string, unknown>) {
   return {
     get: async ({ key }: { key: string }) => map.get(key) ?? null,
@@ -313,7 +306,6 @@ describe("shelveGrant()", () => {
       expect(shelfWrites).toEqual([]);
       shelfReadable = true;
       expect(storage.get(SHELF_KEY)).toEqual([kept]);
-      // The grant is kept: an unread Shelf may hold it for another Document.
       await expect(host.files.grants()).resolves.toHaveLength(1);
     } finally {
       await host.stop();
@@ -724,7 +716,6 @@ describe("the Shelf view", () => {
 });
 
 describe("Collections", () => {
-  /** Seeds the Shelf with one Document per id. */
   function seedShelf(storage: Map<string, unknown>, ids: string[]): void {
     storage.set(
       SHELF_KEY,
@@ -768,7 +759,6 @@ describe("Collections", () => {
       const collections = await library.createCollection(" sci-fi ", "doc-1");
       expect(collections).toEqual([{ id: "col-a", name: "Sci-Fi", documentIds: ["doc-1"] }]);
 
-      // Creating it again with the same Document files it once.
       await expect(library.createCollection("SCI-FI", "doc-1")).resolves.toEqual([
         { id: "col-a", name: "Sci-Fi", documentIds: ["doc-1"] },
       ]);
@@ -1066,7 +1056,6 @@ describe("updateShelf()", () => {
       const unchanged = await library.updateShelf(() => ({ shelf: null, value: "kept" }));
       expect(unchanged).toEqual({ shelf: [entry], value: "kept" });
 
-      // A change returning an array still resolves with the Shelf itself.
       expect(await library.updateShelf(() => null)).toEqual([entry]);
     } finally {
       await host.stop();

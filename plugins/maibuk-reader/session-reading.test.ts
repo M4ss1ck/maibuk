@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Reading Sessions on the Worker side (#963), through the Plugin test kit:
- * the real broker and its storage, with a fake clock. The Frame's messages
- * stand in for the author: `activity` for focus, `position` for page turns.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -15,7 +10,6 @@ import { SHELF_KEY } from "./shelf";
 import { readerManifest, shelfEntry } from "./test-support";
 
 const MIN = 60_000;
-// A local morning, so no Session crosses midnight unless a test means it to.
 const MORNING = new Date(2026, 10, 2, 9, 0, 0).getTime();
 
 beforeEach(() => {
@@ -55,10 +49,6 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
     library,
     send,
     stats: () => storage.get(READING_STATS_KEY) as ReadingStats | undefined,
-    /**
-     * The author turns to `fraction` of the Document; `words` is what the
-     * Frame counted on the page this turn leaves.
-     */
     turn: (fraction: number, words?: number) =>
       send({
         kind: "position",
@@ -85,13 +75,11 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
   };
 }
 
-/** Waits for `done` without moving the fake clock, which `vi.waitFor` would. */
 async function until(done: () => boolean) {
   for (let i = 0; i < 200 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
   expect(done()).toBe(true);
 }
 
-/** Lets the port deliver what the test sent. */
 async function delivered() {
   await vi.advanceTimersByTimeAsync(0);
   await new Promise((resolve) => setImmediate(resolve));
@@ -159,10 +147,8 @@ describe("Reading Sessions (#963)", () => {
       await vi.advanceTimersByTimeAsync(4 * MIN);
       h.send({ kind: "reading-input" });
       await delivered();
-      // Asleep: the pause lands 10 minutes after that input, then nothing counts.
       await vi.advanceTimersByTimeAsync(60 * MIN);
       await vi.waitFor(() => expect(h.stats()?.documents["doc-1"]?.ms).toBe(14 * MIN));
-      // Input that is not a page turn does not resume it.
       h.send({ kind: "reading-input" });
       await delivered();
       await vi.advanceTimersByTimeAsync(MIN);
@@ -182,7 +168,6 @@ describe("Reading Sessions (#963)", () => {
     try {
       await h.open();
       h.send({ kind: "activity", active: true });
-      // The Frame reports where the Document opened before any page turn.
       h.turn(0);
       await delivered();
       for (let i = 1; i <= 4; i++) {
@@ -190,7 +175,6 @@ describe("Reading Sessions (#963)", () => {
         h.turn(i * 0.01);
         await delivered();
       }
-      // A jump through Contents is not reading.
       h.turn(0.5);
       await delivered();
       await h.closeDocument();
@@ -299,13 +283,11 @@ describe("Reading Sessions (#963)", () => {
     try {
       await h.open();
       h.send({ kind: "activity", active: true });
-      // The report where the Document opened names no page before it.
       h.turn(0);
       await delivered();
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.01, 250);
       await delivered();
-      // A second report of the same page (a resize) keeps the page's clock running.
       await vi.advanceTimersByTimeAsync(MIN / 2);
       h.turn(0.01, 0);
       await delivered();
@@ -331,26 +313,21 @@ describe("Reading Sessions (#963)", () => {
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.01, 300);
       await delivered();
-      // Skimming: 300 words in 5 seconds is past any reading pace.
       await vi.advanceTimersByTimeAsync(5_000);
       h.turn(0.02, 300);
       await delivered();
-      // Going back, then a jump through Contents.
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.01, 300);
       await delivered();
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.5, 300);
       await delivered();
-      // Ten minutes without input pause the Session; the turn that resumes it counts no words.
       await vi.advanceTimersByTimeAsync(11 * MIN);
       h.turn(0.51, 300);
       await delivered();
-      // The page after the jump, read in a minute, counts again.
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.52, 200);
       await delivered();
-      // An illustration looked at for a minute has no words to read.
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.53, 0);
       await delivered();
@@ -369,7 +346,6 @@ describe("Reading Sessions (#963)", () => {
       await h.open();
       h.send({ kind: "activity", active: true });
       await delivered();
-      // No report where it opened: the first turn names its page, the cover read in a minute.
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.01);
       await delivered();
@@ -395,7 +371,6 @@ describe("Reading Sessions (#963)", () => {
       await vi.advanceTimersByTimeAsync(MIN);
       h.turn(0.01, 250);
       await delivered();
-      // Ten idle minutes pause the Session; a resize reports the same page and resumes it.
       await vi.advanceTimersByTimeAsync(11 * MIN);
       h.turn(0.01, 0);
       await delivered();

@@ -1,24 +1,13 @@
-/**
- * Reads the title and author a file names in its own metadata, so an Import can
- * spot a collision with a Book already on the Shelf (#949). It runs in the
- * Reader Worker beside zip.ts, which is why it uses regular expressions and
- * TextDecoder rather than DOMParser. A file it cannot read comes back empty;
- * it never throws.
- */
 import type { DocumentFormat } from "./shelf";
 import { openZip, type RangedRead } from "./zip";
 
-/** A found file's own title and author, as an Import reads them; "" when the file names none. */
 export interface FileMeta {
   title: string;
   author: string;
 }
 
-/** FB2 files up to this size are read whole; larger ones are judged by their head. */
 const FB2_WHOLE_LIMIT = 8 * 1024 * 1024;
-/** How much of a PDF's end is scanned, where the info dictionary often sits. */
 const PDF_TAIL = 64 * 1024;
-/** A MOBI record0 keeps its MOBI header 16 bytes in, and the EXTH flags at this offset. */
 const MOBI_HEADER_START = 16;
 const MOBI_LENGTH_OFFSET = 20;
 const MOBI_ENCODING_OFFSET = 28;
@@ -95,7 +84,6 @@ async function epubMeta(read: RangedRead, size: number): Promise<FileMeta> {
   };
 }
 
-/** The text of the first element with this local name, any prefix, with its inner tags removed. */
 function elementText(xml: string, localName: string): string {
   const open = `<(?:[\\w-]+:)?${localName}\\b[^>]*(?<!\\/)>`;
   const close = `<\\/(?:[\\w-]+:)?${localName}>`;
@@ -132,7 +120,6 @@ async function fb2Meta(read: RangedRead, size: number, head: Uint8Array): Promis
   };
 }
 
-/** First, middle, and last name joined by single spaces; the nickname when no name part is set. */
 function fb2AuthorName(inner: string): string {
   const part = (tag: string): string => {
     const found = inner.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
@@ -155,7 +142,6 @@ async function mobiMeta(read: RangedRead, size: number, head: Uint8Array): Promi
     return bytes;
   };
   const record0 = u32(head, PALM_RECORD0_OFFSET);
-  // Covers the MOBI magic, the header length, the encoding, the EXTH flags, and the full-name pointer.
   const header = await at(record0, MOBI_EXTH_FLAGS_OFFSET + 4);
   const magic = ascii(header, MOBI_HEADER_START, 4);
   if (magic !== "MOBI") return { ...NO_META };
@@ -185,7 +171,6 @@ async function mobiMeta(read: RangedRead, size: number, head: Uint8Array): Promi
     }
   }
   if (title === "") {
-    // The full name is the fallback title; losing it must not lose an EXTH author.
     try {
       const nameOffset = record0 + u32(header, MOBI_NAME_OFFSET);
       title = decoder(await at(nameOffset, u32(header, MOBI_NAME_LENGTH_OFFSET)));
@@ -196,7 +181,6 @@ async function mobiMeta(read: RangedRead, size: number, head: Uint8Array): Promi
   return { title, author };
 }
 
-/** windows-1252 when the header says so; UTF-8 otherwise (65001, and any encoding this does not name). */
 function mobiDecoder(encoding: number): (bytes: Uint8Array) => string {
   const decoder = new TextDecoder(encoding === MOBI_ENCODING_CP1252 ? "windows-1252" : "utf-8");
   return (bytes) => decoder.decode(bytes);
@@ -215,12 +199,6 @@ async function pdfMeta(read: RangedRead, size: number, head: Uint8Array): Promis
   };
 }
 
-/**
- * The text of the document information dictionary the trailer (or a
- * cross-reference stream) names with `/Info N G R`, or "" when the scanned text
- * holds none. Only that object counts: an outline item's `/Title` names a
- * chapter, never the Document.
- */
 function pdfInfoDictionary(text: string): string {
   const refs = [...text.matchAll(/\/Info\s+(\d+)\s+(\d+)\s+R/g)];
   for (const ref of refs.reverse()) {
@@ -233,7 +211,6 @@ function pdfInfoDictionary(text: string): string {
   return "";
 }
 
-/** The first string value of `/key` in the scanned text; non-string values are skipped. */
 function pdfValue(text: string, key: string): string {
   const pattern = new RegExp(`/${key}(?![A-Za-z])\\s*(?=[(<])`, "g");
   for (const match of text.matchAll(pattern)) {
@@ -255,7 +232,6 @@ const PDF_ESCAPES: Record<string, number> = {
   "\\": 92,
 };
 
-/** Bytes of a literal string starting at `start` (its opening parenthesis), or null when unclosed. */
 function pdfLiteral(text: string, start: number): number[] | null {
   const out: number[] = [];
   let depth = 0;
@@ -299,13 +275,11 @@ function pdfLiteral(text: string, start: number): number[] | null {
   return null;
 }
 
-/** True when the character at `index` is an octal digit (a `\ddd` escape starts with one). */
 function isOctal(text: string, index: number): boolean {
   const code = text.charCodeAt(index);
   return code >= 48 && code <= 55;
 }
 
-/** Bytes of a hex string starting at `start` (its `<`), or null when it is not one. */
 function pdfHex(text: string, start: number): number[] | null {
   const end = text.indexOf(">", start);
   if (end < 0) return null;
@@ -317,7 +291,6 @@ function pdfHex(text: string, start: number): number[] | null {
   return out;
 }
 
-/** UTF-16BE when the bytes open with a BOM (FE FF), latin1 otherwise. */
 function decodePdfString(bytes: number[]): string {
   if (bytes[0] === 0xfe && bytes[1] === 0xff) {
     return new TextDecoder("utf-16be").decode(Uint8Array.from(bytes.slice(2)));
@@ -344,7 +317,6 @@ function stripTags(text: string): string {
   return text.replace(/<[^>]*>/g, "");
 }
 
-/** Decodes the XML entities an OPF, ComicInfo, or FB2 file uses, named and numeric. */
 function decodeXml(text: string): string {
   return text.replace(/&(#[xX][0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (whole, body: string) => {
     if (body.startsWith("#")) {

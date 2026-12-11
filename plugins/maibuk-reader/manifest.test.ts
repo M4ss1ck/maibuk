@@ -3,9 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parsePluginLocale, parsePluginManifest } from "@/features/plugins/manifest-validate";
 
-// The Reader manifest (#653, #944): the Shelf and reading Frames behind their
-// sidebar entry and Command, and the reading Commands scoped to the reading
-// page's id.
 describe("Reader manifest", () => {
   const text = readFileSync(join(__dirname, "manifest.json"), "utf8");
 
@@ -62,7 +59,6 @@ describe("Reader manifest", () => {
     expect(page).toMatchObject({
       command: "openDocument",
       frame: "assets/ui/reader.html",
-      // The Frame draws its own Back, which returns to the place that opened it (#786).
       hideBack: true,
     });
     const open = contributes?.commands?.find((command) => command.id === "openDocument");
@@ -162,15 +158,11 @@ describe("Reader manifest", () => {
       "importFont",
       "backToShelf",
     ]) {
-      // The Shelf lives on the reader page and opens Documents in its Frame, so
-      // a reading Command must be reachable there too (#944), beside the
-      // reading page a cold open still navigates to.
       expect(commands.find((command) => command.id === id)?.contexts, id).toEqual([
         "document",
         "reader",
       ]);
     }
-    // The spec sheet's default Shortcuts for the reading chrome (#950).
     expect(commands.find((command) => command.id === "toggleReadingBars")?.defaults).toEqual([
       ["m"],
     ]);
@@ -197,17 +189,12 @@ describe("Reader manifest", () => {
       const command = commands.find((candidate) => candidate.id === id);
       expect(command?.contexts, id).toEqual(["reader"]);
       expect(command?.label, id).toBe(label);
-      // The spec sheet's Keyboard table defines the grid's keys only, so these
-      // Commands reach the author through the menu, never a Default Shortcut.
       expect(command?.defaults, id).toBeUndefined();
     }
   });
 
   it("binds Find in Document to Ctrl or Cmd+F, which searches the Shelf on the Shelf (#945)", () => {
     const commands = manifest().contributes?.commands ?? [];
-    // The spec sheet's Keyboard table: "Find in Document: Ctrl/Cmd+F", and on
-    // the Shelf "/ or Ctrl/Cmd+F" focuses the Shelf search. The Frame reroutes
-    // the Command there, so one shortcut serves both pages.
     expect(commands.find((command) => command.id === "findInDocument")?.defaults).toEqual([
       ["Mod+f"],
     ]);
@@ -223,7 +210,6 @@ describe("Reader manifest", () => {
       const command = commands.find((candidate) => candidate.id === id);
       expect(command?.contexts, id).toEqual(["reader"]);
       expect(command?.label, id).toBe(label);
-      // The spec sheet's Keyboard table binds none of them.
       expect(command?.defaults, id).toBeUndefined();
     }
   });
@@ -231,7 +217,6 @@ describe("Reader manifest", () => {
   it("offers the Shelf's search and view Commands on the Shelf page (#945)", () => {
     const commands = manifest().contributes?.commands ?? [];
     for (const [id, label, defaults] of [
-      // The spec sheet's Keyboard table binds Shelf search to "/".
       ["searchShelf", "Search the Shelf", [["/"]]],
       ["showShelfOptions", "View, sort and filter…", undefined],
       ["clearShelfFilters", "Clear Shelf filters", undefined],
