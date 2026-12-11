@@ -939,9 +939,41 @@ describe("useSyncStore", () => {
   });
 
   describe("onRehydrateStorage", () => {
-    it("restores passphrase into crypto module on rehydrate", () => {
-      useSyncStore.getState().setPassphrase("restored-passphrase");
+    function seedPersistedSyncState(passphrase: string | null) {
+      localStorage.setItem(
+        "maibuk-sync",
+        JSON.stringify({
+          state: {
+            authStatus: "logged-out",
+            userEmail: null,
+            authToken: null,
+            lastSyncedAt: null,
+            apiUrl: "",
+            passphrase,
+            bookSyncMeta: {},
+          },
+          version: 0,
+        })
+      );
+    }
+
+    it("restores the persisted passphrase into the crypto module on rehydrate", async () => {
+      seedPersistedSyncState("restored-passphrase");
+
+      await useSyncStore.persist.rehydrate();
+
+      expect(useSyncStore.getState().passphrase).toBe("restored-passphrase");
+      expect(mockSetPassphrase).toHaveBeenCalledTimes(1);
       expect(mockSetPassphrase).toHaveBeenCalledWith("restored-passphrase");
+    });
+
+    it("does not touch the crypto module when the persisted passphrase is null", async () => {
+      seedPersistedSyncState(null);
+
+      await useSyncStore.persist.rehydrate();
+
+      expect(useSyncStore.getState().passphrase).toBeNull();
+      expect(mockSetPassphrase).not.toHaveBeenCalled();
     });
   });
 });
