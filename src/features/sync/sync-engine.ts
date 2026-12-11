@@ -60,11 +60,6 @@ import {
 } from "@/features/sync/entity-sync";
 import { pocketBaseRemote, type RemoteItemMeta } from "@/features/sync/remote-port";
 
-// FIFO serialization of all sync entrypoints (syncAllBooks, syncBook,
-// syncSingleNote). Concurrent callers queue instead of failing: each queued
-// operation runs to completion with its own passphrase, options, log and
-// conflict callback, including its own pre-sync backup. The chain always
-// advances, so a rejection or cancellation never blocks later requests.
 let syncQueue = createAsyncQueue();
 const PRE_SYNC_BACKUP_ERROR =
   "Could not create a safety backup. Sync aborted. Free up disk space and try again.";
@@ -74,7 +69,6 @@ const DEFAULT_SYNC_OPTIONS: SyncOptions = {
   confirmedDeletionIds: [],
 };
 
-/** Thrown when a sync run would read the Tutorial Library instead of the author's (ADR 0008). */
 export class TutorialSyncBlockedError extends Error {
   constructor() {
     super("Sync is paused while the Tutorial runs");
@@ -82,17 +76,10 @@ export class TutorialSyncBlockedError extends Error {
   }
 }
 
-// Last line of defence behind the store and Auto Sync gates: a run that
-// starts while the Tutorial Library is active would Push sample content.
 function assertAuthorLibrary(): void {
   if (isTutorialLibraryActive()) throw new TutorialSyncBlockedError();
 }
 
-/**
- * Runs a task between sync runs: it waits for every queued run to settle, and
- * any run requested meanwhile starts only after the task. The Tutorial
- * switches Libraries through this so no run ever reads two Libraries.
- */
 export function runBetweenSyncRuns<T>(task: () => Promise<T>): Promise<T> {
   return syncQueue.enqueue(task);
 }
@@ -107,8 +94,6 @@ function resolveSyncOptions(options?: Partial<SyncOptions>): SyncOptions {
   return {
     ...DEFAULT_SYNC_OPTIONS,
     ...options,
-    // Copy at enqueue time so a caller mutating its array afterwards cannot
-    // affect the queued operation.
     confirmedDeletionIds: [...(options?.confirmedDeletionIds ?? [])],
   };
 }
@@ -144,10 +129,6 @@ interface TitleRow {
   title: string;
 }
 
-// The Book side of Entity Sync: local reads through the serializer and the
-// same timestamp/title queries the per-book copies used, remote operations
-// through the Remote port. The pre-pull Checkpoint stays here because only
-// the engine may touch the version store. Exported for per-adapter tests.
 export const bookAdapter: EntitySyncAdapter<BookSnapshot> = {
   entityType: "book",
   label: "Book",
@@ -212,9 +193,6 @@ export const bookAdapter: EntitySyncAdapter<BookSnapshot> = {
   },
 };
 
-// The Note side of Entity Sync. Notes are not versioned, so there is no
-// pre-pull snapshot to take (the pre-sync backup is the safety net) and no
-// legacy checksum history to adopt. Exported for per-adapter tests.
 export const noteAdapter: EntitySyncAdapter<NoteSnapshot> = {
   entityType: "note",
   label: "Note",
@@ -266,12 +244,6 @@ export const noteAdapter: EntitySyncAdapter<NoteSnapshot> = {
   },
 };
 
-// The Canvas side of Entity Sync. A canvas syncs as one whole document with
-// the same three-way decision and Conflict path as books and notes (ADR
-// 0006): no per-node combining. The viewport never reaches the snapshot, and
-// a canvas stored from a newer schemaVersion is read-only here — canPush
-// refuses it from every push branch of the generic flow. Exported for
-// per-adapter tests.
 export const canvasAdapter: EntitySyncAdapter<CanvasSnapshot> = {
   entityType: "canvas",
   label: "Canvas",
@@ -332,20 +304,13 @@ export const canvasAdapter: EntitySyncAdapter<CanvasSnapshot> = {
     ]);
     if (rows.length === 0) return true;
     try {
-      // A newer schemaVersion than this client understands is read-only here
-      // and must never be pushed back (ADR 0006).
       return !isReadOnlySchemaVersion(JSON.parse(rows[0].doc) as unknown);
     } catch {
-      // A corrupt doc cannot be snapshotted either; let the snapshot path
-      // report it rather than refusing here.
       return true;
     }
   },
 };
 
-// Pending deletions dispatch through this registry keyed by entityType. Only
-// Book, Note, and Canvas sync — a tombstone of any other kind has no entry and is
-// skipped, never sent to another kind's delete.
 const deletionRegistry: EntityDeletionRegistry = {
   book: { deleteRemote: (entityId) => pocketBaseRemote.deleteRemote("book", entityId) },
   note: { deleteRemote: (entityId) => pocketBaseRemote.deleteRemote("note", entityId) },
@@ -377,26 +342,17 @@ async function createPreSyncBackupOrThrow(): Promise<void> {
     await backupService.deleteByTrigger("pre-sync");
     await backupService.createBackup("pre-sync");
   } catch (error) {
-    // An empty database has nothing to lose, so there is nothing to back up.
-    // This is the normal case on a fresh device whose first sync is a pull —
-    // refusing to proceed here is what previously forced users to create a
-    // book before they could sync. Proceed without a backup.
     if (error instanceof Error && error.message === "BACKUP_EMPTY") {
       return;
     }
-    // Surface the real failure for diagnosis instead of masking every cause as
-    // "out of disk space".
     console.error("Pre-sync backup failed:", error);
     throw new Error(PRE_SYNC_BACKUP_ERROR);
   }
 }
 
-// Runs are serialized by syncQueue, so one flag (and one review list) per run is safe.
 let backupTakenThisRun = false;
-// Items this run found deleted on another device, waiting for confirmation.
 let remoteDeletionReviews: SyncDeletionReviewItem[] = [];
 
-/** `{ pendingDeletions }` (local deletions first, then this run's reviews), or `{}` when none. */
 function pendingDeletionsField(pending: SyncDeletionReviewItem[] = []): {
   pendingDeletions?: SyncDeletionReviewItem[];
 } {
@@ -429,11 +385,6 @@ async function ensurePreSyncBackup(options: SyncOptions): Promise<void> {
   });
 }
 
-/**
- * Open editors save what they hold before the run backs up or reads the Library.
- * A failed save rejects (PendingEditsFlushError) and stops the run: syncing now
- * would push or replace a Library that is missing the author's latest text.
- */
 async function landPendingEdits(): Promise<void> {
   await flushPendingEdits();
 }
@@ -443,16 +394,11 @@ async function beginSyncRun(options: SyncOptions): Promise<void> {
   remoteDeletionReviews = [];
   if (options.trigger === "auto") {
     emitLog(options, { level: "info", event: "scope", message: "Automatic sync" });
-    // An automatic sync backs up only right before it first replaces local
-    // data, so an idle run that finds nothing to pull does not dump the whole
-    // database every time.
     return;
   }
   await ensurePreSyncBackup(options);
 }
 
-// A book whose remote row is deleted has no versions to reconcile unless this
-// run restored it: otherwise it was removed here, awaits review, or was left.
 function shouldSyncVersions(
   bookId: string,
   action: SyncAction,
@@ -479,10 +425,6 @@ function afterBookItem(
 }
 
 async function ensureAuth(): Promise<void> {
-  // Checking only authVerified let a sync run on a token that had expired while
-  // the app stayed open. PocketBase treats an expired token as a guest, whose
-  // owner-scoped list requests come back empty rather than failing, so a stale
-  // token must be renewed (or rejected) before the sync reads remote state.
   const { authVerified, authToken, authRefreshedAt } = useSyncStore.getState();
   if (
     !shouldRefreshAuth({
@@ -531,8 +473,6 @@ async function syncVersions(
   });
 }
 
-// Only log metrics push progress when there's a real backlog (e.g. the one-time
-// post-cutover re-upload), so ordinary incremental syncs stay quiet.
 const METRICS_PROGRESS_LOG_THRESHOLD = 200;
 
 async function syncMetrics(passphrase: string, options?: SyncOptions): Promise<void> {
@@ -555,8 +495,6 @@ export async function syncBook(
   onConflict: ConflictResolver,
   optionsInput?: Partial<SyncOptions>
 ): Promise<SingleSyncResult> {
-  // Normalized here — at enqueue time — so each queued caller keeps its own
-  // options snapshot (including its own confirmedDeletionIds copy).
   const options = resolveSyncOptions({ scope: "books", ...optionsInput });
   return syncQueue.enqueue(async () => {
     assertAuthorLibrary();
@@ -607,8 +545,6 @@ export async function syncSingleNote(
   onConflict: ConflictResolver,
   optionsInput?: Partial<SyncOptions>
 ): Promise<SingleSyncResult> {
-  // Normalized here — at enqueue time — so each queued caller keeps its own
-  // options snapshot (including its own confirmedDeletionIds copy).
   const options = resolveSyncOptions({ scope: "notes", ...optionsInput });
   return syncQueue.enqueue(async () => {
     assertAuthorLibrary();
@@ -642,8 +578,6 @@ export async function syncAllBooks(
   onConflict: ConflictResolver,
   optionsInput?: Partial<SyncOptions>
 ): Promise<BatchSyncResult> {
-  // Normalized here — at enqueue time — so each queued caller keeps its own
-  // options snapshot (including its own confirmedDeletionIds copy).
   const options = resolveSyncOptions(optionsInput);
   return syncQueue.enqueue(async () => {
     assertAuthorLibrary();
@@ -677,9 +611,6 @@ async function syncAllBooksInternal(
   );
   actions.push(...deletionResult.actions);
   const { pendingDeletions } = deletionResult;
-  // A manual sync stops so the deletions are reviewed first. An automatic
-  // sync keeps syncing everything else: tombstones already keep the deleted
-  // items from being pulled back, and the review waits for the user.
   if (pendingDeletions.length > 0 && options.trigger !== "auto") {
     return {
       outcome: "partial",
@@ -693,7 +624,6 @@ async function syncAllBooksInternal(
       afterItem: afterBookItem(passphrase, options),
     });
     actions.push(...bookBatch.actions);
-    // A deleted Book's Versions stop taking server space (ADR 0033).
     if (!bookBatch.cancelled && canPush(options.direction)) {
       try {
         await tombstoneVersionsOfDeletedBooks();
@@ -711,8 +641,6 @@ async function syncAllBooksInternal(
     }
   }
 
-  // Notes sync alongside books in the same pass, sharing the auth check and
-  // pre-sync backup. A cancelled note conflict aborts the rest of note sync.
   if (includesScope(options.scope, "note")) {
     const noteBatch = await syncEntityBatch(noteAdapter, ctx);
     actions.push(...noteBatch.actions);
@@ -726,8 +654,6 @@ async function syncAllBooksInternal(
     }
   }
 
-  // Canvases sync as whole documents through the same Entity Sync flow, in
-  // the same pass. A cancelled canvas conflict aborts the rest of canvas sync.
   if (includesScope(options.scope, "canvas")) {
     const canvasBatch = await syncEntityBatch(canvasAdapter, ctx);
     actions.push(...canvasBatch.actions);
@@ -753,6 +679,5 @@ async function syncAllBooksInternal(
 }
 
 export function resetSyncEngineForTests(): void {
-  // Drop any settled chain state so tests start from a clean queue.
   syncQueue = createAsyncQueue();
 }

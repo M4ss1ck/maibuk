@@ -1,11 +1,6 @@
 import { getDatabase } from "@/lib/db";
 import type { SyncBase } from "@/features/sync/sync-decision";
 
-// Per-device record of the last successful sync of each book and note (the
-// "base" of the three-way decision in sync-decision.ts). Local-only: it is not
-// part of backups, and restores or resets clear it, so a restored library is
-// compared against the server from scratch instead of against stale bases.
-
 export type SyncStateEntity = "book" | "note" | "canvas";
 
 interface SyncStateRow {
@@ -43,7 +38,6 @@ export async function setSyncBase(
   );
 }
 
-/** Forget every base: they describe one account on one server. */
 export async function clearAllSyncBases(): Promise<void> {
   const db = await getDatabase();
   await db.execute("DELETE FROM sync_state");

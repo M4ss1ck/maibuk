@@ -1,5 +1,3 @@
-// Editors register synchronously, before the async dictation runtime exists;
-// the hub keeps them and hands them to the session once it attaches.
 import type { DictationSession, DictationTarget } from "@/features/dictation/session";
 
 type AttachedSession = Pick<DictationSession, "register" | "focus" | "stop" | "getSnapshot">;

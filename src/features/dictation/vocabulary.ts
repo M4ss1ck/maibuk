@@ -1,14 +1,8 @@
-// The Dictation Vocabulary (ADR 0014): words and names the author teaches
-// Dictation — what the Dictation Model hears and what to write instead — per
-// Dictation Language, on this device. Entries match whole words, folding case
-// and accents, and their written form is inserted exactly as typed.
 import { normalizePhrase } from "@/features/dictation/normalize";
 import type { DictationLanguage } from "@/features/dictation/types";
 
 export interface VocabularyEntry {
-  /** The heard form, as the author typed it. Matched whole-word, folded. */
   heard: string;
-  /** The written form, as the author typed it. Inserted exactly, never re-cased. */
   written: string;
 }
 
@@ -22,10 +16,6 @@ export function defaultVocabularySettings(): VocabularySettings {
 
 export type VocabularyRefusal = { kind: "empty" } | { kind: "duplicate"; entry: string };
 
-/**
- * The index of the entry whose heard form folds to `heard`, or -1 when none
- * does. `exceptIndex` is the entry being edited, which may keep its own form.
- */
 export function findVocabularyEntryIndex(
   entries: readonly VocabularyEntry[],
   heard: string,
@@ -38,12 +28,6 @@ export function findVocabularyEntryIndex(
   );
 }
 
-/**
- * A new entry is refused when either form is empty after trimming, or when
- * its heard form already answers to another entry (compared the same way
- * matching does: whole words, folding case and accents). An entry being
- * edited may keep its own heard form.
- */
 export function findVocabularyRefusal(options: {
   heard: string;
   written: string;
@@ -60,11 +44,6 @@ export function findVocabularyRefusal(options: {
   return null;
 }
 
-/**
- * Whatever storage holds (an older shape, a hand-edited value) is made safe
- * before any line is matched: missing languages fall back to no entries, and
- * entries with an empty form or a repeated heard form are dropped, first wins.
- */
 export function normalizeVocabularySettings(raw: unknown): VocabularySettings {
   const settings = defaultVocabularySettings();
   if (typeof raw !== "object" || raw === null) return settings;

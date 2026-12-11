@@ -1,9 +1,3 @@
-// Sync serialization: snapshots in and out of the database. Writes go
-// through the narrow per-entity write paths (ADR 0005) with a remote origin;
-// view refresh happens through the Change Feed's view-refresh subscribers,
-// which apply callers await via the emission. This module never imports or
-// mutates stores directly.
-
 import { getDatabase } from "@/lib/db";
 import { applyBookSnapshotData, removeBookRow, type AppliedBook } from "@/features/books/write";
 import { applyNoteSnapshotData, removeNoteRow } from "@/features/notes/write";
@@ -113,12 +107,6 @@ export async function serializeBook(bookId: string): Promise<string> {
   return stringifySnapshotAsync(snapshot);
 }
 
-/**
- * Replace the local book with a snapshot. Origin is remote for pulls
- * (timestamps kept) and local for Version Restore (timestamps move to now).
- * Resolves with the rows as stored; the emission awaits the view refresh, so
- * by the time this returns an open editor already shows the new content.
- */
 export async function applyBookSnapshot(
   snapshot: BookSnapshot,
   origin: ChangeOrigin = "remote"
@@ -192,12 +180,6 @@ interface CanvasRow {
   content_updated_at: number | null;
 }
 
-/**
- * Snapshot one canvas for sync. The viewport never leaves the device: it is
- * stripped from the doc before stringifying, so moving the view cannot change
- * the checksum. A doc with a newer schemaVersion than this client understands
- * travels as its stored bytes, unparsed and unmigrated.
- */
 export async function serializeCanvas(canvasId: string): Promise<string> {
   const db = await getDatabase();
 
@@ -233,10 +215,6 @@ export async function serializeCanvas(canvasId: string): Promise<string> {
   return stringifySnapshotAsync(snapshot);
 }
 
-/**
- * Replace the local canvas with a snapshot (remote pull by default).
- * Resolves with the canvas as stored.
- */
 export async function applyCanvasSnapshot(
   snapshot: CanvasSnapshot,
   origin: ChangeOrigin = "remote"
@@ -248,20 +226,12 @@ export async function fetchCanvas(canvasId: string): Promise<Canvas | null> {
   return fetchStoredCanvas(canvasId);
 }
 
-/**
- * Replace the local note with a snapshot (remote pull by default).
- * Resolves with the note as stored.
- */
 export async function applyNoteSnapshot(
   snapshot: NoteSnapshot,
   origin: ChangeOrigin = "remote"
 ): Promise<Note> {
   return applyNoteSnapshotData(snapshot, origin);
 }
-
-// Removal of an item deleted on another device. Unlike the local delete
-// paths this records no tombstone (the server already has the deletion, and a
-// tombstone would block pulling the item if another device restores it).
 
 export async function removeLocalNote(noteId: string): Promise<void> {
   await removeNoteRow(noteId, "remote");

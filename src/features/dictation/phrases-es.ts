@@ -1,6 +1,3 @@
-// Default Spanish Spoken Punctuation entries. These are Dictation Language
-// data, not UI copy: the words are what the model hears and what the author
-// can switch off or extend in Settings → Dictation.
 import type { SpokenPunctuationEntry } from "@/features/dictation/spoken-punctuation";
 
 export const ES_ENTRIES: readonly SpokenPunctuationEntry[] = [

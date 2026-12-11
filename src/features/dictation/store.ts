@@ -26,26 +26,19 @@ import {
 export interface DictationStoreState {
   enabled: boolean;
   setEnabled: (enabled: boolean) => void;
-  /** The Dictation Bar's size, set in Settings; this device only. */
   barSize: DictationBarSize;
   setBarSize: (size: DictationBarSize) => void;
-  /** The Dictation Bar folded to its microphone; it keeps barSize. */
   barCollapsed: boolean;
   toggleBarCollapsed: () => void;
   snapshot: SessionSnapshot;
   support: SupportReport | null;
   installed: string[];
-  /** Installed models the catalog no longer offers; Settings lists them to remove. Not persisted. */
   orphans: string[];
   downloads: Record<string, { done: number; total: number }>;
-  /** The model each language uses, by id; `pickModel` resolves a missing or unavailable one. */
   selectedModel: Partial<Record<DictationLanguage, string>>;
-  /** The latest screen-reader announcement; the app shell renders it in a live region. */
   announcement: string;
-  /** The control's language choice for the Session; `session.setLanguage` owns the engine. */
   languageOverride: DictationLanguage | null;
   setSelectedModel: (language: DictationLanguage, id: string) => void;
-  /** Spoken Punctuation per Dictation Language, this device only (ADR 0014). */
   spokenPunctuation: SpokenPunctuationSettings;
   setSpokenPunctuationEnabled: (language: DictationLanguage, enabled: boolean) => void;
   setSpokenPunctuationEntryEnabled: (
@@ -53,20 +46,15 @@ export interface DictationStoreState {
     entryId: string,
     enabled: boolean
   ) => void;
-  /** The caller refuses a conflicting alias first; this only stores it. */
   addSpokenPunctuationAlias: (language: DictationLanguage, entryId: string, phrase: string) => void;
   removeSpokenPunctuationAlias: (
     language: DictationLanguage,
     entryId: string,
     phrase: string
   ) => void;
-  /** One entry goes back to its default switch and its default phrases. */
   resetSpokenPunctuationEntry: (language: DictationLanguage, entryId: string) => void;
-  /** The Dictation Vocabulary per Dictation Language, this device only (ADR 0014). */
   vocabulary: VocabularySettings;
-  /** The caller refuses a duplicate heard form first; this only stores the entry. */
   addVocabularyEntry: (language: DictationLanguage, heard: string, written: string) => void;
-  /** Edits one entry in place; ignored when the index is gone or a form is empty. */
   updateVocabularyEntry: (
     language: DictationLanguage,
     index: number,
@@ -193,8 +181,6 @@ export const useDictationStore = create<DictationStoreState>()(
           const trimmedWritten = written.trim();
           const entries = state.vocabulary[language];
           if (trimmedWritten === "" || normalizePhrase(trimmedHeard) === "") return state;
-          // A repeated heard form would make the written form depend on
-          // storage order; the caller refuses it first, this keeps it out.
           if (findVocabularyEntryIndex(entries, trimmedHeard) !== -1) return state;
           return {
             vocabulary: withVocabulary(state.vocabulary, language, [
@@ -229,10 +215,8 @@ export const useDictationStore = create<DictationStoreState>()(
           };
         }),
     }),
-    // Device-local, like the models themselves.
     {
       name: "maibuk-dictation",
-      // The retired tier key is no longer read; the next write drops it.
       partialize: (state) => ({
         selectedModel: state.selectedModel,
         enabled: state.enabled,
@@ -241,9 +225,6 @@ export const useDictationStore = create<DictationStoreState>()(
         spokenPunctuation: state.spokenPunctuation,
         vocabulary: state.vocabulary,
       }),
-      // Older records have no spokenPunctuation or vocabulary yet; a
-      // hand-edited one may be partial or name entries this version no longer
-      // has.
       merge: (persisted, current) => ({
         ...current,
         ...(persisted as Partial<DictationStoreState> | undefined),
@@ -266,10 +247,6 @@ function normalizeBarSize(value: unknown): DictationBarSize {
     : "full";
 }
 
-/**
- * The Dictation Language a phrase editor opens on: the one the author picked
- * for Dictation, else the one matching the app language.
- */
 export function dictationLanguageFor(
   override: DictationLanguage | null,
   uiLanguage: string | undefined
@@ -277,11 +254,6 @@ export function dictationLanguageFor(
   return override ?? (uiLanguage?.startsWith("es") ? "es" : "en");
 }
 
-/**
- * The model a language uses: its selected id if that model is installed and
- * serves the language, else the first installed one in catalog order. Nothing
- * is written back, so a fallback is only ever a read.
- */
 export function pickModel(
   language: DictationLanguage,
   available: readonly ModelSpec[],

@@ -23,12 +23,6 @@ export interface LineStats {
   summary(): LineStatsSummary;
 }
 
-/**
- * Recent per-line engine latency and Dictation Command Interpreter timing,
- * shown in Settings → Dictation. Memory only: a Metrics event would sync to the
- * server. With an even count the median is the upper middle value, so it is
- * always a value that really happened.
- */
 export function createLineStats(capacity = 50): LineStats {
   const recent: number[] = [];
   const recentInterpreter: number[] = [];

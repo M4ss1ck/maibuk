@@ -14,7 +14,6 @@ export function installedDictationLanguages(installed: readonly string[]): Dicta
   ];
 }
 
-/** undefined means no downloaded model; null means Auto. */
 export function nextDictationLanguage(
   current: DictationLanguage | null,
   installed: readonly DictationLanguage[]
@@ -29,11 +28,9 @@ export async function setDictationLanguage(next: DictationLanguage | null): Prom
   if (!useDictationStore.getState().enabled) return;
   useDictationStore.setState({ languageOverride: next });
   const runtime = await getDictation();
-  // A newer picker/Command choice may have arrived while the runtime loaded.
   await runtime.session.setLanguage(useDictationStore.getState().languageOverride);
 }
 
-/** Announces through the caller's translator, so this module stays free of i18n setup. */
 export async function cycleDictationLanguage(t: TFunction): Promise<void> {
   const state = useDictationStore.getState();
   if (!state.enabled || !state.support?.supported) return;

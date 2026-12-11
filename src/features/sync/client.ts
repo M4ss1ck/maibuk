@@ -1,8 +1,3 @@
-// Sync client. The server is blob-agnostic: it stores a generic `objects`
-// envelope and enforces only owner-CRUD. ALL app-specific invariants (kind
-// vocabulary, key/group conventions, plaintext-vs-encrypted split, version/
-// metric immutability, soft-delete-only) are enforced HERE, not by the server.
-// See the maibuk-sync repo's docs/object-contract.md before changing this file.
 import PocketBase from "pocketbase";
 import i18n from "i18next";
 import type { SyncItemMeta, NoteSyncItemMeta, RemoteDeletionMeta } from "@/features/sync/types";
@@ -37,11 +32,6 @@ const OBJECT_LIST_FIELDS = "id,kind,key,group,checksum,deleted,meta,updated";
 
 let pb: PocketBase | null = null;
 
-/**
- * Lets users type a bare host ("sync.example.com") without the scheme.
- * Defaults to https when no protocol is present; leaves an explicit
- * http:// or https:// untouched. Empty input stays empty.
- */
 export function normalizeServerUrl(url: string): string {
   const trimmed = url.trim();
   if (!trimmed) return "";
@@ -51,11 +41,6 @@ export function normalizeServerUrl(url: string): string {
 
 export function initClient(url: string): void {
   pb = new PocketBase(url);
-  // The SDK auto-cancels a pending request when another hits the same path.
-  // Sync fires many same-collection requests (list/push/pull per book and
-  // version), and rehydrate's background auth-refresh can overlap a manual
-  // sync — auto-cancellation surfaces those as spurious connection failures.
-  // We manage request lifecycle ourselves, so disable it.
   pb.autoCancellation(false);
 }
 
@@ -88,7 +73,6 @@ export async function register(
     password,
     passwordConfirm: password,
   });
-  // Auto-login after registration
   return login(email, password);
 }
 
@@ -108,10 +92,6 @@ export function restoreAuth(token: string): void {
 
 let inflightRefresh: Promise<{ email: string; token: string }> | null = null;
 
-/**
- * Renew the auth token. Concurrent callers (launch verification, the
- * keep-alive, a sync's pre-flight check) share one request.
- */
 export function refreshAuth(): Promise<{ email: string; token: string }> {
   if (inflightRefresh) return inflightRefresh;
   const client = getClient();
@@ -173,8 +153,6 @@ function buildObjectFormData(input: PushObjectInput, userId: string, deleted: bo
   formData.append("meta", input.meta ?? "");
   formData.append("deleted", String(deleted));
   if (deleted) {
-    // A soft delete frees the stored payload: an empty value clears the file
-    // field, whether or not the server's hook would (object contract, rule 4).
     formData.append("content", "");
   } else if (input.content) {
     formData.append("content", input.content, `${input.key}.bin`);
@@ -189,8 +167,6 @@ function objectRequestError(error: unknown, input: PushObjectInput, operation: s
   const fields = data && typeof data === "object" && "data" in data ? data.data : undefined;
   const details = [`objects.${operation}`, `${input.kind}:${input.key}`];
   if (status) details.push(`HTTP ${status}`);
-  // Validation messages/data can echo submitted values. Only field names and
-  // machine-readable codes belong in the user-visible diagnostic.
   if (fields && typeof fields === "object") {
     for (const [field, value] of Object.entries(fields).slice(0, 12)) {
       const code = value && typeof value === "object" && "code" in value ? value.code : undefined;
@@ -207,8 +183,6 @@ function objectRequestError(error: unknown, input: PushObjectInput, operation: s
     error instanceof Error
       ? error.message
       : i18n.t("sync.syncError", { defaultValue: "Sync failed" });
-  // Keep the response shape used by metrics' duplicate detection and auth
-  // status handling; callers must not lose those policies when adding context.
   return Object.assign(new Error(`${message} [${details.join("; ")}]`), {
     cause: error,
     status,
@@ -276,11 +250,6 @@ export async function listObjects(kind: ObjectKind, group?: string): Promise<Rem
   return records.map((record) => toRemoteObject(record as Record<string, unknown>));
 }
 
-/**
- * Soft-deleted rows of one kind. listObjects hides them, but their keys still
- * hold the unique (user, app_name, kind, key) identity, so a device that still
- * has the item must update the deleted row or remove its copy, never create.
- */
 export async function listDeletedObjects(
   kind: ObjectKind,
   group?: string
@@ -346,8 +315,6 @@ export async function softDeleteObject(
   const filter = `app_name = "${APP_NAME}" && kind = "${kind}" && key = "${key}"`;
   const existing = await client.collection("objects").getList(1, 1, { filter });
 
-  // The group stays: a Version's tombstone is found by its Book (group), and
-  // an update without it would blank the field.
   const input: PushObjectInput = { kind, key, meta, group };
   if (existing.items.length > 0) {
     const current = existing.items[0];
@@ -397,12 +364,6 @@ export function isKeyUniqueConstraintError(error: unknown): boolean {
   });
 }
 
-/**
- * The sync server's 50 MB content limit surfaces as a PocketBase validation
- * error on the `content` field (HTTP 400 with `data.data.content`). Canvases
- * can be several MB with embedded images; clients set no cap themselves and
- * surface this rejection as a clear per-item Sync Log error.
- */
 export function isContentSizeLimitError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const status = (error as { status?: number }).status;
@@ -424,8 +385,6 @@ export async function pullBookBlob(
   bookId: string,
   remoteId?: string
 ): Promise<{ data: Uint8Array; checksum: string } | null> {
-  // Callers that already hold the remote object pass its remoteId so we skip the
-  // full-list lookup (otherwise pulling N books would re-list every book N times).
   if (remoteId) {
     const data = await pullObjectContent(remoteId);
     return data ? { data, checksum: "" } : null;
@@ -457,8 +416,6 @@ export async function pullNoteBlob(
   noteId: string,
   remoteId?: string
 ): Promise<{ data: Uint8Array; checksum: string } | null> {
-  // Callers that already hold the remote object pass its remoteId so we skip the
-  // full-list lookup (otherwise pulling N notes would re-list every note N times).
   if (remoteId) {
     const data = await pullObjectContent(remoteId);
     return data ? { data, checksum: "" } : null;
@@ -480,7 +437,7 @@ export interface CanvasSyncItemMeta {
   remoteId: string;
   canvasId: string;
   checksum: string;
-  updatedAt: number; // Unix seconds
+  updatedAt: number;
 }
 
 export async function pushCanvasBlob(
@@ -496,8 +453,6 @@ export async function pullCanvasBlob(
   canvasId: string,
   remoteId?: string
 ): Promise<{ data: Uint8Array; checksum: string } | null> {
-  // Callers that already hold the remote object pass its remoteId so we skip the
-  // full-list lookup (otherwise pulling N canvases would re-list every canvas N times).
   if (remoteId) {
     const data = await pullObjectContent(remoteId);
     return data ? { data, checksum: "" } : null;
@@ -539,21 +494,14 @@ export async function listRemoteNotes(): Promise<NoteSyncItemMeta[]> {
   }));
 }
 
-/** Normalizes PocketBase datetime strings to Unix seconds. Returns 0 for unparseable input. */
 export function parsePocketBaseDate(dateStr: string): number {
   if (!dateStr) return 0;
-  // PocketBase uses exactly one space between date and time, replace with T for ISO 8601
   let iso = dateStr.replace(" ", "T");
   if (!iso.endsWith("Z")) iso += "Z";
   const ms = new Date(iso).getTime();
   if (Number.isNaN(ms)) return 0;
   return Math.floor(ms / 1000);
 }
-
-// --- Metrics sync over generic objects -------------------------------------
-// Metric event uploads are compact aggregate segments, not one remote row per
-// keystroke event. PB's system `id` is auto-generated; the client-minted
-// segment/tombstone id lives in `client_id` and maps to generic object `key`.
 
 export interface MetricsEventRowPayload {
   client_id: string;

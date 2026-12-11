@@ -1,10 +1,3 @@
-// The one phrase conflict check (ADR 0014): a spoken phrase means one thing
-// per Dictation Language. It covers a Voice Command against another Command's
-// Voice Commands (when their Shortcut Contexts overlap), a Voice Command
-// against Spoken Punctuation phrases and aliases, an alias against every
-// Voice Command, and anything that starts with the escape word. The Shortcut
-// Editor, Settings → Dictation, and Shortcut File loading all refuse through
-// it.
 import { normalizePhrase, normalizeWord, phraseWords } from "@/features/dictation/normalize";
 import {
   defaultSpokenPunctuationLanguageSettings,
@@ -30,20 +23,15 @@ import { contextsOverlap } from "@/lib/shortcut-resolve";
 
 export type PhraseConflict =
   | AliasRefusal
-  /** A Voice Command of one word would fire on one-word sentences. */
   | { kind: "tooShort" }
-  /** The Command already answers to this phrase. */
   | { kind: "voiceDuplicate"; phrase: string }
-  /** Another Command's Voice Command answers to it. */
   | { kind: "voiceCommand"; commandId: CommandId; phrase: string }
-  /** A Voice Command that starts with a Click by Name word. */
   | { kind: "clickWord"; word: string };
 
-/** What the phrase would become: a Voice Command of a Command, or an extra Spoken Punctuation phrase. */
 export type PhraseCandidate =
   | {
       kind: "voice";
-      id: CommandId /** The phrase being edited, which the check ignores. */;
+      id: CommandId;
       replacing?: string;
     }
   | { kind: "alias"; entryId: string };
@@ -52,9 +40,7 @@ export interface PhraseConflictOptions {
   language: DictationLanguage;
   phrase: string;
   candidate: PhraseCandidate;
-  /** The author's custom Voice Commands. */
   voice: CustomVoiceCommands;
-  /** The Spoken Punctuation settings of the language: their aliases count too. */
   spokenPunctuation?: SpokenPunctuationLanguageSettings;
 }
 
@@ -80,8 +66,6 @@ function voiceConflict(
   const words = normalized.split(" ");
   if (words.length < MIN_VOICE_PHRASE_WORDS) return { kind: "tooShort" };
 
-  // The escape word turns the rest of a line into text, and Spoken
-  // Punctuation phrases are never Commands, switched off or not.
   for (const entry of entriesFor(language)) {
     const phrases = [...defaultTriggers(entry), ...(settings.aliases[entry.id] ?? [])].map(
       normalizePhrase
@@ -114,9 +98,6 @@ function voiceConflict(
     }
   }
 
-  // The other way round: a phrase that keeps a default's filler matching
-  // ("poner negrita" also hears "poner en negrita") may cover another
-  // Command's own phrase.
   const alone = buildVoiceCommandTable(
     language,
     Object.fromEntries(
@@ -130,9 +111,6 @@ function voiceConflict(
       if (!matched.done) return { kind: "voiceCommand", commandId: other, phrase: existing };
     }
   }
-  // Click by Name owns lines that start with a click word: an author's Voice
-  // Command there would never run. A Command's own default keeps its phrase
-  // (the focus.* Spanish labels like "pulsar tab").
   const clickWords = new Set(VOICE_VOCABULARY[language].click.map((word) => normalizeWord(word)));
   if (words.length >= 2 && clickWords.has(words[0])) {
     const ownDefaults = new Set(
@@ -156,15 +134,12 @@ function aliasConflict(
   });
   if (refusal) return refusal;
 
-  // A whole line that is a Voice Command runs it before any Spoken
-  // Punctuation is read, so the alias could never act.
   const words = phraseWords(phrase);
   const table = buildVoiceCommandTable(language, voice);
   for (const run of voiceCommandMatches(table, words)) {
     return { kind: "voiceCommand", commandId: run.id, phrase: phrase.trim() };
   }
 
-  // A new escape word would turn a Voice Command that starts with it into text.
   if (isLiteralEntryId(language, candidate.entryId)) {
     const normalized = normalizePhrase(phrase);
     for (const id of voiceEligibleCommands()) {
@@ -177,7 +152,6 @@ function aliasConflict(
   return null;
 }
 
-/** The reason a phrase cannot be added, or null when it means one thing. */
 export function findPhraseConflict(options: PhraseConflictOptions): PhraseConflict | null {
   return options.candidate.kind === "voice"
     ? voiceConflict(options as PhraseConflictOptions & { candidate: { kind: "voice" } })

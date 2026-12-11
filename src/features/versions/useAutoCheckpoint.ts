@@ -18,9 +18,6 @@ export function useAutoCheckpoint(params: {
   const baselineInitialized = useRef<boolean>(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reset baseline when the active book changes — wordCount jumps that come
-  // from switching books, or from chapters loading asynchronously after mount,
-  // must not be counted as user edits.
   useEffect(() => {
     baselineInitialized.current = false;
     lastCheckpointAt.current = 0;
@@ -33,8 +30,6 @@ export function useAutoCheckpoint(params: {
   useEffect(() => {
     if (!enabled || !bookId) return;
 
-    // Anchor the baseline at the first non-zero wordCount we see for this book.
-    // This treats the initial chapters-load (0 → N) as the starting point, not as an edit.
     if (!baselineInitialized.current) {
       if (wordCount > 0) {
         lastCheckpointWordCount.current = wordCount;
@@ -55,7 +50,6 @@ export function useAutoCheckpoint(params: {
       }
 
       timerRef.current = setTimeout(async () => {
-        // No Checkpoint is ever taken of the Tutorial Library (ADR 0008).
         if (isTutorialLibraryActive()) {
           timerRef.current = null;
           return;

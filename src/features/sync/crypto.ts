@@ -42,8 +42,6 @@ export function clearPassphrase(): void {
   sessionPassphrase = null;
 }
 
-// One argument per byte overflows the engine's argument stack on a font-sized
-// input, so the binary string is built in bounded chunks.
 const BASE64_CHUNK_SIZE = 0x8000;
 
 export function uint8ArrayToBase64(data: Uint8Array): string {
@@ -152,7 +150,6 @@ export async function encrypt(plaintext: string, passphrase: string): Promise<Ui
     encoder.encode(plaintext)
   );
 
-  // Format: [salt (16B)][iv (12B)][ciphertext]
   const result = new Uint8Array(SALT_LENGTH + IV_LENGTH + ciphertext.byteLength);
   result.set(salt, 0);
   result.set(iv, SALT_LENGTH);

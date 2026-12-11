@@ -12,11 +12,6 @@ let pendingDailyBackupIdleHandle: number | null = null;
 
 const CLOSE_BACKUP_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-/**
- * Whether this launch's daily Backup is behind us (it ran, whatever it
- * decided). Plugin starts wait on it (#436): they never run ahead of the
- * launch Backup.
- */
 export function hasLaunchBackupSettled(): boolean {
   return launchBackupSettled;
 }
@@ -55,12 +50,7 @@ export async function createPreRestoreBackupOrThrow(): Promise<void> {
   }
 }
 
-/**
- * Create at most one "daily" backup per calendar day (UTC).
- * If today's daily backup already exists, this is a no-op.
- */
 export async function createDailyBackup(): Promise<void> {
-  // A Backup holds the author's Library only (ADR 0008).
   if (isTutorialLibraryActive()) return;
   try {
     const service = await createConfiguredBackupService();
@@ -75,12 +65,7 @@ export async function createDailyBackup(): Promise<void> {
   }
 }
 
-// Best-effort backup when the mobile app is sent to the background. Uses the
-// same backup service as daily/pre-sync; failures are swallowed like daily.
-// Skips the dump when a "close" backup already exists within the last 6 hours.
 export async function runBackgroundBackup(): Promise<void> {
-  // Nothing the author can change happens during the Tutorial, so skipping
-  // loses no work; the next background or daily Backup covers the Library.
   if (isTutorialLibraryActive()) return;
   try {
     const service = await createConfiguredBackupService();
@@ -129,10 +114,6 @@ export function resetBackupLifecycleForTests(): void {
   }
 }
 
-/**
- * Schedule the daily backup without blocking app startup on Android.
- * On other platforms it starts immediately, exactly as before.
- */
 export function scheduleDailyBackup(): void {
   try {
     if (!IS_ANDROID) {
@@ -149,7 +130,5 @@ export function scheduleDailyBackup(): void {
     } else {
       pendingDailyBackupTimer = setTimeout(run, 10000);
     }
-  } catch {
-    // Never throw into the startup path.
-  }
+  } catch {}
 }
