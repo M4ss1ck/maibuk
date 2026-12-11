@@ -354,6 +354,26 @@ describe("files.pick folder option (#947)", () => {
             : never
     : never;
 
+  type OrderedPickParams = FilesPick extends {
+    (params: infer FolderParams): unknown;
+    (params: infer MultipleParams): unknown;
+    (params: infer FileParams): unknown;
+    (params: infer AnyParams): unknown;
+  }
+    ? [FolderParams, MultipleParams, FileParams, AnyParams]
+    : never;
+
+  it("orders the overloads folder, multiple, file, then the general one", () => {
+    expectTypeOf<OrderedPickParams>().toEqualTypeOf<
+      [
+        PluginApiMethods["files.pick"]["input"] & { folder: true },
+        PluginApiMethods["files.pick"]["input"] & { multiple: true },
+        PluginApiMethods["files.pick"]["input"] & { folder?: false; multiple?: false },
+        PluginApiMethods["files.pick"]["input"],
+      ]
+    >();
+  });
+
   it("keeps a file pick's output a File Grant, so an existing caller still typechecks", () => {
     expectTypeOf<PickResult<{ extensions: string[] }>>().resolves.toEqualTypeOf<Grant | null>();
     expectTypeOf<
