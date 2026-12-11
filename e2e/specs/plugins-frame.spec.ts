@@ -22,7 +22,8 @@ const PROBE_IDS = [
   "probe-parent-dom",
 ] as const;
 
-const PROBE_SETTLE_MS = 700;
+const BLOCKED_PROBES = Object.fromEntries(PROBE_IDS.map((id) => [id, "blocked"]));
+
 const NAV_SETTLE_MS = 800;
 
 const pageFrame = (page: Page): FrameLocator =>
@@ -34,6 +35,16 @@ const iframeElement = (page: Page, variant: "page" | "embedded") =>
   page.locator(`[data-plugin-frame="${variant}"] iframe`);
 
 const leakCount = async (): Promise<number> => (await loggedRequests()).length;
+
+async function probeVerdicts(frame: FrameLocator): Promise<Record<string, string>> {
+  const entries = await Promise.all(
+    PROBE_IDS.map(async (id) => {
+      const verdict = (await frame.getByTestId(id).textContent())?.trim() ?? "";
+      return [id, verdict] as const;
+    })
+  );
+  return Object.fromEntries(entries);
+}
 
 async function expectNoLeak(before: number): Promise<void> {
   const after = await loggedRequests();
@@ -78,10 +89,12 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const before = await leakCount();
     await openFramePage(page);
     const frame = pageFrame(page);
-    await page.waitForTimeout(PROBE_SETTLE_MS);
-    for (const id of PROBE_IDS) {
-      await expect(frame.getByTestId(id)).toHaveText("blocked");
-    }
+    await expect
+      .poll(() => probeVerdicts(frame), {
+        message: "every probe must report blocked before the request log is read",
+        timeout: 15_000,
+      })
+      .toEqual(BLOCKED_PROBES);
     await expectNoLeak(before);
   });
 
