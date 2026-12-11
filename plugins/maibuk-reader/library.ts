@@ -102,7 +102,9 @@ export interface ShelvedFile {
 export async function releaseGrant(client: ReaderClient, grant: string): Promise<void> {
   try {
     await client.files.release({ grant });
-  } catch {}
+  } catch (error) {
+    if (errorCode(error) !== "file-missing") throw error;
+  }
 }
 
 export function newDocumentId(): string {
@@ -478,9 +480,7 @@ export function createShelfService(client: ReaderClient): ShelfService {
         value: shelf.find((candidate) => candidate.fingerprint === print),
       }));
       if (existing !== undefined && existing.grant !== picked.grant) {
-        try {
-          await client.files.release({ grant: existing.grant });
-        } catch {}
+        await releaseGrant(client, existing.grant);
       }
       return next.find((candidate) => candidate.fingerprint === print) ?? entry;
     },
@@ -560,16 +560,12 @@ export function createShelfService(client: ReaderClient): ShelfService {
       });
       if (!result.ok) {
         if (!shelf.some((candidate) => candidate.grant === picked.grant)) {
-          try {
-            await client.files.release({ grant: picked.grant });
-          } catch {}
+          await releaseGrant(client, picked.grant);
         }
         return { ok: false, reason: result.reason };
       }
       if (missingEntry !== undefined && missingEntry.grant !== picked.grant) {
-        try {
-          await client.files.release({ grant: missingEntry.grant });
-        } catch {}
+        await releaseGrant(client, missingEntry.grant);
       }
       return { ok: true, entry: result.entry };
     },

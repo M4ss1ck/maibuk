@@ -3,6 +3,7 @@ import {
   fingerprintBytes,
   newDocumentId,
   readGrantRange,
+  releaseGrant,
   type ReaderClient,
   type RemovalCounts,
   type ShelfService,
@@ -419,9 +420,9 @@ export async function applyCollisionChoices(
   return next;
 }
 
-async function releaseUnlessHeld(
+export async function releaseUnlessHeld(
   client: ReaderClient,
-  library: ShelfService,
+  library: Pick<ShelfService, "loadShelf">,
   grant: string
 ): Promise<void> {
   try {
@@ -430,9 +431,7 @@ async function releaseUnlessHeld(
   } catch {
     return;
   }
-  try {
-    await client.files.release({ grant });
-  } catch {}
+  await releaseGrant(client, grant);
 }
 
 export interface ImportState {
@@ -478,17 +477,25 @@ export function createImporter(deps: ImportDeps): Importer {
       if (state?.status === "running" || hasCollisions(state)) return false;
       const abort = new AbortController();
       controller = abort;
-      emit({ status: "running", report: emptyReport(source, picked.length) });
+      let latest = emptyReport(source, picked.length);
+      emit({ status: "running", report: latest });
       running = runImport(deps, picked, source, {
         signal: abort.signal,
         onProgress: (report) => {
+          latest = report;
           if (controller === abort) emit({ status: "running", report });
         },
-      }).then((report) => {
-        if (controller !== abort) return;
-        controller = null;
-        emit({ status: "done", report });
-      });
+      })
+        .then((report) => {
+          if (controller !== abort) return;
+          controller = null;
+          emit({ status: "done", report });
+        })
+        .catch(() => {
+          if (controller !== abort) return;
+          controller = null;
+          emit({ status: "done", report: latest });
+        });
       return true;
     },
     async resolve(choices): Promise<boolean> {

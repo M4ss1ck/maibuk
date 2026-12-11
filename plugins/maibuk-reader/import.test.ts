@@ -9,10 +9,11 @@ import {
   applyCollisionChoices,
   collisionKey,
   createImporter,
+  releaseUnlessHeld,
   runImport,
   type ImportReport,
 } from "./import";
-import { createShelfService } from "./library";
+import { createShelfService, type ReaderClient } from "./library";
 import {
   COLLECTIONS_KEY,
   SHELF_KEY,
@@ -23,7 +24,7 @@ import {
   type Collection,
   type ShelfEntry,
 } from "./shelf";
-import { epubBytes, metaEpub, pdfBytes, readerManifest } from "./test-support";
+import { epubBytes, metaEpub, pdfBytes, readerManifest, shelfEntry } from "./test-support";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(join(__dirname, "fixtures", name)));
 
@@ -57,6 +58,48 @@ const names = (report: ImportReport) => ({
   relinked: [...report.relinked].sort(),
   unreadable: report.unreadable.map((item) => `${item.name}:${item.reason}`).sort(),
   duplicates: report.duplicates,
+});
+
+describe("releaseUnlessHeld()", () => {
+  const clientReleasing = (release: (input: { grant: string }) => Promise<null>) =>
+    ({ files: { release } }) as unknown as ReaderClient;
+  const shelfWithout = { loadShelf: async () => [] };
+  const shelfHolding = (grant: string) => ({
+    loadShelf: async () => [shelfEntry({ id: "doc-1", grant })],
+  });
+
+  it("ignores a grant the host reports as already gone", async () => {
+    const client = clientReleasing(async () => {
+      throw Object.assign(new Error("gone"), { code: "file-missing" });
+    });
+    await expect(releaseUnlessHeld(client, shelfWithout, "g1")).resolves.toBeUndefined();
+  });
+
+  it("rethrows a release failure with any other code", async () => {
+    const failure = Object.assign(new Error("denied"), { code: "permission-denied" });
+    const client = clientReleasing(async () => {
+      throw failure;
+    });
+    await expect(releaseUnlessHeld(client, shelfWithout, "g1")).rejects.toBe(failure);
+  });
+
+  it("rethrows a release failure that carries no code", async () => {
+    const failure = new Error("storage is down");
+    const client = clientReleasing(async () => {
+      throw failure;
+    });
+    await expect(releaseUnlessHeld(client, shelfWithout, "g1")).rejects.toBe(failure);
+  });
+
+  it("keeps a grant the Shelf still holds", async () => {
+    const released: string[] = [];
+    const client = clientReleasing(async ({ grant }) => {
+      released.push(grant);
+      return null;
+    });
+    await releaseUnlessHeld(client, shelfHolding("g1"), "g1");
+    expect(released).toEqual([]);
+  });
 });
 
 describe("runImport()", () => {
