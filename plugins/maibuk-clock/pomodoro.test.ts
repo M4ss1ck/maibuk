@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { createPluginClient } from "@/plugin-sdk";
 import { DEFAULT_POMODORO_SETTINGS, INITIAL_CYCLE } from "./cycle";
-import { createPomodoro, POMODORO_NOTIFICATION_ID } from "./pomodoro";
+import { createPomodoro } from "./pomodoro";
 import { clockManifest } from "./test-support";
 
-const POMODORO_TAG = `maibuk-clock/${POMODORO_NOTIFICATION_ID}`;
+const POMODORO_TAG_PREFIX = "maibuk-clock/pomodoro-";
 
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
@@ -30,6 +30,24 @@ function openHost(storage: Map<string, unknown>) {
   const host = createTestHost({ manifest: clockManifest(), storage });
   openHosts.push(host);
   return host;
+}
+
+function pomodoroScheduledTags(host: ReturnType<typeof openHost>): string[] {
+  return [...host.systemNotifications.scheduled.keys()].filter((tag) =>
+    tag.startsWith(POMODORO_TAG_PREFIX)
+  );
+}
+
+function pomodoroActiveTags(host: ReturnType<typeof openHost>): string[] {
+  return [...host.systemNotifications.active.keys()].filter((tag) =>
+    tag.startsWith(POMODORO_TAG_PREFIX)
+  );
+}
+
+function onlyPomodoroScheduledTag(host: ReturnType<typeof openHost>): string {
+  const tags = pomodoroScheduledTags(host);
+  expect(tags).toHaveLength(1);
+  return tags[0];
 }
 
 const DEFAULT_SNAPSHOT = {
@@ -123,7 +141,7 @@ describe("Clock Pomodoro core", () => {
     });
   });
 
-  it("schedules the end Alert under the Pomodoro id when a phase starts", async () => {
+  it("schedules the end Alert under a unique Pomodoro id when a phase starts", async () => {
     const start = Date.now();
     const storage = new Map<string, unknown>();
     const host = openHost(storage);
@@ -134,10 +152,11 @@ describe("Clock Pomodoro core", () => {
 
     const state = pomodoro.snapshot().state;
     if (state.status !== "running") throw new Error("the Cycle should be running");
-    await vi.waitFor(() =>
-      expect(host.systemNotifications.scheduled.get(POMODORO_TAG)?.at).toBe(state.endsAt)
-    );
-    expect(host.systemNotifications.scheduled.get(POMODORO_TAG)).toMatchObject({
+    await vi.waitFor(() => {
+      const tag = onlyPomodoroScheduledTag(host);
+      expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(state.endsAt);
+    });
+    expect(host.systemNotifications.scheduled.get(onlyPomodoroScheduledTag(host))).toMatchObject({
       title: "Clock: Pomodoro",
       body: "Your Pomodoro ended. Time for a break.",
     });
@@ -151,13 +170,11 @@ describe("Clock Pomodoro core", () => {
     const pomodoro = createPomodoro(createPluginClient(host.port));
     await pomodoro.load();
     pomodoro.start();
-    await vi.waitFor(() => expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(true));
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
 
     pomodoro.pause();
     expect(pomodoro.snapshot().state.status).toBe("paused");
-    await vi.waitFor(() =>
-      expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(false)
-    );
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toEqual([]));
   });
 
   it("cancels the Alert and returns to Pomodoro 1 on reset", async () => {
@@ -168,14 +185,67 @@ describe("Clock Pomodoro core", () => {
     const pomodoro = createPomodoro(createPluginClient(host.port));
     await pomodoro.load();
     pomodoro.start();
-    await vi.waitFor(() => expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(true));
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
 
     pomodoro.reset();
     expect(pomodoro.snapshot().state).toEqual(INITIAL_CYCLE);
-    await vi.waitFor(() =>
-      expect(host.systemNotifications.scheduled.has(POMODORO_TAG)).toBe(false)
-    );
-    expect(host.systemNotifications.active.has(POMODORO_TAG)).toBe(false);
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toEqual([]));
+    expect(pomodoroActiveTags(host)).toEqual([]);
+  });
+
+  it("cancels the Alert when skipped", async () => {
+    const start = Date.now();
+    const storage = new Map<string, unknown>();
+    const host = openHost(storage);
+    jumpTo(start);
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+    pomodoro.start();
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
+    const tag = onlyPomodoroScheduledTag(host);
+
+    pomodoro.skip();
+
+    expect(pomodoro.snapshot().state.status).toBe("idle");
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toEqual([]));
+    expect(host.systemNotifications.log).toContainEqual({ kind: "cancelled", tag });
+  });
+
+  it("keeps one live Alert when the same running phase is scheduled again", async () => {
+    const start = Date.now();
+    const storage = new Map<string, unknown>();
+    const host = openHost(storage);
+    jumpTo(start);
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+    pomodoro.start();
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
+    const tag = onlyPomodoroScheduledTag(host);
+
+    pomodoro.start();
+
+    expect(pomodoroScheduledTags(host)).toEqual([tag]);
+    expect(
+      host.systemNotifications.log.filter(
+        (entry) => entry.tag === tag && entry.kind === "scheduled"
+      )
+    ).toHaveLength(1);
+  });
+
+  it("cancels every live Alert when the Plugin is disabled", async () => {
+    const start = Date.now();
+    const storage = new Map<string, unknown>();
+    const host = openHost(storage);
+    jumpTo(start);
+    const pomodoro = createPomodoro(createPluginClient(host.port));
+    await pomodoro.load();
+    pomodoro.start();
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
+
+    host.setGranted([]);
+
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toEqual([]));
+    expect(pomodoroActiveTags(host)).toEqual([]);
   });
 
   it("counts the Pomodoro and idles on the Short Break when autoStartBreaks is off", async () => {
@@ -187,9 +257,9 @@ describe("Clock Pomodoro core", () => {
     await pomodoro.load();
     pomodoro.setSettings({ pomodoroMinutes: 1 });
     pomodoro.start();
-    await vi.waitFor(() =>
-      expect(host.systemNotifications.scheduled.get(POMODORO_TAG)?.at).toBe(start + 60_000)
-    );
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
+    const tag = onlyPomodoroScheduledTag(host);
+    expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(start + 60_000);
 
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() =>
@@ -200,14 +270,15 @@ describe("Clock Pomodoro core", () => {
       })
     );
     expect(pomodoro.snapshot().today.count).toBe(1);
-    expect(
-      host.systemNotifications.log.filter(
-        (entry) => entry.kind === "cancelled" && entry.tag === POMODORO_TAG
-      )
-    ).toEqual([]);
+    expect(pomodoroScheduledTags(host)).toEqual([]);
+    const log = host.systemNotifications.log;
+    const sent = log.findIndex((entry) => entry.kind === "sent" && entry.tag === tag);
+    const cancelled = log.findIndex((entry) => entry.kind === "cancelled" && entry.tag === tag);
+    expect(sent).toBeGreaterThanOrEqual(0);
+    expect(cancelled).toBeGreaterThan(sent);
   });
 
-  it("starts the Short Break and resends the Alert when autoStartBreaks is on", async () => {
+  it("starts the Short Break under a new id without resending the ended Alert", async () => {
     const start = Date.now();
     const storage = new Map<string, unknown>();
     const host = openHost(storage);
@@ -216,7 +287,9 @@ describe("Clock Pomodoro core", () => {
     await pomodoro.load();
     pomodoro.setSettings({ pomodoroMinutes: 1, shortBreakMinutes: 1, autoStartBreaks: true });
     pomodoro.start();
-    const breakEndsAt = start + 121_000;
+    const breakEndsAt = start + 120_000;
+    await vi.waitFor(() => expect(pomodoroScheduledTags(host)).toHaveLength(1));
+    const pomodoroTag = onlyPomodoroScheduledTag(host);
 
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() =>
@@ -228,20 +301,30 @@ describe("Clock Pomodoro core", () => {
       })
     );
     expect(pomodoro.snapshot().today.count).toBe(1);
-    await vi.waitFor(() =>
-      expect(host.systemNotifications.scheduled.get(POMODORO_TAG)?.at).toBe(breakEndsAt)
-    );
-    expect(host.systemNotifications.scheduled.get(POMODORO_TAG)).toMatchObject({
+    await vi.waitFor(() => {
+      const tag = onlyPomodoroScheduledTag(host);
+      expect(tag).not.toBe(pomodoroTag);
+      expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(breakEndsAt);
+    });
+    const breakTag = onlyPomodoroScheduledTag(host);
+    expect(host.systemNotifications.scheduled.get(breakTag)).toMatchObject({
       title: "Clock: Short break",
       body: "Your break ended. Time for the next Pomodoro.",
     });
     expect(host.systemNotifications.log).toContainEqual(
       expect.objectContaining({
         kind: "sent",
-        tag: POMODORO_TAG,
+        tag: pomodoroTag,
         body: "Your Pomodoro ended. Time for a break.",
       })
     );
+    expect(
+      host.systemNotifications.log.filter(
+        (entry) => entry.tag === pomodoroTag && entry.kind === "scheduled"
+      )
+    ).toHaveLength(1);
+    expect(host.systemNotifications.log).toContainEqual({ kind: "cancelled", tag: pomodoroTag });
+    expect(pomodoroActiveTags(host)).toEqual([]);
   });
 
   it("sends the last Pomodoro of the cycle to the Long Break", async () => {
@@ -421,6 +504,7 @@ describe("Clock Pomodoro core", () => {
     });
     expect(pomodoro.snapshot().today.count).toBe(1);
     expect(host.notifications).toEqual([]);
+    expect(pomodoroScheduledTags(host)).toEqual([]);
     await vi.waitFor(() =>
       expect(storedSnapshot(storage)?.state).toMatchObject({ status: "ended" })
     );
@@ -443,10 +527,11 @@ describe("Clock Pomodoro core", () => {
 
     expect(ended).toBeNull();
     expect(pomodoro.snapshot().state.status).toBe("running");
-    await vi.waitFor(() =>
-      expect(host.systemNotifications.scheduled.get(POMODORO_TAG)?.at).toBe(endsAt)
-    );
-    expect(host.systemNotifications.scheduled.get(POMODORO_TAG)).toMatchObject({
+    await vi.waitFor(() => {
+      const tag = onlyPomodoroScheduledTag(host);
+      expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(endsAt);
+    });
+    expect(host.systemNotifications.scheduled.get(onlyPomodoroScheduledTag(host))).toMatchObject({
       title: "Clock: Long break",
     });
     expect(host.notifications).toEqual([]);

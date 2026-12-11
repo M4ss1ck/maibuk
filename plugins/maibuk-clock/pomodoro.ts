@@ -17,11 +17,9 @@ import {
 } from "./cycle";
 import { translate } from "./i18n";
 
-export const POMODORO_NOTIFICATION_ID = "pomodoro";
-
 const STORAGE_KEY = "pomodoro";
 
-const END_GRACE_MS = 1_000;
+const POMODORO_ALERT_ID_PREFIX = "pomodoro-";
 
 export interface PomodoroSnapshot {
   state: CycleState;
@@ -152,6 +150,8 @@ export function createPomodoro(client: PluginClient): ClockPomodoro {
   let loaded = false;
   let mutated = false;
   let timeout: ReturnType<typeof setTimeout> | null = null;
+  let alertSequence = 0;
+  const liveAlerts = new Map<string, { phase: Phase; endsAt: number }>();
   const listeners = new Set<() => void>();
 
   async function persist(): Promise<void> {
@@ -175,11 +175,33 @@ export function createPomodoro(client: PluginClient): ClockPomodoro {
     timeout = null;
   }
 
+  function hasLiveAlert(state: CycleState & { status: "running" }): boolean {
+    for (const alert of liveAlerts.values()) {
+      if (alert.phase === state.phase && alert.endsAt === state.endsAt) return true;
+    }
+    return false;
+  }
+
+  function takeLiveAlert(phase: Phase, endsAt: number): string | null {
+    for (const [id, alert] of liveAlerts) {
+      if (alert.phase === phase && alert.endsAt === endsAt) {
+        liveAlerts.delete(id);
+        return id;
+      }
+    }
+    return null;
+  }
+
   function scheduleAlert(state: CycleState): void {
     if (state.status !== "running") return;
+    if (hasLiveAlert(state)) return;
+    cancelAlert();
+    alertSequence += 1;
+    const id = `${POMODORO_ALERT_ID_PREFIX}${alertSequence}`;
+    liveAlerts.set(id, { phase: state.phase, endsAt: state.endsAt });
     void client.notifications
       .system({
-        id: POMODORO_NOTIFICATION_ID,
+        id,
         title: translate(language, state.phase),
         body: translate(language, endBodyKey(state.phase)),
         at: state.endsAt,
@@ -188,7 +210,9 @@ export function createPomodoro(client: PluginClient): ClockPomodoro {
   }
 
   function cancelAlert(): void {
-    void client.notifications.cancel({ id: POMODORO_NOTIFICATION_ID }).catch(() => {});
+    const ids = [...liveAlerts.keys()];
+    liveAlerts.clear();
+    for (const id of ids) void client.notifications.cancel({ id }).catch(() => {});
   }
 
   function holdEnd(endsAt: number): void {
@@ -202,6 +226,7 @@ export function createPomodoro(client: PluginClient): ClockPomodoro {
           if (snapshot.state.status === "running") holdEnd(snapshot.state.endsAt);
           return;
         }
+        const endedAlertId = takeLiveAlert(result.ended.phase, result.ended.endedAt);
         const today =
           result.ended.phase === "pomodoro"
             ? addPomodoro(snapshot.today, now, new Date(now).getTimezoneOffset())
@@ -213,8 +238,13 @@ export function createPomodoro(client: PluginClient): ClockPomodoro {
           holdEnd(state.endsAt);
         }
         changed();
+        if (endedAlertId !== null) {
+          setTimeout(() => {
+            void client.notifications.cancel({ id: endedAlertId }).catch(() => {});
+          }, 0);
+        }
       },
-      Math.max(0, endsAt - Date.now()) + END_GRACE_MS
+      Math.max(0, endsAt - Date.now())
     );
   }
 
