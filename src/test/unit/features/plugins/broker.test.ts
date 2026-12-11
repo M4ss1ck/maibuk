@@ -1859,18 +1859,19 @@ describe("files.save (ADR 0040)", () => {
   it("answers a call whose bytes cannot become a Blob with invalid-params", async () => {
     const { saver, port } = saveSetup();
     const DETACHED = 0xde;
-    function isUnreadable(part: BlobPart | undefined): boolean {
+    type NodeBlobPart = ConstructorParameters<typeof NodeBlob>[0][number];
+    function isUnreadable(part: NodeBlobPart): boolean {
       return (
         Object.prototype.toString.call(part) === "[object Uint8Array]" &&
         (part as Uint8Array)[0] === DETACHED
       );
     }
     class UnreadableBlob extends NodeBlob {
-      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+      constructor(parts?: NodeBlobPart[], options?: BlobPropertyBag) {
         if (Array.isArray(parts) && parts.some(isUnreadable)) {
           throw new TypeError("Cannot construct a Blob from a detached buffer");
         }
-        super((parts ?? []) as ConstructorParameters<typeof NodeBlob>[0], options);
+        super(parts ?? [], options);
       }
     }
     vi.stubGlobal("Blob", UnreadableBlob);
