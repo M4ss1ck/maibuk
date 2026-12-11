@@ -1,16 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Reader Frame's overlays (#943 unit 3): Sheet, Dialog, Popover and Menu.
- * They are Preact portals to the document body, driven here through a real
- * Preact tree in jsdom. Every keyboard path is a real `user-event` press and
- * every assertion is the behavior a reader sees (rendered layer, focus, the
- * chosen row), never an attached handler or an attribute standing in for
- * operability.
- *
- * The layer stack is proven by nesting a Menu inside a Dialog: Escape closes
- * the Menu first and returns focus to the control inside the Dialog, and the
- * next Escape closes the Dialog and returns focus to its trigger.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,7 +40,6 @@ async function press(action: () => Promise<unknown>): Promise<void> {
   });
 }
 
-/** A DOMRect for the parts of it the overlays measure. */
 function rect(left: number, top: number, width: number, height: number): DOMRect {
   return {
     left,
@@ -200,7 +187,6 @@ describe("Sheet", () => {
     const footer = sheet.querySelector(".kit-sheet__footer") as HTMLElement;
     expect(within(header).queryByRole("button", { name: "Apply choices" })).toBeNull();
     const apply = within(footer).getByRole("button", { name: "Apply choices" });
-    // The footer follows the body, so it stays below the rows the body scrolls.
     const body = sheet.querySelector(".kit-sheet__body") as HTMLElement;
     expect(body.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -493,7 +479,6 @@ function TogglePopoverCase({ triggerRef }: { triggerRef: RefObject<HTMLButtonEle
   );
 }
 
-/** A Popover whose body opens a floating Menu, a second non-modal layer above it. */
 function PopoverMenuCase({ triggerRef }: { triggerRef: RefObject<HTMLButtonElement | null> }) {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -571,8 +556,6 @@ describe("Popover", () => {
     expect(document.querySelector<HTMLElement>(".kit-popover")?.style.left).toBe("816px");
     expect(document.querySelector<HTMLElement>(".kit-popover")?.style.top).toBe("58px");
 
-    // The trigger near the bottom edge pulls the popover up by its measured
-    // height, still keeping the 8 px margin.
     top = window.innerHeight;
     await act(() => {
       window.dispatchEvent(new Event("resize"));
@@ -653,7 +636,6 @@ describe("Popover", () => {
     await press(() => user.click(screen.getByRole("button", { name: "Open popover" })));
     await press(() => user.click(screen.getByRole("button", { name: "Open menu" })));
     const row = screen.getByRole("menuitem", { name: "Alpha" });
-    // A press inside the Menu that does not select keeps both layers.
     await press(() => user.pointer({ keys: "[MouseLeft>]", target: row }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(document.querySelector(".kit-popover")).not.toBeNull();
@@ -703,10 +685,6 @@ function MenuCase({
   );
 }
 
-/**
- * A Menu that is always open and hands `items` a new array and new rows on
- * every render, so a caller-supplied fresh array cannot re-run open focus.
- */
 function FreshItemsMenuCase() {
   const [tick, setTick] = useState(0);
   return (
@@ -935,7 +913,6 @@ describe("Menu checkbox rows (#946)", () => {
     const user = userEvent.setup({ delay: null });
     await mount(<CheckCase onSelect={onSelect} />);
 
-    // One keyboard call presses every key before the Menu draws again.
     await act(async () => {
       await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
     });

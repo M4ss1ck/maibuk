@@ -1,11 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Reader Frame's kit (#943 unit 2): the Icon inventory and the six basic
- * controls, driven through a real Preact tree in jsdom. Every keyboard path is
- * a real `user-event` press and every assertion is the behavior a reader sees
- * (focus, checked state, value), never an attached handler or an attribute
- * standing in for operability.
- */
 
 import { configure, getConfig, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -38,7 +31,6 @@ async function mount(node: ComponentChild): Promise<HTMLElement> {
   return container;
 }
 
-/** Runs an interaction inside `act` so Preact commits before the assertion. */
 async function press(action: () => Promise<unknown>): Promise<void> {
   await act(async () => {
     await action();
@@ -47,9 +39,6 @@ async function press(action: () => Promise<unknown>): Promise<void> {
 
 beforeEach(() => {
   setWidth(nativeWidth);
-  // The fake-timer tooltip tests would otherwise stall on Testing Library's
-  // React act wrapper, which drains through a real `setTimeout(0)` and cannot
-  // see Vitest's clock. Preact's `act` already flushes every commit here.
   configure({ asyncWrapper: async (callback) => callback() });
 });
 
@@ -66,7 +55,6 @@ afterEach(async () => {
 });
 
 describe("Icon", () => {
-  // The artboard's inventory, in its gallery order, with its exact path data.
   const PATHS = {
     back: "M15 18l-6-6 6-6",
     fwd: "M9 18l6-6-6-6",

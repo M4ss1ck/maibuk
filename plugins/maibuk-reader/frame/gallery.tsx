@@ -1,15 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Reader component gallery (#943 unit 5): a dev-only page that draws every
- * kit component and icon for screenshots. It is deliberately outside the Frame
- * entry's import graph and outside `assets/`, so `scripts/build-plugin.ts`
- * never bundles or copies it; `gallery.test.tsx` proves that with an in-memory
- * production bundle.
- *
- * Every section uses the kit's public API and the tokens in `kit.css`; the
- * gallery states no color of its own. Local state keeps the controls operable
- * so screenshots can show the states a reader reaches.
- */
 
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
@@ -31,7 +20,6 @@ import {
   Switch,
 } from "./kit";
 
-/** Marks the gallery in its bundle, so the production exclusion test can look for it. */
 export const GALLERY_MARKER = "Reader component gallery";
 
 const LAYOUT_OPTIONS = [

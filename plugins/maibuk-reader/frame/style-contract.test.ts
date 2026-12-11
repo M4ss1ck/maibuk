@@ -1,12 +1,3 @@
-/**
- * The Reader Frame's style and source contract (#943 unit 6): every shipped
- * Frame screen states its colors through `tokens.css`, never as a literal, and
- * the live chrome composes the shared kit instead of re-implementing a control.
- *
- * The rules are read from the shipped sources as text because the contract is
- * what the Frame installs, not this unit's implementation.
- */
-
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,7 +8,6 @@ function read(...parts: string[]): string {
   return readFileSync(join(plugin, ...parts), "utf8");
 }
 
-/** Drops HTML comments, CSS block comments, JS line comments, and JS block comments. */
 function withoutComments(source: string): string {
   return source
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -25,7 +15,6 @@ function withoutComments(source: string): string {
     .replace(/\/\/[^\n]*/g, "");
 }
 
-/** A hex, rgb(), or rgba() literal; no production screen may carry one. */
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\brgba?\(/i;
 
 const kitDir = join(plugin, "frame", "kit");
@@ -112,7 +101,6 @@ describe("Frame shells", () => {
     expect(documentShell).toContain('<body data-view="document">');
     expect(shelfShell).toContain('<body data-view="shelf">');
     expect(shelfShell).toContain("<title>Reader Shelf</title>");
-    // One shell, two views: no style or script may drift between the pages.
     expect(withoutView(shelfShell)).toBe(withoutView(documentShell));
   });
 
@@ -149,7 +137,6 @@ describe("live chrome", () => {
 
 describe("Reading Themes (#953)", () => {
   const css = read("assets", "ui", "reader.css");
-  /** Every rule whose selector names the Reading Theme on the root. */
   const themed = Array.from(css.matchAll(/([^{}]*data-reading-theme[^{}]*)\{([^}]*)\}/g)).map(
     ([, selector, body]) => ({ selector: (selector as string).trim(), body: body as string })
   );
@@ -165,7 +152,6 @@ describe("Reading Themes (#953)", () => {
     for (const rule of themed) expect(rule.selector).not.toMatch(/canvas|img|pdf-page|\.page\b/);
   });
 
-  /** The declarations of every rule in reader.css listing `selector`, joined. */
   function declarations(selector: string): string {
     const bodies: string[] = [];
     for (const [, list, body] of withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

@@ -1,16 +1,3 @@
-/**
- * The Reader Frame's environment signals (#943 unit 1): the Frame's own width
- * decides the layout mode and touch target, never the host viewport, and the
- * host's `--maibuk-motion` token decides whether motion runs. Both are drawn
- * into the Frame's root as data attributes, so CSS can act on them without a
- * media query.
- *
- * The hooks are driven through a real Preact tree in jsdom: a probe component
- * renders what each hook returns, so the tests press the same events the Frame
- * sees (a resize, a pointer-media change, the host rewriting its token) rather
- * than calling an internal helper.
- */
-
 /** @jsxImportSource preact */
 import { type ComponentChild, createPortal, render } from "preact";
 import { act } from "preact/test-utils";
@@ -53,7 +40,6 @@ function fakeMatchMedia(query: string): MediaQueryList {
   } as MediaQueryList;
 }
 
-/** Flips the pointer media and tells every listener, as the browser does. */
 function setCoarse(next: boolean) {
   coarse = next;
   const event = { matches: next, media: COARSE_POINTER } as MediaQueryListEvent;
@@ -176,8 +162,6 @@ describe("useLayoutMode()", () => {
   });
 
   it("unsubscribes from the window it subscribed to, even once the global is gone", async () => {
-    // Preact can run an effect's cleanup on a timer after unmount; in tests
-    // that timer may fire after jsdom has removed `window` (CI on #959).
     const container = await mount(<LayoutProbe />);
     const frameWindow = window;
     const removed = vi.spyOn(frameWindow, "removeEventListener");
@@ -223,7 +207,6 @@ describe("useReducedMotion()", () => {
   });
 });
 
-/** A node the test portals outside FrameRoot, the way the chrome's own roots sit. */
 function OutsideProbe({ target }: { target: HTMLElement }) {
   return createPortal(<span id="outside-probe">outside</span>, target);
 }

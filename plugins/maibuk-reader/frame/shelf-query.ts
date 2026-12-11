@@ -1,13 +1,3 @@
-/**
- * The Shelf's view rules (#945): which Documents the author's filters and search
- * keep, the order the sort puts them in, where a search matched, and how many
- * covers fit across the Frame. These are plain values in and out, so the Frame
- * seam tests drive them through the Shelf.
- *
- * Like the rest of `frame/`, this is inlined into one classic script; it may
- * import only Frame-local modules.
- */
-
 import type {
   FrameCollection,
   FrameShelfEntry,
@@ -16,29 +6,17 @@ import type {
   ShelfViewSettings,
 } from "./types";
 
-/**
- * Fills `{{name}}` placeholders in a localized template; an unknown name fills
- * empty. Shared by the Frame's labels, the Shelf, and its options.
- */
 export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
     Object.hasOwn(values, name) ? String(values[name]) : ""
   );
 }
 
-/** Text folded for matching: the folded form and where each folded unit came from. */
 export interface FoldedText {
   folded: string;
-  /** `map[i]` is the index in the original text of the code point that produced folded unit `i`. */
   map: number[];
 }
 
-/**
- * The case- and diacritic-insensitive form of `text`. Each code point is
- * decomposed, its combining marks removed, and lowercased; `map` records the
- * original index for every folded unit, with a final sentinel at `folded.length`
- * pointing to the end of `text`.
- */
 export function fold(text: string): FoldedText {
   let folded = "";
   const map: number[] = [];
@@ -55,14 +33,12 @@ export function fold(text: string): FoldedText {
   return { folded, map };
 }
 
-/** The folded, whitespace-separated tokens of a search. */
 export function searchTokens(search: string): string[] {
   return fold(search)
     .folded.split(/\s+/)
     .filter((token) => token.length > 0);
 }
 
-/** True when every search token occurs in the Document's folded title and author. */
 export function matchesSearch(
   entry: Pick<FrameShelfEntry, "title" | "author">,
   search: string
@@ -73,10 +49,6 @@ export function matchesSearch(
   return tokens.every((token) => haystack.includes(token));
 }
 
-/**
- * Every occurrence of every search token in `text`, as original `[start, end)`
- * ranges, sorted by start with overlapping or touching ranges merged.
- */
 export function matchRanges(text: string, search: string): Array<[number, number]> {
   const tokens = searchTokens(search);
   if (tokens.length === 0) return [];
@@ -107,7 +79,6 @@ export function matchRanges(text: string, search: string): Array<[number, number
   return merged;
 }
 
-/** The Collection the Shelf is filtered to, or null when none is set or the id is stale. */
 export function activeCollection(
   settings: Pick<ShelfViewSettings, "collection">,
   collections: readonly FrameCollection[]
@@ -116,7 +87,6 @@ export function activeCollection(
   return collections.find((collection) => collection.id === settings.collection) ?? null;
 }
 
-/** Keeps the Documents that match the format, status, Collection, and search filters, in input order. */
 export function filterShelf<T extends FrameShelfEntry>(
   entries: readonly T[],
   settings: Pick<ShelfViewSettings, "formats" | "statuses" | "search" | "collection">,
@@ -132,7 +102,6 @@ export function filterShelf<T extends FrameShelfEntry>(
   );
 }
 
-/** How many Documents are filed in each Collection, by id; unknown ids are not counted. */
 export function collectionCounts(
   entries: readonly Pick<FrameShelfEntry, "collections">[],
   collections: readonly FrameCollection[]
@@ -150,7 +119,6 @@ export function collectionCounts(
 
 const collators = new Map<string, Intl.Collator>();
 
-/** The cached collator for a language; an invalid tag falls back to the runtime default. */
 function collatorFor(language: string): Intl.Collator {
   const cached = collators.get(language);
   if (cached) return cached;
@@ -170,11 +138,6 @@ function compareNumbers(a: number, b: number): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/**
- * The Documents in the sort's order, as a new array. `descending` reverses the
- * key comparison only: ties break by title ascending, then id ascending, and an
- * empty author always sorts after every author.
- */
 export function sortShelf<T extends FrameShelfEntry>(
   entries: readonly T[],
   sort: ShelfSort,
@@ -212,7 +175,6 @@ export function sortShelf<T extends FrameShelfEntry>(
   });
 }
 
-/** The Shelf's rows for a view: filtered by its filters, Collection, and search, then sorted. */
 export function queryShelf<T extends FrameShelfEntry>(
   entries: readonly T[],
   settings: ShelfViewSettings,
@@ -227,7 +189,6 @@ export function queryShelf<T extends FrameShelfEntry>(
   );
 }
 
-/** True when a format, a status, a non-blank search, or a known Collection narrows the Shelf. */
 export function hasActiveFilters(
   settings: Pick<ShelfViewSettings, "formats" | "statuses" | "search" | "collection">,
   collections: readonly FrameCollection[] = []
@@ -240,18 +201,12 @@ export function hasActiveFilters(
   );
 }
 
-/** The grid cover widths in CSS pixels. */
 export const COVER_WIDTHS: Readonly<Record<ShelfCoverSize, number>> = {
   small: 88,
   medium: 128,
   large: 176,
 };
 
-/**
- * How many covers fit across a Frame `width` pixels wide. The narrow layout
- * keeps 16 px of gutter on each side; the wide layout keeps 24 px around the
- * grid and 24 px between covers.
- */
 export function gridColumns(wide: boolean, width: number, coverSize: ShelfCoverSize): number {
   const cover = COVER_WIDTHS[coverSize];
   if (!wide) {

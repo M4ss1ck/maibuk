@@ -1,19 +1,12 @@
 /** @jsxImportSource preact */
-/**
- * The Tap Zone Layout (#951): which cell of the page's three-by-three grid
- * goes back, which goes forward, and the picker that chooses a preset with a
- * preview drawn over the real page.
- */
 import { createPortal, type TargetedKeyboardEvent } from "preact";
 import { useRef } from "preact/hooks";
 import { Icon, type IconName, ResponsiveLayer } from "./kit";
 
 export type TapZoneLayout = "sides" | "updown" | "right" | "left" | "off";
 
-/** What a tap in one cell does: back, forward, the menu, or nothing. */
 export type TapZoneAction = "back" | "forward" | "menu" | "none";
 
-/** The presets in the order the picker draws them. */
 export const TAP_ZONE_LAYOUTS: readonly TapZoneLayout[] = [
   "sides",
   "updown",
@@ -22,12 +15,10 @@ export const TAP_ZONE_LAYOUTS: readonly TapZoneLayout[] = [
   "off",
 ];
 
-/** The height of the top and bottom bands, whatever the page's height. */
 export const TAP_BAND = 96;
 
 const CODE: Record<string, TapZoneAction> = { b: "back", f: "forward", m: "menu", n: "none" };
 
-/** Each preset's nine cells, rows top to bottom, as the spec draws them. */
 const GRIDS: Record<TapZoneLayout, string> = {
   sides: "bbfbmfbff",
   updown: "bbbbmffff",
@@ -36,22 +27,18 @@ const GRIDS: Record<TapZoneLayout, string> = {
   off: "nnnnmnnnn",
 };
 
-/** The nine actions of a preset, rows top to bottom. */
 export function tapZoneCells(layout: TapZoneLayout): TapZoneAction[] {
   return [...GRIDS[layout]].map((code) => CODE[code] ?? "none");
 }
 
-/** A stored value as a preset, or Sides when it is anything else. */
 export function toTapZoneLayout(value: unknown): TapZoneLayout {
   return TAP_ZONE_LAYOUTS.includes(value as TapZoneLayout) ? (value as TapZoneLayout) : "sides";
 }
 
-/** The band height for a page this tall: 96 px, or a quarter of a very short page. */
 export function tapBand(height: number): number {
   return Math.min(TAP_BAND, height / 4);
 }
 
-/** What a tap at (x, y) on a page of this size does in `layout`. */
 export function tapZoneAction(
   layout: TapZoneLayout,
   x: number,
@@ -65,7 +52,6 @@ export function tapZoneAction(
   return tapZoneCells(layout)[row * 3 + column] ?? "none";
 }
 
-/** The picker's localized strings. */
 export interface TapZoneLabels {
   tapZoneLayout: string;
   tapZoneHint: string;
@@ -84,7 +70,6 @@ export interface TapZoneLabels {
   done: string;
 }
 
-/** A preset's name in the picker. */
 export function tapZoneName(layout: TapZoneLayout, labels: TapZoneLabels): string {
   const names: Record<TapZoneLayout, string> = {
     sides: labels.tapZoneSides,
@@ -103,7 +88,6 @@ const ICONS: Record<TapZoneAction, IconName> = {
   none: "back",
 };
 
-/** The preview over the real page: each cell tinted and named for its action. */
 function Preview({ layout, labels }: { layout: TapZoneLayout; labels: TapZoneLabels }) {
   const names: Record<TapZoneAction, string> = {
     back: labels.tapZoneBack,
@@ -131,18 +115,12 @@ function Preview({ layout, labels }: { layout: TapZoneLayout; labels: TapZoneLab
 interface PickerProps {
   open: boolean;
   layout: TapZoneLayout;
-  /** The volume keys turn pages on this device: shows the volume-key note. */
   volumeKeys: boolean;
   labels: TapZoneLabels;
   onChange: (layout: TapZoneLayout) => void;
   onClose: () => void;
 }
 
-/**
- * The Tap Zone Layout picker: a Sheet on Narrow, a Dialog on Wide. The five
- * presets are one radio group (arrow keys move and choose, one Tab stop), and
- * the page behind shows what each zone does.
- */
 export function TapZonePicker({
   open,
   layout,

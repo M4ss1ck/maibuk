@@ -1,10 +1,3 @@
-/**
- * The Shelf's view rules (#945), unit-tested in Node: which Documents the
- * author's filters and search keep, the order the sort puts them in, where a
- * search matched, and how many covers fit across the Frame. The Frame seam
- * tests drive these through the Shelf; here the values go in and come out plain.
- */
-
 import { describe, expect, it } from "vitest";
 import type { FrameCollection, FrameShelfEntry, ShelfViewSettings } from "./types";
 import {
@@ -23,7 +16,6 @@ import {
   sortShelf,
 } from "./shelf-query";
 
-/** A Shelf row with the Frame's defaults, overridden per test. */
 function entry(overrides: Partial<FrameShelfEntry>): FrameShelfEntry {
   return {
     id: "doc-1",
@@ -45,7 +37,6 @@ function entry(overrides: Partial<FrameShelfEntry>): FrameShelfEntry {
   };
 }
 
-/** The view settings with no filter, no search, and the given sort. */
 function settings(overrides: Partial<ShelfViewSettings> = {}): ShelfViewSettings {
   return {
     layout: "grid",

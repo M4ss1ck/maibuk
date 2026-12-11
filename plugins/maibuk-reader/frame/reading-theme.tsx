@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* Reading Themes (#953): the page palette a reflowable Document is drawn in,
-   apart from Maibuk's Light or Dark. The bottom bar and the text settings sheet
-   both offer it as a roving radio group (`text-settings.tsx`); E-ink Mode offers Light and Black only
-   and shows a stored Sepia as Light and a stored Dark as Black, keeping the
-   stored choice for when E-ink Mode goes off. `entry.ts` owns the setting. */
 
 import type { TargetedKeyboardEvent } from "preact";
 import { useRef } from "preact/hooks";
@@ -14,22 +9,18 @@ export type ReadingTheme = "light" | "sepia" | "dark" | "black";
 
 export const READING_THEMES: readonly ReadingTheme[] = ["light", "sepia", "dark", "black"];
 
-/** The two Reading Themes an E-ink panel can draw cleanly. */
 export const EINK_READING_THEMES: readonly ReadingTheme[] = ["light", "black"];
 
-/** A stored value as a Reading Theme; anything unknown is Light. */
 export function toReadingTheme(value: unknown): ReadingTheme {
   return READING_THEMES.includes(value as ReadingTheme) ? (value as ReadingTheme) : "light";
 }
 
-/** The Reading Theme drawn: in E-ink Mode Sepia shows as Light and Dark as Black. */
 export function shownReadingTheme(stored: unknown, eink: boolean): ReadingTheme {
   const theme = toReadingTheme(stored);
   if (!eink) return theme;
   return theme === "dark" || theme === "black" ? "black" : "light";
 }
 
-/** A Reading Theme's localized name: "Light", "Sepia", "Dark", or "Black". */
 export function readingThemeName(theme: ReadingTheme, labels: ChromeLabels): string {
   const names: Record<ReadingTheme, string> = {
     light: labels.readingThemeLight,
@@ -41,17 +32,12 @@ export function readingThemeName(theme: ReadingTheme, labels: ChromeLabels): str
 }
 
 interface ReadingThemeControlProps {
-  /** The stored Reading Theme. */
   theme: ReadingTheme;
   eink: boolean;
   labels: ChromeLabels;
   onChange: (theme: ReadingTheme) => void;
 }
 
-/**
- * The Reading Theme radio group: four "A" swatches in each theme's page and ink,
- * or, in E-ink Mode, a Light and a Black button with their names.
- */
 export function ReadingThemeControl({ theme, eink, labels, onChange }: ReadingThemeControlProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const offered = eink ? EINK_READING_THEMES : READING_THEMES;

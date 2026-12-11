@@ -1,16 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Reader component gallery (#943 unit 5). The gallery is a dev-only
- * screenshots page, so these tests prove two things the build must keep true:
- * every kit section and icon draws through the public Gallery, and the real
- * production Frame bundle never contains gallery code.
- *
- * The production proof bundles `frame/entry.ts` with esbuild in memory, the
- * same transform and production define `scripts/build-plugin.ts` uses. jsdom
- * swaps `Uint8Array`, `TextEncoder`, and `TextDecoder` for its own realm, which
- * trips esbuild's startup invariant, so the bundle helper puts Node's back for
- * the call and restores the environment immediately after.
- */
 
 import { Buffer } from "node:buffer";
 import { existsSync, readFileSync } from "node:fs";
@@ -61,7 +49,6 @@ interface Esbuild {
   build(options: Record<string, unknown>): Promise<EsbuildBuildResult>;
 }
 
-/** Bundles one Frame module the way `scripts/build-plugin.ts` builds the Frame. */
 async function bundleFrame(entryPoint: string): Promise<EsbuildBuildResult> {
   const saved = {
     Uint8Array: globalThis.Uint8Array,

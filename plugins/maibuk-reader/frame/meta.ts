@@ -1,20 +1,3 @@
-/**
- * The Reader Frame's Document metadata and cover (#941): the title, author,
- * page count, and one small JPEG cover the Frame posts to the Worker once per
- * open (`meta`). A PDF reads them from pdf.js's document info and first page;
- * a document reads them from foliate's metadata and `getCover()`, or, for a
- * CBZ, from its first image.
- *
- * The engine reads the open Document through the accessors `entry.ts` supplies,
- * so it sees the same `pdfDoc`, `currentDocument`, format, and comic page list
- * the moved module-level functions read, and it owns the send-once flag that
- * `reset()` clears when the Frame opens another Document.
- *
- * Like the rest of `frame/`, this is inlined into one classic script; it may
- * import only Frame-local modules.
- */
-
-/** The Document's own title, author, page count, and optional cover. */
 interface FrameMetaMessage {
   kind: "meta";
   title?: string;
@@ -23,12 +6,9 @@ interface FrameMetaMessage {
   coverDataUrl?: string;
 }
 
-/** The widest a cover is drawn before JPEG encoding. */
 const COVER_MAX_WIDTH = 240;
-/** The largest cover data URL the Worker keeps. */
 const COVER_MAX_BYTES = 50 * 1024;
 
-/** One pdf.js page, as far as its cover render reads it. */
 export interface PdfPageLike {
   getViewport(options: { scale: number }): { width: number; height: number };
   render(options: {
@@ -37,55 +17,37 @@ export interface PdfPageLike {
   }): { promise?: Promise<unknown> } | null | undefined;
 }
 
-/** The pdf.js Document as far as its metadata and first-page cover read it. */
 export interface PdfDocumentLike {
   numPages: number;
   getMetadata(): Promise<unknown>;
   getPage(pageNumber: number): Promise<PdfPageLike>;
 }
 
-/** The foliate Document as far as its metadata and cover read it. */
 export interface FoliateDocumentLike {
   metadata?: { title?: unknown; author?: unknown } | null;
   sections: ArrayLike<unknown>;
   getCover?(): Promise<Blob>;
 }
 
-/** The accessors `entry.ts` gives the engine over the open Document. */
 export interface FrameMetaDeps {
-  /** Sends one message to the Worker. */
   post(message: unknown): void;
-  /** The open pdf.js Document, or null. */
   pdf(): PdfDocumentLike | null;
-  /** The open foliate Document, or null. */
   document(): FoliateDocumentLike | null;
-  /** The open Document's format (`cbz`, `epub`, `mobi`, …). */
   format(): string;
-  /** A CBZ's page names, in reading order. */
   comicFiles(): string[];
-  /** The archive a CBZ's first page is read from. */
   archive: { bytes(name: string): Promise<Uint8Array> };
-  /** Whether the Document turns whole pages, so its section count is a page count. */
   isPageMode(): boolean;
-  /** The media type for one archive entry's name. */
   mediaTypeFor(name: string): string;
 }
 
-/** The metadata and cover the Frame posts, and the reset the next open needs. */
 export interface FrameMeta {
-  /** Posts a PDF's metadata and cover; sends once per open. */
   send(): Promise<void>;
-  /** Posts a document's metadata and cover; sends once per open. */
   sendDocument(): Promise<void>;
-  /** The PDF's first page as a small JPEG data URL, or null. */
   cover(): Promise<string | null>;
-  /** The document's own cover as a small JPEG data URL, or null. */
   documentCover(): Promise<string | null>;
-  /** Clears the send-once flag, as opening another Document does. */
   reset(): void;
 }
 
-/** A metadata value as plain text: a string, a language map, or contributors. */
 function textOf(value: unknown): string {
   if (typeof value === "string") return value.trim();
   if (Array.isArray(value)) {
@@ -102,7 +64,6 @@ function textOf(value: unknown): string {
   return "";
 }
 
-/** The pdf.js `info` dictionary, or an empty one when pdf.js carries none. */
 async function metadataInfo(pdf: PdfDocumentLike): Promise<Record<string, unknown>> {
   try {
     const metadata = await pdf.getMetadata();
@@ -110,13 +71,10 @@ async function metadataInfo(pdf: PdfDocumentLike): Promise<Record<string, unknow
       const info = (metadata as { info?: unknown }).info;
       if (info && typeof info === "object") return info as Record<string, unknown>;
     }
-  } catch {
-    /* A PDF may carry no info dictionary at all. */
-  }
+  } catch {}
   return {};
 }
 
-/** A cover image as a small JPEG data URL, or null. */
 async function coverDataUrl(blob: Blob): Promise<string | null> {
   let bitmap: ImageBitmap | HTMLImageElement | null = null;
   try {
@@ -149,7 +107,6 @@ async function coverDataUrl(blob: Blob): Promise<string | null> {
   return url;
 }
 
-/** Decodes an image Blob through an `<img>`, for platforms without `createImageBitmap`. */
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
@@ -166,10 +123,6 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * The metadata engine over the open Document: it reads the title, author, page
- * count, and cover through `deps` and posts them once per open.
- */
 export function createMeta(deps: FrameMetaDeps): FrameMeta {
   let metaSent = false;
 
@@ -228,9 +181,7 @@ export function createMeta(deps: FrameMetaDeps): FrameMeta {
     try {
       const dataUrl = await cover();
       if (dataUrl !== null) message.coverDataUrl = dataUrl;
-    } catch {
-      /* A cover is optional. */
-    }
+    } catch {}
     deps.post(message);
   }
 
@@ -248,9 +199,7 @@ export function createMeta(deps: FrameMetaDeps): FrameMeta {
     try {
       const dataUrl = await documentCover();
       if (dataUrl !== null) message.coverDataUrl = dataUrl;
-    } catch {
-      /* A cover is optional. */
-    }
+    } catch {}
     deps.post(message);
   }
 

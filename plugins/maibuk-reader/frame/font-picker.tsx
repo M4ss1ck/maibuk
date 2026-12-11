@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* The font picker (#955): the page of the text settings sheet that picks the
-   Publisher font, a bundled font, a system font, or one the author imported.
-   Imported fonts stay on this device through their File Grants; a Document set
-   to one that is gone reads in the Publisher font. `entry.ts` owns the list,
-   the import, and the bytes. */
 
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { ChromeLabels } from "./app";
@@ -12,13 +7,11 @@ import { Icon } from "./kit";
 import { fill } from "./shelf-query";
 import type { FrameFont } from "./types";
 
-/** What the text settings sheet hands its font page. */
 export interface FontPickerState {
   picker: boolean;
   list: FrameFont[];
   importState: "idle" | "running" | "error";
   fallback: boolean;
-  /** The family the book's styles set, when they name one. */
   publisher: string | null;
   onPicker: (open: boolean) => void;
   onImport: () => void;
@@ -27,18 +20,14 @@ export interface FontPickerState {
 
 interface FontPickerProps {
   fonts: FontPickerState;
-  /** The font picked in the scope shown. */
   font: string;
-  /** "All Documents" or "This Document", drawn beside the title. */
   scopeLabel: string;
   title: string;
-  /** Draws the "Font" heading; a Wide Dialog draws its own title instead. */
   heading: boolean;
   labels: ChromeLabels;
   onPick: (font: string) => void;
 }
 
-/** One font option: a radio, the font's name drawn in it, and a note under it. */
 function FontOption(props: {
   value: string;
   checked: boolean;
@@ -70,11 +59,9 @@ function FontOption(props: {
   );
 }
 
-/** The font page's header and list, drawn inside the text settings Sheet or Dialog. */
 export function FontPicker(props: FontPickerProps) {
   const { labels, fonts } = props;
   const list = useRef<HTMLDivElement>(null);
-  // The picked font's radio takes focus as the page opens, so the arrows move the choice.
   useLayoutEffect(() => {
     const checked = list.current?.querySelector<HTMLInputElement>("input:checked");
     checked?.focus();

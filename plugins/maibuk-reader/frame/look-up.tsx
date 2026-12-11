@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* The Look up popover (#962): Word Lookup over the selected word, in the
-   Reading Theme's colors, with the same content as the editor's Word lookup.
-   Narrow draws it as the bottom sheet on the artboard, Wide as a popover 8 px
-   from the selection. `entry.ts` owns the selection, the language, and the
-   request to the Worker, which asks the host's `lookup.word`. */
 
 import { createPortal } from "preact";
 import type { ChromeLabels } from "./app";
@@ -13,24 +8,16 @@ import { useLayoutMode } from "./use-layout-mode";
 
 export interface LookUpState {
   word: string;
-  /** The language tag the word was looked up in. */
   language: string;
-  /** Where that language came from: the Document's own, or the app language. */
   source: "document" | "app";
   status: "loading" | "found" | "missing";
-  /** Sanitized HTML; set when `status` is `found`. */
   definition: string | null;
-  /** Where the selection sat on screen, for the Wide popover. */
   top: number;
   bottom: number;
   left: number;
   right: number;
 }
 
-/**
- * The Document's language, else the app language (story 95). A Document's
- * metadata carries a tag or a list of them; the first non-empty one wins.
- */
 export function lookUpLanguage(
   documentLanguage: unknown,
   appLanguage: string
@@ -44,22 +31,14 @@ export function lookUpLanguage(
     : { language: appLanguage, source: "app" };
 }
 
-/** The language's name in the app language, "English" for `en`; the tag when it has none. */
 export function languageName(tag: string, appLanguage: string): string {
   try {
     const name = new Intl.DisplayNames([appLanguage], { type: "language" }).of(tag);
     if (name) return name.charAt(0).toLocaleUpperCase(appLanguage) + name.slice(1);
-  } catch {
-    // An invalid tag falls through to itself.
-  }
+  } catch {}
   return tag;
 }
 
-/**
- * The host's sanitized definition, sanitized again in the Frame: nothing that
- * runs, loads, or styles itself survives. Uses DOMPurify when the Frame loaded
- * it, else strips the same things by hand.
- */
 export function cleanDefinition(html: string, purify: unknown): string {
   const sanitizer = purify as { sanitize?: (html: string, options: object) => string } | null;
   if (sanitizer && typeof sanitizer.sanitize === "function") {
@@ -90,14 +69,12 @@ export function cleanDefinition(html: string, purify: unknown): string {
   return template.innerHTML;
 }
 
-/** The word's page on its base language's Wiktionary, as the host's `lookup.openPage` opens it. */
 export function wiktionaryPage(word: string, language: string): string {
   const base = language.split(/[-_]/)[0]?.toLowerCase() ?? "";
   const host = /^[a-z]{2,3}$/.test(base) ? base : "en";
   return `https://${host}.wiktionary.org/wiki/${encodeURIComponent(word)}`;
 }
 
-/** The Wide popover's width and its gap from the selection. */
 const POPOVER_WIDTH = 360;
 const GAP = 8;
 
@@ -124,7 +101,6 @@ export function LookUp(props: LookUpProps) {
       language: name,
     }
   );
-  // Wide: below the selection, or above it when the popover would leave the Frame.
   const below = state.bottom + GAP;
   const style = narrow
     ? undefined
@@ -137,7 +113,6 @@ export function LookUp(props: LookUpProps) {
         width: `${POPOVER_WIDTH}px`,
       };
 
-  /** Links inside a definition would navigate the sandboxed Frame; they stay text. */
   function onDefinitionClick(event: MouseEvent) {
     if ((event.target as Element | null)?.closest("a")) event.preventDefault();
   }
@@ -200,7 +175,6 @@ export function LookUp(props: LookUpProps) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(event) => {
-              // The sandboxed Frame cannot open it; the host opens the system browser.
               event.preventDefault();
               props.onOpenPage();
             }}

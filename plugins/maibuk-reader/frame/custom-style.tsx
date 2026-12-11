@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* The Custom Style editor (#956): the author's own CSS for All Documents or
-   This Document, starter snippets, and the sanitizer's report of what it
-   removed. Wide draws a 600 px panel at the Frame's right with no scrim, so
-   the page beside it is the live preview; Narrow draws it as a full-height
-   sheet. `entry.ts` owns the text, its scope, and storing it. */
 
 import { createPortal } from "preact";
 import { useRef } from "preact/hooks";
@@ -15,7 +10,6 @@ import type { TextScope } from "./text-settings";
 import type { CustomStyleResult } from "./types";
 import { useLayoutMode } from "./use-layout-mode";
 
-/** The starter snippets, in drawn order, and the CSS each inserts. */
 export const SNIPPETS = [
   { label: "customStyleSnippetIndents", css: "p {\n  text-indent: 0;\n}" },
   { label: "customStyleSnippetLeft", css: "p, li, blockquote {\n  text-align: left;\n}" },
@@ -27,7 +21,6 @@ export const SNIPPETS = [
   { label: "customStyleSnippetLineHeight", css: "body, body * {\n  line-height: normal;\n}" },
 ] as const satisfies readonly { label: keyof ChromeLabels; css: string }[];
 
-/** `css` with `snippet` added at its end, on a line of its own after a blank one. */
 export function withSnippet(css: string, snippet: string): string {
   const trimmed = css.replace(/\s+$/, "");
   return trimmed === "" ? `${snippet}\n` : `${trimmed}\n\n${snippet}\n`;
@@ -35,12 +28,9 @@ export function withSnippet(css: string, snippet: string): string {
 
 interface CustomStyleProps {
   open: boolean;
-  /** The open Document's title, for the file label. */
   title: string;
   scope: TextScope;
-  /** The Custom Style in the scope shown. */
   css: string;
-  /** What the sanitizer made of it. */
   report: CustomStyleResult;
   labels: ChromeLabels;
   onChange: (css: string) => void;
@@ -54,8 +44,6 @@ export function CustomStyle(props: CustomStyleProps) {
   const titleId = useOverlayId();
   const fileId = `${titleId}-file`;
   const input = useRef<HTMLTextAreaElement | null>(null);
-  // Esc in the editor leaves it for Done, keeping every character; Esc
-  // anywhere else closes the layer.
   const { ref } = useLayer({
     active: props.open,
     modal: mode === "narrow",

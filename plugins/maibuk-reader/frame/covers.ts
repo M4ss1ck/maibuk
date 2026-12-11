@@ -1,20 +1,3 @@
-/**
- * The Shelf Frame's cover jobs (#948): an imported Document lands on the Shelf
- * with a generated cover, and the Worker then hands the Shelf Frame one
- * `cover-job` at a time. The Frame owns parsing, so it opens that Document with
- * the engines it reads with (pdf.js for a PDF, foliate's parsers for the rest),
- * draws the cover through the metadata engine (`meta.ts`), and answers with
- * `cover`. Every read the job makes carries its `documentId`, so the Worker
- * answers it from that Document's File Grant, not the open Document's.
- *
- * Any failure answers with no cover: the row keeps its generated one, and
- * opening the Document still looks for the real one. A later job or an `open`
- * cancels the running job, which then answers nothing.
- *
- * Like the rest of `frame/`, this is inlined into one classic script; it may
- * import only Frame-local modules.
- */
-
 import { createArchive, FB2_MAX_BYTES, rangedFile } from "./archive";
 import { comicPages } from "./comic";
 import { createMeta, type FoliateDocumentLike, type PdfDocumentLike } from "./meta";
@@ -22,30 +5,21 @@ import { PDF_CHUNK_BYTES, RANGE_CHUNK_BYTES, type PdfJsModule } from "./pdf";
 import type { FrameCoverJobMessage, FrameZipEntryData } from "./protocol";
 import type { FrameZipEntry } from "./types";
 
-/** The protocol requests and engine imports a cover job reads through. */
 export interface FrameCoverDeps {
-  /** Sends one message to the Worker. */
   post(message: unknown): void;
   requestBytes(offset: number, length: number, documentId: string): Promise<Uint8Array>;
   requestZipList(documentId: string): Promise<{ entries: FrameZipEntry[] }>;
   requestZipEntry(name: string, documentId: string): Promise<FrameZipEntryData>;
-  /** foliate's parsers, from the source the job carries. */
   importFoliate(source: string): Promise<unknown>;
-  /** pdf.js's display module, from the source the job carries. */
   importPdfjs(source: string): Promise<PdfJsModule>;
-  /** The media type for one archive entry's name. */
   mediaTypeFor(name: string): string;
 }
 
-/** The cover jobs one Shelf Frame runs, one at a time. */
 export interface FrameCovers {
-  /** Draws the job's cover and answers the Worker, cancelling any job still running. */
   run(job: FrameCoverJobMessage): Promise<void>;
-  /** Stops the running job; it answers nothing. */
   cancel(): void;
 }
 
-/** foliate's parsers, as far as a cover reads them. */
 interface FoliateModule {
   EPUB: new (loader: unknown) => FoliateDocumentLike & { init(): Promise<unknown> };
   MOBI: new (options: {
@@ -57,28 +31,20 @@ interface FoliateModule {
   unzlibSync: unknown;
 }
 
-/** A Document a cover job opened, as far as it is closed again. */
 interface Closable {
   destroy?(): unknown;
 }
 
-/** Closes something a job opened, ignoring a close that throws. */
 function close(target: Closable | null | undefined): void {
   try {
     void target?.destroy?.();
-  } catch {
-    /* Closing is best effort. */
-  }
+  } catch {}
 }
 
-/** The cover jobs over the protocol client: one at a time, cancelled by the next. */
 export function createCovers(deps: FrameCoverDeps): FrameCovers {
   let generation = 0;
-  // Each import evaluates the module from a new `blob:` URL, and an evaluated
-  // module is never freed, so a Frame imports each engine once for every job.
   let pdfjsModule: Promise<PdfJsModule> | null = null;
   let foliateModule: Promise<FoliateModule> | null = null;
-  /** Releases what the running job opened. */
   let release: (() => void) | null = null;
 
   function releaseJob(): void {
@@ -92,7 +58,6 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
     releaseJob();
   }
 
-  /** A metadata engine over one job's Document, so its cover draws as an open one's does. */
   function metaFor(options: {
     format: string;
     pdf?: PdfDocumentLike;
@@ -112,7 +77,6 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
     });
   }
 
-  /** A PDF's first page, rendered over the job's own pdf.js core. */
   async function pdfCover(job: FrameCoverJobMessage, isCurrent: () => boolean) {
     const { documentId, size } = job;
     if (!job.pdf || !job.pdfPort || size <= 0) return null;
@@ -133,9 +97,7 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
       void deps
         .requestBytes(begin, Math.min(end - begin, RANGE_CHUNK_BYTES), documentId)
         .then((bytes) => transport.onDataRange(begin, bytes))
-        .catch(() => {
-          /* A refused range fails the render; the job answers with no cover. */
-        });
+        .catch(() => {});
     };
     const task = pdfjs.getDocument({
       range: transport,
@@ -145,7 +107,6 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
       disableStream: true,
       rangeChunkSize: PDF_CHUNK_BYTES,
     });
-    // A password-protected PDF keeps its generated cover; nobody is asked.
     task.onPassword = () => close(task);
     release = () => {
       close(task);
@@ -156,7 +117,6 @@ export function createCovers(deps: FrameCoverDeps): FrameCovers {
     return metaFor({ format: "pdf", pdf }).cover();
   }
 
-  /** Any other format's own cover, through foliate's parsers or a CBZ's first page. */
   async function documentCover(job: FrameCoverJobMessage, isCurrent: () => boolean) {
     const { documentId, format, size } = job;
     if (typeof job.foliate !== "string") return null;

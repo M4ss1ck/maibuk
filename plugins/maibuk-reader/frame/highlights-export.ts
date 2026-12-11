@@ -1,25 +1,15 @@
-/*
- * The Highlights list and its two exports (#961). One grouping feeds the side
- * panel's list, the Markdown file, and the Note: the Document title, the
- * author, then each chapter with its Highlights in Document order and each
- * note after its quote.
- */
-
 import type { Highlight } from "./types";
 
 export interface HighlightItem {
   highlight: Highlight;
-  /** Where in the chapter, such as "p. 3" or "12%"; "" when unknown. */
   spot: string;
 }
 
 export interface HighlightGroup {
-  /** The chapter title; "" before the first chapter or in a Document with none. */
   title: string;
   items: HighlightItem[];
 }
 
-/** The part of a Highlight's `where` after its chapter title. */
 function spotOf(where: string, chapter: string): string {
   if (chapter === "") return where;
   if (where === chapter) return "";
@@ -27,7 +17,6 @@ function spotOf(where: string, chapter: string): string {
   return where.startsWith(lead) ? where.slice(lead.length) : where;
 }
 
-/** Highlights in Document order, one group per run of the same chapter. */
 export function groupHighlights(
   highlights: readonly Highlight[],
   chapterOf: (section: number) => string
@@ -46,7 +35,6 @@ export function groupHighlights(
   return groups;
 }
 
-/** The Markdown file: `# title`, the author, `## chapter`, `> quote`, then the note. */
 export function highlightsMarkdown(
   title: string,
   author: string,
@@ -73,7 +61,6 @@ const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const lines = (text: string) => escapeHtml(text).replace(/\n/g, "<br>");
 
-/** The same structure as HTML, for the Note that Send to Note creates. */
 export function highlightsHtml(
   title: string,
   author: string,

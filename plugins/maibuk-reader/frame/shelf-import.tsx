@@ -1,44 +1,23 @@
 /** @jsxImportSource preact */
-/**
- * The Shelf's Import surfaces (#948): the chooser that asks for files or a
- * folder, the progress card that follows a background Import, and the report
- * that lists what the Import did. The Worker owns the Import and sends its
- * state; these components only draw it and hand the author's choices back.
- *
- * The report also holds the collisions (#949): a Shelf Document's title and
- * author with another file. The author picks Keep both, Replace, or Skip per
- * row or for all, and Apply stays disabled until every row has a choice.
- *
- * Every user-visible string is a label from the Worker's catalogs. The
- * chooser and the report are Dialogs in Wide and Sheets in Narrow, the same
- * pair the removal confirmation uses.
- */
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button, Icon, IconButton, ProgressCard, ResponsiveLayer, Segmented } from "./kit";
 import { fill } from "./shelf-query";
 import type { FrameImportCollision, FrameImportState, FrameShelfLabels } from "./types";
 
-/** What the author chose for one collision (#949). */
 export type CollisionChoice = "keep" | "replace" | "skip";
 
-/**
- * The chooser's two options: pick files one by one, or a whole folder. Mirrors
- * `ImportPickKind` in `../import.ts`, which the Frame cannot import.
- */
 export type ImportKind = "files" | "folder";
 
 export interface ImportChooserProps {
   open: boolean;
   labels: FrameShelfLabels;
-  /** Whether a folder's Documents go in a Collection named after the folder (#949). */
   collect: boolean;
   onCollectChange: (collect: boolean) => void;
   onClose: () => void;
   onPick: (kind: ImportKind) => void;
 }
 
-/** Asks whether to import files or a folder; a pick closes nothing itself. */
 export function ImportChooser({
   open,
   labels,
@@ -109,10 +88,6 @@ export interface ImportCardProps {
   onDismiss: () => void;
 }
 
-/**
- * The background Import's progress, or its finished card with View report.
- * While collisions wait for a choice the card cannot be dismissed (#949).
- */
 export function ImportCard({ state, labels, onCancel, onViewReport, onDismiss }: ImportCardProps) {
   const done = state.status === "done";
   const waiting = done && state.report.collisions.length > 0;
@@ -152,16 +127,13 @@ export interface ImportReportProps {
   open: boolean;
   state: FrameImportState;
   labels: FrameShelfLabels;
-  /** The author's choice per collision id; a row without one is undecided (#949). */
   choices?: Readonly<Record<string, CollisionChoice>>;
   onChoose?: (id: string, choice: CollisionChoice) => void;
   onChooseAll?: (choice: CollisionChoice) => void;
-  /** Applies every choice; called only once each collision has one. */
   onApply?: () => void;
   onClose: () => void;
 }
 
-/** The names of one report list, or "None" when the list is empty. */
 function NameList({ names, labels }: { names: string[]; labels: FrameShelfLabels }) {
   if (names.length === 0) return <p class="shelf-report__none">{labels.reportNone}</p>;
   return (
@@ -176,7 +148,6 @@ function NameList({ names, labels }: { names: string[]; labels: FrameShelfLabels
 const UNREADABLE_TITLE_ID = "shelf-report-unreadable-title";
 const COLLISIONS_TITLE_ID = "shelf-report-collisions-title";
 
-/** How many collisions the report lists before "Show N more collisions", as drawn. */
 export const COLLISIONS_SHOWN = 4;
 
 interface CollisionsProps {
@@ -187,11 +158,9 @@ interface CollisionsProps {
   onChooseAll: (choice: CollisionChoice) => void;
 }
 
-/** The collision section: its heading, Apply to all, and one row per collision (#949). */
 function Collisions({ report, labels, choices, onChoose, onChooseAll }: CollisionsProps) {
   const [expanded, setExpanded] = useState(false);
   const list = useRef<HTMLUListElement>(null);
-  // "Show N more" leaves when pressed: focus moves to the first row it revealed.
   useLayoutEffect(() => {
     if (!expanded) return;
     const row = list.current?.children[COLLISIONS_SHOWN];
@@ -258,7 +227,6 @@ interface CollisionRowProps {
   onChoose: (choice: CollisionChoice) => void;
 }
 
-/** One collision: the Shelf Document beside the new file, its choice, and Replace's warning. */
 function CollisionRow({ collision, labels, options, choice, onChoose }: CollisionRowProps) {
   return (
     <li class="shelf-report__collision">
@@ -299,7 +267,6 @@ function CollisionRow({ collision, labels, options, choice, onChoose }: Collisio
   );
 }
 
-/** What a finished Import did: the counts, the collisions, what could not be read, and each list. */
 export function ImportReport({
   open,
   state,

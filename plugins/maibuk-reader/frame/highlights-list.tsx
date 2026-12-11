@@ -1,11 +1,4 @@
 /** @jsxImportSource preact */
-/*
- * The Highlights tab of the side panel (#961), as drawn in "Highlights list":
- * color filters, the count, the Highlights grouped by chapter in Document
- * order, and Send to Note and Export Markdown. `entry.ts` owns the list; a
- * row jumps to its Highlight and opens the note editor there, which edits
- * or deletes it.
- */
 
 import { useState } from "preact/hooks";
 import type { HighlightGroup } from "./highlights-export";
@@ -33,7 +26,6 @@ export interface HighlightsLabels {
 }
 
 export interface HighlightsPanelProps {
-  /** The open Document's Highlights by chapter; null when they could not be read. */
   groups: HighlightGroup[] | null;
   labels: HighlightsLabels;
   onOpen(id: string): void;

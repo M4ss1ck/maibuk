@@ -1,32 +1,20 @@
-/* Syntax highlighting for CodeBlock (#956): CSS for Custom Style, HTML for
-   Code view (#957). A small tokenizer rather than a library: the drawn token
-   classes are five (comment, selector, property, value, punctuation), the
-   source is the author's own stylesheet or one section, and the smallest
-   maintained highlighters (Prism core with CSS and markup, about 8 KB gzipped,
-   plus an editing layer) carry grammars and themes this Frame never draws. */
-
-/** What a run of source text is, which picks its drawn color. */
 export type TokenKind = "comment" | "selector" | "property" | "value" | "punctuation" | "text";
 
-/** A run of source text of one kind. */
 export interface Token {
   kind: TokenKind;
   text: string;
 }
 
-/** A source range drawn as removed (the sanitizer report's lines, #956). */
 export interface CodeMark {
   start: number;
   end: number;
 }
 
-/** One drawn line: its tokens, and whether a removed range falls on it. */
 export interface CodeLine {
   tokens: (Token & { removed: boolean })[];
   removed: boolean;
 }
 
-/** Grouping at-rules whose blocks hold rules, not declarations. */
 const GROUPING = /^@(?:media|supports|layer|container|scope|document|(?:-webkit-)?keyframes)\b/i;
 
 function pushTo(tokens: Token[], kind: TokenKind, text: string) {
@@ -36,10 +24,8 @@ function pushTo(tokens: Token[], kind: TokenKind, text: string) {
   else tokens.push({ kind, text });
 }
 
-/** CSS as tokens: selectors and at-rule preludes, properties, values, comments. */
 export function highlightCss(source: string): Token[] {
   const tokens: Token[] = [];
-  /** For each open block, whether it holds declarations. */
   const blocks: boolean[] = [];
   let prelude = "";
   let inValue = false;
@@ -85,7 +71,6 @@ export function highlightCss(source: string): Token[] {
   return tokens;
 }
 
-/** HTML as tokens: tags as selectors, attributes as properties, their values, comments. */
 export function highlightHtml(source: string): Token[] {
   const tokens: Token[] = [];
   const pattern = /<!--[\s\S]*?(?:-->|$)|<\/?[A-Za-z][^\s/>]*|\/?>|[^<>]+|</g;
@@ -102,7 +87,6 @@ export function highlightHtml(source: string): Token[] {
       pushTo(tokens, "punctuation", text);
       inTag = false;
     } else if (inTag) {
-      // Attributes: name = "value", the rest is whitespace.
       for (const part of text.matchAll(/("[^"]*"?|'[^']*'?)|(=)|(\s+)|([^\s="']+)/g)) {
         if (part[1]) pushTo(tokens, "value", part[1]);
         else if (part[4]) pushTo(tokens, "property", part[4]);
@@ -113,11 +97,6 @@ export function highlightHtml(source: string): Token[] {
   return tokens;
 }
 
-/**
- * The tokens cut into lines, each run inside a mark flagged removed and each
- * line holding one flagged as removed. A final newline leaves an empty last
- * line, as an editor shows it.
- */
 export function toLines(tokens: Token[], marks: readonly CodeMark[] = []): CodeLine[] {
   const lines: CodeLine[] = [{ tokens: [], removed: false }];
   const inMark = (offset: number) =>

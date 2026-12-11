@@ -1,9 +1,4 @@
 /** @jsxImportSource preact */
-/* The selection menu and the Highlight note editor (#959). The menu floats
-   over the selected text in the Reading Theme's colors: a row of color
-   swatches, then Note, Look up, Copy, and Find in Document. The note editor quotes the
-   Highlight and edits its color and note; Narrow draws it as a sheet, Wide as
-   a dialog. `entry.ts` owns the selection, the Highlights, and their storage. */
 
 import { createPortal } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -14,19 +9,15 @@ import { fill } from "./shelf-query";
 import type { Highlight, HighlightColor } from "./types";
 import { useLayoutMode } from "./use-layout-mode";
 
-/** Where the selection sits on screen, and whether a key press opened the menu. */
 export interface SelectionMenuState {
   top: number;
   bottom: number;
   left: number;
   right: number;
-  /** Opened from the keyboard: focus moves onto the first swatch. */
   keyboard: boolean;
-  /** The highest the menu may reach: below the Find bar or the top bar when shown. */
   ceiling: number;
 }
 
-/** The Highlight the note editor shows; `draft` has not been stored yet. */
 export interface HighlightEditorState {
   highlight: Highlight;
   draft: boolean;
@@ -40,7 +31,6 @@ const COLOR_LABEL: Record<HighlightColor, Exclude<keyof ChromeLabels, "stats">> 
   purple: "colorPurple",
 };
 
-/** The menu's height, as drawn: the swatch row and the action row. */
 const MENU_HEIGHT = 112;
 const GAP = 10;
 
@@ -65,7 +55,6 @@ export function SelectionMenu(props: SelectionMenuProps) {
     focusFirstControl: state?.keyboard ?? false,
   });
   if (state === null) return null;
-  // Above the selection, as drawn, or below it when the top edge or a bar is too near.
   const above = state.top - MENU_HEIGHT - GAP >= state.ceiling;
   const top = above ? state.top - MENU_HEIGHT - GAP : state.bottom + GAP;
   const width = window.innerWidth;
@@ -78,7 +67,6 @@ export function SelectionMenu(props: SelectionMenuProps) {
           width: "360px",
         };
 
-  /** Arrow keys, Home, and End move through the menu's buttons, as a toolbar's do. */
   function onKeyDown(event: KeyboardEvent) {
     const buttons = Array.from(ref.current?.querySelectorAll<HTMLElement>("button") ?? []);
     const at = buttons.indexOf(document.activeElement as HTMLElement);
@@ -160,7 +148,6 @@ export function HighlightEditor(props: HighlightEditorProps) {
   const [note, setNote] = useState("");
   const radios = useRef<(HTMLButtonElement | null)[]>([]);
   const id = state?.highlight.id ?? "";
-  // Each Highlight the editor opens on starts from its stored color and note.
   useLayoutEffect(() => {
     if (!state) return;
     setColor(state.highlight.color);
@@ -170,7 +157,6 @@ export function HighlightEditor(props: HighlightEditorProps) {
   if (!state) return null;
   const highlight = state.highlight;
 
-  /** The color radio group: arrows move and choose, one tab stop. */
   function onRadioKey(event: KeyboardEvent) {
     const at = HIGHLIGHT_COLORS.indexOf(color);
     const last = HIGHLIGHT_COLORS.length - 1;

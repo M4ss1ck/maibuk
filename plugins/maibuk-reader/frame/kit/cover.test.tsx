@@ -1,11 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Reader Frame's Cover and ProgressCard (#943 unit 4), driven through a
- * real Preact tree in jsdom. Cover geometry and tone are the artboard's exact
- * values, and every ProgressCard action is a real `user-event` key press.
- * Stylesheet contracts (the two-part shadow, the image fade, the floating
- * position) are read from `kit.css`, because a token is the contract there.
- */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,7 +46,6 @@ async function mount(node: ComponentChild): Promise<HTMLElement> {
   return container;
 }
 
-/** Runs an interaction inside `act` so Preact commits before the assertion. */
 async function press(action: () => Promise<unknown>): Promise<void> {
   await act(async () => {
     await action();
@@ -104,7 +96,6 @@ describe("Cover", () => {
     expect(screen.getByText("Middlemarch")).toHaveStyle({ fontSize: "19px" });
     expect(screen.getByText("George Eliot")).toHaveStyle({ fontSize: "10px" });
 
-    // The format only belongs to the pending cover.
     expect(screen.queryByText("EPUB")).not.toBeInTheDocument();
   });
 
@@ -200,7 +191,6 @@ describe("Cover", () => {
     expect(image.getAttribute("src")).toBe("/covers/mw.jpg");
     expect(image.getAttribute("alt")).toBe("");
 
-    // The generated cover is underneath, ready for an error.
     const generated = generatedOf(coverOf("Middlemarch"));
     expect(generated.querySelector(".kit-cover__title")?.textContent).toBe("Middlemarch");
 
@@ -225,7 +215,6 @@ describe("Cover", () => {
     });
     expect(container.querySelector('img[src="/one.jpg"]')).toBeNull();
 
-    // A fresh source is a new chance to load, not the last failure's state.
     await act(() => {
       render(renderCover("/two.jpg"), container);
     });

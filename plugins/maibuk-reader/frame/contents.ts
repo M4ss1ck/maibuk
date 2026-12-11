@@ -1,30 +1,9 @@
-/**
- * The Reader Frame's Contents panel (#941): the outline tree drawn beside the
- * page, its roving-focus keyboard navigation, and the destinations its entries
- * resolve to. `entry.ts` supplies the panel, the toggle button, and the tree
- * element through accessors, plus the navigation callbacks, so the engine knows
- * nothing about the toolbar or the views beyond where a destination lands.
- *
- * A PDF's outline comes from pdf.js and its entries carry pdf.js destinations,
- * which resolve to a page through `getDestination` / `getPageIndex`. Every
- * other format's outline is `documentOutline()` over foliate's TOC, whose
- * entries carry an href the Document resolves to a section.
- *
- * Like the rest of `frame/`, this is inlined into one classic script; it may
- * import only Frame-local modules, and it imports none.
- */
-
-/** One entry of the drawn outline: a pdf.js outline item, normalized. */
 export interface OutlineItem {
-  /** The entry's text, as the tree draws it. */
   title: string;
-  /** Where the entry points: a pdf.js destination, or a foliate href. */
   dest: unknown;
-  /** Nested entries, drawn as the item's child group. */
   items?: OutlineItem[];
 }
 
-/** One foliate TOC entry, as far as the outline reads it. */
 export interface FoliateOutlineEntry {
   label?: unknown;
   href?: unknown;
@@ -32,71 +11,43 @@ export interface FoliateOutlineEntry {
   items?: unknown;
 }
 
-/** Where one chapter starts: its title and its page or section index. */
 export interface ChapterStart {
   title: string;
   index: number;
 }
 
-/** One entry of a flattened outline, in draw order. */
 export interface FlatOutlineEntry {
   item: OutlineItem;
 }
 
-/** The pdf.js Document, as far as destination resolution reads it. */
 export interface ContentsPdfDocument {
   getDestination(name: string): Promise<unknown>;
   getPageIndex?(ref: unknown): Promise<number>;
 }
 
-/** The foliate Document, as far as an outline href resolves. */
 export interface ContentsDocument {
   resolveHref?(href: string): { index?: number; anchor?: unknown } | null;
 }
 
-/** The elements, labels, and navigation `entry.ts` gives the engine. */
 export interface FrameContentsDeps {
-  /** The panel whose `hidden` shows and hides it. */
   panel(): HTMLElement | null;
-  /** The toolbar button that toggles the panel. */
   button(): HTMLElement | null;
-  /** The element the tree is drawn into. */
   tree(): HTMLElement | null;
-  /** One localized label. */
   t(key: string): string;
-  /** The open pdf.js Document, or null. */
   pdf(): ContentsPdfDocument | null;
-  /** The open foliate Document, or null. */
   document(): ContentsDocument | null;
-  /** Whether the Document is drawn in the Flowing view. */
   flowing(): boolean;
-  /** Turns a page, zero-based. */
   goToPage(index: number): void;
-  /** Moves the Flowing view to a section, optionally at an anchor. */
   goToFlowSection(index: number, anchor: unknown): Promise<void>;
 }
 
-/** The engine: draws the outline, toggles the panel, and navigates on activate. */
 export interface FrameContents {
-  /** Shows an outline (or none) and draws it. */
   show(items: OutlineItem[] | null): void;
-  /** Shows or hides the panel, default toggling it. */
   toggle(open?: boolean): void;
-  /** Clears the outline and the drawn tree, as opening another Document does. */
   reset(): void;
-  /**
-   * Where each chapter starts (#950): the outline's top level, or the children
-   * of a lone top-level entry, resolved to a page (Page view) or a section
-   * (Flowing view) index and sorted. Entries that resolve nowhere are dropped.
-   */
   chapters(): Promise<ChapterStart[]>;
 }
 
-/**
- * Normalizes foliate's TOC into outline items: each `label` becomes the title
- * (an empty one when it is not a string), each `href` the destination, and
- * `subitems` (falling back to `items`) the nested entries.
- */
 export function documentOutline(items: unknown): OutlineItem[] {
   if (!Array.isArray(items)) return [];
   return (items as unknown[]).map((entry) => {
@@ -109,7 +60,6 @@ export function documentOutline(items: unknown): OutlineItem[] {
   });
 }
 
-/** Every outline entry, depth-first in the order the tree draws them. */
 export function flattenOutline(
   items: OutlineItem[],
   into: FlatOutlineEntry[] = []
@@ -121,11 +71,6 @@ export function flattenOutline(
   return into;
 }
 
-/**
- * The Contents engine over the panel `deps` supplies: it builds the tree once
- * per open, keeps one tree item focusable, and resolves an activated entry's
- * destination.
- */
 export function createContents(deps: FrameContentsDeps): FrameContents {
   let outline: OutlineItem[] | null = null;
 

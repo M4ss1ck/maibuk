@@ -54,7 +54,6 @@ describe("Highlight drawing (#959)", () => {
     paintHighlights(root, [highlight({ note: "Mine" })], 0, false);
     const marks = Array.from(root.querySelectorAll<HTMLElement>(".reader-hl"));
     expect(marks.map((mark) => mark.textContent).join("")).toBe("two three ");
-    // The note dot follows the last highlighted character.
     expect(marks.at(-1)?.nextElementSibling?.className).toBe("reader-hl-dot");
     expect(root.textContent).toBe("One two three fourfive");
     unpaintHighlights(root);

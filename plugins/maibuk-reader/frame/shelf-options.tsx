@@ -1,13 +1,4 @@
 /** @jsxImportSource preact */
-/**
- * The Shelf's view, sort, and filter controls (#945): the sections of the
- * "View and filters" Sheet on Narrow, reused as the Wide toolbar's Sort and
- * Filters popovers. Every control is controlled: it draws the settings it is
- * given and hands the next settings back, and the Shelf stores nothing itself.
- *
- * Copy comes from the Worker's catalogs through `FrameShelfLabels`; the kit
- * draws every control, so color, focus ring, and motion live in `kit.css`.
- */
 
 import type { TargetedKeyboardEvent } from "preact";
 import { useRef } from "preact/hooks";
@@ -23,21 +14,16 @@ import type {
   ShelfViewSettings,
 } from "./types";
 
-/** The formats the Format filter offers, in the order the Sheet draws them. */
 export const SHELF_FORMATS: readonly string[] = ["pdf", "epub", "mobi", "azw3", "fb2", "cbz"];
 
-/** The sort orders, in the order the Sheet draws them. */
 export const SHELF_SORTS: readonly ShelfSort[] = ["recent", "title", "author", "progress", "added"];
 
-/** The statuses, in the order the Sheet draws them. */
 export const SHELF_STATUSES: readonly ShelfStatus[] = ["new", "reading", "finished"];
 
-/** Whether a sort starts from its largest value: newest, most read. Names start from A. */
 export function defaultDescending(sort: ShelfSort): boolean {
   return sort !== "title" && sort !== "author";
 }
 
-/** The Shelf a fresh Reader shows; the Worker's `DEFAULT_SHELF_VIEW` mirrors it. */
 export const DEFAULT_SHELF_VIEW: Readonly<ShelfViewSettings> = Object.freeze({
   layout: "grid",
   coverSize: "medium",
@@ -49,29 +35,24 @@ export const DEFAULT_SHELF_VIEW: Readonly<ShelfViewSettings> = Object.freeze({
   collection: null,
 });
 
-/** A fresh copy of the default settings, with its own arrays. */
 export function defaultShelfView(): ShelfViewSettings {
   return { ...DEFAULT_SHELF_VIEW, formats: [], statuses: [] };
 }
 
-/** The settings with filters, search, and the Collection cleared; view and sort stay. */
 export function clearFilters(settings: ShelfViewSettings): ShelfViewSettings {
   return { ...settings, formats: [], statuses: [], search: "", collection: null };
 }
 
-/** The settings with `sort` chosen, in that sort's own starting direction. */
 export function withSort(settings: ShelfViewSettings, sort: ShelfSort): ShelfViewSettings {
   if (settings.sort === sort) return settings;
   return { ...settings, sort, descending: defaultDescending(sort) };
 }
 
-/** `list` with `value` added or removed, kept in `order`. */
 export function toggled<T extends string>(list: readonly T[], value: T, order: readonly T[]): T[] {
   const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   return order.filter((item) => next.includes(item));
 }
 
-/** The name of one sort order. */
 export function sortLabel(labels: FrameShelfLabels, sort: ShelfSort): string {
   switch (sort) {
     case "recent":
@@ -87,7 +68,6 @@ export function sortLabel(labels: FrameShelfLabels, sort: ShelfSort): string {
   }
 }
 
-/** Which way a sort runs, in the words the Reverse order button shows. */
 export function directionLabel(
   labels: FrameShelfLabels,
   sort: ShelfSort,
@@ -104,10 +84,6 @@ export function directionLabel(
   }
 }
 
-/**
- * The phone summary of the sort, such as "Recent first": the drawn phrase for
- * Recent from newest, and the sort and its direction for every other order.
- */
 export function sortSummary(labels: FrameShelfLabels, settings: ShelfViewSettings): string {
   if (settings.sort === "recent" && settings.descending) return labels.recentFirst;
   return fill(labels.sortSummary, {
@@ -116,7 +92,6 @@ export function sortSummary(labels: FrameShelfLabels, settings: ShelfViewSetting
   });
 }
 
-/** The name of one status. */
 export function statusLabel(labels: FrameShelfLabels, status: ShelfStatus): string {
   switch (status) {
     case "new":
@@ -128,7 +103,6 @@ export function statusLabel(labels: FrameShelfLabels, status: ShelfStatus): stri
   }
 }
 
-/** The name of one layout, as the search result line says it ("List view"). */
 export function layoutViewLabel(labels: FrameShelfLabels, layout: ShelfLayout): string {
   switch (layout) {
     case "grid":
@@ -140,7 +114,6 @@ export function layoutViewLabel(labels: FrameShelfLabels, layout: ShelfLayout): 
   }
 }
 
-/** The three layouts; on the Wide toolbar they are drawn as icons alone. */
 function layoutOptions(
   labels: FrameShelfLabels,
   iconOnly: boolean
@@ -152,7 +125,6 @@ function layoutOptions(
   ];
 }
 
-/** The three cover sizes; on the Wide toolbar they are drawn as S, M, L. */
 function coverOptions(
   labels: FrameShelfLabels,
   short: boolean
@@ -166,14 +138,12 @@ function coverOptions(
   ];
 }
 
-/** The props every options control takes. */
 export interface ShelfOptionsControlProps {
   labels: FrameShelfLabels;
   settings: ShelfViewSettings;
   onChange: (settings: ShelfViewSettings) => void;
 }
 
-/** Grid, List, Compact: icons alone on the Wide toolbar, icon and name in the Sheet. */
 export function LayoutControl({
   labels,
   settings,
@@ -191,7 +161,6 @@ export function LayoutControl({
   );
 }
 
-/** Small, Medium, Large: S, M, L on the Wide toolbar. */
 export function CoverSizeControl({
   labels,
   settings,
@@ -209,10 +178,6 @@ export function CoverSizeControl({
   );
 }
 
-/**
- * The Sort by radio list: one Tab stop on the chosen order, arrow keys move and
- * choose, and the chosen row carries its Reverse order button.
- */
 export function SortOptions({ labels, settings, onChange }: ShelfOptionsControlProps) {
   const radios = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -290,7 +255,6 @@ export function SortOptions({ labels, settings, onChange }: ShelfOptionsControlP
   );
 }
 
-/** The Status toggle chips: New, Reading, Finished. */
 export function StatusChips({ labels, settings, onChange }: ShelfOptionsControlProps) {
   return (
     <div class="shelf-chips shelf-chips--wrap">
@@ -316,7 +280,6 @@ export function StatusChips({ labels, settings, onChange }: ShelfOptionsControlP
   );
 }
 
-/** The Format toggle chips, one per format Reader opens. */
 export function FormatChips({ settings, onChange }: ShelfOptionsControlProps) {
   return (
     <div class="shelf-chips shelf-chips--wrap">
@@ -342,7 +305,6 @@ export function FormatChips({ settings, onChange }: ShelfOptionsControlProps) {
   );
 }
 
-/** One labelled section of the options, as the Sheet draws them. */
 function Section({ label, children }: { label: string; children: preact.ComponentChildren }) {
   return (
     <section class="shelf-options__section" aria-label={label}>
@@ -354,14 +316,8 @@ function Section({ label, children }: { label: string; children: preact.Componen
   );
 }
 
-/** Which sections an options surface draws. */
 export type ShelfOptionsPart = "all" | "sort" | "filters";
 
-/**
- * The options body: every section in the Narrow Sheet, or only Sort or only
- * the filters in a Wide popover. Cover size is drawn only for the grid, the one
- * layout it changes.
- */
 export function ShelfOptions({
   labels,
   settings,
@@ -373,13 +329,9 @@ export function ShelfOptions({
   onCollectionMenu,
 }: ShelfOptionsControlProps & {
   part?: ShelfOptionsPart;
-  /** The Collection the Shelf is narrowed to, or null for Any Collection (#946). */
   collection?: FrameCollection | null;
-  /** Whether the Collection picker this section opens is showing. */
   pickerOpen?: boolean;
-  /** Opens the Collection picker from its button; omitted draws no Collection section. */
   onCollectionPicker?: (anchor: HTMLElement) => void;
-  /** Opens the chosen Collection's menu (Rename, Delete), the touch path off the rail. */
   onCollectionMenu?: (anchor: HTMLElement) => void;
 }) {
   const all = part === "all";
