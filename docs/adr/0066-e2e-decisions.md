@@ -344,6 +344,12 @@ In e2e/fixtures/plugins/tracer/report.js buildNotification is imported by the en
 
 Governs: `e2e/fixtures/plugins/tracer/report.js`
 
+### The tracer announces its Command before replying
+
+In e2e/fixtures/plugins/tracer/index.js the command.run branch posts the notifications.show call before the reply. The broker exempts notifications.show from the 1-per-5s limit only while a command.run is unanswered, so notifying first makes the call solicited exactly like a real Command announcement. Replying first makes the notification unsolicited, and during the startup report window it is refused, which forced every spec to wait 5.2 s before running a tracer Command.
+
+Governs: `e2e/fixtures/plugins/tracer/index.js`
+
 ### The frame lane never touches an author Library.
 
 In e2e/frames/android.ts the lane follows the Dictation bench conventions of exactly one device or ANDROID_SERIAL with model and ABI recorded. It swaps a seed Library into the test install and marks that install as its own, refusing any install whose Library holds author content. Touching an author Library destroys author work, so the claim check gates every run.
