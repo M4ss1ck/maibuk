@@ -110,7 +110,6 @@ describe("Plugin Library reads", () => {
     expect(note?.content).toEqual({ text: "Body", html: "<p>Body</p>" });
     expect(await getPluginNote("absent")).toBeNull();
 
-    // A Note with no language reads as null, so a reader can fall back to its Book.
     const unfiled = (await listPluginNotes()).find((entry) => entry.id === "n2");
     expect(unfiled?.language).toBeNull();
   });
@@ -119,7 +118,6 @@ describe("Plugin Library reads", () => {
     expect(await listPluginCanvases()).toEqual([
       { id: "cv1", bookId: null, title: "Board", updatedAt: 5_000_000 },
     ]);
-    // No Canvas carries a Book association, so a Book filter matches none.
     expect(await listPluginCanvases("b1")).toEqual([]);
     expect(await getPluginCanvas("cv1")).toEqual({
       id: "cv1",
@@ -142,7 +140,6 @@ describe("Plugin Library reads", () => {
   it("separates block elements and turns a hard break into a newline", () => {
     expect(htmlToPlainText("<h1>Title</h1><p>Body</p>")).toBe("Title\n\nBody");
     expect(htmlToPlainText("<p>a<br>b</p>")).toBe("a\nb");
-    // The bug this locks: tags dropped without separation glued "onetwo".
     const list = htmlToPlainText("<ul><li>one</li><li>two</li></ul>");
     expect(list).not.toBe("onetwo");
     expect(list).toContain("one");
@@ -155,8 +152,6 @@ describe("Plugin Library reads", () => {
   });
 
   it("matches the real editor's getText for a fixture document", () => {
-    // The offset contract (#396): Library text and the editor's own plain text
-    // are one coordinate system for selection, highlights, and reveal ranges.
     const html =
       "<h1>Title</h1><p>Intro <strong>bold</strong>.</p>" +
       "<ul><li>one</li><li>two</li></ul>" +

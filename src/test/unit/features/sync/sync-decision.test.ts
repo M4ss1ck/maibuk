@@ -68,9 +68,7 @@ describe("decideSyncAction()", () => {
       ).toBe("conflict");
     });
 
-    // After a pull, the local re-serialization need not byte-match the pushed
-    // blob. With nothing changed since, that must not pull again forever.
-    it("reports unchanged when neither side moved but their bytes differ", () => {
+    it("reports unchanged when neither side moved but their bytes differ after a pull, because local re-serialization need not byte-match the pushed blob", () => {
       expect(
         decideSyncAction(input({ base: { localChecksum: "local", remoteChecksum: "remote" } }))
       ).toBe("unchanged");

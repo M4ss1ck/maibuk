@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, it, expect, vi } from "vitest";
 
-// A launch with a saved Sync Account: the store is first imported with its
-// session already in localStorage, so persist rehydrates while `create` is
-// still building the store.
 const { mockInitClient, mockRestoreAuth, mockRefreshAuth } = vi.hoisted(() => ({
   mockInitClient: vi.fn(),
   mockRestoreAuth: vi.fn(),

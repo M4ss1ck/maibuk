@@ -72,37 +72,21 @@ import {
   type FakePluginFrame,
 } from "@/test/support/plugin-fixtures";
 
-// jsdom's MessagePort delivers on a task the fake timers do not control; a real
-// macrotask flush lets each broker round trip land while timers stay fake.
 const realSetTimeout = globalThis.setTimeout;
 
 function flushTasks(): Promise<void> {
   return new Promise((resolve) => realSetTimeout(resolve, 0));
 }
 
-/** Runs the fake timers and lets every message round trip land. */
 async function advance(ms: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms);
   await flushTasks();
-  // A callback scheduled while the microtasks above ran fires in this pass.
   await vi.advanceTimersByTimeAsync(0);
   await flushTasks();
 }
 
-/**
- * A pass ceiling well above any real start (the pinned-hash digests, the broker
- * round trips, and one idle callback per persistent Plugin all land in a
- * handful of passes). If the ceiling is reached the helper throws a clear error
- * instead of letting the test run into the suite timeout.
- */
 const MAX_ADVANCE_PASSES = 1_000;
 
-/**
- * Advances until `condition` holds. A fixed pass count is not enough for work
- * the fake timers do not control: Web Crypto hashing inside `startPlugin`
- * settles on the real event loop, and a start that finishes late schedules its
- * next fake `setTimeout(0)` idle callback, which then needs one more pass.
- */
 async function advanceUntil(condition: () => boolean, what: string): Promise<void> {
   for (let pass = 0; pass < MAX_ADVANCE_PASSES && !condition(); pass += 1) {
     await advance(0);
@@ -112,11 +96,6 @@ async function advanceUntil(condition: () => boolean, what: string): Promise<voi
   }
 }
 
-/**
- * Advances until `work` settles, then rethrows its rejection. The same reason
- * as `advanceUntil`: real async work can finish after any fixed number of
- * passes, so the wait must be driven by the promise itself.
- */
 async function advanceUntilSettled(work: Promise<unknown>, what: string): Promise<void> {
   const outcome: { settled: boolean; error?: unknown } = { settled: false };
   void work.then(
@@ -141,7 +120,6 @@ function makePlugin(id: string, overrides: Partial<PluginManifest> = {}): Plugin
   return pluginFolder({}, { id, name: id, ...overrides });
 }
 
-/** One saved sidebar entry, as a previous launch would have written it. */
 function snapshotEntry(pluginId: string, pageId: string): PluginSidebarEntryDef {
   return {
     pluginId,
@@ -153,10 +131,8 @@ function snapshotEntry(pluginId: string, pageId: string): PluginSidebarEntryDef 
   };
 }
 
-/** A page with a sidebar entry, reached by its navigating Command. */
 function pagePluginOverrides(): Partial<PluginManifest> {
   return {
-    // The scan runs on the web host; contributions filter by the test platform.
     platforms: ["desktop", "web"],
     contributes: {
       commands: [{ id: "open", label: "Open report", contexts: ["global"], navigates: true }],
@@ -167,33 +143,21 @@ function pagePluginOverrides(): Partial<PluginManifest> {
 }
 
 interface HarnessOptions {
-  /** Folders that are approved (enabled). */
   approved?: PluginFolder[];
-  /** Folders in the Plugin Directory that are not approved (disabled). */
   disabled?: PluginFolder[];
-  /** Folders whose approval record is disabled: installed, but off. */
   disabledApprovals?: PluginFolder[];
-  /** Folders whose approval pins a stale hash: installed, but the files changed. */
   changed?: PluginFolder[];
-  /** Stored dataVersion per plugin id. */
   data?: Record<string, number>;
-  /** Overrides the dataVersion store per method; unspecified methods keep the in-memory map. */
   dataVersions?: Partial<PluginDataVersions>;
   whenLaunchSettled?: () => Promise<void>;
   configureFrame?: (frame: FakePluginFrame, manifest: PluginManifest) => void;
-  /** Frames that do not signal ready by themselves. */
   deferReady?: boolean;
   stopMessage?: (name: string, reason: PluginLifecycleStopReason) => string | null;
-  /** Reports Plugin activity to the Android death-record bridge (#926). */
   reportActivity?: (pluginId: string, version: string) => void;
-  /** Method handlers; omitted leaves the lifecycle's own default wiring. */
   handlers?: (manifest: PluginManifest) => PluginApiHandlers;
   isLibraryAvailable?: () => boolean;
-  /** Plugin Permissions granted at approval; defaults to none. */
   granted?: PluginPermissionId[];
-  /** Overrides the shipped Built-in source; unspecified ships none. */
   builtInSource?: BuiltInPluginSource;
-  /** The device the Plugin Directory serves; unspecified is the web host. */
   directoryKind?: PluginDirectoryAdapter["kind"];
 }
 
@@ -214,7 +178,6 @@ async function createHarness(options: HarnessOptions = {}) {
   }
   for (const folder of options.changed ?? []) {
     folders.set(folder.name, folder);
-    // A pin that does not match the folder's current hash: the copy changed.
     savePluginApproval({
       pluginId: folder.name,
       pinnedHash: "h1:stale",
@@ -301,8 +264,6 @@ let restoreMessageChannel: () => void;
 const harnesses: PluginLifecycle[] = [];
 
 afterEach(() => {
-  // Stop every timer the state machine owns, then let the toasts auto-dismiss
-  // so the shared store starts the next test empty.
   resetPluginEditorHostForTests();
   for (const lifecycle of harnesses.splice(0)) lifecycle.dispose();
   act(() => {
@@ -320,12 +281,6 @@ afterEach(() => {
 
 type Harness = Awaited<ReturnType<typeof createHarness>>;
 
-/**
- * Launches and lets every persistent start run. A persistent start waits for
- * an idle callback, so the wait is driven until `launch()` resolves rather than
- * a fixed number of timer passes: a start that finishes late schedules the next
- * Plugin's idle callback, and a pass short of it would hang.
- */
 async function launchAll(h: Harness): Promise<void> {
   await advanceUntilSettled(h.lifecycle.launch(), "lifecycle.launch()");
   await advance(0);
@@ -365,9 +320,7 @@ describe("Plugin lifecycle: launch", () => {
     expect(h.directory.readFolder).not.toHaveBeenCalled();
   });
 
-  // #927: the death record is applied before the scan, so a Plugin blamed by
-  // the last foreground death never registers or starts at this launch.
-  it("disables a Plugin blamed by the death record before it can start", async () => {
+  it("disables a Plugin blamed by the death record before it can start (#927)", async () => {
     const h = await createHarness({ approved: [makePlugin("blamed")] });
     Object.assign(window, {
       MaibukDeathRecord: {
@@ -391,8 +344,6 @@ describe("Plugin lifecycle: launch", () => {
     expect(h.frameCount()).toBe(0);
     expect(getPluginApproval("blamed")?.enabled).toBe(false);
 
-    // The notice is sticky: dismiss it through its close button so the shared
-    // toast store starts the next test empty.
     render(
       <MemoryRouter>
         <ToastViewport />
@@ -424,10 +375,7 @@ describe("Plugin lifecycle: launch", () => {
     expect(h.lifecycle.state("beta")).toEqual({ status: "ready", startReason: "launch" });
   });
 
-  // A long launch sync used to hold the scan, so the sidebar stayed empty for
-  // minutes; an unverified session held it for good. Only a persistent start
-  // waits for the Library, the launch Auto Sync, and the launch Backup (#436).
-  it("scans and registers contributions without waiting for the launch Auto Sync or Backup", async () => {
+  it("scans and registers contributions without waiting for the launch Auto Sync or Backup, while a persistent start waits for the Library and the launch Backup (#436)", async () => {
     let settleLaunch!: () => void;
     const gate = new Promise<void>((resolve) => {
       settleLaunch = resolve;
@@ -572,7 +520,6 @@ describe("Plugin lifecycle: launch", () => {
 
       expect(seen).toEqual(["bad-one", "good-two"]);
       expect(h.lifecycle.installed().map((plugin) => plugin.pluginId)).toEqual(["good-two"]);
-      // The surviving Plugin still warm-starts from a surface.
       h.lifecycle.surfaceReached("good-two", "page:report");
       await advanceUntil(() => h.lifecycle.state("good-two")?.status === "ready", "good-two ready");
       expect(h.lifecycle.state("good-two")?.status).toBe("ready");
@@ -702,7 +649,6 @@ describe("Plugin lifecycle: on-demand warm start and idle stop", () => {
     await advance(0);
     expect(h.framesFor("warm-page")).toHaveLength(1);
 
-    // Restart in Settings is explicit and still works.
     await h.lifecycle.start("warm-page", "enable");
     await advance(0);
     await advance(0);
@@ -712,7 +658,6 @@ describe("Plugin lifecycle: on-demand warm start and idle stop", () => {
 });
 
 describe("Plugin lifecycle: heartbeat", () => {
-  /** The marks the lifecycle made; jsdom has no User Timing, so `mark` is a stand-in. */
   let marks: string[] = [];
   const missMarks = () => marks.filter((name) => name === "plugin.heartbeat-miss:alpha");
 
@@ -749,8 +694,6 @@ describe("Plugin lifecycle: heartbeat", () => {
     frame.holdAnswers = true;
     await advance(HEARTBEAT_INTERVAL_MS);
 
-    // The main thread is busy: the clock moves on but no timer or message runs,
-    // so the next beat fires late, ahead of the answer queued behind the stall.
     vi.setSystemTime(Date.now() + HEARTBEAT_INTERVAL_MS * 3);
     await advance(HEARTBEAT_INTERVAL_MS);
 
@@ -807,8 +750,6 @@ describe("Plugin lifecycle: heartbeat", () => {
     frame.holdAnswers = true;
     await advance(HEARTBEAT_INTERVAL_MS);
 
-    // The main thread is busy: the clock moves on but no timer or message runs,
-    // so the next beat fires late, ahead of the answer queued behind the stall.
     vi.setSystemTime(Date.now() + HEARTBEAT_INTERVAL_MS * 3);
     await advance(HEARTBEAT_INTERVAL_MS);
     expect(h.lifecycle.state("alpha")).toEqual({ status: "ready", startReason: "launch" });
@@ -896,9 +837,6 @@ describe("Plugin lifecycle: stop reasons", () => {
       'the "slow" Plugin starting'
     );
     expect(h.lifecycle.state("slow")).toEqual({ status: "starting", startReason: "launch" });
-    // "starting" is set before the frame exists, and the startup timeout is
-    // armed only when `startPlugin` creates the frame, after real async work the
-    // fake timers do not control. Wait for the frame so the timer exists.
     await advanceUntil(() => h.framesFor("slow").length === 1, 'the "slow" frame created');
 
     await advance(STARTUP_TIMEOUT_MS);
@@ -955,8 +893,6 @@ describe("Plugin lifecycle: persistent restart-once", () => {
     });
 
     await advance(RESTART_DELAY_MS);
-    // The restart's frame is created only after real async work the fake timers
-    // do not control; wait for the new frame and the ready state it leads to.
     await advanceUntil(
       () => h.framesFor("alpha").length === 2 && h.lifecycle.state("alpha")?.status === "ready",
       "alpha's automatic restart"
@@ -964,7 +900,6 @@ describe("Plugin lifecycle: persistent restart-once", () => {
     expect(h.framesFor("alpha")).toHaveLength(2);
     expect(h.lifecycle.state("alpha")).toEqual({ status: "ready", startReason: "restart" });
 
-    // A second stop stays stopped until an explicit Restart.
     h.framesFor("alpha")[1].signalError("boom again");
     await advance(0);
     expect(h.lifecycle.state("alpha")).toEqual({
@@ -989,8 +924,6 @@ describe("Plugin lifecycle: persistent restart-once", () => {
       refusal: null,
     });
 
-    // The author's stop lands while the automatic restart is still pending:
-    // it must cancel the timer and record the intent.
     h.lifecycle.stop("alpha");
     await advance(0);
     expect(h.lifecycle.state("alpha")).toEqual({
@@ -1119,8 +1052,6 @@ describe("Plugin lifecycle: dataVersion gate", () => {
     );
     expect(h.lifecycle.state("alpha")).toEqual({ status: "starting", startReason: "launch" });
     expect(h.framesFor("alpha")[0].requests).toContain("migrateData");
-    // The startup timeout is armed only once the frame exists (runtime.ts);
-    // the migrateData wait above already implies it, and this makes it explicit.
     await advanceUntil(() => h.framesFor("alpha").length === 1, "alpha's frame created");
 
     await advance(STARTUP_TIMEOUT_MS);
@@ -1303,8 +1234,6 @@ describe("Plugin lifecycle: compatibility gate", () => {
 
     await h.lifecycle.launch();
     h.lifecycle.surfaceReached("warm-page", "page:report");
-    // The start hashes the folder on the real event loop before the
-    // compatibility check; wait for the refusal, not a fixed number of passes.
     await advanceUntil(() => {
       const state = h.lifecycle.state("warm-page");
       return state?.status === "stopped" && state.refusal !== null;
@@ -1325,7 +1254,6 @@ describe("Plugin lifecycle: compatibility gate", () => {
       },
     });
 
-    // A surface reached later must not warm-start a refused Plugin.
     h.lifecycle.surfaceReached("warm-page", "page:report");
     await advance(0);
     expect(h.frameCount()).toBe(0);
@@ -1452,7 +1380,6 @@ describe("Plugin lifecycle: review gate", () => {
     await launchAll(h);
     expect(h.frameCount()).toBe(0);
 
-    // Re-pin to the folder's current hash: the review is approved now.
     savePluginApproval({
       pluginId: "alpha",
       pinnedHash: await hashPluginDirectory(folder.files),
@@ -1475,15 +1402,12 @@ describe("Plugin lifecycle: review gate", () => {
     });
     await h.lifecycle.launch();
     h.lifecycle.surfaceReached("warm-page", "page:report");
-    // The review gate hashes the folder on the real event loop; wait for the
-    // refusal itself rather than a fixed number of timer passes.
     await advanceUntil(() => {
       const state = h.lifecycle.state("warm-page");
       return state?.status === "stopped" && state.refusal?.code === "review-required";
     }, "warm-page review refusal");
 
     expect(h.frameCount()).toBe(0);
-    // A changed copy is refused before the state ever turns "starting".
     expect(h.changes.map((change) => change.state.status)).not.toContain("starting");
     expect(h.lifecycle.state("warm-page")).toEqual({
       status: "stopped",
@@ -1498,8 +1422,6 @@ describe("Plugin lifecycle: review gate", () => {
     });
     await h.lifecycle.launch();
 
-    // Both calls land before the gate's folder hash resolves, while the state
-    // is still "stopped"; the second must not supersede the first.
     const [first, second] = await Promise.all([
       h.lifecycle.start("alpha", "enable"),
       h.lifecycle.start("alpha", "enable"),
@@ -1553,14 +1475,12 @@ describe("Plugin lifecycle: dev timing marks", () => {
         "plugin.start.gate:alpha",
       ]);
     } finally {
-      // jsdom has no User Timing; drop what this test added.
       if (!hadMark) delete timing.mark;
       if (!hadMeasure) delete timing.measure;
     }
   });
 
   it("marks the same activation in a production bench build with VITE_PLUGIN_BENCH=1", async () => {
-    // A shipped build has DEV off; the bench flag is what turns the marks on.
     vi.stubEnv("DEV", false);
     vi.stubEnv("VITE_PLUGIN_BENCH", "1");
     const marks: string[] = [];
@@ -1578,7 +1498,6 @@ describe("Plugin lifecycle: dev timing marks", () => {
       expect(marks).toContain("plugin.start:alpha:ready");
       expect(measures).toContain("plugin.start:alpha");
     } finally {
-      // jsdom has no User Timing; drop what this test added.
       if (!hadMark) delete timing.mark;
       if (!hadMeasure) delete timing.measure;
     }
@@ -1647,7 +1566,6 @@ describe("installPluginLifecycle()", () => {
     });
     expect(second).not.toBe(first);
     expect(getPluginLifecycle()).toBe(second);
-    // A disposed lifecycle drops its state; the new one is usable.
     expect(second.installed()).toEqual([]);
     expect(second.state("absent")).toBeNull();
     resetPluginLifecycleForTests();
@@ -1686,7 +1604,6 @@ describe("Plugin lifecycle: library and language events", () => {
       }
       original?.call(port, event);
     };
-    // Both events are ungated, so a Plugin with no granted permissions can hear them.
     port.postMessage(
       JSON.stringify({ kind: "subscribe", id: 1, event: "library.availabilityChanged" })
     );
@@ -1701,7 +1618,6 @@ describe("Plugin lifecycle: library and language events", () => {
       event: "library.availabilityChanged",
       payload: { available: false, reason: "tutorial" },
     });
-    // The language subscription replays the current value, then the change.
     expect(
       events
         .filter((entry) => entry.event === "language.changed")
@@ -1711,8 +1627,6 @@ describe("Plugin lifecycle: library and language events", () => {
 
   it("replays and forwards appearance changes to a running Plugin", async () => {
     const root = document.documentElement;
-    // The classes ThemeProvider writes: `.dark` for the resolved scheme and
-    // `.eink` for applied E-ink Mode.
     root.classList.remove("dark", "eink");
     const h = await createHarness({ approved: [makePlugin("alpha")] });
     try {
@@ -1739,7 +1653,6 @@ describe("Plugin lifecycle: library and language events", () => {
       await advance(0);
 
       expect(seen).toEqual([
-        // The subscription replays the current value, then every change.
         { colorScheme: "light", eink: false },
         { colorScheme: "dark", eink: false },
         { colorScheme: "dark", eink: true },
@@ -1779,17 +1692,14 @@ describe("Plugin lifecycle: library and language events", () => {
     );
     await advance(0);
 
-    // The Tutorial Library's own sample saves never reach a Plugin...
     await emitChange({ entity: "book", id: "tutorial-b1", origin: "local", kind: "content" });
     await advance(0);
     expect(events).toEqual([]);
 
-    // ...but the availability signal itself still does, so it can stop calling.
     await emitChange({ available: false, reason: "tutorial" });
     await advance(0);
     expect(events).toEqual(["library.availabilityChanged"]);
 
-    // Once the Library is back, content signals flow again.
     available = true;
     await emitChange({ entity: "book", id: "b1", origin: "local", kind: "content" });
     await advance(0);
@@ -1918,7 +1828,6 @@ describe("Plugin lifecycle: library and language events", () => {
 describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
   let available: boolean;
 
-  /** A pending value the test releases to let an in-flight handler finish. */
   function deferred(): { promise: Promise<void>; resolve: () => void } {
     let resolve!: () => void;
     const promise = new Promise<void>((next) => {
@@ -1927,10 +1836,6 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
     return { promise, resolve };
   }
 
-  /**
-   * Intercepts the fake frame's port so the events the host posts are recorded,
-   * then forwards everything else to the Plugin on the other end of the port.
-   */
   function captureEvents(h: Harness, pluginId: string) {
     const port = h.framesFor(pluginId)[0].pluginPort;
     if (!port) throw new Error(`${pluginId} has no plugin port`);
@@ -1947,8 +1852,6 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
     return { port, events };
   }
 
-  // Subscription ids well above any frame.call id, so the fake frame never
-  // mistakes a subscription's reply for a settled call.
   function subscribe(port: NonNullable<FakePluginFrame["pluginPort"]>, event: string, id: number) {
     port.postMessage(JSON.stringify({ kind: "subscribe", id, event }));
   }
@@ -1992,10 +1895,8 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
 
     const call = frame.call("storage.get", { key: "k" });
     await advance(0);
-    // The broker accepted the call and its handler is now in flight.
     expect(handler).toHaveBeenCalledTimes(1);
 
-    // The Tutorial starts while the call is still running.
     available = false;
     await emitChange({ available: false, reason: "tutorial" });
     gate.resolve();
@@ -2020,7 +1921,6 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
     });
     expect(handler).not.toHaveBeenCalled();
 
-    // Leaving the Tutorial must not re-run a refused call.
     available = true;
     await emitChange({ available: true, reason: "tutorial" });
     await advance(0);
@@ -2047,21 +1947,17 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
     await emitChange({ entity: "book", id: "tutorial-b1", origin: "local", kind: "content" });
     await emitChange({ scope: "all", reason: "restore" });
     await advance(0);
-    // No change made during the Tutorial reaches the Plugin.
     expect(changes()).toEqual([]);
 
     available = true;
     await emitChange({ available: true, reason: "tutorial" });
     await advance(0);
-    // Nothing was queued and replayed on exit.
     expect(changes()).toEqual([]);
-    // The exit announces availability with the same reason.
     expect(events).toContainEqual({
       event: "library.availabilityChanged",
       payload: { available: true, reason: "tutorial" },
     });
 
-    // A change made after exit flows again.
     await emitChange({ entity: "book", id: "b1", origin: "local", kind: "content" });
     await advance(0);
     expect(changes()).toEqual([
@@ -2106,7 +2002,6 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
       h.framesFor("maibuk-echoes")[0].call("storage.get", { key: "k" })
     ).rejects.toMatchObject({ code: "library-unavailable" });
     expect(handler).not.toHaveBeenCalled();
-    // The Built-in stays alive on the same runtime, refused like any other.
     expect(runtime?.broker.stopped).toBe(false);
     expect(h.lifecycle.runtime("maibuk-echoes")).toBe(runtime);
   });
@@ -2153,7 +2048,6 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
     setPluginEditorHighlights("alpha", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(1);
 
-    // A reveal queued for an editor that has not mounted yet.
     requestEditorReveal({ kind: "chapter", id: "c9" }, { from: 4, to: 7 });
 
     available = false;
@@ -2161,7 +2055,6 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
 
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(0);
 
-    // The queued reveal was dropped: opening that editor later places no caret.
     const later = new Editor({
       extensions: createRichTextExtensions(),
       content: "<p>one two three</p>",
@@ -2223,8 +2116,6 @@ describe("Plugin lifecycle: bulk Library replacement", () => {
     setPluginEditorHighlights("alpha", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(1);
 
-    // A stop for the replacement drops the highlight like any other stop, so a
-    // mark accepted against the Library that is going away never surfaces.
     await prepareBulkReplace("restore");
 
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(0);
@@ -2328,7 +2219,6 @@ describe("Plugin lifecycle: bulk Library replacement", () => {
     });
     await launchAll(h);
 
-    // A `requiresLibrary` call the broker accepted, still in flight.
     const call = h.framesFor("alpha")[0].call("storage.set", { key: "k", value: 1 });
     call.catch(() => undefined);
     await advance(0);
@@ -2339,8 +2229,6 @@ describe("Plugin lifecycle: bulk Library replacement", () => {
       prepared = true;
     });
     await advance(0);
-    // The Plugin stopped, but its accepted write has not settled, so the
-    // replacement must not proceed yet.
     expect(h.lifecycle.state("alpha")?.status).toBe("stopped");
     expect(prepared).toBe(false);
 
@@ -2363,8 +2251,6 @@ describe("Plugin lifecycle: bulk Library replacement", () => {
   });
 });
 
-// Guards the exported idle constant against an accidental edit: the five
-// minutes come from the performance decision (#401).
 describe("Plugin lifecycle constants", () => {
   it("keeps the decision's windows", () => {
     expect(HEARTBEAT_INTERVAL_MS).toBe(1_000);
@@ -2375,12 +2261,6 @@ describe("Plugin lifecycle constants", () => {
   });
 });
 
-/**
- * Warm on intent (ADR 0019, amendment 2026-10-29): an on-demand Plugin that
- * declares `warmStart: "intent"` is not warmed by its sidebar entry or by a
- * Command's Context being on screen. Only its page mounting, a sidebar intent
- * (`intend`), or running one of its Commands warms it.
- */
 describe("Plugin lifecycle: warm on intent", () => {
   function intentPlugin(id: string): PluginFolder {
     return makePlugin(id, {
@@ -2392,8 +2272,6 @@ describe("Plugin lifecycle: warm on intent", () => {
 
   it("does not warm an intent Plugin at launch from its sidebar entry or a global Command", async () => {
     const h = await createHarness({ approved: [intentPlugin("intent-page")] });
-    // The sidebar row mounts and the app shell's Command bindings reach the
-    // screen's Contexts before the scan settles: neither is intent.
     h.lifecycle.surfaceReached("intent-page", "sidebar:report");
     h.lifecycle.surfaceReached("intent-page", "context");
 
@@ -2457,7 +2335,6 @@ describe("Plugin lifecycle: warm on intent", () => {
       "intent-page ready"
     );
 
-    // The sidebar row stays mounted; it is not a surface that keeps the Plugin alive.
     h.lifecycle.surfaceReached("intent-page", "sidebar:report");
     await advance(IDLE_STOP_MS + 1_000);
 
@@ -2504,11 +2381,6 @@ describe("Plugin lifecycle: warm on intent", () => {
   });
 });
 
-/**
- * Stop when the page closes (ADR 0019, amendment 2026-10-29): an intent Plugin
- * with no page, no request in flight, and no Command run stops after the short
- * grace window, not the five-minute idle window. A surface Plugin is unchanged.
- */
 describe("Plugin lifecycle: intent idle grace", () => {
   function intentPlugin(id: string): PluginFolder {
     return makePlugin(id, {
@@ -2696,10 +2568,8 @@ describe("Plugin lifecycle: activity reports (#926)", () => {
     await launchAll(h);
     const frame = h.framesFor("alpha")[0];
 
-    // A host request the Plugin never answers is open work (#926).
     frame.holdAnswers = true;
     const pending = h.lifecycle.runtime("alpha")?.broker.request("command.run", { id: "open" });
-    // The dispose at the end of the test rejects it; the run itself is not asserted.
     pending?.catch(() => undefined);
     await advance(0);
 
@@ -2741,7 +2611,6 @@ describe("Plugin lifecycle: activity reports (#926)", () => {
     await advance(HEARTBEAT_INTERVAL_MS);
     expect(reportActivity).not.toHaveBeenCalled();
 
-    // The same tick path reports once a page is open, so the silence above was not a missing tick.
     h.lifecycle.surfaceReached("alpha", "page:report");
     reportActivity.mockClear();
     await advance(HEARTBEAT_INTERVAL_MS);

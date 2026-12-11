@@ -326,7 +326,6 @@ describe("content-store", () => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ["crash-1", "book-1", null, JSON.stringify(snapshot), 1, "crash-1", "manual", 100, null]
     );
-    // Leftovers from an earlier attempt that died mid-way.
     await db.execute(
       "INSERT INTO book_version_chapters (version_id, chapter_id, position, content_hash, meta) VALUES ('crash-1', 'stray', 9, 'no-such-hash', '{}')"
     );
@@ -373,7 +372,6 @@ describe("content-store", () => {
     await writeVersion(db, "v1", v1);
     await writeVersion(db, "v2", v2);
 
-    // A second Book with its own Version must not be counted.
     await db.execute(
       "INSERT INTO books (id, title, author_name, created_at, updated_at) VALUES ('book-2','U','B',1,1)"
     );
@@ -431,7 +429,6 @@ describe("content-store", () => {
   it("marks an inline row it cannot split as legacy, converts the rest, and never retries it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const good = makeSnapshot({ chapters: [{ id: "ch-a", content: "<p>ok</p>", order: 1 }] });
-    // Inline rows: the format column defaults to 'inline'. The broken one is the older.
     await db.execute(
       `INSERT INTO book_versions (id, book_id, name, snapshot, word_count, checksum, trigger_type, created_at, synced_at)
        VALUES ('bad-1', 'book-1', NULL, '{oops', 1, 'bad-1', 'manual', 100, NULL)`
@@ -453,7 +450,6 @@ describe("content-store", () => {
     ]);
     expect(await readVersionSnapshot(db, "good-1")).toEqual({ bookId: "book-1", snapshot: good });
     expect(warn).toHaveBeenCalled();
-    // Legacy rows are not picked up again, so the upgrade reaches its end.
     expect(await convertInlineVersions(db, 10)).toBe(0);
     warn.mockRestore();
   });
@@ -482,7 +478,6 @@ describe("content-store", () => {
       bookId: "book-1",
       snapshot: duplicate,
     });
-    // The failed split rolled back whole: no half-written manifest or text.
     expect(await count(db, "book_version_chapters")).toBe(0);
     expect(await count(db, "version_blobs")).toBe(0);
     expect(await convertInlineVersions(db, 10)).toBe(0);

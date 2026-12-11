@@ -1375,7 +1375,6 @@ describe("validateManifestValue: inline icon elements (#531)", () => {
   });
 
   it("refuses an empty element list and a non-string attribute value", () => {
-    // Zod reports structural errors at the exact field, so the path starts at the icon.
     for (const elements of [[], [["circle", { r: 3 }]]]) {
       const problems = problemsFor(
         (m) => (m.contributes.toolbarButtons[0].icon = inline(elements))

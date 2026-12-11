@@ -90,7 +90,6 @@ describe("edgeKeyframes()", () => {
     const lastEmpty = frames.find((frame) => frame.heights[0] === 0);
     expect(firstEmpty).toBeDefined();
     expect(lastEmpty).toBeDefined();
-    // The bottom row is gone before the top row is.
     expect(frames.indexOf(firstEmpty!)).toBeLessThan(frames.indexOf(lastEmpty!));
   });
 
@@ -104,8 +103,6 @@ describe("edgeKeyframes()", () => {
   });
 
   it("a reversal from a partial edge keeps the space already taken", () => {
-    // The section paints 30px tall (a full row and half of the next) and grows
-    // back to its 80px natural height.
     const frames = edgeKeyframes(naturals, 30, 80, linear);
     expect(frames[0].heights).toEqual([20, 10, 0, 0]);
   });
@@ -119,7 +116,6 @@ describe("edgeKeyframes()", () => {
 
 describe("edgeKeyframes() boundary keyframes", () => {
   const naturals = [20, 20, 20, 20];
-  // Every boundary the edge can sit on: each row's top and the stack bottom.
   const boundaries = [0, 20, 40, 60, 80];
 
   const scenarios = [
@@ -163,7 +159,6 @@ describe("edgeKeyframes() boundary keyframes", () => {
         if (boundary <= low || boundary >= high) continue;
         const crossing = frames.find((frame) => Math.abs(edgeOf(frame) - boundary) < 1e-6);
         expect(crossing).toBeDefined();
-        // On a boundary, some prefix of rows is full and the rest are empty.
         const full = crossing!.heights.filter((height) => Math.abs(height - 20) < 1e-6).length;
         crossing!.heights.forEach((height, row) => {
           expect(height).toBeCloseTo(row < full ? 20 : 0, 6);

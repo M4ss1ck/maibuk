@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The launch startup error (#442, item 5). A Plugin that fails to start at app
- * launch — a scan refusal or a start failure — has the error recorded on its
- * approval record so Settings shows it; the next successful start clears it.
- * A refusal without its own message is stored as its stable code (`incompatible`,
- * `module-refused`, `manifest-invalid`); one with a message stores the message.
- */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
@@ -105,8 +98,6 @@ describe("Plugin launch startup error", () => {
   });
 
   it("records a refused module as its code", async () => {
-    // A valid manifest whose declared entry file is missing: the module plan
-    // refuses it as `module-refused`.
     const folder = sourceFolder({
       "manifest.json": JSON.stringify({ ...PLUGIN_MANIFEST, id: "tracer", name: "tracer" }),
     });

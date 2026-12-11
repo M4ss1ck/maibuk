@@ -23,7 +23,6 @@ const MANIFEST: PluginManifest = {
   },
 };
 
-/** What MainActivity dispatches for a claimed key press. */
 const press = (direction: "up" | "down") =>
   window.dispatchEvent(new CustomEvent(VOLUME_KEY_EVENT, { detail: direction }));
 

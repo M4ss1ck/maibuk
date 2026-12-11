@@ -95,7 +95,6 @@ describe("note snapshot serializer", () => {
   beforeEach(async () => {
     testDb = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(testDb);
-    // Snapshot apply refreshes views through the Change Feed, not directly.
     installViewRefresh();
   });
 
@@ -138,8 +137,6 @@ describe("note snapshot serializer", () => {
     });
   });
 
-  // Regression: applying a pulled note only reloaded the notes list, so the open
-  // NoteEditor kept rendering the stale currentNote until the note was reopened.
   it("refreshes the open note when its snapshot is pulled", async () => {
     const { useNoteStore } = await import("@/features/notes/store");
     await testDb.execute(
@@ -274,8 +271,6 @@ describe("note snapshot serializer", () => {
     );
 
     const snapshot = JSON.parse(await serializeNote("note-1")) as NoteSnapshot;
-    // Legacy client shape: no contentUpdatedAt key, only a tag change plus a
-    // newer sync clock.
     const { contentUpdatedAt: _dropped, ...legacyFields } = snapshot.note;
     const seen: Change[] = [];
     const off = onChange((signal) => {
@@ -306,8 +301,6 @@ describe("note snapshot serializer", () => {
       execute: realDb.execute.bind(realDb),
       select: async <T>(sql: string, params?: unknown[]): Promise<T> => {
         selects++;
-        // Existing-row read succeeds; the post-apply read-back fails after
-        // the durable write.
         if (selects > 1) throw new Error("read failed");
         return realDb.select<T>(sql, params);
       },
@@ -369,9 +362,6 @@ describe("note snapshot serializer", () => {
   });
 
   it("produces identical sync checksums for snapshots with and without contentUpdatedAt", () => {
-    // A note pushed by an older client has no contentUpdatedAt key at all. Its
-    // checksum must still match an unchanged note serialized by a new client,
-    // otherwise every note hits the conflict path on the first sync.
     const fields = {
       id: "note-1",
       bookId: null,
@@ -583,10 +573,6 @@ describe("book snapshot serializer", () => {
     expect(useChapterStore.getState().chapters.map((c) => c.id)).toEqual(["ch-1"]);
   });
 
-  // Regression: pulling the open book used to call loadBooks (isLoading -> the
-  // BookEditor full-page loader) and loadChapters (currentChapter -> null), which
-  // tore the editor down. The open chapter must stay selected, carry the pulled
-  // content, and neither store may enter a loading state.
   it("refreshes the open chapter in place when its book is pulled", async () => {
     await insertBook(testDb, "book-1");
     await insertChapter(testDb, "ch-1", "book-1", 0);
@@ -730,7 +716,6 @@ describe("book snapshot serializer", () => {
       },
       chapters: [
         {
-          // Chapters upsert by id: a repeat would silently drop "First".
           id: "dup",
           bookId: "book-1",
           title: "First",
@@ -779,7 +764,6 @@ describe("book snapshot serializer", () => {
     snapshot.chapters = [
       {
         id: "orphan",
-        // No such Book: the foreign key rejects the write, as on desktop.
         bookId: "missing-book",
         title: "Orphan",
         content: null,
@@ -799,17 +783,12 @@ describe("book snapshot serializer", () => {
     await expect(failure).rejects.toThrow(
       'Sync apply failed on chapter 1/1 ("Orphan"): FOREIGN KEY constraint failed'
     );
-    // The engine's error stays reachable, with its own stack, as the cause.
     await expect(failure).rejects.toMatchObject({
       cause: { message: expect.stringContaining("FOREIGN KEY constraint failed") },
     });
   });
 
   it("keeps the Book's Checkpoints and EPUB structure when a pull updates it", async () => {
-    // Regression: the Book row was written with INSERT OR REPLACE, which
-    // deletes it first. With foreign keys on (desktop), that cascaded to
-    // every row referencing the Book, and each kept chapter's delete and
-    // re-insert dropped its EPUB metadata.
     await insertBook(testDb, "book-1");
     await insertChapter(testDb, "ch-1", "book-1", 0);
     await insertChapter(testDb, "ch-gone", "book-1", 1);
@@ -865,7 +844,6 @@ describe("book snapshot serializer", () => {
   it("falls back to updatedAt for rows and snapshots from before the column existed", async () => {
     await insertBook(testDb, "book-1");
 
-    // insertBook leaves content_updated_at NULL: serialize falls back.
     const snapshot = JSON.parse(await serializeBook("book-1")) as BookSnapshot;
     expect(snapshot.book.contentUpdatedAt).toBe(2);
 
@@ -934,8 +912,6 @@ describe("book snapshot serializer", () => {
       executeAtomic: realDb.executeAtomic.bind(realDb),
       select: async <T>(sql: string, params?: unknown[]): Promise<T> => {
         selects++;
-        // Existing-row reads succeed; the post-apply read-back fails after
-        // the durable writes.
         if (selects > 2) throw new Error("read failed");
         return realDb.select<T>(sql, params);
       },
@@ -1001,7 +977,6 @@ describe("book snapshot serializer", () => {
     const snapshot = JSON.parse(await serializeBook("book-1")) as BookSnapshot;
     snapshot.book.status = "archived";
     snapshot.book.updatedAt = 50;
-    // A stale incoming Last Edited must not overwrite the device's own.
     snapshot.book.contentUpdatedAt = 40;
 
     const seen: Change[] = [];
@@ -1018,7 +993,6 @@ describe("book snapshot serializer", () => {
       "SELECT updated_at, content_updated_at FROM books WHERE id = ?",
       ["book-1"]
     );
-    // The sync clock adopts the snapshot; Last Edited stays where the author left it.
     expect(rows[0].updated_at).toBe(50);
     expect(rows[0].content_updated_at).toBe(7);
     expect(seen).toEqual([{ entity: "book", id: "book-1", origin: "remote", kind: "metadata" }]);
@@ -1073,9 +1047,6 @@ describe("book snapshot serializer", () => {
   });
 });
 
-// A pulled snapshot drops the chapters the remote no longer has. Their
-// dependents must go with them in both modes: the web leaves foreign_keys off,
-// and `links` has no foreign key at all.
 describe.each(["OFF", "ON"])("book snapshot dependents with foreign_keys = %s", (mode) => {
   beforeEach(async () => {
     testDb = await createTestDatabase();
@@ -1110,15 +1081,12 @@ describe.each(["OFF", "ON"])("book snapshot dependents with foreign_keys = %s", 
     await insertBook(testDb, "book-1");
     await insertChapter(testDb, "ch-a", "book-1", 0);
     await insertChapter(testDb, "ch-b", "book-1", 1);
-    // The kept chapter's own content link: the apply re-indexes kept chapters,
-    // so this is what its surviving source link is rebuilt from.
     await testDb.execute("UPDATE chapters SET content = ? WHERE id = ?", [
       '<p><a href="maibuk://note/note-9">Ninth</a></p>',
       "ch-b",
     ]);
     await seedSourceLink("ch-a");
     await seedSourceLink("ch-b");
-    // Inbound from a Note to the dropped chapter: it belongs to the Note.
     await testDb.execute(
       `INSERT INTO links (id, source_type, source_id, source_book_id, target_type, target_id, resolved, updated_at)
        VALUES ('link-inbound', 'note', 'note-1', NULL, 'chapter', 'ch-a', 1, 1)`
@@ -1135,9 +1103,6 @@ describe.each(["OFF", "ON"])("book snapshot dependents with foreign_keys = %s", 
       "SELECT source_id FROM links ORDER BY source_id"
     );
     expect(linkSources.map((row) => row.source_id)).not.toContain("ch-a");
-    // The kept chapter still has a source link (the apply re-indexes it from
-    // its own content, so only the source matters here) and its inbound note
-    // link is untouched.
     expect(linkSources.map((row) => row.source_id)).toContain("ch-b");
     expect(linkSources.map((row) => row.source_id)).toContain("note-1");
     expect(
@@ -1180,8 +1145,6 @@ describe("serializeNote", () => {
   });
 });
 
-// Removal of an item deleted on another device: no tombstone (it would block
-// pulling the item back if another device restores it), and the open item closes.
 describe("removing items deleted on another device", () => {
   beforeEach(async () => {
     testDb = await createTestDatabase();

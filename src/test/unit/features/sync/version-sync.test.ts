@@ -57,15 +57,12 @@ const { syncVersions, tombstoneVersionsOfDeletedBooks } = await import(
 );
 
 const BOOK_ID = "book-1";
-// Retention bins are UTC days and weeks counted from the epoch, so every
-// seeded age is measured against this fixed instant.
 const NOW_MS = Date.UTC(2026, 9, 22, 12, 0, 0);
 const NOW = NOW_MS / 1000;
 const DAY = 24 * 60 * 60;
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 
-/** A one-chapter Book whose text names its Version, so every Version owns its own content. */
 function makeSnapshot(versionId: string): BookSnapshot {
   return {
     book: {
@@ -112,7 +109,6 @@ interface Candidate {
   createdAt: number;
 }
 
-/** One automatic Version per day, newest first: the shape a long-lived Book accumulates. */
 function dailyAutoCandidates(count: number): Candidate[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `v-${i}`,
@@ -151,7 +147,6 @@ function remoteRow(kind: string, key: string, group = ""): RemoteObject {
 describe("Version sync (ADR 0033)", () => {
   let testDb: DatabaseAdapter;
 
-  /** Stores a split Version the way a local save does, and returns the Book it saved. */
   async function seedLocalVersion(
     id: string,
     triggerType: string,
@@ -193,7 +188,6 @@ describe("Version sync (ADR 0033)", () => {
     return rows.map((row) => row.version_id).sort();
   }
 
-  /** Version ids passed to pushVersionBlob, sorted. */
   function pushedIds(): string[] {
     return mockPushVersionBlob.mock.calls
       .map(([meta]) => (meta as { versionId: string }).versionId)
@@ -211,7 +205,6 @@ describe("Version sync (ADR 0033)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW_MS);
 
-    // Defaults: nothing on the server, and blobs round-trip as plain UTF-8 JSON.
     mockListRemoteVersions.mockResolvedValue([]);
     mockListDeletedObjects.mockResolvedValue([]);
     mockListObjects.mockResolvedValue([]);
@@ -236,7 +229,6 @@ describe("Version sync (ADR 0033)", () => {
     await syncVersions(BOOK_ID, "pass", { push: false, pull: true });
 
     const keep = retainVersions(candidates, NOW);
-    // Retention must drop some of the 30 for this case to mean anything.
     expect(keep.size).toBeLessThan(candidates.length);
     expect(mockPullVersionBlob.mock.calls.map(([remoteId]) => remoteId).sort()).toEqual(
       [...keep].map((id) => `rem-${id}`).sort()
@@ -290,10 +282,8 @@ describe("Version sync (ADR 0033)", () => {
       "SELECT version_id FROM book_version_chapters"
     );
     expect(chapterOwners.map((row) => row.version_id).sort()).toEqual([...keep].sort());
-    // Each Version owns its own text, so the dropped ones take their blobs with them.
     const blobs = await testDb.select<{ n: number }[]>("SELECT COUNT(*) AS n FROM version_blobs");
     expect(blobs[0].n).toBe(keep.size);
-    // Only kept Versions reach the server, and they are not tombstoned.
     expect(pushedIds()).toEqual([...keep].sort());
     expect(mockSoftDeleteObject).not.toHaveBeenCalled();
   });
@@ -307,8 +297,6 @@ describe("Version sync (ADR 0033)", () => {
     const keep = retainVersions(candidates, NOW);
     const dropped = candidates.map((c) => c.id).filter((id) => !keep.has(id));
     expect(await localIds()).toEqual([...keep].sort());
-    // The first sync tombstoned what it dropped. The server now reports those
-    // rows as deleted and no longer lists them as live.
     mockListDeletedObjects.mockResolvedValue(
       dropped.map((id) => remoteRow("version", id, BOOK_ID))
     );
@@ -447,8 +435,6 @@ describe("Version sync (ADR 0033)", () => {
 
     await tombstoneVersionsOfDeletedBooks();
 
-    // b3 was deleted and then revived, so its live row wins and its Versions stay.
-    // Each tombstone carries its Book as the group, so the server keeps it.
     expect(mockSoftDeleteObject.mock.calls).toEqual([
       ["version", "v1", undefined, "b1"],
       ["version", "v2", undefined, "b1"],
@@ -456,7 +442,6 @@ describe("Version sync (ADR 0033)", () => {
   });
 
   it("makes no client call at all while an inline Version awaits the upgrade", async () => {
-    // A raw INSERT keeps the default format 'inline': the upgrade has not run.
     await testDb.execute(
       `INSERT INTO book_versions (id, book_id, name, snapshot, word_count, checksum, trigger_type, created_at, synced_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -488,7 +473,6 @@ describe("Version sync (ADR 0033)", () => {
     expect(mockSoftDeleteObject).not.toHaveBeenCalled();
     expect(mockPushVersionBlob).not.toHaveBeenCalled();
     expect(mockPullVersionBlob).not.toHaveBeenCalled();
-    // Nothing was dropped or tombstoned locally either.
     expect(await localIds()).toEqual(["ver-inline"]);
     expect(await pendingTombstoneIds()).toEqual(["ver-gone"]);
   });

@@ -492,7 +492,6 @@ describe("entity sync — canvas adapter", () => {
     expect(remote.deleted).toHaveLength(0);
     expect(await getSyncBase("canvas", canvas.id)).not.toBeNull();
 
-    // Confirming carries the deletion to the server and forgets the base.
     const pushed = await processPendingDeletions(
       { canvas: { deleteRemote: (entityId: string) => remote.deleteRemote("canvas", entityId) } },
       ["canvas"],
@@ -528,7 +527,6 @@ describe("entity sync — canvas viewport stays out of the payload", () => {
     );
     seen.length = 0;
 
-    // Viewport moves persist device-local only — no write path runs here.
     useReadingPositionStore.getState().saveCanvasViewport(canvas.id, { x: 5, y: 6, zoom: 2 });
 
     const after = await testDb.select<Record<string, unknown>[]>(
@@ -652,7 +650,6 @@ describe("entity sync — newer canvas schema is stored verbatim and never pushe
       strokes: [],
     });
 
-    // Even after a local metadata write, no sync run uploads it.
     await updateCanvasRow(id, { pinned: true }, "local");
     const putsBefore = remote.pushed.filter((p) => p.entityId === id).length;
     const secondRun = makeCtx(remote);
@@ -674,7 +671,6 @@ describe("entity sync — newer canvas schema is stored verbatim and never pushe
     });
     const { ctx: conflictCtx, logs } = makeCtx(remote, { onConflict: refusingConflict });
 
-    // Remote edits the same canvas elsewhere.
     const row = remote.getObject("canvas", id);
     expect(row).toBeDefined();
     const json = await decryptBufferToText(row!.data, PASS);
@@ -716,7 +712,6 @@ describe("entity sync — newer canvas schema is stored verbatim and never pushe
     expect(state.editorReadOnly).toBe(true);
     expect(state.docWriteBlocked).toBe(true);
 
-    // Replacement is not offered for newer schemas: the recovery refuses.
     await useCanvasStore.getState().replaceCorruptDocWithDefault();
     const after = await testDb.select<Record<string, unknown>[]>(
       "SELECT * FROM canvases WHERE id = ?",
@@ -783,7 +778,6 @@ describe("entity sync — canvas 50 MB limit", () => {
     const errorEntry = logs.find((l) => l.level === "error");
     expect(errorEntry?.message).toContain("Huge");
     expect(errorEntry?.message).toContain("exceeds the sync server's 50 MB limit");
-    // The other canvas still synced.
     expect(remote.getObject("canvas", small.id)?.deleted).toBe(false);
     expect(small.id).not.toBe(huge.id);
   });
@@ -810,7 +804,6 @@ describe("entity sync — deleting a note never edits canvases", () => {
       "local"
     );
     const note = await createNoteRow({ title: "Doomed" }, "local");
-    // Point the canvas at the real note id, then snapshot every canvas row.
     await updateCanvasDocRow(
       canvas.id,
       {

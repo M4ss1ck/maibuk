@@ -122,8 +122,6 @@ describe("matchEchoSamples", () => {
   });
 
   it("dispatches the warm-up keys but excludes them from the samples", () => {
-    // Two warm-up keydowns (10, 20) precede the measured ones; the samples cover
-    // the measured text only, so their length is the measured text length, not +2.
     const keys = [10, 20, 110, 210, 310];
     const mutations = [
       { t: 160, text: "echo:a" },

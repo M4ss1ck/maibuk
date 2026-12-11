@@ -49,3 +49,9 @@ Governs: `src/features/theme/window-background.ts`
 syncWindowBackground in src/features/theme/window-background.ts reads --color-background, normalizes it, and sends it through setWindowBackground to the desktop shell, which keeps it for the hidden window on the next launch (#624). Deduplication through lastReported stops a re-render from writing the same color again. Reporting on every render rewrites shell state for no visible change, and skipping the report leaves the next launch with a stale first frame.
 
 Governs: `src/features/theme/window-background.ts`
+
+### Theme store tests mock matchMedia because jsdom reports no dark preference by default
+
+In src/test/unit/features/theme/theme-store.test.ts, window.matchMedia is replaced before calling applyTheme from src/features/theme/store.ts. jsdom returns false for every query by default, so the system dark case needs the mock to report the dark preference. Without the mock, the dark system case runs as light and proves nothing about prefers-color-scheme.
+
+Governs: `src/test/unit/features/theme/theme-store.test.ts`

@@ -106,8 +106,6 @@ describe("syncWindowBackground()", () => {
     withComputedBackground("#1c1917");
     syncWindowBackground();
 
-    // The second report waits for the first, so a fast toggle cannot persist
-    // the older color last.
     await vi.waitFor(() => expect(mockSetWindowBackground).toHaveBeenCalledTimes(1));
     expect(mockSetWindowBackground).toHaveBeenLastCalledWith("#fafaf9");
 

@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Reset settings (#442, plan decision 7): the orchestrator clears the settings
- * store, Custom Shortcuts and custom Voice Commands, toolbar config, every
- * Plugin approval and grant, and saved Plugin credentials; it stops running
- * Plugins, refreshes the management store so untouched Built-ins re-seed while
- * modified copies stay review-required, and starts an untouched Built-in that
- * was running again. Plugin files and Library data are never touched.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
@@ -52,8 +44,6 @@ import { createPluginClient } from "@/plugin-sdk";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { PLUGIN_MANIFEST, pluginFolder } from "@/test/support/plugin-fixtures";
 
-// The real storage module reads the database; only the handle is a stand-in, so
-// the Reset settings test can prove Plugin Library data survives the reset.
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
@@ -64,7 +54,6 @@ const TRACER = "tracer";
 const ECHOES = "echoes";
 const GUIDE = "maibuk-guide";
 
-/** The `BuiltInPlugin` a source reports for a folder. */
 async function builtInOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   const manifest = JSON.parse(
     new TextDecoder().decode(folder.files.find((file) => file.path === "manifest.json")?.bytes)
@@ -91,7 +80,6 @@ async function setup(): Promise<Harness> {
     {},
     { id: TRACER, name: "Tracer", permissions: { required: ["library:read"], optional: [] } }
   );
-  // The installed Echoes copy differs from what ships: a modified Built-in.
   const echoes = pluginFolder(
     { "index.js": "export const a = 2;" },
     { id: ECHOES, name: "Echoes", permissions: { required: ["library:read"], optional: [] } }
@@ -125,7 +113,6 @@ async function setup(): Promise<Harness> {
     list: async () => [echoesShippedBuiltIn, await builtInOf(guide)],
   };
 
-  // The third-party Plugin and the untouched Built-in are running before reset.
   const installed = [{ pluginId: TRACER } as never, { pluginId: GUIDE } as never];
   const uninstalled: string[] = [];
   const installedAgain: string[] = [];
@@ -146,7 +133,6 @@ async function setup(): Promise<Harness> {
   } as unknown as PluginLifecycle;
   setPluginLifecycleInstance(lifecycle);
 
-  // The author already approved the third-party Plugin.
   savePluginApproval({
     pluginId: TRACER,
     pinnedHash: await hashPluginDirectory(tracer.files),
@@ -198,7 +184,6 @@ describe("resetAllSettings", () => {
     await store.getState().refresh();
     expect(store.getState().plugins[TRACER].review.status).toBe("approved");
 
-    // The author has changed settings and shortcuts before resetting.
     useSettingsStore.setState({ appFontSize: 20, pluginDevelopmentMode: true });
     useShortcutSettingsStore.getState().setCommandShortcuts("common.save", [["Mod+k"]]);
     const voiceId = voiceEligibleCommands()[0];
@@ -210,35 +195,25 @@ describe("resetAllSettings", () => {
     await resetAllSettings({
       clearCredentials,
       clearFileGrants,
-      // Mirror the refreshed entries into the app's management singleton, as
-      // the default refresh would.
       refreshPlugins: async () => {
         await store.getState().refresh();
         usePluginManagementStore.setState({ plugins: store.getState().plugins });
       },
     });
 
-    // Settings back to shipped defaults, Development mode included.
     expect(useSettingsStore.getState().appFontSize).toBe(16);
     expect(useSettingsStore.getState().pluginDevelopmentMode).toBe(false);
 
-    // Custom Shortcuts and custom Voice Commands are gone.
     expect(useShortcutSettingsStore.getState().shortcuts.custom).toEqual({});
     expect(useShortcutSettingsStore.getState().shortcuts.voice).toEqual({});
 
-    // Credentials are deleted through the injectable hook.
     expect(clearCredentials).toHaveBeenCalledTimes(1);
-    // So are File Grants.
     expect(clearFileGrants).toHaveBeenCalledTimes(1);
 
-    // The third-party approval is cleared and the Plugin is stopped.
     expect(getPluginApproval(TRACER)).toBeNull();
     expect(harness.uninstalled).toEqual([TRACER, GUIDE]);
     expect(store.getState().plugins[TRACER].review.status).toBe("not-approved");
 
-    // The untouched Built-in re-seeds to its shipped default: pre-granted but
-    // off, so it is not started again even though it was running; the modified
-    // copy stays review-required.
     expect(getPluginApproval(GUIDE)).toMatchObject({ enabled: false, granted: [] });
     expect(store.getState().plugins[GUIDE].review.status).toBe("approved");
     expect(harness.installedAgain).toEqual([]);
@@ -249,7 +224,6 @@ describe("resetAllSettings", () => {
       review: { status: "review-required" },
     });
 
-    // The Plugin Directory was only read, never written.
     expect(harness.replaceCalls.value).toBe(0);
   });
 
@@ -266,7 +240,6 @@ describe("resetAllSettings", () => {
       refreshPlugins: async () => {},
     });
 
-    // The store the app registered holds nothing after the reset.
     await expect(keyring.listNames(TRACER)).resolves.toEqual([]);
     await expect(keyring.listNames(GUIDE)).resolves.toEqual([]);
   });
@@ -291,8 +264,6 @@ describe("resetAllSettings", () => {
   it("erases every user-modified Plugin category while Plugin Library data stays", async () => {
     mockGetDatabase.mockResolvedValue(await createTestDatabase());
 
-    // Grants, the integrity approval (pinned hash), and the enabled preference
-    // all live on the approval record.
     savePluginApproval({
       pluginId: TRACER,
       pinnedHash: "h1:approved",
@@ -308,7 +279,6 @@ describe("resetAllSettings", () => {
       builtIn: false,
       removed: false,
     });
-    // A Plugin Custom Shortcut and a Plugin Voice Command.
     useShortcutSettingsStore.setState({
       shortcuts: normalizeShortcuts({
         version: 2,
@@ -317,16 +287,12 @@ describe("resetAllSettings", () => {
         singleKeyEnabled: false,
       }),
     });
-    // A saved secret.
     const secrets = createMemoryPluginSecretStore();
     await secrets.set(TRACER, "token", "tracer-token");
     registerPluginSecretStore(secrets);
-    // Plugin Library data is not a setting.
     await setPluginStorageValue(TRACER, "report", { kept: true });
 
     await resetAllSettings({
-      // Only the Plugin lifecycle bits are stand-ins; every category store and
-      // the keyring are the real ones.
       stopPlugins: () => {},
       refreshPlugins: async () => {},
     });
@@ -336,7 +302,6 @@ describe("resetAllSettings", () => {
     expect(useShortcutSettingsStore.getState().shortcuts.custom).toEqual({});
     expect(useShortcutSettingsStore.getState().shortcuts.voice).toEqual({});
     await expect(secrets.read(TRACER, "token")).resolves.toBeNull();
-    // Plugin Library data survives the reset.
     await expect(getPluginStorageValue(TRACER, "report")).resolves.toEqual({ kept: true });
   });
 
@@ -383,8 +348,6 @@ describe("resetAllSettings", () => {
       },
     });
 
-    // Reset returns every Plugin to its default, and a Built-in's default is
-    // off, so nothing is started again.
     expect(harness.installReasons).toEqual([]);
     expect(harness.installedAgain).toEqual([]);
     expect(getPluginApproval(GUIDE)?.enabled).toBe(false);
@@ -392,8 +355,6 @@ describe("resetAllSettings", () => {
   });
 
   it("refuses a running Plugin's permission-gated call once the reset erases its grant", async () => {
-    // The lifecycle feeds the broker `granted: () => getPluginApproval(id)?.granted`
-    // (lifecycle.ts:561), re-read on every call.
     savePluginApproval({
       pluginId: PLUGIN_MANIFEST.id,
       pinnedHash: "h1:granted",
@@ -432,7 +393,6 @@ describe("resetAllSettings", () => {
         refreshPlugins: async () => {},
       });
 
-      // The reset erased the grant; the broker re-reads it and refuses the call.
       const remaining = getPluginApproval(PLUGIN_MANIFEST.id)?.granted ?? [];
       expect(remaining).toEqual([]);
       host.setGranted(remaining);

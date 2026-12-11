@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Plugin Endpoint address a Plugin can read and watch (#587): the one
- * derivation both the host handler and the lifecycle emitter use, and the
- * lifecycle's rule that only a real port change reaches a subscribed Plugin
- * that holds `serve`.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLUGIN_APPROVALS_STORAGE_KEY, savePluginApproval } from "@/features/plugins/approvals";
@@ -40,7 +34,6 @@ describe("endpointUrlFor()", () => {
   });
 });
 
-/** One message a Plugin's port received, as the fake Plugin sees it. */
 type PortMessage = {
   kind?: string;
   event?: string;
@@ -49,7 +42,6 @@ type PortMessage = {
   error?: { code?: string; permission?: string };
 };
 
-/** Reads every event and reply on a Plugin's port, forwarding other traffic. */
 function watchPort(port: MessagePort) {
   const messages: PortMessage[] = [];
   const original = port.onmessage;
@@ -104,7 +96,6 @@ async function createHarness(folders: PluginFolder[], granted: PluginPermissionI
     directory,
     createFrame: (_document, manifest) => {
       const frame = fakePluginFrame();
-      // The host end of the Plugin's port is handed over when the frame starts.
       const startWorker = frame.startWorker.bind(frame);
       frame.startWorker = (entryUrl, port) => {
         ports.set(manifest.id, port);
@@ -184,8 +175,6 @@ describe("Plugin Endpoint address events", () => {
     alpha.subscribe(1, "endpoint.addressChanged");
     beta.subscribe(1, "endpoint.addressChanged");
 
-    // The replay says the endpoint is not bound yet; the unprivileged Plugin
-    // is refused the subscription itself, so no event can ever reach it.
     await vi.waitFor(() => expect(alpha.urls()).toEqual([null]));
     await vi.waitFor(() => expect(beta.messages).toHaveLength(1));
     expect(beta.messages[0]).toMatchObject({
@@ -199,8 +188,6 @@ describe("Plugin Endpoint address events", () => {
       expect(alpha.urls()).toEqual([null, "http://127.0.0.1:41000/plugin/alpha/"])
     );
 
-    // The same port recorded again is not a move: no second event. The move
-    // that follows is the later event that proves it.
     usePluginManagementStore.getState().setEndpoint({ state: "listening", port: 41000 });
     usePluginManagementStore.getState().setEndpoint({ state: "listening", port: 42000 });
     await vi.waitFor(() =>
@@ -221,7 +208,6 @@ describe("Plugin Endpoint address events", () => {
       ])
     );
 
-    // A Plugin without `serve` heard nothing the whole time.
     expect(beta.messages.filter((message) => message.kind === "event")).toEqual([]);
   });
 });

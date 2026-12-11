@@ -261,7 +261,6 @@ describe("checkForNewerReleases() when GitHub refuses the Releases request", () 
 
     await checkForNewerReleases(fetchImpl, "v1.0.0");
 
-    // Offline is not a refusal: the changelog host is not asked as well.
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(useReleaseStore.getState().newerReleases.map((r) => r.number)).toEqual(["9.0.0"]);
   });
@@ -443,10 +442,6 @@ describe("installReleaseCheck()", () => {
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
   }
 
-  /**
-   * Resolves once the next check that starts after this call has stored its
-   * result. Call it right after installing, before the fetch can settle.
-   */
   function nextCheckStored(): Promise<void> {
     const before = useReleaseStore.getState().newerReleases;
     return vi.waitFor(() => expect(useReleaseStore.getState().newerReleases).not.toBe(before));
@@ -466,8 +461,6 @@ describe("installReleaseCheck()", () => {
     const launchCheckStored = nextCheckStored();
     uninstall = installReleaseCheck({ fetchImpl, now: () => clock, isWeb: false, isDevBuild });
     await launchCheck(fetchImpl);
-    // The in-flight flag clears a microtask after the result is stored, so the
-    // timing checks below run with no check in flight.
     await launchCheckStored;
 
     clock = RELEASE_CHECK_INTERVAL_MS - 1;

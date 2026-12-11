@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Crash containment (#927). The death record Android writes when the renderer
- * is killed for memory names the Plugins active in the seconds before. A
- * foreground death disables them at the next launch and says so; a background
- * death is silent.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -62,11 +56,6 @@ function recordJson(
   });
 }
 
-/**
- * The toast store is private and a sticky toast never auto-dismisses, so each
- * case loads its own copy of the modules: a fresh store beside the same
- * localStorage an approval or known record was seeded into.
- */
 async function applyAndReadToasts(take: () => string | null): Promise<string[]> {
   vi.resetModules();
   const [{ applyDeathRecord }, { currentToastMessages }] = await Promise.all([

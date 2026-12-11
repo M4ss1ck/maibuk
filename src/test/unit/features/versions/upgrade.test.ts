@@ -53,7 +53,6 @@ vi.mock("@/features/tutorial/library-switch", async (importOriginal) => ({
   isTutorialLibraryActive: vi.fn(() => false),
 }));
 
-// Retention bins are UTC days, so every seeded age is measured from this instant.
 const NOW_MS = Date.UTC(2026, 9, 22, 12, 0, 0);
 const NOW = Math.floor(NOW_MS / 1000);
 const DAY = 24 * 60 * 60;
@@ -65,7 +64,6 @@ interface SeededVersion {
   createdAt: number;
 }
 
-/** A Book with two Chapters; content embeds the bookId so each Book's text hashes differently. */
 function makeSnapshot(bookId: string): BookSnapshot {
   return {
     book: {
@@ -131,7 +129,6 @@ describe("upgradeVersionStorage", () => {
     );
   }
 
-  /** A legacy inline Version: the whole Book as JSON in `snapshot`, format 'inline' by default. */
   async function seedInline(
     row: Omit<SeededVersion, "bookId"> & { bookId?: string; snapshot?: BookSnapshot }
   ): Promise<SeededVersion> {
@@ -154,7 +151,6 @@ describe("upgradeVersionStorage", () => {
     return { id: row.id, bookId, triggerType: row.triggerType, createdAt: row.createdAt };
   }
 
-  /** A split Version written by the real store path, so its manifest rows exist. */
   async function seedSplit(row: SeededVersion): Promise<void> {
     const input: VersionRowInput = {
       id: row.id,
@@ -197,7 +193,6 @@ describe("upgradeVersionStorage", () => {
     return rows[0]?.format;
   }
 
-  /** The 30 daily auto-idle rows plus one 300-day-old manual row, all on book-1. */
   async function seedRetentionSet(): Promise<SeededVersion[]> {
     const seeded: SeededVersion[] = [];
     for (let i = 0; i < 30; i++) {
@@ -247,7 +242,6 @@ describe("upgradeVersionStorage", () => {
     await upgradeVersionStorage(safetyBackup);
 
     expect(safetyBackup).toHaveBeenCalledTimes(1);
-    // Seeded: 30 auto-idle + 1 manual. Nothing had been dropped or converted yet.
     expect(countsAtBackup).toEqual([{ total: 31, inline: 31 }]);
   });
 
@@ -273,7 +267,6 @@ describe("upgradeVersionStorage", () => {
   it("keeps exactly the Version Retention set and always keeps the manual Version", async () => {
     const seeded = await seedRetentionSet();
     const kept = expectedKept(seeded);
-    // The rule must actually prune here, or this case proves nothing.
     expect(kept.length).toBeLessThan(seeded.length);
 
     const result = await upgradeVersionStorage(vi.fn(async () => {}));
@@ -303,8 +296,6 @@ describe("upgradeVersionStorage", () => {
   });
 
   it("deletes Versions whose Book is gone, together with their manifest rows", async () => {
-    // Foreign keys are on in the test DB; an orphan only exists in a Library
-    // where the reference was never enforced, so switch them off for this insert.
     await testDb.execute("PRAGMA foreign_keys = OFF");
     await testDb.executeAtomic(
       await insertSplitVersionStatements(
@@ -352,7 +343,6 @@ describe("upgradeVersionStorage", () => {
   });
 
   it("still runs Version Retention and skips the safety backup when no inline rows remain", async () => {
-    // Split rows only, so the upgrade has nothing to convert but retention still applies.
     const seeded: SeededVersion[] = [];
     for (let i = 0; i < 30; i++) {
       const row = {
@@ -384,7 +374,6 @@ describe("upgradeVersionStorage", () => {
   });
 
   it("converts in batches of UPGRADE_BATCH_SIZE until none are left", async () => {
-    // Manual Versions are always kept, so all 25 reach the conversion loop.
     for (let i = 0; i < 25; i++) {
       await seedInline({
         id: `manual-${i}`,
@@ -457,14 +446,12 @@ describe("scheduleVersionStorageUpgrade", () => {
     vi.useRealTimers();
   });
 
-  /** Starts the scheduler with the launch Backup already settled and waits for that first upgrade. */
   async function startSettled(): Promise<void> {
     vi.mocked(hasLaunchBackupSettled).mockReturnValue(true);
     stopUpgrade = scheduleVersionStorageUpgrade();
     await settleVersionStorageUpgradeForTests();
   }
 
-  /** A legacy inline Version reappearing, as a Restore or the author's Library returning brings it back. */
   async function bringBackInline(id: string): Promise<void> {
     await testDb.execute(
       `INSERT INTO book_versions (id, book_id, name, snapshot, word_count, checksum, trigger_type, created_at, synced_at)
@@ -510,8 +497,6 @@ describe("scheduleVersionStorageUpgrade", () => {
     const callsBefore = mockGetDatabase.mock.calls.length;
     scheduleVersionStorageUpgrade();
 
-    // An upgrade that started early would already have asked for the Library:
-    // it runs synchronously up to that first await.
     expect(mockGetDatabase.mock.calls.length).toBe(callsBefore);
     expect(listeners).toHaveLength(1);
     expect(mockCreateBackup).not.toHaveBeenCalled();
@@ -590,8 +575,6 @@ describe("scheduleVersionStorageUpgrade", () => {
   });
 
   it("runs once more after a Restore that lands while an upgrade is running", async () => {
-    // The first safety Backup hangs until the Restore has been announced, then
-    // fails; the queued run backs up again and finishes the upgrade.
     let failFirstBackup: (error: Error) => void = () => {};
     mockServiceCreateBackup.mockImplementationOnce(
       () =>
@@ -610,7 +593,6 @@ describe("scheduleVersionStorageUpgrade", () => {
     failFirstBackup(new Error("busy"));
     await settleVersionStorageUpgradeForTests();
 
-    // Two signals during one run queue a single extra run.
     expect(mockServiceCreateBackup).toHaveBeenCalledTimes(2);
     expect(await formatOfAuto()).toBe("split");
   });

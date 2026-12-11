@@ -1,12 +1,3 @@
-/**
- * A partial registration must not leak (the palette keeps no ghost Commands):
- * when one of the registries apply() calls refuses, what earlier calls in the
- * same apply() stored is undone, the contributions map is cleaned, and the
- * error is rethrown. A language re-apply fails the same way without throwing
- * into i18next: it logs and unwinds. The lifecycle isolation test mocks the
- * whole function and cannot catch this, so these mocks throw from inside the
- * real one.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getPluginPage,
@@ -21,7 +12,6 @@ import { isCommandId } from "@/lib/shortcut-registry";
 import i18n from "@/i18n";
 import { pluginFolder } from "@/test/support/plugin-fixtures";
 
-// Calls 1..`passing` succeed, later calls throw.
 let toolbarCalls = 0;
 let passing = Number.POSITIVE_INFINITY;
 

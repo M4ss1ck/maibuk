@@ -49,7 +49,6 @@ describe("planPluginModules()", () => {
     });
     const source = result.modules[1].source;
     const site = result.modules[1].imports[0];
-    // A static specifier's offsets exclude the quotes.
     expect(source.slice(site.start, site.end)).toBe("./lib/../lib/util.js");
   });
 
@@ -63,7 +62,6 @@ describe("planPluginModules()", () => {
     );
     expect(result.modules.map((module) => module.path)).toEqual(["a.js", "b.js", "index.js"]);
     const entry = result.modules[2];
-    // A dynamic literal's offsets cover the whole string literal.
     expect(entry.source.slice(entry.imports[1].start, entry.imports[1].end)).toBe('"./b.js"');
     expect(entry.imports[1].kind).toBe("dynamic");
   });

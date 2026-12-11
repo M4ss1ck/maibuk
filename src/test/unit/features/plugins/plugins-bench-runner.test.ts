@@ -1,9 +1,3 @@
-//
-// The pure half of the Plugins bench runner (issue #448): argument
-// parsing, the worst-exit-code combination, and assembling a PluginsBenchReport
-// from the per-measurement JSON the bench specs wrote (`e2e/plugins-bench/report.ts`).
-// No browser: these are the runner's decisions, unit-tested on their own.
-
 import { describe, expect, it } from "vitest";
 import {
   MEASUREMENT_FILES,
@@ -31,7 +25,6 @@ describe("parsePluginsBenchArgs", () => {
     expect(
       parsePluginsBenchArgs(["--engine", "webkitgtk", "--engine", "chromium"]).engines
     ).toEqual(["webkitgtk", "chromium"]);
-    // A comma list and a repeated flag both work, and a repeat is de-duplicated.
     expect(
       parsePluginsBenchArgs(["--engine=chromium,webkitgtk", "--engine", "chromium"]).engines
     ).toEqual(["chromium", "webkitgtk"]);
@@ -78,7 +71,6 @@ describe("shouldBuildPluginFixtures", () => {
 
   it("skips the build under --reuse-build only when every folder already exists", () => {
     expect(shouldBuildPluginFixtures(true, true)).toBe(false);
-    // The folders are missing: even --reuse-build must build them.
     expect(shouldBuildPluginFixtures(true, false)).toBe(true);
   });
 });
@@ -162,7 +154,6 @@ describe("assembleReport", () => {
       `${MEASUREMENT_FILES.commandToEffect}: no measurement was written`,
     ]);
     expect(report.commandToEffect).toEqual([]);
-    // The measurements that were present stay.
     expect(report.remoteUiEcho).toEqual([8, 9]);
   });
 

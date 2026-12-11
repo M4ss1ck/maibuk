@@ -46,7 +46,6 @@ describe("search switches", () => {
       regex: true,
     });
 
-    // A reload starts from memory defaults and reads the saved blob back.
     useSearchSwitchesStore.setState({ matchCase: false, wholeWord: false, regex: false });
     localStorage.setItem(SEARCH_SWITCHES_STORAGE_KEY, saved);
     await useSearchSwitchesStore.persist.rehydrate();

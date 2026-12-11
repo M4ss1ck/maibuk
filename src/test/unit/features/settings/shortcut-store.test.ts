@@ -213,7 +213,6 @@ describe("useShortcutSettingsStore", () => {
     expect(stored.state.shortcuts.voice).toEqual({
       "editor.bold": { en: ["make bold", "heavy words"] },
     });
-    // A fresh page load: the in-memory state is gone, storage is not.
     const saved = localStorage.getItem("maibuk-shortcuts") ?? "";
     useShortcutSettingsStore.setState({ shortcuts: structuredClone(DEFAULT_SHORTCUT_SETTINGS) });
     localStorage.setItem("maibuk-shortcuts", saved);

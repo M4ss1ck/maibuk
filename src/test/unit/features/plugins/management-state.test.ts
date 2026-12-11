@@ -1,14 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Plugin management store's state model (#443, unit U2): the known-Plugin
- * list that keeps a row after its files are gone, the Built-in availability, the
- * unsupported-device and duplicate-folder gates on enable, the Stopped reason
- * with Restart, and the pure filter helpers the Settings list uses.
- *
- * The store is created directly with an injected directory (and lifecycle), the
- * same seam `management.test.ts` uses; the directory's `kind` is the device
- * platform the unsupported check reads.
- */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
@@ -50,7 +40,6 @@ afterEach(() => {
   localStorage.removeItem(PLUGIN_KNOWN_STORAGE_KEY);
 });
 
-/** A mutable Plugin Directory of one `kind`; folders can be added and removed. */
 function makeDirectory(kind: PluginDirectoryAdapter["kind"], folders: PluginFolder[] = []) {
   const map = new Map(folders.map((folder) => [folder.name, folder]));
   const adapter: PluginDirectoryAdapter = {
@@ -69,7 +58,6 @@ function makeDirectory(kind: PluginDirectoryAdapter["kind"], folders: PluginFold
   };
 }
 
-/** A folder with its own directory name while its manifest declares `id`. */
 function folderNamed(
   folderName: string,
   id: string,
@@ -104,7 +92,6 @@ function makeStore(directory: PluginDirectoryAdapter, options: StoreOptions = {}
   });
 }
 
-/** A controlled lifecycle: the store reads its state and subscribes to it. */
 function createFakeLifecycle() {
   const listeners = new Set<(change: PluginLifecycleChange) => void>();
   const startCalls: { pluginId: string; reason: PluginStartReason }[] = [];
@@ -153,7 +140,6 @@ const REVIEW: PluginReview = {
   olderVersion: false,
 };
 
-/** A management entry for the pure filter tests. */
 function entry(
   overrides: Partial<PluginManagementEntry> & { name?: string } = {}
 ): PluginManagementEntry {
@@ -311,7 +297,6 @@ describe("Plugin management state: host platform support (#447)", () => {
     };
     const androidOnly: PluginManifest = { ...PLUGIN_MANIFEST, platforms: ["android"] };
     const desktopOnly: PluginManifest = { ...PLUGIN_MANIFEST, platforms: ["desktop"] };
-    // A manifest that omits `platforms` means desktop and web, never android.
     const omitted = { ...PLUGIN_MANIFEST, platforms: undefined } as unknown as PluginManifest;
 
     expect(isSupported(everywhere, "android")).toBe(true);

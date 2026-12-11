@@ -8,10 +8,6 @@ import {
 
 const DAY = 24 * 60 * 60;
 
-// Fixed "now": noon UTC on epoch day 20373 (2025-10-22). 1_760_000_000 is
-// 3200 s past the start of that day; rounding down to the day boundary and
-// adding 12 h gives 1_760_040_000. Day index of NOW = 20373; week index = 2910
-// (weeks are 7 whole days, 20370..20376).
 const NOW = 20373 * DAY + 12 * 60 * 60;
 
 const AUTOMATIC_TRIGGERS = ["auto-idle", "close", "pre-sync"];
@@ -25,8 +21,6 @@ const triggerArb = fc.constantFrom(
   "plugin"
 );
 
-// Mix of dense (last 3 days) and sparse (last 120 days) ages so both the
-// recent window and the bins get exercised.
 const offsetArb = fc.oneof(
   fc.integer({ min: 0, max: 3 * DAY }),
   fc.integer({ min: 0, max: 120 * DAY })
@@ -71,9 +65,6 @@ describe("retainVersions", () => {
   });
 
   it("keeps the 10 newest of 15 auto-idle Versions in the last hour", () => {
-    // i = 0 is the newest (60 s before now); i = 14 is 2860 s before now.
-    // All fall inside the same UTC day as NOW, so the day and week bins add
-    // nothing beyond the recent window.
     const candidates: RetentionCandidate[] = Array.from({ length: 15 }, (_, i) => ({
       id: `h${i}`,
       triggerType: "auto-idle",
@@ -86,8 +77,6 @@ describe("retainVersions", () => {
   });
 
   it("ranks a Version stamped five days ahead after every real one, so it takes no slot a real Version wants", () => {
-    // Another device's clock is ahead. Unranked, the future Version would be
-    // the newest and push a real recent Version out of the recent window.
     const recent: RetentionCandidate[] = Array.from({ length: 10 }, (_, i) => ({
       id: `h${i}`,
       triggerType: "auto-idle",
@@ -100,8 +89,6 @@ describe("retainVersions", () => {
 
     const kept = retainVersions(candidates, NOW);
 
-    // The ten real Versions fill the recent window, and h0 is the newest of
-    // today's bin and this week's bin, so the future one has no slot left.
     expect(kept).toEqual(new Set(recent.map((c) => c.id)));
   });
 
@@ -115,8 +102,6 @@ describe("retainVersions", () => {
   });
 
   it("never lets a Version stamped ahead of the clock claim a future bin", () => {
-    // Clamped to NOW, the future Version shares today's day and week bins with
-    // r0 and ranks after it. Unclamped, it would hold a day bin five days out.
     const candidates: RetentionCandidate[] = [
       { id: "future", triggerType: "close", createdAt: NOW + 5 * DAY },
       ...Array.from({ length: RETENTION_RECENT_MAX }, (_, i) => ({
@@ -130,22 +115,6 @@ describe("retainVersions", () => {
   });
 
   it("keeps one close Version per day for 30 days by the daily and weekly bins", () => {
-    // Version k was taken at noon UTC k days before NOW (k = 0..29). Its day
-    // index is 20373 - k.
-    //
-    // Daily: bins > 20373 - 14 = 20359 hold k = 0..13 (one Version each).
-    // Recent window: createdAt > NOW - 1 day holds only k = 0.
-    // Weekly: week index = floor(day / 7). Current week = floor(20373 / 7) =
-    //   2910; bins > 2910 - 8 = 2902 are weeks 2903..2910. Newest per week
-    //   among k = 0..29:
-    //     2910 (days 20370..20373): k = 0       (already kept)
-    //     2909 (days 20363..20369): k = 4       (already kept)
-    //     2908 (days 20356..20362): k = 11      (already kept)
-    //     2907 (days 20349..20355): k = 18      (new)
-    //     2906 (days 20344..20348): k = 25      (new)
-    //     2905 and older within the 30 days: none inside the 8 bins
-    //       (2903..2905 hold days 20321..20343, i.e. k = 30..52, outside)
-    // Expected kept: k = 0..13, 18, 25.
     const candidates: RetentionCandidate[] = Array.from({ length: 30 }, (_, k) => ({
       id: `d${k}`,
       triggerType: "close",
@@ -161,9 +130,6 @@ describe("retainVersions", () => {
   });
 
   it("drops automatic Versions older than the 8 week bins, keeps the oldest bin edge", () => {
-    // Day 20320 is in week 2902 (days 20314..20320): not > 2902, so dropped.
-    // Day 20321 is in week 2903 (days 20321..20327): the newest and only
-    // Version there, so kept.
     const candidates: RetentionCandidate[] = [
       { id: "edge-dropped", triggerType: "close", createdAt: 20320 * DAY + 43200 },
       { id: "edge-kept", triggerType: "close", createdAt: 20321 * DAY + 43200 },
@@ -221,10 +187,6 @@ describe("retainVersions", () => {
     );
   });
 
-  // A busy writing day: more automatic Versions inside one day than the recent
-  // cap holds, watched as the day ages into the daily and weekly bins. A rule
-  // whose bins skipped the recent window would bring back the Versions the cap
-  // dropped.
   it("is monotone under time on a busy day, as Versions age out of the recent window", () => {
     fc.assert(
       fc.property(
@@ -270,9 +232,6 @@ describe("retainVersions", () => {
         ({ cands, now, later }) => {
           const keptNow = retainVersions(cands, now);
           const keptLater = retainVersions(cands, later);
-          // Monotone for Versions taken by `now`; the one stamped ahead can
-          // only drop sooner than on a correct clock (ADR 0033), and once
-          // dropped it is deleted, so it has nothing to come back to.
           for (const c of cands) {
             if (isAutomatic(c) && c.createdAt <= now && keptLater.has(c.id)) {
               expect(keptNow.has(c.id)).toBe(true);

@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-// Covers the store half of sync concurrency: while more than one
-// store-requested operation is pending, syncStatus stays "syncing" — an
-// earlier completion or error must not falsely mark a still-running sync as
-// done — and the final status reflects the last operation to settle.
 const { mockSyncAllBooks } = vi.hoisted(() => ({
   mockSyncAllBooks: vi.fn(),
 }));
@@ -83,13 +79,11 @@ describe("useSyncStore — concurrent sync status", () => {
 
     const first = useSyncStore.getState().syncAll("pass", vi.fn());
     const second = useSyncStore.getState().syncAll("pass", vi.fn());
-    // syncAll starts its sync before its first await, so both are running now.
     expect(mockSyncAllBooks).toHaveBeenCalledTimes(2);
     expect(useSyncStore.getState().syncStatus).toBe("syncing");
 
     firstGate.resolve({ outcome: "success", actions: ["pushed"] });
     await first;
-    // The second sync is still running: not falsely marked done.
     expect(useSyncStore.getState().syncStatus).toBe("syncing");
 
     secondGate.resolve();
@@ -109,19 +103,15 @@ describe("useSyncStore — concurrent sync status", () => {
     });
 
     const first = useSyncStore.getState().syncAll("pass", vi.fn());
-    // Attach a handler now so the rejection is never unhandled.
     const firstSettled = first.then(
       () => "resolved",
       (error: Error) => error.message
     );
     const second = useSyncStore.getState().syncAll("pass", vi.fn());
-    // syncAll starts its sync before its first await, so both are running now.
     expect(mockSyncAllBooks).toHaveBeenCalledTimes(2);
 
     firstGate.reject(new Error("boom"));
     await expect(firstSettled).resolves.toBe("boom");
-    // The second sync is still running: status stays syncing, and the
-    // first caller's rejection still propagated to its own caller.
     await expect(first).rejects.toThrow("boom");
     expect(useSyncStore.getState().syncStatus).toBe("syncing");
 
@@ -146,7 +136,6 @@ describe("useSyncStore — concurrent sync status", () => {
 
     const first = useSyncStore.getState().syncAll("pass", vi.fn());
     const second = useSyncStore.getState().syncAll("pass", vi.fn());
-    // syncAll starts its sync before its first await, so both are running now.
     expect(mockSyncAllBooks).toHaveBeenCalledTimes(2);
 
     firstGate.resolve({

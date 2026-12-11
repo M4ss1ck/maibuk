@@ -66,7 +66,6 @@ describe("toolbar runtime buttons (issue #429)", () => {
   it("preserves arrangement including selection membership across disappear and return", () => {
     register("echoes", ["showReport"]);
     let config = withRegisteredToolbarButtons(DEFAULT_TOOLBAR_CONFIG);
-    // Author moves it to End and puts it in the selection toolbar.
     const idx = config.start.findIndex(
       (e) => e.kind === "group" && e.id === "plugin.echoes.showReport"
     );
@@ -81,11 +80,9 @@ describe("toolbar runtime buttons (issue #429)", () => {
     config = setGroupToolbarVisible(config, "plugin.echoes.showReport" as never, false);
     const snapshot = JSON.stringify(config);
 
-    // Plugin disappears: normalize keeps the id (retained preference).
     const kept = normalizeToolbarConfig(JSON.parse(snapshot));
     expect(ids(kept)).toContain("plugin.echoes.showReport");
 
-    // Plugin returns: arrangement survives, no duplicate append.
     const back = withRegisteredToolbarButtons(kept);
     expect(JSON.stringify(back)).toBe(snapshot);
     expect(ids(back).filter((id) => id === "plugin.echoes.showReport")).toHaveLength(1);

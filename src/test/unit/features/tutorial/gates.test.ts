@@ -16,7 +16,6 @@ import { TUTORIAL_SECTION_IDS, type TutorialPosition } from "@/features/tutorial
 const ROOT = process.cwd();
 const glossary = readFileSync(join(ROOT, "GLOSSARY.md"), "utf8");
 
-/** Every defined term above "Relationships": the main sections and "Decided, not built". */
 function glossaryTerms(): string[] {
   const defined = glossary.split("## Relationships")[0];
   return [...defined.matchAll(/^\*\*(.+?)\*\*:\s*$/gm)].map((match) => match[1]);

@@ -1,4 +1,3 @@
-// src/test/unit/features/symbols/names.test.ts
 import { describe, expect, it } from "vitest";
 import { formatCodePoint, hangulSyllableName, rangeCharName } from "@/features/symbols/names";
 

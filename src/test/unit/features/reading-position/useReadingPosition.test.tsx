@@ -91,8 +91,6 @@ const originalSavePosition = useReadingPositionStore.getState().savePosition;
 
 describe("useReadingPosition", () => {
   beforeEach(() => {
-    // A spy on an action is copied into every later state object, so restore the
-    // original before each test or the previous test's spy keeps counting.
     useReadingPositionStore.setState({ positions: {}, savePosition: originalSavePosition });
     vi.useFakeTimers();
   });
@@ -221,7 +219,6 @@ describe("useReadingPosition", () => {
     expect(editor.view.posAtCoords).not.toHaveBeenCalled();
     expect(editor.view.dom.getBoundingClientRect).not.toHaveBeenCalled();
 
-    // Still typing: each event restarts the wait, so layout runs only at rest.
     vi.advanceTimersByTime(300);
     const selectionUpdate = editor.on.mock.calls.find(([name]) => name === "selectionUpdate")?.[1];
     selectionUpdate?.();
@@ -333,7 +330,6 @@ describe("useReadingPosition", () => {
         useReadingPosition({ editor: editor as never, scrollEl, storageKey: "chapter:a" })
       );
       expect(scrollEl.scrollTop).toBe(400);
-      // An image above the restored block finishes loading: the block moves down 400px.
       editor.view.coordsAtPos.mockReturnValue({ top: 500, left: 0, bottom: 510, right: 0 });
       return { editor, scrollEl, hook };
     }

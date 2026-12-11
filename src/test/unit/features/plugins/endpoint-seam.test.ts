@@ -15,11 +15,6 @@ import type {
 } from "@/features/plugins/types";
 import { type EndpointRequest, bytesToBase64 } from "@/plugin-sdk/protocol";
 
-/**
- * The seam reads the app's live lifecycle and approvals (#586). These tests
- * stand in one running Plugin holding `serve` whose broker answers the way the
- * shape under test needs, which is all the seam itself decides.
- */
 function servingRuntime(answer: (sink: PluginEndpointSink) => void): PluginRuntime {
   const manifest = {
     id: "acme",
@@ -46,7 +41,6 @@ function servingRuntime(answer: (sink: PluginEndpointSink) => void): PluginRunti
   } as unknown as PluginRuntime;
 }
 
-/** Installs one Plugin as the app's running runtime. */
 function serve(runtime: PluginRuntime): void {
   setPluginLifecycleInstance({
     runtime: (pluginId: string) => (runtime.manifest.id === pluginId ? runtime : null),
@@ -61,8 +55,6 @@ afterEach(() => {
 
 describe("dispatchSeamEndpointRequest", () => {
   it("decodes a multi-byte character split across two chunks intact", async () => {
-    // "héllo" with the two bytes of "é" split between the chunks: decoding each
-    // chunk on its own would turn both halves into U+FFFD.
     const bytes = new TextEncoder().encode("héllo");
     expect(Array.from(bytes.slice(0, 2))).toEqual([104, 195]);
     serve(

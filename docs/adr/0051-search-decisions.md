@@ -391,3 +391,15 @@ Governs: `src/features/search/types.ts`
 SearchError in src/features/search/types.ts carries error invalid-regex with a message. searchLibrary in src/features/search/search.ts catches the Regex build failure and returns this result. Throwing instead breaks callers that render search results as values.
 
 Governs: `src/features/search/types.ts`
+
+### The gate search seed stays small and mirrors the bench seed shape
+
+GATE_SEED in src/test/unit/features/search/search-bench-fixture.test.ts is a small copy of the bench seed. The gate lane only proves every bench input still reaches its path, and a 1,000,000-word Library belongs in the periodic lane. The shape is the bench shape, so enlarging the seed slows the gate lane and changing its shape in one lane lets the two seeds drift.
+
+Governs: `src/test/unit/features/search/search-bench-fixture.test.ts`
+
+### The recording function records every SELECT to show which query path ran
+
+recording in src/test/unit/features/search/search-bench-fixture.test.ts wraps a DatabaseAdapter and records every SELECT string it passes through. Tests read the recorded queries to see which query path ran. Removing the recording leaves assertions unable to distinguish the indexed path from the scan path.
+
+Governs: `src/test/unit/features/search/search-bench-fixture.test.ts`

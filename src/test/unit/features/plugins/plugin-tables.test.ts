@@ -6,11 +6,6 @@ import { SQL_EXPORT_TABLES } from "@/lib/db/sql-export-format";
 import { RESTORE_DELETE_TABLES } from "@/features/backup/backup-service";
 import { RESET_LIBRARY_TABLES } from "@/lib/db";
 
-// Every Plugin table must travel with the Library (ADR 0023): in the Backup
-// dump (and so a Database File), on the Restore delete list, and on the Reset
-// Library delete list. A Plugin table that joins the schema and misses one of
-// these paths is the Canvas-wipe class of bug this agreement test catches.
-
 describe("Plugin table coverage agreement", () => {
   it("exports every Plugin table", () => {
     const exported = SQL_EXPORT_TABLES.map((table) => table.name);

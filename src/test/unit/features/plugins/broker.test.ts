@@ -53,7 +53,6 @@ afterEach(() => {
 });
 
 type SetupOptions = Partial<PluginBrokerOptions> & {
-  /** The Plugin Permissions granted at the start; defaults to every declared one. */
   grantedAtStart?: PluginPermissionId[];
 };
 
@@ -98,7 +97,6 @@ function setup({ grantedAtStart, ...options }: SetupOptions = {}) {
   };
 }
 
-/** Sends a raw message from the Plugin side and waits for the broker's next message. */
 function raw(port: MessagePort, data: unknown): Promise<HostToPluginMessage> {
   return new Promise((resolve) => {
     const previous = port.onmessage;
@@ -110,10 +108,6 @@ function raw(port: MessagePort, data: unknown): Promise<HostToPluginMessage> {
   });
 }
 
-/**
- * Resolves once `data`, posted from the Plugin end, reaches the host end. Ports
- * deliver in order, so every message posted before it has been dispatched by then.
- */
 function reachesHost(hostPort: MessagePort, data: string): Promise<void> {
   return new Promise((resolve) => {
     hostPort.addEventListener("message", function onWitness(event: MessageEvent) {
@@ -436,8 +430,6 @@ describe("typed errors", () => {
   });
 
   it("refuses a requiresLibrary result that resolves after the Library left", async () => {
-    // The handler starts against the author's Library and flips availability
-    // before it returns, as the Tutorial switch does (ADR 0008, #398).
     let open = true;
     const { client } = setup({
       declared: ["library:read"],
@@ -506,7 +498,6 @@ describe("call rate", () => {
     await Promise.allSettled(Array.from({ length: CALL_BURST + 1 }, () => client.storage.keys()));
     for (let elapsed = 0; elapsed < THROTTLE_STOP_MS; elapsed += 500) {
       advance(500);
-      // 50 tokens refill per 500 ms; 60 calls keep the Plugin throttled.
       await Promise.allSettled(Array.from({ length: 60 }, () => client.storage.keys()));
       if (onStop.mock.calls.length > 0) break;
     }
@@ -515,7 +506,6 @@ describe("call rate", () => {
     expect((await refusal(client.storage.keys())).code).toBe("plugin-stopped");
   });
 
-  /** Floods for `floodMs` (throttled throughout), then pauses `pauseMs`, `rounds` times. */
   async function floodWithPauses(
     { client, advance }: ReturnType<typeof setup>,
     { floodMs, pauseMs, rounds }: { floodMs: number; pauseMs: number; rounds: number }
@@ -533,7 +523,6 @@ describe("call rate", () => {
 
   it("still stops a Plugin whose throttling pauses for less than a full refill", async () => {
     const harness = setup();
-    // 20 s throttled, then just over 1 s of quiet, repeated: still sustained.
     await floodWithPauses(harness, { floodMs: 20_000, pauseMs: 1_100, rounds: 3 });
     expect(harness.onStop).toHaveBeenCalledWith("throttled");
   });
@@ -565,9 +554,8 @@ describe("call rate", () => {
   it("never runs a call smuggled behind an awaited reply's head with duplicate keys", async () => {
     const keys = vi.fn(async () => ["a"]);
     const { broker, port } = setup({ handlers: { "storage.keys": keys } });
-    port.onmessage = null; // the Plugin side never answers on its own
+    port.onmessage = null;
     const request = broker.request("health.check", {});
-    // The regex reads a reply to request 1; JSON.parse keeps the later call.
     port.postMessage(
       '{"kind":"reply","id":1,"kind":"call","id":7,"method":"storage.keys","params":{}}'
     );
@@ -579,12 +567,10 @@ describe("call rate", () => {
   it("settles the host request on a malformed reply, so it buys only one unmetered message", async () => {
     const { broker, client, port } = setup();
     const keys = () => client.storage.keys();
-    // Leave exactly one token.
     await Promise.allSettled(Array.from({ length: CALL_BURST - 1 }, keys));
     port.onmessage = null;
     const request = refusal(broker.request("health.check", {}));
     port.postMessage('{"kind":"reply","id":1,not json');
-    // The same head again: no longer awaited, so it spends the last token.
     port.postMessage('{"kind":"reply","id":1,not json');
     expect((await request).code).toBe("internal-error");
     const fresh = createPluginClient(port);
@@ -594,7 +580,6 @@ describe("call rate", () => {
   it("still charges a forged reply while throttled", async () => {
     const { client, port } = setup();
     await Promise.allSettled(Array.from({ length: CALL_BURST }, () => client.storage.keys()));
-    // Not awaited by the host, so it spends a token like any other message.
     port.postMessage(JSON.stringify({ kind: "reply", id: 99, ok: true, result: "forged" }));
     expect((await refusal(client.storage.keys())).code).toBe("rate-limited");
   });
@@ -619,10 +604,6 @@ describe("call rate", () => {
 });
 
 describe("Command run exemption", () => {
-  /**
-   * Starts hosting a `command.run` the Plugin keeps in flight: `reached`
-   * resolves once the Plugin received it, and `finish`/`fail` settle it.
-   */
   function holdRun(client: ReturnType<typeof setup>["client"]) {
     let reached: () => void = () => {};
     let settle: (error?: Error) => void = () => {};
@@ -677,8 +658,6 @@ describe("Command run exemption", () => {
     const { arrived, finish } = holdRun(client);
     const run = broker.request("command.run", { id: "nextEcho" });
     await arrived;
-    // The solicited announcements come through the exemption and do not reset
-    // the unsolicited slot, so the first unsolicited call still owns it.
     await expect(client.notifications.show({ variant: "info", message: "step 1" })).resolves.toBe(
       null
     );
@@ -777,7 +756,6 @@ describe("message cap", () => {
 
   it("counts multi-byte characters in UTF-8 bytes", async () => {
     const { port } = setup();
-    // 1.5 M three-byte characters: 1.5 M UTF-16 units, 4.5 MB of UTF-8.
     const padding = "€".repeat(1_500_000);
     const reply = await raw(
       port,
@@ -797,7 +775,6 @@ describe("message cap", () => {
       params: { p: padding },
     });
     expect(message.length).toBe(PLUGIN_MESSAGE_MAX_BYTES);
-    // The size check passes, so the call reaches schema validation.
     const reply = await raw(port, message);
     expect(reply).toMatchObject({ id: 4, ok: false, error: { code: "invalid-params" } });
   });
@@ -832,7 +809,6 @@ describe("malformed and spoofed messages", () => {
   it("ignores a Plugin reply to a request the host never sent", async () => {
     const { broker, client, port } = setup();
     client.onHostRequest(async () => "pong");
-    // A forged reply for an id the host has not used yet.
     port.postMessage(JSON.stringify({ kind: "reply", id: 1, ok: true, result: "forged" }));
     await expect(client.storage.keys()).resolves.toEqual(["a"]);
     await expect(broker.request("health.check", {})).resolves.toBe("pong");
@@ -1078,7 +1054,6 @@ describe("events", () => {
     const offSecond = await client.on("library.changed", second);
     await offFirst();
     expect(broker.emit("library.changed", CHANGE)).toBe(true);
-    // second's call is the witness: the shared delivery reached every listener, first's included.
     await vi.waitFor(() => expect(second).toHaveBeenCalledTimes(1));
     expect(first).not.toHaveBeenCalled();
     await offSecond();
@@ -1319,7 +1294,6 @@ describe("streamed bodies", () => {
 describe("File Grants (ADR 0036)", () => {
   const FILE = { name: "a.pdf", bytes: new Uint8Array([1, 2, 3, 4, 5]) };
 
-  /** The six `files.*` handlers over one in-memory store, in the broker's shape. */
   function fileHandlers(store: MemoryPluginFileGrantStore): PluginApiHandlers {
     return {
       "files.pick": ({ extensions, folder, multiple }, { pluginId }) =>
@@ -1340,7 +1314,6 @@ describe("File Grants (ADR 0036)", () => {
     };
   }
 
-  /** Holds one `command.run` in flight: the author's Command is running. */
   function holdCommandRun(client: ReturnType<typeof setup>["client"]) {
     let reached: () => void = () => {};
     let settle: (error?: Error) => void = () => {};
@@ -1465,8 +1438,6 @@ describe("File Grants (ADR 0036)", () => {
     const [grant] = await store.list("fixture");
 
     const three = await client.files.read({ grant: grant.grant, offset: 1, length: 10 });
-    // The bytes cross the port by transfer, so they arrive as an ArrayBuffer
-    // (not a view or a copied JSON shape).
     expect(Object.prototype.toString.call(three)).toBe("[object ArrayBuffer]");
     expect(three.byteLength).toBe(4);
     expect([...new Uint8Array(three)]).toEqual([2, 3, 4, 5]);
@@ -1674,7 +1645,6 @@ describe("open work", () => {
 describe("files.save (ADR 0040)", () => {
   const BYTES = new Uint8Array([0, 1, 2, 253, 254, 255]);
 
-  /** The host side of `files.save`: the app's save flow over an in-memory saver. */
   function saveSetup(options: Partial<SetupOptions> = {}) {
     const saver = createMemoryPluginFileSaver();
     const handlers: PluginApiHandlers = {
@@ -1692,9 +1662,6 @@ describe("files.save (ADR 0040)", () => {
     };
   }
 
-  // jsdom's own Blob is a stand-in class the in-process MessageChannel turns
-  // into a plain object; Node's real Blob crosses the port the way a browser's
-  // does, so the bytes are asserted after a real structured clone.
   beforeEach(() => {
     vi.stubGlobal("Blob", NodeBlob);
   });
@@ -1796,9 +1763,6 @@ describe("files.save (ADR 0040)", () => {
 
   it("takes bytes over the JSON message cap, as a Blob that size is taken", async () => {
     const { saver, port } = saveSetup();
-    // The `blob` message is not JSON, so the 4 MB cap that bounds every JSON
-    // message never applied to the Blob path and does not apply to bytes: the
-    // author's disk is the limit (ADR 0040).
     const large = new Uint8Array(PLUGIN_MESSAGE_MAX_BYTES + 1).fill(7);
     const head = JSON.stringify({
       kind: "call",
@@ -1844,7 +1808,6 @@ describe("files.save (ADR 0040)", () => {
   it("drops a blob message with no pending call and one with an unknown id", async () => {
     const { saver, client, port } = saveSetup();
 
-    // No `files.save` waits on either id, so both are dropped silently.
     port.postMessage({ kind: "blob", id: 99, blob: new Blob([new Uint8Array([9])]) });
     port.postMessage({ kind: "blob", id: 1_000, blob: new Blob([new Uint8Array([8])]) });
 
@@ -1894,13 +1857,8 @@ describe("files.save (ADR 0040)", () => {
   });
 
   it("answers a call whose bytes cannot become a Blob with invalid-params", async () => {
-    // `new Blob` throws on a view over a detached or shared buffer. The call has
-    // already been accepted, so the throw must still answer it: escaped, it
-    // rejected the fire-and-forget `handleCall` and the Plugin's promise for
-    // this id never settled.
     const { saver, port } = saveSetup();
     const DETACHED = 0xde;
-    /** True for the marked payload, in whichever realm the bytes arrived. */
     function isUnreadable(part: BlobPart | undefined): boolean {
       return (
         Object.prototype.toString.call(part) === "[object Uint8Array]" &&
@@ -1912,8 +1870,6 @@ describe("files.save (ADR 0040)", () => {
         if (Array.isArray(parts) && parts.some(isUnreadable)) {
           throw new TypeError("Cannot construct a Blob from a detached buffer");
         }
-        // Node's own Blob names its parts with the Node union; the web and Node
-        // unions differ only in which typed arrays they spell out.
         super((parts ?? []) as ConstructorParameters<typeof NodeBlob>[0], options);
       }
     }
@@ -1939,7 +1895,6 @@ describe("files.save (ADR 0040)", () => {
 
   it("fails a call waiting for its blob when the blob is refused a rate-limit token", async () => {
     const { saver, broker, client, port } = saveSetup();
-    // Leave exactly one token: the call head takes it, the blob message finds none.
     await Promise.allSettled(Array.from({ length: CALL_BURST - 1 }, () => client.storage.keys()));
     const head = JSON.stringify({
       kind: "call",

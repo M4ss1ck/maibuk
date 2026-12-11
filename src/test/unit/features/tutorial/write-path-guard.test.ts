@@ -2,10 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Second defence behind the Tutorial Library switch (ADR 0008): the
-// per-entity write paths refuse sample ids while the author's Library is
-// active, and write them normally inside the Tutorial Library.
-
 let testDb: DatabaseAdapter;
 const { mockGetDatabase } = vi.hoisted(() => ({ mockGetDatabase: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDatabase: mockGetDatabase }));
@@ -79,7 +75,6 @@ function canvasSnapshot(id: string) {
   };
 }
 
-// Every mutating write path that takes an id it did not generate.
 const writes: [string, () => Promise<unknown>][] = [
   ["applyBookSnapshotData", () => books.applyBookSnapshotData(bookSnapshot(SAMPLE_BOOK), "local")],
   ["updateBookRow", () => books.updateBookRow(SAMPLE_BOOK, { title: "x" }, "local")],

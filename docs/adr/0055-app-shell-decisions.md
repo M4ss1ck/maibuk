@@ -39,9 +39,9 @@ Governs: `src/App.tsx`
 
 ### The conformance route registers only in its flag build.
 
-Rollup statically replaces the inline import.meta.env read in src/App.tsx, so a normal build drops CONFORMANCE_ENABLED, ConformancePage, and the route. A literal route path would enter ROUTE_CONTEXTS and the E2E coverage matrix and would ship the __conformance string, and a flat / route would lose to the Layout index route and never redirect.
+Rollup statically replaces the inline import.meta.env read in src/App.tsx, so a normal build drops CONFORMANCE_ENABLED, ConformancePage, and the route. A literal route path would enter ROUTE_CONTEXTS and the E2E coverage matrix and would ship the __conformance string, and a flat / route would lose to the Layout index route and never redirect. The route-gate test reads App.tsx for that guarded shape, and the bundle proof is `pnpm build:web` followed by no `__conformance` string in `dist/`.
 
-Governs: `src/App.tsx`
+Governs: `src/App.tsx`, `src/test/unit/features/plugins/conformance/route-gate.test.ts`
 
 ### Plain text fields register as Dictation targets for the app lifetime.
 

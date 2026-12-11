@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/color";
 
-// The New chip sits on the Settings wordmark: its fill must be opaque (no
-// glyph shows through) and its text must read at WCAG AA in both themes.
 const css = readFileSync(`${process.cwd()}/src/index.css`, "utf8");
 
 function tokensIn(block: string): Record<string, string> {
@@ -17,7 +15,6 @@ function tokensIn(block: string): Record<string, string> {
 const darkStart = css.indexOf(".dark {");
 const themes = {
   light: tokensIn(css.slice(0, darkStart)),
-  // Only the .dark block: the later .eink.dark rule reassigns these tokens too.
   dark: tokensIn(css.slice(darkStart, css.indexOf("}", darkStart))),
 };
 

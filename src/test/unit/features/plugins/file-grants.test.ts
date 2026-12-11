@@ -1,9 +1,3 @@
-/**
- * File Grants (ADR 0036): the in-memory store the app registers at startup and
- * Plugin tests use. A grant is a handle to one file, scoped by Plugin id, read
- * in ranges under the Plugin message cap. Grants end on release, on removal, on
- * revoking `files:pick`, and on Reset settings.
- */
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createMemoryPluginFileGrantStore,

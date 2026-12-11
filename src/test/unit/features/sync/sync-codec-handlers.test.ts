@@ -113,7 +113,6 @@ describe("normalizeBookSnapshotJson", () => {
   };
   const chapters = [{ id: "ch-1", content: "<p>Body</p>", updatedAt: 5 }];
 
-  // Opening a book or switching chapters must not read as a local edit.
   it("ignores per-device navigation state", () => {
     const opened = JSON.stringify({
       book: { ...book, updatedAt: 99, lastOpenedAt: 99, lastChapterId: "ch-2" },

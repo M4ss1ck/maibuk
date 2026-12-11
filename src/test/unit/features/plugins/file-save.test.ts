@@ -61,13 +61,11 @@ describe("cleanSaveName()", () => {
     const accented = cleanSaveName(`${"é".repeat(200)}.txt`);
     expect(utf8Length(accented)).toBeLessThanOrEqual(255);
     expect(accented.endsWith(".txt")).toBe(true);
-    // 125 two-byte code points fill 250 of the 251 bytes the stem may keep.
     expect(accented.slice(0, -".txt".length)).toBe("é".repeat(125));
 
     const emoji = cleanSaveName(`${"😀".repeat(80)}.png`);
     expect(utf8Length(emoji)).toBeLessThanOrEqual(255);
     expect(emoji.endsWith(".png")).toBe(true);
-    // A surrogate pair is never cut in half, so every code point survives whole.
     expect(emoji).toBe(`${"😀".repeat(62)}.png`);
     expect(emoji).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });

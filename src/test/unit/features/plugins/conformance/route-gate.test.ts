@@ -6,17 +6,6 @@ import { describe, expect, it } from "vitest";
 import en from "@/locales/en.json";
 import es from "@/locales/es.json";
 
-/**
- * The conformance route is test-only (#447, D3): it exists only in a build that
- * sets `VITE_PLUGIN_CONFORMANCE=1`, and a shipped bundle must not carry it. This
- * follows the `entry-chunk.test.ts` pattern: it walks the static value-import
- * graph from `main.tsx` and proves the conformance module is never statically
- * reachable, then pins the guarded App.tsx shape the production build
- * tree-shakes. The real end-to-end proof is the lane's
- * `pnpm build:web && ! grep -rl "__conformance" dist/`; this test is the cheap
- * standing guard that fails on the obvious regression.
- */
-
 const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const CONFORMANCE_DIR = resolve(SRC_ROOT, "features/plugins/conformance");
 
@@ -93,22 +82,15 @@ describe("the conformance route is absent from a shipped build", () => {
   it("guards the route and the redirect with the statically replaceable flag", () => {
     const app = readFileSync(resolve(SRC_ROOT, "App.tsx"), "utf8");
     expect(app).toContain('import.meta.env.VITE_PLUGIN_CONFORMANCE === "1"');
-    // The path is a dropped constant, never a literal the always-bundled route
-    // registries (ROUTE_CONTEXTS, the E2E coverage matrix) would enumerate.
     expect(app).toContain('const CONFORMANCE_ROUTE = "/__conformance/plugins"');
     expect(app).toContain("path={CONFORMANCE_ROUTE}");
     expect(app).toContain("to={CONFORMANCE_ROUTE}");
-    // The import is dynamic, so a normal build tree-shakes it away.
     expect(app).toContain('import("@/features/plugins/conformance")');
-    // And no static import sneaks the module into the entry chunk.
     expect(app).not.toMatch(/\bimport\s+[^;]*?from\s+["']@\/features\/plugins\/conformance["']/);
   });
 
-  it("redirects `/` at render time, not as a route the home branch outranks", () => {
+  it("redirects `/` at render time, not as a sibling flat `/` route the Layout branch outranks", () => {
     const app = readFileSync(resolve(SRC_ROOT, "App.tsx"), "utf8");
-    // The redirect must run before the home `<Route path="/">`; a sibling flat
-    // `/` route loses the ranking to the Layout branch and never renders, which
-    // is exactly the regression that made the lane measure nothing.
     expect(app).toMatch(
       /if \(CONFORMANCE_ENABLED && pathname === "\/"\) \{\s*return <Navigate to=\{CONFORMANCE_ROUTE\} replace \/>;/
     );

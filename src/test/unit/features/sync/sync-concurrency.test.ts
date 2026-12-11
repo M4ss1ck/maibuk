@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-// Same module mocks as sync-engine.test.ts — the engine under test is fully
-// isolated from network, database, and backup side effects.
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockCreateBackupAdapter = vi.hoisted(() => vi.fn());
 const mockSerializeBook = vi.hoisted(() => vi.fn());
@@ -203,11 +201,9 @@ describe("sync concurrency — FIFO serialization", () => {
   });
 
   it("delivers each queued caller its own passphrase, log and conflict callback", async () => {
-    // book-1 is remotely newer → the first sync blocks on its conflict dialog.
     mockListRemoteBooks.mockResolvedValue([
       { bookId: "book-1", checksum: "remote-checksum", updatedAt: 5000 },
     ]);
-    // note-1 is local-only → the queued note sync pushes without conflict.
     mockListRemoteNotes.mockResolvedValue([]);
 
     let resolveConflict: ((choice: "push" | "pull" | "cancel") => void) | null = null;
@@ -217,7 +213,6 @@ describe("sync concurrency — FIFO serialization", () => {
           resolveConflict = resolve;
         })
     );
-    // Records the release's place in the call order, for the ordering check below.
     const releaseConflict = vi.fn((choice: "push" | "pull" | "cancel") => {
       (resolveConflict as unknown as (c: "push" | "pull" | "cancel") => void)(choice);
     });
@@ -238,9 +233,6 @@ describe("sync concurrency — FIFO serialization", () => {
       },
     });
 
-    // The queued note sync must not push while the book sync is blocked. The
-    // release is the witness that comes after that window: the note push has to
-    // be ordered after it, and an unqueued push would land before it.
     expect(releaseConflict).not.toHaveBeenCalled();
     releaseConflict("cancel");
     const [firstResult, secondResult] = await Promise.all([firstSync, secondSync]);
@@ -250,10 +242,8 @@ describe("sync concurrency — FIFO serialization", () => {
 
     expect(firstResult).toEqual({ outcome: "cancelled", action: "cancelled" });
     expect(secondResult).toEqual({ outcome: "success", action: "pushed" });
-    // The note push used the second caller's passphrase, not the first's.
     expect(mockEncrypt).toHaveBeenCalledWith(expect.anything(), "pass-two");
     expect(mockPushNoteBlob).toHaveBeenCalledTimes(1);
-    // Each caller received only its own log entries.
     expect(bookLog.map((e) => e.event)).toContain("conflict");
     expect(noteLog.map((e) => e.event)).toContain("push");
     expect(noteLog.some((e) => e.event === "conflict")).toBe(false);
@@ -269,11 +259,9 @@ describe("sync concurrency — FIFO serialization", () => {
     const firstSync = syncBook("book-1", "pass", vi.fn());
     const secondSync = syncBook("book-2", "pass", vi.fn());
 
-    // The first rejection propagates to its own caller (exact spec error).
     await expect(firstSync).rejects.toThrow(
       "Could not create a safety backup. Sync aborted. Free up disk space and try again."
     );
-    // The queued caller is not swallowed by the earlier failure.
     await expect(secondSync).resolves.toEqual({ outcome: "success", action: "pushed" });
     expect(mockPushBookBlob).toHaveBeenCalledTimes(1);
   });
@@ -292,7 +280,6 @@ describe("sync concurrency — FIFO serialization", () => {
   });
 
   it("captures confirmedDeletionIds at enqueue time", async () => {
-    // The first sync blocks on its conflict dialog while the second waits.
     mockListRemoteBooks.mockResolvedValue([
       { bookId: "book-1", checksum: "remote-checksum", updatedAt: 5000 },
     ]);
@@ -308,8 +295,6 @@ describe("sync concurrency — FIFO serialization", () => {
     const firstSync = syncAllBooks("pass", blockedConflict, { scope: "books" });
     await vi.waitFor(() => expect(conflictReached).toBe(true));
 
-    // A deletion is reported only after the first sync passed its own
-    // (empty) deletion check.
     mockListPendingTombstones.mockResolvedValue([
       {
         id: "book:book-1",
@@ -326,7 +311,6 @@ describe("sync concurrency — FIFO serialization", () => {
       scope: "books",
       confirmedDeletionIds: confirmedIds,
     });
-    // Mutating the caller's array after enqueue must not affect the queued op.
     confirmedIds.length = 0;
 
     if (resolveConflict) {

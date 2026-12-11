@@ -1,7 +1,3 @@
-// The Plugin Platforms rule (#517). Android runs a Plugin only when its manifest
-// lists "android" in `platforms`; an omitted `platforms` means desktop and web;
-// a declared list without "android" excludes Android. Pure, so it needs no mocks.
-
 import { describe, expect, it } from "vitest";
 import {
   PLUGIN_HOST_UNSUPPORTED_PLATFORMS,

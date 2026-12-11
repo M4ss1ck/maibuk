@@ -33,7 +33,7 @@ describe("loadSymbolsCatalog", () => {
     const emoji = es.entries.find((e) => e.glyph === "😀");
     expect(emoji?.label).toBe("cara sonriendo");
     expect(emoji?.search).toContain("feliz");
-    expect(emoji?.search).toContain("grinning"); // en names remain searchable
+    expect(emoji?.search).toContain("grinning");
     const dash = es.entries.find((e) => e.glyph === "—");
     expect(dash).toMatchObject({
       label: "EM DASH",

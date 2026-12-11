@@ -6,7 +6,6 @@ import { PLUGIN_STREAM_CHUNK_MAX_BYTES, utf8ByteLength } from "@/plugin-sdk/prot
 
 const URL_ = "https://api.example.com/data";
 
-/** A ReadableStream that hands out one piece per read, so reads stay separate. */
 function dripStream(...pieces: (string | Uint8Array)[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   let index = 0;
@@ -28,7 +27,6 @@ async function collect(body: AsyncIterable<{ text: string }>): Promise<string[]>
   return chunks;
 }
 
-/** Asserts every chunk's serialized `{"text":"…"}` sits within the stream cap. */
 function expectWithinSerializedCap(chunks: string[]): void {
   for (const chunk of chunks) {
     expect(utf8ByteLength(JSON.stringify({ text: chunk }))).toBeLessThanOrEqual(
@@ -63,7 +61,6 @@ describe("pluginFetch(): secret header injection", () => {
 
     const chunks = await collect(stream.body);
     expect(chunks.join("")).toBe("hello");
-    // The value is written into the request only: not the head, a chunk, or an error.
     expect(JSON.stringify(stream.result)).not.toContain(value);
     for (const chunk of chunks) expect(JSON.stringify({ text: chunk })).not.toContain(value);
   });
@@ -322,7 +319,6 @@ describe("pluginFetch(): transport failures", () => {
 
   it("turns a refused redirect into a network-error, with no secret in the message", async () => {
     const value = "sk-live-not-a-real-token-123";
-    // What `redirect: "error"` makes a real fetch reject with.
     const fetch = vi.fn<PluginFetchAdapter>(async () => {
       throw new TypeError("Failed to fetch: redirect mode is set to error");
     });

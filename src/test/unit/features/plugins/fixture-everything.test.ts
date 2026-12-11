@@ -1,12 +1,3 @@
-/**
- * The fixture-everything Plugin source (issue #446): every contribution point
- * and every Plugin Permission in one manifest, an English-only Command with a
- * custom Spanish phrase, and a second manifest over the same source for the
- * on-demand lifecycle. The manifests are committed by hand under
- * e2e/fixtures/plugin-sources/, so this guards them before global setup ever
- * bundles the Plugin.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -31,7 +22,6 @@ function parseManifest(name: string): PluginManifest {
   return result.manifest;
 }
 
-/** A manifest with the two fields the on-demand copy may change removed. */
 function withoutIdentity(manifest: PluginManifest): Record<string, unknown> {
   const copy: Record<string, unknown> = { ...manifest };
   delete copy.id;
@@ -80,16 +70,12 @@ describe("fixture-everything Plugin source", () => {
     if (!en.ok) throw new Error(`en: ${JSON.stringify(en.problems, null, 2)}`);
     if (!es.ok) throw new Error(`es: ${JSON.stringify(es.problems, null, 2)}`);
 
-    // The English-only Command is labeled in en and deliberately not in es.
     expect(en.locale["commands.englishOnly.label"]).toBe("English only");
     expect(es.locale["commands.englishOnly.label"]).toBeUndefined();
-    // Its Spanish Voice Command phrase lives in the manifest, not the locale
-    // (parsePluginLocale refuses a voice path).
     const englishOnly = manifest.contributes?.commands?.find(
       (command) => command.id === "englishOnly"
     );
     expect(englishOnly?.voice?.phrases?.es?.length ?? 0).toBeGreaterThan(0);
-    // Every other localizable string is present in both languages.
     for (const key of ["commands.stamp.label", "commands.openPage.label", "pages.panel.title"]) {
       expect(en.locale[key], `en ${key}`).toBeDefined();
       expect(es.locale[key], `es ${key}`).toBeDefined();

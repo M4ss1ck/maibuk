@@ -1,9 +1,3 @@
-/**
- * The E2E lane's source-built fixture Plugins (issue #446). Each manifest is
- * committed by hand under e2e/fixtures/plugin-sources/, so this guards it
- * against the schema before global setup ever bundles the Plugin.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

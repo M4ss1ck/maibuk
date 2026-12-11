@@ -21,8 +21,6 @@ const { mockGetClipboard } = vi.hoisted(() => ({ mockGetClipboard: vi.fn() }));
 const { mockGetPluginFetch } = vi.hoisted(() => ({ mockGetPluginFetch: vi.fn() }));
 
 vi.mock("@/lib/db", () => ({ getDatabase: mockGetDatabase }));
-// The clipboard platform adapter is swapped for a fake, so the handlers are
-// proven to go through the adapter and nothing else.
 vi.mock("@/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform")>()),
   getClipboard: mockGetClipboard,
@@ -131,7 +129,6 @@ describe("createPluginHandlers(): the wired rows", () => {
     try {
       const open = createPluginHandlers(PLUGIN_MANIFEST)["navigation.openPage"];
       if (!open) throw new Error("navigation.openPage is not wired");
-      // No pluginId: the caller's own Plugin, taken from the handler context.
       await expect(open({ pageId: "report" }, context)).resolves.toEqual({ status: "opened" });
       expect(navigate).toHaveBeenCalledWith("/plugin/tracer/report");
       await expect(open({ pageId: "ghost" }, context)).resolves.toEqual({ status: "not-found" });
@@ -176,7 +173,6 @@ describe("createPluginHandlers(): the wired rows", () => {
     if (!read) throw new Error("appearance.get is not wired");
     const before = { dark: root.classList.contains("dark"), eink: root.classList.contains("eink") };
     try {
-      // The same classes ThemeProvider writes: `.dark` and `.eink` on the root.
       root.classList.add("dark");
       root.classList.remove("eink");
       expect(read({}, context)).toEqual({ colorScheme: "dark", eink: false });
@@ -269,7 +265,6 @@ describe("createPluginHandlers(): secrets", () => {
     results.push(await del({ name: "token" }, context));
     results.push(await list({}, context));
 
-    // The names travel; the value never crosses the API in any response.
     expect(results[1]).toEqual(["token"]);
     expect(results[3]).toEqual([]);
     for (const result of results) {
@@ -287,7 +282,6 @@ describe("createPluginHandlers(): secrets", () => {
 
     await set({ name: "token", value: "other-value" }, other);
     await expect(list({}, context)).resolves.toEqual([]);
-    // Deleting by the same name never reaches the other Plugin's secret.
     await del({ name: "token" }, context);
     await expect(list({}, other)).resolves.toEqual(["token"]);
   });

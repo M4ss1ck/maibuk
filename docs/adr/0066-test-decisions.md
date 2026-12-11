@@ -1069,3 +1069,33 @@ Governs: `src/test/time-budget.ts`
 FIXED_WAIT_BASELINE in src/test/time-budget.ts records fixed waits per file when the guard landed, and the count only shrinks. New code waits for the condition it asserts, checked by src/test/unit/test-fixed-waits.test.ts. Raising a baseline entry reintroduces sleeps the guard exists to remove.
 
 Governs: `src/test/time-budget.ts`
+
+### The System Notification tests use a fake clock whose waits advance time without real waiting
+
+createClock in src/test/unit/features/plugins/system-notifications.test.ts returns a clock whose wait records the delay and advances its time at once. The System Notification service waits out a one-second gap between sends to a Plugin, so a real clock would make the queue tests take real seconds and depend on wall-clock timing. The fake clock keeps the gap covered instantly and deterministically, and replacing it with real timers slows the suite without covering the gap rule any better.
+
+Governs: `src/test/unit/features/plugins/system-notifications.test.ts`
+
+### The test kit loads the tracer fixture from its E2E file instead of copying it
+
+loadFixture in src/test/unit/features/plugins/test-kit.test.ts loads the tracer fixture as a real ES module from e2e/fixtures/plugins/tracer/index.js, with fetch injected by its setup. That keeps the bytes under test identical to the bytes the browser lanes seed, so a drift in protocol strings fails in the unit suite first. Copying the fixture into the test file would let the two copies diverge and pass here while differing in the browser.
+
+Governs: `src/test/unit/features/plugins/test-kit.test.ts`
+
+### The File Grant and dropped-file tests keep BYTES ASCII so byte offsets match character offsets
+
+In src/test/unit/features/plugins/test-kit.test.ts, BYTES is ASCII on purpose in the files.granted and files.dropped describes. The tests read ranges back and slice BYTES by byte offset, so one character must be one byte for those offsets to mean the positions asserted. A multibyte character would shift every later offset and make a range read return different text than the slice it is compared with.
+
+Governs: `src/test/unit/features/plugins/test-kit.test.ts`
+
+### The file-save and files.save tests stub Node's Blob so saved bytes survive a real structured clone
+
+In src/test/unit/features/plugins/test-kit.test.ts and src/test/unit/features/plugins/broker.test.ts, the file-save and files.save describes stub the global Blob with Node's Blob in beforeEach. jsdom's Blob is a stand-in class that the in-process MessageChannel turns into a plain object, while Node's Blob crosses the port the way a browser's does. Without the stub, files.save receives a husk instead of bytes and the byte-for-byte assertions after the structured clone fail for a test-environment reason, not a Plugin API reason.
+
+Governs: `src/test/unit/features/plugins/test-kit.test.ts`, `src/test/unit/features/plugins/broker.test.ts`
+
+### nextCheckStored is called right after installReleaseCheck, before the fetch settles
+
+nextCheckStored in src/test/unit/features/releases/release-check.test.ts resolves once the next check that starts after the call has stored its result in useReleaseStore. Callers call it right after installing the release check and before the fetch can settle. Calling it later can wait for a following check instead of the launch check and hides the timing it is meant to witness.
+
+Governs: `src/test/unit/features/releases/release-check.test.ts`

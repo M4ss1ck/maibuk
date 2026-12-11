@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Frame shim, called directly in jsdom (#454 unit 2). It is the code the
- * Frame document runs; these tests drive it through a fake window so the
- * message guard, the in-frame blob URLs, the CSS/HTML rewriting, the frozen
- * `window.maibuk`, the token custom properties, and the one `frame-ready` post
- * are all proven without a browser.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -170,7 +163,6 @@ describe("frameShim()", () => {
     expect(cssUrl).toMatch(/^blob:frame\//);
     const css = await blobs.get(cssUrl)?.text();
     expect(css).toContain(`url("${photo?.getAttribute("src")}")`);
-    // A remote CSS url() is left as written: it fails closed under the CSP.
     expect(css).toContain("url(https://example.test/x.png)");
 
     const scripts = document.querySelectorAll("body script");
@@ -227,11 +219,7 @@ describe("frameShim()", () => {
   });
 });
 
-describe("frameShim() focus leaving the Frame", () => {
-  // Firefox restores a Frame's remembered element when Tab re-enters it, and
-  // Shift+Tab from there never reaches the host again. The host says when focus
-  // lands on one of its controls, and the shim drops the stale element then
-  // (the Reader E2E walk on Firefox).
+describe("frameShim() focus leaving the Frame on Firefox Tab re-entry, where Shift+Tab never reaches the host", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

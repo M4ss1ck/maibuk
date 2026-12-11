@@ -34,7 +34,6 @@ describe("createPluginHandlers()", () => {
 });
 
 describe("toolbar.setPressed", () => {
-  // Async, so a refusal arrives as a rejection the way the broker delivers it.
   const setPressed = async (button: string, pressed: boolean) => {
     const handler = createPluginHandlers(TOGGLE_MANIFEST)["toolbar.setPressed"];
     if (!handler) throw new Error("toolbar.setPressed is not wired");

@@ -1,16 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The launch sync of the shipped Built-in Plugins (#444): before the
- * management store first classifies Plugins, the app copies each Built-in whose
- * manifest supports this device into the Plugin Directory: a missing copy is
- * installed, an untouched copy is replaced on an app update, an edited copy is
- * left for the store's Modified + Update available, and a Built-in the author
- * removed is never reinstalled. One Built-in's failure never stops the rest.
- *
- * The sync is driven with an injected directory and Built-in source, the same
- * seam `launch.test.ts` and `management-actions.test.ts` use; the classification
- * it runs ahead of is the store's own `refresh()`.
- */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PLUGIN_APPROVALS_STORAGE_KEY, getPluginApproval } from "@/features/plugins/approvals";
 import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
@@ -47,7 +35,6 @@ afterEach(() => {
   resetPluginContributionsForTests();
 });
 
-/** A Built-in Plugin folder: the shipped copy the source reports. */
 function builtInFolder(
   entries: Record<string, string> = {},
   overrides: Partial<PluginManifest> = {}
@@ -61,7 +48,6 @@ function builtInFolder(
   });
 }
 
-/** The shipped Built-in entry the source reports for a folder. */
 async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   const manifest = JSON.parse(
     decoder.decode(folder.files.find((file) => file.path === "manifest.json")?.bytes)
@@ -74,7 +60,6 @@ async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   };
 }
 
-/** A mutable Plugin Directory; `failIds` makes those ids' replace throw. */
 function makeDirectory(
   kind: PluginDirectoryAdapter["kind"],
   folders: PluginFolder[] = [],
@@ -96,7 +81,6 @@ function makeDirectory(
   return { adapter, map, writes };
 }
 
-/** A management store over the same directory and source, for classification. */
 function makeStore(directory: PluginDirectoryAdapter, source: BuiltInPluginSource) {
   return createPluginManagementStore({
     directory,
@@ -130,7 +114,6 @@ describe("syncBuiltInPlugins(): install a missing Built-in", () => {
       pinnedHash: built.hash,
       builtIn: { shippedHash: built.hash },
     });
-    // Pre-granted: every declared Plugin Permission, still listed and revocable.
     expect(approval?.granted).toEqual(["library:read", "secrets"]);
     expect(approval?.approvedPermissions).toEqual({
       required: ["library:read"],
@@ -138,7 +121,6 @@ describe("syncBuiltInPlugins(): install a missing Built-in", () => {
     });
     expect(info).toEqual([TRACE(1, 0, 0)]);
 
-    // The store's first classification finds it installed and approved.
     const store = makeStore(dir.adapter, source);
     await store.getState().refresh();
     expect(store.getState().plugins[ID]).toMatchObject({
@@ -159,7 +141,6 @@ describe("syncBuiltInPlugins(): untouched copy on update", () => {
     const source: BuiltInPluginSource = { list: async () => [v1Shipped] };
     const store = makeStore(dir.adapter, source);
     await store.getState().refresh();
-    // The author revokes an optional grant; the replace must keep it revoked.
     await store.getState().revoke(ID, "secrets");
     expect(getPluginApproval(ID)?.granted).toEqual(["library:read"]);
 
@@ -184,7 +165,6 @@ describe("syncBuiltInPlugins(): untouched copy on update", () => {
     expect(approval?.granted).toEqual(["library:read"]);
     expect(info).toEqual([TRACE(0, 1, 0)]);
 
-    // No Modified and no Update available after the silent replace.
     await store.getState().refresh();
     expect(store.getState().plugins[ID]).toMatchObject({
       modified: false,
@@ -206,8 +186,6 @@ describe("syncBuiltInPlugins(): update interrupted before the re-pin", () => {
     const before = getPluginApproval(ID);
     expect(before?.pinnedHash).toBe(v1Shipped.hash);
 
-    // The update wrote the new shipped copy, then the app was killed before
-    // the record was re-pinned (Android swipe-away, low-memory kill).
     const v2 = builtInFolder({ "index.js": "export const a = 2;" });
     const v2Shipped = await shippedOf(v2);
     dir.map.set(ID, v2);
@@ -221,7 +199,6 @@ describe("syncBuiltInPlugins(): update interrupted before the re-pin", () => {
     });
 
     expect(result).toEqual({ installed: 0, replaced: 0, resumed: 1, keptModified: 0 });
-    // The folder already holds the shipped copy: no second write.
     expect(dir.writes).toEqual([]);
     const approval = getPluginApproval(ID);
     expect(approval?.pinnedHash).toBe(v2Shipped.hash);
@@ -237,7 +214,6 @@ describe("syncBuiltInPlugins(): update interrupted before the re-pin", () => {
       review: { status: "approved" },
     });
 
-    // The next launch finds everything in line and does nothing.
     const again = await syncBuiltInPlugins({
       directory: dir.adapter,
       builtInSource: source,
@@ -254,14 +230,12 @@ describe("syncBuiltInPlugins(): update interrupted before the re-pin", () => {
     const source: BuiltInPluginSource = { list: async () => [v1Shipped] };
     const store = makeStore(dir.adapter, source);
     await store.getState().refresh();
-    // The author edits the copy and approves the edit.
     dir.map.set(ID, builtInFolder({ "index.js": "export const a = 99;" }));
     await store.getState().refresh();
     await store.getState().markReviewed(ID);
     const edited = getPluginApproval(ID);
     expect(edited?.pinnedHash).not.toBe(edited?.builtIn?.shippedHash);
 
-    // The folder now holds a newer shipped copy the author never reviewed.
     const v2 = builtInFolder({ "index.js": "export const a = 2;" });
     const v2Shipped = await shippedOf(v2);
     dir.map.set(ID, v2);
@@ -284,7 +258,6 @@ describe("syncBuiltInPlugins(): edited copy", () => {
     const source: BuiltInPluginSource = { list: async () => [v1Shipped] };
     const store = makeStore(dir.adapter, source);
     await store.getState().refresh();
-    // The author edits the installed copy, then the app ships an update.
     dir.map.set(ID, builtInFolder({ "index.js": "export const a = 99;" }));
     const v2 = builtInFolder({ "index.js": "export const a = 2;" });
     const v2Shipped = await shippedOf(v2);
@@ -299,7 +272,6 @@ describe("syncBuiltInPlugins(): edited copy", () => {
 
     expect(result).toEqual({ installed: 0, replaced: 0, resumed: 0, keptModified: 1 });
     expect(dir.writes).toEqual([]);
-    // Keeping a modified copy changes nothing on disk, so no trace line.
     expect(info).toEqual([]);
 
     await store.getState().refresh();
@@ -393,8 +365,6 @@ describe("syncBuiltInPlugins(): zero Built-ins", () => {
 
 describe("syncBuiltInPlugins(): at launch", () => {
   it("installs a missing Built-in before the store first classifies it", async () => {
-    // An on-demand Built-in is pre-granted by the sync but not started at
-    // launch, so no sandbox frame is needed here.
     const built = await shippedOf(builtInFolder({}, { lifecycle: "on-demand" }));
     const dir = makeDirectory("web");
     const source: BuiltInPluginSource = { list: async () => [built] };
@@ -409,10 +379,7 @@ describe("syncBuiltInPlugins(): at launch", () => {
     try {
       await lifecycle.launch();
 
-      // The sync copied the shipped folder into the Plugin Directory.
       expect(dir.map.has(ID)).toBe(true);
-      // The store's first classification finds it installed and approved, not
-      // mis-shown as Modified.
       const store = makeStore(dir.adapter, source);
       await store.getState().refresh();
       expect(store.getState().plugins[ID]).toMatchObject({

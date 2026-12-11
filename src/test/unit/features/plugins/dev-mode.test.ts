@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Plugin development mode (#442, plan decision 6): a watched Plugin folder's
- * completed build reloads the Plugin automatically, while a partial or failed
- * build keeps the previous one running and records nothing. Development mode
- * skips file-change review but a new required Plugin Permission still blocks,
- * and turning development mode off ignores change events entirely.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -52,7 +45,6 @@ afterEach(() => {
   resetPluginContributionsForTests();
 });
 
-/** A mutable Plugin Directory whose watch is captured and whose reads are counted. */
 function makeDirectory(initial: PluginFolder) {
   let current = initial;
   let queued: PluginFolder[] | null = null;
@@ -94,7 +86,6 @@ interface SetupOptions {
   manifest?: Partial<PluginManifest>;
   granted?: PluginPermissionId[];
   devMode?: boolean;
-  /** Builds each sandbox frame, so a test can make one start fail. */
   createFrame?: () => FakePluginFrame;
 }
 
@@ -147,7 +138,6 @@ async function setup(options: SetupOptions = {}) {
   };
 }
 
-/** Fires one change and waits until the reload read the folder twice. */
 async function fireChange(h: Awaited<ReturnType<typeof setup>>): Promise<void> {
   const before = h.dir.reads();
   h.dir.fire(ID);
@@ -184,11 +174,9 @@ describe("Plugin development mode: completed build", () => {
     const approval = getPluginApproval(ID);
     expect(approval?.pinnedHash).toBe(await hashPluginDirectory(next.files));
     expect(approval?.approvedVersion).toBe("1.1.0");
-    // The author's grants survive the reload.
     expect(approval?.granted).toEqual(["library:read"]);
     expect(h.lifecycle.state(ID)?.status).toBe("ready");
     expect(h.store.getState().plugins[ID].review.status).toBe("approved");
-    // The reload restarts the Plugin; it never clears its stored data.
     expect(clearStorage).not.toHaveBeenCalled();
     clearStorage.mockRestore();
   });
@@ -197,8 +185,6 @@ describe("Plugin development mode: completed build", () => {
 describe("Plugin development mode: launch reload", () => {
   it("reloads a copy that changed while the app was closed", async () => {
     const h = await setup();
-    // The author edited the files while the app was closed: the launch scan
-    // finds a copy its pin no longer matches.
     const next = pluginFolder(
       { "index.js": "export const a = 2;" },
       { id: ID, name: ID, version: "1.1.0" }
@@ -208,7 +194,6 @@ describe("Plugin development mode: launch reload", () => {
     await h.lifecycle.launch();
     expect(h.frames).toHaveLength(0);
 
-    // The dev-launch step picks the completed build up: re-pinned and started.
     await h.store.getState().refresh();
 
     expect(h.frames).toHaveLength(1);
@@ -219,7 +204,6 @@ describe("Plugin development mode: launch reload", () => {
 
   it("does not load a partial build at launch", async () => {
     const h = await setup();
-    // A half-written build: the manifest is valid but its entry file is gone.
     h.dir.setFolder(
       sourceFolder({ "manifest.json": JSON.stringify({ ...PLUGIN_MANIFEST, id: ID, name: ID }) })
     );
@@ -330,7 +314,6 @@ describe("Plugin development mode: permission gate", () => {
       expect(h.store.getState().plugins[ID].review.status).toBe("review-required")
     );
 
-    // The previous build keeps running and nothing is re-pinned.
     expect(h.frames).toHaveLength(1);
     expect(h.lifecycle.state(ID)?.status).toBe("ready");
     expect(getPluginApproval(ID)?.pinnedHash).toBe(pinned);
@@ -347,7 +330,6 @@ describe("Plugin development mode: startup failure", () => {
     await h.store.getState().refresh();
     expect(h.lifecycle.state(ID)?.status).toBe("ready");
 
-    // A completed build whose restart fails: the error is recorded and it stays off.
     failing = true;
     h.dir.setFolder(pluginFolder({ "index.js": "export const a = 2;" }, { id: ID, name: ID }));
     h.dir.fire(ID);
@@ -356,7 +338,6 @@ describe("Plugin development mode: startup failure", () => {
     expect(h.store.getState().plugins[ID].approval?.startupError).toBe("boom");
     expect(h.lifecycle.state(ID)?.status).toBe("stopped");
 
-    // The next successful build clears the error and runs again.
     failing = false;
     h.dir.setFolder(pluginFolder({ "index.js": "export const a = 3;" }, { id: ID, name: ID }));
     h.dir.fire(ID);
@@ -372,8 +353,6 @@ describe("Plugin development mode: startup failure", () => {
     await h.store.getState().refresh();
     expect(h.lifecycle.state(ID)?.status).toBe("ready");
 
-    // A completed build whose manifest wants a newer Plugin API: the reload
-    // restarts it, and the incompatible refusal is recorded as its code.
     h.dir.setFolder(
       pluginFolder({ "index.js": "export const a = 2;" }, { id: ID, name: ID, apiVersion: "^99.0" })
     );

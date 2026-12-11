@@ -33,7 +33,6 @@ function stubLifecycle(
   return { state, runtime, start } as unknown as PluginLifecycle;
 }
 
-/** A ready Plugin whose broker answers with `answer`. */
 function readyLifecycle(answer: () => Promise<unknown>) {
   const request = vi.fn(answer);
   const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
