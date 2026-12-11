@@ -158,23 +158,6 @@ Retries are 0, and a test times out after 30 s.
 
 Seeded names live in `e2e/support/seed/names.ts`, so specs never import app code.
 
-### Accessibility checks inside a Frame
-
-`e2e/support/axe.ts` runs axe against a Plugin Frame's own document. The host
-cannot query a Frame (sandbox `allow-scripts` only, opaque origin, strict CSP),
-so the helper resolves the iframe's `Frame` handle and evaluates axe in that
-Frame's execution context, where CSP does not block it. `expectNoAxeViolations`
-fails with each violation's rule id, impact, target and help URL.
-
-```ts
-const frame = await frameOf(iframeElement(page, "page"));
-await expectNoAxeViolations(frame);
-```
-
-`axe-core` is a declared devDependency at the version already in the lockfile.
-The helper is support code, not a spec, so the keyboard-contract guard still
-forbids `evaluate` in `e2e/specs/**`.
-
 ## Coverage matrix and guards
 
 `e2e/coverage-matrix.ts` is the frozen minimum the suite proves: one row per
@@ -285,6 +268,24 @@ Specs locate elements by role and accessible name and assert focus with
 `expectTabContained(page, dialog)` proves a dialog keeps Tab inside. The file
 chooser is the one allowed bypass: open it with a key, then
 `(await page.waitForEvent("filechooser")).setFiles(path)`.
+
+### Accessibility checks inside a Frame
+
+`e2e/support/frame.ts`'s `frameOf(iframe)` resolves an iframe's `Frame`, and
+`e2e/support/axe.ts`'s `expectNoAxeViolations(frame)` runs axe-core against it
+with the WCAG A/AA rules, failing with each violation's rule id, impact, target
+and help URL. The host cannot query a Plugin Frame (sandbox `allow-scripts`
+only, opaque origin, strict CSP), so axe is injected through the Frame's
+execution context rather than a script tag, which CSP would block.
+
+```ts
+const frame = await frameOf(page.locator('[data-plugin-frame="page"] iframe'));
+await expectNoAxeViolations(frame);
+```
+
+`axe-core` is a declared devDependency at the version already in the lockfile.
+The helper is support code, not a spec, so the keyboard-contract guard still
+forbids `evaluate` in `e2e/specs/**`.
 
 ### Driving the app by touch
 

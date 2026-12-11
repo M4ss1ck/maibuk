@@ -1,7 +1,8 @@
-import { expect, type Frame, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { frameOf } from "./frame";
 
 export async function probeWidgetIsolation(iframe: Locator) {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   return frame.evaluate(async () => {
     const globals = window as unknown as Record<string, unknown>;
     let parentDocument: "readable" | "blocked";
@@ -23,17 +24,10 @@ export async function probeWidgetIsolation(iframe: Locator) {
   });
 }
 
-async function widgetFrame(iframe: Locator): Promise<Frame> {
-  const handle = await iframe.elementHandle();
-  const frame = await handle?.contentFrame();
-  if (!frame) throw new Error("the Widget frame did not load");
-  return frame;
-}
-
 const CLICK_COUNTER = "__maibukWidgetInputClicks";
 
 export async function installWidgetInput(iframe: Locator): Promise<void> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   await frame.evaluate((counter) => {
     const input = document.createElement("input");
     input.setAttribute("aria-label", "Name");
@@ -48,12 +42,12 @@ export async function installWidgetInput(iframe: Locator): Promise<void> {
 }
 
 export async function widgetInputValue(iframe: Locator): Promise<string> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   return frame.locator('input[aria-label="Name"]').inputValue();
 }
 
 export async function widgetInputClicks(iframe: Locator): Promise<number> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   return frame.evaluate(
     (counter) =>
       ((window as unknown as Record<string, unknown>)[counter] as number | undefined) ?? 0,
@@ -66,7 +60,7 @@ export async function setWidgetStorageItem(
   key: string,
   value: string
 ): Promise<void> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   await frame.evaluate(([key, value]) => localStorage.setItem(key, value), [key, value] as const);
 }
 
@@ -75,7 +69,7 @@ export async function widgetStorageItem(
   key: string,
   kind: "local" | "session" = "local"
 ): Promise<string | null> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   return frame.evaluate(
     ([key, kind]) => (kind === "local" ? localStorage : sessionStorage).getItem(key),
     [key, kind] as const
@@ -95,13 +89,13 @@ async function center(locator: Locator): Promise<{ x: number; y: number }> {
 }
 
 export async function clickWidgetInput(iframe: Locator): Promise<void> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   const at = await center(frame.locator('input[aria-label="Name"]'));
   await iframe.page().mouse.click(at.x, at.y);
 }
 
 export async function clickWidgetButton(iframe: Locator, name: string): Promise<void> {
-  const frame = await widgetFrame(iframe);
+  const frame = await frameOf(iframe);
   const at = await center(frame.getByRole("button", { name, exact: true }));
   await iframe.page().mouse.click(at.x, at.y);
 }

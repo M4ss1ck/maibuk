@@ -1,4 +1,5 @@
 .frame-title {
+  border-bottom: 2px solid rgb(12, 34, 56);
   color: var(--maibuk-color-foreground);
   font-size: 20px;
 }
