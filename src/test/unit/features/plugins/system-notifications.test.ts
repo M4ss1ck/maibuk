@@ -361,6 +361,33 @@ describe("scheduled send()", () => {
   });
 });
 
+describe("the default clock", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads Date at call time, so a Date faked after the service was built still applies", async () => {
+    const adapter = createMemorySystemNotificationAdapter();
+    const fallback = vi.fn<(text: string) => void>();
+    const service = createPluginSystemNotifications({ adapter, fallback });
+    vi.useFakeTimers({ now: 1_000, toFake: ["Date", "setTimeout", "clearTimeout"] });
+
+    await service.send(clockPlugin, { id: "alarm", title: "Wake up", body: "Stretch", at: 61_000 });
+
+    expect(adapter.scheduled.get("clock/alarm")).toEqual({
+      title: "Clock: Wake up",
+      body: "Stretch",
+      at: 61_000,
+    });
+    expect(adapter.active.has("clock/alarm")).toBe(false);
+
+    await service.send(clockPlugin, { id: "now", title: "Now", body: "Here", at: 1_000 });
+
+    expect(adapter.active.get("clock/now")).toEqual({ title: "Clock: Now", body: "Here" });
+    expect(fallback).not.toHaveBeenCalled();
+  });
+});
+
 describe("cancelPlugin()", () => {
   beforeEach(() => {
     vi.useFakeTimers();
