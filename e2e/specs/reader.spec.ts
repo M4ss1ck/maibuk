@@ -1562,6 +1562,11 @@ test.describe("Reader Import: picked files or a whole folder land on the Shelf w
     await page.keyboard.press("Escape");
     await expect(report).toBeHidden();
     await expect(card.getByRole("button", { name: "View report" })).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(importReport(page)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await capture(page, "reader-import-report-narrow");
   });
 
   test("import a folder through the directory input, then import it again and add nothing @wf:reader-import @sc:plugin.maibuk-reader.importFolder @sc:plugin.maibuk-reader.viewImportReport @chromium-only", async ({
