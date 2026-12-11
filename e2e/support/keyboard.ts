@@ -154,6 +154,23 @@ export async function selectedText(page: Page): Promise<string> {
   return page.evaluate(() => document.getSelection()?.toString() ?? "");
 }
 
+export async function expectCaretWithin(target: Locator): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        target
+          .evaluate((el) => {
+            const selection = document.getSelection();
+            if (selection === null || selection.rangeCount === 0) return false;
+            const node = selection.anchorNode;
+            return node !== null && el.contains(node);
+          })
+          .catch(() => false),
+      { message: `the caret sits inside ${target}` }
+    )
+    .toBe(true);
+}
+
 export async function caretText(page: Page): Promise<string> {
   return page.evaluate(() => {
     function nextTextBox(node: Node): Text | null {
