@@ -310,6 +310,12 @@ export function ImportReport({
           </ul>
         </section>
       ) : null}
+      {report.collectionFailedText === "" ? null : (
+        <p class="shelf-report__warning" role="note">
+          <Icon name="alert" />
+          {report.collectionFailedText}
+        </p>
+      )}
       <h3 class="shelf-report__details-title">{labels.reportDetails}</h3>
       {(
         [

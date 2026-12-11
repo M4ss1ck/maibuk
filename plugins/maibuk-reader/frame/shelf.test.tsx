@@ -1860,6 +1860,7 @@ function running(overrides: Partial<FrameImportState> = {}): FrameImportState {
       chosenCount: "{{chosen}} of {{total}}",
       chosen: "collisions chosen.",
       collectionText: "",
+      collectionFailedText: "",
     },
     ...overrides,
   };
@@ -2194,6 +2195,21 @@ describe("Import (#948)", () => {
     await press(() => user.keyboard("{Enter}"));
     expect(within(relinked).getByText("None")).toBeVisible();
     stopActivation();
+  });
+
+  it("surfaces a failed Collection filing in the Import report", async () => {
+    setWidth(1024);
+    const base = finished();
+    const failure = 'Reader couldn\'t add the new Documents to the Collection "Library".';
+    await mount(
+      <ImportHarness
+        importState={finished({
+          report: { ...base.report, collectionFailedText: failure },
+        })}
+        importReportRequest={1}
+      />
+    );
+    expect(screen.getByText(failure)).toBeVisible();
   });
 
   it("opens the report when a finished Import's report Command arrives, and not while it runs", async () => {

@@ -920,5 +920,16 @@ describe("frameImportState()", () => {
       const unfiled = frameImportState("en", { status: "done", report: report({}) });
       expect(unfiled.report.collectionText).toBe("");
     });
+
+    it("reports a folder Collection filing that failed", () => {
+      const failed = frameImportState("en", {
+        status: "done",
+        report: report({ collectionFailed: "Library" }),
+      });
+      expect(failed.report.collectionText).toBe("");
+      expect(failed.report.collectionFailedText).toBe(
+        'Reader couldn\'t add the new Documents to the Collection "Library".'
+      );
+    });
   });
 });
