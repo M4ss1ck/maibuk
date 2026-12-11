@@ -335,29 +335,75 @@ describe("generated SDK files", () => {
 
 describe("files.pick folder option (#947)", () => {
   type Grant = { grant: string; name: string; size: number };
-  const pick = (() => Promise.resolve(null)) as unknown as PluginApi["files"]["pick"];
+  type FilesPick = PluginApi["files"]["pick"];
+
+  type PickResult<Params> = FilesPick extends {
+    (params: infer FolderParams): infer FolderResult;
+    (params: infer MultipleParams): infer MultipleResult;
+    (params: infer FileParams): infer FileResult;
+    (params: infer AnyParams): infer AnyResult;
+  }
+    ? Params extends FolderParams
+      ? FolderResult
+      : Params extends MultipleParams
+        ? MultipleResult
+        : Params extends FileParams
+          ? FileResult
+          : Params extends AnyParams
+            ? AnyResult
+            : never
+    : never;
+
+  type OrderedPickParams = FilesPick extends {
+    (params: infer FolderParams): unknown;
+    (params: infer MultipleParams): unknown;
+    (params: infer FileParams): unknown;
+    (params: infer AnyParams): unknown;
+  }
+    ? [FolderParams, MultipleParams, FileParams, AnyParams]
+    : never;
+
+  it("orders the overloads folder, multiple, file, then the general one", () => {
+    expectTypeOf<OrderedPickParams>().toEqualTypeOf<
+      [
+        PluginApiMethods["files.pick"]["input"] & { folder: true },
+        PluginApiMethods["files.pick"]["input"] & { multiple: true },
+        PluginApiMethods["files.pick"]["input"] & { folder?: false; multiple?: false },
+        PluginApiMethods["files.pick"]["input"],
+      ]
+    >();
+  });
 
   it("keeps a file pick's output a File Grant, so an existing caller still typechecks", () => {
-    expectTypeOf(pick({ extensions: ["pdf"] })).resolves.toEqualTypeOf<Grant | null>();
-    expectTypeOf(
-      pick({ extensions: ["pdf"], folder: false })
-    ).resolves.toEqualTypeOf<Grant | null>();
+    expectTypeOf<PickResult<{ extensions: string[] }>>().resolves.toEqualTypeOf<Grant | null>();
+    expectTypeOf<
+      PickResult<{ extensions: string[]; folder: false }>
+    >().resolves.toEqualTypeOf<Grant | null>();
   });
 
   it("types a folder pick's output as the folder's name and its grants", () => {
-    expectTypeOf(pick({ extensions: ["pdf"], folder: true })).resolves.toEqualTypeOf<{
+    expectTypeOf<PickResult<{ extensions: string[]; folder: true }>>().resolves.toEqualTypeOf<{
       folder: string;
       grants: Grant[];
     } | null>();
   });
 
+  it("keeps the general overload last: the table's input in, the table's output out", () => {
+    expectTypeOf<Parameters<FilesPick>[0]>().toEqualTypeOf<
+      PluginApiMethods["files.pick"]["input"]
+    >();
+    expectTypeOf<ReturnType<FilesPick>>().toEqualTypeOf<
+      Promise<PluginApiMethods["files.pick"]["output"]>
+    >();
+  });
+
   it("types a multiple pick's output as one grant list, and a folder pick still wins", () => {
-    expectTypeOf(pick({ extensions: ["pdf"], multiple: true })).resolves.toEqualTypeOf<{
+    expectTypeOf<PickResult<{ extensions: string[]; multiple: true }>>().resolves.toEqualTypeOf<{
       grants: Grant[];
     } | null>();
-    expectTypeOf(
-      pick({ extensions: ["pdf"], multiple: true, folder: true })
-    ).resolves.toEqualTypeOf<{
+    expectTypeOf<
+      PickResult<{ extensions: string[]; multiple: true; folder: true }>
+    >().resolves.toEqualTypeOf<{
       folder: string;
       grants: Grant[];
     } | null>();
