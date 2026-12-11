@@ -85,3 +85,21 @@ Governs: `src/components/command-palette/CommandPalette.tsx`
 PaletteRow in src/components/command-palette/CommandPalette.tsx sets aria-disabled through the markUnavailable ref callback instead of React Aria's disabledKeys, and choose ignores items whose state is disabled. React Aria either skips disabled items in arrow navigation or never marks them, and the palette needs a disabled Command reachable by arrow keys and announced as disabled. Moving to disabledKeys hides unavailable Commands from keyboard users.
 
 Governs: `src/components/command-palette/CommandPalette.tsx`
+
+### Palette SELECT recording resets at each read and keeps issue order
+
+selects in src/test/unit/features/command-palette/load-entities.test.ts records the Command Palette own SELECTs since the last read in the order it issued them. The reset and order are what let readPalette attribute each SQL statement to one palette read. Keeping stale SELECTs or reordering them would make the issued SQL assertions describe the wrong read.
+
+Governs: `src/test/unit/features/command-palette/load-entities.test.ts`
+
+### List view snapshots are taken before the Command Palette is first opened
+
+viewBooks, viewNotes and viewCanvases in src/test/unit/features/command-palette/load-entities.test.ts hold what each list view holds before the palette is ever opened. That precondition is the baseline the palette read is compared against. Taking the snapshot after opening would let palette loading change the baseline and hide the SELECTs it issues.
+
+Governs: `src/test/unit/features/command-palette/load-entities.test.ts`
+
+### Declared settings rows are widened so platform filtering can read optional fields
+
+allRows in src/test/unit/features/command-palette/settings-items.test.ts returns every declared settings row widened so optional fields are readable. Platform filtering in the settings item tests reads those optional fields on rows from every section. Keeping the narrow declared row shape would make the off-platform rows unreadable to the test.
+
+Governs: `src/test/unit/features/command-palette/settings-items.test.ts`

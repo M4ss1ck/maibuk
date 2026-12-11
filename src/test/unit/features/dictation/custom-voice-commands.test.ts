@@ -23,7 +23,6 @@ describe("custom Voice Commands in the table", () => {
     expect(match("es", custom, "pon esto fuerte")).toEqual({ id: "editor.bold", polarity: "on" });
     expect(match("es", custom, "activar negrita")).toBeNull();
     expect(match("en", custom, "make bold")).toEqual({ id: "editor.bold", polarity: "on" });
-    // Other Commands keep their defaults.
     expect(match("es", custom, "poner cursiva")).toEqual({ id: "editor.italic", polarity: "on" });
   });
 
@@ -177,9 +176,6 @@ describe("findPhraseConflict()", () => {
   });
 
   it("refuses a phrase whose filler matching covers another Command's phrase", () => {
-    // "poner cursiva" belongs to Italic; a Bold phrase that is a default verb
-    // and target of Bold cannot cover it, but an author phrase of Italic can
-    // be covered by a Bold default kept with its fillers.
     expect(
       voice("editor.bold", "poner negrita", {
         "editor.bold": { es: [] },
@@ -261,18 +257,14 @@ describe("findPhraseConflict()", () => {
       kind: "voiceCommand",
       commandId: "editor.bold",
     });
-    // An escape word that starts a Voice Command would type it as text.
     expect(alias("poner", {}, "literal")).toMatchObject({
       kind: "voiceCommand",
       commandId: "editor.uppercase",
     });
-    // The Spoken Punctuation rules still apply first.
     expect(alias("punto")).toEqual({ kind: "duplicate", entryId: "punto" });
     expect(alias("la coma")).toBeNull();
   });
 
-  // Every Command is eligible now, so this walks the whole registry: the
-  // conflict check builds a table per phrase, well past the default budget.
   it("keeps every default phrase clear of every other phrase (registry gate)", () => {
     for (const language of ["en", "es"] as const) {
       for (const id of voiceEligibleCommands()) {

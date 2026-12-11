@@ -71,7 +71,6 @@ describe("loadScene", () => {
       expect(text.text).toBe("My Title");
       expect(text.role).toBe("title");
       expect(text.font.family).toBe("Georgia");
-      // center origin -> top-left bbox: width=600 -> x = 900 - 300 = 600
       expect(text.x).toBe(600);
       expect(text.y).toBe(1305);
     }
@@ -80,7 +79,7 @@ describe("loadScene", () => {
     expect(img.type).toBe("image");
     if (img.type === "image") {
       expect(img.src).toBe("data:image/png;base64,AAA");
-      expect(img.width).toBe(200); // 400 * 0.5
+      expect(img.width).toBe(200);
       expect(img.x).toBe(100);
     }
   });

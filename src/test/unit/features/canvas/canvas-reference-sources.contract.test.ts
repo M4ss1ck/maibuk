@@ -17,16 +17,6 @@ import { canvasReferenceSource } from "@/features/canvas/canvasReferenceSource";
 import { chapterReferenceSource } from "@/features/canvas/chapterReferenceSource";
 import { noteReferenceSource } from "@/features/canvas/noteReferenceSource";
 
-/**
- * Every source has to answer the same way: filter its rows by the query, answer
- * present and missing ids, and open only what it can find. A new host source
- * joins CANVAS_REFERENCE_SOURCES and adds its fixture here, or the registry test
- * fails. Plugin sources join through the contributions registry and are covered
- * by canvas-reference-plugin-sources.test.tsx.
- */
-
-// The Chapter source reads its rows and its targets from the Chapters store, so
-// the two reads are faked here; the store that stays live is the real one.
 const { mockListChapterTitles, mockGetChaptersByIds } = vi.hoisted(() => ({
   mockListChapterTitles: vi.fn(),
   mockGetChaptersByIds: vi.fn(),
@@ -90,16 +80,11 @@ function canvasRow(id: string, title: string): Canvas {
 }
 
 interface HostSourceFixture {
-  /** The id `query` matches, and the only row `list(query)` returns. */
   presentId: string;
-  /** A row that exists but the query does not match. */
   otherId: string;
-  /** An id no source holds. */
   missingId: string;
   query: string;
-  /** The route a present id opens. */
   path: string;
-  /** The route a present id opens, when it is not `${path}/${id}`. */
   openTo?(presentId: string): string;
   seed(): void;
 }
@@ -124,7 +109,6 @@ const HOST_SOURCE_FIXTURES: Record<string, HostSourceFixture> = {
     otherId: "chapter-beta",
     missingId: "chapter-gone",
     query: "alpha",
-    // A Chapter opens at its Book, which is not the Chapter's own id.
     path: "/book",
     openTo: (presentId) => `/book/book-of-${presentId}`,
     seed() {
@@ -219,12 +203,9 @@ interface ContractCase {
   otherId: string;
   missingId: string;
   query: string;
-  /** The route a present id opens; only read when the source navigates. */
   path: string;
-  /** The route a present id opens, when it is not `${path}/${presentId}`. */
   openTo?: string;
   seed?(): void;
-  /** Host sources navigate in-app; a fake may resolve without leaving. */
   callsNavigate: boolean;
 }
 
@@ -264,11 +245,8 @@ const openContext = (
   navigate,
 });
 
-/** Records the Router calls a host source makes when it opens an id. */
 function spyNavigate() {
   const calls: Array<{ to: string; options: unknown }> = [];
-  // NavigateFunction is overloaded (a path, or a history delta); recording the
-  // arguments needs one signature over both.
   const navigate = ((to: unknown, options?: unknown) => {
     calls.push({ to: String(to), options });
   }) as CanvasReferenceOpenContext["navigate"];
@@ -388,8 +366,6 @@ describe.each(contractCases)("canvas reference source: $name", (testCase) => {
     const result = await testCase.source.open(testCase.presentId, openContext(navigate));
     expect(result).toBe("opened");
     if (testCase.callsNavigate) {
-      // A card may carry more state than the way back (the Chapter card names
-      // the Chapter to open); every source still says where it came from.
       expect(calls).toEqual([
         {
           to: testCase.openTo ?? `${testCase.path}/${testCase.presentId}`,

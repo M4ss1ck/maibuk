@@ -8,9 +8,6 @@ import {
 } from "@/features/dictation/types";
 import type { HostMessage } from "@/lib/platform/tauri/dictation";
 
-// The same JSON is read by src-tauri/src/dictation/protocol.rs tests. Typed
-// literals here fail the typecheck when the TypeScript protocol changes; the
-// Rust round-trip fails when the serde attributes drift from them.
 const events: DictationEvent[] = [
   { type: "level", rms: 0.25 },
   { type: "partial", text: "hola" },

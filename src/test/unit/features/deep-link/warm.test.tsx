@@ -83,7 +83,6 @@ describe("DeepLinkHandler warm push", () => {
     });
     const { DeepLinkHandler } = await import("@/components/DeepLinkHandler");
     const { releaseDeepLinkQueue } = await import("@/features/deep-link/bridge");
-    // Ensure gate is released for warm (StartupRedirect would have released)
     releaseDeepLinkQueue();
 
     function BackTester() {

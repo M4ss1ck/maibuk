@@ -7,10 +7,8 @@ import { createTestDatabase } from "@/test/support/db-test-context";
 import { buildBook } from "@/test/support/fixtures";
 
 let testDb: DatabaseAdapter;
-/** The palette's own SELECTs since the last read, in the order it issued them. */
 let selects: string[] = [];
 let rawSelect: <T>(sql: string, params?: unknown[]) => Promise<T>;
-/** What each list view holds before the palette is ever opened. */
 let viewBooks: Book[];
 let viewNotes: Note[];
 let viewCanvases: Canvas[];
@@ -98,7 +96,6 @@ async function insertCanvas(row: CanvasRow): Promise<void> {
   );
 }
 
-/** One palette read, with the SELECTs it issued on their own. */
 async function readPalette() {
   selects = [];
   const entities = await loadPaletteEntities();
@@ -109,7 +106,6 @@ function normalizedSelects(): string[] {
   return selects.map((sql) => sql.replace(/\s+/g, " ").trim());
 }
 
-/** A Book, a Chapter, a Book Note, an Unfiled Note, and a Canvas. */
 async function seedOneOfEach(): Promise<void> {
   await insertBook({ id: "b-alpha", title: "The Sea" });
   await insertChapter({ id: "c-arrival", bookId: "b-alpha", title: "Arrival", order: 1 });

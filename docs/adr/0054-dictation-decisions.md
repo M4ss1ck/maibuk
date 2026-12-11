@@ -211,3 +211,27 @@ Governs: `src-tauri/src/dictation/runner.rs` symbol `cpu_seconds`
 In src-tauri/src/dictation/runner.rs, language_runs gives a single language model its id as the run name and a multilingual model a run name formed from its id and language. The conformance scorer reads transcripts under those run names, so a multilingual model needs one differently named run per language it serves. Dropping the suffix merges or overwrites transcripts for different languages of one model.
 
 Governs: `src-tauri/src/dictation/runner.rs` symbol `language_runs`
+
+### The Dictation protocol fixtures mirror the Rust protocol tests
+
+The events constant in src/test/unit/features/dictation/protocol-parity.test.ts holds typed literals for the same JSON read by the tests in src-tauri/src/dictation/protocol.rs. A TypeScript protocol change fails typecheck on those literals, and serde drift fails the Rust round-trip. Replacing the literals with values derived from one side removes the drift check between the two protocols.
+
+Governs: `src/test/unit/features/dictation/protocol-parity.test.ts`
+
+### The Dictation Session notifies subscribers only when its snapshot changes
+
+In src/features/dictation/session.ts, set() notifies subscribers only when a snapshot patch changes a value. Editors re-register whenever TipTap recreates them, and notifying on every register re-renders editors into a loop that stalls route changes. Always notifying brings that loop back.
+
+Governs: `src/features/dictation/session.ts`
+
+### Voice Command vocabulary gates derive their languages from the model catalog
+
+In src/test/unit/features/dictation/voice-commands.test.ts, LANGUAGES derives every language from MODEL_CATALOG instead of listing languages by hand. The vocabulary tests iterate LANGUAGES and require a full VOICE_VOCABULARY for each one, so a language added to the catalog without a vocabulary fails the gate. Hardcoding the list would let a new catalog language ship without a vocabulary and leave the gate green.
+
+Governs: `src/test/unit/features/dictation/voice-commands.test.ts`
+
+### App-tier whole-line dictation phrases are checked against the production interpreter
+
+In src/test/unit/features/dictation/phrase-conformance.test.ts, the app-tier whole-line phrases (issue #324) are each recorded whole and scored whole, never inferred. Every line was checked against the production interpreter: each is a whole-line voice_command or a Click by Name the registry really derives (defaultWholeLinePhrases), including the Spanish labels. Adding a line the interpreter does not derive asserts coverage the production registry never had.
+
+Governs: `src/test/unit/features/dictation/phrase-conformance.test.ts`

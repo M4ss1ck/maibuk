@@ -39,20 +39,14 @@ function originalSelect(): SelectFn {
   return testDb.select.bind(testDb) as SelectFn;
 }
 
-/** The store's full-list read, as opposed to the single-row reads write paths make. */
 function isCanvasListRead(sql: string): boolean {
   return sql.includes("FROM canvases ORDER BY");
 }
 
-/** The single-row read `loadCanvas` makes for one Canvas, as opposed to its writes. */
 function isCanvasOpenRead(sql: string): boolean {
   return sql.includes("FROM canvases WHERE id = ?");
 }
 
-/**
- * Hold the first canvases SELECT matching `matches` open, after it has captured
- * its rows. Defaults to the gallery's list read.
- */
 function holdFirstCanvasRead(matches: (sql: string) => boolean = isCanvasListRead): {
   release: () => void;
   captured: Promise<void>;
@@ -82,7 +76,6 @@ function holdFirstCanvasRead(matches: (sql: string) => boolean = isCanvasListRea
   return { release, captured };
 }
 
-/** Record every SELECT that reads the whole canvases list. */
 function countCanvasListSelects(): string[] {
   const original = originalSelect();
   const calls: string[] = [];
@@ -116,7 +109,6 @@ describe("useCanvasStore", () => {
       "SELECT title, doc FROM canvases WHERE id = ?",
       [canvas.id]
     );
-    // The viewport is device-local: the stored doc carries content only.
     expect(rows[0].title).toBe("Map");
     const { viewport: _viewport, ...storedContent } = JSON.parse(rows[0].doc as string) as Record<
       string,
@@ -197,7 +189,6 @@ describe("useCanvasStore", () => {
     const rows = await testDb.select<{ doc: string }[]>(
       "SELECT doc FROM canvases WHERE id = 'bad'"
     );
-    // Recovery persists content only; the viewport stays device-local.
     const { viewport: _viewport, ...storedContent } = JSON.parse(rows[0].doc) as Record<
       string,
       unknown
@@ -612,7 +603,6 @@ describe("useCanvasStore", () => {
     expect(state.past).toHaveLength(before);
     expect(state.revision).toBe(revisionBefore);
     expect(state.dirty).toBe(false);
-    // The view lives in Reading Position, not the synced row.
     expect(useReadingPositionStore.getState().getCanvasViewport(canvas.id)).toEqual({
       x: 5,
       y: 6,
@@ -709,7 +699,6 @@ describe("useCanvasStore", () => {
     expect(useCanvasStore.getState().revision).toBe(revision);
     expect(useCanvasStore.getState().past).toHaveLength(pastLength);
 
-    // Clearing fields that are already unset is not a change either.
     useCanvasStore.getState().addEdge({ id: "other", source: "b", target: "a" });
     const revisionAfterAdd = useCanvasStore.getState().revision;
     const pastAfterAdd = useCanvasStore.getState().past.length;
@@ -800,7 +789,6 @@ describe("useCanvasStore", () => {
       await held.captured;
 
       await testDb.execute("UPDATE canvases SET title = ? WHERE id = ?", ["New", "canvas"]);
-      // A newer read applies first; the held one must not replace it.
       await useCanvasStore.getState().refreshCanvases();
 
       held.release();
@@ -861,7 +849,6 @@ describe("useCanvasStore", () => {
       const openingA = useCanvasStore.getState().loadCanvas("a");
       await held.captured;
 
-      // The newer load lands first; the older read must not replace it.
       await useCanvasStore.getState().loadCanvas("b");
       held.release();
       await openingA;
@@ -975,7 +962,6 @@ describe("placing with armed tools (#696)", () => {
   it("keeps a node whose text was typed and then cleared", () => {
     const store = useCanvasStore.getState();
     store.placeTextBox(placed());
-    // The editor reports it once it has seen text, even if the html is blank again.
     store.updateTextBox("placed", { html: "<p></p>" });
     store.endNodeEdit();
     expect(ids()).toEqual(["existing", "placed"]);
@@ -1000,7 +986,6 @@ describe("placing with armed tools (#696)", () => {
     store.updateTextBox("placed", { backgroundColor: "#123456" });
     store.endNodeEdit();
     expect(ids()).toEqual(["existing"]);
-    // The commit reached the session with the node in it, so the removal must too.
     expect(useCanvasStore.getState().revision).toBe(2);
     store.undo();
     expect(ids()).toEqual(["existing"]);
@@ -1459,7 +1444,6 @@ describe("canvas images (#813)", () => {
     store.updateImageNode("img", { alt: "  A cat  " });
     expect(imageAt("img")).toMatchObject({ alt: "A cat" });
 
-    // Nothing changes: neither a commit nor a revision.
     const revision = useCanvasStore.getState().revision;
     store.updateImageNode("img", { alt: "A cat", width: 320, height: 200 });
     expect(useCanvasStore.getState().revision).toBe(revision);

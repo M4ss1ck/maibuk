@@ -25,12 +25,6 @@ import {
 import type { InstalledPlugin, PluginLifecycle } from "@/features/plugins/types";
 import { type PluginContributionId } from "@/features/plugins/types";
 
-/**
- * Plugin-declared Canvas Reference sources join the host ones in the registry
- * (#836): one source per contribution, resolved through the Plugin's broker,
- * and never live until the Plugin registers.
- */
-
 function referenceNode(id: string, source: string, targetId: string): CanvasNode {
   return { id, kind: "reference", source, targetId, position: { x: 0, y: 0 } };
 }
@@ -250,7 +244,6 @@ describe("useResolveCanvasReferences() with Plugin sources", () => {
       current: [referenceNode("node-1", "plugin.acme.cards", "card-2")],
     });
 
-    // Coming back re-asks card-1; the new node then asks card-2.
     await waitFor(() => expect(brokerRequest).toHaveBeenCalledTimes(3));
     expect(brokerRequest).toHaveBeenLastCalledWith("canvasReference.resolve", {
       source: "cards",
@@ -269,7 +262,6 @@ describe("useResolveCanvasReferences() with Plugin sources", () => {
     act(() => {
       unregisterPlugin("acme");
     });
-    // While it was off, the item went away.
     brokerRequest.mockResolvedValue({ "card-1": { status: "missing" } });
     act(() => {
       registerPlugin([referenceDef("acme", "Acme", "cards")]);

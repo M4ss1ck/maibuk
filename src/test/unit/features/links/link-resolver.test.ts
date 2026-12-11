@@ -1,4 +1,3 @@
-// src/test/unit/features/links/link-resolver.test.ts
 import { describe, expect, it } from "vitest";
 import { resolveLink, type ResolverData } from "@/features/links/link-resolver";
 
@@ -30,7 +29,7 @@ describe("resolveLink", () => {
       bookId: "b1",
       exists: true,
     });
-    expect(resolveLink("maibuk://note-heading/n1/h-1", undefined, data)).toBeNull(); // no such heading stored, but parses
+    expect(resolveLink("maibuk://note-heading/n1/h-1", undefined, data)).toBeNull();
   });
 
   it("falls back to label when URI id is gone", () => {
@@ -55,8 +54,7 @@ describe("resolveLink", () => {
     expect(resolveLink("Nonexistent", undefined, data)).toBeNull();
   });
 
-  it("rejects old staged book/chapter URIs as malformed (parse returns null)", () => {
-    // These were the staged shapes that broke stored links; they must now be rejected
+  it("rejects old staged book/chapter URIs as malformed (parse returns null), the staged shapes that broke stored links", () => {
     expect(resolveLink("maibuk://book/other/chapter/c1", undefined, data)).toBeNull();
     expect(resolveLink("maibuk://book/b1/chapter/c1", undefined, data)).toBeNull();
     expect(resolveLink("maibuk://book/b1/chapter/c1/heading/h-1", undefined, data)).toBeNull();
@@ -66,7 +64,6 @@ describe("resolveLink", () => {
   it("resolves encoded heading ids", () => {
     const tricky = "a/b c";
     const encoded = encodeURIComponent(tricky);
-    // Add a heading with tricky id to data
     const data2: ResolverData = {
       ...data,
       headings: [...data.headings, { id: tricky, chapterId: "c1", text: "Tricky" }],

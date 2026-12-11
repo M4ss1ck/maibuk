@@ -1,8 +1,3 @@
-/**
- * The undo history (#745): one per open Map, in memory, capped so a long
- * drawing session cannot grow it without bound.
- */
-
 import { describe, expect, it } from "vitest";
 import { createHistory } from "@/features/covers/editor/history";
 

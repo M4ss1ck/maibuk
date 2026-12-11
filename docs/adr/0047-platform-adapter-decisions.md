@@ -385,3 +385,9 @@ Governs: `src/components/editor/clipboard.ts`
 openAuthorLibrary in src/components/library/WebLibraryGate.tsx imports @/lib/db and @/lib/platform/web/database with dynamic import(). The web adapter is the only reader of the old IndexedDB copy, and a static import would pull web-only modules into the desktop and Android bundles.
 
 Governs: `src/components/library/WebLibraryGate.tsx`
+
+### The deep-link bridge tests settle deferred promises by hand
+
+In src/test/unit/features/deep-link/bridge.test.ts, deferred returns a promise the test resolves or rejects by hand. Settling by hand keeps the bridge pending state exact at each assertion instead of racing timers, so a pending-state check cannot pass or flake on a timer tick. Replacing it with timed delays makes the bridge tests timing-sensitive.
+
+Governs: `src/test/unit/features/deep-link/bridge.test.ts`

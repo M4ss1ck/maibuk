@@ -1219,3 +1219,45 @@ Governs: `src/features/canvas/write.ts`
 In src/features/canvas/write.ts, parseStoredRaw parses JSON without merging defaults or validating it, for docContentKey comparison in applyCanvasSnapshotData. A raw parse keeps newer or corrupt stored docs comparable to the incoming snapshot instead of normalized equivalents. Using parseStoredDoc there would mask real doc differences and misclassify the Change kind.
 
 Governs: `src/features/canvas/write.ts`
+
+### The fake clock drains two jsdom frames before each Item Menu test
+
+In src/test/unit/features/canvas/canvas-nodes.test.tsx, TWO_FRAMES_MS is 32 and the node Item Menu afterEach advances the fake clock by it when fake timers are on. jsdom runs requestAnimationFrame from a setInterval it caches for the window and clears that interval only inside the tick, so a tick left on the fake clock leaves a handle real timers cannot clear. Without the drain the window never animates again and React Aria deferred focus never lands in later tests.
+
+Governs: `src/test/unit/features/canvas/canvas-nodes.test.tsx`
+
+### A held Canvas read is released only after it captures its rows
+
+holdFirstCanvasRead in src/test/unit/features/canvas/canvas-store.test.ts holds the first matching canvases SELECT open after the original read captures its rows, defaulting to the gallery list read. The capture point is the ordering the race tests rely on. Releasing the gate before capture would let the held read finish before the newer read lands, so the test would no longer prove the newer read wins.
+
+Governs: `src/test/unit/features/canvas/canvas-store.test.ts`
+
+### The Plugin reference test sink mirrors a real Plugin open request
+
+pluginOpensItsPage in src/test/unit/features/canvas/plugin-reference-source.test.ts makes the mocked Plugin open request open its page as a real Plugin request does. The host source under test calls that request and expects the navigation and return target a real Plugin produces. A sink that only resolved would hide a broken page open behind a passing result.
+
+Governs: `src/test/unit/features/canvas/plugin-reference-source.test.ts`
+
+### The Canvas link test wrapper mirrors the focusable React Flow node wrapper
+
+inFlowNode in src/test/unit/features/canvas/text-box-links.test.tsx renders the node the way React Flow renders it, in a focusable wrapper around it. React Flow puts keyboard focus on that wrapper, so the keyboard gesture only reaches the node through it. Rendering the bare node would send Shift+F10 somewhere a real Canvas never puts it.
+
+Governs: `src/test/unit/features/canvas/text-box-links.test.tsx`
+
+### The open Text Box test render mirrors the F2 opening path
+
+renderOpenTextBox in src/test/unit/features/canvas/text-box-open-selection.test.tsx renders a Text Box already open for editing the way F2 opens it. The deferred TipTap opening path the suite guards only exists on that real opening path. Rendering a resting node instead would not exercise opening at all.
+
+Governs: `src/test/unit/features/canvas/text-box-open-selection.test.tsx`
+
+### The Canvas Widget document test helper mirrors the exact bytes buildWidgetDocument injects
+
+injection in src/test/unit/features/canvas/widget-document.test.ts builds the same meta CSP and script bytes that buildWidgetDocument in src/features/canvas/widgetDocument.ts places in author HTML, with token and storage JSON escaped for <. Mirroring the exact bytes makes the string tests assert production output rather than a reworded copy. Letting the helper drift from buildWidgetDocument would pass tests against bytes no Widget document contains.
+
+Governs: `src/test/unit/features/canvas/widget-document.test.ts`
+
+### The Canvas Widget keyboard helper opens the Item Menu as a keyboard author does
+
+openItemMenu in src/test/unit/features/canvas/widget-node-keyboard.test.tsx opens the focused node Item Menu with Shift+F10 the way a keyboard author does. That gesture is the keyboard route the Widget node tests exist to prove. Opening the menu through a direct call would pass while the Shift+F10 route stayed broken.
+
+Governs: `src/test/unit/features/canvas/widget-node-keyboard.test.tsx`

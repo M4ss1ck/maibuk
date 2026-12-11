@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   onClose: vi.fn(),
 }));
 
-// The real strings: the controls' accessible names are part of what is asserted.
 vi.mock("react-i18next", async (importOriginal) => {
   const { default: en } = await import("@/locales/en.json");
   const lookup = (key: string): unknown =>
@@ -119,8 +118,6 @@ describe("LabelInspectorCard keyboard controls", () => {
     const user = userEvent.setup();
     renderCard();
 
-    // The card never takes focus on its own (a Label being written keeps it),
-    // so Tab walks in: Close first, then the font Select.
     await user.tab();
     await user.tab();
     expect(fontTrigger()).toHaveFocus();
@@ -260,8 +257,6 @@ describe("LabelInspectorCard keyboard controls", () => {
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "Color" });
 
-    // The first preset is #ef4444; every swatch shares one unresolved mock
-    // label, so it is picked by its place in the list.
     const swatch = within(dialog).getAllByRole("option")[0];
     swatch.focus();
     await user.keyboard("{Enter}");
@@ -328,8 +323,6 @@ describe("LabelInspectorCard keyboard controls", () => {
     storeLabel("fixed");
     renderCard({ sizing: "fixed" }, onStyleChange);
 
-    // Close, font, size and its two steppers, bend and its two steppers, color,
-    // the two radio groups, then Auto width.
     for (let tab = 0; tab < 12; tab++) await user.tab();
     const autoWidth = screen.getByRole("button", { name: "Auto width" });
     expect(autoWidth).toHaveFocus();
@@ -357,7 +350,6 @@ describe("LabelInspectorCard keyboard controls", () => {
       const user = userEvent.setup();
       renderCard({ locked: true, sizing: "fixed" });
 
-      // Walk the whole card, trying to type and step at every stop.
       for (let stop = 0; stop < 12; stop += 1) {
         await user.tab();
         await user.keyboard("48{ArrowDown}{ArrowRight}{Enter}");

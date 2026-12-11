@@ -216,7 +216,6 @@ describe("EPUB import service", () => {
 
   it("creates book, chapters, assets, metadata, styles, structure, and chapter mappings", async () => {
     mockScanEpub.mockReturnValue(lossyReport);
-    // Stored-result reads after the writes.
     mockSelect
       .mockResolvedValueOnce([
         {
@@ -309,9 +308,6 @@ describe("EPUB import service", () => {
       off();
     }
 
-    // The cleanup is one atomic batch, so a failed removal leaves nothing half
-    // deleted. Assert on the statements the batch carries, not on separate
-    // execute() calls.
     expect(mockExecuteAtomic).toHaveBeenCalledTimes(1);
     const statements = (mockExecuteAtomic.mock.calls[0][0] as AtomicStatement[]).map((statement) =>
       typeof statement === "string" ? { sql: statement, params: undefined } : statement
@@ -330,7 +326,6 @@ describe("EPUB import service", () => {
       }
     }
 
-    // `links` has no foreign key at all: its rows go through the Chapter ids.
     const linkDeletes = statements.filter((statement) =>
       statement.sql.includes("DELETE FROM links")
     );
@@ -339,12 +334,9 @@ describe("EPUB import service", () => {
       expect(statement.params).toContain("book-1");
     }
 
-    // Shared removal path: no tombstone for a book that was never synced.
     for (const statement of statements) {
       expect(statement.sql).not.toContain("sync_tombstones");
     }
-    // The cleanup is a local write: its Change refreshes the views so no
-    // phantom book lingers (ADR 0026 rejects labelling local writes remote).
     expect(origins).toEqual(["local"]);
   });
 });

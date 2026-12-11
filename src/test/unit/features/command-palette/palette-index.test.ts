@@ -247,7 +247,6 @@ describe("palette-index empty query", () => {
     expect(searchPalette(index, query("library", ""))).toEqual([]);
   });
 
-  /** An item for a suggested key, so the index holds what the screen offers. */
   function suggestedItem(key: string, extra?: Partial<PaletteItem>): PaletteItem {
     const [kind, ...rest] = key.split(":");
     const id = rest.join(":");

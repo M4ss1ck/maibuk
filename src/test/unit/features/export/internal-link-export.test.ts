@@ -45,7 +45,6 @@ describe("rewriteInternalLinksForExport", () => {
       firstChapterHref: "text/chapter1.xhtml",
     });
     expect(result).toContain("https://e.com");
-    // Unknown internal target is dropped to a non-navigating placeholder.
     expect(result).not.toContain("maibuk://chapter/missing");
   });
 });

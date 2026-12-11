@@ -1,6 +1,3 @@
-// Gate-lane checks on the Dictation phrase conformance lane (issue #285): the
-// recording script must keep covering every default phrase's units, and the
-// scorer must turn transcripts into the right verdicts. No model runs here.
 import { describe, expect, it } from "vitest";
 import { INITIAL_INTERPRETER_STATE, interpret } from "@/features/dictation/interpreter";
 import { entriesFor, catalogCapabilities } from "@/features/dictation/spoken-punctuation";
@@ -29,26 +26,22 @@ const LANGUAGES: DictationLanguage[] = ["en", "es"];
 const NO_PUNCTUATION = { casing: false, punctuation: false, streaming: true };
 const PUNCTUATES = { casing: true, punctuation: true, streaming: true };
 
-/** The demonstrative mark clips (issue #268), recorded as whole clips. */
 const NEW_VOICE: Record<DictationLanguage, readonly string[]> = {
   en: ["make bold that", "remove italics that", "bold that", "underline that"],
   es: ["poner negrita eso", "quitar cursiva esto", "negrita eso", "subrayado esto"],
 };
 
-/** Near misses of the new shape that must stay text. */
 const NEW_PROSE: Record<DictationLanguage, readonly string[]> = {
   en: ["I said that.", "Make that bold.", "That is bold."],
   es: ["Eso es negrita.", "Pon eso en negrita.", "Dije eso."],
 };
 
-/** The spoken keys of a language's default demonstrative mark phrases. */
 function thatSpokenKeys(language: DictationLanguage): Set<string> {
   return new Set(
     voiceThatPhrases(language).map(({ phrase }) => spokenWords(phrase, language).join(" "))
   );
 }
 
-/** Every clip heard exactly as it was read. */
 function perfectClips(language: DictationLanguage): Clip[] {
   return phraseItems(language).map((item) => ({ itemId: item.id, finals: [item.say] }));
 }
@@ -61,8 +54,6 @@ describe("the recording script", () => {
   });
 
   it.each(LANGUAGES)("%s: every voice line is a default phrase", (language) => {
-    // A demonstrative line ("bold that", "poner negrita eso") is a whole-clip
-    // that phrase, matched by its spoken key, not a verb-target pair.
     const that = thatSpokenKeys(language);
     for (const item of phraseItems(language).filter((entry) => entry.kind === "voice")) {
       if (that.has(spokenWords(item.say, language).join(" "))) continue;
@@ -142,8 +133,6 @@ describe("the recording script", () => {
   });
 
   it("records which prose sentences fire on their text alone", () => {
-    // These are findings the lane reports, not choices: a change to the
-    // defaults that fixes or adds one should update this list on purpose.
     const firing = LANGUAGES.flatMap((language) =>
       phraseItems(language)
         .filter((item) => item.kind === "prose")
@@ -161,12 +150,6 @@ describe("the recording script", () => {
   });
 
   it.each(LANGUAGES)("%s: every app line runs a command or a click on its own text", (language) => {
-    // App-tier whole-line phrases (issue #324): each clip is recorded whole
-    // and scored whole, never inferred. Every line below was checked
-    // against the production interpreter: each is a whole-line
-    // voice_command or a Click by Name the registry really derives
-    // (defaultWholeLinePhrases), including the Spanish labels ("Ir a
-    // Notas", "Sincronizar ahora", "Pulsar Escape").
     const capabilities = catalogCapabilities(language);
     const table = defaultTable(language, capabilities);
     for (const item of phraseItems(language).filter((entry) => entry.kind === "app")) {
@@ -197,8 +180,6 @@ describe("the recording script", () => {
     for (const item of items.filter((entry) => entry.kind === "app")) {
       expect(item.id.startsWith("a-")).toBe(true);
     }
-    // The script still says every verb and every target at least once: the
-    // app lines are whole clips and contribute no units.
     const said = items
       .filter((item) => item.kind === "voice")
       .map((item) => splitVoicePhrase(item.say, language));
@@ -242,8 +223,6 @@ describe("scoreModel()", () => {
 
   it("reports missing clips", () => {
     const score = scoreModel({ language: "en", capabilities: PUNCTUATES, clips: [] });
-    // App and names clips are reported as "not recorded" in their own
-    // sections and never fail the lane, so they are not missing items.
     expect(score.missingItems).toHaveLength(
       phraseItems("en").filter((item) => !["app", "names", "alone"].includes(item.kind)).length
     );
@@ -257,9 +236,7 @@ describe("scoreModel()", () => {
     const score = scoreModel({ language: "en", capabilities: PUNCTUATES, clips });
     const rate = (phrase: string) => score.phrases.find((row) => row.row.phrase === phrase)?.rate;
     expect(rate("make quote")).toBe(0);
-    // "quote" was said only in "make quote"; "apply quote" is inferred from it.
     expect(rate("apply quote")).toBe(0);
-    // "make" was heard, and "block quote" was heard in its own clip.
     expect(rate("make block quote")).toBe(1);
     expect(score.phrases.find((row) => row.row.phrase === "apply quote")?.source).toBe("inferred");
   });
@@ -318,7 +295,6 @@ describe("scoreModel()", () => {
     expect(makeItBold).toMatchObject({ takes: 1, triggered: 1, firesOnText: false });
     const useCode = score.prose.find((row) => row.item.say === "Use code.");
     expect(useCode?.firesOnText).toBe(true);
-    // 3 sentences fire on their text, plus the misheard one.
     expect(score.proseTriggers).toBe(4);
     expect(score.misheardProseTriggers).toBe(1);
   });
@@ -337,7 +313,6 @@ describe("scoreModel()", () => {
   });
 
   it("a verb or target in a clip split over two lines is not heard", () => {
-    // "quote" is said only in "make quote"; split, it proves nothing.
     const clips = perfectClips("en").map((clip) =>
       clip.itemId === "v-make-quote" ? { ...clip, finals: ["Make", "quote."] } : clip
     );
@@ -346,8 +321,6 @@ describe("scoreModel()", () => {
   });
 
   it("carries the interpreter state from one line of a clip to the next", () => {
-    // "punto y aparte" leaves a sentence start behind it; the next line is
-    // interpreted after it, as a session would, and still counts once.
     const item = phraseItems("es").find((entry) => entry.say.startsWith("fin"))?.id;
     const clips = perfectClips("es").map((clip) =>
       clip.itemId === item
@@ -382,7 +355,6 @@ describe("scoreModel()", () => {
     const score = scoreModel({ language: "es", capabilities: NO_PUNCTUATION, clips });
     const rate = (phrase: string) => score.phrases.find((row) => row.row.phrase === phrase)?.rate;
     expect(rate("quitar negrita")).toBe(1);
-    // "quitar" was heard, and "cursiva" was heard in its own clip.
     expect(rate("quitar cursiva")).toBe(1);
   });
 
@@ -425,7 +397,6 @@ describe("scoreModel()", () => {
         (row) => row.row.kind === "voice_that" && row.row.phrase === "make bold that"
       )
     ).toMatchObject({ source: "recorded", rate: 1 });
-    // A that phrase nobody recorded is neither counted nor missing.
     expect(
       score.phrases.some(
         (row) => row.row.kind === "voice_that" && row.row.phrase === "set boldface that"
@@ -446,7 +417,6 @@ describe("scoreModel()", () => {
     const rate = (say: string) => score.app.find((row) => row.item.say === say)?.rate;
     expect(rate("click two")).toBe(0);
     expect(rate("click three")).toBe(1);
-    // The app lane never moves the ship bar.
     expect(score.hitRate).toBe(1);
   });
 
@@ -555,9 +525,6 @@ describe("the names tier (issue #274)", () => {
     const capabilities = PUNCTUATES;
     const table = defaultTable("en", capabilities);
     expect(typedText(["We met", "Siobhan today."], table, capabilities)).toBe(
-      // A line that continues a sentence loses the capital the model gave it,
-      // so a name the model starts a line with is typed wrong: a miss the
-      // names tier must see, since models end a line before unknown words.
       "We met siobhan today."
     );
     expect(
@@ -574,8 +541,6 @@ describe("the names tier (issue #274)", () => {
   it("scores only the name words, over every take", () => {
     const item = siobhan();
     const names = item.names ?? [];
-    // A second take heard all in lowercase misses every name in it, and the
-    // words around the names never count either way.
     const clips = [
       ...perfectClips("en"),
       { itemId: item.id, finals: [item.say.toLowerCase().replace(/\w+$/, "mumble")] },

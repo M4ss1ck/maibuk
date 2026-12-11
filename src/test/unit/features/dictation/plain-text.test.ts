@@ -125,7 +125,6 @@ describe("planFieldEdits", () => {
 
   it("trims a trailing space before a closing mark", () => {
     const plan = planFieldEdits("Hello ", 6, 6, [{ kind: "text", text: ", world" }], false);
-    // "," is a closing mark: the space is trimmed and no leading space added.
     expect(plan.value).toBe("Hello, world");
     checkInvariant("Hello ", plan);
   });
@@ -251,7 +250,6 @@ describe("field history and scratch", () => {
     history = first.next;
     const edited = `${first.plan.value}X`;
     const second = dictate(history, edited, [{ kind: "text", text: "three" }], false);
-    // recordFieldInsert saw valueBefore !== expected and dropped old entries.
     history = second.next;
     const scratch = planFieldScratch(history, second.plan.value);
     expect(scratch.outcome).toBe("removed");

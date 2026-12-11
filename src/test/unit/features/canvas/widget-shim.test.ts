@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Canvas Widget shim, called directly in jsdom the way frame-shim.test.ts
- * drives the Frame shim: a fake window, a fake parent, and a fake MessagePort.
- * This proves the synchronous first-paint tokens, the one parent-only init
- * handshake, the theme updates over the transferred port, and the Esc, Alt,
- * wheel and contextmenu relay, without a host.
- */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -116,8 +109,6 @@ function fire(
 ): void {
   if (target) Object.defineProperty(event, "target", { value: target, configurable: true });
   const candidate = event as Event;
-  // fire() calls the registered listeners itself instead of going through DOM
-  // dispatch, so honour stopImmediatePropagation the way a real dispatch would.
   let stopped = false;
   if (typeof candidate.stopImmediatePropagation === "function") {
     const stop = candidate.stopImmediatePropagation.bind(candidate);
@@ -353,8 +344,6 @@ describe("widgetShim() input relay", () => {
     const fake = port();
     init(harness, fake);
 
-    // The Alt-drag's pointerdown lands on the host and blurs the frame; an Alt
-    // up sent then would hand the pointer back to the frame mid-drag.
     fire(harness, "keydown", new KeyboardEvent("keydown", { key: "Alt" }));
     fire(harness, "blur", new Event("blur"));
     expect(fake.postMessage).toHaveBeenCalledTimes(2);

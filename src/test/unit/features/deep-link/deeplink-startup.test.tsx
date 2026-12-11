@@ -222,9 +222,6 @@ describe("StartupRedirect deep-link cold handling", () => {
         </MemoryRouter>
       );
       await screen.findByText("restored screen");
-      // The gate opens in a transition and the route suspends, so the screen
-      // and PathTracker's passive effect land in one commit; React may flush
-      // that effect after findByText resolves. Wait for the write itself.
       await waitFor(() => expect(useSettingsStore.getState().lastPath).toBe(to));
     } finally {
       unsubscribe();

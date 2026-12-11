@@ -80,7 +80,6 @@ function nodeProps(node: WidgetCanvasNode) {
   } as Parameters<typeof WidgetNode>[0];
 }
 
-/** The wrapper React Flow puts around every node and focuses for the keyboard. */
 function FlowNode({ node }: { node: WidgetCanvasNode }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a Canvas node wrapper is a div, as React Flow renders it.
@@ -115,7 +114,6 @@ beforeEach(() => {
   });
 });
 
-/** The one load handshake, returning the MessagePort the Widget received. */
 function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
   const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
   fireEvent.load(frame);
@@ -301,8 +299,6 @@ describe("a Canvas Widget's iframe", () => {
 describe("a Canvas Widget's buffered storage", () => {
   let restoreChannel: () => void;
 
-  // jsdom's real MessagePort delivers on a task that `await act` does not flush.
-  // The microtask channel makes a posted bag observable before the next act.
   beforeEach(() => {
     restoreChannel = installMicrotaskMessageChannel();
   });
@@ -310,8 +306,6 @@ describe("a Canvas Widget's buffered storage", () => {
     restoreChannel();
   });
 
-  // A zustand setState copies the action into a new state object, so vi.spyOn
-  // here would leak into later tests. Replace the action with a fresh mock.
   function spySave() {
     const save = vi.fn(realSaveWidgetStorage);
     useCanvasStore.setState({ saveWidgetStorage: save });
@@ -330,7 +324,6 @@ describe("a Canvas Widget's buffered storage", () => {
     });
   }
 
-  /** The frame's root; double-clicking it is how this harness enters interact mode. */
   function activate(frame: HTMLIFrameElement) {
     fireEvent.dblClick(frame.parentElement as HTMLElement);
   }
@@ -353,7 +346,6 @@ describe("a Canvas Widget's buffered storage", () => {
     expect(save).not.toHaveBeenCalled();
     expect(storedBag()).toEqual({});
 
-    // A code edit rebuilds the frame with the pending bag: both messages arrived.
     await act(async () => {
       useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
     });
@@ -436,8 +428,6 @@ describe("a Canvas Widget's buffered storage", () => {
     const port = captureWidgetPort(frame);
 
     await postStorage(port, { theme: "dark" });
-    // A code edit shows the still-pending bag in srcdoc, proving the message
-    // arrived before unmount's layout cleanup flushes it.
     await act(async () => {
       useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
     });
@@ -459,7 +449,6 @@ describe("a Canvas Widget's buffered storage", () => {
     await act(async () => {
       useCanvasStore.getState().previewWidgetHtml("widget", "<p>Edited</p>");
     });
-    // The invalid bag never replaced the pending one.
     await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain('"good":"1"'));
     expect(frame.getAttribute("srcdoc")).not.toContain('"bad"');
 

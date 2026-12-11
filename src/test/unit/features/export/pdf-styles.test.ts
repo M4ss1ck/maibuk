@@ -1,6 +1,5 @@
 import { vi, describe, expect, it } from "vitest";
 
-// Mock StyleSheet.create to pass through styles (avoid react-pdf internals)
 vi.mock("@react-pdf/renderer", () => ({
   StyleSheet: {
     create: (styles: Record<string, unknown>) => styles,
@@ -15,51 +14,42 @@ describe("createPdfStyles()", () => {
   it("returns an object with expected style keys", () => {
     const styles = createPdfStyles(DEFAULT_PDF_OPTIONS);
 
-    // Page styles
     expect(styles).toHaveProperty("coverPage");
     expect(styles).toHaveProperty("contentPage");
 
-    // Cover
     expect(styles).toHaveProperty("coverImage");
     expect(styles).toHaveProperty("coverTitle");
     expect(styles).toHaveProperty("coverSubtitle");
     expect(styles).toHaveProperty("coverAuthor");
 
-    // TOC
     expect(styles).toHaveProperty("tocContainer");
     expect(styles).toHaveProperty("tocTitle");
     expect(styles).toHaveProperty("tocEntry");
     expect(styles).toHaveProperty("tocLink");
 
-    // Chapter
     expect(styles).toHaveProperty("chapterHeader");
     expect(styles).toHaveProperty("chapterNumber");
     expect(styles).toHaveProperty("chapterTitle");
 
-    // Typography
     expect(styles).toHaveProperty("paragraph");
     expect(styles).toHaveProperty("heading1");
     expect(styles).toHaveProperty("heading2");
     expect(styles).toHaveProperty("heading3");
 
-    // Lists
     expect(styles).toHaveProperty("list");
     expect(styles).toHaveProperty("listItem");
     expect(styles).toHaveProperty("bullet");
     expect(styles).toHaveProperty("listItemContent");
 
-    // Other blocks
     expect(styles).toHaveProperty("blockquote");
     expect(styles).toHaveProperty("sceneBreak");
     expect(styles).toHaveProperty("image");
     expect(styles).toHaveProperty("table");
 
-    // Endnotes
     expect(styles).toHaveProperty("endnotes");
     expect(styles).toHaveProperty("endnotesTitle");
     expect(styles).toHaveProperty("endnote");
 
-    // Inline
     expect(styles).toHaveProperty("bold");
     expect(styles).toHaveProperty("italic");
     expect(styles).toHaveProperty("underline");
@@ -67,7 +57,6 @@ describe("createPdfStyles()", () => {
     expect(styles).toHaveProperty("footnoteRef");
     expect(styles).toHaveProperty("link");
 
-    // Page number
     expect(styles).toHaveProperty("pageNumber");
   });
 
@@ -95,8 +84,6 @@ describe("createPdfStyles()", () => {
 
     expect(styles.paragraph.fontFamily).toEqual(families);
     expect(styles.coverTitle.fontFamily).toEqual(families);
-    // react-pdf picks the first family that can draw each code point, so code
-    // stays monospace for ASCII and the embedded font draws the rest.
     expect(styles.codeBlockText.fontFamily).toEqual(["Courier", ...families]);
     expect(styles.codeInline.fontFamily).toEqual(["Courier", ...families]);
   });
@@ -156,9 +143,6 @@ describe("createPdfStyles()", () => {
   it("uses ratio values for lineHeight (react-pdf multiplies by fontSize)", () => {
     const styles = createPdfStyles(DEFAULT_PDF_OPTIONS);
 
-    // react-pdf resolves `lineHeight: N` as `N * fontSize` in points.
-    // A value of 19 with fontSize 12 would produce 228pt lines — hanging the layout.
-    // Correct ratios: desiredPt / fontSize  (e.g. 19pt / 12pt ≈ 1.6)
     const paragraph = styles.paragraph as Record<string, unknown>;
     expect(paragraph.lineHeight).toBeCloseTo(1.6, 1);
 

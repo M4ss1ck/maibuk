@@ -1,10 +1,3 @@
-/**
- * A targeted Plugin Command in the Command Palette (#446): the palette reads
- * the shared Command states, so a Command enabled by the context-target
- * resolver is listed as runnable and runs with the Chapter's target when the
- * author presses Enter. With no context it goes back to the palette's ordinary
- * disabled/unavailable rule.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCommandItems } from "@/features/command-palette/command-items";
 import { pluginCommandBindings } from "@/features/plugins/commands";

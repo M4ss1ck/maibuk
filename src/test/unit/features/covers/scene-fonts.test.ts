@@ -18,7 +18,7 @@ describe("collectFonts", () => {
     const a = createTextLayer({ role: "title", text: "A", docWidth: 1800, docHeight: 2700 });
     const b = createTextLayer({ role: "author", text: "B", docWidth: 1800, docHeight: 2700 });
     const c = createTextLayer({ role: "subtitle", text: "C", docWidth: 1800, docHeight: 2700 });
-    b.font.family = a.font.family; // duplicate family
+    b.font.family = a.font.family;
     s.layers.push(a, b, c);
     const fonts = collectFonts(s);
     expect(fonts).toContain(a.font.family);

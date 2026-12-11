@@ -111,7 +111,6 @@ describe("book write path", () => {
 
     const after = await readBookRow("b1");
     expect(after.status).toBe("archived");
-    // updated_at is the sync clock and still bumps.
     expect(after.updated_at).toBeGreaterThanOrEqual(before.updated_at as number);
     expect(after.content_updated_at).toBe(before.content_updated_at);
     expect(changes).toEqual([{ entity: "book", id: "b1", origin: "local", kind: "metadata" }]);
@@ -211,8 +210,6 @@ describe("book write path", () => {
       execute: realDb.execute.bind(realDb),
       select: async <T>(sql: string, params?: unknown[]): Promise<T> => {
         selects++;
-        // Existing-row read succeeds; the post-write read-back fails after
-        // the durable write.
         if (selects > 1) throw new Error("read failed");
         return realDb.select<T>(sql, params);
       },

@@ -139,8 +139,6 @@ describe("Dictation Session", () => {
     expect(host.start).not.toHaveBeenCalled();
     expect(session.getSnapshot().status).toBe("idle");
   });
-  // Editors re-register whenever TipTap recreates them; a notification for
-  // every register re-rendered them into a loop that stalled route changes.
   it("notifies only when the snapshot actually changes", () => {
     const session = makeSession();
     const listener = vi.fn();
@@ -589,8 +587,6 @@ describe("Dictation Session", () => {
   it("resets an unavailable previous target's history when focus moves", async () => {
     const resetField = vi.fn();
     const session = makeSession();
-    // A field that lost the caret reports unavailable, but it is still
-    // registered: taking focus elsewhere must still drop its history.
     session.register({
       ...fakeTarget("field"),
       resetScratch: resetField,
@@ -1017,7 +1013,6 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     });
   }
 
-  // "go notes" is the navigating Voice Command; anything else is plain prose.
   const routeForHandoff = (text: string): RouteResult | null =>
     text === "go notes" ? { kind: "voice_command", id: "global.gotoNotes", polarity: null } : null;
 
@@ -1045,12 +1040,9 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     host.emit({ type: "final", text: "go notes", latencyMs: 5 });
     expect(runCommand).toHaveBeenCalledWith("global.gotoNotes");
 
-    // The route change unmounts the old editor while the run is pending.
     unregisterOld();
     expect(session.getSnapshot().status).toBe("listening");
 
-    // A line finishing mid-window queues instead of routing; partials are
-    // shown nowhere.
     host.emit({ type: "partial", text: "hel" });
     host.emit({ type: "final", text: "hello", latencyMs: 5 });
     expect(oldTarget.commits).toEqual([]);
@@ -1070,9 +1062,6 @@ describe("Dictation Session navigation hand-off (#320)", () => {
         polarity: null,
       })
     );
-    // The window already closed at focus: the timer never starts. Time passes
-    // past the hand-off wait, then a later line must still route live into the
-    // new editor. That commit is the witness that the Session kept listening.
     vi.advanceTimersByTime(HANDOFF_LIMIT_MS + 1000);
     host.emit({ type: "final", text: "again", latencyMs: 5 });
     expect(next.commits).toEqual(["hello", "again"]);
@@ -1091,7 +1080,6 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     host.emit({ type: "final", text: "hello", latencyMs: 5 });
 
     resolveRun?.("ran");
-    // The hand-off timer is armed right after this notice is announced.
     await vi.waitFor(() =>
       expect(notices).toContainEqual({
         kind: "voice_command",
@@ -1116,7 +1104,6 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     await session.start();
     runCommand.mockResolvedValueOnce(outcome);
     host.emit({ type: "final", text: "go notes", latencyMs: 5 });
-    // The refusal or unavailable notice is announced once the hand-off is settled.
     await vi.waitFor(() =>
       expect(notices).toContainEqual(
         outcome === "unavailable"
@@ -1125,12 +1112,10 @@ describe("Dictation Session navigation hand-off (#320)", () => {
       )
     );
 
-    // No window: the next line routes live into the target that never left.
     host.emit({ type: "final", text: "still here", latencyMs: 5 });
     expect(target.commits).toEqual(["still here"]);
     expect(session.getSnapshot().status).toBe("listening");
     vi.advanceTimersByTime(HANDOFF_LIMIT_MS + 1000);
-    // A later line still routes live: the Session never closed and never timed out.
     host.emit({ type: "final", text: "again", latencyMs: 5 });
     expect(target.commits).toEqual(["still here", "again"]);
     expect(session.getSnapshot().status).toBe("listening");
@@ -1155,10 +1140,7 @@ describe("Dictation Session navigation hand-off (#320)", () => {
         reason: "dialog_refused",
       })
     );
-    // Hidden: nothing reaches the target while the dialog stands.
     expect(target.commits).toEqual([]);
-    // The dialog closes and the author speaks again. The line is the witness:
-    // it lands in the target only if the Session kept listening and never stopped.
     hidden = false;
     host.emit({ type: "final", text: "go on", latencyMs: 5 });
     expect(target.commits).toEqual(["go on"]);
@@ -1226,8 +1208,6 @@ describe("Dictation Session navigation hand-off (#320)", () => {
       })
     );
 
-    // "scratch that" after the hand-off reaches only the new editor, whose
-    // history was reset when it took the caret.
     host.emit({ type: "final", text: "scratch that", latencyMs: 5 });
     expect(newScratch).toHaveBeenCalledTimes(1);
     expect(oldScratch).not.toHaveBeenCalled();
@@ -1246,9 +1226,6 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     await session.stop();
     expect(session.getSnapshot().status).toBe("idle");
     resolveRun?.("ran");
-    // The run's outcome is announced, then the Session finds the hand-off gone
-    // (the stop dropped it) and returns before arming any timer: the notice is
-    // the witness that the decision was made, so the negatives below are real.
     await vi.waitFor(() =>
       expect(notices).toContainEqual({
         kind: "voice_command",
@@ -1267,10 +1244,8 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     session.focus("a");
     await session.start();
     host.emit({ type: "final", text: "go notes", latencyMs: 5 });
-    // The run kept the route (or the editor): the target never left.
     host.emit({ type: "final", text: "hello", latencyMs: 5 });
     resolveRun?.("ran");
-    // The hand-off timer is armed right after this notice is announced.
     await vi.waitFor(() =>
       expect(notices).toContainEqual({
         kind: "voice_command",
@@ -1465,7 +1440,6 @@ describe("Dictation Session field targets (#313)", () => {
     session.focus("a");
     session.focus("b");
     await session.start();
-    // The Modal over the editor unmounted it: only the hidden target is left.
     unregisterAvailable();
     await vi.waitFor(() => expect(session.getSnapshot().status).toBe("idle"));
     expect(copied).toEqual(["flushed"]);
@@ -1629,9 +1603,7 @@ describe("Dictation Session field targets (#313)", () => {
       await session.start();
       host.emit({ type: "final", text: "new book", latencyMs: 5 });
       expect(runCommand).toHaveBeenCalledWith("bookList.newBook");
-      // A line spoken before the dialog field takes focus queues.
       host.emit({ type: "final", text: "my title", latencyMs: 5 });
-      // The dialog field registers and takes the caret after the command ran.
       const field = fakeTarget("field");
       session.register(field);
       session.focus("field");
@@ -1650,7 +1622,6 @@ describe("Dictation Session recordPhrase() (Phrase Recording, #270)", () => {
     edits: [{ kind: "text", text }],
   });
 
-  /** A session like makeSession() but with spies on route and runCommand. */
   function spySession() {
     const routeSpy = vi.fn(editsRoute);
     const runCommandSpy = vi.fn(async (_id: CommandId): Promise<CommandRunOutcome> => "ran");
@@ -1707,8 +1678,6 @@ describe("Dictation Session recordPhrase() (Phrase Recording, #270)", () => {
     notices.length = 0;
     const recording = session.recordPhrase("es");
     await waitForRecording(session);
-    // The pause stops the host before the recording loads its own model, and
-    // the line it flushes is the author's own dictation: it lands in the target.
     await vi.waitFor(() => expect(host.loads).toEqual(["m-en", "m-es"]));
     expect(routeSpy).toHaveBeenCalledTimes(1);
     expect(routeSpy).toHaveBeenCalledWith("flushed", "", { verbatim: false });
@@ -1727,8 +1696,6 @@ describe("Dictation Session recordPhrase() (Phrase Recording, #270)", () => {
     expect(host.loads).toEqual(["m-en", "m-es", "m-en"]);
     expect(host.starts).toBe(3);
     expect(notices.filter((n) => n.kind === "started" || n.kind === "stopped")).toEqual([]);
-    // Neither the recorded line nor the flush the recording's host emits on
-    // stop ever routes or applies: only the pause flush did.
     expect(routeSpy).toHaveBeenCalledTimes(1);
     expect(applySpy).toHaveBeenCalledTimes(1);
   });
@@ -1794,8 +1761,6 @@ describe("Dictation Session recordPhrase() (Phrase Recording, #270)", () => {
     const recording = session.recordPhrase("en");
     await waitForRecording(session);
     host.emit({ type: "final", text: ".", latencyMs: 5 });
-    // The "." is ignored, so the recording is still open for the next line:
-    // "hola" resolving it is the witness that the "." did not settle it first.
     host.emit({ type: "final", text: "hola", latencyMs: 5 });
     await expect(recording).resolves.toEqual({ kind: "heard", text: "hola" });
   });
@@ -2012,8 +1977,6 @@ describe("Dictation Session recordPhrase() (Phrase Recording, #270)", () => {
     await vi.waitFor(() =>
       expect(session.getSnapshot()).toMatchObject({ status: "idle", recording: false })
     );
-    // stop() awaits the recording's teardown, including any resume, so the
-    // state below is final: no resume started, and no third model load.
     expect(session.getSnapshot().status).toBe("idle");
     expect(host.loads).toEqual(["m-en", "m-es"]);
   });

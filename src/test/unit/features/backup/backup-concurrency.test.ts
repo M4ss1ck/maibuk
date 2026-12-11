@@ -66,7 +66,7 @@ const { BackupService, resetBackupQueueForTests } = await import(
 
 function createMockAdapter(): BackupAdapter {
   const store = new Map<string, { sql: Uint8Array; entry: BackupEntry }>();
-  let counter = 0; // Deterministic timestamps to avoid flaky sort ordering
+  let counter = 0;
   return {
     saveBackup: vi.fn(async (filename, sql) => {
       store.set(filename, {
@@ -151,10 +151,6 @@ describe("BackupService concurrency — shared write queue", () => {
       return rawSave(filename, sql);
     });
 
-    // A background backup and a pre-sync backup racing from separate
-    // instances must not interleave their dump-and-save work. The gate holds
-    // the first dump open until it has started; the second dump, if it were
-    // not queued, would start during that hold and show in the event log.
     const background = new BackupService(mockAdapter);
     const preSync = new BackupService(mockAdapter);
     const run = Promise.all([background.createBackup("close"), preSync.createBackup("pre-sync")]);
@@ -203,8 +199,6 @@ describe("BackupService concurrency — shared write queue", () => {
     openDumpGate();
     await run;
 
-    // The create finished before the restore's pre-restore backup, which
-    // precedes the restore's read of the target.
     expect(order).toEqual(["save:daily", "save:pre-restore", `read:${target}`]);
     expect(mockDb.executeAtomic).toHaveBeenCalledTimes(1);
     const restoreStatements = mockDb.executeAtomic.mock.calls[0][0] as string[];
@@ -233,7 +227,6 @@ describe("BackupService concurrency — shared write queue", () => {
     await expect(service.restoreBackup(target)).rejects.toThrow("BACKUP_CORRUPT");
     expect(mockDb.executeAtomic).not.toHaveBeenCalled();
 
-    // The failed restore must not block later backup work.
     await expect(service.createBackup("daily")).resolves.toMatch(/^maibuk-backup-daily-.*\.sql$/);
   });
 

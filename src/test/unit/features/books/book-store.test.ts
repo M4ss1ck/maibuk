@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// --- Mock getDatabase to return our in-memory DB ---
 let testDb: DatabaseAdapter;
 
 const { mockGetDatabase } = vi.hoisted(() => ({
@@ -13,7 +12,6 @@ vi.mock("../../../../lib/db", () => ({
   getDatabase: mockGetDatabase,
 }));
 
-// Import store AFTER mock is set up (vi.mock is hoisted automatically)
 const { useBookStore } = await import("@/features/books/store");
 
 type SelectFn = (sql: string, params?: unknown[]) => Promise<unknown>;
@@ -22,12 +20,10 @@ function originalSelect(): SelectFn {
   return testDb.select.bind(testDb) as SelectFn;
 }
 
-/** The store's full-list read, as opposed to the single-row reads write paths make. */
 function isBooksListRead(sql: string): boolean {
   return sql.includes("FROM books ORDER BY last_opened_at");
 }
 
-/** Hold the first books list SELECT open, after it has captured its rows. */
 function holdFirstBooksRead(): { release: () => void; captured: Promise<void> } {
   const original = originalSelect();
   let held = false;
@@ -54,7 +50,6 @@ function holdFirstBooksRead(): { release: () => void; captured: Promise<void> } 
   return { release, captured };
 }
 
-/** Record every SELECT that reads the whole books list. */
 function countBooksListSelects(): string[] {
   const original = originalSelect();
   const calls: string[] = [];
@@ -72,7 +67,6 @@ describe("useBookStore", () => {
     testDb = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(testDb);
 
-    // Reset store to initial state
     useBookStore.setState({
       books: [],
       currentBook: null,
@@ -151,7 +145,6 @@ describe("useBookStore", () => {
         authorName: "Author",
       });
 
-      // Reset local state to simulate fresh load
       useBookStore.setState({ books: [] });
 
       await useBookStore.getState().loadBooks();
@@ -162,7 +155,6 @@ describe("useBookStore", () => {
 
     it("sets isLoading during load", async () => {
       const loadPromise = useBookStore.getState().loadBooks();
-      // isLoading should be true immediately
       expect(useBookStore.getState().isLoading).toBe(true);
       await loadPromise;
       expect(useBookStore.getState().isLoading).toBe(false);
@@ -447,7 +439,6 @@ describe("useBookStore", () => {
       await held.captured;
 
       await testDb.execute("UPDATE books SET title = ? WHERE id = ?", ["New", book.id]);
-      // A newer read applies first; the held one must not replace it.
       await useBookStore.getState().refreshBooks();
 
       held.release();

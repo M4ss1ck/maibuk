@@ -25,24 +25,19 @@ describe("widgetRectInView()", () => {
   });
 
   it("returns true outside the visible area but inside the 25% margin", () => {
-    // zoom 1: view x ends at 1000, the margin reaches 1250; rect spans 1100..1150.
     expect(widgetRectInView(rect(1100, 100, 50, 50), [0, 0, 1], PANE)).toBe(true);
   });
 
   it("returns false beyond the margin", () => {
-    // Same view, margin right edge is 1250; rect starts at 1260.
     expect(widgetRectInView(rect(1260, 100, 50, 50), [0, 0, 1], PANE)).toBe(false);
   });
 
   it("counts touching edges as overlap", () => {
-    // Rect's left edge sits exactly on the expanded right edge (1250).
     expect(widgetRectInView(rect(1250, 100, 50, 50), [0, 0, 1], PANE)).toBe(true);
-    // Rect's right edge sits exactly on the expanded left edge (-250).
     expect(widgetRectInView(rect(-300, 100, 50, 50), [0, 0, 1], PANE)).toBe(true);
   });
 
   it("accounts for pan offset: [-200, -100, 1] gives x0=200, y0=100", () => {
-    // Expanded area is left=-50, right=1450, top=-100, bottom=1100.
     expect(widgetRectInView(rect(1400, 1000, 30, 30), [-200, -100, 1], PANE)).toBe(true);
     expect(widgetRectInView(rect(1460, 1000, 30, 30), [-200, -100, 1], PANE)).toBe(false);
   });

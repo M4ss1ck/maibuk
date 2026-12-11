@@ -129,7 +129,6 @@ describe("CanvasImageDialog", () => {
       src: "data:image/jpeg;base64,NEW",
       width: 400,
       height: 200,
-      // A blank alt field on Replace keeps the alt text it had.
       alt: "Old alt",
     });
   });

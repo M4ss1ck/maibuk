@@ -12,7 +12,6 @@ import { defaultVocabularySettings } from "@/features/dictation/vocabulary";
 const ids = (tier: string, lang: string) =>
   MODEL_CATALOG.find((m) => m.tier === tier && m.languages.includes(lang as "en"))!.id;
 
-// The tier-keyed record an older build wrote, spelled apart so no search finds the old name in the source.
 const LEGACY_TIER_KEY = "preferredTier";
 
 describe("pickModel()", () => {
@@ -96,7 +95,6 @@ describe("Spoken Punctuation settings", () => {
     const state = useDictationStore.getState().spokenPunctuation.es;
     expect(state.entries).toEqual({});
     expect(state.aliases).toEqual({ punto: ["punto y la parte"] });
-    // The master switch is not the entry's to reset.
     expect(state.enabled).toBe(true);
   });
 
@@ -197,7 +195,6 @@ describe("Dictation Vocabulary settings", () => {
       written: "Aureliano Buendía",
     });
 
-    // Another entry's heard form is refused; empty forms are refused.
     updateVocabularyEntry("es", 0, "BUENDIA", "X");
     updateVocabularyEntry("es", 0, "", "X");
     updateVocabularyEntry("es", 9, "otro", "X");

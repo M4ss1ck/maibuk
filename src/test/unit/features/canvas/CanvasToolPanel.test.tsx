@@ -81,7 +81,6 @@ describe("CanvasToolPanel", () => {
       await user.keyboard(key);
       assertOutcome();
     }
-    // Arming a placement tool never places on its own; only the second press does.
     expect(handlers.onPlaceAtCenter).not.toHaveBeenCalled();
   });
 
@@ -116,7 +115,6 @@ describe("CanvasToolPanel", () => {
       "aria-pressed",
       "true"
     );
-    // A placement tool is a toggle too: pressed only while armed.
     expect(screen.getByRole("button", { name: "canvas.addTextBox" })).toHaveAttribute(
       "aria-pressed",
       "false"

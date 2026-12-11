@@ -1,8 +1,3 @@
-/**
- * Pure string tests for the Canvas Widget CSS/JS split. No DOM, no parsing
- * library: the document is only ever treated as text.
- */
-
 import { describe, expect, it } from "vitest";
 import { findWidgetParts, readWidgetPart, writeWidgetPart } from "@/features/canvas/widgetSplit";
 

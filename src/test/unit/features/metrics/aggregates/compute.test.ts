@@ -231,9 +231,6 @@ describe("computeAggregate()", () => {
   });
 
   it("computes a contiguous streak that would straddle a paginated event window", () => {
-    // 12 consecutive qualifying days — under the old per-chunk reduce, this
-    // would split across pages and merge with `Math.max`, understating the
-    // real streak. With the day-totals path, it is one shot.
     const dayTotals = Array.from({ length: 12 }, (_, i) => ({
       date: `2026-05-${String(10 + i).padStart(2, "0")}`,
       words: 100,

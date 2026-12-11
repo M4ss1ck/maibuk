@@ -1,9 +1,3 @@
-/**
- * The Cover Map bridge: doc px in and out, with the copied Map modules doing
- * the face work in page millimetres. Every test goes through the exported
- * bridge, so the conversion, layer order, and identity rules are all exercised.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   coverFillFaces,
@@ -193,7 +187,6 @@ describe("reconcileCoverFills()", () => {
       near(fills[0].anchor[0], 260);
       near(fills[0].anchor[1], 60);
       expect(fills[0].opacity).toBe(0.5);
-      // Without the move, the old anchor lies outside the moved square.
       expect(fillsOf(reconcileCoverFills(before, edited))).toHaveLength(0);
     });
   }
@@ -319,7 +312,6 @@ describe("coverFillFaces()", () => {
 describe("smoothCoverStroke()", () => {
   it("returns no points for a click and drops near-duplicate points", () => {
     expect(smoothCoverStroke([[100, 100]], 300)).toEqual([]);
-    // 0.05mm is 0.59px at 300 dpi; 0.1px is the same spot to the hand.
     const result = smoothCoverStroke(
       [
         [100, 100],

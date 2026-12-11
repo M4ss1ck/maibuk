@@ -41,7 +41,6 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
 }));
 
-/** A promise the test settles by hand, so the bridge's pending state is exact, not timed. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
@@ -52,10 +51,8 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/** Listeners the bridge registered through onOpenUrl, in registration order. */
 let openUrlListeners: Array<(urls: string[]) => void> = [];
 
-/** Waits until the bridge has registered its onOpenUrl listener, then returns it. */
 async function openUrlListener(): Promise<(urls: string[]) => void> {
   await vi.waitFor(() => expect(openUrlListeners).toHaveLength(1));
   return openUrlListeners[0];
@@ -135,15 +132,11 @@ describe("deep-link bridge", () => {
     const handler = vi.fn(async (_urls: string[]) => {});
     const bootstrapPromise = getDeepLinkBootstrap();
     const emit = await openUrlListener();
-    // Arrives while bootstrap is pending: buffered, then replayed once and suppressed.
     await emit(["maibuk://note/n1"]);
     current.resolve(["maibuk://note/n1"]);
     await bootstrapPromise;
     await installDeepLinkBridge(handler);
     releaseDeepLinkQueue();
-    // A future identical batch must be delivered. The FIFO queue runs any
-    // replayed batch before this one, so the exact call list below also proves
-    // the replay was never delivered.
     await emit(["maibuk://note/n1"]);
     await emit(["maibuk://note/n2"]);
     await vi.waitFor(() => expect(handler).toHaveBeenLastCalledWith(["maibuk://note/n2"]));
@@ -169,7 +162,6 @@ describe("deep-link bridge", () => {
     await emit(["maibuk://note/second"]);
     await vi.waitFor(() => expect(events).toEqual(["start:first"]));
     firstGate.resolve();
-    // Exact sequence: second must not start until first has ended.
     await vi.waitFor(() =>
       expect(events).toEqual(["start:first", "end:first", "start:second", "end:second"])
     );
@@ -189,8 +181,6 @@ describe("deep-link bridge", () => {
     await bootstrapPromise;
     await installDeepLinkBridge(handler);
     releaseDeepLinkQueue();
-    // Three identical batches must all be delivered; the witness is FIFO-ordered
-    // after them, so the exact list shows the replay was dropped and nothing was deduplicated.
     await emit(["maibuk://book/b1"]);
     await emit(["maibuk://book/b1"]);
     await emit(["maibuk://book/b1"]);
@@ -210,7 +200,6 @@ describe("deep-link bridge", () => {
     const { getDeepLinkBootstrap, installDeepLinkBridge, releaseDeepLinkQueue } = await import(
       "@/features/deep-link/bridge"
     );
-    // Any delivery made before release is recorded as early; the witness below proves none happened.
     let released = false;
     const early: string[][] = [];
     const handler = vi.fn(async (urls: string[]) => {
@@ -225,8 +214,6 @@ describe("deep-link bridge", () => {
     await emit(["maibuk://note/witness"]);
     released = true;
     releaseDeepLinkQueue();
-    // The witness is queued behind the buffered batch, so once it arrives the
-    // buffered batch has been delivered and nothing was delivered before release.
     await vi.waitFor(() => expect(handler).toHaveBeenLastCalledWith(["maibuk://note/witness"]));
     expect(early).toEqual([]);
     expect(handler.mock.calls).toEqual([
@@ -269,14 +256,11 @@ describe("deep-link bridge", () => {
     current.resolve(["maibuk://note/coldA"]);
     await installPromise;
     await bootstrapPromise;
-    // StartupRedirect consumes cold A, then the queue is released.
     const coldBootstrap = await getDeepLinkBootstrap();
     expect(coldBootstrap).toEqual(["maibuk://note/coldA"]);
     await emit(["maibuk://note/witness"]);
     released = true;
     releaseDeepLinkQueue();
-    // The witness is queued after warm B, so its arrival proves warm B has been
-    // delivered; early records any delivery that happened while the gate was closed.
     await vi.waitFor(() => expect(handler).toHaveBeenLastCalledWith(["maibuk://note/witness"]));
     expect(early).toEqual([]);
     expect(handler.mock.calls).toEqual([[["maibuk://note/warmB"]], [["maibuk://note/witness"]]]);
@@ -289,12 +273,9 @@ describe("deep-link bridge", () => {
     );
     const handler = vi.fn(async (_urls: string[]) => {});
     await installDeepLinkBridge(handler);
-    // Bootstrap has settled but was never consumed; the gate is still closed.
     expect(handler).not.toHaveBeenCalled();
     releaseDeepLinkQueue();
     await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(["maibuk://note/coldUnconsumed"]));
-    // Second release must not deliver the bootstrap again. The witness batch is
-    // sent after it, so the exact call list shows nothing was redelivered.
     handler.mockClear();
     releaseDeepLinkQueue();
     const emit = await openUrlListener();
@@ -311,11 +292,9 @@ describe("deep-link bridge", () => {
     const handlerA = vi.fn(async (_urls: string[]) => {});
     await installDeepLinkBridge(handlerA);
     releaseDeepLinkQueue();
-    // uninstall simulates DeepLinkHandler unmount
     uninstallDeepLinkBridge();
     const emit = await openUrlListener();
     await emit(["maibuk://note/buffered"]);
-    // reinstall with new handler should receive buffered batch
     const handlerB = vi.fn(async (_urls: string[]) => {});
     await installDeepLinkBridge(handlerB);
     await vi.waitFor(() => expect(handlerB).toHaveBeenCalledTimes(1));
@@ -335,14 +314,10 @@ describe("deep-link bridge", () => {
     const emit = await openUrlListener();
     await emit(["maibuk://note/first"]);
     await vi.waitFor(() => expect(handlerA).toHaveBeenCalledTimes(1));
-    // handlerA is still processing when the handler is uninstalled.
     uninstallDeepLinkBridge();
     await emit(["maibuk://note/second"]);
     firstDone.resolve();
-    // The drain loop registered its continuation on this promise before the
-    // test did, so the loop has checked handlerRef (now null) before we go on.
     await firstDone.promise;
-    // second batch should remain buffered
     const handlerB = vi.fn(async (_urls: string[]) => {});
     await installDeepLinkBridge(handlerB);
     await vi.waitFor(() => expect(handlerB).toHaveBeenCalledWith(["maibuk://note/second"]));

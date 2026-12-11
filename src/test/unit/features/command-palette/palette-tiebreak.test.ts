@@ -21,8 +21,6 @@ describe("palette-index tie-breaking", () => {
     expect(sections).toHaveLength(1);
     const results = sections[0].results;
     expect(results).toHaveLength(3);
-    // All three tie on score, so "abc" labels come before "abd" (collator
-    // order) and the two "abc" entries fall back to key order.
     expect(results.map((r) => r.score)).toEqual([
       results[0].score,
       results[0].score,

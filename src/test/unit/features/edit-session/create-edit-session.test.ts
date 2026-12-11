@@ -280,7 +280,6 @@ describe("createEditSession", () => {
     });
 
     it("waits for a running save before judging content that arrives during it", async () => {
-      // Stores publish the new content before the save call resolves.
       const pending = deferred<string>();
       const { session, onExternal } = setup({ save: vi.fn<Save>(() => pending.promise) });
 
@@ -305,7 +304,6 @@ describe("createEditSession", () => {
 
       session.update("<p>A</p>");
       await vi.advanceTimersByTimeAsync(1000);
-      // The author presses Save for newer text before the first echo reaches the editor.
       session.update("<p>AB</p>");
       const saving = session.save();
       session.externalContent("<p>A</p><!--stored-->");
@@ -330,7 +328,6 @@ describe("createEditSession", () => {
       await vi.advanceTimersByTimeAsync(1000);
       session.update("<p>AB</p>");
       const saving = session.save();
-      // The store publishes the first save before that save call resolves.
       session.externalContent("<p>A</p><!--stored-->");
       first.resolve("<p>A</p><!--stored-->");
       await settle();
@@ -358,8 +355,6 @@ describe("createEditSession", () => {
       session.update("<p>Typed before the pull</p>");
       session.externalContent("<p>Pulled from another device</p>");
 
-      // The pull is what the store holds now, but the author's text is newer:
-      // it stays, and its pending save writes it over the pulled content.
       expect(onExternal).not.toHaveBeenCalled();
       expect(session.getContent()).toBe("<p>Typed before the pull</p>");
       expect(session.hasUnsavedChanges()).toBe(true);
@@ -380,8 +375,6 @@ describe("createEditSession", () => {
 
       session.externalContent("<p>Pulled from another device</p>");
 
-      // The keystrokes were handed over first, so they are the author's newest
-      // text and the pull cannot replace them.
       expect(onExternal).not.toHaveBeenCalled();
       expect(session.getContent()).toBe("<p>Still coalescing</p>");
 
@@ -408,12 +401,10 @@ describe("createEditSession", () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(session.getStatus()).toBe("error");
 
-      // The outside change does not discard text whose save failed.
       session.externalContent("<p>Restored</p>");
       expect(session.getStatus()).toBe("error");
       expect(session.getContent()).toBe("<p>a</p>");
 
-      // The next flush retries it; the successful save clears the error.
       await session.flush();
       expect(save).toHaveBeenLastCalledWith("<p>a</p>");
       expect(session.getStatus()).toBe("saved");
@@ -448,8 +439,6 @@ describe("createEditSession", () => {
       session.update("<p>a</p>");
       await vi.advanceTimersByTimeAsync(1000);
       expect(session.getStatus()).toBe("saved");
-      // Closing with unsaved text saves while closed; that save must not start
-      // the "saved" reset timer either.
       session.update("<p>ab</p>");
       await session.dispose();
 

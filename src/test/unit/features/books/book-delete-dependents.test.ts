@@ -1,7 +1,3 @@
-// Deleting a Book has to remove every row that hangs off it by hand: the web
-// leaves foreign_keys off, and `links` has no foreign key at all, so neither
-// the Chapters nor their dependents cascade there. Both modes are covered so
-// the delete stays correct on desktop (cascade on) and web (cascade off).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
@@ -27,7 +23,6 @@ const { deleteBookRow, removeBookRow } = await import("@/features/books/write");
 const DELETED = "book-deleted";
 const KEPT = "book-kept";
 
-/** Every secondary table holds exactly one row for a seeded Book. */
 const ONE_ROW_EACH = {
   books: 1,
   chapters: 1,
@@ -53,7 +48,6 @@ async function seedBookWithDependents(bookId: string): Promise<void> {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [chapterId, bookId, `Title ${bookId}`, "<p>Body</p>", 0, "chapter", 1, "draft", 1, 1000, 1000]
   );
-  // A Chapter's own link row: no foreign key points at the Chapter.
   await testDb.execute(
     `INSERT INTO links (id, source_type, source_id, source_book_id, target_type, target_id, resolved, updated_at)
      VALUES (?, 'chapter', ?, ?, 'note', 'note-1', 1, 1000)`,
@@ -91,13 +85,6 @@ async function seedBookWithDependents(bookId: string): Promise<void> {
   );
 }
 
-/**
- * Refuses every delete of a books row, so the Book delete fails partway through
- * the batch. A best-effort loop (one execute per delete) would leave the
- * dependents already deleted, committed and gone; one atomic batch rolls the
- * whole thing back. Each test gets a fresh database, so the trigger never
- * outlives its test.
- */
 async function seedRefusingBookTrigger(): Promise<void> {
   await testDb.execute(
     `CREATE TRIGGER boom BEFORE DELETE ON books
@@ -105,7 +92,6 @@ async function seedRefusingBookTrigger(): Promise<void> {
   );
 }
 
-/** How many rows of each dependent table still point at a seeded Book. */
 async function rowsFor(bookId: string): Promise<Record<string, number>> {
   const chapterId = `chapter-${bookId}`;
   const count = async (sql: string, params: unknown[]): Promise<number> => {
@@ -139,8 +125,6 @@ async function rowsFor(bookId: string): Promise<Record<string, number>> {
 describe.each(["OFF", "ON"])("Book delete with foreign_keys = %s", (mode) => {
   beforeEach(async () => {
     testDb = await createTestDatabase();
-    // createTestDatabase mirrors desktop and turns them on; the web leaves
-    // them off, which is the case that needs the hand-written deletes.
     await testDb.execute(`PRAGMA foreign_keys = ${mode}`);
     mockGetDatabase.mockReset();
     mockGetDatabase.mockResolvedValue(testDb);
@@ -174,7 +158,6 @@ describe.each(["OFF", "ON"])("Book delete with foreign_keys = %s", (mode) => {
 
     await expect(deleteBookRow(DELETED, "local")).rejects.toThrow(/boom/);
 
-    // Nothing half-deleted: the batch is all or nothing.
     expect(await rowsFor(DELETED)).toEqual(ONE_ROW_EACH);
     expect(await rowsFor(KEPT)).toEqual(ONE_ROW_EACH);
   });

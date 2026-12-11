@@ -37,15 +37,12 @@ describe("link-uri", () => {
     const tricky = "a/b c#?%";
     const link = { targetType: "heading" as const, targetId: "c1", headingId: tricky };
     const uri = formatLinkUri(link);
-    // headingId segment must be encoded, not raw
     expect(uri).toBe(`maibuk://heading/c1/${encodeURIComponent(tricky)}`);
     expect(parseLinkUri(uri)).toEqual(link);
-    // chapter with tricky id
     const ch = { targetType: "chapter" as const, targetId: "a/b" };
     const uri2 = formatLinkUri(ch);
     expect(uri2).toBe(`maibuk://chapter/${encodeURIComponent("a/b")}`);
     expect(parseLinkUri(uri2)).toEqual(ch);
-    // noteHeading with spaces
     const nh = { targetType: "noteHeading" as const, targetId: "n 1", headingId: "h 2" };
     const uri3 = formatLinkUri(nh);
     expect(parseLinkUri(uri3)).toEqual(nh);
@@ -53,7 +50,7 @@ describe("link-uri", () => {
 
   it("rejects non-maibuk and malformed URIs", () => {
     expect(parseLinkUri("https://example.com")).toBeNull();
-    expect(parseLinkUri("maibuk://heading/c1")).toBeNull(); // missing headingId
+    expect(parseLinkUri("maibuk://heading/c1")).toBeNull();
     expect(parseLinkUri("maibuk://bogus/x")).toBeNull();
     expect(isInternalLink("https://x")).toBe(false);
     expect(isInternalLink("maibuk://note/n1")).toBe(true);

@@ -30,7 +30,6 @@ const t = (key: string, options?: Record<string, unknown>) => {
   return labels[key] ?? key;
 };
 
-/** Every declared row, widened so the optional fields are readable. */
 function allRows(): SettingsRowDef[] {
   return SETTINGS_SECTIONS.flatMap((section) => [...section.rows]);
 }
@@ -44,7 +43,6 @@ describe("buildSettingsItems()", () => {
     expect(items.map((item) => item.key)).toEqual(declared.map((row) => `settingsRow:${row.id}`));
     expect(items.every((item) => item.kind === "settingsRow")).toBe(true);
     expect(items.every((item) => item.state === "runnable")).toBe(true);
-    // Every declared row id is unique across sections, so no key collides.
     expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
   });
 
@@ -92,7 +90,6 @@ describe("buildSettingsItems()", () => {
     const declared: string[] = allRows().map((row) => row.id);
     const built: string[] = items.map((item) => item.id);
 
-    // Only rows off the platform are absent, and none are invented.
     expect(built.filter((id) => !declared.includes(id))).toEqual([]);
   });
 
@@ -130,7 +127,6 @@ describe("buildSettingsItems()", () => {
     try {
       const items = buildSettingsItems({ t, platform: "web" });
 
-      // One item per card, keyed and labelled like the card's outline entry.
       const card = items.find((item) => item.key === `settingsRow:${pluginCardRowId("echoes")}`);
       expect(card).toBeDefined();
       expect(card?.id).toBe(pluginCardRowId("echoes"));
@@ -139,7 +135,6 @@ describe("buildSettingsItems()", () => {
       expect(card?.terms).toEqual(["Find repeated passages."]);
       expect(card?.detail).toBe("settings.plugins");
 
-      // The runtime Plugin Settings row stays findable in the palette.
       const runtime = items.find((item) => item.key === "settingsRow:plugin.echoes.threshold");
       expect(runtime).toBeDefined();
       expect(runtime?.label).toBe("Echo threshold");

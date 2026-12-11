@@ -948,7 +948,6 @@ describe("Map tools", () => {
       id: "shape-line",
       patch: { shape: { cx: 260 } },
     });
-    // The moved face no longer holds the anchor, so reconciliation drops its Fill.
     expect(fillsOf(editor.scene)).toHaveLength(0);
     editor.dispatch({ type: "undo" });
     expect(editor.scene).toBe(initial);

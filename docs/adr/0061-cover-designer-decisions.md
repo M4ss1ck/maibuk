@@ -1108,3 +1108,57 @@ Governs: `src/features/covers/stage/surface.tsx`
 In src/features/covers/stage/surface.tsx, createStageSurface registers onWheel with passive false. A pinch arrives as a Ctrl wheel, which the page must not also zoom with. A passive listener cannot preventDefault the browser page zoom.
 
 Governs: `src/features/covers/stage/surface.tsx`
+
+### The fills test maker names each Fill in turn as the editor does
+
+In src/test/unit/features/covers/editor/fills.test.ts, fillMaker returns a MakeFill that names each Fill in turn, the way the editor does. Its sequential ids and names let tests assert editor made Fill identity, including the copy made when a face splits. Names chosen arbitrarily in the fixture would make those assertions describe the fixture rather than the editor.
+
+Governs: `src/test/unit/features/covers/editor/fills.test.ts`
+
+### The fills test shifted helper moves a Map Line as moveElement moves it
+
+In src/test/unit/features/covers/editor/fills.test.ts, shifted moves one Map Line by dx and dy as moveElement in plugins/maibuk-maps/scene.ts moves it. Reconcile tests therefore start from the after shape a real drag produces. Moving points by a different rule would test reconcileFills against a move the editor never makes.
+
+Governs: `src/test/unit/features/covers/editor/fills.test.ts`
+
+### The export test PNG fixture is a valid 1x1 PNG that pdf-lib can embed
+
+In src/test/unit/features/covers/export-v2.test.ts, pngDataUrl is a valid 1x1 PNG standing in for rasterizer output in exportCover tests. pdf-lib embeds that PNG when exportCover writes a PDF and rejects a data URL that is not a valid PNG. Replacing the fixture with a placeholder breaks the PDF test with an embed failure unrelated to the export code.
+
+Governs: `src/test/unit/features/covers/export-v2.test.ts`
+
+### The Cover surface test mirrors the Maps frame test and keeps its test order
+
+In src/test/unit/features/covers/stage/surface.test.tsx, the header states the suite is ported from plugins/maibuk-maps/frame.test.ts (#1113) with the same behaviours, driven through createStageSurface with a fake StagePort and the hooks seam. Tests keep the Maps file order so the two files read side by side, which is how a reader checks each Cover behaviour against its Maps counterpart. Reordering the tests or rewriting them in host idiom would break that side-by-side comparison and let Cover-only drift pass unnoticed.
+
+Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
+
+### The test surface mirrors the handle maths and is held to geometry.ts by a parity test
+
+In src/test/unit/features/covers/stage/surface.test.tsx, Frame.transformBox exposes the surface copy of the handle maths registered through onTransformBox. The parity test in the same file holds that copy to the results from src/features/covers/editor/geometry.ts. Replacing the copy with geometry directly would stop testing the surface maths, and letting the copies drift would let preview boxes differ from controller boxes.
+
+Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
+
+### Pointer helpers dispatch MouseEvent because jsdom has no PointerEvent
+
+In src/test/unit/features/covers/stage/surface.test.tsx, pointer dispatches a MouseEvent with bubbles, client coordinates, and button 0. jsdom has no PointerEvent class, and the surface reads no pointer-only fields beyond what this event carries in these tests. Constructing a real PointerEvent would fail in jsdom, and adding fields the surface never reads would hide what the surface depends on.
+
+Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
+
+### The bend arithmetic test replicates the Maps label model because the host may not import a Plugin
+
+In src/test/unit/features/covers/stage/surface.test.tsx, baselineMidpoint and bendFromPoint replicate labelBaselinePath and bendFromPoint from plugins/maibuk-maps/maps.ts for the Layout type. The host may not import a Plugin, so the replicated model is the reference for where the surface handle sits and which bend a drag posts. Importing the Plugin model would break the host and Plugin boundary, and different maths would let a Cover bend drift from a Map bend.
+
+Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
+
+### Wheel helpers dispatch events directly because jsdom neither scrolls nor throttles them
+
+In src/test/unit/features/covers/stage/surface.test.tsx, wheel creates a WheelEvent, dispatches it on the drawing, and returns it for defaultPrevented assertions. jsdom neither scrolls nor throttles the event, so each dispatch reaches the surface handler synchronously in the test. Relying on native scrolling or throttle timing would make the zoom and pan assertions depend on layout and timing jsdom does not provide.
+
+Governs: `src/test/unit/features/covers/stage/surface.test.tsx`
+
+### Named pointer helpers define pointerId and pointerType on MouseEvent because jsdom has no class for them
+
+In src/test/unit/features/covers/stage/surface.test.tsx, pointerOf defines pointerId and pointerType on a MouseEvent of a named pointer kind. jsdom has no class for such a pointer event, and the surface reads only those two added fields for mixed pointer tests. Using a real PointerEvent would fail in jsdom, and omitting the defined fields would make every named pointer look like the primary pointer.
+
+Governs: `src/test/unit/features/covers/stage/surface.test.tsx`

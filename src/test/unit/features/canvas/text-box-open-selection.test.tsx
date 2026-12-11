@@ -1,9 +1,3 @@
-// Regression test for #725: opening a Text Box (F2) reset the selection the
-// author made a few frames later. TipTap's `autofocus` runs its
-// `commands.focus("end")` from a timeout after mount, which dispatches
-// `setSelection(end)` and overwrote that selection. This suite uses the real
-// TipTap editor, so the deferred path exists as it does in the app.
-
 import { act, render } from "@testing-library/react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
@@ -63,8 +57,6 @@ vi.mock("../../../../lib/platform", async (importOriginal) => {
   };
 });
 
-// The Selection toolbar and the menus are not what this suite opens the node
-// for; the editor itself stays real.
 vi.mock("../../../../features/canvas/nodes/NodeFormatBubble", () => ({
   NodeFormatBubble: () => null,
 }));
@@ -93,7 +85,6 @@ function connectedSides() {
   };
 }
 
-/** Renders a Text Box already open for editing, the way F2 opens it. */
 function renderOpenTextBox(html = "<p>Idea</p>") {
   return render(
     <LightweightNode
@@ -110,7 +101,6 @@ function renderOpenTextBox(html = "<p>Idea</p>") {
   );
 }
 
-/** The TipTap editor of the open Text Box, through the view's DOM element. */
 function openTextBoxEditor(): Editor {
   const dom = document.querySelector<HTMLElement>(".ProseMirror");
   const editor = (dom as (HTMLElement & { editor?: Editor }) | null)?.editor;
@@ -120,7 +110,6 @@ function openTextBoxEditor(): Editor {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Spell check would fetch its dictionaries in jsdom.
   useSettingsStore.setState({ spellCheckEnabled: false });
   mocks.getClipboard.mockResolvedValue({ readText: vi.fn(), writeText: vi.fn() });
   mocks.state = {
@@ -137,7 +126,7 @@ beforeEach(() => {
   };
 });
 
-describe("opening a Text Box", () => {
+describe("opening a Text Box keeps a selection made a few frames later (#725)", () => {
   it("places the caret at the end of its text during the commit that opens it", () => {
     renderOpenTextBox();
 
@@ -152,17 +141,12 @@ describe("opening a Text Box", () => {
     renderOpenTextBox();
 
     const editor = openTextBoxEditor();
-    // The author presses Shift+ArrowRight a few frames after F2, before TipTap's
-    // deferred focus would have run.
     act(() => {
       editor.view.dispatch(
         editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, 3))
       );
     });
 
-    // Past TipTap's opening timeout: autofocus used to run from it, and it is
-    // the same callback that marks the editor initialized. Waiting for that
-    // mark proves nothing the opening defers can still touch the selection.
     await vi.waitFor(() => expect(editor.isInitialized).toBe(true));
 
     expect(editor.state.selection.from).toBe(1);
@@ -173,11 +157,6 @@ describe("opening a Text Box", () => {
     renderOpenTextBox();
 
     const editor = openTextBoxEditor();
-    // F2 then Home: the browser moves the caret to the start of the line. The
-    // keystroke arrives in the frame the node opened, so nothing waits here
-    // either. For 200ms after a focus ProseMirror reads a caret at the start of
-    // the document as the browser resetting it, and puts the caret it placed
-    // when opening back (at the end).
     const paragraph = editor.view.dom.firstChild as HTMLElement;
     const text = paragraph.firstChild as Text;
     act(() => {

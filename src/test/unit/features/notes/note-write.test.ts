@@ -121,7 +121,6 @@ describe("note write path", () => {
 
     expect(changes.map((c) => c.kind)).toEqual(["metadata", "metadata", "metadata"]);
     expect(filed?.contentUpdatedAt).toBe(before);
-    // updated_at is the sync clock and still bumps on every write.
     expect(filed?.updatedAt).toBeGreaterThanOrEqual(note.updatedAt);
   });
 

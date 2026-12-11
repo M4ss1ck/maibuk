@@ -1,9 +1,3 @@
-/**
- * The Generic Canvas Reference card (#836): what a Plugin-declared source draws
- * once it answered, the source header every state of it keeps, the one box it
- * holds in every state, and the line an Unavailable one shows when its Plugin
- * is installed here.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -80,7 +74,6 @@ const fixtureDef: PluginCanvasReferenceSourceDef = {
   icon: cardsIcon,
 };
 
-/** The same source, declaring the card image shape it draws (#847). */
 const landscapeDef: PluginCanvasReferenceSourceDef = { ...fixtureDef, preview: "landscape" };
 const portraitDef: PluginCanvasReferenceSourceDef = { ...fixtureDef, preview: "portrait" };
 const IMAGE = "blob:card-image";
@@ -241,7 +234,6 @@ describe("the Generic Canvas Reference card", () => {
       "unavailable",
     ]);
     for (const box of boxes) {
-      // The card's height is a floor its text grows past, never a fixed box.
       expect({ width: box.width, minHeight: box.minHeight, height: box.height }).toEqual({
         width: `${CANVAS_REFERENCE_CARD_SIZES.generic.width}px`,
         minHeight: `${CANVAS_REFERENCE_CARD_SIZES.generic.height}px`,
@@ -376,7 +368,6 @@ describe("the Generic Canvas Reference card", () => {
       const placeholder = screen.getByTestId("canvas-reference-image-placeholder");
       expect(placeholder).toHaveAttribute("aria-hidden", "true");
       expect(placeholder).toHaveClass("w-full", "h-40", "bg-muted");
-      // Unavailable too: the registry still knows the source's icon this session.
       expect(placeholder.querySelector("svg")).not.toBeNull();
       unmount();
     }

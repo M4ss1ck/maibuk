@@ -13,14 +13,8 @@ import {
 } from "@/features/export/pdf-text-support";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
-// The decoder pdfkit's WinAnsi table mirrors: byte -> Unicode.
 const winAnsi = new TextDecoder("windows-1252");
 
-/**
- * Recover the text a real standard-font render put in the PDF: inflate the
- * content streams, collect the hex strings of the TJ/Tj operators, and decode
- * them as Windows-1252, which is the encoding the standard fonts declare.
- */
 function readBackText(bytes: Uint8Array): string {
   const raw = Buffer.from(bytes).toString("latin1");
   const hexes: string[] = [];
@@ -107,16 +101,13 @@ describe("builtInFontsCanRender() against a real render", () => {
 });
 
 describe("builtInFontsCanRender() character sweep", () => {
-  // Every printable code point Windows-1252 carries, so the function can never
-  // drift from the encoder: if it accepts a character, a real render reads it
-  // back unchanged.
   const cp1252Specials = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
   const accepted: string[] = [];
   for (let code = 0x21; code <= 0x7e; code++) {
     accepted.push(String.fromCharCode(code));
   }
   for (let code = 0xa1; code <= 0xff; code++) {
-    if (code === 0xad) continue; // soft hyphen crashes the real renderer's layout
+    if (code === 0xad) continue;
     accepted.push(String.fromCharCode(code));
   }
   accepted.push(...cp1252Specials);

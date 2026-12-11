@@ -2,7 +2,6 @@
 import { vi, describe, expect, it, beforeEach } from "vitest";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
-// vi.hoisted ensures mocks are available when vi.mock factories run
 const { mockToBlob, mockPdf, mockPdfLibLoad, mockEmbedFont } = vi.hoisted(() => {
   const mockToBlob = vi.fn().mockResolvedValue(new Blob(["fake-pdf"], { type: "application/pdf" }));
   const mockPdf = vi.fn().mockReturnValue({ toBlob: mockToBlob });
@@ -24,7 +23,7 @@ const { mockToBlob, mockPdf, mockPdfLibLoad, mockEmbedFont } = vi.hoisted(() => 
 
 vi.mock("@react-pdf/renderer", () => ({
   pdf: mockPdf,
-  Font: { registerHyphenationCallback: mockPdf }, // Stub — actual hyphenation tested implicitly
+  Font: { registerHyphenationCallback: mockPdf },
   Document: "Document",
   Page: "Page",
   View: "View",
@@ -40,7 +39,6 @@ vi.mock("pdf-lib", () => ({
   rgb: (r: number, g: number, b: number) => ({ r, g, b }),
 }));
 
-// Mock the PdfDocument component
 vi.mock("../../../../features/export/pdf-document", () => ({
   PdfDocument: () => null,
 }));
@@ -84,7 +82,6 @@ describe("sanitizePdfText()", () => {
 describe("generatePdf()", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Reset the toBlob mock to return a valid Blob each time
     mockToBlob.mockResolvedValue(new Blob(["fake-pdf"], { type: "application/pdf" }));
   });
 
@@ -224,7 +221,6 @@ describe("getPdfFilename()", () => {
     const longTitle = "A".repeat(200);
     const book = buildBook({ title: longTitle });
     const filename = getPdfFilename(book);
-    // 100 chars + ".pdf" = 104
     expect(filename.length).toBe(104);
   });
 });

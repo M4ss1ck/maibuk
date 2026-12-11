@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   onClose: vi.fn(),
 }));
 
-// The real strings: the controls' accessible names are part of what is asserted.
 vi.mock("react-i18next", async (importOriginal) => {
   const { default: en } = await import("@/locales/en.json");
   const lookup = (key: string): unknown =>
@@ -107,8 +106,6 @@ describe("EdgeInspectorCard style controls", () => {
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "Connection color" });
 
-    // The first preset is #EF4444; the labels interpolate, so it is picked by
-    // its place in the list.
     const swatch = within(dialog).getAllByRole("option")[0];
     swatch.focus();
     await user.keyboard("{Enter}");
