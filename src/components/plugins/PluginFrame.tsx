@@ -9,6 +9,7 @@ import {
   FRAME_KEY_MESSAGE,
   FRAME_READY_MESSAGE,
   FRAME_THEME_MESSAGE,
+  nextPluginFrameId,
 } from "@/features/plugins/frame";
 import { setWindowFullscreen } from "@/lib/platform";
 import { markTypingEvent } from "@/lib/keyboard";
@@ -23,8 +24,6 @@ export interface PluginFrameHost {
   readonly files: readonly PluginFolderFile[];
   sendFrame(frameId: string, src: string, port: MessagePort): void;
 }
-
-let nextFrameId = 0;
 
 function FramePlaceholder({ variant, message }: { variant: "page" | "embedded"; message: string }) {
   return (
@@ -76,7 +75,7 @@ export function PluginFrame({
     frameWindowRef.current = iframe.contentWindow;
     loadedRef.current = false;
 
-    const frameId = `frame:${++nextFrameId}`;
+    const frameId = nextPluginFrameId();
     let channel: MessageChannel | null = null;
 
     const onLoad = () => {

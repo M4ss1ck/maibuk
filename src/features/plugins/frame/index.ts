@@ -15,5 +15,7 @@ export {
   buildFrameLoadMessage,
   createFrameElement,
   frameMimeType,
+  nextPluginFrameId,
+  postPluginFrame,
 } from "@/features/plugins/frame/frame";
 export type { FrameLoadFile, FrameLoadMessage } from "@/features/plugins/frame/frame";

@@ -2,6 +2,7 @@ import { PluginDirectoryHashError, hashPluginDirectory } from "@/features/plugin
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import { planPluginModules, rewritePluginImports } from "@/features/plugins/modules";
 import { createPluginFrame } from "@/features/plugins/sandbox";
+import { postPluginFrame } from "@/features/plugins/frame";
 import type {
   ManifestProblem,
   ManifestValidationOptions,
@@ -15,11 +16,7 @@ import type {
   PluginStartRefusal,
   PluginStartResult,
 } from "@/features/plugins/types";
-import {
-  PLUGIN_FRAME_MESSAGE,
-  PLUGIN_INIT_MESSAGE,
-  PLUGIN_READY_MESSAGE,
-} from "@/plugin-sdk/protocol";
+import { PLUGIN_INIT_MESSAGE, PLUGIN_READY_MESSAGE } from "@/plugin-sdk/protocol";
 import { createPluginBroker } from "@/features/plugins/broker";
 
 export const MANIFEST_FILE = "manifest.json";
@@ -226,7 +223,7 @@ export async function startPlugin(options: PluginStartOptions): Promise<PluginSt
       files: folder.files,
       sendFrame: (frameId, src, port) => {
         if (stopped) return;
-        channel.port1.postMessage({ kind: PLUGIN_FRAME_MESSAGE.kind, frameId, src }, [port]);
+        postPluginFrame(channel.port1, frameId, src, port);
       },
       stop,
     },

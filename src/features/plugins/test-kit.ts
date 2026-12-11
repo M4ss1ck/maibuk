@@ -12,6 +12,7 @@ import {
   endpointUrlFor,
 } from "@/features/plugins/endpoint";
 import { createMemoryPluginFileSaver, savePluginFile } from "@/features/plugins/file-save";
+import { nextPluginFrameId, postPluginFrame } from "@/features/plugins/frame";
 import {
   createMemoryPluginFileGrantStore,
   deliverPluginFileDrop,
@@ -57,6 +58,7 @@ import type {
   TestEndpointAnswer,
   TestEndpointRequest,
   TestEndpointStream,
+  TestFrame,
   TestHost,
   TestHostOptions,
   TestNavigation,
@@ -281,6 +283,8 @@ export function createTestHost(options: TestHostOptions): TestHost {
   let appearance: PluginAppearance = options.appearance ?? { colorScheme: "light", eink: false };
   let libraryAvailable = true;
   let returnTarget: string | null = null;
+  let stopped = false;
+  const openFrames = new Set<TestFrame>();
 
   function flushPendingEdits(): { chapters: Set<string>; notes: Set<string> } {
     const chaptersChanged = new Set<string>();
@@ -788,11 +792,16 @@ export function createTestHost(options: TestHostOptions): TestHost {
 
   channel.port1.postMessage({ kind: PLUGIN_INIT_MESSAGE.kind, startReason });
 
+  function sendFrame(frameId: string, src: string, port: MessagePort): void {
+    if (stopped) return;
+    postPluginFrame(channel.port1, frameId, src, port);
+  }
+
   const endpointRuntime: PluginRuntime = {
     manifest: options.manifest,
     broker,
     files: [],
-    sendFrame: () => {},
+    sendFrame,
     stop: () => {},
   };
   let nextEndpointRequestId = 1;
@@ -1024,6 +1033,37 @@ export function createTestHost(options: TestHostOptions): TestHost {
     );
   }
 
+  function mountFrame(src: string): TestFrame {
+    if (stopped) throw new Error("The test host has stopped");
+    const frameChannel = new MessageChannel();
+    const messages: unknown[] = [];
+    frameChannel.port1.onmessage = (event: MessageEvent) => {
+      messages.push(event.data);
+    };
+    let closed = false;
+    const frame: TestFrame = {
+      id: nextPluginFrameId(),
+      src,
+      messages,
+      get closed() {
+        return closed;
+      },
+      send(message) {
+        if (closed) return;
+        frameChannel.port1.postMessage(message);
+      },
+      close() {
+        if (closed) return;
+        closed = true;
+        openFrames.delete(frame);
+        frameChannel.port1.close();
+      },
+    };
+    openFrames.add(frame);
+    sendFrame(frame.id, src, frameChannel.port2);
+    return frame;
+  }
+
   return {
     port: channel.port2,
     broker,
@@ -1145,7 +1185,10 @@ export function createTestHost(options: TestHostOptions): TestHost {
     renderSettingsRow(rowId: string, surfaceOptions?: TestPageOptions) {
       return renderSurface(rowId, "settingsRow", surfaceOptions);
     },
+    mountFrame,
     stopWorker() {
+      stopped = true;
+      for (const frame of [...openFrames]) frame.close();
       broker.stop("requested");
       for (const { mount, thread } of openMounts.values()) {
         thread.close();
@@ -1153,6 +1196,8 @@ export function createTestHost(options: TestHostOptions): TestHost {
       }
     },
     async stop() {
+      stopped = true;
+      for (const frame of [...openFrames]) frame.close();
       let refused: unknown;
       for (const page of [...openPages]) {
         try {

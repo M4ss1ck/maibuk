@@ -2,6 +2,7 @@ import { createSandboxElement } from "@/lib/sandbox/document";
 import { FRAME_DOCUMENT, FRAME_LOAD_MESSAGE } from "@/features/plugins/frame/shim";
 import { normalizeRelativePath } from "@/features/plugins/relative-path";
 import type { PluginFolderFile } from "@/features/plugins/types";
+import { PLUGIN_FRAME_MESSAGE } from "@/plugin-sdk/protocol";
 
 export interface FrameLoadFile {
   path: string;
@@ -87,6 +88,22 @@ export function buildFrameLoadMessage(
   }
   if (!frameIncluded) throw new FrameLoadError(html);
   return { kind: FRAME_LOAD_MESSAGE.kind, html, files: payload, tokens };
+}
+
+let nextFrameId = 0;
+
+export function nextPluginFrameId(): string {
+  nextFrameId += 1;
+  return `frame:${nextFrameId}`;
+}
+
+export function postPluginFrame(
+  port: MessagePort,
+  frameId: string,
+  src: string,
+  framePort: MessagePort
+): void {
+  port.postMessage({ kind: PLUGIN_FRAME_MESSAGE.kind, frameId, src }, [framePort]);
 }
 
 export function createFrameElement(doc: Document, options: { title: string }): HTMLIFrameElement {
