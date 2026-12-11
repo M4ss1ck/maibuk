@@ -34,6 +34,51 @@ describe("createNotificationDeadlines()", () => {
     expect(fire).toHaveBeenCalledWith(notification);
   });
 
+  it("takes its time and its waiting from the injected clock", async () => {
+    const fire = vi.fn();
+    let time = 0;
+    const waits: { ms: number; release: () => void }[] = [];
+    const deadlines = createNotificationDeadlines(fire, {
+      now: () => time,
+      wait: (ms) =>
+        new Promise<void>((release) => {
+          waits.push({ ms, release });
+        }),
+    });
+    const notification = { tag: "clock/alarm", title: "Alarm", body: "Wake", at: 500 };
+
+    deadlines.schedule(notification);
+
+    expect(waits.map((entry) => entry.ms)).toEqual([500]);
+    expect(fire).not.toHaveBeenCalled();
+
+    time = 500;
+    waits[0].release();
+    await Promise.resolve();
+
+    expect(fire).toHaveBeenCalledExactlyOnceWith(notification);
+  });
+
+  it("aborts the injected wait when the deadline is cancelled", async () => {
+    const fire = vi.fn();
+    let signal: AbortSignal | undefined;
+    const deadlines = createNotificationDeadlines(fire, {
+      now: () => 0,
+      wait: (_ms, next) =>
+        new Promise<void>((release) => {
+          signal = next;
+          next?.addEventListener("abort", () => release(), { once: true });
+        }),
+    });
+
+    deadlines.schedule({ tag: "clock/alarm", title: "Alarm", body: "Wake", at: 500 });
+    deadlines.cancel("clock/alarm");
+
+    expect(signal?.aborted).toBe(true);
+    await Promise.resolve();
+    expect(fire).not.toHaveBeenCalled();
+  });
+
   it("replaces the earlier deadline when the same tag is scheduled again", async () => {
     const fire = vi.fn();
     const deadlines = createNotificationDeadlines(fire);

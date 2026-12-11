@@ -1,4 +1,7 @@
-import { createNotificationDeadlines } from "@/lib/platform/notification-deadlines";
+import {
+  createNotificationDeadlines,
+  type NotificationDeadlineClock,
+} from "@/lib/platform/notification-deadlines";
 import type { SystemNotificationAdapter, SystemNotificationPermission } from "@/lib/platform/types";
 
 const MIN_GAP_MS = 1000;
@@ -32,6 +35,7 @@ interface PluginSystemNotificationsDeps {
   fallback: (text: string) => void;
   now?: () => number;
   wait?: (ms: number) => Promise<void>;
+  clock?: NotificationDeadlineClock;
 }
 
 function defaultWait(ms: number): Promise<void> {
@@ -68,7 +72,7 @@ export function createPluginSystemNotifications(
     void enqueue(pluginId, () =>
       sendQueued(plugin, { id, title: notification.title, body: notification.body }, stale)
     ).catch(() => undefined);
-  });
+  }, deps.clock);
 
   function enqueue<T>(pluginId: string, run: () => Promise<T>): Promise<T> {
     const previous = chains.get(pluginId) ?? Promise.resolve();
@@ -259,7 +263,9 @@ export type MemorySystemNotificationAdapter = SystemNotificationAdapter & {
   requestAnswer: SystemNotificationPermission;
 };
 
-export function createMemorySystemNotificationAdapter(): MemorySystemNotificationAdapter {
+export function createMemorySystemNotificationAdapter(
+  clock: NotificationDeadlineClock = {}
+): MemorySystemNotificationAdapter {
   const log: MemorySystemNotificationLogEntry[] = [];
   const active = new Map<string, { title: string; body: string }>();
   const scheduled = new Map<string, { title: string; body: string; at: number }>();
@@ -281,7 +287,7 @@ export function createMemorySystemNotificationAdapter(): MemorySystemNotificatio
       notification.title,
       notification.body
     );
-  });
+  }, clock);
 
   const adapter: MemorySystemNotificationAdapter = {
     log,

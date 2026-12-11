@@ -11,54 +11,90 @@ export interface NotificationDeadlines {
   cancelAll(prefix: string): void;
 }
 
+export interface NotificationDeadlineClock {
+  now?: () => number;
+  wait?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+function abortError(): Error {
+  const error = new Error("The deadline was cancelled");
+  error.name = "AbortError";
+  return error;
+}
+
+function defaultWait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    if (signal === undefined) return;
+    const abort = (): void => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    if (signal.aborted) {
+      abort();
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
 
 interface Entry {
   notification: NotificationDeadline;
-  timer: ReturnType<typeof setTimeout> | undefined;
+  controller: AbortController;
 }
 
 export function createNotificationDeadlines(
-  fire: (notification: NotificationDeadline) => void
+  fire: (notification: NotificationDeadline) => void,
+  clock: NotificationDeadlineClock = {}
 ): NotificationDeadlines {
+  const now = clock.now ?? Date.now;
+  const wait = clock.wait ?? defaultWait;
   const entries = new Map<string, Entry>();
 
-  function arm(entry: Entry): void {
-    const remaining = entry.notification.at - Date.now();
-    if (remaining > MAX_TIMER_DELAY_MS) {
-      entry.timer = setTimeout(() => {
-        arm(entry);
-      }, MAX_TIMER_DELAY_MS);
+  async function arm(entry: Entry): Promise<void> {
+    const { signal } = entry.controller;
+    for (;;) {
+      if (signal.aborted) return;
+      const remaining = entry.notification.at - now();
+      try {
+        if (remaining > MAX_TIMER_DELAY_MS) {
+          await wait(MAX_TIMER_DELAY_MS, signal);
+          continue;
+        }
+        await wait(Math.max(remaining, 0), signal);
+      } catch {
+        return;
+      }
+      if (signal.aborted) return;
+      if (entries.get(entry.notification.tag) === entry) {
+        entries.delete(entry.notification.tag);
+      }
+      fire(entry.notification);
       return;
     }
-    entry.timer = setTimeout(
-      () => {
-        if (entries.get(entry.notification.tag) === entry) entries.delete(entry.notification.tag);
-        fire(entry.notification);
-      },
-      Math.max(remaining, 0)
-    );
   }
 
   return {
     schedule(notification) {
       const existing = entries.get(notification.tag);
-      if (existing) clearTimeout(existing.timer);
-      const entry: Entry = { notification, timer: undefined };
+      if (existing !== undefined) existing.controller.abort();
+      const entry: Entry = { notification, controller: new AbortController() };
       entries.set(notification.tag, entry);
-      arm(entry);
+      void arm(entry);
     },
     cancel(tag) {
       const entry = entries.get(tag);
-      if (!entry) return;
-      clearTimeout(entry.timer);
+      if (entry === undefined) return;
       entries.delete(tag);
+      entry.controller.abort();
     },
     cancelAll(prefix) {
       for (const [tag, entry] of entries) {
         if (!tag.startsWith(prefix)) continue;
-        clearTimeout(entry.timer);
         entries.delete(tag);
+        entry.controller.abort();
       }
     },
   };

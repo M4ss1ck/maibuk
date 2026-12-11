@@ -364,10 +364,16 @@ export function createTestHost(options: TestHostOptions): TestHost {
     (options.files ?? []).map((file) => ({ pluginId: options.manifest.id, ...file }))
   );
   const fileSaver = createMemoryPluginFileSaver();
-  const systemNotificationDevice = createMemorySystemNotificationAdapter();
+  const systemNotificationDevice = createMemorySystemNotificationAdapter({
+    now: options.now,
+    wait: options.wait,
+  });
   const systemNotificationService = createPluginSystemNotifications({
     adapter: systemNotificationDevice,
     fallback: (message) => notifications.push({ variant: "info", message }),
+    now: options.now,
+    wait: options.wait,
+    clock: { now: options.now, wait: options.wait },
   });
   systemNotificationService.onClick((pluginId) => {
     const firstPage = options.manifest.contributes?.pages?.[0];

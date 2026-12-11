@@ -2161,6 +2161,35 @@ describe("createTestHost() System Notifications", () => {
     return host.systemNotifications.log.map((entry) => entry.tag);
   }
 
+  function createClock() {
+    let time = 0;
+    const sleeps: { at: number; release: () => void }[] = [];
+    return {
+      now: () => time,
+      wait: (ms: number, signal?: AbortSignal) =>
+        new Promise<void>((release) => {
+          const sleep = { at: time + ms, release };
+          sleeps.push(sleep);
+          signal?.addEventListener(
+            "abort",
+            () => {
+              const index = sleeps.indexOf(sleep);
+              if (index >= 0) sleeps.splice(index, 1);
+              release();
+            },
+            { once: true }
+          );
+        }),
+      advance(ms: number) {
+        time += ms;
+        for (const sleep of sleeps.filter((entry) => entry.at <= time)) {
+          sleeps.splice(sleeps.indexOf(sleep), 1);
+          sleep.release();
+        }
+      },
+    };
+  }
+
   it("shows one titled with the Plugin's name, and the same id replaces it", async () => {
     vi.useFakeTimers();
     const host = createTestHost({ manifest: notificationsManifest() });
@@ -2412,23 +2441,30 @@ describe("createTestHost() System Notifications", () => {
   });
 
   it("fires a scheduled one at its deadline", async () => {
-    const host = createTestHost({ manifest: notificationsManifest() });
+    const clock = createClock();
+    const host = createTestHost({
+      manifest: notificationsManifest(),
+      now: clock.now,
+      wait: clock.wait,
+    });
     try {
       const client = createPluginClient(host.port);
       await client.notifications.system({
         id: "alarm",
         title: "Wake up",
         body: "Stretch",
-        at: Date.now() + 100,
+        at: clock.now() + 100,
       });
+
+      clock.advance(100);
 
       await vi.waitFor(() => {
         expect(host.systemNotifications.active.get("tracer/alarm")).toEqual({
           title: "Tracer Fixture: Wake up",
           body: "Stretch",
         });
+        expect(host.systemNotifications.scheduled.has("tracer/alarm")).toBe(false);
       });
-      expect(host.systemNotifications.scheduled.has("tracer/alarm")).toBe(false);
     } finally {
       await host.stop();
     }
