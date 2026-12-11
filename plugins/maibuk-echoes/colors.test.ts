@@ -1,10 +1,3 @@
-/**
- * Echo colors (#532): the default Okabe-Ito Palette, the stable hash from an
- * Echo's match key to one of its colors, and the contrast gate. The expected
- * values are literals computed outside this module (FNV-1a 32-bit, mod 8), so a
- * change to the hash or the Palette fails here on purpose.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ECHO_PALETTE,
@@ -14,7 +7,6 @@ import {
   parseEchoPalette,
 } from "./colors";
 
-/** WCAG relative luminance of a `#rrggbb` color. */
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
   const [r, g, b] = channels.map((value) =>
@@ -23,17 +15,14 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG contrast ratio between two `#rrggbb` colors. */
 function contrast(a: string, b: string): number {
   const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** The editor's own page backgrounds (`--color-background` in light and dark). */
 const LIGHT_EDITOR_BACKGROUND = "#fafaf9";
 const DARK_EDITOR_BACKGROUND = "#1c1917";
 
-/** Machado et al. (2009) severity-1 CVD matrices, applied to linear sRGB (#532). */
 const CVD_MATRICES: Readonly<Record<string, readonly (readonly number[])[]>> = {
   normal: [
     [1, 0, 0],
@@ -57,12 +46,10 @@ const CVD_MATRICES: Readonly<Record<string, readonly (readonly number[])[]>> = {
   ],
 };
 
-/** sRGB channel (0..1) to linear light. */
 function linearChannel(value: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-/** CIE L*a*b* (D65) of linear sRGB channels already clamped to 0..1. */
 function linearToLab(r: number, g: number, b: number): [number, number, number] {
   const x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
   const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -71,7 +58,6 @@ function linearToLab(r: number, g: number, b: number): [number, number, number] 
   return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
 }
 
-/** A `#rrggbb` color as the Lab value each CVD simulation sees it as. */
 function simulatedLabs(hex: string): [number, number, number][] {
   const linear = [1, 3, 5].map((index) =>
     linearChannel(parseInt(hex.slice(index, index + 2), 16) / 255)
@@ -111,8 +97,6 @@ describe.each(ECHO_PALETTE_IDS)("the %s Palette", (id) => {
   });
 
   it("keeps every pair at least dE 15 apart under normal, protan, deutan, and tritan vision", () => {
-    // CIE76 distance in Lab D65 between each pair, under each simulation. The
-    // smallest distance across all pairs and simulations must reach 15.
     let worst = Number.POSITIVE_INFINITY;
     let worstPair = "";
     for (let i = 0; i < palette.length; i++) {

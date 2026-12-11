@@ -1,14 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Echoes' editor controller (#451, unit 3): Toggle echo highlights, Next echo,
- * and Previous echo, driven over a fake Plugin client shaped like the SDK. The
- * editor API and its events are not part of `createTestHost`, so this suite
- * exercises the controller directly — no Worker, host, or live editor.
- *
- * The fake records every `editor.setHighlights`, `editor.reveal`, and
- * `notifications.show`, and lets a test gate `editor.getContent` so the
- * coalescing rule can be observed deterministically.
- */
 
 import { describe, expect, it, vi } from "vitest";
 import type { PluginApiEventId, PluginClient } from "@/plugin-sdk";
@@ -30,13 +20,11 @@ import {
 } from "./settings";
 import { echoColor } from "./colors";
 
-/** One recorded `editor.setHighlights` call. */
 interface HighlightCall {
   kind: string;
   ranges: Array<{ from: number; to: number; label?: string; color?: string }>;
 }
 
-/** One recorded `notifications.show` call. */
 interface NotificationCall {
   variant: string;
   message: string;
@@ -44,38 +32,21 @@ interface NotificationCall {
 
 type Listener = (payload: unknown) => void | Promise<void>;
 
-/** Two occurrences of "door" four words apart: one nearby echo, two ranges. */
 const DOOR = "A door creaked. Then a door slammed.";
-/** A word repeated five times: five nearby ranges (and an overused group). */
 const DOORS = "door door door door door";
-/** No repetition, no overuse, no phrase: an empty result. */
 const PLAIN = "Nothing echoes in this plain sentence.";
-/**
- * "para" is a Spanish stop word but not an English one, so it echoes under en
- * and is silent under es — a text that tells the two detection languages apart.
- */
 const PARA = "para para para para para";
 
 interface FakeOptions {
-  /** The focused editor's text (a Chapter is one string). */
   text?: string;
-  /** The entity the focused editor is bound to. */
   id?: string;
-  /** The kind of editor: a Chapter, a Note, or the Ephemeral. */
   kind?: "chapter" | "note" | "ephemeral";
-  /** The caret the editor reports, or null for a no-target selection. */
   selection?: { from: number; to: number } | null;
-  /** The language the host reports with the editor's content (default en). */
   language?: string;
-  /** The editor highlight kinds to store (unset leaves the nearby-only default). */
   editorKinds?: readonly string[];
-  /** The "Color highlights by echo" value to store (unset leaves it off, as 0.1.0 did). */
   colorByEcho?: boolean;
-  /** The Echo color Palette to store (unset leaves Okabe-Ito, as 0.2.0 did) (#533). */
   palette?: string;
-  /** The raw "Toggle echo highlights" value to store (unset leaves it missing). */
   highlightsOn?: unknown;
-  /** Makes every storage write reject, as a refusing host would. */
   refuseWrites?: boolean;
 }
 
@@ -104,8 +75,6 @@ function fakeClient(options: FakeOptions = {}) {
   let getContentCalls = 0;
   let gate: Promise<void> | null = null;
   let highlightsReadGate: Promise<void> | null = null;
-  // Whether an editor is focused. Off models the editor having unmounted, which
-  // is what the host reports as `editor.focusChanged` with a null entity.
   let focused = true;
 
   const client: EchoEditorClient = {
@@ -180,17 +149,14 @@ function fakeClient(options: FakeOptions = {}) {
 
   return {
     client,
-    /** The entity the focused editor is bound to now. */
     get entity(): FakeEntity {
       return entity;
     },
     highlights,
     reveals,
     notifications,
-    /** Every `toolbar.setPressed` value the controller sent, in order. */
     pressed,
     getContentCalls: () => getContentCalls,
-    /** The old Worker is gone: its event subscriptions die with it. */
     dropListeners() {
       listeners.clear();
     },
@@ -200,15 +166,12 @@ function fakeClient(options: FakeOptions = {}) {
     setSelection(next: { from: number; to: number } | null) {
       selection = next;
     },
-    /** The author switches the editor's language (its Spell Check language). */
     setLanguage(next: string) {
       language = next;
     },
-    /** Moves focus to another entity (a Chapter, a Note, or the Ephemeral). */
     setEntity(next: FakeEntity) {
       entity = next;
     },
-    /** Makes the startup read of the stored highlights switch wait for the returned release. */
     gateHighlightsRead(): () => void {
       let release!: () => void;
       highlightsReadGate = new Promise<void>((resolve) => {
@@ -219,7 +182,6 @@ function fakeClient(options: FakeOptions = {}) {
         release();
       };
     },
-    /** Makes every later `editor.getContent` wait for the returned release. */
     gateContent(): () => void {
       let release!: () => void;
       gate = new Promise<void>((resolve) => {
@@ -230,29 +192,21 @@ function fakeClient(options: FakeOptions = {}) {
         release();
       };
     },
-    /** Resolves when every handler the event reached has finished its work. */
     emit(event: PluginApiEventId, payload: unknown): Promise<void> {
       return Promise.all(
         [...(listeners.get(event) ?? [])].map((listener) => listener(payload))
       ).then(() => undefined);
     },
-    /** The Plugin's own storage, so a test can change a stored setting between recomputes. */
     storage,
   };
 }
 
-/**
- * A Chapter of `count` "echo" words, each five characters apart (one per word),
- * so the text is a single nearby chain of `count` ranges. Offsets: word `i` runs
- * from `i * 5` to `i * 5 + 4` (#451, decision 7).
- */
 function repeatedEchoText(count: number): string {
   return "echo ".repeat(count).trimEnd();
 }
 
 const kindsOf = (calls: readonly HighlightCall[]): string[] => calls.map((call) => call.kind);
 
-/** Whether a repetition paint with ranges was sent at or after call index `mark`. */
 const paintedSince = (fake: { highlights: readonly HighlightCall[] }, mark: number): boolean =>
   fake.highlights.slice(mark).some((call) => call.kind === "repetition" && call.ranges.length > 0);
 
@@ -310,7 +264,6 @@ describe("toggleHighlights()", () => {
   it("does nothing when no editor is focused", async () => {
     const fake = fakeClient();
     const controller = createEchoEditor(fake.client);
-    // No focused editor: report no-target by replacing getContent.
     fake.client.editor.getContent = async () => ({ status: "no-target" });
 
     await controller.toggleHighlights();
@@ -338,8 +291,6 @@ describe("contentChanged while on", () => {
 
     fake.emit("editor.contentChanged", { entity: fake.entity });
 
-    // Toggle (3) + the recompute's repetition (1); info and warning were already
-    // empty, so they are not re-sent (decision 7).
     await vi.waitFor(() => expect(fake.highlights.length).toBe(4));
     expect(fake.getContentCalls()).toBe(2);
   });
@@ -350,15 +301,12 @@ describe("contentChanged while on", () => {
     await controller.toggleHighlights();
     expect(fake.getContentCalls()).toBe(1);
 
-    // The next recompute hangs on its content read while two more changes arrive.
     const release = fake.gateContent();
     fake.emit("editor.contentChanged", { entity: fake.entity });
     fake.emit("editor.contentChanged", { entity: fake.entity });
     fake.emit("editor.contentChanged", { entity: fake.entity });
     release();
 
-    // Toggle (3) + the in-flight recompute's repetition (1) + one coalesced
-    // recompute's repetition (1).
     await vi.waitFor(() => expect(fake.highlights.length).toBe(5));
     expect(fake.getContentCalls()).toBe(3);
   });
@@ -368,8 +316,6 @@ describe("contentChanged while on", () => {
     const controller = createEchoEditor(fake.client);
     await controller.toggleHighlights();
 
-    // The listener decides synchronously and returns before any content read,
-    // so there is nothing left to settle: a recompute would already have asked.
     fake.emit("editor.contentChanged", { entity: { kind: "chapter", id: "c2" } });
 
     expect(fake.highlights.length).toBe(3);
@@ -387,7 +333,6 @@ describe("contentChanged while on", () => {
 });
 
 describe("color highlights by echo (#532)", () => {
-  // "door" is one nearby echo: both of its words share the Echo's color.
   const DOOR_COLOR = "#a929ff";
   const lastRepetition = (calls: readonly HighlightCall[]) =>
     calls.filter((call) => call.kind === "repetition").at(-1);
@@ -501,8 +446,6 @@ describe("refresh()", () => {
 
     await controller.refresh();
 
-    // The non-empty kind is repainted; info and warning stay empty, so they are
-    // not re-sent.
     expect(fake.getContentCalls()).toBe(2);
     expect(fake.highlights.at(-1)?.kind).toBe("repetition");
   });
@@ -520,9 +463,6 @@ describe("refresh()", () => {
 
 describe("focusChanged while on", () => {
   it("keeps highlights on when a cold-start toggle is followed by a null focus while the editor is still focused", async () => {
-    // Echoes starts on demand, so the first toggle runs on a fresh controller.
-    // A stale null focus that arrives after the toggle set highlights on must
-    // not reset them: the editor is still focused, so nothing has closed.
     const fake = fakeClient({ text: DOORS });
     const controller = createEchoEditor(fake.client);
     await controller.toggleHighlights();
@@ -547,12 +487,10 @@ describe("focusChanged while on", () => {
     await fake.emit("editor.focusChanged", { entity: fake.entity });
 
     expect(fake.pressed).toEqual([true]);
-    // The old editor's three kinds are cleared, then the new one is painted.
     expect(kindsOf(fake.highlights.slice(3, 6))).toEqual(["repetition", "info", "warning"]);
     expect(fake.highlights.slice(3, 6).every((call) => call.ranges.length === 0)).toBe(true);
     expect(paintedSince(fake, 6)).toBe(true);
 
-    // Still on: a change to the new entity recomputes it.
     const mark = fake.highlights.length;
     await fake.emit("editor.contentChanged", { entity: fake.entity });
     expect(paintedSince(fake, mark)).toBe(true);
@@ -564,8 +502,6 @@ describe("focusChanged while on", () => {
     await controller.toggleHighlights();
     expect(fake.highlights.length).toBe(3);
 
-    // The host reports `null` only when the focused editor unmounts: there is no
-    // editor left to clear, so nothing is painted, and the switch stays pressed.
     fake.setFocused(false);
     await fake.emit("editor.focusChanged", { entity: null });
     expect(fake.highlights.length).toBe(3);
@@ -577,7 +513,6 @@ describe("focusChanged while on", () => {
     const controller = createEchoEditor(fake.client);
     await controller.toggleHighlights();
 
-    // Close the editor; the null focus is confirmed before the reopen arrives.
     fake.setFocused(false);
     await fake.emit("editor.focusChanged", { entity: null });
     expect(fake.pressed).toEqual([true]);
@@ -776,8 +711,6 @@ describe("nextEcho() / previousEcho() while on", () => {
   });
 
   it("visits two Echoes of different kinds that share an offset, in list order", async () => {
-    // "door" five times is both a nearby echo and an overused word, so two
-    // enabled kinds paint the same offsets: two entries share each `from`.
     const fake = fakeClient({
       text: DOORS,
       editorKinds: ["nearby", "overused"],
@@ -793,8 +726,6 @@ describe("nextEcho() / previousEcho() while on", () => {
       message: "Echo 3 of 10: door, repeated 1 word earlier",
     });
 
-    // The caret is now on that Echo; the next step must visit the other entry
-    // at the same offset, not skip past both.
     fake.setSelection({ from: 5, to: 5 });
     await controller.nextEcho();
     expect(fake.reveals.at(-1)).toEqual({ from: 5, to: 9 });
@@ -861,7 +792,6 @@ describe("painted window (decision 7)", () => {
     const repetition = fake.highlights[0];
     expect(repetition.kind).toBe("repetition");
     expect(repetition.ranges).toHaveLength(ECHO_PAINT_LIMIT);
-    // The caret is at the start, so the window is clamped to the first entries.
     expect(repetition.ranges[0].from).toBe(0);
   });
 
@@ -871,8 +801,6 @@ describe("painted window (decision 7)", () => {
     await controller.toggleHighlights();
     expect(fake.highlights[0].ranges[0].from).toBe(0);
 
-    // Move the caret to the last word and recompute: the window follows, clamped
-    // to the end, and still holds the limit.
     fake.setSelection({ from: (FULL - 1) * 5, to: (FULL - 1) * 5 });
     fake.emit("editor.contentChanged", { entity: fake.entity });
     await vi.waitFor(() => expect(fake.highlights.length).toBe(4));
@@ -889,8 +817,6 @@ describe("painted window (decision 7)", () => {
     await controller.toggleHighlights();
     const before = fake.highlights.length;
 
-    // The caret is on the last painted entry (index 1999); Next lands on index
-    // 2000, just outside the [0, 2000) window.
     fake.setSelection({ from: 1999 * 5, to: 1999 * 5 });
     await controller.nextEcho();
 
@@ -918,8 +844,6 @@ describe("painted window (decision 7)", () => {
 
 describe("kind gating and paint dispatch (decision 7)", () => {
   it("detects only the kinds the editor paints", async () => {
-    // DOORS is both a nearby chain and an overused word; nearby-only skips
-    // overused detection, so info stays empty.
     const nearby = fakeClient({ text: DOORS });
     await createEchoEditor(nearby.client).toggleHighlights();
     expect(nearby.highlights.map((call) => call.kind)).toEqual(["repetition", "info", "warning"]);
@@ -927,7 +851,6 @@ describe("kind gating and paint dispatch (decision 7)", () => {
     expect(nearby.highlights[1].ranges).toEqual([]);
     expect(nearby.highlights[2].ranges).toEqual([]);
 
-    // Overused-only is the mirror image: no repetition, five info ranges.
     const overused = fakeClient({ text: DOORS, editorKinds: ["overused"] });
     await createEchoEditor(overused.client).toggleHighlights();
     expect(overused.highlights[0].ranges).toEqual([]);
@@ -941,7 +864,6 @@ describe("kind gating and paint dispatch (decision 7)", () => {
     expect(fake.highlights.map((call) => call.kind)).toEqual(["repetition", "info", "warning"]);
 
     fake.emit("editor.contentChanged", { entity: fake.entity });
-    // Only repetition is re-sent; info and warning were already empty.
     await vi.waitFor(() => expect(fake.highlights.length).toBe(4));
     expect(fake.highlights.at(-1)?.kind).toBe("repetition");
   });
@@ -957,7 +879,6 @@ describe("kind gating and paint dispatch (decision 7)", () => {
     const controller = createEchoEditor(fake.client);
 
     const done = controller.toggleHighlights();
-    // All three were dispatched while the first still awaits its gate.
     await vi.waitFor(() =>
       expect(fake.highlights.map((call) => call.kind)).toEqual(["repetition", "info", "warning"])
     );
@@ -968,13 +889,11 @@ describe("kind gating and paint dispatch (decision 7)", () => {
 
 describe("detection language (spec line 15)", () => {
   it("detects in the language the host reports for the editor", async () => {
-    // "para" is a Spanish stop word: nothing echoes under es...
     const spanish = fakeClient({ text: PARA, kind: "chapter", language: "es" });
     await createEchoEditor(spanish.client).toggleHighlights();
     expect(spanish.highlights[0].ranges).toEqual([]);
     expect(spanish.notifications).toEqual([{ variant: "info", message: "No echoes found" }]);
 
-    // ...while the same text echoes in English, so the reported language decided it.
     const english = fakeClient({ text: PARA, kind: "note", language: "en" });
     await createEchoEditor(english.client).toggleHighlights();
     expect(english.highlights[0].ranges.length).toBeGreaterThan(0);
@@ -995,7 +914,6 @@ describe("detection language (spec line 15)", () => {
     await createEchoEditor(fake.client).toggleHighlights();
     expect(fake.highlights[0].ranges.length).toBeGreaterThan(0);
 
-    // The host reports a language switch as a content change.
     fake.setLanguage("es");
     await fake.emit("editor.contentChanged", { entity: fake.entity });
 
@@ -1006,7 +924,6 @@ describe("detection language (spec line 15)", () => {
   it("falls back to the app's language when the host reports a blank one", async () => {
     const fake = fakeClient({ text: PARA, kind: "note", language: " " });
     await createEchoEditor(fake.client).toggleHighlights();
-    // The fake's UI language is en, where "para" echoes.
     expect(fake.highlights[0].ranges.length).toBeGreaterThan(0);
   });
 });
@@ -1034,17 +951,8 @@ describe("runtime Command routing", () => {
   });
 });
 
-/**
- * The #529 transition audit. Each test drives one transition of the highlight
- * controller and asserts the two invariants the issue names: the painted state
- * matches the Toggle Button's pressed state, and nothing paints for an entity
- * that is no longer focused.
- */
 describe("highlight transition audit (#529)", () => {
   it("a null focus whose confirmation is in flight does not wipe a newer focus on the same entity", async () => {
-    // The null focus reads the editor while it is gone; before its answer lands,
-    // the same entity is focused again. The late answer must not reset a state
-    // whose focus moved since the null arrived.
     const fake = fakeClient({ text: DOORS });
     const controller = createEchoEditor(fake.client);
     await controller.toggleHighlights();
@@ -1060,8 +968,6 @@ describe("highlight transition audit (#529)", () => {
   });
 
   it("focusChanged for the same entity during a toggle's content read still turns highlights on", async () => {
-    // The host can announce the focused entity while the toggle reads it (Echoes
-    // starting on demand). That is not a move: the toggle must still turn on.
     const fake = fakeClient({ text: DOORS });
     const controller = createEchoEditor(fake.client);
     const release = fake.gateContent();
@@ -1073,7 +979,6 @@ describe("highlight transition audit (#529)", () => {
     expect(fake.highlights.length).toBe(3);
   });
 
-  /** The last `setPressed` value and whether the last paint left any range. */
   const lastPressed = (fake: { pressed: boolean[] }) => fake.pressed.at(-1);
   const paintedAnything = (fake: { highlights: HighlightCall[] }) =>
     fake.highlights.slice(-3).some((call) => call.ranges.length > 0);
@@ -1083,11 +988,9 @@ describe("highlight transition audit (#529)", () => {
     const controller = createEchoEditor(fake.client);
     const release = fake.gateContent();
     const toggling = controller.toggleHighlights();
-    // Focus moves to another editor while the toggle still reads the old one.
     fake.emit("editor.focusChanged", { entity: { kind: "chapter", id: "c2" } });
     release();
     await toggling;
-    // The aborted toggle never pressed the button, so nothing was sent for it.
     expect(lastPressed(fake) ?? false).toBe(false);
     expect(paintedAnything(fake)).toBe(false);
   });
@@ -1100,13 +1003,10 @@ describe("highlight transition audit (#529)", () => {
     const oldChapter = fake.entity;
     const release = fake.gateContent();
     const recomputing = fake.emit("editor.contentChanged", { entity: oldChapter });
-    // Focus moves to Chapter c2 while the recompute still reads c1.
     fake.setEntity({ kind: "chapter", id: "c2" });
     const moved = fake.emit("editor.focusChanged", { entity: fake.entity });
     release();
     await Promise.all([recomputing, moved]);
-    // The switch clears c1 (three empty sends), then paints c2 once. The
-    // in-flight c1 recompute sends nothing, so c2 is the only nonempty repaint.
     expect(
       fake.highlights.slice(before, before + 3).every((call) => call.ranges.length === 0)
     ).toBe(true);
@@ -1129,15 +1029,11 @@ describe("highlight transition audit (#529)", () => {
     const unmounted = fake.emit("editor.focusChanged", { entity: null });
     release();
     await Promise.all([recomputing, unmounted]);
-    // Nothing is painted once the editor is gone; the switch itself stays on.
     expect(fake.highlights.length).toBe(before);
     expect(lastPressed(fake)).toBe(true);
   });
 
   it("Plugin restart while on: a new activation starts off and paints nothing", async () => {
-    // The host drops this Plugin's highlights and pressed state when it stops
-    // (lifecycle.ts clearPluginHighlights, clearToolbarPressed). A new activation
-    // is a fresh controller: it must start off, so no event repaints anything.
     const fake = fakeClient({ text: DOORS });
     const first = createEchoEditor(fake.client);
     await first.toggleHighlights();

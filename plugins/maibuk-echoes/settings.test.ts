@@ -1,9 +1,3 @@
-/**
- * Echoes' settings module (#450, unit 2): defaults for a missing or malformed
- * stored value, the nearby-window clamp, the ignore-list cleanup, the mapper to
- * `findEchoes`, and the storage round trip under the one key.
- */
-
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ECHO_SETTINGS, NEARBY_WINDOW_MAX, NEARBY_WINDOW_MIN } from "./find-echoes";
 import {
@@ -33,7 +27,6 @@ import {
   writeHighlightsOn,
 } from "./settings";
 
-/** A storage double over one Map, shaped like the SDK client's `storage`. */
 function fakeStorage(data: Map<string, unknown>): EchoesStorage {
   return {
     storage: {
@@ -103,7 +96,6 @@ describe("Echoes settings", () => {
     const overusedAndPhrase = toEditorFindOptions(stored, ["overused", "phrase"]);
     expect(overusedAndPhrase).toMatchObject({ nearby: false, overused: true, phrases: true });
 
-    // Detection's stemming, window, and ignore list still apply.
     const withStemming = toEditorFindOptions(
       { ...stored, stemming: false, nearbyWindow: 120, ignore: ["harbor"] },
       ["nearby"]
@@ -153,11 +145,6 @@ describe("Echoes settings", () => {
   });
 });
 
-/**
- * The editor highlight kinds (#451, unit 2): nearby only until the author turns
- * the others on, stored under their own key so they never inherit the detection
- * switches' on-by-default.
- */
 describe("Echoes editor kinds", () => {
   it("defaults to nearby only for a missing or malformed value", () => {
     expect(DEFAULT_EDITOR_KINDS).toEqual(["nearby"]);

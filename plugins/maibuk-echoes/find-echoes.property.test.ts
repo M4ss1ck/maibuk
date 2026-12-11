@@ -3,11 +3,6 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_ECHO_SETTINGS, type Echo, type EchoSettings, findEchoes } from "./find-echoes";
 import { createAnalyzer, tokenize } from "./language";
 
-/**
- * A small mixed vocabulary. It carries English and Spanish words, accents,
- * typographic and ASCII apostrophes, and capitalized spellings, so one run
- * exercises every fold, stem, and stop-list path Echoes has.
- */
 const WORDS: readonly string[] = [
   "canción",
   "sé",
@@ -37,7 +32,6 @@ const WORDS: readonly string[] = [
   "bandera",
 ];
 
-/** Keeping digits, quotes, and line breaks among the joins widens the shapes a Chapter takes. */
 const SEPARATORS: readonly string[] = [" ", ", ", ". ", "\n", " — ", '"', " 42 "];
 
 const chapterText = fc
@@ -63,7 +57,6 @@ function settingsOf(stemming: boolean, nearbyWindow: number): EchoSettings {
   return { ...DEFAULT_ECHO_SETTINGS, stemming, nearbyWindow };
 }
 
-/** Bounds and slice-back, the two invariants every occurrence must hold to. */
 function assertBoundsAndSlice(
   echoes: readonly Echo[],
   text: string | readonly string[],
@@ -93,7 +86,6 @@ function assertBoundsAndSlice(
   }
 }
 
-/** Document order, and the count a kind needs before it is ever reported. */
 function assertOrderAndCount(echoes: readonly Echo[], bookScope: boolean): void {
   for (const echo of echoes) {
     let minimum = 2;

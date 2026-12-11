@@ -1,8 +1,3 @@
-/**
- * The per-runtime report cache (unit 3): LRU eviction, the stale mark per Book,
- * and the key that splits on a detection setting but never on key order.
- */
-
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ECHO_SETTINGS, type EchoSettings } from "./find-echoes";
 import { createReportCache, reportCacheKey, type ReportCacheEntry } from "./report-cache";
@@ -40,7 +35,6 @@ describe("createReportCache", () => {
     cache.set("a", entry("b1"));
     cache.set("b", entry("b1"));
 
-    // Reading "a" makes "b" the least recently used entry.
     expect(cache.get("a")).toBeDefined();
     cache.set("c", entry("b1"));
 

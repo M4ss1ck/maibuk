@@ -1,14 +1,3 @@
-/**
- * Echoes' editor highlight model (#451, unit 2): the pure step between
- * `findEchoes` output and `editor.setHighlights`. The labels, the host-kind
- * mapping, the enable filter, the dedupe, the ordered navigation list, the paint
- * window, the wrap around, and the announcement all run here with no host.
- *
- * Decision 7 splits the work: `buildEchoList` returns the full, label-free list,
- * `paintWindow` slices it around the caret, and `echoHighlightSets` labels only
- * that slice.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ECHO_SETTINGS,
@@ -43,7 +32,6 @@ function settings(overrides: Partial<EchoSettings>): EchoSettings {
 
 const t = createEchoTranslator("en");
 
-/** `buildEchoList` followed by `echoHighlightSets`: the labelled sets for a list. */
 function setsOf(
   echoes: readonly Echo[],
   kinds: readonly EchoKind[],
@@ -53,7 +41,6 @@ function setsOf(
   return echoHighlightSets(buildEchoList(echoes, kinds, text, tokens), t);
 }
 
-/** Two occurrences of "door" four words apart, both lowercase. */
 const DOOR_TEXT = "A door creaked. Then a door slammed.";
 
 describe("buildEchoList() + echoHighlightSets() label the host kinds", () => {
@@ -326,7 +313,6 @@ describe("echoLabel()", () => {
 });
 
 describe("paintWindow()", () => {
-  // Entries 10 apart, so the caret's position names an index.
   const list = Array.from({ length: 100 }, (_, index) => ({ from: index * 10 }));
 
   it("centers the window on the caret", () => {
@@ -393,16 +379,13 @@ describe("stepFrom()", () => {
   });
 
   it("visits an offset's duplicates by index instead of skipping them", () => {
-    // Two entries share `from` 5, as two Echo kinds at one offset do.
     const withDuplicate = [
       { from: 0, to: 4 },
       { from: 5, to: 9 },
       { from: 5, to: 9 },
       { from: 10, to: 14 },
     ];
-    // A fresh caret on the offset skips past both entries at 5...
     expect(stepFrom(withDuplicate, 5, "next")).toBe(3);
-    // ...but a caret still on the entry just stepped to reaches its twin.
     expect(stepFrom(withDuplicate, 5, "next", 1)).toBe(2);
     expect(stepFrom(withDuplicate, 5, "previous", 2)).toBe(1);
   });

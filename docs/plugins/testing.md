@@ -89,6 +89,12 @@ The Plugin's side of an unmount waits one real task, so a test that fakes `setTi
 
 Actions are proven by `user-event` key presses that assert behavior, never by checking attributes. Only an enabled Plugin is scanned at launch, so a test that wants a Plugin's surfaces reachable goes through the same host the app uses rather than a stand-in.
 
+## The editor API and long lists
+
+The test kit's host provides no editor API. A suite for editor-facing controller code alone therefore drives the controller over a fake client shaped like the SDK, built from scratch: recording each paint and gating content reads makes timing and coalescing observable with no Worker or live editor (Echoes builds one this way in `editor.test.ts`). A suite that must also prove a paint travels the real routing spreads the real Plugin client and replaces only its `editor` namespace with such a fake, so the broker and the Remote UI renderer around it stay real (Echoes does this in `plugin.test.tsx`). Building the whole host fake instead would stop proving that routing.
+
+On a page that draws many rows, accessible-name queries cost hundreds of milliseconds to seconds each, and polling with a role query inside `waitFor` can starve the repaint (or a load loop that yields between items) it is waiting for. Poll cheaply by text or by role attribute, where the renderer sets one on every row, and confirm the one element under test with a single accessible-name query. Rows also land over the Remote UI connection a tick after the press that opens them, so wait for the rows before pressing keys that move onto them. When every row carries its own Tab stop (an Item Menu button per row), a forward Tab walk to a trailing control such as Show more passes the whole page; Shift+Tab from the list body reaches that last stop in a few presses. To assert what the first frame the host draws contains, start observing the DOM before the mount completes, because the host draws asynchronously and checking only after the expected rows appear misses a transient loading frame.
+
 ## Running tests
 
 In the Plugin repository, `pnpm test` runs the Plugin's own tests through the kit; the template's package.json wires it to the tooling. From the Maibuk checkout, `pnpm plugin:test <path>` runs the same step over a Plugin path. `pnpm check` also runs the test step, after build, validate, typecheck, and lint. The kit runs under jsdom with Maibuk's own setup file, and that file fails a test whose timeout is not the suite's.

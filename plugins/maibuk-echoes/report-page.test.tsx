@@ -1,10 +1,3 @@
-/**
- * The Echoes report page (#450, unit 3) through the supported Plugin test kit:
- * the header selects, the three kind tabs, expandable rows with occurrences,
- * the row Item Menu, and the out-of-date notice — every path driven by
- * `user-event` key presses over the real Remote UI renderer.
- */
-
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -71,7 +64,6 @@ const CHAPTERS = [
   chapter("c3", "b2", "Chapter One", 0, GARDEN),
 ];
 
-/** A host whose Library serves the two Books, over one Plugin instance. */
 function reportHost(storage = settingsStorage()) {
   const host = createTestHost({
     manifest: echoesManifest(),
@@ -82,7 +74,6 @@ function reportHost(storage = settingsStorage()) {
   return host;
 }
 
-/** Focuses a select's trigger and picks a value by arrow keys, never a pointer. */
 async function pickOption(user: User, label: string, option: string): Promise<void> {
   const trigger = screen.getByLabelText(label);
   await tabTo(user, trigger);
@@ -93,21 +84,10 @@ async function pickOption(user: User, label: string, option: string): Promise<vo
   await user.keyboard("{Enter}");
 }
 
-/**
- * The list's options, found by their role attribute. A role query over a page
- * of rows takes hundreds of milliseconds, and `waitFor` reruns it on every
- * repaint the progress bar makes, so on a hosted runner the polling starves the
- * report it waits for. React Aria sets the attribute on every row; the hidden
- * native select's options carry none, as a role query excludes them too.
- */
 function listOptions(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 }
 
-/**
- * The option whose text is `text`, checked against its accessible name: one
- * name computed instead of one per row, which on a long list costs seconds.
- */
 function optionNamed(text: string): HTMLElement {
   const option = listOptions().find((candidate) => candidate.textContent?.trim() === text);
   if (option === undefined) throw new Error(`No option with the text ${text}`);
@@ -115,17 +95,12 @@ function optionNamed(text: string): HTMLElement {
   return option;
 }
 
-/** The tab's Show more button, found by its text for the same reason as `listOptions`. */
 function showMoreButton(): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>("button")].find((button) =>
     /left\)$/.test(button.textContent?.trim() ?? "")
   );
 }
 
-/**
- * Consonant-only four-letter words, one per index: detection skips words under
- * four letters, and with no vowels no stemmer folds two of them into one.
- */
 const CODE_LETTERS = "bcdfghjklmnpqrtvwxz";
 function codeWord(index: number): string {
   let rest = index;
@@ -137,15 +112,12 @@ function codeWord(index: number): string {
   return word;
 }
 
-/** 250 words, each echoed within a few words: well past one page of nearby rows. */
 const SPREAD = Array.from({ length: 250 }, (_, index) => {
   const word = codeWord(index);
   return `${word} zq ${word} vk`;
 }).join(" ");
-/** One word echoed 450 times, so one expanded row has more occurrences than a page. */
 const HARBOR_RUN = Array.from({ length: 450 }, () => "harbor door").join(" ");
 
-/** A Book whose Nearby tab is past one page, and whose harbor row is past one page of occurrences. */
 function widePage(): { books: ReturnType<typeof book>[]; chapters: TestChapter[] } {
   return {
     books: [book("b5", "Atlas"), book("b2", "Emma")],
@@ -168,11 +140,6 @@ function wideHost() {
   return host;
 }
 
-/**
- * A host whose Plugin client's Chapter reads are counted: the page reads a Chapter
- * through `client.library.chapters.get`, so a kept report that is shown again
- * reads no Chapter at all.
- */
 function countedReportHost(storage = settingsStorage()) {
   const host = createTestHost({
     manifest: echoesManifest(),
@@ -201,7 +168,6 @@ describe("Echoes report page", () => {
       expect(screen.getByLabelText(en["report.book"])).toHaveTextContent("Dune");
       expect(screen.getByLabelText(en["report.scope"])).toHaveTextContent(en.wholeBook);
 
-      // Rows are ordered by count descending: harbor (4) before shore (3).
       const rows = await screen.findAllByRole("option");
       expect(rows.map((row) => row.textContent)).toEqual([
         expect.stringContaining("harbor"),
@@ -215,8 +181,6 @@ describe("Echoes report page", () => {
   });
 
   it("shows one row per word, so no two options share a name in a tab", async () => {
-    // "harbor" echoes in both Chapters; the report shows it as one Whole Book
-    // row listing both, never two rows that a listbox would confuse.
     const host = createTestHost({
       manifest: echoesManifest(),
       library: {
@@ -237,17 +201,14 @@ describe("Echoes report page", () => {
       );
       expect(harborRows).toHaveLength(1);
       expect(harborRows[0]).toHaveTextContent("4 times");
-      // The row names its Chapters by title, in Chapter order.
       expect(harborRows[0]).toHaveTextContent("Chapter One, Chapter Two");
 
-      // No two rows in a tab share a name, on the nearby tab and the phrase tab.
       const names = () => screen.getAllByRole("option").map((option) => option.textContent);
       expect(new Set(names()).size).toBe(names().length);
 
       const nearby = screen.getByRole("tab", { name: en["tab.nearby"] });
       await tabTo(user, nearby);
       expect(nearby).toHaveFocus();
-      // Await each tab between the arrows, so the panel settles before the next key.
       await user.keyboard("{ArrowRight}");
       await screen.findByText(en["empty.overused"]);
       await user.keyboard("{ArrowRight}");
@@ -270,8 +231,6 @@ describe("Echoes report page", () => {
       await tabTo(user, nearby);
       expect(nearby).toHaveFocus();
 
-      // The arrow changes what the visible panel shows, not just an attribute:
-      // the overused tab's empty line replaces the nearby tab's rows.
       await user.keyboard("{ArrowRight}");
       await screen.findByText(en["empty.overused"]);
       expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument();
@@ -293,14 +252,12 @@ describe("Echoes report page", () => {
       const user = userEvent.setup();
       await screen.findByRole("option", { name: /harbor/ });
 
-      // Narrow the scope to one Chapter: the other Chapter's row is gone.
       await pickOption(user, en["report.scope"], "Chapter One");
       await waitFor(() =>
         expect(screen.queryByRole("option", { name: /shore/ })).not.toBeInTheDocument()
       );
       expect(screen.getByRole("option", { name: /harbor/ })).toBeInTheDocument();
 
-      // Switch to the other Book: its own Echo appears.
       await pickOption(user, en["report.book"], "Emma");
       await screen.findByRole("option", { name: /garden/ });
 
@@ -321,9 +278,6 @@ describe("Echoes report page", () => {
       expect(row).toHaveFocus();
       await user.keyboard("{Enter}");
 
-      // The occurrences are listed after the row; Arrow moves onto the first.
-      // They arrive over the Remote UI connection a tick later, so an Arrow
-      // pressed before they land has nothing to move onto.
       await waitFor(() =>
         expect(screen.getAllByRole("option", { name: /The harbor was/ }).length).toBeGreaterThan(0)
       );
@@ -358,12 +312,10 @@ describe("Echoes report page", () => {
       const harbor = await screen.findByRole("option", { name: /^harbor/ });
       await tabTo(user, harbor);
       await user.keyboard("{Enter}");
-      // The open row's occurrences arrive over the Remote UI connection, a tick later.
       await waitFor(() =>
         expect(screen.getAllByRole("option", { name: /The harbor was/ }).length).toBeGreaterThan(0)
       );
 
-      // Arrow moves through the open row's occurrences to the shore row below.
       const shore = screen.getByRole("option", { name: /^shore/ });
       for (let step = 0; step < 50 && document.activeElement !== shore; step++) {
         await user.keyboard("{ArrowDown}");
@@ -378,7 +330,6 @@ describe("Echoes report page", () => {
       await waitFor(() =>
         expect(screen.getAllByRole("option")).toHaveLength(2 + shoreOccurrences.length)
       );
-      // The collapsed harbor row keeps no occurrences; the shore row's are listed.
       expect(screen.queryByRole("option", { name: /The harbor was/ })).not.toBeInTheDocument();
       expect(screen.getAllByRole("option", { name: /The shore was/ })).toHaveLength(
         shoreOccurrences.length
@@ -400,24 +351,20 @@ describe("Echoes report page", () => {
       await tabTo(user, row);
       await user.keyboard("{Enter}");
 
-      // The echoed word alone would repeat row after row, so the label is the
-      // context around that occurrence and the description is its Chapter.
       const occurrences = buildReport(findEchoes([HARBOR, SHORE], "en", DEFAULT_ECHO_SETTINGS), [
         HARBOR,
         SHORE,
       ]).nearby[0].occurrences;
-      // The expanded rows arrive over the Remote UI connection, a tick later.
       await waitFor(() =>
         expect(screen.getAllByRole("option").length).toBeGreaterThan(occurrences.length)
       );
-      const options = screen.getAllByRole("option").slice(1, 1 + occurrences.length); // the harbor row's occurrences
+      const options = screen.getAllByRole("option").slice(1, 1 + occurrences.length);
       expect(options).toHaveLength(occurrences.length);
       occurrences.forEach((occurrence, index) => {
         expect(options[index]).toHaveTextContent(occurrenceContext(HARBOR, occurrence));
         expect(options[index]).toHaveTextContent("Chapter One");
       });
 
-      // Every occurrence's accessible name still tells it apart from the rest.
       const names = screen.getAllByRole("option").map((option) => option.textContent);
       expect(new Set(names).size).toBe(names.length);
 
@@ -428,9 +375,6 @@ describe("Echoes report page", () => {
   });
 
   it("keeps a row that echoes across many long-titled Chapters inside the host's limits", async () => {
-    // A word in 60 Chapters once listed every title in the row description,
-    // past the host's 1024-character cap: the host refused the declaration and
-    // stopped Echoes with "declared an interface Maibuk could not accept".
     const many = Array.from({ length: 60 }, (_, index) =>
       chapter(
         `m${index}`,
@@ -463,8 +407,6 @@ describe("Echoes report page", () => {
   });
 
   it("lists every Chapter of a 250-Chapter Book in the scope picker", async () => {
-    // The host once capped option lists at 200, so the scope picker of a long
-    // Book was refused and Echoes stopped before drawing a row.
     const long = Array.from({ length: 250 }, (_, index) =>
       chapter(`d${index}`, "b4", `Day ${index + 1}`, index, "The kettle sang. The kettle cooled.")
     );
@@ -478,9 +420,6 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      // Loading yields between Chapters, so 250 of them take a few frames; the
-      // poll stays cheap so it never starves that loop, then one role query
-      // checks the row's name.
       await waitFor(() =>
         expect(listOptions().some((option) => /kettle/.test(option.textContent ?? ""))).toBe(true)
       );
@@ -491,7 +430,6 @@ describe("Echoes report page", () => {
       await tabTo(user, trigger);
       await user.keyboard("{Enter}");
       const listbox = await screen.findByRole("listbox");
-      // Whole Book plus one entry per Chapter.
       expect(within(listbox).getAllByRole("option")).toHaveLength(251);
       expect(within(listbox).getByRole("option", { name: "Day 250" })).toBeInTheDocument();
 
@@ -510,7 +448,6 @@ describe("Echoes report page", () => {
 
       const row = await screen.findByRole("option", { name: /harbor/ });
       await tabTo(user, row);
-      // The row is one Tab stop; Tab reaches its ⋯ Item Menu button.
       await user.tab();
       const more = screen.getByRole("button", { name: "More actions for harbor" });
       expect(more).toHaveFocus();
@@ -523,7 +460,6 @@ describe("Echoes report page", () => {
       await waitFor(() =>
         expect(storage.get(ECHOES_SETTINGS_KEY)).toMatchObject({ ignore: ["harbor"] })
       );
-      // The Plugin recomputes and re-renders over Remote UI after the write lands.
       await waitFor(() =>
         expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument()
       );
@@ -620,7 +556,6 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      // The three tabs are always drawn; the disabled kind keeps its tab.
       const nearby = await screen.findByRole("tab", { name: en["tab.nearby"] });
       const phrase = screen.getByRole("tab", { name: en["tab.phrase"] });
       expect(screen.getByRole("tab", { name: en["tab.overused"] })).toBeInTheDocument();
@@ -630,7 +565,6 @@ describe("Echoes report page", () => {
       await user.keyboard("{ArrowRight}");
       expect(phrase).toHaveFocus();
 
-      // Its panel says the check is off rather than showing an empty list.
       await screen.findByText(en["kind.off"]);
 
       await page.unmount();
@@ -713,7 +647,6 @@ describe("Echoes report page", () => {
   });
 
   it("shows the first 200 rows and adds 200 more with the keyboard", async () => {
-    // The fixture must actually pass one page, or the cap is never exercised.
     const total = WIDE_REPORT.nearby.length;
     expect(total).toBeGreaterThan(200);
     const host = wideHost();
@@ -728,8 +661,6 @@ describe("Echoes report page", () => {
       });
       expect(more).toHaveTextContent(`(${left} left)`);
 
-      // Each row's Item Menu button is a Tab stop, so a forward walk to Show more
-      // passes the whole page; Shift+Tab from the body reaches it, the last stop.
       await shiftTabTo(user, more, 2);
       expect(more).toHaveFocus();
       await user.keyboard("{Enter}");
@@ -747,14 +678,12 @@ describe("Echoes report page", () => {
     const harbor = WIDE_REPORT.nearby.find((row) => row.label === "harbor");
     expect(harbor).toBeDefined();
     const occurrences = harbor?.occurrences.length ?? 0;
-    // Past two pages, so the press leaves occurrences behind.
     expect(occurrences).toBeGreaterThan(100);
     const host = wideHost();
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      // Tab reaches the list's first row; Arrow keys move along the list to harbor.
       await waitFor(() => expect(listOptions()).not.toHaveLength(0));
       const options = listOptions();
       const row = options.find((option) => /^harbor/.test(option.textContent ?? ""));
@@ -766,7 +695,6 @@ describe("Echoes report page", () => {
       expect(row).toHaveFocus();
       await user.keyboard("{Enter}");
 
-      // The top 200 rows, the first 50 occurrences, and the Show more option.
       const firstMore = format(en["report.showMoreOccurrences"], {
         count: 50,
         left: occurrences - 50,
@@ -774,14 +702,12 @@ describe("Echoes report page", () => {
       await waitFor(() => expect(listOptions()).toHaveLength(251));
       const more = optionNamed(firstMore);
 
-      // Arrow keys walk the 50 occurrences to the Show more option.
       for (let step = 0; step < 100 && document.activeElement !== more; step++) {
         await user.keyboard("{ArrowDown}");
       }
       expect(more).toHaveFocus();
       await user.keyboard("{Enter}");
 
-      // The press shows 50 more: 100 occurrences, with the rest still left.
       const secondMore = format(en["report.showMoreOccurrences"], {
         count: 50,
         left: occurrences - 100,
@@ -804,21 +730,16 @@ describe("Echoes report page", () => {
       await waitFor(() => expect(listOptions()).toHaveLength(200));
       const more = showMoreButton();
       expect(more).toBeDefined();
-      // Each row's Item Menu button is a Tab stop, so a forward walk to Show more
-      // passes the whole page; Shift+Tab from the body reaches it, the last stop.
       if (more !== undefined) await shiftTabTo(user, more, 2);
       expect(more).toHaveFocus();
       await user.keyboard("{Enter}");
       await waitFor(() => expect(listOptions()).toHaveLength(WIDE_REPORT.nearby.length));
 
-      // Switch to the other Book and back: the first tab starts at one page again.
       await pickOption(user, en["report.book"], "Emma");
       await waitFor(() =>
         expect(listOptions().some((option) => /garden/.test(option.textContent ?? ""))).toBe(true)
       );
       expect(screen.getByRole("option", { name: /garden/ })).toBeInTheDocument();
-      // The list opens on Emma, which sits below Atlas, so Arrow Up walks back
-      // (pickOption only walks down).
       await tabTo(user, screen.getByLabelText(en["report.book"]));
       await user.keyboard("{Enter}");
       const atlas = await screen.findByRole("option", { name: "Atlas" });
@@ -850,7 +771,6 @@ describe("Echoes report page", () => {
       await screen.findByRole("option", { name: /harbor/ });
       expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(before);
       expect(screen.queryByText(en.stale)).not.toBeInTheDocument();
-      // No Chapter was read again: the kept report answered the page.
       expect(reads.mock.calls.length).toBe(computedReads);
 
       await second.unmount();
@@ -880,12 +800,10 @@ describe("Echoes report page", () => {
 
       const second = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
-      // The notice shows, and the rows are still the kept ones.
       await screen.findByText(en.stale);
       expect(screen.getByRole("option", { name: /harbor/ })).toBeInTheDocument();
       expect(reads.mock.calls.length).toBe(computedReads);
 
-      // Refresh recomputes: Chapters are read again, and the notice goes away.
       const refresh = screen.getByRole("button", { name: en.refresh });
       await tabTo(user, refresh);
       await user.keyboard("{Enter}");
@@ -901,7 +819,6 @@ describe("Echoes report page", () => {
 
   it("keeps a report out of date when a change lands while it is still computing", async () => {
     const { host, reads, read } = countedReportHost();
-    // Hold the first Chapter read, so the change arrives mid-compute.
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -927,7 +844,6 @@ describe("Echoes report page", () => {
       await screen.findByRole("option", { name: /harbor/ });
       await first.unmount();
 
-      // The kept report remembers the change it missed.
       const second = await host.renderPage(REPORT_PAGE_ID);
       await screen.findByText(en.stale);
       await second.unmount();
@@ -977,9 +893,6 @@ describe("Echoes report page", () => {
       const computedReads = reads.mock.calls.length;
       await first.unmount();
 
-      // The host draws asynchronously, so the DOM is watched across the whole
-      // second mount: the loading screen and the compute bar must never appear,
-      // and the rows must be in the first frame the host draws.
       const frames: string[] = [];
       observer = new MutationObserver(() => {
         const text = document.body.textContent ?? "";
@@ -995,7 +908,6 @@ describe("Echoes report page", () => {
       expect(frames.some((frame) => frame.includes(en["report.loading"]))).toBe(false);
       expect(frames.some((frame) => frame.includes(en["report.computing"]))).toBe(false);
       expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(before);
-      // No Chapter was read again: the kept report answered the page.
       expect(reads.mock.calls.length).toBe(computedReads);
 
       await second.unmount();
@@ -1042,8 +954,6 @@ describe("Echoes report page", () => {
       storage.set(ECHOES_SETTINGS_KEY, { ignore: ["harbor"] });
 
       const second = await host.renderPage(REPORT_PAGE_ID);
-      // The stored settings differ, so the report recomputes for the new cache
-      // key and the ignored row goes.
       await screen.findByRole("option", { name: /shore/ });
       await waitFor(() =>
         expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument()
@@ -1065,7 +975,6 @@ describe("Echoes report page", () => {
     const client = createPluginClient(host.port);
     const list = client.library.books.list.bind(client.library.books);
     let calls = 0;
-    // The second mount's fresh list omits the Book the first visit remembered.
     vi.spyOn(client.library.books, "list").mockImplementation(async () => {
       calls += 1;
       const books = await list();
@@ -1099,7 +1008,6 @@ describe("Echoes report page", () => {
     const client = createPluginClient(host.port);
     const list = client.library.books.list.bind(client.library.books);
     let calls = 0;
-    // The second mount's fresh list carries the remembered Book under a new title.
     vi.spyOn(client.library.books, "list").mockImplementation(async () => {
       calls += 1;
       const books = await list();
@@ -1125,7 +1033,6 @@ describe("Echoes report page", () => {
 
   it("draws the page with a determinate bar while the first report computes", async () => {
     const { host, reads, read } = countedReportHost();
-    // Hold the first Chapter read, so the first compute is still running.
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -1137,8 +1044,6 @@ describe("Echoes report page", () => {
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
 
-      // The initial load has resolved, so the header is drawn and the compute
-      // bar reports progress; the cold "Checking the Book…" screen is gone.
       await screen.findByText(en["report.computing"]);
       expect(screen.getByLabelText(en["report.book"])).toBeInTheDocument();
       expect(screen.queryByText(en["report.loading"])).not.toBeInTheDocument();

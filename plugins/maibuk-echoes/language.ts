@@ -4,7 +4,6 @@ import { ENGLISH_STOP_WORDS, SPANISH_STOP_WORDS } from "./vendor/snowball/stop-w
 
 export type LanguageSupport = "full" | "limited";
 
-/** Base subtags by language tag; `baseLanguage` runs per label and per token lookup. */
 const BASE_LANGUAGES = new Map<string, string>();
 
 export function baseLanguage(language: string): string {
@@ -30,13 +29,11 @@ export interface Token {
 const WORD_PATTERN = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
 const LETTER_PATTERN = /\p{L}/gu;
 
-// Fold the typographic apostrophe to ASCII, so "didn’t" meets the stop lists.
 function fold(word: string): string {
   const lower = word.normalize("NFC").toLowerCase();
   return lower.indexOf("\u2019") === -1 ? lower : lower.replace(/’/g, "'");
 }
 
-/** Letters in a word, without a per-word match allocation for the common ASCII case. */
 function countLetters(word: string): number {
   let count = 0;
   for (let index = 0; index < word.length; index++) {

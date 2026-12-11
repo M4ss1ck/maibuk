@@ -1,15 +1,8 @@
-/**
- * Echoes' runtime i18n (#451): the tiny catalog lookup and its plural support.
- * A count-bearing key ships `_one` / `_other` forms and resolves through
- * `Intl.PluralRules`, so a count of one never reads "1 words".
- */
-
 import { describe, expect, it } from "vitest";
 import { compileTemplate, format, translate } from "./i18n";
 
 describe("translate() plurals", () => {
   it("reads the form Intl.PluralRules selects for a count in en", () => {
-    // `report.summary` ships `_one` and `_other`; "one" is the integer 1 in magnitude.
     expect(translate("en", "report.summary", 1)).toBe("{{count}} time · {{chapters}}");
     expect(translate("en", "report.summary", -1)).toBe("{{count}} time · {{chapters}}");
     expect(translate("en", "report.summary", 0)).toBe("{{count}} times · {{chapters}}");
@@ -26,7 +19,6 @@ describe("translate() plurals", () => {
   });
 
   it("reads _other when Intl picks a form the catalogs do not ship", () => {
-    // Spanish CLDR gives an exact million the "many" category; no key ships `_many`.
     expect(new Intl.PluralRules("es").select(1_000_000)).toBe("many");
     expect(translate("es", "report.summary", 1_000_000)).toBe("{{count}} veces · {{chapters}}");
   });
