@@ -1131,6 +1131,12 @@ In plugins/maibuk-reader/frame/stats.test.tsx, the afterEach hook unmounts the S
 
 Governs: `plugins/maibuk-reader/frame/stats.test.tsx`
 
+### Frame tests flush the bundled Preact's deferred cleanups through its own options object
+
+In plugins/maibuk-reader/frame.test.ts and frame-books.test.ts, the Frame script is a classic bundle with its own inlined Preact, so act from the test's Preact patches only the test's options object and leaves the bundle's effect cleanups queued past jsdom teardown. entry.ts hands the bundle's options to __readerTestHooks.onPreactOptions when present, and actOnFrame in test-support mirrors act's synchronous requestAnimationFrame and debounceRendering on that object before unmounting. A fixed 50 ms wait raced the framework timer, and relying on act alone lets window.removeEventListener run after the window is gone.
+
+Governs: `plugins/maibuk-reader/test-support.ts`, `plugins/maibuk-reader/frame/hooks.ts`, `plugins/maibuk-reader/frame/entry.ts`
+
 ### Stats counts a removed Document time in totals and the heatmap while its table row leaves
 
 In plugins/maibuk-reader/frame/stats.tsx, StatsView computes totals and heatWeeks from the stored FrameReadingStats record the Worker sends, while the per-Document table rows come only from entries still on the Shelf. A removed Document time therefore still counts in the heatmap and totals after its row leaves the table. Deriving totals from the table rows drops removed reading time from the totals.

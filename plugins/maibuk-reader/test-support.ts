@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type userEvent from "@testing-library/user-event";
 import { unzipSync, zipSync } from "fflate";
+import { act } from "preact/test-utils";
 import type { PluginManifest } from "@/features/plugins/types";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import type { DocumentFormat, ShelfEntry } from "./shelf";
@@ -26,8 +27,23 @@ export function readerStorage(): Map<string, unknown> {
 
 const encoder = new TextEncoder();
 
-export function afterPreactCleanups(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 50));
+export type PreactOptions = typeof import("preact").options;
+
+export function actOnFrame(options: PreactOptions | null, callback: () => void): void {
+  if (!options) {
+    act(callback);
+    return;
+  }
+  const requestAnimationFrame = options.requestAnimationFrame;
+  const debounceRendering = options.debounceRendering;
+  options.requestAnimationFrame = (flush) => flush();
+  options.debounceRendering = (render) => render();
+  try {
+    act(callback);
+  } finally {
+    options.requestAnimationFrame = requestAnimationFrame;
+    options.debounceRendering = debounceRendering;
+  }
 }
 
 export async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
