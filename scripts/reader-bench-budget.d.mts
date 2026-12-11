@@ -24,7 +24,6 @@ export interface ReaderBenchReport {
     disabled?: { startupMs: number[]; booksMs?: number[]; heapBytes: number[] } | null;
     enabled?: { startupMs: number[]; booksMs?: number[]; heapBytes: number[] } | null;
   };
-  /** The control visit: Reader disabled, an in-app visit to Settings and back (same sampling). */
   control?: { baselineHeapBytes: number; afterLeaveHeapBytes: number } | null;
   document?: {
     iframes?: { title: string | null; ariaHidden: string | null; sandbox: string | null }[];
@@ -39,7 +38,6 @@ export interface ReaderBenchReport {
     before?: { ok: boolean; p95Ms: number; refreshIntervalMs?: number } | null;
     after?: { ok: boolean; p95Ms: number; refreshIntervalMs?: number } | null;
   } | null;
-  /** The 500-Document Shelf paint, Worker open to first painted grid (#945). */
   shelf?: { documents: number; warmUps?: number; paintMs: number[]; cells: number } | null;
 }
 
@@ -60,10 +58,8 @@ export const READER_TARGETS: {
 export interface ReaderTargetRow {
   id: "page-turn" | "open-to-position" | "shelf-paint";
   label: string;
-  /** The median, null when the measure has no samples. */
   value: number | null;
   limit: number;
-  /** null when unmeasured. */
   ok: boolean | null;
 }
 export function checkReaderTargets(samples: {

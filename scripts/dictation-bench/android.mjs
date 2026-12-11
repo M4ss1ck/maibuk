@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Runs the Dictation Interpreter bench in Chrome on the Android device adb
-// sees (a phone or an emulator), then checks it against the ADR 0015 budget.
-//
-//   pnpm bench:dictation:android [output.json]
-//
-// Bundles src/test/bench/dictation-interpreter.browser.ts, serves it on a
-// cross-origin-isolated localhost page (so performance.now() is fine-grained),
-// forwards the port with `adb reverse`, opens it in Chrome, and waits for the
-// page to post its results.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";

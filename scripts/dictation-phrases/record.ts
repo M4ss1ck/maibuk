@@ -1,11 +1,3 @@
-// Records the Dictation phrase conformance script (issue #285) in one sitting.
-//   pnpm record:dictation-phrases <en|es> [--take N] [--device NAME]
-//
-// One continuous capture through `arecord`: read the line on screen, press
-// Enter, read the next. The Enter presses are the cut points, measured in
-// captured bytes, so there is no pause to wait out. Each clip is written as
-// vendor/moonshine/phrases/<lang>/<id>.wav the moment Enter is pressed, and a
-// rerun skips clips that already exist, so quitting halfway loses nothing.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -18,7 +10,6 @@ import { CLIP_RATE, ClipCutter, SILENT_PEAK, clipFileName, cutClip, peak, wavByt
 const here = dirname(fileURLToPath(import.meta.url));
 const phrasesDir = resolve(here, "../../vendor/moonshine/phrases");
 
-/** A key press as node:readline reports it. */
 interface Key {
   name?: string;
   ctrl?: boolean;

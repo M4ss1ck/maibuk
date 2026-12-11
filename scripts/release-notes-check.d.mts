@@ -5,9 +5,7 @@ export interface ReleaseNotesViolation {
 }
 
 export interface ReleaseNotesContext {
-  /** Manifest names of the Built-in Plugins, in builtins.json order. */
   plugins: string[];
-  /** Lowercased words to avoid in English Release Notes. */
   banned: string[];
 }
 

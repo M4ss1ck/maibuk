@@ -1,18 +1,3 @@
-// Downloads the Moonshine runtimes Dictation needs into vendor/moonshine/,
-// pinned by SHA-256. Never committed (vendor/ is git-ignored).
-//   pnpm fetch:dictation
-//   pnpm fetch:dictation --test-assets
-//   pnpm fetch:dictation --web
-//   (pnpm install runs it with --postinstall: the WASM runtime, never fatal)
-// `--web` fetches only the WASM runtime, which is all the web build needs;
-// `pnpm build:web` runs it first so hosts that only run that script (Cloudflare
-// Pages) can build.
-// `--test-assets` additionally downloads every model file listed in
-// src/features/dictation/catalog.json (verified by size and CRC32C) into
-// vendor/moonshine/models/<id>/, plus the Dictation test audio into
-// vendor/moonshine/audio/.
-// The npm package @moonshine-ai/moonshine-wasm@0.1.5 is NOT used: it was built
-// from an older core that rejects the current model files and has no Spanish.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -81,9 +66,6 @@ async function fetchRuntime(root, runtime) {
   console.log(`vendor/moonshine/${runtime.name}`);
 }
 
-// CRC32C (Castagnoli), the checksum Moonshine publishes per model file. Kept
-// dependency-free and mirrored from src/features/dictation/crc32c.ts so the
-// checksum the app and the fetch script agree on is byte-identical.
 const CRC32C_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -94,7 +76,6 @@ const CRC32C_TABLE = (() => {
   return table;
 })();
 
-/** Incremental, so a download can be checked chunk by chunk as it arrives. */
 export function createCrc32c() {
   let crc = 0xffffffff;
   return {
@@ -103,7 +84,6 @@ export function createCrc32c() {
       for (let i = 0; i < bytes.length; i++) c = CRC32C_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
       crc = c;
     },
-    /** Base64 of the 4 big-endian bytes, the catalog's format. */
     digestBase64() {
       const value = (crc ^ 0xffffffff) >>> 0;
       const bytes = [value >>> 24, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff];
@@ -124,8 +104,6 @@ async function crc32cFile(path) {
   return crc.digestBase64();
 }
 
-// Streams `url` to `<dest>.part`, then renames it into place. Returns the byte
-// count and the CRC32C base64 of what was written, so the caller can verify.
 async function downloadToFile(fetchImpl, url, dest) {
   mkdirSync(dirname(dest), { recursive: true });
   const part = `${dest}.part`;
@@ -241,12 +219,6 @@ async function fetchTestAudio(root, fetchImpl, run) {
   }
 }
 
-/**
- * Fetches the Dictation test assets: every catalog model file into
- * vendor/moonshine/models/<id>/ (skipping a present file whose size and CRC32C
- * match, and throwing on a mismatch), then the test WAVs into
- * vendor/moonshine/audio/. `fetchImpl` and `run` are injectable for tests.
- */
 export async function fetchTestAssets(root, { fetchImpl = fetch, run = execFileSync } = {}) {
   await fetchCatalogFiles(root, fetchImpl);
   await fetchTestAudio(root, fetchImpl, run);
@@ -256,10 +228,6 @@ export function runtimesFor(argv) {
   return argv.includes("--web") ? RUNTIMES.filter((runtime) => runtime.name === "wasm") : RUNTIMES;
 }
 
-// `pnpm install` runs this (package.json "postinstall") so a fresh clone or
-// worktree typechecks and builds: `moonshine-wasm` resolves to
-// vendor/moonshine/wasm (tsconfig.json paths, vite.config.ts aliases). A failed
-// download (offline, GitHub down) warns and lets the install finish.
 export async function postinstall(root, warn = console.warn) {
   try {
     for (const runtime of runtimesFor(["--web"])) await fetchRuntime(root, runtime);

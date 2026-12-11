@@ -1,7 +1,3 @@
-// A squash merge uses the PR title as the commit subject, so the title has to
-// be a Conventional Commit: the type is required and a Built-in Plugin's scope
-// is its id without maibuk-. The plugins scope names the Plugin system, so a
-// subject that names a Built-in Plugin there would mislabel that Plugin's work.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -22,13 +18,11 @@ const TYPES = new Set([
 ]);
 const CONVENTIONAL = /^([a-z]+)(?:\(([^)]+)\))?(!)?: (.+)$/;
 
-/** Matches a Plugin id or manifest name as a whole word, case-insensitively. */
 function wordPattern(value) {
   const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\b`, "i");
 }
 
-/** Returns null when the title is acceptable, otherwise the reason it is not. */
 export function checkPrTitle(title, plugins) {
   const match = CONVENTIONAL.exec((title ?? "").trim());
   if (!match || !TYPES.has(match[1])) {

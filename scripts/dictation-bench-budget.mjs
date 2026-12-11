@@ -1,13 +1,7 @@
 #!/usr/bin/env node
-// Checks the Dictation Command Interpreter bench against the ADR 0015 budget.
-// Reads the JSON `vitest bench --outputJson` wrote and exits non-zero when a
-// benchmark misses its p99 budget or a budgeted benchmark did not run.
-//
-//   node scripts/dictation-bench-budget.mjs <bench.json>
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** p99 budgets in milliseconds, by benchmark name prefix (ADR 0015). */
 export const BUDGETS_MS = {
   "interpret:": 1,
   "rebuild:": 10,
@@ -37,7 +31,6 @@ export function checkBudgets(report) {
   return { rows, missing, ok: missing.length === 0 && rows.every((row) => row.ok) };
 }
 
-/** Prints the budget table; returns whether every budget held. */
 export function printBudgetReport(report, heading = "") {
   const { rows, missing, ok } = checkBudgets(report);
   console.log(`\nDictation Interpreter budget (ADR 0015)${heading}, times in ms`);

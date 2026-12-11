@@ -1,15 +1,7 @@
 #!/usr/bin/env node
-// Checks the Note Filter bench against the issue #650 budget.
-// Reads the JSON `vitest bench --outputJson` wrote and exits non-zero when a
-// benchmark misses its p99 budget or a budgeted benchmark did not run.
-//
-//   node scripts/notes-filter-bench-budget.mjs <bench.json>
-//
-// Vitest bench reports no p95 field, so the check uses p99 instead.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** p99 budgets in milliseconds, by benchmark name prefix (issue #650). */
 export const BUDGETS_MS = {
   "filter+sort:": 2,
 };
@@ -38,7 +30,6 @@ export function checkBudgets(report) {
   return { rows, missing, ok: missing.length === 0 && rows.every((row) => row.ok) };
 }
 
-/** Prints the budget table; returns whether every budget held. */
 export function printBudgetReport(report, heading = "") {
   const { rows, missing, ok } = checkBudgets(report);
   console.log(`\nNote Filter budget (issue #650)${heading}, times in ms`);

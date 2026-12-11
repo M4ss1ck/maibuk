@@ -1,47 +1,17 @@
 #!/usr/bin/env node
-// The Plugin conformance lane's engine-version gate (issue #447, D2).
-// The lane's recorded results are only valid on the Tauri/wry versions they were
-// measured on, so the Vitest gate fails while `src-tauri/Cargo.lock` names other
-// versions: a Tauri or wry bump cannot merge without a fresh `pnpm conformance:plugins`.
-//
-//   node scripts/plugin-conformance-gate.mjs [cargo.lock] [results.json]
-//
-// Reads no state beyond the two files; the pure functions below are what the
-// lane imports and what the test exercises.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// `import.meta.dirname` is not rewritten by Vite, unlike `new URL(.., import.meta.url)`
-// (which Vite turns into an asset reference the Node URL parser then rejects). The
-// fallback covers a Node older than 20.11 running the CLI directly.
 const scriptDir = import.meta.dirname ?? dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptDir, "..");
 
-/**
- * The committed results the gate pins the Cargo.lock against (#447 D1): the
- * lane's own `docs/research/plugins-conformance.results.json`. A Tauri or wry
- * bump cannot merge without a fresh `pnpm conformance:plugins` that refreshes it.
- */
 export const GATE_RESULTS_PATH = join(repoRoot, "docs/research/plugins-conformance.results.json");
 
-/** The lockfile whose gated package versions the gate checks. */
 export const CARGO_LOCK_PATH = join(repoRoot, "src-tauri/Cargo.lock");
 
-/**
- * The platform slot a human records the Windows WebView2 Frame run under
- * (#454 unit U5, D6). It shares the results file's `platforms` map with the
- * lane's own `linux`/`android` slots; its absence means "not run", which keeps
- * the Frame off on Windows.
- */
 export const WINDOWS_FRAME_PLATFORM = "windows";
 
-/**
- * The Frame checks a Windows record must cover; the app's runtime gate
- * (`src/features/plugins/windows-frame-record.ts`) requires the same ids to
- * `pass`. Kept in step with that module by
- * `src/test/unit/plugin-conformance-gate.test.ts`.
- */
 export const WINDOWS_FRAME_CHECK_IDS = [
   "frame-no-network",
   "frame-no-tauri-ipc",
@@ -51,16 +21,8 @@ export const WINDOWS_FRAME_CHECK_IDS = [
   "frame-keyboard",
 ];
 
-/** The check statuses the conformance schema defines (D1). */
 const CONFORMANCE_CHECK_STATUSES = new Set(["pass", "fail", "unmeasured"]);
 
-/**
- * Validates one committed `platforms.windows` slot (#454 D6). Returns the
- * problems found; an empty array means the slot is well-formed. A record is
- * "well-formed" whether it passed or failed — it carries `exit` 0 or 1, so a
- * genuine failure is a valid record — but it must name every field the audit
- * trail needs and list all {@link WINDOWS_FRAME_CHECK_IDS}.
- */
 export function checkWindowsFrameRecord(record) {
   const where = `platforms.${WINDOWS_FRAME_PLATFORM}`;
   if (record === null || typeof record !== "object" || Array.isArray(record)) {
@@ -114,18 +76,8 @@ export function checkWindowsFrameRecord(record) {
   return problems;
 }
 
-/**
- * The only `[[package]]` entries that count. `tauri-build`, `tauri-plugin-*` and
- * friends share the `tauri-` prefix but are not the Tauri runtime.
- */
 export const GATED_PACKAGES = ["tauri", "wry"];
 
-/**
- * Reads the versions of the gated packages from Cargo.lock text.
- * A gated package the lock does not name maps to null; a gated package that
- * appears with two versions throws, because the lock is inconsistent and the
- * gate cannot tell which one the results pinned.
- */
 export function readCargoLockVersions(text) {
   const versions = new Map();
   let name = null;
@@ -165,10 +117,6 @@ export function readCargoLockVersions(text) {
   return result;
 }
 
-/**
- * Checks Cargo.lock text against the parsed results JSON. Returns
- * `{ ok, problems }`; `problems` is empty exactly when `ok` is true.
- */
 export function checkConformanceGate(cargoLockText, resultsJson) {
   let lock;
   try {
@@ -191,9 +139,6 @@ export function checkConformanceGate(cargoLockText, resultsJson) {
     }
   }
 
-  // A committed Windows Frame record must be well-formed, or the gate teaches
-  // CI to trust a slot the app would then read (#454 D6). The slot's absence
-  // (not run yet) is fine and adds no problem.
   const platforms = resultsJson?.platforms;
   if (platforms !== null && typeof platforms === "object" && !Array.isArray(platforms)) {
     if (Object.hasOwn(platforms, WINDOWS_FRAME_PLATFORM)) {

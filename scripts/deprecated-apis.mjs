@@ -1,32 +1,14 @@
 #!/usr/bin/env node
-// The deprecation gate (issue #670): fails when code in src/, plugins/,
-// scripts/, or e2e/ uses a symbol a dependency or the DOM lib marks
-// `@deprecated`. TypeScript reports those uses as suggestion diagnostics
-// 6385-6387 with `reportsDeprecated`; `tsc` never prints suggestions, so this
-// asks the compiler through its API. It takes seconds, so it runs in CI's
-// `checks` job, not in `pnpm test:guards`.
-//
-//   pnpm check:deprecated
-//
-// A use with no documented alternative stays only with a reason on the line
-// directly above it:
-//
-//   // deprecated-api: <why nothing else does this>
-//
-// A marker with no reason, or with nothing deprecated on the next line, fails.
-
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** Every project the gate opens; together they cover the four gated roots. */
 const PROJECTS = ["tsconfig.json", "e2e/tsconfig.json", "scripts/tsconfig.deprecations.json"];
 
 const GATED_ROOTS = ["src/", "plugins/", "scripts/", "e2e/"];
 
 const MARKER = /^(\s*)\/\/\s*deprecated-api:(.*)$/;
 
-/** Whether a repo-relative path is code this repo owns under a gated root. */
 export function isGatedFile(file) {
   const path = file.split("\\").join("/");
   if (!GATED_ROOTS.some((root) => path.startsWith(root))) return false;
@@ -39,7 +21,6 @@ function lineStarts(source) {
   return starts;
 }
 
-/** 1-based line and column of an offset. */
 function position(starts, pos) {
   let lo = 0;
   let hi = starts.length - 1;
@@ -51,13 +32,6 @@ function position(starts, pos) {
   return { line: lo + 1, column: pos - starts[lo] + 1 };
 }
 
-/**
- * The gate's findings, one `file:line:column message` string each, sorted:
- * deprecated uses without a marker, markers without a reason, and markers
- * that cover nothing.
- *
- * @param {{ root: string, files: string[], diagnostics: { fileName?: string, pos: number, text: string, reportsDeprecated?: boolean }[], readSource: (path: string) => string }} input
- */
 export function deprecationProblems({ root, files, diagnostics, readSource }) {
   const problems = [];
   const sources = new Map();
@@ -69,7 +43,6 @@ export function deprecationProblems({ root, files, diagnostics, readSource }) {
     return sources.get(path);
   };
 
-  /** `${file}:${line}` of each marker that covers a use. */
   const usedMarkers = new Set();
   const seen = new Set();
   for (const diagnostic of diagnostics) {
@@ -117,8 +90,6 @@ export function deprecationProblems({ root, files, diagnostics, readSource }) {
 
 async function main() {
   const root = resolve(fileURLToPath(import.meta.url), "../..");
-  // The compiler API ships with TypeScript 7 as `unstable`; it is pinned with
-  // the compiler in package.json, so a bump that moves it fails here first.
   const { API } = await import("typescript/unstable/sync");
   const api = new API({ cwd: root });
   const diagnostics = [];

@@ -1,17 +1,3 @@
-// Scores the phrase transcripts the native lane wrote (issue #285).
-//   pnpm exec tsx scripts/dictation-phrases/score.ts [--label <label>]
-//     [--vocabulary <file.json> | --vocabulary-from-clips]
-//
-// Reads vendor/moonshine/conformance/phrases-<model>.json, runs every clip's
-// finished lines through the production Dictation Command Interpreter, writes
-// vendor/moonshine/conformance/phrases-report.md, and exits non-zero when a
-// ship bar fails. --vocabulary takes a Dictation Vocabulary shaped like the
-// setting ({ "en": [{ "heard", "written" }], "es": [...] }) and applies it to
-// the names tier only: the baseline context biasing must beat (issue #274).
-// --vocabulary-from-clips builds that Vocabulary from the run's own names said
-// alone, one Phrase Recording each. --label reads a biased run's transcripts
-// (phrases-<model>.<label>.json) and writes phrases-report.<label>.md. Every run
-// also writes phrases-summary[.<label>].json: the numbers the spike compares.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,8 +53,6 @@ if (vocabularyPath) {
 const scored: ScoredModel[] = [];
 const summaries: RunSummary[] = [];
 const recorded: Record<string, VocabularyEntry[]> = {};
-// Phase 1 candidates (issue #663) score beside the catalog when their
-// transcripts exist.
 const candidates = languageRuns(
   JSON.parse(readFileSync(resolve(here, "../dictation-conformance/candidates.json"), "utf8"))
     .candidates

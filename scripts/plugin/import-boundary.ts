@@ -1,28 +1,3 @@
-/**
- * The import boundary every third-party Plugin must respect (issues #450, #455).
- * One non-test `.ts`/`.tsx`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs`/`.jsx` under the
- * Plugin root may import only a relative file that stays inside the folder,
- * `@maibuk/plugin-sdk` and a single safe subpath segment, or a bare npm package;
- * anything else is a violation reported with its file, line, specifier, and
- * reason.
- * `@maibuk/plugin-test-kit` is allowed in test files (`*.test.*`,
- * `test-support.*`), and Node builtins are allowed only there, never in shipped
- * source. The bare `maibuk` package, and (when `maibukRoot` is given) a relative
- * specifier that resolves inside the checkout but outside the Plugin folder,
- * are refused as reaching into Maibuk. `node_modules`, `dist`, `.git`,
- * `.maibuk`, and the root-level `scripts/` are never walked, so a repo with a
- * large `node_modules` scans fast.
- *
- * A Built-in (`builtIn: true`) ships with the checkout, so its shipped files
- * may also import `@/plugin-sdk` and one safe subpath segment of it (the same
- * shape the public subpaths allow), and its test files may import any `@/...`
- * module (they run inside the checkout's own test suite). Shipped files still
- * may not import other `@/...` modules, and every other rule is unchanged.
- *
- * The specifier extraction matches `plugins/maibuk-echoes/import-boundary.test.ts`
- * (static `from`, side-effect `import`, dynamic `import()`, `export ... from`,
- * and `require()`), extended to track each specifier's line.
- */
 import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -31,14 +6,11 @@ import { listFiles, TEST_FILE_PATTERN } from "./files";
 const SOURCE_PATTERN = /\.(ts|tsx|mts|cts|js|mjs|cjs|jsx)$/;
 const SDK_PACKAGE = "@maibuk/plugin-sdk";
 const TEST_KIT_PACKAGE = "@maibuk/plugin-test-kit";
-/** The SDK entry a Built-in imports from the checkout: `@/plugin-sdk`. */
 const BUILT_IN_SDK = "@/plugin-sdk";
 const MAIBUK_CHECKOUT_REASON = "reaches into the Maibuk checkout";
-/** Directories the walk never descends into; `scripts/` is pruned at the root only. */
 const PRUNED_DIRECTORIES = new Set(["node_modules", "dist", ".git", ".maibuk"]);
 const BUILTINS: ReadonlySet<string> = new Set(builtinModules);
 
-/** The specifier patterns to scan for; the `from` one covers `export ... from`. */
 const SPECIFIER_PATTERNS = [
   /\bfrom\s*["']([^"']+)["']/g,
   /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
@@ -46,31 +18,20 @@ const SPECIFIER_PATTERNS = [
   /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
 ];
 
-/** One refused import in a Plugin source file. */
 export interface ImportViolation {
-  /** The file, relative to the Plugin root, with forward slashes. */
   file: string;
-  /** The 1-based line the specifier sits on. */
   line: number;
-  /** The specifier as written. */
   specifier: string;
-  /** Why it is refused, in plain language. */
   reason: string;
 }
 
-/** What {@link checkImportBoundary} found. */
 export interface ImportBoundaryResult {
-  /** Every refused import, ordered by file then line. */
   violations: ImportViolation[];
-  /** The Plugin-relative paths that were scanned, sorted. */
   scanned: string[];
 }
 
-/** What the caller may inject; reserved for a Maibuk root a later check needs. */
 export interface ImportBoundaryOptions {
-  /** The Maibuk checkout path, when known. */
   maibukRoot?: string;
-  /** Whether the Plugin is a Built-in shipping with the checkout. */
   builtIn?: boolean;
 }
 
@@ -79,7 +40,6 @@ interface Specifier {
   index: number;
 }
 
-/** Every module specifier a source file imports or re-exports, with its offset. */
 function importSpecifiers(text: string): Specifier[] {
   const found: Specifier[] = [];
   for (const pattern of SPECIFIER_PATTERNS) {
@@ -93,7 +53,6 @@ function importSpecifiers(text: string): Specifier[] {
   return found.sort((left, right) => left.index - right.index);
 }
 
-/** The 1-based line an offset sits on. */
 function lineOf(text: string, index: number): number {
   let line = 1;
   for (let cursor = 0; cursor < index; cursor += 1) {
@@ -102,7 +61,6 @@ function lineOf(text: string, index: number): number {
   return line;
 }
 
-/** Whether a specifier names a Node builtin (`node:fs` or a bare `fs`). */
 function isBuiltin(specifier: string): boolean {
   if (specifier.startsWith("node:")) return true;
   if (BUILTINS.has(specifier)) return true;
@@ -112,20 +70,17 @@ function isBuiltin(specifier: string): boolean {
   return BUILTINS.has(base);
 }
 
-/** Whether a relative specifier stays inside the Plugin root. */
 function staysInside(fromFile: string, specifier: string, pluginRoot: string): boolean {
   const target = resolve(dirname(fromFile), specifier);
   const inside = relative(pluginRoot, target);
   return inside === "" || (!inside.startsWith("..") && !isAbsolute(inside));
 }
 
-/** Whether an absolute path sits inside `root`. */
 function isInside(root: string, target: string): boolean {
   const inside = relative(root, target);
   return inside === "" || (!inside.startsWith("..") && !isAbsolute(inside));
 }
 
-/** Whether an SDK subpath is one safe segment: no `.`, `..`, empty, `/`, or `\`. */
 function isSafeSubpath(subpath: string): boolean {
   return (
     subpath !== "" &&
@@ -136,7 +91,6 @@ function isSafeSubpath(subpath: string): boolean {
   );
 }
 
-/** Why a specifier is refused, or null when it is allowed. */
 function refusalReason(
   specifier: string,
   isTestFile: boolean,
@@ -194,11 +148,6 @@ function refusalReason(
   return null;
 }
 
-/**
- * Checks every import in the Plugin folder at `pluginRoot` against the
- * boundary, returning the refusals and the files it scanned. `node_modules`,
- * `dist`, `.git`, `.maibuk`, and the root-level `scripts/` are never walked.
- */
 export function checkImportBoundary(
   pluginRoot: string,
   options: ImportBoundaryOptions = {}

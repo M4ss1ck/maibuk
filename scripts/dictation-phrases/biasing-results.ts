@@ -1,10 +1,3 @@
-// Collects the context biasing spike's numbers (issue #274) into Markdown
-// tables, so the research doc quotes files, never hand-copied figures.
-//   pnpm exec tsx scripts/dictation-phrases/biasing-results.ts [label ...]
-//
-// Labels default to the spike's runs. Reads, from vendor/moonshine/conformance:
-// phrases-summary.<label>[.vocabulary-clips].json (phrase lane),
-// native-<model>.<label>.json (real-time lane), and set-context-timing.json.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +22,6 @@ interface TraceDoc {
   trace?: { finalLatencyMs?: number | null }[];
 }
 
-/** A real-time lane trace in the numbers the spike compares. */
 export function traceNumbers(doc: TraceDoc): TraceNumbers {
   const latencies = (doc.trace ?? []).flatMap((line) =>
     typeof line.finalLatencyMs === "number" ? [line.finalLatencyMs] : []

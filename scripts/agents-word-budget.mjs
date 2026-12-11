@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Fails when AGENTS.md outgrows its word budget (issue #421). Every agent
-// session loads the whole file, so reference material belongs behind a pointer
-// in it, not in it.
-//
-//   node scripts/agents-word-budget.mjs [file]
-//
-// Words are counted the way `wc -w` counts them: runs of non-whitespace.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 

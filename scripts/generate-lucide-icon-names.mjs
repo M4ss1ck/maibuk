@@ -1,6 +1,3 @@
-// Regenerate: pnpm generate:plugin-manifest  (after bumping lucide-react)
-// Plain Node: the Lucide package exposes its dynamic-import map only as an ESM
-// file, which tsx's CJS interop misreads.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 

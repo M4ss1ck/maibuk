@@ -1,4 +1,3 @@
-// Regenerate: pnpm generate:plugin-ui  (after changing src/plugin-sdk/ui-table.ts)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { renderPluginUiReference, renderPluginUiTypes } from "@/features/plugins/ui-codegen";

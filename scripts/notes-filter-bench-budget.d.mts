@@ -1,5 +1,3 @@
-// Types for the plain-JavaScript budget check, so `tsc` can type-check its test
-// without enabling `allowJs` project-wide.
 export interface BenchReport {
   files?: {
     groups?: {

@@ -1,16 +1,7 @@
 #!/usr/bin/env node
-// Checks the Plugin start bench against the #401 per-start budget.
-// Reads the JSON `vitest bench --outputJson` wrote and exits non-zero when a
-// benchmark misses its p99 budget or a budgeted benchmark did not run.
-//
-//   node scripts/plugin-start-bench-budget.mjs <bench.json>
-//
-// Vitest bench reports no p95 field, so the check uses p99 instead; p99 < 10
-// is stricter than the spec's p95 < 10 ms.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** p99 budgets in milliseconds, by benchmark name prefix (issue #436). */
 export const BUDGETS_MS = {
   "host start:": 10,
 };
@@ -39,7 +30,6 @@ export function checkBudgets(report) {
   return { rows, missing, ok: missing.length === 0 && rows.every((row) => row.ok) };
 }
 
-/** Prints the budget table; returns whether every budget held. */
 export function printBudgetReport(report, heading = "") {
   const { rows, missing, ok } = checkBudgets(report);
   console.log(`\nPlugin start budget (issue #436)${heading}, times in ms`);
