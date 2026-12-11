@@ -4,6 +4,7 @@ import type userEvent from "@testing-library/user-event";
 import { unzipSync, zipSync } from "fflate";
 import type { PluginManifest } from "@/features/plugins/types";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
+import type { ReaderClient } from "./library";
 import type { DocumentFormat, ShelfEntry } from "./shelf";
 
 export type User = ReturnType<typeof userEvent.setup>;
@@ -22,6 +23,12 @@ export function readerManifest(): PluginManifest {
 
 export function readerStorage(): Map<string, unknown> {
   return new Map();
+}
+
+export function clientReleasing(
+  release: (input: { grant: string }) => Promise<null>
+): Pick<ReaderClient, "files"> {
+  return { files: { release } } as unknown as Pick<ReaderClient, "files">;
 }
 
 const encoder = new TextEncoder();

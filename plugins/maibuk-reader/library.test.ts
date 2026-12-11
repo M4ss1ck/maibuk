@@ -4,7 +4,13 @@ import { createPluginClient } from "@/plugin-sdk";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { describe, expect, it } from "vitest";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk";
-import { CollectionError, createShelfService, type ReaderClient, readGrantRange } from "./library";
+import {
+  CollectionError,
+  createShelfService,
+  type ReaderClient,
+  readGrantRange,
+  releaseGrant,
+} from "./library";
 import {
   COLLECTIONS_KEY,
   DEFAULT_SHELF_VIEW,
@@ -18,7 +24,7 @@ import {
   type ShelfEntry,
   type ShelfViewSettings,
 } from "./shelf";
-import { pdfBytes, readerManifest, shelfEntry } from "./test-support";
+import { clientReleasing, pdfBytes, readerManifest, shelfEntry } from "./test-support";
 
 function setup() {
   const storage = new Map<string, unknown>();
@@ -71,6 +77,31 @@ function failingDeleteStorage(
 function documentKeys(id: string): string[] {
   return [positionKey(id), bookmarksKey(id), highlightsKey(id), textOverrideKey(id)];
 }
+
+describe("releaseGrant()", () => {
+  it("ignores a grant the host reports as already gone", async () => {
+    const client = clientReleasing(async () => {
+      throw Object.assign(new Error("gone"), { code: "file-missing" });
+    });
+    await expect(releaseGrant(client, "g1")).resolves.toBeUndefined();
+  });
+
+  it("rethrows a release failure with any other code", async () => {
+    const failure = Object.assign(new Error("denied"), { code: "permission-denied" });
+    const client = clientReleasing(async () => {
+      throw failure;
+    });
+    await expect(releaseGrant(client, "g1")).rejects.toBe(failure);
+  });
+
+  it("rethrows a release failure that carries no code", async () => {
+    const failure = new Error("storage is down");
+    const client = clientReleasing(async () => {
+      throw failure;
+    });
+    await expect(releaseGrant(client, "g1")).rejects.toBe(failure);
+  });
+});
 
 describe("openFileFlow()", () => {
   it("adds a picked PDF once, titled after its file name", async () => {
@@ -510,6 +541,39 @@ describe("removeFromShelf()", () => {
     expect(attempts).toEqual(keys);
     expect(keys.filter((key) => map.has(key))).toEqual([keys[2]]);
     expect((map.get(SHELF_KEY) as ShelfEntry[]).map((entry) => entry.id)).toEqual(["doc-1"]);
+  });
+
+  it("rejects when the grant cannot be released after the removal", async () => {
+    const map = new Map<string, unknown>();
+    map.set(SHELF_KEY, [shelfEntry({ id: "doc-1", grant: "grant-1" })]);
+    const failure = Object.assign(new Error("denied"), { code: "permission-denied" });
+    const client = {
+      files: {
+        release: async () => {
+          throw failure;
+        },
+      },
+      storage: fakeStorage(map),
+    } as unknown as ReaderClient;
+
+    await expect(createShelfService(client).removeFromShelf("doc-1")).rejects.toBe(failure);
+    expect(map.get(SHELF_KEY)).toEqual([]);
+  });
+
+  it("finishes the removal when the grant was already released", async () => {
+    const map = new Map<string, unknown>();
+    map.set(SHELF_KEY, [shelfEntry({ id: "doc-1", grant: "grant-1" })]);
+    const client = {
+      files: {
+        release: async () => {
+          throw Object.assign(new Error("gone"), { code: "file-missing" });
+        },
+      },
+      storage: fakeStorage(map),
+    } as unknown as ReaderClient;
+
+    await expect(createShelfService(client).removeFromShelf("doc-1")).resolves.toEqual([]);
+    expect(map.get(SHELF_KEY)).toEqual([]);
   });
 
   it("counts missing or malformed stored values as zero", async () => {

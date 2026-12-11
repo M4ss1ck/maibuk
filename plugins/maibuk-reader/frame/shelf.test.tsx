@@ -1886,6 +1886,14 @@ function finished(overrides: Partial<FrameImportState> = {}): FrameImportState {
   });
 }
 
+function failed(overrides: Partial<FrameImportState> = {}): FrameImportState {
+  return running({
+    status: "failed",
+    title: "Reader couldn't import those files.",
+    ...overrides,
+  });
+}
+
 interface ImportHarnessProps {
   entries?: FrameShelfEntry[];
   importState?: FrameImportState | null;
@@ -2128,6 +2136,24 @@ describe("Import (#948)", () => {
     await mount(<ImportHarness importState={finished()} onCommand={(id) => commands.push(id)} />);
 
     const status = screen.getByRole("status", { name: "Import progress" });
+    const dismiss = within(status).getByRole("button", { name: "Dismiss" });
+    act(() => {
+      dismiss.focus();
+    });
+    await press(() => user.keyboard("{Enter}"));
+    expect(commands).toEqual(["dismissImport"]);
+  });
+
+  it("draws a failed card with its failure title, no View report, and a Dismiss", async () => {
+    setWidth(1024);
+    const user = userEvent.setup({ delay: null });
+    const commands: string[] = [];
+    await mount(<ImportHarness importState={failed()} onCommand={(id) => commands.push(id)} />);
+
+    const status = screen.getByRole("status", { name: "Import progress" });
+    expect(within(status).getByText("Reader couldn't import those files.")).toBeInTheDocument();
+    expect(within(status).queryByRole("button", { name: "View report" })).not.toBeInTheDocument();
+
     const dismiss = within(status).getByRole("button", { name: "Dismiss" });
     act(() => {
       dismiss.focus();

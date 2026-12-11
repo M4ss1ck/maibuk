@@ -385,6 +385,7 @@ function importTitle(
   report: ImportReport
 ): string {
   const { source } = report;
+  if (status === "failed") return translate(language, "shelf.import.failed");
   if (status === "done" && report.cancelled)
     return translate(language, "shelf.import.titleCancelled");
   if (source.kind === "files") {

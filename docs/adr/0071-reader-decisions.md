@@ -1611,6 +1611,18 @@ releaseUnlessHeld in plugins/maibuk-reader/import.ts reads the Shelf before rele
 
 Governs: `plugins/maibuk-reader/import.ts`, `plugins/maibuk-reader/library.ts`
 
+### Only an already gone File Grant is ignored when releasing
+
+releaseGrant in plugins/maibuk-reader/library.ts ignores a release error whose code is file-missing and rethrows every other failure, and releaseUnlessHeld in import.ts plus the inline release sites in library.ts go through it. The host rejects releasing a grant the Plugin no longer holds with file-missing, which is cleanup's goal state, while a permission or storage failure would leak a grant that counts against Android's persisted-permission cap (ADR 0036). Swallowing every error hides the leak, and rethrowing file-missing fails cleanup for a grant already gone.
+
+Governs: `plugins/maibuk-reader/library.ts`, `plugins/maibuk-reader/import.ts`
+
+### An Import queues File Grant releases and ends failed when one fails
+
+runImport and applyCollisionChoices in plugins/maibuk-reader/import.ts queue the grants they drop and release them after the per-file work, collecting failures before rethrowing. Releasing inside the read try/catch folds a release error into the unreadable-file result and can report one file as both relinked and unreadable. createImporter then emits ImportState failed with the last report rather than announcing a failed Import as done.
+
+Governs: `plugins/maibuk-reader/import.ts`
+
 ### One background Import lives in the Reader Worker and outlives the Frame that started it
 
 createImporter in plugins/maibuk-reader/import.ts owns the single ImportState and keeps the finished report until the author dismisses it; runtime.tsx creates it once per activation. The author can open a Document, go Back, and still see the Import card. Moving the Import into the Frame loses the card on navigation and restarts the work.
