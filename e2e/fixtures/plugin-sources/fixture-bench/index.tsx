@@ -1,40 +1,19 @@
-// The bench fixture Plugin (issue #448): the E2E workload the `bench:plugins`
-// and `bench:frames` lanes measure. Its `echo` page renders, through Remote UI,
-// a host-owned text field whose every keystroke the Plugin echoes back and a
-// 1,000-row table, so a spec (and the bench) can drive typing and a large tree.
-// While a Chapter editor is focused it paints ~500 highlight ranges (every Nth
-// word) and refreshes them on content change, debounced 300 ms like spell check.
-//
-// Built from this source into e2e/.output/plugins/fixture-bench by the E2E
-// global setup; the bundle is never committed. The Worker entry installs the
-// Remote DOM polyfill, so `servePluginUi` stays first among the SDK imports,
-// exactly as the remote-ui and fixture-everything fixtures do.
-
 import { servePluginUi } from "@/plugin-sdk/worker-ui";
 import { memo, useState } from "react";
 import { createPluginClient, ui, type PluginClient } from "@/plugin-sdk";
 
-/** The row labels the table renders, "Row 1".."Row 1000". */
 const ROWS = Array.from({ length: 1000 }, (_, index) => `Row ${index + 1}`);
 
-/** The ~500 ranges the highlight sweep spreads over the Chapter text (#401). */
 const HIGHLIGHT_RANGE_TARGET = 500;
 
-/** How long a burst of Chapter edits coalesces before the highlights refresh. */
 const HIGHLIGHT_DEBOUNCE_MS = 300;
 
-/** One plain-text offset range `editor.setHighlights` accepts. */
 interface HighlightRange {
   from: number;
   to: number;
   label?: string;
 }
 
-/**
- * `count` non-overlapping ranges on whole words spread evenly through `text`,
- * the shape Echoes hands `editor.setHighlights` (the bench's own
- * `spreadHighlightRanges`): every Nth word, ~500 total.
- */
 function spreadRanges(text: string, count = HIGHLIGHT_RANGE_TARGET): HighlightRange[] {
   const words: { start: number; end: number }[] = [];
   const pattern = /\S+/g;
@@ -51,12 +30,6 @@ function spreadRanges(text: string, count = HIGHLIGHT_RANGE_TARGET): HighlightRa
   return ranges;
 }
 
-/**
- * The 1,000-row table. Memoized with no props so typing in the echo field never
- * re-renders it: a fresh table on every keystroke would send ~2,000 Remote UI
- * records in one batch and the host would stop the Plugin with
- * `remote-ui-limit` (`PLUGIN_UI_LIMITS.maxRecordsPerBatch`).
- */
 const Rows = memo(function Rows() {
   return (
     <ui.Table label="Bench rows" columns={[{ value: "row", label: "Row" }]}>
@@ -67,7 +40,6 @@ const Rows = memo(function Rows() {
   );
 });
 
-/** The `echo` page: a host-owned text field the Plugin echoes, and 1,000 rows. */
 function Echo() {
   const [value, setValue] = useState("");
   return (
@@ -85,11 +57,6 @@ function Echo() {
   );
 }
 
-/**
- * Paints the focused Chapter's highlights and keeps them fresh. The Plugin
- * re-highlights when a different editor takes focus and, debounced 300 ms like
- * spell check, when the focused editor's content changes.
- */
 async function watchFocusedEditor(client: PluginClient): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | null = null;
 

@@ -1,10 +1,3 @@
-// The Sync lane's fixtures (issue #222). Every test gets a fresh Sync Account
-// on the run's PocketBase (run-sync.mjs starts it and passes E2E_SYNC_URL),
-// deleted afterwards, and can open more devices: each one its own browser
-// context, prepared and hermetic like `page`. The keyboard helpers drive the
-// same UI an author uses. Nothing here logs an email, password, token,
-// Passphrase, or note content.
-
 import { randomBytes, randomUUID } from "node:crypto";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 import { pressUntilFocused, tabTo } from "./keyboard";
@@ -22,15 +15,9 @@ interface SyncWorkerFixtures {
 }
 
 interface SyncFixtures {
-  /**
-   * "Sync automatically" on every device of the test. Off by default: a 30 s
-   * idle run or a launch run landing mid-test would race the step under test.
-   * The sync-auto row turns it on.
-   */
   autoSync: boolean;
   syncUrl: string;
   account: SyncAccount;
-  /** Another device: a fresh browser context with its own Library. */
   openDevice: (options?: { library?: LibrarySeed }) => Promise<Page>;
 }
 
@@ -44,7 +31,6 @@ async function api(url: string, init: RequestInit & { token?: string } = {}): Pr
     },
   });
   if (!res.ok) {
-    // The status and path only: a body can echo submitted credentials.
     throw new Error(
       `sync server: ${rest.method ?? "GET"} ${new URL(url).pathname} -> ${res.status}`
     );
@@ -101,7 +87,6 @@ export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
     });
     const { id } = (await res.json()) as { id: string };
     await use(account);
-    // Cascades to the account's objects; the run's data directory goes anyway.
     await api(`${syncServer.url}/api/collections/users/records/${id}`, {
       method: "DELETE",
       token: syncServer.superuserToken,
@@ -148,10 +133,6 @@ export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
 
 export { expect };
 
-// ---------------------------------------------------------------------------
-// Keyboard helpers
-
-/** Selects whatever the focused field holds and types `text` over it. */
 async function typeOver(page: Page, text: string): Promise<void> {
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type(text);
@@ -166,18 +147,15 @@ export const loginButton = (page: Page): Locator =>
 export const authDialog = (page: Page, title = "Log In"): Locator =>
   page.getByRole("dialog", { name: title });
 
-/** Settings' Sync button (not the popover's). */
 export const syncButton = (page: Page): Locator =>
   syncSection(page).getByRole("button", { name: /^(Sync|Syncing\.\.\.)$/ });
 
 export const passphraseDialog = (page: Page): Locator =>
   page.getByRole("dialog", { name: "Enter Passphrase" });
 
-/** The Sync log's header button, "Sync log (<n>)", which collapses and expands it. */
 export const logHeader = (scope: Page | Locator): Locator =>
   scope.getByRole("button", { name: /^Sync log/ });
 
-/** The Sync log's entries, newest first: the paragraphs under its header. */
 export const logEntries = (scope: Page | Locator): Locator =>
   logHeader(scope).locator("xpath=..").locator("p");
 
@@ -186,7 +164,6 @@ export async function openSettings(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
-/** Settings by the g s sequence: no reload, so this launch's Sync log stays. */
 export async function gotoSettingsInApp(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await page.keyboard.press("g");
@@ -194,11 +171,6 @@ export async function gotoSettingsInApp(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
-/**
- * Fills the open Log In (or Sign Up) dialog and submits it with its footer
- * button: the form has no submit button of its own, so Enter in a field does
- * nothing.
- */
 export async function fillAuthDialog(
   page: Page,
   syncUrl: string,
@@ -219,7 +191,6 @@ export async function fillAuthDialog(
   await page.keyboard.press("Enter");
 }
 
-/** Signs in from Settings by keyboard and waits for "Logged in as". */
 export async function signIn(page: Page, syncUrl: string, account: SyncAccount): Promise<void> {
   await openSettings(page);
   await tabTo(page, loginButton(page), { max: 80 });
@@ -229,7 +200,6 @@ export async function signIn(page: Page, syncUrl: string, account: SyncAccount):
   await expect(syncSection(page).getByText(`Logged in as ${account.email}`)).toBeVisible();
 }
 
-/** Types the Passphrase into the open dialog, confirms it with Enter, and closes it. */
 export async function enterPassphrase(page: Page, passphrase: string): Promise<void> {
   const dialog = passphraseDialog(page);
   await expect(dialog).toBeVisible();
@@ -237,18 +207,12 @@ export async function enterPassphrase(page: Page, passphrase: string): Promise<v
   await expect(field).toBeFocused();
   await page.keyboard.type(passphrase);
   await page.keyboard.press("Enter");
-  // The footer Close, not the header's X (also named Close); both run the sync.
   const close = dialog.getByRole("button", { name: "Close", exact: true }).last();
   await tabTo(page, close, { max: 10 });
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
 }
 
-/**
- * Presses Settings' Sync button and, when the Passphrase is not set yet this
- * session, enters it. Waits for the run to finish: the button reads "Sync"
- * again and the log holds `until` (a text or pattern), when given.
- */
 export async function syncFromSettings(
   page: Page,
   { passphrase, until }: { passphrase?: string; until?: string | RegExp } = {}
@@ -261,7 +225,6 @@ export async function syncFromSettings(
     await expect(logEntries(syncSection(page)).filter({ hasText: until }).first()).toBeVisible();
 }
 
-/** Signs in and runs the first Sync, Passphrase included. */
 export async function signInAndSync(
   page: Page,
   syncUrl: string,
@@ -272,7 +235,6 @@ export async function signInAndSync(
   await syncFromSettings(page, { passphrase: account.passphrase, until });
 }
 
-/** Opens a React Aria Select in the Sync section by keyboard and picks `option`. */
 export async function chooseSyncOption(
   page: Page,
   select: "Scope" | "Direction",
@@ -289,13 +251,8 @@ export async function chooseSyncOption(
   await expect(trigger).toContainText(option);
 }
 
-// ---------------------------------------------------------------------------
-// Network faults at the sync server boundary. Each returns a function that
-// lifts the fault.
-
 const objectsRoute = (syncUrl: string) => `${syncUrl}/api/collections/objects/**`;
 
-/** Answers every objects API request with `status`, as a failing proxy would. */
 export async function failObjectsApi(
   page: Page,
   syncUrl: string,
@@ -307,10 +264,6 @@ export async function failObjectsApi(
   return () => page.context().unroute(objectsRoute(syncUrl), handler);
 }
 
-/**
- * Holds objects API requests until `release` is called, like a server that
- * answers slowly. `held` resolves when the first request arrives.
- */
 export async function holdObjectsApi(
   page: Page,
   syncUrl: string
@@ -338,7 +291,6 @@ export async function holdObjectsApi(
   };
 }
 
-/** Counts requests that reach the objects API from `page`'s device. */
 export function countObjectsRequests(page: Page, syncUrl: string): () => number {
   let count = 0;
   page.context().on("request", (request) => {
@@ -347,20 +299,12 @@ export function countObjectsRequests(page: Page, syncUrl: string): () => number 
   return () => count;
 }
 
-// ---------------------------------------------------------------------------
-// Books by keyboard
-
 export const bookCard = (page: Page, title: string): Locator =>
   page.getByRole("grid", { name: "Books" }).getByRole("row", { name: title });
 
 export const chapterText = (page: Page): Locator =>
   page.getByRole("textbox", { name: /^Text of / });
 
-/**
- * Home by a fresh load. Loading "/" restores the last visited screen, which may
- * be a Book Editor that moves focus into the text a beat later (and would take
- * g p as typing), so load Settings, where nothing takes focus, and g p from it.
- */
 export async function openHome(page: Page): Promise<void> {
   await openSettings(page);
   await page.keyboard.press("g");
@@ -368,10 +312,6 @@ export async function openHome(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 }
 
-/**
- * Opens the first Book from Home (key 1, Enter); focus lands in its open
- * Chapter's text once the stored text `expected` has loaded.
- */
 export async function openFirstBook(page: Page, title: string, expected: string): Promise<void> {
   await openHome(page);
   await expect(bookCard(page, title)).toBeVisible();
@@ -383,7 +323,6 @@ export async function openFirstBook(page: Page, title: string, expected: string)
   await expect(chapterText(page)).toContainText(expected);
 }
 
-/** Types `text` at the end of the focused Chapter and saves it with Mod+S. */
 export async function appendAndSave(page: Page, text: string): Promise<void> {
   await expect(chapterText(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+End");
@@ -393,7 +332,6 @@ export async function appendAndSave(page: Page, text: string): Promise<void> {
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
 
-/** Deletes the open Book through Book Settings > Danger Zone; lands on Home. */
 export async function deleteOpenBook(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   const trigger = page.getByRole("button", { name: "Book Settings" });

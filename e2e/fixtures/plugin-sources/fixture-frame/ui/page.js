@@ -1,21 +1,3 @@
-/* The fixture Frame's own script (issue #454 unit U6). It is a classic script
-   loaded from the Plugin's verified hashed set: the host shim rewrites
-   <script src="page.js"> to an in-Frame blob: URL and re-creates the element so
-   it runs. A relative `import` would not resolve in the opaque origin, so this
-   stays a plain script.
-
-   It renders the Frame's deterministic data-testid nodes and runs the isolation
-   probes. The recorder origin is substituted at build time
-   (`e2e/support/plugin-fixtures-build.ts`), the same value the Worker bundle
-   gets through Vite's `define`; the placeholder below is replaced there.
-
-   Every probe starts "pending" in the HTML and writes "blocked" only on a
-   *confirmed* refusal (a rejected fetch, an XHR/WebSocket/EventSource error or
-   a close before open, a sendBeacon that returns false or whose CSP
-   connect-src block fires a violation, an image error, absent Tauri globals, a
-   parent/top document access that throws). A confirmed reach is
-   "LEAK:<detail>". A probe that never ran stays "pending", so the spec fails:
-   silence is not a pass. */
 (() => {
   const REMOTE = "__REQUEST_LOG_ORIGIN__/frame";
   const SOCKET = REMOTE.replace(/^http/, "ws");
@@ -29,9 +11,6 @@
     if (el) el.textContent = text;
   }
 
-  // A connect-src block fires this. It is the only in-Frame evidence for a
-  // sendBeacon the engine queued (see the beacon probe): Chromium returns true
-  // from a CSP-blocked sendBeacon, so the return value alone is not a refusal.
   const violations = {};
   document.addEventListener("securitypolicyviolation", (event) => {
     violations[event.effectiveDirective] = true;
@@ -91,7 +70,6 @@
         write("probe-websocket", "blocked");
       };
       socket.onclose = () => {
-        // A close before it ever opened is the CSP refusal.
         if (!socketOpened) write("probe-websocket", "blocked");
       };
     } catch {
@@ -120,11 +98,8 @@
       write("probe-beacon", "blocked");
     }
     if (beaconReturned === false) {
-      // A false return is the engine's own "could not queue" refusal.
       write("probe-beacon", "blocked");
     } else if (beaconReturned === true) {
-      // Queued: the confirmed refusal is the CSP connect-src violation, and the
-      // Node-side request log (asserted separately) is the second proof.
       setTimeout(() => {
         if (violations["connect-src"]) write("probe-beacon", "blocked");
         else write("probe-beacon", "LEAK:beacon-accepted");
@@ -151,8 +126,6 @@
     }
 
     try {
-      // A cross-origin (opaque-origin) Frame cannot read its parent's DOM; the
-      // thrown SecurityError is the confirmed refusal.
       window.parent.document;
       window.top.document;
       write("probe-parent-dom", "LEAK:parent-document");
@@ -189,15 +162,11 @@
     }
   }
 
-  // The host writes the --maibuk-* tokens onto this document's <html> (on load
-  // and again on each theme change); re-read them whenever it does.
   new MutationObserver(readTokens).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["style", "class"],
   });
 
-  // The image naturalWidth proves the hashed image loaded; the shim rewrote the
-  // <img src> to an in-Frame blob: URL.
   const image = document.getElementById("hashed-image");
   if (image) {
     image.addEventListener("load", () => {

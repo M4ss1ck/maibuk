@@ -1,8 +1,3 @@
-// Named seed Libraries. Each builder runs in Node (loaded through Vite SSR by
-// build-seeds.ts) against an in-memory Library and writes only through the
-// real per-entity write paths, so a seed holds exactly what the app itself
-// would have stored. Specs locate seeded content by these visible names.
-
 import { createBookRow, updateBookRow, updateBookWordCountRow } from "@/features/books/write";
 import { createChapterRow, updateChapterRow } from "@/features/chapters/write";
 import { createNoteRow, updateNoteRow } from "@/features/notes/write";
@@ -48,22 +43,13 @@ async function oneBookThreeChapters(): Promise<void> {
     );
     words += saved?.wordCount ?? 0;
   }
-  // The Book's total is derived; the editor's store recomputes it the same way.
   await updateBookWordCountRow(book.id, words);
   await updateBookRow(book.id, { status: "in-progress" }, "local");
 }
 
-// An 8x8 opaque PNG, the same bytes as `DOT_PNG` in `support/fixtures/images.ts`.
-// Inlined because the seed builder runs in Node and the fixture module exports
-// only the file name, not its bytes.
 const SVG_COVER_DOT =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFElEQVR4nGP8z8Dwn4EIwESMolGFAB0kAgH02W5zAAAAAElFTkSuQmCC";
 
-/**
- * The SVG designer's seed: a Book with a v1 Cover scene holding two Cover
- * Labels and a Cover Picture, so both kinds reach the Layers card without the
- * author having to add them.
- */
 async function oneBookSvgCover(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   const scene = createDefaultScene("6x9");
@@ -98,13 +84,6 @@ async function oneBookSvgCover(): Promise<void> {
   await updateBookRow(book.id, { coverData: JSON.stringify(cover) }, "local");
 }
 
-/**
- * A stored v2 Cover with one fixed Label exactly as wide as its own drawn
- * text: Georgia bold measured 1167.78 for "Test Book" at size 239.25 on the
- * Linux desktop engine, and the box is that width. Opening its text box used
- * to disable kerning, which made the same text 1174.97 wide and wrapped the
- * Label onto a second row while the page still drew one (#800).
- */
 async function tightFixedCover(): Promise<void> {
   const book = await createBookRow(
     { title: TIGHT_FIXED_COVER.book, authorName: SEED_BOOK.authorName },
@@ -145,7 +124,6 @@ async function tightFixedCover(): Promise<void> {
   await updateBookRow(book.id, { coverData: JSON.stringify(scene) }, "local");
 }
 
-// Opening Marks act on Spanish text only, so the specs need a Book in each language.
 async function spanishAndEnglishBooks(): Promise<void> {
   for (const seed of [LANGUAGE_BOOKS.spanish, LANGUAGE_BOOKS.english]) {
     const book = await createBookRow(
@@ -158,8 +136,6 @@ async function spanishAndEnglishBooks(): Promise<void> {
   }
 }
 
-// A Book whose stored tag is outside the Book Settings picker: the Writing
-// Language paths must keep the tag as stored, never narrow it to a listed code.
 async function portugueseBook(): Promise<void> {
   const book = await createBookRow(
     {
@@ -181,9 +157,6 @@ async function portugueseBook(): Promise<void> {
   await updateBookWordCountRow(book.id, saved?.wordCount ?? 0);
 }
 
-// A Book with exactly two Chapters (issue #446). The target-Command specs open
-// Chapter A while Chapter B is the Book's last, so a result that names B proves
-// the host acted on a chapter other than the one the author is in.
 async function oneBookTwoChapters(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   let words = 0;
@@ -211,13 +184,6 @@ async function bookShelf(): Promise<void> {
   }
 }
 
-// `notesWithLinksAndTags` Note timestamps. The Gallery's default Sort is Last
-// Edited (newest first), and #525 (ADR 0028) breaks every date tie by Custom
-// Order. The three Notes would otherwise be created within the same second,
-// tie, and show in Custom Order (pinned first) under any Sort. The specs
-// expect the pinned Tide Tables to lead, then Keeper's Log, then Harbor Notes,
-// so stamp each Note with its own fixed wall clock through the real write path
-// below, whatever the machine's clock does while seeding.
 const NOTES_CLOCK = Date.UTC(2025, 0, 1, 12, 0, 0);
 const NOTE_STAMP = {
   harborNotes: NOTES_CLOCK,
@@ -276,25 +242,16 @@ async function notesWithLinksAndTags(): Promise<void> {
       "local"
     )
   );
-  // The create path stores content without indexing it; a Note written through
-  // the editor indexes its Links on save. Reproduce that save so the seeded
-  // Backlink exists on Keeper's Log. Harbor Notes keeps its clock: the content
-  // is unchanged, so this save leaves its Last Edited where it was.
   await withFixedClock(NOTE_STAMP.harborNotes, () =>
     updateNoteRow({ id: harborNotes.id, content: harborNotes.content }, "local")
   );
 }
 
-// Two Books with Chapters and an Unfiled Note: the Command Palette seed, so
-// a Chapter of another Book, a Note, and a second Book are all findable.
 async function paletteLibrary(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   let words = 0;
   for (const chapter of [SEED_CHAPTERS[0], SEED_CHAPTERS[1]]) {
     const created = await createChapterRow({ bookId: book.id, title: chapter.title }, "local");
-    // Arrival carries the text specs' words: "ferry" twice (so the handoff
-    // lands on "1 of 2") and "timetable" once (so Whole word drops "table"
-    // out), while still ending on "dusk." like the shared seed text.
     const content =
       chapter.title === SEED_CHAPTERS[0].title
         ? `<p>A ferry timetable hung by the door. ${chapter.text}</p>`
@@ -327,8 +284,6 @@ async function paletteLibrary(): Promise<void> {
     "local"
   );
 
-  // The text specs' Canvas landing: one card holding "beacon", a word that
-  // appears nowhere else in this Library.
   const chart = await createCanvasRow({ title: PALETTE_CANVAS.title }, "local");
   await updateCanvasDocRow(
     chart.id,
@@ -351,19 +306,12 @@ async function paletteLibrary(): Promise<void> {
   );
 }
 
-// A Canvas library with two Text Boxes connected, a Note Reference, a dangling
-// Note Reference that reads Missing ("This item no longer exists"), a second Canvas, and a Canvas whose
-// stored doc cannot be parsed (the recovery path's seed).
 export async function canvasWithNodes(): Promise<void> {
-  // A Note the Canvas references, so the Note Reference has a live target.
   const note = await createNoteRow(
     { title: SEED_CANVAS_NODES.note, content: "<p>Watch the lamp through the gale.</p>" },
     "local"
   );
 
-  // A Book the Book and Chapter Reference specs add to the Map themselves: it is
-  // not in the stored doc, so only those specs see it on the Canvas. Two
-  // Chapters, in SEED_CHAPTERS order, so the second one is a distinct target.
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   let words = 0;
   for (const chapter of [SEED_CHAPTERS[0], SEED_CHAPTERS[1]]) {
@@ -406,7 +354,6 @@ export async function canvasWithNodes(): Promise<void> {
           position: { x: 0, y: 320 },
         },
         {
-          // No label, so a note deleted elsewhere reads as Missing.
           id: "ref-missing",
           kind: "reference",
           source: "note",
@@ -430,13 +377,8 @@ export async function canvasWithNodes(): Promise<void> {
     "local"
   );
 
-  // A second Canvas so the Gallery has a searchable, pinnable list.
   await createCanvasRow({ title: SEED_CANVASES.ideas }, "local");
 
-  // A Canvas whose stored doc cannot be read: the recovery path is reachable.
-  // `nodes` as a string is tolerated by the migration (it coerces to []), so the
-  // doc also carries an invalid schema version, which normalizeParsedCanvasDoc
-  // rejects as an invalid shape.
   const broken = await createCanvasRow({ title: SEED_CANVASES.broken }, "local");
   await updateCanvasDocRow(
     broken.id,
@@ -451,8 +393,6 @@ export async function canvasWithNodes(): Promise<void> {
   );
 }
 
-// A Canvas whose Note and Chapter References hold more title and text than
-// their cards have room for: every card must still show whole lines.
 async function canvasLongCards(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK, title: SEED_LONG_CARDS.book }, "local");
   const note = await createNoteRow(
@@ -506,18 +446,11 @@ async function canvasLongCards(): Promise<void> {
   );
 }
 
-// A Library whose Plugin namespace holds retained data for the tracer Plugin,
-// so a removed row still shows its Library data size and offers Delete data
-// (#443).
 async function pluginData(): Promise<void> {
   await setPluginStorageValue("tracer", "notes", { note: "kept ".repeat(500) });
   await setPluginStorageValue("tracer", "scratch", { text: "x".repeat(1024) });
 }
 
-// A small Book whose two Chapters hold echoes: a repeated word and phrase, and
-// a word ("keeper") that repeats just past a narrow nearby window so the
-// Settings window is observable. The Echoes report (issue #450) is proven
-// against it.
 async function echoesBook(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   let words = 0;
@@ -539,10 +472,6 @@ async function echoesBook(): Promise<void> {
   await updateBookRow(book.id, { status: "in-progress" }, "local");
 }
 
-// A large Book for the Echoes report's row caps: twelve Chapters of made-up
-// five-letter words, each said twice a few words apart, so the Nearby tab has
-// well over 200 rows, plus "harbor" said 450 times so one row has over 200
-// occurrences. The words are generated, so no real text is needed.
 async function echoesLargeBook(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   const consonants = "bdfgklmnprstvz";

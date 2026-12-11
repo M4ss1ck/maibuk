@@ -1,11 +1,3 @@
-// Perf seed Libraries for the frame-rate lane (issue #372), built through the
-// real per-entity write paths like every other seed. Their size is the point:
-// a long Chapter that makes typing and scrolling work for their frames, and a
-// dense Canvas whose pan and zoom move hundreds of Text Boxes and Connections,
-// and a Widget map whose pan moves twenty live Widget iframes.
-// Content is generated from a fixed seed, so every build is byte-for-byte the
-// same input and two runs measure the same document.
-
 import { createBookRow, updateBookWordCountRow } from "@/features/books/write";
 import { createCanvasRow, updateCanvasDocRow } from "@/features/canvas/write";
 import { CURRENT_CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/features/canvas/types";
@@ -26,8 +18,6 @@ import {
 async function perfLongChapter(): Promise<void> {
   const book = await createBookRow({ ...PERF_BOOK }, "local");
   let words = 0;
-  // Short Chapters first and the long one last: the editor opens the last
-  // Chapter, and the keyboard reorder has twenty rows to move through.
   for (let i = 1; i <= PERF_SIZES.shortChapters; i++) {
     const chapter = await createChapterRow({ bookId: book.id, title: `Log ${i}` }, "local");
     const saved = await updateChapterRow(
@@ -43,7 +33,6 @@ async function perfLongChapter(): Promise<void> {
   await updateBookWordCountRow(book.id, words);
 }
 
-/** A grid of Text Boxes, each connected to its right and lower neighbors. */
 export function denseCanvasDoc(): CanvasDoc {
   const next = random(1372);
   const { columns, rows } = PERF_SIZES.canvasGrid;
@@ -88,7 +77,6 @@ export function denseCanvasDoc(): CanvasDoc {
   };
 }
 
-/** The Dense map plus twenty live Widgets in two rows of ten inside one pane. */
 export function widgetCanvasDoc(): CanvasDoc {
   const doc = denseCanvasDoc();
   const templateHtml = (id: "calculator" | "dice"): string => {
@@ -121,7 +109,6 @@ export function widgetCanvasDoc(): CanvasDoc {
       });
     }
   }
-  // At 0.4 zoom all twenty Widgets fit a 1280x720 pane, above the live floor.
   doc.viewport = { x: 0, y: 0, zoom: 0.4 };
   return doc;
 }
@@ -136,7 +123,6 @@ async function perfWidgetCanvas(): Promise<void> {
   await updateCanvasDocRow(canvas.id, widgetCanvasDoc(), "local");
 }
 
-/** `perfManyNotes`: many short Notes, to stress a long, scrolling Notes list. */
 async function perfManyNotes(): Promise<void> {
   const next = random(2372);
   for (let i = 1; i <= PERF_SIZES.manyNotes; i++) {
@@ -147,10 +133,6 @@ async function perfManyNotes(): Promise<void> {
   }
 }
 
-/**
- * `perfTaggedNotes`: 2,000 Notes, each tagged so excluding one Tag drops a
- * third of them, to stress the Notes list when the Note Filter changes.
- */
 async function perfTaggedNotes(): Promise<void> {
   const next = random(2872);
   const [task, idea, draft] = PERF_TAGGED_NOTES.tags;
@@ -166,7 +148,6 @@ async function perfTaggedNotes(): Promise<void> {
   }
 }
 
-/** `perfManyChapters`: one Book of many short Chapters, to stress the Outline. */
 async function perfManyChapters(): Promise<void> {
   const book = await createBookRow(
     { title: PERF_MANY_CHAPTERS_BOOK.title, authorName: PERF_MANY_CHAPTERS_BOOK.authorName },

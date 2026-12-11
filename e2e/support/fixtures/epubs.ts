@@ -1,7 +1,3 @@
-// EPUB fixtures, built from this source at global setup into
-// e2e/.output/fixtures/ (binaries stay out of git). Names and texts here are
-// what the Import specs assert.
-
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { strToU8, zipSync } from "fflate";
@@ -33,7 +29,6 @@ function container(): string {
 </container>`;
 }
 
-/** EPUB 3 with a nav, two Chapters, and an audio file the editor cannot hold (a lossy warning). */
 function harborLog(): Uint8Array {
   const items = HARBOR_LOG.chapters
     .map(
@@ -76,7 +71,6 @@ function harborLog(): Uint8Array {
   return zipSync(files);
 }
 
-/** DRM-style encryption.xml makes the Compatibility Report block the import. */
 function locked(): Uint8Array {
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
@@ -104,5 +98,4 @@ export async function writeEpubFixtures(): Promise<void> {
   await writeFile(resolve(FIXTURE_DIR, LOCKED_EPUB.file), locked());
 }
 
-/** Committed text fixtures (e2e/fixtures/). */
 export const TEXT_FIXTURE_DIR = resolve(import.meta.dirname, "../../fixtures");

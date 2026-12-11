@@ -1,18 +1,3 @@
-// The desktop frame source's process side (issue #374). `pnpm bench:frames
-// --source desktop` measures the real Tauri Linux release binary rendering in
-// WebKitGTK, driven through tauri-driver and WebKitWebDriver. The binary is
-// built under the bench identifier (`com.massick.maibuk.bench`), so its data
-// never reaches the author's install. Each launch gets a fresh temporary HOME
-// and XDG tree, so the author's Library is unreachable from the run, and the
-// seed Library (or none, for "empty") is copied in before the app boots.
-//
-// WebDriver has no init scripts, so the frame probe is injected after each
-// load (`webdriverFramePage`'s afterNavigate) rather than before the app boots.
-// The probe guards against a second install, so a re-injected page keeps one.
-// Nothing here knows about scenarios: scenarios.frames.ts picks the page, and
-// the pure helpers (drivers, stamp, build decision) live in
-// src/test/support/frames/desktop.ts.
-
 import { createHash } from "node:crypto";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
@@ -53,11 +38,8 @@ import { dismissTutorialOnLoadedPage } from "../support/storage";
 import { PrerequisiteMissing } from "./android";
 import type { FramePage } from "./frame-page";
 
-/** The stamp the frame lane writes beside the release binary it built. */
 const STAMP_FILE = "src-tauri/target/release/maibuk.frames-stamp.json";
-/** The origin the Tauri webview serves the app from under WebDriver. */
 const APP_ORIGIN = "tauri://localhost";
-/** The viewport the desktop scenarios measure at (matches the web source). */
 const VIEWPORT = { width: 1280, height: 800 };
 const DRIVER_READY_MS = 15_000;
 const DRIVER_STOP_MS = 3_000;
@@ -67,11 +49,6 @@ interface DesktopDrivers {
   webkitDriver: string;
 }
 
-/**
- * The two driver binaries, found the way the desktop source documents: the
- * env var, then PATH, then ~/.cargo/bin. Throws PrerequisiteMissing for the
- * first one that is absent.
- */
 export function resolveDesktopDrivers(): DesktopDrivers {
   const found = new Map<string, string>();
   for (const prerequisite of DESKTOP_PREREQUISITES) {
@@ -90,7 +67,6 @@ export function resolveDesktopDrivers(): DesktopDrivers {
   };
 }
 
-/** What the release binary is built from; test and bench code stay out. */
 const APP_SOURCES = [
   "src",
   ":(exclude)src/test",
@@ -104,11 +80,6 @@ const APP_SOURCES = [
   "pnpm-lock.yaml",
 ];
 
-/**
- * HEAD, plus a digest of uncommitted app-source changes when there are any,
- * so editing the app without committing invalidates a reused build. Edits to
- * the bench itself (e2e/, src/test/) do not.
- */
 function appSourceVersion(root: string): string {
   const git = (args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -141,12 +112,6 @@ function readStamp(path: string): unknown {
   }
 }
 
-/**
- * Builds the release binary under the bench identifier unless the one on disk
- * still carries this lane's stamp for these app sources (and `reuse` is set). The
- * stamp records the binary's size and mtime, so another lane rebuilding the
- * same path (bench:plugins) makes the lane rebuild rather than measure it.
- */
 export function ensureDesktopBuild(root: string, { reuse }: { reuse: boolean }): void {
   const binary = resolve(root, linuxBinaryFor(true));
   const stampPath = resolve(root, STAMP_FILE);
@@ -155,9 +120,6 @@ export function ensureDesktopBuild(root: string, { reuse }: { reuse: boolean }):
   const expected: DesktopBuildStamp = {
     lane: "frames",
     profile: "release",
-    // The build inherits this process's environment, and Vite bakes every
-    // VITE_* variable into the bundle: a shell with one exported is a
-    // different build.
     frontendFlags: viteFlags(process.env),
     commit: appSourceVersion(root),
     binarySize: stat?.size ?? 0,
@@ -217,7 +179,6 @@ function tail(path: string): string {
   }
 }
 
-/** Polls tauri-driver's /status until it answers, or throws with its log tail. */
 async function waitForDriver(
   base: string,
   driver: ChildProcess,
@@ -234,9 +195,7 @@ async function waitForDriver(
     try {
       const res = await fetch(`${base}/status`);
       if (res.ok) return;
-    } catch {
-      // not listening yet
-    }
+    } catch {}
     await new Promise((done) => setTimeout(done, 100));
   }
   await stopDriver(driver, exited);
@@ -245,15 +204,12 @@ async function waitForDriver(
   );
 }
 
-/** SIGTERM the driver's process group, then SIGKILL it after 3 s. */
 async function stopDriver(driver: ChildProcess, exited: Promise<unknown>): Promise<void> {
   if (driver.pid === undefined || driver.exitCode !== null || driver.signalCode !== null) return;
   const signalGroup = (signal: NodeJS.Signals) => {
     try {
       process.kill(-driver.pid!, signal);
-    } catch {
-      // the group is already gone
-    }
+    } catch {}
   };
   signalGroup("SIGTERM");
   const stopped = await Promise.race([
@@ -264,11 +220,6 @@ async function stopDriver(driver: ChildProcess, exited: Promise<unknown>): Promi
   await exited;
 }
 
-/**
- * Starts tauri-driver on the release binary and returns a page the frame
- * drivers act on. Throws PrerequisiteMissing when a driver or the seed is
- * absent; any other failure stops what it started before it rethrows.
- */
 export async function launchDesktop(root: string, seed: string): Promise<DesktopPage> {
   const drivers = resolveDesktopDrivers();
   const seedFile = resolve(SEED_DIR, `${seed}.sqlite`);
@@ -305,15 +256,10 @@ export async function launchDesktop(root: string, seed: string): Promise<Desktop
   );
   closeSync(log);
   const leftover = () => {
-    // The worker is exiting with this launch still open (a failed close, an
-    // interrupted run): stop the driver's process group and the app in it.
-    // The group, even if tauri-driver itself already exited: the app may not have.
     if (driver.pid !== undefined) {
       try {
         process.kill(-driver.pid, "SIGKILL");
-      } catch {
-        // the group is already gone
-      }
+      } catch {}
     }
     rmSync(dirs.home, { recursive: true, force: true });
   };
@@ -337,8 +283,6 @@ export async function launchDesktop(root: string, seed: string): Promise<Desktop
     });
     await session.call("POST", "/window/rect", VIEWPORT);
 
-    // The first load only sets the Tutorial state; the reload below boots the
-    // app with it dismissed and the probe installed.
     const setup = webdriverFramePage(session, { origin: APP_ORIGIN });
     await setup.goto("/");
     await dismissTutorialOnLoadedPage(setup);

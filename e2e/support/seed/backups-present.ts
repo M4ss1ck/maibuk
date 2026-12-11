@@ -1,12 +1,3 @@
-// `backupsPresent`: a Library with data worth backing up and restoring — a
-// Book with three Chapters, a Book Note, a Canvas, and a manual Version
-// (history). Export, Backups, Database File, and Reset rows all start here so
-// their destructive paths have something to lose and get back.
-//
-// The write paths are imported dynamically so specs can import the names
-// below without loading app code (`import.meta.env` does not exist in the
-// Playwright runner); the seed builder still calls the real write paths.
-
 export const BACKUPS_BOOK = {
   title: "The Keeper's Atlas",
   authorName: "Nora Vance",
@@ -80,7 +71,6 @@ export async function backupsPresent(): Promise<void> {
     "local"
   );
 
-  // A manual Version, so Restore and Reset have history to bring back or clear.
   await useVersionStore
     .getState()
     .createVersion({ bookId: book.id, name: BACKUPS_VERSION, triggerType: "manual" });

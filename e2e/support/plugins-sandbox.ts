@@ -1,9 +1,3 @@
-// The sandbox wire harness (issue #434; audit fixes on #478): runs the real
-// host strings — the Worker prelude and the frame bootstrap — in a live page,
-// with no Plugin Directory and no OPFS, so the specs can prove how they route
-// messages on every engine. It is setup-only, like the storage helpers: page
-// script, never an assertion surface.
-
 import type { Page } from "@playwright/test";
 import { BOOTSTRAP_HTML, PRELUDE_SOURCE } from "@/features/plugins/sandbox";
 import {
@@ -12,31 +6,21 @@ import {
   PLUGIN_READY_MESSAGE,
 } from "@/plugin-sdk/protocol";
 
-/** How long a harness lets a Worker or frame settle before it counts. */
 const SETTLE_MS = 300;
 
 export type PreludeShape = "onmessage" | "addEventListener";
 
 export interface PreludeShapeRun {
   shape: PreludeShape;
-  /**
-   * The init counts the Plugin posted. A correct prelude hands over the init
-   * exactly once, so this is [1]; the fixture caps the report at 5 so a
-   * re-entrant prelude cannot flood the host.
-   */
   inits: number[];
 }
 
 export interface BootstrapRun {
-  /** `maibuk:plugin-ready` forwards the host window saw. */
   readyForwards: number;
-  /** Forwards of the Plugin's own `spam` posts the host window saw. */
   spamForwards: number;
-  /** `worker-error` forwards the host window saw. */
   errorForwards: number;
 }
 
-/** The fixture Plugin's entry module for one handler registration shape. */
 function preludeEntrySource(shape: PreludeShape): string {
   const register =
     shape === "onmessage"
@@ -63,11 +47,6 @@ interface PreludeHarnessInput {
   settleMs: number;
 }
 
-/**
- * Loads PRELUDE_SOURCE in a real Worker for a Plugin that registers with
- * `self.onmessage` or with `self.addEventListener`, reports every init count
- * the Plugin saw, and terminates the Worker.
- */
 export function runPreludeShape(page: Page, shape: PreludeShape): Promise<PreludeShapeRun> {
   return page.evaluate<PreludeShapeRun, PreludeHarnessInput>(
     async (input) => {
@@ -115,12 +94,6 @@ interface BootstrapHarnessInput {
   settleMs: number;
 }
 
-/**
- * Starts the real bootstrap in a sandboxed iframe, hands it one module whose
- * Plugin posts `maibuk:plugin-ready` and then 20 `spam` messages, and counts
- * what reaches the host window: the bootstrap must forward the first ready
- * (and nothing else).
- */
 export function runBootstrapForwarding(page: Page): Promise<BootstrapRun> {
   const pluginSource = `"use strict";
 self.onmessage = (event) => {
@@ -193,35 +166,21 @@ self.onmessage = (event) => {
   );
 }
 
-/** The deterministic payload of the Blob transport proof: 3 MiB. */
 export const PLUGIN_BLOB_BYTES = 3 * 1024 * 1024;
 
-/** The declared type of that payload; the host must see the same one. */
 export const PLUGIN_BLOB_TYPE = "image/png";
 
-/** The seed both sides run the same LCG from, so the payload is reproducible. */
 const PLUGIN_BLOB_SEED = 0x9e3779b9;
 
-/** What the host received, compared against the bytes it derived itself. */
 export interface BlobTransportRun {
-  /** The message's `blob` was a real `Blob` in the host realm. */
   isBlob: boolean;
-  /** The `id` the blob arrived under. */
   id: number | null;
   size: number;
   type: string;
-  /** The Blob's size the Plugin read back after posting (-1 when it could not). */
   afterPostSize: number;
-  /** First byte where the received payload differs from the derived one, or -1. */
   firstMismatch: number;
 }
 
-/**
- * The Plugin side of the Blob proof, shared by both realms: derives the
- * deterministic payload with a small LCG, posts it as a Blob over the Plugin's
- * MessagePort with no transfer list (a structured clone), then reads the Blob
- * back to prove the post left it intact.
- */
 function blobPluginSource(): string {
   return `"use strict";
 function fillBytes() {
@@ -255,16 +214,9 @@ interface BlobHarnessInput {
   initKind: string;
 }
 
-/**
- * Posts the Blob proof's payload from a Plugin Worker — in the page's own
- * realm, or inside the real `sandbox="allow-scripts"` bootstrap frame — over
- * the Plugin MessagePort, and reports what the host received. This is both
- * halves of ADR 0040's transport claim; the spec makes the assertions.
- */
 export function runBlobTransport(page: Page, mode: "worker" | "frame"): Promise<BlobTransportRun> {
   return page.evaluate<BlobTransportRun, BlobHarnessInput>(
     async (input) => {
-      // The same LCG as the Plugin side, so both derive the same bytes.
       const fillBytes = () => {
         const bytes = new Uint8Array(3 * 1024 * 1024);
         let state = 0x9e3779b9;

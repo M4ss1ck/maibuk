@@ -1,8 +1,3 @@
-// Setup-only storage helpers. With fault.ts, the only code in the suite
-// allowed to touch IndexedDB or localStorage (keyboard contract, AC5).
-// They prepare the device before the app boots; they never stand in for the
-// behavior a spec is testing.
-
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -22,33 +17,14 @@ import type { FramePage } from "../frames/frame-page";
 import type { SeedName } from "./seed/libraries";
 import { REPO_ROOT, SEED_DIR } from "./seed/seeds";
 
-/**
- * The IndexedDB database, store, and record `src/features/plugins/builtin.ts`
- * reads the Built-in seed from (it exports the same strings as
- * `E2E_BUILTIN_PLUGINS_DB`, `_STORE`, and `_RECORD`). Kept as literals here
- * because that module imports app code that reads `import.meta.env`, which the
- * Playwright runner does not define: importing it at module load aborts every
- * spec (the seeds avoid it the same way; see `e2e/support/seed/backups-present.ts`).
- */
 const E2E_BUILTIN_PLUGINS_DB = "maibuk-e2e-built-in-plugins";
 const E2E_BUILTIN_PLUGINS_STORE = "seed";
 const E2E_BUILTIN_PLUGINS_RECORD = "list";
 
-/** `empty` is a fresh device: no Library in IndexedDB at all. */
 export type LibrarySeed = SeedName | "empty";
 
-/** `dismissed`: the first-launch Tutorial offer was already answered "Not now". */
 export type TutorialProgressSeed = "dismissed" | "clean";
 
-/**
- * A fixture Plugin the seed can write into the web Plugin Directory (OPFS). The
- * `tracer` and `approvals` folders are committed and used as-is; `remote-ui`,
- * `fixture-hostile`, `fixture-healthy`, `fixture-everything`,
- * `fixture-everything-on-demand`, `fixture-bench`, `fixture-endpoint`,
- * `fixture-frame`, `fixture-stopped`, `maibuk-echoes`, and `maibuk-mcp` are
- * built from source at global setup (the last two from their real Built-in
- * sources).
- */
 export type PluginSeed =
   | "tracer"
   | "remote-ui"
@@ -67,80 +43,36 @@ export type PluginSeed =
   | "maibuk-maps"
   | "maibuk-clock";
 
-/**
- * One Plugin the seed installs: a named Plugin Directory folder (`name`), the
- * fixture its bytes are read from (`from`, defaulting to `name`), and any files
- * replaced or added by POSIX-relative path. A plain `PluginSeed` string is the
- * simple case; a clone (`clonePluginSeeds`) is an entry whose `name` is the
- * clone id and whose `from` is the fixture it copies.
- */
 export interface PluginSeedEntry {
-  /** The Plugin id and Plugin Directory folder name. */
   name: string;
-  /** The fixture folder the files are read from; defaults to `name`. */
   from?: PluginSeed;
-  /** Replaces or adds files by POSIX-relative path, e.g. a rewritten manifest. */
   files?: Record<string, string>;
 }
 
-/**
- * A seeded folder with files overridden (path -> UTF-8 text), never committed.
- * @deprecated A `PluginSeedEntry` whose `name` is a known fixture; kept for the
- * existing call sites.
- */
 export type PluginSeedOverride = PluginSeedEntry & { name: PluginSeed };
 
-/**
- * The approval record the seed writes for a Plugin, matching the v2 payload
- * (#442). Omitted fields default from the seeded folder and the fixture, so a
- * spec states only what it changes: a stale pin (changed files), a grant list,
- * a permission snapshot (a permission that became required), or a Built-in
- * shipped hash.
- */
 export interface PluginApprovalSeed {
   pluginId: string;
-  /** The pinned `h1:`; defaults to the folder's own hash. A stale value means changed files. */
   pinnedHash?: string;
-  /** The granted Plugin Permissions; defaults to none. */
   granted?: string[];
-  /** Whether the Plugin starts; defaults to true. */
   enabled?: boolean;
-  /** The approved manifest version; defaults to the folder manifest's version. */
   approvedVersion?: string;
-  /** The permission snapshot; defaults to the folder manifest's permissions. */
   approvedPermissions?: { required: string[]; optional: string[] };
-  /** The approved per-file digests; defaults to the folder's own. */
   approvedFiles?: Record<string, string>;
-  /** Replaces this path's approved digest, so a re-review shows it Changed. */
   changedFile?: string;
-  /** Present for a Built-in Plugin; the shipped copy its record pins. */
   builtIn?: { shippedHash: string; keptModifiedHash?: string };
-  /** The changed-files hash already notified, so it never notifies again. */
   notifiedHash?: string;
-  /** The shipped hash already offered, so it never prompts again. */
   notifiedBuiltInHash?: string;
 }
 
-/**
- * A Built-in Plugin the E2E lane injects (the seam `createBuiltInPluginSource`
- * reads). `id` must name a seeded folder; the manifest is read from it.
- */
 export interface BuiltInPluginSeed {
   id: PluginSeed;
-  /**
-   * The shipped copy's `h1:` hash the source reports. Defaults to the seeded
-   * folder's own hash, so a spec that wants the untouched shipped copy (an
-   * install, a remove, then a Reinstall that restores it) omits it; a spec that
-   * wants a newer or older shipped copy states a different one.
-   */
   hash?: string;
 }
 
 const PLUGIN_FIXTURES_DIR = resolve(REPO_ROOT, "e2e/fixtures/plugins");
-/** The source-built fixture Plugins `buildPluginFixtures` leaves at global setup. */
 const PLUGIN_BUILD_DIR = resolve(REPO_ROOT, "e2e/.output/plugins");
 
-/** The fixture Plugins that live under `.output/plugins`, not the committed fixtures. */
 const BUILT_PLUGIN_SEEDS: ReadonlySet<PluginSeed> = new Set([
   "remote-ui",
   "fixture-hostile",
@@ -161,34 +93,21 @@ const BUILT_PLUGIN_SEEDS: ReadonlySet<PluginSeed> = new Set([
 const BLANK_PATH = "/__e2e__/blank";
 
 export interface PluginSeedData {
-  /** The Plugin id and Plugin Directory folder name (a clone id for a clone). */
   name: string;
   files: { path: string; base64: string }[];
-  /** The fixture's committed pin; the app must compute the same h1: from OPFS. */
   pinnedHash: string;
 }
 
-/** The source folder a fixture's bytes are read from, built or committed. */
 function pluginSeedDir(name: PluginSeed): string {
   return BUILT_PLUGIN_SEEDS.has(name)
     ? resolve(PLUGIN_BUILD_DIR, name)
     : resolve(PLUGIN_FIXTURES_DIR, name);
 }
 
-/**
- * The clone id for the `index`-th (1-based) copy of `from`, e.g.
- * `fixture-everything-on-demand-clone-01`. Pure, so it is unit-tested.
- */
 export function clonePluginId(from: PluginSeed, index: number): string {
   return `${from}-clone-${String(index).padStart(2, "0")}`;
 }
 
-/**
- * Rewrites a fixture manifest for a clone: its `id` and `name` become the
- * clone's, and every Command drops its `defaults` (and `web` override) so no
- * clone's Shortcuts collide with its siblings'. Pure, so it is unit-tested; the
- * clone's pinned hash is recomputed from these rewritten bytes at seed time.
- */
 export function clonePluginManifest(manifestText: string, id: string, name: string): string {
   const manifest = JSON.parse(manifestText) as Record<string, unknown>;
   manifest.id = id;
@@ -201,17 +120,6 @@ export function clonePluginManifest(manifestText: string, id: string, name: stri
   return JSON.stringify(manifest, null, 2);
 }
 
-/**
- * `count` clones of the built fixture `from`, each under its own Plugin id
- * (`clonePluginId`) with its manifest id and name rewritten and its default
- * Shortcuts dropped, so one spec can seed twenty Plugins that never collide.
- * Reads the built fixture's manifest, which global setup wrote before any spec
- * loads, so it must be called after global setup (a spec's `test.use` is).
- *
- * Returns a `Set`, not an array: Playwright's `test.use` reads an array whose
- * second element is an object as a fixture tuple (`isFixtureTuple`), so
- * `plugins: [clone1, clone2, …]` would seed one clone, not `count`.
- */
 export function clonePluginSeeds(from: PluginSeed, count: number): Set<PluginSeedEntry> {
   const manifestPath = resolve(pluginSeedDir(from), "manifest.json");
   if (!existsSync(manifestPath)) {
@@ -221,8 +129,6 @@ export function clonePluginSeeds(from: PluginSeed, count: number): Set<PluginSee
   }
   const sourceManifest = readFileSync(manifestPath, "utf8");
   const sourceName = (JSON.parse(sourceManifest) as { name: string }).name;
-  // A locale file's `name` overrides the manifest name on screen, so each clone
-  // renames it too; otherwise every clone would read as the source Plugin.
   const localesDir = resolve(pluginSeedDir(from), "locales");
   const sourceLocales = existsSync(localesDir)
     ? readdirSync(localesDir)
@@ -250,13 +156,6 @@ async function readPluginSeed(seed: PluginSeed | PluginSeedEntry): Promise<Plugi
   const name = entry.name;
   const from = entry.from ?? name;
   const overrides = entry.files;
-  // `tracer` is committed and used as-is, pinned by its committed
-  // `tracer.expected.json`. `approvals` is committed without a pinned file:
-  // its folder hash is computed here, so a single fixture serves approved,
-  // changed, and Built-in seeds. The built fixtures are built from source at
-  // global setup, so their pin is computed from the built bytes the app will
-  // hash. A clone reads its source fixture's bytes and recomputes the pin from
-  // the rewritten files, so the app hashes exactly what it installs.
   const dir = BUILT_PLUGIN_SEEDS.has(from as PluginSeed)
     ? await builtPluginSeed(from as PluginSeed)
     : { dir: resolve(PLUGIN_FIXTURES_DIR, from) };
@@ -285,7 +184,6 @@ async function readPluginSeed(seed: PluginSeed | PluginSeedEntry): Promise<Plugi
   };
 }
 
-/** The folder and pinned hash of a source-built fixture Plugin under `.output`. */
 async function builtPluginSeed(name: PluginSeed): Promise<{ dir: string }> {
   const dir = resolve(PLUGIN_BUILD_DIR, name);
   if (!existsSync(dir)) {
@@ -296,7 +194,6 @@ async function builtPluginSeed(name: PluginSeed): Promise<{ dir: string }> {
   return { dir };
 }
 
-/** The decoded files of one seeded fixture folder, for building an approval record. */
 function seedFolderFiles(seed: PluginSeedData): PluginFolderFile[] {
   return seed.files.map((file) => ({
     path: file.path,
@@ -310,18 +207,6 @@ function manifestOf(seed: PluginSeedData): PluginManifest {
   return JSON.parse(Buffer.from(file.base64, "base64").toString("utf8")) as PluginManifest;
 }
 
-/**
- * Builds one approval record from the seed's defaults and the folder's own
- * bytes, then applies the spec's overrides. The per-file snapshot defaults to
- * the folder's digests, so a stale `pinnedHash` alone reads as "files changed".
- *
- * Exported so the seed-record test (`src/test/unit/e2e-plugin-seed.test.ts`)
- * proves the record a spec seeds is exactly the one the approval flow writes
- * (`approvePluginCopy`). The default grant list is empty, so a spec that wants
- * the UI-written record for a Plugin with required Plugin Permissions states
- * them (`granted`), like `plugins: ["fixture-everything"]` with
- * `pluginApprovals: [{ pluginId, granted: [...required] }]`.
- */
 export async function buildApproval(
   seed: PluginSeedData,
   overrides: PluginApprovalSeed
@@ -352,15 +237,6 @@ export async function buildApproval(
   };
 }
 
-/**
- * Whether a test needs a persistent browser context to use the web Plugin
- * Directory: it seeds Plugins, or (`usesPluginDirectory`) installs one through
- * the app. WebKit has OPFS only there: in Playwright's default ephemeral
- * context `navigator.storage.getDirectory()` throws UnknownError, as in a
- * Safari Private window (#479). Chromium and Firefox have OPFS in either. The
- * main lane's `webkit` project asks for one for every test (`persistentContext`);
- * this rule serves a lane that does not, such as the Sync lane.
- */
 export function needsPersistentContext({
   browserName,
   plugins,
@@ -376,13 +252,6 @@ export function needsPersistentContext({
   return usesPluginDirectory || [...plugins, ...unapprovedPlugins].length > 0;
 }
 
-/**
- * Writes the seed into the web adapter's IndexedDB store, the Tutorial
- * progress into localStorage, and any fixture Plugins into the web Plugin
- * Directory (OPFS) with the approval records the runtime reads, from a blank
- * same-origin page, before any app code runs. The page is left on the blank
- * page; the spec navigates.
- */
 export async function prepareDevice(
   page: Page,
   {
@@ -396,11 +265,8 @@ export async function prepareDevice(
     library: LibrarySeed;
     tutorial: TutorialProgressSeed;
     plugins?: Iterable<PluginSeed | PluginSeedEntry>;
-    /** Folders seeded with no approval record at all (installed but unapproved). */
     unapprovedPlugins?: PluginSeed[];
-    /** Approval records written as declared, overriding the default per Plugin. */
     pluginApprovals?: PluginApprovalSeed[];
-    /** Built-in Plugins the E2E seam reports for the seeded folders. */
     builtInPlugins?: BuiltInPluginSeed[];
   }
 ): Promise<void> {
@@ -425,13 +291,7 @@ export async function prepareDevice(
       custom.delete(seed.name);
       continue;
     }
-    // A Built-in starts disabled with its Plugin Permissions pre-granted
-    // (`approveBuiltInCopy`), so a spec that seeds one without an explicit
-    // approval leaves it to the app's own first-sight path instead of the
-    // third-party default below (which is enabled but grants nothing).
     if (builtInIds.has(seed.name)) continue;
-    // A folder seeded without a spec record keeps the historic shape: enabled
-    // and pinned to the current bytes, no grants (`plugins: ["tracer"]`).
     approvals.push({
       pluginId: seed.name,
       pinnedHash: seed.pinnedHash,
@@ -457,8 +317,6 @@ export async function prepareDevice(
       id: entry.id,
       manifest: manifestOf(seed),
       hash: entry.hash ?? seed.pinnedHash,
-      // The shipped bytes a Reinstall or a Replace writes; the seeded folder's
-      // own bytes, so the written copy hashes to `hash` above.
       files: seed.files,
     };
   });
@@ -512,8 +370,6 @@ export async function prepareDevice(
         localStorage.setItem(approvalsKey, approvals);
       }
       if (builtIns.length > 0) {
-        // IndexedDB, not localStorage: the files are every shipped byte, past
-        // WebKit's localStorage quota for a Plugin the size of Reader.
         const plugins = builtIns.map((entry) => ({
           ...entry,
           files: entry.files.map((file) => ({
@@ -571,12 +427,6 @@ export async function prepareDevice(
   await page.unroute(`**${BLANK_PATH}`);
 }
 
-/**
- * Seeds persisted Settings (localStorage `maibuk-settings`) before the app
- * boots, e.g. a toolbar already expanded so a spec need not navigate there.
- * By default it re-applies on every load; `once` seeds only the first load of
- * the tab, so a setting the author then changes survives a reload.
- */
 export async function seedSettings(
   page: Page,
   state: Record<string, unknown>,
@@ -599,7 +449,6 @@ export async function seedSettings(
   );
 }
 
-/** Persists a Paste Cleanup preset so paste rows do not have to walk Settings. */
 export async function seedPasteCleanupPreset(
   page: Page,
   preset: Exclude<PasteCleanupPreset, "custom">
@@ -609,16 +458,10 @@ export async function seedPasteCleanupPreset(
   });
 }
 
-/** Reads one localStorage value, e.g. a device-local store a run must not touch. */
 export async function readStorageValue(page: Page, key: string): Promise<string | null> {
   return page.evaluate((k) => localStorage.getItem(k), key);
 }
 
-/**
- * How many web Backups a trigger made (`pre-sync`, `daily`...), read from the
- * filenames the adapter keys them by. The Sync lane counts `pre-sync` ones,
- * which a launch "Daily" Backup landing mid-test cannot disturb.
- */
 export async function countBackupsByTrigger(page: Page, trigger: string): Promise<number> {
   return page.evaluate(
     (prefix) =>
@@ -644,7 +487,6 @@ export async function countBackupsByTrigger(page: Page, trigger: string): Promis
   );
 }
 
-/** How many Backups the web adapter holds; a Tutorial run must add none. */
 export async function countBackups(page: Page): Promise<number> {
   return page.evaluate(
     () =>
@@ -669,10 +511,6 @@ export async function countBackups(page: Page): Promise<number> {
   );
 }
 
-/**
- * The dedicated Worker that owns the web Library (ADR 0035). Its `opfs-sahpool`
- * VFS is where every Library write reaches browser storage.
- */
 export async function libraryWorker(page: Page): Promise<Worker> {
   const find = () => page.workers().find((worker) => /\/db-worker[-.]/.test(worker.url()));
   await expect.poll(() => find() !== undefined, { message: "the Library Worker" }).toBe(true);
@@ -681,13 +519,6 @@ export async function libraryWorker(page: Page): Promise<Worker> {
 
 let nextPrivateRequestId = -1;
 
-/**
- * Sends one request to the Library Worker from inside that Worker and returns
- * its reply. The page's ids count up from zero, so this private id is negative
- * and cannot catch one of its replies; other replies are forwarded, and the
- * Worker's own queue keeps this request in order with the app's. ArrayBuffer
- * values are base64 encoded here, in the Worker that holds the Library file.
- */
 export async function requestLibraryWorker(
   page: Page,
   payload: DbRequestPayload
@@ -704,8 +535,6 @@ export async function requestLibraryWorker(
       const caught = new Promise<DbResponse>((resolve) => {
         settle = resolve;
       });
-      // Chunked: a spread of a multi-hundred-KB dump would overflow the stack
-      // and leave the promise pending.
       const toBase64 = (value: Uint8Array): string => {
         let binary = "";
         const chunk = 0x8000;
@@ -744,14 +573,6 @@ export async function requestLibraryWorker(
   );
 }
 
-/**
- * The Library file in OPFS, as its size and SHA-256, for byte-identity checks.
- * ADR 0035 moved the web Library into a dedicated Worker on the `opfs-sahpool`
- * VFS, which holds the file exclusively, so the page cannot read it: the old
- * IndexedDB record is deleted after the first OPFS open. Ask the Worker that
- * owns the file for its bytes instead. A digest, not the bytes, so a failed
- * `toBe` prints one line instead of the whole database.
- */
 export async function readLibraryBytes(page: Page): Promise<string> {
   const reply = await requestLibraryWorker(page, { op: "exportBytes" });
   const base64 = reply.value;
@@ -762,12 +583,6 @@ export async function readLibraryBytes(page: Page): Promise<string> {
   return `${bytes.length} bytes, sha256 ${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
-/**
- * Answers the first-launch Tutorial offer ("Not now") on a page whose app has
- * already loaded once: the frame-rate lane's desktop WebKitGTK app, where
- * WebDriver has no init scripts. The value takes effect on the next load, so
- * reload before measuring.
- */
 export async function dismissTutorialOnLoadedPage(
   page: Pick<FramePage, "evaluate">
 ): Promise<void> {
@@ -784,18 +599,6 @@ export async function dismissTutorialOnLoadedPage(
   });
 }
 
-/**
- * Resets the device-local state of an app that is already running (the
- * frame-rate lane's Android WebView, where no blank page can be served before
- * the app boots) to a fresh device whose Tutorial offer was answered, then
- * loads the app root. WebView localStorage outlives app restarts, so without
- * this the last scenario's path and settings would carry over. A reload would
- * not do: it keeps the restored path in the URL, which the app records again.
- * The reset runs as an init script, before any app code: clearing from the
- * running page races the app's persisted stores, which write their state
- * straight back. A sessionStorage flag keeps it to the first load of this
- * launch.
- */
 export async function resetDeviceAndOpen(page: Page, rootUrl: string): Promise<void> {
   await page.addInitScript(() => {
     const marker = "frames-device-reset";
@@ -815,13 +618,6 @@ export async function resetDeviceAndOpen(page: Page, rootUrl: string): Promise<v
   await page.goto(rootUrl);
 }
 
-/**
- * Seeds `count` rows into the web Backup adapter's IndexedDB store
- * (`maibuk-backups`), in the shape `WebBackupAdapter` writes, so the Backup
- * list renders a full page through the real `listBackupsPage` path. Call it
- * before the app boots (the fixture leaves the page on the blank page); the
- * list path itself only reads, so checksum bytes can stay dummy.
- */
 export async function seedWebBackups(page: Page, count: number): Promise<void> {
   await page.evaluate(async (n) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

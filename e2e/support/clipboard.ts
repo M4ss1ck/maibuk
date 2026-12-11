@@ -1,7 +1,3 @@
-// Clipboard setup/read helpers. Chromium-only rows: the browser grants the
-// clipboard permissions the spec asks for, and these helpers are the only
-// place in the suite allowed to touch navigator.clipboard.
-
 import type { Page } from "@playwright/test";
 
 export async function writeClipboard(

@@ -1,6 +1,5 @@
 import type { Locator } from "@playwright/test";
 
-/** Read a button's rendered colors beside the current primary color tokens. */
 export function primaryButtonColors(button: Locator) {
   return button.evaluate((element) => {
     const sample = document.createElement("div");
@@ -20,11 +19,6 @@ export function primaryButtonColors(button: Locator) {
   });
 }
 
-/**
- * The color a CSS value (a token like `var(--maibuk-color-background)`)
- * resolves to in the document that holds `scope`, as `getComputedStyle`
- * reports it, so `toHaveCSS` can compare a surface against a token.
- */
 export function resolvedColor(
   scope: Locator,
   value: string,
