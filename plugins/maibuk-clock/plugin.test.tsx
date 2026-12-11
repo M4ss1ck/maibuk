@@ -469,10 +469,12 @@ describe("Clock runtime", () => {
     );
     expect(storedToday(storage)?.count).toBe(1);
     const log = host.systemNotifications.log;
-    const sent = log.findIndex((entry) => entry.kind === "sent" && entry.tag === tag);
-    const cancelled = log.findIndex((entry) => entry.kind === "cancelled" && entry.tag === tag);
-    expect(sent).toBeGreaterThanOrEqual(0);
-    expect(cancelled).toBeGreaterThan(sent);
+    await eventually(() => {
+      const sent = log.findIndex((entry) => entry.kind === "sent" && entry.tag === tag);
+      const cancelled = log.findIndex((entry) => entry.kind === "cancelled" && entry.tag === tag);
+      expect(sent).toBeGreaterThanOrEqual(0);
+      expect(cancelled).toBeGreaterThan(sent);
+    });
   });
 
   it("counts a started Pomodoro the page skips", async () => {
