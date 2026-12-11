@@ -23,12 +23,15 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
   const [present, setPresent] = useState<SettingsSectionId[]>([]);
   const [selection, setSelection] = useState<OutlineSelection>({ section: null, row: null });
   const [progress, setProgress] = useState(0);
+  const [jumping, setJumping] = useState(false);
   const pin = useRef(INITIAL_OUTLINE_PIN);
   const settleTimer = useRef(0);
   const jumpScrollSeen = useRef(false);
 
   const dispatch = useCallback((event: OutlinePinEvent) => {
-    pin.current = reduceOutlinePin(pin.current, event);
+    const next = reduceOutlinePin(pin.current, event);
+    pin.current = next;
+    setJumping(next.jumping);
   }, []);
 
   const settleAfter = useCallback(
@@ -138,5 +141,5 @@ export function useSettingsOutline(scrollerRef: RefObject<HTMLElement | null>, t
     [scrollerRef, topInset, dispatch, settleJump]
   );
 
-  return { present, selection, progress, jumpTo };
+  return { present, selection, progress, jumpTo, jumping };
 }

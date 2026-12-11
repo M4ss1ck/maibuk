@@ -37,7 +37,7 @@ export function SettingsOutlineLayout({
   children: ReactNode;
 }) {
   const isWide = useIsWide(scrollerRef);
-  const { present, selection, progress, jumpTo } = useSettingsOutline(
+  const { present, selection, progress, jumpTo, jumping } = useSettingsOutline(
     scrollerRef,
     isWide ? 0 : MENU_BAR_PX
   );
@@ -55,7 +55,12 @@ export function SettingsOutlineLayout({
       <div className="relative z-10 flex items-start">
         {children}
         {isWide && (
-          <MemoizedSettingsOutline present={present} selection={selection} onJump={jumpTo} />
+          <MemoizedSettingsOutline
+            present={present}
+            selection={selection}
+            jumping={jumping}
+            onJump={jumpTo}
+          />
         )}
       </div>
     </>

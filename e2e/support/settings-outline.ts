@@ -1,4 +1,21 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+
+export async function waitForOutlineSettled(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const nav = document.querySelector<HTMLElement>("nav[data-settings-navigation]");
+        if (!nav) return "no outline";
+        if (nav.hasAttribute("data-jumping")) return "jumping";
+        if (!nav.hasAttribute("data-settled")) return "transitioning";
+        const moving = [
+          ...nav.querySelectorAll<HTMLElement>('[role="row"][data-key], [data-outline-marker]'),
+        ].flatMap((element) => element.getAnimations());
+        return moving.length === 0 ? "settled" : `${moving.length} animating`;
+      })
+    )
+    .toBe("settled");
+}
 
 export interface OutlineFrame {
   vOverflow: number;
