@@ -24,8 +24,6 @@ const PROBE_IDS = [
 
 const BLOCKED_PROBES = Object.fromEntries(PROBE_IDS.map((id) => [id, "blocked"]));
 
-const NAV_SETTLE_MS = 800;
-
 const pageFrame = (page: Page): FrameLocator =>
   page.frameLocator('[data-plugin-frame="page"] iframe');
 const embeddedFrame = (page: Page): FrameLocator =>
@@ -50,6 +48,17 @@ async function expectNoLeak(before: number): Promise<void> {
   const after = await loggedRequests();
   expect(after.length, "a request or WebSocket left the Frame").toBe(before);
   expect(after, "the request log must stay empty").toEqual([]);
+}
+
+const SELF_NAVIGATION_SETTLED = "data:text/html,self-navigation-settled";
+
+async function expectSelfNavigated(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.frames().some((frame) => frame.url() === SELF_NAVIGATION_SETTLED), {
+      message: "the self-navigated document must run and settle its leak attempt",
+      timeout: 10_000,
+    })
+    .toBe(true);
 }
 
 async function openFramePage(page: Page): Promise<void> {
@@ -184,7 +193,7 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const before = await leakCount();
     await openFramePage(page);
     await runPaletteCommand(page, "Frame navigate to data");
-    await page.waitForTimeout(NAV_SETTLE_MS);
+    await expectSelfNavigated(page);
     await expectNoLeak(before);
   });
 
@@ -192,7 +201,7 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const before = await leakCount();
     await openFramePage(page);
     await runPaletteCommand(page, "Frame navigate to blob");
-    await page.waitForTimeout(NAV_SETTLE_MS);
+    await expectSelfNavigated(page);
     await expectNoLeak(before);
   });
 });

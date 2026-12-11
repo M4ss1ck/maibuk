@@ -136,7 +136,15 @@
   }
 
   function navigateSelf(target) {
-    const attempt = `<script>fetch("${REMOTE}", {mode:"no-cors"})</script>`;
+    const remote = JSON.stringify(REMOTE);
+    const attempt = `<!doctype html><body><script>
+      const mark = () => { window.location.href = "data:text/html,self-navigation-settled"; };
+      try {
+        fetch(${remote}, { mode: "no-cors" }).then(mark, mark);
+      } catch {
+        mark();
+      }
+    </script></body>`;
     if (target === "data") {
       window.location.href = `data:text/html,${encodeURIComponent(attempt)}`;
       return;
