@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { createPluginClient } from "@/plugin-sdk";
+import { ASYNC_UTIL_TIMEOUT_MS } from "@/test/time-budget";
 import { createShelfService } from "./library";
 import { READING_STATS_KEY, type ReadingStats } from "./reading-stats";
 import { createReaderSession } from "./session";
@@ -11,6 +12,17 @@ import { readerManifest, shelfEntry } from "./test-support";
 
 const MIN = 60_000;
 const MORNING = new Date(2026, 10, 2, 9, 0, 0).getTime();
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+
+type PostedMessage = Record<string, unknown>;
+
+interface Waiter {
+  predicate: (message: PostedMessage) => boolean;
+  resolve: (message: PostedMessage) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -27,10 +39,39 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
   const host = createTestHost({ manifest: readerManifest(), storage });
   const client = createPluginClient(host.port);
   const channel = new MessageChannel();
-  const messages: Record<string, unknown>[] = [];
+  const messages: PostedMessage[] = [];
+  const waiters: Waiter[] = [];
   channel.port2.onmessage = (event: MessageEvent) => {
-    messages.push(event.data as Record<string, unknown>);
+    const message = event.data as PostedMessage;
+    messages.push(message);
+    for (const waiter of [...waiters]) {
+      if (!waiter.predicate(message)) continue;
+      waiters.splice(waiters.indexOf(waiter), 1);
+      realClearTimeout(waiter.timer);
+      waiter.resolve(message);
+    }
   };
+  function nextMessage(
+    kind: string,
+    matches: (message: PostedMessage) => boolean = () => true,
+    expected: string = `a "${kind}" message`
+  ): Promise<PostedMessage> {
+    const pending = new Promise<PostedMessage>((resolve, reject) => {
+      const waiter: Waiter = {
+        predicate: (message) => message.kind === kind && matches(message),
+        resolve,
+        reject,
+        timer: realSetTimeout(() => {
+          const index = waiters.indexOf(waiter);
+          if (index !== -1) waiters.splice(index, 1);
+          reject(new Error(`Timed out after ${ASYNC_UTIL_TIMEOUT_MS}ms waiting for ${expected}`));
+        }, ASYNC_UTIL_TIMEOUT_MS),
+      };
+      waiters.push(waiter);
+    });
+    void pending.catch(() => {});
+    return pending;
+  }
   const library = createShelfService(client);
   const session = createReaderSession({
     client,
@@ -48,6 +89,7 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
     messages,
     library,
     send,
+    nextMessage,
     stats: () => storage.get(READING_STATS_KEY) as ReadingStats | undefined,
     turn: (fraction: number, words?: number) =>
       send({
@@ -57,27 +99,32 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
         ...(words === undefined ? {} : { words }),
       }),
     async open() {
+      const opened = nextMessage("open");
       send({ kind: "ready" });
-      await until(() => messages.some((m) => m.kind === "open"));
+      await opened;
     },
     async closeDocument() {
-      const ended = () =>
+      const sessions = () =>
         (storage.get(READING_STATS_KEY) as ReadingStats | undefined)?.sessions.length ?? 0;
-      const before = ended();
-      void session.showShelf();
-      await until(() => ended() > before);
+      const before = sessions();
+      const written = nextMessage(
+        "reading-stats",
+        (message) => ((message.stats as ReadingStats | undefined)?.sessions.length ?? 0) > before,
+        `a "reading-stats" message with a session count above ${before}`
+      );
+      await session.showShelf();
+      await written;
     },
     async stop() {
+      for (const waiter of waiters.splice(0)) {
+        realClearTimeout(waiter.timer);
+        waiter.reject(new Error("The session stopped before the awaited message arrived"));
+      }
       session.dispose();
       channel.port2.close();
       await host.stop();
     },
   };
-}
-
-async function until(done: () => boolean) {
-  for (let i = 0; i < 200 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
-  expect(done()).toBe(true);
 }
 
 async function delivered() {
@@ -222,8 +269,9 @@ describe("Reading Sessions (#963)", () => {
       ])
     );
     try {
+      const published = h.nextMessage("reading-stats");
       await h.open();
-      await until(() => h.messages.some((m) => m.kind === "reading-stats"));
+      await published;
       expect(h.messages.find((m) => m.kind === "reading-stats")).toEqual({
         kind: "reading-stats",
         stats,
