@@ -721,7 +721,7 @@ describe("restoreAuth()", () => {
   it("calls authStore.save with the token", () => {
     restoreAuth("saved-token");
 
-    expect(mockAuthStoreSave).toHaveBeenCalledWith("saved-token");
+    expect(mockAuthStoreSave).toHaveBeenCalledExactlyOnceWith("saved-token");
     expect(mockAuthStoreClear).not.toHaveBeenCalled();
   });
 });
@@ -738,9 +738,16 @@ describe("logout()", () => {
     expect(mockAuthStoreClear).toHaveBeenCalledTimes(1);
     expect(mockAuthStoreSave).not.toHaveBeenCalled();
   });
+});
 
-  it("does not throw when client is not initialized", () => {
-    expect(() => logout()).not.toThrow();
+describe("logout() when the client is not initialized", () => {
+  it("does not throw and leaves the auth store untouched", async () => {
+    vi.clearAllMocks();
+    vi.resetModules();
+    const freshClient = await import("@/features/sync/client");
+
+    expect(() => freshClient.logout()).not.toThrow();
+    expect(mockAuthStoreClear).not.toHaveBeenCalled();
   });
 });
 
