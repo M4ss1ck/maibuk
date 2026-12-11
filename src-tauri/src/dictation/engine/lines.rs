@@ -2,7 +2,6 @@ use std::collections::HashSet;
 
 use crate::dictation::protocol::DictationEvent;
 
-/// Moonshine's one-mutable-line model mapped to partials and immutable finals.
 #[derive(Default)]
 pub struct LineMapper {
     finished: HashSet<u64>,

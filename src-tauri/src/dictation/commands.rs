@@ -17,12 +17,8 @@ mod imp {
 
     #[derive(Default)]
     pub struct DictationState {
-        /// The loaded model's id and language, and its engine. A load for another
-        /// language replaces it: multilingual models read the language at load time.
         loaded: Mutex<Option<(String, String, SharedEngine)>>,
         running: Mutex<Option<Runner>>,
-        /// The channel of the last start, so a stop with no runner (it ended on
-        /// an error) still sends `stopped` and the TS host's stop() resolves.
         last_channel: Mutex<Option<Channel<HostMessage>>>,
         cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
     }
@@ -112,7 +108,6 @@ mod imp {
     pub async fn dictation_stop(state: State<'_, DictationState>) -> Result<(), DictationError> {
         let taken = state.running.lock().unwrap().take();
         match taken {
-            // Runner::stop joins after the final events and `Stopped` were sent.
             Some(runner) => tauri::async_runtime::spawn_blocking(move || runner.stop())
                 .await
                 .map_err(|e| DictationError::new(ErrorCode::EngineCrashed, e.to_string())),
@@ -170,7 +165,6 @@ mod imp {
         let result = tauri::async_runtime::spawn_blocking(move || {
             let mut last = std::time::Instant::now();
             models::install(&base, &spec, &cancel, &mut |done, total| {
-                // Throttle to ~10 updates a second; the final one always goes out.
                 if done == total || last.elapsed().as_millis() >= 100 {
                     last = std::time::Instant::now();
                     let _ = on_progress.send((done, total));

@@ -1,22 +1,3 @@
-//! File Grants (ADR 0036). A Plugin asks Maibuk to show its native file dialog,
-//! and gets back a grant id with the file's name and size, never a path. It
-//! reads the bytes later in ranges through that grant, and only after this
-//! module checks the grant names one of its own. Grants live in an app data
-//! file, outside the Library, so Backups, Database Files, and Sync never carry
-//! them; the webview `fs` scope is never widened (ADR 0010).
-//!
-//! Nothing here returns a path to the webview: a grant is named by an id, and
-//! every error carries one of the two stable prefixes below plus a fixed
-//! sentence, so a Plugin can tell a gone file from bad arguments without
-//! learning where the file lives.
-//!
-//! A Plugin File Save (ADR 0040) is the write side: the native dialog picks a
-//! place, the host streams the bytes into a sibling `.part` file, and one rename
-//! puts it in place. A save that fails partway never destroys the file the
-//! author chose to replace. On Android the picker always creates a new
-//! document, so there is no existing file to protect and the save writes that
-//! open file in place. Either way the webview holds only a token.
-
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -26,23 +7,15 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
-/// The app data file the grant record lives in, next to the other device-local
-/// Plugin records.
 #[cfg_attr(mobile, allow(dead_code))]
 pub const GRANTS_FILE: &str = "plugin-file-grants.json";
 
-/// Largest byte range one read returns: the Plugin message cap (4 MB) with room
-/// for the reply envelope, the same limit `FILE_READ_MAX_BYTES` sets on the
-/// TypeScript side (`src/plugin-sdk/protocol.ts`).
 #[cfg_attr(mobile, allow(dead_code))]
 pub const MAX_READ_BYTES: u32 = 4 * 1024 * 1024 - 64 * 1024;
 
-/// A gone or unknown grant's prefix; `file-missing` on the TypeScript side.
 #[cfg_attr(mobile, allow(dead_code))]
 const FILE_MISSING: &str = "file-missing";
-/// Bad arguments' prefix; `invalid-params` on the TypeScript side.
 const INVALID_PARAMS: &str = "invalid-params";
-/// A failure of Maibuk's own device-local record, never the Plugin's fault.
 const INTERNAL_ERROR: &str = "internal-error";
 
 #[cfg_attr(mobile, allow(dead_code))]
@@ -58,13 +31,6 @@ fn internal_error(detail: &str) -> String {
     format!("{INTERNAL_ERROR}: {detail}")
 }
 
-/// One persisted grant: the Plugin it belongs to, the id it is named by, and
-/// the file it points at. The path never leaves this module.
-///
-/// On desktop `path` is a canonical file path. On Android it is the
-/// `content://` URI of a document the picker handed over with a persisted read
-/// permission, which is the only handle that survives a restart there; `name`
-/// keeps the display name, because a document URI does not carry it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GrantRecord {
@@ -73,24 +39,17 @@ pub(crate) struct GrantRecord {
     path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
-    /// The size the pick reported. A provider that streams a document reports
-    /// none on a later `stat`, and this stands in for it then; desktop leaves
-    /// it out, because a file's own metadata is authoritative there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     size: Option<u64>,
 }
 
-/// The size a `stat` reports for a document: the provider's own when it
-/// reports one, else the size the pick recorded, else 0 for a document nobody
-/// can read any more.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn stat_size(reported: Option<u64>, recorded: Option<u64>) -> u64 {
     reported.or(recorded).unwrap_or(0)
 }
 
 impl GrantRecord {
-    /// The name a Plugin sees: the stored display name, else the path's own.
     fn display_name(&self) -> String {
         self.name
             .clone()
@@ -98,8 +57,6 @@ impl GrantRecord {
     }
 }
 
-/// What `files.pick` returns and `files.list` lists: a live grant, named and
-/// sized. The name is the file's own name, never its folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(mobile, allow(dead_code))]
 pub struct GrantInfo {
@@ -108,30 +65,21 @@ pub struct GrantInfo {
     pub size: u64,
 }
 
-/// What `files.stat` reads without opening the file's bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(mobile, allow(dead_code))]
 pub struct GrantStat {
     pub name: String,
     pub size: u64,
-    /// Milliseconds since the Unix epoch.
     pub modified: u64,
 }
 
-/// The File Grants this device holds, per Plugin. Loaded from `path` on first
-/// use and written back after every change, so grants survive a restart while
-/// staying out of the Library.
 #[cfg_attr(mobile, allow(dead_code))]
 pub struct GrantStore {
-    /// The JSON record; `None` keeps grants for this run only, which is what a
-    /// device with no app data folder and every test get.
     path: Option<PathBuf>,
-    /// Loaded lazily; `None` means "not read from disk yet".
     grants: Mutex<Option<Vec<GrantRecord>>>,
 }
 
 impl Default for GrantStore {
-    /// No file, so grants last for this run.
     fn default() -> Self {
         Self {
             path: None,
@@ -142,7 +90,6 @@ impl Default for GrantStore {
 
 #[cfg_attr(mobile, allow(dead_code))]
 impl GrantStore {
-    /// Keeps grants in `path` across launches.
     pub fn new(path: PathBuf) -> Self {
         Self {
             path: Some(path),
@@ -150,19 +97,12 @@ impl GrantStore {
         }
     }
 
-    /// Grants that last for this run only.
     pub fn in_memory() -> Self {
         Self::default()
     }
 
-    /// Grants `path` to `plugin_id`, returning the grant this Plugin already
-    /// holds for the same file instead of a second one. The path is
-    /// canonicalized first, so picking the same file through another name finds
-    /// the grant that exists.
     pub fn grant(&self, plugin_id: &str, path: &Path) -> Result<GrantInfo, String> {
         validate_plugin_id(plugin_id)?;
-        // A file the dialog named but that is already gone, and a symlink that
-        // leads nowhere, read as gone: the grant would be useless.
         let canonical = std::fs::canonicalize(path)
             .map_err(|_| file_missing("the picked file is gone or unreadable"))?;
         let metadata = std::fs::metadata(&canonical)
@@ -176,10 +116,6 @@ impl GrantStore {
     }
 
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    /// Grants the Android document `uri` to `plugin_id` under its display
-    /// `name`, returning the grant this Plugin already holds for the same
-    /// document instead of a second one. The caller has already taken the
-    /// persisted read permission the URI needs after a restart.
     pub fn grant_document(
         &self,
         plugin_id: &str,
@@ -201,8 +137,6 @@ impl GrantStore {
         )
     }
 
-    /// The record write both kinds of grant share: reuse this Plugin's grant
-    /// for `key`, else mint one and persist it before handing it out.
     fn grant_key(
         &self,
         plugin_id: &str,
@@ -219,9 +153,6 @@ impl GrantStore {
             .find(|record| record.plugin_id == plugin_id && record.path == key)
         {
             let grant = existing.grant_id.clone();
-            // A document renamed or grown since the last pick shows what the
-            // new pick saw; a record that cannot be rewritten still names the
-            // right document.
             let changed = existing.name != stored_name || existing.size != stored_size;
             if stored_name.is_some() && changed {
                 existing.name = stored_name;
@@ -238,8 +169,6 @@ impl GrantStore {
             name: stored_name,
             size: stored_size,
         });
-        // A record Maibuk could not write must not be granted: the grant would
-        // vanish on the next launch.
         if let Err(error) = self.save(records) {
             let _ = records.pop();
             return Err(error);
@@ -247,8 +176,6 @@ impl GrantStore {
         Ok(GrantInfo { grant, name, size })
     }
 
-    /// Reads up to `length` bytes from `offset`. A range past the end returns
-    /// the bytes that exist: shorter than asked, empty at or past the end.
     pub fn read_range(
         &self,
         plugin_id: &str,
@@ -261,8 +188,6 @@ impl GrantStore {
         })
     }
 
-    /// `read_range` through `open`, which turns the record's path into an open
-    /// file: a plain open on desktop, a content resolver open on Android.
     pub fn read_range_with<F>(
         &self,
         plugin_id: &str,
@@ -285,9 +210,6 @@ impl GrantStore {
         read_from(file, offset, length).map_err(gone)
     }
 
-    /// The grant's name, size, and last-modified time, without reading its
-    /// bytes. A file that moved or was deleted is `file-missing`, which is how a
-    /// Shelf marks a Missing Document.
     pub fn stat(&self, plugin_id: &str, grant: &str) -> Result<GrantStat, String> {
         let path = PathBuf::from(self.record_for(plugin_id, grant)?.path);
         let metadata = std::fs::metadata(&path)
@@ -299,9 +221,6 @@ impl GrantStore {
         })
     }
 
-    /// Ends one grant. A file that is already gone still ends here: the author
-    /// removed the Document from the Shelf. Returns the paths no grant names
-    /// any more, so Android can give their read permission back.
     pub fn release(&self, plugin_id: &str, grant: &str) -> Result<Vec<String>, String> {
         validate_plugin_id(plugin_id)?;
         if grant.is_empty() {
@@ -317,8 +236,6 @@ impl GrantStore {
             })
     }
 
-    /// Every live grant the Plugin holds. A file that is gone is still listed,
-    /// with size 0, so the author can locate it again.
     pub fn list(&self, plugin_id: &str) -> Result<Vec<GrantInfo>, String> {
         self.list_with(plugin_id, |record| {
             std::fs::metadata(&record.path)
@@ -327,11 +244,6 @@ impl GrantStore {
         })
     }
 
-    /// `list` with `size_of` reading each record's size, `None` when it is
-    /// gone. It gets the whole record, since a document provider may report no
-    /// size at all and the size the pick recorded stands in for it. The record
-    /// lock is not held while `size_of` runs, since on Android it asks the
-    /// content resolver.
     pub fn list_with(
         &self,
         plugin_id: &str,
@@ -357,21 +269,17 @@ impl GrantStore {
             .collect())
     }
 
-    /// Ends every grant the Plugin holds, and no other Plugin's. Returns the
-    /// paths no grant names any more.
     pub fn clear_plugin(&self, plugin_id: &str) -> Result<Vec<String>, String> {
         validate_plugin_id(plugin_id)?;
         self.remove_where(|record| record.plugin_id == plugin_id)
             .map(|(_, orphaned)| orphaned)
     }
 
-    /// Ends every File Grant on this device. Returns every path it held.
     pub fn clear_all(&self) -> Result<Vec<String>, String> {
         self.remove_where(|_| true).map(|(_, orphaned)| orphaned)
     }
 
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    /// Whether any Plugin's grant names `path`.
     pub fn holds(&self, path: &str) -> bool {
         self.records()
             .map(|mut slot| {
@@ -384,8 +292,6 @@ impl GrantStore {
     }
 
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    /// Whether any grant names a document inside `prefix`, a tree or a folder
-    /// URI: a record path that is `prefix` followed by `/`.
     pub fn holds_under(&self, prefix: &str) -> bool {
         self.records()
             .map(|mut slot| {
@@ -402,9 +308,6 @@ impl GrantStore {
             .unwrap_or(false)
     }
 
-    /// The record behind (plugin_id, grant). A grant of another Plugin is
-    /// unknown here, so it reports the same `file-missing` as an id that never
-    /// existed.
     fn record_for(&self, plugin_id: &str, grant: &str) -> Result<GrantRecord, String> {
         validate_plugin_id(plugin_id)?;
         if grant.is_empty() {
@@ -419,11 +322,6 @@ impl GrantStore {
             .ok_or_else(|| file_missing("this Plugin holds no such File Grant"))
     }
 
-    /// Drops every record `matches` picks and saves, returning how many went
-    /// and the paths that no remaining record names. Two Plugins can hold the
-    /// same document, and Android's read permission is the app's, so it may
-    /// only be given back once the last grant on it ends. A record that cannot
-    /// be written back is restored, so a failed release changes nothing.
     fn remove_where(
         &self,
         matches: impl Fn(&GrantRecord) -> bool,
@@ -444,7 +342,6 @@ impl GrantStore {
         Ok((removed.len(), orphaned))
     }
 
-    /// The record, read from disk the first time anything asks for it.
     fn records(&self) -> Result<MutexGuard<'_, Option<Vec<GrantRecord>>>, String> {
         let mut slot = self.lock();
         if slot.is_none() {
@@ -454,14 +351,11 @@ impl GrantStore {
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Vec<GrantRecord>>> {
-        // A poisoned lock still holds the record: there is nothing to undo.
         self.grants
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// A missing, unreadable, or garbage file reads as no grants: a record this
-    /// app never wrote is one no Plugin may read through.
     fn load(&self) -> Vec<GrantRecord> {
         let Some(path) = self.path.as_ref() else {
             return Vec::new();
@@ -472,9 +366,6 @@ impl GrantStore {
         serde_json::from_str(&text).unwrap_or_default()
     }
 
-    /// Writes the record through a temp file and a rename, so a crash mid-write
-    /// leaves the previous record rather than half a file the next launch would
-    /// read as empty. An error names no path: the webview reads it.
     fn save(&self, records: &[GrantRecord]) -> Result<(), String> {
         let Some(path) = self.path.as_ref() else {
             return Ok(());
@@ -492,26 +383,16 @@ impl GrantStore {
     }
 }
 
-/// The paths the OS named in the most recent drop on the window, as the only
-/// paths the webview may turn into File Grants: a path Rust never saw in that
-/// drop is one the webview invented. Replacing them on every drop keeps a file
-/// dropped long ago from being granted after a newer drop.
 #[cfg_attr(mobile, allow(dead_code))]
 #[derive(Default)]
 pub struct LastDrop(Mutex<Vec<PathBuf>>);
 
 #[cfg_attr(mobile, allow(dead_code))]
 impl LastDrop {
-    /// Replaces the remembered paths with the ones the newest drop carried.
     pub fn remember(&self, paths: Vec<PathBuf>) {
         *self.lock() = paths;
     }
 
-    /// Grants the dropped files the webview names to `plugin_id`, in request
-    /// order, never a file the last drop did not carry: naming one refuses the
-    /// whole request and mints nothing. A remembered folder and a file that is
-    /// gone or unreadable are left out, because a grant names one readable file.
-    /// A Plugin that already holds a grant for a file gets that grant back.
     pub fn grant_dropped(
         &self,
         store: &GrantStore,
@@ -519,8 +400,6 @@ impl LastDrop {
         paths: &[String],
     ) -> Result<Vec<GrantInfo>, String> {
         validate_plugin_id(plugin_id)?;
-        // The request is checked whole before a grant is minted, so a path the
-        // drop never carried grants nothing of the ones it did.
         let remembered = self.lock().clone();
         for path in paths {
             if !remembered.iter().any(|seen| seen == Path::new(path)) {
@@ -529,8 +408,6 @@ impl LastDrop {
         }
         let mut grants = Vec::with_capacity(paths.len());
         for path in paths {
-            // A folder, a file that is gone, and a refused grant leave a gap in
-            // the reply; a failure of Maibuk's own record still reports.
             match store.grant(plugin_id, Path::new(path)) {
                 Ok(info) => grants.push(info),
                 Err(error) if error.starts_with(FILE_MISSING) => {}
@@ -541,23 +418,17 @@ impl LastDrop {
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<PathBuf>> {
-        // A poisoned lock still holds the drop: there is nothing to undo.
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
-/// One save in progress: the handle the bytes go to, plus how the save puts
-/// them in place. Every field stays in Rust.
 struct PendingSave {
     file: std::fs::File,
     finish: Finish,
 }
 
-/// How a save finishes. A desktop save writes a sibling `.part` file that one
-/// rename swaps in. An Android save writes the document in place, because the
-/// picker created it and there is no earlier file to protect.
 enum Finish {
     #[cfg_attr(mobile, allow(dead_code))]
     Rename {
@@ -567,31 +438,22 @@ enum Finish {
     InPlace,
 }
 
-/// The Plugin File Saves this device is writing right now, by token. A token
-/// names one save to the webview; the paths never cross IPC. A desktop save
-/// goes through a sibling `.part` file; an Android save writes its document in
-/// place.
 #[derive(Default)]
 pub struct SaveStore {
     saves: Mutex<HashMap<u64, PendingSave>>,
 }
 
-/// The header that names a save on each raw write.
 const SAVE_TOKEN_HEADER: &str = "x-save-token";
 
-/// Tokens only move up, so no save ever reuses another's.
 static NEXT_SAVE_TOKEN: AtomicU64 = AtomicU64::new(0);
 
 impl SaveStore {
     fn lock(&self) -> MutexGuard<'_, HashMap<u64, PendingSave>> {
-        // A poisoned lock still holds the saves: there is nothing to undo.
         self.saves
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Opens the `.part` file beside `target` and keeps it until a commit or an
-    /// abort. The target itself is untouched until the commit.
     #[cfg_attr(mobile, allow(dead_code))]
     fn begin(&self, target: PathBuf) -> Result<u64, String> {
         let part = part_path(&target);
@@ -613,8 +475,6 @@ impl SaveStore {
         Ok(token)
     }
 
-    /// Keeps an already-open file until a commit or an abort, for a platform
-    /// whose picker hands back a handle and no path to rename.
     #[cfg_attr(not(mobile), allow(dead_code))]
     fn begin_in_place(&self, file: std::fs::File) -> u64 {
         let token = NEXT_SAVE_TOKEN.fetch_add(1, Ordering::Relaxed);
@@ -628,9 +488,6 @@ impl SaveStore {
         token
     }
 
-    /// Appends one chunk. A failed write ends the save: a part is removed, and
-    /// an in-place document is emptied, so a half-written file never looks
-    /// finished.
     fn write(&self, token: u64, bytes: &[u8]) -> Result<(), String> {
         let mut saves = self.lock();
         let Some(save) = saves.get_mut(&token) else {
@@ -651,9 +508,6 @@ impl SaveStore {
         Ok(())
     }
 
-    /// Finishes the save: the bytes reach the disk, then either the part takes
-    /// the target's place or the in-place document is closed. A failed rename
-    /// removes the part and leaves the old file whole.
     fn commit(&self, token: u64) -> Result<(), String> {
         let Some(save) = self.lock().remove(&token) else {
             return Err(invalid_params("this save has no open file"));
@@ -669,8 +523,6 @@ impl SaveStore {
         }
     }
 
-    /// Gives up the save: the part goes and the target keeps what it had, while
-    /// an in-place document is emptied.
     fn abort(&self, token: u64) -> Result<(), String> {
         let Some(save) = self.lock().remove(&token) else {
             return Err(invalid_params("this save has no open file"));
@@ -687,8 +539,6 @@ impl SaveStore {
     }
 }
 
-/// The sibling a save writes before it replaces `target`: the target's own name
-/// with `.part` appended, so the rename never crosses a file system.
 #[cfg_attr(mobile, allow(dead_code))]
 fn part_path(target: &Path) -> PathBuf {
     let mut name = target
@@ -699,8 +549,6 @@ fn part_path(target: &Path) -> PathBuf {
     target.with_file_name(name)
 }
 
-/// Ends a save: the bytes reach the disk, then one rename puts the part in the
-/// target's place. A failure leaves the target file whole.
 fn commit_save(mut file: std::fs::File, part: &Path, target: &Path) -> std::io::Result<()> {
     file.flush()?;
     file.sync_all()?;
@@ -708,8 +556,6 @@ fn commit_save(mut file: std::fs::File, part: &Path, target: &Path) -> std::io::
     std::fs::rename(part, target)
 }
 
-/// Gives up a save: drop the handle, then remove the part. A part that is
-/// already gone is the state this asks for.
 fn abort_save(file: std::fs::File, part: &Path) -> std::io::Result<()> {
     drop(file);
     match std::fs::remove_file(part) {
@@ -718,12 +564,6 @@ fn abort_save(file: std::fs::File, part: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Ends an in-place save: the bytes reach the document, then the handle closes.
-/// A failed flush empties the document and returns the error. A content
-/// provider can hand out a pipe, where there is nothing to sync, so the
-/// `InvalidInput` and `Unsupported` a sync reports for one are ignored; every
-/// other sync failure empties the document and is returned too, so no
-/// half-written document looks finished.
 fn commit_in_place(mut file: std::fs::File) -> std::io::Result<()> {
     if let Err(error) = file.flush() {
         let _ = file.set_len(0);
@@ -742,16 +582,11 @@ fn commit_in_place(mut file: std::fs::File) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Gives up an in-place save: empty the document, so no half-written file looks
-/// finished, then drop the handle.
 fn abort_in_place(file: std::fs::File) {
     let _ = file.set_len(0);
     drop(file);
 }
 
-/// Up to `length` bytes of `file` from `offset`: shorter past the end, empty
-/// at or past it. A file that cannot seek, such as a pipe a cloud document
-/// provider hands over, reads and drops the bytes before `offset` instead.
 fn read_from(mut file: impl Read + Seek, offset: u64, length: u32) -> std::io::Result<Vec<u8>> {
     if file.seek(SeekFrom::Start(offset)).is_err() {
         let skipped = std::io::copy(&mut (&mut file).take(offset), &mut std::io::sink())?;
@@ -764,8 +599,6 @@ fn read_from(mut file: impl Read + Seek, offset: u64, length: u32) -> std::io::R
     Ok(bytes)
 }
 
-/// Whether every extension is lowercase letters and digits, 1 to 16 long: the
-/// shape a dialog filter takes, and nothing that could widen what it shows.
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn validate_extensions(extensions: &[String]) -> Result<(), String> {
     for extension in extensions {
@@ -790,7 +623,6 @@ fn validate_plugin_id(plugin_id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The file's own name, never its folder.
 #[cfg_attr(mobile, allow(dead_code))]
 fn file_name(path: &Path) -> String {
     path.file_name()
@@ -798,7 +630,6 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Milliseconds since the Unix epoch; 0 when the platform reports no time.
 #[cfg_attr(mobile, allow(dead_code))]
 fn modified_ms(metadata: &std::fs::Metadata) -> u64 {
     metadata
@@ -808,9 +639,6 @@ fn modified_ms(metadata: &std::fs::Metadata) -> u64 {
         .map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
 
-/// A fresh 128-bit grant id, hex. No crate: `RandomState` seeds from the OS and
-/// advances per value, so a counter and the clock are enough for an id no
-/// Plugin needs to predict (the same rule `random_port` follows).
 #[cfg_attr(mobile, allow(dead_code))]
 fn new_grant_id() -> String {
     use std::hash::BuildHasher;
@@ -827,8 +655,6 @@ fn new_grant_id() -> String {
     format!("{high:016x}{low:016x}")
 }
 
-/// What `files.pickFolder` returns: the folder's own name, never its path, and
-/// one grant per matching file in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderPick {
@@ -836,11 +662,6 @@ pub struct FolderPick {
     pub grants: Vec<GrantInfo>,
 }
 
-/// Every regular file under `root`, in any subfolder, whose extension (ignoring
-/// case) is one of `extensions`, sorted by full path. Walks with an explicit
-/// stack and `symlink_metadata`, so a symbolic link to a file or a folder is
-/// neither followed nor returned, and a link back to an ancestor cannot loop.
-/// An entry that cannot be read is skipped.
 #[cfg_attr(mobile, allow(dead_code))]
 fn matching_files(root: &Path, extensions: &[String]) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -871,12 +692,6 @@ fn matching_files(root: &Path, extensions: &[String]) -> Vec<PathBuf> {
     found
 }
 
-/// The tree a Storage Access Framework child URI sits under:
-/// `content://<authority>/tree/<treeId>/document/<docId>` gives
-/// `content://<authority>/tree/<treeId>`. None for any other shape, including a
-/// document URI with no tree.
-/// Adds a folder pick's grant unless it is already listed: a file met twice
-/// (or one the Plugin already held) still appears once.
 pub fn push_once(grants: &mut Vec<GrantInfo>, info: GrantInfo) {
     if !grants.iter().any(|seen| seen.grant == info.grant) {
         grants.push(info);
@@ -887,13 +702,9 @@ pub fn push_once(grants: &mut Vec<GrantInfo>, info: GrantInfo) {
 pub fn tree_uri_of(uri: &str) -> Option<&str> {
     let tree = uri.find("/tree/")?;
     let document = uri.find("/document/")?;
-    // The tree id must be non-empty and lie wholly before the document part.
     (document > tree + "/tree/".len()).then(|| &uri[..document])
 }
 
-/// Open Maibuk's file dialog filtered to `extensions` and grant the author's
-/// pick to `plugin_id`. Resolves to `None` when the author cancels. The path
-/// stays in Rust: the webview only ever sees a grant id.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn plugin_files_pick<R: tauri::Runtime>(
@@ -920,10 +731,6 @@ pub async fn plugin_files_pick<R: tauri::Runtime>(
     state.grant(&plugin_id, &path).map(Some)
 }
 
-/// Open Maibuk's folder dialog and grant every file in the picked folder, and
-/// its subfolders, whose extension is one of `extensions`, to `plugin_id`.
-/// Resolves to `None` when the author cancels. A file that vanishes between the
-/// walk and its grant is left out; any other grant failure fails the pick.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn plugin_files_pick_folder<R: tauri::Runtime>(
@@ -961,9 +768,6 @@ pub async fn plugin_files_pick_folder<R: tauri::Runtime>(
     }))
 }
 
-/// Grants each picked path to `plugin_id` exactly as a single pick grants its
-/// one path, in the order picked. A path the Plugin already holds returns its
-/// existing grant, and each grant id appears once.
 #[cfg_attr(mobile, allow(dead_code))]
 fn grant_each(
     state: &GrantStore,
@@ -977,10 +781,6 @@ fn grant_each(
     Ok(grants)
 }
 
-/// Open Maibuk's file dialog filtered to `extensions`, letting the author pick
-/// several files, and grant each pick to `plugin_id`. Resolves to `None` when
-/// the author cancels or picks nothing. Paths stay in Rust, as in
-/// `plugin_files_pick`.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn plugin_files_pick_many<R: tauri::Runtime>(
@@ -1012,11 +812,6 @@ pub async fn plugin_files_pick_many<R: tauri::Runtime>(
     Ok((!grants.is_empty()).then_some(grants))
 }
 
-/// Grant the files the author dropped on the window to `plugin_id`. The webview
-/// names the paths, and Rust mints a grant only for a path its own drop handler
-/// saw, so a Plugin can read what the author dropped and never a path it made
-/// up. A file already held keeps its grant; a folder and a file that is gone
-/// are left out. The paths stay in Rust: the webview only ever sees grant ids.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_drop(
@@ -1028,8 +823,6 @@ pub fn plugin_files_drop(
     last_drop.grant_dropped(&state, &plugin_id, &paths)
 }
 
-/// Read a byte range through a grant. The bytes cross as raw IPC, so the
-/// webview receives an `ArrayBuffer`.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_read(
@@ -1043,7 +836,6 @@ pub fn plugin_files_read(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// The grant's name, size, and last-modified time; cheap enough for a Shelf.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_stat(
@@ -1054,7 +846,6 @@ pub fn plugin_files_stat(
     state.stat(&plugin_id, &grant)
 }
 
-/// End one grant.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_release(
@@ -1065,7 +856,6 @@ pub fn plugin_files_release(
     state.release(&plugin_id, &grant).map(drop)
 }
 
-/// Every live grant the Plugin holds on this device.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_list(
@@ -1075,7 +865,6 @@ pub fn plugin_files_list(
     state.list(&plugin_id)
 }
 
-/// End every grant the Plugin holds, and no other Plugin's.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_clear_plugin(
@@ -1085,20 +874,12 @@ pub fn plugin_files_clear_plugin(
     state.clear_plugin(&plugin_id).map(drop)
 }
 
-/// End every File Grant on this device.
 #[cfg(desktop)]
 #[tauri::command]
 pub fn plugin_files_clear_all(state: tauri::State<'_, GrantStore>) -> Result<(), String> {
     state.clear_all().map(drop)
 }
 
-/// File Grants on Android (ADR 0036). The system document picker
-/// (`ACTION_OPEN_DOCUMENT`) hands over a `content://` URI, and Maibuk takes a
-/// persisted read permission on it, so a Shelf still opens the document after a
-/// restart. The URI stays in Rust like a desktop path does: the webview only
-/// ever sees a grant id. The Kotlin half is `FileGrantsPlugin` in the Android
-/// project; the bytes come through the `fs` plugin's content resolver open, so
-/// they never cross the Kotlin bridge.
 #[cfg(target_os = "android")]
 pub mod android {
     use super::{
@@ -1109,36 +890,24 @@ pub mod android {
     use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
     use tauri::{AppHandle, Manager, Runtime};
 
-    /// The Kotlin plugin's package and class.
     const KOTLIN_PACKAGE: &str = "com.massick.maibuk";
     const KOTLIN_CLASS: &str = "FileGrantsPlugin";
 
-    /// The handle to the Kotlin document picker and resolver.
     pub struct Documents<R: Runtime>(PluginHandle<R>);
 
     impl<R: Runtime> Documents<R> {
-        /// Name, size, and last-modified time from the content resolver, with
-        /// no bytes read. A provider that streams a document reports no size,
-        /// which the answer leaves out; a revoked permission and a deleted
-        /// document both fail.
         fn stat(&self, uri: &str) -> Result<StatAnswer, String> {
             self.0
                 .run_mobile_plugin::<StatAnswer>("stat", UriArgs { uri })
                 .map_err(|_| file_missing("the file behind this File Grant is gone or unreadable"))
         }
 
-        /// Gives the persisted read permission on `uri` back to the system.
-        /// Best-effort: a permission already gone has nothing to give back.
         fn release(&self, uri: &str) {
             let _ = self
                 .0
                 .run_mobile_plugin::<serde_json::Value>("release", UriArgs { uri });
         }
 
-        /// Gives back the permission of each URI no grant needs any more. A
-        /// folder pick's documents carry no permission of their own: the tree
-        /// they were picked under does. So that tree is released too, once no
-        /// grant names a document inside it.
         fn release_all(&self, grants: &GrantStore, uris: &[String]) {
             for uri in uris {
                 self.release(uri);
@@ -1151,8 +920,6 @@ pub mod android {
             }
         }
 
-        /// Gives a picked folder's read permission back once no grant lives
-        /// under it; an earlier pick of the same folder may still hold some.
         fn release_tree_unless_held(&self, grants: &GrantStore, tree: &str) {
             if !grants.holds_under(tree) {
                 self.release(tree);
@@ -1160,8 +927,6 @@ pub mod android {
         }
     }
 
-    /// Registers the Kotlin half. A Tauri plugin with no commands of its own:
-    /// the webview reaches it only through the `plugin_files_*` commands below.
     pub fn init<R: Runtime>() -> TauriPlugin<R> {
         Builder::new("maibuk-file-grants")
             .setup(|app, api| {
@@ -1177,15 +942,10 @@ pub mod android {
         extensions: Vec<String>,
     }
 
-    /// The folder picker's answer: no folder when the author cancelled, else
-    /// the folder's name and every matching document in it.
     #[derive(Deserialize)]
     struct PickedFolder {
-        /// The picked tree's URI, which holds the persisted read permission;
-        /// absent on cancel.
         #[serde(default)]
         tree: Option<String>,
-        /// Set when the walk failed after the tree was picked.
         #[serde(default)]
         error: Option<String>,
         #[serde(default)]
@@ -1208,7 +968,6 @@ pub mod android {
         uri: &'a str,
     }
 
-    /// The picker's answer: no URI when the author cancelled.
     #[derive(Deserialize)]
     struct Picked {
         uri: Option<String>,
@@ -1218,8 +977,6 @@ pub mod android {
         size: u64,
     }
 
-    /// The resolver's `stat` answer: `size` is absent when the provider reports
-    /// none, which a streaming document provider does.
     #[derive(Deserialize)]
     struct StatAnswer {
         #[serde(default)]
@@ -1235,8 +992,6 @@ pub mod android {
             .ok_or_else(|| internal_error("the document picker is not available"))
     }
 
-    /// Open the system document picker filtered to `extensions` and grant the
-    /// author's pick to `plugin_id`. Resolves to `None` when the author cancels.
     #[tauri::command]
     pub async fn plugin_files_pick<R: Runtime>(
         app: AppHandle<R>,
@@ -1246,7 +1001,6 @@ pub mod android {
         validate_extensions(&extensions)?;
         validate_plugin_id(&plugin_id)?;
         let handle = documents(&app)?.0.clone();
-        // The call waits for the author, so it waits off the async workers.
         let picked = tauri::async_runtime::spawn_blocking(move || {
             handle.run_mobile_plugin::<Picked>("pick", PickArgs { extensions })
         })
@@ -1258,18 +1012,12 @@ pub mod android {
         };
         let grants = app.state::<GrantStore>();
         let granted = grants.grant_document(&plugin_id, &uri, &picked.name, picked.size);
-        // A grant that could not be recorded must not keep the permission.
         if granted.is_err() && !grants.holds(&uri) {
             documents(&app)?.release(&uri);
         }
         granted.map(Some)
     }
 
-    /// Open the system folder picker and grant every document under the picked
-    /// folder, in any subfolder, whose extension is one of `extensions`, to
-    /// `plugin_id`. Resolves to `None` when the author cancels. Kotlin walks the
-    /// tree and hands back each match; the tree's own read permission is what
-    /// the grants rely on, and it is given back when nothing is granted.
     #[tauri::command]
     pub async fn plugin_files_pick_folder<R: Runtime>(
         app: AppHandle<R>,
@@ -1279,8 +1027,6 @@ pub mod android {
         validate_extensions(&extensions)?;
         validate_plugin_id(&plugin_id)?;
         let handle = documents(&app)?.0.clone();
-        // The call waits for the author and the walk, so it waits off the async
-        // workers.
         let picked = tauri::async_runtime::spawn_blocking(move || {
             handle.run_mobile_plugin::<PickedFolder>("pickFolder", PickArgs { extensions })
         })
@@ -1291,8 +1037,6 @@ pub mod android {
             return Ok(None);
         };
         let grants = app.state::<GrantStore>();
-        // The tree's permission stays only while a grant lives under it: an
-        // earlier pick of this folder may hold some, so the check runs here.
         let release_unheld_tree = || {
             if let Ok(documents) = documents(&app) {
                 documents.release_tree_unless_held(&grants, &tree);
@@ -1315,8 +1059,6 @@ pub mod android {
             }
         }
         if let Some(error) = failure {
-            // A document this pick could not grant keeps no permission; the
-            // tree it sat under goes too, unless another grant still needs it.
             let orphaned: Vec<String> = picked
                 .documents
                 .iter()
@@ -1334,16 +1076,12 @@ pub mod android {
         }))
     }
 
-    /// The many-file picker's answer: no documents when the author cancelled.
     #[derive(Deserialize)]
     struct PickedMany {
         #[serde(default)]
         documents: Option<Vec<PickedDocument>>,
     }
 
-    /// Open the system document picker with several selection allowed, filtered
-    /// to `extensions`, and grant each pick to `plugin_id`. Resolves to `None`
-    /// when the author cancels or picks nothing.
     #[tauri::command]
     pub async fn plugin_files_pick_many<R: Runtime>(
         app: AppHandle<R>,
@@ -1353,7 +1091,6 @@ pub mod android {
         validate_extensions(&extensions)?;
         validate_plugin_id(&plugin_id)?;
         let handle = documents(&app)?.0.clone();
-        // The call waits for the author, so it waits off the async workers.
         let picked = tauri::async_runtime::spawn_blocking(move || {
             handle.run_mobile_plugin::<PickedMany>("pickMany", PickArgs { extensions })
         })
@@ -1369,8 +1106,6 @@ pub mod android {
             match grants.grant_document(&plugin_id, &document.uri, &document.name, document.size) {
                 Ok(info) => push_once(&mut held, info),
                 Err(error) => {
-                    // A document this pick could not grant keeps no permission.
-                    // Documents a grant already holds keep theirs.
                     let orphaned: Vec<String> = picked_documents
                         .iter()
                         .map(|document| document.uri.clone())
@@ -1384,10 +1119,6 @@ pub mod android {
         Ok((!held.is_empty()).then_some(held))
     }
 
-    /// Read a byte range through a grant, opening the document through the
-    /// content resolver. The bytes cross as raw IPC. The open and the read both
-    /// block on the system, and the invoke handler runs inline, so they run on
-    /// the blocking pool instead of holding an async worker or the bridge.
     #[tauri::command]
     pub async fn plugin_files_read<R: Runtime>(
         app: AppHandle<R>,
@@ -1416,7 +1147,6 @@ pub mod android {
         Ok(tauri::ipc::Response::new(bytes))
     }
 
-    /// The grant's name, size, and last-modified time.
     #[tauri::command]
     pub async fn plugin_files_stat<R: Runtime>(
         app: AppHandle<R>,
@@ -1427,14 +1157,11 @@ pub mod android {
         let answer = documents(&app)?.stat(&record.path)?;
         Ok(GrantStat {
             name: answer.name,
-            // A provider that reports no size leaves the pick's in place.
             size: stat_size(answer.size, record.size),
             modified: answer.modified,
         })
     }
 
-    /// End one grant, and give the read permission back once no grant names
-    /// the document.
     #[tauri::command]
     pub async fn plugin_files_release<R: Runtime>(
         app: AppHandle<R>,
@@ -1447,8 +1174,6 @@ pub mod android {
         Ok(())
     }
 
-    /// Every live grant the Plugin holds; a document that is gone lists with
-    /// size 0, and one whose provider reports no size keeps the pick's.
     #[tauri::command]
     pub async fn plugin_files_list<R: Runtime>(
         app: AppHandle<R>,
@@ -1463,7 +1188,6 @@ pub mod android {
         })
     }
 
-    /// End every grant the Plugin holds, and no other Plugin's.
     #[tauri::command]
     pub async fn plugin_files_clear_plugin<R: Runtime>(
         app: AppHandle<R>,
@@ -1475,7 +1199,6 @@ pub mod android {
         Ok(())
     }
 
-    /// End every File Grant on this device.
     #[tauri::command]
     pub async fn plugin_files_clear_all<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
         let grants = app.state::<GrantStore>();
@@ -1485,11 +1208,6 @@ pub mod android {
     }
 }
 
-/// Open the native save dialog prefilled with `name`, filtered to its own
-/// extension, then open the file the Plugin's bytes will fill: the sibling
-/// `.part` file on desktop, the document the picker created on Android.
-/// Resolves to `None` when the author cancels; the chosen path never leaves
-/// Rust, and on desktop the target file is untouched until the commit.
 #[tauri::command]
 pub async fn plugin_files_save_begin<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -1516,8 +1234,6 @@ pub async fn plugin_files_save_begin<R: tauri::Runtime>(
     let Some(picked) = picker.blocking_save_file() else {
         return Ok(None);
     };
-    // A desktop dialog hands back a path to write beside; Android hands back
-    // the document its picker just created, which the save writes in place.
     #[cfg(desktop)]
     {
         let target = picked
@@ -1529,9 +1245,6 @@ pub async fn plugin_files_save_begin<R: tauri::Runtime>(
     {
         use tauri_plugin_fs::{FsExt, OpenOptions};
 
-        // Write, truncate and create, no read and no append: Android turns
-        // that into the mode "wt", which is all a freshly created document
-        // needs.
         let mut options = OpenOptions::new();
         options.write(true).truncate(true).create(true);
         let file = app
@@ -1542,17 +1255,12 @@ pub async fn plugin_files_save_begin<R: tauri::Runtime>(
     }
 }
 
-/// What one save write carries: the bytes, and the save token when the JSON
-/// body names it. `None` means the token must come from the request header.
 #[derive(Debug)]
 struct SaveWrite<'a> {
     token: Option<u64>,
     bytes: Cow<'a, [u8]>,
 }
 
-/// Reads a save write's token and bytes from either body shape. The raw path is
-/// the desktop one and is borrowed untouched; the JSON path is Android's and
-/// decodes its base64 `data` string. Anything else is `invalid-params`.
 fn save_write_body(body: &tauri::ipc::InvokeBody) -> Result<SaveWrite<'_>, String> {
     use base64::Engine as _;
 
@@ -1589,12 +1297,6 @@ fn save_write_body(body: &tauri::ipc::InvokeBody) -> Result<SaveWrite<'_>, Strin
     }
 }
 
-/// Append one chunk to the save `token` names. Desktop sends the bytes as raw
-/// IPC, so the body is not parsed and the webview never holds the file's path.
-/// Android never delivers `InvokeBody::Raw`, so there the chunk arrives as JSON
-/// `{"token": n, "data": "<base64>"}`: the token travels in the body when the
-/// header is missing too, and the base64 decodes here before the bytes reach
-/// the store. A malformed body is `invalid-params`.
 #[tauri::command]
 pub fn plugin_files_save_write(
     state: tauri::State<'_, SaveStore>,
@@ -1611,7 +1313,6 @@ pub fn plugin_files_save_write(
     state.write(token, &write.bytes)
 }
 
-/// Put the finished part in the target's place.
 #[tauri::command]
 pub fn plugin_files_save_commit(
     state: tauri::State<'_, SaveStore>,
@@ -1620,7 +1321,6 @@ pub fn plugin_files_save_commit(
     state.commit(token)
 }
 
-/// Give the save up: the part goes and the target keeps what it had.
 #[tauri::command]
 pub fn plugin_files_save_abort(
     state: tauri::State<'_, SaveStore>,
@@ -1634,7 +1334,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// A fresh folder per test, with the grant record inside it.
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("maibuk-file-grants-{name}-{}", std::process::id()));
@@ -1647,7 +1346,6 @@ mod tests {
         GrantStore::new(dir.join(GRANTS_FILE))
     }
 
-    /// The file the tests grant, holding `contents`.
     fn file_in(dir: &Path, name: &str, contents: &[u8]) -> PathBuf {
         let path = dir.join(name);
         std::fs::write(&path, contents).unwrap();
@@ -1684,7 +1382,6 @@ mod tests {
         let unknown = store.read_range("tracer", "not-a-grant", 0, 4).unwrap_err();
         assert!(unknown.starts_with("file-missing:"), "{unknown}");
 
-        // The grant still reads for the Plugin that holds it.
         assert_eq!(
             store.read_range("tracer", &info.grant, 0, 3).unwrap(),
             b"con"
@@ -1750,7 +1447,6 @@ mod tests {
         let stat = store.stat("tracer", &grant).unwrap_err();
         assert!(stat.starts_with("file-missing:"), "{stat}");
 
-        // Still on the Shelf, at size 0, so the author can locate it again.
         assert_eq!(
             store.list("tracer").unwrap(),
             vec![GrantInfo {
@@ -1784,14 +1480,12 @@ mod tests {
         let store = store_in(&dir);
 
         let first = store.grant("tracer", &path).unwrap();
-        // Another name for the same file: canonicalized, so the grant matches.
         let alias = dir.join(".").join("book.pdf");
         let second = store.grant("tracer", &alias).unwrap();
 
         assert_eq!(first.grant, second.grant);
         assert_eq!(store.list("tracer").unwrap().len(), 1);
 
-        // A different Plugin gets its own grant for the same file.
         let other = store.grant("echoes", &path).unwrap();
         assert_ne!(first.grant, other.grant);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1813,10 +1507,8 @@ mod tests {
             b"0123"
         );
 
-        // Ending a grant survives a restart too.
         restarted.release("tracer", &grant).unwrap();
         assert!(store_in(&dir).list("tracer").unwrap().is_empty());
-        // No temp file is left beside the record.
         assert!(!dir.join(GRANTS_FILE).with_extension("tmp").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1845,7 +1537,6 @@ mod tests {
         assert!(store.list("tracer").unwrap().is_empty());
         let error = store.read_range("tracer", &grant, 0, 4).unwrap_err();
         assert!(error.starts_with("file-missing:"), "{error}");
-        // Releasing it twice is the same as naming a grant that never existed.
         let again = store.release("tracer", &grant).unwrap_err();
         assert!(again.starts_with("file-missing:"), "{again}");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1926,7 +1617,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A dropped path as the webview names it.
     fn dropped(path: &Path) -> String {
         path.to_string_lossy().into_owned()
     }
@@ -1962,8 +1652,6 @@ mod tests {
         let last_drop = LastDrop::default();
         last_drop.remember(vec![path.clone()]);
 
-        // Naming one file the drop did not carry refuses the whole request, so
-        // no grant is minted for the file it did.
         let error = last_drop
             .grant_dropped(&store, "tracer", &[dropped(&path), dropped(&absent)])
             .unwrap_err();
@@ -1988,7 +1676,6 @@ mod tests {
         assert!(error.starts_with("invalid-params:"), "{error}");
         assert!(store.list("tracer").unwrap().is_empty());
 
-        // The drop the window saw last still grants.
         let grants = last_drop
             .grant_dropped(&store, "tracer", &[dropped(&second)])
             .unwrap();
@@ -2025,7 +1712,6 @@ mod tests {
         let second = file_in(&dir, "b.pdf", b"b");
         let store = store_in(&dir);
         let last_drop = LastDrop::default();
-        // A folder dragged along with the files says nothing a grant can read.
         last_drop.remember(vec![dir.clone(), first.clone(), second.clone()]);
 
         let grants = last_drop
@@ -2057,8 +1743,6 @@ mod tests {
         }
     }
 
-    /// A path a Plugin must never learn, whether in a returned value or in an
-    /// error message.
     #[test]
     fn no_output_carries_the_path() {
         let dir = temp_dir("no-path");
@@ -2154,7 +1838,6 @@ mod tests {
         let store = SaveStore::default();
 
         let token = store.begin(target.clone()).unwrap();
-        // The target is untouched while the bytes are still in flight.
         assert!(!target.exists());
         store.write(token, b"0123").unwrap();
         store.write(token, b"4567").unwrap();
@@ -2331,13 +2014,9 @@ mod tests {
         let error = store.commit(token + 1).unwrap_err();
         assert!(error.starts_with("invalid-params:"), "{error}");
 
-        // The save the store does hold still commits.
         store.commit(token).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
     }
-
-    // Android document grants: the record holds a content URI and its display
-    // name, and the bytes come through an opener the platform supplies.
 
     const BOOK_URI: &str = "content://com.android.providers.downloads.documents/document/42";
 
@@ -2354,7 +2033,6 @@ mod tests {
         assert_eq!(info.grant.len(), 32);
         let listed = store.list_with("tracer", |_| Some(99)).unwrap();
         assert_eq!(listed.len(), 1);
-        // The list shows the stored name, never the URI's last segment.
         assert_eq!(listed[0].name, "Moby Dick.epub");
         assert_eq!(listed[0].size, 99);
     }
@@ -2377,7 +2055,6 @@ mod tests {
             store_in(&dir).list_with("tracer", |_| None).unwrap()[0].name,
             "final.pdf"
         );
-        // Another Plugin picking it gets a grant of its own.
         let other = store
             .grant_document("other", BOOK_URI, "final.pdf", 12)
             .unwrap();
@@ -2446,8 +2123,6 @@ mod tests {
 
     #[test]
     fn a_stat_with_no_size_keeps_the_one_the_pick_recorded() {
-        // The provider's own size wins, the pick's stands in for a missing
-        // one, and 0 is left for a document nobody can read.
         assert_eq!(stat_size(Some(9), Some(12)), 9);
         assert_eq!(stat_size(None, Some(12)), 12);
         assert_eq!(stat_size(None, None), 0);
@@ -2460,8 +2135,6 @@ mod tests {
             .grant_document("tracer", BOOK_URI, "streamed.pdf", 4096)
             .unwrap();
 
-        // A fresh store proves the size was written to the record, not kept in
-        // memory, and the stat answer carries none.
         let listed = store_in(&dir)
             .list_with("tracer", |record| Some(stat_size(None, record.size)))
             .unwrap();
@@ -2505,7 +2178,6 @@ mod tests {
 
         assert_eq!(bytes, b"3456");
         assert_eq!(opened.as_deref(), Some(BOOK_URI));
-        // An opener that fails is a gone document.
         let error = store
             .read_range_with::<std::io::Cursor<Vec<u8>>>("tracer", &grant, 0, 4, |_| {
                 Err(std::io::Error::other("permission revoked"))
@@ -2515,7 +2187,6 @@ mod tests {
         assert!(!error.contains("revoked"), "{error}");
     }
 
-    /// A reader that refuses to seek, like a pipe a cloud provider hands over.
     struct Pipe(std::io::Cursor<Vec<u8>>);
 
     impl Read for Pipe {
@@ -2555,7 +2226,6 @@ mod tests {
             .unwrap()
             .grant;
 
-        // Another Plugin still reads it, so the permission stays.
         assert!(store.release("tracer", &mine).unwrap().is_empty());
         assert!(store.holds(BOOK_URI));
 
@@ -2588,7 +2258,6 @@ mod tests {
             .grant_document("tracer", BOOK_URI, "b.pdf", 1)
             .unwrap()
             .grant;
-        // A folder where the record's temp file goes makes every save fail.
         std::fs::create_dir_all(dir.join(GRANTS_FILE).with_extension("tmp")).unwrap();
 
         let error = store.release("tracer", &grant).unwrap_err();
@@ -2648,8 +2317,6 @@ mod tests {
         let store = store_in(&dir);
         let held = store.grant("tracer", &a).unwrap();
 
-        // The second path names `a` through another spelling, so it is the
-        // same file and must come back as the grant it already holds.
         let alias = dir.join(".").join("a.epub");
         let grants = grant_each(&store, "tracer", &[a.clone(), alias, b]).unwrap();
 
@@ -2724,8 +2391,6 @@ mod tests {
         std::fs::create_dir_all(&real_folder).unwrap();
         let real = file_in(&real_folder, "real.epub", b"x");
         let root_file = file_in(&dir, "root.epub", b"x");
-        // A link to a file that looks like a match, a link to a folder that
-        // holds one, and a link from inside the folder back to the root.
         symlink(&real, dir.join("file-link.epub")).unwrap();
         symlink(&real_folder, dir.join("folder-link")).unwrap();
         symlink(&dir, real_folder.join("loop")).unwrap();
@@ -2816,8 +2481,6 @@ mod tests {
             .unwrap();
 
         assert!(store.holds_under("content://auth/tree/t"));
-        // A document is not inside itself, and a tree whose id only starts the
-        // same way is a different tree.
         assert!(!store.holds_under("content://auth/tree/t/document/d1"));
         assert!(!store.holds_under("content://auth/tree/tt"));
         assert!(!GrantStore::in_memory().holds_under("content://auth/tree/t"));

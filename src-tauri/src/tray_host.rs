@@ -1,20 +1,3 @@
-//! Defer tray creation on Linux until a StatusNotifierItem host is on the bus.
-//!
-//! libayatana-appindicator 0.5.93 has a startup race. When the indicator is
-//! created while `org.kde.StatusNotifierWatcher` has no owner, it arms a 100ms
-//! timer that creates a legacy XEmbed `GtkStatusIcon` fallback. If the watcher
-//! appears and the SNI registration succeeds inside that window, the
-//! registration callback has no fallback to remove and does not cancel the
-//! timer, so the timer then adds the XEmbed icon next to the SNI one and
-//! nothing ever removes it. At login, autostart launches the app at the same
-//! moment as Cinnamon's `xapp-sn-watcher`, which lands in that window: the
-//! panel shows two icons for one process.
-//!
-//! [`when_ready`] builds the tray only once the watcher owns its name, so the
-//! indicator never sees it missing and never arms the timer. If no watcher
-//! shows up within [`FALLBACK_AFTER`] (a desktop with only an XEmbed tray), it
-//! builds anyway and the fallback icon is the correct one.
-
 use std::cell::RefCell;
 
 #[cfg(target_os = "linux")]
@@ -28,8 +11,6 @@ thread_local! {
 #[cfg(target_os = "linux")]
 pub const FALLBACK_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Runs its action at most once, then runs every registered cleanup.
-/// Both triggers (watcher appeared, fallback timeout) share one gate.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 struct Gate {
     action: RefCell<Option<Box<dyn FnOnce()>>>,
@@ -49,7 +30,6 @@ impl Gate {
         self.cleanups.borrow_mut().push(Box::new(cleanup));
     }
 
-    /// Returns true only for the call that actually ran the action.
     fn fire(&self) -> bool {
         let Some(action) = self.action.borrow_mut().take() else {
             return false;
@@ -62,8 +42,6 @@ impl Gate {
     }
 }
 
-/// Call `build` from the main thread (Tauri's `setup` hook). On Linux it runs
-/// later on the GTK main loop; elsewhere it runs immediately.
 #[cfg(target_os = "linux")]
 pub fn when_ready(build: impl FnOnce() + 'static) {
     use gtk::gio::{self, BusNameWatcherFlags, BusType};
@@ -72,9 +50,6 @@ pub fn when_ready(build: impl FnOnce() + 'static) {
 
     let gate = Rc::new(Gate::new(build));
 
-    // gio requires Send + Sync callbacks even though it dispatches them on
-    // this thread's main context, so the watcher callback captures nothing and
-    // reaches the gate through a main-thread-local slot instead.
     PENDING.with(|slot| *slot.borrow_mut() = Some(Rc::clone(&gate)));
     let watcher = gio::bus_watch_name(
         BusType::Session,
@@ -88,9 +63,6 @@ pub fn when_ready(build: impl FnOnce() + 'static) {
         |_, _| {},
     );
 
-    // Whichever trigger wins tears down the other. A timeout source that has
-    // fired is already gone, so it clears its own slot before firing and the
-    // cleanup only removes it when the watcher won.
     let timeout_slot: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
     let on_timeout = Rc::clone(&gate);
     let own_slot = Rc::clone(&timeout_slot);

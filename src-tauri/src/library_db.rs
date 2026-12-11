@@ -1,18 +1,3 @@
-//! The Library pool is app-owned (ADR 0017, #196).
-//!
-//! The path is fixed in Rust so no webview path ever reaches SQLite, and the
-//! plugin has no connect hook, so setup builds the pool and injects it into
-//! the plugin's public `DbInstances` under `LIBRARY_DB_KEY`.
-//! Every pooled connection installs a SQLite authorizer and turns on
-//! SQLITE_DBCONFIG_DEFENSIVE. Plain VACUUM attaches the empty filename ''
-//! internally, so ATTACH '' is allowed while every other ATTACH target is
-//! denied (#196, ADR 0017). Only allow-listed PRAGMAs run, and only as reads
-//! apart from wal_checkpoint and table_info, so switches like
-//! temp_store_directory cannot redirect files. data_version is on the list
-//! because FTS5 reads it inside its own constructor, so the Library Search
-//! index (#639) cannot open without it. load_extension() is denied even
-//! though the connection never enables extensions.
-
 use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
@@ -49,8 +34,6 @@ const ALLOWED_PRAGMAS: &[&str] = &[
     "data_version",
 ];
 
-// A pragma value arrives as arg2, so `PRAGMA foreign_keys = OFF` and
-// `PRAGMA page_size = 1024` are denied while a bare read is allowed.
 fn pragma_allowed(name: Option<&CStr>, arg: Option<&CStr>) -> bool {
     let Some(name) = name else {
         return false;
@@ -64,7 +47,6 @@ fn pragma_allowed(name: Option<&CStr>, arg: Option<&CStr>) -> bool {
     {
         return false;
     }
-    // These two take a read argument rather than setting a switch.
     if text.eq_ignore_ascii_case("wal_checkpoint") || text.eq_ignore_ascii_case("table_info") {
         return true;
     }
@@ -91,14 +73,12 @@ extern "C" fn authorize(
             None
         } else {
             // SAFETY: SQLite passes a valid null-terminated string or null
-            // for the pragma name argument of SQLITE_PRAGMA.
             Some(unsafe { CStr::from_ptr(arg1) })
         };
         let arg = if arg2.is_null() {
             None
         } else {
             // SAFETY: SQLite passes a valid null-terminated string or null
-            // for the pragma argument of SQLITE_PRAGMA.
             Some(unsafe { CStr::from_ptr(arg2) })
         };
         if pragma_allowed(name, arg) {
@@ -111,7 +91,6 @@ extern "C" fn authorize(
             None
         } else {
             // SAFETY: SQLite passes a valid null-terminated string or null
-            // for the function name argument of SQLITE_FUNCTION.
             Some(unsafe { CStr::from_ptr(arg2) })
         };
         if function_allowed(name) {
@@ -124,7 +103,6 @@ extern "C" fn authorize(
             None
         } else {
             // SAFETY: SQLite passes a valid null-terminated string or null
-            // for the filename argument of SQLITE_ATTACH.
             Some(unsafe { CStr::from_ptr(arg1) })
         };
         if attach_allowed(filename) {
@@ -133,7 +111,6 @@ extern "C" fn authorize(
             libsqlite3_sys::SQLITE_DENY
         }
     } else {
-        // DETACH and every other action stay allowed.
         libsqlite3_sys::SQLITE_OK
     }
 }
@@ -143,8 +120,6 @@ async fn guard_connection(conn: &mut sqlx::SqliteConnection) -> Result<(), sqlx:
     let db = handle.as_raw_handle().as_ptr();
     unsafe {
         // SAFETY: db is a live open SQLite handle borrowed from the locked
-        // connection guard, which outlives this block. Both calls only set
-        // per-connection guards and transfer no ownership.
         let auth_rc = libsqlite3_sys::sqlite3_set_authorizer(
             db,
             Some(authorize),
@@ -170,11 +145,7 @@ async fn guard_connection(conn: &mut sqlx::SqliteConnection) -> Result<(), sqlx:
     Ok(())
 }
 
-/// The Library pool's ceiling. One author drives one webview, so a few
-/// connections cover a write beside a read; sqlx's default of ten would each
-/// hold their own page and statement caches for the whole session.
 pub const LIBRARY_POOL_MAX_CONNECTIONS: u32 = 4;
-/// An idle connection beyond the first closes after this, releasing its caches.
 pub const LIBRARY_POOL_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 fn build_library_pool(path: &Path) -> SqlitePool {
@@ -193,8 +164,6 @@ pub struct AtomicStatementError {
     pub message: String,
 }
 
-/// One statement of an atomic load: plain SQL (the original shape), or SQL with
-/// `?` bind parameters so content is never escaped into the SQL text.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(untagged)]
 pub enum AtomicStatement {
@@ -214,8 +183,6 @@ impl AtomicStatement {
     }
 }
 
-/// Binds one JSON parameter. `None` for values SQLite cannot store as a column
-/// value (arrays and objects), which the caller reports as a statement error.
 fn bind_value<'q>(
     query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>>,
     value: &serde_json::Value,
@@ -251,9 +218,6 @@ fn is_transaction_control(statement: &str) -> bool {
     })
 }
 
-/// Loading a Database File and Restoring a Backup apply every statement or none
-/// (#344): the write lock from `BEGIN IMMEDIATE` is held for the whole load so
-/// the Library never sits half-applied.
 pub async fn execute_atomic_on(
     pool: &SqlitePool,
     statements: &[AtomicStatement],
@@ -274,11 +238,6 @@ pub async fn execute_atomic_on(
             index: None,
             message: err.to_string(),
         })?;
-    // `sqlx::query` (not `raw_sql`): `RawSql::execute` ties the statement
-    // borrow to the executor borrow (`'q: 'e`), which the compiler cannot
-    // prove `Send` for a transaction executor, and Tauri commands and spawned
-    // tasks must be `Send`. `Query::execute` leaves the two lifetimes
-    // independent, so the same statements run fine on the one connection.
     for (index, statement) in statements.iter().enumerate() {
         if statement.sql().trim().is_empty() {
             continue;
@@ -356,7 +315,6 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error:
     install_at(app, &app.path().app_config_dir()?)
 }
 
-// Registered right after the sql plugin: plugin setup runs before Tauri creates any window, the app setup hook does not.
 pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("library-db")
         .setup(|app, _api| install(app))
@@ -380,10 +338,6 @@ mod tests {
     }
 
     fn installed_pool(handle: &AppHandle<MockRuntime>) -> SqlitePool {
-        // IPC was not used: the mock app denies plugin commands through its
-        // ACL ("sql.execute not allowed. Plugin not found"), so the pool is
-        // driven directly from DbInstances with the same statements the
-        // webview would send.
         let state = handle.state::<tauri_plugin_sql::DbInstances>();
         let guard = tauri::async_runtime::block_on(async { state.0.read().await });
         match guard
@@ -459,10 +413,6 @@ mod tests {
         let dir = temp_dir("plugin-setup");
         let _ = std::fs::remove_dir_all(&dir);
         let setup_dir = dir.clone();
-        // The mock context has no windows; this proves the pool is in
-        // DbInstances once build() returns. That plugin setup runs before Tauri
-        // creates config windows is Tauri's own order (tauri crate app.rs: initialize_plugins
-        // in build, windows in setup).
         let library_db_plugin: tauri::plugin::TauriPlugin<MockRuntime> =
             tauri::plugin::Builder::new("library-db-test")
                 .setup(move |app, _api| install_at(app, &setup_dir))
@@ -544,7 +494,6 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::query("VACUUM").execute(&pool).await.unwrap();
-            // The compactLibrary() sequence ends with a WAL checkpoint.
             sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
                 .fetch_all(&pool)
                 .await
@@ -553,11 +502,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    // The Library Search index (#639), with the statements from
-    // src/features/search/schema.ts. FTS5 runs `PRAGMA main.data_version`
-    // inside its constructor, so a denied pragma fails the open with code 23
-    // ("vtable constructor failed: search_text_fts"). The second install
-    // reopens the file, which takes FTS5's xConnect path rather than xCreate.
     #[test]
     fn library_search_fts5_index_works_through_the_authorizer() {
         let dir = temp_dir("guard-fts5");
@@ -610,9 +554,6 @@ mod tests {
             .await
             .unwrap();
             assert_eq!(hits, 1);
-            // The rest of what rebuild.ts and ensureSearchSchema run: the
-            // trigger's 'delete' form, delete-all, and the tokenizer upgrade
-            // that drops and recreates the table.
             for sql in [
                 "INSERT INTO search_text_fts(search_text_fts, rowid, text)
                     VALUES ('delete', 2, 'otra nota')",
@@ -648,8 +589,6 @@ mod tests {
         install_at(app.handle(), &dir).unwrap();
         let pool = installed_pool(app.handle());
         tauri::async_runtime::block_on(async {
-            // ATTACH and DETACH must share one connection: the pool may hand
-            // consecutive statements to different connections.
             let mut conn = pool.acquire().await.unwrap();
             sqlx::query("ATTACH '' AS e")
                 .execute(&mut *conn)
@@ -1158,7 +1097,6 @@ mod tests {
                     .await
                     .is_err()
             );
-            // Allowed names that set a switch rather than read are denied too.
             assert!(
                 sqlx::query("PRAGMA foreign_keys = OFF")
                     .execute(&pool)

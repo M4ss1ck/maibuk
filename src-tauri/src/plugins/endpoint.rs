@@ -1,16 +1,3 @@
-//! The Plugin Endpoint listener (ADR 0031, #586).
-//!
-//! An external Agent reaches a Plugin the way it reaches any HTTP server:
-//! `http://127.0.0.1:<port>/plugin/<pluginId>/`. Rust owns the socket, so Rust
-//! enforces the rules once for every Plugin — loopback only, the bound port's
-//! own `Host` and `Origin`, a path of a Plugin that is currently serving — and
-//! then hands the request to the webview over an IPC channel. The webview
-//! answers through commands keyed by the request id minted here.
-//!
-//! Nothing here decides *which* Plugins serve: the host syncs that set.
-//! The socket is bound only while that set is non-empty, so the port is closed
-//! on every other machine and while no Plugin holds `serve`.
-
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::future::Future;
@@ -35,30 +22,16 @@ use hyper_util::rt::TokioIo;
 use serde::Serialize;
 use tokio::sync::{mpsc, oneshot, watch};
 
-/// The ports the Plugin Endpoint picks from. Below Linux's ephemeral range
-/// (32768-60999) and the IANA/Windows/macOS one (49152-65535), so an Agent's
-/// `curl` reaches the app and never some other program's socket.
 pub const PORT_RANGE: std::ops::RangeInclusive<u16> = 20000..=32000;
 
-/// How many free ports one bind moves through when the kept one is held. A
-/// range this wide is never legitimately full, so a picker that keeps naming
-/// taken ports is a bug, not a reason to loop forever.
 const PORT_MOVE_LIMIT: usize = 32;
 
-/// A request body larger than this is refused with 413 before reaching a Plugin.
 pub const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
-/// How long a Plugin has to answer before the Agent gets 504.
 pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// How long `shutdown` waits for the accept task to drop the socket: long
-/// enough for a scheduled task, short enough never to hang the caller.
 const CLOSE_WAIT: Duration = Duration::from_millis(250);
 
-/// One inbound HTTP request, as a Plugin receives it.
-///
-/// `path` is the full request target including the query, `headers` keeps
-/// duplicates and lower-cased names, and `body` is base64 of the raw bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct EndpointRequest {
     pub method: String,
@@ -67,7 +40,6 @@ pub struct EndpointRequest {
     pub body: String,
 }
 
-/// One request on its way to exactly one Plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EndpointRequestMsg {
@@ -76,7 +48,6 @@ pub struct EndpointRequestMsg {
     pub request: EndpointRequest,
 }
 
-/// What the host tells the Plugin management store about the listener.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum ListenerState {
@@ -85,9 +56,6 @@ pub enum ListenerState {
     Failed { port: u16, reason: String },
 }
 
-/// Where an inbound request goes. In the app this is a [`tauri::ipc::Channel`];
-/// tests inject an `mpsc` sender, the same seam `watch.rs` uses for its
-/// callback.
 pub trait RequestSink: Send + Sync + 'static {
     fn deliver(&self, message: EndpointRequestMsg);
 }
@@ -104,13 +72,9 @@ where
 enum Stage {
     Waiting(oneshot::Sender<AnswerStart>),
     Streaming(mpsc::UnboundedSender<Bytes>),
-    /// `end`ed, and kept only until its body drops, so a `chunk` that races
-    /// the end still reads as an error rather than as a hung-up client.
     Ended,
 }
 
-/// Owns one pending entry: whoever holds it keeps the entry, and dropping it
-/// removes the entry unless the answer moved the guard into its body.
 struct PendingGuard {
     shared: Arc<Shared>,
     id: u64,
@@ -135,9 +99,6 @@ struct AnswerStart {
     chunks: Option<mpsc::UnboundedReceiver<Bytes>>,
 }
 
-/// The response body: one buffer with a known length, or chunks of unknown
-/// length (hyper then frames with chunked transfer encoding). A chunked body
-/// owns the pending entry and ends the stream when the Plugin goes idle.
 enum AnswerBody {
     Whole(Option<Bytes>),
     Chunks {
@@ -194,8 +155,6 @@ impl HttpBody for AnswerBody {
     }
 }
 
-/// What every task of one listener shares: the bound port, who serves, the
-/// requests waiting for an answer, and the way out to the webview.
 struct Shared {
     port: u16,
     answer_timeout: Duration,
@@ -203,16 +162,11 @@ struct Shared {
     pending: Mutex<HashMap<u64, Stage>>,
     next_id: AtomicU64,
     stop: watch::Sender<bool>,
-    /// Swappable: the webview re-sends its Channel on every sync, and a reload
-    /// leaves the old one dead.
     sink: RwLock<Arc<dyn RequestSink>>,
-    /// Taken by `shutdown` to wait for the accept task to close the socket.
     closed: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
 }
 
 impl Shared {
-    /// The Plugin that serves `path`, if any: `/plugin/<id>` or
-    /// `/plugin/<id>/…`, with `<id>` in the serving set.
     fn plugin_for(&self, path: &str) -> Option<String> {
         let rest = path.strip_prefix("/plugin/")?;
         let id = rest.split('/').next()?;
@@ -232,8 +186,6 @@ impl Shared {
         }
     }
 
-    /// Blocks until the accept task dropped the listening socket, so a bind on
-    /// the same port right after `shutdown` cannot race it into `EADDRINUSE`.
     fn await_closed(&self) {
         let closed = self.closed.lock().ok().and_then(|mut closed| closed.take());
         if let Some(closed) = closed {
@@ -246,7 +198,6 @@ impl Shared {
         self.pending.lock().map_or(0, |pending| pending.len())
     }
 
-    /// Answers every waiting request with `status` and ends every open stream.
     fn fail_pending(&self, status: StatusCode, message: &'static str) {
         let Ok(mut pending) = self.pending.lock() else {
             return;
@@ -262,26 +213,20 @@ impl Shared {
                     chunks: None,
                 });
             }
-            // A streaming entry drops its sender here, which ends the body.
         }
     }
 }
 
-/// The bound loopback listener. Cheap to clone: every clone drives the same
-/// socket. `shutdown` is explicit — a dropped clone does not unbind.
 #[derive(Clone)]
 pub struct Listener {
     shared: Arc<Shared>,
 }
 
 impl Listener {
-    /// Binds `127.0.0.1:port` and starts accepting. `port` 0 is a free port,
-    /// which tests use; [`Listener::port`] reports what was bound.
     pub fn bind(port: u16, sink: impl RequestSink) -> Result<Self, String> {
         Self::bind_with_timeout(port, ANSWER_TIMEOUT, sink)
     }
 
-    /// [`Listener::bind`] with the answer timeout the tests can shrink.
     pub fn bind_with_timeout(
         port: u16,
         answer_timeout: Duration,
@@ -314,7 +259,6 @@ impl Listener {
         Ok(Self { shared })
     }
 
-    /// The port actually bound.
     pub fn port(&self) -> u16 {
         self.shared.port
     }
@@ -323,16 +267,12 @@ impl Listener {
         ListenerState::Listening { port: self.port() }
     }
 
-    /// Replaces where requests go. The listener outlives a webview reload, so
-    /// it must follow the Channel that reload opened.
     pub fn set_sink(&self, sink: impl RequestSink) {
         if let Ok(mut current) = self.shared.sink.write() {
             *current = Arc::new(sink);
         }
     }
 
-    /// Replaces the set of Plugins that serve. An empty set unbinds the port
-    /// and fails whatever is pending: no Plugin holds `serve` any more.
     pub fn set_serving(&self, ids: Vec<String>) {
         let ids: HashSet<String> = ids.into_iter().collect();
         if ids.is_empty() {
@@ -344,8 +284,6 @@ impl Listener {
         }
     }
 
-    /// Closes the port, ends every open stream, and answers every waiting
-    /// request with 503.
     pub fn shutdown(&self) {
         if let Ok(mut serving) = self.shared.serving.write() {
             serving.clear();
@@ -358,9 +296,6 @@ impl Listener {
         self.shared.await_closed();
     }
 
-    /// Answers a waiting request. `body` is base64; `streaming` sends the
-    /// status and headers now and leaves the body to [`Listener::chunk`] and
-    /// [`Listener::end`].
     pub fn respond(
         &self,
         request_id: &str,
@@ -389,8 +324,6 @@ impl Listener {
             }
             None => return Err(format!("unknown request {request_id}")),
         }
-        // A streaming answer leaves its chunk channel in the map before the
-        // HTTP layer wakes up, so a `chunk` right after `respond` finds it.
         let (chunks, received) = mpsc::unbounded_channel();
         let Some(stage) = pending.get_mut(&id) else {
             return Err(format!("unknown request {request_id}"));
@@ -419,7 +352,6 @@ impl Listener {
                 }
             };
         }
-        // A whole answer is finished: nothing may chunk or end it later.
         pending.remove(&id);
         match answer.send(start) {
             Ok(()) => Ok(()),
@@ -427,8 +359,6 @@ impl Listener {
         }
     }
 
-    /// Sends one base64 chunk of a streamed answer. `false` once the client
-    /// hung up, so the Plugin can stop producing.
     pub fn chunk(&self, request_id: &str, chunk: &str) -> Result<bool, String> {
         let id = parse_request_id(request_id)?;
         let bytes = decode_body(Some(chunk))?;
@@ -437,8 +367,6 @@ impl Listener {
             .pending
             .lock()
             .map_err(|_| "the Plugin Endpoint is unavailable".to_string())?;
-        // The body takes its entry with it when the client goes away; no entry
-        // means nobody is there to read the chunk.
         let Some(stage) = pending.get_mut(&id) else {
             return Ok(false);
         };
@@ -452,8 +380,6 @@ impl Listener {
         Ok(true)
     }
 
-    /// Ends a streamed answer. Unknown or already finished requests are an
-    /// error: the host must not keep writing to a body nobody reads.
     pub fn end(&self, request_id: &str) -> Result<(), String> {
         let id = parse_request_id(request_id)?;
         let mut pending = self
@@ -467,8 +393,6 @@ impl Listener {
         if matches!(stage, Stage::Waiting(_)) {
             return Err(format!("request {request_id} has no answer yet"));
         }
-        // Dropping the sender ends the chunked body; the entry outlives it
-        // only until the body drops.
         *stage = Stage::Ended;
         Ok(())
     }
@@ -498,8 +422,6 @@ fn decode_body(body: Option<&str>) -> Result<Bytes, String> {
         .map_err(|error| format!("body is not base64: {error}"))
 }
 
-/// A Plugin's answer headers, minus the ones the HTTP layer owns: a Plugin
-/// must not be able to lie about framing or hijack the connection.
 fn plugin_headers(headers: Vec<(String, String)>) -> Vec<(HeaderName, HeaderValue)> {
     headers
         .into_iter()
@@ -517,9 +439,6 @@ fn plugin_headers(headers: Vec<(String, String)>) -> Vec<(HeaderName, HeaderValu
         .collect()
 }
 
-/// Accepts until `shutdown`, then drops the socket and reports that it did so.
-/// A shutdown wins over a racing accept: the port must be closed, not reopened
-/// by one more request.
 async fn accept(
     shared: Arc<Shared>,
     socket: tokio::net::TcpListener,
@@ -555,8 +474,6 @@ async fn accept(
     let _ = closed.send(());
 }
 
-/// One request, checked in the order the design fixes: Host, Origin, path,
-/// body size, then the Plugin's answer.
 async fn answer(shared: Arc<Shared>, request: Request<Incoming>) -> Response<AnswerBody> {
     let port = shared.port;
     if !host_allowed(request.headers(), port) {
@@ -642,9 +559,6 @@ enum BodyError {
     Malformed,
 }
 
-/// Reads the body up to [`MAX_BODY_BYTES`]. An oversized one is drained first
-/// — up to a hard cap — so a client still writing gets the 413 instead of a
-/// connection reset.
 async fn read_body(mut incoming: Incoming) -> Result<Vec<u8>, BodyError> {
     let mut body = Vec::new();
     loop {
@@ -710,8 +624,6 @@ impl AnswerStart {
     }
 }
 
-/// RFC 9110: a 1xx, 204, or 304 answer carries neither a body nor a
-/// `Content-Length`.
 fn forbids_body(status: StatusCode) -> bool {
     status.is_informational() || matches!(status, StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED)
 }
@@ -731,8 +643,6 @@ fn plain(status: StatusCode, message: &'static str) -> Response<AnswerBody> {
     response
 }
 
-/// `Host` must name the loopback name the Agent used, with the bound port: a
-/// DNS-rebinding page reaches 127.0.0.1 but sends its own name.
 fn host_allowed(headers: &HeaderMap, port: u16) -> bool {
     let Some(host) = headers.get(HOST).and_then(|value| value.to_str().ok()) else {
         return false;
@@ -742,8 +652,6 @@ fn host_allowed(headers: &HeaderMap, port: u16) -> bool {
         || host.eq_ignore_ascii_case(&format!("localhost:{port}"))
 }
 
-/// No `Origin` is a non-browser client (an Agent). A browser sending one must
-/// be a page the Endpoint itself served.
 fn origin_allowed(headers: &HeaderMap, port: u16) -> bool {
     let Some(origin) = headers.get(ORIGIN) else {
         return true;
@@ -768,12 +676,8 @@ fn lower_headers(headers: &HeaderMap) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Where the next random port comes from. Tests inject their own picker so a
-/// move is provable; the app keeps [`random_port`].
 type PortPicker = Arc<dyn Fn() -> u16 + Send + Sync>;
 
-/// No crate: `RandomState` seeds from the OS and advances per value, so a
-/// counter and the clock are enough for a port nobody needs to predict.
 fn random_port() -> u16 {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let seed = COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -784,16 +688,11 @@ fn random_port() -> u16 {
     port_in_range(hash)
 }
 
-/// The range is narrower than a `u16`, so a modulo is all the spread a port
-/// needs.
 fn port_in_range(hash: u64) -> u16 {
     let size = u64::from(*PORT_RANGE.end() - *PORT_RANGE.start()) + 1;
     PORT_RANGE.start() + (hash % size) as u16
 }
 
-/// The file that keeps the chosen port across launches. No path keeps the
-/// port for this run only, which is what tests and a device with no app data
-/// folder get.
 struct KeptPort {
     path: Option<PathBuf>,
 }
@@ -807,17 +706,12 @@ impl KeptPort {
         Self { path: None }
     }
 
-    /// The port a previous launch kept. A missing, unreadable, garbage, or
-    /// out-of-range file reads as no port at all: picking fresh is safer than
-    /// trusting a value this app never wrote.
     fn load(&self) -> Option<u16> {
         let text = std::fs::read_to_string(self.path.as_ref()?).ok()?;
         let port = text.trim().parse::<u16>().ok()?;
         PORT_RANGE.contains(&port).then_some(port)
     }
 
-    /// A read-only folder returns the error for the caller to log: this run
-    /// still serves, it just moves on the next one.
     fn save(&self, port: u16) -> Result<(), String> {
         let Some(path) = self.path.as_ref() else {
             return Ok(());
@@ -826,8 +720,6 @@ impl KeptPort {
             std::fs::create_dir_all(parent)
                 .map_err(|error| format!("cannot create {}: {error}", parent.display()))?;
         }
-        // Rename, so a crash mid-write leaves the old port, not a half one the
-        // next launch trusts.
         let temp = path.with_extension("tmp");
         std::fs::write(&temp, port.to_string())
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
@@ -836,8 +728,6 @@ impl KeptPort {
     }
 }
 
-/// A sink shared across the bind attempts: a collision retries with the same
-/// sink, which each attempt would otherwise take by value.
 #[derive(Clone)]
 struct SharedSink(Arc<dyn RequestSink>);
 
@@ -847,26 +737,16 @@ impl RequestSink for SharedSink {
     }
 }
 
-/// The listener behind `plugin_endpoint_*`, plus the set of Plugins that serve.
-/// The commands are thin wrappers over this, so the state machine is testable
-/// without a Tauri app.
 pub struct EndpointState {
-    /// Serialises [`EndpointState::sync`]. The slot check and the bind it may
-    /// trigger are one step: two syncs that both saw an empty slot would bind
-    /// twice, and the second would move off the port the first listener still
-    /// holds, overwrite the slot, and leave that first listener serving.
     sync_lock: Mutex<()>,
-    /// The port this run keeps, loaded from [`KeptPort`] on first use.
     port: Mutex<Option<u16>>,
     kept: KeptPort,
     pick_port: PortPicker,
-    /// `None` uses [`ANSWER_TIMEOUT`]; tests shrink it.
     answer_timeout: Option<Duration>,
     listener: Mutex<Option<Listener>>,
 }
 
 impl Default for EndpointState {
-    /// No file, so the port is picked for this run only.
     fn default() -> Self {
         Self {
             sync_lock: Mutex::new(()),
@@ -880,8 +760,6 @@ impl Default for EndpointState {
 }
 
 impl EndpointState {
-    /// Keeps one port in `path` across launches (ADR 0031), so an address an
-    /// author pasted into an Agent still works after a restart.
     pub fn new(path: PathBuf) -> Self {
         Self {
             kept: KeptPort::new(path),
@@ -903,14 +781,11 @@ impl EndpointState {
     }
 
     fn slot(&self) -> std::sync::MutexGuard<'_, Option<Listener>> {
-        // A poisoned slot still holds the listener: there is nothing to undo.
         self.listener
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// The port this run keeps, loaded from the file on first use. A poisoned
-    /// lock still holds it: there is nothing to undo.
     fn kept_port(&self) -> Option<u16> {
         let mut port = self
             .port
@@ -926,8 +801,6 @@ impl EndpointState {
         (*self.pick_port)()
     }
 
-    /// The picker is injectable, so a bug in it must not hang the bind: after
-    /// as many misses as moves it gives up.
     fn untried(&self, tried: &[u16]) -> Option<u16> {
         for _ in 0..PORT_MOVE_LIMIT {
             let port = self.pick();
@@ -945,8 +818,6 @@ impl EndpointState {
         }
     }
 
-    /// Makes `port` the one this run keeps, and writes it for the next launch
-    /// when the file did not already hold it (or was missing).
     fn keep(&self, port: u16, stored: Option<u16>) {
         *self
             .port
@@ -960,11 +831,6 @@ impl EndpointState {
         }
     }
 
-    /// Binds while some Plugin serves, unbinds when none does, and otherwise
-    /// replaces the set *and* the sink: a webview reload opens a fresh Channel,
-    /// and later requests must reach that one. The port is the kept one; when
-    /// something else holds it, the Endpoint moves to a free port in
-    /// [`PORT_RANGE`] and keeps that one (ADR 0031).
     pub fn sync(&self, ids: Vec<String>, sink: impl RequestSink) -> ListenerState {
         let _sync = self
             .sync_lock
@@ -985,17 +851,11 @@ impl EndpointState {
         self.bind(ids, sink)
     }
 
-    /// Binds the kept port, or moves to a free one in [`PORT_RANGE`] when
-    /// something else holds it, and keeps whatever bound. Every later bind in
-    /// this run starts from the kept port again.
     fn bind(&self, ids: Vec<String>, sink: impl RequestSink) -> ListenerState {
         let sink = SharedSink(Arc::new(sink));
-        // What the file says now: a save that failed last time is retried.
         let stored = self.kept.load();
         let first = self.kept_port().unwrap_or_else(|| self.pick());
         let mut tried = vec![first];
-        // A Windows excluded port range refuses with an access error, not an
-        // address-in-use one, so every bind error moves.
         let first_error = match self.bind_once(first, sink.clone()) {
             Ok(listener) => return self.install(listener, ids, stored),
             Err(error) => error,
@@ -1018,8 +878,6 @@ impl EndpointState {
         }
     }
 
-    /// Installs a listener that just bound, keeps its port for the next
-    /// launch, and reports the state the host records.
     fn install(&self, listener: Listener, ids: Vec<String>, stored: Option<u16>) -> ListenerState {
         let port = listener.port();
         listener.set_serving(ids);
@@ -1061,7 +919,6 @@ impl EndpointState {
     }
 }
 
-/// The Tauri side of the sink: every request becomes one IPC message.
 struct ChannelSink(tauri::ipc::Channel<EndpointRequestMsg>);
 
 impl RequestSink for ChannelSink {
@@ -1070,8 +927,6 @@ impl RequestSink for ChannelSink {
     }
 }
 
-/// Async on purpose: binding registers the socket with the tokio reactor, which
-/// only exists inside [`tauri::async_runtime`].
 #[tauri::command]
 pub async fn plugin_endpoint_sync(
     state: tauri::State<'_, EndpointState>,
@@ -1118,7 +973,6 @@ mod tests {
 
     const PLUGIN: &str = "acme";
 
-    /// The sink the tests read from.
     #[derive(Clone)]
     struct Sink(inbox::UnboundedSender<EndpointRequestMsg>);
 
@@ -1128,8 +982,6 @@ mod tests {
         }
     }
 
-    /// A private port file under the system temp folder, removed on drop. The
-    /// tests run in parallel, so the name carries the process and a counter.
     struct PortFile(PathBuf);
 
     impl PortFile {
@@ -1163,8 +1015,6 @@ mod tests {
         }
     }
 
-    /// A picker that walks [`PORT_RANGE`] from a clock-derived start, so
-    /// successive calls land on different, mostly free ports.
     fn scanning_picker() -> impl Fn() -> u16 + Send + Sync + 'static {
         let size = u64::from(*PORT_RANGE.end() - *PORT_RANGE.start()) + 1;
         let start = std::time::SystemTime::now()
@@ -1177,14 +1027,11 @@ mod tests {
         }
     }
 
-    /// A bound endpoint, the queue of what reached its sink, and the port.
     struct Endpoint {
         state: EndpointState,
         sink: Sink,
         inbox: inbox::UnboundedReceiver<EndpointRequestMsg>,
         port: u16,
-        /// Kept alive for the endpoint's lifetime: the state may read or write
-        /// it again.
         _file: PortFile,
     }
 
@@ -1261,10 +1108,6 @@ mod tests {
         base64::engine::general_purpose::STANDARD.encode(text)
     }
 
-    /// The first [`PORT_RANGE`] port that binds, as a live listener and its
-    /// port. Binding port 0 hands out an ephemeral port outside the range,
-    /// which [`KeptPort::load`] must refuse, so these tests scan from a
-    /// clock-derived start instead.
     fn held_port_in_range() -> (std::net::TcpListener, u16) {
         let size = u32::from(*PORT_RANGE.end() - *PORT_RANGE.start()) + 1;
         let start = std::time::SystemTime::now()
@@ -1279,8 +1122,6 @@ mod tests {
         panic!("no free port in {PORT_RANGE:?}");
     }
 
-    /// [`held_port_in_range`] with the socket dropped: the port is free, but
-    /// still inside the range a kept file accepts.
     fn free_port_in_range() -> u16 {
         let (socket, port) = held_port_in_range();
         drop(socket);
@@ -1385,8 +1226,6 @@ mod tests {
             .is_err()
     }
 
-    /// The port closes asynchronously: the accept task has to be scheduled
-    /// once after the shutdown signal.
     async fn eventually_refused(port: u16) -> bool {
         for _ in 0..100 {
             if refused(port).await {
@@ -1397,8 +1236,6 @@ mod tests {
         false
     }
 
-    /// The webview reads these shapes: a rename here is a protocol break U3/U4
-    /// would only find at runtime.
     #[test]
     fn serialises_the_wire_shapes_the_host_expects() {
         let message = EndpointRequestMsg {
@@ -1451,7 +1288,6 @@ mod tests {
         let (sender, _inbox) = inbox::unbounded_channel();
         let sink = Sink(sender);
 
-        // No Plugin serves: nothing listens at all, not a port answering 404.
         assert_eq!(state.sync(Vec::new(), sink.clone()), ListenerState::Off);
         assert!(
             refused(port).await,
@@ -1464,7 +1300,6 @@ mod tests {
         );
         assert!(!refused(port).await, "a serving Plugin binds the port");
 
-        // The last Plugin stops serving: the port closes behind it.
         assert_eq!(state.sync(Vec::new(), sink), ListenerState::Off);
         assert!(
             eventually_refused(port).await,
@@ -1476,8 +1311,6 @@ mod tests {
     async fn swaps_the_request_sink_on_every_sync() {
         let mut endpoint = Endpoint::serving(&[PLUGIN]).await;
         let port = endpoint.port;
-        // A webview reload opens a fresh Channel and syncs again while the
-        // listener stays bound: later requests must reach the new Channel.
         let (sender, mut reloaded) = inbox::unbounded_channel();
         assert_eq!(
             endpoint.state.sync(vec![PLUGIN.to_string()], Sink(sender)),
@@ -1625,7 +1458,6 @@ mod tests {
             )
             .await;
         assert_eq!(reply.status, 403);
-        // A page on one loopback port is not the page the Endpoint served.
         let reply = endpoint
             .send(
                 "GET",
@@ -2027,9 +1859,6 @@ mod tests {
             Listener::bind(port, Sink(sender.clone())).is_err(),
             "a taken port is a bind error"
         );
-        // The picker keeps naming the held port, so every move attempt fails
-        // too: the report names the candidate the kept port started with, and
-        // the file is left untouched.
         let file = PortFile::new("taken");
         file.write(port);
         let state = EndpointState::for_tests(file.path(), Duration::from_secs(5), move || port);
@@ -2112,8 +1941,6 @@ mod tests {
 
     #[tokio::test]
     async fn held_port_moves_to_a_free_one_in_the_range() {
-        // The kept port is in the range and held by another app, which is the
-        // collision the move exists for. `_held` keeps it bound all test long.
         let (_held, port) = held_port_in_range();
         let file = PortFile::new("moved");
         file.write(port);
@@ -2150,8 +1977,6 @@ mod tests {
         };
         assert_ne!(moved, port);
 
-        // The first launch closes its socket before the next one binds it, and
-        // the port it moved away from is free again.
         let (sender, _inbox) = inbox::unbounded_channel();
         assert_eq!(
             first.sync(Vec::new(), Sink(sender)),
@@ -2175,7 +2000,6 @@ mod tests {
     #[tokio::test]
     async fn first_launch_picks_and_saves_a_port_in_the_range() {
         let file = PortFile::new("first-launch");
-        // No file yet: the folders on the way are the save's to create.
         let path = file.path().join("data").join("plugin-endpoint-port");
         let state =
             EndpointState::for_tests(path.clone(), Duration::from_secs(5), scanning_picker());
@@ -2242,9 +2066,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(file.path());
     }
 
-    /// Two syncs racing on a fresh state must make one listener, not two: the
-    /// second used to see the port its sibling had just bound, move off it,
-    /// and overwrite the slot while the first listener kept serving.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn concurrent_first_syncs_bind_one_listener() {
         let file = PortFile::new("concurrent");

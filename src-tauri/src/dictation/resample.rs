@@ -1,5 +1,3 @@
-/// To 16 kHz mono. Same algorithm as src/lib/platform/web/dictation/resampler.ts:
-/// box average when downsampling, linear interpolation when upsampling.
 pub struct Resampler {
     step: f64,
     pos: f64,

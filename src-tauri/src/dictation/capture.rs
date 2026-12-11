@@ -9,7 +9,6 @@ pub enum CaptureMsg {
     Failed(String),
 }
 
-/// The default input device as mono f32 at its native rate.
 pub struct Capture {
     _stream: cpal::Stream,
 }

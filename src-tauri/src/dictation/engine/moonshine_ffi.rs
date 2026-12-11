@@ -55,10 +55,6 @@ pub struct Api {
     pub set_context: unsafe extern "C" fn(i32, *const c_char, i32) -> i32,
 }
 
-/// Where libmoonshine.so may live: next to the installed binary's lib dir
-/// (deb/rpm/AppImage/Arch put it in `<prefix>/lib/maibuk/`), an override, and
-/// the vendored copy in dev builds. libonnxruntime.so.1 sits beside it
-/// (libmoonshine's RUNPATH is $ORIGIN).
 pub fn library_candidates(exe: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(path) = std::env::var("MAIBUK_MOONSHINE_LIB") {
@@ -96,7 +92,6 @@ fn load_from_candidates(candidates: &[PathBuf]) -> Result<Api, DictationError> {
             tried.push(candidate.display().to_string());
             continue;
         }
-        // Safety: loading a trusted, pinned library shipped with the app.
         match unsafe { Library::new(candidate) } {
             Ok(lib) => match unsafe { load_symbols(lib) } {
                 Ok(api) => return Ok(api),
@@ -148,7 +143,6 @@ impl Api {
         DictationError::new(on_error, format!("{what}: {message} ({code})"))
     }
 
-    /// Handle-creating calls return a nonnegative handle; errors are negative.
     pub fn check_handle(
         &self,
         code: i32,
@@ -162,7 +156,6 @@ impl Api {
         }
     }
 
-    /// Stream operations return zero on success and any nonzero value on error.
     pub fn check_status(
         &self,
         code: i32,
@@ -177,8 +170,6 @@ impl Api {
     }
 }
 
-/// The lines of a transcript. With no lines yet libmoonshine returns a null
-/// `lines` pointer, and from_raw_parts(null, 0) is undefined behaviour.
 pub unsafe fn lines<'a>(transcript: *const Transcript) -> &'a [TranscriptLine] {
     unsafe {
         if transcript.is_null() || (*transcript).lines.is_null() || (*transcript).line_count == 0 {

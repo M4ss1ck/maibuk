@@ -1,40 +1,21 @@
-//! Maibuk's own CPU and memory: this process plus every descendant.
-//!
-//! The tree is found through parent PIDs, never process names, so it covers
-//! the WebKitGTK web and network processes and the WebView2 tree, and never
-//! picks up another app's processes that happen to share a name.
-//!
-//! Memory is PSS on Linux (summed `/proc/<pid>/smaps_rollup`) and the private
-//! working set on Windows (what Task Manager's Memory column shows), never
-//! RSS: RSS counts every shared library once per process and would overstate
-//! a multi-process tree. A process that can't be read is left out rather than
-//! estimated.
-
 use std::collections::{HashMap, HashSet, VecDeque};
 
-/// One process of the tree at one moment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProcessSample {
     pub pid: u32,
-    /// Distinguishes a reused PID from the process that had it before.
     pub started: u64,
-    /// CPU time used so far, in the same unit as `Sample::machine_time`.
     pub cpu_time: u64,
-    /// PSS (Linux) or private working set (Windows); `None` when unreadable.
     pub memory: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sample {
     pub processes: Vec<ProcessSample>,
-    /// CPU time all of the machine's cores have spent, busy or idle.
     pub machine_time: u64,
     pub machine_memory: Option<u64>,
 }
 
 impl Sample {
-    /// Bytes in use and their fraction of the machine's RAM. `None` when no
-    /// process could be read.
     pub fn memory(&self) -> Option<(u64, f64)> {
         let readable: Vec<u64> = self.processes.iter().filter_map(|p| p.memory).collect();
         if readable.is_empty() {
@@ -46,8 +27,6 @@ impl Sample {
     }
 }
 
-/// `root` and every process descending from it, given `(pid, parent)` pairs.
-/// Root first; a cycle in corrupt input cannot loop.
 pub fn descendants(root: u32, pairs: &[(u32, u32)]) -> Vec<u32> {
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
     for &(pid, parent) in pairs {
@@ -69,19 +48,14 @@ pub fn descendants(root: u32, pairs: &[(u32, u32)]) -> Vec<u32> {
     order
 }
 
-/// CPU time so far per process, keyed by PID and start time.
 type CpuTimes = HashMap<(u32, u64), u64>;
 
-/// Turns successive samples into the tree's share of the whole machine's CPU.
 #[derive(Default)]
 pub struct CpuMeter {
     previous: Option<(CpuTimes, u64)>,
 }
 
 impl CpuMeter {
-    /// The share, 0.0 to 1.0, since the previous sample; `None` for the first.
-    /// A process that appeared since then counts all its time (it started
-    /// inside the interval); one that exited takes its time with it.
     pub fn share(&mut self, sample: &Sample) -> Option<f64> {
         let times: CpuTimes = sample
             .processes
@@ -104,8 +78,6 @@ impl CpuMeter {
 
 #[cfg(any(target_os = "linux", test))]
 pub mod linux {
-    //! `/proc` parsing. Process CPU times and `/proc/stat` are both in
-    //! USER_HZ ticks, so their ratio needs no conversion.
 
     pub struct Stat {
         pub parent: u32,
@@ -113,12 +85,9 @@ pub mod linux {
         pub cpu_time: u64,
     }
 
-    /// `/proc/<pid>/stat`. The command name is in parentheses and may hold
-    /// spaces or `)`, so fields are counted from the last `)`.
     pub fn parse_stat(text: &str) -> Option<Stat> {
         let rest = &text[text.rfind(')')? + 1..];
         let fields: Vec<&str> = rest.split_whitespace().collect();
-        // After the name: state(3) ppid(4) ... utime(14) stime(15) ... starttime(22).
         let field = |n: usize| fields.get(n - 3)?.parse::<u64>().ok();
         Some(Stat {
             parent: u32::try_from(field(4)?).ok()?,
@@ -127,8 +96,6 @@ pub mod linux {
         })
     }
 
-    /// Total of the `cpu` line of `/proc/stat`. Guest time is already inside
-    /// user and nice, so only the first eight columns are summed.
     pub fn parse_machine_time(text: &str) -> Option<u64> {
         let line = text.lines().find(|line| line.starts_with("cpu "))?;
         let columns: Option<Vec<u64>> = line
@@ -146,12 +113,10 @@ pub mod linux {
         Some(kb * 1024)
     }
 
-    /// Bytes of `Pss:` in `/proc/<pid>/smaps_rollup`.
     pub fn parse_pss(text: &str) -> Option<u64> {
         kb_field(text, "Pss:")
     }
 
-    /// Bytes of `MemTotal:` in `/proc/meminfo`.
     pub fn parse_mem_total(text: &str) -> Option<u64> {
         kb_field(text, "MemTotal:")
     }
@@ -208,11 +173,6 @@ pub fn sample(root: u32) -> Sample {
 
 #[cfg(any(all(target_os = "windows", target_pointer_width = "64"), test))]
 pub mod windows {
-    //! The `SystemProcessInformation` table from `NtQuerySystemInformation`:
-    //! one call returns every process's parent, CPU times, and private working
-    //! set. The record layout is the 64-bit `SYSTEM_PROCESS_INFORMATION`,
-    //! unchanged since Windows Vista; `windows-sys` hides these fields in
-    //! `Reserved1`, so they are read at their offsets.
 
     pub const NEXT_ENTRY: usize = 0;
     pub const PRIVATE_WORKING_SET: usize = 8;
@@ -228,7 +188,6 @@ pub mod windows {
         pub pid: u32,
         pub parent: u32,
         pub started: u64,
-        /// Kernel plus user time, in 100 ns units like `GetSystemTimes`.
         pub cpu_time: u64,
         pub private_working_set: u64,
     }
@@ -237,8 +196,6 @@ pub mod windows {
         Some(u64::from_le_bytes(buffer.get(at..at + 8)?.try_into().ok()?))
     }
 
-    /// Walks the linked records; stops at a malformed one instead of reading
-    /// past the buffer.
     pub fn parse(buffer: &[u8]) -> Vec<Record> {
         let mut records = Vec::new();
         let mut at = 0usize;
@@ -272,8 +229,6 @@ pub fn sample(root: u32) -> Sample {
 
     const STATUS_INFO_LENGTH_MISMATCH: i32 = 0xC000_0004_u32 as i32;
 
-    // The table grows between the size query and the read, so retry with
-    // headroom; u64 storage keeps the records 8-byte aligned.
     let mut buffer: Vec<u64> = vec![0; 64 * 1024];
     let mut records = Vec::new();
     for _ in 0..4 {
@@ -305,9 +260,6 @@ pub fn sample(root: u32) -> Sample {
         .into_iter()
         .filter_map(|pid| {
             let record = by_pid.get(&pid)?;
-            // A child whose parent exited and whose PID was reused by an
-            // unrelated process still names the old parent; a real child
-            // never starts before its parent.
             let parent_started = by_pid.get(&record.parent).map(|p| p.started);
             if pid != root && parent_started.is_some_and(|started| record.started < started) {
                 return None;
@@ -327,7 +279,6 @@ pub fn sample(root: u32) -> Sample {
         dwHighDateTime: 0,
     };
     let (mut idle, mut kernel, mut user) = (zero, zero, zero);
-    // Kernel time already includes idle time.
     let machine_time = if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } != 0 {
         to_u64(kernel) + to_u64(user)
     } else {
@@ -368,8 +319,6 @@ mod tests {
 
     #[test]
     fn the_tree_is_the_root_and_every_descendant_by_parent_pid() {
-        // 100 is Maibuk; 101 the WebKit web process, 102 its network process,
-        // 103 a grandchild; 200 and 201 are another app's processes.
         let pairs = [
             (1, 0),
             (100, 1),
@@ -418,7 +367,6 @@ mod tests {
             machine_time: 1_000,
             machine_memory: None,
         });
-        // 101 exited; 102 started inside the interval.
         let share = meter.share(&Sample {
             processes: vec![process(100, 60, None), process(102, 30, None)],
             machine_time: 2_000,

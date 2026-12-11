@@ -1,19 +1,6 @@
-//! Disk space Maibuk takes, one total per tray line.
-//!
-//! Every byte is counted once: a root nested inside another line's root (the
-//! default Backup Directory inside the app config folder) is left out of the
-//! outer walk and counted on its own line, a root repeated or nested within
-//! the same line is walked once, and a file with several hard links counts
-//! once, as `du` does. Sizes are the apparent sizes of files and symlinks;
-//! a folder's own entry counts 0, as in GNU `du -sb` (coreutils 9), which is
-//! what the lines are checked against. Symlinks are never followed inside a
-//! root.
-
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// The size of each line, in the order given. `None` when none of a line's
-/// roots could be read: the tray shows the dash and counts it as 0.
 #[cfg(test)]
 pub fn measure(lines: &[Vec<PathBuf>]) -> Vec<Option<u64>> {
     let mut sizes = vec![None; lines.len()];
@@ -21,8 +8,6 @@ pub fn measure(lines: &[Vec<PathBuf>]) -> Vec<Option<u64>> {
     sizes
 }
 
-/// Reports each line's size, in order, as soon as its roots are walked, so
-/// a slow line never holds back the ones before it.
 pub fn measure_each(lines: &[Vec<PathBuf>], mut on_line: impl FnMut(usize, Option<u64>)) {
     let owned = assign_roots(lines);
     let all_roots: HashSet<&Path> = owned.iter().map(|(_, root)| root.as_path()).collect();
@@ -38,17 +23,10 @@ pub fn measure_each(lines: &[Vec<PathBuf>], mut on_line: impl FnMut(usize, Optio
     }
 }
 
-/// Each distinct root with the line that owns it. A root named by two lines
-/// belongs to the later one, the narrower name for it (a Backup Directory set
-/// to a Data folder is the Backups line, and Data goes without it, as with a
-/// nested one); a root inside another root of the same line is already
-/// counted by that walk.
 fn assign_roots(lines: &[Vec<PathBuf>]) -> Vec<(usize, PathBuf)> {
     let mut owned: Vec<(usize, PathBuf)> = Vec::new();
     for (line, roots) in lines.iter().enumerate() {
         for root in roots {
-            // Compare real locations, so a root reached through a symlink still
-            // nests where it really lives. A missing root keeps its own path.
             let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.clone());
             match owned.iter_mut().find(|(_, other)| *other == root) {
                 Some(existing) => existing.0 = line,
@@ -67,14 +45,11 @@ fn assign_roots(lines: &[Vec<PathBuf>]) -> Vec<(usize, PathBuf)> {
         .collect()
 }
 
-/// Bytes under `root`, skipping any other root inside it. `None` when the
-/// root itself is missing or unreadable; an unreadable entry inside counts 0.
 fn walk(
     root: &Path,
     all_roots: &HashSet<&Path>,
     seen_inodes: &mut HashSet<(u64, u64)>,
 ) -> Option<u64> {
-    // The root itself is followed if it is a symlink; nothing below it is.
     let metadata = std::fs::metadata(root).ok()?;
     let mut total = counted(&metadata, seen_inodes);
     if !metadata.is_dir() {
@@ -184,7 +159,6 @@ mod tests {
         let models = tmp.dir("data/models");
         tmp.file("data/models/m.onnx", 2_000);
 
-        // Linux has one folder for app data and app local data.
         let sizes = measure(&[vec![data.clone(), data.clone(), models.clone()]]);
         assert_eq!(sizes[0], Some(3_000));
     }

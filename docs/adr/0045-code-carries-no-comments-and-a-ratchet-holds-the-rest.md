@@ -8,7 +8,7 @@ Source files carry no comments. A comment either repeats the code, goes stale as
 
 `pnpm lint` runs `scripts/comments.mjs`, which counts comments in every file Biome checks (TypeScript and JavaScript in every module flavor, including `.d.ts`, plus `.rs` and `.css`) and compares each count with `scripts/comment-baseline.json`. A file may not gain a comment. A new file starts at zero. When a file loses comments, the baseline must be lowered in the same change (`pnpm lint:comments update`), so a deletion is never quietly given back. The update command only lowers counts; raising one means editing the baseline by hand, which a reviewer sees.
 
-Directives that a tool reads are not comments for this rule: `biome-ignore`, `@ts-expect-error` and the other `@ts-` pragmas, triple-slash references, `@vitest-environment`, `@jsxImportSource`, `#__PURE__`, `@vite-ignore`, and the repo's own markers `deprecated-api:`, `command-exempt:`, and `time-budget:`, which their gates require. Files whose header says they are generated and must not be edited are skipped, since their comments come from the generator.
+Directives that a tool reads are not comments for this rule: `biome-ignore`, `@ts-expect-error` and the other `@ts-` pragmas, triple-slash references, `@vitest-environment`, `@jsxImportSource`, `#__PURE__`, `@vite-ignore`, `SAFETY:` (the Rust convention required beside each `unsafe` block, so the sweep keeps it), and the repo's own markers `deprecated-api:`, `command-exempt:`, and `time-budget:`, which their gates require. Files whose header says they are generated and must not be edited are skipped, since their comments come from the generator.
 
 ## Considered Options
 

@@ -18,7 +18,6 @@ pub struct MoonshineEngine {
     mapper: LineMapper,
 }
 
-// The C library's handles are plain integers guarded by our Mutex.
 unsafe impl Send for MoonshineEngine {}
 
 impl MoonshineEngine {
@@ -72,8 +71,6 @@ impl MoonshineEngine {
 
 impl SpeechEngine for MoonshineEngine {
     fn load(&mut self, dir: &Path, spec: &ModelSpec, _language: &str) -> Result<(), DictationError> {
-        // Moonshine's models are per language, so the language is already in the files.
-        // Without this, ONNX Runtime spins 5-7 cores for Tiny English (spike).
         std::env::set_var("MOONSHINE_ORT_SINGLE_THREAD", "1");
         let arch = match spec.engine_options.get("arch").map(String::as_str) {
             Some("small-streaming") => ARCH_SMALL_STREAMING,
@@ -169,7 +166,6 @@ impl SpeechEngine for MoonshineEngine {
             "stop_stream",
             ErrorCode::EngineCrashed,
         )?;
-        // After stop, one transcribe drains leftover audio with every line complete.
         let events = self.transcribe()?;
         unsafe { (self.api.free_stream)(t, s) };
         self.stream = None;

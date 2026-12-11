@@ -1,12 +1,3 @@
-// Exact timing for scheduled System Notifications (ADR 0042, #870).
-//
-// From Android 12 an alarm fires on time only when the author allows "Alarms &
-// reminders" (SCHEDULE_EXACT_ALARM); without it the notification plugin falls
-// back to inexact scheduling, which can fire minutes late. Maibuk never
-// declares USE_EXACT_ALARM, which Play keeps for alarm-clock apps. Every other
-// platform keeps its own deadlines on a host timer, so it reports exact.
-
-/// Whether a scheduled System Notification fires on time on this device.
 #[tauri::command]
 pub fn exact_alarms_allowed() -> Result<bool, String> {
     #[cfg(target_os = "android")]
@@ -19,8 +10,6 @@ pub fn exact_alarms_allowed() -> Result<bool, String> {
     }
 }
 
-/// Opens Android's "Alarms & reminders" page for Maibuk; a no-op elsewhere and
-/// before Android 12, where exact alarms need no grant.
 #[tauri::command]
 pub fn request_exact_alarms() -> Result<(), String> {
     #[cfg(target_os = "android")]
@@ -38,11 +27,8 @@ mod android {
     use jni::objects::{JObject, JString, JValue};
     use jni::JNIEnv;
 
-    /// Android 12 (S), the first release that gates exact alarms.
     const ANDROID_S: i32 = 31;
 
-    /// Runs `f` with the JNI env and the activity. A thrown Java exception is
-    /// cleared before returning, so it never stays pending on this thread.
     fn with_activity<T>(
         f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<T>,
     ) -> Result<T, String> {

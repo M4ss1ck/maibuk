@@ -2085,3 +2085,675 @@ Governs: `src/features/plugins/test-kit.ts`
 `stop` in src/features/plugins/test-kit.ts cancels the Plugin pending System Notifications before stopping the broker. Stopping plays the Plugin being disabled or removed, so notifications it scheduled must not outlive the host in a test. Skipping the cancel lets a stopped Plugin notifications fire after the test host is down.
 
 Governs: `src/features/plugins/test-kit.ts`
+
+### The Tauri build creates an empty Built-in Plugin index on a clean tree
+
+In src-tauri/build.rs, ensure_builtin_plugins_folder creates dist/plugins/index.json with an empty plugin list when no index exists, before tauri_build::build runs. Tauri validates bundle.resources paths from src-tauri/tauri.conf.json during the build, and resolve_builtin_plugin_folder in src-tauri/src/plugins/mod.rs reads plugins from the bundled plugins folder. Removing this step makes cargo check, cargo test, and pnpm dev fail on a checkout with no dist directory, and overwriting an existing index loses the real Built-in Plugin build output.
+
+Governs: `src-tauri/build.rs` symbol `ensure_builtin_plugins_folder`
+
+### Archive refusal variants stay stable
+
+src-tauri/src/plugins/archive.rs `ArchiveError` keeps its variants stable so tests and callers name the rule that failed. Each variant maps to a stable error code in its Display text, so renaming or merging variants breaks the refusal a caller or test asserts. New refusal rules add variants instead of renaming existing ones.
+
+Governs: `src-tauri/src/plugins/archive.rs` symbol `ArchiveError`
+
+### Plugin extraction destination must not exist yet
+
+src-tauri/src/plugins/archive.rs `extract` creates `destination` with `create_dir_all` and writes the inspected entries into it, so the caller must pass a destination that does not exist yet. An existing destination keeps its old files, which merge into the extracted folder the loader hashes as this Plugin. Reusing a destination therefore breaks the directory hash pin from ADR 0020.
+
+Governs: `src-tauri/src/plugins/archive.rs` symbol `extract`
+
+### Archive inspection validates every entry before extraction writes
+
+src-tauri/src/plugins/archive.rs `inspect` runs one pass over the central directory, validates every entry name, and deduplicates the file set before `extract` writes anything. A refused archive therefore leaves no partial Plugin folder behind for the loader to hash or load. Merging inspection into the writing loop leaves partial folders from refused archives.
+
+Governs: `src-tauri/src/plugins/archive.rs` symbol `inspect`
+
+### Archive entry names are checked raw before the enclosed name
+
+src-tauri/src/plugins/archive.rs `inspect` refuses raw entry names containing backslashes, colons, or a leading slash before calling `enclosed_name`. `enclosed_name` strips a leading root or drive prefix instead of refusing it, backslashes are not separators on every platform, and colons mean a drive or alternate data stream on Windows. Dropping the raw check accepts paths that escape the extraction root or mean another path on Windows.
+
+Governs: `src-tauri/src/plugins/archive.rs` symbol `inspect`
+
+### The Rust Plugin id check mirrors the TypeScript id source
+
+src-tauri/src/plugins/archive.rs `is_plugin_id` mirrors `PLUGIN_ID_SOURCE` in `src/features/plugins/ids.ts`: a lowercase slug of 3 to 64 characters. The manifest id becomes the folder name an install writes to, so the shape keeps it a single safe path component. Changing one side without the other accepts a Plugin on one platform and refuses it on another.
+
+Governs: `src-tauri/src/plugins/archive.rs` symbol `is_plugin_id`
+
+### Rust leaves ReadFolder.hash unset for a folder the Go hash scheme cannot represent
+
+In src-tauri/src/plugins/directory.rs, ReadFolder carries the files it read with hash set to None when a filename contains a newline the Go directory hash scheme cannot represent. The folder still reaches the webview, which refuses it under the shared hash-fixture-newline contract. Refusing the folder in Rust or inventing a hash would break that refusal path and the pinning of a Plugin by the hash of the exact bytes read.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `ReadFolder`
+
+### The desktop default Plugin Directory falls back to ~/Documents when no document directory is available
+
+In src-tauri/src/plugins/directory.rs, default_plugin_directory falls back to ~/Documents when Tauri reports no document directory, as on a Linux session with no XDG user dirs. The fallback keeps the same convention, so the app still starts and runs with no Plugins installed. Removing it makes the desktop default fail on those sessions instead of returning a usable Plugin Directory path.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `default_plugin_directory`
+
+### Setup forbids both the default and an approved custom Plugin Directory from the webview fs scope
+
+In src-tauri/src/plugins/directory.rs, protect forbids the default Plugin Directory even while a custom approved folder is active, and it runs at setup before the webview loads. A stored approval that fails the overlap check is ignored, matching plugin_directory. Forbidding only the active folder would leave the default writable while switching back, so a Plugin file could be overwritten in the directory Rust treats as trusted code.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `protect`
+
+### Dot-prefixed names are reserved for internal folders in the Plugin Directory
+
+In src-tauri/src/plugins/directory.rs, is_safe_folder_name refuses dot-prefixed names because replace_directory stages replacements under names beginning with a dot, such as a replaced copy name. Treating those internal folders as Plugins would list and read a replaced copy as if it were installed. The reservation keeps staging and replaced folders out of list_folders, read_folder, and remove_folder.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `is_safe_folder_name`
+
+### Plugin files are read through a bounded cap rather than an unbounded read
+
+In src-tauri/src/plugins/directory.rs, walk reads each Plugin file through a cap of max_file_bytes plus one instead of std::fs::read. A file can grow between a metadata check and the read, so an unbounded read would let it slip past the cap and enter memory unchecked. The bounded read refuses a file over the cap while still accepting a file exactly at the cap.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `walk`
+
+### read_folder returns a folder with no hash when the Go scheme cannot represent a filename
+
+In src-tauri/src/plugins/directory.rs, read_folder sets the hash to None when hash1 cannot represent a folder whose filename contains a newline. The folder files still reach the webview, which refuses the folder under the shared hash-fixture-newline contract. Refusing the folder in Rust would bypass that contract, and inventing a hash would pin the Plugin by bytes the scheme never produced.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `read_folder`
+
+### Built-in Plugin installs are copied to staging before the installed folder is replaced
+
+In src-tauri/src/plugins/directory.rs, copy_folder reads a Plugin folder with the same walk and refusal rules as a read, for a caller that writes into a staging folder. The caller replaces the installed copy only when the copy succeeded, as in Built-in installs (#444). Replacing the installed folder during the copy would leave a partial or failed Plugin in place of the working one.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `copy_folder`
+
+### replace_directory keeps the previous Plugin folder until the staging rename succeeds
+
+In src-tauri/src/plugins/directory.rs, replace_directory renames the target aside, renames staging onto the target, and restores the previous folder if that rename fails. A failed extraction therefore leaves the installed Plugin as it was. Renaming staging directly over the target would destroy the working copy before the replacement is confirmed.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `replace_directory`
+
+### Plugin files that are neither regular files nor folders are refused instead of read
+
+In src-tauri/src/plugins/directory.rs, walk refuses a Unix socket or other non-regular file instead of reading it. Opening a socket as a file can block or serve stream bytes outside the folder snapshot being hashed, so the read fails as not regular. Reading it like a file would hang the read or pin a Plugin by bytes the directory hash scheme never covered as a regular file.
+
+Governs: `src-tauri/src/plugins/directory.rs` symbol `walk`
+
+### Bind moves stop after PORT_MOVE_LIMIT tries
+
+In src-tauri/src/plugins/endpoint.rs, PORT_MOVE_LIMIT bounds how many ports one bind tries after the kept port is held. The range is wide enough that exhausting the moves means the picker keeps naming taken ports, which is a bug. Removing the bound makes a faulty picker hang the bind forever.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `PORT_MOVE_LIMIT`
+
+### Shutdown waits at most CLOSE_WAIT for the socket to close
+
+In src-tauri/src/plugins/endpoint.rs, CLOSE_WAIT bounds how long shutdown waits for the accept task to drop the listening socket. The wait must cover a normally scheduled task and must stay short enough that shutdown never hangs its caller. Waiting without a bound hangs the caller when the accept task never runs.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `CLOSE_WAIT`
+
+### EndpointRequest carries path with query, duplicate lowercased headers, and a base64 body
+
+In src-tauri/src/plugins/endpoint.rs, EndpointRequest is the inbound request shape handed to a Plugin. Its path includes the query, its headers keep duplicates with lowercased names, and its body is base64 because the IPC channel carries text shapes to the webview. Sending raw bytes or normalized headers breaks the Plugin and webview readers of this shape.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `EndpointRequest`
+
+### RequestSink mirrors the watch.rs callback seam for tests
+
+In src-tauri/src/plugins/endpoint.rs, RequestSink is where inbound requests go, with a Tauri IPC channel in the app and an mpsc sender in tests. This is the same seam src-tauri/src/plugins/watch.rs uses for the PluginWatcher callback, so the listener stays testable without a Tauri app. Hardcoding the channel into the listener forces a Tauri app into every listener test.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `RequestSink`
+
+### Stage::Ended is retained until its body drops
+
+In src-tauri/src/plugins/endpoint.rs, Stage::Ended keeps a finished streaming entry until its body drops. Keeping the entry lets a chunk that races the end fail as an error, distinct from a client that hung up. Deleting the entry at end makes that racing chunk read as a hung up client.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Stage::Ended`
+
+### PendingGuard owns a pending entry until an answer body takes it
+
+In src-tauri/src/plugins/endpoint.rs, PendingGuard removes its pending entry on drop unless the answer moved the guard into its streaming body. Whoever holds the guard keeps the entry alive for exactly one waiting request. Dropping or copying the guard outside that ownership leaks entries or removes a streaming entry early.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `PendingGuard`
+
+### A chunked AnswerBody owns its pending entry and ends on idle
+
+In src-tauri/src/plugins/endpoint.rs, AnswerBody is either one buffer with a known length or chunks of unknown length that hyper frames as chunked. The chunked variant owns the PendingGuard and ends the stream when the Plugin goes idle at the answer timeout. Leaving the guard or the idle deadline out leaks the pending entry or hangs the stream.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `AnswerBody`
+
+### Shared sink is swappable because a webview reload replaces its channel
+
+In src-tauri/src/plugins/endpoint.rs, the sink field of Shared sits behind a lock so sync can replace it. The webview sends a fresh Channel on every sync and a reload leaves the old Channel dead. Fixing the sink at bind sends later requests to a dead channel after a reload.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Shared.sink`
+
+### await_closed waits for the socket to drop before a rebind
+
+In src-tauri/src/plugins/endpoint.rs, Shared::await_closed blocks until the accept task drops the listening socket. The wait stops a bind on the same port right after shutdown from racing the close into EADDRINUSE. Removing the wait makes an immediate rebind fail at random.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Shared::await_closed`
+
+### Listener clones share one socket and a dropped clone does not unbind
+
+In src-tauri/src/plugins/endpoint.rs, Listener clones share one Arc backed socket. Shutdown is explicit, so dropping a temporary clone never unbinds the port for the remaining clones. Unbinding on drop closes the endpoint whenever any holder lets go of its clone.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Listener`
+
+### set_sink follows the channel a webview reload opens
+
+In src-tauri/src/plugins/endpoint.rs, Listener::set_sink replaces where requests go because the listener outlives a webview reload. A reload opens a fresh Channel and leaves the old one dead. Keeping the first sink routes every later request to a dead channel.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Listener::set_sink`
+
+### respond stores the chunk channel before waking the HTTP layer
+
+In src-tauri/src/plugins/endpoint.rs, Listener::respond puts the chunk channel into the pending map before it sends the answer start. The HTTP layer can wake as soon as the start is sent, so a chunk right after respond must already find its channel. Sending the start first makes that chunk fail as not streaming.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Listener::respond`
+
+### A missing pending entry in chunk means the client is gone
+
+In src-tauri/src/plugins/endpoint.rs, Listener::chunk returns false when no pending entry exists. The response body takes its entry with it when the client goes away, so no entry means nobody reads the chunk. Returning an error there tells the Plugin to keep producing for nobody.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Listener::chunk`
+
+### Ending a stream drops its sender while the entry remains until the body drops
+
+In src-tauri/src/plugins/endpoint.rs, Listener::end replaces a streaming stage with Stage::Ended. Dropping the sender ends the chunked body, and the entry stays until that body drops and takes its guard with it. Removing the entry at end erases the difference between a finished stream and a hung up client.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `Listener::end`
+
+### plugin_headers strips Plugin headers that control framing or the connection
+
+In src-tauri/src/plugins/endpoint.rs, plugin_headers removes content-length, transfer-encoding, connection, and host from a Plugin answer. The HTTP layer owns those headers, so a Plugin cannot lie about framing or hijack the connection. Passing them through lets a Plugin corrupt response framing for the Agent.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `plugin_headers`
+
+### A shutdown in accept wins over a racing accept
+
+In src-tauri/src/plugins/endpoint.rs, accept polls the stop flag with biased selection before the socket. A shutdown that races an accept therefore closes the port instead of reopening service for one more request. An unbiased race serves requests after shutdown has begun.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `accept`
+
+### answer checks Host, Origin, path, and body size in that order
+
+In src-tauri/src/plugins/endpoint.rs, answer checks Host, Origin, serving path, and body size in that order before the Plugin answers. Reordering reads a body or reveals a serving Plugin to a request the earlier checks refuse. The fixed order keeps refusals before any body is read for a Plugin.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `answer`
+
+### read_body drains an oversized body so the client receives 413
+
+In src-tauri/src/plugins/endpoint.rs, read_body drains an oversized body up to a hard cap before it returns TooLarge. A client still writing then receives the 413 answer instead of a connection reset. Returning at once resets the connection and the client never sees the refusal.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `read_body`
+
+### forbids_body follows RFC 9110 for 1xx, 204, and 304 answers
+
+In src-tauri/src/plugins/endpoint.rs, forbids_body implements RFC 9110 for 1xx, 204, and 304 answers. Those answers carry neither a body nor a Content-Length header. Sending either breaks clients and validators that follow the spec.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `forbids_body`
+
+### host_allowed requires the bound loopback Host and port
+
+In src-tauri/src/plugins/endpoint.rs, host_allowed requires Host to name 127.0.0.1 or localhost with the bound port. A DNS rebinding page reaches 127.0.0.1 while sending its own host name. Dropping the check lets such a page drive the endpoint from a browser.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `host_allowed`
+
+### origin_allowed passes non-browser clients and pins browser Origin to this endpoint
+
+In src-tauri/src/plugins/endpoint.rs, origin_allowed returns true when no Origin header is present because that is a non-browser client such as an Agent. A browser Origin must name this endpoint on its bound port because only a page this endpoint served may send one. Requiring Origin blocks Agents, and accepting any Origin admits foreign pages.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `origin_allowed`
+
+### KeptPort::load treats an unreadable or out of range file as no kept port
+
+In src-tauri/src/plugins/endpoint.rs, KeptPort::load returns no port for a missing, unreadable, garbage, or out of range file. Picking fresh is safer than trusting a value this app never wrote. Failing the bind or trusting the value strands the endpoint on a bad port.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `KeptPort::load`
+
+### KeptPort::save reports a read only folder without failing the run
+
+In src-tauri/src/plugins/endpoint.rs, KeptPort::save returns its error for the caller to log. The current run still serves on this run port, and only the next launch moves. Panicking or failing on a read only folder takes the endpoint down for a persistence problem.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `KeptPort::save`
+
+### KeptPort::save writes through a rename so a crash keeps the old port
+
+In src-tauri/src/plugins/endpoint.rs, KeptPort::save writes a temp file and renames it over the kept port file. A crash mid write leaves the old complete port, not a half written one for the next launch to trust. Writing in place lets a crash leave a torn port file.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `KeptPort::save`
+
+### sync_lock makes the slot check and its bind one step
+
+In src-tauri/src/plugins/endpoint.rs, EndpointState::sync_lock serializes sync so the empty slot check and the bind it triggers happen as one step. Two syncs that both see an empty slot otherwise bind twice, and the second overwrites the slot while the first listener keeps serving. Splitting the lock leaves two listeners for one endpoint.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `EndpointState::sync_lock`
+
+### A poisoned listener slot still holds its listener
+
+In src-tauri/src/plugins/endpoint.rs, EndpointState::slot recovers a poisoned lock with into_inner. The poisoned slot still holds the listener and there is nothing to undo. Panicking on the poison bricks every later sync for the life of the process.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `EndpointState::slot`
+
+### A poisoned kept port lock still holds the run port
+
+In src-tauri/src/plugins/endpoint.rs, EndpointState::kept_port recovers a poisoned lock with into_inner. A poisoned lock still holds the port this run keeps and there is nothing to undo. Panicking on the poison loses the kept port for the rest of the run.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `EndpointState::kept_port`
+
+### bind reloads the kept port file so a failed save retries
+
+In src-tauri/src/plugins/endpoint.rs, EndpointState::bind loads the stored port from the file at bind time. A save that failed on the last launch is then missing from the file and install retries it. Reusing the in memory port as stored skips the retry and loses persistence.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `EndpointState::bind`
+
+### bind moves on every error because Windows excluded ranges refuse differently
+
+In src-tauri/src/plugins/endpoint.rs, EndpointState::bind moves to a free port on any bind error. A Windows excluded port range refuses with an access error, not an address in use error. Retrying only on address in use strands the endpoint on an excluded Windows port.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `EndpointState::bind`
+
+### plugin_endpoint_sync is async so binding runs inside the tokio reactor
+
+In src-tauri/src/plugins/endpoint.rs, plugin_endpoint_sync is async on purpose. Binding registers the socket with the tokio reactor, which exists only inside tauri::async_runtime. A synchronous command binds outside that reactor and fails.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `plugin_endpoint_sync`
+
+### held_port_in_range scans PORT_RANGE because port 0 falls outside it
+
+In src-tauri/src/plugins/endpoint.rs, held_port_in_range finds a bound port inside PORT_RANGE by scanning from a clock derived start. Binding port 0 hands out an ephemeral port outside the range, and KeptPort::load refuses ports outside the range. Using port 0 gives the tests a kept port the app itself rejects.
+
+Governs: `src-tauri/src/plugins/endpoint.rs` symbol `held_port_in_range`
+
+### Cap one File Grant read below the Plugin message cap in MAX_READ_BYTES
+
+src-tauri/src/plugins/files.rs defines MAX_READ_BYTES as the Plugin message cap minus 64 KiB for the reply envelope, mirroring FILE_READ_MAX_BYTES in src/plugin-sdk/protocol.ts. The forcing constraint is the fixed Plugin message size limit on raw IPC replies. Raising the read to the full cap breaks reply delivery because the envelope no longer fits.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `MAX_READ_BYTES`
+
+### Mirror the TypeScript file-missing error prefix in FILE_MISSING
+
+src-tauri/src/plugins/files.rs defines FILE_MISSING with the value file-missing so Rust errors match the TypeScript Plugin error codes in src/plugin-sdk/protocol.ts. Reversing the mirror makes a gone or unknown File Grant unrecognisable to the Plugin side, which branches on that stable prefix.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `FILE_MISSING`
+
+### Mirror the TypeScript invalid-params error prefix in INVALID_PARAMS
+
+src-tauri/src/plugins/files.rs defines INVALID_PARAMS with the value invalid-params so Rust errors match the TypeScript Plugin error codes in src/plugin-sdk/protocol.ts. Reversing the mirror makes bad-argument failures unrecognisable to the Plugin side, which branches on that stable prefix.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `INVALID_PARAMS`
+
+### Use internal-error only for failures of Maibuk's own File Grant record
+
+src-tauri/src/plugins/files.rs uses INTERNAL_ERROR for failures of the device-local grant record rather than for Plugin arguments or files. Attributing those failures to file-missing or invalid-params would make a Plugin retry or fix arguments for a host record it cannot influence.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `INTERNAL_ERROR`
+
+### Store the picked size only for Android documents in GrantRecord.size
+
+src-tauri/src/plugins/files.rs GrantRecord.size stands in when a streaming document provider later reports no size, while desktop grants omit it because file metadata is authoritative there. Recording a desktop size would let a stale pick size override current metadata. Leaving the field empty for Android would lose the only size a streaming provider ever reports.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantRecord.size`
+
+### Fall back from provider size to picked size to zero in stat_size
+
+src-tauri/src/plugins/files.rs stat_size in src-tauri/src/plugins/files.rs prefers the size a document provider reports, then the size recorded at pick, then 0. Streaming providers report no size, and a document nobody can still read must still list at size 0. Returning an error instead of 0 would drop gone documents from Shelf listings.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `stat_size`
+
+### Treat a missing GrantStore path as this-run-only grants
+
+src-tauri/src/plugins/files.rs GrantStore.path is None for a device with no app data folder and for in-memory stores, so grants last one run and are never persisted. The Option is the persistence switch behind the factories instead of a separate store type. Requiring a path would break test and no-app-data use.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore.path`
+
+### Keep unloaded File Grants distinct from an empty record in GrantStore.grants
+
+src-tauri/src/plugins/files.rs GrantStore.grants uses None for not read from disk yet and Some for the loaded record. Lazy loading on first use lets records() load persisted grants once. Treating None as an empty record would overwrite persisted grants before they are ever read.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore.grants`
+
+### Canonicalize a picked path before deduping File Grants in GrantStore::grant
+
+src-tauri/src/plugins/files.rs GrantStore::grant canonicalizes the picked path first so the same file picked through another name returns the existing grant. Canonicalization produces the identity the dedupe compares. Skipping it mints duplicate grants for one file spelled two ways.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::grant`
+
+### Report a pick that cannot be canonicalized as file-missing in GrantStore::grant
+
+src-tauri/src/plugins/files.rs GrantStore::grant maps a failed canonicalize to file-missing because a file the dialog named but that is gone, and a symlink that leads nowhere, would make a useless grant. The file-missing prefix is the stable gone signal a Plugin branches on. Propagating the io error or reporting internal-error would make a missing pick look like bad arguments or a host record failure.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::grant`
+
+### Keep the existing File Grant when a re-pick metadata refresh cannot be saved
+
+src-tauri/src/plugins/files.rs grant_key in src-tauri/src/plugins/files.rs ignores a failed save while refreshing a renamed or grown document because the persisted record still names the right document. The name and size refresh is best-effort metadata beside an already valid grant. Propagating the error would deny a re-pick that the stored record still satisfies.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `grant_key`
+
+### Refuse a new File Grant whose record could not be written in grant_key
+
+src-tauri/src/plugins/files.rs grant_key in src-tauri/src/plugins/files.rs pops and refuses a newly minted grant when save fails, because an unpersisted grant would vanish on the next launch while the Plugin holds its id. Persist-before-handout is the ordering invariant for new grants. Handing out the id first leaves a dangling grant after restart.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `grant_key`
+
+### Report a moved or deleted file as file-missing from GrantStore::stat
+
+src-tauri/src/plugins/files.rs GrantStore::stat maps a failed metadata read to file-missing, which is how the Shelf marks a Missing Document. The prefix is the signal the Shelf branches on to show the document as missing. Reporting internal-error instead would hide a moved or deleted file behind a host failure.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::stat`
+
+### List gone files at size zero in GrantStore::list
+
+src-tauri/src/plugins/files.rs GrantStore::list keeps a gone file listed with size 0 so the author can locate it again on the Shelf. Filtering gone files out would make a missing document silently disappear. Reporting an error would hide every other live grant behind one missing file.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::list`
+
+### Call size_of without holding the GrantStore record lock in list_with
+
+src-tauri/src/plugins/files.rs list_with in src-tauri/src/plugins/files.rs clones the held records and drops the lock before size_of runs, because on Android size_of asks the content resolver. Holding the record lock across that call blocks every other grant operation behind a system provider query. Keeping the whole record instead of the size would need a provider call under the lock.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `list_with`
+
+### Report another Plugin's grant as file-missing in record_for
+
+src-tauri/src/plugins/files.rs record_for in src-tauri/src/plugins/files.rs returns the same file-missing for another Plugin's grant as for an id that never existed. The lookup is scoped by Plugin id so Plugins cannot probe each other's grants. A distinct error would leak that another Plugin holds that grant.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `record_for`
+
+### Restore records when a release cannot be written back in remove_where
+
+src-tauri/src/plugins/files.rs remove_where in src-tauri/src/plugins/files.rs saves the kept records before replacing the in-memory record, and returns orphaned paths only once no remaining grant names them. Android read permission belongs to the app and may be returned only after the last grant on a document ends. Replacing the record before a successful save would make a failed release change grants anyway.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `remove_where`
+
+### Recover a poisoned GrantStore lock instead of panicking
+
+src-tauri/src/plugins/files.rs GrantStore::lock in src-tauri/src/plugins/files.rs recovers the inner record from a poisoned mutex because the record itself is still coherent and there is nothing to undo. Panicking on poison would make one earlier panic permanently disable every File Grant operation. The recovery keeps the persisted grant record usable for the rest of the run.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::lock`
+
+### Read a missing or garbage grant record as no grants in GrantStore::load
+
+src-tauri/src/plugins/files.rs GrantStore::load in src-tauri/src/plugins/files.rs treats a missing, unreadable, or unparsable record file as no grants. A record this app never wrote is one no Plugin may read through, so fail-closed emptiness is the security choice. Trusting partial records would expose grants nobody minted.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::load`
+
+### Write the grant record through a temp file and rename in GrantStore::save
+
+src-tauri/src/plugins/files.rs GrantStore::save in src-tauri/src/plugins/files.rs writes JSON to a temp file and renames it over the record so a crash mid-write leaves the previous record intact. Error strings from save name no path because the webview reads them. Writing the record in place would let a crash leave half a file that the next launch reads as empty grants.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `GrantStore::save`
+
+### Grant only paths from the most recent window drop in LastDrop
+
+src-tauri/src/plugins/files.rs LastDrop in src-tauri/src/plugins/files.rs remembers only the paths from the newest OS drop, and plugin_files_drop mints grants only for those paths. The webview naming a path is not evidence the author dropped it, so Rust checks paths against its own drop handler record. Keeping older drops would let a Plugin grant a stale drop after a newer one.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `LastDrop`
+
+### Refuse a whole drop request naming a path the drop never carried in grant_dropped
+
+src-tauri/src/plugins/files.rs LastDrop::grant_dropped in src-tauri/src/plugins/files.rs checks every requested path against the last drop before minting any grant, preserving request order and returning existing grants for held files. Atomic refusal is the security boundary between webview-named paths and Rust-minted grants. Granting as it scans would mint grants for valid files in a request that also invents a path.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `grant_dropped`
+
+### Check the whole drop request before minting in grant_dropped
+
+src-tauri/src/plugins/files.rs The validation loop in LastDrop::grant_dropped in src-tauri/src/plugins/files.rs runs before any grant is minted so one path the drop never carried grants nothing of the ones it did. Minting during the scan would grant the valid prefix of a forged request. Checking whole first keeps refusal atomic.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `grant_dropped`
+
+### Recover a poisoned LastDrop lock instead of panicking
+
+src-tauri/src/plugins/files.rs LastDrop::lock in src-tauri/src/plugins/files.rs recovers the inner drop list from a poisoned mutex because the list itself is still coherent and there is nothing to undo. Panicking on poison would make one earlier panic permanently disable drop grants. The recovery keeps the last-drop record usable for the rest of the run.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `LastDrop::lock`
+
+### Mint Plugin File Save tokens from a monotonic counter in NEXT_SAVE_TOKEN
+
+src-tauri/src/plugins/files.rs NEXT_SAVE_TOKEN in src-tauri/src/plugins/files.rs only increases so no save reuses another save's token while both are pending. Token uniqueness routes each raw write chunk to its own PendingSave. Reusing tokens early would append one save's bytes to another file.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `NEXT_SAVE_TOKEN`
+
+### Recover a poisoned SaveStore lock instead of panicking
+
+src-tauri/src/plugins/files.rs SaveStore::lock in src-tauri/src/plugins/files.rs recovers the inner save map from a poisoned mutex because the map itself is still coherent and there is nothing to undo. Panicking on poison would make one earlier panic permanently disable every Plugin File Save. The recovery keeps pending saves usable for the rest of the run.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `SaveStore::lock`
+
+### End a Plugin File Save on a failed chunk write in SaveStore::write
+
+src-tauri/src/plugins/files.rs SaveStore::write in src-tauri/src/plugins/files.rs removes the token and deletes the part or empties the in-place document when a chunk write fails, so a half-written file never looks finished. The cleanup differs by finish mode because only the in-place document already holds partial bytes at its final path. Leaving the save open would let a later commit publish partial bytes as complete.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `SaveStore::write`
+
+### Write a Plugin File Save part beside its target in part_path
+
+src-tauri/src/plugins/files.rs part_path in src-tauri/src/plugins/files.rs appends .part to the target's own name in the same folder so the final rename never crosses a file system. Cross-filesystem renames fail or copy instead of swapping atomically. Putting the part in a temp folder would break the one-rename commit on multi-volume setups.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `part_path`
+
+### Ignore pipe sync errors but empty the document on other in-place commit failures in commit_in_place
+
+src-tauri/src/plugins/files.rs commit_in_place in src-tauri/src/plugins/files.rs ignores InvalidInput and Unsupported from sync_all because a content provider can hand out a pipe with nothing to sync, and empties plus returns the error for every other flush or sync failure. Treating pipe sync errors as failures would reject valid Android saves. Ignoring real failures would leave a half-written document looking finished.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `commit_in_place`
+
+### Skip bytes by reading when a File Grant file cannot seek in read_from
+
+src-tauri/src/plugins/files.rs read_from in src-tauri/src/plugins/files.rs falls back to reading and dropping the bytes before offset when seek fails, because a cloud provider can hand over a pipe that cannot seek. The fallback preserves range-read semantics for unseekable documents. Returning a seek error would make pipe-backed documents unreadable at any nonzero offset.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `read_from`
+
+### Restrict dialog filter extensions in validate_extensions
+
+src-tauri/src/plugins/files.rs validate_extensions in src-tauri/src/plugins/files.rs accepts only lowercase letters and digits, 1 to 16 long, because that is the shape a Tauri dialog filter takes and nothing wider may widen what the picker shows. Accepting separators or glob characters would let a Plugin broaden the author's file dialog beyond plain extensions.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `validate_extensions`
+
+### Mint File Grant ids from RandomState, a counter, and the clock in new_grant_id
+
+src-tauri/src/plugins/files.rs new_grant_id in src-tauri/src/plugins/files.rs builds a 128-bit hex id from RandomState seeded by the OS plus a counter and the clock, following the same no-crate rule as random_port in src-tauri/src/plugins/endpoint.rs. Plugins never need to predict grant ids, only to present them back. A counter-only id would let one Plugin enumerate ids it was never handed.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `new_grant_id`
+
+### Walk folders without following symlinks in matching_files
+
+src-tauri/src/plugins/files.rs matching_files in src-tauri/src/plugins/files.rs walks with an explicit stack and symlink_metadata so a symbolic link to a file or folder is neither followed nor returned and an ancestor link cannot loop. Folder picks must grant only regular files under the chosen folder. Following links would grant files outside the picked folder and loop on link cycles.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `matching_files`
+
+### Mint drop grants only for paths Rust saw in plugin_files_drop
+
+src-tauri/src/plugins/files.rs plugin_files_drop in src-tauri/src/plugins/files.rs delegates to LastDrop::grant_dropped, which mints a grant only for a path the Rust drop handler saw in the most recent drop. The webview naming a path is not evidence the author dropped it. Trusting named paths would let a Plugin read arbitrary files by inventing a path string.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `plugin_files_drop`
+
+### Release Android permissions best-effort in Documents::release
+
+src-tauri/src/plugins/files.rs Documents::release in src-tauri/src/plugins/files.rs ignores failure when returning a persisted read permission because a permission already gone has nothing to give back. Release runs after grants end, often for documents already revoked or deleted. Propagating the failure would make ending a grant fail for cleanup that is already complete.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `Documents::release`
+
+### Release a folder pick's tree permission after its documents in release_all
+
+src-tauri/src/plugins/files.rs Documents::release_all in src-tauri/src/plugins/files.rs releases each orphaned document URI and then the SAF tree under it when no grant lives inside that tree. Folder-picked documents carry no permission of their own; the tree permission is what the grants rely on. Releasing the tree while a grant remains would revoke access a live grant still needs.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `release_all`
+
+### Keep a picked folder's permission while any grant lives under it in release_tree_unless_held
+
+src-tauri/src/plugins/files.rs release_tree_unless_held in src-tauri/src/plugins/files.rs returns a folder's read permission only when no grant names a document under that tree. An earlier pick of the same folder may still hold grants there. Releasing on the first folder release would revoke permissions out from under the earlier pick.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `release_tree_unless_held`
+
+### Register the Android FileGrants plugin with no commands of its own in android::init
+
+src-tauri/src/plugins/files.rs android::init in src-tauri/src/plugins/files.rs registers the Kotlin FileGrantsPlugin handle that the plugin_files_* commands use, without exposing commands of its own to the webview. The Tauri plugin exists to carry the mobile plugin handle into Rust state. Removing the empty registration would leave Documents unavailable and every Android picker call failing.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::init`
+
+### Treat PickedFolder.tree as the permission holder in android::PickedFolder
+
+src-tauri/src/plugins/files.rs PickedFolder.tree in src-tauri/src/plugins/files.rs is the SAF tree URI that holds the persisted read permission for every document the Kotlin walk returns, and is absent on cancel. The documents themselves carry no separate permission. Reading the tree field as a mere label would release or keep the wrong URI when grants end.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `PickedFolder.tree`
+
+### Leave StatAnswer.size absent for streaming providers in android::StatAnswer
+
+src-tauri/src/plugins/files.rs StatAnswer.size in src-tauri/src/plugins/files.rs is absent when a document provider reports no size, which streaming providers do, so stat_size can fall back to the size recorded at pick. The Option distinguishes unknown from zero. Defaulting it to 0 at the boundary would make a streaming document look empty.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `StatAnswer.size`
+
+### Run the Android document picker on the blocking pool in android::plugin_files_pick
+
+src-tauri/src/plugins/files.rs android::plugin_files_pick in src-tauri/src/plugins/files.rs runs the Kotlin picker call through spawn_blocking because the call waits for the author. Blocking an async worker on a human decision starves other async work for the whole dialog. Running inline would hold a runtime worker until the author cancels or picks.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick`
+
+### Return an unrecorded Android permission when its grant fails in android::plugin_files_pick
+
+src-tauri/src/plugins/files.rs In android::plugin_files_pick in src-tauri/src/plugins/files.rs a document whose grant could not be recorded has its persisted permission released unless another grant already holds the URI. Recording is what makes the permission useful, and an unrecorded permission is a leaked system grant. Keeping it would accumulate permissions no File Grant can use.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick`
+
+### Give back the tree permission when an Android folder pick grants nothing
+
+src-tauri/src/plugins/files.rs android::plugin_files_pick_folder in src-tauri/src/plugins/files.rs relies on the picked tree's read permission for every Kotlin-walked document and releases that tree when nothing is granted under it. The permission was taken for the pick, not as a standing grant. Keeping it after an empty or failed pick would hold system permission for documents no grant names.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick_folder`
+
+### Run the Android folder picker and walk on the blocking pool in android::plugin_files_pick_folder
+
+src-tauri/src/plugins/files.rs android::plugin_files_pick_folder in src-tauri/src/plugins/files.rs runs the Kotlin folder picker call through spawn_blocking because the call waits for the author and the walk. Blocking an async worker on a picker dialog plus a tree walk starves other async work. Running inline would hold a runtime worker for the whole pick.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick_folder`
+
+### Keep a folder tree permission while an earlier pick holds grants under it in android::plugin_files_pick_folder
+
+src-tauri/src/plugins/files.rs In android::plugin_files_pick_folder in src-tauri/src/plugins/files.rs the release check for the picked tree runs after granting because an earlier pick of the same folder may hold grants under it. Tree permission is shared by every grant under the tree. Releasing it at the end of this pick would revoke the earlier pick's documents.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick_folder`
+
+### Release permissions for documents an Android folder pick could not grant
+
+src-tauri/src/plugins/files.rs In android::plugin_files_pick_folder in src-tauri/src/plugins/files.rs documents this pick could not grant keep no permission and their tree is released unless another grant still needs it. Partial failure must not leak the permissions taken for the failed documents. Keeping them would hold system permissions for grants that were never saved.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick_folder`
+
+### Run the Android many-file picker on the blocking pool in android::plugin_files_pick_many
+
+src-tauri/src/plugins/files.rs android::plugin_files_pick_many in src-tauri/src/plugins/files.rs runs the Kotlin picker call through spawn_blocking because the call waits for the author. Blocking an async worker on a human decision starves other async work for the whole dialog. Running inline would hold a runtime worker until the author cancels or picks.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick_many`
+
+### Release permissions only for documents a failed multi-pick could not grant in android::plugin_files_pick_many
+
+src-tauri/src/plugins/files.rs In android::plugin_files_pick_many in src-tauri/src/plugins/files.rs documents this pick could not grant have their permissions released while documents a grant already holds keep theirs. The holds check separates this pick's orphans from pre-existing grants. Releasing every picked URI would revoke documents other grants still read.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_pick_many`
+
+### Run Android grant reads on the blocking pool in android::plugin_files_read
+
+src-tauri/src/plugins/files.rs android::plugin_files_read in src-tauri/src/plugins/files.rs runs the content resolver open and read on spawn_blocking because both block on the system and the invoke handler runs inline. Holding an async worker or the Kotlin bridge during provider IO stalls unrelated Plugin calls. Inline execution would block the bridge behind one document read.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `android::plugin_files_read`
+
+### Open a fresh Android save document with write, truncate, and create in plugin_files_save_begin
+
+src-tauri/src/plugins/files.rs In plugin_files_save_begin in src-tauri/src/plugins/files.rs the mobile branch opens the picker-created document with write, truncate, and create and no read or append, which Android turns into mode wt. A freshly created document needs exactly that mode. Adding read or append would request access the new document does not have and risk a provider refusal.
+
+Governs: `src-tauri/src/plugins/files.rs` symbol `plugin_files_save_begin`
+
+### The webview receives the exact bytes Rust hashed, with a null hash when the Go scheme cannot represent the folder
+
+src-tauri/src/plugins/mod.rs defines PluginFolderPayload in mod.rs as every file's bytes with the h1: hash Rust computed over exactly those bytes, or null when the Go scheme cannot represent the folder. The runtime refuses a null hash, so recomputing or repairing the hash in the webview would pin a value Rust never verified over the bytes it delivered.
+
+Governs: `src-tauri/src/plugins/mod.rs` symbol `PluginFolderPayload`
+
+### Extraction and copying write only to a staging folder beside the Plugin Directory
+
+src-tauri/src/plugins/mod.rs defines staging_path in mod.rs as a fresh folder beside the Plugin Directory, and extraction and copying never write into an installed Plugin folder. Writing directly into the installed folder would let a failed or refused archive leave a partly written Plugin in place of the working copy.
+
+Governs: `src-tauri/src/plugins/mod.rs` symbol `staging_path`
+
+### Plugin archives are capped before buffering and before staging
+
+src-tauri/src/plugins/mod.rs defines install_reader_with_limits in mod.rs, which caps the compressed input at limits.max_total_bytes before reading it whole and before creating a staging folder. Buffering or staging an oversized archive first would let an untrusted file exhaust memory or leave staged content behind before the size refusal fires.
+
+Governs: `src-tauri/src/plugins/mod.rs` symbol `install_reader_with_limits`
+
+### Installed Plugin ids come from the staged manifest, never from the source manifest or a webview-named path
+
+src-tauri/src/plugins/mod.rs defines install_folder in mod.rs to copy an author-picked folder into staging and read the id from the staged manifest after the copy. Following the source manifest would let a symlinked manifest outside the folder install outside content under a foreign id, and accepting a webview-named path would let a script choose the folder an author never picked.
+
+Governs: `src-tauri/src/plugins/mod.rs` symbol `install_folder`
+
+### Desktop Built-in folders resolve under the resource root while Android stages from embedded assets
+
+src-tauri/src/plugins/mod.rs defines resolve_builtin_plugin_folder in mod.rs for the desktop folder under the resource root, requiring a safe folder name and a real folder rather than a symlink. Android resource_dir() is an asset:// URI that std::fs cannot read, so Android stages the shipped copy from embedded frontend assets through stage_from_assets instead.
+
+Governs: `src-tauri/src/plugins/mod.rs` symbol `resolve_builtin_plugin_folder`
+
+### Picked Plugin zips open through Fs and are bounded inside install_reader
+
+src-tauri/src/plugins/mod.rs opens the picked Plugin zip in add_plugin_from_zip through the Fs handle, which opens Android content URIs and desktop paths alike and exposes no size. install_reader caps the read with take before buffering it whole, so replacing this path with a desktop-path read would break Android picks and removing the cap would buffer an oversized file whole.
+
+Governs: `src-tauri/src/plugins/mod.rs` symbol `add_plugin_from_zip`
+
+### Dev builds use a separate keychain service from the installed app
+
+src-tauri/src/plugins/secrets.rs defines service_for in secrets.rs to return app.maibuk.plugins.dev for a dev identifier and app.maibuk.plugins otherwise. Sharing one service would let a dev build read and overwrite the installed app's Plugin secrets in the OS keychain.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `service_for`
+
+### Plugin secret names never contain the account separator
+
+src-tauri/src/plugins/secrets.rs defines NAME_SEPARATOR in secrets.rs as '/', and a Plugin never names a secret containing it, so pluginId/name always splits back at the first separator. Allowing the separator in a name would make accounts ambiguous and could address another Plugin's secret under the same pluginId/name account.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `NAME_SEPARATOR`
+
+### Plugin secrets keep a names index because the keychain cannot enumerate entries portably
+
+src-tauri/src/plugins/secrets.rs defines PluginSecrets in secrets.rs as the OS keychain plus a names index holding every Plugin's secret names behind one lock. The keychain cannot enumerate its entries portably, so list_names and the clear operations depend on the index; removing it would make listing and clearing Plugin secrets platform dependent or impossible.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `PluginSecrets`
+
+### The app launches without a Plugin secret service when the keychain cannot open
+
+src-tauri/src/plugins/secrets.rs defines SECRETS in secrets.rs as the one Plugin secret service registered at startup, left empty when the platform keychain could not be opened. Commands then report the unavailable store instead of panicking, so requiring the service at startup would fail the launch on a device with no usable keychain.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `SECRETS`
+
+### Opening the platform keychain at startup is best-effort
+
+src-tauri/src/plugins/secrets.rs defines init in secrets.rs to open the platform keychain and install the secret service, degrading to per-command unavailable errors when no keychain is available. Failing the launch instead would stop the app on such a device even though only Plugin secret commands need the store.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `init`
+
+### A device without a keychain answers reads and clears as empty and refuses writes
+
+src-tauri/src/plugins/secrets.rs defines Available in secrets.rs to wrap the one secret service or its absence on a device whose keychain never opened. Such a machine stored nothing, so listing, reading, and clearing succeed against nothing while only saving and deleting report unavailable; treating writes as empty successes would silently drop secrets and treating reads as errors would break every Plugin secret read on that device.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `Available`
+
+### Tests that install a keychain store serialize through one lock
+
+src-tauri/src/plugins/secrets.rs defines store_lock in secrets.rs for tests because keyring-core holds its default store in one process-wide slot. Every test that installs a mock or real store takes turns through this one lock and keeps the guard while using the store, so installing stores without the lock would let parallel tests replace each other's store and could write test secrets to the developer's real keychain.
+
+Governs: `src-tauri/src/plugins/secrets.rs` symbol `store_lock`
+
+### Debounce Plugin Directory writes in DEBOUNCE before notifying the webview
+
+In src-tauri/src/plugins/watch.rs, DEBOUNCE holds Plugin folder writes for 200 ms before notify reports them. A burst of writes from one save therefore lands as one change instead of one reload per write. Removing or sharply shortening the debounce makes a single save reload a Plugin repeatedly.
+
+Governs: `src-tauri/src/plugins/watch.rs` symbol `DEBOUNCE`
+
+### Filter non-write filesystem events out in is_write before reload
+
+In src-tauri/src/plugins/watch.rs, is_write passes write closes and other non-access events but drops other access events. inotify also reports opens and read-only closes, and the reload reads the Plugin folder itself, so passing reads on would reload the Plugin in a loop. Treating every event as a change reintroduces that loop.
+
+Governs: `src-tauri/src/plugins/watch.rs` symbol `is_write`
+
+### Name a deleted Plugin folder from its changed path in plugin_folder_of
+
+In src-tauri/src/plugins/watch.rs, plugin_folder_of returns the first safe non-dot component under root even when that folder no longer exists, so a removal reaches the webview as an unload. The one exception is a loose file directly in the root, which returns None. Checking that the folder still exists would drop the removal event.
+
+Governs: `src-tauri/src/plugins/watch.rs` symbol `plugin_folder_of`

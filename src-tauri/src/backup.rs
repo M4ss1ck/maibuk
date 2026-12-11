@@ -1,12 +1,3 @@
-//! Backup Directory access.
-//!
-//! The fs scope is the only thing that confines the webview's writes, so a
-//! custom Backup Directory joins it only through native UI a script cannot
-//! fake: the author picks the folder in the native picker, or confirms a typed
-//! path in a native dialog. The approved directory is recorded outside every
-//! path the webview may write, so launch can grant it again without asking and
-//! background Backups never open a dialog. See docs/adr/0010.
-
 use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager, Runtime};
@@ -21,9 +12,6 @@ const APPROVAL_FILE: &str = "backup-directory.json";
 
 pub use crate::trusted::{approval_dir, scope_paths};
 
-/// A Backup Directory must be an absolute path to a folder below a filesystem
-/// root. Relative paths and `~` would resolve against the process's working
-/// directory, and `..` is rejected by the fs plugin anyway.
 pub fn validate_directory(path: &str) -> Result<PathBuf, &'static str> {
     trusted::validate_directory(path).map_err(|_| INVALID)
 }
@@ -45,8 +33,6 @@ pub fn is_approved(dir: &Path, path: &Path) -> bool {
     read_approval(dir).is_some_and(|approved| approved == path)
 }
 
-/// The confirmation shown for a typed Backup Directory. The text lives here,
-/// not in the webview, so a script cannot word the dialog to mislead.
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn confirmation_text(locale: &str, path: &Path) -> [String; 4] {
     let path = path.display();
@@ -94,15 +80,10 @@ fn approve<R: Runtime>(app: &AppHandle<R>, path: &Path) -> Result<(), String> {
     grant(app, path)
 }
 
-/// Deny the approval directory to the webview even if a grant would cover it,
-/// for example an author choosing the config folder's parent as a Backup
-/// Directory. Runs at setup, before the webview loads.
 pub fn protect_approval<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     trusted::forbid_directory(app, &app_approval_dir(app)?)
 }
 
-/// Open the native folder picker and approve the folder the author picks.
-/// Resolves to `None` when the picker is cancelled.
 #[tauri::command]
 pub async fn pick_backup_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -135,8 +116,6 @@ pub async fn pick_backup_directory<R: Runtime>(
     }
 }
 
-/// Approve a typed Backup Directory after the author confirms it in a native
-/// dialog. Resolves to `false` when the author declines.
 #[tauri::command]
 pub async fn request_backup_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -175,8 +154,6 @@ pub async fn request_backup_directory<R: Runtime>(
     }
 }
 
-/// Grant the approved Backup Directory again, without asking. Fails with
-/// `BACKUP_DIRECTORY_NOT_APPROVED` for any other path.
 #[tauri::command]
 pub fn restore_backup_directory<R: Runtime>(app: AppHandle<R>, path: String) -> Result<(), String> {
     let path = validate_directory(&path)?;
@@ -186,8 +163,6 @@ pub fn restore_backup_directory<R: Runtime>(app: AppHandle<R>, path: String) -> 
     grant(&app, &path)
 }
 
-/// Drop the approval when the author goes back to the default directory. The
-/// current session keeps its grant; the next launch does not restore it.
 #[tauri::command]
 pub fn forget_backup_directory<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     clear_approval(&app_approval_dir(&app)?).map_err(|e| e.to_string())
@@ -320,16 +295,11 @@ mod tests {
         assert_eq!(ok, "Usar carpeta");
     }
 
-    /// The security property end to end, on a mock app with the real fs
-    /// plugin: nothing is granted without an approval, the approved folder is,
-    /// and the approval file stays forbidden even inside a granted folder.
     #[cfg(target_os = "linux")]
     #[test]
     fn grants_only_approved_directories_and_never_the_approval() {
         let home = temp_dir("scope");
         std::fs::create_dir_all(&home).unwrap();
-        // app_config_dir() resolves under XDG_CONFIG_HOME (the mock app has no
-        // identifier, so it is that folder itself); keep it off the real home.
         std::env::set_var("XDG_CONFIG_HOME", home.join("config"));
         let app = tauri::test::mock_builder()
             .plugin(tauri_plugin_fs::init())
@@ -351,7 +321,6 @@ mod tests {
         assert!(scope.is_allowed(backups.join("maibuk-backup.sql")));
         assert!(!scope.is_allowed(backups.join("nested").join("file")));
 
-        // A folder the author approved that contains the approval directory.
         approve(&handle, &home).unwrap();
         let approval = app_approval_dir(&handle).unwrap().join(APPROVAL_FILE);
         assert!(approval.starts_with(&home), "{approval:?}");

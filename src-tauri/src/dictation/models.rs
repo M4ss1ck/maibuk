@@ -37,7 +37,6 @@ fn validate_spec(spec: &ModelSpec) -> Result<(), DictationError> {
 }
 
 fn io_error(e: std::io::Error) -> DictationError {
-    // ENOSPC
     if e.raw_os_error() == Some(28) {
         DictationError::new(ErrorCode::DiskFull, e.to_string())
     } else {
@@ -100,8 +99,6 @@ fn download(
     fs::rename(&part, dest).map_err(io_error)
 }
 
-/// Downloads every file to `<name>.part`, verifies size and CRC32C, renames,
-/// then writes the completion marker. Any failure removes the model's folder.
 pub fn install(
     base: &Path,
     spec: &ModelSpec,
@@ -143,7 +140,6 @@ pub fn is_complete(base: &Path, spec: &ModelSpec) -> bool {
     verify(base, spec).is_ok()
 }
 
-/// Marker present and every file its catalog size (full CRC ran at install).
 pub fn verify(base: &Path, spec: &ModelSpec) -> Result<PathBuf, DictationError> {
     validate_spec(spec)?;
     let dir = model_dir(base, &spec.id);
@@ -167,7 +163,6 @@ pub fn verify(base: &Path, spec: &ModelSpec) -> Result<PathBuf, DictationError> 
     Ok(dir)
 }
 
-/// Ids of every model folder marked complete, catalog or not, sorted.
 pub fn list_installed(base: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(base.join("dictation")) else {
         return Vec::new();

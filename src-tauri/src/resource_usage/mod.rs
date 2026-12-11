@@ -1,16 +1,3 @@
-//! Resource Usage in the tray: Maibuk's own CPU, RAM, and storage (#668).
-//!
-//! Settings live in the frontend store, so Rust cannot read the toggle at
-//! boot: the frontend calls `configure_tray` at startup and again whenever
-//! the language, the toggle, or the Backup Directory changes. While the
-//! toggle is off no sampling thread runs and the menu has no usage lines.
-//! While it is on, one thread samples CPU and RAM every 2 s and another walks
-//! storage every 60 s (or right away when poked after a Backup, a Dictation
-//! Model download, or a Plugin install), so a slow Backup Directory never
-//! delays the CPU line. The lines update in place through `set_text`; the
-//! menu is never rebuilt on open, because tray-icon emits no open event on
-//! Linux and a Win32 popup does not reliably repaint text changed while open.
-
 pub mod format;
 mod process;
 mod storage;
@@ -26,12 +13,9 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, Wry};
 use format::Labels;
 
 const PROCESS_INTERVAL: Duration = Duration::from_secs(2);
-/// CPU needs two samples; the first pair is taken this far apart so the line
-/// fills well inside a second of the toggle turning on.
 const FIRST_PROCESS_INTERVAL: Duration = Duration::from_millis(500);
 const STORAGE_INTERVAL: Duration = Duration::from_secs(60);
 
-/// Carries a `Summary` to Settings → Window each time the numbers change.
 pub const SUMMARY_EVENT: &str = "resource-usage://changed";
 
 pub const SHOW_ID: &str = "show";
@@ -48,7 +32,6 @@ const OPEN_IDS: [&str; 4] = [
 pub struct TrayConfig {
     pub labels: Labels,
     pub resource_usage: bool,
-    /// The resolved Backup Directory; `None` falls back to the default.
     pub backup_directory: Option<String>,
 }
 
@@ -56,13 +39,8 @@ pub struct TrayConfig {
 struct Values {
     cpu: Option<f64>,
     ram: Option<(u64, f64)>,
-    /// App, Data, Backups, Plugins, each as soon as its walk ends.
     storage: [Option<u64>; 4],
-    /// Unknown until a whole walk has ended, so the first walk never shows
-    /// a partial sum as the total.
     total: Option<u64>,
-    /// Which run these belong to. A sample read by a run that has since been
-    /// stopped is dropped under this lock, so it can never land in a later run.
     run: u64,
 }
 
@@ -74,7 +52,6 @@ struct Lines {
     storage: [MenuItem<Wry>; 4],
 }
 
-/// Wakes a sampling thread early (`poke`) or ends it (`stop`).
 #[derive(Default)]
 struct Signal {
     state: Mutex<(bool, bool)>,
@@ -82,7 +59,6 @@ struct Signal {
 }
 
 impl Signal {
-    /// Waits up to `timeout` or until poked. False once stopped.
     fn wait(&self, timeout: Duration) -> bool {
         let guard = self.state.lock().unwrap();
         let (mut guard, _) = self
@@ -104,8 +80,6 @@ impl Signal {
     }
 }
 
-/// Runs `work` now, then again every `interval` (or `first_interval` after
-/// the first run) or when poked, until stopped.
 fn run_every(
     name: &str,
     signal: Arc<Signal>,
@@ -113,8 +87,6 @@ fn run_every(
     interval: Duration,
     mut work: impl FnMut(&Signal) + Send + 'static,
 ) {
-    // Named, or the thread takes the name of the tokio worker that spawned it.
-    // A failed spawn leaves its lines at the dash.
     let _ = std::thread::Builder::new()
         .name(name.into())
         .spawn(move || {
@@ -141,7 +113,6 @@ impl Run {
     }
 }
 
-/// The three totals Settings shows under the switch, worded like the tray.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Summary {
     pub cpu: String,
@@ -151,8 +122,6 @@ pub struct Summary {
 
 #[derive(Default)]
 struct Shared {
-    /// Held for a whole `configure`, so two calls can never interleave and
-    /// leave a menu showing whose items no sample updates.
     configuring: Mutex<()>,
     app: Mutex<Option<AppHandle<Wry>>>,
     labels: Mutex<Labels>,
@@ -162,8 +131,6 @@ struct Shared {
     run: Mutex<Option<Run>>,
 }
 
-/// Managed state. Not generic over the runtime, so commands generic over it
-/// can still poke a storage walk.
 #[derive(Default, Clone)]
 pub struct ResourceUsage(Arc<Shared>);
 
@@ -204,7 +171,6 @@ impl ResourceUsage {
         }
         let enabled = run.is_some();
         drop(run);
-        // Settings rewords its line now rather than at the next sample.
         if let Some(summary) = self.summary() {
             let _ = app.emit(SUMMARY_EVENT, summary);
         }
@@ -215,7 +181,6 @@ impl ResourceUsage {
         Ok(())
     }
 
-    /// The whole tray menu in the current language, with usage lines when on.
     pub fn menu(&self, app: &AppHandle<Wry>, enabled: bool) -> tauri::Result<Menu<Wry>> {
         let labels = self.0.labels.lock().unwrap().clone();
         let show = MenuItem::with_id(app, SHOW_ID, &labels.show, true, None::<&str>)?;
@@ -262,8 +227,6 @@ impl ResourceUsage {
             ],
         )?;
         *self.0.lines.lock().unwrap() = Some(lines);
-        // A sample that landed while these items were built went to the old
-        // ones (or nowhere); show the latest values on the new ones.
         let latest = *self.0.values.lock().unwrap();
         self.show(&latest);
         Ok(menu)
@@ -273,7 +236,6 @@ impl ResourceUsage {
         self.0.run.lock().unwrap().is_some()
     }
 
-    /// The current totals, or `None` while Resource Usage is off.
     pub fn summary(&self) -> Option<Summary> {
         if !self.is_running() {
             return None;
@@ -282,15 +244,12 @@ impl ResourceUsage {
         Some(texts(&self.0.labels.lock().unwrap(), &values).summary())
     }
 
-    /// Re-walk storage now, when the lines are showing.
     pub fn refresh_storage(&self) {
         if let Some(run) = self.0.run.lock().unwrap().as_ref() {
             run.storage.poke();
         }
     }
 
-    /// Opens a storage line's folder in the file manager. False for an id
-    /// that is not a storage line.
     pub fn open(&self, app: &AppHandle<Wry>, id: &str) -> bool {
         use tauri_plugin_opener::OpenerExt;
         let Some(index) = OPEN_IDS.iter().position(|open| *open == id) else {
@@ -358,8 +317,6 @@ impl ResourceUsage {
         run
     }
 
-    /// Records new values and shows them, unless the run that read them has
-    /// been stopped since.
     fn publish(&self, generation: u64, update: impl FnOnce(&mut Values)) {
         let values = {
             let mut values = self.0.values.lock().unwrap();
@@ -372,14 +329,12 @@ impl ResourceUsage {
         self.show(&values);
     }
 
-    /// Pushes `values` to Settings and to the tray's lines.
     fn show(&self, values: &Values) {
         let text = texts(&self.0.labels.lock().unwrap(), values);
         let app = self.0.app.lock().unwrap().clone();
         if let Some(app) = app {
             let _ = app.emit(SUMMARY_EVENT, text.summary());
         }
-        // set_text waits on the main thread, so no lock is held across it.
         let Some(lines) = self.0.lines.lock().unwrap().clone() else {
             return;
         };
@@ -401,7 +356,6 @@ impl ResourceUsage {
             .or_else(|| Some(app.path().app_config_dir().ok()?.join("backups")))
     }
 
-    /// App, Data, Backups, Plugins.
     fn storage_roots(&self, app: &AppHandle<Wry>) -> Vec<Vec<PathBuf>> {
         let path = app.path();
         let data = [
@@ -431,12 +385,6 @@ fn install_roots<R: Runtime>(app: &AppHandle<R>) -> Vec<PathBuf> {
     )
 }
 
-/// The AppImage file for an AppImage install. Otherwise the executable, its
-/// resource folder, and on Linux the native libraries the deb and rpm put in
-/// `/usr/lib/maibuk` (`bundle.linux` in tauri.conf.json, loaded by
-/// `moonshine_ffi`); NSIS keeps everything in the resource folder. A dev
-/// build's resource folder is `target/debug`, the whole Cargo build output,
-/// so there only the copied `bundle.resources` count.
 fn install_roots_of(
     appimage: Option<PathBuf>,
     exe: Option<PathBuf>,
@@ -458,9 +406,6 @@ fn install_roots_of(
         .collect()
 }
 
-/// The Backup Directory the frontend sent, if it is one Rust already trusts:
-/// the default, or the folder the author approved through native UI (ADR
-/// 0010). Anything else would let a script have any folder measured.
 fn trusted_backup_directory(app: &AppHandle<Wry>, sent: &str) -> Option<PathBuf> {
     let config = app.path().app_config_dir().ok()?;
     let approved =
@@ -520,7 +465,6 @@ fn texts(labels: &Labels, values: &Values) -> Texts {
     }
 }
 
-/// `Lines` built item by item; the storage items are fallible as a group.
 struct PendingLines {
     cpu: MenuItem<Wry>,
     ram: MenuItem<Wry>,
@@ -540,8 +484,6 @@ impl PendingLines {
     }
 }
 
-/// Configure the tray menu's language and Resource Usage. Async so it runs
-/// off the main thread: building menu items waits on the main thread.
 #[tauri::command]
 pub async fn configure_tray(
     app: AppHandle<Wry>,
@@ -551,20 +493,16 @@ pub async fn configure_tray(
     state.configure(&app, config).map_err(|e| e.to_string())
 }
 
-/// The totals Settings shows under the switch; `None` while off.
 #[tauri::command]
 pub fn resource_usage_summary(state: tauri::State<'_, ResourceUsage>) -> Option<Summary> {
     state.summary()
 }
 
-/// Re-walk storage after the frontend wrote a Backup. No-op while off.
 #[tauri::command]
 pub fn refresh_tray_storage(state: tauri::State<'_, ResourceUsage>) {
     state.refresh_storage();
 }
 
-/// Re-walk storage after a Rust-side write (a Plugin install, a Dictation
-/// Model download). No-op while off or where the state is not managed.
 pub fn refresh_storage<R: Runtime>(app: &AppHandle<R>) {
     if let Some(state) = app.try_state::<ResourceUsage>() {
         state.refresh_storage();
@@ -644,8 +582,6 @@ mod tests {
         );
         wait_for(|| runs.load(Ordering::SeqCst) >= 1);
         signal.stop();
-        // A wait returns false once stopped, so the loop has at most one
-        // run in flight when stop lands.
         let after_stop = runs.load(Ordering::SeqCst);
         assert!(!signal.wait(Duration::from_millis(1)));
         std::thread::sleep(Duration::from_millis(50));
