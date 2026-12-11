@@ -5,7 +5,7 @@ import {
   recordOutlineFrames,
   recordOutlineOverflow,
   recordOutlineSections,
-  waitForJumpSettled,
+  waitForOutlineSettled,
   type OutlineFrame,
   type OutlineMotionFrame,
   type OutlineSectionFrame,
@@ -97,7 +97,7 @@ test.describe("Settings outline @wf:settings-outline", () => {
     await pressUntilFocused(page, "ArrowDown", entry(page, "General"));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "General", level: 2 })).toBeFocused();
-    await waitForJumpSettled(page);
+    await waitForOutlineSettled(page);
 
     const frames = await recordOutlineOverflow(page, () => page.keyboard.press("PageDown"));
     expect(frames.length, "outline scroll box sampled while scrolling").toBeGreaterThan(1);
@@ -127,7 +127,7 @@ test.describe("Settings outline @wf:settings-outline", () => {
     await pressUntilFocused(page, "ArrowDown", entry(page, "General"));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "General", level: 2 })).toBeFocused();
-    await waitForJumpSettled(page);
+    await waitForOutlineSettled(page);
 
     const frames = await recordOutlineFrames(page, () => page.keyboard.press("PageDown"), 1);
     expect(frames.length, "outline sampled per painted frame").toBeGreaterThan(30);
@@ -181,7 +181,7 @@ test.describe("Settings outline @wf:settings-outline", () => {
     await pressUntilFocused(page, "ArrowDown", entry(page, "General"));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "General", level: 2 })).toBeFocused();
-    await waitForJumpSettled(page);
+    await waitForOutlineSettled(page);
 
     const frames = await recordOutlineSections(page, () => page.keyboard.press("PageDown"), 6);
     expect(frames.length, "outline sampled per painted frame").toBeGreaterThan(30);
@@ -296,7 +296,7 @@ test.describe("Settings outline @wf:settings-outline", () => {
     await tabTo(page, entry(page, "Appearance"), { backwards: true, max: 4 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeFocused();
-    await waitForJumpSettled(page);
+    await waitForOutlineSettled(page);
 
     const frames = await recordOutlineFrames(page, () => page.keyboard.press("PageDown"), 6);
     expect(frames.length, "outline sampled per painted frame").toBeGreaterThan(30);
@@ -426,7 +426,7 @@ test.describe("Settings outline @wf:settings-outline", () => {
     await tabTo(page, entry(page, "Appearance"), { backwards: true, max: 4 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeFocused();
-    await waitForJumpSettled(page);
+    await waitForOutlineSettled(page);
     let index = 0;
     return recordOutlineFrames(
       page,
@@ -450,7 +450,7 @@ test.describe("Settings outline @wf:settings-outline", () => {
       await pressUntilFocused(page, "ArrowDown", entry(page, "General"));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: "General", level: 2 })).toBeFocused();
-      await waitForJumpSettled(page);
+      await waitForOutlineSettled(page);
 
       const frames = [
         ...(await recordOutlineOverflow(

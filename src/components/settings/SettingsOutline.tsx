@@ -98,6 +98,7 @@ export function SettingsOutline({ present, selection, jumping, onJump }: Setting
   const scrollerRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<HTMLDivElement>(null);
   const currentSection = transition.shown ?? selection.section;
+  const settled = transition.phase === "idle" && !jumping;
   const currentKey = transition.shown ? sectionKey(transition.shown) : null;
   const selectedKey = selection.section ? sectionKey(selection.section) : null;
   useOutlineMotion({
@@ -132,6 +133,7 @@ export function SettingsOutline({ present, selection, jumping, onJump }: Setting
       data-ascii-quiet
       data-settings-navigation
       data-jumping={jumping ? "true" : undefined}
+      data-settled={settled ? "true" : undefined}
       className="flex flex-col sticky top-8 mt-8 mx-auto w-64 shrink-0 max-h-[calc(100vh-4rem)]"
     >
       <SearchField

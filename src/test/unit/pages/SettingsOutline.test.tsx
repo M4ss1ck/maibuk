@@ -254,6 +254,7 @@ describe("Settings outline", () => {
 
     await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
     expect(outlineNav()).toHaveAttribute("data-jumping", "true");
+    expect(outlineNav()).not.toHaveAttribute("data-settled");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
@@ -265,6 +266,7 @@ describe("Settings outline", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(outlineNav()).not.toHaveAttribute("data-jumping");
+    expect(outlineNav()).toHaveAttribute("data-settled", "true");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
@@ -321,6 +323,7 @@ describe("Settings outline", () => {
       scroller.dispatchEvent(new Event("scrollend"));
     });
     expect(outlineNav()).not.toHaveAttribute("data-jumping");
+    expect(outlineNav()).toHaveAttribute("data-settled", "true");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
@@ -486,7 +489,7 @@ describe("Settings outline", () => {
     const scroller = layOutSections({ appearance: -900, general: -400, shortcuts: 200, sync: 24 });
 
     await user.click(within(outlineTree()).getByRole("row", { name: "sync.title" }));
-    expect(outlineNav()).not.toHaveAttribute("data-jumping");
+    expect(outlineNav()).toHaveAttribute("data-settled", "true");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
     });
