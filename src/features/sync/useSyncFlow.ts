@@ -23,8 +23,6 @@ export function useSyncFlow() {
     conflictResolverRef.current?.(choice);
     conflictResolverRef.current = null;
     setActiveConflict(null);
-    // Only resume "syncing" status for push/pull. On cancel, the sync engine
-    // returns "cancelled" and the store sets the final status itself.
     if (choice !== "cancel") {
       useSyncStore.setState({ syncStatus: "syncing" });
     }

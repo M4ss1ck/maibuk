@@ -1,5 +1,3 @@
-// Words-to-number parser for Dictation (en/es): longest valid integer prefix, 0..999999999.
-
 import type { DictationLanguage } from "@/features/dictation/types";
 
 export interface ParsedNumber {
@@ -43,7 +41,6 @@ const EN_TENS: Record<string, number> = {
   ninety: 90,
 };
 
-// The longest number in range, "nine hundred and ninety nine million…", is 18 words.
 export const MAX_NUMBER_WORDS = 24;
 
 interface Below {
@@ -60,14 +57,11 @@ function enBelow100(words: readonly string[], pos: number, end: number): Below |
   if (teen !== undefined) return { value: teen, next: pos + 1 };
   const ten = EN_TENS[word];
   if (ten === undefined) return null;
-  // Tens take only a unit after them, never a teen or another ten.
   const follower = pos + 1 < end ? EN_UNITS[words[pos + 1]] : undefined;
   if (follower !== undefined) return { value: ten + follower, next: pos + 2 };
   return { value: ten, next: pos + 1 };
 }
 
-// Below-1000 must consume pos..end exactly; "and" without a continuation fails
-// so the prefix fallback stops before it.
 function enBelow1000(words: readonly string[], pos: number, end: number): number | null {
   const unit = pos < end ? EN_UNITS[words[pos]] : undefined;
   if (unit !== undefined && words[pos + 1] === "hundred") {
@@ -123,7 +117,6 @@ function enBelow1M(words: readonly string[], pos: number, end: number): number |
 
 function enExact(words: readonly string[]): number | null {
   if (words.length === 0) return null;
-  // "zero" never combines; anything after it starts a new number.
   if (words[0] === "zero") return words.length === 1 ? 0 : null;
   return enScaled(words, 0, words.length, "million", 1000000, enBelow1000, enBelow1M);
 }
@@ -210,7 +203,6 @@ function esBelow100(words: readonly string[], pos: number, end: number): Below |
   if (twenty !== undefined) return { value: twenty, next: pos + 1 };
   const ten = ES_TENS[word];
   if (ten === undefined) return null;
-  // "y" joins tens to a unit only; a dangling "y" ends the number before it.
   if (pos + 1 < end && words[pos + 1] === "y") {
     const follower = pos + 2 < end ? ES_UNITS[words[pos + 2]] : undefined;
     if (follower !== undefined) return { value: ten + follower, next: pos + 3 };
@@ -221,9 +213,7 @@ function esBelow100(words: readonly string[], pos: number, end: number): Below |
 function esBelow1000(words: readonly string[], pos: number, end: number): number | null {
   if (pos >= end) return null;
   const word = words[pos];
-  // "cien" is exactly 100; "cien mil" combines at the thousands level instead.
   if (word === "cien") return pos + 1 === end ? 100 : null;
-  // "ciento" alone is not a number; it needs a below-100 after it.
   if (word === "ciento") {
     const rest = esBelow100(words, pos + 1, end);
     if (rest === null || rest.next !== end) return null;
@@ -250,14 +240,12 @@ function esBelow1M(words: readonly string[], pos: number, end: number): number |
     }
   }
   if (at === -1) return esBelow1000(words, pos, end);
-  // Bare "mil" is 1000 plus an optional below-1000.
   if (at === pos) {
     if (at + 1 === end) return 1000;
     const rest = esBelow1000(words, at + 1, end);
     if (rest === null) return null;
     return 1000 + rest;
   }
-  // "un mil"/"uno mil" are not Spanish; the multiplier starts at two.
   const left = esBelow1000(words, pos, at);
   if (left === null || left < 2) return null;
   if (at + 1 === end) return left * 1000;
@@ -268,7 +256,6 @@ function esBelow1M(words: readonly string[], pos: number, end: number): number |
 
 function esExact(words: readonly string[]): number | null {
   if (words.length === 0) return null;
-  // "cero" never combines; anything after it starts a new number.
   if (words[0] === "cero") return words.length === 1 ? 0 : null;
   let at = -1;
   let singular = false;
@@ -283,7 +270,6 @@ function esExact(words: readonly string[]): number | null {
   const left = esBelow1000(words, 0, at);
   if (left === null) return null;
   if (singular) {
-    // Singular "millon" pairs only with un/uno.
     if (at !== 1 || (words[0] !== "un" && words[0] !== "uno")) return null;
   } else if (left < 2) {
     return null;
@@ -299,7 +285,6 @@ export function parseNumberWords(
   language: DictationLanguage
 ): ParsedNumber | null {
   if (words.length === 0) return null;
-  // Longest valid prefix wins; a failed long prefix falls back to a shorter one.
   const cap = Math.min(words.length, MAX_NUMBER_WORDS);
   for (let length = cap; length >= 1; length -= 1) {
     const prefix = words.slice(0, length);

@@ -36,10 +36,6 @@ export type SessionRefreshResult = "refreshed" | "skipped" | "offline" | "expire
 const STORAGE_KEY = "maibuk-sync";
 const MAX_SYNC_LOG_ENTRIES = 100;
 
-// Store-requested syncs run serialized in the engine, so several store
-// actions can be in flight at once. This count keeps syncStatus at
-// "syncing" until the last pending operation settles — an earlier
-// completion or error must not mark a still-running sync as done.
 let pendingSyncCount = 0;
 
 export function resetSyncStoreConcurrencyForTests(): void {
@@ -63,8 +59,6 @@ function finishStoreSyncOutcome(
   pendingSyncCount = Math.max(0, pendingSyncCount - 1);
   set({ pendingDeletions: pendingDeletions ?? [] });
   if (pendingSyncCount > 0) {
-    // More store-requested work is still running: record this operation's
-    // data truthfully but stay "syncing" until the last one settles.
     if (outcome === "cancelled") {
       set({ syncStatus: "syncing", syncError: null });
     } else {
@@ -107,7 +101,6 @@ interface SyncStore {
   syncLog: SyncLogEntry[];
   pendingDeletions: SyncDeletionReviewItem[];
   authVerified: boolean;
-  /** Epoch ms of the last successful login or token refresh this launch. Not persisted. */
   authRefreshedAt: number | null;
   passphrase: string | null;
 
@@ -118,12 +111,7 @@ interface SyncStore {
   loginWithOAuth: (provider: string) => Promise<void>;
   logout: () => void;
   verifyAuth: () => Promise<void>;
-  /**
-   * Renew the auth token now. A 401 means the session is gone (logs out with
-   * sync.sessionExpired); offline or network failures keep the current state.
-   */
   refreshSession: () => Promise<SessionRefreshResult>;
-  /** Renew the token only when the refresh policy says it is due. */
   keepSessionAlive: () => Promise<SessionRefreshResult>;
   syncAll: (
     passphrase: string,
@@ -179,8 +167,6 @@ export const useSyncStore = create<SyncStore>()(
 
       setApiUrl: (url) => {
         const apiUrl = normalizeServerUrl(url);
-        // Sync bases compare against one server's copies; another server's
-        // copies must be compared afresh, never treated as remote edits.
         if (apiUrl !== useSyncStore.getState().apiUrl) {
           void clearAllSyncBases().catch(() => {});
         }
@@ -229,7 +215,6 @@ export const useSyncStore = create<SyncStore>()(
       logout: () => {
         pbLogout();
         clearPassphrase();
-        // The next account's remote copies are unrelated to these bases.
         void clearAllSyncBases().catch(() => {});
         set({
           authStatus: "logged-out",
@@ -248,8 +233,6 @@ export const useSyncStore = create<SyncStore>()(
 
       verifyAuth: async (): Promise<void> => {
         await useSyncStore.getState().refreshSession();
-        // The launch sync is not started here: installAutoSync reacts to
-        // authVerified turning true and honours the automatic-sync setting.
       },
 
       refreshSession: async (): Promise<SessionRefreshResult> => {
@@ -257,8 +240,6 @@ export const useSyncStore = create<SyncStore>()(
         if (!authToken || !apiUrl) return "skipped";
         if (!navigator.onLine) return "offline";
 
-        // The session can change while the request is in flight (logout, a new
-        // login, or a concurrent refresh that already stored the renewed token).
         const sessionChanged = (renewedToken?: string) => {
           const current = useSyncStore.getState().authToken;
           return current !== authToken && current !== renewedToken;
@@ -289,7 +270,6 @@ export const useSyncStore = create<SyncStore>()(
             });
             return "expired";
           }
-          // Network errors: keep optimistic state, authVerified stays false
           return "failed";
         }
       },
@@ -308,7 +288,6 @@ export const useSyncStore = create<SyncStore>()(
       },
 
       syncAll: async (passphrase, onConflict, options) => {
-        // Nothing syncs while the Tutorial Library is active (ADR 0008).
         if (isTutorialLibraryActive()) return;
         beginStoreSync(set);
         try {
@@ -332,7 +311,6 @@ export const useSyncStore = create<SyncStore>()(
       },
 
       syncSingleBook: async (bookId, passphrase, onConflict, options) => {
-        // Nothing syncs while the Tutorial Library is active (ADR 0008).
         if (isTutorialLibraryActive()) return;
         beginStoreSync(set);
         try {
@@ -356,7 +334,6 @@ export const useSyncStore = create<SyncStore>()(
       },
 
       syncSingleNote: async (noteId, passphrase, onConflict, options) => {
-        // Nothing syncs while the Tutorial Library is active (ADR 0008).
         if (isTutorialLibraryActive()) return;
         beginStoreSync(set);
         try {
@@ -419,9 +396,6 @@ export const useSyncStore = create<SyncStore>()(
           }
           if (state.authToken && state.apiUrl) {
             restoreAuth(state.authToken);
-            // Fire-and-forget: validate token with server. Deferred because a
-            // launch rehydrates inside `create`, before `useSyncStore` is
-            // assigned; a direct call threw there and the launch sync never ran.
             queueMicrotask(() => void useSyncStore.getState().verifyAuth());
           }
         };

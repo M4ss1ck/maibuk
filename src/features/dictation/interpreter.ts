@@ -1,14 +1,3 @@
-// The Dictation Command Interpreter (ADR 0015): deterministic, pure rules over
-// finished lines. No engine, no editor, no DOM. See
-// docs/research/dictation-command-interpreter.md sections 2.4 and 3.
-//
-// A finished line first passes the Dictation Vocabulary: heard forms are
-// replaced by their written form as protected literal text. What remains is
-// matched against a prebuilt token trie of Spoken Punctuation phrases, longest
-// match first. Matching folds case and accents and ignores the model's own
-// punctuation; model punctuation adjacent to a matched phrase is dropped so
-// marks never double. Text is then cased and spaced using the bounded text
-// before the caret.
 import { normalizePhrase, tokenWords, tokenize, type Token } from "@/features/dictation/normalize";
 import { MAX_NUMBER_WORDS, parseNumberWords } from "@/features/dictation/number-words";
 import type { DictationEdit } from "@/features/dictation/router";
@@ -35,35 +24,24 @@ export interface TokenTrieNode<Match = SpokenPunctuationEntry> {
   match?: Match;
 }
 
-/** A prebuilt token trie for one Dictation Language. Build once, reuse per line. */
 export interface PhraseTable {
   language: DictationLanguage;
   trie: TokenTrieNode;
-  /** Heard-form trie for the Dictation Vocabulary; matched before everything else. */
   vocabularyTrie: TokenTrieNode<VocabularyEntry>;
-  /** Normalized whole-line phrases that remove the last dictated sentence. */
   scratch: ReadonlySet<string>;
-  /** Whole-line Voice Commands (ADR 0014), matched before scratch that. */
   voice: VoiceCommandTable;
 }
 
 export interface PhraseTableOptions {
-  /** What the author switched off, and the extra phrases they added. */
   settings?: SpokenPunctuationLanguageSettings;
-  /** What the Dictation Model's text already has; sets the entries' defaults. */
   capabilities?: ModelSpec["capabilities"];
-  /** The author's Dictation Vocabulary for this Dictation Language. */
   vocabulary?: readonly VocabularyEntry[];
-  /** The author's custom Voice Commands (ADR 0014); each replaces that language's defaults. */
   voice?: CustomVoiceCommands;
 }
 
 export interface InterpreterState {
-  /** Capitalize the first letter of the next word (a carried sentence charge). */
   capitalizeNext: boolean;
-  /** Suppress the separating space before the next word. */
   noSpaceNext: boolean;
-  /** Upper-case every inserted word until the author turns the lock off (all caps on/off). */
   allCaps: boolean;
 }
 
@@ -74,15 +52,11 @@ export const INITIAL_INTERPRETER_STATE: InterpreterState = {
 };
 
 export interface InterpretInput {
-  /** Moonshine's final text for one finished line. */
   line: string;
-  /** Bounded text before the caret (at most 256 characters). */
   before: string;
-  /** What the Dictation Model's text already has. */
   capabilities: ModelSpec["capabilities"];
   table: PhraseTable;
   state: InterpreterState;
-  /** Phrase editors take the line as heard: no Spoken Punctuation, no Vocabulary. */
   verbatim?: boolean;
 }
 
@@ -95,18 +69,10 @@ export interface InterpretResult {
     | { kind: "scratch" };
   state: InterpreterState;
   spokenPunctuationCount: number;
-  /** Present only when the line held a caps_on/caps_off phrase: the lock after the line. */
   capsLock?: boolean;
 }
 
-/**
- * The whole-line rule over the already-substituted tokens: folds case and
- * accents, ignores model punctuation, and never counts a protected Vocabulary
- * written form, so the Vocabulary can write "borra eso" without the line
- * removing it again.
- */
 function isScratchTokens(tokens: Token[], table: PhraseTable): boolean {
-  // Never let a protected Vocabulary written form act as scratch that.
   if (tokens.some((token) => token.protected)) return false;
   const norm = tokenWords(tokens).join(" ");
   return norm !== "" && table.scratch.has(norm);
@@ -118,7 +84,6 @@ interface Match {
   entry: SpokenPunctuationEntry;
 }
 
-/** Adds one phrase to a token trie as a chain of normalized word tokens. */
 function addPhrase<MatchType>(root: TokenTrieNode<MatchType>, phrase: string, entry: MatchType) {
   const words = tokenize(phrase)
     .filter((token) => !token.mark)
@@ -139,11 +104,6 @@ function addPhrase<MatchType>(root: TokenTrieNode<MatchType>, phrase: string, en
 const OPENING_MARKS = new Set(["¿", "¡", "«", "“", "‘", "(", "[", "{"]);
 const SENTENCE_END_MARKS = new Set([".", "?", "!"]);
 
-/**
- * One shared sentence-boundary rule for the interpreter, the editor target,
- * and the orphan copy path: a sentence ends after `.`, `?`, `!`, or a hard
- * break (`\n` in the bounded text before the caret).
- */
 function lastSentenceEndIndex(text: string): number {
   for (let idx = text.length - 1; idx >= 0; idx -= 1) {
     const ch = text[idx];
@@ -152,7 +112,6 @@ function lastSentenceEndIndex(text: string): number {
   return -1;
 }
 
-/** Opening quotes and parentheses an opener is inserted after, never before. */
 const SENTENCE_START_SKIP_MARKS = new Set(["«", "“", "‘", "(", "[", "{"]);
 
 function stepPastOpeningMarks(text: string, offset: number): number {
@@ -165,12 +124,10 @@ function stepPastOpeningMarks(text: string, offset: number): number {
   return i;
 }
 
-/** Start of the current sentence: after the last end mark, past whitespace and opening quotes/parens. */
 export function findSentenceStartOffset(text: string): number {
   return stepPastOpeningMarks(text, lastSentenceEndIndex(text) + 1);
 }
 
-/** Walks a token trie over whole words, folded, longest match first. */
 function findTrieMatches<MatchType>(
   tokens: Token[],
   trie: TokenTrieNode<MatchType>
@@ -191,7 +148,6 @@ function findTrieMatches<MatchType>(
         j += 1;
         continue;
       }
-      // Protected text is never matched over, and never re-matched itself.
       if (token.protected) break;
       const child = node.children.get(token.norm ?? "");
       if (!child) break;
@@ -209,13 +165,6 @@ function findTrieMatches<MatchType>(
   return matches;
 }
 
-/**
- * The Dictation Vocabulary pass, run before everything else (ADR 0015). Each
- * matched heard form becomes one protected token carrying the written form
- * exactly as typed, so no later step can re-case it or read it as punctuation,
- * a Voice Command, or a scratch phrase. Model punctuation inside the matched
- * span is dropped with the heard words.
- */
 export function applyVocabulary(tokens: Token[], trie: TokenTrieNode<VocabularyEntry>): Token[] {
   if (trie.children.size === 0) return tokens;
   const matches = findTrieMatches(tokens, trie);
@@ -231,7 +180,6 @@ export function applyVocabulary(tokens: Token[], trie: TokenTrieNode<VocabularyE
   return out;
 }
 
-/** Build the prebuilt token trie for one Dictation Language. */
 export function buildPhraseTable(
   language: DictationLanguage,
   options: PhraseTableOptions = {}
@@ -276,7 +224,6 @@ function isSentenceStart(before: string): boolean {
   return SENTENCE_END_MARKS.has(trimmed[trimmed.length - 1]);
 }
 
-/** Whether the current sentence already has its Spanish opener. Derived from `before`, never stored. */
 function openerInSentence(before: string, mark: "¿" | "¡"): boolean {
   const lastEnd = lastSentenceEndIndex(before);
   return before.indexOf(mark, lastEnd + 1) !== -1;
@@ -307,14 +254,8 @@ export function interpret(input: InterpretInput): InterpretResult {
     return { result: { kind: "edits", edits: [] }, state, spokenPunctuationCount: 0 };
   }
 
-  // Verbatim targets take the line as heard: the Vocabulary is skipped (the
-  // raw tokens are used), Voice Command, Click by Name, and scratch checks
-  // run as usual, then the rest is plain text with no Spoken Punctuation.
   const tokens = verbatim ? rawTokens : applyVocabulary(rawTokens, table.vocabularyTrie);
 
-  // A whole-line Voice Command runs a registry Command instead of inserting
-  // (ADR 0015 order: after the Vocabulary, before scratch that). A written
-  // form the Vocabulary produced is literal text and never fires a Command.
   if (tokens.every((token) => !token.protected)) {
     const command = matchVoiceCommand(table.voice, tokenWords(tokens));
     if (command) {
@@ -329,8 +270,6 @@ export function interpret(input: InterpretInput): InterpretResult {
         spokenPunctuationCount: 0,
       };
     }
-    // Click by Name (ADR 0016): after Voice Commands, before scratch. The
-    // first normalized word is a click word and at least one word follows.
     const words = tokenWords(tokens);
     if (words.length >= 2 && table.voice.clickWords.has(words[0])) {
       const rest = words.slice(1);
@@ -352,12 +291,7 @@ export function interpret(input: InterpretInput): InterpretResult {
     }
   }
 
-  // Built-in whole-line words (ADR 0015 order): scratch that never acts inside
-  // prose, and never matches words the Vocabulary replacement wrote.
   if (isScratchTokens(tokens, table)) {
-    // The charges belonged to what scratch removes (a new paragraph's
-    // capital, an open quote's no-space); the text left before the caret
-    // decides the next word. The all caps lock is the author's mode and stays.
     return {
       result: { kind: "scratch" },
       state: { ...state, capitalizeNext: false, noSpaceNext: false },
@@ -374,8 +308,6 @@ export function interpret(input: InterpretInput): InterpretResult {
     };
   }
 
-  // The table already holds the entries that act; capabilities only decide
-  // whether a model `?`/`!` earns the Spanish opener it could not have typed.
   const modelInsertsMarks = capabilities.punctuation;
   const spanish = table.language === "es";
   const edits: DictationEdit[] = [];
@@ -425,8 +357,6 @@ export function interpret(input: InterpretInput): InterpretResult {
     current += word;
   };
 
-  // A Vocabulary written form goes in exactly as typed: no sentence casing,
-  // no lowercasing, and a pending cap or literal charge is spent on it.
   const appendProtected = (surface: string) => {
     if (current !== "" && !endsWithOpening(current) && !/\s$/u.test(current)) current += " ";
     current += surface;
@@ -449,8 +379,6 @@ export function interpret(input: InterpretInput): InterpretResult {
     }
   };
 
-  // Scratch entries live in `table.scratch`, never in the trie, so this loop
-  // never sees a `scratch` action.
   const emitActions = (actions: readonly PhraseAction[]) => {
     for (const action of actions) {
       if (action.kind === "mark") {
@@ -487,9 +415,6 @@ export function interpret(input: InterpretInput): InterpretResult {
   const allByStart = new Map<number, Match>();
   for (const match of allMatches) allByStart.set(match.start, match);
 
-  // The token right after a modifier, skipping only model punctuation. Phrase
-  // tokens count: "di literal coma" targets "coma" even though it starts a
-  // match, and "hola mayúscula coma" targets "coma" the same way.
   const immediateNextWord = (from: number): number | null => {
     let j = from;
     while (j < tokens.length) {
@@ -502,9 +427,6 @@ export function interpret(input: InterpretInput): InterpretResult {
     return null;
   };
 
-  // The number a "numeral" modifier writes: the longest run of number words
-  // from `from` (a hyphen may join two of them, "twenty-one"), or a number
-  // the model already wrote in digits, which passes through as written.
   const numberRunAt = (from: number): { text: string; end: number } | null => {
     const first = tokens[from];
     if (first.protected) return null;
@@ -526,17 +448,12 @@ export function interpret(input: InterpretInput): InterpretResult {
   };
   const numerals = new Map<number, { text: string; end: number }>();
 
-  // "literal" only escapes when the words right after it would otherwise act
-  // (they start a matched phrase). Otherwise it is ordinary prose and stays
-  // as text, so it never deletes a word. "capitalize"/"mayúscula" acts on the
-  // next word anywhere. A modifier with no word after it stays as prose.
   const matches: Match[] = [];
   for (const match of allMatches) {
     const isCap = match.entry.actions.some((action) => action.kind === "cap");
     const isLiteral = match.entry.actions.some((action) => action.kind === "literal");
     const isNumeral = match.entry.actions.some((action) => action.kind === "numeral");
     if (isNumeral) {
-      // With no number after it, "numeral" is prose and stays as written.
       const target = immediateNextWord(match.end + 1);
       const run = target === null ? null : numberRunAt(target);
       if (run) {
@@ -564,9 +481,6 @@ export function interpret(input: InterpretInput): InterpretResult {
   for (const match of matches) {
     byStart.set(match.start, match);
     for (let k = match.start; k <= match.end; k += 1) skip.add(k);
-    // A layout phrase or a next-word modifier adds no mark, so punctuation
-    // before it belongs to the preceding prose. A spoken mark replaces
-    // adjacent model punctuation.
     if (match.entry.actions.some((action) => action.kind === "mark")) {
       let beforeMark = match.start - 1;
       while (
@@ -578,9 +492,6 @@ export function interpret(input: InterpretInput): InterpretResult {
         beforeMark -= 1;
       }
     }
-    // A trailing mark on the phrase itself ("New paragraph.") is model noise.
-    // A modifier's trailing model punctuation ("capitalize.", "literal, coma")
-    // is dropped too; the modifier's word follows after skipping marks.
     let afterMark = match.end + 1;
     while (
       afterMark < tokens.length &&
@@ -600,9 +511,6 @@ export function interpret(input: InterpretInput): InterpretResult {
       continue;
     }
     if ((capNext || literalNext) && !tokens[i].mark) {
-      // A modifier protects its word even when that word would otherwise start
-      // a Spoken Punctuation phrase ("literal coma" writes "coma"). Free any
-      // longer phrase starting here so its tail stays as prose.
       const overriding = byStart.get(i);
       if (overriding) {
         for (let k = overriding.start + 1; k <= overriding.end; k += 1) skip.delete(k);
@@ -616,7 +524,6 @@ export function interpret(input: InterpretInput): InterpretResult {
       continue;
     }
     if ((capNext || literalNext) && (tokens[i].mark || skip.has(i) || drop.has(i))) {
-      // Model punctuation between a modifier and its word is noise.
       i += 1;
       continue;
     }
@@ -627,8 +534,6 @@ export function interpret(input: InterpretInput): InterpretResult {
       i = match.end + 1;
       const numeral = numerals.get(match.start);
       if (numeral) {
-        // The number words are spent on the digits. A phrase that starts
-        // inside the run and ends past it gives its tail back to prose.
         for (let k = i; k <= numeral.end; k += 1) {
           const inside = byStart.get(k);
           if (!inside) continue;

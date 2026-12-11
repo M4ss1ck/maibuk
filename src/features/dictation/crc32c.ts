@@ -1,4 +1,3 @@
-// CRC32C (Castagnoli), the checksum Moonshine publishes per model file.
 const TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -11,11 +10,9 @@ const TABLE = (() => {
 
 export interface Crc32c {
   update(bytes: Uint8Array): void;
-  /** Base64 of the 4 big-endian bytes, the catalog's format. */
   digestBase64(): string;
 }
 
-/** Incremental, so a download can be checked chunk by chunk as it arrives. */
 export function createCrc32c(): Crc32c {
   let crc = 0xffffffff;
   return {

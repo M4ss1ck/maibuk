@@ -1,14 +1,3 @@
-// The Voice Commands layer (ADR 0014, widened by ADR 0016): a short finished
-// line that is a verb, some filler words, and a target runs the same Command
-// as its Shortcut, and any other Command answers to its label as the whole
-// line. Verb and target words are recognizer input, not UI copy, so that
-// vocabulary lives here per Dictation Language, never in en.json/es.json;
-// the label-derived phrases instead read the label from that language's
-// locale file (`label-phrases.ts`). Commands declare their verb classes and
-// target nouns in the registry (`CommandDef.voice`); this module is
-// the one owner of the rules over them: how the table is built, how a line is
-// matched, and which default phrases a Command expands to. A mark said with
-// the language's demonstrative ("bold that") acts on the last dictated span.
 import { labelPhrase, VOICE_LABEL_EXCLUSIONS } from "@/features/dictation/label-phrases";
 import { normalizeWord, phraseWords } from "@/features/dictation/normalize";
 import type { DictationLanguage } from "@/features/dictation/types";
@@ -22,10 +11,8 @@ import {
   type CommandId,
 } from "@/lib/shortcut-registry";
 
-/** What an on-verb does to a mark, and what an off-verb undoes: never a toggle. */
 export type VoicePolarity = "on" | "off";
 
-/** A class of verbs that act the same way; only marks and lists carry a polarity. */
 export type VoiceVerbClass =
   | "formatOn"
   | "formatOff"
@@ -38,40 +25,18 @@ export type VoiceVerbClass =
   | "dictation";
 
 export interface VoiceVerbClassSpec {
-  /** The ways to say this verb in the language. */
   phrases: readonly string[];
-  /** "on" sets a mark, "off" unsets it; null for verbs that are their own action. */
   polarity: VoicePolarity | null;
 }
 
-/** Everything a Dictation Language contributes to a Voice Command phrase. */
 export interface VoiceVocabulary {
   verbs: Readonly<Record<VoiceVerbClass, VoiceVerbClassSpec>>;
-  /** Single words the match skips between the verb and the target ("poner en negrita"). */
   fillers: readonly string[];
-  /** The words that point back at the last dictated span, "bold that". */
   demonstratives: readonly string[];
-  /** The words that start Click by Name ("click" / "pulsar", "pulsa"). */
   click: readonly string[];
-  /**
-   * What Dictation Models write for a default verb or target when they mishear
-   * it the same way every time, heard → default ("quitad" → "quitar"). A line
-   * is tried as heard first, then with these rewritten, so prose is still
-   * protected by the whole-line rule (#285). Not phrases: the Shortcut Editor
-   * never lists them.
-   */
   heard: Readonly<Record<string, string>>;
 }
 
-/**
- * The default vocabulary, checked against the vendor pages where they document
- * a phrase: Microsoft voice access "Poner en negrita eso", "Deshacer eso",
- * "Rehacer eso", "Nueva línea", "Nuevo párrafo"; Google Docs "Bold",
- * "Italicize", "Remove bold", "Apply heading 1", "Create bulleted list",
- * "Align center", "Stop listening". The rest is Maibuk's own phrasing. Apple
- * publishes no formatting command list, so nothing here rests on it. See the
- * verification log in docs/research/dictation-command-interpreter.md.
- */
 export const VOICE_VOCABULARY: Readonly<Record<DictationLanguage, VoiceVocabulary>> = {
   en: {
     verbs: {
@@ -103,8 +68,6 @@ export const VOICE_VOCABULARY: Readonly<Record<DictationLanguage, VoiceVocabular
       redo: { phrases: ["redo"], polarity: null },
       dictation: { phrases: ["stop"], polarity: null },
     },
-    // "the" and "a" are not fillers: they turned short sentences ("Use the
-    // code.", "Center the text.", "Stop the list.") into Commands.
     fillers: ["to", "in"],
     demonstratives: ["that"],
     click: ["click"],
@@ -148,8 +111,6 @@ export const VOICE_VOCABULARY: Readonly<Record<DictationLanguage, VoiceVocabular
     fillers: ["la", "el", "las", "los", "en", "a", "al"],
     demonstratives: ["eso", "esto"],
     click: ["pulsar", "pulsa"],
-    // From the phrase conformance recordings (#285): the models turn
-    // infinitives into vosotros imperatives and split or bend some targets.
     heard: {
       quitad: "quitar",
       desactivad: "desactivar",
@@ -160,31 +121,14 @@ export const VOICE_VOCABULARY: Readonly<Record<DictationLanguage, VoiceVocabular
       cursivo: "cursiva",
       "su brallado": "subrayado",
       "su rayada": "subrayada",
-      // Issue #324: both models write "pulsar tab" as "pulsar tap".
       tap: "tab",
     },
   },
 };
 
-/** What a registry Command declares to take Voice Commands. */
 export interface VoiceCommandSpec {
-  /**
-   * The verb classes that can introduce this Command. A mark takes both
-   * `formatOn` and `formatOff`, a list both `listOn` and `listOff`; every
-   * other verb Command takes its one class, and the class's polarity picks
-   * the runner. Absent on Commands that answer to whole-line phrases only.
-   */
   verbs?: readonly VoiceVerbClass[];
-  /**
-   * Target nouns per Dictation Language; the phrase is `verb [fillers]
-   * target`. Absent (with verbs) on Commands that answer to explicit
-   * whole-line phrases only.
-   */
   targets?: Readonly<Record<DictationLanguage, readonly string[]>>;
-  /**
-   * Explicit whole-line default phrases per Dictation Language. When defined
-   * for a language, exactly these win over the label-derived phrase there.
-   */
   phrases?: Readonly<Partial<Record<DictationLanguage, readonly string[]>>>;
 }
 
@@ -198,39 +142,30 @@ interface VoiceTargetEntry {
   id: CommandId;
 }
 
-/** A listed phrase that is a default verb and target of its own Command: fillers still match. */
 interface VoicePinnedEntry {
   verb: readonly string[];
   target: readonly string[];
   run: VoiceCommandRun;
 }
 
-/** A prebuilt Voice Command matcher for one Dictation Language. Build once, reuse per line. */
 export interface VoiceCommandTable {
   language: DictationLanguage;
   verbs: readonly VoiceVerbEntry[];
   fillers: ReadonlySet<string>;
   targets: ReadonlyMap<VoiceVerbClass, readonly VoiceTargetEntry[]>;
   polarity: ReadonlyMap<VoiceVerbClass, VoicePolarity | null>;
-  /** The language's demonstratives as normalized words. */
   demonstratives: ReadonlySet<string>;
-  /** The language's Click by Name words as normalized words. */
   clickWords: ReadonlySet<string>;
-  /** The author's phrases that match only as the whole line, by normalized words. */
   exact: ReadonlyMap<string, readonly VoiceCommandRun[]>;
-  /** The author's phrases that are a default verb and target of their own Command. */
   pinned: readonly VoicePinnedEntry[];
-  /** The language's heard forms, longest first. */
   heard: readonly HeardForm[];
 }
 
-/** One heard form as normalized words: what the model writes, and the default it means. */
 export interface HeardForm {
   from: readonly string[];
   to: readonly string[];
 }
 
-/** A language's heard forms as normalized words, longest first so "su rayada" beats a shorter one. */
 export function heardForms(language: DictationLanguage): HeardForm[] {
   return Object.entries(VOICE_VOCABULARY[language].heard)
     .map(([from, to]) => ({ from: phraseWords(from), to: phraseWords(to) }))
@@ -238,7 +173,6 @@ export function heardForms(language: DictationLanguage): HeardForm[] {
     .sort((a, b) => b.from.length - a.from.length);
 }
 
-/** The words with every heard form replaced by its default, left to right. */
 export function rewriteHeard(forms: readonly HeardForm[], words: readonly string[]): string[] {
   if (forms.length === 0) return [...words];
   const out: string[] = [];
@@ -260,38 +194,22 @@ export function rewriteHeard(forms: readonly HeardForm[], words: readonly string
   return out;
 }
 
-/**
- * Custom Voice Commands (ADR 0014): per Command and Dictation Language, the
- * phrases that replace that language's defaults. An empty list means the
- * Command takes no Voice Command in that language.
- */
 export type CustomVoiceCommands = Partial<
   Record<CommandId, Partial<Record<DictationLanguage, readonly string[]>>>
 >;
 
-/** A Voice Command of one word would fire on ordinary one-word sentences. */
 export const MIN_VOICE_PHRASE_WORDS = 2;
 
 export const VOICE_LANGUAGES = Object.keys(VOICE_VOCABULARY) as DictationLanguage[];
 
-/** One resolved Voice Command: the registry Command to run and the verb's polarity. */
 export interface VoiceCommandRun {
   id: CommandId;
   polarity: VoicePolarity | null;
-  /** A mark said with the language's demonstrative ("bold that"): acts on the last dictated span. */
   that?: true;
 }
 
-/**
- * What running one Voice Command did. "empty" is an action with nothing to do
- * ("undo" on an empty history, "bold that" with nothing dictated): the live
- * region says so and it is not counted. "refused" is "bold that" on dictated
- * text the author edited since. "unavailable" is a field target that cannot
- * run the Command: the live region says so and it counts as unavailable.
- */
 export type VoiceOutcome = "ran" | "empty" | "ignored" | "refused" | "unavailable";
 
-/** Every Command takes Voice Commands (ADR 0016), in registry order. */
 export function voiceEligibleCommands(): CommandId[] {
   return [...commandIds()];
 }
@@ -301,25 +219,10 @@ export function isVoiceEligible(id: CommandId): boolean {
   return true;
 }
 
-/**
- * A Command's default whole-line phrases in one language (ADR 0016): its
- * explicit phrases when it carries any for the language, nothing for the
- * verb+target Commands (they keep those phrases only) and the excluded, else
- * its label when that is two words or more once normalized. Memoized per
- * language; the registry and the locales are static.
- */
 const wholeLineCache = new Map<string, string[]>();
 
-/**
- * The phrases `voiceCommandPhrases` yields, grouped by Command and filled one
- * language at a time: the Shortcut Editor asks for one Command's phrases per
- * row, so walking every Command per call would make a render O(rows x
- * Commands).
- */
 const defaultPhrasesCache = new Map<DictationLanguage, Map<CommandId, string[]>>();
 
-// A Plugin Command's labels change with its registration; the caches must not
-// serve the previous declaration.
 onCommandRegistryChange(() => {
   wholeLineCache.clear();
   defaultPhrasesCache.clear();
@@ -339,8 +242,6 @@ export function defaultWholeLinePhrases(id: CommandId, language: DictationLangua
   } else if (VOICE_LABEL_EXCLUSIONS[id] !== undefined) {
     phrases = [];
   } else {
-    // A Plugin Command's label answers only for the languages its declaration
-    // supplies, so an English-only Command has no Spanish phrase (ADR 0024).
     const label = labelPhrase(id, language);
     phrases = label !== null && phraseWords(label).length >= MIN_VOICE_PHRASE_WORDS ? [label] : [];
   }
@@ -348,16 +249,10 @@ export function defaultWholeLinePhrases(id: CommandId, language: DictationLangua
   return [...phrases];
 }
 
-/** A mark Command: its registry voice verbs include "formatOn". */
 export function isMarkCommand(id: CommandId): boolean {
   return getCommand(id).voice?.verbs?.includes("formatOn") ?? false;
 }
 
-/**
- * Splits a phrase into one of its Command's default verbs, any fillers, and one
- * of its targets. A phrase that splits keeps the filler matching and the
- * verb's polarity of the default it came from.
- */
 function splitDefaultPhrase(
   id: CommandId,
   language: DictationLanguage,
@@ -386,11 +281,6 @@ function splitDefaultPhrase(
   return null;
 }
 
-/**
- * What a listed phrase does to a mark or a list. A default verb keeps its own
- * polarity; any other phrase turns off only when it starts with one of the
- * language's off-verbs ("quitar ..."), so an author's phrase never toggles.
- */
 export function voicePhrasePolarity(
   id: CommandId,
   language: DictationLanguage,
@@ -416,7 +306,6 @@ export function voicePhrasePolarity(
   return startsWithOff ? "off" : "on";
 }
 
-/** A Command's default phrases in one language, `verb target`, as the author sees them. */
 export function defaultVoicePhrases(id: CommandId, language: DictationLanguage): string[] {
   let byId = defaultPhrasesCache.get(language);
   if (byId === undefined) {
@@ -435,7 +324,6 @@ export function defaultVoicePhrases(id: CommandId, language: DictationLanguage):
   return [...(byId.get(id) ?? [])];
 }
 
-/** The phrases a Command answers to in one language: the author's list, else the defaults. */
 export function voicePhrases(
   id: CommandId,
   language: DictationLanguage,
@@ -445,10 +333,6 @@ export function voicePhrases(
   return own !== undefined ? [...own] : defaultVoicePhrases(id, language);
 }
 
-/**
- * Cleans a list of phrases the way storage keeps it: trimmed, at least two
- * words once normalized, and each normalized phrase once.
- */
 export function normalizeVoicePhraseList(raw: readonly unknown[]): string[] {
   const seen = new Set<string>();
   const phrases: string[] = [];
@@ -469,12 +353,6 @@ function resolveCommandId(rawId: string): CommandId | null {
   return resolveStoredCommandId(rawId);
 }
 
-/**
- * Whatever storage or a Shortcut File holds is made safe before any line is
- * matched: unknown Commands, Commands that take no Voice Commands, unknown
- * languages, and phrases under two words are dropped. An explicit empty list
- * stays: the author removed every phrase.
- */
 export function normalizeCustomVoiceCommands(raw: unknown): CustomVoiceCommands {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
   const custom: CustomVoiceCommands = {};
@@ -512,15 +390,12 @@ export function buildVoiceCommandTable(
   return buildTable(language, custom, suppression);
 }
 
-/** One line a Plugin Command answers to, before its activity is decided. */
 interface VoicePhraseCandidate {
   phrase: string;
-  /** The verb class and target of a declared verb+target line; absent for a whole-line phrase. */
   cls?: VoiceVerbClass;
   target?: string;
 }
 
-/** Every line a Command answers to in one language, its defaults included. */
 function candidateVoicePhrases(
   id: CommandId,
   language: DictationLanguage,
@@ -545,9 +420,7 @@ function candidateVoicePhrases(
 }
 
 interface VoicePhraseSuppression {
-  /** Whole-line phrases, per Command, by normalized words. */
   exact: Map<CommandId, Set<string>>;
-  /** Verb+target lines, per Command: `${cls}:${normalized target}`. */
   targets: Map<CommandId, Set<string>>;
 }
 
@@ -587,16 +460,11 @@ function unsuppressPhrase(
   suppression.exact.get(id)?.delete(phraseWords(candidate.phrase).join(" "));
 }
 
-/**
- * A Plugin phrase another active phrase already owns (ADR 0024). It stays
- * inactive, does not reserve the line, and is shown in the Shortcut Editor.
- */
 export interface InactiveVoicePhrase {
   kind: "phrase";
   id: CommandId;
   language: DictationLanguage;
   phrase: string;
-  /** The active Command whose phrase owns the line. */
   withId: CommandId;
 }
 
@@ -619,11 +487,6 @@ function inactiveByLanguage(
   return byLanguage;
 }
 
-/**
- * Which Plugin phrases are inactive right now. Core phrases are existing
- * active bindings and always win; Plugins follow registration order, and a
- * phrase whose line an active phrase already matches stays inactive.
- */
 function computeInactiveVoicePhrases(
   language: DictationLanguage,
   custom: CustomVoiceCommands
@@ -654,7 +517,6 @@ function computeInactiveVoicePhrases(
   return inactive;
 }
 
-/** A Plugin's inactive phrases in one Dictation Language. */
 export function inactiveVoicePhrasesOf(
   language: DictationLanguage,
   custom: CustomVoiceCommands
@@ -662,12 +524,10 @@ export function inactiveVoicePhrasesOf(
   return [...(inactiveByLanguage(custom).get(language) ?? [])];
 }
 
-/** Every inactive Plugin phrase, in Dictation Language order. */
 export function inactiveVoicePhrases(custom: CustomVoiceCommands): InactiveVoicePhrase[] {
   return VOICE_LANGUAGES.flatMap((language) => inactiveByLanguage(custom).get(language) ?? []);
 }
 
-/** Whether one of a Command's phrases is active right now. */
 export function isVoicePhraseActive(
   id: CommandId,
   language: DictationLanguage,
@@ -706,7 +566,6 @@ function buildTable(
   const pinned: VoicePinnedEntry[] = [];
   for (const id of commandIds()) {
     const voice = getCommand(id).voice;
-    // The author's list replaces all of this language's defaults for the Command.
     const own = custom[id]?.[language];
     if (own !== undefined) {
       for (const phrase of own) {
@@ -726,7 +585,6 @@ function buildTable(
       }
       continue;
     }
-    // Whole-line defaults: explicit phrases or the label, no fillers, no heard forms.
     for (const phrase of defaultWholeLinePhrases(id, language)) {
       const words = phraseWords(phrase);
       if (words.length < MIN_VOICE_PHRASE_WORDS) continue;
@@ -749,7 +607,6 @@ function buildTable(
       }
     }
   }
-  // Longest target first, so "lista numerada" wins over "lista".
   for (const entries of targets.values()) {
     entries.sort((a, b) => b.words.length - a.words.length);
   }
@@ -778,25 +635,18 @@ function fillersThenTarget(
   from: number,
   target: readonly string[]
 ): boolean {
-  // Every word between the verb and the target must be a filler, and the
-  // target must cover the rest of the line.
   const start = words.length - target.length;
   if (start < from) return false;
   for (let at = from; at < start; at += 1) if (!table.fillers.has(words[at])) return false;
   return target.every((word, offset) => words[start + offset] === word);
 }
 
-/**
- * Every Command a whole line runs, the author's phrases first. The runtime
- * takes the first; the conflict check needs them all.
- */
 export function* voiceCommandMatches(
   table: VoiceCommandTable,
   words: readonly string[]
 ): Generator<VoiceCommandRun> {
   if (words.length < MIN_VOICE_PHRASE_WORDS) return;
   yield* matchesOfWords(table, words);
-  // The line as the author meant it, when the model misheard a default word.
   const rewritten = rewriteHeard(table.heard, words);
   const changed = rewritten.join(" ") !== words.join(" ");
   if (changed) yield* matchesOfWords(table, rewritten);
@@ -852,12 +702,6 @@ function* matchesOfWords(
   }
 }
 
-/**
- * The whole-line rule: one verb, any run of fillers, one target, nothing else,
- * or one of the author's phrases. Two words minimum, so an ordinary one-word
- * sentence never fires; `words` are the line's normalized word tokens with the
- * model's punctuation already gone.
- */
 export function matchVoiceCommand(
   table: VoiceCommandTable,
   words: readonly string[]
@@ -868,14 +712,9 @@ export function matchVoiceCommand(
 
 export interface VoiceCommandPhrase {
   id: CommandId;
-  /** The canonical phrase, `verb target` with no fillers. */
   phrase: string;
 }
 
-/**
- * Every default phrase a Command expands to, for the gates: two Commands may
- * never share one, and one phrase may never collide with Spoken Punctuation.
- */
 export function voiceCommandPhrases(language: DictationLanguage): VoiceCommandPhrase[] {
   const vocabulary = VOICE_VOCABULARY[language];
   const phrases: VoiceCommandPhrase[] = [];
@@ -895,11 +734,6 @@ export function voiceCommandPhrases(language: DictationLanguage): VoiceCommandPh
   return phrases;
 }
 
-/**
- * Every default demonstrative phrase of a mark Command in one language, for
- * the gates only: `verb target dem` for every verb phrase and the bare
- * `target dem`. Never listed in the Shortcut Editor.
- */
 export function voiceThatPhrases(language: DictationLanguage): VoiceCommandPhrase[] {
   const vocabulary = VOICE_VOCABULARY[language];
   const phrases: VoiceCommandPhrase[] = [];

@@ -30,19 +30,12 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/**
- * Drops the Book's Versions that Version Retention does not keep (ADR 0033),
- * with the content only they referenced. Call inside withVersionWrites.
- * Returns the dropped ids.
- */
 export async function applyVersionRetention(
   db: Awaited<ReturnType<typeof getDatabase>>,
   bookId: string,
   now = nowSeconds(),
   { upgrading = false }: { upgrading?: boolean } = {}
 ): Promise<string[]> {
-  // History older than this Release is pruned only by the upgrade, after its
-  // safety Backup; until then nothing is dropped.
   if (!upgrading && (await isVersionUpgradePending(db))) return [];
   const rows = await db.select<{ id: string; trigger_type: string; created_at: number }[]>(
     "SELECT id, trigger_type, created_at FROM book_versions WHERE book_id = ?",
@@ -57,7 +50,6 @@ export async function applyVersionRetention(
   return dropped;
 }
 
-/** Remembers that a Version's remote copy must be tombstoned on the next sync. */
 async function recordVersionTombstone(
   db: Awaited<ReturnType<typeof getDatabase>>,
   versionId: string,
@@ -73,12 +65,6 @@ function generateId(): string {
   return crypto.randomUUID();
 }
 
-/**
- * Strip fields that change on every write but don't represent user-meaningful
- * content. Two snapshots with identical text/structure must produce the same
- * dedup hash regardless of when they were saved, otherwise triggers that flush
- * the editor first (e.g. "close") create a fresh version on every fire.
- */
 function contentHashInput(snapshot: BookSnapshot): string {
   return JSON.stringify({
     book: {
@@ -133,7 +119,6 @@ interface VersionStore {
   pageSize: number;
   isLoading: boolean;
   error: string | null;
-  /** Bytes the current Book's history takes; null until it is measured. */
   historyBytes: number | null;
 
   loadVersions: (bookId: string, page?: number, pageSize?: number) => Promise<void>;
@@ -188,8 +173,6 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
   historyBytes: null,
 
   loadVersions: async (bookId, page = 1, pageSize = DEFAULT_VERSIONS_PAGE_SIZE) => {
-    // First load of this book in the session applies Version Retention. Page
-    // navigation (same currentBookId) skips it.
     const isFirstLoad = get().currentBookId !== bookId;
 
     set({
@@ -199,7 +182,6 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       pageSize,
     });
 
-    // Retention is non-fatal: if it fails we still want to render the page.
     if (isFirstLoad) {
       try {
         const db = await getDatabase();
@@ -238,8 +220,6 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       const db = await getDatabase();
       const now = nowSeconds();
 
-      // A close Checkpoint right after another Version adds history without
-      // adding safety: the Book was just saved (#612).
       if (input.triggerType === "close") {
         const recent = await db.select<{ id: string }[]>(
           "SELECT id FROM book_versions WHERE book_id = ? AND created_at > ? LIMIT 1",
@@ -250,12 +230,8 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
 
       const snapshotStr = await serializeBook(input.bookId);
       const snapshot = JSON.parse(snapshotStr) as BookSnapshot;
-      // Hash the content-normalized snapshot so flushes that bump updatedAt
-      // without changing text don't create new versions.
       const checksum = await computeChecksum(contentHashInput(snapshot));
 
-      // Dedup: skip creation if the most recent version of this book has the
-      // same content checksum. Applies across all trigger types.
       const lastVersions = await db.select<Record<string, unknown>[]>(
         `SELECT checksum FROM book_versions
          WHERE book_id = ?
@@ -286,8 +262,6 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
         )
       );
 
-      // Version Retention runs after every automatic Checkpoint. Named
-      // Versions, pre-restore, and Plugin Checkpoints are always kept.
       const prunedCount = RETAINED_AUTOMATIC_TRIGGERS.includes(input.triggerType)
         ? (await applyVersionRetention(db, input.bookId, now)).length
         : 0;
@@ -303,9 +277,6 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
         syncedAt: null,
       };
 
-      // Keep the visible page in sync when the user is browsing this book's history.
-      // We only mutate the visible slice when the new row would land on page 1
-      // (rows are sorted newest-first); other pages get refreshed lazily on navigation.
       set((state) => {
         if (state.currentBookId !== input.bookId) return {};
         const newTotal = state.totalCount + 1 - prunedCount;
@@ -329,39 +300,26 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
   },
 
   restoreVersion: async (versionId: string, options?: RestoreOptions) => {
-    // Open editors save first, so the pre-restore version holds the latest text
-    // instead of losing it when the restored content replaces the editor. A
-    // failed save rejects before anything is touched.
     await flushPendingEdits();
     const db = await getDatabase();
 
-    // Load the target Version, whatever format it is stored in.
     const stored = await readVersionSnapshot(db, versionId);
     if (!stored) {
       throw new Error("Version not found");
     }
     const { bookId, snapshot } = stored;
 
-    // Create pre-restore version
     await useVersionStore.getState().createVersion({
       bookId,
       triggerType: "pre-restore",
       name: options?.preRestoreName,
     });
 
-    // A local apply reads as a fresh local edit (timestamps move to now),
-    // persists through the book write path, and emits the local Change so
-    // Auto Sync picks the restored book up and open views refresh through the
-    // Change Feed. Resolves with the rows as stored.
     const applied = await applyBookSnapshot(snapshot, "local");
-    // Re-fetch page 1 so the new pre-restore version is visible on top.
     await useVersionStore.getState().loadVersions(bookId, 1);
     return applied;
   },
 
-  // Version metadata never changes on the sync server, so renaming makes a new
-  // Named Version over the same content and tombstones the old one: the name
-  // reaches every device, and Version Retention always keeps it (ADR 0033).
   renameVersion: async (versionId: string, name: string) => {
     const db = await getDatabase();
     await withVersionWrites(async () => {
@@ -393,8 +351,6 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
         },
       ]);
       await deleteVersionRows(db, [versionId]);
-      // Always: a push may still be uploading it, and tombstoning a key the
-      // server never had only leaves a small deleted row.
       await recordVersionTombstone(db, versionId, row.book_id);
     });
 
@@ -411,13 +367,9 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       );
       await deleteVersionRows(db, [versionId]);
       const row = rows[0];
-      // Without the tombstone the next sync would pull the Version back, even
-      // one whose push is still uploading.
       if (row) await recordVersionTombstone(db, versionId, row.book_id);
     });
 
-    // Reload the current page so totalCount and the visible slice stay correct
-    // (the page may now have one fewer row, or we may have dropped off the last page).
     const { currentBookId, currentPage, pageSize } = get();
     if (currentBookId) {
       await get().loadVersions(currentBookId, currentPage, pageSize);

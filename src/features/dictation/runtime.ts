@@ -1,4 +1,3 @@
-// Wires the Dictation Session to this build's platform ports, once.
 import { MODEL_CATALOG } from "@/features/dictation/catalog";
 import { createModelStore, type ModelStore } from "@/features/dictation/model-store";
 import { createRouter } from "@/features/dictation/router";
@@ -49,7 +48,6 @@ let unsubscribeEnabled: (() => void) | null = null;
 let unsubscribeVoice: (() => void) | null = null;
 
 export function getDictation(): Promise<DictationRuntime> {
-  // A failed build (worker or native host failed to load) must not disable Dictation for the whole run.
   runtime ??= build().catch((error: unknown) => {
     runtime = null;
     throw error;
@@ -65,20 +63,10 @@ export function resetDictationForTests(): void {
   runtime = null;
 }
 
-/**
- * A loaded model is released this long after Dictation stops: a speech model
- * holds tens to hundreds of MB, and most writing happens between dictations.
- * The next start loads it again, behind the Session's "loading" status.
- */
 export const DICTATION_IDLE_UNLOAD_MS = 180_000;
 
-/**
- * Wraps a host so its model unloads after `idleMs` with nothing loading or
- * listening. Any load or start cancels the pending unload.
- */
 export function withIdleUnload(host: RecognizerHost, idleMs: number): RecognizerHost {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  // A start not yet followed by a stop: the model is in use.
   let listening = false;
   const cancel = () => {
     if (timer !== null) clearTimeout(timer);
@@ -91,8 +79,6 @@ export function withIdleUnload(host: RecognizerHost, idleMs: number): Recognizer
       if (!listening) void host.dispose().catch(() => {});
     }, idleMs);
   };
-  // Each method hands back the host's own promise, so callers see the same
-  // settle timing as without the wrapper; the bookkeeping rides alongside.
   const after = (promise: Promise<void>, settled: () => void) => {
     promise.then(settled, settled);
     return promise;
@@ -101,7 +87,6 @@ export function withIdleUnload(host: RecognizerHost, idleMs: number): Recognizer
     ...host,
     load(spec, language) {
       cancel();
-      // A load that no start follows (the author cancelled) still unloads.
       return after(host.load(spec, language), () => {
         if (!listening) schedule();
       });
@@ -148,8 +133,6 @@ async function build(): Promise<DictationRuntime> {
   let selectedModel: ModelSpec | null = null;
   let selectedLanguage: DictationLanguage = "es";
   let interpreterState = INITIAL_INTERPRETER_STATE;
-  // The author's switches, aliases, and Vocabulary feed the table; so do the
-  // picked model's capabilities, which set the entries' defaults.
   const buildTable = (language: DictationLanguage): PhraseTable =>
     buildPhraseTable(language, {
       settings: useDictationStore.getState().spokenPunctuation[language],
@@ -170,13 +153,9 @@ async function build(): Promise<DictationRuntime> {
     modelFor: (language) => {
       const { installed, selectedModel: selected } = useDictationStore.getState();
       const picked = pickModel(language, models.available(), installed, selected);
-      // A Phrase Recording asks before it pauses anything: a language with no
-      // model must leave the running Session's model and tables alone.
       if (!picked) return null;
       selectedLanguage = language;
       selectedModel = picked;
-      // No state reset here: a stop resets it through its notice, and a
-      // recording's pause is silent, so the all-caps lock outlives it.
       phraseTables = { ...phraseTables, [language]: buildTable(language) };
       return selectedModel;
     },
@@ -201,14 +180,9 @@ async function build(): Promise<DictationRuntime> {
         ...(output.capsLock !== undefined ? { capsLock: output.capsLock } : {}),
       };
     }),
-    // Voice Commands run on the target's editor; the Tutorial blocks them
-    // exactly like Shortcuts, so only its own skip works while a run is on.
     voiceCommandsAllowed: () => !isTutorialStatusActive(useTutorialStore.getState().status),
-    // Commands outside the editor's keymap run through the Command Runner.
     runCommand: (id) => runCommand(id, { source: "voice" }),
     isEditorCommand: isEditorKeymapCommand,
-    // A Command whose dialog puts the caret in a text field opens the hand-off
-    // window too, so lines spoken before the field takes focus land in it.
     isNavigatingCommand,
     notify: (notice) => {
       if (notice.kind === "stopped") interpreterState = INITIAL_INTERPRETER_STATE;
@@ -239,9 +213,6 @@ async function build(): Promise<DictationRuntime> {
   useDictationStore.setState({ support });
   if (support.supported) await refreshInstalled();
 
-  // Turning Dictation off mid-session releases the microphone; a Spoken
-  // Punctuation or Vocabulary change rebuilds the tables the next line is
-  // matched against.
   unsubscribeEnabled = useDictationStore.subscribe((state, previous) => {
     if (!state.enabled && previous.enabled) void session.stop();
     if (
@@ -251,7 +222,6 @@ async function build(): Promise<DictationRuntime> {
       phraseTables = { en: buildTable("en"), es: buildTable("es") };
     }
   });
-  // Custom Voice Commands live with the Custom Shortcuts (ADR 0012, ADR 0014).
   unsubscribeVoice = useShortcutSettingsStore.subscribe((state, previous) => {
     if (state.shortcuts.voice !== previous.shortcuts.voice) {
       phraseTables = { en: buildTable("en"), es: buildTable("es") };
@@ -278,8 +248,6 @@ async function build(): Promise<DictationRuntime> {
           spec.files.reduce((sum, f) => sum + f.bytes, 0)
         );
         await models.install(spec, progress, controller.signal);
-        // Publish the model and its selection together so overlapping downloads
-        // see the first completion before the asynchronous installed-model refresh.
         useDictationStore.setState((state) => {
           const installedModels = models
             .available()
@@ -299,8 +267,6 @@ async function build(): Promise<DictationRuntime> {
           };
         });
       } catch (error) {
-        // The session notifies for engine errors; the download reports its own
-        // failure the same way, then the caller still sees the rejection.
         notify({
           kind: "error",
           code: toDictationError(error, "download_failed").code,

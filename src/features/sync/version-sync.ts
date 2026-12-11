@@ -19,14 +19,6 @@ import {
 } from "@/features/versions/content-store";
 import { retainVersions } from "@/features/versions/retention";
 
-// Version sync (ADR 0033). Version Retention runs over this device's Versions
-// and the remote list, which carries metadata but no content, before anything
-// is downloaded: only Versions the rule keeps are pulled or pushed, local ones
-// it drops are deleted, and remote ones it drops are tombstoned (marked deleted
-// with their content cleared). A remote tombstone wins over a local copy. Every
-// device computes the same kept set from the same union, so they converge
-// without remembering what they pruned.
-
 export interface VersionSyncDirection {
   push: boolean;
   pull: boolean;
@@ -45,7 +37,6 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/** Tombstones remote copies of Versions deleted or renamed on this device. */
 async function pushPendingTombstones(bookId: string): Promise<void> {
   const db = await getDatabase();
   const pending = await db.select<{ version_id: string }[]>(
@@ -57,7 +48,6 @@ async function pushPendingTombstones(bookId: string): Promise<void> {
       await softDeleteObject("version", version_id, undefined, bookId);
       await db.execute("DELETE FROM version_tombstones WHERE version_id = ?", [version_id]);
     } catch (error) {
-      // The row stays, so the next sync retries it.
       console.warn(`Version sync: could not tombstone version ${version_id}`, error);
     }
   }
@@ -69,8 +59,6 @@ export async function syncVersions(
   direction: VersionSyncDirection
 ): Promise<void> {
   const db = await getDatabase();
-  // Until the upgrade has taken its safety Backup, nothing may drop a Version
-  // here or on the server; the next sync after it runs catches up.
   if (await isVersionUpgradePending(db)) return;
 
   if (direction.push) await pushPendingTombstones(bookId);
@@ -114,7 +102,6 @@ export async function syncVersions(
     nowSeconds()
   );
 
-  // Local copies the rule drops, or that another device tombstoned.
   const dropLocal = localRows
     .filter((row) => tombstoned.has(row.id) || !keep.has(row.id))
     .map((row) => row.id);
@@ -123,9 +110,6 @@ export async function syncVersions(
   }
 
   if (direction.push) {
-    // Push kept local Versions the remote lacks. A single failed push must not
-    // abort the whole version sync; synced_at is only stamped after a
-    // successful push, so a skipped version retries next sync.
     for (const local of localRows) {
       if (!keep.has(local.id) || remoteIds.has(local.id) || tombstoned.has(local.id)) continue;
       try {
@@ -153,7 +137,6 @@ export async function syncVersions(
       }
     }
 
-    // Remote Versions the rule drops lose their content on the server.
     for (const remote of liveRemotes) {
       if (keep.has(remote.versionId)) continue;
       try {
@@ -165,10 +148,6 @@ export async function syncVersions(
   }
 
   if (direction.pull) {
-    // Pull only kept remote Versions this device lacks. AES-GCM authenticates
-    // each blob on decrypt, so a corrupt or tampered payload throws. Each
-    // version is isolated so one bad blob cannot abort the whole sync, but a
-    // wrong passphrase, which fails every version, is surfaced.
     for (const remote of liveRemotes) {
       if (!keep.has(remote.versionId) || localIds.has(remote.versionId)) continue;
       try {
@@ -206,11 +185,6 @@ export async function syncVersions(
   }
 }
 
-/**
- * Tombstones remote Versions of Books deleted remotely, so a deleted Book's
- * history stops taking server space. Only Books explicitly deleted count: a
- * Book not yet pushed has no remote Versions either.
- */
 export async function tombstoneVersionsOfDeletedBooks(): Promise<void> {
   const [versions, deletedBooks, liveBooks] = await Promise.all([
     listObjects("version"),

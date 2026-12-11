@@ -13,22 +13,13 @@ export type PhraseRecordingMessage =
   | { kind: "error"; code: DictationErrorCode; language?: DictationLanguage };
 
 export interface PhraseRecording {
-  /** False when Dictation is off or unsupported here: the field shows no record button. */
   available: boolean;
-  /** This field's recording is under way. */
   recording: boolean;
   message: PhraseRecordingMessage | null;
   toggle(): void;
-  /** Drops the last message, for when the author edits the field. */
   clearMessage(): void;
 }
 
-/**
- * A Phrase Recording for one phrase field: the record button's state, the
- * `dictation.recordPhrase` binding while the field holds the caret, Escape to
- * cancel, and the message the field shows. The line lands through `onHeard`,
- * which replaces the field's draft; nothing is submitted.
- */
 export function usePhraseRecording({
   language,
   fieldRef,
@@ -59,7 +50,6 @@ export function usePhraseRecording({
     recordingRef.current = true;
     setRecording(true);
     setMessage({ kind: "listening", language });
-    // The line lands in the field, and Escape there cancels: the caret stays in it.
     fieldRef.current?.focus();
     void getDictation()
       .then((runtime) => runtime.session.recordPhrase(language))
@@ -87,8 +77,6 @@ export function usePhraseRecording({
     else start();
   }, [cancel, start]);
 
-  // The Command is live only where it can act: a phrase field holding the
-  // caret, or its own recording under way.
   useEffect(() => {
     const doc = fieldRef.current?.ownerDocument ?? document;
     const update = () =>
@@ -106,8 +94,6 @@ export function usePhraseRecording({
     enabled: available && (fieldFocused || recording),
   });
 
-  // Escape cancels the recording before a dialog or an edit form sees it:
-  // the capture phase on window runs ahead of every other key handler.
   useEffect(() => {
     if (!recording) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -120,7 +106,6 @@ export function usePhraseRecording({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [recording, cancel]);
 
-  // A recording belongs to its field and its language: leaving either ends it.
   useEffect(() => cancel, [language, cancel]);
   useEffect(() => {
     if (!available) cancel();

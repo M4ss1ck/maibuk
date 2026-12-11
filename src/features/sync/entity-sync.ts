@@ -1,14 +1,3 @@
-// Entity Sync: the one shared Push, Pull, and Conflict flow every Synced Item
-// follows (Book, Note, or Canvas, each with its own adapter).
-// Per-kind behavior lives in an EntitySyncAdapter; this module owns the
-// orchestration — three-way decision via decideSyncAction, conflict and
-// Deletion Review handling, Deleted Elsewhere resolution, pre-sync backup and
-// pending-edits flush ordering, Sync Log events, and SyncAction results —
-// exactly as the per-kind copies behaved before.
-//
-// This module never imports UI stores. Store state (settings, versions,
-// auth) is resolved at the public boundary in sync-engine.ts and passed in
-// through the adapter hooks and the run context.
 import { decideSyncAction } from "@/features/sync/sync-decision";
 import { clearSyncBase, getSyncBase, setSyncBase } from "@/features/sync/sync-state";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
@@ -37,38 +26,19 @@ export interface LocalEntry {
   updatedAt: number;
 }
 
-/**
- * Per-kind behavior for one synced kind. Local reads/writes go through the
- * existing serializer and checksum paths; remote operations go through the
- * Remote port (never directly to the client). The book adapter's beforePull
- * takes the pre-pull Checkpoint; notes have no beforePull.
- */
 export interface EntitySyncAdapter<TSnapshot> {
   entityType: EntityRemoteKind;
-  /** Capitalized kind for log and Conflict messages ("Book", "Note"). */
   label: string;
   listLocal(): Promise<LocalEntry[]>;
   getLocalUpdatedAt(id: string): Promise<number>;
   getTitle(id: string): Promise<string>;
-  /** Snapshot JSON plus its normalized checksum. */
   snapshotChecksums(id: string): Promise<{ json: string; checksum: string }>;
-  /**
-   * Legacy checksum of the raw snapshot, or null when the kind has no
-   * pre-checksum history to adopt (notes). Lets an unchanged item adopt its
-   * base instead of conflicting on the first sync after upgrading.
-   */
   legacyRawChecksum(json: string): Promise<string | null>;
   titleOfSnapshot(snapshot: TSnapshot): string;
   applySnapshot(snapshot: TSnapshot): Promise<void>;
   removeLocal(id: string): Promise<void>;
   currentChecksum(id: string): Promise<string>;
   beforePull?(id: string): Promise<void>;
-  /**
-   * Whether this item may be uploaded. A canvas stored from a newer
-   * schemaVersion than this client understands is read-only here and must
-   * never be pushed back from any branch (ADR 0006). Kinds without newer
-   * schemas omit the hook and are always pushable.
-   */
   canPush?(id: string): Promise<boolean>;
 }
 
@@ -77,10 +47,8 @@ export interface EntitySyncContext {
   onConflict: ConflictResolver;
   options: SyncOptions;
   remote: EntityRemote;
-  /** Pre-sync safety backup, taken once per run (owned by sync-engine). */
   ensureBackup(): Promise<void>;
   emitLog(entry: Omit<SyncLogEntry, "id" | "timestamp">): void;
-  /** Items found Deleted Elsewhere, waiting for the author's confirmation. */
   queueRemoteDeletionReview(item: SyncDeletionReviewItem): void;
 }
 
@@ -98,7 +66,6 @@ function assertOnline(): void {
   }
 }
 
-/** Only a local item without a live remote row can collide with a deleted one. */
 async function listDeletionsIfNeeded(
   localIds: string[],
   liveIds: string[],
@@ -117,13 +84,6 @@ async function decryptSnapshot<T>(data: Uint8Array, passphrase: string): Promise
   }
 }
 
-/**
- * Pull one item through the same path for single pulls, conflict pulls, and
- * remote-only pulls: backup, fetch, decrypt, apply, re-checksum, base, log.
- * The per-kind pre-pull hook (the Book Checkpoint) runs only when pulling
- * over an existing local copy — a remote-only item has nothing to snapshot,
- * same as the old inline pull loops.
- */
 export async function pullEntity<TSnapshot>(
   adapter: EntitySyncAdapter<TSnapshot>,
   id: string,
@@ -182,10 +142,6 @@ async function removeDeletedElsewhere<TSnapshot>(
   return "pulled";
 }
 
-// The item exists here, but its remote row is soft-deleted. That row still
-// holds the server's unique identity, so the item is never re-created: an
-// unedited copy follows the deletion once the user confirms it, and an edited
-// one asks whether to restore it (update the deleted row) or delete it here.
 async function resolveRemoteDeletion<TSnapshot>(
   ctx: EntitySyncContext,
   deletionCtx: RemoteDeletionContext<TSnapshot>,
@@ -196,8 +152,6 @@ async function resolveRemoteDeletion<TSnapshot>(
   const { label } = adapter;
   const { options } = ctx;
   const base = await getSyncBase(adapter.entityType, entityId);
-  // Without a base this copy was never agreed with the server (a restore, or a
-  // first sync here), so it may hold work the deletion never saw.
   const editedHere = !base || base.localChecksum !== localChecksum;
 
   if (!editedHere || options.direction === "pull") {
@@ -232,8 +186,6 @@ async function resolveRemoteDeletion<TSnapshot>(
       return "skipped";
     }
 
-    // The confirmation covered the copy the user reviewed. Land any pending
-    // editor save and re-check, so an edit made since is not deleted with it.
     await flushPendingEdits();
     if ((await adapter.currentChecksum(entityId)) !== localChecksum) {
       ctx.emitLog({
@@ -248,9 +200,6 @@ async function resolveRemoteDeletion<TSnapshot>(
     return removeDeletedElsewhere(ctx, deletionCtx);
   }
 
-  // A read-only item (a newer-schema canvas) can never be pushed back, so the
-  // push side of this conflict does not exist: the remote change wins without
-  // asking, the same rule as the edit/edit conflict below.
   if (!canPushItem) {
     ctx.emitLog({
       level: "warning",
@@ -300,11 +249,6 @@ export interface BatchSeen {
   deletions: RemoteDeletionMeta[];
 }
 
-/**
- * Sync one local item: three-way decision against the last-synced base, then
- * push, pull, or Conflict. Shared by single syncs and batch loops; the batch
- * loop passes the remote listing and its precomputed timestamp.
- */
 export async function syncEntity<TSnapshot>(
   adapter: EntitySyncAdapter<TSnapshot>,
   id: string,
@@ -317,10 +261,7 @@ export async function syncEntity<TSnapshot>(
 
   const { json, checksum: localChecksum } = await adapter.snapshotChecksums(id);
   const title = await adapter.getTitle(id);
-  // A read-only item (a newer-schema canvas) is never pushed from any branch.
   const canPushItem = adapter.canPush ? await adapter.canPush(id) : true;
-  // The batch loop reuses its listing query's timestamp when available,
-  // avoiding a redundant per-item query.
   const localUpdatedAt = precomputedLocalUpdatedAt ?? (await adapter.getLocalUpdatedAt(id));
 
   const remote = seen.remotes.find((r) => r.entityId === id);
@@ -343,12 +284,8 @@ export async function syncEntity<TSnapshot>(
     const encrypted = await encryptToBuffer(json, ctx.passphrase);
     const blob = new Blob([encrypted]);
     try {
-      // A local-only item has no remote row yet: create it (no remoteId argument).
       await ctx.remote.pushBlob(adapter.entityType, id, blob, localChecksum, remoteId);
     } catch (error) {
-      // The server's 50 MB content limit rejects the upload. Canvases with
-      // embedded images can reach it; clients set no cap themselves. Name the
-      // item clearly and keep syncing everything else.
       if (isContentSizeLimitError(error)) {
         ctx.emitLog({
           level: "error",
@@ -400,10 +337,6 @@ export async function syncEntity<TSnapshot>(
 
   const base = await getSyncBase(adapter.entityType, id);
 
-  // Items pushed before the checksum ignored navigation state carry the raw
-  // snapshot checksum. An unchanged item still matches it: adopt it as the
-  // base instead of reporting a conflict on the first sync after upgrading.
-  // Kinds without that history (notes) return null and skip this branch.
   if (
     !base &&
     remote.checksum !== localChecksum &&
@@ -455,8 +388,6 @@ export async function syncEntity<TSnapshot>(
   if (decision === "push") return push(remote.remoteId);
 
   if (decision === "pull") {
-    // Only the remote changed, so nobody was asked. Land any pending editor
-    // save and re-check: an edit made while this sync ran must not be replaced.
     if (options.direction === "bidirectional") {
       await flushPendingEdits();
       if ((await adapter.currentChecksum(id)) !== localChecksum) {
@@ -473,9 +404,6 @@ export async function syncEntity<TSnapshot>(
     return pullEntity(adapter, id, remote, ctx, { title, remoteOnly: false });
   }
 
-  // Both sides changed (or no base and the remote looks newer): ask — unless
-  // this item can never be pushed, in which case the remote change wins
-  // without asking.
   if (!canPushItem) {
     logPushRefused();
     return pullEntity(adapter, id, remote, ctx, { title, remoteOnly: false });
@@ -516,14 +444,6 @@ export async function syncEntity<TSnapshot>(
   return pullEntity(adapter, id, remote, ctx, { title, remoteOnly: false });
 }
 
-/**
- * Sync every local item of one kind, then pull remote-only items through the
- * same pullEntity path as single pulls. Returns the per-item actions and
- * whether the user cancelled at a conflict. The optional afterItem hook runs
- * after each landed item (local syncs and remote-only pulls, but not
- * tombstone skips or missing blobs); it is how the engine reconciles per-book
- * versions without teaching this module about versions.
- */
 export async function syncEntityBatch<TSnapshot>(
   adapter: EntitySyncAdapter<TSnapshot>,
   ctx: EntitySyncContext,
@@ -554,7 +474,6 @@ export async function syncEntityBatch<TSnapshot>(
     }
   }
 
-  // Pull remote-only items (no local data — auto-pull, no conflict dialog)
   if (canPull(ctx.options.direction)) {
     for (const remote of remotes) {
       if (localIds.has(remote.entityId)) continue;
@@ -574,8 +493,6 @@ export async function syncEntityBatch<TSnapshot>(
       const action = await pullEntity(adapter, remote.entityId, remote, ctx, {
         remoteOnly: true,
       });
-      // A missing blob pulls nothing: no action, no follow-up — same as the
-      // old inline loops' `continue`.
       if (action === "skipped") continue;
       await hooks?.afterItem?.(remote.entityId, action, seen);
       actions.push(action);
@@ -601,18 +518,12 @@ function toDeletionReviewItem(tombstone: {
   };
 }
 
-/** One registered delete path per synced kind. Every Synced Item kind (book, note, canvas) has an entry; a tombstone whose kind has none is skipped, never sent to another kind's delete. */
 export interface EntityDeletionHandler {
   deleteRemote(entityId: string): Promise<void>;
 }
 
 export type EntityDeletionRegistry = Partial<Record<SyncEntityType, EntityDeletionHandler>>;
 
-/**
- * Carry confirmed deletions to the server through the adapter registry keyed
- * by entityType. A tombstone whose kind has no registered handler is skipped
- * and left pending — never sent to another kind's delete.
- */
 export async function processPendingDeletions(
   registry: EntityDeletionRegistry,
   entityTypes: SyncEntityType[],

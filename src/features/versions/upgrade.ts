@@ -14,13 +14,6 @@ import {
 } from "@/features/versions/content-store";
 import { applyVersionRetention, withVersionWrites } from "@/features/versions/store";
 
-// Brings Version storage up to ADR 0032/0033 on every launch, in the
-// background. Each step is idempotent, so there is no marker to get wrong:
-// a Library with no inline Versions left only gets Version Retention, and one
-// restored from an old Backup is upgraded again. The space comes back when
-// compactLibrary runs on the next open.
-
-/** Inline Versions converted per transaction, so the Library is never locked for long. */
 export const UPGRADE_BATCH_SIZE = 10;
 
 async function createSafetyBackup(): Promise<void> {
@@ -29,7 +22,6 @@ async function createSafetyBackup(): Promise<void> {
   await service.createBackup("pre-restore");
 }
 
-/** The safety Backup failed, so nothing was pruned or converted. */
 export class UpgradeBackupError extends Error {
   constructor(readonly cause: unknown) {
     super("Version storage upgrade needs a safety Backup first");
@@ -45,7 +37,6 @@ export interface UpgradeResult {
 export async function upgradeVersionStorage(
   safetyBackup: () => Promise<void> = createSafetyBackup
 ): Promise<UpgradeResult> {
-  // No Version is ever kept of the Tutorial Library (ADR 0008).
   if (isTutorialLibraryActive()) return { dropped: 0, converted: 0 };
   const db = await getDatabase();
 
@@ -53,8 +44,6 @@ export async function upgradeVersionStorage(
     "SELECT id FROM book_versions WHERE format = ? LIMIT 1",
     [VERSION_FORMAT_INLINE]
   );
-  // The first upgrade deletes history it cannot bring back, so a Backup comes
-  // first; if it fails, nothing is touched and the next launch tries again.
   if (legacy.length > 0) {
     try {
       await safetyBackup();
@@ -105,11 +94,6 @@ let upgradeRunning = false;
 let upgradeRequested = false;
 let currentUpgrade: Promise<void> = Promise.resolve();
 
-/**
- * Single-flight: a request that lands while an upgrade runs (a Restore in the
- * middle of it) runs once more after it, so restored Versions are not left
- * until the next launch.
- */
 function runUpgrade(): void {
   if (upgradeRunning) {
     upgradeRequested = true;
@@ -123,8 +107,6 @@ function runUpgrade(): void {
         "[versions] upgrade failed; it runs again next launch or after a Restore",
         error
       );
-      // Until a safety Backup succeeds, history is neither pruned nor synced;
-      // the author has to know, or the Library stays large without a sign.
       if (error instanceof UpgradeBackupError) toast.error(i18n.t("versions.upgradeBackupFailed"));
     })
     .then(() => {
@@ -133,17 +115,10 @@ function runUpgrade(): void {
     });
 }
 
-/** Resolves once no upgrade runs and none is queued; tests await it so no run leaks into the next test. */
 export async function settleVersionStorageUpgradeForTests(): Promise<void> {
   while (upgradeRunning) await currentUpgrade;
 }
 
-/**
- * Runs the upgrade after the launch Backup, so they never compete, and again
- * whenever old Versions can have come back: a Restore, a loaded Database File,
- * a Reset, or the author's Library returning after the Tutorial. Returns a
- * function that stops listening.
- */
 export function scheduleVersionStorageUpgrade(): () => void {
   let stopListening = (): void => {};
   const start = (): void => {

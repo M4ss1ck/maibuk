@@ -1,8 +1,3 @@
-// Remote port for Entity Sync: the narrow interface over the sync server that
-// the generic entity flow speaks. The production adapter wraps the PocketBase
-// client functions; tests use the in-memory adapter under src/test/support/.
-// Versions and metrics stay their own modules (ADR 0007) and may share only
-// this port — they are not part of the adapter shape.
 import {
   deleteRemoteBook,
   deleteRemoteCanvas,
@@ -62,7 +57,6 @@ function toItemMeta(
   };
 }
 
-/** Production adapter: the same client functions the engine always called. */
 export const pocketBaseRemote: EntityRemote = {
   async list(kind) {
     if (kind === "book") {
@@ -91,7 +85,6 @@ export const pocketBaseRemote: EntityRemote = {
   },
 
   async pushBlob(kind, entityId, data, checksum, remoteId) {
-    // A local-only item has no remote row yet: create it (no remoteId argument).
     if (kind === "book") {
       if (remoteId === undefined) {
         await pushBookBlob(entityId, data, checksum);

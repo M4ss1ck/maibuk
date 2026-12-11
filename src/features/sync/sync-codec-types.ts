@@ -1,7 +1,5 @@
 import type { SyncCryptoErrorCode } from "@/features/sync/crypto";
 
-// Main thread -> Worker. Binary payloads travel as owned ArrayBuffers so the
-// worker receives them via transfer instead of structured-clone copies.
 export type CodecRequest =
   | { id: number; op: "stringify"; value: unknown }
   | { id: number; op: "parse"; text: string }
@@ -15,9 +13,6 @@ export type CodecRequest =
   | { id: number; op: "checksum"; text: string }
   | { id: number; op: "dumpHasData"; buffer: ArrayBuffer };
 
-// Worker -> Main thread. Successful binary results are transferred back as
-// owned ArrayBuffers; failures carry the error name/message (plus the
-// SyncCryptoError code when applicable) so the service can reconstruct them.
 export type CodecResponse =
   | {
       id: number;

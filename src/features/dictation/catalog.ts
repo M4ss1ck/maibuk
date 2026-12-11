@@ -1,20 +1,10 @@
-// The Dictation Models Maibuk offers. The data lives in catalog.json, generated
-// by scripts/gen-dictation-catalog.mjs from Moonshine's pinned metadata plus
-// pinned Hugging Face files (sherpa-onnx models, issue #663). Adding a language
-// or a model size is a new entry there; no other code changes. Moonshine's
-// Spanish streaming models output lowercase text without punctuation (spike,
-// 2026-09-27): see `capabilities`.
 import data from "@/features/dictation/catalog.json";
 import type { DictationPlatform, ModelSpec } from "@/features/dictation/types";
 
-// The JSON's inferred type is a union of per-entry shapes (sherpa entries carry
-// other engineOptions keys) that TypeScript cannot compare to ModelSpec; the
-// shape is checked by validateCatalog, which the catalog test runs.
 export const MODEL_CATALOG: readonly ModelSpec[] = data as unknown as ModelSpec[];
 
 const CHECKSUM = /^[A-Za-z0-9+/]{6}==$/;
 
-/** Problems with a catalog, one message each; empty when valid. */
 export function validateCatalog(catalog: readonly ModelSpec[]): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();

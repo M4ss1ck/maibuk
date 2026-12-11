@@ -1,26 +1,16 @@
 import { findSentenceStartOffset } from "@/features/dictation/interpreter";
 import type { DictationEdit } from "@/features/dictation/router";
 
-/** Scratch that reaches back this many dictated sentences. */
 export const MAX_DICTATED_SENTENCES = 10;
 
-// No space after whitespace or an opening mark (¿ ¡ « “ ( [ { — –).
 export const NO_SPACE_AFTER = /[\s([{"'“‘«¿¡—–-]/;
 
 export function isSentenceEndMark(ch: string): boolean {
   return ch === "." || ch === "?" || ch === "!";
 }
 
-/** Closing marks a sentence end takes with it: `hola.»` is one sentence. */
 export const SENTENCE_CLOSERS = new Set(["»", "”", "’", '"', "'", ")", "]", "}"]);
 
-/**
- * Split one text slice into dictated sentences. Shares the interpreter's
- * boundary rule (`.`, `?`, `!`, hard breaks). A hard break belongs to the
- * sentence after it, so scratching that sentence removes the break too.
- * Spaces after a mark belong to the next sentence, so scratching leaves no
- * trailing space.
- */
 export function splitSliceIntoSentences(sliceText: string): { start: number; end: number }[] {
   const bounds: { start: number; end: number }[] = [];
   let start = 0;
@@ -73,7 +63,6 @@ export function isVerbatimField(el: Element): boolean {
   return el.closest('[data-dictation="verbatim"]') !== null;
 }
 
-/** Keep context reads constant-size even in a very long field. */
 export const FIELD_BEFORE_LIMIT = 256;
 
 export interface FieldEditPlan {
@@ -86,7 +75,6 @@ export interface FieldEditPlan {
   layoutIgnored: boolean;
   dictatedStart: number;
   openerAt: number[];
-  /** The line replaced a selected range: earlier sentence positions no longer hold. */
   replacedSelection: boolean;
 }
 
@@ -128,7 +116,6 @@ export function planFieldEdits(
         if (at <= openerAt[i]) openerAt[i] += 1;
       }
       openerAt.push(at);
-      // A sentence that starts here starts with a capital (Spanish openers).
       const ch = out[at + 1];
       if (ch !== undefined && ch.toUpperCase() !== ch) {
         const upper = ch.toUpperCase();
@@ -208,14 +195,9 @@ export function recordFieldInsert(
   let base: FieldSentence[];
   let barrier = history.barrier;
   if (plan.replacedSelection || (history.expected !== null && valueBefore !== history.expected)) {
-    // The author edited the field since our last change, or the line replaced
-    // a selection: positions are unreliable, so the old sentences can never
-    // be scratched.
     base = [];
     barrier = history.barrier || history.entries.length > 0;
   } else {
-    // Dictation lands at a collapsed caret, so the head end is the
-    // selection end; a replaced selection collapses the same way.
     const headLen = plan.to;
     base = [];
     for (const entry of history.entries) {

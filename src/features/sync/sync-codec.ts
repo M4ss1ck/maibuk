@@ -12,16 +12,8 @@ import {
 } from "@/features/sync/sync-codec-handlers";
 import type { CodecRequest, CodecResponse } from "@/features/sync/sync-codec-types";
 
-// Offloads sync CPU work (JSON encode/decode, note normalization, AES-GCM
-// encrypt/decrypt, SHA-256 checksums, base64 loops, SQL dump scanning) to a
-// module Worker. Crypto delegates to the unchanged crypto.ts primitives, so
-// KDF iteration count, salt/IV layout, and SyncCryptoError codes are exactly
-// the ones callers already handle. Database and network I/O stay on the
-// caller — only synchronous serialization/encoding runs off-thread.
-
 type SuccessResponse = Extract<CodecResponse, { ok: true }>;
 type FailureResponse = Extract<CodecResponse, { ok: false }>;
-// Omit over a union collapses to shared keys only — distribute first.
 type DistributeOmit<T> = T extends unknown ? Omit<T, "id"> : never;
 
 interface PendingEntry {
@@ -29,11 +21,6 @@ interface PendingEntry {
   reject: (error: Error) => void;
 }
 
-/**
- * An idle codec Worker is stopped after this long: each Worker holds its own
- * JS heap (tens of MB in WebKitGTK), and a sync burst is followed by long gaps.
- * The next request starts a fresh one.
- */
 export const SYNC_CODEC_IDLE_STOP_MS = 30_000;
 
 let workerInstance: Worker | null = null;
@@ -70,7 +57,6 @@ function scheduleIdleStop(): void {
   cancelIdleStop();
   idleStopTimer = setTimeout(() => {
     idleStopTimer = null;
-    // Any request cancels this timer, so nothing is pending here.
     workerInstance?.terminate();
     workerInstance = null;
   }, SYNC_CODEC_IDLE_STOP_MS);
@@ -86,9 +72,7 @@ function failAllPending(reason: Error): void {
   if (workerInstance) {
     try {
       workerInstance.terminate();
-    } catch {
-      // Terminating a broken worker must not mask the original failure.
-    }
+    } catch {}
     workerInstance = null;
   }
 }
@@ -192,9 +176,6 @@ async function dispatch(
   const request = { ...init, id } as CodecRequest;
   cancelIdleStop();
   const worker = ensureWorker();
-  // Pure fallback runs only when no Worker constructor exists (tests,
-  // non-browser runtimes). A runtime worker failure rejects via failAllPending
-  // and resets the instance so the next request retries with a fresh worker.
   if (!worker) return runFallback(request);
   return new Promise<SuccessResponse>((resolve, reject) => {
     pending.set(id, { resolve, reject });
@@ -252,14 +233,11 @@ export async function normalizeCanvasSnapshotAsync(json: string): Promise<string
   return requiredJson(await dispatch({ op: "normalizeCanvas", json }), "normalizeCanvas");
 }
 
-// Returns a freshly owned transferable buffer — wrap it directly in a Blob,
-// no extra copy.
 export async function encryptToBuffer(plaintext: string, passphrase: string): Promise<ArrayBuffer> {
   return requiredBuffer(await dispatch({ op: "encrypt", plaintext, passphrase }), "encrypt");
 }
 
 export async function decryptBufferToText(data: Uint8Array, passphrase: string): Promise<string> {
-  // Copy before transferring so the caller's view is never detached.
   const buffer = toOwnedBuffer(data);
   const response = await dispatch({ op: "decrypt", buffer, passphrase }, [buffer]);
   return requiredText(response, "decrypt");

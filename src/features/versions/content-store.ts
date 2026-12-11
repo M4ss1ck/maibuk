@@ -2,24 +2,10 @@ import { computeChecksum } from "@/lib/checksum";
 import type { AtomicStatement, DatabaseAdapter } from "@/lib/platform/types";
 import type { BookSnapshot } from "@/features/sync/types";
 
-// A Version is a manifest over content-addressed text (ADR 0032): one row per
-// Chapter pointing at the sha256 of its HTML, and one row per Cover field.
-// Saving a Version stores only content no other Version holds yet; deleting
-// one sweeps only content nothing references any more. Rows written before
-// this format ("inline") keep the whole Book in `snapshot` and stay readable
-// forever, for old Backups and Database Files.
-
 export const VERSION_FORMAT_INLINE = "inline";
 export const VERSION_FORMAT_SPLIT = "split";
-/** An inline row the upgrade could not split: still read whole, never converted again. */
 export const VERSION_FORMAT_LEGACY = "legacy";
 
-// Every write to Version storage runs one at a time, and so does every reader
-// that must see it whole (a dump): a sweep must never remove content between a
-// new Version's lookup and its insert, two Checkpoints must never pass the
-// dedup check together, and a Backup must never hold a Version without its
-// content. Never call it from inside another withVersionWrites: it would wait
-// on itself.
 let versionWrites: Promise<unknown> = Promise.resolve();
 
 export function withVersionWrites<T>(work: () => Promise<T>): Promise<T> {
@@ -28,10 +14,6 @@ export function withVersionWrites<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/**
- * Whether inline Versions are still waiting for the upgrade. Until it has
- * taken its safety Backup and converted them, nothing drops a Version.
- */
 export async function isVersionUpgradePending(db: DatabaseAdapter): Promise<boolean> {
   const rows = await db.select<{ id: string }[]>(
     "SELECT id FROM book_versions WHERE format = ? LIMIT 1",
@@ -49,7 +31,6 @@ const COVER_ROLES = {
 } as const satisfies Record<string, keyof BookFields>;
 type CoverRole = keyof typeof COVER_ROLES;
 
-// Keeps every IN (...) list well under SQLite's bind-parameter limit.
 const HASH_LOOKUP_CHUNK = 500;
 
 export interface VersionRowInput {
@@ -64,7 +45,6 @@ export interface VersionRowInput {
 }
 
 interface SplitSnapshot {
-  /** The `snapshot` column: the Book without its Cover payload, and no Chapters. */
   bookJson: string;
   chapters: Array<{ chapterId: string; position: number; hash: string | null; meta: string }>;
   covers: Array<{ role: CoverRole; hash: string }>;
@@ -95,14 +75,11 @@ async function splitSnapshot(snapshot: BookSnapshot): Promise<SplitSnapshot> {
     chapters.push({
       chapterId: chapter.id,
       position,
-      // A null content stays null: hashing it as "" would restore an empty string.
       hash: content === null || content === undefined ? null : await store(content),
       meta: JSON.stringify(meta),
     });
   }
 
-  // chapterCount lets a reader refuse a Version whose manifest lost rows
-  // instead of restoring a Book with no Chapters.
   return {
     bookJson: JSON.stringify({ book, chapters: [], chapterCount: chapters.length }),
     chapters,
@@ -124,7 +101,6 @@ async function existingHashes(db: DatabaseAdapter, hashes: string[]): Promise<Se
   return found;
 }
 
-/** Content and manifest rows for one split Version; the Version row itself is the caller's. */
 async function manifestStatements(
   db: DatabaseAdapter,
   versionId: string,
@@ -133,7 +109,6 @@ async function manifestStatements(
   const present = await existingHashes(db, [...split.blobs.keys()]);
   const statements: AtomicStatement[] = [];
   for (const [hash, content] of split.blobs) {
-    // OR IGNORE: the same text may already be stored under its hash.
     if (!present.has(hash)) {
       statements.push({
         sql: "INSERT OR IGNORE INTO version_blobs (hash, content) VALUES (?, ?)",
@@ -157,11 +132,6 @@ async function manifestStatements(
   return statements;
 }
 
-/**
- * The statements that store a new Version in the split format. The caller runs
- * them in one executeAtomic, inside the version write lock, so a sweep cannot
- * remove content between the lookup here and the insert.
- */
 export async function insertSplitVersionStatements(
   db: DatabaseAdapter,
   row: VersionRowInput,
@@ -197,7 +167,6 @@ interface StoredVersionRow {
   format: string | null;
 }
 
-/** Rebuilds the whole Book a Version saved, whatever format it is stored in. */
 export async function readVersionSnapshot(
   db: DatabaseAdapter,
   versionId: string
@@ -239,7 +208,6 @@ export async function readVersionSnapshot(
   for (const cover of coverRows) {
     const field = COVER_ROLES[cover.role as CoverRole];
     if (!field) continue;
-    // A missing blob would restore a Book without its Cover; refuse instead.
     if (cover.content === null)
       throw new Error(`Version ${versionId} is missing its ${cover.role}`);
     book[field] = cover.content;
@@ -258,11 +226,6 @@ export async function readVersionSnapshot(
   return { bookId: row.book_id, snapshot: { book: book as BookFields, chapters } };
 }
 
-/**
- * Removes manifest rows whose Version is gone, then content no manifest
- * references. Every deletion runs it: web has no foreign keys, and desktop's
- * cascade only covers book_versions.
- */
 export const SWEEP_VERSION_CONTENT: readonly AtomicStatement[] = [
   `DELETE FROM book_version_chapters
    WHERE NOT EXISTS (SELECT 1 FROM book_versions v WHERE v.id = book_version_chapters.version_id)`,
@@ -273,7 +236,6 @@ export const SWEEP_VERSION_CONTENT: readonly AtomicStatement[] = [
      AND NOT EXISTS (SELECT 1 FROM book_version_assets a WHERE a.hash = version_blobs.hash)`,
 ];
 
-/** Deletes the given Versions and everything only they referenced, in one transaction. */
 export async function deleteVersionRows(
   db: DatabaseAdapter,
   ids: readonly string[]
@@ -290,12 +252,6 @@ export async function deleteVersionRows(
   await db.executeAtomic([...statements, ...SWEEP_VERSION_CONTENT]);
 }
 
-/**
- * Rewrites up to `limit` inline Versions as split ones, each in its own
- * transaction, and returns how many rows it handled (converted, or kept
- * whole as legacy when they cannot be split). Resumable: a crash leaves
- * every row either inline or fully split, and the next call picks up the rest.
- */
 export async function convertInlineVersions(db: DatabaseAdapter, limit: number): Promise<number> {
   const rows = await db.select<{ id: string; snapshot: string }[]>(
     `SELECT id, snapshot FROM book_versions WHERE format = ? ORDER BY created_at ASC, id ASC LIMIT ?`,
@@ -305,7 +261,6 @@ export async function convertInlineVersions(db: DatabaseAdapter, limit: number):
     try {
       const split = await splitSnapshot(JSON.parse(row.snapshot) as BookSnapshot);
       await db.executeAtomic([
-        // Leftovers from a crash mid-way through an earlier attempt.
         { sql: "DELETE FROM book_version_chapters WHERE version_id = ?", params: [row.id] },
         { sql: "DELETE FROM book_version_assets WHERE version_id = ?", params: [row.id] },
         {
@@ -315,9 +270,6 @@ export async function convertInlineVersions(db: DatabaseAdapter, limit: number):
         ...(await manifestStatements(db, row.id, split)),
       ]);
     } catch (error) {
-      // A row that cannot be split (unreadable JSON, duplicate or missing
-      // Chapter ids) stays whole and readable as before, and never blocks the
-      // rest of the upgrade on every launch. The failed transaction left it as it was.
       console.warn(`[versions] Version ${row.id} stays unconverted`, error);
       await db.execute("UPDATE book_versions SET format = ? WHERE id = ?", [
         VERSION_FORMAT_LEGACY,
@@ -328,7 +280,6 @@ export async function convertInlineVersions(db: DatabaseAdapter, limit: number):
   return rows.length;
 }
 
-/** Bytes a Book's history takes: each stored text it references counted once, plus its Version rows. */
 export async function historyBytes(db: DatabaseAdapter, bookId: string): Promise<number> {
   const content = await db.select<{ bytes: number | null }[]>(
     `SELECT SUM(LENGTH(CAST(content AS BLOB))) AS bytes FROM version_blobs

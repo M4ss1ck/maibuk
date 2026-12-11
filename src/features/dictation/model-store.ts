@@ -17,7 +17,6 @@ export interface ModelStore {
   remove(id: string): Promise<void>;
 }
 
-/** Engine-blind: installs whatever files a ModelSpec lists. */
 export function createModelStore(deps: {
   files: ModelFiles;
   catalog: readonly ModelSpec[];
@@ -35,7 +34,6 @@ export function createModelStore(deps: {
       return ids;
     },
     async install(spec, onProgress, signal) {
-      // A download is a background job: it never runs against the Tutorial Library (ADR 0008).
       if (deps.isTutorialActive()) throw new DictationError("tutorial_active");
       try {
         await deps.files.install(spec, onProgress, signal);
