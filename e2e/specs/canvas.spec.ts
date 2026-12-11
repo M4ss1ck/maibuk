@@ -401,12 +401,12 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
 
 const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
 
-type WidgetNoticeExpectation = "dismiss" | "keep" | "hidden";
+type WidgetNoticeExpectation = "dismiss" | "keep" | "absent";
 
 async function handleWidgetNotice(page: Page, expectation: WidgetNoticeExpectation) {
   const notice = page.getByRole("dialog", { name: "Widgets run code" });
-  if (expectation === "hidden") {
-    await expect(widgetNodes(page).locator("iframe")).toBeVisible();
+  if (expectation === "absent") {
+    await expect(widgetNodes(page)).toHaveCount(1);
     await expect(notice).toBeHidden();
     return notice;
   }
@@ -423,9 +423,9 @@ async function handleWidgetNotice(page: Page, expectation: WidgetNoticeExpectati
 async function placeWidget(
   page: Page,
   {
-    notice: noticeExpectation = "dismiss",
+    expectNotice = "dismiss",
     template = "Blank",
-  }: { notice?: WidgetNoticeExpectation; template?: string } = {}
+  }: { expectNotice?: WidgetNoticeExpectation; template?: string } = {}
 ) {
   await openMap(page);
   await expect(textBoxs(page)).toHaveCount(2);
@@ -447,7 +447,7 @@ async function placeWidget(
   await page.keyboard.press("Enter");
   await expect(picker).toBeHidden();
 
-  const notice = await handleWidgetNotice(page, noticeExpectation);
+  const notice = await handleWidgetNotice(page, expectNotice);
   return { addWidget, selectTool, notice };
 }
 
@@ -461,7 +461,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     page,
   }) => {
     await expect(widgetNodes(page)).toHaveCount(0);
-    const { addWidget, selectTool, notice } = await placeWidget(page, { notice: "keep" });
+    const { addWidget, selectTool, notice } = await placeWidget(page, { expectNotice: "keep" });
     await capture(page, "canvas-widget-notice");
 
     const dontShow = notice.getByRole("checkbox", { name: "Don't show again" });
@@ -714,7 +714,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     page,
   }) => {
     await seedSettings(page, { widgetRiskNoticeDismissed: true });
-    await placeWidget(page, { notice: "hidden" });
+    await placeWidget(page, { expectNotice: "absent" });
     const node = widgetNodes(page).first();
     const iframe = node.locator("iframe");
 

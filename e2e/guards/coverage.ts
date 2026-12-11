@@ -18,6 +18,7 @@ export type ProblemCode =
   | "skip-fixme-only"
   | "fail-without-issue"
   | "keyboard-contract"
+  | "swallowed-wait"
   | "storage-outside-support"
   | "orphan-tag"
   | "pointer-outside-tag"
@@ -386,6 +387,12 @@ export function checkCoverage(input: GuardInput): Problem[] {
           `${spec.path}:${lineOf(scanned, m.index ?? 0)} uses \`${m[0].trim()}\`: ${why}`
         );
       }
+    }
+    for (const m of code.matchAll(/\.waitFor\s*\([^)]*\)\s*\.catch\s*\(/g)) {
+      add(
+        "swallowed-wait",
+        `${spec.path}:${lineOf(code, m.index ?? 0)} swallows a waitFor failure: assert the expected state instead of catching the timeout`
+      );
     }
     const touch = touchScope(code, text);
     for (const { pattern, scope, view } of TOUCH_IN_SPECS) {
