@@ -1,10 +1,3 @@
-/**
- * The Plugin secret store seam (#453, unit 1): the in-memory store the app
- * registers at startup. Every secret is scoped by Plugin id, `listNames`
- * returns names only (sorted, never a value), and removal/reset erase through
- * `clearPlugin`/`clearAll`. `read` is host-only (network header injection),
- * never an API a Plugin can call.
- */
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createMemoryPluginSecretStore,

@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The fast index extractor must yield exactly what `htmlToPlainText()` does
- * (#639): the same block boundaries, the same text, the same whitespace and
- * entity handling. `htmlToPlainText()` stays the oracle here, and the fixture
- * set covers every node type the editor schema has plus the bench seed's
- * Chapter and Note HTML.
- */
 
 import { describe, expect, it } from "vitest";
 import { generateHTML, getSchema, type JSONContent } from "@tiptap/core";
@@ -16,7 +9,6 @@ import { fastHtmlBlocks } from "@/features/search/fast-extract";
 import type { SearchBlock } from "@/features/search/types";
 import { searchBenchChapterHtml, searchBenchNoteHtml } from "@/test/support/search-bench";
 
-/** Today's extraction, from `htmlToPlainText()` to index blocks. */
 function oracleBlocks(html: string): SearchBlock[] {
   const blocks = htmlToPlainText(html).split(/\n{2,}/);
   const result: SearchBlock[] = [];
@@ -27,7 +19,6 @@ function oracleBlocks(html: string): SearchBlock[] {
   return result;
 }
 
-/** The fast path handles the fixture, and its blocks equal the oracle's. */
 function expectParity(html: string, label = html): void {
   expect(fastHtmlBlocks(html), label).not.toBeNull();
   expect(chapterContentBlocks(html), label).toEqual(oracleBlocks(html));
@@ -47,7 +38,6 @@ const cell = (type: "tableCell" | "tableHeader", ...content: JSONContent[]): JSO
 const item = (...content: JSONContent[]): JSONContent => ({ type: "listItem", content });
 
 const canonicalDocs: JSONContent[][] = [
-  // paragraph, text, and every mark the schema carries.
   [
     paragraph(
       { type: "text", text: "bold", marks: [{ type: "bold" }] },
@@ -90,18 +80,15 @@ const canonicalDocs: JSONContent[][] = [
       }
     ),
   ],
-  // headings 1-3
   [
     { type: "heading", attrs: { level: 1, id: "h1" }, content: [text("One")] },
     { type: "heading", attrs: { level: 2, id: "h2" }, content: [text("Two")] },
     { type: "heading", attrs: { level: 3, id: "h3" }, content: [text("Three")] },
   ],
-  // hard breaks, including two in a row
   [
     paragraph(text("before"), { type: "hardBreak" }, text("after")),
     paragraph(text("two"), { type: "hardBreak" }, { type: "hardBreak" }, text("breaks")),
   ],
-  // blockquotes, nested
   [
     {
       type: "blockquote",
@@ -109,7 +96,6 @@ const canonicalDocs: JSONContent[][] = [
     },
     { type: "blockquote", content: [{ type: "blockquote", content: [paragraph(text("Deep"))] }] },
   ],
-  // bullet and ordered lists, nested, with a bare item
   [
     {
       type: "bulletList",
@@ -128,7 +114,6 @@ const canonicalDocs: JSONContent[][] = [
       content: [item(paragraph(text("Three")))],
     },
   ],
-  // a table with a header row and a multi-paragraph cell
   [
     {
       type: "table",
@@ -150,7 +135,6 @@ const canonicalDocs: JSONContent[][] = [
       ],
     },
   ],
-  // images with and without caption text
   [
     {
       type: "image",
@@ -170,7 +154,6 @@ const canonicalDocs: JSONContent[][] = [
       content: [text("Caption text")],
     },
   ],
-  // scene break, horizontal rule
   [
     paragraph(text("a")),
     {
@@ -190,7 +173,6 @@ const canonicalDocs: JSONContent[][] = [
     { type: "horizontalRule" },
     paragraph(text("after rule")),
   ],
-  // code blocks keep whitespace, with and without a language
   [
     {
       type: "codeBlock",
@@ -199,7 +181,6 @@ const canonicalDocs: JSONContent[][] = [
     },
     { type: "codeBlock", attrs: { language: null }, content: [text("  spaced  ")] },
   ],
-  // footnote (inline atom) and an empty paragraph
   [
     paragraph(
       text("Note"),
@@ -209,11 +190,9 @@ const canonicalDocs: JSONContent[][] = [
     paragraph(),
     paragraph(text("after empty")),
   ],
-  // whitespace-only edges
   [paragraph(text("  leading and   inner   spaces  "))],
 ];
 
-/** Hand-written markup around the same nodes, plus whitespace/entity edges. */
 const snippets = [
   "<p>First paragraph</p><p>Second paragraph</p>",
   "<p>line one<br>line two</p>",
@@ -290,7 +269,6 @@ describe("fastHtmlBlocks() parity with htmlToPlainText()", () => {
   });
 
   it("matches the bench seed's Chapter HTML", () => {
-    // Both languages, every Book, the first and last Chapters of the seed.
     const indexes = [0, 1, 2, 3, 4, 199, 200, 201, 599, 600, 998, 999];
     for (const index of indexes) {
       const book = Math.floor(index / 200);
@@ -300,18 +278,14 @@ describe("fastHtmlBlocks() parity with htmlToPlainText()", () => {
   });
 
   it("matches the bench seed's Note HTML", () => {
-    // Notes alternate Spanish (index % 5 === 0) and English.
     for (const index of [0, 1, 2, 3, 4, 5, 17, 199, 1999]) {
       expectParity(searchBenchNoteHtml(index), `note ${index}`);
     }
   });
 
   it("falls back instead of guessing when a block element sits in a paragraph", () => {
-    // A block inside a textblock splits it; the oracle's split is the one that
-    // counts, so the fast path declines rather than reproduce it.
     expect(fastHtmlBlocks('<p>a<img src="x.png">b</p>')).toBeNull();
     expect(fastHtmlBlocks("<p>a<table><tr><td><p>c</p></td></tr></table>b</p>")).toBeNull();
-    // And extraction still matches the oracle through the fallback.
     expect(chapterContentBlocks('<p>a<img src="x.png">b</p>')).toEqual(
       oracleBlocks('<p>a<img src="x.png">b</p>')
     );

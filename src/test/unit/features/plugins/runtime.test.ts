@@ -23,7 +23,6 @@ describe("startPlugin()", () => {
     const createFrame = vi.fn(() => fakePluginFrame());
     const pinnedHash = await hashPluginDirectory(folder.files);
 
-    // A wrong known hash is what the comparison sees: the folder is not hashed a second time.
     const refused = await startPlugin({
       folder,
       pinnedHash,

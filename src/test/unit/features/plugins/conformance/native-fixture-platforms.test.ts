@@ -1,11 +1,3 @@
-/**
- * The fixture Plugins the native lanes load must list the platforms they run on
- * (#517). The Plugin Platforms rule makes the launch scan skip a manifest whose
- * `platforms` omit the directory kind, so a fixture that lists only "web" starts
- * nowhere on native. This reads each manifest from disk, as the lanes ship it,
- * and asserts the rule admits the kind it runs on.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

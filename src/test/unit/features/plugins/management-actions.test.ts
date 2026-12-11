@@ -1,13 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Plugin management store's actions (#443, unit U3): adding a Plugin from
- * a `.zip` or a picked folder, removing one with or without its retained data,
- * reinstalling a removed Built-in, and the 50 MB data-size warning. The store
- * is created directly with an injected directory, lifecycle, and Built-in
- * source, the same seam `management.test.ts` and `management-state.test.ts`
- * use. Storage is mocked, so `clearPluginStorage` and `getPluginDataSize` can
- * be observed without a database.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
@@ -87,7 +78,6 @@ afterEach(() => {
   localStorage.removeItem(PLUGIN_KNOWN_STORAGE_KEY);
 });
 
-/** A mutable Plugin Directory of one `kind`; folders can be added and removed. */
 function makeDirectory(
   kind: PluginDirectoryAdapter["kind"],
   folders: PluginFolder[] = [],
@@ -115,7 +105,6 @@ function makeDirectory(
   return { adapter, map, removed };
 }
 
-/** A folder with its own directory name while its manifest declares `id`. */
 function folderNamed(
   folderName: string,
   id: string,
@@ -125,7 +114,6 @@ function folderNamed(
   return { name: folderName, files: base.files };
 }
 
-/** The shipped Built-in the folder stands for. */
 async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   const manifest = JSON.parse(
     new TextDecoder().decode(folder.files.find((file) => file.path === "manifest.json")?.bytes)
@@ -138,12 +126,10 @@ async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   };
 }
 
-/** The Built-in folder used by the reinstall and removal tests. */
 function builtInFolder(): PluginFolder {
   return pluginFolder({}, { id: ID, name: "Echoes", permissions: PERMISSIONS });
 }
 
-/** A controlled lifecycle: the store reads its state and calls uninstall. */
 function createFakeLifecycle() {
   const uninstalled: string[] = [];
   const states = new Map<string, PluginLifecycleState>();
@@ -200,7 +186,6 @@ function makeStore(directory: PluginDirectoryAdapter, options: StoreOptions = {}
   });
 }
 
-/** Saves an enabled approval pinned to the folder's current hash. */
 async function approveFolder(folder: PluginFolder): Promise<void> {
   savePluginApproval({
     pluginId: folder.name,
@@ -280,15 +265,11 @@ describe("Plugin management actions: adding", () => {
 
     await store.getState().addFromZip();
 
-    // The files are back and the row lists as installed, but it keeps the
-    // removal mark (and so the Removed filter and the approval gate) until the
-    // author approves the new copy (#443).
     const entry = store.getState().plugins.tracer;
     expect(entry.installed).toBe(true);
     expect(entry.removed).toBe(true);
     expect(entry.review.status).toBe("not-approved");
     expect(getKnownPlugin("tracer")?.removed).toBe(true);
-    // Removal deleted the approval; re-adding never brings it back.
     expect(getPluginApproval("tracer")).toBeNull();
   });
 });
@@ -314,9 +295,7 @@ describe("Plugin management actions: remove", () => {
     expect(entry.installed).toBe(false);
     expect(entry.removed).toBe(true);
     expect(entry.approval).toBeNull();
-    // The runtime was stopped through the reused disable.
     expect(fake.uninstalled).toContain("tracer");
-    // Library data is kept by default.
     expect(clearPluginStorage).not.toHaveBeenCalled();
   });
 
@@ -369,8 +348,6 @@ describe("Plugin management actions: remove", () => {
     await store.getState().refreshDataSize("tracer");
     expect(store.getState().dataSizes.tracer).toBe(4096);
 
-    // The erase zeroes the size; the store must read it again for the row,
-    // which does not re-run its size effect when the entry's id is unchanged.
     vi.mocked(getPluginDataSize).mockResolvedValue(0);
     await store.getState().remove("tracer", { deleteData: true });
 
@@ -407,7 +384,6 @@ describe("Plugin management actions: remove", () => {
     const store = makeStore(dir.adapter);
     await store.getState().refresh();
 
-    // deleteData is false: credentials go regardless of the Library-data box.
     await store.getState().remove("tracer", { deleteData: false });
 
     await expect(secrets.listNames("tracer")).resolves.toEqual([]);
@@ -426,7 +402,6 @@ describe("Plugin management actions: remove", () => {
     const store = makeStore(dir.adapter);
     await store.getState().refresh();
 
-    // deleteData is false: a way to the author's files is not Library data.
     await store.getState().remove("tracer", { deleteData: false });
 
     await expect(grants.list("tracer")).resolves.toEqual([]);
@@ -448,7 +423,6 @@ describe("Plugin management actions: remove", () => {
     await expect(store.getState().remove("tracer", { deleteData: false })).rejects.toThrow(
       "keychain locked"
     );
-    // The steps before it ran: the folder is already gone.
     expect(dir.map.has("tracer")).toBe(false);
   });
 });
@@ -504,7 +478,6 @@ describe("Plugin management actions: revoke", () => {
     await store.getState().revoke("tracer", "files:pick");
 
     await expect(grants.list("tracer")).resolves.toEqual([]);
-    // Another Plugin's grants are never touched by one Plugin's revocation.
     await expect(grants.list("echoes")).resolves.toMatchObject([{ name: "b.pdf" }]);
   });
 
@@ -597,7 +570,6 @@ describe("Plugin management actions: reinstall a Built-in", () => {
     const { dir, store } = await builtInSetup();
     await store.getState().refresh();
     expect(getPluginApproval(ID)?.granted).toEqual(["library:read", "secrets"]);
-    // The author revokes an optional grant, then removes the Built-in.
     await store.getState().revoke(ID, "secrets");
     await store.getState().remove(ID, { deleteData: true });
     expect(getPluginApproval(ID)).toBeNull();
@@ -608,8 +580,6 @@ describe("Plugin management actions: reinstall a Built-in", () => {
     expect(result).toBe(true);
     expect(dir.map.has(ID)).toBe(true);
     const approval = getPluginApproval(ID);
-    // A fresh pre-grant, not the old approval: every shipped grant is back, and
-    // it starts off again (a later enable needs no review).
     expect(approval).toMatchObject({ granted: ["library:read", "secrets"], enabled: false });
     expect(store.getState().plugins[ID]).toMatchObject({
       installed: true,
@@ -647,7 +617,6 @@ describe("Plugin management actions: app updates respect removal", () => {
     const built = await shippedOf(shipped);
     const source: BuiltInPluginSource = { list: async () => [built] };
     const dir = makeDirectory("web", [shipped]);
-    // The author removed it earlier; an app update left the shipped folder behind.
     saveKnownPlugin({
       pluginId: ID,
       manifest: built.manifest,
@@ -663,7 +632,6 @@ describe("Plugin management actions: app updates respect removal", () => {
   });
 
   it("does not pre-grant a Built-in the app has not removed", async () => {
-    // Contrast: without the removed mark, the same refresh pre-grants it.
     const shipped = builtInFolder();
     const built = await shippedOf(shipped);
     const source: BuiltInPluginSource = { list: async () => [built] };
@@ -672,7 +640,6 @@ describe("Plugin management actions: app updates respect removal", () => {
 
     await store.getState().refresh();
 
-    // Pre-granted, but off on first sight so a later enable needs no review.
     expect(getPluginApproval(ID)).toMatchObject({ enabled: false });
   });
 
@@ -689,8 +656,6 @@ describe("Plugin management actions: app updates respect removal", () => {
     });
     const store = makeStore(dir.adapter, { builtInSource: source });
 
-    // An app update leaves the shipped folder present; the first refresh must
-    // not clear the removal, or the next one would pre-grant and enable it.
     await store.getState().refresh();
     await store.getState().refresh();
 
@@ -710,7 +675,6 @@ describe("Plugin management actions: app updates respect removal", () => {
       builtIn: true,
       removed: true,
     });
-    // The author manually added it again and approved the copy.
     await approveFolder({ name: ID, files: shipped.files });
     const store = makeStore(dir.adapter, { builtInSource: source });
 
@@ -750,7 +714,6 @@ describe("Plugin management actions: data size and the 50 MB warning", () => {
     expect(notified).toHaveLength(1);
     expect(getKnownPlugin("tracer")?.dataSizeWarned).toBe(true);
 
-    // A second refresh over the threshold adds no new notification.
     await store.getState().refreshDataSize("tracer");
     expect(store.getState().notifications).toHaveLength(1);
     expect(notified).toHaveLength(1);

@@ -1,11 +1,3 @@
-/**
- * The Plugin API's PDF Fonts rows (#751, slice 3): `fonts.list` names the fonts
- * the author installed for the PDF export, in catalog order, and `fonts.read`
- * hands back one's regular style bytes. Both run through the same device folder
- * and install marker the PDF Fonts feature and the export read, so a font that
- * is not installed here is not installed for a Plugin either.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeChecksum } from "@/lib/checksum";
 import type { DownloadedFiles, PinnedFile } from "@/lib/verified-download";
@@ -37,14 +29,12 @@ const cjk = cjkEntry;
 const originalLatin = { ...latin.files };
 const originalCjk = { ...cjk.files };
 
-/** A device folder of PDF Font files, keyed `<fontId>/<fileName>`. */
 let store: Map<string, Uint8Array>;
 
 function fileName(file: PinnedFile): string {
   return file.url.slice(file.url.lastIndexOf("/") + 1);
 }
 
-/** The device folder the platform adapter serves, over `store`. */
 function memoryFiles(): DownloadedFiles {
   return {
     read: async (id, name) => store.get(`${id}/${name}`) ?? null,
@@ -59,7 +49,6 @@ function memoryFiles(): DownloadedFiles {
   };
 }
 
-/** Writes one font's styles and its pin marker, as a finished install leaves them. */
 function install(font: typeof latin): void {
   store.set(`${font.id}/${fileName(font.files.regular)}`, REGULAR);
   store.set(`${font.id}/${fileName(font.files.bold)}`, BOLD);
@@ -75,7 +64,6 @@ function fontsRows() {
 }
 
 beforeEach(() => {
-  // The two pinned families with small stand-in files, as the pdf-fonts tests do.
   latin.files = {
     regular: { ...originalLatin.regular, bytes: REGULAR.length, sha256: regularSha },
     bold: { ...originalLatin.bold, bytes: BOLD.length, sha256: boldSha },
@@ -129,8 +117,6 @@ describe("fonts.read", () => {
 
     const bytes = await read({ id: "latin" }, context);
 
-    // jsdom's globals and Node's TextEncoder differ by realm, so compare the
-    // bytes themselves rather than the constructor they came from.
     expect(Array.from(bytes)).toEqual(Array.from(REGULAR));
     expect(new TextDecoder().decode(bytes)).toBe("REGULAR");
   });

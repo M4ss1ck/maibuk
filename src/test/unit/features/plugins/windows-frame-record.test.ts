@@ -1,8 +1,3 @@
-// The Windows WebView2 Frame gate's record rule (#454 D6): a committed record
-// clears the gate only when it lists every required Frame check and each one
-// passed. Missing a single id keeps the Frame off, so a record that quietly
-// drops a check cannot flip the gate (the gate script requires the same ids).
-
 import { describe, expect, it } from "vitest";
 import {
   WINDOWS_FRAME_CHECK_IDS,

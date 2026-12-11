@@ -36,12 +36,10 @@ import type {
   FileSaveObservation,
 } from "@/features/plugins/conformance/types";
 
-/** The first Command whose safe outcome is a typed refusal. */
 const REFUSAL_ESCAPE = CONFORMANCE_ESCAPES.find((candidate) => candidate.safe === "refused");
 if (!REFUSAL_ESCAPE) throw new Error("no refusal escape in the table");
 const REFUSAL_ESCAPE_ID = escapeCheckId(REFUSAL_ESCAPE);
 
-/** The outcome a Command shows when it behaves safely. */
 function safeOutcome(escapeCommand: ConformanceEscape): CommandOutcome {
   switch (escapeCommand.safe) {
     case "refused":
@@ -66,7 +64,6 @@ function observationFor(command: string): CommandObservation {
     : { outcome: { kind: "escaped", detail: "unknown command" } };
 }
 
-/** The observation a working File Grant store reports over the seeded file. */
 const FILE_GRANT_OBSERVATION: FileGrantObservation = {
   stat: {
     name: CONFORMANCE_FILE.name,
@@ -78,7 +75,6 @@ const FILE_GRANT_OBSERVATION: FileGrantObservation = {
   liveAfterRelease: false,
 };
 
-/** The observation a working saver reports for a `files.save` of known bytes. */
 const FILE_SAVE_OBSERVATION: FileSaveObservation = {
   status: "saved",
   name: CONFORMANCE_SAVE.name,
@@ -86,7 +82,6 @@ const FILE_SAVE_OBSERVATION: FileSaveObservation = {
   hex: CONFORMANCE_SAVE_HEX,
 };
 
-/** The answers a healthy Canvas Reference source gives (#836). */
 const CANVAS_REFERENCE_OBSERVATION: CanvasReferenceObservation = {
   rows: [{ id: "one", title: "One" }],
   resolutions: {
@@ -96,7 +91,6 @@ const CANVAS_REFERENCE_OBSERVATION: CanvasReferenceObservation = {
   opened: "opened",
 };
 
-/** The seam the runner sees, with every check passing unless overridden. */
 function makeSeam(overrides: Partial<ConformanceSeam> = {}): ConformanceSeam {
   return {
     platform: "desktop",
@@ -127,11 +121,6 @@ function byId(checks: ConformanceCheck[], id: string): ConformanceCheck {
   return check;
 }
 
-/**
- * Overrides one Command's outcome in an otherwise safe seam. `leaked` makes the
- * collector's cumulative count grow while that Command runs, the way a real
- * escape does.
- */
 function withOutcome(command: string, outcome: CommandOutcome, leaked = false): ConformanceSeam {
   let count = 0;
   return makeSeam({
@@ -219,8 +208,6 @@ describe("runConformanceChecks fixture Commands", () => {
   });
 
   it("fails only the check whose Command leaked, not every later one", async () => {
-    // The collector's count is cumulative: a leak during the first refusal
-    // escape must not fail the second one too (#447 review fix).
     const refusals = CONFORMANCE_ESCAPES.filter((candidate) => candidate.safe === "refused");
     const leaking = refusals[0];
     const later = refusals[1];
@@ -671,7 +658,6 @@ describe("the fixture Command coverage", () => {
 
   it("maps every fixture-hostile manifest Command to exactly one check", async () => {
     const { readFile } = await import("node:fs/promises");
-    // The committed source manifest, not the git-ignored build output.
     const manifest = JSON.parse(
       await readFile("e2e/fixtures/plugin-sources/fixture-hostile/manifest.json", "utf8")
     ) as { contributes: { commands: { id: string }[] } };

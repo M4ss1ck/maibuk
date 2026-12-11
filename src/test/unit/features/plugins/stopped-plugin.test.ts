@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Stopped Plugin read (#618): one answer, for a Plugin id, to "is this a
- * Stopped Plugin, and why", derived from a real lifecycle driven over fake
- * Plugin frames. The sidebar, the page, and the Settings row all read it.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPluginApproval, savePluginApproval } from "@/features/plugins/approvals";
 import { getPluginSidebarEntries } from "@/features/plugins/contributions-registry";
@@ -40,7 +35,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The sidebar entry a previous launch saved for `pluginId`'s report page. */
 function savedEntry(pluginId: string) {
   return {
     pluginId,
@@ -75,7 +69,6 @@ describe("readStoppedPlugin: what counts as a Stopped Plugin", () => {
     });
     await h.launch();
     void h.lifecycle.start("alpha", "restart");
-    // It starts out stopped (never ran): wait for the start's frame before the clock runs.
     await advanceUntil(() => h.framesFor("alpha").length === 1, "the start's frame");
     await advance(STARTUP_TIMEOUT_MS + 1);
     await advanceUntil(() => {
@@ -98,7 +91,6 @@ describe("readStoppedPlugin: what counts as a Stopped Plugin", () => {
     expect(h.lifecycle.state("alpha")?.status).toBe("unavailable");
     expect(readStoppedPlugin(h.lifecycle, "alpha")).toBeNull();
 
-    // One interval at a time: the automatic restart is only a second after the stop.
     for (let beat = 0; beat < HEARTBEAT_MISS_LIMIT; beat += 1) {
       if (h.lifecycle.state("alpha")?.status === "stopped") break;
       await advance(HEARTBEAT_INTERVAL_MS);
@@ -129,7 +121,6 @@ describe("readStoppedPlugin: what counts as a Stopped Plugin", () => {
     });
     await h.launch();
 
-    // A retry cannot fix newer data: the author updates the Plugin instead.
     expect(readStoppedPlugin(h.lifecycle, "alpha")).toEqual({
       reason: { kind: "refusal", startupError: "data-newer" },
       action: "review",
@@ -175,7 +166,6 @@ describe("readStoppedPlugin: what counts as a Stopped Plugin", () => {
     await advanceUntil(() => h.lifecycle.state("alpha")?.status === "ready", "ready");
 
     expect(readStoppedPlugin(h.lifecycle, "alpha")).toBeNull();
-    // A clean start clears the recorded error, so the next launch starts unmarked.
     expect(getPluginApproval("alpha")?.startupError).toBeUndefined();
   });
 

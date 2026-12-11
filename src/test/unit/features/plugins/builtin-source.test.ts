@@ -1,8 +1,3 @@
-// The production Built-in Plugin source (`src/features/plugins/builtin.ts`,
-// issue #444): it fetches the shipped `plugins/index.json` the build writes,
-// maps each entry to a Built-in, reads the shipped bytes on the web, and stays
-// empty (never throwing) when anything is missing or malformed. The Tauri
-// path lists no files: Rust copies from the bundled resources (ADR 0020).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const BASE = import.meta.env.BASE_URL;
@@ -42,7 +37,6 @@ function bytesResponse(text: string): Response {
   return new Response(new TextEncoder().encode(text), { status: 200 });
 }
 
-/** A fetch that answers the URLs in `routes`, and 404s every other. */
 function routedFetch(routes: Record<string, () => Response>) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const route = routes[String(input)];
@@ -147,7 +141,6 @@ describe("createBuiltInPluginSource() (production)", () => {
           ])
         ),
       [`${BASE}plugins/maibuk-good/index.js`]: () => bytesResponse("export const a = 1;"),
-      // `maibuk-bad/index.js` is absent, so its fetch 404s.
     });
 
     const listed = await createSource(fetchImpl as unknown as typeof fetch).list();
@@ -162,13 +155,11 @@ describe("createBuiltInPluginSource() (production)", () => {
       [INDEX_URL]: () =>
         jsonResponse(
           indexWith([
-            // Missing `hash`.
             {
               id: "maibuk-shapeless",
               manifest: MANIFEST,
               files: ["index.js"],
             } as unknown as IndexEntry,
-            // Invalid manifest (no name).
             { id: "maibuk-manifestless", manifest: { id: "x" }, hash: "h1:x", files: [] },
             { id: "maibuk-good", manifest: MANIFEST, hash: "h1:good", files: ["index.js"] },
           ])

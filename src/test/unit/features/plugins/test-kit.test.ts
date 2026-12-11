@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The test kit drives the same tracer fixture the E2E lane seeds into OPFS
- * (issue #434). The fixture is loaded as a real ES module from its file, with
- * `fetch` injected, so the bytes under test are exactly the bytes the browser
- * lanes run; a drift in its protocol strings fails here first.
- */
 
 import { readFileSync } from "node:fs";
 import { Blob as NodeBlob } from "node:buffer";
@@ -251,7 +245,6 @@ describe("createTestHost()", () => {
       await expect(client.secrets.listNames()).resolves.toEqual([]);
       await expect(client.secrets.set({ name: "token", value: "s3cret" })).resolves.toBeNull();
       await expect(client.secrets.listNames()).resolves.toEqual(["token"]);
-      // The kit keeps the value host-side: the Plugin's one read is names only.
       expect(secrets.get("token")).toBe("s3cret");
       await expect(client.secrets.delete({ name: "token" })).resolves.toBeNull();
       await expect(client.secrets.listNames()).resolves.toEqual([]);
@@ -288,11 +281,9 @@ describe("createTestHost()", () => {
     });
     try {
       const client = createPluginClient(host.port);
-      // No pluginId: the calling Plugin's own page.
       await expect(client.navigation.openPage({ pageId: "report" })).resolves.toEqual({
         status: "opened",
       });
-      // Another installed Plugin's page is reachable by naming it.
       await expect(
         client.navigation.openPage({ pageId: "panel", pluginId: "other" })
       ).resolves.toEqual({ status: "opened" });
@@ -325,8 +316,6 @@ describe("createTestHost()", () => {
   });
 
   it("refuses navigation.openEntity with library-unavailable while the Tutorial runs", async () => {
-    // Decision #398: the Tutorial refuses Library access, and navigation reads
-    // the Library to resolve a route and drives the router out of the run.
     const host = createTestHost({ manifest: fixtureManifest() });
     try {
       const client = createPluginClient(host.port);
@@ -406,8 +395,6 @@ describe("createTestHost() events and language", () => {
       const seen: string[] = [];
       const off = await client.on("language.changed", (payload) => seen.push(payload.language));
 
-      // The current value arrives on subscription, so a Plugin activated after
-      // a change still learns it and no change is missed.
       await vi.waitFor(() => expect(seen).toEqual(["en"]));
       host.setLanguage("es");
       host.setLanguage("en");
@@ -443,10 +430,8 @@ describe("createTestHost() events and language", () => {
         seen.push(payload.label)
       );
 
-      // A page activated after the host set a target still learns it.
       await vi.waitFor(() => expect(seen).toEqual([null]));
       host.setReturnTarget("Plot");
-      // The same target again is no change, so it costs no event.
       host.setReturnTarget("Plot");
       host.setReturnTarget(null);
       await vi.waitFor(() => expect(seen).toEqual([null, "Plot", null]));
@@ -478,8 +463,6 @@ describe("createTestHost() events and language", () => {
       const seen: { colorScheme: "light" | "dark"; eink: boolean }[] = [];
       const off = await client.on("appearance.changed", (payload) => seen.push(payload));
 
-      // The current value arrives on subscription, so a Plugin activated after
-      // a change still learns it and no change is missed.
       await vi.waitFor(() => expect(seen).toEqual([{ colorScheme: "light", eink: false }]));
       host.setAppearance({ colorScheme: "dark", eink: false });
       host.setAppearance({ colorScheme: "dark", eink: true });
@@ -577,16 +560,11 @@ describe("createTestHost() permissions", () => {
         seen.push(payload.permissions)
       );
 
-      // The current list arrives on subscription, so a Plugin that starts after
-      // a change never misses it.
       await vi.waitFor(() => expect(seen).toEqual([["library:read"]]));
       host.setGranted(["library:read", "editor:read"]);
       await vi.waitFor(() =>
         expect(seen).toEqual([["library:read"], ["library:read", "editor:read"]])
       );
-      // The same set again, in another order, is not a change and fires nothing:
-      // the round-tripped call below settles after any event would have been
-      // delivered, since the port delivers in order.
       host.setGranted(["editor:read", "library:read"]);
       await expect(client.permissions.granted()).resolves.toEqual({
         permissions: ["editor:read", "library:read"],
@@ -605,7 +583,6 @@ describe("renderPage", () => {
     try {
       const client = createPluginClient(host.port);
 
-      /** A Plugin page that searches, echoes what was typed, and reports on Go. */
       function SearchPage() {
         const [value, setValue] = useState("");
         return createElement(
@@ -668,7 +645,6 @@ describe("renderPage", () => {
       const client = createPluginClient(host.port);
       const cleanups: string[] = [];
 
-      /** A Plugin page that records when its React tree unmounts. */
       function Page() {
         useEffect(
           () => () => {
@@ -694,7 +670,6 @@ describe("renderPage", () => {
     try {
       const client = createPluginClient(host.port);
 
-      /** A Plugin page whose Modal ignores `onOpenChange`. */
       function ModalPage() {
         const [open, setOpen] = useState(false);
         return createElement(
@@ -719,8 +694,6 @@ describe("renderPage", () => {
       await user.keyboard("{Enter}");
       await screen.findByRole("dialog", { name: "Details" });
 
-      // The Worker stops with the dialog open: the host must still dismiss and
-      // return focus, without waiting for an echo over the closed port.
       host.stopWorker();
 
       await user.keyboard("{Escape}");
@@ -739,7 +712,6 @@ describe("renderPage", () => {
     try {
       const client = createPluginClient(host.port);
 
-      /** A Plugin page whose Modal holds a name field that asks for focus. */
       function FormPage() {
         const [open, setOpen] = useState(false);
         return createElement(
@@ -767,7 +739,6 @@ describe("renderPage", () => {
       for (let i = 0; i < 10 && document.activeElement !== trigger; i++) await user.tab();
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: "New thing" });
-      // The field, not the dialog's first control, takes focus.
       await waitFor(() => expect(within(dialog).getByRole(role, { name: "Name" })).toHaveFocus());
     } finally {
       await host.stop();
@@ -791,7 +762,6 @@ describe("renderPage", () => {
     try {
       const client = createPluginClient(host.port);
 
-      /** A Settings row body the Plugin serves under the row's Plugin-local id. */
       function RowBody() {
         const [on, setOn] = useState(false);
         return createElement(ui.Switch, {
@@ -844,7 +814,6 @@ describe("renderPage", () => {
   });
 
   describe("a batch the host refuses (#788)", () => {
-    /** A Plugin page that renders a plain `div`, which the host never declares. */
     function UndeclaredPage() {
       return createElement("div", null, "not a kit element");
     }
@@ -997,7 +966,6 @@ describe("createTestHost() toolbar.setPressed", () => {
 });
 
 describe("createTestHost() endpoint", () => {
-  /** A manifest that may serve: `serve` is the Plugin Endpoint's own Plugin Permission. */
   function serveManifest(): PluginManifest {
     return { ...fixtureManifest(), permissions: { required: ["serve"], optional: [] } };
   }
@@ -1058,7 +1026,6 @@ describe("createTestHost() endpoint", () => {
     const host = createTestHost({ manifest: serveManifest() });
     try {
       const client = createPluginClient(host.port);
-      // "é" is two bytes; one chunk ends inside it.
       const bytes = new TextEncoder().encode("é");
       client.onEndpointRequest(() => ({
         status: 200,
@@ -1126,8 +1093,6 @@ describe("createTestHost() endpoint", () => {
 
       expect(denied.status).toBe(404);
       expect(denied.text()).toBe("");
-      // The grant is read live: granting it again lets the same handler answer,
-      // which proves the refused request never reached it.
       host.setGranted(["serve"]);
       await expect(host.endpoint({ path: "/mcp" })).resolves.toMatchObject({ status: 200 });
       expect(handler).toHaveBeenCalledTimes(1);
@@ -1139,7 +1104,6 @@ describe("createTestHost() endpoint", () => {
   it("answers 404 when the Plugin registered no Endpoint handler", async () => {
     const host = createTestHost({ manifest: serveManifest() });
     try {
-      // The Plugin is live but never called `onEndpointRequest`.
       createPluginClient(host.port);
       const answer = await host.endpoint({ path: "/mcp" });
 
@@ -1191,7 +1155,6 @@ describe("createTestHost() endpoint", () => {
       const head = await stream.head;
       expect(head.status).toBe(200);
       expect(head.headers).toEqual([["content-type", "text/event-stream"]]);
-      // The first chunk arrives while the stream stays open behind the gate.
       await expect(stream.waitForText("one ")).resolves.toBe("one ");
       release();
       await expect(stream.waitForText("one two")).resolves.toBe("one two");
@@ -1253,10 +1216,8 @@ describe("createTestHost() endpoint address", () => {
       const seen: (string | null)[] = [];
       const off = await client.on("endpoint.addressChanged", (payload) => seen.push(payload.url));
 
-      // The replay says the endpoint is not bound yet.
       await vi.waitFor(() => expect(seen).toEqual([null]));
       host.setEndpointAddress(41000);
-      // The same address again is not a move and fires nothing.
       host.setEndpointAddress(41000);
       await vi.waitFor(() => expect(seen).toEqual([null, addressOf(host, 41000)]));
       await off();
@@ -1281,8 +1242,6 @@ describe("createTestHost() endpoint address", () => {
   });
 });
 
-// #591: the two writes an editing Plugin test needs. Both mutate the in-memory
-// Library the reads serve, so a test asserts the state the write produced.
 describe("createTestHost() Library writes", () => {
   function writeManifest(): PluginManifest {
     return {
@@ -1421,7 +1380,6 @@ describe("createTestHost() Library writes", () => {
     try {
       const client = createPluginClient(host.port);
 
-      // A Book starts out changed: it has no Version yet.
       const first = await client.library.books.checkpoint({ bookId: "b1", label: "Before edits" });
       expect(first.versionId).toEqual(expect.any(String));
 
@@ -1431,7 +1389,6 @@ describe("createTestHost() Library writes", () => {
         { bookId: "b1", label: "Before edits", versionId: first.versionId },
       ]);
 
-      // A Chapter content write marks the Book changed again.
       await client.library.chapters.updateContent({
         chapterId: "c1",
         content: { html: "<p>Changed</p>" },
@@ -1440,7 +1397,6 @@ describe("createTestHost() Library writes", () => {
       expect(third.versionId).toEqual(expect.any(String));
       expect(third.versionId).not.toBe(first.versionId);
 
-      // Only the taken Checkpoints are recorded, in order.
       expect(host.checkpoints).toEqual([
         { bookId: "b1", label: "Before edits", versionId: first.versionId },
         { bookId: "b1", label: "After edits", versionId: third.versionId },
@@ -1484,7 +1440,6 @@ describe("createTestHost() Library writes", () => {
         content: { html: "<p>Written</p>" },
       });
 
-      // The pending typing landed first, then the write replaced it.
       expect(chapter.content).toEqual({ html: "<p>Written</p>", text: "Written" });
     } finally {
       await host.stop();
@@ -1528,7 +1483,6 @@ describe("createTestHost() Library writes", () => {
         })
       ).rejects.toMatchObject({ code: "conflict" });
 
-      // The flush landed the typing, and the refused write left it alone.
       expect(chapter.content).toEqual({ html: "<p>Typed</p>", text: "Typed" });
     } finally {
       await host.stop();
@@ -1552,8 +1506,6 @@ describe("createTestHost() Library writes", () => {
     }
   });
 
-  // #592: the Chapter field, ordering, create, and delete writes, plus the Book
-  // field write, so a Plugin test drives every write the MCP Server exposes.
   function orderedLibrary() {
     const books = [{ ...BOOK }];
     const chapters = ["c1", "c2", "c3"].map((id, index) => ({
@@ -1831,8 +1783,6 @@ describe("createTestHost() Library writes", () => {
     }
   });
 
-  // #593: the Note writes, so a test of a Plugin's Note tools drives the same
-  // create, update, and delete the app's handlers perform.
   function noteFixture() {
     return {
       id: "n1",
@@ -2028,7 +1978,6 @@ describe("createTestHost() Library writes", () => {
         })
       ).rejects.toMatchObject({ code: "conflict" });
 
-      // The flush landed the author's typing, and the refused write left it alone.
       expect(note.content).toEqual({ html: "<p>Typed</p>", text: "Typed" });
     } finally {
       await host.stop();
@@ -2046,7 +1995,6 @@ describe("createTestHost() Library writes", () => {
         content: { html: "<p>Written</p>" },
       });
 
-      // The pending typing landed first, then the write replaced it.
       expect(note.content).toEqual({ html: "<p>Written</p>", text: "Written" });
     } finally {
       await host.stop();
@@ -2072,7 +2020,6 @@ describe("createTestHost() Library writes", () => {
 });
 
 describe("createTestHost() File Grants", () => {
-  // ASCII on purpose: a test reads the range back as text.
   const BYTES = new TextEncoder().encode("Maibuk reads a picked file in ranges, never by path.");
   const FILE = { name: "chapter.txt", bytes: BYTES, modified: 1_700_000_000_000 };
 
@@ -2086,14 +2033,12 @@ describe("createTestHost() File Grants", () => {
       const client = createPluginClient(host.port);
       host.files.queuePick(FILE);
 
-      // The kit counts a pick as the author's own action, so the row accepts it.
       const picked = await client.files.pick({ extensions: ["txt"] });
       if (picked === null) throw new Error("the pick resolved to null");
       expect(picked).toEqual({ grant: expect.any(String), name: FILE.name, size: BYTES.length });
       await expect(host.files.grants()).resolves.toEqual([picked]);
 
       const range = await client.files.read({ grant: picked.grant, offset: 7, length: 5 });
-      // The bytes cross the port by transfer, so they arrive as an ArrayBuffer.
       expect(Object.prototype.toString.call(range)).toBe("[object ArrayBuffer]");
       expect([...new Uint8Array(range)]).toEqual([...BYTES.subarray(7, 12)]);
 
@@ -2212,7 +2157,6 @@ describe("createTestHost() System Notifications", () => {
     };
   }
 
-  /** The tags the memory device recorded so far, in the order it showed them. */
   function shown(host: ReturnType<typeof createTestHost>): string[] {
     return host.systemNotifications.log.map((entry) => entry.tag);
   }
@@ -2240,8 +2184,6 @@ describe("createTestHost() System Notifications", () => {
         body: "Stand up",
       });
 
-      // The kit's service keeps Maibuk's one-a-second rule, so this send waits
-      // out the first one's second: once it reached the queue, jump the clock.
       const replaced = client.notifications.system({
         id: "pomodoro",
         title: "Break is over",
@@ -2302,9 +2244,6 @@ describe("createTestHost() System Notifications", () => {
         client.notifications.system({ id, title: id, body: id })
       );
 
-      // The first shows as soon as the port carries it in; each later one waits
-      // out the second of the one before, so jump the clock a second at a time.
-      // (The service's own suite pins the gap to the millisecond.)
       await vi.waitFor(() => expect(shown(host)).toEqual(["tracer/first"]));
       await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
       expect(shown(host)).toEqual(["tracer/first"]);
@@ -2473,7 +2412,6 @@ describe("createTestHost() System Notifications", () => {
   });
 
   it("fires a scheduled one at its deadline", async () => {
-    // Real time, a short deadline: fake timers raced the port in these tests.
     const host = createTestHost({ manifest: notificationsManifest() });
     try {
       const client = createPluginClient(host.port);
@@ -2604,7 +2542,6 @@ describe("createTestHost() System Notifications", () => {
 });
 
 describe("createTestHost() files.dropped", () => {
-  // ASCII on purpose: a test reads the range back as text.
   const BYTES = new TextEncoder().encode("A dropped file is a File Grant like any other.");
   const FILE = { name: "chapter.txt", bytes: BYTES, modified: 1_700_000_000_000 };
 
@@ -2727,9 +2664,6 @@ describe("createTestHost() file saves (ADR 0040)", () => {
     return { ...fixtureManifest(), permissions: { required: ["files:save"], optional: [] } };
   }
 
-  // jsdom's Blob is a stand-in class the in-process MessageChannel turns into a
-  // plain object; Node's real Blob crosses the port the way a browser's does, so
-  // the bytes are asserted after a real structured clone.
   beforeEach(() => {
     vi.stubGlobal("Blob", NodeBlob);
   });

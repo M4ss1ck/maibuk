@@ -3,10 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-// Plugin storage is Library data (ADR 0023): JSON values in a per-Plugin
-// namespace, plus the dataVersion that last wrote it. It is not a Synced Item,
-// so nothing here may emit a Change or schedule Sync.
-
 type SyncState = {
   authStatus: "logged-in" | "logged-out";
   passphrase: string | null;
@@ -144,7 +140,6 @@ describe("Plugin storage", () => {
   });
 
   it("reports the namespace's data size in bytes", async () => {
-    // JSON.stringify("á") is 4 bytes in UTF-8; a character count would read 3.
     await setPluginStorageValue("echoes", "a", "á");
     await setPluginStorageValue("echoes", "b", "ab");
 

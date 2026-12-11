@@ -1,11 +1,3 @@
-/**
- * The context-target resolver: which item a targeted Plugin Command acts on
- * when it is invoked from somewhere other than an Item Menu (#446, the #397
- * contract). It reads the same stores the Item Menu path re-checks
- * (`pluginTargetIsLive`) and gates them by the active route, so a Chapter that
- * stays open in the store after the author leaves the editor is not the item
- * the author is in any more.
- */
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_PLUGIN_ITEM_CONTEXT,
@@ -107,18 +99,15 @@ describe("pluginItemContextForPath", () => {
   });
 
   it("drops the kinds that do not belong to the active route", () => {
-    // A Chapter stays open in the store after the author leaves the editor.
     expect(
       pluginItemContextForPath("/notes/n1", { ...EMPTY_PLUGIN_ITEM_CONTEXT, chapter: "c1" })
     ).toMatchObject({ chapter: null });
-    // The Book list does not put the author on a Book.
     expect(pluginItemContextForPath("/", full)).toMatchObject({ book: null, chapter: null });
     expect(pluginItemContextForPath("/notes", full)).toMatchObject({ note: null, chapter: null });
     expect(pluginItemContextForPath("/canvas", full)).toMatchObject({
       canvas: null,
       canvasNode: null,
     });
-    // No canvas node is selected.
     expect(pluginItemContextForPath("/canvas/v1", EMPTY_PLUGIN_ITEM_CONTEXT)).toMatchObject({
       canvas: "v1",
       canvasNode: null,

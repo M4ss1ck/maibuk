@@ -146,13 +146,11 @@ describe("scanApprovedPlugins()", () => {
       },
     });
 
-    // Not scanned, so no contribution registers and no Worker is queued.
     expect(result.plugins).toEqual([]);
     expect(result.refusals).toEqual([]);
   });
 });
 
-/** The shipped Built-in entry the source reports for a folder. */
 async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   const manifest = JSON.parse(
     new TextDecoder().decode(folder.files.find((file) => file.path === "manifest.json")?.bytes)

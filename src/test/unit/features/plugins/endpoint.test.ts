@@ -211,11 +211,6 @@ describe("startPluginEndpoint", () => {
     vi.restoreAllMocks();
   });
 
-  /**
-   * A supervisor whose serving set the test moves by hand. The installed
-   * manifest of an approved Plugin declares `serve` unless the test registers
-   * another one in `manifests`; `running` moves the runtime alone.
-   */
   function setup(options: PluginEndpointSupervisorOptions = {}) {
     const running = new Set<string>();
     const approvals = new Map<string, PluginApproval>();
@@ -299,14 +294,12 @@ describe("startPluginEndpoint", () => {
     await vi.waitFor(() => expect(sync.mock.calls.at(-1)?.[0]).toEqual(["acme"]));
     const before = sync.mock.calls.length;
 
-    // Stopping keeps the port bound: the Plugin is still enabled and serves.
     running.delete("acme");
     changed();
     approvals.set("acme", approval("acme", { enabled: false }));
     changed();
 
     await vi.waitFor(() => expect(sync.mock.calls.at(-1)?.[0]).toEqual([]));
-    // The disable added the one unbind; the stop on its own added none.
     expect(sync.mock.calls.length).toBe(before + 1);
   });
 
@@ -316,7 +309,6 @@ describe("startPluginEndpoint", () => {
     manifests.set("acme", manifest("acme", ["library:read"]));
     changed();
 
-    // A later real change settles the chain; acme never reaches the adapter.
     approvals.set("beta", approval("beta"));
     changed();
 
@@ -342,8 +334,6 @@ describe("startPluginEndpoint", () => {
     changed();
     await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
 
-    // Two notifications with the same set cost no IPC; a real change after
-    // them adds exactly one call.
     changed();
     changed();
     approvals.set("beta", approval("beta"));

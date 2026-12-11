@@ -1,10 +1,3 @@
-// The Frame platform gate (#454, D6): Custom Frame UI is on everywhere but
-// Windows, where it stays off until a manual WebView2 Frame conformance run is recorded (and every
-// Frame check in it passed). Android is on like Linux: the user owns what they
-// install, so the gate no longer keeps every Frame Plugin off Android. The rule is pure, so it is
-// proven over each platform string and an injected record, without the build env
-// or module mocking.
-
 import { describe, expect, it } from "vitest";
 import { pluginFrameAvailableOn } from "@/features/plugins/host-platform";
 import type {
@@ -12,7 +5,6 @@ import type {
   WindowsFrameRecord,
 } from "@/features/plugins/windows-frame-record";
 
-/** A committed Windows record with every Frame check passing. */
 function windowsRecord(overrides: Partial<WindowsFrameRecord> = {}): WindowsFrameRecord {
   const checks: WindowsFrameCheck[] = [
     { id: "frame-no-network", status: "pass", detail: "no request from the Frame" },
@@ -82,8 +74,6 @@ describe("pluginFrameAvailableOn()", () => {
   });
 });
 
-// The Windows desktop shell is read from the shared platform leaf (#454 D6), so
-// the gate no longer re-derives `TAURI_ENV_PLATFORM` on its own.
 describe("the shared Windows platform seam", () => {
   it("exposes IS_WINDOWS from the platform leaf and re-exports it", async () => {
     const windows = await import("@/lib/platform/windows");

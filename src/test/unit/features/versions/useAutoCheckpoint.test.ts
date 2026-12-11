@@ -58,16 +58,12 @@ describe("useAutoCheckpoint", () => {
       { initialProps: { wordCount: 0 } }
     );
 
-    // Chapters finish loading — this becomes the baseline, NOT an edit
     rerender({ wordCount: 1000 });
 
-    // Now the user types 300 words on top of the loaded content
     rerender({ wordCount: 1300 });
 
-    // Should not fire immediately
     expect(mockCreateVersion).not.toHaveBeenCalled();
 
-    // Advance past idle time
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
 
     expect(mockCreateVersion).toHaveBeenCalledTimes(1);
@@ -84,7 +80,6 @@ describe("useAutoCheckpoint", () => {
       { initialProps: { wordCount: 0 } }
     );
 
-    // Async chapter load: 0 → 50000 words. Must NOT count as a user edit.
     rerender({ wordCount: 50000 });
 
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
@@ -99,7 +94,6 @@ describe("useAutoCheckpoint", () => {
       { initialProps: { bookId: "book-1", wordCount: 1000 } }
     );
 
-    // Switch to a different book that happens to have a very different size.
     rerender({ bookId: "book-2", wordCount: 50000 });
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
 
@@ -113,16 +107,16 @@ describe("useAutoCheckpoint", () => {
       { initialProps: { wordCount: 0 } }
     );
 
-    rerender({ wordCount: 1000 }); // baseline
-    rerender({ wordCount: 1300 }); // +300 edit, arms timer
-    vi.advanceTimersByTime(1 * 60 * 1000); // 1 min in, timer still pending
+    rerender({ wordCount: 1000 });
+    rerender({ wordCount: 1300 });
+    vi.advanceTimersByTime(1 * 60 * 1000);
 
-    rerender({ wordCount: 1350 }); // small further change, re-arms
-    vi.advanceTimersByTime(1 * 60 * 1000); // 1 min from re-arm
+    rerender({ wordCount: 1350 });
+    vi.advanceTimersByTime(1 * 60 * 1000);
 
     expect(mockCreateVersion).not.toHaveBeenCalled();
 
-    await vi.advanceTimersByTimeAsync(1 * 60 * 1000); // 2 min from re-arm
+    await vi.advanceTimersByTimeAsync(1 * 60 * 1000);
 
     expect(mockCreateVersion).toHaveBeenCalledTimes(1);
   });
@@ -134,16 +128,14 @@ describe("useAutoCheckpoint", () => {
       { initialProps: { wordCount: 0 } }
     );
 
-    rerender({ wordCount: 1000 }); // baseline
-    rerender({ wordCount: 1300 }); // first edit
+    rerender({ wordCount: 1000 });
+    rerender({ wordCount: 1300 });
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
     expect(mockCreateVersion).toHaveBeenCalledTimes(1);
 
-    // Immediately try another
     rerender({ wordCount: 1600 });
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
 
-    // Still blocked by min-interval floor
     expect(mockCreateVersion).toHaveBeenCalledTimes(1);
   });
 
@@ -154,8 +146,8 @@ describe("useAutoCheckpoint", () => {
       { initialProps: { wordCount: 0 } }
     );
 
-    rerender({ wordCount: 1000 }); // baseline
-    rerender({ wordCount: 1300 }); // edit
+    rerender({ wordCount: 1000 });
+    rerender({ wordCount: 1300 });
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
 
     expect(mockCreateVersion.mock.calls[0][0].triggerType).toBe("auto-idle");

@@ -24,7 +24,6 @@ afterEach(() => {
   clearWordLookupCache();
 });
 
-/** Wiktionary answering `text` for every parse, or no entry when `text` is null. */
 function stubWiktionary(text: string | null) {
   const fetch = vi.fn(async (_input: RequestInfo | URL) => ({
     ok: true,
@@ -34,7 +33,6 @@ function stubWiktionary(text: string | null) {
   return fetch;
 }
 
-/** A Plugin with no Plugin Permissions, talking to the real `lookup.word` handler. */
 function plugin() {
   const channel = new MessageChannel();
   channels.push(channel);

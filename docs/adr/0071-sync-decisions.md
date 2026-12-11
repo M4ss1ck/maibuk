@@ -541,3 +541,97 @@ Governs: `src/features/sync/version-sync.ts`
 refreshViews in src/features/sync/view-refresh.ts refreshes the open Canvas only for a remote Change or a content Change. A local content Change from outside the store hands the new doc to the Edit Session as external content, while a metadata write only touches the gallery row already refreshed above. Refreshing the open Canvas for metadata writes replaces the document for a pin or order change.
 
 Governs: `src/features/sync/view-refresh.ts`
+
+### runAutoSync leaves landing pending edits to the sync run
+
+runAutoSync in src/features/sync/auto-sync.ts does not flush pending edits itself. Landing pending edits belongs to the sync run, which stops and logs when a save fails. Flushing in runAutoSync swallows that failure before the sync run can report it.
+
+Governs: `src/features/sync/auto-sync.ts`, `src/test/unit/features/sync/auto-sync.test.ts`
+
+### seedRemoteOnly builds a remote-only item from a scratch copy with no local row
+
+seedRemoteOnly in src/test/unit/features/sync/entity-sync.test.ts serializes a scratch local copy, seeds it on the remote under a new id, and leaves no local row for that id. Pull tests need that absence to exercise the remote-only path. Seeding a local row turns the case into an update or conflict and the remote-only pull path goes untested.
+
+Governs: `src/test/unit/features/sync/entity-sync.test.ts`
+
+### applyBookSnapshot removes a dropped Chapter's dependents in both foreign-key modes
+
+applyBookSnapshot in src/features/sync/serializer.ts deletes the links and EPUB metadata of chapters a pulled snapshot no longer has. The cleanup runs in both modes because the web build leaves foreign_keys off and links has no foreign key at all. Relying on foreign-key cascade leaves orphan dependents on web.
+
+Governs: `src/features/sync/serializer.ts`, `src/test/unit/features/sync/serializer.test.ts`
+
+### FakeWorker holding keeps a request in flight until release
+
+holding in FakeWorker in src/test/unit/features/sync/sync-codec.test.ts holds CodecRequests unanswered in the held queue until release() answers them. Tests set holding before a codec call so the idle-stop timer can expire while a request is in flight and the worker must stay alive. Answering immediately leaves no in-flight request and the idle-stop timing case cannot run.
+
+Governs: `src/test/unit/features/sync/sync-codec.test.ts`
+
+### A queued note sync waits for the blocked book sync to be released, with the conflict release as the ordering witness
+
+In src/test/unit/features/sync/sync-concurrency.test.ts, releaseConflict wraps resolveConflict and records its invocation order. The note push from syncSingleNote in src/features/sync/sync-engine.ts must land after that release. If the queue is bypassed, the note push lands before the release and overwrites state while the book conflict is still open. Removing the witness leaves no fixed point that shows where the push ran.
+
+### Sync concurrency tests report a pending tombstone only after the first sync passes its deletion check
+
+In src/test/unit/features/sync/sync-concurrency.test.ts, mockListPendingTombstones is set after conflictReached for the first syncAllBooks call in src/features/sync/sync-engine.ts. The first sync has already passed its empty deletion check, so only the queued sync can report the tombstone. Reporting it earlier would let the first sync consume the deletion and hide an enqueue-time capture failure.
+
+Governs: `src/test/unit/features/sync/sync-concurrency.test.ts`
+
+### Sync engine remote Version fixtures use secondsNow so Version Retention keeps the seeded fixtures
+
+In src/test/unit/features/sync/sync-engine.test.ts, secondsNow returns the current time in seconds for remote Version fixtures. Version Retention drops old automatic Versions, so past-dated fixtures would vanish before the pull assertion runs. Dating the fixtures at secondsNow keeps the seeded remote Versions in the retained set for the case under test.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Sync engine note and canvas mock defaults stay empty for the book-focused tests
+
+In src/test/unit/features/sync/sync-engine.test.ts, the mockListRemoteNotes and related defaults are module-level implementations. vi.clearAllMocks clears call history but not those implementations, so book-focused tests with no local notes still see empty remote note and canvas sets and no-op. Resetting the defaults per test would make book tests run note and canvas sync against undefined mocks.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Sync engine timestamp mock distinguishes the timestamp query from the title query
+
+In src/test/unit/features/sync/sync-engine.test.ts, mockDb.select branches on the COALESCE(MAX(ts) timestamp query and the SELECT title query. Returning one shared row would give the title read a timestamp value and create a false positive. The branch keeps the local timestamp fixture separate from the title fixture.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### A queued sync operation runs its pre-sync backup only after the blocked sync is released
+
+In src/test/unit/features/sync/sync-engine.test.ts, the release mock wraps resolveConflict for syncBook in src/features/sync/sync-engine.ts. The queued operation backup from mockBackupServiceCreateBackup must land after that release in invocation order. An unqueued second backup would land before the release and could run while the first sync still holds the conflict dialog.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Sync engine version mock returns no inline Versions so version sync runs
+
+In src/test/unit/features/sync/sync-engine.test.ts, mockDb.select returns no rows for the format query during syncBook. The upgrade-pending check therefore reports no inline Versions and syncVersions in src/features/sync/sync-engine.ts runs. Returning an inline row would skip version sync and make the push and pull assertions fail for the wrong reason.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### A pulled Version is inserted once it decrypts, without re-verifying the raw blob checksum
+
+In src/features/sync/sync-engine.ts, syncVersions inserts a pulled Version once AES-GCM decrypts, exercised in src/test/unit/features/sync/sync-engine.test.ts. Version checksums are a content hash of the snapshot, not of the raw serialized blob, so a re-hash of the decrypted bytes can never match. The test therefore mocks a naive blob hash that differs by construction; making it match would hide whether the engine still gates on the old re-hash check, which skipped every pulled Version.
+
+Governs: `src/features/sync/sync-engine.ts`, `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Version decrypt failure tests make the local Book newer so only the Version decrypt fails
+
+In src/test/unit/features/sync/sync-engine.test.ts, mockListRemoteBooks seeds the remote Book older than the local copy, so syncBook pushes and never decrypts the Book blob. The mockDecrypt rejection therefore lands only on the pulled Version blob, for both the bad-checksum and invalid-passphrase cases. A newer remote Book would fire the same rejection on the Book decrypt and the Version case would not be isolated.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Sync flush failure test lands the first flush and fails the second flush
+
+In src/test/unit/features/sync/sync-engine.test.ts, the registerPendingEditsFlush mock resolves once and then rejects during syncAllBooks in src/features/sync/sync-engine.ts. The first flush at the start of the run lands, and the edit typed after it fails to save in the second flush. Reversing the sequence would stop the run before the case under test.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Sync engine legacy checksum test seeds a client whose checksum still covered lastOpenedAt
+
+In src/test/unit/features/sync/sync-engine.test.ts, mockSerializeBook includes lastOpenedAt and mockComputeChecksum returns legacy-raw for that text during syncAllBooks in src/features/sync/sync-engine.ts. The seed mirrors a client whose checksum still covered lastOpenedAt and related fields. Seeding only the normalized checksum would never exercise the legacy raw checksum adoption path.
+
+Governs: `src/test/unit/features/sync/sync-engine.test.ts`
+
+### Sync store rehydrate test seeds localStorage before importing the persisted store
+
+In src/test/unit/features/sync/sync-store-rehydrate.test.ts, the store from src/features/sync/store.ts is imported with a saved Sync Account session already in localStorage. Persist therefore rehydrates while create is still building the store. Seeding after import would miss the launch race where rehydration runs during store creation.
+
+Governs: `src/test/unit/features/sync/sync-store-rehydrate.test.ts`

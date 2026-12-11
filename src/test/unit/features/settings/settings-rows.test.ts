@@ -40,7 +40,6 @@ describe("settings rows", () => {
         expect(typeof lookup(es, row.descriptionKey), `${row.id}.descriptionKey`).toBe("string");
       }
       if (row.keywordsKey) {
-        // Keywords live under settings.keywords.<rowId> as string arrays.
         expect(row.keywordsKey, `${row.id}.keywordsKey`).toBe(`settings.keywords.${row.id}`);
         for (const locale of [en, es]) {
           const keywords = lookup(locale, row.keywordsKey);
@@ -80,8 +79,6 @@ describe("settings rows", () => {
   });
 
   it("classifies every Settings store key as a row or internal", () => {
-    // tsc already fails on an unclassified key (Record<keyof Settings, ...));
-    // this pins the row side to declared rows.
     for (const [key, rowId] of Object.entries(SETTINGS_KEY_ROWS)) {
       if (rowId === "internal") continue;
       expect(findSettingsRow(rowId), key).toBeDefined();

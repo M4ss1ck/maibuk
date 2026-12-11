@@ -35,14 +35,9 @@ const source = pluginFolder(
       commands: [
         { id: "open", label: "Open report", contexts: ["global"], navigates: true },
         { id: "report", label: "Report", contexts: ["global"] },
-        // A page-scoped Command: its Context is the page's local id, and its
-        // keys are live only on that page.
         { id: "digest", label: "Digest", contexts: ["report"], defaults: [["Mod+Alt+j"]] },
         { id: "tag", label: "Tag chapter", contexts: ["chapterItem"], targets: ["chapter"] },
-        // A target Command that declares a screen Context: the four-ways fixture.
         { id: "stamp", label: "Stamp", contexts: ["global", "chapterItem"], targets: ["chapter"] },
-        // An editor-context Command: its Default Shortcut must fire while the
-        // author types in the focused editor (#451).
         {
           id: "highlight",
           label: "Toggle highlights",
@@ -151,7 +146,6 @@ describe("pluginCommandBindings", () => {
     report?.onTrigger();
     expect(request).toHaveBeenCalledWith("command.run", { id: "report" });
 
-    // A target Command is never runnable without an Item Menu target to supply.
     const tag = bindings.find((binding) => binding.id === "plugin.sample.tag");
     expect(tag?.enabled).toBe(false);
   });
@@ -192,14 +186,10 @@ describe("pluginCommandBindings", () => {
     const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
     const bindings = pluginCommandBindings(lifecycle, vi.fn());
 
-    // A Command in the `editor` Context is allowed in a typing target, so its
-    // Default Shortcut fires in the focused editor.
     const highlight = bindings.find((binding) => binding.id === "plugin.sample.highlight");
     expect(highlight?.enabled).toBe(true);
     expect(highlight?.allowInInput).toBe(true);
 
-    // A global, page, item-only, or targeted Command is not: it must not steal
-    // keys while the author types.
     const allow = (id: string) =>
       bindings.find((binding) => binding.id === id)?.allowInInput ?? false;
     expect(allow("plugin.sample.report")).toBe(false);
@@ -238,8 +228,6 @@ describe("pluginCommandBindings", () => {
       (binding) => binding.id === "plugin.sample.stamp"
     );
     stamp?.onTrigger();
-    // Focus (and the resolver's context) moves to another Chapter while the
-    // request is in flight.
     context = { ...EMPTY_PLUGIN_ITEM_CONTEXT, chapter: "B" };
     release();
     await Promise.resolve();
@@ -259,8 +247,6 @@ describe("pluginCommandBindings", () => {
     const stamp = pluginCommandBindings(lifecycle, vi.fn(), () => context).find(
       (binding) => binding.id === "plugin.sample.stamp"
     );
-    // The Chapter is deleted before the Command fires: the resolver (reading
-    // the store live) finds nothing, so nothing is sent.
     context = EMPTY_PLUGIN_ITEM_CONTEXT;
     stamp?.onTrigger();
 
@@ -325,7 +311,6 @@ describe("runPluginCommand", () => {
 
     let current: PluginItemTarget | null = { kind: "chapter", id: "A" };
     const pending = runPluginCommand(lifecycle, "sample", "tag", { readTarget: () => current });
-    // Focus moves to another Chapter while the request is in flight.
     current = { kind: "chapter", id: "B" };
     release();
     await pending;
@@ -349,12 +334,9 @@ describe("runPluginCommand", () => {
 
     let current: PluginItemTarget | null = { kind: "chapter", id: "A" };
     const pending = runPluginCommand(lifecycle, "sample", "tag", { readTarget: () => current });
-    // The editor or selection changed before the broker answered: the result
-    // must never be applied to the new target.
     current = { kind: "chapter", id: "B" };
     release();
     await expect(pending).resolves.toBe("cancelled");
-    // The Plugin still received the captured target, never the replacement.
     expect(request).toHaveBeenCalledWith("command.run", {
       id: "tag",
       target: { kind: "chapter", id: "A" },
@@ -362,11 +344,6 @@ describe("runPluginCommand", () => {
   });
 });
 
-/**
- * A warm-on-intent Plugin (ADR 0019 amendment, 2026-10-29): its targetless
- * Command is enabled while the Plugin is stopped, and running it warm-starts
- * the Plugin first, then sends `command.run` once it is ready.
- */
 describe("warm on intent", () => {
   const intentSource = pluginFolder(
     {},
@@ -399,7 +376,6 @@ describe("warm on intent", () => {
     unregisterIntent = null;
   });
 
-  /** A lifecycle whose Plugin is stopped until `start` runs, then ready with a broker. */
   function intentLifecycle(startOk = true) {
     const request = vi.fn(async () => null);
     const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;

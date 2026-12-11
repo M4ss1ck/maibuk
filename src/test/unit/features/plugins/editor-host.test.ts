@@ -126,8 +126,6 @@ describe("the focused editor reads", () => {
     });
 
     setPluginEditorHighlights("a", { kind: "info", ranges: [{ from, to }] });
-    // A range that crosses a mark renders as more than one inline span; the
-    // union of them covers exactly the text the offsets name.
     const highlighted = [...editor.view.dom.querySelectorAll(".plugin-highlight--info")]
       .map((element) => element.textContent)
       .join("");
@@ -169,7 +167,6 @@ describe("the focused editor reads", () => {
     const seen = vi.fn();
     const off = onEditorFocusChanged(seen);
 
-    // A Plugin toolbar button (or any control outside the editor) takes focus.
     const button = document.createElement("button");
     button.type = "button";
     document.body.appendChild(button);
@@ -185,7 +182,6 @@ describe("the focused editor reads", () => {
       status: "applied",
     });
     expect(revealInFocusedEditor({ from: 0, to: 3 })).toEqual({ status: "applied" });
-    // Blur alone never clears the target.
     expect(seen).not.toHaveBeenCalledWith(null);
     button.remove();
     off();
@@ -198,7 +194,6 @@ describe("the focused editor reads", () => {
     const id = `editor-${nextId++}`;
     registerPluginEditor({ id, editor, entity: { kind: "chapter", id: "c1" }, language: "en" });
 
-    // The toolbar button a Plugin command runs from is outside the editor.
     const button = document.createElement("button");
     button.type = "button";
     document.body.appendChild(button);
@@ -254,8 +249,6 @@ describe("the focused editor reads", () => {
 
 describe("the only editor on screen", () => {
   it("is the target before the author ever puts the caret in it", () => {
-    // Opening an existing Note and going straight to a toolbar button never
-    // focuses its editor; the editor on screen is still the one to address.
     const editor = mountEditor("<p>The door opened. The door closed.</p>");
     register(editor, { kind: "note", id: "n1" });
 
@@ -372,7 +365,6 @@ describe("re-registering the same editor id", () => {
     });
     seen.mockClear();
 
-    // A Note switch re-registers the same editor instance and id.
     registerPluginEditor({
       id: "note-editor",
       editor,
@@ -476,7 +468,6 @@ describe("editor highlights", () => {
     setPluginEditorHighlights("a", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     setPluginEditorHighlights("a", { kind: "warning", ranges: [{ from: 4, to: 7 }] });
 
-    // Replacing the info kind moves it; the warning kind stays put.
     setPluginEditorHighlights("a", { kind: "info", ranges: [{ from: 14, to: 18 }] });
 
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(1);
@@ -555,12 +546,10 @@ describe("editor highlights", () => {
     const spy = vi.spyOn(plainTextOffsets, "buildPlainTextMap");
 
     setPluginEditorHighlights("a", { kind: "info", ranges });
-    // The set meta walks the document once to build the decorations.
     expect(spy).toHaveBeenCalledTimes(1);
 
     editor.commands.insertContentAt(1, "X");
 
-    // A keystroke maps the stored decorations; it never walks the text again.
     expect(spy).toHaveBeenCalledTimes(1);
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info").length).toBeGreaterThan(0);
   });
@@ -574,11 +563,9 @@ describe("editor highlights", () => {
     setPluginEditorHighlights("a", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     expect(spy).toHaveBeenCalledTimes(1);
 
-    // A second kind on the same doc reuses the cached plain-text map.
     setPluginEditorHighlights("a", { kind: "warning", ranges: [{ from: 4, to: 7 }] });
     expect(spy).toHaveBeenCalledTimes(1);
 
-    // The edit makes a new doc node, so the next set rebuilds the map.
     editor.commands.insertContentAt(1, "X");
     setPluginEditorHighlights("a", { kind: "repetition", ranges: [{ from: 5, to: 8 }] });
     expect(spy).toHaveBeenCalledTimes(2);
@@ -659,7 +646,6 @@ describe("editor reveal", () => {
     const id = `editor-${nextId++}`;
     registerPluginEditor({ id, editor, entity: { kind: "chapter", id: "c1" }, language: "en" });
 
-    // Behind a modal the editor is not a target, so the reveal is queued.
     const modal = document.createElement("div");
     modal.setAttribute("aria-hidden", "true");
     document.body.appendChild(modal);
@@ -806,7 +792,6 @@ describe("editor writes", () => {
 
     insertInFocusedEditor({ text: "one\ntwo\n\nthree" });
 
-    // Round trip: the text reads back exactly as it went in.
     expect(editor.getText()).toBe("one\ntwo\n\nthree");
     expect(getPluginEditorContent()).toMatchObject({
       status: "ok",
@@ -849,8 +834,6 @@ describe("editor writes", () => {
   });
 
   it("writes into the only editor on screen, never focused, at its selection, undoable in one step", () => {
-    // The target rule (ADR 0030) covers writes too: an existing Note opened and
-    // never clicked into takes an insert at its stored selection.
     const editor = mountEditor("<p>Hello world</p>");
     registerPluginEditor({
       id: `write-editor-${nextWriteId++}`,
@@ -913,13 +896,10 @@ describe("editor writes", () => {
     await user.keyboard("b");
     expect(editor.getText()).toBe("HelloaZb");
 
-    // The first undo removes only the second typing.
     editor.commands.undo();
     expect(editor.getText()).toBe("HelloaZ");
-    // The second undo removes exactly the Plugin insert.
     editor.commands.undo();
     expect(editor.getText()).toBe("Helloa");
-    // The third removes the author's first keystroke.
     editor.commands.undo();
     expect(editor.getText()).toBe("Hello");
   });
@@ -964,7 +944,6 @@ describe("editor writes", () => {
     });
     first.view.dom.focus();
     const secondBefore = second.getHTML();
-    // The edit's own update moves focus to the other editor mid-call.
     first.on("update", () => second.view.dom.focus());
     caretAtEnd(first);
 
@@ -998,7 +977,6 @@ describe("colored highlight ranges (#532)", () => {
       "color-mix(in srgb, rgb(0, 114, 178) 22%, transparent 78%)"
     );
     expect(mark.style.textDecorationColor).toBe("rgb(0, 114, 178)");
-    // Text color is never set by a range color.
     expect(mark.style.color).toBe("");
   });
 
@@ -1013,8 +991,6 @@ describe("colored highlight ranges (#532)", () => {
     });
 
     const mark = markFor(editor, "info");
-    // The underline style and offset come from the kind's CSS rule; the inline
-    // style only sets the color of that underline.
     expect(mark.style.textDecorationLine).toBe("");
     expect(mark.style.textDecorationColor).toBe("rgb(230, 159, 0)");
   });

@@ -39,7 +39,6 @@ describe("hashPluginDirectory()", () => {
   });
 
   it("hashes an empty folder to the h1: of the empty summary", async () => {
-    // Independent known value: base64(SHA-256("")) with the Go dirhash prefix.
     await expect(hashPluginDirectory([])).resolves.toBe(
       "h1:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
     );
@@ -59,10 +58,6 @@ describe("hashPluginDirectory()", () => {
   });
 
   it("refuses a path with a newline, as Go's dirhash.Hash1 does", async () => {
-    // Without this refusal, one file named `data/a\n<digest>  b` would write
-    // two summary lines and hash exactly like two separate paths; the shared
-    // `hash-fixture-newline` contract makes the Rust adapter (#435) refuse the
-    // same folder with the same reason.
     const files = expectedNewline.files.map((path) => ({
       path,
       bytes: new TextEncoder().encode(`contents of ${path}`),

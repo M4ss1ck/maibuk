@@ -2,9 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dynamicIconImports } from "lucide-react/dynamic";
 
-// Gate for src/features/plugins/lucide-icon-names.json, the committed list the
-// manifest validator checks icon names against. Regenerate with
-// `pnpm generate:plugin-manifest` after bumping lucide-react.
 describe("lucide-icon-names.json", () => {
   it("is exactly the dynamic icon map's keys (run pnpm generate:plugin-manifest)", () => {
     const committed = JSON.parse(

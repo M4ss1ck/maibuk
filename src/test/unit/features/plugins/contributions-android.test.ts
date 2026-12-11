@@ -1,9 +1,3 @@
-/**
- * Contributions on Android (#517): a manifest that does not list android must add
- * nothing to any shared registry: no Command, page, sidebar entry, Settings row, toolbar button, or
- * Item Menu entry. The platform is forced through the platform flags the way the
- * Settings section test forces it.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getPluginItemMenuEntries,

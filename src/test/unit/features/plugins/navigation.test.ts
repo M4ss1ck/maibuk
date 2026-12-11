@@ -103,7 +103,6 @@ describe("Plugin entity navigation", () => {
     } finally {
       unregister();
     }
-    // No navigator: never throws.
     await expect(openPluginEntity({ kind: "book", id: "b1" })).resolves.toBeUndefined();
   });
 });
@@ -116,7 +115,6 @@ describe("Plugin page navigation", () => {
     resetPluginContributionsForTests();
   });
 
-  /** Registers one installed Plugin that declares a single page. */
   function installPlugin(id: string, pageId: string): void {
     const folder = pluginFolder(
       {},
@@ -210,9 +208,7 @@ describe("Plugin page navigation", () => {
     const unregister = setPluginNavigator(navigate);
     try {
       await withPluginReturnTarget("tracer", { to: "/canvas/c1", label: "Plot" }, async () => {
-        // A different Plugin calling during A's window carries nothing.
         await openPluginPage("tracer", "report", "other");
-        // A opening another installed Plugin's page still carries A's target.
         await openPluginPage("other", "panel", "tracer");
       });
       expect(navigate).toHaveBeenNthCalledWith(1, "/plugin/tracer/report");

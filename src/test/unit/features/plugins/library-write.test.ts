@@ -98,7 +98,6 @@ describe("Plugin Library writes", () => {
     expect(stored).toContain("world");
     expect(stored).not.toContain("<script");
     expect(stored).not.toContain("onclick");
-    // A Chapter reports its containing Book as its Change entity.
     expect(changes).toEqual([{ entity: "book", id: "b1", origin: "local", kind: "content" }]);
   });
 
@@ -139,7 +138,6 @@ describe("Plugin Library writes", () => {
     } finally {
       off();
     }
-    // The Flush saw the pre-write row, so it ran before the write landed.
     expect(contentAtFlush).toBe("<p>Old</p>");
     expect(await chapterContent("c1")).toBe("<p>New</p>");
   });
@@ -173,7 +171,6 @@ describe("Plugin Library writes", () => {
 
     const row = await noteRow(noteId);
     expect(row?.tags).toEqual(["a", "b"]);
-    // Tags land with the create, not through a second update call.
     expect(changes).toEqual([{ entity: "note", id: noteId, origin: "local", kind: "content" }]);
   });
 
@@ -222,7 +219,6 @@ describe("Plugin Library writes", () => {
 
   it("refuses with conflict when updated_at differs from the read and writes nothing", async () => {
     const read = await getPluginChapter("c1");
-    // The content is untouched: only the Chapter's clock moved since the read.
     await testDb.execute("UPDATE chapters SET updated_at = ? WHERE id = 'c1'", [2001]);
 
     await expect(
@@ -239,9 +235,6 @@ describe("Plugin Library writes", () => {
 
   it("refuses with conflict when the flush landed typing in the same second", async () => {
     const read = await getPluginChapter("c1");
-    // The Flush saves the author's typing but `updated_at` stays put, as it does
-    // when the read and the flush fall in one Unix second. Only the stored
-    // content reveals the change.
     const off = registerPendingEditsFlush(() =>
       testDb.execute("UPDATE chapters SET content = ? WHERE id = 'c1'", ["<p>Typed</p>"])
     );
@@ -315,7 +308,6 @@ describe("Plugin Library writes", () => {
 
   it("refuses a Note with a stale expectedUpdatedAt and writes nothing", async () => {
     const read = await getPluginNote("n1");
-    // The content is untouched: only the Note's clock moved since the read.
     await testDb.execute("UPDATE notes SET updated_at = ? WHERE id = 'n1'", [3001]);
 
     await expect(
@@ -336,9 +328,6 @@ describe("Plugin Library writes", () => {
 
   it("refuses with conflict when the flush landed Note typing in the same second", async () => {
     const read = await getPluginNote("n1");
-    // The Flush saves the author's typing but `updated_at` stays put, as it does
-    // when the read and the flush fall in one Unix second. Only the stored
-    // content reveals the change.
     const off = registerPendingEditsFlush(() =>
       testDb.execute("UPDATE notes SET content = ? WHERE id = 'n1'", ["<p>Typed</p>"])
     );
@@ -363,7 +352,6 @@ describe("Plugin Library writes", () => {
   });
 
   it("leaves an unguarded Note write free to replace what is stored", async () => {
-    // No expectedUpdatedAt: the write is not optimistic, the same rule as a Chapter.
     await updatePluginNote({ noteId: "n1", content: { text: "New" } });
 
     expect((await noteRow("n1"))?.content).toBe("<p>New</p>");

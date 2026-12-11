@@ -97,3 +97,81 @@ Governs: `src/features/versions/upgrade.ts`
 In src/features/versions/upgrade.ts, UPGRADE_BATCH_SIZE converts ten inline Versions per transaction during the Version storage upgrade. Converting in batches keeps each write transaction short so the Library is never locked for long while the upgrade runs in the background. Removing the batch limit holds one long transaction over every inline Version.
 
 Governs: `src/features/versions/upgrade.ts`
+
+### Retention tests fix NOW because bins are UTC days and weeks counted from the epoch
+
+The Version Retention and upgrade tests in src/test/unit/features/sync/version-sync.test.ts, src/test/unit/features/versions/retention.test.ts, src/test/unit/features/versions/upgrade.test.ts, and src/test/unit/features/versions/version-store.test.ts fix NOW (noon UTC on epoch day 20373 in the retention tests) and measure every seeded age against it. Version Retention bins by UTC day and by week counted from the epoch, so a seeded age picks its bin from its distance to that instant. Using the real clock would move candidates across bins between runs and break the kept-set comparisons.
+
+Governs: `src/test/unit/features/sync/version-sync.test.ts`, `src/test/unit/features/versions/upgrade.test.ts`, `src/test/unit/features/versions/retention.test.ts`, `src/test/unit/features/versions/version-store.test.ts`
+
+### Snapshot factories embed the owner id so each Book or Version hashes differently
+
+In src/test/unit/features/sync/version-sync.test.ts, makeSnapshot puts the Version id in chapter text; in src/test/unit/features/versions/upgrade.test.ts it embeds the bookId. Each row therefore owns distinct content and hashes differently in the split content store. Sharing one text would let dropped rows keep blobs alive through a retained row and let shared-content counts pass when a row is dropped or converted wrongly.
+
+Governs: `src/test/unit/features/sync/version-sync.test.ts`, `src/test/unit/features/versions/upgrade.test.ts`
+
+### Version sync daily candidates mirror a long-lived Book with one automatic Version per day, newest first
+
+In src/test/unit/features/sync/version-sync.test.ts, dailyAutoCandidates builds one auto-idle Version per day, newest first, for syncVersions in src/features/sync/version-sync.ts. That shape is what a long-lived Book accumulates under Version Retention. A sparse or oldest-first fixture would not exercise the daily and weekly bins the retention cases need.
+
+Governs: `src/test/unit/features/sync/version-sync.test.ts`
+
+### Seed helpers write split Versions through the real local save path
+
+In src/test/unit/features/sync/version-sync.test.ts, src/test/unit/features/versions/upgrade.test.ts, and src/test/unit/features/versions/version-store.test.ts, the seed helpers call insertSplitVersionStatements with format split, the path a local save uses. Manifest rows therefore exist as a real save leaves them. A raw insert keeps the inline default, so the upgrade gate holds the rows back and deletion or retention assertions can pass for the wrong reason.
+
+Governs: `src/test/unit/features/sync/version-sync.test.ts`, `src/test/unit/features/versions/upgrade.test.ts`, `src/test/unit/features/versions/version-store.test.ts`
+
+### Inline Version fixtures use a raw INSERT so the upgrade has not run
+
+In src/test/unit/features/sync/version-sync.test.ts and src/test/unit/features/versions/upgrade.test.ts, the inline fixtures insert book_versions rows directly, which keeps the default format value inline. That mirrors rows awaiting conversion before the upgrade runs. Seeding through the split save path would produce split rows and the inline cases would never trigger.
+
+Governs: `src/test/unit/features/sync/version-sync.test.ts`, `src/test/unit/features/versions/upgrade.test.ts`
+
+### Retention property offset generator mixes dense and sparse ages so the recent window and the bins both run
+
+In src/test/unit/features/versions/retention.test.ts, offsetArb mixes ages from the last 3 days with ages from the last 120 days for retainVersions in src/features/versions/retention.ts. Dense ages exercise the recent window and sparse ages exercise the daily and weekly bins. A single range would leave one of those paths untested in the property.
+
+Governs: `src/test/unit/features/versions/retention.test.ts`
+
+### Thirty daily automatic Versions exceed what Version Retention keeps
+
+In src/test/unit/features/versions/upgrade.test.ts, seedRetentionSet builds 30 daily auto-idle rows plus one 300-day-old manual row on book-1; in src/test/unit/features/versions/version-store.test.ts, seedThirtyDays seeds 30 daily auto-idle rows. Thirty is more than Version Retention keeps from that history, so the tests can show nothing dropping while an inline Version waits and retention dropping rows after conversion. The manual row proves exempt Versions survive. A smaller seed could pass without pruning anything.
+
+Governs: `src/test/unit/features/versions/upgrade.test.ts`, `src/test/unit/features/versions/version-store.test.ts`
+
+### Upgrade orphan test disables foreign keys in the test database to seed a Version whose Book is gone
+
+In src/test/unit/features/versions/upgrade.test.ts, the test sets PRAGMA foreign_keys = OFF before inserting a split Version for upgradeVersionStorage in src/features/versions/upgrade.ts. Foreign keys are on in the test database, and an orphan exists only in a Library where the reference was never enforced. Leaving keys on would reject the seed insert and the orphan cleanup would never run.
+
+Governs: `src/test/unit/features/versions/upgrade.test.ts`
+
+### Upgrade batch test seeds manual Versions so retention cannot drop any before the conversion loop
+
+In src/test/unit/features/versions/upgrade.test.ts, seedInline uses the manual trigger for all 25 rows before upgradeVersionStorage in src/features/versions/upgrade.ts. Manual Versions are always kept, so all 25 reach the conversion loop and the batch size check measures conversion batches. Seeding automatic Versions would let retention drop some rows and the converted count would no longer measure batching.
+
+Governs: `src/test/unit/features/versions/upgrade.test.ts`
+
+### Upgrade bring-back helper seeds a legacy inline Version as a Restore or the returning author Library would
+
+In src/test/unit/features/versions/upgrade.test.ts, bringBackInline inserts a legacy inline Version row for scheduleVersionStorageUpgrade in src/features/versions/upgrade.ts. That row stands in for a Restore or the author Library returning with an old inline Version. Seeding a split Version would not exercise the scheduler rerun for a reappearing inline row.
+
+Governs: `src/test/unit/features/versions/upgrade.test.ts`
+
+### Version storage upgrade scheduler asks for the Library only after the launch Backup settles
+
+In src/test/unit/features/versions/upgrade.test.ts, mockGetDatabase call count stays unchanged after scheduleVersionStorageUpgrade in src/features/versions/upgrade.ts returns. The scheduler runs synchronously up to its first await only after the launch Backup settles gate, so an early start would already have asked for the Library. Starting early would run the upgrade before the safety Backup the gate protects.
+
+Governs: `src/features/versions/upgrade.ts`, `src/test/unit/features/versions/upgrade.test.ts`
+
+### expectedKept sorts the retention kept set so it can compare with the sorted DB ids
+
+In src/test/unit/features/versions/version-store.test.ts, expectedKept spreads retainVersions into an array and sorts it. retainVersions returns a Set whose iteration order follows retention insertion, while keptIds returns DB ids sorted alphabetically, and the retention tests compare the two arrays with toEqual. Removing the sort makes those comparisons order sensitive and fails them even when the kept sets match.
+
+Governs: `src/test/unit/features/versions/version-store.test.ts`
+
+### The inline-row fixture puts its inline Version on another Book because the upgrade gate is Library-wide
+
+In src/test/unit/features/versions/version-store.test.ts, seedInlineRowOnOtherBook inserts one inline Version on book-2 while the seeded history sits on book-1. The upgrade gate holds retention for the whole Library while any inline Version waits for conversion, not only for that Version's Book. Putting the row on book-1 would let the tests pass even if the gate were wrongly scoped per Book.
+
+Governs: `src/test/unit/features/versions/version-store.test.ts`

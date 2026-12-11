@@ -221,9 +221,6 @@ describe("reduceOutlineTransition()", () => {
     });
   });
 
-  // A change that lands mid-phase is not a new change to start over from: the
-  // newest target wins and the phase already running is kept, so the outline
-  // keeps the space it has and never jumps to a section it has already passed.
   it("retargets a running collapse instead of restarting or snapping it", () => {
     expect(reduceOutlineTransition(collapsing, section("c"))).toEqual({
       phase: "collapsing",
@@ -271,9 +268,6 @@ describe("reduceOutlineTransition()", () => {
     });
   });
 
-  // A search or reduced motion is not motion: it lands at once, including when
-  // it names the section the phase is already busy with, which is where an
-  // equality check placed first would leave the running phase going.
   it("settles at once for a quiet change, even when it names the shown section", () => {
     expect(reduceOutlineTransition(expanding, section("b", false))).toEqual({
       phase: "idle",

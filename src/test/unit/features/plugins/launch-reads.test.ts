@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * One launch's folder reads (issue #653, gate 1): the Built-in sync reads each
- * Built-in folder to judge it, and the scan reads the enabled folders again to
- * parse them. `launchReads` lets both steps of one launch share a read, so an
- * enabled Built-in's folder (its bundle is megabytes) is read once at start-up.
- * A write drops that folder's read, and a failed read is never kept.
- */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
@@ -51,7 +44,6 @@ async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   return { id: ID, manifest, hash: await hashPluginDirectory(folder.files), files: folder.files };
 }
 
-/** A Plugin Directory that counts every folder read and can fail the first one. */
 function countingDirectory(folders: PluginFolder[], failFirstRead = false) {
   const map = new Map(folders.map((folder) => [folder.name, folder]));
   const reads: string[] = [];
@@ -82,9 +74,6 @@ describe("launchReads(): one folder read per launch", () => {
     const source: BuiltInPluginSource = { list: async () => [built] };
     const dir = countingDirectory([folder]);
     const launch = launchReads(dir.adapter);
-    // The installed copy is already the shipped one, so the sync reads it and
-    // leaves the approval alone: the approval an enabled Built-in carries is
-    // the one the store pinned, saved here as the sync would have saved it.
     savePluginApproval({
       ...approveBuiltInCopy(
         built.manifest,
@@ -109,8 +98,6 @@ describe("launchReads(): one folder read per launch", () => {
     const dir = countingDirectory([]);
     const launch = launchReads(dir.adapter);
 
-    // The folder is missing, so the sync installs it: its read found nothing,
-    // and the write must not leave that null in place for the scan.
     await syncBuiltInPlugins({ directory: launch, builtInSource: source, info: () => {} });
     savePluginApproval({ ...getPluginApproval(ID)!, enabled: true });
     const scan = await scanApprovedPlugins({ directory: launch, builtInSource: source });

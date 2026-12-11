@@ -60,9 +60,7 @@ describe("plugins bench budget check", () => {
     const withBuild = baseReport({ build: "debug" });
     expect(withBuild.build).toBe("debug");
     expect(checkBudgets(withBuild).exitCode).toBe(0);
-    // The WebKitGTK lane also records a note about its synthetic events.
     expect(checkBudgets(baseReport({ build: "debug", note: "synthetic events" })).exitCode).toBe(0);
-    // The field is optional: a report without it checks the same.
     expect(checkBudgets(baseReport()).exitCode).toBe(0);
   });
 
@@ -82,7 +80,6 @@ describe("plugins bench budget check", () => {
       "remoteUiEcho text kept",
       "remoteUiBurst text kept",
     ]);
-    // The measured rows are in ms; the text-kept rows are a 0/1 flag.
     for (const row of result.rows) {
       expect(row.unit, row.name).toBe(row.name.endsWith("text kept") ? "bool" : "ms");
     }
@@ -97,8 +94,6 @@ describe("plugins bench budget check", () => {
       unit: "bool",
       pass: false,
     });
-    // The other text-kept row still holds, and the samples gathered before the
-    // loss still count (the remoteUiEcho row is present with its value).
     expect(lost.rows.find((row) => row.name === "remoteUiBurst text kept")?.pass).toBe(true);
     expect(lost.rows.find((row) => row.name === "remoteUiEcho")?.value).toBe(10);
   });
@@ -112,7 +107,6 @@ describe("plugins bench budget check", () => {
       value: 0,
       pass: true,
     });
-    // A report without the flags (an older shape) reads as kept.
     expect(checkBudgets(baseReport()).exitCode).toBe(0);
   });
 

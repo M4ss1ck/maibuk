@@ -76,7 +76,6 @@ describe("PLUGIN_API_TABLE", () => {
     for (const row of PLUGIN_API_TABLE) {
       const namespace = row.id.split(".")[0];
       if (namespace === "notifications") {
-        // Only the toast is ungated; the System Notifications need `system-notifications` (ADR 0042).
         expect(row.permission, row.id).toBe(
           row.id === "notifications.show" ? null : "system-notifications"
         );
@@ -113,7 +112,6 @@ describe("PLUGIN_API_TABLE", () => {
     expect(row.permission).toBeNull();
     expect(row.effect).toBe("read");
     expect(row.output.safeParse({ colorScheme: "dark", eink: true }).success).toBe(true);
-    // The resolved scheme is never `system`, and no third field rides along.
     expect(row.output.safeParse({ colorScheme: "system", eink: true }).success).toBe(false);
     expect(
       row.output.safeParse({ colorScheme: "light", eink: false, motion: "reduce" }).success
@@ -205,7 +203,6 @@ describe("PLUGIN_API_TABLE", () => {
   });
 });
 
-/** Every property name anywhere in a JSON Schema. */
 function propertyNames(schema: unknown): string[] {
   if (typeof schema !== "object" || schema === null) return [];
   const own = Object.keys((schema as { properties?: object }).properties ?? {});
@@ -280,12 +277,10 @@ describe("projectMcpTools()", () => {
 
   it("uses names and schemas an MCP client accepts", () => {
     for (const tool of tools) {
-      // MCP tool names: 1-128 chars of A-Z a-z 0-9 _ - .
       expect(tool.name).toMatch(/^[A-Za-z0-9_.-]{1,128}$/);
       expect(tool.description.length).toBeGreaterThan(0);
       expect(tool.inputSchema.type).toBe("object");
       expect(tool.inputSchema).not.toHaveProperty("$schema");
-      // MCP structuredContent is an object, so non-object outputs are wrapped as { result }.
       expect(tool.outputSchema.type).toBe("object");
     }
   });
@@ -330,7 +325,6 @@ describe("generated SDK files", () => {
     expect(types).toContain("bytes: Uint8Array | Blob | AsyncIterable<Uint8Array>;");
     expect(types).toContain("name: string;");
     expect(types).toContain("mimeType: string;");
-    // The wire input stays name and mimeType: the bytes never travel as JSON.
     expect(inputJsonSchema(row).properties).not.toHaveProperty("bytes");
 
     const docs = renderPluginApiDocs(PLUGIN_API_TABLE);
@@ -341,7 +335,6 @@ describe("generated SDK files", () => {
 
 describe("files.pick folder option (#947)", () => {
   type Grant = { grant: string; name: string; size: number };
-  // Only the type is under test: the call never runs.
   const pick = (() => Promise.resolve(null)) as unknown as PluginApi["files"]["pick"];
 
   it("keeps a file pick's output a File Grant, so an existing caller still typechecks", () => {
@@ -390,9 +383,6 @@ describe("files.pick folder option (#947)", () => {
 });
 
 describe("SDK entry point", () => {
-  // The SDK bundles into Plugins. It may import its own modules and the
-  // libraries a Plugin bundles with it (React, Remote DOM); it must never
-  // import host code (`@/features/`, `@/components/`, `@/lib/`).
   const BUNDLED_DEPENDENCIES = [
     "react",
     "react-dom",
@@ -576,11 +566,9 @@ describe("jsonSchemaToTypeScript()", () => {
   });
 });
 
-// Type-level: the generated SDK types say exactly what the Zod rows accept and return.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type RowOf<M extends PluginApiMethodId> = Extract<PluginApiTable[number], { id: M }>;
 type BlobMethodId = (typeof PLUGIN_API_BLOB_METHODS)[number];
-/** The SDK input a row generates: the wire input, plus `bytes` for a blob row (ADR 0040). */
 type SdkInput<M extends PluginApiMethodId> = M extends BlobMethodId
   ? z.input<RowOf<M>["input"]> & { bytes: Uint8Array | Blob | AsyncIterable<Uint8Array> }
   : z.input<RowOf<M>["input"]>;

@@ -22,7 +22,6 @@ afterEach(() => {
   while (unregisters.length > 0) unregisters.pop()?.();
 });
 
-/** A management entry for the store, seeded with only the fields the cards read. */
 function pluginEntry(overrides: {
   pluginId: string;
   name: string;
@@ -86,7 +85,6 @@ describe("settings runtime rows (issue #429)", () => {
     expect(resolvePluginSettingsRowRename("plugin.echoes.oldThreshold")).toBe(
       "plugin.echoes.threshold"
     );
-    // Absent plugin keeps its id.
     expect(resolvePluginSettingsRowRename("plugin.gone.old")).toBe("plugin.gone.old");
   });
 
@@ -97,7 +95,6 @@ describe("settings runtime rows (issue #429)", () => {
     ]);
     const found = findPluginSettingsRow("plugin.echoes.first");
     expect(found).toBeDefined();
-    // Order checked via owners + rows accessor.
     const rows: PluginSettingsRowDef[] = getPluginSettingsRows("echoes");
     expect(rows.map((r) => r.localId)).toEqual(["second", "first"]);
   });
@@ -117,14 +114,12 @@ describe("settings runtime rows (issue #429)", () => {
       pluginCards,
     });
     const plugins = outline.find((section) => section.id === "plugins");
-    // The core Plugins rows first, then one entry per card.
     expect(plugins?.rows.map((row) => row.id)).toEqual([
       "pluginDevelopmentMode",
       "pluginsAdd",
       "pluginsFilter",
       pluginCardRowId("echoes"),
     ]);
-    // The old runtime Plugin Settings row is no longer an outline entry.
     expect(plugins?.rows.map((row) => row.id)).not.toContain("plugin.echoes.threshold");
   });
 
@@ -163,14 +158,12 @@ describe("Plugin card row ids", () => {
     expect(pluginIdOfCardRow(pluginCardRowId("echoes"))).toBe("echoes");
     expect(pluginIdOfCardRow(pluginCardRowId("maibuk-echoes-2"))).toBe("maibuk-echoes-2");
 
-    // Only a `pluginCard.<pluginId>` id resolves; everything else is null.
     expect(pluginIdOfCardRow("plugin.echoes.threshold")).toBeNull();
     expect(pluginIdOfCardRow("plugin.echoes")).toBeNull();
     expect(pluginIdOfCardRow("theme")).toBeNull();
     expect(pluginIdOfCardRow("pluginCard.")).toBeNull();
     expect(pluginIdOfCardRow("pluginCard.Echoes")).toBeNull();
 
-    // A card id is neither a runtime Plugin row id nor a core row id.
     expect(isPluginSettingsRowId(pluginCardRowId("echoes"))).toBe(false);
     expect(pluginIdOfSettingsRow(pluginCardRowId("echoes"))).toBeNull();
     const coreIds = SETTINGS_SECTIONS.flatMap((section) => section.rows.map((row) => row.id));
@@ -204,10 +197,8 @@ describe("pluginCardEntries()", () => {
       pluginCardRowId("echoes"),
     ]);
     expect(cards.map((card) => card.label)).toEqual(["Alpha", "Local", "Zeta", "Echoes"]);
-    // A legacy Settings owner declares no description.
     expect(cards.at(-1)?.description).toBe("");
 
-    // A Plugin's own locale names its card in that language.
     const spanish = pluginCardEntries("es").find((card) => card.id === pluginCardRowId("local"));
     expect(spanish?.label).toBe("Localizado");
     expect(spanish?.description).toBe("Descripción");

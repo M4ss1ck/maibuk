@@ -22,10 +22,8 @@ describe("appLanguage()", () => {
     expect(appLanguage()).toBe("en");
   });
 
-  // The E2E seed builder runs the write paths, and so this module, in Node.
   it("loads where there is no localStorage", async () => {
     vi.resetModules();
-    // Node has no such global at all, which is not the same as one set to undefined.
     delete (globalThis as { localStorage?: Storage }).localStorage;
     const { appLanguage } = await import("@/features/settings/app-language");
     expect(["en", "es"]).toContain(appLanguage());

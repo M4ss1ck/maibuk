@@ -8,7 +8,6 @@ import {
   registerToolbarButtons,
 } from "@/features/settings/toolbar-config";
 
-// Mock i18n before importing the store
 const { mockChangeLanguage } = vi.hoisted(() => ({
   mockChangeLanguage: vi.fn(),
 }));
@@ -33,11 +32,9 @@ const { useSettingsStore, normalizePasteCleanup, normalizeMetrics } = await impo
 
 describe("useSettingsStore", () => {
   beforeEach(() => {
-    // Clear localStorage to avoid persisted state leaking between tests
     localStorage.clear();
     mockChangeLanguage.mockClear();
 
-    // Reset store to defaults
     useSettingsStore.setState({
       appFontSize: 16,
       appFont: "sans",
@@ -591,7 +588,6 @@ describe("useSettingsStore", () => {
       const rule = useSettingsStore.getState().pasteCleanup.rules[0];
       expect(rule.target).toBe("cssClass");
       expect(rule.value).toBe("MsoNormal");
-      // Unspecified fields keep their defaults.
       expect(rule.enabled).toBe(true);
       expect(rule.action).toBe("removeStyle");
     });
@@ -992,7 +988,6 @@ describe("toolbarConfig actions", () => {
     expect(config.selectionToolbar).toEqual(["highlight", "basic-marks", "link-code"]);
     expect(config.start.every((entry) => !("floatingVisible" in entry))).toBe(true);
 
-    // The upgraded list persists, so the next load reads it as the author's order.
     useSettingsStore.getState().placeSelectionToolbarEntry("link-code", 0);
     await useSettingsStore.persist.rehydrate();
     expect(useSettingsStore.getState().toolbarConfig.selectionToolbar).toEqual([

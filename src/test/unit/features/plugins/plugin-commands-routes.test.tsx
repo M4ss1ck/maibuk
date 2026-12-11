@@ -1,14 +1,3 @@
-/**
- * <PluginCommands /> is the real filter under test: it resolves the active
- * Shortcut Contexts from the live pathname (react-router's matchPath) and
- * binds only the Plugin Commands whose Contexts are active there, rendered
- * here under a MemoryRouter with the component's own bound-id reporting.
- *
- * Its warm-start effect reaches a surface for every Plugin whose Commands
- * live in the active Contexts; the test below pins that it reaches on a
- * membership change, not on every route change (which would re-arm idle
- * timer for Plugins that never left the screen).
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,8 +50,6 @@ function registerRoutesPlugin(): void {
       name: "Sample",
       platforms: ["desktop"],
       contributes: {
-        // Both targetless so their bindings go live once the Plugin is ready;
-        // the Contexts differ per screen.
         commands: [
           { id: "edit", label: "Edit thing", contexts: ["editor"] },
           { id: "summarize", label: "Summarize", contexts: ["bookEditor"] },
@@ -139,7 +126,6 @@ describe("<PluginCommands /> route-matched Contexts", () => {
     const user = userEvent.setup();
 
     renderPluginCommands();
-    // The book editor screen shows bookEditor and editor.
     expect(boundIds()).toContain("plugin.sample.edit");
     expect(boundIds()).toContain("plugin.sample.summarize");
 
@@ -178,24 +164,20 @@ describe("<PluginCommands /> warm start", () => {
     expect(surfaceReached).toHaveBeenLastCalledWith("sample", "context");
     expect(surfaceLeft).not.toHaveBeenCalled();
 
-    // The editor Context is left once; no re-arm by a second pass.
     await navigateByLabel(user, "home");
     expect(surfaceLeft).toHaveBeenCalledTimes(1);
     expect(surfaceLeft).toHaveBeenLastCalledWith("sample", "context");
     expect(surfaceReached).toHaveBeenCalledTimes(1);
 
-    // Within routes without a Context for the Plugin: still nothing new.
     await navigateByLabel(user, "settings");
     expect(surfaceReached).toHaveBeenCalledTimes(1);
     expect(surfaceLeft).toHaveBeenCalledTimes(1);
 
-    // The membership rises again exactly once.
     await navigateByLabel(user, "book editor");
     expect(surfaceReached).toHaveBeenCalledTimes(2);
     expect(surfaceReached).toHaveBeenLastCalledWith("sample", "context");
     expect(surfaceLeft).toHaveBeenCalledTimes(1);
 
-    // The note editor keeps the membership exactly as the book did (editor).
     await navigateByLabel(user, "note editor");
     expect(surfaceReached).toHaveBeenCalledTimes(2);
     expect(surfaceLeft).toHaveBeenCalledTimes(1);

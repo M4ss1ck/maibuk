@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * Tests for the pure helper functions in AppSettingsProvider.
- * Since hexToRgb, rgbToHex, and darken are not exported, we replicate them
- * here to verify the logic. If the project ever extracts these as shared
- * utils, switch to direct imports.
- */
-
-// Replicated from src/features/settings/AppSettingsProvider.tsx
 function hexToRgb(hex: string) {
   const normalized = hex.replace("#", "");
   const safeHex =
@@ -77,16 +69,13 @@ describe("darken()", () => {
   });
 
   it("darkens a color by the given fraction", () => {
-    // #FFFFFF darkened by 0.5 → each channel: 255 * 0.5 = 127.5 → 128
     const result = darken("#FFFFFF", 0.5);
     expect(result).toBe("#808080");
   });
 
   it("darkens primary blue by 12%", () => {
-    // This is the exact use case in AppSettingsProvider
     const result = darken("#3B82F6", 0.12);
 
-    // Each channel: 59*0.88=51.92→52, 130*0.88=114.4→114, 246*0.88=216.48→216
     expect(result).toBe("#3472D8");
   });
 });

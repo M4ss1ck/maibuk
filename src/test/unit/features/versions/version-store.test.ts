@@ -65,8 +65,6 @@ function makeSnapshot(wordCount: number, updatedAt: number): string {
   });
 }
 
-// Retention bins are UTC days and weeks counted from the epoch, so every seeded
-// age is measured against this fixed instant.
 const NOW_MS = Date.UTC(2026, 9, 22, 12, 0, 0);
 const NOW = Math.floor(NOW_MS / 1000);
 const DAY = 24 * 60 * 60;
@@ -77,7 +75,6 @@ interface SeededVersion {
   createdAt: number;
 }
 
-/** A Book with one chapter per entry; the snapshot a split Version stores. */
 function makeChapterSnapshot(chapters: Array<{ id: string; content: string }>): string {
   const base = JSON.parse(makeSnapshot(2000, 1000));
   base.chapters = chapters.map((chapter, order) => ({
@@ -98,16 +95,10 @@ function makeChapterSnapshot(chapters: Array<{ id: string; content: string }>): 
   return JSON.stringify(base);
 }
 
-/** The retention rule's kept set over `candidates`, sorted, for comparing with the DB. */
 function expectedKept(candidates: SeededVersion[]): string[] {
   return [...retainVersions(candidates, NOW)].sort();
 }
 
-/**
- * Stores a Version the way the app does now: a split manifest with format
- * 'split'. A raw INSERT would leave format at its 'inline' default, which
- * holds every Version back until the upgrade has converted it.
- */
 async function insertSplitRow(
   db: DatabaseAdapter,
   row: VersionRowInput,
@@ -121,7 +112,6 @@ async function insertSplitRow(
 describe("useVersionStore", () => {
   let testDb: DatabaseAdapter;
 
-  /** Stores a split Version on book-1, the way the app saves one. */
   async function seedVersion(
     id: string,
     triggerType: string,
@@ -145,7 +135,6 @@ describe("useVersionStore", () => {
     return { id, triggerType, createdAt };
   }
 
-  /** Ids of every Version the Book holds in the DB, sorted. */
   async function keptIds(): Promise<string[]> {
     const rows = await testDb.select<{ id: string }[]>(
       "SELECT id FROM book_versions WHERE book_id = ?",
@@ -162,8 +151,6 @@ describe("useVersionStore", () => {
     vi.setSystemTime(NOW_MS);
     mockSerializeBook.mockReset();
     mockApplyBookSnapshot.mockReset();
-    // applyBookSnapshot resolves with the rows as stored; restore reads the
-    // applied book id off it to refresh the views.
     mockApplyBookSnapshot.mockResolvedValue({ book: { id: "book-1" }, chapters: [] });
 
     useVersionStore.setState({
@@ -205,8 +192,6 @@ describe("useVersionStore", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0].format).toBe("split");
       expect(rows[0].trigger_type).toBe("manual");
-      // The stored `snapshot` is the split form with chapterCount; the Book it
-      // rebuilds is the one that was saved.
       expect((await readVersionSnapshot(testDb, version!.id))?.snapshot).toEqual(
         JSON.parse(snapshot)
       );
@@ -236,8 +221,6 @@ describe("useVersionStore", () => {
     });
 
     it("dedups when only updatedAt changed but text content is identical", async () => {
-      // First snapshot at updatedAt=1000. auto-idle, not close: a close inside
-      // 10 minutes of another Version is coalesced, which would hide the dedup.
       mockSerializeBook.mockResolvedValueOnce(makeSnapshot(1000, 1000));
       const v1 = await useVersionStore.getState().createVersion({
         bookId: "book-1",
@@ -245,8 +228,6 @@ describe("useVersionStore", () => {
       });
       expect(v1).not.toBeNull();
 
-      // Same content, fresh updatedAt — simulates a flush that bumps chapter
-      // timestamps without any real text change.
       mockSerializeBook.mockResolvedValueOnce(makeSnapshot(1000, 9999));
       const v2 = await useVersionStore.getState().createVersion({
         bookId: "book-1",
@@ -278,7 +259,6 @@ describe("useVersionStore", () => {
     });
 
     describe("Version Retention", () => {
-      /** One automatic Version per day, `count` days back, an hour before each day mark. */
       async function seedDailyHistory(trigger: string, count: number): Promise<SeededVersion[]> {
         const seeded: SeededVersion[] = [];
         for (let k = 0; k < count; k++) {
@@ -374,7 +354,6 @@ describe("useVersionStore", () => {
           triggerType: "manual",
         });
 
-        // A manual Version runs no retention: the 30 automatic rows stay, plus the new one.
         const kept = await keptIds();
         expect(kept).toHaveLength(seeded.length + 1);
         for (const v of seeded) expect(kept).toContain(v.id);
@@ -470,8 +449,6 @@ describe("useVersionStore", () => {
            WHERE book_id = ? AND trigger_type = 'plugin'`,
           ["book-1"]
         );
-        // A Plugin Checkpoint is a safety breadcrumb, so it stays uncapped:
-        // checksum dedup is what keeps a chatty Plugin from spamming history.
         expect(Number(pluginRows[0].c)).toBe(31);
 
         const manualRows = await testDb.select<Record<string, unknown>[]>(
@@ -499,7 +476,6 @@ describe("useVersionStore", () => {
         expect(kept).toEqual(
           expectedKept([...seeded, { id: version!.id, triggerType: "close", createdAt: NOW }])
         );
-        // The newest 10 automatic Versions of the last day, whatever their trigger.
         expect(kept).toHaveLength(10);
       });
 
@@ -567,7 +543,6 @@ describe("useVersionStore", () => {
             ).map((r) => [r.trigger_type, Number(r.c)])
           );
 
-        // Retention drops the 200-day-old automatic rows, and only those.
         const afterCreate = await countByTrigger();
         expect(afterCreate.manual).toBe(2);
         expect(afterCreate["pre-restore"]).toBe(2);
@@ -584,7 +559,6 @@ describe("useVersionStore", () => {
     });
 
     describe("while an inline Version waits for the upgrade", () => {
-      /** Thirty daily automatic Versions on book-1: more than the rule keeps. */
       async function seedThirtyDays(): Promise<SeededVersion[]> {
         const seeded: SeededVersion[] = [];
         for (let k = 0; k < 30; k++) {
@@ -593,7 +567,6 @@ describe("useVersionStore", () => {
         return seeded;
       }
 
-      /** One inline row on another Book: the upgrade gate is Library-wide. */
       async function seedInlineRowOnOtherBook(): Promise<void> {
         await seedBook(testDb, "book-2");
         await testDb.execute(
@@ -825,7 +798,6 @@ describe("useVersionStore", () => {
       expect(useVersionStore.getState().versions).toHaveLength(5);
     });
 
-    /** Close and pre-sync Versions, three a day for ten days starting 40 days back. */
     async function seedOldBacklog(): Promise<SeededVersion[]> {
       const seeded: SeededVersion[] = [];
       for (let d = 40; d < 50; d++) {
@@ -855,8 +827,6 @@ describe("useVersionStore", () => {
       await useVersionStore.getState().loadVersions("book-1");
       const afterFirstLoad = await keptIds();
 
-      // Same week as the oldest backlog rows and older than their newest, so
-      // retention would drop it if it ran again.
       const late = await seedVersion("late-old", "auto-idle", NOW - 40 * DAY - 5);
       expect(expectedKept([...seeded, late])).not.toContain("late-old");
 
@@ -891,8 +861,6 @@ describe("useVersionStore", () => {
           );
         }
       };
-      // Mirror the user's actual situation: thousands of "close" rows + a manual
-      // that must NOT be pruned.
       await seed("auto-idle", 50, "ai");
       await seed("close", 8500, "cl");
       await seed("pre-sync", 35, "ps");
@@ -914,8 +882,6 @@ describe("useVersionStore", () => {
       const byTrigger = Object.fromEntries(
         counts.map((r) => [r.trigger_type as string, Number(r.c)])
       );
-      // Retention ranks all automatic triggers together, so a trigger whose
-      // rows are all older than a newer bin-mate can drop to zero.
       expect(byTrigger["auto-idle"] ?? 0).toBeLessThan(50);
       expect(byTrigger.close ?? 0).toBeLessThan(8500);
       expect(byTrigger["pre-sync"] ?? 0).toBeLessThan(35);
@@ -1001,9 +967,6 @@ describe("useVersionStore", () => {
 
       await useVersionStore.getState().restoreVersion(target!.id);
 
-      // Timestamp bumps and the local Change live in the snapshot write path
-      // (covered with a live serializer in the restore integration test);
-      // restore owns routing the stored snapshot through it as local.
       expect(mockApplyBookSnapshot).toHaveBeenCalledTimes(1);
       const [snapshotArg, origin] = mockApplyBookSnapshot.mock.calls[0];
       expect(snapshotArg).toEqual(JSON.parse(targetSnapshot));
@@ -1027,7 +990,6 @@ describe("useVersionStore", () => {
       }
 
       expect(flush).toHaveBeenCalledTimes(1);
-      // The pre-restore version serializes the book; it must include the flushed text.
       expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
         mockSerializeBook.mock.invocationCallOrder[0]
       );
@@ -1062,9 +1024,6 @@ describe("useVersionStore", () => {
         bookId: "book-1",
         triggerType: "manual",
       });
-      // The snapshot apply itself is mocked here; what this owns is routing
-      // the restore through it as a local apply. The real local emission is
-      // covered by the restore integration test with a live serializer.
       await useVersionStore.getState().restoreVersion(target!.id);
 
       expect(mockApplyBookSnapshot).toHaveBeenCalled();
@@ -1088,7 +1047,6 @@ describe("useVersionStore", () => {
       useVersionStore.setState({ currentBookId: "book-1" });
       await useVersionStore.getState().restoreVersion(target!.id);
 
-      // Should have the original + pre-restore versions in state
       expect(useVersionStore.getState().versions.length).toBeGreaterThanOrEqual(2);
     });
 
@@ -1163,8 +1121,6 @@ describe("useVersionStore", () => {
         ["book-1"]
       );
       expect(rows).toEqual([{ name: "Local only", trigger_type: "manual", synced_at: null }]);
-      // A push may be uploading the old id right now, so the tombstone is
-      // recorded whether or not this device ever synced it.
       const tombstones = await testDb.select<Record<string, unknown>[]>(
         "SELECT version_id, book_id FROM version_tombstones"
       );

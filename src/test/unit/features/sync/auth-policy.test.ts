@@ -53,9 +53,7 @@ describe("shouldRefreshAuth()", () => {
     ).toBe(true);
   });
 
-  // The reported bug: verified at launch, then the app stayed open until the
-  // token was about to lapse. Verification alone must not suppress renewal.
-  it("renews a verified token that is inside the expiry margin", () => {
+  it("renews a verified token that is inside the expiry margin after the app stayed open past launch verification", () => {
     const expiring = buildTestJwt(NOW + AUTH_EXPIRY_MARGIN_MS - 1000);
     expect(
       shouldRefreshAuth({ token: expiring, authVerified: true, refreshedAt: null, now: NOW })

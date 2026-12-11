@@ -1,12 +1,3 @@
-/**
- * The fixture-frame Plugin source (issue #454 unit U6): one manifest with
- * `customUi: true`, a whole-page Frame page (`ui/page.html`), and a Remote UI
- * page that embeds a kit Frame. The manifest is committed by hand under
- * e2e/fixtures/plugin-sources/, so this guards it before global setup ever
- * bundles the Plugin, and checks the Frame's `ui/` files the manifest declares
- * exist in the source folder.
- */
-
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

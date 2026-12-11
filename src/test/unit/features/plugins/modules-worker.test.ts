@@ -21,9 +21,6 @@ type Behavior =
   | "error-reply"
   | "message-error";
 
-// Protocol-correct fake: it receives a structured clone of the request (as a
-// real Worker does), runs the real computePluginModulePlan on it, and replies
-// asynchronously. Each behavior drives one failure path in modules.ts.
 class FakeModuleWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: Event | string) => void) | null = null;
@@ -182,14 +179,11 @@ describe("planPluginModules() through the module Worker", () => {
     expect(files[0].bytes).toBe(original);
 
     expect(worker.posted).toHaveLength(1);
-    // postMessage(message) with no transfer list: a single argument.
     expect(worker.posted[0]).toHaveLength(1);
     expect(worker.posted[0][0]).toMatchObject({ type: "plan", entry: "index.js" });
   });
 });
 
-// Drives the real Worker entry with a stubbed `self`, so the protocol the fake
-// above speaks is pinned to what modules.worker.ts actually posts.
 describe("modules.worker.ts entry", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -44,9 +44,7 @@ afterEach(() => {
 
 interface SetupOptions {
   manifest?: Partial<PluginManifest>;
-  /** Save an enabled approval pinned to the folder's current hash before launch. */
   approve?: boolean;
-  /** Save an enabled approval pinned to a stale hash: the copy's files changed. */
   changed?: boolean;
   granted?: PluginPermissionId[];
 }
@@ -130,7 +128,6 @@ describe("Plugin management: approve", () => {
     const result = await h.store.getState().approve("tracer", []);
 
     expect(result).toMatchObject({ ok: false, reason: "review-required" });
-    // The changed hash is never re-pinned, and no copy starts.
     expect(getPluginApproval("tracer")?.pinnedHash).toBe(pinned);
     expect(h.frames).toHaveLength(0);
     expect(h.lifecycle.state("tracer")?.status).not.toBe("ready");
@@ -138,7 +135,6 @@ describe("Plugin management: approve", () => {
 
   it("registers and starts a never-approved Plugin without a relaunch", async () => {
     const h = await setup({ manifest: { permissions: { required: [], optional: [] } } });
-    // No launch: the Plugin is not installed yet.
     await h.store.getState().refresh();
     expect(h.lifecycle.installed()).toEqual([]);
 
@@ -163,7 +159,6 @@ describe("Plugin management: revoke", () => {
     await h.store.getState().refresh();
     expect(h.store.getState().plugins.tracer.running).toBe(true);
 
-    // The grant is live: the call succeeds while it is held.
     await expect(h.frames[0].call("editor.getSelection")).resolves.toBeDefined();
 
     await h.store.getState().revoke("tracer", "editor:read");
@@ -207,7 +202,6 @@ describe("Plugin management: revoke", () => {
     const port = h.frames[0].pluginPort;
     if (!port) throw new Error("tracer has no plugin port");
 
-    // Records the host's events, forwarding everything else to the fake Plugin.
     const events: { event: string; payload: unknown }[] = [];
     const original = port.onmessage;
     port.onmessage = (event) => {
@@ -220,7 +214,6 @@ describe("Plugin management: revoke", () => {
     };
     port.postMessage(JSON.stringify({ kind: "subscribe", id: 1001, event: "permissions.changed" }));
 
-    // The replay delivers the current grants on subscription.
     await vi.waitFor(() =>
       expect(events).toEqual([
         {
@@ -243,7 +236,6 @@ describe("Plugin management: revoke", () => {
         { event: "permissions.changed", payload: { permissions: ["library:read"] } },
       ])
     );
-    // The method reads the new list through the public surface too.
     await expect(h.frames[0].call("permissions.granted", {})).resolves.toEqual({
       permissions: ["library:read"],
     });
@@ -357,8 +349,6 @@ describe("Plugin management: startup error codes", () => {
   });
 
   it("records a refused module as its code", async () => {
-    // A valid manifest whose declared entry file is missing: the start refuses
-    // it as `module-refused` and the code is recorded on the row's record.
     const folder = sourceFolder({
       "manifest.json": JSON.stringify({ ...PLUGIN_MANIFEST, id: "tracer", name: "tracer" }),
     });

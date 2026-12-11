@@ -46,7 +46,6 @@ afterEach(() => {
   resetPluginContributionsForTests();
 });
 
-/** A Built-in Plugin folder: the touched copy with the id and permissions above. */
 function builtInFolder(entries: Record<string, string> = {}): PluginFolder {
   return pluginFolder(entries, {
     id: ID,
@@ -55,7 +54,6 @@ function builtInFolder(entries: Record<string, string> = {}): PluginFolder {
   });
 }
 
-/** The shipped copy the source reports for a folder. */
 async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
   const manifest = JSON.parse(
     new TextDecoder().decode(folder.files.find((file) => file.path === "manifest.json")?.bytes)
@@ -69,11 +67,8 @@ async function shippedOf(folder: PluginFolder): Promise<BuiltInPlugin> {
 }
 
 interface SetupOptions {
-  /** The installed copy; defaults to an untouched copy of the shipped one. */
   installed?: PluginFolder;
-  /** The device the Plugin Directory serves; defaults to web. */
   kind?: PluginDirectoryAdapter["kind"];
-  /** Whether a Built-in source is injected; defaults to one that ships `installed`. */
   source?: BuiltInPluginSource;
 }
 
@@ -122,12 +117,10 @@ async function setup(options: SetupOptions = {}) {
     lifecycle,
     frames,
     notified,
-    /** The installed copy the store reads. */
     installed: () => folders.get(name) ?? null,
     setInstalled(folder: PluginFolder): void {
       folders.set(name, folder);
     },
-    /** The shipped copy the source reports now. */
     async ship(folder: PluginFolder): Promise<void> {
       shippedCopy = await shippedOf(folder);
     },
@@ -162,8 +155,6 @@ describe("Built-in Plugins: first sight", () => {
   it("starts a pre-granted Built-in through the normal lifecycle at launch", async () => {
     const h = await setup();
     await h.refresh();
-    // A Built-in starts off on first sight; turning it on needs no review, so
-    // the next launch runs it like any enabled Plugin.
     savePluginApproval({ ...getPluginApproval(ID)!, enabled: true });
 
     await h.lifecycle.launch();
@@ -212,8 +203,6 @@ describe("Built-in Plugins: modified copy", () => {
   it("is marked modified and review-required and never starts", async () => {
     const h = await setup();
     await h.refresh();
-    // The Built-in was turned on (no review needed), then the author edits the
-    // installed copy.
     savePluginApproval({ ...getPluginApproval(ID)!, enabled: true });
     h.setInstalled(builtInFolder({ "index.js": "export const a = 2;" }));
 
@@ -235,7 +224,6 @@ describe("Built-in Plugins: update available", () => {
   it("shows Update available without repeating a prompt for a shipped hash", async () => {
     const h = await setup();
     await h.refresh();
-    // The author edits the copy, then the app ships an update.
     h.setInstalled(builtInFolder({ "index.js": "export const a = 2;" }));
     await h.ship(builtInFolder({ "index.js": "export const a = 3;" }));
 
@@ -245,7 +233,6 @@ describe("Built-in Plugins: update available", () => {
     expect(h.notified).toHaveLength(1);
     expect(h.notified[0]).toMatchObject({ pluginId: ID, kind: "available" });
 
-    // A second refresh for the same shipped hash does not prompt again.
     await h.refresh();
     expect(h.notified).toHaveLength(1);
   });
@@ -264,14 +251,12 @@ describe("Built-in Plugins: update available", () => {
     expect(getPluginApproval(ID)?.builtIn?.keptModifiedHash).toBe(
       await hashPluginDirectory(update.files)
     );
-    // Keeping answers the notice, so Settings withdraws it.
     expect(h.store.getState().notifications).toEqual([]);
 
     await h.refresh();
 
     expect(h.entry().updateAvailable).toBe(true);
     expect(h.notified).toHaveLength(1);
-    // The installed files are kept, not replaced.
     expect(h.entry().modified).toBe(true);
   });
 
@@ -283,7 +268,6 @@ describe("Built-in Plugins: update available", () => {
     await h.refresh();
     await h.store.getState().keepMyCopy(ID);
 
-    // A newer shipped copy arrives.
     await h.ship(builtInFolder({ "index.js": "export const a = 4;" }));
     await h.refresh();
 
@@ -324,7 +308,6 @@ describe("Built-in Plugins: reserved maibuk- ids", () => {
     );
     const h = await setup({ installed: folder });
     await h.refresh();
-    // A Built-in starts off; turning it on needs no review.
     savePluginApproval({ ...getPluginApproval("maibuk-echoes")!, enabled: true });
 
     await h.lifecycle.launch();
@@ -398,7 +381,6 @@ describe("Built-in Plugins: replace", () => {
     await h.refresh();
     await h.store.getState().revoke(ID, "secrets");
     expect(getPluginApproval(ID)?.granted).toEqual(["library:read"]);
-    // The author edits the copy and the app ships an update.
     h.setInstalled(builtInFolder({ "index.js": "export const a = 2;" }));
     await h.ship(builtInFolder({ "index.js": "export const a = 3;" }));
     await h.refresh();
@@ -415,7 +397,6 @@ describe("Built-in Plugins: replace", () => {
       updateAvailable: false,
       review: { status: "approved" },
     });
-    // The installed copy is now the shipped one.
     const index = h.installed()!.files.find((file) => file.path === "index.js");
     expect(new TextDecoder().decode(index?.bytes)).toBe("export const a = 3;");
   });
@@ -430,7 +411,6 @@ describe("Built-in Plugins: replace", () => {
 
     await h.store.getState().replaceBuiltIn(ID, true);
 
-    // Left up, its Review would open Settings on a copy with nothing to review.
     expect(h.store.getState().notifications).toEqual([]);
   });
 

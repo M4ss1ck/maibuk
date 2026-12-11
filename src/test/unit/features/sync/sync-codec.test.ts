@@ -33,10 +33,6 @@ import {
 } from "@/features/sync/sync-codec";
 import { normalizeNoteSnapshotForSync } from "@/features/sync/serializer";
 
-// Fake worker mirroring sync-codec.worker.ts dispatch logic, but running on
-// the main thread against the unchanged crypto.ts primitives — so roundtrips
-// and error codes stay genuine while the service's message plumbing,
-// transfer handling, and failure recovery are exercised for real.
 class FakeWorker {
   onmessage: ((event: { data: CodecResponse }) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
@@ -44,7 +40,6 @@ class FakeWorker {
   terminated = false;
   transfers: Transferable[][] = [];
   throwOnPost = false;
-  /** Requests held unanswered until `release()`, to keep one in flight. */
   holding = false;
   private held: CodecRequest[] = [];
 
@@ -165,7 +160,6 @@ describe("sync codec service dispatch", () => {
     expect(buffer).toBeInstanceOf(ArrayBuffer);
     expect(await decryptBufferToText(new Uint8Array(buffer), passphrase)).toBe("snapshot json");
 
-    // Service decrypts blobs produced by crypto.ts directly, and vice versa.
     const direct = await encrypt("direct json", passphrase);
     expect(await decryptBufferToText(direct, passphrase)).toBe("direct json");
     expect(

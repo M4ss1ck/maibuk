@@ -2787,6 +2787,7 @@ Governs: `templates/plugin/scripts/maibuk.mjs`
 In e2e/specs/plugins-bench-fixtures.spec.ts, the editor highlights test opens the fixture-bench echo page and leaves it by keyboard before focusing the Chapter because the Plugin highlight subscription to editor.focusChanged carries no replay in src/features/plugins/api-table.ts. Opening the Chapter first leaves the Worker with no focus event to paint from and no highlight spans appear.
 
 Governs: `e2e/specs/plugins-bench-fixtures.spec.ts`
+
 ### The Plugin Remote UI renderer loads only with a Plugin page.
 
 In src/pages/PluginPage.tsx, PluginRemoteUiBoundary is a lazy import of the remote UI host renderer. Splitting it out of the entry chunk keeps the renderer out of startup until a Plugin page opens.
@@ -2864,3 +2865,147 @@ Governs: `src/pages/PluginPage.tsx`
 In src/pages/PluginPage.tsx, the host rendered body div uses flex flex-1 flex-col with only child flex sizing. The page is a column and the tree single root fills it before its own panels hand the remaining height to a fill embedded Frame.
 
 Governs: `src/pages/PluginPage.tsx`
+
+### `reachesHost` in src/test/unit/features/plugins/broker.test.ts synchronizes on a witness message because MessagePort delivery is ordered
+
+`reachesHost` in src/test/unit/features/plugins/broker.test.ts posts data from the Plugin end and resolves when that same data reaches the host end. MessagePort delivery is ordered, so every message posted before the witness has been dispatched by the time the witness arrives. Replacing the witness with a timer or an immediate assertion races dispatch and makes broker tests pass or fail on scheduling instead of delivery.
+
+Governs: `src/test/unit/features/plugins/broker.test.ts`
+
+### The shared-subscription test in broker.test.ts waits for the second listener as a witness that delivery completes
+
+In the shares one subscription between listeners test in src/test/unit/features/plugins/broker.test.ts, the first listener unsubscribes and the broker emits on the still-shared subscription. Waiting for the second listener proves the shared delivery ran, so asserting that the first listener was not called afterwards judges the unsubscribe instead of judging a delivery that has not happened yet. Asserting immediately after the emit would pass before any delivery and would hide a subscription that ends with the first listener instead of the last one.
+
+Governs: `src/test/unit/features/plugins/broker.test.ts` test `shares one subscription between listeners`
+
+### `isUnreadable` in broker.test.ts detects the marked payload by toString tag so cross-realm bytes still match
+
+`isUnreadable` in src/test/unit/features/plugins/broker.test.ts returns true when a Blob part has the Uint8Array toString tag and its first byte is the DETACHED marker. It checks the tag instead of instanceof because the bytes may arrive from another realm, where instanceof Uint8Array fails for a genuine Uint8Array. Replacing the tag check with instanceof makes the detached marker undetectable for cross-realm parts, so UnreadableBlob stops throwing and the test no longer exercises the detached-buffer refusal.
+
+Governs: `src/test/unit/features/plugins/broker.test.ts` symbol `isUnreadable`
+
+### `writeSeed` in builtin-e2e-seed.test.ts writes the seed record at the same IndexedDB location that the E2E seeder writes
+
+`writeSeed` in src/test/unit/features/plugins/builtin-e2e-seed.test.ts writes its record to the same IndexedDB database, store and record key that the E2E seeder in e2e/support/storage.ts writes before a spec boots. Mirroring the seeder is what lets these unit tests seed storage exactly where a spec seeds it and where createBuiltInPluginSource reads it. Letting the helper write to its own location lets the tests pass against a seed location no spec ever writes.
+
+Governs: `src/test/unit/features/plugins/builtin-e2e-seed.test.ts` symbol `writeSeed`
+
+### The fixture Command coverage check in checks.test.ts reads the committed fixture-hostile manifest from the plugin sources
+
+The maps every fixture-hostile manifest Command test in src/test/unit/features/plugins/conformance/checks.test.ts reads e2e/fixtures/plugin-sources/fixture-hostile/manifest.json as committed. The build output copy is git-ignored and may be absent or patched on a fresh checkout, while the source manifest is the declared Command list the check maps. Reading the built copy makes the coverage check depend on a prior E2E build and judge a copy nobody declares.
+
+Governs: `src/test/unit/features/plugins/conformance/checks.test.ts`
+
+### The contributions rollback tests throw from inside the real registration instead of mocking the whole function
+
+In src/test/unit/features/plugins/contributions-rollback.test.ts the toolbar registry mock counts calls and throws once a later registry call refuses, inside the real registerPluginContributions. The lifecycle isolation test mocks the whole function and cannot catch a partial registration leak, so throwing inside the real apply is what proves earlier registrations in the same apply are undone and the error is rethrown. Mocking the whole function makes these tests pass without any rollback running.
+
+Governs: `src/test/unit/features/plugins/contributions-rollback.test.ts`
+
+### `applyAndReadToasts` in crash-containment.test.ts reloads the toast and crash-containment modules for every case
+
+`applyAndReadToasts` in src/test/unit/features/plugins/crash-containment.test.ts resets modules and re-imports crash-containment and the Toast store for each case, beside the same localStorage the approvals and known records were seeded into. The toast store is module-private and a sticky toast never auto-dismisses, so reusing the modules carries toasts between cases and hides or invents a notice. Clearing localStorage instead breaks the seeded approvals the cases assert on.
+
+Governs: `src/test/unit/features/plugins/crash-containment.test.ts`
+
+### The empty-folder hash check in directory-hash.test.ts pins an independently known Go dirhash value
+
+The empty folder test in src/test/unit/features/plugins/directory-hash.test.ts expects the literal h1 value that is base64 of SHA-256 of the empty string with the Go dirhash prefix, as hashPluginDirectory in src/features/plugins/directory-hash.ts must produce for no files. The value is known outside the implementation, including its prefix and empty summary. Deriving the expectation from hashPluginDirectory itself makes the test circular, so a changed empty summary or prefix passes unnoticed.
+
+Governs: `src/test/unit/features/plugins/directory-hash.test.ts`
+
+### The endpoint seam tests stand in one serving Plugin whose broker answers per test shape
+
+servingRuntime in src/test/unit/features/plugins/endpoint-seam.test.ts returns a runtime for one Plugin holding serve, saves its approval, and delegates broker.requestEndpoint to the answer the test passes in, and serve installs it as the lifecycle instance runtime. The production seam in src/features/plugins/endpoint-seam.ts reads the live lifecycle and approvals and dispatches to that Plugin broker; it decides nothing about the answer status or chunks, so each test shape (split multi-byte chunks, one whole pong answer) supplies its own. Hardcoding one broker answer collapses those shapes, and replacing the lifecycle instance with a launched Plugin would prove startup instead of the seam dispatch under test.
+
+Governs: `src/test/unit/features/plugins/endpoint-seam.test.ts`
+
+### The endpoint test supervisor keeps manifest and running state separate
+
+setup in src/test/unit/features/plugins/endpoint.test.ts builds a supervisor whose installed manifest declares serve unless the test registers another manifest in manifests, while running moves the runtime alone. The separation mirrors the production supervisor inputs, where holding serve in an installed manifest and running are distinct facts. Collapsing them would serve an approved Plugin whose installed manifest lacks serve whenever it runs, hiding the refusal the tests pin.
+
+Governs: `src/test/unit/features/plugins/endpoint.test.ts`
+
+### The fixture-hostile escape list declares one Command per escape attempt
+
+ESCAPE_COMMANDS in src/test/unit/features/plugins/fixture-hostile.test.ts lists every escape Command the fixture-hostile source must declare, one per escape attempt, matching the Commands the sandbox E2E lane runs. The list is the manifest contract for that lane, so a spec Command without a fixture entry would run a Command that does not exist. Removing an entry leaves its escape attempt unproven on the real engines.
+
+Governs: `src/test/unit/features/plugins/fixture-hostile.test.ts`
+
+### The fonts test install helper mirrors a finished PDF Font install
+
+install in src/test/unit/features/plugins/fonts.test.ts writes one font regular and bold style files and its pin marker, as a finished install leaves them in the device folder. The pin marker is the install fact fonts.list and fonts.read require before naming or handing back a font. Omitting it would make an installed font read as not installed, so the tests would pin the wrong state.
+
+Governs: `src/test/unit/features/plugins/fonts.test.ts`
+
+### The toolbar.setPressed test helper is async so refusals arrive as rejections
+
+setPressed in src/test/unit/features/plugins/handlers.test.tsx wraps the toolbar.setPressed handler from createPluginHandlers in src/features/plugins/handlers.ts. That handler is synchronous and throws PluginApiError through assertToggleButton for a missing or non-toggle button, while the broker delivers a handler refusal to the Plugin as a rejected call. Making the wrapper async converts the synchronous throw into a rejected promise, so the refusal tests can assert on one attempt promise instead of catching a throw at the call site. Removing async breaks that assertion shape and stops the helper mirroring broker delivery.
+
+Governs: `src/test/unit/features/plugins/handlers.test.tsx`
+
+### MAX_ADVANCE_PASSES caps helper advancement at 1000 passes and throws instead of letting a test hit the suite timeout
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, MAX_ADVANCE_PASSES is 1000 for advanceUntil and advanceUntilSettled. A real start lands in a handful of passes because pinned-hash digests, broker round trips, and one idle callback per persistent Plugin settle quickly, so the ceiling sits well above a real start. Reaching the ceiling throws a named helper error instead of letting the test run into the suite timeout and hide which wait never landed.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `MAX_ADVANCE_PASSES`
+
+### snapshotEntry mirrors the sidebar entry a previous launch persists
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, snapshotEntry builds the PluginSidebarEntryDef a previous launch would have written to the sidebar snapshot. The seeding path reads that persisted shape, so fields that drift from it would seed nothing and the test would prove an empty path instead of restoration. Keeping the fixture a faithful copy of the persisted entry keeps the seeding test on the real format.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `snapshotEntry`
+
+### pagePluginOverrides lists desktop and web so the web-host scan keeps the page contributions
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, pagePluginOverrides sets platforms to desktop and web. The harness scan runs on the web host and contributions filter by the host platform, so a desktop-only list would have its page, Command, and sidebar entry filtered out before the lifecycle sees them. Including web keeps the fixture contributions registered in the web-host harness.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `pagePluginOverrides`
+
+### The lifecycle afterEach stops lifecycle timers before running timers to empty the shared toast store
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, the afterEach hook calls resetPluginEditorHostForTests and disposes each harness lifecycle before running all timers. Disposal stops the timers the Plugin state machine owns, and the timer run then lets toasts auto-dismiss from the shared store. Reversing or dropping a step leaves a toast or a lifecycle timer alive for the next test.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `afterEach`
+
+### launchAll waits until launch settles because a late persistent start schedules the next idle callback
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, launchAll awaits advanceUntilSettled on lifecycle.launch() instead of advancing a fixed number of timer passes. A persistent start waits for an idle callback, and a start that finishes late schedules the next Plugin idle callback, so stopping one pass short leaves launch unresolved and hangs the test. Driving the wait off launch() itself lets every persistent start run.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `launchAll`
+
+### Lifecycle test subscription ids stay well above frame call ids
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, the subscribe helper callers pass subscription ids such as 1001 and 1002, well above any FakePluginFrame call id. The fake frame settles a call by id, so a subscription reply inside the call id range could be mistaken for that call settling. Keeping the id ranges apart keeps recorded subscription events from resolving unrelated calls.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `subscribe`
+
+### IDLE_STOP_MS stays at five minutes under the #401 performance decision
+
+In src/test/unit/features/plugins/lifecycle.test.tsx, the Plugin lifecycle constants describe guards the exported windows, including IDLE_STOP_MS at five minutes. The five-minute idle window comes from the #401 Plugin performance decision, alongside the heartbeat, startup, and intent windows asserted beside it. Editing the constant by accident changes when an idle Plugin stops and must fail this guard instead of passing silently.
+
+Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `IDLE_STOP_MS`
+
+### FakeModuleWorker mirrors the real Worker protocol for module planning failures
+
+In src/test/unit/features/plugins/modules-worker.test.ts, FakeModuleWorker receives a structured clone of the request as a real Worker does, runs the real computePluginModulePlan on it, and replies asynchronously. Each Behavior value then drives one failure path in modules.ts through the same clone and timing shape as production. A synchronous or non-cloning fake would miss the clone and async failure paths the worker tests exist to prove.
+
+Governs: `src/test/unit/features/plugins/modules-worker.test.ts`
+
+### The modules.worker entry test pins the fake Worker protocol to the real entry
+
+In src/test/unit/features/plugins/modules-worker.test.ts, the modules.worker.ts entry describe loads the real Worker entry with a stubbed self global. The FakeModuleWorker above speaks a protocol by hand, so this block pins that protocol to what modules.worker.ts actually posts for plan and unknown requests. Without the pin, a protocol change in the real entry could leave the fake-driven modules.ts tests passing against a stale protocol.
+
+Governs: `src/test/unit/features/plugins/modules-worker.test.ts`
+
+### dripStream yields one piece per read so streaming tests keep reads separate
+
+In src/test/unit/features/plugins/network.test.ts, dripStream enqueues one piece per ReadableStream pull, so each read hands out its own piece. The pluginFetch streaming tests rely on reads staying separate to prove chunking, cap accounting, and live in-order delivery per read. A stream that coalesced pieces per read would pass those tests without proving the per-read behavior.
+
+Governs: `src/test/unit/features/plugins/network.test.ts`
+
+### The volume-key test helper mirrors MainActivity's CustomEvent dispatch
+
+press in src/test/unit/features/plugins/volume-keys.test.ts dispatches window CustomEvent VOLUME_KEY_EVENT with a direction detail. MainActivity in src-tauri/gen/android/app/src/main/java/com/massick/maibuk/MainActivity.kt dispatches that same event for a claimed volume key, so the helper stands in for the Android side of the contract. Inventing a different event name or detail shape in the test would pass in jsdom while proving nothing about the dispatch Android actually makes, and the two sides must change together.
+
+Governs: `src/test/unit/features/plugins/volume-keys.test.ts`

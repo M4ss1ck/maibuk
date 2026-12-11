@@ -28,9 +28,6 @@ const { requestSearchRebuild, resetSearchIndexForTests } = await import(
   "@/features/search/rebuild"
 );
 
-// A small copy of the bench seed: the gate lane only proves every bench input
-// still reaches its path, and a 1,000,000-word Library belongs in the periodic
-// lane. The shape is the bench's own, so the two cannot drift.
 const GATE_SEED = {
   books: 2,
   chaptersPerBook: 3,
@@ -77,7 +74,6 @@ interface RecordingAdapter {
   queries: string[];
 }
 
-/** An adapter that records every SELECT, to see which query path ran. */
 function recording(db: DatabaseAdapter): RecordingAdapter {
   const queries: string[] = [];
   return {

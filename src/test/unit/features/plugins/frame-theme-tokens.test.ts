@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-// The sandbox theme-token contract (#454 unit U4, ADR 0021 D3). `readSandboxThemeTokens`
-// resolves each internal CSS variable to its stable public name; the table is
-// frozen and must keep its exact public names, and every source it names must
-// still exist in `src/index.css`. Renaming an internal variable is allowed, but
-// only through this table — a public name a Plugin relies on cannot drift.
 
 import { readFileSync } from "node:fs";
 import { act, renderHook, waitFor } from "@testing-library/react";

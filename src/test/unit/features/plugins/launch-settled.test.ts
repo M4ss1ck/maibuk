@@ -25,7 +25,6 @@ import { useSettingsStore } from "@/features/settings/store";
 import { resetAutoSyncForTests, runAutoSync } from "@/features/sync/auto-sync";
 import { useSyncStore } from "@/features/sync/store";
 
-/** Whether the wait resolved after the timers and microtasks so far. */
 function track(wait: Promise<void>): { settled: () => boolean } {
   let settled = false;
   void wait.then(() => {
@@ -49,7 +48,6 @@ beforeEach(() => {
   backup.listeners.clear();
   resetAutoSyncForTests();
   useSettingsStore.setState({ autoSync: true });
-  // A signed-in device whose session check has not answered yet.
   useSyncStore.setState({ authStatus: "logged-in", authVerified: false, passphrase: null });
 });
 
@@ -79,10 +77,7 @@ describe("whenPluginLaunchSettled", () => {
     expect(wait.settled()).toBe(true);
   });
 
-  // The hang behind the empty Plugin sidebar: a session check that failed on
-  // the network leaves `logged-in` with no verified session, so the launch Auto
-  // Sync never runs and never settles.
-  it("stops waiting after the grace period when the session never verified", async () => {
+  it("stops waiting after the grace period when a network session check left the device unverified with an empty Plugin sidebar", async () => {
     const wait = track(whenPluginLaunchSettled());
 
     await flush(LAUNCH_AUTO_SYNC_START_GRACE_MS - 1);

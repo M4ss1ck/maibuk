@@ -68,12 +68,6 @@ function sampleFolder(overrides: Partial<PluginManifest> = {}): PluginFolder {
   );
 }
 
-/**
- * The #482 repro, built straight into a `PluginManifest` so it skips the
- * validator (which now refuses it): the Plugin runs on desktop and android,
- * but both Commands are android-only, while the page, sidebar entry, toolbar
- * button, and Item Menu entry reference them from every platform.
- */
 function reproSource(): { manifest: PluginManifest; folder: PluginFolder } {
   return { manifest: platformMismatchManifest(), folder: { name: "probe", files: [] } };
 }
@@ -115,8 +109,6 @@ describe("registerPluginContributions", () => {
 
     expect(getPluginPage("sample", "report")?.title).toBe("Informe de la muestra");
     expect(getPluginSettingsRows("sample")[0].label).toBe("Umbral");
-    // The Command keeps its default-language literal and gains the locale, so
-    // an English UI still shows English after a Spanish session.
     const definition = getCommand("plugin.sample.report" as const);
     if (!isPluginCommandDef(definition)) throw new Error("expected a Plugin Command");
     expect(definition.label).toBe("Report");
@@ -152,10 +144,6 @@ describe("registerPluginContributions", () => {
     expect(getPluginItemMenuEntries("chapter")).toEqual([]);
   });
 
-  // The validator refuses a manifest whose contribution outruns its Command's
-  // platforms, but registration is defense in depth: a manifest that reached
-  // this far (a validator bypass) must never point a surface at a Command the
-  // shared registry filtered out, or the shell crashes reading its label.
   it("drops a toolbar button, page, and sidebar entry whose Command the platform filter removed", () => {
     cleanups.push(registerPluginContributions(reproSource()));
 
@@ -171,7 +159,6 @@ describe("registerPluginContributions", () => {
     cleanups.push(registerPluginContributions(reproSource()));
     const translate = (key: string) => key;
 
-    // The invariant the crash violated: what is registered resolves.
     for (const button of registeredToolbarButtons()) {
       if (button.command === undefined) continue;
       const id = pluginCommandId(button.pluginId, button.command);
@@ -364,7 +351,6 @@ describe("registerPluginContributions", () => {
     cleanups.push(registerPluginContributions(sourceOf(folder)));
 
     expect(getPluginCommand("sample", "open")?.pageId).toBe("report");
-    // A suffix of the page Command ("pen" is a suffix of "open") must not inherit it.
     expect(getPluginCommand("sample", "pen")?.pageId).toBeUndefined();
     expect(getPluginCommand("sample", "openExtra")?.pageId).toBeUndefined();
   });

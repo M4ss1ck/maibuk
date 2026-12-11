@@ -5,7 +5,6 @@ import {
   waitForReasonWithinGrace,
 } from "@/features/plugins/conformance/oom-grace";
 
-/** A virtual clock so the grace wait is tested without real time. */
 function fakeClock() {
   let time = 0;
   const sleeps: number[] = [];
@@ -33,8 +32,6 @@ describe("waitForReasonWithinGrace()", () => {
   });
 
   it("returns a reason the lifecycle records a few polls after the settle", async () => {
-    // This is the race the grace exists for: the Worker's death settles the
-    // request before the lifecycle's worker-error path records the reason.
     const clock = fakeClock();
     let reads = 0;
     const reason = await waitForReasonWithinGrace({

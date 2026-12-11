@@ -32,7 +32,6 @@ afterEach(() => {
 });
 
 type SetupOptions = Partial<PluginBrokerOptions> & {
-  /** The Plugin Permissions granted at the start; defaults to every declared one. */
   grantedAtStart?: PluginPermissionId[];
 };
 
@@ -91,7 +90,6 @@ function request(overrides: Partial<EndpointRequest> = {}): EndpointRequest {
   };
 }
 
-/** Resolves once `data`, posted from the Plugin end, reaches the host end. */
 function reachesHost(hostPort: MessagePort, data: string): Promise<void> {
   return new Promise((resolve) => {
     hostPort.addEventListener("message", function onWitness(event: MessageEvent) {
@@ -103,7 +101,6 @@ function reachesHost(hostPort: MessagePort, data: string): Promise<void> {
   });
 }
 
-/** Posts `data` from the Plugin end and resolves once the host has dispatched it. */
 async function deliver(hostPort: MessagePort, port: MessagePort, data: string): Promise<void> {
   const witnessed = reachesHost(hostPort, "witness");
   port.postMessage(data);
@@ -209,7 +206,6 @@ describe("endpoint requests", () => {
 
   it("answers 404 when the Plugin registered no endpoint handler", async () => {
     const { broker, client } = setup({ declared: ["serve"] });
-    // No handler registered: the client itself answers 404.
     expect(client).toBeDefined();
     const sink = recordingSink();
     broker.requestEndpoint(request(), sink.sink);
@@ -293,7 +289,6 @@ describe("endpoint requests", () => {
   });
 
   it("answers 500 and forgets the request when the Plugin never replies", async () => {
-    // Only the deadline is virtual: the port still delivers on its own.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const { broker, port, hostPort } = setup({ declared: ["serve"] });
@@ -312,7 +307,6 @@ describe("endpoint requests", () => {
       expect(sink.respond).toHaveBeenCalledWith(500, [], undefined, false);
       expect(sink.end).not.toHaveBeenCalled();
 
-      // The entry is gone: a late chunk or end for it is dropped.
       vi.useRealTimers();
       await deliver(
         hostPort,
@@ -373,7 +367,6 @@ describe("endpoint requests", () => {
     broker.requestEndpoint(request(), sink);
 
     await vi.waitFor(() => expect(chunk).toHaveBeenCalledTimes(1));
-    // Give the queued chunks and the end their turn before asserting they never land.
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
     expect(chunk).toHaveBeenCalledTimes(1);
     expect(sink.end).not.toHaveBeenCalled();

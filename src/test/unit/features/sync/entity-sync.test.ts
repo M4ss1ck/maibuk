@@ -181,7 +181,6 @@ async function seedRemoteTitle(
   await remote.seedLive(world.kind, id, data, await remoteChecksumFor(world, edited), updatedAt);
 }
 
-/** Seed a remote-only item with no local row (built from a scratch copy). */
 async function seedRemoteOnly(
   world: World,
   remote: InMemoryRemote,
@@ -392,7 +391,6 @@ describe.each([
     expect(keeper.ctx.onConflict).toHaveBeenCalledWith(
       expect.objectContaining({ entityId: id, remoteDeleted: true })
     );
-    // Reviving updates the deleted row: the item is live again with local work.
     expect(remote.getObject(world.kind, id)?.deleted).toBe(false);
     expect(await remoteTitleOf(world, remote, id)).toBe("Kept work");
     expect(await world.exists(id)).toBe(true);
@@ -430,15 +428,12 @@ describe("entity sync — books take a pre-sync Checkpoint on pulls over local c
 
     expect(batch.actions).toEqual(["pulled"]);
     expect(await bookWorld.readTitle(id)).toBe("Pulled Book");
-    // The shared pull path's remote-only log message, not an inline copy.
     expect(logs.some((l) => l.message === `Pulled remote-only book Pulled Book`)).toBe(true);
-    // A remote-only item has nothing to snapshot: no Checkpoint, same as before.
     const versions = await testDb.select<{ trigger_type: string }[]>(
       "SELECT trigger_type FROM book_versions WHERE book_id = ?",
       [id]
     );
     expect(versions).toHaveLength(0);
-    // The pulled content reaches views through a remote Change.
     expect(changes).toContainEqual({ entity: "book", origin: "remote", id });
     stop();
   });

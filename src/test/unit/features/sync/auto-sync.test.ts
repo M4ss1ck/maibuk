@@ -159,8 +159,6 @@ describe("automatic sync", () => {
     it("syncs everything with a non-prompting resolver", async () => {
       await expect(runAutoSync("idle")).resolves.toBe("synced");
 
-      // Landing pending edits belongs to the sync run, which stops and logs when
-      // a save fails; a flush here would swallow that failure.
       expect(mockFlushPendingEdits).not.toHaveBeenCalled();
       expect(syncState.syncAll).toHaveBeenCalledWith("session-pass", expect.any(Function), {
         trigger: "auto",
@@ -270,7 +268,6 @@ describe("automatic sync", () => {
 
       expect(syncState.syncAll).toHaveBeenCalledTimes(1);
 
-      // A later refresh that keeps it verified is not a new launch.
       setSyncState({ authVerified: true });
       await flushMicrotasks();
       expect(syncState.syncAll).toHaveBeenCalledTimes(1);

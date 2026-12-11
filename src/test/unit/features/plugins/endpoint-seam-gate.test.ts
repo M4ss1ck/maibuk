@@ -3,18 +3,6 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * The Plugin Endpoint seam is test-only (#586): it exists only in the E2E
- * lane's web build, whose compile-time flag `VITE_E2E_BUILTIN_SEED` is set by
- * `e2e/run-steps.mjs`, and a shipped bundle must not carry it. This follows the
- * conformance `route-gate.test.ts` pattern: it walks the static value-import
- * graph from `main.tsx` and proves the seam module is never statically
- * reachable, then pins the guarded `main.tsx` shape the production build
- * tree-shakes. The real end-to-end proof is `pnpm build:web` followed by a grep
- * of `dist/` for `__maibukEndpointSeam` (run by hand for #586); this test is the
- * cheap standing guard that fails on the obvious regression.
- */
-
 const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const SEAM_FILE = resolve(SRC_ROOT, "features/plugins/endpoint-seam.ts");
 
@@ -90,23 +78,18 @@ describe("the Plugin Endpoint seam is absent from a shipped build", () => {
   it("gates the seam behind the statically replaceable flag in main.tsx", () => {
     const main = readFileSync(resolve(SRC_ROOT, "main.tsx"), "utf8");
     expect(main).toContain('import.meta.env.VITE_E2E_BUILTIN_SEED === "1"');
-    // The import is dynamic, so a normal build tree-shakes it away.
     expect(main).toContain('import("@/features/plugins/endpoint-seam")');
-    // And no static import sneaks the module into the entry chunk.
     expect(main).not.toMatch(/\bimport\s+[^;]*?from\s+["']@\/features\/plugins\/endpoint-seam["']/);
   });
 
   it("only installs the seam inside the guarded block", () => {
     const main = readFileSync(resolve(SRC_ROOT, "main.tsx"), "utf8");
-    // The flag is read into a module-level constant, and the install runs
-    // inside `if (ENDPOINT_SEAM_ENABLED) { … }`, so Rollup folds both away.
     expect(main).toMatch(
       /const ENDPOINT_SEAM_ENABLED = import\.meta\.env\.VITE_E2E_BUILTIN_SEED === "1";/
     );
     expect(main).toMatch(
       /if \(ENDPOINT_SEAM_ENABLED\) \{\s*const \{ installEndpointSeam \} = await import\("@\/features\/plugins\/endpoint-seam"\);\s*installEndpointSeam\(\);\s*\}/
     );
-    // Exactly one install site, so no unguarded call can be added beside it.
     expect(main.match(/installEndpointSeam\(\)/g)).toHaveLength(1);
   });
 });

@@ -2,7 +2,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { buildTestJwt } from "@/test/support/jwt";
 
-// Mock all sync module dependencies before importing the store
 const {
   mockInitClient,
   mockRestoreAuth,
@@ -211,7 +210,6 @@ describe("useSyncStore", () => {
 
   describe("logout()", () => {
     it("clears auth state and calls cleanup functions", () => {
-      // Start in a logged-in state
       useSyncStore.setState({
         authStatus: "logged-in",
         userEmail: "user@test.com",
@@ -636,9 +634,7 @@ describe("useSyncStore", () => {
       expect(state.authStatus).toBe("logged-in");
     });
 
-    // The launch sync moved to installAutoSync (features/sync/auto-sync.ts),
-    // which reacts to authVerified turning true and honours the setting.
-    it("does not start a sync itself, even with a stored passphrase", async () => {
+    it("does not start a sync itself in verifyAuth, even with a stored passphrase, because installAutoSync reacts to authVerified turning true and honours the setting", async () => {
       useSyncStore.setState({
         authStatus: "logged-in",
         authToken: "old-token",
@@ -710,7 +706,6 @@ describe("useSyncStore", () => {
       expect(state.authVerified).toBe(false);
       expect(mockRefreshAuth).not.toHaveBeenCalled();
 
-      // Restore
       Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
     });
 
@@ -874,9 +869,7 @@ describe("useSyncStore", () => {
       expect(mockRefreshAuth).not.toHaveBeenCalled();
     });
 
-    // Regression: the session was only renewed at launch, so an app left open
-    // (tray, sleep) past the token lifetime was forced back to the login screen.
-    it("renews a verified token that is about to expire", async () => {
+    it("renews a verified token that is about to expire after the app was left open in the tray or asleep past the token lifetime", async () => {
       useSyncStore.setState({
         authStatus: "logged-in",
         authToken: buildTestJwt(Date.now() + DAY / 2),
@@ -947,11 +940,6 @@ describe("useSyncStore", () => {
 
   describe("onRehydrateStorage", () => {
     it("restores passphrase into crypto module on rehydrate", () => {
-      // Simulate what persist middleware does: setState with persisted data,
-      // then the rehydrate callback runs. We test via a direct setState + verifyAuth flow,
-      // but the real assertion is that setPassphrase was called during rehydration.
-      // Since we can't trigger actual rehydration in unit tests, we verify the
-      // store.setPassphrase action calls crypto.setPassphrase.
       useSyncStore.getState().setPassphrase("restored-passphrase");
       expect(mockSetPassphrase).toHaveBeenCalledWith("restored-passphrase");
     });

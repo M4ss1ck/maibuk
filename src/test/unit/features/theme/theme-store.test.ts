@@ -6,7 +6,6 @@ describe("useThemeStore", () => {
   beforeEach(() => {
     localStorage.clear();
     useThemeStore.setState({ theme: "system", eink: false });
-    // Clean up any leftover dark class
     document.documentElement.classList.remove("dark");
   });
 
@@ -69,8 +68,6 @@ describe("applyTheme()", () => {
   });
 
   it("respects prefers-color-scheme for system theme (dark)", () => {
-    // jsdom matchMedia always returns false by default,
-    // so we need to mock it for the dark preference case
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = (query: string) =>
       ({

@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { SyncEntityType } from "@/features/sync/types";
 
-// Regression test for the pending-deletion dispatcher: a tombstone whose kind
-// has no registered sync adapter must never be sent to another kind's remote
-// delete. Canvas used to be that kind; since Canvas sync shipped it is
-// registered, so this test uses a still-unregistered kind. Restoring a
-// fallback (`registry[type] ?? registry.note`) turns this test red.
 const unregisteredKind = "metric" as unknown as SyncEntityType;
 const mockDeleteRemoteBook = vi.hoisted(() => vi.fn());
 const mockDeleteRemoteNote = vi.hoisted(() => vi.fn());

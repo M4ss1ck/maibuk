@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Frame document and load message (ADR 0021, D4, #454 unit 2): the exact
- * CSP, the visible named iframe that can only run scripts, the MIME mapping,
- * and the one `frame-load` message built from the verified hashed folder.
- */
 
 import { describe, expect, it } from "vitest";
 import {
@@ -121,8 +116,6 @@ describe("buildFrameLoadMessage()", () => {
   });
 
   it("normalizes a `./`-prefixed frame path to the verified file", () => {
-    // The manifest validator accepts a leading `./` and checks the normalized
-    // path, so the loader must match the same normalized path, not the raw one.
     const message = buildFrameLoadMessage(files, "./ui/index.html");
     expect(message.html).toBe("ui/index.html");
     expect(message.files.some((entry) => entry.path === "ui/index.html")).toBe(true);

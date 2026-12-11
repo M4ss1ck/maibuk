@@ -106,8 +106,6 @@ vi.mock("../../../../features/sync/client", () => ({
   listRemoteDeletedCanvases: mockListRemoteDeletedCanvases,
 }));
 
-// Pre-mock backup module — Task 10 will add backup imports to sync-engine.ts.
-// Without this mock, vitest would try to resolve the real backup module and fail.
 vi.mock("../../../../lib/platform", () => ({
   getOS: vi.fn().mockResolvedValue({ locale: vi.fn().mockResolvedValue("en-US") }),
   createBackup: mockCreateBackupAdapter,
@@ -160,10 +158,8 @@ vi.mock("../../../../features/sync/migration-reset", () => ({
   ensureGenericCollectionMigration: mockEnsureGenericCollectionMigration,
 }));
 
-// Seconds now: remote fixtures that Version Retention must keep are dated here.
 const secondsNow = () => Math.floor(Date.now() / 1000);
 
-/** The split-format INSERT statements a version pull ran (executeAtomic batches). */
 function versionInsertStatements(executeAtomic: ReturnType<typeof vi.fn>) {
   return executeAtomic.mock.calls
     .flatMap((call) => call[0] as { sql: string; params: unknown[] }[])
@@ -180,9 +176,6 @@ const {
 } = await import("@/features/sync/sync-engine");
 const librarySwitch = await import("@/features/tutorial/library-switch");
 
-// Note sync runs inside syncAllBooks. These defaults survive vi.clearAllMocks()
-// (which clears call history, not implementations), so the existing book-focused
-// tests — which have no local notes — see an empty remote note set and no-op.
 mockListRemoteNotes.mockResolvedValue([]);
 mockSerializeNote.mockResolvedValue('{"note":{}}');
 mockPushNoteBlob.mockResolvedValue(undefined);
@@ -242,7 +235,6 @@ describe("syncBook — timestamp fix", () => {
     mockListRemoteVersions.mockResolvedValue([]);
     mockPushVersionBlob.mockResolvedValue(undefined);
     mockPullVersionBlob.mockResolvedValue(null);
-    // Distinguish between timestamp query and title query to avoid false positives
     mockDb.select.mockImplementation(async (sql: string) => {
       if (sql.includes("COALESCE(MAX(ts)")) return [{ updated_at: 5000 }];
       if (sql.includes("SELECT title")) return [{ title: "Test Book" }];
@@ -253,15 +245,12 @@ describe("syncBook — timestamp fix", () => {
   });
 
   it("uses MAX of book and chapter updated_at for local timestamp", async () => {
-    // Book updated_at is old (1000), but a chapter was updated recently (5000)
-    // mockDb.select already returns 5000 for the timestamp query (see beforeEach)
     mockListRemoteBooks.mockResolvedValue([
       { bookId: "book-1", checksum: "remote-checksum", updatedAt: 3000 },
     ]);
 
     await syncBook("book-1", "pass", noopConflict);
 
-    // Should push because local (5000) > remote (3000)
     expect(mockPushBookBlob).toHaveBeenCalled();
     expect(mockPullBookBlob).not.toHaveBeenCalled();
   });
@@ -324,8 +313,6 @@ describe("syncBook — timestamp fix", () => {
   });
 
   it("serializes concurrent syncs in FIFO order instead of rejecting", async () => {
-    // First sync blocks on the conflict dialog; the second caller queues
-    // behind it and runs only after the first settles.
     let resolveConflict: ((choice: "push" | "pull" | "cancel") => void) | null = null;
     const blockedConflict = vi.fn(
       () =>
@@ -343,19 +330,13 @@ describe("syncBook — timestamp fix", () => {
       { bookId: "book-2", checksum: "different", updatedAt: 5000 },
     ]);
 
-    // Start a sync that will block on the conflict dialog
     const firstSync = syncBook("book-1", "pass", blockedConflict);
 
-    // Wait until the first sync is really blocked on the conflict callback
     await vi.waitFor(() => expect(blockedConflict).toHaveBeenCalledTimes(1));
 
-    // Second sync queues instead of throwing
     const secondOnConflict = vi.fn().mockResolvedValue("cancel");
     const secondSync = syncBook("book-2", "pass", secondOnConflict);
 
-    // The queued operation waits its turn. Its own pre-sync backup must come
-    // after the release that unblocks the first sync; checked once both settle,
-    // since an unqueued second backup would land before the release.
     const release = vi.fn((choice: "cancel") => {
       (resolveConflict as unknown as (c: "cancel") => void)(choice);
     });
@@ -366,8 +347,6 @@ describe("syncBook — timestamp fix", () => {
     );
     expect(firstResult).toEqual({ outcome: "cancelled", action: "cancelled" });
     expect(secondResult).toEqual({ outcome: "cancelled", action: "cancelled" });
-    // Each queued operation gets its own pre-sync backup and its own
-    // conflict callback delivery.
     expect(mockBackupServiceCreateBackup).toHaveBeenCalledTimes(2);
     expect(secondOnConflict).toHaveBeenCalled();
   });
@@ -481,10 +460,7 @@ describe("syncAllBooks — truthful outcomes", () => {
     );
   });
 
-  it("proceeds with the sync when the local database is empty (BACKUP_EMPTY)", async () => {
-    // Fresh device: no local books, first sync is a pull. The pre-sync backup
-    // throws BACKUP_EMPTY because there is nothing to dump — sync must continue
-    // rather than abort.
+  it("proceeds with the sync when the local database is empty (BACKUP_EMPTY) on a fresh device whose first sync is a pull with nothing to dump", async () => {
     mockBackupServiceCreateBackup.mockRejectedValue(new Error("BACKUP_EMPTY"));
     mockDb.select.mockImplementation(async (sql: string) => {
       if (sql.includes("GROUP BY b.id")) return [];
@@ -827,7 +803,6 @@ describe("ensureAuth — pre-sync auth guard", () => {
     mockRefreshAuth.mockRejectedValue(new Error("Failed to fetch"));
 
     await expect(syncBook("book-1", "pass", vi.fn())).rejects.toThrow("Failed to fetch");
-    // Should NOT have cleared auth state
     expect(mockSyncStoreSetState).not.toHaveBeenCalledWith(
       expect.objectContaining({ authStatus: "logged-out" })
     );
@@ -845,9 +820,6 @@ describe("ensureAuth — pre-sync auth guard", () => {
     expect(mockRefreshAuth).toHaveBeenCalled();
   });
 
-  // Regression: ensureAuth trusted authVerified forever, so a sync could run on
-  // a token that expired while the app stayed open. PocketBase answers an
-  // expired token's owner-scoped lists as a guest (empty), not with a 401.
   it("renews a verified token that is about to expire before syncing", async () => {
     const { buildTestJwt } = await import("@/test/support/jwt");
     mockSyncStoreGetState.mockReturnValue({
@@ -917,7 +889,6 @@ describe("syncVersions — pure union", () => {
 
   it("pushes only local-only versions and pulls only remote-only versions", async () => {
     mockDb.select.mockImplementation(async (sql: string) => {
-      // The upgrade-pending check: no inline Versions, so version sync runs.
       if (sql.includes("format = ?")) return [];
       if (sql.includes("book_versions")) {
         return [
@@ -952,13 +923,12 @@ describe("syncVersions — pure union", () => {
       data: new Uint8Array([1, 2, 3]),
     });
     mockDecrypt.mockResolvedValue('{"book":{},"chapters":[]}');
-    mockComputeChecksum.mockResolvedValueOnce("local-checksum"); // for syncBookInBatch
+    mockComputeChecksum.mockResolvedValueOnce("local-checksum");
 
     mockListRemoteBooks.mockResolvedValue([
       { bookId: "book-1", checksum: "remote-checksum", updatedAt: 5000 },
     ]);
 
-    // Use "pull" so syncBookInBatch doesn't cancel and syncVersions runs
     const onConflict = vi.fn().mockResolvedValue("pull");
     mockPullBookBlob.mockResolvedValue({
       data: new Uint8Array([1, 2, 3]),
@@ -967,14 +937,12 @@ describe("syncVersions — pure union", () => {
 
     await syncBook("book-1", "pass", onConflict);
 
-    // Should push the local-only version
     expect(mockPushVersionBlob).toHaveBeenCalledTimes(1);
     expect(mockPushVersionBlob).toHaveBeenCalledWith(
       expect.objectContaining({ versionId: "ver-local" }),
       expect.any(Blob)
     );
 
-    // Should pull the remote-only version
     expect(mockPullVersionBlob).toHaveBeenCalledWith("rem-1");
     expect(versionInsertStatements(mockDb.executeAtomic)[0]?.params).toContain("ver-remote");
   });
@@ -1068,11 +1036,7 @@ describe("syncVersions — pure union", () => {
     );
   });
 
-  it("inserts a successfully decrypted version without re-verifying its checksum", async () => {
-    // Regression: version checksums are a content hash of the snapshot, not a
-    // hash of the raw serialized blob, so the old pull-side re-hash check could
-    // never match and skipped every pulled version. AES-GCM decrypt is the
-    // integrity gate now — a version that decrypts is inserted as-is.
+  it("inserts a successfully decrypted version without re-verifying its checksum, which is a content hash of the snapshot rather than the raw blob", async () => {
     mockDb.select.mockImplementation(async (sql: string) => {
       if (sql.includes("book_versions")) return [];
       if (sql.includes("COALESCE(MAX(ts)")) return [{ updated_at: 1000 }];
@@ -1093,8 +1057,6 @@ describe("syncVersions — pure union", () => {
     ]);
     mockPullVersionBlob.mockResolvedValue({ data: new Uint8Array([1, 2, 3]) });
     mockDecrypt.mockResolvedValue('{"book":{},"chapters":[]}');
-    // A naive hash of the decrypted blob differs from the stored checksum —
-    // the engine must NOT reject the version over that.
     mockComputeChecksum.mockResolvedValue("does-not-match-chk-remote");
 
     mockListRemoteBooks.mockResolvedValue([
@@ -1136,14 +1098,11 @@ describe("syncVersions — pure union", () => {
     mockPullVersionBlob.mockResolvedValue({ data: new Uint8Array([9]) });
     mockDecrypt.mockRejectedValue(new Error("corrupt blob"));
 
-    // Local book is newer than remote → it pushes (no book decrypt), so the
-    // only decrypt exercised is the failing version blob.
     mockListRemoteBooks.mockResolvedValue([
       { bookId: "book-1", checksum: "remote-checksum", updatedAt: 500 },
     ]);
     const onConflict = vi.fn();
 
-    // A single bad version must not abort the whole sync.
     const result = await syncBook("book-1", "pass", onConflict);
     expect(result.outcome).toBe("success");
 
@@ -1173,7 +1132,6 @@ describe("syncVersions — pure union", () => {
     mockPullVersionBlob.mockResolvedValue({ data: new Uint8Array([1, 2, 3]) });
     mockDecrypt.mockRejectedValue(new FakeSyncCryptoError("INVALID_PASSPHRASE", "bad passphrase"));
 
-    // Local book is newer → it pushes, so the failing decrypt is the version's.
     mockListRemoteBooks.mockResolvedValue([
       { bookId: "book-1", checksum: "remote-checksum", updatedAt: 500 },
     ]);
@@ -1379,12 +1337,11 @@ describe("syncAllNotes — note sync parity with books", () => {
     mockEncrypt.mockResolvedValue(new Uint8Array([1, 2, 3]));
     mockSyncStoreGetState.mockReturnValue({ authVerified: true });
     mockUseSettingsStoreGetState.mockReturnValue({ metrics: { syncMetrics: false } });
-    // No books in any of these tests — focus on notes.
     mockListRemoteBooks.mockResolvedValue([]);
     mockListRemoteNotes.mockResolvedValue([]);
     mockSerializeNote.mockResolvedValue('{"note":{"id":"note-1"}}');
     mockDb.select.mockImplementation(async (sql: string) => {
-      if (sql.includes("GROUP BY b.id")) return []; // no local books
+      if (sql.includes("GROUP BY b.id")) return [];
       if (sql.includes("FROM notes") && sql.includes("updated_at")) {
         return [{ id: "note-1", updated_at: 5000 }];
       }
@@ -1455,7 +1412,7 @@ describe("syncAllNotes — note sync parity with books", () => {
   it("pulls remote-only notes that have no local copy", async () => {
     mockDb.select.mockImplementation(async (sql: string) => {
       if (sql.includes("GROUP BY b.id")) return [];
-      if (sql.includes("FROM notes") && sql.includes("updated_at")) return []; // no local notes
+      if (sql.includes("FROM notes") && sql.includes("updated_at")) return [];
       return [];
     });
     mockListRemoteNotes.mockResolvedValue([
@@ -1544,9 +1501,7 @@ describe("three-way sync against the last-synced base", () => {
     mockDb.execute.mockResolvedValue({ rowsAffected: 1 });
   });
 
-  it("pulls a remote-only change without asking, even when the local timestamp is newer", async () => {
-    // Before base tracking this was a silent push (local newer) that overwrote
-    // the other device's edit.
+  it("pulls a remote-only change without asking, even when the local timestamp is newer, instead of the pre-base-tracking silent push that overwrote the other device edit", async () => {
     localBookUpdatedAt = 9999;
     bookBase = { local_checksum: "local-checksum", remote_checksum: "remote-v1" };
     mockListRemoteBooks.mockResolvedValue([
@@ -1643,7 +1598,6 @@ describe("three-way sync against the last-synced base", () => {
 
     expect(mockPushBookBlob).not.toHaveBeenCalled();
     expect(mockApplyBookSnapshot).not.toHaveBeenCalled();
-    // The local-only note after the deferred book still syncs.
     expect(mockPushNoteBlob).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ outcome: "partial", actions: ["deferred", "pushed"] });
   });
@@ -1654,9 +1608,6 @@ describe("three-way sync against the last-synced base", () => {
     mockListRemoteBooks.mockResolvedValue([
       { remoteId: "r1", bookId: "book-1", checksum: "remote-v2", updatedAt: 1 },
     ]);
-    // The pending editor save lands during the flush, changing the local copy.
-    // The run lands pending edits once up front; the edit typed after that
-    // lands in the second flush, right before the destructive step.
     const flush = vi
       .fn()
       .mockImplementationOnce(() => {})
@@ -1739,7 +1690,6 @@ describe("three-way sync against the last-synced base", () => {
     mockListRemoteBooks.mockResolvedValue([
       { remoteId: "r1", bookId: "book-1", checksum: "remote-v2", updatedAt: 1 },
     ]);
-    // The first flush (start of the run) lands; the edit typed after it fails to save.
     const flush = vi
       .fn()
       .mockResolvedValueOnce(undefined)
@@ -1868,7 +1818,6 @@ describe("three-way sync against the last-synced base", () => {
   });
 
   it("adopts a legacy raw book checksum as the base instead of asking", async () => {
-    // Pushed by a client whose checksum still covered lastOpenedAt & co.
     mockSerializeBook.mockResolvedValue(
       '{"book":{"id":"book-1","lastOpenedAt":7,"lastChapterId":null,"updatedAt":3},"chapters":[]}'
     );
@@ -1919,7 +1868,6 @@ describe("three-way sync against the last-synced base", () => {
       pendingDeletions: [expect.objectContaining({ id: "note:old" })],
     });
 
-    // A manual sync still stops for the review.
     mockPushBookBlob.mockClear();
     const manual = await syncAllBooks("pass", vi.fn());
     expect(mockPushBookBlob).not.toHaveBeenCalled();
@@ -2046,10 +1994,7 @@ describe("syncSingleNote — scoped current-note push", () => {
   });
 });
 
-// A row soft-deleted on another device stays on the server under the same
-// (user, app, kind, key) identity. Treating the local copy as new tried to
-// create a second row, which PocketBase rejects as validation_not_unique.
-describe("items deleted on another device", () => {
+describe("items deleted on another device keep their server identity instead of creating a second row", () => {
   const mockDb = {
     select: vi.fn(),
     execute: vi.fn(),
@@ -2153,8 +2098,6 @@ describe("items deleted on another device", () => {
 
   it("keeps a confirmed note whose pending edit lands during the sync", async () => {
     const { registerPendingEditsFlush } = await import("@/features/sync/pending-edits");
-    // The run lands pending edits once up front; the edit typed after that
-    // lands in the second flush, right before the destructive step.
     const flush = vi
       .fn()
       .mockImplementationOnce(() => {})
@@ -2193,7 +2136,6 @@ describe("items deleted on another device", () => {
         remoteUpdatedAt: 7000,
       })
     );
-    // An update of the existing row, never a create.
     expect(mockPushNoteBlob).toHaveBeenCalledWith(
       "note-1",
       expect.anything(),

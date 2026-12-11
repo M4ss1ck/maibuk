@@ -17,7 +17,6 @@ describe("Plugin language", () => {
   it("reads the selected identifier, not the adapted/resolved one (#415)", async () => {
     await i18n.changeLanguage("es");
     const resolved = i18n.resolvedLanguage;
-    // An adapted value must never leak out: the selected identifier wins.
     i18n.resolvedLanguage = "en";
     try {
       expect(currentPluginLanguage()).toBe("es");
@@ -47,7 +46,6 @@ describe("Plugin language", () => {
     const seen: string[] = [];
     const off = onPluginLanguageChange((language) => seen.push(language));
     try {
-      // i18next can emit an adapted identifier; one source wins.
       i18n.emit("languageChanged", "en-US");
       expect(seen).toEqual(["en"]);
     } finally {

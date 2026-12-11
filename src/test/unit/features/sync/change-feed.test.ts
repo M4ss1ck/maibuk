@@ -67,7 +67,6 @@ describe("change feed", () => {
     }
 
     expect(refreshed).toEqual(["b1"]);
-    // emit resolves only after the subscriber's refresh finished.
     expect(events).toEqual(["subscriber-done", "emit-resolved"]);
   });
 

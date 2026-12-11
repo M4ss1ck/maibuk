@@ -2,8 +2,6 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// A seeded Built-in is pre-granted every permission it declares, so the seed
-// must be unreachable outside the E2E lane's build (#442).
 const seed = {
   version: 1,
   plugins: [
@@ -17,16 +15,11 @@ const seed = {
 
 const encoder = new TextEncoder();
 
-/**
- * A fresh instance of the Built-in module, as a page load gets: the E2E seed is
- * read once per instance, so every test that seeds storage loads its own.
- */
 async function freshBuiltIns() {
   vi.resetModules();
   return import("@/features/plugins/builtin");
 }
 
-/** Writes `record` where the E2E seeder does, as `e2e/support/storage.ts` writes it. */
 async function writeSeed(record: unknown): Promise<void> {
   const { E2E_BUILTIN_PLUGINS_DB, E2E_BUILTIN_PLUGINS_STORE, E2E_BUILTIN_PLUGINS_RECORD } =
     await import("@/features/plugins/builtin");
@@ -114,9 +107,6 @@ describe("Built-in source E2E seed", () => {
     ]);
   });
 
-  // The seed carries every shipped byte, and Reader's are 3 MB: in
-  // localStorage that was past WebKit's quota, which charges a string with any
-  // non-Latin-1 character (the manifest's "Open file…") two bytes a character.
   it("lists a seed larger than any browser's localStorage quota", async () => {
     vi.stubEnv("VITE_E2E_BUILTIN_SEED", "1");
     const big = new Uint8Array(6 * 1024 * 1024).fill(7);
@@ -144,10 +134,6 @@ describe("Built-in source E2E seed", () => {
 });
 
 describe("Built-in source E2E seed, read once per page load", () => {
-  // The app asks the source for the Built-ins on every launch step (the sync,
-  // the scan, the Settings list). The shipped source reads its index once per
-  // session; the seam must not re-read the same multi-megabyte seed on every
-  // call, or each start pays for it again (issue #653, gate 1).
   const seedWithFiles = {
     version: 1,
     plugins: [
@@ -179,7 +165,6 @@ describe("Built-in source E2E seed, read once per page load", () => {
     const first = await freshBuiltIns();
     await first.createBuiltInPluginSource().list();
 
-    // The spec rewrites the seed before the app boots; that load is a new instance.
     await writeSeed(seed);
     const second = await freshBuiltIns();
 
@@ -189,8 +174,6 @@ describe("Built-in source E2E seed, read once per page load", () => {
   });
 });
 
-// The E2E seeder cannot import `builtin.ts` (its platform import reads
-// `import.meta.env`, which the Playwright runner lacks), so it repeats the names.
 describe("E2E Built-in seed location", () => {
   it("matches the database, store, and record the E2E seeder writes", async () => {
     const { E2E_BUILTIN_PLUGINS_DB, E2E_BUILTIN_PLUGINS_STORE, E2E_BUILTIN_PLUGINS_RECORD } =

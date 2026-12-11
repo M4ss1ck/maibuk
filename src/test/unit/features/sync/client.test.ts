@@ -151,14 +151,12 @@ describe("parsePocketBaseDate()", () => {
   });
 
   it("parses PocketBase space-separated dates", () => {
-    // PocketBase returns "2024-01-15 10:30:00.000Z" (space instead of T)
     expect(parsePocketBaseDate("2024-01-15 10:30:00.000Z")).toBe(
       Math.floor(new Date("2024-01-15T10:30:00.000Z").getTime() / 1000)
     );
   });
 
   it("parses dates without timezone suffix as UTC", () => {
-    // Some PocketBase configs omit the Z
     expect(parsePocketBaseDate("2024-01-15 10:30:00.000")).toBe(
       Math.floor(new Date("2024-01-15T10:30:00.000Z").getTime() / 1000)
     );
@@ -714,8 +712,6 @@ describe("restoreAuth()", () => {
   it("calls authStore.save with the token", () => {
     initClient("https://sync.example.com");
     restoreAuth("saved-token");
-    // restoreAuth delegates to authStore.save — no return value to check
-    // If it doesn't throw, it worked
   });
 });
 
@@ -723,11 +719,9 @@ describe("logout()", () => {
   it("clears the auth store", () => {
     initClient("https://sync.example.com");
     logout();
-    // logout delegates to authStore.clear — no return value to check
   });
 
   it("does not throw when client is not initialized", () => {
-    // logout guards against null pb
     expect(() => logout()).not.toThrow();
   });
 });
@@ -1401,7 +1395,6 @@ describe("version wrappers with encrypted meta", () => {
     expect(fd.get("key")).toBe("v1");
     expect(fd.get("group")).toBe("b1");
     expect(fd.get("checksum")).toBe("c1");
-    // meta is opaque/encrypted, not plaintext
     expect(fd.get("meta")).not.toContain("Draft");
     expect((fd.get("meta") as string).length).toBeGreaterThan(0);
   });
@@ -1477,7 +1470,7 @@ describe("metric wrappers over objects", () => {
     const fd = mockSyncCreate.mock.calls[0][0] as FormData;
     expect(fd.get("kind")).toBe("metric");
     expect(fd.get("key")).toBe("m1");
-    expect(fd.get("meta")).not.toContain("session"); // encrypted
+    expect(fd.get("meta")).not.toContain("session");
   });
 
   it("pushMetricsEventRow swallows unique-constraint (already pushed)", async () => {
