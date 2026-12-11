@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Activity log through the Plugin test kit: one entry per tool call the
- * server answers, with none of the author's text, capped at the newest 500 and
- * kept across a restart of the Plugin. The recording function is driven
- * directly for the cap so 501 entries do not need 501 requests.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
@@ -19,16 +13,12 @@ import {
   type McpAnswer,
 } from "./test-support";
 
-/** The distinctive text no Activity may ever hold. */
 const SENTINEL_TEXT = "ZEBRA-SENTINEL-TEXT";
 
-/** The distinctive title no Activity may ever hold. */
 const SENTINEL_TITLE = "ZEBRA-TITLE-SENTINEL";
 
-/** The fake clock the timed tests start at. */
 const START = Date.UTC(2026, 9, 20, 9, 0, 0);
 
-/** The Agent's legacy `initialize` handshake body, self-reporting `name`. */
 function initializeFrom(name: string, id: unknown = 1) {
   return {
     jsonrpc: "2.0",
@@ -42,22 +32,18 @@ function initializeFrom(name: string, id: unknown = 1) {
   };
 }
 
-/** The Agent's legacy `tools/list` body. */
 function toolsListBody(id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/list", params: {} };
 }
 
-/** The Agent's legacy `tools/call` body. */
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
 }
 
-/** Whether the Agent sees a refusal: a tool error result, or a JSON-RPC error. */
 function refused(answer: McpAnswer): boolean {
   return answer.json?.result?.isError === true || answer.json?.error !== undefined;
 }
 
-/** A Book, its Chapter, and its Note, as the Agent finds them. */
 function activityLibrary() {
   const books = [
     {
@@ -91,11 +77,6 @@ function activityLibrary() {
   return { books, chapters, notes } as any;
 }
 
-/**
- * Takes over the clock and the Plugin's own timers. The port's macrotasks
- * stay real, so a write the assertions wait on can land without moving the
- * clock they measure (mirrors `plugin.test.ts`).
- */
 function freezeClock(at: number): void {
   vi.useFakeTimers({
     now: at,
@@ -103,17 +84,11 @@ function freezeClock(at: number): void {
   });
 }
 
-/** The entries Plugin storage holds, or none. */
 function storedEntries(storage: Map<string, unknown>): unknown[] {
   const value = storage.get("activity");
   return Array.isArray(value) ? value : [];
 }
 
-/**
- * Waits until the Plugin's storage write lands, flushing the zero-delay timer
- * the in-process port delivers on (it is faked along with the clock) and a
- * real macrotask per turn.
- */
 async function untilStored(storage: Map<string, unknown>, count: number): Promise<void> {
   for (let turn = 0; turn < 100 && storedEntries(storage).length !== count; turn += 1) {
     await vi.advanceTimersByTimeAsync(0);
@@ -247,7 +222,6 @@ describe("MCP Server Activity log", () => {
     const { host, storage, key } = await connect({ library: activityLibrary() });
     try {
       freezeClock(START);
-      // Wait for the start's stored log to land before recording into it.
       await mcpRequest(host, key, toolsListBody());
       for (let index = 0; index < ACTIVITY_LIMIT + 1; index += 1) {
         recordActivity({
@@ -286,7 +260,6 @@ describe("MCP Server Activity log", () => {
 
     const second = await connect({ storage, library: activityLibrary() });
     try {
-      // A request waits for the start's load, so the log is back in memory.
       await mcpRequest(second.host, second.key, toolsListBody());
       expect(activityEntries()).toEqual([
         {
@@ -321,7 +294,6 @@ describe("MCP Server Activity log", () => {
     ]);
     const { host, key } = await connect({ storage, library: activityLibrary() });
     try {
-      // A request waits for the start's load, so the log is back in memory.
       await mcpRequest(host, key, toolsListBody());
       expect(activityEntries()).toEqual([
         { at: START, agent: "Claude Code", tool: "list_books", item: null, result: "ok" },
@@ -350,8 +322,6 @@ describe("MCP Server Activity log", () => {
   it("tells its subscribers when a call lands", async () => {
     const { host, key } = await connect({ library: activityLibrary() });
     try {
-      // The handshake waits for the start's load, so the listener below sees
-      // only the entries the calls after it record.
       await mcpRequest(host, key, initializeFrom("Claude Code"));
       const listener = vi.fn();
       const unsubscribe = subscribeActivity(listener);

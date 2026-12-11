@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * `edit_chapter` through the Plugin test kit: what the Agent sees and what the
- * Library holds afterwards. Find-and-replace runs on the stored HTML as a plain
- * string, so the untouched markup is asserted byte for byte.
- */
 
 import { describe, expect, it } from "vitest";
 import type { PluginClient } from "@/plugin-sdk";
@@ -117,8 +112,6 @@ describe("edit_chapter", () => {
         '<p class="lead">The <em>quick</em> red fox &amp; the lazy dog.</p><p>Second <strong>line</strong> with &lt;tags&gt;.</p>'
       );
 
-      // The Agent passes the reported value back later: it is the one a fresh
-      // read reports.
       const reread = await callTool(host, key, "read_chapter", { chapter: "chapteralpha" });
       expect(lastEditedOf(textOf(reread))).toBe(lines[1]);
     } finally {
@@ -738,7 +731,6 @@ describe("write_chapter create mode", () => {
     };
   }
 
-  /** One Book with three Chapters, in order, as `get_book` prints them. */
   function threeChapterLibrary() {
     const books = [makeCBook("bookalpha1", "The Book")];
     const chapters = [
@@ -749,7 +741,6 @@ describe("write_chapter create mode", () => {
     return { books, chapters };
   }
 
-  /** The Book's Chapter titles in stored order, as a fresh `get_book` reports them. */
   async function orderTitles(host: any, key: string): Promise<string[]> {
     const answer = await callTool(host, key, "get_book", { book: "bookalpha1" });
     return textOf(answer)
@@ -763,7 +754,6 @@ describe("write_chapter create mode", () => {
     return textOf(answer);
   }
 
-  /** The created id at the end of the success sentence. */
   function createdId(text: string): string {
     const match = /its id is ([A-Za-z0-9-]+)\./.exec(text);
     if (!match) throw new Error(`No created id in ${JSON.stringify(text)}`);
@@ -1051,7 +1041,6 @@ describe("write_chapter create mode", () => {
   });
 });
 
-/** The created id at the end of a `write_note` create sentence. */
 function createdNoteId(text: string): string {
   const match = /its id is ([A-Za-z0-9-]+)\./.exec(text);
   if (!match) throw new Error(`No created id in ${JSON.stringify(text)}`);
@@ -1364,8 +1353,6 @@ describe("edit_note", () => {
         '<p class="lead">The <em>quick</em> red fox &amp; the lazy dog.</p><p>Second <strong>line</strong> with &lt;tags&gt;.</p>'
       );
 
-      // The Agent passes the reported value back later: it is the one a fresh
-      // read reports.
       const reread = await callTool(host, key, "read_note", { note: "notealpha1" });
       expect(lastEditedOf(textOf(reread))).toBe(lines[1]);
     } finally {
@@ -1562,7 +1549,6 @@ describe("edit_note", () => {
 });
 
 describe("edit_note conflict re-apply", () => {
-  /** A Note whose first write conflicts because the author typed meanwhile. */
   function conflictedNoteClient() {
     const book = makeBook("bookalpha1", 1000, "The Book");
     const note = {
@@ -1587,7 +1573,6 @@ describe("edit_note conflict re-apply", () => {
             update: async ({ content }: { content?: { html?: string } }) => {
               updates += 1;
               if (updates === 1) {
-                // The author's typing lands between the read and the write.
                 note.content = { html: "<p>Original</p><p>Mine</p>", text: "Original\n\nMine" };
                 note.updatedAt += 1;
                 throw new PluginApiError({
@@ -1625,7 +1610,6 @@ describe("edit_chapter read-only race", () => {
   const READ_ONLY_TEXT =
     "The author made this Plugin read-only, so it cannot change the Library; use the read tools.";
 
-  /** A Plugin client the host refuses with permission-denied on the write. */
   function refusedClient() {
     const book = {
       id: "bookalpha1",
@@ -1672,8 +1656,6 @@ describe("edit_chapter read-only race", () => {
   }
 
   it("answers the read-only text when the host refuses the write mid-call", async () => {
-    // The Plugin still thinks it can write (the Checkpoint guard passes), but
-    // the host revoked library:write after the tool list was served.
     const guard: WriteGuard = { ensureCheckpoint: async () => null };
     const result = await editChapter(
       refusedClient(),

@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The MCP Server's Plugin-level behavior through the supported Plugin test
- * kit: the real broker and method table over an in-process channel, driven
- * only through the Plugin Endpoint the way an Agent reaches it. Every test
- * asserts what the Agent sees (status, headers, JSON-RPC result); no test
- * imports Plugin internals other than `startMcp` (through `test-support`).
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
@@ -20,7 +13,6 @@ import {
   type McpAnswer,
 } from "./test-support";
 
-/** The Agent's legacy `initialize` handshake body. */
 function initializeBody(id: unknown = 1) {
   return {
     jsonrpc: "2.0",
@@ -34,19 +26,16 @@ function initializeBody(id: unknown = 1) {
   };
 }
 
-/** The Agent's legacy `initialize` body, self-reporting `name`. */
 function initializeFrom(name: string, id: unknown = 1) {
   const body = initializeBody(id);
   body.params.clientInfo.name = name;
   return body;
 }
 
-/** The Agent's legacy `tools/list` body. */
 function toolsListBody(id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/list", params: {} };
 }
 
-/** The Agent's modern `server/discover` body, with the required envelope and headers. */
 function discoverBody(id: unknown = 1) {
   return {
     jsonrpc: "2.0",
@@ -56,7 +45,6 @@ function discoverBody(id: unknown = 1) {
   };
 }
 
-/** The Agent's modern `server/discover` body, self-reporting `name` under `_meta`. */
 function discoverFrom(name: string, id: unknown = 1) {
   const body = discoverBody(id);
   (body.params._meta as Record<string, unknown>)["io.modelcontextprotocol/clientInfo"] = {
@@ -66,7 +54,6 @@ function discoverFrom(name: string, id: unknown = 1) {
   return body;
 }
 
-/** The tools/list result the Agent sees, as name/annotation pairs. */
 function gateOf(answer: McpAnswer) {
   return answer.json.result.tools.map((tool: any) => ({
     name: tool.name,
@@ -273,8 +260,6 @@ describe("MCP Server protocol", () => {
         ]
       `);
 
-      // Read-only variant: without library:write the Agent sees only the read
-      // tools, in the same order and with the same annotations.
       host.setGranted(["serve", "library:read"]);
       let readonly: McpAnswer | undefined;
       await vi.waitFor(async () => {
@@ -397,7 +382,6 @@ describe("MCP Server Key", () => {
   it("makes a Key on the first request when none could be stored at start", async () => {
     const { host, storage } = startHost({ libraryUnavailable: true });
     try {
-      // Startup could not store a Key, and answers the Tutorial refusal.
       const unavailable = await mcpRequest(host, null, initializeBody());
       expect(unavailable.status).toBe(503);
       expect(storage.has("key")).toBe(false);
@@ -477,32 +461,23 @@ describe("MCP Server Tutorial refusal", () => {
   });
 });
 
-/** One Connection as storage holds it, in ms since the epoch. */
 interface StoredConnection {
   name: string;
   startedAt: number;
   lastActivityAt: number;
 }
 
-/** The Connections the Plugin published, or none. */
 function connectionsOf(storage: Map<string, unknown>): StoredConnection[] {
   return (storage.get("connections") as StoredConnection[] | undefined) ?? [];
 }
 
-/** The names of the live Connections, in storage order. */
 function namesOf(storage: Map<string, unknown>): string[] {
   return connectionsOf(storage).map((connection) => connection.name);
 }
 
 const MINUTE_MS = 60_000;
-/** The fake clock every Connections test starts at. */
 const START = Date.UTC(2026, 9, 20, 9, 0, 0);
 
-/**
- * Takes over the clock and the Connections' own timers. The port's macrotasks
- * stay real, so a write the assertions wait on can land without moving the
- * clock they measure (`vi.waitFor` would advance it).
- */
 function freezeClock(at: number): void {
   vi.useFakeTimers({
     now: at,
@@ -510,7 +485,6 @@ function freezeClock(at: number): void {
   });
 }
 
-/** Waits until the Plugin's storage write lands, yielding a real macrotask per turn. */
 async function untilWritten(check: () => boolean): Promise<void> {
   for (let turn = 0; turn < 100 && !check(); turn += 1) {
     await new Promise((resolve) => setImmediate(resolve));
@@ -619,8 +593,6 @@ describe("MCP Server Connections", () => {
     const { host, storage } = await connect();
     try {
       freezeClock(START);
-      // The start's own empty list lands first, so the assertion below is about
-      // what the refused request did, not about the write it raced.
       await untilWritten(() => storage.has("connections"));
       const refused = await mcpRequest(host, "0".repeat(64), initializeFrom("Mallory"));
       expect(refused.status).toBe(401);
@@ -668,7 +640,6 @@ describe("MCP Server Connections", () => {
   });
 });
 
-/** The Agent's legacy `tools/call` body. */
 function toolsCallBody(name: string, args: unknown, id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
 }
@@ -707,7 +678,6 @@ function readOnlyLibrary() {
   return { books: [readOnlyBook()], chapters: [readOnlyChapter()] } as any;
 }
 
-/** Whether the Agent sees a refusal: a tool error result, or a JSON-RPC error. */
 function refused(answer: McpAnswer): boolean {
   return answer.json?.result?.isError === true || answer.json?.error !== undefined;
 }
@@ -792,7 +762,6 @@ describe("MCP Server read-only mode", () => {
         key,
         toolsCallBody("edit_chapter", { chapter: "chapteralpha", append: "More." }, 4)
       );
-      // The tool is not listed, so the SDK refuses the call as an unknown tool.
       expect(answer.json).toEqual({
         jsonrpc: "2.0",
         id: 4,
@@ -801,7 +770,6 @@ describe("MCP Server read-only mode", () => {
       expect(library.chapters[0].content.html).toBe("<p>Alpha body.</p>");
       expect(host.checkpoints).toEqual([]);
 
-      // The read tools keep working while read-only.
       const reread = await mcpRequest(
         host,
         key,
@@ -847,12 +815,6 @@ describe("MCP Server read-only mode", () => {
     const library = readOnlyLibrary();
     const { host, key } = await connect({ library });
     try {
-      // The call reaches the Plugin while it still lists the write tools; the
-      // revoke lands before its Library writes do. The Plugin processes the
-      // delivered revoke before it builds the call's server, so the SDK
-      // refuses the call as an unknown tool; the read-only text covers the
-      // narrower window where the host itself refuses the write (see the
-      // `libraryCall` and `edit_chapter` race tests).
       const pending = mcpRequest(
         host,
         key,
@@ -875,7 +837,6 @@ describe("MCP Server read-only mode", () => {
   it("advertises listChanged and signals the tool-list change on a listen stream", async () => {
     const { host, key } = await connect();
     try {
-      // Both eras advertise the listChanged capability the listen stream needs.
       const initialized = await mcpRequest(host, key, initializeBody());
       expect(initialized.json.result.capabilities).toEqual({ tools: { listChanged: true } });
       const discovered = await mcpRequest(
@@ -886,7 +847,6 @@ describe("MCP Server read-only mode", () => {
       );
       expect(discovered.json.result.capabilities).toEqual({ tools: { listChanged: true } });
 
-      // A modern Agent opens a subscriptions/listen stream for tool-list changes.
       const stream = host.endpointStream({
         method: "POST",
         path: "/mcp",
@@ -905,15 +865,12 @@ describe("MCP Server read-only mode", () => {
       });
       const head = await stream.head;
       expect(head.status).toBe(200);
-      // The acknowledged filter honors the tool-list change ...
       await expect(
         stream.waitForText("notifications/subscriptions/acknowledged")
       ).resolves.toContain("notifications/subscriptions/acknowledged");
       await stream.waitForText('"toolsListChanged":true');
-      // ... but no change has been signalled yet.
       expect(stream.text()).not.toContain("notifications/tools/list_changed");
 
-      // Revoking the write Permission drops the write tools and signals it.
       host.setGranted(["serve", "library:read"]);
       await stream.waitForText("notifications/tools/list_changed");
       stream.close();
@@ -923,12 +880,6 @@ describe("MCP Server read-only mode", () => {
   });
 });
 
-/**
- * The sandbox Worker's opaque origin is not a secure context, so its Web Crypto
- * has `getRandomValues` and no `randomUUID`; the Worker entry fills that gap
- * (#594). These tests run in a realm that has one, so they take it away and put
- * it back exactly as they found it.
- */
 function withoutGlobalRandomUuid(): () => void {
   const crypto = globalThis.crypto as { randomUUID?: unknown };
   const own = Object.getOwnPropertyDescriptor(crypto, "randomUUID");
@@ -948,7 +899,6 @@ describe("MCP Server in the sandbox Worker", () => {
     const restore = withoutGlobalRandomUuid();
     const { host, key } = await connect();
     try {
-      // The entry installs it on the Worker's crypto before serving anything.
       expect(installRandomUuid()).toBe(true);
 
       const initialized = await mcpRequest(host, key, initializeBody());

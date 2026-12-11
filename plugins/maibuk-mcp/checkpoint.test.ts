@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The pre-write Checkpoint through the Plugin test kit: before a Connection's
- * first write to a Book, the Plugin takes a Checkpoint through the normal
- * Version path. Every test drives real MCP requests the way an Agent would
- * and asserts what the Agent sees plus what the host recorded.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPluginClient } from "@/plugin-sdk";
@@ -21,7 +15,6 @@ import {
   type McpAnswer,
 } from "./test-support";
 
-/** The Agent's legacy `initialize` handshake body, self-reporting `name`. */
 function initializeFrom(name: string, id: unknown = 1) {
   return {
     jsonrpc: "2.0",
@@ -35,12 +28,10 @@ function initializeFrom(name: string, id: unknown = 1) {
   };
 }
 
-/** The Agent's legacy `tools/call` body. */
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
 }
 
-/** The Agent's modern `tools/call` body, self-reporting `name` under `_meta`. */
 function modernToolsCall(tool: string, args: unknown, name: string, id: unknown = 2) {
   const params = modernParams();
   (params._meta as Record<string, unknown>)["io.modelcontextprotocol/clientInfo"] = {
@@ -55,7 +46,6 @@ function modernToolsCall(tool: string, args: unknown, name: string, id: unknown 
   };
 }
 
-/** The Agent's modern `server/discover` body, self-reporting `name` under `_meta`. */
 function discoverFrom(name: string, id: unknown = 1) {
   const params = modernParams();
   (params._meta as Record<string, unknown>)["io.modelcontextprotocol/clientInfo"] = {
@@ -65,7 +55,6 @@ function discoverFrom(name: string, id: unknown = 1) {
   return { jsonrpc: "2.0", id, method: "server/discover", params };
 }
 
-/** The headers a modern (2026-07-28) tools/call must carry: the method plus the tool name. */
 function modernCallHeaders(tool: string): Record<string, string> {
   return { ...modernHeaders("tools/call"), "mcp-name": tool };
 }
@@ -258,8 +247,6 @@ describe("write checkpoints", () => {
       );
       expect(host.checkpoints).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(CONNECTION_IDLE_MS + 1_000);
-      // The old Connection ended with its checkpoint memory, so this
-      // handshake opens a new one that checkpoints again.
       await mcpRequest(host, key, initializeFrom("Claude Code", 9));
       const answer = await mcpRequest(
         host,
@@ -280,9 +267,6 @@ describe("write checkpoints", () => {
 
   it("unchanged Book records nothing and the write still lands", async () => {
     const { books, chapters } = twoBookLibrary();
-    // The kit starts every Book changed; seed it checkpointed through the
-    // Plugin's own client (a second client would race its endpoint answers),
-    // so the write's Checkpoint reports a null versionId.
     const storage = new Map<string, unknown>();
     const host = createTestHost({
       manifest: mcpManifest(),
@@ -365,7 +349,6 @@ describe("write checkpoints", () => {
     const { books, chapters } = twoBookLibrary();
     const { host, key } = await connect({ library: { books, chapters } as any });
     try {
-      // No initialize at all: the request names no Agent.
       const answer = await mcpRequest(
         host,
         key,
@@ -405,7 +388,6 @@ describe("write checkpoints", () => {
         { bookId: "bookalpha1", label: "Before an Agent edits", versionId: expect.any(String) },
       ]);
 
-      // After a quiet window no nameless request keeps the memory alive.
       await vi.advanceTimersByTimeAsync(CONNECTION_IDLE_MS + 1_000);
       const third = await mcpRequest(
         host,

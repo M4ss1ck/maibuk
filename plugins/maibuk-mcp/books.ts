@@ -1,10 +1,3 @@
-/**
- * The two Book tools for the maibuk-mcp Plugin: `list_books` and `get_book`.
- * Pure-ish handlers over a `PluginClient`: all Library reads go through the
- * client, so the Tutorial refusal (library-unavailable) surfaces as a tool
- * error and any other failure propagates.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import {
@@ -22,7 +15,6 @@ import {
 
 export { isLibraryUnavailable, LIBRARY_UNAVAILABLE_TEXT, shortId };
 
-/** Arguments for `list_books`. */
 export interface ListBooksArgs {
   status?: "draft" | "in-progress" | "completed" | "archived";
   cursor?: string;
@@ -30,7 +22,6 @@ export interface ListBooksArgs {
   detail?: "titles" | "excerpts";
 }
 
-/** Arguments for `get_book`. */
 export interface GetBookArgs {
   book: string;
   detail?: "titles" | "excerpts";
@@ -44,10 +35,6 @@ export function bookLine(book: BookRow, allIds: readonly string[]): string {
   return `${sid}  ${title}  ${book.wordCount} words  ${isoDate(book.updatedAt)}`;
 }
 
-/**
- * The excerpt for a Book's list line: its first Chapter's (lowest `order`)
- * text, or "" when the Book has no Chapters or no text.
- */
 async function bookExcerpt(client: PluginClient, bookId: string): Promise<string> {
   const chapters = await client.library.chapters.list({ bookId });
   if (chapters.length === 0) return "";

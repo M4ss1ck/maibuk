@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Clock's open tab on its own: a device with nothing stored opens on
- * Pomodoro, a restart finds the tab picked before it, and a pick made before a
- * slow load resolves survives that load.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -11,10 +6,8 @@ import { createPluginClient } from "@/plugin-sdk";
 import { CLOCK_TABS, createClockTab } from "./tab";
 import { clockManifest } from "./test-support";
 
-/** Every host a test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** The tab over `storage`, on a host the test stops later. Not loaded yet. */
 function openTab(storage: Map<string, unknown>) {
   const host = createTestHost({ manifest: clockManifest(), storage });
   openHosts.push(host);
@@ -74,7 +67,6 @@ describe("Clock open tab", () => {
     const storage = new Map<string, unknown>([["tab", "timer"]]);
     const { tab } = openTab(storage);
     const loading = tab.load();
-    // Picking the tab already on screen still has to overwrite the stored one.
     tab.select("pomodoro");
     await loading;
 

@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Clock's Frame wire protocol (#886), the Worker half, over a real
- * MessageChannel the way a mounted Clock Frame will speak it. The test builds
- * the real Timer, Pomodoro, Stopwatch, and Alarms over the Plugin test kit's
- * host, connects them to the Frame's port, and asserts the labels and state the
- * Worker sends and the effect of every intent the Frame can send. A malformed
- * intent must change nothing, and `closed` must silence the port.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -31,15 +23,12 @@ import { clockManifest } from "./test-support";
 import { MAX_TIMER_LENGTH_MS } from "./time";
 import { createTimer } from "./timer";
 
-/** The default Timer an empty storage leaves in place. */
 const DEFAULT_TIMER = { state: { status: "idle", length: 1_500_000 }, recent: [] };
 
-/** Every harness a test built, torn down after the test so no port outlives it. */
 const openHarnesses: Harness[] = [];
 
 interface Harness {
   host: ReturnType<typeof createTestHost>;
-  /** The Plugin storage the host reads and writes. */
   storage: Map<string, unknown>;
   timer: ReturnType<typeof createTimer>;
   pomodoro: ReturnType<typeof createPomodoro>;
@@ -47,23 +36,14 @@ interface Harness {
   alarms: ReturnType<typeof createAlarms>;
   tab: ReturnType<typeof createClockTab>;
   hourCycle: ReturnType<typeof createHourCycle>;
-  /** The settings request this connection was wired to. */
   settingsRequest: SettingsRequest;
-  /** Every message the Frame end received, in order. */
   messages: WorkerToFrameMessage[];
-  /** True once the Worker closed the Frame end. */
   readonly closed: boolean;
-  /** Sends one Frame -> Worker message. */
   send(message: unknown): void;
   dispose(): void;
   close(): void;
 }
 
-/**
- * The Frame's end of one real MessageChannel, with the Worker's `close`
- * recorded. Everything else delegates to the channel, so messages cross it
- * exactly as they will from `assets/ui/clock.js`.
- */
 function framePort(port: MessagePort, onClose: () => void): MessagePort {
   return {
     get onmessage() {
@@ -81,7 +61,6 @@ function framePort(port: MessagePort, onClose: () => void): MessagePort {
   } as unknown as MessagePort;
 }
 
-/** The real modules, one Frame port, and the messages the Frame end received. */
 function setup(
   options: {
     language?: string;
@@ -145,19 +124,16 @@ function setup(
   return harness;
 }
 
-/** The states the Frame end received so far. */
 function states(harness: Harness): FrameStateMessage[] {
   return harness.messages.filter(
     (message): message is FrameStateMessage => message.kind === "state"
   );
 }
 
-/** The open-settings signals the Frame end received. */
 function openSignals(harness: Harness): WorkerToFrameMessage[] {
   return harness.messages.filter((message) => message.kind === "pomodoro.openSettings");
 }
 
-/** Waits until the Frame end received a message of `kind`, and returns the latest one. */
 async function latest(
   harness: Harness,
   kind: WorkerToFrameMessage["kind"]
@@ -169,7 +145,6 @@ async function latest(
   return matching[matching.length - 1];
 }
 
-/** Waits until the Worker sent the labels and a state carrying the notification status. */
 async function connected(harness: Harness): Promise<void> {
   await latest(harness, "labels");
   await vi.waitFor(() => {
@@ -179,7 +154,6 @@ async function connected(harness: Harness): Promise<void> {
   });
 }
 
-/** Sends one intent and waits for the state the Worker answers it with. */
 async function apply(harness: Harness, message: unknown): Promise<FrameStateMessage> {
   const before = states(harness).length;
   harness.send(message);
@@ -299,7 +273,6 @@ describe("connectClockFrame", () => {
     const before = states(harness).length;
     const valid = DEFAULT_POMODORO_SETTINGS;
 
-    // A missing field.
     harness.send({
       kind: "pomodoro.setSettings",
       settings: {
@@ -310,21 +283,14 @@ describe("connectClockFrame", () => {
         autoStartPomodoros: valid.autoStartPomodoros,
       },
     });
-    // A string where a number belongs.
     harness.send({ kind: "pomodoro.setSettings", settings: { ...valid, pomodoroMinutes: "30" } });
-    // A decimal, then zero, then one over the length limit.
     harness.send({ kind: "pomodoro.setSettings", settings: { ...valid, pomodoroMinutes: 30.5 } });
     harness.send({ kind: "pomodoro.setSettings", settings: { ...valid, shortBreakMinutes: 0 } });
     harness.send({ kind: "pomodoro.setSettings", settings: { ...valid, longBreakMinutes: 100 } });
-    // One over the Pomodoros per Pomodoro Cycle limit.
     harness.send({ kind: "pomodoro.setSettings", settings: { ...valid, longBreakEvery: 13 } });
-    // A truthy auto-start that is not a boolean.
     harness.send({ kind: "pomodoro.setSettings", settings: { ...valid, autoStartBreaks: "yes" } });
     harness.send({ kind: "pomodoro.setSettings", settings: null });
 
-    // The Stopwatch's start travels behind them on the same port, so its state
-    // arrives only after every malformed one was handled: one new state means
-    // none of them was taken.
     const state = await apply(harness, { kind: "stopwatch.start" });
     expect(states(harness).length - before).toBe(1);
     expect(state.pomodoro.settings).toEqual(DEFAULT_POMODORO_SETTINGS);
@@ -344,7 +310,6 @@ describe("connectClockFrame", () => {
   it("posts a request made before connect only after the labels", async () => {
     const harness = setup({ beforeConnect: (settingsRequest) => settingsRequest.request() });
 
-    // The state is out at once; the labels and the signal wait on the language.
     expect(openSignals(harness)).toHaveLength(0);
     expect(harness.messages.some((message) => message.kind === "labels")).toBe(false);
 
@@ -365,7 +330,6 @@ describe("connectClockFrame", () => {
     await vi.waitFor(() => expect(openSignals(first)).toHaveLength(1));
     first.dispose();
 
-    // A second connection finds nothing pending: the request was already taken.
     const second = setup({ settingsRequest });
     await latest(second, "labels");
     expect(openSignals(second)).toHaveLength(0);
@@ -457,9 +421,6 @@ describe("connectClockFrame", () => {
     harness.send({ kind: "closed.soon" });
     harness.send("not a message");
 
-    // The Stopwatch's start travels behind them on the same port, so its state
-    // arrives only after every malformed one was handled: one new state means
-    // none of them was.
     const state = await apply(harness, { kind: "stopwatch.start" });
     expect(states(harness).length - before).toBe(1);
     expect(state.timer).toEqual(DEFAULT_TIMER);
@@ -518,9 +479,6 @@ describe("connectClockFrame", () => {
     harness.send({ kind: "hourCycle.set", hourCycle: null });
     harness.send({ kind: "hourCycle.set" });
 
-    // The Stopwatch's start travels behind them on the same port, so its state
-    // arrives only after every malformed one was handled: one new state means
-    // none of them was taken.
     const state = await apply(harness, { kind: "stopwatch.start" });
     expect(states(harness).length - before).toBe(1);
     expect(state.hourCycle).toBe(24);
@@ -544,7 +502,6 @@ describe("connectClockFrame", () => {
     expect(labels.language).toBe("es");
     expect(labels.labels.timer).toBe(es.timer);
     expect(labels.labels.timeLeft).toBe(es.timeLeft);
-    // The hour cycle is a per-device setting, not a property of the language.
     const state = (await latest(harness, "state")) as FrameStateMessage;
     expect(state.hourCycle).toBe(24);
   });
@@ -556,8 +513,6 @@ describe("connectClockFrame", () => {
     harness.send({ kind: "closed" });
     await vi.waitFor(() => expect(harness.closed).toBe(true));
 
-    // Everything was unsubscribed before the port closed, so a module change
-    // reaches no Frame.
     harness.timer.start();
     expect(states(harness).length).toBe(before);
   });

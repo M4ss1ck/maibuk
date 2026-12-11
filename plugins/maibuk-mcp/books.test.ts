@@ -85,7 +85,7 @@ describe("list_books", () => {
       const firstText = textOf(first);
       const firstLines = firstText.split("\n");
       expect(firstLines[0]).toBe("Books 1-20 of 25");
-      expect(firstLines).toHaveLength(22); // header + 20 + more
+      expect(firstLines).toHaveLength(22);
       expect(first.json?.result?.structuredContent).toBeUndefined();
       const moreLine = firstLines[firstLines.length - 1];
       const m = moreLine.match(/cursor "([^"]+)"/);
@@ -96,7 +96,7 @@ describe("list_books", () => {
       const secondText = textOf(second);
       const secondLines = secondText.split("\n");
       expect(secondLines[0]).toBe("Books 21-25 of 25");
-      expect(secondLines).toHaveLength(6); // header + 5
+      expect(secondLines).toHaveLength(6);
       expect(secondText).not.toContain("More:");
     } finally {
       await host.stop();

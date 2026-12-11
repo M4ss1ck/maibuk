@@ -1,11 +1,3 @@
-/**
- * The `search_library` tool for the maibuk-mcp Plugin: Library Search over the
- * Plugin API's `library.search`, so an Agent finds a word, name, or passage
- * without reading every Chapter. Pure-ish handler over a `PluginClient`, like
- * `list_books`: results are one compact line per item with the reference the
- * matching get tool accepts, and a cursor line when another page remains.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import { bookLine } from "./books";
@@ -18,7 +10,6 @@ import {
   titleOrUntitled,
 } from "./library";
 
-/** Arguments for `search_library`. */
 export interface SearchLibraryArgs {
   query: string;
   matchCase?: boolean;
@@ -34,12 +25,6 @@ type SearchOutput = Awaited<ReturnType<PluginClient["library"]["search"]>>;
 type SearchSuccess = Extract<SearchOutput, { results: unknown }>;
 type SearchResult = SearchSuccess["results"][number];
 
-/**
- * One result's compact snippet: the match wrapped in `«»`, whitespace
- * collapsed, cut to 150 characters like every other excerpt. Ranges outside
- * the text or running backwards are ignored, so a surprising highlight never
- * breaks the line.
- */
 export function markedExcerpt(snippet: {
   text: string;
   highlights: { from: number; to: number }[];
@@ -59,11 +44,6 @@ export function markedExcerpt(snippet: {
   return excerptOf(marked);
 }
 
-/**
- * One result's line: its kind, the reference the matching get tool accepts, its
- * title, its match count, and its marked snippet. Canvas hits name the Canvas
- * alone: Canvas content is not part of the API, so no read tool takes a card.
- */
 function searchLine(
   result: SearchResult,
   ids: { books: string[]; chapters: string[]; notes: string[]; canvases: string[] }
@@ -134,8 +114,6 @@ export async function searchLibrary(
       return { content: [{ type: "text", text: `No matches for "${query}".` }] };
     }
 
-    // Short references are unique prefixes within a kind, so only the kinds on
-    // this page need their id lists.
     const kindsShown = new Set(answer.results.map((result) => result.kind));
     const allChapters: Awaited<ReturnType<PluginClient["library"]["chapters"]["list"]>> = [];
     if (kindsShown.has("chapter")) {

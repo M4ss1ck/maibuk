@@ -1,11 +1,3 @@
-/**
- * The MCP Server page (#594, part 1) through the supported Plugin test kit: the
- * four setup snippets, the Copy buttons, the Make a new Key button, the move
- * notice with its Done button, and the Plugin Endpoint's unavailable state.
- * Every action is driven by `user-event` key presses over the real Remote UI
- * renderer; nothing is a pointer press or an attribute check.
- */
-
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -24,18 +16,15 @@ const PORT = 51_789;
 const ADDRESS = `http://127.0.0.1:${PORT}/plugin/maibuk-mcp/`;
 const MCP_URL = `${ADDRESS}mcp`;
 
-/** The snippets the page must show for one Key, in block order. */
 function snippetsFor(key: string): [string, string][] {
   return SNIPPET_KINDS.map((kind) => [kind, snippet(kind, { url: MCP_URL, key })]);
 }
 
-/** A host with this Plugin, serving a page over the polyfill-free Remote UI entry. */
 function pageHost(
   options: {
     storage?: Map<string, unknown>;
     language?: string;
     port?: number | null;
-    /** Starts with the Library unavailable, the way the Tutorial leaves it. */
     libraryUnavailable?: boolean;
   } = {}
 ) {
@@ -51,13 +40,11 @@ function pageHost(
   return { host, storage };
 }
 
-/** Waits for the Key the Plugin stores, then returns it. */
 async function storedKey(storage: Map<string, unknown>): Promise<string> {
   await waitFor(() => expect(typeof storage.get("key")).toBe("string"));
   return storage.get("key") as string;
 }
 
-/** The Agent's legacy `initialize` body, so a request proves its Key is accepted. */
 function initializeBody(id = 1) {
   return {
     jsonrpc: "2.0",
@@ -71,18 +58,12 @@ function initializeBody(id = 1) {
   };
 }
 
-/**
- * Finds the code block showing exactly `text`. A string matcher compares the
- * raw expected text with the block's collapsed one, which differs for a
- * multi-line snippet, so the block's own text content is the comparison.
- */
 function findSnippet(text: string): Promise<HTMLElement> {
   return screen.findByText(
     (_content, element) => element?.tagName === "CODE" && element.textContent === text
   );
 }
 
-/** The code block showing exactly `text`, or null when no block does. */
 function querySnippet(text: string): HTMLElement | null {
   return screen.queryByText(
     (_content, element) => element?.tagName === "CODE" && element.textContent === text
@@ -110,10 +91,6 @@ describe("MCP Server page", () => {
         expect(copies[index]).toHaveFocus();
         await user.keyboard("{Enter}");
         await waitFor(() => expect(host.clipboard).toBe(text));
-        // The previous snippet's "Copied" stays up for COPIED_MS, so a
-        // page-wide query matches that stale node and races its unmount.
-        // Wait for the status in this snippet's own row; that render also
-        // takes it off the previous row.
         const row = copies[index].parentElement as HTMLElement;
         await within(row).findByText(en.copied);
         expect(screen.getAllByText(en.copied)).toHaveLength(1);
@@ -175,7 +152,6 @@ describe("MCP Server page", () => {
       await tabTo(user, make);
       await user.keyboard("{Enter}");
 
-      // The Agents the old Key cut off leave the list at once, indicator included.
       await waitFor(() => expect(screen.getByText(en.noConnections)).toBeInTheDocument());
       expect(screen.queryByRole("table", { name: en.connectionsLabel })).toBeNull();
       expect(screen.getByText(en.connectionsEmpty)).toBeInTheDocument();
@@ -195,7 +171,6 @@ describe("MCP Server page", () => {
       const user = userEvent.setup();
 
       expect(await findSnippet(claudeCodeSnippet({ url: MCP_URL, key }))).toBeInTheDocument();
-      // The first address is stored silently, so no notice shows.
       await waitFor(() => expect(storage.get(SHOWN_ADDRESS_STORAGE_KEY)).toBe(ADDRESS));
       expect(screen.queryByText(en.reconnect)).toBeNull();
 
@@ -217,7 +192,6 @@ describe("MCP Server page", () => {
       await waitFor(() => expect(screen.queryByText(en.reconnect)).toBeNull());
       expect(storage.get(SHOWN_ADDRESS_STORAGE_KEY)).toBe(movedAddress);
 
-      // Another render leaves it dismissed: Done stored the address.
       const copy = screen.getAllByRole("button", { name: en.copy })[0];
       await tabTo(user, copy);
       await user.keyboard("{Enter}");
@@ -251,11 +225,9 @@ describe("MCP Server page", () => {
     try {
       const page = await host.renderPage(CONNECT_PAGE_ID);
 
-      // Startup could store no Key, so the page says so instead of loading forever.
       await screen.findByText(en.snippetsUnavailable);
       expect(screen.queryAllByRole("button", { name: en.copy })).toHaveLength(0);
 
-      // The Tutorial ends: the next request makes the Key the page was waiting for.
       host.setLibraryAvailable(true);
       expect((await mcpRequest(host, null, initializeBody())).status).toBe(401);
       const key = await storedKey(storage);

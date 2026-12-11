@@ -22,7 +22,6 @@ import {
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-/** The author's settings, near the defaults, overridden by the fields a test cares about. */
 function settings(overrides: Partial<PomodoroSettings> = {}): PomodoroSettings {
   return { ...DEFAULT_POMODORO_SETTINGS, ...overrides };
 }
@@ -392,7 +391,6 @@ describe("dayNumber()", () => {
   });
 
   it("reads the offset like getTimezoneOffset(), UTC minus local", () => {
-    // UTC+2 is -120, so local midnight falls two hours before UTC's.
     expect(dayNumber(DAY - 7_200_000, -120)).toBe(1);
     expect(dayNumber(DAY - 7_200_001, -120)).toBe(0);
   });

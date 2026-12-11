@@ -1,21 +1,9 @@
-/**
- * The `manage_chapter` tool for the maibuk-mcp Plugin: one Chapter's title,
- * Chapter Type, or Chapter Status, its place among the Book's Chapters, and its
- * deletion. The field update lands first, then the move, so an Agent that names
- * both gets one Chapter in its new place under its new title.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import { resolveChapter, type WriteGuard } from "./edits";
 import { errorResult, libraryCall, positionRefusal, resolveRef, titleOrUntitled } from "./library";
 import { bookLine } from "./books";
 
-/**
- * The Chapter Types a Chapter may hold. Mirrored from the host's
- * `CHAPTER_TYPES` because a Plugin imports no host code; `structure.test.ts`
- * fails if the two drift apart.
- */
 export const CHAPTER_TYPES = [
   "chapter",
   "prologue",
@@ -25,29 +13,16 @@ export const CHAPTER_TYPES = [
   "backmatter",
 ] as const;
 
-/**
- * The Chapter Statuses a Chapter may hold, mirrored from the host's
- * `CHAPTER_STATUSES` the same way as `CHAPTER_TYPES`.
- */
 export const CHAPTER_STATUSES = ["draft", "revised", "final"] as const;
 
-/**
- * The Book Statuses a Book may hold. Mirrored from the host's
- * `BOOK_STATUSES` because a Plugin imports no host code; `structure.test.ts`
- * fails if the two drift apart.
- */
 export const BOOK_STATUSES = ["draft", "in-progress", "completed", "archived"] as const;
 
-/** One Book Status the tool accepts, from the mirrored list. */
 export type BookStatus = (typeof BOOK_STATUSES)[number];
 
-/** One Chapter Type the tool accepts, from the mirrored list. */
 export type ChapterType = (typeof CHAPTER_TYPES)[number];
 
-/** One Chapter Status the tool accepts, from the mirrored list. */
 export type ChapterStatus = (typeof CHAPTER_STATUSES)[number];
 
-/** Arguments for `manage_chapter`. */
 export interface ManageChapterArgs {
   chapter: string;
   title?: string;
@@ -57,7 +32,6 @@ export interface ManageChapterArgs {
   delete?: boolean;
 }
 
-/** Arguments for `update_book`. */
 export interface UpdateBookArgs {
   book: string;
   title?: string;
@@ -67,26 +41,18 @@ export interface UpdateBookArgs {
   targetWordCount?: number | null;
 }
 
-/** Whether `value` is one of the Chapter Types the host accepts. */
 function isChapterType(value: string): boolean {
   return (CHAPTER_TYPES as readonly string[]).includes(value);
 }
 
-/** Whether `value` is one of the Chapter Statuses the host accepts. */
 function isChapterStatus(value: string): boolean {
   return (CHAPTER_STATUSES as readonly string[]).includes(value);
 }
 
-/** Whether `value` is one of the Book Statuses the host accepts. */
 function isBookStatus(value: string): boolean {
   return (BOOK_STATUSES as readonly string[]).includes(value);
 }
 
-/**
- * Resolves the arguments to the one shape the tool runs, or refuses with the
- * sentence that tells the Agent which shape to send. No Library call happens
- * here, so every refusal lands before the Checkpoint and changes nothing.
- */
 function intentOf(
   args: ManageChapterArgs
 ): { kind: "delete" } | { kind: "change"; title?: string } | { result: CallToolResult } {
@@ -134,16 +100,10 @@ function intentOf(
   return { kind: "change", ...(args.title === undefined ? {} : { title: args.title.trim() }) };
 }
 
-/** The `1`-based position `get_book` prints for the Chapter with `chapterId`. */
 function positionOf(chapterIds: readonly string[], chapterId: string): number {
   return chapterIds.indexOf(chapterId) + 1;
 }
 
-/**
- * Changes one Chapter: its title, Chapter Type, or Chapter Status, its place
- * among the Book's Chapters, or its deletion. Every refusal answers before the
- * Checkpoint, so a refused call never versions the Book.
- */
 export async function manageChapter(
   client: PluginClient,
   args: ManageChapterArgs,
@@ -168,8 +128,6 @@ export async function manageChapter(
     const refusal = positionRefusal(args.position, count);
     if (refusal !== null) return refusal;
 
-    // After every refusal and before the first write, so a refused call takes no
-    // Checkpoint and a failed Checkpoint leaves the Chapter alone.
     const checkpoint = await writeGuard.ensureCheckpoint(full.bookId);
     if (checkpoint !== null) return checkpoint;
 
@@ -215,11 +173,6 @@ export async function manageChapter(
   });
 }
 
-/**
- * Changes one Book's title, Author Name, Genre, Book Status, or Target Word
- * Count. Every refusal answers before the Checkpoint, so a refused call never
- * versions the Book.
- */
 export async function updateBook(
   client: PluginClient,
   args: UpdateBookArgs,

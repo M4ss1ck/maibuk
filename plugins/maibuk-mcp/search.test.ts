@@ -98,7 +98,6 @@ function makeCanvas(id: string, bookId: string | null, title: string) {
   return { id, bookId, title, updatedAt: Date.UTC(2026, 0, 1) };
 }
 
-/** The first word of a search line: kind plus the reference the read tools take. */
 function refOf(line: string): { kind: string; ref: string } {
   const [kind, ref] = line.split("  ")[0].split(" ");
   return { kind, ref };

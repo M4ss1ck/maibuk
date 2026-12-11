@@ -3,11 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parsePluginLocale, parsePluginManifest } from "@/features/plugins/manifest-validate";
 
-// The MCP Server manifest: desktop-only and persistent, asking only for the
-// Plugin Endpoint, Library reads and writes, and the clipboard. It contributes
-// the MCP Server page with the Commands that open it and copy each Agent's
-// setup snippet, and `newKey`, which makes a new Key; an Agent reaches this
-// Plugin through HTTP.
 describe("MCP Server manifest", () => {
   const text = readFileSync(join(__dirname, "manifest.json"), "utf8");
 
@@ -58,7 +53,6 @@ describe("MCP Server manifest", () => {
     const page = contributes?.pages?.find((candidate) => candidate.id === "connect");
     expect(page?.title).toBe("MCP Server");
     expect(page?.command).toBe("openConnect");
-    // The sidebar entry already names the page, so the host title row is hidden.
     expect(page?.hideTitle).toBe(true);
     expect(contributes?.sidebarEntries?.find((entry) => entry.page === "connect")?.icon).toBe(
       "plug"

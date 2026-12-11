@@ -1,0 +1,315 @@
+---
+status: accepted
+---
+
+# MCP decisions
+
+Decisions in the MCP Built-in Plugin (plugins/maibuk-mcp/), recovered from code comments under ADR 0045.
+
+## Decisions
+
+### recordActivity replaces the activity array on every entry
+
+recordActivity in plugins/maibuk-mcp/activity.ts replaces entries with a new array instead of pushing into it. The page render compares the array reference to tell a changed log from an unchanged one. Mutating the array in place leaves the page showing stale Activities.
+
+Governs: `plugins/maibuk-mcp/activity.ts`
+
+### isActivity validates every stored Activity field by field
+
+isActivity in plugins/maibuk-mcp/activity.ts accepts a stored value only when every Activity field has the recorded type. Storage can hold anything an older Plugin copy or a hand-edited Database File left behind. Relaxing the check lets the page render a row it cannot read.
+
+Governs: `plugins/maibuk-mcp/activity.ts`
+
+### startActivityLog leaves storage alone after a failed read
+
+startActivityLog in plugins/maibuk-mcp/activity.ts starts empty when the storage read fails in the Tutorial and writes nothing back. The stored log from a real Library stays intact for a later start. Writing the empty log back destroys Activities the later start should still find.
+
+Governs: `plugins/maibuk-mcp/activity.ts`
+
+### startActivityLog resets the write queue on a fresh start
+
+startActivityLog in plugins/maibuk-mcp/activity.ts resets writes to a resolved promise at the start of a new Plugin run. A stopped Worker can leave a write pending that a fresh start must not queue behind. Keeping the old queue lets a stale pending write land after the new start has read storage.
+
+Governs: `plugins/maibuk-mcp/activity.ts`
+
+### The MCP Worker installs a randomUUID shim from getRandomValues
+
+In plugins/maibuk-mcp/crypto-shim.ts, installRandomUuid fills crypto.randomUUID from getRandomValues only when the function is missing. The Plugin sandbox Worker has an opaque origin and is not a secure context, so it has getRandomValues but no randomUUID, while the MCP SDK transport calls crypto.randomUUID for the stream id of every request it handles. Without the shim the first initialize throws in the transport and the Agent sees a 400 Parse error. The shim leaves a native randomUUID untouched and does not shim crypto.subtle, whose only SDK caller is createRequestStateCodec, a helper this Plugin never uses.
+
+Governs: `plugins/maibuk-mcp/crypto-shim.ts`
+
+### Find text escapes only the characters the stored HTML serializer escapes
+
+In plugins/maibuk-mcp/edits.ts, escapeAsStoredHtml escapes &, <, > and writes a non-breaking space as &nbsp;, mirroring the editor serializer because a Plugin imports no host code. Quotes stay literal in text nodes, so escaping them stops a find that contains a quote from matching stored HTML. The mirror must change with the host serializer or finds silently stop matching.
+
+Governs: `plugins/maibuk-mcp/edits.ts`
+
+### Appended text mirrors the host paragraph conversion
+
+In plugins/maibuk-mcp/edits.ts, paragraphsOf mirrors plainTextToEditorHtml in src/components/editor/plain-text-html.ts because a Plugin imports no host code. Blank lines split paragraphs, a single newline becomes a <br>, and only &, < and > are escaped. Diverging from the host conversion makes appended text differ from text the author typed, and the two copies must change together.
+
+Governs: `plugins/maibuk-mcp/edits.ts`
+
+### Guarded edits checkpoint once after refusal checks and write under the read version
+
+In plugins/maibuk-mcp/edits.ts, guardedEdit applies the edit, takes the Checkpoint once, then writes under expectedUpdatedAt and re-reads and re-applies on a conflict up to three times. A refused edit takes no Checkpoint and a failed Checkpoint leaves the content unchanged. Moving the Checkpoint before the refusal checks creates Versions for edits that never happen.
+
+Governs: `plugins/maibuk-mcp/edits.ts`
+
+### Guarded edits re-read the row to report the host stamped Last Edited
+
+In plugins/maibuk-mcp/edits.ts, guardedEdit re-reads the row after write because the host stamps Last Edited itself. The Agent passes the reported value back as expectedLastEdited on its next write. Reporting the pre-write timestamp instead makes the next write refuse as changed since read.
+
+Governs: `plugins/maibuk-mcp/edits.ts`
+
+### Each Connection checkpoints a Book only on its first write to it
+
+In plugins/maibuk-mcp/edits.ts, WriteGuard.ensureCheckpoint is bound per request by the Plugin entry in plugins/maibuk-mcp/server.ts and plugins/maibuk-mcp/plugin.ts, which remember the Books each Connection already checkpointed. The host therefore takes one Checkpoint per Book per Connection instead of one per write. Null means the write may proceed and a result refuses it.
+
+Governs: `plugins/maibuk-mcp/edits.ts`
+
+### Runtime UI strings live in Plugin owned catalogs outside the host locale files
+
+In plugins/maibuk-mcp/i18n.ts, translate reads catalogs imported from locales/runtime/, not the locales/<lang>.json files the host manifest override contract serves. That contract refuses keys that name no localizable manifest field, so runtime keys placed there break validation. The host supplies only the app language and the page re-renders from it.
+
+Governs: `plugins/maibuk-mcp/i18n.ts`
+
+### The Remote DOM polyfill imports before the Plugin SDK in the Worker entry
+
+In plugins/maibuk-mcp/index.tsx, the worker-ui import stays first among SDK imports before @/plugin-sdk. The SDK touches HTMLElement when evaluated, which the Remote DOM polyfill provides in the Worker. Reordering the imports makes SDK evaluation run before the polyfill installs.
+
+Governs: `plugins/maibuk-mcp/index.tsx`
+
+### Live connection state sits in a module that imports nothing
+
+In plugins/maibuk-mcp/live.ts, publishConnections and subscribeConnections hold the snapshot both the runtime in plugin.ts and the page in connections-panel.tsx share. The module imports nothing, so neither side imports the other for this state. Moving the state into either side forces a cross import or a cycle.
+
+Governs: `plugins/maibuk-mcp/live.ts`
+
+### The connect snapshot marks a Key as unavailable instead of leaving the page loading
+
+ConnectSnapshot in plugins/maibuk-mcp/page.tsx carries keyUnavailable apart from a null key. The Tutorial can leave storage unreadable at start, so no Key exists to show. Merging the two states leaves the page in its loading branch forever instead of showing the unavailable snippets message.
+
+Governs: `plugins/maibuk-mcp/page.tsx`
+
+### The page stores the first shown Plugin Endpoint address without a reconnect notice
+
+The address effect in createConnectPage in plugins/maibuk-mcp/page.tsx compares the stored shown address with the current Plugin Endpoint address. An empty stored value means first show, so the effect stores silently and shows no notice. Treating a difference from empty as a move warns a fresh install about a reconnect it never had.
+
+Governs: `plugins/maibuk-mcp/page.tsx`
+
+### Connections tests fake only the Plugin clock and timers and leave port macrotasks real
+
+freezeClock in plugins/maibuk-mcp/plugin.test.ts fakes setTimeout, clearTimeout, setInterval, clearInterval, and Date only. The in-process port delivers storage writes on real macrotasks, so those writes can land while the measured clock stays frozen. Faking every timer or using vi.waitFor advances the clock under assertion and misses the idle and activity times the tests measure.
+
+Governs: `plugins/maibuk-mcp/plugin.test.ts`
+
+### The sandbox Worker crypto lacks randomUUID, so its tests remove and restore the realm native one
+
+withoutGlobalRandomUuid in plugins/maibuk-mcp/plugin.test.ts removes crypto.randomUUID for the MCP Server Worker tests. The sandbox Worker opaque origin is not a secure context and provides getRandomValues without randomUUID, which the Worker entry fills. The helper restores the exact prior property descriptor so later realm code keeps the native implementation it started with.
+
+Governs: `plugins/maibuk-mcp/plugin.test.ts`
+
+### Connection and Activity storage writes throttle to one write per CONNECTION_WRITE_MS window
+
+CONNECTION_WRITE_MS in plugins/maibuk-mcp/plugin.ts is the shared 60 second window for live Connection storage and the Activity log in plugins/maibuk-mcp/activity.ts. Starts and ends write at once because they change the list, while activity writes wait for the window to stay under the broker call rate. Writing storage on every request spends broker calls on timestamps the page does not need at request granularity.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### The entry stamps the resolved Connection name on an internal header for the MCP factory
+
+CALLER_HEADER in plugins/maibuk-mcp/plugin.ts carries one request resolved Connection name from startMcp to the server factory. A legacy tools/call carries no client info itself, so handlers cannot read the Connection from the SDK request context on both eras, and the factory runs once per HTTP request on both legs. Binding the write tools guard in that per-request factory call keeps the binding correct even when createMcpHandler stays at module scope as one long-lived handler.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### storeFreshKey returns no Key while storage is unavailable instead of returning an unstored one
+
+storeFreshKey in plugins/maibuk-mcp/plugin.ts returns the fresh Key only after storage accepts it, and returns null when the Library is unavailable during the Tutorial. The page therefore never shows a Key no Agent can use, and the next request retries storing one. Returning the unstored Key puts a dead credential in every setup snippet.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### The entry compares the Bearer Key in constant time
+
+keysMatch in plugins/maibuk-mcp/plugin.ts checks length and then XORs every character code without an early exit on a mismatch. A refusal therefore reveals nothing about how much of the stored Key matched. Replacing the loop with an ordinary string comparison leaks the matching prefix length through response timing.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### toWebRequest drops any Agent supplied caller header before stamping its own
+
+toWebRequest in plugins/maibuk-mcp/plugin.ts deletes CALLER_HEADER from the forwarded Agent headers and then sets the entry resolved Connection name. Only the entry resolution can reach the MCP server factory. Leaving an Agent supplied value in place lets an Agent impersonate another Connection for Checkpoint and Activity attribution.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### fromWebResponse streams the SDK body instead of buffering it
+
+fromWebResponse in plugins/maibuk-mcp/plugin.ts forwards the MCP SDK response body chunk by chunk as the Plugin Endpoint streamed body. A subscriptions/listen answer is a long-lived server-sent event stream that never ends on its own, so buffering it with arrayBuffer hangs the request until the Agent hangs up. Bodyless answers stay bodyless and headers and status pass through unchanged.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### readCaller resolves the Agent name once from the body before the SDK sees it
+
+readCaller in plugins/maibuk-mcp/plugin.ts parses each request body once and reads the self-reported name from params.clientInfo on the legacy era or from the client info under _meta on the modern era. Both eras therefore name their Connection the same way, and a batch or unparsable body names none. Reading the name later from the SDK request context misses the legacy requests that borrow the initialize name.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### Each Connection checkpoints a Book once and nameless requests keep a separate memory
+
+createConnections in plugins/maibuk-mcp/plugin.ts tracks one live Connection per Agent name, publishes it in Plugin storage, and ends it after CONNECTION_IDLE_MS without a request. Each Connection remembers the Books it already checkpointed and forgets them when it ends, so a new Connection checkpoints again. Requests that name no Agent share a separate memory that never reaches the live list or storage and clears after the same idle window, so a nameless Agent does not fill Version history with one Checkpoint per write.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### Nameless Checkpoint memory stays in a private set rather than a named Connection
+
+anonymousCheckpointed in createConnections in plugins/maibuk-mcp/plugin.ts is a private set keyed by no Agent name. An Agent cannot report this key as its name, so nameless memory never merges with a real Connection. Replacing it with a sentinel Connection name lets an Agent that reports that name inherit nameless Checkpoint state.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### Connection storage writes run in queue order so the latest list wins
+
+The writes chain in createConnections in plugins/maibuk-mcp/plugin.ts runs each storage set behind the previous one. Storage therefore ends on the latest Connection list even when requests overlap. Firing the writes concurrently lets an older list land last and resurrect a Connection that already ended.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### createConnections writes the empty list at start so no prior Connection survives a restart
+
+The initial write call in createConnections in plugins/maibuk-mcp/plugin.ts replaces any Connection list a previous Worker stored. No Connection survives a restart, and the page stops showing Agents from the old run. Skipping the first write leaves that stale list on screen until the first live Connection change.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### markCheckpointed forgets a Book for a Connection that ended during its Checkpoint call
+
+markCheckpointed in createConnections in plugins/maibuk-mcp/plugin.ts returns without remembering when the named Connection is no longer live. The Connection can end while the Checkpoint call is in flight, and its memory goes with it. Remembering the Book anyway recreates orphaned Checkpoint state that a later Connection of the same name inherits.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### startMcp checks path, then Key, then Tutorial availability, and counts only passing requests
+
+startMcp in plugins/maibuk-mcp/plugin.ts answers only MCP_PATH, then checks the stored Key, then applies the Tutorial refusal. A missing or old Key is a 401 even while the Library is available, and an unavailable Library answers the Tutorial refusal because the stored Key cannot be read. Only a request that passes both refusals counts toward a Connection or carries its Connection to the write tools.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### writeGuardFor refuses a write when its Checkpoint fails and maps a raced revoke to read-only
+
+writeGuardFor in plugins/maibuk-mcp/plugin.ts checkpoints a Book before the first write of a Connection and skips later writes in that Connection. A failed Checkpoint refuses the write, including for nameless requests that share the anonymous memory. A library write permission denied from the Checkpoint call answers the read-only refusal instead of the generic Checkpoint failure, so the Agent stops retrying a write the host has revoked.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### writeGuardFor marks a Book checkpointed when the host reports it unchanged
+
+The markCheckpointed call in writeGuardFor in plugins/maibuk-mcp/plugin.ts runs after the Checkpoint call succeeds, whether the host took a Version or returned null for a Book unchanged since its last one. A null result is not a failure to retry. Treating it as incomplete checkpoints the same Book before every later write in the Connection.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### startMcp serves the first request from a direct permission read until the replay delivery arrives
+
+The canWrite state in startMcp in plugins/maibuk-mcp/plugin.ts stays null until the permissions.changed subscription replays the current list and delivers later changes. Each request server registers the write tools only while that state holds library write, and one factory builds the server for both eras so they cannot drift apart. In the settling window the request path reads the granted list directly, so the first request serves the right tool set.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### Revoking library write drops the write tools and signals modern Agents to re-list
+
+The permissions.changed subscription in startMcp in plugins/maibuk-mcp/plugin.ts tracks the optional library write Plugin Permission from the manifest. Revoking it leaves the Plugin running with only the read tools and re-granting brings the write tools back, while post-replay changes publish notifications/tools/list_changed through the handler notifier. Without the signal a modern Agent keeps calling a tool that is gone or misses one that returns.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### A failed permissions subscription falls back to direct reads and the host write gate
+
+The permissions.changed subscription failure path in startMcp in plugins/maibuk-mcp/plugin.ts leaves canWrite null, so each request reads the granted list directly in the request path. The host library write gate still refuses a write with the read-only text. Only the live list-changed signal is lost when no subscription runs.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### Requests wait for the Key and the Activity log before they are answered
+
+startMcp in plugins/maibuk-mcp/plugin.ts builds the ready promise from ensureKey and startActivityLog, and the request path awaits ready before answering. A request answered earlier would run with no Key and an unloaded Activity log, racing startup and losing or misattributing connection activity. The promise also settles the page Key the start made or found.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### copyCurrentSnippet reads the address and Key live when the page store is still empty
+
+copyCurrentSnippet in plugins/maibuk-mcp/plugin.ts falls back to client.endpoint.address and a storage read when the connect store holds no address or Key. A copy Command can run before the page ever opens, while the store only holds what the page shows. Trusting the store alone silently copies nothing for those early Commands.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### The first request after a missing Key mints one and still refuses that request
+
+The missing stored Key branch in the endpoint handler in plugins/maibuk-mcp/plugin.ts makes a new Key through makeNewKey and answers keyRefusal for the request that found none. A request cannot carry a Key minted in that moment. Accepting it after minting lets an unauthenticated request bootstrap itself into the Plugin.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### A failed early permission read serves only the read tools until the replay arrives
+
+The canWrite null branch in the endpoint handler in plugins/maibuk-mcp/plugin.ts reads client.permissions.granted directly while the permissions.changed replay is still settling. A failed read sets canWrite false until the replayed delivery arrives. Serving the write tools in that window lists tools a read-only Plugin must never advertise, even for one request.
+
+Governs: `plugins/maibuk-mcp/plugin.ts`
+
+### Canvas search hits name the Canvas alone because no read tool takes a card
+
+searchLine in plugins/maibuk-mcp/search.ts prints a Canvas hit with its Canvas reference, title, count, and snippet, and no card reference. Canvas content is not part of the Plugin API, which exposes Canvas metadata only, so no MCP read tool takes a card. Emitting a card reference gives the Agent an id no tool accepts.
+
+Governs: `plugins/maibuk-mcp/search.ts`
+
+### buildMcpServer runs fresh for every request because the SDK stateless legs share no protocol state
+
+The module in plugins/maibuk-mcp/server.ts builds a fresh MCP server for each Connection request through the startMcp factory. The SDK stateless legs share no protocol state, and both eras serve the same tools from that one factory. Reusing one server instance across requests carries protocol state between Agents and lets the eras drift apart.
+
+Governs: `plugins/maibuk-mcp/server.ts`
+
+### itemOf keeps only the most specific item id for the Activity log
+
+itemOf in plugins/maibuk-mcp/server.ts returns a Note id in preference to a Chapter id in preference to a Book id, and nothing else from the tool arguments. No Chapter or Note text, title, find string, or tool output reaches the Activity log. Keeping the arguments themselves writes the author content into a log the page renders.
+
+Governs: `plugins/maibuk-mcp/server.ts`
+
+### buildMcpServer binds the write guard, recorder, and permission state to the current request
+
+buildMcpServer in plugins/maibuk-mcp/server.ts creates a fresh server named maibuk with explicit ttlMs 0 and private cacheScope hints for tools/list and server/discover, repeating the SDK defaults as a stated choice. It advertises listChanged for a modern subscriptions/listen stream, the legacy era keeps the ttlMs 0 hint as its fallback, and writeGuard plus record stay bound to the current request Connection. Read tools always register in order, write tools register only while canWrite holds library write, and the SDK refuses an unlisted tool call as unknown.
+
+Governs: `plugins/maibuk-mcp/server.ts`
+
+### Write tools register only while the author grants library write
+
+The canWrite branch in buildMcpServer in plugins/maibuk-mcp/server.ts registers the write tools only under library write. A read-only Agent lists and calls the read tools alone, and the SDK refuses a call to an unlisted tool as an unknown tool. Registering write handlers unconditionally exposes the write path to an Agent the author made read-only.
+
+Governs: `plugins/maibuk-mcp/server.ts`
+
+### Setup snippet literals pin the vendor documented shapes as a contract
+
+The MCP setup snippet tests in plugins/maibuk-mcp/snippets.test.ts assert exact literal text for each Agent with the Plugin Endpoint address and stored Key filled in. The vendor documentation checked on 2026-10-21 defines those shapes, so a changed shape fails here before it reaches the MCP Server page. Deriving expectations from the snippet builders makes the tests pass on any shape change.
+
+Governs: `plugins/maibuk-mcp/snippets.test.ts`
+
+### CHAPTER_TYPES mirrors the host Chapter Types in the Plugin
+
+CHAPTER_TYPES in plugins/maibuk-mcp/structure.ts copies CHAPTER_TYPES from src/features/chapters/types.ts because shipped Plugin source imports no host code. The equality test in plugins/maibuk-mcp/structure.test.ts fails if the two lists drift apart. Replacing the mirror with a host import crosses the Plugin import boundary and breaks the Built-in Plugin bundle.
+
+Governs: `plugins/maibuk-mcp/structure.ts`
+
+### CHAPTER_STATUSES mirrors the host Chapter Statuses in the Plugin
+
+CHAPTER_STATUSES in plugins/maibuk-mcp/structure.ts copies CHAPTER_STATUSES from src/features/chapters/types.ts because shipped Plugin source imports no host code. The equality test in plugins/maibuk-mcp/structure.test.ts fails if the two lists drift apart. Replacing the mirror with a host import crosses the Plugin import boundary and breaks the Built-in Plugin bundle.
+
+Governs: `plugins/maibuk-mcp/structure.ts`
+
+### BOOK_STATUSES mirrors the host Book Statuses in the Plugin
+
+BOOK_STATUSES in plugins/maibuk-mcp/structure.ts copies BOOK_STATUSES from src/features/books/types.ts because shipped Plugin source imports no host code. The equality test in plugins/maibuk-mcp/structure.test.ts fails if the two lists drift apart. Replacing the mirror with a host import crosses the Plugin import boundary and breaks the Built-in Plugin bundle.
+
+Governs: `plugins/maibuk-mcp/structure.ts`
+
+### manageChapter takes its Checkpoint between refusals and writes
+
+manageChapter in plugins/maibuk-mcp/structure.ts calls writeGuard.ensureCheckpoint after every refusal and before the first Library write. The placement means a refused call takes no Checkpoint and a failed Checkpoint returns before any Chapter mutation. Moving the call before the refusals versions the Book on a refusal, and moving it after the writes mutates the Chapter without a successful Checkpoint.
+
+Governs: `plugins/maibuk-mcp/structure.ts`
+
+### MCP test helpers stay in test-support.ts outside the shipped Plugin
+
+plugins/maibuk-mcp/test-support.ts holds the MCP suites shared fixtures and transport helpers and runtime code never imports it. The Built-in build bundles only the Plugin entry and its import graph, and the import boundary step treats test-support like a test file, so the helpers may use the test kit, host modules and Node builtins. Importing the file from shipped source pulls the test host into the bundle and fails the boundary check.
+
+Governs: `plugins/maibuk-mcp/test-support.ts`
+
+### startHost starts the MCP Plugin without waiting for its Key
+
+startHost in plugins/maibuk-mcp/test-support.ts starts the Plugin on a test host and returns without waiting for the stored Key, unlike connect in the same file. A start with the Library unavailable stores no Key until a request asks for one, the way the Tutorial leaves the Library. Waiting in startHost makes those suites exhaust the Key poll and throw instead of driving the first request.
+
+Governs: `plugins/maibuk-mcp/test-support.ts`

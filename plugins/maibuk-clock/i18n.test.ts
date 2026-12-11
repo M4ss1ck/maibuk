@@ -1,10 +1,3 @@
-/**
- * Clock's locales: the runtime catalogs the page reads and the manifest
- * overrides the host applies. English and Spanish must carry the same runtime
- * keys, and the Spanish overrides must name only fields this manifest declares,
- * so neither folder can drift into a missing or extra string.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

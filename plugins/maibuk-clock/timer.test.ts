@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Timer core on its own: the behavior the page's suite cannot reach with a
- * page mounted. Storage that is not the shape `time.ts` writes must not leave a
- * broken Timer behind, and a zero-length Timer must not start or schedule an
- * Alert.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -16,13 +10,10 @@ import { clockManifest } from "./test-support";
 import { formatClockTime } from "./time";
 import { createTimer } from "./timer";
 
-/** The tag the host scopes the Timer's Alert under. */
 const TIMER_TAG = "maibuk-clock/timer";
 
-/** Every host a fake-clock test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** The stored Timer state, or none. */
 function storedState(storage: Map<string, unknown>): Record<string, unknown> | undefined {
   const value = storage.get("timer");
   if (typeof value !== "object" || value === null) return undefined;
@@ -32,10 +23,6 @@ function storedState(storage: Map<string, unknown>): Record<string, unknown> | u
     : undefined;
 }
 
-/**
- * Takes the clock over only after the Timer ran, so its host is started and
- * stopped on real timers (a fake clock never runs the teardown's task).
- */
 function jumpTo(now: number): void {
   vi.useFakeTimers({
     now,
@@ -44,7 +31,6 @@ function jumpTo(now: number): void {
   });
 }
 
-/** Starts a one-minute Timer on its own host, over `storage`, then stops that host. */
 async function runAndStopOneMinuteTimer(storage: Map<string, unknown>): Promise<void> {
   const host = createTestHost({ manifest: clockManifest(), storage });
   try {
@@ -58,7 +44,6 @@ async function runAndStopOneMinuteTimer(storage: Map<string, unknown>): Promise<
   }
 }
 
-/** Seeds a Pomodoro running to `endsAt`, as storage holds one when Maibuk closes. */
 function seedRunningPomodoro(storage: Map<string, unknown>, endsAt: number): void {
   const snapshot: PomodoroSnapshot = {
     state: { phase: "pomodoro", pomodoro: 1, status: "running", endsAt },
@@ -68,7 +53,6 @@ function seedRunningPomodoro(storage: Map<string, unknown>, endsAt: number): voi
   storage.set("pomodoro", snapshot);
 }
 
-/** The stored Pomodoro state, or none. */
 function storedPomodoro(storage: Map<string, unknown>): Record<string, unknown> | undefined {
   const value = storage.get("pomodoro");
   if (typeof value !== "object" || value === null) return undefined;
@@ -78,7 +62,6 @@ function storedPomodoro(storage: Map<string, unknown>): Record<string, unknown> 
     : undefined;
 }
 
-/** Starts the Clock runtime over `storage`, as Maibuk does when a Plugin starts. */
 async function startHost(
   storage: Map<string, unknown>,
   options: {
@@ -98,12 +81,10 @@ async function startHost(
   }
   if (permission !== undefined) host.systemNotifications.setPermission(permission);
   openHosts.push(host);
-  // Resolves once startup reconciliation, and any toast it shows, is done.
   await startClock(createPluginClient(host.port), () => {});
   return host;
 }
 
-/** The default Timer a malformed or empty storage leaves in place. */
 const DEFAULT_SNAPSHOT = {
   state: { status: "idle", length: 1_500_000 },
   recent: [],
@@ -111,7 +92,6 @@ const DEFAULT_SNAPSHOT = {
 
 describe("Clock Timer core", () => {
   afterEach(async () => {
-    // The Plugin's teardown waits on a real task, which a fake clock never runs.
     vi.useRealTimers();
     const pending = openHosts.splice(0);
     for (const host of pending) await host.stop();
@@ -152,13 +132,10 @@ describe("Clock Timer core", () => {
     const started = timer.snapshot().state;
     if (started.status !== "running") throw new Error("the Timer should be running");
 
-    // The clock steps two minutes back after the end was held, so the held
-    // timeout fires while the deadline is still ahead of it.
     vi.setSystemTime(start - 120_000);
     await vi.advanceTimersByTimeAsync(120_000);
     expect(timer.snapshot().state.status).toBe("running");
 
-    // The end still lands once the clock reaches the deadline again.
     await vi.advanceTimersByTimeAsync(120_000);
     await vi.waitFor(() => expect(storedState(storage)?.status).toBe("ended"));
     expect(timer.snapshot().state).toEqual({
@@ -193,7 +170,6 @@ describe("Clock Timer startup reconciliation", () => {
     const endsAt = storedState(storage)?.endsAt as number;
 
     jumpTo(start + 5 * 60_000);
-    // Spanish, so the toast proves the language was read before load reconciled.
     const host = await startHost(storage, { language: "es" });
     await vi.waitFor(() => expect(host.notifications).toHaveLength(1));
 
@@ -203,7 +179,6 @@ describe("Clock Timer startup reconciliation", () => {
     ]);
     expect(storedState(storage)?.status).toBe("ended");
 
-    // A later start finds the ended Timer already reconciled and says nothing.
     const nextHost = await startHost(storage, { language: "es" });
     expect(nextHost.notifications).toEqual([]);
     expect(host.notifications).toHaveLength(1);
@@ -243,8 +218,6 @@ describe("Clock Timer startup reconciliation", () => {
     await runAndStopOneMinuteTimer(storage);
 
     jumpTo(start + 5 * 60_000);
-    // Android schedules while closed, but a refused permission means it never
-    // posted the Alert, so the toast is the only word of the end.
     const host = await startHost(storage, { canScheduleWhileClosed: true, permission: "denied" });
     await vi.waitFor(() => expect(host.notifications).toHaveLength(1));
 
@@ -259,7 +232,6 @@ describe("Clock Timer startup reconciliation", () => {
     seedRunningPomodoro(storage, endsAt);
 
     jumpTo(start + 5 * 60_000);
-    // Spanish, so the toast proves the language was read before load reconciled.
     const host = await startHost(storage, { language: "es" });
     await vi.waitFor(() => expect(host.notifications).toHaveLength(1));
 

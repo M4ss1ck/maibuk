@@ -6,17 +6,12 @@ import {
   type RandomUuidTarget,
 } from "./crypto-shim";
 
-/**
- * The sandbox Worker's Web Crypto: the real `getRandomValues`, and no
- * `randomUUID`, which is how the opaque-origin Worker behaves (#594).
- */
 function sandboxCrypto(): RandomUuidTarget {
   return {
     getRandomValues: (array: Uint8Array<ArrayBuffer>) => globalThis.crypto.getRandomValues(array),
   };
 }
 
-/** A source whose every random byte is `value`, so the bit masking is visible. */
 function fixedBytes(value: number): RandomSource {
   return {
     getRandomValues(array: Uint8Array<ArrayBuffer>) {
@@ -26,7 +21,6 @@ function fixedBytes(value: number): RandomSource {
   };
 }
 
-/** The canonical lowercase RFC 4122 version 4 form. */
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("installRandomUuid", () => {

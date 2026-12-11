@@ -1,15 +1,3 @@
-/**
- * The Timer as the Plugin holds it: the deadline-based state from `time.ts`,
- * the last lengths it ran, and the Alert that ends it. One Timer lives for the
- * Plugin's lifetime, in memory, and every change is written to Plugin storage
- * under one key so a restart finds it. The pure arithmetic stays in `time.ts`;
- * this module only decides when to call it and what to tell the host.
- *
- * Only the end's `setTimeout` is held here, and only while running, so the
- * stored state never reads "running" past its deadline. There is no interval:
- * the page owns its own per-second redraw while it is mounted.
- */
-
 import type { PluginClient } from "@/plugin-sdk";
 import { translate } from "./i18n";
 import {
@@ -23,44 +11,26 @@ import {
   type TimerState,
 } from "./time";
 
-/** The System Notification id the Timer's end is scheduled under. */
 export const TIMER_NOTIFICATION_ID = "timer";
 
-/** The Plugin storage key the Timer is kept under. */
 const STORAGE_KEY = "timer";
 
-/** A new Timer runs for 25 minutes, the glossary's default. */
 const DEFAULT_LENGTH = 1_500_000;
 
-/** What the Timer keeps: its state and the lengths it ran most recently. */
 export interface TimerSnapshot {
   state: TimerState;
   recent: number[];
 }
 
-/** The Timer the page and the Command share. */
 export interface ClockTimer {
-  /**
-   * Reads storage once; a malformed value leaves the default Timer in place. A
-   * deadline that passed while Maibuk was closed is left ended, and its
-   * `endedAt` returned so the caller can report it.
-   */
   load(): Promise<number | null>;
-  /** The Timer now, as a copy. */
   snapshot(): TimerSnapshot;
-  /** Listens for every change; returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
-  /** Runs from the full length (idle or ended) or from what is left (paused). */
   start(): void;
-  /** Freezes a running Timer. */
   pause(): void;
-  /** Pauses a running Timer, otherwise starts it. */
   toggle(): void;
-  /** Returns to idle, keeping the length. */
   reset(): void;
-  /** Sets a new length, returning the Timer to idle. */
   setLength(ms: number): void;
-  /** The language the Alert's title and body are written in. */
   setLanguage(language: string): void;
 }
 
@@ -73,7 +43,6 @@ function isLength(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-/** One stored state, or null when any field is not the shape `time.ts` writes. */
 function parseState(value: unknown): TimerState | null {
   if (typeof value !== "object" || value === null) return null;
   const state = value as Record<string, unknown>;
@@ -92,7 +61,6 @@ function parseState(value: unknown): TimerState | null {
   return null;
 }
 
-/** What storage held, or the default Timer when it is malformed or empty. */
 function parseStored(value: unknown): TimerSnapshot {
   if (typeof value !== "object" || value === null) return DEFAULT_SNAPSHOT;
   const stored = value as Record<string, unknown>;
@@ -103,12 +71,10 @@ function parseStored(value: unknown): TimerSnapshot {
   return { state, recent };
 }
 
-/** Creates the Timer, holding the state in memory and persisting every change. */
 export function createTimer(client: PluginClient): ClockTimer {
   let snapshot: TimerSnapshot = DEFAULT_SNAPSHOT;
   let language = "en";
   let loaded = false;
-  /** True once the page or a Command changed the Timer, so a slow load cannot clobber it. */
   let mutated = false;
   let timeout: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
@@ -116,9 +82,7 @@ export function createTimer(client: PluginClient): ClockTimer {
   async function persist(): Promise<void> {
     try {
       await client.storage.set({ key: STORAGE_KEY, value: snapshot });
-    } catch {
-      // A store that refuses still leaves the Timer usable in memory.
-    }
+    } catch {}
   }
 
   function notify(): void {
@@ -136,11 +100,6 @@ export function createTimer(client: PluginClient): ClockTimer {
     timeout = null;
   }
 
-  /**
-   * Holds the one timeout that reconciles the state at the deadline, and holds
-   * it again when it fires early (a late clock adjustment left the deadline
-   * ahead): the state stays "running" until the deadline is really reached.
-   */
   function holdEnd(endsAt: number): void {
     clearTimeoutForEnd();
     timeout = setTimeout(
@@ -193,12 +152,9 @@ export function createTimer(client: PluginClient): ClockTimer {
         snapshot = { ...snapshot, state: result.state };
         await persist();
         notify();
-        // The caller reports the missed end, once, for the Timer and the Pomodoro.
         return result.endedAt;
       }
       if (snapshot.state.status === "running") {
-        // Desktop and the web forget a scheduled Alert when Maibuk closes, so it
-        // is sent again, and the end deadline is held again.
         scheduleAlert(snapshot.state.endsAt);
         holdEnd(snapshot.state.endsAt);
       }

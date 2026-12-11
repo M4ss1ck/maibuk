@@ -1,30 +1,3 @@
-/**
- * Clock's Plugin-level behavior through the supported Plugin test kit: the real
- * broker, method table, and Remote UI renderer. The runtime is driven over the
- * polyfill-free `@/plugin-sdk/ui-serve` entry, the same one the kit's jsdom
- * uses; `index.tsx` (the Worker bootstrap) is never imported.
- *
- * The Clock page is a Frame (#886), so the kit's host draws nothing for it:
- * each test hands the runtime one Frame over a real `MessageChannel`, taken
- * through the handler `startClock` registers with `client.onFrame`, and then
- * drives the Plugin the way that Frame will — by posting its intents — or
- * through its Commands. What the Frame draws, and the keys it answers, live in
- * `frame.test.ts`; the wire between the two lives in `frame-protocol.test.ts`.
- *
- * This unit proves the Clock page opens from the Open Clock Command, and that
- * the Timer works end to end: a length counts down, its end is scheduled as a
- * System Notification at the deadline, pause freezes it and cancels the Alert,
- * reset restores the length, the recent lengths come back newest first, and the
- * Command toggles it. The Pomodoro Commands start, pause, and skip the Cycle, a
- * phase that ended before startup stays ended, the Pomodoro Settings row changes
- * the lengths and auto-starts the next phase, and the Toggle Button stays
- * pressed exactly while a phase runs.
- *
- * The Alarms add, edit, switch, and delete through the Frame's intents, with
- * each change shown as a scheduled System Notification, and a startup toast
- * names an Alarm missed while Maibuk was closed.
- */
-
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -52,44 +25,31 @@ import type { FrameStateMessage, WorkerToFrameMessage } from "./frame-protocol";
 import { clockManifest, tabTo } from "./test-support";
 import { formatClockTime, localOffsetAt, nextAlarmAt } from "./time";
 
-/**
- * The fake clock every timed test starts at. It sits an hour ahead of the real
- * clock because the host's System Notification service compares a scheduled
- * `at` against the real `Date.now` it captured when the host was built; every
- * Alert stays in its future for the whole suite.
- */
 const START = Date.now() + 3_600_000;
 
-/** The tag the host scopes the Timer's Alert under. */
 const TIMER_TAG = "maibuk-clock/timer";
 
-/** The tag the host scopes the Pomodoro's Alert under. */
 const POMODORO_TAG = "maibuk-clock/pomodoro";
 
-/** One stored Timer, as the Plugin writes it. */
 interface StoredTimer {
   state: { status: string; length: number; endsAt?: number; remaining?: number; endedAt?: number };
   recent: number[];
 }
 
-/** One stored Cycle, as the Plugin writes it. */
 interface StoredCycle {
   state: { phase: string; pomodoro: number; status: string; endsAt?: number; remaining?: number };
 }
 
-/** The Timer storage holds, or none. */
 function stored(storage: Map<string, unknown>): StoredTimer | undefined {
   const value = storage.get("timer");
   return typeof value === "object" && value !== null ? (value as StoredTimer) : undefined;
 }
 
-/** The Cycle storage holds, or none. */
 function storedCycle(storage: Map<string, unknown>): StoredCycle | undefined {
   const value = storage.get("pomodoro");
   return typeof value === "object" && value !== null ? (value as StoredCycle) : undefined;
 }
 
-/** The Pomodoros today the Cycle storage counts, or none. */
 function storedToday(storage: Map<string, unknown>): { count?: number } | undefined {
   const value = storage.get("pomodoro");
   if (typeof value !== "object" || value === null) return undefined;
@@ -97,7 +57,6 @@ function storedToday(storage: Map<string, unknown>): { count?: number } | undefi
   return typeof today === "object" && today !== null ? (today as { count?: number }) : undefined;
 }
 
-/** One stored Stopwatch, as the Plugin writes it. */
 interface StoredStopwatch {
   status: string;
   startedAt?: number;
@@ -105,30 +64,25 @@ interface StoredStopwatch {
   laps?: { length: number; total: number }[];
 }
 
-/** The Stopwatch storage holds, or none. */
 function storedStopwatch(storage: Map<string, unknown>): StoredStopwatch | undefined {
   const value = storage.get("stopwatch");
   return typeof value === "object" && value !== null ? (value as StoredStopwatch) : undefined;
 }
 
-/** The Alarms storage holds, or none. */
 function storedAlarms(storage: Map<string, unknown>): Alarm[] {
   const value = storage.get("alarms");
   return Array.isArray(value) ? (value as Alarm[]) : [];
 }
 
-/** The tag the host scopes one Alarm's Alert under. */
 function alarmTag(alarm: Alarm): string {
   return `maibuk-clock/${alarmNotificationId(alarm.id)}`;
 }
 
-/** An Alarm's time as the Plugin stores it, in the default 24-hour clock. */
 function shownTime(hour: number, minute: number): string {
   const at = new Date(2000, 0, 1, hour, minute).getTime();
   return formatClockTime(at, localOffsetAt(at), 24);
 }
 
-/** The Cycle settings storage holds, or none. */
 function storedSettings(storage: Map<string, unknown>): Record<string, unknown> | undefined {
   const value = storage.get("pomodoro");
   if (typeof value !== "object" || value === null) return undefined;
@@ -138,7 +92,6 @@ function storedSettings(storage: Map<string, unknown>): Record<string, unknown> 
     : undefined;
 }
 
-/** Takes over the clock and the Plugin's own timers for one test. */
 function freezeClock(): void {
   vi.useFakeTimers({
     now: START,
@@ -147,47 +100,31 @@ function freezeClock(): void {
   });
 }
 
-/** Every host a timed test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** Every Clock Frame a test mounted, told `closed` after the test. */
 const openFrames: ClockFrame[] = [];
 
-/**
- * One Clock Frame as the Worker sees it: the recording end of a real
- * `MessageChannel`, so a message the Worker posts and an intent the Frame posts
- * cross exactly as they do in the app.
- */
 interface ClockFrame {
-  /** Every message the Worker sent this Frame, in order. */
   messages: WorkerToFrameMessage[];
-  /** Sends one Frame -> Worker message. */
   send(message: unknown): void;
-  /** Tells the Worker the Frame closed, as the Frame's `pagehide` does. */
   close(): void;
 }
 
-/** Every whole-Clock state the Worker sent this Frame, in order. */
 function states(frame: ClockFrame): FrameStateMessage[] {
   return frame.messages.filter((message): message is FrameStateMessage => message.kind === "state");
 }
 
-/** The latest whole-Clock state the Worker sent this Frame, or none yet. */
 function lastState(frame: ClockFrame): FrameStateMessage | undefined {
   return states(frame).at(-1);
 }
 
-/** A host with the Clock manifest, its storage in memory, and the runtime wired. */
 interface ClockHost {
   host: ReturnType<typeof createTestHost>;
   storage: Map<string, unknown>;
-  /** Settles once the runtime's startup loads did, so an intent cannot race them. */
   ready: Promise<void>;
-  /** Hands the runtime one Clock Frame, the way the host hands over a mounted one. */
   mountFrame(): ClockFrame;
 }
 
-/** Builds such a host, wiring the runtime and keeping its startup promise. */
 function startHost(options: { language?: string; storage?: Map<string, unknown> } = {}): ClockHost {
   const storage = options.storage ?? new Map<string, unknown>();
   const host = createTestHost({
@@ -197,9 +134,6 @@ function startHost(options: { language?: string; storage?: Map<string, unknown> 
   });
   openHosts.push(host);
 
-  // The kit's host renders no Frame (it serves only the Settings rows), so the
-  // test keeps the handler `startClock` registers and hands it one Frame over a
-  // real `MessageChannel`, which is the whole of what the host does.
   const client = createPluginClient(host.port);
   const handoff: { deliver: ((frame: PluginFrame) => void) | null } = { deliver: null };
   const realOnFrame = client.onFrame;
@@ -236,17 +170,12 @@ function startHost(options: { language?: string; storage?: Map<string, unknown> 
   return { host, storage, ready, mountFrame };
 }
 
-/**
- * Polls until what the test asserts holds, instead of guessing how many
- * event-loop turns a persisted write or a delivered message needs.
- */
 async function eventually(check: () => void): Promise<void> {
   await vi.waitFor(check);
 }
 
 describe("Clock runtime", () => {
   afterEach(async () => {
-    // The Plugin's teardown waits on a real task, which a fake clock never runs.
     vi.useRealTimers();
     for (const frame of openFrames.splice(0)) frame.close();
     const pending = openHosts.splice(0);
@@ -277,8 +206,6 @@ describe("Clock runtime", () => {
     ).resolves.toBeNull();
     expect(host.pageNavigations).toEqual([{ pluginId: "maibuk-clock", pageId: CLOCK_PAGE_ID }]);
 
-    // The Command ran before any Frame was mounted, so the request waits for
-    // the Frame's labels and then reaches it once.
     const frame = mountFrame();
     await eventually(() =>
       expect(
@@ -298,7 +225,6 @@ describe("Clock runtime", () => {
     await eventually(() => expect(storage.get("tab")).toBe("stopwatch"));
     expect(lastState(frame)?.tab).toBe("stopwatch");
 
-    // A restart on the same device reads the same Plugin storage.
     const second = startHost({ storage });
     await second.ready;
     const next = second.mountFrame();
@@ -326,15 +252,12 @@ describe("Clock runtime", () => {
     frame.send({ kind: "stopwatch.lap" });
     await eventually(() => expect(storedStopwatch(storage)?.laps).toHaveLength(2));
 
-    // Each Lap carries its own stretch, and the total from the start.
     const laps = storedStopwatch(storage)?.laps ?? [];
     expect(laps[0]?.length).toBeGreaterThanOrEqual(10_000);
     expect(laps[0]?.total).toBeGreaterThanOrEqual(10_000);
     expect(laps[1]?.length).toBeGreaterThanOrEqual(5_000);
     expect(laps[1]?.total).toBeGreaterThanOrEqual(15_000);
 
-    // Leaving the page and coming back finds the same Laps: the Worker holds
-    // them, not the Frame.
     frame.close();
     const again = mountFrame();
     await eventually(() => expect(lastState(again)?.stopwatch.status).toBe("running"));
@@ -364,7 +287,6 @@ describe("Clock runtime", () => {
     const banked = storedStopwatch(storage)?.banked ?? -1;
     expect(banked).toBeGreaterThanOrEqual(10_000);
 
-    // A minute passes while paused; the Stopwatch holds still.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
@@ -372,7 +294,6 @@ describe("Clock runtime", () => {
 
     frame.send({ kind: "stopwatch.start" });
     await eventually(() => expect(storedStopwatch(storage)?.status).toBe("running"));
-    // The resume carries the held time forward instead of starting from zero.
     expect(storedStopwatch(storage)?.banked).toBe(banked);
   });
 
@@ -404,8 +325,6 @@ describe("Clock runtime", () => {
     const second = mountFrame();
     await eventually(() => expect(lastState(second)).toBeDefined());
 
-    // The first Frame's connection is disposed, so a module change reaches only
-    // the Frame currently mounted.
     const before = states(first).length;
     second.send({ kind: "stopwatch.start" });
     await eventually(() => expect(lastState(second)?.stopwatch.status).toBe("running"));
@@ -424,8 +343,6 @@ describe("Clock runtime", () => {
     freezeClock();
     await ready;
 
-    // The Frame is told what the restart found, Laps and all, so its readout
-    // carries on from there.
     const frame = mountFrame();
     await eventually(() =>
       expect(lastState(frame)?.stopwatch).toEqual({
@@ -538,7 +455,6 @@ describe("Clock runtime", () => {
       })
     );
     expect(storedToday(storage)?.count).toBe(1);
-    // The ended Pomodoro's Alert is left to fire: nothing withdraws it.
     expect(
       host.systemNotifications.log.filter(
         (entry) => entry.kind === "cancelled" && entry.tag === POMODORO_TAG
@@ -639,8 +555,6 @@ describe("Clock runtime", () => {
     freezeClock();
     await ready;
 
-    // The Frame is told the phase ended where it stood; startup did not skip
-    // ahead to a Short Break.
     const frame = mountFrame();
     await eventually(() =>
       expect(lastState(frame)?.pomodoro.state).toMatchObject({
@@ -779,7 +693,6 @@ describe("Clock runtime", () => {
       tag: TIMER_TAG,
     });
 
-    // Ten more seconds move neither the stored remaining time nor the Alert.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
@@ -837,7 +750,6 @@ describe("Clock runtime", () => {
 
     await eventually(() => expect(stored(storage)?.recent).toEqual([180_000, 120_000, 60_000]));
 
-    // Picking a recent is the same `setLength` intent the Frame posts.
     frame.send({ kind: "timer.setLength", length: 120_000 });
     await eventually(() =>
       expect(stored(storage)?.state).toEqual({ status: "idle", length: 120_000 })
@@ -919,7 +831,6 @@ describe("Clock runtime", () => {
     await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: TOGGLE_POMODORO });
     await eventually(() => expect(host.toolbarPressed(TOGGLE_POMODORO)).toBe(false));
 
-    // A phase that ends in the app releases it too: auto-start is off by default.
     await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: TOGGLE_POMODORO });
     await eventually(() => expect(host.toolbarPressed(TOGGLE_POMODORO)).toBe(true));
     await vi.advanceTimersByTimeAsync(25 * 60_000);
@@ -934,7 +845,6 @@ describe("Clock runtime", () => {
 
 describe("Clock Alarms", () => {
   afterEach(async () => {
-    // The Plugin's teardown waits on a real task, which a fake clock never runs.
     vi.useRealTimers();
     for (const frame of openFrames.splice(0)) frame.close();
     const pending = openHosts.splice(0);
@@ -967,7 +877,6 @@ describe("Clock Alarms", () => {
     expect(host.systemNotifications.scheduled.get(tag)?.title).toBe("Clock: Write");
     expect(host.systemNotifications.scheduled.get(tag)?.body).toBe(shownTime(13, 30));
 
-    // Editing the time reschedules the Alert at the new occurrence.
     frame.send({
       kind: "alarm.edit",
       id: added.id,
@@ -979,7 +888,6 @@ describe("Clock Alarms", () => {
     const secondAt = nextAlarmAt({ hour: 14, minute: 0, weekdays: [1] }, START, localOffsetAt);
     await eventually(() => expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(secondAt));
 
-    // Off cancels the Alert; on schedules it again.
     frame.send({ kind: "alarm.setEnabled", id: added.id, enabled: false });
     await eventually(() => expect(storedAlarms(storage)[0]?.enabled).toBe(false));
     await eventually(() => expect(host.systemNotifications.scheduled.has(tag)).toBe(false));
@@ -989,7 +897,6 @@ describe("Clock Alarms", () => {
     await eventually(() => expect(storedAlarms(storage)[0]?.enabled).toBe(true));
     await eventually(() => expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(secondAt));
 
-    // Deleting cancels the Alert and empties the list.
     frame.send({ kind: "alarm.remove", id: added.id });
     await eventually(() => expect(storedAlarms(storage)).toEqual([]));
     await eventually(() => expect(host.systemNotifications.scheduled.has(tag)).toBe(false));
@@ -1024,7 +931,6 @@ describe("Clock Alarms", () => {
     freezeClock();
     await ready;
 
-    // The stored setting is read before the missed-Alarm toast and the Alerts are written.
     const missedTime = formatClockTime(passedAt, localOffsetAt(passedAt), 12);
     expect(host.notifications).toEqual([
       { variant: "info", message: en.alarmMissed.replace("{time}", missedTime) },
@@ -1036,8 +942,6 @@ describe("Clock Alarms", () => {
       formatClockTime(at, localOffsetAt(at), 12)
     );
 
-    // The Frame's switch reaches the Worker: the setting is stored and the
-    // pending Alert is sent again in the 24-hour clock, at the same instant.
     const frame = mountFrame();
     frame.send({ kind: "hourCycle.set", hourCycle: 24 });
     await eventually(() => expect(storage.get("hourCycle")).toBe(24));
@@ -1071,8 +975,6 @@ describe("Clock Alarms", () => {
     ]);
     expect(host.notifications[0]?.message).toContain("Missed alarm");
 
-    // The one-off Alarm is off, so the Frame draws its switch off and nothing
-    // is scheduled.
     expect(storedAlarms(storage)[0]?.enabled).toBe(false);
     expect(host.systemNotifications.scheduled.size).toBe(0);
   });

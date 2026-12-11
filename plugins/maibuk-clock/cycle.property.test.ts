@@ -12,7 +12,6 @@ import {
   type PomodoroSettings,
 } from "./cycle";
 
-/** An author's settings, wide enough to catch a numbering or auto-start mistake. */
 const settingsArbitrary: fc.Arbitrary<PomodoroSettings> = fc.record({
   pomodoroMinutes: fc.integer({ min: 1, max: 60 }),
   shortBreakMinutes: fc.integer({ min: 1, max: 30 }),
@@ -22,7 +21,6 @@ const settingsArbitrary: fc.Arbitrary<PomodoroSettings> = fc.record({
   autoStartPomodoros: fc.boolean(),
 });
 
-/** P1, S1, P2, S2, ..., Pk, L, then P1 again. */
 function cyclePhases(longBreakEvery: number): Array<{ phase: Phase; pomodoro: number }> {
   const sequence: Array<{ phase: Phase; pomodoro: number }> = [];
   for (let pomodoro = 1; pomodoro <= longBreakEvery; pomodoro++) {
@@ -36,7 +34,6 @@ function cyclePhases(longBreakEvery: number): Array<{ phase: Phase; pomodoro: nu
   return sequence;
 }
 
-/** Whether the author asked the phase to run by itself when it begins. */
 function autoStarts(phase: Phase, settings: PomodoroSettings): boolean {
   return phase === "pomodoro" ? settings.autoStartPomodoros : settings.autoStartBreaks;
 }

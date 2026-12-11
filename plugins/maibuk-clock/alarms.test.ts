@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Alarms core on its own: the behavior the page's suite cannot reach with a
- * page mounted. Every Alert is a recorded System Notification, the clock is
- * fixed so an occurrence is a known instant, and the offset is a constant or a
- * variable the test moves, so a changed time zone is provable without a real
- * zone.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -20,32 +13,23 @@ import {
 import { clockManifest } from "./test-support";
 import type { OffsetAt } from "./time";
 
-/** Monday, noon UTC: every Alarm below is set later the same day. */
 const START = Date.UTC(2030, 0, 7, 12, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** A fixed zone, read at UTC. */
 const UTC: OffsetAt = () => 0;
 
-/** Every host a fake-clock test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** The stored Alarms, or an empty list when none were written. */
 function storedAlarms(storage: Map<string, unknown>): Alarm[] {
   const value = storage.get("alarms");
   return Array.isArray(value) ? (value as Alarm[]) : [];
 }
 
-/** The tag the host scopes one Alarm's Alert under. */
 function tagFor(alarm: Alarm): string {
   return `maibuk-clock/${alarmNotificationId(alarm.id)}`;
 }
 
-/**
- * Takes the clock over only after the host ran, so its host is started and
- * stopped on real timers (a fake clock never runs the teardown's task).
- */
 function jumpTo(now: number): void {
   vi.useFakeTimers({
     now,
@@ -56,7 +40,6 @@ function jumpTo(now: number): void {
 
 describe("Clock Alarm core", () => {
   afterEach(async () => {
-    // The Plugin's teardown waits on a real task, which a fake clock never runs.
     vi.useRealTimers();
     const pending = openHosts.splice(0);
     for (const host of pending) await host.stop();
@@ -95,7 +78,6 @@ describe("Clock Alarm core", () => {
     );
     await vi.waitFor(() => expect(storedAlarms(storage)).toEqual([alarm]));
 
-    // Monday, 15:00: the same Alarm, rescheduled at the new occurrence.
     alarms.edit(alarm.id, { hour: 15, minute: 0, label: "Write more", weekdays: [1] });
     const edited = alarms.snapshot()[0];
     expect(edited).toMatchObject({
@@ -159,7 +141,6 @@ describe("Clock Alarm core", () => {
       });
       expect(snapshot.find((alarm) => alarm.id === repeating.id)?.nextAt).toBe(nextDay);
     });
-    // The Alert the host already showed is dropped; the next occurrence is scheduled.
     expect(host.systemNotifications.scheduled.has(tagFor(oneOff))).toBe(false);
     await vi.waitFor(() =>
       expect(host.systemNotifications.scheduled.get(tagFor(repeating))?.at).toBe(nextDay)
@@ -176,12 +157,9 @@ describe("Clock Alarm core", () => {
     await alarms.load();
 
     const added: Alarm[] = [];
-    // Added farthest first, so only a schedule built from the nearest occurrence
-    // picks the 18 the author would expect.
     for (let minute = 24; minute >= 0; minute--) {
       added.push(alarms.add({ hour: 13, minute, label: `Alarm ${minute}`, weekdays: [] }));
     }
-    // No limit on how many are kept, and they stay in the order they were added.
     expect(alarms.snapshot().map((alarm) => alarm.id)).toEqual(added.map((alarm) => alarm.id));
 
     await vi.waitFor(() =>
@@ -193,7 +171,6 @@ describe("Clock Alarm core", () => {
       );
     }
 
-    // The nearest fires (a one-off, so it is done) and frees its slot.
     await vi.advanceTimersByTimeAsync(HOUR);
 
     const nineteenth = added[24 - ALARM_SCHEDULE_CAP];
@@ -260,8 +237,6 @@ describe("Clock Alarm core", () => {
     expect(host.systemNotifications.scheduled.has(tagFor(offAlarm))).toBe(false);
     await vi.waitFor(() => expect(storedAlarms(storage)).toEqual(alarms.snapshot()));
 
-    // A second start reads what the first one stored: nothing is missed twice,
-    // and every occurrence still ahead is sent again.
     const nextHost = createTestHost({ manifest: clockManifest(), storage });
     openHosts.push(nextHost);
     const restarted = createAlarms(createPluginClient(nextHost.port), UTC);
@@ -288,7 +263,6 @@ describe("Clock Alarm core", () => {
       expect(host.systemNotifications.scheduled.get(tagFor(alarm))?.at).toBe(START + HOUR)
     );
 
-    // UTC-1: the same 13:00 reads an hour later, so its occurrence moves with it.
     offset = 60;
     await vi.advanceTimersByTimeAsync(MINUTE);
     expect(alarms.snapshot()[0]?.nextAt).toBe(START + 2 * HOUR);
@@ -328,7 +302,6 @@ describe("Clock Alarm core", () => {
     const tag = tagFor(daily);
     await vi.waitFor(() => expect(host.systemNotifications.scheduled.has(tag)).toBe(true));
 
-    // The device sleeps past three occurrences; the held timeout runs late, once.
     const wake = START + 3 * 24 * HOUR + 2 * HOUR;
     const before = host.systemNotifications.log.length;
     vi.setSystemTime(wake);
@@ -337,7 +310,6 @@ describe("Clock Alarm core", () => {
     const next = START + 4 * 24 * HOUR + HOUR;
     await vi.waitFor(() => expect(alarms.snapshot()[0]?.nextAt).toBe(next));
     await vi.waitFor(() => expect(host.systemNotifications.scheduled.get(tag)?.at).toBe(next));
-    // One Alert sent for the next occurrence, none for the ones slept through.
     const sentSince = host.systemNotifications.log
       .slice(before)
       .filter((entry) => entry.kind !== "cancelled");
@@ -379,7 +351,6 @@ describe("Clock Alarm core", () => {
     const tag = tagFor(alarm);
     await vi.waitFor(() => expect(host.systemNotifications.scheduled.get(tag)?.body).toBe("07:30"));
 
-    // The same occurrence is sent again under the same id, now written in 12-hour form.
     const callsBefore = system.mock.calls.length;
     alarms.setHourCycle(12);
     await vi.waitFor(() =>
@@ -387,7 +358,6 @@ describe("Clock Alarm core", () => {
     );
     expect(system.mock.calls.length).toBe(callsBefore + 1);
 
-    // Setting the hour cycle already in use is not a change: nothing is sent again.
     const callsAfter = system.mock.calls.length;
     alarms.setHourCycle(12);
     expect(system.mock.calls.length).toBe(callsAfter);

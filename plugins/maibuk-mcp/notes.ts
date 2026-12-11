@@ -1,12 +1,3 @@
-/**
- * The Note tools for the maibuk-mcp Plugin: `list_notes` and `read_note`, plus
- * `write_note`, which creates a Note in a Book or as an Unfiled Note, or
- * replaces one Note's whole content, title, Tags, and Book, `edit_note`, which
- * shares `edit_chapter`'s find-and-replace and append, and `delete_note`, which
- * returns the whole text and HTML it removes. Pure-ish handlers over a
- * `PluginClient`, like `list_books`.
- */
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import {
@@ -32,7 +23,6 @@ import {
   type WriteGuard,
 } from "./edits";
 
-/** How the Note tools name the row they change in the shared write sentences. */
 const NOTE_TERMS: EditTerms = { noun: "Note", readTool: "read_note" };
 
 export interface ListNotesArgs {
@@ -54,12 +44,6 @@ function noteLine(note: NoteRow, allIds: readonly string[]): string {
   return `${base}  Tags: ${note.tags.join(", ")}`;
 }
 
-/**
- * The lines that name one Note: its short id and title, where it lives (a Book
- * or Unfiled), and its Tags. `read_note` prints them above its content window
- * and `delete_note` above the whole text it returns, so both name a Note the
- * same way.
- */
 async function noteIdentityLines(
   client: PluginClient,
   full: FullNote,
@@ -144,7 +128,6 @@ export async function readNote(client: PluginClient, args: ReadNoteArgs): Promis
   });
 }
 
-/** Arguments for `write_note`: replace mode names `note`, create mode names `book` or none. */
 export interface WriteNoteArgs {
   note?: string;
   book?: string | null;
@@ -155,7 +138,6 @@ export interface WriteNoteArgs {
   tags?: string[];
 }
 
-/** The Note an Agent named, by full id or an 8+ character prefix. */
 async function resolveNote(
   client: PluginClient,
   ref: string,
@@ -181,7 +163,6 @@ async function resolveNote(
   return { full };
 }
 
-/** The Book an Agent named as a Note's place, or null for an Unfiled Note. */
 async function resolveBook(
   client: PluginClient,
   ref: string,
@@ -201,12 +182,6 @@ async function resolveBook(
   return { bookId: resolved.row.id, bookTitle: resolved.row.title };
 }
 
-/**
- * Creates a Note in a Book or as an Unfiled Note, or replaces one Note's whole
- * content, title, Tags, and Book. Mirrors `write_chapter`: a replace needs
- * `expectedLastEdited` from `read_note`, every Book the write touches takes its
- * Checkpoint first, and an Unfiled Note touches none.
- */
 export async function writeNote(
   client: PluginClient,
   args: WriteNoteArgs,
@@ -245,8 +220,6 @@ export async function writeNote(
         bookTitle = resolved.bookTitle;
       }
 
-      // After all validation and the Book resolve, before the create: a
-      // refused create takes no Checkpoint, and a failed Checkpoint refuses it.
       if (bookId !== null) {
         const checkpoint = await writeGuard.ensureCheckpoint(bookId);
         if (checkpoint !== null) return checkpoint;
@@ -306,8 +279,6 @@ export async function writeNote(
       return errorResult(changedSinceMessage(current, NOTE_TERMS));
     }
 
-    // The Note's place after the write: its Book unchanged, the named Book, or
-    // null for Unfiled.
     let destinationId = full.bookId;
     let destinationTitle = "";
     if (args.book === null) {
@@ -320,9 +291,6 @@ export async function writeNote(
     }
     const moved = destinationId !== full.bookId;
 
-    // After the expectedLastEdited check and the destination resolve, before
-    // the write: a move touches the Book the Note leaves and the Book it joins,
-    // each once, and an Unfiled Note touches none.
     const touched = new Set(
       [full.bookId, destinationId].filter((bookId): bookId is string => bookId !== null)
     );
@@ -369,17 +337,10 @@ export async function writeNote(
   });
 }
 
-/** Arguments for `edit_note`: the Note to change plus one edit mode's fields. */
 export interface EditNoteArgs extends EditModeArgs {
   note: string;
 }
 
-/**
- * Replaces one exact piece of a Note's text, or appends to its end, with the
- * same rules as `edit_chapter`: the edit runs on the stored HTML, a Note in a
- * Book takes that Book's Checkpoint first, an Unfiled Note takes none, and a
- * conflict re-reads the Note and applies the edit to the fresh content.
- */
 export async function editNote(
   client: PluginClient,
   args: EditNoteArgs,
@@ -399,7 +360,6 @@ export async function editNote(
       initial: full,
       mode,
       terms: NOTE_TERMS,
-      // An Unfiled Note belongs to no Book, so it takes none.
       ensureCheckpoint: () =>
         full.bookId === null ? Promise.resolve(null) : writeGuard.ensureCheckpoint(full.bookId),
       read: () => client.library.notes.get({ noteId: full.id }),
@@ -414,18 +374,10 @@ export async function editNote(
   });
 }
 
-/** Arguments for `delete_note`: the one Note to remove. */
 export interface DeleteNoteArgs {
   note: string;
 }
 
-/**
- * Deletes one Note through the host's normal Delete path, so sync and Deletion
- * Review carry it, and returns its whole text and HTML so the Agent and author
- * can restore it. A Note in a Book takes that Book's Checkpoint first; an Unfiled
- * Note belongs to no Book, so it takes none, and a Note that does not resolve
- * takes none.
- */
 export async function deleteNote(
   client: PluginClient,
   args: DeleteNoteArgs,
@@ -439,24 +391,17 @@ export async function deleteNote(
 
     const full = resolved.full;
 
-    // Before the delete: a failed Checkpoint refuses it and leaves the Note
-    // alone. An Unfiled Note belongs to no Book, so it takes none.
     if (full.bookId !== null) {
       const checkpoint = await writeGuard.ensureCheckpoint(full.bookId);
       if (checkpoint !== null) return checkpoint;
     }
 
-    // The identity lines are read before the row goes, so a short id never
-    // lengthens because the Note itself left the list.
     const allIds = (await client.library.notes.list()).map((note) => note.id);
     const identity = await noteIdentityLines(client, full, allIds);
 
     await client.library.notes.delete({ noteId: full.id });
 
     const title = titleOrUntitled(full.title);
-    // A Checkpoint is a Version of the Book's Chapters and holds no Notes, so
-    // the text and HTML returned below are the only copies an Agent can
-    // restore from.
     const sentence = `Deleted Note ${title} through the normal Delete path, so a sync carries it the way it carries a Delete the author made. Its whole text follows, then its HTML; to restore it, call write_note with the html argument.`;
     return {
       content: [

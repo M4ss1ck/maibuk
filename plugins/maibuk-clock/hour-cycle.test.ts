@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Clock's 24-Hour Clock setting on its own: a device with nothing stored
- * shows 24, a restart finds the hour cycle picked before it, and a pick made
- * before a slow load resolves survives that load.
- */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
@@ -11,10 +6,8 @@ import { createPluginClient } from "@/plugin-sdk";
 import { createHourCycle } from "./hour-cycle";
 import { clockManifest } from "./test-support";
 
-/** Every host a test built, stopped after the test so no page outlives it. */
 const openHosts: ReturnType<typeof createTestHost>[] = [];
 
-/** The hour cycle over `storage`, on a host the test stops later. Not loaded yet. */
 function openHourCycle(storage: Map<string, unknown>) {
   const host = createTestHost({ manifest: clockManifest(), storage });
   openHosts.push(host);
@@ -74,7 +67,6 @@ describe("Clock hour cycle", () => {
     const storage = new Map<string, unknown>([["hourCycle", 12]]);
     const { hourCycle } = openHourCycle(storage);
     const loading = hourCycle.load();
-    // Picking the hour cycle already on screen still has to overwrite the stored one.
     hourCycle.set(24);
     await loading;
 
