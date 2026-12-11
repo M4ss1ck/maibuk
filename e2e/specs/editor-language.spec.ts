@@ -12,10 +12,9 @@ const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Toolbar" });
 const spellCheckLanguage = (page: Page) =>
   toolbar(page).getByRole("button", { name: /^Spell check language/ });
 
-async function openEditor(
-  page: Page,
-  chapterText = "The storm came in from the west without warning."
-) {
+const CHAPTER_TEXT = "The storm came in from the west without warning.";
+
+async function openEditor(page: Page, chapterText = CHAPTER_TEXT) {
   await seedSettings(page, { toolbarExpanded: true });
   await page.goto("/");
   await page.getByRole("grid", { name: "Books" }).getByRole("row").waitFor();
@@ -23,6 +22,12 @@ async function openEditor(
   await page.keyboard.press("Enter");
   await expect(editorText(page)).toContainText(chapterText);
   await expect(editorText(page)).toBeFocused();
+}
+
+async function selectSeededWord(page: Page, word: string) {
+  await page.keyboard.press("Home");
+  for (let i = 0; i < CHAPTER_TEXT.indexOf(word); i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < word.length; i++) await page.keyboard.press("Shift+ArrowRight");
 }
 
 async function focusToolbarControl(page: Page, target: Locator) {
@@ -178,9 +183,7 @@ test.describe("custom dictionary and word lookup @wf:editor-custom-dictionary @w
   test("Look up a selected word shows its definition", async ({ page }) => {
     await stubWiktionary(page, "A violent disturbance of the atmosphere.");
     await openEditor(page);
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("storm");
-    await page.keyboard.press("ControlOrMeta+a");
+    await selectSeededWord(page, "storm");
     await page.keyboard.press("Control+Shift+d");
 
     const definition = page.getByRole("dialog", { name: "storm" });
@@ -189,9 +192,7 @@ test.describe("custom dictionary and word lookup @wf:editor-custom-dictionary @w
 
   test("an unavailable dictionary says so instead of failing", async ({ page }) => {
     await openEditor(page);
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("storm");
-    await page.keyboard.press("ControlOrMeta+a");
+    await selectSeededWord(page, "storm");
     await page.keyboard.press("Control+Shift+d");
 
     const definition = page.getByRole("dialog", { name: "storm" });

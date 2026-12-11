@@ -130,6 +130,40 @@ describe("useEditorSurface", () => {
     expect(editor.getHTML()).toContain("<hr");
   });
 
+  it("looks up the word the DOM selection shows after rapid Shift+Arrow, not the stale editor selection (#1256)", async () => {
+    const editor = createEditor("<p>The storm came in from the west.</p>");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("offline")))
+    );
+    const view = render(<SurfaceHost editor={editor} label="host" />);
+
+    act(() => {
+      editor.view.focus();
+      editor.commands.setTextSelection(1);
+    });
+    const text = editor.view.dom.querySelector("p")!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(text, 4, text, 9);
+
+    act(() => {
+      editor.view.dom.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "d",
+          ctrlKey: true,
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+
+    expect(
+      screen.queryByRole("dialog", { name: "dictionary.promptTitle" })
+    ).not.toBeInTheDocument();
+    await screen.findByRole("dialog", { name: "storm" });
+    view.unmount();
+  });
+
   it("keeps the Find bar for the editor focused last", async () => {
     const user = userEvent.setup();
     const first = createEditor("<p>alpha</p>");

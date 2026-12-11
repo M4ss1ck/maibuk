@@ -13,6 +13,7 @@ import { DictionaryDialog } from "@/components/editor/DictionaryDialog";
 import { DictionaryPromptDialog } from "@/components/editor/DictionaryPromptDialog";
 import { SymbolsDialog } from "@/components/editor/SymbolsDialog";
 import { useIsActiveEditor } from "@/components/editor/editor-command-source";
+import { readDomSelection } from "@/components/editor/extensions/DomSelectionSync";
 import { useSettingsStore } from "@/features/settings/store";
 import { dictionaryStatus, useSpellCheckDictionaries } from "@/features/spell-check-dictionaries";
 import { useSearchSwitchesStore } from "@/features/search/switches";
@@ -98,6 +99,7 @@ export function useEditorSurface(
 
   const handleOpenDictionary = useCallback(() => {
     if (!editor) return;
+    readDomSelection(editor.view);
     const { from, to } = editor.state.selection;
     const selectedText = editor.state.doc.textBetween(from, to, " ").trim();
     if (!selectedText) {
