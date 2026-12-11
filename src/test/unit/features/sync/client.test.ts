@@ -6,6 +6,8 @@ const {
   mockAuthRefresh,
   mockAuthWithPassword,
   mockAuthWithOAuth2,
+  mockAuthStoreSave,
+  mockAuthStoreClear,
   mockCreate,
   mockGetFullList,
   mockGetList,
@@ -18,6 +20,8 @@ const {
   mockAuthRefresh: vi.fn(),
   mockAuthWithPassword: vi.fn(),
   mockAuthWithOAuth2: vi.fn(),
+  mockAuthStoreSave: vi.fn(),
+  mockAuthStoreClear: vi.fn(),
   mockCreate: vi.fn(),
   mockGetFullList: vi.fn(),
   mockGetList: vi.fn(),
@@ -36,8 +40,8 @@ vi.mock("pocketbase", () => {
   return {
     default: class MockPocketBase {
       authStore = {
-        save: vi.fn(),
-        clear: vi.fn(),
+        save: mockAuthStoreSave,
+        clear: mockAuthStoreClear,
         get token() {
           return mockAuthStoreToken;
         },
@@ -709,16 +713,30 @@ describe("loginWithOAuth()", () => {
 });
 
 describe("restoreAuth()", () => {
-  it("calls authStore.save with the token", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
     initClient("https://sync.example.com");
+  });
+
+  it("calls authStore.save with the token", () => {
     restoreAuth("saved-token");
+
+    expect(mockAuthStoreSave).toHaveBeenCalledWith("saved-token");
+    expect(mockAuthStoreClear).not.toHaveBeenCalled();
   });
 });
 
 describe("logout()", () => {
-  it("clears the auth store", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
     initClient("https://sync.example.com");
+  });
+
+  it("clears the auth store", () => {
     logout();
+
+    expect(mockAuthStoreClear).toHaveBeenCalledTimes(1);
+    expect(mockAuthStoreSave).not.toHaveBeenCalled();
   });
 
   it("does not throw when client is not initialized", () => {
