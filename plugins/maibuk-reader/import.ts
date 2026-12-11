@@ -1,17 +1,22 @@
 import { readFileMeta } from "./import-meta";
 import {
+  copyReport,
+  emptyReport,
+  type ImportReport,
+  type ImportSource,
+  type UnreadableReason,
+} from "./import-report";
+import {
   fingerprintBytes,
   newDocumentId,
   readGrantRange,
   type ReaderClient,
-  type RemovalCounts,
   type ShelfService,
   type ShelvedFile,
 } from "./library";
 import {
   formatFromName,
   reattach,
-  type ShelfProgress,
   sniffFormat,
   titleFromName,
   type DocumentFormat,
@@ -19,53 +24,9 @@ import {
 } from "./shelf";
 import { openZip, ZipError } from "./zip";
 
-export type ImportSource = { kind: "files" } | { kind: "folder"; name: string; collect?: boolean };
+export * from "./import-report";
 
 export type CollisionChoice = "keep" | "replace" | "skip";
-
-export interface CollidingDocument {
-  id: string;
-  title: string;
-  author: string;
-  format: DocumentFormat;
-  size: number;
-  progress: ShelfProgress | null;
-  openedAt?: number;
-  removal: RemovalCounts;
-}
-
-export interface ImportCollision {
-  id: string;
-  file: ShelvedFile;
-  fingerprint: string;
-  format: DocumentFormat;
-  title: string;
-  author: string;
-  existing: CollidingDocument;
-}
-
-export type UnreadableReason = "drm" | "corrupt" | "unsupported" | "unreadable";
-
-export interface UnreadableFile {
-  name: string;
-  reason: UnreadableReason;
-}
-
-export interface ImportReport {
-  source: ImportSource;
-  found: number;
-  processed: number;
-  added: string[];
-  alreadyOnShelf: string[];
-  relinked: string[];
-  unreadable: UnreadableFile[];
-  collisions: ImportCollision[];
-  collection?: string;
-  collectionFailed?: string;
-  duplicates: number;
-  cancelled: boolean;
-  finishedAt?: number;
-}
 
 export interface ImportDeps {
   client: ReaderClient;
@@ -76,37 +37,6 @@ export interface ImportDeps {
 export interface ImportOptions {
   signal?: AbortSignal;
   onProgress?(report: ImportReport): void;
-}
-
-export function copyReport(report: ImportReport): ImportReport {
-  return {
-    ...report,
-    source: { ...report.source },
-    added: [...report.added],
-    alreadyOnShelf: [...report.alreadyOnShelf],
-    relinked: [...report.relinked],
-    unreadable: report.unreadable.map((item) => ({ ...item })),
-    collisions: report.collisions.map((item) => ({
-      ...item,
-      file: { ...item.file },
-      existing: { ...item.existing, removal: { ...item.existing.removal } },
-    })),
-  };
-}
-
-export function emptyReport(source: ImportSource, found: number): ImportReport {
-  return {
-    source,
-    found,
-    processed: 0,
-    added: [],
-    alreadyOnShelf: [],
-    relinked: [],
-    unreadable: [],
-    collisions: [],
-    duplicates: 0,
-    cancelled: false,
-  };
 }
 
 export function collisionKey(title: string, author: string): string {

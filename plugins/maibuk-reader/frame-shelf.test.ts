@@ -14,7 +14,7 @@ import {
   sortSummary,
 } from "./frame/shelf-options";
 import { fill } from "./frame/shelf-query";
-import type { CollidingDocument, ImportReport, ImportSource } from "./import";
+import { emptyReport, type CollidingDocument, type ImportReport } from "./import-report";
 import type { ReadingStats } from "./reading-stats";
 import { DEFAULT_SHELF_VIEW, defaultDescending } from "./shelf";
 import { shelfEntry } from "./test-support";
@@ -702,18 +702,6 @@ describe("the Frame's copy of the Shelf defaults", () => {
 });
 
 describe("frameImportState()", () => {
-  const emptyReport = (source: ImportSource, found: number): ImportReport => ({
-    source,
-    found,
-    processed: 0,
-    added: [],
-    alreadyOnShelf: [],
-    relinked: [],
-    unreadable: [],
-    collisions: [],
-    duplicates: 0,
-    cancelled: false,
-  });
   const FINISHED = Date.UTC(2026, 10, 28, 14, 32);
   const clock = (language: string) =>
     new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(FINISHED);
