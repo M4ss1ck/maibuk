@@ -1,12 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The Map Frame's SVG ingest (#756): the classic script the Frame loads before
- * `map.js`, driven here with the real vendored DOMPurify build the Frame loads
- * beside it. An uploaded picture is untrusted, so every script, handler, HTML
- * island, and reference that leaves the file must go, while a fragment
- * reference inside the picture stays; and only a single-paint picture may be
- * tinted by a Custom Stamp.
- */
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -27,7 +19,6 @@ interface SvgIngest {
   ): { svg: string; recolorable: boolean } | null;
 }
 
-/** The `window.DOMPurify` the Frame gets from the vendored file beside it. */
 function loadPurify(): {
   version: string;
   sanitize(node: string, options: Record<string, unknown>): unknown;
@@ -41,7 +32,6 @@ function loadPurify(): {
   };
 }
 
-/** Loads the classic script and returns the global it defines. */
 function loadIngest(): SvgIngest {
   new Function(SOURCE)();
   const ingest = (globalThis as Record<string, unknown>).maibukSvgIngest;
@@ -49,7 +39,6 @@ function loadIngest(): SvgIngest {
   return ingest as SvgIngest;
 }
 
-/** One picture, in the namespace an SVG file declares. */
 function picture(body: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
 }
@@ -62,7 +51,6 @@ afterEach(() => {
   delete (globalThis as Record<string, unknown>).DOMPurify;
 });
 
-/** The one result a picture that survives the sanitizer must have. */
 function sanitized(markup: string): { svg: string; recolorable: boolean } {
   const result = ingest.sanitizeSvg(markup, purify);
   if (result === null) throw new Error("the picture did not survive the sanitizer");
@@ -74,8 +62,6 @@ describe("the vendored DOMPurify", () => {
     const readme = readFileSync(join(__dirname, "assets/ui/lib/README.md"), "utf8");
     const sha256 = createHash("sha256").update(PURIFY_BYTES).digest("hex");
 
-    // The README pins the version and the sha256 of the file beside it, so a
-    // hand-edited sanitizer cannot pass as the library the licence names.
     expect(readme).toContain(`dompurify@${purify.version}/dist/purify.min.js`);
     expect(readme).toContain(sha256);
   });
@@ -158,8 +144,6 @@ describe("sanitizeSvg", () => {
 
 describe("a picture's paints", () => {
   it("calls a one-colour picture recolorable, whether it writes its paint or not", () => {
-    // A shape with no fill draws black, so a drawing that writes no colour is
-    // a one-colour drawing too.
     expect(sanitized(picture(`<path d="M 0 0 L 4 0 L 4 4 Z"/>`)).recolorable).toBe(true);
     expect(
       sanitized(

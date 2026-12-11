@@ -1,10 +1,3 @@
-/**
- * The Maps data model (#744): one storage key per Map plus the `index` the list
- * page reads. Every test goes through `createMapStore` over an in-memory
- * storage that records which keys were read, so "the list never loads a whole
- * Map" is a fact the test can see.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   DATA_VERSION,
@@ -44,7 +37,6 @@ import { MAP_STYLES } from "./styles";
 import { SCALE_BAR_STAMP_REF } from "./stamps";
 import { templateElements } from "./templates";
 
-/** An in-memory storage that remembers every key read. */
 function memoryStorage(seed: Iterable<[string, unknown]> = []) {
   const values = new Map<string, unknown>(seed);
   const reads: string[] = [];
@@ -65,7 +57,6 @@ function memoryStorage(seed: Iterable<[string, unknown]> = []) {
   return { storage, values, reads };
 }
 
-/** A store with a clock and ids the test controls. */
 function storeOver(storage: MapStorage) {
   let clock = 1_000;
   let next = 0;
@@ -140,7 +131,6 @@ describe("createMapStore", () => {
       templateId: "archipelago",
     });
 
-    // The Map took `m1`; its Elements take the ids that follow it.
     let next = 1;
     const expected = templateElements(
       "archipelago",
@@ -152,7 +142,6 @@ describe("createMapStore", () => {
       styleId: "parchment",
       elements: expected,
     });
-    // The title Label carries the cleaned Map name.
     expect(expected.find((element) => element.kind === "label")).toMatchObject({
       text: "The Reach",
     });
@@ -359,8 +348,6 @@ describe("createMapStore", () => {
     await store.save({ ...created, labelFont: "cinzel" });
     expect((await store.load("m1"))?.labelFont).toBe("cinzel");
 
-    // A font a later build added still opens the Map; the editor falls back
-    // at insert time, and the stored pick stays for that later build.
     await storage.set({ key: mapKey("m1"), value: { ...created, labelFont: "future-face" } });
     expect((await store.load("m1"))?.labelFont).toBe("future-face");
   });
@@ -524,7 +511,6 @@ describe("Map Line styles", () => {
     expect(await named.store.load("m1")).toBeNull();
   });
 
-  /** A Map as #745 stored it: a Pencil line with no style fields at all. */
   async function oldMap(elements: unknown[]) {
     const memory = memoryStorage();
     const store = storeOver(memory.storage);
@@ -619,7 +605,6 @@ describe("Map Line styles", () => {
 });
 
 describe("Map Fills", () => {
-  /** A Fill at (10, 10), in the default land colour unless the test says otherwise. */
   function fill(id: string, overrides: Partial<MapFillElement> = {}): MapFillElement {
     return {
       id,
@@ -633,7 +618,6 @@ describe("Map Fills", () => {
     };
   }
 
-  /** The Map holding `elements` as written to storage and read back. */
   async function loadMap(elements: unknown[]) {
     const memory = memoryStorage();
     const store = storeOver(memory.storage);
@@ -814,14 +798,12 @@ describe("Map Fills", () => {
     expect(loaded?.elements[0]).toMatchObject({ softEdge: 2.5 });
     expect(loaded?.elements[1]).toMatchObject({ softEdge: 1.25 });
 
-    // 0 and absent draw the same sharp edge, so 0 is not stored.
     const sharp = await loadMap([{ ...soft, softEdge: 0 }]);
     expect(sharp?.elements[0]).not.toHaveProperty("softEdge");
   });
 });
 
 describe("Map Shapes", () => {
-  /** A rectangle Shape (#747) 40 by 20 mm centred on (30, 20), its outline drawn out. */
   const RECTANGLE = {
     kind: "rectangle",
     cx: 30,
@@ -833,7 +815,6 @@ describe("Map Shapes", () => {
     cornerRadius: 0,
   };
 
-  /** A Map Line carrying `shape`, as #747 stores it. */
   function shapeLine(shape: unknown) {
     return {
       id: "shape",
@@ -856,7 +837,6 @@ describe("Map Shapes", () => {
     };
   }
 
-  /** The lines a stored Map holding `elements` loads, as written to storage and read back. */
   async function loadLines(elements: unknown[]): Promise<MapLineElement[]> {
     const memory = memoryStorage();
     const store = storeOver(memory.storage);
@@ -884,7 +864,6 @@ describe("Map Shapes", () => {
     ]);
 
     expect(sides.shape?.sides).toBe(12);
-    // Half the shorter side of a 40 by 20 mm rectangle.
     expect(radius.shape?.cornerRadius).toBe(10);
     expect(fraction.shape).toMatchObject({ sides: 3, cornerRadius: 0 });
   });
@@ -918,7 +897,6 @@ describe("Map Shapes", () => {
 });
 
 describe("Map Stamps", () => {
-  /** A marker Stamp centred on (10, 20), 12 mm wide and upright. */
   function stamp(overrides: Partial<MapStampElement> = {}): MapStampElement {
     return {
       id: "marker",
@@ -933,7 +911,6 @@ describe("Map Stamps", () => {
     };
   }
 
-  /** The Elements a stored Map holding `elements` loads, or null when it refuses them. */
   async function loadElements(elements: unknown[]): Promise<MapElement[] | null> {
     const memory = memoryStorage();
     const store = storeOver(memory.storage);
@@ -970,8 +947,6 @@ describe("Map Stamps", () => {
       stampRef: SCALE_BAR_STAMP_REF,
       point: [0, 0],
     });
-    // The scale bar's size is the room its bar may take, so it starts wider
-    // than a picture at the same spot.
     expect(bar.transform).toEqual({
       x: 0,
       y: 0,
@@ -1025,7 +1000,6 @@ describe("Map Stamps", () => {
 });
 
 describe("Map Images", () => {
-  /** A Map Image of asset `a1` centred on (40, 50), 60 mm wide, upright, and fully opaque. */
   function image(overrides: Partial<MapImageElement> = {}): MapImageElement {
     return {
       id: "image",
@@ -1041,7 +1015,6 @@ describe("Map Images", () => {
     };
   }
 
-  /** The Elements a stored Map holding `elements` loads, or null when it refuses them. */
   async function loadElements(elements: unknown[]): Promise<MapElement[] | null> {
     const memory = memoryStorage();
     const store = storeOver(memory.storage);
@@ -1120,7 +1093,6 @@ describe("Map Images", () => {
 });
 
 describe("Map Labels", () => {
-  /** A Map Label reading "The Reach" at (20, 30), 40 mm wide, upright, and flat. */
   function label(overrides: Partial<MapLabelElement> = {}): MapLabelElement {
     return {
       id: "reach",
@@ -1143,7 +1115,6 @@ describe("Map Labels", () => {
     };
   }
 
-  /** The Elements a stored Map holding `elements` loads, or null when it refuses them. */
   async function loadElements(elements: unknown[]): Promise<MapElement[] | null> {
     const memory = memoryStorage();
     const store = storeOver(memory.storage);
@@ -1162,9 +1133,6 @@ describe("Map Labels", () => {
       point: [20, 30],
     });
 
-    // The model never names the label in English: the caller supplies the text.
-    // A new Label's box follows its text (#800), and keeps the default width
-    // for a switch to a fixed box.
     expect(created).toEqual(
       label({ text: "El Alcance", width: DEFAULT_LABEL_WIDTH_MM, sizing: "auto" })
     );
@@ -1174,7 +1142,6 @@ describe("Map Labels", () => {
     const { sizing: _, ...legacy } = label({ id: "old", width: 37 });
     const [read] = (await loadElements([legacy])) as MapLabelElement[];
     expect(read).toMatchObject({ sizing: "fixed", width: 37 });
-    // Both sizings round-trip, and an unknown one is malformed.
     const auto = label({ id: "auto", sizing: "auto" });
     expect(await loadElements([auto])).toEqual([auto]);
     expect(await loadElements([{ ...auto, sizing: "stretch" }])).toBeNull();
@@ -1266,41 +1233,28 @@ describe("Map Labels", () => {
 
   it("draws a label's baseline as a quadratic, bowed by its bend", () => {
     expect(labelBaselinePath(label(), 40)).toBe("M 0 30 Q 20 30 40 30");
-    // A bend of 8 lifts the apex 8 mm above the chord, so the control point,
-    // which a quadratic only reaches half way to, sits 16 mm above it.
     expect(labelBaselinePath(label({ bend: 8 }), 40)).toBe("M 0 30 Q 20 14 40 30");
     expect(labelBaselinePath(label({ bend: -3 }), 40)).toBe("M 0 30 Q 20 36 40 30");
   });
 
   it("turns the baseline about the label's centre", () => {
-    // A quarter turn clockwise: the chord runs down the page from the centre,
-    // the label's right-hand end becomes its bottom end, and its arch, which
-    // lifts toward -y upright, now lifts toward +x.
     expect(labelBaselinePath(label({ rotation: 90 }), 40)).toBe("M 20 10 Q 20 30 20 50");
     expect(labelBaselinePath(label({ rotation: 90, bend: 8 }), 40)).toBe("M 20 10 Q 36 30 20 50");
   });
 
   it("reads a pointer's distance from the chord as the bend it asks for", () => {
     const flat = label();
-    // Eight millimetres straight above the chord's middle is a bend of 8: the
-    // same sagitta `labelBaselinePath` bows the name by.
     expect(bendFromPoint(flat, [20, 22])).toBe(8);
-    // The other side of the chord bows the name the other way.
     expect(bendFromPoint(flat, [20, 38])).toBe(-8);
-    // A point on the chord's line is a straight name, whether it sits between
-    // the ends or past them: the handle measures the chord's line, not its ends.
     expect(bendFromPoint(flat, [20, 30])).toBe(0);
     expect(bendFromPoint(flat, [60, 22])).toBe(8);
   });
 
   it("reads the bend in the label's own turned frame, not the page's", () => {
-    // A quarter turn clockwise makes the label's top face page +x, so eight
-    // millimetres that way is the bend, exactly as the baseline bows it.
     const turned = label({ rotation: 90 });
     expect(bendFromPoint(turned, [28, 30])).toBe(8);
     expect(bendFromPoint(turned, [12, 30])).toBe(-8);
     expect(bendFromPoint(turned, [20, 30])).toBe(0);
-    // The apex the baseline draws reads back as the bend it was drawn from.
     const angle = (turned.rotation * Math.PI) / 180;
     const apex: [number, number] = [turned.x + 8 * Math.sin(angle), turned.y - 8 * Math.cos(angle)];
     expect(bendFromPoint(turned, apex)).toBe(8);
@@ -1316,7 +1270,6 @@ describe("Map Labels", () => {
     const flat = label();
     expect(bendFromPoint(flat, [20, 30 - 0.4])).toBe(0);
     expect(bendFromPoint(flat, [20, 30 + 0.4])).toBe(0);
-    // Half a millimetre is already a bend the author asked for.
     expect(bendFromPoint(flat, [20, 30 - 0.5])).toBe(0.5);
   });
 });

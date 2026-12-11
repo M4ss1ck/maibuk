@@ -17,17 +17,12 @@ import {
   openExport,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
 }));
 
 describe("the floating editor's chrome (#778)", () => {
-  // The chrome's keyboard paths, one test each: walked in one test they took
-  // most of its timeout on a loaded CI shard.
   it("draws each Elements list row as its name over its kind, with Locked and no Hidden in words", async () => {
     const storage = mapStorage([
       {
@@ -51,7 +46,6 @@ describe("the floating editor's chrome (#778)", () => {
       expect(name).toHaveTextContent(/^Etiqueta de Pinar del Río$/);
       expect(kind).toHaveTextContent(`${en["element.kind.line"]} · ${en["elements.locked"]}`);
       expect(row).not.toHaveTextContent(/Hidden/);
-      // Hidden reads off the row's own eye, pressed.
       expect(
         screen.getByRole("button", {
           name: format(en["elements.hideFor"], { name: "Etiqueta de Pinar del Río" }),
@@ -100,7 +94,6 @@ describe("the floating editor's chrome (#778)", () => {
       await waitFor(() => expect(eye).toHaveAttribute("aria-pressed", "true"));
       await runtime.editor?.flush();
       expect(storedMap(storage).elements[0].hidden).toBe(true);
-      // The eye hides without selecting: the row stays a plain row.
       expect(runtime.editor?.getSnapshot().selectedId).toBeNull();
 
       await user.keyboard("{Enter}");
@@ -161,7 +154,6 @@ describe("the floating editor's chrome (#778)", () => {
     const page = await host.renderPage(MAP_PAGE_ID);
     try {
       const user = userEvent.setup({ delay: null });
-      // The zoom cluster: Zoom in moves the view, and the readout resets it.
       const zoomIn = await screen.findByRole("button", { name: en["chrome.zoomIn"] });
       await tabTo(user, zoomIn, 120);
       await user.keyboard("{Enter}");
@@ -185,7 +177,6 @@ describe("the floating editor's chrome (#778)", () => {
     const page = await host.renderPage(MAP_PAGE_ID);
     try {
       const user = userEvent.setup({ delay: null });
-      // Export opens its popover, which holds the Save path.
       await openExport(user);
       expect(screen.getByRole("button", { name: en["export.save"] })).toBeInTheDocument();
 

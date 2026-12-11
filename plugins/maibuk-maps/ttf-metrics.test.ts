@@ -10,11 +10,6 @@ const FONT_NAMES = [
   "MedievalSharp.ttf",
 ] as const;
 
-/**
- * The bundled face's bytes, copied so the view starts at byteOffset 0. Resolved
- * from `__dirname` like the other Maps tests: under this vitest environment
- * `new URL(rel, import.meta.url)` resolves against `http://localhost:3000`.
- */
 function loadFont(name: string): Uint8Array {
   return new Uint8Array(readFileSync(join(__dirname, "assets/ui/fonts", name)));
 }
@@ -60,18 +55,13 @@ describe.each(FONT_NAMES)("ttf metrics: %s", (name) => {
   });
 });
 
-/**
- * A minimal font with a format 12 cmap, since none of the bundled faces has one.
- * Advances are 100 + 10 * glyphId for the eight hmtx records. U+0041..U+0043 map
- * to glyphs 5..7, and U+1F600..U+1F601 map to glyph 20, past numberOfHMetrics.
- */
 function syntheticFormat12Font(): Uint8Array {
   const numHMetrics = 8;
   const groups: [number, number, number][] = [
     [0x41, 0x43, 5],
     [0x1f600, 0x1f601, 20],
   ];
-  const headOffset = 76; // 12-byte directory header + 4 records of 16 bytes
+  const headOffset = 76;
   const hheaOffset = headOffset + 54;
   const hmtxOffset = hheaOffset + 36;
   const cmapOffset = hmtxOffset + 4 * numHMetrics;
@@ -129,7 +119,7 @@ describe("ttf metrics: format 12 cmap", () => {
     expect(font.descender).toBe(-200);
     expect(font.advance(0x41)).toBe(150);
     expect(font.advance(0x43)).toBe(170);
-    expect(font.advance(0x1f600)).toBe(170); // glyph 20: the last record, glyph 7
+    expect(font.advance(0x1f600)).toBe(170);
     expect(font.advance(0x1f601)).toBe(170);
   });
 

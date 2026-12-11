@@ -1,14 +1,7 @@
-/**
- * The Maps scatter (#750): the points a Fill scatters its Stamps on, sampled
- * over the whole page inside the area it covers and the same set for one seed
- * every time.
- */
-
 import { describe, expect, it, vi } from "vitest";
 import type { MapPoint } from "./maps";
 import { newScatterSeed, scatterPoints } from "./scatter";
 
-/** A square ring 40 mm a side, with its top-left corner at `origin`. */
 function square(origin = 0, size = 40): MapPoint[] {
   return [
     [origin, origin],
@@ -18,14 +11,12 @@ function square(origin = 0, size = 40): MapPoint[] {
   ];
 }
 
-/** Whether a point lies inside the square `square()` draws, holes aside. */
 function inSquare(point: MapPoint, origin = 0, size = 40): boolean {
   return (
     point[0] > origin && point[0] < origin + size && point[1] > origin && point[1] < origin + size
   );
 }
 
-/** The page the tests scatter over, in millimetres. */
 const PAGE_MM = 60;
 
 describe("scatterPoints", () => {
@@ -44,7 +35,6 @@ describe("scatterPoints", () => {
       expect(inSquare(point)).toBe(true);
       expect(inSquare(point, 15, 10)).toBe(false);
     }
-    // The hole takes room the outer ring alone would have scattered into.
     expect(points.length).toBeLessThan(scatterPoints([square()], 5, 3, PAGE_MM, PAGE_MM).length);
   });
 
@@ -61,8 +51,6 @@ describe("scatterPoints", () => {
   });
 
   it("keeps a spot inside two overlapping areas at the same page point", () => {
-    // Both areas are sampled in page space from the same seed, so a spot the
-    // old and the new area both cover does not slide with the area.
     const before = scatterPoints([square(0)], 6, 9, PAGE_MM, PAGE_MM);
     const after = scatterPoints([square(10)], 6, 9, PAGE_MM, PAGE_MM);
 

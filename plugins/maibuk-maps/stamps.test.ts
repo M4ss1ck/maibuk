@@ -1,9 +1,3 @@
-/**
- * The Maps Stamps (#749): the built-in art a Stamp ref resolves to, and the
- * scale bar's maths, which picks the distance a bar can label in the room the
- * page leaves it.
- */
-
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -21,7 +15,6 @@ import {
   type StampNameKey,
 } from "./stamps";
 
-/** The built-in Stamps, in the order the art set lists them. */
 const ORDERED_IDS = [
   "capital",
   "city",
@@ -47,7 +40,6 @@ const ORDERED_IDS = [
   "scale-bar",
 ];
 
-/** The Stamps drawn in-house or from one-colour sources: every part recolours. */
 const ONE_COLOUR_IDS = [
   "town",
   "village",
@@ -64,10 +56,8 @@ const ONE_COLOUR_IDS = [
   "marker",
 ];
 
-/** The Stamps whose own art keeps its colours, so it never takes the Stamp's. */
 const MULTI_COLOUR_IDS = ["capital", "city", "castle", "temple", "volcano", "mountain", "tree"];
 
-/** The Stamps derived from Azgaar's Fantasy Map Generator art. */
 const AZGAAR_IDS = [
   "capital",
   "city",
@@ -81,10 +71,8 @@ const AZGAAR_IDS = [
   "compass-rose",
 ];
 
-/** The padding each art box carries on every side, as a fraction of its size. */
 const PAD = 0.04;
 
-/** Points along one path `d`, dense enough on curves to bound the ink. */
 function pathPoints(d: string): [number, number][] {
   const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) ?? [];
   const points: [number, number][] = [];
@@ -99,7 +87,6 @@ function pathPoints(d: string): [number, number][] {
   const more = () => index < tokens.length && !/[A-Za-z]/.test(tokens[index]);
   const at = (px: number, py: number) => points.push([px, py]);
 
-  // An arc as its centre form, then sampled; a cubic as a sampled Bezier.
   const arc = (rx: number, ry: number, x2: number, y2: number, large: number, sweep: number) => {
     const dx = (x - x2) / 2;
     const dy = (y - y2) / 2;
@@ -163,7 +150,6 @@ function pathPoints(d: string): [number, number][] {
         at(x, y);
       }
     } else if (upper === "C" || upper === "Q") {
-      // Sampled, not just the control points, so the box is the curve's own.
       const count = upper === "C" ? 3 : 2;
       while (more()) {
         const pairs: [number, number][] = [];
@@ -206,7 +192,6 @@ function pathPoints(d: string): [number, number][] {
   return points;
 }
 
-/** One art's ink extent: its parts' points, each widened by half its stroke. */
 function inkBox(
   parts: readonly { d: string; strokeWidth?: number }[]
 ): [number, number, number, number] {
@@ -311,8 +296,6 @@ describe("the base Stamp art", () => {
   it("winds the cartouche ribbon's two tails the same way, so both ends match", () => {
     const art = stampArt("base:cartouche");
     if (art === undefined) throw new Error("the cartouche art is missing");
-    // Under the nonzero fill rule a tail wound against its scroll roll cancels
-    // their overlap, so each tail must turn the same way as the other.
     const tails = art.parts[0].d
       .split("M")
       .map((sub) => sub.trim())
@@ -339,14 +322,10 @@ describe("the base Stamp art", () => {
     const capital = stampArt("base:capital");
     if (capital === undefined) throw new Error("the capital art is missing");
 
-    // The illustrated burg set paints white open fills and #3e3e4b open
-    // strokes, so the walls are white lines over a fixed colour instead of
-    // disappearing into the Element's colour.
     expect(capital.parts.some((part) => part.fill === "#ffffff")).toBe(true);
     expect(capital.parts.some((part) => part.stroke === "#3e3e4b")).toBe(true);
     const mountain = stampArt("base:mountain");
     if (mountain === undefined) throw new Error("the mountain art is missing");
-    // The relief set paints its open strokes #5c5c70.
     expect(mountain.parts.some((part) => part.stroke === "#5c5c70")).toBe(true);
   });
 
@@ -367,7 +346,6 @@ describe("the base Stamp art", () => {
       if (id === "scale-bar") continue;
       const [left, top, width, height] = art.viewBox;
       const box = inkBox(art.parts);
-      // 4% of the art's own size on each side, so the box is the art's width.
       expect(left, `${id} left`).toBeCloseTo(box[0] - (box[2] - box[0]) * PAD, 1);
       expect(top, `${id} top`).toBeCloseTo(box[1] - (box[3] - box[1]) * PAD, 1);
       expect(left + width, `${id} right`).toBeCloseTo(box[2] + (box[2] - box[0]) * PAD, 1);
@@ -386,13 +364,10 @@ describe("the base Stamp art", () => {
 
   it("builds the catalog key a Stamp's name lives under", () => {
     for (const id of BASE_STAMP_IDS) expect(stampNameKey(id)).toBe(`stamp.${id}`);
-    // The Insert tool places the capital until the author picks another.
     expect(DEFAULT_STAMP_ID).toBe("capital");
   });
 
   it("refuses a key for an id the built-in set does not carry", () => {
-    // The type is the guard: only a built-in id reaches a catalog key, so a typo
-    // fails the build instead of drawing a Stamp with no name.
     // @ts-expect-error an id outside BASE_STAMP_IDS has no catalog key.
     const unknown: StampNameKey = stampNameKey("nope");
     expect(unknown).toBe("stamp.nope");
@@ -407,8 +382,6 @@ describe("the base Stamp art", () => {
     for (const id of MULTI_COLOUR_IDS) {
       expect(stampTakesColour(baseStampRef(id)), id).toBe(false);
     }
-    // The scale bar draws in the Stamp's colour; a ref this build does not
-    // know draws nothing, so nothing of it could recolour.
     expect(stampTakesColour(SCALE_BAR_STAMP_REF)).toBe(true);
     expect(stampTakesColour("custom:portrait")).toBe(false);
   });
@@ -425,8 +398,6 @@ describe("the base Stamp art", () => {
 
 describe("scaleBarLayout", () => {
   it("labels the largest round distance that fits a 6x9 page", () => {
-    // 152.4 mm of page stands for 1000 km, so 40 mm of bar can label 262 km;
-    // the largest round number below that is 200 km, drawn 30.48 mm long.
     const layout = scaleBarLayout(152.4, 1000, 40);
 
     expect(layout.distance).toBe(200);
@@ -434,7 +405,6 @@ describe("scaleBarLayout", () => {
   });
 
   it("keeps the bar at the limit when a round distance lands exactly on it", () => {
-    // 200 mm of page stands for 1000 km, so 40 mm of bar is exactly 200 km.
     expect(scaleBarLayout(200, 1000, 40)).toEqual({ distance: 200, lengthMm: 40 });
   });
 

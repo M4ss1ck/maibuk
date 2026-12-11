@@ -1,10 +1,3 @@
-/**
- * The Maps Fills (#748): pouring one colour into a face, and keeping every
- * Fill on its face after an edit. Every test pours through `pourFill` and
- * reconciles through `reconcileFills` with real Map Lines, in page millimetres,
- * so the rules are the ones the editor runs.
- */
-
 import { describe, expect, it } from "vitest";
 import { type Face, deepestPoint, faceAt, findFaces, GAP_TOLERANCE_MM } from "./faces";
 import { type MakeFill, pourFill, reconcileFills } from "./fills";
@@ -16,7 +9,6 @@ import {
   type MapPoint,
 } from "./maps";
 
-/** A Map Line that encloses Fills, which is what a face is built from. */
 function line(
   id: string,
   points: MapPoint[],
@@ -38,7 +30,6 @@ function line(
   };
 }
 
-/** A closed rectangle, drawn corner by corner. */
 function rectangle(
   id: string,
   x0: number,
@@ -59,7 +50,6 @@ function rectangle(
   );
 }
 
-/** A Fill maker that names each Fill in turn, the way the editor does. */
 function fillMaker(prefix = "fill"): MakeFill {
   let count = 0;
   return (anchor, color) => {
@@ -76,29 +66,24 @@ function fillMaker(prefix = "fill"): MakeFill {
   };
 }
 
-/** The one Fill an array holds. */
 function onlyFill(elements: readonly MapElement[]): MapFillElement {
   const fills = elements.filter((element): element is MapFillElement => element.kind === "fill");
   expect(fills).toHaveLength(1);
   return fills[0];
 }
 
-/** Every Fill an array holds, in array order. */
 function fillsOf(elements: readonly MapElement[]): MapFillElement[] {
   return elements.filter((element): element is MapFillElement => element.kind === "fill");
 }
 
-/** The Map Lines an elements array holds. */
 function linesOf(elements: readonly MapElement[]): MapLineElement[] {
   return elements.filter((element): element is MapLineElement => element.kind === "line");
 }
 
-/** The face a Fill's anchor lies in, from the elements the Fill is drawn over. */
 function faceOf(elements: readonly MapElement[], fill: MapFillElement): Face | null {
   return faceAt(findFaces(linesOf(elements)), fill.anchor);
 }
 
-/** Whether a Fill sits on the deepest point of `face`. */
 function expectAtDeepest(fill: MapFillElement, face: Face | null): void {
   if (face === null) throw new Error("the Fill's anchor lies in no face");
   const [x, y] = deepestPoint(face);
@@ -342,7 +327,6 @@ describe("reconcileFills", () => {
     expect(fills.map((fill) => fill.id).sort()).toEqual([original.id, `${original.id}-2`]);
     const faces = findFaces(linesOf(after));
     for (const fill of fills) expectAtDeepest(fill, faceAt(faces, fill.anchor));
-    // The copy sits directly after the Fill it was copied from.
     const originalIndex = reconciled.findIndex((element) => element.id === original.id);
     expect(reconciled[originalIndex + 1]).toMatchObject({ id: `${original.id}-2` });
   });
@@ -420,7 +404,6 @@ describe("reconcileFills", () => {
 });
 
 describe("reconcileFills after a move", () => {
-  /** The Elements with one Map Line shifted by `dx`, `dy`, as `moveElement` shifts it. */
   function shifted(elements: MapElement[], id: string, dx: number, dy: number): MapElement[] {
     return elements.map((element) =>
       element.id === id && element.kind === "line"
@@ -434,7 +417,6 @@ describe("reconcileFills after a move", () => {
     elements = pourFill(elements, [20, 20], "#c8d5a3", fillMaker());
     const [poured] = fillsOf(elements);
 
-    // 50 mm is more than the 20 mm square, so the old anchor lies outside it.
     const reconciled = reconcileFills(elements, shifted(elements, "ring", 50, 5), {
       dx: 50,
       dy: 5,
@@ -448,8 +430,6 @@ describe("reconcileFills after a move", () => {
   });
 
   it("carries a Fill however the faces round the moved corners", () => {
-    // A drag lands on any offset, and faces are built from paths written to
-    // the hundredth of a millimetre, so the moved ring is a rounding away.
     let elements: MapElement[] = [rectangle("ring", 94.3, 56.2, 134.3, 96.2)];
     elements = pourFill(elements, [114.3, 76.2], "#c8d5a3", fillMaker());
 
@@ -474,7 +454,6 @@ describe("reconcileFills after a move", () => {
     elements = pourFill(elements, [30, 50], "#4a90c2", maker);
     const land = fillsOf(elements).find((fill) => fill.content.color === "#c8d5a3");
     if (land === undefined) throw new Error("no land Fill");
-    // Centre the lake on the land Fill's anchor.
     const dx = land.anchor[0] - 30;
     const dy = land.anchor[1] - 50;
 
@@ -511,7 +490,6 @@ describe("reconcileFills after a move", () => {
 });
 
 describe("Area Fills", () => {
-  /** An Area Fill over a 20 mm square around `anchor`, with its own outline. */
   function areaFill(id: string, anchor: MapPoint = [10, 10]): MapFillElement {
     return {
       id,

@@ -57,9 +57,6 @@ import {
   index,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -122,7 +119,6 @@ describe("Maps page", () => {
       const startFrom = within(dialog).getByRole("radiogroup", { name: en["create.template"] });
       const blank = within(startFrom).getByRole("radio", { name: en["template.blank"] });
       await tabTo(user, blank);
-      // Blank, then the first Template, then Archipelago.
       await user.keyboard("{ArrowDown}");
       await user.keyboard("{ArrowDown}");
       await waitFor(() =>
@@ -197,7 +193,6 @@ describe("Maps page", () => {
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: es["create.title"] });
       const startFrom = within(dialog).getByRole("radiogroup", { name: es["create.template"] });
-      // Blank first, then each Template in the picker's order, every label Spanish.
       const blank = within(startFrom).getByRole("radio", { name: es["template.blank"] });
       await tabTo(user, blank);
       for (const label of [
@@ -361,7 +356,6 @@ describe("Maps Commands and host requests", () => {
         expect(runtime.editor?.getSnapshot().styleId).toBe(style);
       }
 
-      // Each switch is one history step, so undo walks back through them.
       runtime.editor?.undo();
       expect(runtime.editor?.getSnapshot().styleId).toBe("night");
       runtime.editor?.undo();
@@ -444,7 +438,6 @@ describe("Maps Commands and host requests", () => {
 });
 
 describe("Maps Canvas Reference source", () => {
-  /** Deletes a Map through the same store the Plugin writes with. */
   async function removeStoredMap(storage: Map<string, unknown>, id: string): Promise<void> {
     await createMapStore({
       get: async ({ key }) => storage.get(key),
@@ -473,7 +466,6 @@ describe("Maps Canvas Reference source", () => {
           { id: "m3", title: "Loose" },
         ],
       });
-      // The rows stay text only: the picture rides on a resolve answer (#847).
       const { rows } = result as { rows: Array<Record<string, unknown>> };
       expect(rows.some((row) => "image" in row)).toBe(false);
     } finally {
@@ -524,7 +516,6 @@ describe("Maps Canvas Reference source", () => {
         source: "maps",
         ids: ["m1", "m3"],
       })) as Record<string, { status: string; image?: string }>;
-      // Each present answer carries the Map's own index preview (#847).
       expect(answer).toEqual({
         m1: {
           status: "present",
@@ -664,8 +655,6 @@ describe("Map editor Commands", () => {
     expect(effectiveShortcuts("plugin.maibuk-maps.rectangleTool", {}, false)).toContainEqual(["r"]);
     expect(effectiveShortcuts("plugin.maibuk-maps.polygonTool", {}, false)).toContainEqual(["s"]);
     expect(effectiveShortcuts("plugin.maibuk-maps.eraserTool", {}, false)).toContainEqual(["e"]);
-    // Mod+Shift+r is core `editor.alignRight` in the editor, which no route
-    // shows beside the Map page, so the binding is live here.
     expect(effectiveShortcuts("plugin.maibuk-maps.roughen", {}, false)).toContainEqual([
       "Mod+Shift+r",
     ]);
@@ -673,7 +662,6 @@ describe("Map editor Commands", () => {
 });
 
 describe("Map editor Place dialog", () => {
-  /** The portrait page `mapStorage` gives its Map: 6 by 9 inches. */
   const PAGE = { preset: "portrait" as const, widthMm: 152.4, heightMm: 228.6 };
 
   it("places the Map in a Chapter by keyboard, with its alt text and one log line", async () => {
@@ -691,11 +679,9 @@ describe("Map editor Place dialog", () => {
       await user.keyboard("{Enter}");
 
       const dialog = await screen.findByRole("dialog", { name: en["place.title"] });
-      // The Map's own name is the alt text until the author edits it.
       const alt = within(dialog).getByRole("textbox", { name: en["place.alt"] });
       expect(alt).toHaveValue("Coast");
 
-      // The picker lists the Map's Book's Chapters and Notes.
       await within(dialog).findByLabelText(en["place.target"]);
       await pickOption(user, en["place.target"], "Chapter One", dialog);
 
@@ -738,7 +724,6 @@ describe("Map editor Place dialog", () => {
     const storage = mapStorage([]);
     const { host, runtime, insert } = placeHostFor(storage);
     try {
-      // 80% of the cap in bytes is over it as a data URI at every quality.
       frameStandIn(runtime.editor, new Uint8Array(Math.floor(INSERT_IMAGE_CAP_BYTES * 0.8)));
       expect(await runtime.openMap("m1")).toBe(true);
       const page = await host.renderPage(MAP_PAGE_ID);
@@ -790,8 +775,6 @@ describe("Map editor Place dialog", () => {
   });
 
   it("fits the target picker to the host's cap, with a Library past 2,000 Chapters", async () => {
-    // A long Book: more Chapters than the host accepts in one option list, each
-    // title well past the length one label may carry.
     const longTitle = "The Northern Reach ".repeat(40);
     const chapters = Array.from({ length: PLUGIN_UI_LIMITS.maxOptions + 100 }, (_, index) => ({
       ...PLACE_CHAPTERS[0],
@@ -813,17 +796,13 @@ describe("Map editor Place dialog", () => {
       const dialog = await screen.findByRole("dialog", { name: en["place.title"] });
       const trigger = await within(dialog).findByLabelText(en["place.target"]);
 
-      // The page asked for no option list the host would refuse.
       expect(page.violations).toEqual([]);
 
       await tabTo(user, trigger);
       await user.keyboard("{Enter}");
       const listbox = await screen.findByRole("listbox");
-      // By selector: a role query over 2000 rows is most of the test's time.
       const options = [...listbox.querySelectorAll<HTMLElement>('[role="option"]')];
       expect(options).toHaveLength(PLUGIN_UI_LIMITS.maxOptions);
-      // The first Chapter is still offered, its title cut to the host's 512-code
-      // unit cap instead of going whole.
       const first = options[0];
       expect(first).toHaveAccessibleName(/^1 The Northern Reach/);
       expect((first.textContent ?? "").length).toBe(512);
@@ -850,8 +829,6 @@ describe("Map editor Place dialog", () => {
       const dialog = await screen.findByRole("dialog", { name: en["place.title"] });
       const alt = within(dialog).getByRole("textbox", { name: en["place.alt"] });
 
-      // Pasted whole, so the field takes the 600 characters in one edit and
-      // keeps only what the insert message's envelope margin leaves room for.
       await tabTo(user, alt);
       await user.keyboard("{Control>}a{/Control}");
       await user.paste("x".repeat(600));

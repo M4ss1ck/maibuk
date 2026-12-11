@@ -1,9 +1,3 @@
-/**
- * Map editor uploads (#756): Custom Stamps, Map Images, and their names and tiles.
- * Every action is reached with `user-event` key presses and asserted by what
- * the host drew and stored; shared fixtures are in `test-support.tsx` (#850).
- */
-
 import { type ReactElement } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,9 +26,6 @@ import {
   tabToUpload,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -55,8 +46,6 @@ describe("Map editor uploads (#756)", () => {
       expect(upload).toHaveFocus();
       await user.keyboard("{Enter}");
 
-      // The picture lands in the Library under its file name, and the Frame's
-      // sanitized bytes are what the Library keeps.
       await waitFor(() => expect(storedAssets(storage)).toHaveLength(1));
       const [row] = storedAssets(storage);
       expect(row).toMatchObject({
@@ -72,7 +61,6 @@ describe("Map editor uploads (#756)", () => {
         data: Buffer.from(svgBytes()).toString("base64"),
       });
 
-      // It lands at the page centre, selected, as a Custom Stamp.
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(1));
       const stamp = runtime.editor?.getSnapshot().elements[0] as MapStampElement;
       expect(stamp).toMatchObject({
@@ -84,8 +72,6 @@ describe("Map editor uploads (#756)", () => {
       expect(runtime.editor?.getSnapshot().selectedId).toBe(stamp.id);
       expect(runtime.editor?.getSnapshot().currentStampId).toBe(`custom:${row.id}`);
 
-      // The grid lists the Custom Stamp as the picked tile, drawing the
-      // uploaded picture itself, and the Place button names it.
       const tile = await screen.findByRole("button", { name: "banner" });
       await waitFor(() => expect(tile.children).toHaveLength(2));
       await waitFor(() =>
@@ -143,7 +129,6 @@ describe("Map editor uploads (#756)", () => {
       });
       expect(runtime.editor?.getSnapshot().selectedId).toBe(image.id);
 
-      // The panel offers the Map Image's own controls.
       await screen.findByRole("slider", { name: en["properties.image.opacity"] });
       expect(
         screen.getByRole("switch", { name: en["properties.image.exportable"] })
@@ -160,7 +145,6 @@ describe("Map editor uploads (#756)", () => {
     const { host, runtime } = await openEditor(storage);
     frameStandIn(runtime.editor, undefined, ingested);
     const page = await host.renderPage(MAP_PAGE_ID);
-    // A file name is as long as a path allows: this one is far past the bound.
     const fileName = `${"Beacon of the Northern Reach ".repeat(10)}.svg`;
     try {
       host.files.queuePick({ name: fileName, bytes: svgBytes() });
@@ -171,14 +155,11 @@ describe("Map editor uploads (#756)", () => {
       expect(upload).toHaveFocus();
       await user.keyboard("{Enter}");
 
-      // The Library keeps the file's own stem, cut the way a Map's name is, so
-      // the row and the Stamp picker draw it inside the host's own limits.
       await waitFor(() => expect(storedAssets(storage)).toHaveLength(1));
       const [row] = storedAssets(storage);
       const stem = fileName.slice(0, fileName.length - ".svg".length);
       expect(row.name).toBe(stem.slice(0, MAX_NAME_LENGTH));
       expect(row.name).toHaveLength(MAX_NAME_LENGTH);
-      // The host refused no label the page sent it.
       expect(page.violations).toEqual([]);
 
       await page.unmount();
@@ -208,8 +189,6 @@ describe("Map editor uploads (#756)", () => {
       const { host, runtime } = await openEditor(storage, language);
       const page = await host.renderPage(MAP_PAGE_ID);
       try {
-        // The Map holds the picture the row describes, and the row's kind names
-        // the Element, instead of leaving the author with its flags alone (#756).
         expect(runtime.editor?.getSnapshot().elements[0]?.kind).toBe("image");
         await openLayers(userEvent.setup({ delay: null }), catalog["chrome.layers"]);
         await waitFor(() =>
@@ -233,7 +212,6 @@ describe("Map editor uploads (#756)", () => {
       use: "stamp",
     } as const;
     seedAsset(storage, { ...row, id: "a1", name: "Keep" });
-    // A picture past what one tile may carry inside the page's UI tree.
     const heavy = "A".repeat(150_001);
     storage.set(ASSETS_KEY, [...storedAssets(storage), { ...row, id: "a2", name: "Atlas scan" }]);
     storage.set(assetKey("a2"), { ...row, id: "a2", name: "Atlas scan", data: heavy });
@@ -249,8 +227,6 @@ describe("Map editor uploads (#756)", () => {
       );
       expect(tilePicture(keep)).not.toContain("stroke-dasharray");
 
-      // The heavy one stays a dashed frame under its name, and its bytes never
-      // enter the page.
       const scan = screen.getByRole("button", { name: "Atlas scan" });
       expect(tilePicture(scan)).toContain("stroke-dasharray");
       expect(tilePicture(scan)).not.toContain("<image");

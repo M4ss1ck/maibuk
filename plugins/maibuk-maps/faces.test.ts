@@ -1,17 +1,8 @@
-/**
- * The Maps faces (#748): the areas Map Lines enclose, which a Fill follows.
- * Every fact here is a value the editor can rely on: crossing and touching
- * lines bound the areas between them, a near-miss closes and a wider gap does
- * not, a line that does not enclose Fills is ignored, and the deepest point of
- * a face stays inside it. All real page millimetres.
- */
-
 import { describe, expect, it } from "vitest";
 import { deepestPoint, faceAt, findFaces, GAP_TOLERANCE_MM, nodeLines } from "./faces";
 import { shapeOutline } from "./geometry";
 import type { MapLineElement, MapPoint, MapShape } from "./maps";
 
-/** A Map Line that encloses Fills, which is what a face is built from. */
 function line(
   id: string,
   points: MapPoint[],
@@ -33,7 +24,6 @@ function line(
   };
 }
 
-/** A closed rectangle, drawn corner by corner. */
 function rectangle(
   id: string,
   x0: number,
@@ -54,12 +44,10 @@ function rectangle(
   );
 }
 
-/** The faces' areas in whole square millimetres, smallest first, for exact comparisons. */
 function areas(faces: ReturnType<typeof findFaces>): number[] {
   return faces.map((face) => Math.round(face.area)).sort((one, two) => one - two);
 }
 
-/** The one face with about `areaMm2` square millimetres. */
 function faceOfArea(faces: ReturnType<typeof findFaces>, areaMm2: number) {
   const found = faces.find((face) => Math.abs(face.area - areaMm2) < 1);
   if (found === undefined) throw new Error(`no face of ${areaMm2} mm2`);
@@ -137,7 +125,6 @@ describe("findFaces crossing", () => {
   it("gives three faces where two closed rectangles overlap", () => {
     const faces = findFaces([rectangle("one", 0, 0, 40, 40), rectangle("two", 20, 20, 60, 60)]);
 
-    // The two arms of each rectangle, and the corner both share.
     expect(areas(faces)).toEqual([400, 1200, 1200]);
   });
 
@@ -179,10 +166,6 @@ describe("findFaces touching", () => {
 
 describe("findFaces degenerate", () => {
   it("gives no face for the ring an island's own lines tile exactly", () => {
-    // The sea, and an island inside it that one divider splits in two. The
-    // island's ring comes back beside the two faces the divider makes of it,
-    // and its interior is exactly those two: it covers no ground of its own, so
-    // a Fill poured there would fight the one in the province beside it.
     const faces = findFaces([
       rectangle("sea", 0, 0, 100, 100),
       rectangle("island", 20, 20, 60, 60),
@@ -212,7 +195,6 @@ describe("findFaces nested", () => {
 });
 
 describe("findFaces gap tolerance", () => {
-  /** A square whose last corner stops `gapMm` short of closing it. */
   function almostClosed(gapMm: number): MapLineElement {
     return line("ring", [
       [0, 0],
@@ -237,9 +219,6 @@ describe("findFaces gap tolerance", () => {
   });
 
   it("leaves ends that already meet at a junction where they are, beside a nearer line", () => {
-    // Three borders meet exactly at (20, 20); a fourth line passes 1 mm away.
-    // Snapping the junction ends onto it would bend the upright border and
-    // move area between the faces above.
     const faces = findFaces([
       rectangle("box", 0, 0, 40, 40),
       line("west", [
@@ -263,8 +242,6 @@ describe("findFaces gap tolerance", () => {
   });
 
   it("does not close a short line onto itself when both its ends meet other lines", () => {
-    // A border cutting a corner off the box: its ends are under 2 mm apart,
-    // but each one already lies on the box.
     const faces = findFaces([
       rectangle("box", 0, 0, 40, 40),
       line("corner", [
@@ -308,7 +285,6 @@ describe("findFaces curved lines and Shapes", () => {
 
     expect(faces).toHaveLength(1);
     const circle = Math.PI * radius * radius;
-    // A straight 8-gon would cover 1131 mm2; the drawn curve stays on the circle.
     expect(faces[0].area).toBeGreaterThan(1200);
     expect(Math.abs(faces[0].area - circle) / circle).toBeLessThan(0.02);
   });

@@ -1,9 +1,3 @@
-/**
- * The Maps scene (#745): smoothing a Pencil stroke, turning points into an SVG
- * path, serializing a whole Map to SVG for the Frame and the list preview, and
- * the immutable element operations the Elements list calls.
- */
-
 import { describe, expect, it } from "vitest";
 import type { AssetIndexEntry, CustomFill } from "./assets";
 import {
@@ -94,7 +88,6 @@ function fill(
   };
 }
 
-/** A closed square Map Line, `sizeMm` across, with its top-left corner at `offsetMm`. */
 function ring(id: string, sizeMm = 40, offsetMm = 0): MapLineElement {
   return line(
     id,
@@ -121,7 +114,6 @@ function mapWith(
   return { page: { preset, ...page }, elements };
 }
 
-/** The 20 mm square at (0, 0), as an Area Fill's own outline. */
 const AREA_OUTLINE: MapFillOutline = {
   points: [
     [0, 0],
@@ -133,12 +125,10 @@ const AREA_OUTLINE: MapFillOutline = {
   roughened: false,
 };
 
-/** An Area Fill over `AREA_OUTLINE`, in the default land colour. */
 function areaFill(overrides: Partial<MapFillElement> = {}): MapFillElement {
   return fill("forest", [10, 10], { outline: AREA_OUTLINE, ...overrides });
 }
 
-/** The paths of one Element's primitives, which an Area Fill's content draws. */
 function pathsOf(shapes: readonly SceneShape[]): LineShape[] {
   return shapes.filter((shape): shape is LineShape => !("text" in shape));
 }
@@ -208,7 +198,6 @@ describe("smoothStroke", () => {
 });
 
 describe("linePath", () => {
-  /** The path of a line whose segments are curved unless `curves` says otherwise. */
   function path(
     points: [number, number][],
     curves: boolean[] = points.slice(1).map(() => true),
@@ -291,7 +280,6 @@ describe("linePath", () => {
 });
 
 describe("lineShapes", () => {
-  /** A straight two-point line, which makes each preset's geometry easy to read. */
   function straight(extra: Partial<MapLineElement> = {}): MapLineElement {
     return line(
       "line",
@@ -489,8 +477,6 @@ describe("lineShapes", () => {
     const d = shapes[0].d;
     const start = /^M\s*(-?[\d.]+)\s+(-?[\d.]+)/.exec(d);
     expect(start).not.toBeNull();
-    // The last coordinate pair the path draws is the first point again, so the
-    // ink loop meets itself instead of leaving a break at the seam.
     const end = /(-?[\d.]+)\s+(-?[\d.]+)\s*$/.exec(d);
     expect(end).not.toBeNull();
     expect(Number(end?.[1])).toBeCloseTo(Number(start?.[1]), 5);
@@ -659,7 +645,6 @@ describe("sceneToSvg", () => {
 });
 
 describe("Stamp rendering", () => {
-  /** A marker Stamp 12 mm wide, centred on (100, 50), upright, in the map ink. */
   function stamp(overrides: Partial<MapStampElement> = {}): MapStampElement {
     return {
       id: "stamp",
@@ -674,7 +659,6 @@ describe("Stamp rendering", () => {
     };
   }
 
-  /** A scale bar Stamp 40 mm wide, centred on (100, 50), reading the default scale. */
   function scaleBar(overrides: Partial<MapStampElement> = {}): MapStampElement {
     return stamp({
       name: "Scale",
@@ -701,7 +685,6 @@ describe("Stamp rendering", () => {
       dash: null,
       fill: LINE_STROKE,
       opacity: 1,
-      // The marker's own 10.8mm-wide art box at a 12 mm width, centred.
       transform: "translate(100 50) scale(1.111) translate(0 0)",
     });
     expect(shape.d).toMatch(/^M -5 0 /);
@@ -751,13 +734,7 @@ describe("Stamp rendering", () => {
   it("paints the compass rose in the Map Style and recolours its ink with the Stamp", () => {
     const rose = (styleId: string, color?: string): LineShape[] =>
       pathsOf(
-        sceneShapes(
-          // No colour of its own, as a Template lays it down: the Style's ink.
-          [stamp({ stampRef: "base:compass-rose", color })],
-          152.4,
-          152.4,
-          styleId
-        )[0]
+        sceneShapes([stamp({ stampRef: "base:compass-rose", color })], 152.4, 152.4, styleId)[0]
       );
     for (const styleId of ["atlas", "night"] as const) {
       const [body, shade] = rose(styleId);
@@ -779,7 +756,6 @@ describe("Stamp rendering", () => {
         sceneShapes([stamp({ stampRef: `base:${id}`, color: "#a82779" })], 152.4, 152.4)[0]
       );
       expect(ink.length, id).toBeGreaterThan(0);
-      // The art keeps every colour it owns: no shape takes the Stamp's ink.
       expect(
         other.map((shape) => shape.fill),
         id
@@ -804,13 +780,11 @@ describe("Stamp rendering", () => {
     const shapes = sceneShapes([scaleBar()], 152.4, 152.4)[0];
     const paths = pathsOf(shapes);
 
-    // 40 mm of a 152.4 mm page reading 1000 km labels 200 km, so 30.48 mm of bar.
     expect(paths).toHaveLength(4);
     expect(paths[0]).toMatchObject({ fill: LINE_STROKE, stroke: null, strokeWidth: 0 });
     expect(paths[1]).toMatchObject({ fill: null, stroke: LINE_STROKE });
     expect(paths[2]).toMatchObject({ fill: LINE_STROKE, stroke: null });
     expect(paths[3]).toMatchObject({ fill: null, stroke: LINE_STROKE });
-    // The bar straddles the Stamp's point, turned with it.
     expect(paths[0].d).toMatch(/^M -15.24 -1.83 /);
     expect(paths[0].transform).toBe("translate(100 50)");
 
@@ -841,7 +815,6 @@ describe("Stamp rendering", () => {
   });
 
   it("splits the bar into five segments when the distance starts with a five", () => {
-    // 200 mm of page stands for 1000 km, so a 100 mm bar is exactly 500 km.
     const shapes = sceneShapes(
       [scaleBar({ transform: { x: 100, y: 50, size: 100, rotation: 0 } })],
       200,
@@ -860,20 +833,15 @@ describe("Stamp rendering", () => {
 
     const bar = sceneToSvg(mapWith([scaleBar()], "portrait"));
     expect(bar).toContain("<text ");
-    // A text drawn at a point still carries the point it starts at; only a
-    // text following a baseline leaves x and y off (#751).
     expect(bar).toMatch(/<text x="/);
     expect(bar).toContain(">0</text>");
     expect(bar).toContain(">200 km</text>");
     expect(bar).toContain('text-anchor="end"');
-    // The one font constant, escaped for the attribute it lands in, so an
-    // exported SVG draws the frame's face instead of the renderer's default.
     expect(bar).toContain(`font-family="${TEXT_FONT_FAMILY.replace(/'/g, "&apos;")}"`);
   });
 });
 
 describe("Map Label rendering", () => {
-  /** A Map Label reading "The Reach" 40 mm wide at (20, 30), upright and flat. */
   function label(overrides: Partial<MapLabelElement> = {}): MapLabelElement {
     return {
       id: "reach",
@@ -896,7 +864,6 @@ describe("Map Label rendering", () => {
     };
   }
 
-  /** The baseline path an SVG defines for a label, and the id its text follows it by. */
   function baselineOf(svg: string): { id: string; d: string } {
     const match = /<path id="(label-path-[0-9a-f]+)" d="([^"]+)"\/>/.exec(svg);
     if (match === null) throw new Error("the label wrote no baseline path");
@@ -907,8 +874,6 @@ describe("Map Label rendering", () => {
     const svg = sceneToSvg(mapWith([label({ bend: 8 })]));
     const baseline = baselineOf(svg);
 
-    // The bend of 8 lifts the middle of the chord 8 mm, so the curve's control
-    // point, which it only reaches half way to, sits 16 mm up.
     expect(baseline.d).toBe("M 0 30 Q 20 14 40 30");
     expect(svg).toContain(
       `<textPath href="#${baseline.id}" startOffset="50%">The Reach</textPath>`
@@ -919,8 +884,6 @@ describe("Map Label rendering", () => {
     const svg = sceneToSvg(mapWith([label()]));
     const baseline = baselineOf(svg);
 
-    // A bend of 0 keeps the control point on the chord's middle, so the curve
-    // draws straight, and one code path draws every label.
     expect(baseline.d).toBe("M 0 30 Q 20 30 40 30");
     expect(svg).toContain(`href="#${baseline.id}"`);
   });
@@ -928,10 +891,6 @@ describe("Map Label rendering", () => {
   it("writes no x or y on text that follows a baseline (#751)", () => {
     const svg = sceneToSvg(mapWith([label()]));
 
-    // Chromium drops the textPath when the same <text> also carries an x, so
-    // the run lays out at the origin and paints nothing. The baseline's
-    // startOffset places the label; x and y must stay off both copies of it,
-    // since the halo is the same text written first.
     const texts = [...svg.matchAll(/<text ([^>]*)>/g)].map(([, attributes]) => attributes);
     expect(texts).toHaveLength(2);
     for (const attributes of texts) {
@@ -959,8 +918,6 @@ describe("Map Label rendering", () => {
     expect(svg).toContain('letter-spacing="0.4"');
     expect(svg).toContain('text-anchor="middle"');
 
-    // With no colour of its own a label draws in the map ink, and no spacing
-    // is written at all.
     const plain = sceneToSvg(mapWith([label()]));
     expect(plain).toContain('font-family="IM Fell English"');
     expect(plain).toContain(`fill="${LINE_STROKE}"`);
@@ -980,7 +937,6 @@ describe("Map Label rendering", () => {
     expect(svg).toContain(`stroke="${MAP_STYLES.atlas.water}"`);
     expect(svg).toContain('stroke-width="0.8"');
     expect(svg).toContain('stroke-linejoin="round"');
-    // The halo is written first, unfilled, so the ink sits on top of it.
     expect(svg.indexOf('fill="none"')).toBeLessThan(svg.indexOf(`fill="${LINE_STROKE}"`));
     expect((sceneToSvg(mapWith([label({ halo: 0 })])).match(/<text /g) ?? []).length).toBe(1);
   });
@@ -995,19 +951,15 @@ describe("Map Label rendering", () => {
       fill: null,
     });
     expect(text).toMatchObject({ text: "The Reach", anchor: "middle", size: 6 });
-    // The exported picture holds the baseline definition alone: the hit path is
-    // a pointer target for the Frame, never ink on the page.
     expect(sceneToSvg(mapWith([label()])).match(/<path /g)).toHaveLength(1);
   });
 
   it("draws an empty label's placeholder italic and muted, in the label's font and halo (#798)", () => {
-    // A short prompt, so the fixed 40 mm box keeps it on one line.
     const empty = label({ text: "", font: "cinzel", color: "#8b1a1a", bend: 8 });
     const [hit, text, ...rest] = sceneShapes([empty], 203.2, 203.2, undefined, {
       labelPlaceholder: "Write",
     })[0];
 
-    // The baseline stays the hit path, so the empty label is picked as before.
     expect(hit).toMatchObject({ d: "M 0 30 Q 20 14 40 30", hitOnly: true });
     expect(text).toMatchObject({
       text: "Write",
@@ -1017,12 +969,10 @@ describe("Map Label rendering", () => {
       fill: "#8b1a1a",
       anchor: "middle",
     });
-    // The halo stays, faded with the ink, so the prompt reads over drawn land.
     expect(text).toMatchObject({ halo: { width: DEFAULT_LABEL_HALO_MM } });
     expect(rest).toEqual([]);
 
     const svg = sceneToSvg(mapWith([empty]), { labelPlaceholder: "Write" });
-    // Both copies, halo and ink, are italic and faded alike.
     const texts = [...svg.matchAll(/<text ([^>]*)>/g)].map(([, attributes]) => attributes);
     expect(texts).toHaveLength(2);
     for (const attributes of texts) {
@@ -1037,7 +987,6 @@ describe("Map Label rendering", () => {
     expect(shapes).toHaveLength(1);
     expect(shapes[0]).toMatchObject({ hitOnly: true });
     expect(sceneToSvg(mapWith([label({ text: "" })]))).not.toContain("<text");
-    // A label with text ignores the placeholder entirely.
     const [, text] = sceneShapes([label()], 203.2, 203.2, undefined, {
       labelPlaceholder: "Write your text here",
     })[0];
@@ -1067,7 +1016,6 @@ describe("Map Label rendering", () => {
     const lines = label({ text: "North\nSea", bend: 8, rotation: 30, sizing: "auto" });
     const [hit, text] = sceneShapes([lines], 203.2, 203.2)[0];
 
-    // The hit path is the box's outline: no one baseline runs under both lines.
     expect(hit).toMatchObject({ hitOnly: true });
     expect((hit as { d: string }).d).toMatch(/^M .* Z$/);
     expect(text).toMatchObject({
@@ -1078,8 +1026,6 @@ describe("Map Label rendering", () => {
     });
     expect(text).not.toHaveProperty("path");
 
-    // The outline clears the ink, so the selection stroke drawn on it does not
-    // run through the first line's capitals or the last line's descenders.
     const straight = label({ text: "North\nSea", sizing: "auto" });
     const [box] = sceneShapes([straight], 203.2, 203.2)[0];
     const ys = [...(box as { d: string }).d.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) =>
@@ -1090,7 +1036,6 @@ describe("Map Label rendering", () => {
     expect(Math.max(...ys)).toBeGreaterThanOrEqual(lastBaseline + 6 * 0.25 + 2);
 
     const svg = sceneToSvg(mapWith([lines]));
-    // Bend shapes one line alone, so no baseline is defined and none is followed.
     expect(svg).not.toContain("<textPath");
     expect(svg).not.toContain('id="label-path-');
     expect(svg).toContain('<tspan x="20" y="30">North</tspan><tspan x="20" y="37.2">Sea</tspan>');
@@ -1113,9 +1058,7 @@ describe("Map Label rendering", () => {
     expect(one?.box).toMatchObject({ x: 20, y: 27, width, height: 6 });
     const two = elementTransform(label({ text: "North\nSea", width: 40 }));
     expect(two?.box.height).toBeCloseTo(6 + 7.2, 9);
-    // The box's top stays a cap above the first baseline at y 30.
     expect((two?.box.y ?? 0) - (two?.box.height ?? 0) / 2).toBeCloseTo(24, 9);
-    // An empty label's box fits the placeholder the editor draws.
     const empty = elementTransform(label({ text: "", sizing: "auto" }), undefined, "Write here");
     expect(empty?.box.width).toBeCloseTo(
       layoutLabel({ ...label({ text: "" }), sizing: "auto" }, "Write here").width,
@@ -1138,7 +1081,6 @@ describe("Fill rendering", () => {
     expect(group).toContain('fill-rule="evenodd"');
     expect(group).not.toContain('stroke-width="');
     expect(/d="M [^"]+ Z"/.test(group)).toBe(true);
-    // The Fill is drawn before the Map Line it sits under.
     expect(start).toBeLessThan(svg.indexOf('data-element-id="coast"'));
   });
 
@@ -1177,7 +1119,6 @@ describe("Fill rendering", () => {
 });
 
 describe("Area Fills", () => {
-  /** The one path the group of `id` holds, as SVG. */
   function groupOf(svg: string, id: string): string {
     const start = svg.indexOf(`<g data-element-id="${id}">`);
     expect(start).toBeGreaterThan(-1);
@@ -1185,7 +1126,6 @@ describe("Area Fills", () => {
   }
 
   it("draws an Area Fill as its own outline, filled and unstroked", () => {
-    // No Map Line in the Map: an Area Fill covers its outline, not a face.
     const svg = sceneToSvg(mapWith([areaFill()]));
 
     const group = groupOf(svg, "forest");
@@ -1231,7 +1171,6 @@ describe("Area Fills", () => {
     expect(rough.d).not.toBe(plain.d);
     expect(rough.stroke).toBeNull();
     expect(rough.fill).toBe("#c8d5a3");
-    // The same Element roughens the same way every render.
     expect(pathsOf(sceneShapes([roughened()], 152.4, 152.4)[0])[0].d).toBe(rough.d);
   });
 
@@ -1280,12 +1219,10 @@ describe("Fill textures", () => {
 });
 
 describe("Fill scatter", () => {
-  /** Every point a scattered Stamp is placed on, once per point, in order. */
   function stampPoints(svg: string): MapPoint[] {
     const points = [...svg.matchAll(/transform="translate\((-?[\d.]+) (-?[\d.]+)\)/g)].map(
       ([, x, y]): MapPoint => [Number(x), Number(y)]
     );
-    // A Stamp's art is several paths at one point, so a point repeats per part.
     const seen = new Set<string>();
     return points.filter((point) => {
       const key = `${point[0]},${point[1]}`;
@@ -1303,8 +1240,6 @@ describe("Fill scatter", () => {
     expect(svg).toMatch(
       /<clipPath id="fill-clip-[0-9a-f]+"><path d="[^"]+" clip-rule="evenodd"\/>/
     );
-    // The clip wraps the art in page space: a clip-path on the transformed path
-    // itself would be read in the Stamp's own coordinates and cut the wrong area.
     expect(svg).toMatch(/<g clip-path="url\(#fill-clip-[0-9a-f]+\)"><path [^>]*transform=/);
     expect(svg).not.toMatch(/<path [^>]*clip-path=/);
     const points = stampPoints(svg);
@@ -1329,8 +1264,6 @@ describe("Fill scatter", () => {
       return Number(/scale\(([\d.]+)\)/.exec(shape.transform ?? "")?.[1]);
     };
 
-    // The art is scaled from its own box, so twice the spacing draws each
-    // Stamp twice as wide: one control sets both the gap and the size.
     expect(scaleOf(12) / scaleOf(6)).toBeCloseTo(2, 5);
   });
 
@@ -1349,8 +1282,6 @@ describe("Fill scatter", () => {
     const before = pointsOver(0);
     const after = pointsOver(10);
 
-    // A point both the old and the new face cover is a page spot, not a face
-    // spot: the face sliding under it leaves it where it was.
     const shared = before.filter(([x, y]) => x > 10 && x < 40 && y > 10 && y < 40);
     expect(shared.length).toBeGreaterThan(0);
     for (const point of shared) expect(after).toContainEqual(point);
@@ -1362,7 +1293,6 @@ describe("Fill scatter", () => {
     const trees = scatterSvg("base:tree");
     const markers = scatterSvg("base:marker");
 
-    // Both Fills scatter on the same points; only the art each holds differs.
     expect(stampPoints(markers)).toEqual(stampPoints(trees));
     expect(markers).not.toBe(trees);
   });
@@ -1387,7 +1317,6 @@ describe("Soft Edge", () => {
     const filter = /<filter [^>]+>/.exec(svg)?.[0] ?? "";
     const value = (name: string) => Number(new RegExp(` ${name}="(-?[\\d.]+)"`).exec(filter)?.[1]);
 
-    // The 20 mm square starts at 0 and ends at 20; the region has to reach past both.
     expect(value("x")).toBeLessThan(0);
     expect(value("y")).toBeLessThan(0);
     expect(value("x") + value("width")).toBeGreaterThan(20);
@@ -1522,7 +1451,6 @@ describe("element operations", () => {
       [125, 50],
       [85, 50],
     ]);
-    // A locked Shape line keeps its centre where it was.
     const locked = moveElement(
       [{ ...shaped, locked: true }],
       "shaped",
@@ -1556,12 +1484,10 @@ describe("element operations", () => {
   });
 
   it("reorders one step forward or backward, and stays put at the ends", () => {
-    // "forward" walks toward the array's end, which is the top of the list.
     expect(reorder([first, second], "first", "forward").map((element) => element.id)).toEqual([
       "second",
       "first",
     ]);
-    // "backward" walks toward the array's start, the bottom of the list.
     expect(reorder([first, second], "second", "backward").map((element) => element.id)).toEqual([
       "second",
       "first",
@@ -1594,12 +1520,10 @@ describe("element operations", () => {
 });
 
 describe("Uploaded pictures (#756)", () => {
-  /** One index row for a picture `width` by `height` pixels. */
   function entry(id: string, width = 40, height = 20, recolorable = false): AssetIndexEntry {
     return { id, name: id, mime: "image/png", width, height, recolorable, use: "image" };
   }
 
-  /** A Custom Stamp drawing the Library's picture `a1`, 12 mm wide at (100, 50). */
   function customStamp(overrides: Partial<MapStampElement> = {}): MapStampElement {
     return {
       id: "portrait",
@@ -1613,7 +1537,6 @@ describe("Uploaded pictures (#756)", () => {
     };
   }
 
-  /** A Map Image of the picture `a1`, 80 mm wide at (40, 60) and fully opaque. */
   function imageElement(overrides: Partial<MapImageElement> = {}): MapImageElement {
     return {
       id: "scan",
@@ -1633,7 +1556,6 @@ describe("Uploaded pictures (#756)", () => {
     return shapes.filter((shape): shape is ImageShape => isImageShape(shape));
   }
 
-  /** A Custom Fill painting the picture `a1` as its texture. */
   const MEADOW: CustomFill = { id: "meadow", name: "Meadow", texture: "a1" };
 
   it("draws a Custom Stamp's picture at its own size, centred on its point", () => {
@@ -1648,7 +1570,6 @@ describe("Uploaded pictures (#756)", () => {
       assetId: "a1",
       x: 100,
       y: 50,
-      // 12 mm wide, its height from the picture's 2:1 aspect.
       width: 12,
       height: 6,
       rotation: 0,
@@ -1685,7 +1606,6 @@ describe("Uploaded pictures (#756)", () => {
     );
 
     expect(tinted.tint).toBe(MAP_STYLES.atlas.ink);
-    // A colour the Stamp carries itself is the one it paints in.
     const [recoloured] = imagesOf(
       sceneShapes([customStamp({ color: "forest" })], 203.2, 203.2, "atlas", {
         library: mapLibrary([entry("a1", 40, 20, true)]),
@@ -1747,7 +1667,6 @@ describe("Uploaded pictures (#756)", () => {
     expect(svg).toContain(
       '<image href="asset:a1" x="90" y="45" width="20" height="10" preserveAspectRatio="xMidYMid meet" transform="rotate(15 100 50)" filter="url(#asset-tint-1f2933)"/>'
     );
-    // The Map Image keeps the picture's own colours and its own fade.
     expect(svg).toContain(
       '<image href="asset:a1" x="0" y="40" width="80" height="40" preserveAspectRatio="xMidYMid meet" opacity="0.4"/>'
     );
@@ -1776,10 +1695,8 @@ describe("Uploaded pictures (#756)", () => {
     const id = /<pattern id="(custom-fill-texture-[0-9a-f]+)"/.exec(svg)?.[1];
 
     expect(id).toBeDefined();
-    // One pattern for the Custom Fill, however many Fills paint it.
     expect(svg.match(/<pattern id="custom-fill-texture-/g)).toHaveLength(1);
     expect(svg.match(new RegExp(`url\\(#${id}\\)`, "g"))).toHaveLength(2);
-    // The tile is CUSTOM_FILL_TILE_MM wide, its height from the picture's aspect.
     expect(svg).toContain(
       `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${CUSTOM_FILL_TILE_MM}" height="${
         CUSTOM_FILL_TILE_MM / 2
@@ -1809,7 +1726,6 @@ describe("Uploaded pictures (#756)", () => {
       library: mapLibrary([entry("a1")], [fill]),
     });
 
-    // The base Stamp draws its art at some points, and the picture at the others.
     expect(svg).toMatch(/<g clip-path="url\(#custom-fill-clip-[0-9a-f]+\)"><path [^>]*transform=/);
     expect(svg).toMatch(/<g clip-path="url\(#custom-fill-clip-[0-9a-f]+\)"><image href="asset:a1"/);
     expect(svg.match(/<image href="asset:a1"/g)?.length).toBeGreaterThan(1);
@@ -1829,8 +1745,6 @@ describe("Uploaded pictures (#756)", () => {
       { library: mapLibrary([entry("a1")], [fill]) }
     );
 
-    // Two scatters over one area: each Clip Path keeps its own id, so neither
-    // is left undefined by the other.
     const ids = [...svg.matchAll(/<clipPath id="([^"]+)"/g)].map((match) => match[1]);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
@@ -1887,7 +1801,6 @@ describe("Uploaded pictures (#756)", () => {
 });
 
 describe("a Stamp's preview picture (the Insert grid's tiles)", () => {
-  /** The SVG a preview's data URI carries. */
   function svgOf(preview: string): string {
     const prefix = "data:image/svg+xml,";
     expect(preview.startsWith(prefix)).toBe(true);
@@ -1907,7 +1820,6 @@ describe("a Stamp's preview picture (the Insert grid's tiles)", () => {
   it("draws a built-in Stamp's art on a square page in the Map Style's colours", () => {
     const atlas = svgOf(stampPreview("base:castle"));
     expect(atlas).toContain('viewBox="0 0 16 16"');
-    // The art itself, as the scene draws a Castle Stamp.
     const placed: MapStampElement = {
       id: "preview",
       kind: "stamp",
@@ -1920,13 +1832,10 @@ describe("a Stamp's preview picture (the Insert grid's tiles)", () => {
     expect(atlas).toBe(
       sceneToSvg({ page: { preset: "square", widthMm: 16, heightMm: 16 }, elements: [placed] })
     );
-    // Another Style paints another picture, so a tile follows the Map's Style.
     expect(svgOf(stampPreview("base:castle", { styleId: "night" }))).not.toBe(atlas);
   });
 
   it("keeps art taller than it is wide inside the tile", () => {
-    // The scale a Stamp's size sets is its width, so a tall picture is sized
-    // by its height instead: 12 mm tall, 6 mm wide.
     const tall: AssetIndexEntry = { ...banner, width: 20, height: 40 };
     const svg = svgOf(
       stampPreview("custom:a1", {
@@ -1952,7 +1861,6 @@ describe("a Stamp's preview picture (the Insert grid's tiles)", () => {
   it("draws a dashed frame for a Custom Stamp whose picture it was not given", () => {
     for (const svg of [
       svgOf(stampPreview("custom:a1", { library: mapLibrary([banner]) })),
-      // A ref the Library no longer holds draws the same frame.
       svgOf(stampPreview("custom:gone", { picture: "data:image/png;base64,AA" })),
     ]) {
       expect(svg).not.toContain("<image");
@@ -2005,7 +1913,6 @@ describe("the handle box an Element carries (#795)", () => {
     ).toEqual({
       box: { x: 100, y: 50, width: 12, height: 12, rotation: 30 },
       handles: "corners",
-      // The size the Worker keeps, so a preview stops where the Map does.
       minSize: MIN_STAMP_SIZE_MM,
     });
   });
@@ -2021,7 +1928,6 @@ describe("the handle box an Element carries (#795)", () => {
       handles: "corners",
       minSize: MIN_STAMP_SIZE_MM,
     });
-    // A picture the Library does not hold yet still gets a box to grab.
     expect(elementTransform(image())?.box).toEqual({
       x: 60,
       y: 40,
@@ -2121,9 +2027,7 @@ describe("the handle box an Element carries (#795)", () => {
       roughened: false,
       convertedFrom: "rectangle",
     };
-    // A freehand line carries no Shape at all.
     expect(elementTransform(convertedFromCut)).toBeNull();
-    // A Roughened line keeps no exact geometry either.
     expect(
       elementTransform({
         ...convertedFromCut,
@@ -2132,7 +2036,6 @@ describe("the handle box an Element carries (#795)", () => {
         convertedFrom: undefined,
       })
     ).toBeNull();
-    // A line that somehow keeps both a Shape and the Roughen flag is converted.
     expect(
       elementTransform({
         ...convertedFromCut,
@@ -2165,8 +2068,6 @@ describe("the handle box an Element carries (#795)", () => {
         halo: 0,
       })
     ).toEqual({
-      // The box stands on the baseline at (10, 20): its centre is half the
-      // 7 mm cap above it, along the label's 5° turn.
       box: {
         x: expect.closeTo(10 + 3.5 * Math.sin((5 * Math.PI) / 180), 9),
         y: expect.closeTo(20 - 3.5 * Math.cos((5 * Math.PI) / 180), 9),

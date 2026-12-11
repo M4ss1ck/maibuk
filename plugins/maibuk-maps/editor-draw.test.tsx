@@ -1,9 +1,3 @@
-/**
- * The Map editor: opening a Map, the Elements list, Map Lines, Roughen, Fills, and the Bucket.
- * Every action is reached with `user-event` key presses and asserted by what
- * the host drew and stored; shared fixtures are in `test-support.tsx` (#850).
- */
-
 import { type ReactElement } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,9 +35,6 @@ import {
   placeShape,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -74,13 +65,9 @@ describe("Map editor page", () => {
       await mapsPage.unmount();
 
       const editorPage = await host.renderPage(MAP_PAGE_ID);
-      // The Map's own name is the top-left pill's second control (#778), and the
-      // belt holds every tool: an IconButton each, the Pencil among them.
       await screen.findByRole("button", { name: "Coast" });
       expect(screen.getByRole("button", { name: en["tools.pencil"] })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: en["map.backToMaps"] })).toBeInTheDocument();
-      // The Layers card starts shut (#778), so its Elements list is not drawn
-      // until the author asks for it.
       expect(screen.queryByRole("list")).toBeNull();
       await openLayers(user);
       expect(elementsList()).toBeInTheDocument();
@@ -184,7 +171,6 @@ describe("Map editor page", () => {
       const transform = () =>
         (runtime.editor?.getSnapshot().elements[0] as MapStampElement).transform;
 
-      // ] grows by ten percent and Shift+] by one; [ shrinks by ten percent.
       await user.keyboard("]");
       await waitFor(() => expect(transform().size).toBeCloseTo(13.2));
       await user.keyboard("{Shift>}{]}{/Shift}");
@@ -192,7 +178,6 @@ describe("Map editor page", () => {
       await user.keyboard("[[");
       await waitFor(() => expect(transform().size).toBeCloseTo(11.9988));
 
-      // . turns fifteen degrees clockwise, Shift+. one, , fifteen back, Shift+, one back.
       await user.keyboard(".");
       await waitFor(() => expect(transform().rotation).toBe(15));
       await user.keyboard("{Shift>}{.}{/Shift}");
@@ -202,7 +187,6 @@ describe("Map editor page", () => {
       await user.keyboard("{Shift>}{,}{/Shift}");
       await waitFor(() => expect(transform().rotation).toBe(0));
 
-      // The centre never drifts, and the result is what the Map stores.
       expect(transform().x).toBe(100);
       expect(transform().y).toBe(50);
       await runtime.editor?.flush();
@@ -210,7 +194,6 @@ describe("Map editor page", () => {
       expect(stored).toMatchObject({ x: 100, y: 50, rotation: 0 });
       expect(stored.size).toBeCloseTo(11.9988);
 
-      // Undo walks back one key press at a time.
       await user.keyboard("{Control>}z{/Control}");
       await waitFor(() => expect(transform().rotation).toBe(1));
       await user.keyboard("{Control>}z{/Control}");
@@ -246,8 +229,6 @@ describe("Map editor page", () => {
       const list = elementsList();
       const first = within(list).getByRole("button", { name: /^Line one/ });
 
-      // Tab walks the rows: focus moves, and the selected Map Line stays where
-      // it was.
       await tabTo(user, first, 5);
       expect(document.activeElement).toBe(first);
       expect(runtime.editor?.getSnapshot().selectedId).toBe("e2");
@@ -257,8 +238,6 @@ describe("Map editor page", () => {
         [40, 40],
       ]);
 
-      // A vertical list does not handle the horizontal arrows, so those still
-      // reach the Map Command and move the selected Element.
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[1] as MapLineElement).points[0][0]).toBe(31)
@@ -420,7 +399,6 @@ describe("Map editor page", () => {
       expect(element.curves).toEqual([false, false, false]);
       expect(runtime.editor?.getSnapshot().selectedId).toBe(element.id);
 
-      // A malformed line is dropped and changes nothing.
       runtime.editor?.handleFrameMessage({
         kind: "line",
         points: [
@@ -470,8 +448,6 @@ describe("Map editor page", () => {
 
       const pieces = storedMap(storage).elements as MapLineElement[];
       expect(pieces).toHaveLength(2);
-      // The first piece keeps the id and name; the second takes a new id and
-      // the name plus its number, right after the original in z-order.
       expect(pieces[0].id).toBe("e1");
       expect(pieces[0].name).toBe("Coastline");
       expect(pieces[1].id).not.toBe("e1");
@@ -486,7 +462,6 @@ describe("Map editor page", () => {
       expect(restored).toEqual(before);
       expect(restored).toHaveLength(1);
 
-      // An erase that touches nothing, or a malformed one, is not an edit.
       runtime.editor?.handleFrameMessage({
         kind: "erase",
         points: [[60, 60]],
@@ -505,8 +480,6 @@ describe("Map editor page", () => {
     const { host, runtime } = await openEditor(mapStorage([]), "es");
     const page = await host.renderPage(MAP_PAGE_ID);
     try {
-      // The Frame counts its own draft but cannot read the catalogs, so both
-      // forms ship with the scene: "1 punto", "2 puntos".
       const sent: Array<Record<string, unknown>> = [];
       const port = {
         postMessage: (message: Record<string, unknown>) => sent.push(message),
@@ -557,7 +530,6 @@ describe("Map editor page", () => {
       expect(restored.style).toBe("river");
       expect(restored.enclosesFills).toBe(false);
 
-      // With no Map Line selected, the pick only becomes the current style.
       runtime.editor?.select(null);
       expect(runtime.editor?.getSnapshot().selectedIsLine).toBe(false);
       expect(runtime.editor?.getSnapshot().selectedLineStyle).toBeNull();
@@ -616,8 +588,6 @@ describe("Map editor page", () => {
     const page = await host.renderPage(MAP_PAGE_ID);
     try {
       runtime.editor?.select("e1");
-      // Roughen and drag already refuse a locked Element; so do these two, and
-      // a refused edit is not an undo step.
       runtime.editor?.setLineStyle("road");
       runtime.editor?.setEnclosesFills("e1", false);
       const locked = runtime.editor?.getSnapshot().elements[0] as MapLineElement;
@@ -628,7 +598,6 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect((storedMap(storage).elements[0] as MapLineElement).style).toBe("coast");
 
-      // Unlocking lets the same pick through, as one undo step.
       runtime.editor?.setLocked("e1", false);
       runtime.editor?.setLineStyle("road");
       const unlocked = runtime.editor?.getSnapshot().elements[0] as MapLineElement;
@@ -654,7 +623,6 @@ describe("Map editor page", () => {
       runtime.editor?.select("e1");
       runtime.editor?.setRoughenStrength(3);
       expect(runtime.editor?.getSnapshot().roughenStrength).toBe(3);
-      // The slider's own range clamps a value from outside it.
       runtime.editor?.setRoughenStrength(10);
       expect(runtime.editor?.getSnapshot().roughenStrength).toBe(5);
       runtime.editor?.setRoughenStrength(3);
@@ -673,7 +641,6 @@ describe("Map editor page", () => {
       expect(restored.points).toEqual(points);
       expect(restored.roughened).toBe(false);
 
-      // No selected line is a no-op.
       runtime.editor?.select(null);
       runtime.editor?.roughen();
       expect(runtime.editor?.getSnapshot().elements).toHaveLength(1);
@@ -715,7 +682,6 @@ describe("Map editor page", () => {
       );
       await runtime.editor?.flush();
 
-      // The path is the one Roughen draws at the strength the author picked.
       const stored = storedMap(storage).elements[0] as MapLineElement;
       expect(stored.points).toEqual(roughen(points, false, raised, seedFor("e1")));
 
@@ -733,19 +699,15 @@ describe("Map editor page", () => {
     const keys = render(<CommandKeys host={host} />);
     try {
       const user = userEvent.setup({ delay: null });
-      // The page commits after `renderPage` returns; wait for its first control.
       await screen.findByRole("button", { name: en["tools.pen"] });
       await focusPanelButton(user);
 
-      // The Pen tool's own key selects it, and the belt follows.
       await user.keyboard("n");
       await waitFor(() => expect(runtime.editor?.getSnapshot().tool).toBe("pen"));
       await waitFor(() =>
         expect(pickedTool(en["tools.pen"])).toHaveAttribute("aria-pressed", "true")
       );
 
-      // The keyboard pen draws a closed outline in the Frame; the Frame stand-in
-      // hands the editor the line message the real Frame posts for it.
       const outline: [number, number][] = [
         [20, 20],
         [60, 20],
@@ -765,7 +727,6 @@ describe("Map editor page", () => {
       expect(drawn.points).toEqual(outline);
       expect(runtime.editor?.getSnapshot().selectedId).toBe(drawn.id);
 
-      // Roughen by its Shortcut resamples the line off its path, as one step.
       await user.keyboard("{Control>}{Shift>}r{/Shift}{/Control}");
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).roughened).toBe(true)
@@ -776,7 +737,6 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect((storedMap(storage).elements[0] as MapLineElement).roughened).toBe(true);
 
-      // Undo puts the exact points back.
       await user.keyboard("{Control>}z{/Control}");
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).roughened).toBe(false)
@@ -796,20 +756,15 @@ describe("Map editor page", () => {
     const storage = mapStorage([]);
     const { host, runtime } = await openEditor(storage);
     registerMapCommands();
-    // The real Frame runs here, so the arrows move its crosshair and Enter
-    // posts the outline it closes; nothing about the Frame is stubbed.
     const workerPort = loadMapFrame(runtime);
     runtime.editor?.attachFrame(workerPort);
     const keys = render(<CommandKeys host={host} />);
     try {
       const user = userEvent.setup({ delay: null });
 
-      // The Area tool's own key selects it, through the host's shortcut registry.
       await user.keyboard("a");
       await waitFor(() => expect(runtime.editor?.getSnapshot().tool).toBe("area"));
 
-      // The crosshair starts at the view centre of the portrait page, 76.2 by
-      // 114.3 mm; Shift+Arrow steps it ten millimetres.
       const startX = 152.4 / 2;
       const startY = 228.6 / 2;
       await user.keyboard("{Enter}");
@@ -817,7 +772,6 @@ describe("Map editor page", () => {
       await user.keyboard("{Enter}");
       await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
       await user.keyboard("{Enter}");
-      // Back on the first point, Enter closes the outline.
       await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
       await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
       await user.keyboard("{Enter}");
@@ -825,7 +779,6 @@ describe("Map editor page", () => {
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(1));
       await runtime.editor?.flush();
 
-      // The outline the author pointed out is the Area Fill the Map keeps.
       const drawn = storedMap(storage).elements[0] as MapFillElement;
       expect(drawn).toMatchObject({
         kind: "fill",
@@ -841,7 +794,6 @@ describe("Map editor page", () => {
       expect(drawn.outline?.roughened).toBe(false);
       expect(runtime.editor?.getSnapshot().selectedId).toBe(drawn.id);
 
-      // Roughen by its Shortcut redraws that outline, as one undo step.
       await user.keyboard("{Control>}{Shift>}r{/Shift}{/Control}");
       const roughenedNow = () =>
         (runtime.editor?.getSnapshot().elements[0] as MapFillElement).outline?.roughened;
@@ -865,16 +817,12 @@ describe("Map editor page", () => {
     try {
       const user = userEvent.setup({ delay: null });
 
-      // A closed Shape to pour into, landed at the view centre by keyboard.
       await placeShape(user, "rectangle");
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(1));
 
-      // The belt reaches the Bucket by keyboard like any other button.
       await pickTool(user, en["tools.bucket"]);
       expect(runtime.editor?.getSnapshot().tool).toBe("bucket");
 
-      // Enter at the crosshair sends the Frame's pour message; the Frame stand-in
-      // hands the editor the point the real Frame would report (the page centre).
       runtime.editor?.handleFrameMessage({ kind: "pour", point: [76.2, 114.3] });
       await runtime.editor?.flush();
 
@@ -888,7 +836,6 @@ describe("Map editor page", () => {
       expect(runtime.editor?.getSnapshot().selectedId).toBe(poured?.id);
       expect(elementsList()).toHaveTextContent(en["element.kind.fill"]);
 
-      // Undo by its Shortcut takes the Fill off the list again.
       await focusPanelButton(user);
       await user.keyboard("{Control>}z{/Control}");
       await waitFor(() =>
@@ -925,7 +872,6 @@ describe("Map editor page", () => {
     try {
       const user = userEvent.setup({ delay: null });
 
-      /** Opens the Fill color picker and commits one hex colour by keyboard. */
       async function pickColor(hex: string): Promise<void> {
         const trigger = await screen.findByRole("button", { name: en["properties.fillColor"] });
         await tabTo(user, trigger, 120);
@@ -939,7 +885,6 @@ describe("Map editor page", () => {
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       }
 
-      // With the Bucket active the control holds what the next pour uses.
       await pickTool(user, en["tools.bucket"]);
       await pickColor("#112233");
       await waitFor(() => expect(runtime.editor?.getSnapshot().currentFillColor).toBe("#112233"));
@@ -951,7 +896,6 @@ describe("Map editor page", () => {
       );
       expect(poured?.content.color).toBe("#112233");
 
-      // With a Fill selected the same control edits that Fill.
       await user.keyboard("v");
       await waitFor(() => expect(runtime.editor?.getSnapshot().tool).toBe("select"));
       expect(runtime.editor?.getSnapshot().selectedId).toBe(poured?.id);
@@ -986,7 +930,6 @@ describe("Map editor page", () => {
       await placeShape(user, "ellipse");
       expect(runtime.editor?.getSnapshot().elements).toHaveLength(1);
 
-      // The Frame's drag is the pointer path; the number fields are the keyboard's.
       const width = await screen.findByRole("textbox", { name: en["properties.shape.width"] });
       await tabTo(user, width, 120);
       await user.keyboard("{Control>}a{/Control}60{Tab}");

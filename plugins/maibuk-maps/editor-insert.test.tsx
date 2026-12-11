@@ -1,9 +1,3 @@
-/**
- * The Map editor: the Insert card, the Text tool, Stamps, and the scale bar.
- * Every action is reached with `user-event` key presses and asserted by what
- * the host drew and stored; shared fixtures are in `test-support.tsx` (#850).
- */
-
 import { type ReactElement } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -29,9 +23,6 @@ import {
   tilePicture,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -46,8 +37,6 @@ describe("Map editor page", () => {
       const user = userEvent.setup({ delay: null });
       await pickTool(user, en["tools.insert"]);
 
-      // One tile per base Stamp, in the Stamps' own order, each a button named
-      // after its Stamp and drawing that Stamp as a picture.
       const capital = await screen.findByRole("button", { name: en["stamp.capital"] });
       const grid = capital.parentElement as HTMLElement;
       const tiles = within(grid).getAllByRole("button");
@@ -55,11 +44,8 @@ describe("Map editor page", () => {
         BASE_STAMP_IDS.map((id) => en[`stamp.${id}` as keyof typeof en])
       );
       for (const tile of tiles) expect(tilePicture(tile)).toContain("<svg");
-      // No two Stamps share a picture.
       expect(new Set(tiles.map(tilePicture)).size).toBe(tiles.length);
 
-      // The card reads top to bottom: the grid, the size, Place, the divider,
-      // the Map Image checkbox, then Upload.
       const order = [
         grid,
         screen.getByRole("textbox", { name: en["properties.stamp.newSize"] }),
@@ -75,10 +61,8 @@ describe("Map editor page", () => {
           order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
       }
-      // Upload says what it does in words, not by an icon alone.
       expect(order[5]).toHaveTextContent(en["properties.upload"]);
 
-      // A Map Label is the Text tool's, so Insert no longer offers one.
       expect(screen.queryByRole("button", { name: en["properties.mapLabel.place"] })).toBeNull();
       expect(runtime.editor?.getSnapshot().elements).toHaveLength(0);
 
@@ -105,7 +89,6 @@ describe("Map editor page", () => {
         expect(pickedTool(en["tools.text"])).toHaveAttribute("aria-pressed", "true")
       );
       await screen.findByRole("button", { name: en["properties.mapLabel.place"] });
-      // The Text tool opens no Insert card.
       expect(screen.queryByRole("button", { name: en["properties.upload"] })).toBeNull();
 
       await user.keyboard("v");
@@ -132,14 +115,12 @@ describe("Map editor page", () => {
     try {
       const user = userEvent.setup({ delay: null });
 
-      // The Insert tool by its place in the tool belt, and the Stamp grid it shows.
       await pickTool(user, en["tools.insert"]);
       expect(runtime.editor?.getSnapshot().tool).toBe("insert");
       expect(runtime.editor?.getSnapshot().currentStampId).toBe("capital");
 
       const tile = await pickStamp(user, en["stamp.castle"]);
       await waitFor(() => expect(runtime.editor?.getSnapshot().currentStampId).toBe("castle"));
-      // The picked tile alone holds the mark the stylesheet rings it by.
       await waitFor(() => expect(tile.children).toHaveLength(2));
       expect(screen.getByRole("button", { name: en["stamp.capital"] }).children).toHaveLength(1);
 
@@ -149,7 +130,6 @@ describe("Map editor page", () => {
       await tabTo(user, place, 120);
       await user.keyboard("{Enter}");
 
-      // A Castle Stamp at the page centre of the portrait page, and selected.
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(1));
       const inserted = runtime.editor?.getSnapshot().elements[0] as MapStampElement;
       expect(inserted).toMatchObject({
@@ -165,13 +145,9 @@ describe("Map editor page", () => {
         stampRef: "base:castle",
       });
 
-      // The Elements list calls the row a Stamp, as it calls a line a Map Line.
-      // The description reaches the page over the Remote UI bridge, one hop
-      // after the row itself, so the assertion waits for it.
       await openLayers(user);
       await waitFor(() => expect(elementsList()).toHaveTextContent(en["element.kind.stamp"]));
 
-      // One arrow moves the selected Stamp one page millimetre.
       await focusPanelButton(user);
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
@@ -182,7 +158,6 @@ describe("Map editor page", () => {
       await runtime.editor?.flush();
       expect((storedMap(storage).elements[0] as MapStampElement).transform.x).toBe(77.2);
 
-      // The number fields size and turn it.
       const size = await screen.findByRole("textbox", { name: en["properties.stamp.size"] });
       await tabTo(user, size, 120);
       await user.keyboard("{Control>}a{/Control}20{Enter}");
@@ -207,7 +182,6 @@ describe("Map editor page", () => {
         rotation: 30,
       });
 
-      // Delete takes the Stamp off the Map and off the Elements list.
       await focusPanelButton(user);
       await user.keyboard("{Delete}");
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(0));
@@ -237,7 +211,6 @@ describe("Map editor page", () => {
       await tabTo(user, place, 120);
       await user.keyboard("{Enter}");
 
-      // The scale bar starts at 40 mm, reading the page's width in kilometres.
       await waitFor(() => expect(runtime.editor?.getSnapshot().elements).toHaveLength(1));
       expect(runtime.editor?.getSnapshot().elements[0]).toMatchObject({
         stampRef: "base:scale-bar",
@@ -245,13 +218,11 @@ describe("Map editor page", () => {
         scale: { unit: "km", span: 1000 },
       });
 
-      // The bar's size is the longest bar it may draw, so the field says so.
       const maxLength = await screen.findByRole("textbox", {
         name: en["properties.stamp.maxLength"],
       });
       expect(maxLength).toHaveValue("40");
 
-      // The unit is a two-choice group: one arrow picks the other choice.
       const unit = await screen.findByRole("radiogroup", { name: en["properties.stamp.unit"] });
       for (let i = 0; i < 60 && !unit.contains(document.activeElement); i++) await user.tab();
       await user.keyboard("{ArrowRight}");
@@ -276,8 +247,6 @@ describe("Map editor page", () => {
         span: 500,
       });
 
-      // The field's minimum is a span the model keeps: typing 0 commits 1, so
-      // the panel never shows a reading the Map has refused.
       await tabTo(user, span, 120);
       await user.keyboard("{Control>}a{/Control}0{Enter}");
       await waitFor(() =>

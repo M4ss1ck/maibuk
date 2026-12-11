@@ -27,9 +27,6 @@ import {
   pickOption,
 } from "./test-support";
 
-// A focused button opens its Tooltip, and Floating UI then reads computed
-// style up the whole ancestor chain: in jsdom that was 38% of a keyboard
-// test's time (#850). No test here asserts a Tooltip, so it renders its child.
 vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
   Tooltip: ({ children }: { children: ReactElement }) => children,
@@ -52,12 +49,10 @@ describe("Map editor page", () => {
       });
       expect(cornerRadius()).not.toBeInTheDocument();
 
-      // ArrowUp steps the side count, and the Shape follows.
       await tabTo(user, sidesField, 120);
       await user.keyboard("{ArrowUp}");
       await waitFor(() => expect(runtime.editor?.getSnapshot().selectedShape?.sides).toBe(7));
 
-      // The belt holds the next Shape too, one Tab stop away.
       await pickTool(user, en["tools.rectangle"]);
       const place = await screen.findByRole("button", {
         name: en["properties.placeShape.rectangle"],
@@ -96,7 +91,6 @@ describe("Map editor page", () => {
 
       await screen.findByText(en["properties.convertedFrom.ellipse"]);
       expect(runtime.editor?.getSnapshot().selectedConvertedFrom).toBe("ellipse");
-      // The line is point by point now, so its number fields are gone.
       expect(
         screen.queryByRole("textbox", { name: en["properties.shape.width"] })
       ).not.toBeInTheDocument();
@@ -191,7 +185,6 @@ describe("Map editor page", () => {
       await waitFor(() =>
         expect(pickedTool(en["tools.hand"])).toHaveAttribute("aria-pressed", "true")
       );
-      // Only the Select tool works on a selection, so picking the Hand drops it.
       expect(runtime.editor?.getSnapshot().selectedId).toBeNull();
 
       await user.keyboard("v");
@@ -222,8 +215,6 @@ describe("Map editor page", () => {
     const page = await host.renderPage(MAP_PAGE_ID);
     try {
       const user = userEvent.setup({ delay: null });
-      // With the Pen picked and no Map Line selected, Properties shows the style
-      // the next line takes (#778); selecting one shows that line's own.
       await pickTool(user, en["tools.pen"]);
       await waitFor(() =>
         expect(screen.getByLabelText(en["properties.lineStyle"])).toHaveTextContent(
@@ -238,7 +229,6 @@ describe("Map editor page", () => {
         )
       );
 
-      // Picking a style changes the selected line and takes its Encloses Fills default.
       await pickOption(user, en["properties.lineStyle"], en["properties.style.coast"]);
       await waitFor(() =>
         expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).style).toBe("coast")
@@ -252,7 +242,6 @@ describe("Map editor page", () => {
         )
       );
 
-      // The switch turns Encloses Fills off again, by the keyboard.
       const encloses = screen.getByRole("switch", { name: en["properties.enclosesFills"] });
       expect(encloses).toBeChecked();
       await tabTo(user, encloses);
@@ -298,11 +287,9 @@ describe("Map editor page", () => {
       runtime.editor?.handleFrameMessage({ kind: "select", id: "e1" });
       expect(runtime.editor?.getSnapshot().selectedId).toBe("e1");
 
-      // An id no Element has selects nothing, like an unknown pick.
       runtime.editor?.handleFrameMessage({ kind: "select", id: "missing" });
       expect(runtime.editor?.getSnapshot().selectedId).toBeNull();
 
-      // A malformed select is dropped and leaves the selection alone.
       runtime.editor?.handleFrameMessage({ kind: "select", id: "e1" });
       runtime.editor?.handleFrameMessage({ kind: "select", id: 7 });
       runtime.editor?.handleFrameMessage({ kind: "select" });
@@ -359,8 +346,6 @@ describe("Map editor page", () => {
       const snapshot = runtime.editor?.getSnapshot();
       expect(snapshot?.elements).toHaveLength(0);
       expect(snapshot?.selectedId).toBeNull();
-      // With nothing selected and a tool that offers no default, the Properties
-      // card closes (#778), so none of its controls is left behind.
       expect(await screen.findByRole("button", { name: en["map.backToMaps"] })).toBeVisible();
       await waitFor(() =>
         expect(
@@ -368,7 +353,6 @@ describe("Map editor page", () => {
         ).not.toBeInTheDocument()
       );
 
-      // Redo restores the Element, but a pruned selection stays cleared.
       runtime.editor?.redo();
       expect(runtime.editor?.getSnapshot().elements).toHaveLength(1);
       expect(runtime.editor?.getSnapshot().selectedId).toBeNull();
@@ -395,7 +379,6 @@ describe("Map editor page", () => {
       const second = recordingPort();
       handoff("frame-2", second.port);
 
-      // Each Frame gets one scene when it connects; only the newest is kept.
       expect(first.messages).toHaveLength(1);
       expect(second.messages).toHaveLength(1);
 
@@ -435,11 +418,8 @@ describe("Map editor page", () => {
       const frame = recordingPort();
       handoff("frame-1", frame.port);
 
-      // The host answers this request only after the font read it served first,
-      // so a font message would already be here.
       await expect(host.broker.request("health.check", null)).resolves.toBe("pong");
       expect(frame.messages.filter(isFontMessage)).toEqual([]);
-      // The Frame still drew the scene it was handed.
       expect(frame.messages).toHaveLength(1);
     } finally {
       await host.stop();
@@ -474,7 +454,6 @@ describe("Map editor page", () => {
       await focusPanelButton(user);
       await user.keyboard("{Enter}");
 
-      // The write failed: the editor stays open and the page says so.
       await screen.findByText(en["map.saveFailed"]);
       expect(runtime.currentMapId).toBe("m1");
       expect(host.pageNavigations).not.toContainEqual({
@@ -482,7 +461,6 @@ describe("Map editor page", () => {
         pageId: MAPS_PAGE_ID,
       });
 
-      // The next Back retries the pending document and leaves once it lands.
       failSaves = false;
       await user.keyboard("{Enter}");
       await waitFor(() =>
@@ -543,8 +521,6 @@ describe("Map editor page", () => {
       ]),
     ]);
     const { host } = await openEditor(storage);
-    // The host replays its return target on subscription, so the page knows the
-    // place that opened it without asking (#786).
     host.setReturnTarget("Plot");
     const page = await host.renderPage(MAP_PAGE_ID);
     try {

@@ -1,13 +1,3 @@
-/**
- * The Maps geometry (#746, #747): the Eraser's split of a Map Line, the Roughen
- * pass that gives a line the rough ink look, and the outline an exact Shape
- * draws. All pure functions over page millimetres, so the editor can test a cut,
- * a roughened line, and a Shape without a Frame, and the same seed always draws
- * the same wobble.
- *
- * This module imports only `./maps` and npm packages.
- */
-
 import { createNoise2D } from "simplex-noise";
 import {
   DEFAULT_POLYGON_SIDES,
@@ -18,42 +8,32 @@ import {
   type ShapeKind,
 } from "./maps";
 
-/** One piece of a Map Line the Eraser left behind; a cut always opens a line. */
 export interface ErasedLine {
   points: MapPoint[];
   curves: boolean[];
   closed: false;
 }
 
-/** The shape both functions need: its points, one flag per segment, and whether it closes. */
 export interface LineGeometry {
   points: readonly MapPoint[];
   curves: readonly boolean[];
   closed: boolean;
 }
 
-/** The step Roughen resamples a line at, in page millimetres. */
 const ROUGHEN_SPACING_MM = 1;
 
-/** How long one wobble of the Roughen noise is, in page millimetres. */
 const ROUGHEN_WAVELENGTH_MM = 6;
 
-/** How many layers of noise a roughened line's wobble adds up from. */
 const ROUGHEN_OCTAVES = 3;
 
-/** Ternary-search steps that find the nearest spot on a segment; more than enough. */
 const SEARCH_STEPS = 48;
 
-/** Bisection steps that place a cut on the boundary of the eraser; more than enough. */
 const BISECT_STEPS = 40;
 
-/** How many samples an ellipse's outline takes. */
 const ELLIPSE_SAMPLES = 64;
 
-/** How many samples one rounded rectangle corner takes. */
 const CORNER_SAMPLES = 8;
 
-/** A stable number for one Element id, so Roughen and the rough ink look never drift. */
 export function seedFor(id: string): number {
   let hash = 2166136261;
   for (let index = 0; index < id.length; index++) {
@@ -63,11 +43,6 @@ export function seedFor(id: string): number {
   return hash >>> 0;
 }
 
-/**
- * A seeded PRNG (mulberry32), which `createNoise2D` wants in place of
- * `Math.random` and `scatterPoints` wants in place of it too: the same seed
- * always draws the same noise, and scatters the same points.
- */
 export function seededRandom(seed: number): () => number {
   let state = seed >>> 0 || 1;
   return () => {
@@ -79,12 +54,10 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** A point `t` of the way from `a` to `b`. */
 function pointAt(a: MapPoint, b: MapPoint, t: number): MapPoint {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
-/** The smallest and largest coordinate of a set of points, in page millimetres. */
 export interface MapBounds {
   minX: number;
   minY: number;
@@ -92,7 +65,6 @@ export interface MapBounds {
   maxY: number;
 }
 
-/** The box `points` fill, in page millimetres, or null for no points. */
 export function pointsBounds(points: readonly MapPoint[]): MapBounds | null {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
@@ -108,23 +80,19 @@ export function pointsBounds(points: readonly MapPoint[]): MapBounds | null {
   return { minX, minY, maxX, maxY };
 }
 
-/** A page's size, which is all the page tests below read. */
 export interface PageSize {
   widthMm: number;
   heightMm: number;
 }
 
-/** Whether `point` lies on the page or its edge: the area an export draws. */
 export function onPage([x, y]: MapPoint, page: PageSize): boolean {
   return x >= 0 && x <= page.widthMm && y >= 0 && y <= page.heightMm;
 }
 
-/** The spot of the page nearest `point`. */
 export function clampToPage([x, y]: MapPoint, page: PageSize): MapPoint {
   return [Math.min(Math.max(x, 0), page.widthMm), Math.min(Math.max(y, 0), page.heightMm)];
 }
 
-/** Whether segment `a`-`b` passes over the page (Liang-Barsky clipping). */
 function segmentCrossesPage(a: MapPoint, b: MapPoint, page: PageSize): boolean {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
@@ -149,7 +117,6 @@ function segmentCrossesPage(a: MapPoint, b: MapPoint, page: PageSize): boolean {
   return true;
 }
 
-/** Whether `point` is inside the polygon `points` (even-odd rule). */
 function insidePolygon([x, y]: MapPoint, points: readonly MapPoint[]): boolean {
   let inside = false;
   for (let index = 0, previous = points.length - 1; index < points.length; previous = index++) {
@@ -160,12 +127,6 @@ function insidePolygon([x, y]: MapPoint, points: readonly MapPoint[]): boolean {
   return inside;
 }
 
-/**
- * Whether a line or an outline through `points` draws anything on the page: a
- * point on it, a segment across it, or, for a closed outline, the whole page
- * inside it. Curved segments are read as their straight chords, which a Pen or
- * Area curve stays close to.
- */
 export function touchesPage(points: readonly MapPoint[], closed: boolean, page: PageSize): boolean {
   if (points.length === 0) return false;
   if (points.some((point) => onPage(point, page))) return true;
@@ -176,7 +137,6 @@ export function touchesPage(points: readonly MapPoint[], closed: boolean, page: 
   return closed && insidePolygon([page.widthMm / 2, page.heightMm / 2], points);
 }
 
-/** The distance from a point to the nearest spot on segment `a`-`b`. */
 function distanceToSegment(point: MapPoint, a: MapPoint, b: MapPoint): number {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
@@ -188,7 +148,6 @@ function distanceToSegment(point: MapPoint, a: MapPoint, b: MapPoint): number {
   return Math.hypot(point[0] - (a[0] + dx * t), point[1] - (a[1] + dy * t));
 }
 
-/** The `t` where `reach` crosses `radius`, between an uncovered and a covered spot. */
 function bisectBoundary(
   reach: (t: number) => number,
   radius: number,
@@ -205,12 +164,6 @@ function bisectBoundary(
   return (outside + inside) / 2;
 }
 
-/**
- * The stretch of segment `a`-`b` that lies within `radius` of segment `c`-`d`,
- * as a `t` range, or null when the eraser misses it. The distance from a point
- * sliding along a line to a segment is convex, so the covered stretch is one
- * range: a ternary search finds its nearest spot and bisection finds its ends.
- */
 function coveredRange(
   a: MapPoint,
   b: MapPoint,
@@ -234,7 +187,6 @@ function coveredRange(
   return [start, end];
 }
 
-/** The stretches of segment `a`-`b` the eraser leaves, in order, as `t` ranges. */
 function survivingRanges(
   a: MapPoint,
   b: MapPoint,
@@ -271,27 +223,18 @@ function survivingRanges(
   return survivors;
 }
 
-/** One surviving stretch of one segment, as the eraser left it. */
 interface Survivor {
   segment: number;
   start: number;
   end: number;
 }
 
-/** Whether `previous` runs straight into `next` at a vertex, across a closed line's seam too. */
 function joins(previous: Survivor, next: Survivor, segmentCount: number): boolean {
   return (
     previous.end === 1 && next.start === 0 && next.segment === (previous.segment + 1) % segmentCount
   );
 }
 
-/**
- * The parts of a Map Line that lie outside `radiusMm` of the Eraser path, or
- * null when the eraser never touches the line. A cut through the middle of an
- * open line leaves two lines; a closed line opens into one line that starts
- * just after the cut. Cuts land on the straight chord, so a cut segment is
- * drawn straight and an untouched one keeps its curve flag.
- */
 export function eraseLines(
   line: LineGeometry,
   eraserPath: readonly MapPoint[],
@@ -314,8 +257,6 @@ export function eraseLines(
   if (!touched) return null;
   if (survivors.length === 0) return [];
 
-  // A closed line has no natural start, so it starts just after its first cut;
-  // walking from there keeps the seam out of the middle of the one piece.
   let first = 0;
   if (closed) {
     const breakAt = survivors.findIndex(
@@ -357,11 +298,6 @@ export function eraseLines(
   return pieces;
 }
 
-/**
- * The distance along a polyline to each of its points: the first entry is 0 and
- * the last is the whole length. One pass, so a tapered shape reads every point's
- * place without walking the line again.
- */
 export function cumulativeLengths(points: readonly MapPoint[]): number[] {
   const lengths: number[] = [0];
   let total = 0;
@@ -375,13 +311,11 @@ export function cumulativeLengths(points: readonly MapPoint[]): number[] {
   return lengths;
 }
 
-/** The length of a polyline, for the arc length Roughen's noise follows. */
 export function polylineLength(points: readonly MapPoint[]): number {
   const lengths = cumulativeLengths(points);
   return lengths[lengths.length - 1];
 }
 
-/** Three layers of simplex noise, each half as loud and twice as fine as the one before. */
 function fractalNoise(noise: (x: number, y: number) => number, x: number, y: number): number {
   let sum = 0;
   let amplitude = 1;
@@ -396,13 +330,6 @@ function fractalNoise(noise: (x: number, y: number) => number, x: number, y: num
   return sum / total;
 }
 
-/**
- * The same Map Line resampled at about a millimetre and pushed along its normal
- * by fractal noise, for the rough ink look. Every original point stays where it
- * is and in order; the ends of an open line do not move, and a closed line
- * stays closed with its seam continuous. The same seed always draws the same
- * wobble, so the line does not shimmer between renders.
- */
 export function roughen(
   points: readonly MapPoint[],
   closed: boolean,
@@ -416,8 +343,6 @@ export function roughen(
     ? [...points.map(([x, y]): MapPoint => [x, y]), [points[0][0], points[0][1]]]
     : points.map(([x, y]): MapPoint => [x, y]);
   const total = polylineLength(vertices);
-  // A closed line's noise runs around a circle of the line's own length, so the
-  // wobble meets itself at the seam instead of jumping there.
   const loopRadius = total / (2 * Math.PI);
 
   const noiseAt = (travelled: number): number => {
@@ -444,19 +369,16 @@ export function roughen(
       }
     }
     travelled += length;
-    // The closing segment ends on the first point, which is already there.
     if (!closed || index < vertices.length - 2) roughened.push([end[0], end[1]]);
   }
   return roughened;
 }
 
-/** One Shape's outline: its points, and one straight-segment flag per segment. */
 export interface ShapeOutline {
   points: MapPoint[];
   curves: boolean[];
 }
 
-/** A point turned `degrees` clockwise about `center`, in page millimetres. */
 function rotateAbout(point: MapPoint, center: MapPoint, degrees: number): MapPoint {
   if (degrees === 0) return point;
   const radians = (degrees * Math.PI) / 180;
@@ -467,7 +389,6 @@ function rotateAbout(point: MapPoint, center: MapPoint, degrees: number): MapPoi
   return [center[0] + dx * cos - dy * sin, center[1] + dx * sin + dy * cos];
 }
 
-/** An ellipse sampled round its box, the first sample at the top. */
 function ellipsePoints(shape: MapShape): MapPoint[] {
   const radiusX = shape.width / 2;
   const radiusY = shape.height / 2;
@@ -477,7 +398,6 @@ function ellipsePoints(shape: MapShape): MapPoint[] {
   });
 }
 
-/** The corners of a rectangle in drawing order, as their signs from the centre. */
 const CORNER_SIGNS: ReadonlyArray<MapPoint> = [
   [-1, -1],
   [1, -1],
@@ -485,11 +405,6 @@ const CORNER_SIGNS: ReadonlyArray<MapPoint> = [
   [-1, 1],
 ];
 
-/**
- * A rectangle's four corners, or one eight-sample arc per corner when it is
- * rounded: each arc turns about a centre inset by the radius, so the straight
- * edges between arcs join the inset points.
- */
 function rectanglePoints(shape: MapShape): MapPoint[] {
   const halfWidth = shape.width / 2;
   const halfHeight = shape.height / 2;
@@ -512,7 +427,6 @@ function rectanglePoints(shape: MapShape): MapPoint[] {
   return points;
 }
 
-/** A regular polygon scaled to the shape's box, the first vertex at the top. */
 function polygonPoints(shape: MapShape): MapPoint[] {
   const radiusX = shape.width / 2;
   const radiusY = shape.height / 2;
@@ -522,11 +436,6 @@ function polygonPoints(shape: MapShape): MapPoint[] {
   });
 }
 
-/**
- * The outline of an exact Shape (#747), straight segments only and turned about
- * its centre. A Map Line that carries a Shape keeps these points, so the Frame,
- * the preview, the Eraser, and fills all read one outline.
- */
 export function shapeOutline(shape: MapShape): ShapeOutline {
   const center: MapPoint = [shape.cx, shape.cy];
   const corners =
@@ -541,11 +450,6 @@ export function shapeOutline(shape: MapShape): ShapeOutline {
   };
 }
 
-/**
- * The Shape a drag from `start` to `end` draws (#747). `constrain` (Shift)
- * squares the box on its longer side, growing the way the drag went. A drag
- * smaller than `MIN_SHAPE_SIZE_MM` on either side draws no Shape at all.
- */
 export function shapeFromCorners(
   kind: ShapeKind,
   start: MapPoint,
@@ -570,13 +474,8 @@ export function shapeFromCorners(
   };
 }
 
-/** A corner or side a transform handle grips, or the handle above the box that turns it (#795). */
 export type TransformHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "rotate";
 
-/**
- * A box a transform handle resizes or turns (#795): its centre and size in page
- * millimetres, and its turn in degrees clockwise about that centre.
- */
 export interface TransformBox {
   x: number;
   y: number;
@@ -585,56 +484,36 @@ export interface TransformBox {
   rotation: number;
 }
 
-/** How far a turn sticks to a right angle, in degrees. */
 export const RIGHT_ANGLE_STICK_DEGREES = 2;
 
-/** The step a Shift turn snaps to, in degrees. */
 export const TURN_SNAP_DEGREES = 15;
 
-/** The smallest side a handle leaves when a caller names no minimum, in page millimetres. */
 const MIN_TRANSFORM_SIZE_MM = 0.01;
 
-/** One handle gesture: the box it starts on, where the pointer started and sits, and its modifiers. */
 export interface TransformGesture {
   box: TransformBox;
   handle: TransformHandle;
-  /** Where the press landed, in page millimetres. */
   start: MapPoint;
-  /** Where the pointer sits now, in page millimetres. */
   point: MapPoint;
-  /** Keep the box's aspect: always for a Stamp or a Map Image, and Shift on a Shape's corner. */
   aspect?: boolean;
-  /** Resize about the centre (Alt) rather than anchor the opposite corner or side. */
   fromCentre?: boolean;
-  /** Snap the turn to 15° steps (Shift). */
   snap?: boolean;
-  /** The narrowest and shortest the box may become, in page millimetres. */
   minWidth?: number;
   minHeight?: number;
 }
 
-/** A turn inside one circle, in degrees. */
 function normalizeDegrees(degrees: number): number {
   return ((degrees % 360) + 360) % 360;
 }
 
-/** The shortest way round from one angle to another, in degrees, between -180 and 180. */
 function turnedBy(from: number, to: number): number {
   return ((to - from + 540) % 360) - 180;
 }
 
-/** The angle from a centre to a point, in degrees. */
 function angleAt(point: MapPoint, center: MapPoint): number {
   return (Math.atan2(point[1] - center[1], point[0] - center[0]) * 180) / Math.PI;
 }
 
-/**
- * The box a rotate-handle drag asks for (#795): the angle the pointer sweeps
- * about the box's centre added to the turn it already had. With `snap` (Shift)
- * the turn lands on a 15° step; without it, a turn within 2° of a right angle
- * sticks to it, so straightening an Element needs no modifier. The centre and
- * the size never change.
- */
 function turnBox(gesture: TransformGesture): TransformBox {
   const { box } = gesture;
   const center: MapPoint = [box.x, box.y];
@@ -652,14 +531,6 @@ function turnBox(gesture: TransformGesture): TransformBox {
   return { ...box, rotation };
 }
 
-/**
- * The box a corner or side drag asks for (#795). The drag works in the box's
- * own turned frame, so a turned Element's handles move along its sides. A corner
- * anchors the opposite corner, a side the opposite side, and Alt anchors the
- * centre. `aspect` keeps the box's proportions; a side handle always moves one
- * axis. A drag can never reach zero or cross over its anchor: the side it grows
- * stops at `minWidth`/`minHeight` instead of flipping.
- */
 function resizeBox(gesture: TransformGesture): TransformBox {
   const { box, handle } = gesture;
   const angle = (box.rotation * Math.PI) / 180;
@@ -675,7 +546,6 @@ function resizeBox(gesture: TransformGesture): TransformBox {
   const halfHeight = Math.max(MIN_TRANSFORM_SIZE_MM, box.height) / 2;
   const startLocal = toLocal(gesture.start);
   const pointLocal = toLocal(gesture.point);
-  // Where the grabbed corner, or the middle of the grabbed side, sits now.
   const grabbed: MapPoint = [signX * halfWidth, signY * halfHeight];
   const reached: MapPoint = [
     grabbed[0] + pointLocal[0] - startLocal[0],
@@ -684,7 +554,6 @@ function resizeBox(gesture: TransformGesture): TransformBox {
   const minWidth = Math.max(MIN_TRANSFORM_SIZE_MM, gesture.minWidth ?? MIN_TRANSFORM_SIZE_MM);
   const minHeight = Math.max(MIN_TRANSFORM_SIZE_MM, gesture.minHeight ?? MIN_TRANSFORM_SIZE_MM);
   const anchor: MapPoint = [-signX * halfWidth, -signY * halfHeight];
-  // An axis no handle grips keeps the size it had.
   let width =
     signX === 0
       ? halfWidth * 2
@@ -700,7 +569,6 @@ function resizeBox(gesture: TransformGesture): TransformBox {
           gesture.fromCentre === true ? 2 * Math.abs(reached[1]) : signY * (reached[1] - anchor[1])
         );
   if (gesture.aspect === true) {
-    // A side scales from the one axis it drags; a corner from whichever grew more.
     const widthScale = width / (halfWidth * 2);
     const heightScale = height / (halfHeight * 2);
     const scale =
@@ -721,55 +589,31 @@ function resizeBox(gesture: TransformGesture): TransformBox {
   };
 }
 
-/**
- * A point moved `distance` mm toward the top of a box turned `rotation`
- * degrees (#796): a Map Label's box stands on its baseline, so its centre is
- * half a cap above the baseline's middle, and back again with a negative distance.
- */
 export function towardBoxTop(point: MapPoint, distance: number, rotation: number): MapPoint {
   const turn = (rotation * Math.PI) / 180;
   return [point[0] + distance * Math.sin(turn), point[1] - distance * Math.cos(turn)];
 }
 
-/**
- * The box one handle gesture draws (#795): a corner or side resized in the box's
- * own frame, or the whole box turned about its centre. Pure, so the Map editor,
- * the Frame's live preview, and the tests share one set of rules.
- */
 export function transformBox(gesture: TransformGesture): TransformBox {
   if (gesture.handle === "rotate") return turnBox(gesture);
   return resizeBox(gesture);
 }
 
-/**
- * A Map Line that stops being an exact Shape (#747): the Eraser cut it or
- * Roughen redrew it, so it keeps the points it had and remembers what it was.
- * A line that never was a Shape comes back exactly as it is.
- */
 export function convertShapeLine(line: MapLineElement): MapLineElement {
   const { shape, ...rest } = line;
   return shape === undefined ? line : { ...rest, convertedFrom: shape.kind };
 }
 
-/** A number with two decimals, so the same points always produce the same path. */
 export function roundedMm(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
-/** What `linePath` needs from a Map Line: its points, one flag per segment, and whether it closes. */
 export interface LinePathInput {
   points: readonly MapPoint[];
   curves: readonly boolean[];
   closed: boolean;
 }
 
-/**
- * The SVG path `d` through a Map Line: a straight `L` for a segment its flag
- * marks straight, and a Catmull-Rom spline written as cubic Beziers for a
- * curved one, using the neighbours across the seam of a closed line. A closed
- * line ends with `Z`. Two points make a straight line whatever their flag says,
- * which keeps every Pencil line from #745 drawing exactly as it did.
- */
 export function linePath(line: LinePathInput): string {
   const { points, curves, closed } = line;
   if (points.length < 2) return "";
@@ -781,7 +625,6 @@ export function linePath(line: LinePathInput): string {
     const start = points[index];
     const end = points[(index + 1) % count];
     if (curves[index] !== true || count === 2) {
-      // A straight closing segment is what `Z` draws, so it is not written twice.
       if (!(closed && index === segments - 1)) {
         path += ` L ${roundedMm(end[0])} ${roundedMm(end[1])}`;
       }

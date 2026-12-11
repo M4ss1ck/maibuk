@@ -1,12 +1,6 @@
-/**
- * Debounced autosave (#745): the editor never waits for a Save button, yet a
- * burst of edits saves once and two saves never overlap.
- */
-
 import { describe, expect, it, vi } from "vitest";
 import { createAutosave } from "./autosave";
 
-/** Timer controls the test advances by hand. */
 function manualTimers() {
   let next = 0;
   const timers = new Map<number, () => void>();

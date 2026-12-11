@@ -1,11 +1,3 @@
-/**
- * The Maps export core (#753). Everything here is pure and DOM-free: the pixel
- * sizes a print size and DPI give, the place size, the PNG-to-JPEG fallback
- * under the insert message cap, the base64 data URI, the @font-face block an
- * SVG export carries, the export SVG itself, its log line, and its file name.
- * `fitUnderCap` takes the encoder, so no test needs a canvas.
- */
-
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_DPI,
@@ -49,7 +41,6 @@ import enRuntime from "./locales/runtime/en.json";
 import esRuntime from "./locales/runtime/es.json";
 import { mapLibrary } from "./scene";
 
-/** The four page sizes, exactly as `maps.ts` stores them. */
 const PAGES: Readonly<Record<string, MapPage>> = {
   portrait: { preset: "portrait", widthMm: 152.4, heightMm: 228.6 },
   landscape: { preset: "landscape", widthMm: 228.6, heightMm: 152.4 },
@@ -57,7 +48,6 @@ const PAGES: Readonly<Record<string, MapPage>> = {
   square: { preset: "square", widthMm: 203.2, heightMm: 203.2 },
 };
 
-/** A Map Label reading "The Reach", 40 mm wide at (20, 30), upright and flat. */
 function label(overrides: Partial<MapLabelElement> = {}): MapLabelElement {
   return {
     id: "reach",
@@ -80,12 +70,10 @@ function label(overrides: Partial<MapLabelElement> = {}): MapLabelElement {
   };
 }
 
-/** A Map of these elements on `page`, in the default Style. */
 function mapWith(elements: MapElement[], page: MapPage = PAGES.square): ExportMap {
   return { page, elements, styleId: "atlas" };
 }
 
-/** A Map Image of the picture `a1`, 80 mm wide at (40, 60) and fully opaque. */
 function image(overrides: Partial<MapImageElement> = {}): MapImageElement {
   return {
     id: "scan",
@@ -101,7 +89,6 @@ function image(overrides: Partial<MapImageElement> = {}): MapImageElement {
   };
 }
 
-/** The base64 a byte range encodes to, so tests can name the exact `src`. */
 function base64Of(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes));
 }
@@ -115,13 +102,10 @@ describe("printPixelSize()", () => {
   });
 
   it("gives a 6 in wide page at 150 DPI 900x1350 px", () => {
-    // The page is 6x9 in, so 150 DPI draws it 900 px wide and the page aspect
-    // makes the height 1350.
     expect(printPixelSize(PAGES.portrait, 6, 150)).toEqual({ widthPx: 900, heightPx: 1350 });
   });
 
   it("rounds a print width that lands between pixels", () => {
-    // 6.5 in at 300 DPI is 1950 px; the height keeps the portrait aspect.
     expect(printPixelSize(PAGES.portrait, 6.5, DEFAULT_DPI)).toEqual({
       widthPx: 1950,
       heightPx: 2925,
@@ -145,12 +129,10 @@ describe("placePixelSize()", () => {
 });
 
 describe("dataUri()", () => {
-  /** A repeatable "random" byte array, so a 1 MB payload reads the same every run. */
   function randomBytes(length: number): Uint8Array {
     const bytes = new Uint8Array(length);
     let seed = 0x2f6e2b1;
     for (let i = 0; i < length; i++) {
-      // A 32-bit linear congruential generator: cheap, and deterministic.
       seed = (seed * 1_664_525 + 1_013_904_223) >>> 0;
       bytes[i] = seed >>> 24;
     }
@@ -178,8 +160,6 @@ describe("dataUri()", () => {
   });
 
   it("handles more bytes than one call can spread", () => {
-    // 40 000 bytes is past the argument count a single `String.fromCharCode`
-    // call takes, so the binary string is built in chunks.
     const bytes = new Uint8Array(40_000).fill(65);
     const uri = dataUri("image/jpeg", bytes);
     expect(uri.startsWith("data:image/jpeg;base64,")).toBe(true);
@@ -198,14 +178,10 @@ describe("fitUnderCap()", () => {
     expect(result.mime).toBe("image/png");
     expect(result.quality).toBeUndefined();
     expect(result.bytes).toHaveLength(3);
-    // Only the PNG is asked for: nothing else is worth the encode.
     expect(asked).toEqual(["png"]);
   });
 
   it("falls back to JPEG at falling quality until the data URI fits", async () => {
-    // The PNG's 3000 bytes become a 4000-char data URI, over the 1000 cap; the
-    // JPEG encoder answers 600, 600, 600, then 600 bytes, and 600 bytes make an
-    // 800-char URI, which fits.
     const capBytes = 1000;
     const qualities: number[] = [];
     const result = await fitUnderCap(async (format) => {
@@ -226,8 +202,6 @@ describe("fitUnderCap()", () => {
     const result = await fitUnderCap(async (format) => {
       if (format === "png") return new Uint8Array(6000);
       qualities.push(format.jpeg);
-      // 3800 bytes (a 5068-char URI) at 0.92 and 0.85 are over the cap; 2900
-      // bytes at 0.75 make a 3891-char URI, which fits, so 0.75 wins.
       return new Uint8Array(format.jpeg >= 0.85 ? 3800 : 2900);
     }, capBytes);
 
@@ -237,8 +211,6 @@ describe("fitUnderCap()", () => {
   });
 
   it("measures the data URI, not the raw bytes", async () => {
-    // 900 raw bytes sit under the 1000 cap, but their data URI is 1222 chars,
-    // and the message carries the URI.
     const result = await fitUnderCap(
       async (format) => (format === "png" ? new Uint8Array(900) : new Uint8Array(3)),
       1000
@@ -288,7 +260,6 @@ describe("embedFonts()", () => {
       `@font-face{font-family:"${fell.family}";src:url(data:${fell.mime};base64,${base64Of(fell.bytes)})}`
     );
     expect(out).not.toContain(uncial.family);
-    // The style lands right after the opening tag and before the picture.
     expect(out.indexOf("<style>")).toBeLessThan(out.indexOf("<g>"));
     expect(out.startsWith("<svg")).toBe(true);
   });
@@ -321,8 +292,6 @@ describe("embedFonts()", () => {
 describe("exportSvg()", () => {
   it("never writes an empty Map Label's placeholder, in either language (#798)", () => {
     const map = mapWith([label({ text: "" }), label({ id: "other", x: 100 })]);
-    // Even a caller that hands over the editor's placeholder gets none drawn:
-    // an export and a Place are the Map's picture, not the editor's prompt.
     for (const prompt of [
       enRuntime["element.labelPlaceholder"],
       esRuntime["element.labelPlaceholder"],
@@ -330,7 +299,6 @@ describe("exportSvg()", () => {
       const svg = exportSvg(map, bundledFonts(), { labelPlaceholder: prompt });
       expect(svg).not.toContain(prompt);
       expect(svg).not.toContain('font-style="italic"');
-      // The label with text still draws, halo and ink.
       expect(svg.match(/<text /g)).toHaveLength(2);
     }
   });
@@ -342,8 +310,6 @@ describe("exportSvg()", () => {
     expect(svg).not.toContain("data-element-id");
     expect(svg).not.toContain("data-selected");
     expect(svg).toContain("<textPath");
-    // The viewBox stays in millimetres, and the explicit width/height give
-    // Inkscape the print size.
     expect(svg).toContain('viewBox="0 0 203.2 203.2"');
     expect(svg).toContain('width="203.2mm"');
     expect(svg).toContain('height="203.2mm"');
@@ -390,7 +356,6 @@ describe("assetDataUri()", () => {
 });
 
 describe("resolveAssetHrefs()", () => {
-  /** An SVG holding one picture twice, once inside a Custom Fill's pattern, and one unknown. */
   const SVG =
     '<svg xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p"><image href="asset:a1" x="0" y="0" width="20" height="10" preserveAspectRatio="xMidYMid slice"/></pattern></defs><g><image href="asset:a1" x="10" y="10" width="40" height="20" preserveAspectRatio="xMidYMid meet"/><image href="asset:gone" x="0" y="0" width="4" height="4" preserveAspectRatio="xMidYMid meet"/></g></svg>';
 
@@ -442,8 +407,6 @@ describe("exportLogLine()", () => {
 
 describe("maxDpiForPrint()", () => {
   it("keeps a 6 in tall page's raster inside the canvas side cap", () => {
-    // The page is 6x9 in, so the height is the side that runs out first: 9 in
-    // at 1820 DPI is 16380 px, and 1821 would be 16389.
     expect(maxDpiForPrint(PAGES.portrait, 6)).toBe(1820);
     expect(printPixelSize(PAGES.portrait, 6, 1820)).toEqual({ widthPx: 10_920, heightPx: 16_380 });
     const over = printPixelSize(PAGES.portrait, 6, 1821);
@@ -451,7 +414,6 @@ describe("maxDpiForPrint()", () => {
   });
 
   it("clamps a 40 in wide page far below the DPI the field offered", () => {
-    // 40 in at 1200 DPI would be 48000x72000 px, which no canvas encodes.
     expect(printPixelSize(PAGES.portrait, 40, MAX_DPI).widthPx).toBeGreaterThan(MAX_CANVAS_SIDE_PX);
     const dpi = maxDpiForPrint(PAGES.portrait, 40);
     expect(dpi).toBe(273);
@@ -461,8 +423,6 @@ describe("maxDpiForPrint()", () => {
   });
 
   it("stops a wide page at the side cap, not at the area cap", () => {
-    // A 12x9 in spread at 12 in is 12 in across: 1365 DPI is 16380 px, and the
-    // area it takes (16380x12285) stays under the area cap.
     expect(maxDpiForPrint(PAGES.spread, 12)).toBe(1365);
     const size = printPixelSize(PAGES.spread, 12, 1365);
     expect(Math.max(size.widthPx, size.heightPx)).toBeLessThanOrEqual(MAX_CANVAS_SIDE_PX);
@@ -470,8 +430,6 @@ describe("maxDpiForPrint()", () => {
   });
 
   it("holds the square page at the cap both limits share", () => {
-    // The area cap's square root is the side cap, so an 8x8 in page at 8 in
-    // reaches both limits at once: 16384x16384 px.
     expect(maxDpiForPrint(PAGES.square, 8)).toBe(2048);
     expect(printPixelSize(PAGES.square, 8, 2048)).toEqual({
       widthPx: MAX_CANVAS_SIDE_PX,
@@ -487,8 +445,6 @@ describe("exportFileName()", () => {
   });
 
   it("trims the name and leaves the host's cleaning alone", () => {
-    // `cleanSaveName` drops the path separators and the characters a
-    // filesystem refuses, so the name travels as the author typed it.
     expect(exportFileName('  North / "South" <1>  ', "svg")).toBe('North / "South" <1>.svg');
   });
 
@@ -509,7 +465,6 @@ describe("the bundled font bytes", () => {
       ].sort()
     );
     for (const font of fonts) {
-      // A TrueType file opens with 0x00010000.
       expect([...font.bytes.slice(0, 4)]).toEqual([0, 1, 0, 0]);
       expect(font.mime).toBe("font/ttf");
     }
@@ -528,7 +483,6 @@ describe("the bundled font bytes", () => {
 
     const base64 = cinzelFontFile.slice(cinzelFontFile.indexOf(",") + 1);
     expect(Buffer.from(bytes)).toEqual(Buffer.from(base64, "base64"));
-    // A TrueType file opens with 0x00010000, an OpenType one with "OTTO".
     const magic = Array.from(bytes.slice(0, 4), (byte) => byte.toString(16).padStart(2, "0")).join(
       " "
     );
@@ -542,7 +496,6 @@ describe("the bundled font bytes", () => {
 
 describe("svgPixelSize()", () => {
   it("reads the page's millimetres as pixels at 96 DPI, for the SVG log line", () => {
-    // A 6x9 in page is 152.4x228.6 mm, which a browser draws at 576x864 px.
     expect(svgPixelSize(PAGES.portrait)).toEqual({ widthPx: 576, heightPx: 864 });
   });
 });
@@ -569,7 +522,6 @@ describe("imageHtml()", () => {
 });
 
 describe("insertWhenReady()", () => {
-  /** An insert answering each outcome in turn, then the last one again. */
   function answers(...outcomes: Array<"applied" | "no-target">) {
     let calls = 0;
     const insert = () => {
@@ -614,7 +566,6 @@ describe("insertWhenReady()", () => {
     const { sleep, waits } = recorder();
 
     await expect(insertWhenReady(insert, sleep)).resolves.toEqual({ status: "no-target" });
-    // One attempt, then one every delay until the timeout is spent.
     expect(waits).toHaveLength(Math.floor(PLACE_RETRY_TIMEOUT_MS / PLACE_RETRY_DELAY_MS));
     expect(calls()).toBe(waits.length + 1);
   });

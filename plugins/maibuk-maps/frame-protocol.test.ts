@@ -1,25 +1,9 @@
-/**
- * The Maps Frame wire protocol's rasterize pair (#753): the request the Worker
- * sends so the Frame's document, which alone has a canvas and may load an
- * image, turns the export SVG into pixels, and the reply it answers with. The
- * Frame mirrors the request shape in `assets/ui/map.js`; the Worker validates
- * every reply here before it reaches the editor.
- *
- * The asset ingest pair (#756) is validated here too: the Frame cleans and
- * measures an uploaded picture, and the Worker keeps only what came back.
- *
- * The pointer zoom and pan requests (#777) are validated here as well: the
- * Frame measures a wheel or a drag and the editor, which owns the view, applies
- * it.
- */
-
 import { describe, expect, it } from "vitest";
 import type { MapAsset } from "./assets";
 import { assetMessage, parseFrameMessage, rasterizeMessage, sceneMessage } from "./frame-protocol";
 import type { MapDocument, MapImageElement, MapStampElement } from "./maps";
 import { mapLibrary } from "./scene";
 
-/** A PNG's first bytes, enough to tell one reply's bytes from another's. */
 function pngBytes(): ArrayBuffer {
   return new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
 }
@@ -125,7 +109,6 @@ describe("parseFrameMessage() for an asset ingest reply", () => {
       { ...valid, requestId: "3" },
       { ...valid, data: "" },
       { ...valid, data: 7 },
-      // A picture of no size would draw nothing, and the Library refuses it.
       { ...valid, width: 0 },
       { ...valid, height: -1 },
       { ...valid, width: Number.NaN },
@@ -176,7 +159,6 @@ describe("parseFrameMessage() for a zoom or a pan request", () => {
       { kind: "zoom", point: [60], factor: 1.25 },
       { kind: "zoom", point: [60, Number.NaN], factor: 1.25 },
       { kind: "zoom", point: "60,25", factor: 1.25 },
-      // A factor of zero or less would collapse or flip the view.
       { kind: "zoom", point: [60, 25], factor: 0 },
       { kind: "zoom", point: [60, 25], factor: -1 },
       { kind: "zoom", point: [60, 25], factor: Number.POSITIVE_INFINITY },
@@ -225,7 +207,6 @@ describe("assetMessage()", () => {
 });
 
 describe("sceneMessage() with the Library's pictures", () => {
-  /** A square Map holding one Map Image of the picture `a1`. */
   const scan: MapImageElement = {
     id: "scan",
     kind: "image",
@@ -284,7 +265,6 @@ describe("sceneMessage() with the Library's pictures", () => {
         opacity: 1,
       },
     ]);
-    // The bytes never ride in the scene; the Frame is sent them once by id.
     expect(JSON.stringify(message)).not.toContain("data:");
   });
 
@@ -387,7 +367,6 @@ describe("sceneMessage() with transform handles (#795)", () => {
         handles: "corners",
       },
     });
-    // Only the selected Element carries the box: the others keep the outline.
     expect(message.elements[1].transform).toBeUndefined();
   });
 

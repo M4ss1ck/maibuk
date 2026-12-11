@@ -1,34 +1,5 @@
-/**
- * The Maps Stamp art (#749): the built-in pictures, data only.
- *
- * Ten Stamps derive from Azgaar's Fantasy Map Generator (see LICENSES):
- * capital, city, castle, and temple from its illustrated burg icons, volcano,
- * mountain, and tree from its illustrated relief icons, port from its anchor,
- * marker redrawn one-colour from its circled atlas burg, and compass-rose from
- * its CC0 compass rose. The rest are original to Maibuk, drawn one-colour in
- * the same simple illustrated style. Converted with a throwaway script that
- * baked every transform into the coordinates, so no part carries one.
- *
- * Inheriting paint is baked the way Fantasy Map Generator paints these sets:
- * the burg icons keep white fills with #3e3e4b outlines, so they never take the
- * Stamp's colour, and the relief icons keep #5c5c70 outlines. Only the
- * one-colour Stamps (port, marker, and the in-house set) leave a part's fill
- * null, so only they recolour with the Element. The compass rose is two-tone in
- * the Map Style: its body takes the halo role and its shaded halves and outline
- * the Stamp's colour, so it matches every Style and recolours with the Element.
- *
- * The cartouche ribbon's two tails wind the same way, so under the nonzero fill
- * rule each end's scroll roll overlaps its tail identically.
- *
- * Each viewBox is the art's own bounding box, computed from the paths and
- * padded 4% a side, so the Stamp's size is the art's width.
- *
- * No logic lives here: `stamps.ts` orders and resolves this art.
- */
-
 import type { StampArt } from "./stamps";
 
-/** The built-in Stamp pictures, in the order `stamps.ts` lists them. */
 export const STAMP_ART = [
   {
     id: "capital",

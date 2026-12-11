@@ -1,13 +1,7 @@
-/**
- * The Maps textures (#750): the base textures a Fill paints its area with,
- * drawn as one-colour SVG `<pattern>` definitions.
- */
-
 import { describe, expect, it } from "vitest";
 import { MAP_STYLE_IDS, MAP_STYLES } from "./styles";
 import { TEXTURE_IDS, isTextureId, texturePattern, texturePatternId } from "./textures";
 
-/** The colours a piece of markup paints with, from its `fill` and `stroke` attributes. */
 function coloursOf(markup: string): string[] {
   return [...markup.matchAll(/(?:fill|stroke)="([^"]+)"/g)]
     .map((match) => match[1])
@@ -25,7 +19,6 @@ describe("textures", () => {
     for (const style of MAP_STYLE_IDS) {
       expect(texturePattern("grass", style)).toContain(`id="${texturePatternId("grass", style)}"`);
     }
-    // A pattern is defined once per Style and texture, so the id keys on both.
     expect(new Set(MAP_STYLE_IDS.map((style) => texturePatternId("grass", style))).size).toBe(
       MAP_STYLE_IDS.length
     );
