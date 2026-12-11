@@ -1099,3 +1099,9 @@ Governs: `src/test/unit/features/plugins/test-kit.test.ts`, `src/test/unit/featu
 nextCheckStored in src/test/unit/features/releases/release-check.test.ts resolves once the next check that starts after the call has stored its result in useReleaseStore. Callers call it right after installing the release check and before the fetch can settle. Calling it later can wait for a following check instead of the launch check and hides the timing it is meant to witness.
 
 Governs: `src/test/unit/features/releases/release-check.test.ts`
+
+### Scheduled notification tests inject a clock that starts at the real epoch
+
+In src/test/unit/features/plugins/test-kit.test.ts and src/test/unit/lib/platform/notification-deadlines.test.ts, the scheduled-notification tests pass `now` and `wait` instead of sleeping in real time. The manual clock starts at `Date.now()` and the deadline is scheduled 60 s ahead, because with a clock starting at 0 an `at` of 100 is already past for a real `Date.now()`: a real-clock implementation fires at once and the test passes without the injection. The tests also assert the requested wait and that nothing fired before the clock advanced. `createNotificationDeadlines` re-reads `now` after every wait and fires only once it reaches the deadline, and a deadline past the `setTimeout` ceiling is waited in `MAX_TIMER_DELAY_MS` chunks. `createPluginSystemNotifications` takes the same clock for its deadlines and its one-second gap, so a test has one source of time, and `createTestHost` forwards its `now`/`wait` options to both the service and the in-memory adapter.
+
+Governs: `src/lib/platform/notification-deadlines.ts`, `src/features/plugins/system-notifications.ts`, `src/test/unit/features/plugins/test-kit.test.ts`, `src/test/unit/lib/platform/notification-deadlines.test.ts`

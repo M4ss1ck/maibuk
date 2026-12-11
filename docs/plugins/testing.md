@@ -14,6 +14,12 @@ A Plugin tests itself with the kit `@maibuk/plugin-test-kit`, the supported entr
 
 The kit does not simulate the sandbox; the browser lanes prove that. It proves the host logic around a Plugin in the same jsdom the app's other suites use.
 
+## Driving time
+
+`createTestHost({ now, wait })` injects the clock the host's System Notification service and its in-memory adapter read. `now()` returns milliseconds, and `wait(ms, signal)` resolves only once that much time has passed, rejecting with an `AbortError` when `signal` aborts. Both default to `Date.now` and a `setTimeout` promise, read when they are called, so a suite that fakes timers installs them before scheduling and sees them through the service.
+
+The deadline scheduler asks `wait` for a deadline in chunks of `MAX_TIMER_DELAY_MS` (2 147 483 647, the largest `setTimeout` delay), re-reading `now` after each chunk, and it fires only once `now()` has reached the deadline. A test clock therefore advances to the requested deadline before it resolves that wait, and never resolves one early. A suite that starts its clock at 0 and schedules at 100 proves nothing: 100 is already past for a real `Date.now()`, so a real-clock implementation fires at once and passes. Start the clock at `Date.now()` and schedule ahead of it instead.
+
 ## Requesting the Plugin Endpoint
 
 A Plugin holding the `serve` Permission answers the requests an outside Agent sends to `http://127.0.0.1:<port>/plugin/<pluginId>/…`. `endpoint()` hands the Plugin one such request without a socket: call `host.endpoint({ method, path, headers, body })`, where `path` is relative to the Plugin Endpoint (`/mcp`, `mcp?x=1`) and the kit prefixes `/plugin/<pluginId>`, so the Plugin sees the full path. `method` defaults to `GET`, headers may be a record or `[name, value]` pairs (pairs keep duplicates), and a string body arrives as UTF-8 bytes, with `text()` on the Plugin side for the common case.
