@@ -1,17 +1,3 @@
-/**
- * The host half of host-rendered Plugin UI (ADR 0021): every kit tag maps to a
- * Maibuk component. React Aria owns focus, keyboard behavior, and typing; the
- * host, never the Worker, holds the live value of a text field (the in-flight
- * echo rule in `echo.ts`).
- *
- * A kit action forwards to the Plugin's own event listener (`onPress`, ...),
- * never to a Maibuk Command: a Plugin cannot run Maibuk Commands in v1
- * (ADR 0019), and the Command registry is for Maibuk's own actions (#428).
- *
- * The map is exhaustive over `PLUGIN_UI_TABLE`: a tag with no host renderer is
- * a type error, and the coverage gate fails when a table component has no test.
- */
-
 import {
   useCallback,
   useEffect,
@@ -86,15 +72,9 @@ import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { PLUGIN_UI_TABLE } from "@/plugin-sdk/ui-table";
 import type { PluginUiOption } from "@/plugin-sdk/ui.generated";
 
-/** The shared input look, matching `src/components/ui/Input.tsx`. */
 const INPUT_CLASS =
   "w-full px-3 py-2 border rounded-lg bg-background text-foreground transition-colors border-border focus:border-primary focus:ring-primary focus:outline-none focus:ring-2 focus:ring-offset-0 placeholder:text-muted-foreground";
 
-/**
- * The host's live value for a field, with the in-flight echo rule: keystrokes
- * update the host's own state and notify the Plugin; the Plugin's echo is
- * applied only when the host never sent that value.
- */
 function useHostValue(remote: string | undefined, onInput?: (value: string) => void) {
   const tracker = useRef<PluginEchoTracker | null>(null);
   tracker.current ??= createEchoTracker();
@@ -114,14 +94,12 @@ function useHostValue(remote: string | undefined, onInput?: (value: string) => v
   return { local, send };
 }
 
-/** The number a NumberField's raw text stands for; empty or partial is undefined. */
 function parseNumber(text: string): number | undefined {
   if (text.trim() === "") return undefined;
   const value = Number(text);
   return Number.isFinite(value) ? value : undefined;
 }
 
-/** The number clamped into a field's optional min/max bounds. */
 function clampNumber(
   value: number,
   minValue: number | undefined,
@@ -178,9 +156,6 @@ function TextFieldHost({
       <AriaInput
         type={type}
         placeholder={placeholder}
-        // The app Modal hands focus to a field marked this way after its own
-        // container focus (Modal.tsx), as Input.tsx marks it; without it, a
-        // Plugin dialog's autoFocus field lost focus to the dialog (#744).
         data-autofocus={autoFocus ? "" : undefined}
         className={INPUT_CLASS}
         onKeyDown={(event) => {
@@ -284,19 +259,9 @@ function NumberFieldHost({
   onInput,
   onChange,
 }: NumberFieldHostProps) {
-  // React Aria owns the field's text; the host feeds it only the committed
-  // number, so typing never snaps. Feeding the typed value back through the
-  // controlled `value` made React Aria clamp mid-keystroke (typing 120 into a
-  // 10-200 field landed on 200); instead the input shows exactly what is typed
-  // and only blur, Enter, or stepping parse and clamp it (#450).
   const [committed, setCommitted] = useState<number | undefined>(value);
-  // The in-flight echo rule, as for the text fields: a value the host did not
-  // report is a programmatic reset, while an echo of a reported value is
-  // dropped so a burst of keystrokes is never rolled back.
   const tracker = useRef<PluginEchoTracker | null>(null);
   tracker.current ??= createEchoTracker();
-  // The number the host last reported, so a repeated commit is not sent twice
-  // and an echo of it is not read as a reset.
   const reported = useRef<number | undefined>(value);
   useEffect(() => {
     if (value === undefined) return;
@@ -317,9 +282,6 @@ function NumberFieldHost({
   );
   return (
     <AriaNumberField
-      // A controlled committed number: stable while typing, updated on commit
-      // and on a programmatic reset. React Aria reports the parsed, min/max-
-      // clamped number through `onChange` on commit (blur, Enter, stepping).
       value={committed}
       onChange={(next) => {
         if (Number.isFinite(next)) report(clampNumber(next, minValue, maxValue));
@@ -335,8 +297,6 @@ function NumberFieldHost({
       <AriaLabel className="block text-sm font-medium mb-1.5">{label}</AriaLabel>
       <AriaInput
         className={INPUT_CLASS}
-        // Live typing is reported to the Plugin the way a text field reports
-        // each keystroke, without ever changing the controlled committed value.
         onInput={(event) => {
           const parsed = parseNumber(event.currentTarget.value);
           if (parsed === undefined) return;
@@ -458,7 +418,6 @@ function SwitchHost({
   );
 }
 
-/** Options keyed by value for the label↔value mapping the shared controls use. */
 function optionMaps(options: readonly PluginUiOption[]) {
   const labelToValue = new Map<string, string>();
   for (const option of options) labelToValue.set(option.label, option.value);
@@ -689,9 +648,6 @@ interface ColorPickerHostProps {
 }
 
 function ColorPickerHost({ label, value, swatches, isDisabled, onChange }: ColorPickerHostProps) {
-  // The validator refuses a malformed swatch, so every entry is a hex color; the
-  // picker keys its presets by color, so normalize and drop the repeats that
-  // `#fff` and `#FFFFFF` become. Without `swatches` the picker keeps its default set.
   const presets =
     swatches === undefined
       ? undefined
@@ -744,10 +700,6 @@ interface IconButtonHostProps {
   onPress?: () => void;
 }
 
-/**
- * The Canvas tool column's selected look (`CanvasToolPanel`), forced over the
- * variant's own background so the default ghost button takes it too.
- */
 const ICON_BUTTON_SELECTED_CLASS = "ring-1 ring-inset ring-primary bg-primary/10! text-primary";
 
 function IconButtonHost({
@@ -759,13 +711,11 @@ function IconButtonHost({
   onPress,
 }: IconButtonHostProps) {
   return (
-    // The button shows only an icon, so its label doubles as the tooltip.
     <Tooltip content={label}>
       <Button
         variant={variant}
         size="sm"
         aria-label={label}
-        // Absent stays a plain action: no pressed state at all, not `false`.
         aria-pressed={isSelected}
         disabled={isDisabled}
         onClick={() => onPress?.()}
@@ -791,9 +741,6 @@ function LinkHost({ href, isDisabled, children, onPress }: LinkHostProps) {
     <AriaLink
       href={href}
       isDisabled={isDisabled}
-      // A Plugin link never navigates Maibuk: an https href would replace the
-      // webview (on desktop, the whole app). Prevent the client/native
-      // navigation and hand the URL to the platform opener instead.
       onClick={(event) => {
         event.preventDefault();
         void openExternal(href);
@@ -978,26 +925,6 @@ function CodeHost({ block, children }: { block?: boolean; children?: ReactNode }
   );
 }
 
-/** Organization: tabs, disclosure, collections, tables (#439). */
-
-/**
- * Open state the host mirrors from a Plugin prop, shared by the overlays and
- * the disclosure. A host-driven close (Escape, an outside press, a row
- * activation) applies immediately and tells the Plugin; a Plugin-driven change
- * arrives as the prop on a later render. The mirror is deliberate: it is what
- * lets the host dismiss an overlay even when the Worker is stopped and never
- * echoes the change back.
- *
- * The overlays carry an internal `openSeq` (the disclosure does not). When the
- * Worker answers a host dismissal, the SDK bumps `openSeq` even if the Plugin's
- * batched state nets to no change, so the host sees a newer count and re-syncs
- * `open` to `isOpen`: the Plugin's `isOpen` is authoritative again, and a
- * batched false→true reopens the dialog. A stopped Worker never answers, so the
- * dialog stays closed. The counter speaks for the Plugin only when the Plugin
- * passes `isOpen`: an uncontrolled overlay (a Popover with no `isOpen`) stays
- * host-owned, and without an `openSeq` (the disclosure, a row) only a real
- * `isOpen` change re-syncs, as before.
- */
 function useMirroredOpen(
   isOpen: boolean | undefined,
   onOpenChange?: (open: boolean) => void,
@@ -1008,10 +935,6 @@ function useMirroredOpen(
   const previousOpenSeq = useRef(openSeq);
   useEffect(() => {
     const isOpenChanged = isOpen !== previousIsOpen.current;
-    // `openSeq` is the answer channel of a Plugin-controlled overlay: it only
-    // speaks for the Plugin when the Plugin passes `isOpen`. An overlay with no
-    // `isOpen` (an uncontrolled Popover) stays host-owned, so its `openSeq` is
-    // ignored and only a real `isOpen` change (there is none) would re-sync.
     const openSeqChanged =
       openSeq !== undefined && isOpen !== undefined && openSeq !== previousOpenSeq.current;
     if (!isOpenChanged && !openSeqChanged) return;
@@ -1022,21 +945,15 @@ function useMirroredOpen(
   const set = useCallback(
     (next: boolean) => {
       setOpen(next);
-      // The notification is best-effort: a stopped Worker's event channel throws
-      // or rejects when called, and the host's dismissal must not depend on the
-      // Plugin receiving it.
       try {
         void Promise.resolve(onOpenChange?.(next)).catch(() => {});
-      } catch {
-        // The Worker is gone; there is nobody to tell.
-      }
+      } catch {}
     },
     [onOpenChange]
   );
   return [open, set];
 }
 
-/** The disclosure and expandable-row chevron; decorative, the row owns the control. */
 function Chevron({ expanded }: { expanded: boolean }) {
   return expanded ? (
     <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1126,13 +1043,9 @@ interface CollectionHostProps {
   onSelectionChange?: (keys: readonly string[]) => void;
 }
 
-/** The shortest a Collection may shrink to: 5 rows at 2.4rem ≈ 12rem. */
 const COLLECTION_MIN_HEIGHT_PX = 192;
-/** The Collection's height before the first measure, and wherever layout is
- * unmeasurable (jsdom): 20rem, the height the old `max-h-80` gave the list. */
 const COLLECTION_FALLBACK_HEIGHT_PX = 320;
 
-/** The nearest ancestor that scrolls vertically, or null when there is none. */
 function findScrollableAncestor(start: HTMLElement): HTMLElement | null {
   for (let node = start.parentElement; node; node = node.parentElement) {
     const overflowY = getComputedStyle(node).overflowY;
@@ -1141,23 +1054,6 @@ function findScrollableAncestor(start: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/**
- * The height of everything that renders after the list inside the scroller
- * (e.g. the Echoes "Show 200 more" button), so the list leaves room for it.
- *
- * Walking up from the list, the content after it is the elements that follow
- * the path at each level; the outermost level that has any holds the last of
- * it, so its bottom, from the list's bottom, covers flex gaps and margins in
- * between. The containers around that content add their own bottom padding
- * and border. Only rendered elements count, never a container's own height: a
- * Plugin page body stretched to the page height (`flex-1`) ends at the same
- * place however tall the list is, and counting its empty space made the list
- * keep whatever height it was first measured at. The siblings move with the
- * list's bottom, so the value does not depend on the list's own height and a
- * re-measure converges instead of oscillating. A following sibling that itself
- * stretches to its container's bottom would bring the stretch back; no Plugin
- * page draws one today.
- */
 function trailingSpaceAfter(list: HTMLElement, scroller: HTMLElement): number {
   const listBottom = list.getBoundingClientRect().bottom;
   let contentBottom: number | null = null;
@@ -1169,18 +1065,14 @@ function trailingSpaceAfter(list: HTMLElement, scroller: HTMLElement): number {
       const rect = next.getBoundingClientRect();
       if (rect.bottom - rect.top <= 0) continue;
       const nextStyle = getComputedStyle(next);
-      // Out of flow (a screen-reader-only text, an overlay): not below the list.
       if (nextStyle.position === "absolute" || nextStyle.position === "fixed") continue;
       const bottom = rect.bottom + pixelsOf(nextStyle.marginBottom);
       levelBottom = Math.max(levelBottom ?? bottom, bottom);
     }
-    // Content at an outer level renders after the inner levels' content, and
-    // its position already includes the padding of the containers between.
     if (levelBottom !== null) {
       contentBottom = levelBottom;
       enclosing = 0;
     }
-    // The scroller's own padding and borders are the caller's to subtract.
     if (parent === scroller) break;
     const style = getComputedStyle(parent);
     enclosing += pixelsOf(style.paddingBottom) + pixelsOf(style.borderBottomWidth);
@@ -1190,19 +1082,10 @@ function trailingSpaceAfter(list: HTMLElement, scroller: HTMLElement): number {
   return after + enclosing;
 }
 
-/** A computed CSS length in pixels, 0 when absent or unparsable. */
 function pixelsOf(value: string | undefined): number {
   return Number.parseFloat(value ?? "") || 0;
 }
 
-/**
- * The tallest a Collection may be so it fills the vertical space its scroll
- * container leaves it, while keeping room for the content that renders after it
- * (e.g. the Echoes "Show 200 more" button). Re-measures on mount, on window
- * resize, and when the scroller or the list's parent resizes (the trailing
- * content can appear or disappear); never on the scroller's scroll, so the list
- * does not resize while the page scrolls. Returns a pixel `max-height`.
- */
 function useCollectionMaxHeight(listRef: RefObject<HTMLElement | null>): number {
   const [maxHeight, setMaxHeight] = useState(COLLECTION_FALLBACK_HEIGHT_PX);
 
@@ -1213,25 +1096,17 @@ function useCollectionMaxHeight(listRef: RefObject<HTMLElement | null>): number 
     const measure = () => {
       const scroller = findScrollableAncestor(list);
       const listRect = list.getBoundingClientRect();
-      // With no scrollable ancestor the window is the bottom of the space.
       const scrollerRect = scroller?.getBoundingClientRect() ?? {
         top: 0,
         bottom: window.innerHeight,
       };
       const scrollerHeight = scrollerRect.bottom - scrollerRect.top;
-      // jsdom and the first paint before layout report zeros: keep the
-      // fallback so the Collection never collapses.
       if (listRect.bottom - listRect.top <= 0 || scrollerHeight <= 0) return;
-      // The rect is the border box: only the space inside the borders is room
-      // for the list. Counting a border made an auto-height scroller grow by
-      // its width on every measure (#784). The window has no borders.
       const style = scroller ? getComputedStyle(scroller) : null;
       const borderTop = pixelsOf(style?.borderTopWidth);
       const borderBottom = pixelsOf(style?.borderBottomWidth);
       const paddingBottom = pixelsOf(style?.paddingBottom);
       const trailing = scroller ? trailingSpaceAfter(list, scroller) : 0;
-      // Offset of the list's top inside the scroller's borders, so the measure
-      // does not depend on where the scroller happens to be scrolled.
       const listTop = listRect.top - scrollerRect.top - borderTop + (scroller?.scrollTop ?? 0);
       const innerHeight = scrollerHeight - borderTop - borderBottom;
       const available = innerHeight - listTop - paddingBottom - trailing;
@@ -1269,10 +1144,6 @@ function CollectionHost({
 }: CollectionHostProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const maxHeight = useCollectionMaxHeight(listRef);
-  // The host owns the collection: one Tab stop, arrow navigation, stable row
-  // identity by id, and a scroll area that fills the space its page leaves it.
-  // The Remote UI node cap (10,000) keeps a list the Plugin sends within the
-  // host's budget.
   return (
     <ListBox
       ref={listRef}
@@ -1318,10 +1189,6 @@ function CollectionRowHost({
   const { t } = useTranslation();
   const [expanded, setExpanded] = useMirroredOpen(isExpanded, onExpandedChange);
   const [menuOpen, setMenuOpen] = useState(false);
-  // The label keeps its natural width and the description truncates first
-  // (#527). Callback refs into state: React Aria renders a row's children into
-  // its collection before they reach the DOM, so a ref object read in an effect
-  // would still be null when the DOM attaches.
   const [labelEl, setLabelEl] = useState<HTMLSpanElement | null>(null);
   const [descriptionEl, setDescriptionEl] = useState<HTMLSpanElement | null>(null);
   const [truncated, setTruncated] = useState(false);
@@ -1335,9 +1202,6 @@ function CollectionRowHost({
     if (descriptionEl) observer.observe(descriptionEl);
     return () => observer.disconnect();
   }, [labelEl, descriptionEl, label, description, expanded]);
-  // The tooltip is the row's own floating layer. The shared Tooltip wraps its
-  // child with click, key and pointer handlers that React Aria's listbox
-  // navigation does not tolerate. Hover and focus come from the option's props.
   const [tipOpen, setTipOpen] = useState(false);
   const tip = useFloating({
     open: tipOpen && truncated,
@@ -1350,8 +1214,6 @@ function CollectionRowHost({
   const tipRole = useRole(tip.context, { role: "tooltip" });
   const { getFloatingProps } = useInteractions([tipDismiss, tipRole]);
   const tipId = useId();
-  // React Aria's option props own `aria-describedby` and drop a prop passed to
-  // ListBoxItem, so the link is set on the row element while the tooltip shows.
   useLayoutEffect(() => {
     const row = tip.refs.domReference.current;
     if (!(row instanceof HTMLElement) || !tipOpen || !truncated) return;
@@ -1366,10 +1228,6 @@ function CollectionRowHost({
       onAction: () => onMenuAction?.(item.value),
     })
   );
-  // An expandable row gives Enter to its expansion, and a listbox item's ⋯
-  // button is not a Tab stop, so the row's Item Menu also opens on the same
-  // context-menu gesture Maibuk's own lists use (Shift+F10, the Context Menu
-  // key, a right click, a touch long-press) while the row has focus.
   const { itemProps, setOwnerRef } = useItemContextMenu({
     onOpen: () => setMenuOpen(true),
     isDisabled: actions.length === 0,
@@ -1377,7 +1235,6 @@ function CollectionRowHost({
   const setRowRef = useMergeRefs([setOwnerRef, tip.refs.setReference]);
   return (
     <ListBoxItem
-      // Key by the remote `id`: React Aria refuses to mutate an item's id in place, so a new id remounts the row.
       key={id}
       ref={setRowRef}
       {...itemProps}
@@ -1394,8 +1251,6 @@ function CollectionRowHost({
           setExpanded(!expanded);
           return;
         }
-        // A collection is one Tab stop, so its row is the keyboard path to the
-        // row's Item Menu; the ⋯ button stays the pointer path.
         if (actions.length > 0) {
           setMenuOpen(true);
           return;
@@ -1459,7 +1314,6 @@ function CollectionRowHost({
   );
 }
 
-/** True when the element's text is cut off by its own `truncate` box. */
 function isTextOverflowing(element: HTMLElement | null): boolean {
   return !!element && element.scrollWidth > element.clientWidth;
 }
@@ -1500,8 +1354,6 @@ function TableRowHost({ cells }: { cells: readonly PluginUiOption[] }) {
   );
 }
 
-/** Overlays: modal, confirmation dialog, popover, tooltip (#439). */
-
 interface ModalHostProps {
   title: string;
   isOpen?: boolean;
@@ -1512,8 +1364,6 @@ interface ModalHostProps {
 
 function ModalHost({ title, isOpen, openSeq, children, onOpenChange }: ModalHostProps) {
   const [open, setOpen] = useMirroredOpen(isOpen, onOpenChange, openSeq);
-  // The host closes immediately on Escape or outside press and notifies the
-  // Plugin afterwards; it never waits for the Plugin's echo to close.
   const close = useCallback(() => setOpen(false), [setOpen]);
   return (
     <Modal isOpen={open} onClose={close} title={title}>
@@ -1597,19 +1447,14 @@ function PopoverHost({
 }: PopoverHostProps) {
   const [open, setOpen] = useMirroredOpen(isOpen, onOpenChange, openSeq);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // A non-modal popover does not return focus by itself when the host dismisses
-  // it; the shared hook restores the trigger, immediately and without a Worker
-  // echo, unless a field that took focus outside the popover keeps it (#854).
   useRestoreFocus(open, {
     getTarget: () => triggerRef.current,
     onlyFromBody: true,
   });
-  // Without an icon there is nothing to show in its place, so the label stays.
   const iconOnlyTrigger = iconOnly === true && icon !== undefined && icon !== "";
   const trigger = (
     <AriaButton
       ref={triggerRef}
-      // An icon-only trigger has no text, so `label` becomes its accessible name.
       aria-label={iconOnlyTrigger ? label : undefined}
       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card ${
         iconOnlyTrigger ? "px-2 pointer-coarse:min-h-10 pointer-coarse:min-w-10" : "px-3"
@@ -1636,8 +1481,6 @@ function TooltipHost({ content, children }: { content: string; children?: ReactN
     </Tooltip>
   );
 }
-
-/** Feedback: progress, inline status, empty states (#439). */
 
 function ProgressBarHost({
   label,
@@ -1719,11 +1562,8 @@ function EmptyStateHost({
   );
 }
 
-/** Appearance: a themed region whose CSS is isolated to it (#439). */
-
 let nextSurfaceScope = 0;
 
-/** A fresh, unique scope id; each surface gets its own attribute value. */
 function nextSurfaceId(): string {
   nextSurfaceScope += 1;
   return `plugin-ui-${nextSurfaceScope}`;
@@ -1764,13 +1604,6 @@ function SurfaceHost({
   );
 }
 
-/**
- * The custom-UI `Frame` (#454, U3): the kit tag renders the host `PluginFrame`
- * for the mount's own run. Its `src` and `title` come from the Plugin's tree;
- * the runtime comes from the mount, since only the host knows the verified
- * folder and the Worker to hand the Frame port to. Without a runtime (a test
- * tree, or a mount the host did not open) it renders nothing and refuses.
- */
 function FrameHost({
   src,
   title,
@@ -1786,7 +1619,6 @@ function FrameHost({
   return <PluginFrame runtime={host} src={src} title={title} variant="embedded" fill={fill} />;
 }
 
-/** Every table tag's host renderer, built once. */
 export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponentRendererMap {
   const components: RemoteComponentRendererMap = new Map();
   const hosts: Record<string, ComponentType<any>> = {
@@ -1827,8 +1659,6 @@ export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponen
     Status: StatusHost,
     EmptyState: EmptyStateHost,
     Surface: SurfaceHost,
-    // The Frame host closes over the mount's runtime: the Plugin tree carries
-    // only `src`, `title`, and `fill` (see FrameHost).
     Frame: (props: { src: string; title: string; fill?: boolean }) => (
       <FrameHost {...props} host={host} />
     ),
@@ -1841,8 +1671,6 @@ export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponen
       createRemoteComponentRenderer(
         Host as never,
         {
-          // The table names each event's React prop; the host must read the same
-          // prop, not Remote DOM's mechanical `on<Eventname>` guess.
           eventProps: Object.fromEntries(
             element.events.map((event) => [event.prop, { event: event.event }])
           ),

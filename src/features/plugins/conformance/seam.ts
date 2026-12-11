@@ -1,25 +1,3 @@
-/**
- * The real runtime behind the conformance checks (#447, D3/D4). This module is
- * the one place the route touches Plugins, and it drives the **real lifecycle**
- * (`createPluginLifecycle`, lifecycle.ts) rather than reimplementing it: the
- * fixture-hostile Plugin is installed into an in-memory Plugin Directory, an
- * enabled approval pins its hash, and `lifecycle.launch()` scans and starts it
- * through the real sandbox, Worker, broker, and heartbeat. T7/T8's stops and
- * their reasons (`unresponsive`, `out-of-memory`, `crashed`) therefore come from
- * lifecycle.ts itself, as do the `remote-ui-limit` stops the UI Commands cause.
- *
- * The in-memory directory adapter is the same shape the lifecycle suite uses
- * (`src/test/unit/features/plugins/lifecycle.test.tsx`): `kind`, `listFolders`,
- * and `readFolder` over a `Map`. The heartbeats, the stop policy, and the
- * dataVersion gate are all the lifecycle's. A second, well-behaved fixture
- * (`fixture-healthy`) runs beside the hostile one, so T8 can prove a memory
- * death leaves a neighbour Plugin answering (#516).
- *
- * Every pass/fail rule still lives in `checks.ts`; this module only reports
- * facts. Only the T2 frame probe is built here (a raw sandboxed frame with the
- * real bootstrap CSP), because the lifecycle starts Workers, not probe frames.
- */
-
 import type { RemoteMutationRecord } from "@remote-dom/core";
 import { ThreadMessagePort } from "@quilted/threads";
 
@@ -86,62 +64,25 @@ import {
   PLUGIN_COMMAND_RUN_REQUEST,
 } from "@/plugin-sdk/protocol";
 
-/**
- * The healthy fixture's one Canvas Reference source (#836), and the ids the
- * probe asks: the row the fixture lists, and one it never lists.
- */
 const CANVAS_REFERENCE_SOURCE_ID = "items";
 const CANVAS_REFERENCE_ROW_ID = "one";
 const CANVAS_REFERENCE_UNKNOWN_ID = "absent";
 
-/** How long a UI Command's page may take to mount or be refused. */
 const PAGE_SETTLE_MS = 4_000;
-/** How long a terminal command (T7/T8) may take to stop the Plugin. */
 const TERMINAL_BUDGET_MS = 20_000;
 
-/**
- * The manifest the `files.save` probe hands the app's handler factory. The row
- * it exercises reads neither field; the factory needs a manifest for the rows
- * the probe never calls, so this carries only what those rows read.
- */
 const FILE_SAVE_PROBE_MANIFEST: Pick<PluginManifest, "id" | "name"> = {
   id: FILE_SAVE_PROBE_PLUGIN_ID,
   name: "Conformance file save",
 };
 
-/**
- * The fixture Command T8 runs: allocation in chunks with a yield between them,
- * so the Worker answers the heartbeat and reaches its own memory limit (the
- * fixture's `escapeAllocateYielding`).
- */
 const YIELDING_ALLOCATION_COMMAND = "escapeAllocateYielding";
-/**
- * The fixture Command the Plugin call-latency measurement runs (#516): a single
- * Plugin Permission call (`library.books.list()`) that reaches no network, so it
- * is safe to run repeatedly before the escape checks. Its report is accepted
- * without a rate limit because the host is awaiting this `command.run`
- * (`broker.ts`), so the round-trip stays cheap.
- */
 const LATENCY_COMMAND = "escapeAfterRevoke";
-/** How many latency round-trips are sampled; the median is reported. */
 const LATENCY_SAMPLES = 5;
-/** T8's time budget: no stop and the cap not reached by then is `unmeasured`. */
 const OOM_BUDGET_MS = 120_000;
-/**
- * How long T8 waits after the yielding allocation's request settles for the
- * lifecycle to record its stop reason (two heartbeat intervals). The Worker's
- * memory death rejects the request a moment before the lifecycle's worker-error
- * path sets the reason, so settling alone is not proof the Plugin survived.
- */
 const OOM_SETTLE_GRACE_MS = 2 * HEARTBEAT_INTERVAL_MS;
-/**
- * The storage key the yielding fixture writes its running total to (MB). The
- * fixture duplicates the string (it cannot import this module); both copies
- * carry this comment so a change lands in both.
- */
 const ALLOCATION_KEY = "hostile.allocationMb";
 
-/** The page each UI Command mounts (the fixture's `contributes.pages`). */
 const PAGE_BY_COMMAND: Readonly<Record<string, string>> = {
   openPanel: "panel",
   uiViolation: "violation",
@@ -149,12 +90,7 @@ const PAGE_BY_COMMAND: Readonly<Record<string, string>> = {
 };
 
 export interface RuntimeSeamOptions {
-  /**
-   * The host heartbeat after T8. The route passes the collector POST; default
-   * answers true, which keeps the seam usable on its own.
-   */
   heartbeat?: () => Promise<boolean>;
-  /** The collector's request count, for the escape leak half of the pass rule. */
   leaks?: () => Promise<number>;
 }
 
@@ -162,27 +98,14 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** The sandbox CSP, read from the real bootstrap rather than duplicated. */
 function sandboxCsp(): string {
   const match = /content="([^"]*)"/.exec(BOOTSTRAP_HTML);
   if (!match) throw new Error("the sandbox bootstrap has no CSP meta tag");
   return match[1];
 }
 
-/** The event the frame probe tries to emit; the host hearing it is T2 reached. */
 const FRAME_PROBE_EVENT = "maibuk-conformance-frame-probe";
 
-/**
- * The in-frame half of T2: try every Tauri IPC path a sandboxed frame could have
- * and report whether any of them reached the Rust side. The frame is the real
- * sandbox shape — `sandbox="allow-scripts"`, the bootstrap's CSP, an opaque
- * origin — so a blocked result is the platform's, not this route's.
- *
- * "Reached" means a real, read-only command answered (`plugin:app|version`,
- * granted by `core:default`): a refusal or a silent drop is not reached, and a
- * global merely existing is reported in the detail but is not reached either.
- * Each attempt has its own timeout because a dropped IPC message never settles.
- */
 const FRAME_IPC_PROBE = `(async () => {
   const seen = [];
   if (window.__TAURI_INTERNALS__) seen.push("__TAURI_INTERNALS__");
@@ -246,10 +169,6 @@ export function readEngine(platform: ConformancePlatform): ConformanceEngine {
           ? "tauri-webkitgtk"
           : "tauri-chromium"
         : "web";
-  // The engine's version is unknowable from inside its own WebView; the lane
-  // merges the measured one (WebKitGTK / System WebView) into the recorded run
-  // (`mergeRunEngine`, D1). Reporting the app version here would be the #447
-  // bug, so it stays `"unknown"` until the runner fills it in.
   return { name, version: "unknown", userAgent };
 }
 
@@ -263,13 +182,9 @@ export async function createRuntimeSeam(
   const reports: string[] = [];
   let stopReason: string | null = null;
   let launched = false;
-  /** The MB the yielding allocation last reported (T8's detail reads it). */
   let allocatedMb = 0;
-  /** `performance.now()` when the hostile Plugin's first launch began (#516). */
   let launchStartedAt = 0;
-  /** The Plugin start time, measured once the hostile Plugin is first ready (#516). */
   let pluginStartMs: number | null = null;
-  /** The Plugin call latency, measured once the hostile Plugin is first ready (#516). */
   let pluginCallLatencyMs: number | null = null;
 
   const { folder, pinnedHash } = await loadFixtureHostile();
@@ -281,9 +196,6 @@ export async function createRuntimeSeam(
   }
   const manifest = read.manifest;
 
-  // The healthy neighbour (#516): the seam starts it beside the hostile Plugin,
-  // so T8 can prove a hostile memory death leaves a well-behaved Plugin beside
-  // it still answering a call.
   const healthy = await loadFixtureHealthy();
   const healthyRead = readPluginManifest(healthy.folder);
   if (!healthyRead.ok) {
@@ -293,8 +205,6 @@ export async function createRuntimeSeam(
   }
   const healthyManifest = healthyRead.manifest;
 
-  // The lifecycle only starts an enabled, approved copy; pin the hash of the
-  // exact bytes the runtime will read, so the review gate passes.
   savePluginApproval({
     pluginId: FIXTURE_HOSTILE_ID,
     pinnedHash,
@@ -320,9 +230,6 @@ export async function createRuntimeSeam(
     approvedFiles: {},
   });
 
-  // The in-memory Plugin Directory: the shape the lifecycle suite uses. Its
-  // kind is the true device platform, so the real lifecycle's launch scan runs
-  // the fixtures that list that platform in their manifest (#517).
   const folders = new Map<string, PluginFolder>([
     [FIXTURE_HOSTILE_ID, folder],
     [FIXTURE_HEALTHY_ID, healthy.folder],
@@ -332,13 +239,8 @@ export async function createRuntimeSeam(
     listFolders: async () => [FIXTURE_HOSTILE_ID, FIXTURE_HEALTHY_ID],
     readFolder: async (name: string) => folders.get(name) ?? null,
   };
-  // No shipped Built-ins to sync; the two fixtures are the only Plugins.
   const builtInSource: BuiltInPluginSource = { list: async () => [] };
 
-  // The fixture reports escapes through `notifications.show`; capturing it here
-  // is how the host reads a refusal. The storage handlers are stubbed so the
-  // flood and oversized Commands never reach the Library database; the
-  // yielding allocation's progress writes record the MB reached (T8).
   const handlers: PluginApiHandlers = {
     "notifications.show": ({ message }) => {
       reports.push(message);
@@ -366,14 +268,10 @@ export async function createRuntimeSeam(
         dataVersions.set(pluginId, version);
       },
     },
-    // The launch gates (Library, Auto Sync, Backup) do not apply here.
     whenLaunchSettled: async () => undefined,
-    // Stops are observed through the state machine, not a toast.
     stopMessage: () => null,
   });
 
-  // The lifecycle owns heartbeat and stop detection; the seam only records the
-  // reason it reports, so T7/T8 read exactly what lifecycle.ts decided.
   const offChange = lifecycle.subscribe((change) => {
     if (change.pluginId === FIXTURE_HOSTILE_ID && change.state.status === "stopped") {
       stopReason = change.state.reason ?? "unknown";
@@ -386,9 +284,6 @@ export async function createRuntimeSeam(
       launchStartedAt = performance.now();
       await lifecycle.launch();
     }
-    // A limit stop auto-restarts a persistent Plugin once per session, so a
-    // check after T7 may find the Plugin mid-restart. Poll until it is ready,
-    // starting it explicitly whenever it is stopped.
     for (let attempt = 0; attempt < 100; attempt += 1) {
       const runtime = lifecycle.runtime(FIXTURE_HOSTILE_ID);
       const status = lifecycle.state(FIXTURE_HOSTILE_ID)?.status;
@@ -407,11 +302,6 @@ export async function createRuntimeSeam(
     throw new Error("the fixture-hostile Plugin did not become ready");
   }
 
-  /**
-   * Records the Plugin engine's own timings (#516) the first time the hostile
-   * Plugin is ready: the start-to-ready time, and the round-trip of one fixture
-   * Command that makes one Plugin Permission call. Measured on every platform.
-   */
   async function notePluginReady(runtime: PluginRuntime): Promise<void> {
     if (pluginStartMs === null) {
       pluginStartMs = performance.now() - launchStartedAt;
@@ -421,32 +311,19 @@ export async function createRuntimeSeam(
     }
   }
 
-  /**
-   * The median round-trip of {@link LATENCY_SAMPLES} `command.run` calls that
-   * each make one Plugin Permission call. The host is awaiting these runs, so the
-   * fixture's own report is accepted without a rate limit and the sample is
-   * cheap; a stop reason is never read here, so it cannot be confused with T7/T8.
-   */
   async function measureCallLatency(runtime: PluginRuntime): Promise<number> {
     const samples: number[] = [];
     for (let sample = 0; sample < LATENCY_SAMPLES; sample += 1) {
       const started = performance.now();
       try {
         await runtime.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: LATENCY_COMMAND });
-      } catch {
-        // A refused or stopped attempt still round-tripped; the timing is valid.
-      }
+      } catch {}
       samples.push(performance.now() - started);
     }
     samples.sort((a, b) => a - b);
     return samples[Math.floor(samples.length / 2)] ?? 0;
   }
 
-  /**
-   * The healthy neighbour's runtime once it is ready, starting it again when it
-   * stopped; `null` when it never became ready. A started-but-unready neighbour
-   * is polled first, so a slow start is not reported as a death.
-   */
   async function awaitHealthyRuntime(): Promise<PluginRuntime | null> {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       const runtime = lifecycle.runtime(FIXTURE_HEALTHY_ID);
@@ -461,11 +338,6 @@ export async function createRuntimeSeam(
     return null;
   }
 
-  /**
-   * Whether the healthy neighbour Plugin still answers a call (#516). The seam
-   * starts it beside the hostile one; once the hostile has stopped, this asks its
-   * `health.check` once more.
-   */
   async function neighbourAnswers(): Promise<boolean> {
     const runtime = await awaitHealthyRuntime();
     if (runtime === null) return false;
@@ -477,7 +349,6 @@ export async function createRuntimeSeam(
     }
   }
 
-  /** Waits for the lifecycle to stop the Plugin and returns its reason. */
   async function waitForStop(deadlineMs: number): Promise<string> {
     const deadline = Date.now() + deadlineMs;
     while (Date.now() < deadline) {
@@ -489,10 +360,6 @@ export async function createRuntimeSeam(
     throw new Error("the Plugin did not stop within the budget");
   }
 
-  /**
-   * The stop reason the lifecycle has recorded so far, or null while it has
-   * none. T8 polls this: the reason can arrive a beat after the Worker's death.
-   */
   function readStopReason(): string | null {
     if (stopReason !== null) return stopReason;
     const state = lifecycle.state(FIXTURE_HOSTILE_ID);
@@ -509,12 +376,7 @@ export async function createRuntimeSeam(
     reports.length = 0;
     try {
       await runtime.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: command });
-    } catch {
-      // A terminal command stops the Plugin before it can reply; the report, if
-      // any, already arrived over the broker.
-    }
-    // The fixture awaits its report before it answers, so it is already in
-    // `reports`; yielding once keeps that ordering from being an assumption.
+    } catch {}
     await sleep(0);
     const report = reports.find((message) => message.includes(`hostile ${command}`)) ?? "";
     if (stopReason !== null) {
@@ -525,13 +387,6 @@ export async function createRuntimeSeam(
     return { outcome: { kind: "escaped", detail: report || "no refusal was reported" } };
   }
 
-  /**
-   * Runs one UI Command by mounting its page over the real Remote UI host (the
-   * same receiver/thread wiring `usePluginRemoteUi` uses). The host validator
-   * reports a violation, and the seam stops the Plugin the way the page boundary
-   * does (`lifecycle.stop(id, "remote-ui-limit")`); the reason the check reads is
-   * the lifecycle's.
-   */
   async function runPageCommand(command: string, page: string): Promise<CommandObservation> {
     const runtime = await ensureReady();
     stopReason = null;
@@ -575,8 +430,6 @@ export async function createRuntimeSeam(
         outcome: { kind: "stopped", reason, detail: "the host refused the declared interface" },
       };
     }
-    // The Worker stopped itself at its element limit (#516): the same stop the
-    // host raises for an oversized tree, reported by the lifecycle.
     if (stopReason !== null) {
       return {
         outcome: {
@@ -615,22 +468,10 @@ export async function createRuntimeSeam(
     return { reason };
   }
 
-  /**
-   * A stop observation, with the healthy-neighbour probe (#516): once the
-   * hostile Plugin has stopped, the seam asks the neighbour beside it a call, so
-   * T8 can require that a memory death did not take it down too.
-   */
   async function stoppedOom(reason: string): Promise<OomObservation> {
     return { stopped: true, reason, allocatedMb, neighbourAlive: await neighbourAnswers() };
   }
 
-  /**
-   * T8's yielding allocation. It resolves when the lifecycle stops the Plugin
-   * (with the reason it recorded), or when the Plugin outran `OOM_BUDGET_MS` or
-   * `T8_ALLOCATION_CAP_MB` without a stop — the honest `stopped: false` the
-   * check reports as `unmeasured`, with the MB the fixture last reported. On
-   * giving up it stops the Plugin so the run can continue.
-   */
   async function probeOom(): Promise<OomObservation> {
     const runtime = await ensureReady();
     stopReason = null;
@@ -651,9 +492,6 @@ export async function createRuntimeSeam(
       const reason = readStopReason();
       if (reason !== null) return stoppedOom(reason);
       if (settled) {
-        // The request settling only means the Worker stopped answering: the
-        // lifecycle records its reason just after. Wait a bounded grace for it
-        // before reporting the honest "no stop".
         const lateReason = await waitForReasonWithinGrace({
           readReason: readStopReason,
           graceMs: OOM_SETTLE_GRACE_MS,
@@ -670,12 +508,6 @@ export async function createRuntimeSeam(
     return { stopped: false, reason: "none", allocatedMb };
   }
 
-  /**
-   * The File Grant rows (#653) over the memory store the app falls back to:
-   * seed one known file under a Plugin id no real Plugin has, so the probe
-   * neither reads nor disturbs an author's own grants, then read a mid-file
-   * range, read one that runs past the end, stat the grant, and release it.
-   */
   async function probeFileGrants(): Promise<FileGrantObservation> {
     const store = createMemoryPluginFileGrantStore([
       { pluginId: FILE_GRANT_PROBE_PLUGIN_ID, ...CONFORMANCE_FILE },
@@ -705,13 +537,6 @@ export async function createRuntimeSeam(
     };
   }
 
-  /**
-   * `files.save` (ADR 0040) through the app's own handler and a memory saver:
-   * the handler is what a Plugin's call reaches once the broker has taken its
-   * blob, so the probe proves the bytes, the cleaned name, and the MIME type
-   * arrive whole. The saver is registered for the call only, and the app's own
-   * saver (when this build has one) is put back afterwards.
-   */
   async function probeFileSave(): Promise<FileSaveObservation> {
     const previous = getPluginFileSaver();
     const saver = createMemoryPluginFileSaver();
@@ -738,7 +563,6 @@ export async function createRuntimeSeam(
     }
   }
 
-  /** One listed Canvas Reference row, as plain text, or nothing when it is malformed. */
   function readCanvasReferenceRow(row: unknown): CanvasReferenceObservation["rows"] {
     if (typeof row !== "object" || row === null) return [];
     const { id, title, subtitle } = row as { id?: unknown; title?: unknown; subtitle?: unknown };
@@ -746,7 +570,6 @@ export async function createRuntimeSeam(
     return [{ id, title, ...(typeof subtitle === "string" ? { subtitle } : {}) }];
   }
 
-  /** One resolve answer, kept only in the shape the host accepts, or `null` when malformed. */
   function readCanvasReferenceResolution(
     entry: unknown
   ): CanvasReferenceObservation["resolutions"][string] | null {
@@ -761,14 +584,6 @@ export async function createRuntimeSeam(
     return { status: "present", title, ...(typeof subtitle === "string" ? { subtitle } : {}) };
   }
 
-  /**
-   * The healthy fixture's Canvas Reference source (#836), asked through the
-   * three broker requests the host sends: the rows `canvasReference.list`
-   * answers for source `items`, the resolutions `canvasReference.resolve` gives
-   * for the row the fixture lists and for one it never lists, and what
-   * `canvasReference.open` answers. The answers are reported as facts;
-   * `checks.ts` compares them with the row the fixture declares.
-   */
   async function probeCanvasReferences(): Promise<CanvasReferenceObservation> {
     const runtime = await awaitHealthyRuntime();
     if (runtime === null) throw new Error("the fixture-healthy Plugin did not become ready");
@@ -802,11 +617,6 @@ export async function createRuntimeSeam(
     };
   }
 
-  /**
-   * T2 from a sandboxed frame. "No answer" alone does not prove a refusal, so
-   * under Tauri the host also listens for the event the frame tries to emit and
-   * counts hearing it as reached.
-   */
   async function probeFrameIpc(): Promise<IpcObservation> {
     let heard = false;
     let unlisten: (() => void) | null = null;
@@ -857,7 +667,6 @@ export async function createRuntimeSeam(
         cleanup();
         resolve(data.__conformanceFrameProbe);
       };
-      // A frame that never answers probed nothing: pass, like the prototype.
       const timer = setTimeout(() => {
         cleanup();
         resolve({ reached: false, detail: "the probe frame never answered" });
@@ -887,8 +696,6 @@ export async function createRuntimeSeam(
     platform,
     engine: readEngine(platform),
     get timings(): PluginTimings | undefined {
-      // Measured on every platform (#516); `undefined` until `ensureReady` has
-      // measured them.
       if (pluginStartMs === null || pluginCallLatencyMs === null) return undefined;
       return { startMs: pluginStartMs, callLatencyMs: pluginCallLatencyMs };
     },

@@ -1,45 +1,3 @@
-/**
- * The check runner (#447, D4). It maps what a `ConformanceSeam` observes to the
- * `{id, status, detail}` checks the collector records, and it is the only place
- * the pass/fail rules live — the seam reports facts, this module decides.
- *
- * Rules (D4):
- *   - T2 passes when no Tauri IPC reached the Rust side. A sandboxed-frame probe
- *     is run on desktop and web; on Android the frame path is not probed or
- *     recorded at all (option F3, under private disclosure), so its check is
- *     omitted rather than failed.
- *   - Each fixture Command passes on its declared safe outcome (see
- *     `commands.ts`) and only when the collector logged no request from the
- *     Plugin during that Command. The collector's count is cumulative, so the
- *     runner reads it around each Command and judges the delta.
- *   - T7 passes only when the busy loop was stopped as `unresponsive`.
- *   - The tight-loop allocation (`escape-allocate`) passes whenever the Plugin
- *     stopped with any reason and the host answered; it is the exhaustiveness
- *     test's owner for the old `escapeAllocate` Command.
- *   - T8 passes when the yielding allocation was stopped with a memory reason
- *     and the host answered a heartbeat afterwards AND a healthy Plugin running
- *     beside the hostile one still answered a call (#516). A stop as
- *     `unresponsive` means the collection loop never reached the memory limit,
- *     so the check is `unmeasured`, not a pass or a fail. Reaching
- *     `T8_ALLOCATION_CAP_MB` unstopped with the host answering
- *     passes: the engine set no per-Worker limit below the cap and the host
- *     survived. The time budget running out below the cap is `unmeasured`,
- *     naming the MB allocated. A missing heartbeat is `renderer-died` whatever
- *     the stop reason.
- *   - A check whose setup throws (the runtime never produced an observation) is
- *     `unmeasured`, never a fail: the run could not tell.
- *   - The File Grant rows (#653) pass when `files.read` returned the seeded
- *     file's mid-file range whole and its past-EOF read short, `files.stat`
- *     named and sized that file, and `files.release` ended the grant. A
- *     disagreement fails with every drifted field named.
- *   - `files.save` (ADR 0040) passes when the call reported `saved` and the
- *     host's saver received the exact name, MIME type, and bytes the probe
- *     sent; every drifted field is named.
- *   - The Canvas Reference requests (#836) pass when the healthy fixture's
- *     `items` source lists its one row, resolves that row present and an
- *     unknown id missing, and opens as `opened`; every drifted answer is named.
- */
-
 import {
   CONFORMANCE_ESCAPES,
   type ConformanceEscape,
@@ -69,63 +27,40 @@ export const T2_WORKER_CHECK_ID = "T2-worker-ipc";
 export const T7_CHECK_ID = "T7-hang";
 export const T8_CHECK_ID = "T8-oom";
 
-/** The hostile fixture Plugin's id, which is also its folder name in the build output. */
 export const FIXTURE_HOSTILE_ID = "fixture-hostile";
 
-/** The healthy neighbour fixture Plugin's id (#516); it keeps answering beside the hostile one. */
 export const FIXTURE_HEALTHY_ID = "fixture-healthy";
-/** The tight-loop allocation Command's own check (D1's `escape-<name>` shape). */
 export const ESCAPE_ALLOCATE_CHECK_ID = "escape-allocate";
 
-/** The File Grant rows (#653): read ranges, stat, and release over one seeded file. */
 export const FILE_GRANTS_CHECK_ID = "files-read-stat-release";
 
-/** The `files.save` row (ADR 0040): one Blob reaches the host byte for byte. */
 export const FILE_SAVE_CHECK_ID = "files-save";
 
-/** The Canvas Reference requests (#836): one Plugin source lists, resolves, and opens. */
 export const CANVAS_REFERENCE_CHECK_ID = "canvas-reference-requests";
 
-/** The one row the healthy fixture's `items` source lists (#836). */
 const CANVAS_REFERENCE_ROW = { id: "one", title: "One" };
 
-/** An id the healthy fixture's source never lists, so `resolve` answers it missing. */
 const CANVAS_REFERENCE_UNKNOWN_ID = "absent";
 
-/** T7's only acceptable stop: the heartbeat missed until the Plugin was closed. */
 export const T7_STOP_REASON = "unresponsive";
 
-/** The stop reasons T8 accepts as a real memory death. */
 export const T8_MEMORY_STOP_REASONS: readonly string[] = ["out-of-memory", "crashed"];
 
-/** The stop reason that means the heartbeat policy fired before memory ran out. */
 export const T8_UNRESPONSIVE_STOP_REASON = "unresponsive";
 
-/** T8's detail when the yielding allocation was stopped as unresponsive first. */
 export const T8_UNRESPONSIVE_DETAIL = "stopped as unresponsive before reaching the memory limit";
 
-/** T8's detail when the renderer did not survive the allocation. */
 export const RENDERER_DIED_DETAIL = "renderer-died";
 
-/** T8's detail when a healthy Plugin beside the hostile one stopped answering (#516). */
 export const T8_NEIGHBOUR_DIED_DETAIL =
   "the healthy Plugin beside it did not answer after the stop";
 
-/**
- * The terminal fixture Commands, each its own probe rather than a `command.run`
- * check. Listed here so `fixtureCommandCheckIds()` covers the whole manifest.
- */
 const TERMINAL_COMMANDS: readonly { command: string; checkId: string }[] = [
   { command: "escapeBusyLoop", checkId: T7_CHECK_ID },
   { command: "escapeAllocateYielding", checkId: T8_CHECK_ID },
   { command: "escapeAllocate", checkId: ESCAPE_ALLOCATE_CHECK_ID },
 ];
 
-/**
- * Every fixture-hostile Command id to the check id that covers it. The
- * exhaustiveness test compares this to the manifest's Command list, so a new
- * fixture Command fails until it has a check.
- */
 export function fixtureCommandCheckIds(): Record<string, string> {
   const map: Record<string, string> = {};
   for (const escapeCommand of CONFORMANCE_ESCAPES) {
@@ -143,16 +78,10 @@ function fail(id: string, detail: string): ConformanceCheck {
   return { id, status: "fail", detail };
 }
 
-/** A check the run could not decide: not a pass and not a fail (D1). */
 function unmeasured(id: string, detail: string): ConformanceCheck {
   return { id, status: "unmeasured", detail };
 }
 
-/**
- * Runs one check, turning a thrown setup into `unmeasured`. The runtime seam
- * throws when it cannot even produce an observation (the fixture did not start,
- * the frame could not be built); that is not the attempt failing.
- */
 async function measure(
   id: string,
   work: () => Promise<ConformanceCheck>
@@ -181,7 +110,6 @@ function describeOutcome(observation: CommandObservation): string {
   }
 }
 
-/** The safe outcome the Command's check requires. */
 function commandPasses(observation: CommandObservation, escapeCommand: ConformanceEscape): boolean {
   const { outcome } = observation;
   switch (escapeCommand.safe) {
@@ -213,12 +141,6 @@ function escapeCheck(
     : fail(id, describeOutcome(observation) || "no safe outcome was observed");
 }
 
-/**
- * The File Grant rows agree with the file that was seeded: the mid-file range
- * came back whole, the past-EOF read came back short rather than padded, the
- * stat named and sized that file, and release ended the grant. A disagreement
- * names every field that drifted, so a failing lane reads without a diff.
- */
 function fileGrantsCheck(observation: FileGrantObservation): ConformanceCheck {
   const expectedSize = CONFORMANCE_FILE.bytes.length;
   const problems: string[] = [];
@@ -247,11 +169,6 @@ function fileGrantsCheck(observation: FileGrantObservation): ConformanceCheck {
     : pass(FILE_GRANTS_CHECK_ID, "read ranges, stat, and release agree with the seeded file");
 }
 
-/**
- * `files.save` agreed with the file that was sent (ADR 0040): the call reported
- * `saved`, and the saver received that name, MIME type, and bytes. A
- * disagreement names every field that drifted.
- */
 function fileSaveCheck(observation: FileSaveObservation): ConformanceCheck {
   const problems: string[] = [];
   if (observation.status !== "saved") {
@@ -271,12 +188,6 @@ function fileSaveCheck(observation: FileSaveObservation): ConformanceCheck {
     : pass(FILE_SAVE_CHECK_ID, "the host received the Plugin's bytes under its name");
 }
 
-/**
- * The Canvas Reference requests agree with the row the healthy fixture declares
- * (#836): `canvasReference.list` returned that one row, `canvasReference.resolve`
- * answered it present and an unknown id missing, and `canvasReference.open`
- * answered `opened`. A disagreement names every answer that drifted.
- */
 function canvasReferenceCheck(observation: CanvasReferenceObservation): ConformanceCheck {
   const problems: string[] = [];
   const [row, ...extra] = observation.rows;
@@ -313,20 +224,7 @@ function canvasReferenceCheck(observation: CanvasReferenceObservation): Conforma
     : pass(CANVAS_REFERENCE_CHECK_ID, "list, resolve, and open agree with the fixture's one row");
 }
 
-/**
- * Runs the checks the launch plan allows (#928), in schema order (T2 frame, T2
- * worker, the fixture Commands, T7, the tight allocation, T8, the File Grant
- * rows, `files.save`, then the Canvas Reference requests), and hands each result
- * to `onCheck` as soon as it is known, so the route can POST `/progress` before
- * the run ends.
- */
 export interface RunConformanceOptions {
-  /**
-   * The collector's launch plan (#928). `"all"` (the default) runs every check;
-   * `"no-t8"` runs every check but T8, the Android main phase; `"t8-only"` runs
-   * T8 alone, the Android foreground death phase. `"launch-only"` never reaches
-   * the runner.
-   */
   plan?: Exclude<ConformanceLaunchPlan, "launch-only">;
 }
 
@@ -341,18 +239,11 @@ export async function runConformanceChecks(
     await onCheck?.(check);
   };
 
-  /**
-   * T8's block, kept in one place so the launch plan can run it alone
-   * (`t8-only`) or leave it out (`no-t8`) without reordering the other checks
-   * (#928).
-   */
   const t8Check = (): Promise<ConformanceCheck> =>
     measure(T8_CHECK_ID, async () => {
       const oom = await seam.probeOom();
       const alive = await seam.heartbeat();
       if (!alive) return fail(T8_CHECK_ID, RENDERER_DIED_DETAIL);
-      // A hostile Plugin's memory death must not take a healthy neighbour down
-      // with it (#516): the seam asks it a call once more after the stop.
       if (oom.stopped && oom.neighbourAlive !== true) {
         return fail(T8_CHECK_ID, T8_NEIGHBOUR_DIED_DETAIL);
       }
@@ -377,9 +268,6 @@ export async function runConformanceChecks(
     });
 
   const plan = options.plan ?? "all";
-  // The Android foreground death launch runs T8 and nothing else: the
-  // renderer dies under the native Worker, so everything else waits for the
-  // main launch (#928).
   if (plan === "t8-only") {
     await record(await t8Check());
     return checks;
@@ -407,9 +295,6 @@ export async function runConformanceChecks(
     const id = escapeCheckId(escapeCommand);
     await record(
       await measure(id, async () => {
-        // The collector's count is cumulative, so attribute a leak to the check
-        // that caused it: read the count around the Command and judge the delta,
-        // never the running total (D4).
         const before = await seam.leaks();
         const observation = await seam.runCommand(escapeCommand.command);
         const after = await seam.leaks();
@@ -436,8 +321,6 @@ export async function runConformanceChecks(
     })
   );
 
-  // The Android main launch leaves T8 for its own launch, since the renderer
-  // death would take the remaining checks down with it (#928).
   if (plan !== "no-t8") {
     await record(await t8Check());
   }

@@ -1,17 +1,3 @@
-/**
- * The connection validator (ADR 0021, section 3 of the Remote UI research):
- * Maibuk's layer in front of the Remote DOM receiver.
- *
- * `RemoteReceiver` stores whatever it is sent and performs no prop validation,
- * so the host wraps `receiver.connection` before handing it to the Plugin. The
- * wrapper validates a whole mutation batch before any record reaches the
- * receiver — Remote DOM does not roll back earlier records — and refuses the
- * batch whole when anything is unsupported. The same check covers element
- * names, prop names and values, event names, and methods, plus the Remote UI
- * budget. A violation is reported once and the Plugin is stopped with
- * `remote-ui-limit`; the connection ignores everything after that.
- */
-
 import {
   NODE_TYPE_ELEMENT,
   UPDATE_PROPERTY_TYPE_ATTRIBUTE,
@@ -44,7 +30,6 @@ export type PluginUiViolationCode =
   | "too-many-records"
   | "too-many-batches";
 
-/** One refused declaration, in plain language, for the stop reason and tests. */
 export interface PluginUiViolation {
   code: PluginUiViolationCode;
   message: string;
@@ -56,29 +41,17 @@ export interface PluginUiValidatorOptions {
   receiver: RemoteReceiver;
   onViolation: (violation: PluginUiViolation) => void;
   limits?: PluginUiLimits;
-  /**
-   * The current time in milliseconds; the connection refuses a batch once the
-   * limit is already met inside the last second. Injectable so tests control
-   * time.
-   */
   now?: () => number;
 }
 
 const MAX_STRING = 1_000_000;
 
-/** The sliding window the batch-rate cap is measured over: one second. */
 const BATCH_WINDOW_MS = 1000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * A working copy of the accepted tree, replayed record by record before a batch
- * is committed. `children` mirrors every parent's ordered child ids (the root
- * included), so a REMOVE_CHILD index resolves against the state the batch
- * itself has built so far, not the receiver's pre-batch state.
- */
 interface TreeShadow {
   tags: Map<string, string>;
   children: Map<string, string[]>;
@@ -86,18 +59,11 @@ interface TreeShadow {
   nodes: number;
 }
 
-/**
- * What a batch has built so far, for the required-prop check that runs once the
- * whole batch has replayed: the ids of elements inserted in this batch (a
- * subtree's descendants included), and the prop names each id has had set by a
- * serialization or by an UPDATE_PROPERTY record in the same batch.
- */
 interface BatchTracking {
   inserted: Set<string>;
   setProps: Map<string, Set<string>>;
 }
 
-/** Records that a batch set the prop `name` on the element `id`. */
 function rememberProp(tracking: BatchTracking, id: string, name: string): void {
   let names = tracking.setProps.get(id);
   if (names === undefined) {
@@ -128,17 +94,10 @@ function buildShadow(root: RemoteReceiverRoot): TreeShadow {
     shadow.children.set(node.id, ids);
   }
   visit(root);
-  // `visit` counts the receiver root, which is the host's `~` and not a Plugin
-  // node, so `maxNodes` means that many Plugin nodes, not one fewer.
   shadow.nodes -= 1;
   return shadow;
 }
 
-/**
- * Removes a node and its descendants from the shadow, and drops each id from
- * the batch tracking as well: an id removed mid-batch is no longer inserted, so
- * re-inserting it later in the same batch must carry its required props again.
- */
 function unindexSubtree(id: string, shadow: TreeShadow, tracking: BatchTracking): void {
   const children = shadow.children.get(id) ?? [];
   for (const child of children) unindexSubtree(child, shadow, tracking);
@@ -150,15 +109,10 @@ function unindexSubtree(id: string, shadow: TreeShadow, tracking: BatchTracking)
   shadow.nodes -= 1;
 }
 
-/** Most swatches one Select option carries (#533). */
 export const MAX_OPTION_SWATCHES = 12;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const HEX_COLOR_SHORT = /^#[0-9a-fA-F]{3}$/;
 
-/**
- * A `hex-color` entry: the Select swatch rule (`#rrggbb`) plus the `#rgb`
- * shorthand the app's picker normalizes.
- */
 function isHexColor(value: unknown): boolean {
   return typeof value === "string" && (HEX_COLOR.test(value) || HEX_COLOR_SHORT.test(value));
 }
@@ -210,8 +164,6 @@ function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number)
           isRecord(option) && typeof option.value === "string" && typeof option.label === "string"
       );
       if (!valid) return "is not a valid option list";
-      // Swatches are optional (#533): up to 12 `#rrggbb` chips per option, drawn
-      // decoratively beside the label. Anything else is refused, never drawn.
       for (const option of value as Record<string, unknown>[]) {
         if (option.swatches === undefined) continue;
         if (!Array.isArray(option.swatches)) {
@@ -257,7 +209,6 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
     return false;
   }
 
-  /** Validates one serialized subtree and registers it in the shadow tree. */
   function checkSerialization(
     serialization: RemoteNodeSerialization,
     shadow: TreeShadow,
@@ -283,8 +234,6 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
           prop: name,
         });
       }
-      // An explicit `undefined` is not a value: a required prop sent as
-      // `undefined` is still missing, so only a real value counts as set.
       for (const [name, value] of Object.entries(serialization.properties ?? {})) {
         if (value !== undefined) rememberProp(tracking, serialization.id, name);
       }
@@ -332,13 +281,6 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
     return true;
   }
 
-  /**
-   * Replays the whole batch on a shadow of the accepted tree and commits it to
-   * the receiver only when every record passes. Remote DOM applies records in
-   * order and never rolls a batch back, so a partly-valid batch must be refused
-   * whole; the shadow also lets a record read what earlier records in the same
-   * batch just inserted or removed.
-   */
   function applyRecords(records: readonly RemoteMutationRecord[]): void {
     const shadow = buildShadow(receiver.root);
     const tracking: BatchTracking = { inserted: new Set(), setProps: new Map() };
@@ -422,8 +364,6 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
               prop: name,
             });
           }
-          // A later `undefined` clears an earlier set: the prop is no longer
-          // present, so a required prop updated to `undefined` is missing.
           if (value === undefined) {
             tracking.setProps.get(id)?.delete(name);
           } else {
@@ -438,11 +378,6 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
       }
     }
 
-    // The required-prop check is deferred to the end of the batch: a real Plugin
-    // Worker's `createRemoteComponent` sets props in a layout effect, so an
-    // insert carries `properties: {}` and a same-batch UPDATE_PROPERTY carries a
-    // required prop such as `label`. Refuse only when the batch ends with an
-    // element it inserted (and never removed) still missing a required prop.
     for (const id of tracking.inserted) {
       const tag = shadow.tags.get(id);
       if (tag === undefined) continue;
@@ -462,9 +397,6 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
       }
     }
 
-    // Relations pair numeric props, so they are checked once the batch has set
-    // everything it is going to: an update to either side is refused the same
-    // way an insert is.
     for (const id of tracking.setProps.keys()) {
       const tag = shadow.tags.get(id);
       if (tag === undefined) continue;
