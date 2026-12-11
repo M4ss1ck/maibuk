@@ -17,8 +17,6 @@ import {
   test,
 } from "../../support/sync";
 
-// The Passphrase (issue #222): asked for on the first Sync of a session, it
-// encrypts on this device; the server never sees it.
 test.use({ library: "oneBookThreeChapters" });
 
 const pushed = `Pushed book ${SEED_BOOK.title}`;
@@ -85,7 +83,6 @@ test.describe("Enter the Passphrase @wf:sync-passphrase", () => {
     await expect(logHeader(syncSection(page))).toHaveCount(0);
     expect(await countBackupsByTrigger(page, "pre-sync")).toBe(0);
 
-    // Not kept: the next Sync asks again.
     await page.keyboard.press("Enter");
     await expect(passphraseDialog(page)).toBeVisible();
   });

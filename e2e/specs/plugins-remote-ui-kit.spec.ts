@@ -1,11 +1,3 @@
-// Host-rendered Plugin UI, part 2 (issue #439): the remote-ui fixture's gallery
-// page draws tabs, a selectable and expandable collection with row Item Menus, a
-// table, progress, status, empty state, overlays, and Plugin CSS. Keyboard only:
-// arrows move inside the tab list and the collection, Enter expands a row, the
-// row's Item Menu runs from the keyboard, Escape dismisses the modal and the
-// popover and focus returns to the trigger, and Plugin CSS reaches the surface's
-// own elements but not Maibuk chrome. Each matrix edge gets its own test.
-
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { withCpuThrottle } from "../support/cpu-throttle";
@@ -20,7 +12,6 @@ const navOption = (page: Page, name: string) =>
     name: new RegExp(`^${name}`),
   });
 
-/** Opens the gallery page the way an author reaches it (Tab, ArrowDown, Enter). */
 async function openGallery(page: Page): Promise<void> {
   await page.goto("/");
   await expect(navOption(page, PAGE_TITLE)).toBeVisible({ timeout: 15_000 });
@@ -59,7 +50,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(details).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toHaveText("Panel: details");
 
-    // Enter on the focused row expands its panel; arrows move, Space selects.
     const firstRow = page.getByRole("option", { name: /^Chapter one/ });
     const thirdRow = page.getByRole("option", { name: /^Chapter three/ });
     await tabTo(page, firstRow);
@@ -77,13 +67,10 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     const secondRow = page.getByRole("option", { name: /^Chapter two/ });
     await expect(firstRow).toBeVisible({ timeout: 15_000 });
 
-    // A collection is one Tab stop: arrows move between rows, and Enter on the
-    // row opens its Item Menu.
     await tabTo(page, firstRow);
     await pressUntilFocused(page, "ArrowDown", secondRow);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu")).toBeVisible();
-    // The programmatic open focuses the menu itself; Down enters its items.
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
 
@@ -140,9 +127,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(trigger).toBeVisible({ timeout: 15_000 });
     const dialog = page.getByRole("alertdialog", { name: "Delete chapter?" });
 
-    // Escape dismisses immediately; the Plugin acknowledges through
-    // onOpenChange, so opening it again is a real reopen (the Modal echoes the
-    // same way).
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
     await expect(dialog).toBeVisible();
@@ -154,8 +138,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(dialog).toBeVisible();
   });
 
-  // @chromium-only: the CPU throttle that makes the race deterministic is a CDP
-  // call, which only Chromium has.
   test("the confirmation dialog reopens on Escape then Enter pressed back to back @chromium-only", async ({
     page,
   }) => {
@@ -168,10 +150,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await page.keyboard.press("Enter");
     await expect(dialog).toBeVisible();
 
-    // Slowed down, the Escape and the Enter land before the Worker renders, so
-    // the Plugin's close then open batch into one render with an unchanged
-    // `isOpen`. The SDK's internal openSeq still reaches the host, which treats
-    // the newer count as the Plugin's answer and reopens the dialog.
     await withCpuThrottle(page, 30, async () => {
       await page.keyboard.press("Escape");
       await page.keyboard.press("Enter");
@@ -185,8 +163,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(target).toBeVisible({ timeout: 15_000 });
 
     await tabTo(page, target);
-    // Tabbing here passes chrome controls whose tooltips may still be closing,
-    // so name the Plugin's tooltip rather than expecting it to be the only one.
     await expect(page.getByRole("tooltip", { name: "Saved locally" })).toBeVisible();
     await capture(page, "plugin-kit-tooltip");
   });
@@ -212,9 +188,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(header).toBeVisible({ timeout: 15_000 });
     await expect(header).toHaveCSS("text-transform", "uppercase");
 
-    // The page's own heading is not inside the surface, so the Plugin's
-    // `:is(th, caption)` rule cannot reach it and the app's headings keep their
-    // casing.
     const chromeHeading = page.getByRole("heading", { name: PAGE_TITLE, level: 1 });
     await expect(chromeHeading).toHaveCSS("text-transform", "none");
   });
@@ -222,8 +195,6 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
   test("the scoper keeps a hostile corpus fully inside the surface in Chromium", async ({
     page,
   }) => {
-    // Chromium's CSS parser is the ground truth; jsdom's is not. Every scoped
-    // output is re-parsed by the engine, and no style rule may escape the scope.
     const result = await checkCssScopeCorpus(page);
     const failing = new Set(result.leaks.map((leak) => leak.split(":")[0]));
     const scoped = result.total - failing.size;

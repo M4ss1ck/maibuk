@@ -3,18 +3,6 @@ import { isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { SEED_BOOK, SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// Row controls versus the row action. A real instance was fixed in the Notes
-// list (a row's own Edit, Duplicate and Delete buttons act on Enter and never
-// open the Note); this spec covers the other lists whose rows carry buttons.
-// Only a real browser shows this: React Aria turns an Enter or Space that
-// bubbles out of a row's button into the row's action, which jsdom does not.
-// Every check reaches a row by keyboard, moves to each visible button in it
-// (Tab in a card gallery, whose buttons are Tab stops; arrows in a list,
-// which is one Tab stop), presses Enter or Space, and asserts the row action
-// did not run. Whatever the
-// button opened is undone with Escape (or its inline Cancel/No) before the
-// next button. A button that only changes state (pin toggles) stays toggled.
-
 test.describe("Home Books gallery row controls @wf:books-navigate-collection", () => {
   test.use({ library: "bookShelf" });
 
@@ -39,9 +27,7 @@ test.describe("Home Books gallery row controls @wf:books-navigate-collection", (
 
     await page.keyboard.press("Enter");
 
-    // The button's own action ran ...
     await expect(statusList(page)).toBeVisible();
-    // ... while the row action (navigating to /book/<id>) did not.
     await expect(page).toHaveURL(/\/$/);
 
     await page.keyboard.press("Escape");
@@ -70,8 +56,6 @@ test.describe("Canvas Gallery row controls @wf:canvas-gallery", () => {
 
   const galleryGrid = (page: Page) => page.getByRole("grid", { name: "Canvases" });
   const firstCard = (page: Page) => galleryGrid(page).getByRole("row").first();
-  // The card's title button opens the Canvas, which IS the row action, so the
-  // checks below target only the three action buttons (Pin, Rename, Delete).
   const actionButton = (page: Page, name: string | RegExp) =>
     firstCard(page).getByRole("button", { name });
 
@@ -96,7 +80,6 @@ test.describe("Canvas Gallery row controls @wf:canvas-gallery", () => {
   test("Enter on Pin, Rename and Delete never opens the Canvas", async ({ page }) => {
     await openGallery(page);
 
-    // Rename opens its inline input instead of navigating.
     await focusAction(page, "Rename canvas");
     await page.keyboard.press("Enter");
     await expect(firstCard(page).getByRole("textbox")).toBeFocused();
@@ -104,13 +87,10 @@ test.describe("Canvas Gallery row controls @wf:canvas-gallery", () => {
     await page.keyboard.press("Escape");
     await expect(firstCard(page).getByRole("textbox")).toHaveCount(0);
 
-    // Pin toggles the pinned state instead of navigating.
     await focusAction(page, /Pin canvas|Unpin canvas/);
     await page.keyboard.press("Enter");
     await expectStillInGallery(page);
 
-    // Delete asks inline instead of navigating. Its confirm button would
-    // remove the row, so it is never pressed; Cancel closes the confirm.
     await focusAction(page, "Delete canvas");
     await page.keyboard.press("Enter");
     const cancel = firstCard(page).getByRole("button", { name: "Cancel", exact: true });
@@ -159,9 +139,6 @@ test.describe("Chapter list row controls @wf:chapters-navigate", () => {
     row(page, title).getByRole("button", { name, exact: true });
   const openChapterText = (page: Page) => page.getByRole("textbox", { name: `Text of ${STORM}` });
 
-  // Opens the seeded Book from the Gallery by keyboard and leaves focus in
-  // the Chapter list. The seed opens its last Chapter (Storm); the checks
-  // press buttons on the neighbouring row (The Lamp).
   async function openBookAtChapters(page: Page) {
     await page.goto("/");
     const card = page.getByRole("grid", { name: "Books" }).getByRole("row");
@@ -180,8 +157,6 @@ test.describe("Chapter list row controls @wf:chapters-navigate", () => {
     await expect(row(page, LAMP)).toBeFocused();
   }
 
-  // The row action selects the row's Chapter, so Storm staying open proves the
-  // row action did not run.
   async function expectStormStillOpen(page: Page) {
     await expect(openChapterText(page)).toBeVisible();
     await expect(grid(page).getByRole("row", { selected: true })).toHaveAccessibleName(STORM);
@@ -191,7 +166,6 @@ test.describe("Chapter list row controls @wf:chapters-navigate", () => {
     await openBookAtChapters(page);
     await focusLamp(page);
 
-    // Reorder starts its keyboard drag instead of selecting.
     await pressUntilFocused(page, "ArrowRight", rowButton(page, LAMP, "Reorder"), { max: 8 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: /Insert between/ }).first()).toBeVisible();
@@ -199,7 +173,6 @@ test.describe("Chapter list row controls @wf:chapters-navigate", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: /Insert between/ })).toHaveCount(0);
 
-    // Edit opens its inline rename instead of selecting.
     await pressUntilFocused(page, "ArrowRight", rowButton(page, LAMP, "Edit Chapter"), { max: 8 });
     await page.keyboard.press("Enter");
     await expect(row(page, LAMP).getByRole("textbox")).toBeFocused();
@@ -207,8 +180,6 @@ test.describe("Chapter list row controls @wf:chapters-navigate", () => {
     await page.keyboard.press("Escape");
     await expect(row(page, LAMP)).toBeFocused();
 
-    // Delete asks inline instead of selecting. Its Yes button would remove
-    // the row, so it is never pressed; No closes the confirm.
     await pressUntilFocused(page, "ArrowRight", rowButton(page, LAMP, "Delete Chapter"), {
       max: 8,
     });
@@ -226,8 +197,6 @@ test.describe("Chapter list row controls @wf:chapters-navigate", () => {
     await openBookAtChapters(page);
     await focusLamp(page);
 
-    // Space may or may not lift the row for a drag; either way the selection
-    // must not move, and Escape leaves no drop target behind.
     await pressUntilFocused(page, "ArrowRight", rowButton(page, LAMP, "Reorder"), { max: 8 });
     await page.keyboard.press("Space");
     await expectStormStillOpen(page);
@@ -264,7 +233,6 @@ test.describe("Version history row controls @wf:versions-preview", () => {
   const row = (page: Page) => panel(page).getByRole("row", { name: FIRST_DRAFT, exact: true });
   const rowButton = (page: Page, name: string) =>
     row(page).getByRole("button", { name, exact: true });
-  // The row action opens Compare; seeing its heading means it ran.
   const compareText = (page: Page) =>
     panel(page).getByText("Comparing this version to the current document");
 

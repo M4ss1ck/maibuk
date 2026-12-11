@@ -1,12 +1,3 @@
-// History: Versions, Checkpoints, Compare, Restore (issue #212). An author
-// drives Version history by keyboard alone over the seed Library: the Named
-// Version save, the History panel and its list/paging, the idle and
-// close Checkpoints, preview, Compare, Restore (with the pre-restore
-// Checkpoint that keeps typed-but-unsaved text), rename and delete.
-//
-// The visible names mirror e2e/support/seed/checkpoint-history.ts; specs never
-// import that builder because it pulls app code with `import.meta.env`.
-
 import type { Page } from "@playwright/test";
 import {
   expectFocusWithin,
@@ -39,7 +30,6 @@ const panel = (page: Page) => page.getByRole("dialog", { name: "Version history"
 const row = (page: Page, name: string) => panel(page).getByRole("row", { name, exact: true });
 const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 
-/** Enters the seeded Book from the Gallery and leaves focus in the editor. */
 async function openEditor(page: Page) {
   await page.goto("/");
   await enterBook(page);
@@ -54,7 +44,6 @@ async function enterBook(page: Page) {
   await expect(editorText(page)).toBeFocused();
 }
 
-/** Esc from the editor hands focus to the Chapter list on the next frame. */
 async function focusChapterList(page: Page) {
   for (let i = 0; i < 3 && !(await isFocusWithin(chapterList(page))); i++) {
     await page.keyboard.press("Escape");
@@ -62,23 +51,18 @@ async function focusChapterList(page: Page) {
   await expectFocusWithin(chapterList(page));
 }
 
-/** Opens Version history from the keyboard with `g v`. */
 async function openHistory(page: Page) {
-  // Escape leaves the editor text (a typing target) for the Chapter list, so
-  // the `g v` sequence is allowed to start.
   await focusChapterList(page);
   await page.keyboard.press("g");
   await page.keyboard.press("v");
   await expect(panel(page)).toBeVisible();
 }
 
-/** Moves down the list to a named Version row. */
 async function focusVersion(page: Page, name: string) {
   await pressUntilFocused(page, "ArrowDown", row(page, name), { max: 8 });
   await expect(row(page, name)).toBeFocused();
 }
 
-/** Selects a Chapter inside the preview or compare view and asserts the pane. */
 async function selectChapter(page: Page, name: RegExp) {
   await tabTo(page, panel(page).getByRole("button", { name }), { max: 12 });
   await page.keyboard.press("Enter");
@@ -89,7 +73,6 @@ test.describe("opening Version history @wf:versions-open-history @sc:bookEditor.
     await openEditor(page);
     await openHistory(page);
 
-    // Newest first: the current draft sits on top.
     await expect(row(page, HISTORY.currentDraft)).toBeFocused();
 
     await focusVersion(page, HISTORY.firstDraft);
@@ -103,8 +86,6 @@ test.describe("opening Version history @wf:versions-open-history @sc:bookEditor.
     await openEditor(page);
     await page.keyboard.press("Escape");
     const trigger = page.getByRole("button", { name: "Open version history" });
-    // The title bar sits above the Chapter list in document order, so Shift+Tab
-    // walks back into the header to the History controls.
     await tabTo(page, trigger, { max: 60, backwards: true });
     await page.keyboard.press("Enter");
 
@@ -182,12 +163,10 @@ test.describe("saving a Named Version @wf:versions-save-named @sc:bookEditor.sav
 
   test("saving when nothing changed says Already up to date", async ({ page }) => {
     await openEditor(page);
-    // Save once so the newest Version matches the current Book exactly.
     await page.keyboard.press("ControlOrMeta+Alt+s");
     await page.keyboard.press("Enter");
     await expect(toast(page, "Save version")).toBeVisible();
 
-    // Nothing changed since: the next save reports Already up to date.
     await page.keyboard.press("ControlOrMeta+Alt+s");
     const dialog = page.getByRole("dialog", { name: "Name this version" });
     await expect(dialog).toBeVisible();
@@ -205,11 +184,9 @@ test.describe("idle Checkpoint @wf:versions-checkpoint-idle", () => {
     await page.clock.install({ time: new Date("2026-06-15T12:00:00Z") });
     await openEditor(page);
 
-    // Past the word threshold, so the idle timer is armed; then land the save.
     await page.keyboard.insertText("tide ".repeat(320));
     await page.keyboard.press("ControlOrMeta+s");
     await expect(editorText(page)).toContainText("tide tide");
-    // The idle timer arms only once the save has landed.
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.clock.runFor(121_000);
 
@@ -228,7 +205,6 @@ test.describe("close Checkpoint @wf:versions-checkpoint-close", () => {
     await page.keyboard.press("ControlOrMeta+s");
     await expect(editorText(page)).toContainText("The end.");
 
-    // Leave the editor: the close trigger saves the Book as a Checkpoint.
     await focusChapterList(page);
     await page.keyboard.press("g");
     await page.keyboard.press("b");
@@ -258,7 +234,6 @@ test.describe("Version preview @wf:versions-preview", () => {
     await selectChapter(page, /^Storm/);
     await expect(panel(page).getByText(HISTORY.storm, { exact: false })).toBeVisible();
 
-    // Nothing is written: Back returns to the list with the row focused.
     await page.keyboard.press("Escape");
     await expect(row(page, HISTORY.firstDraft)).toBeFocused();
   });
@@ -269,7 +244,6 @@ test.describe("comparing to the current document @wf:versions-compare", () => {
     await openEditor(page);
     await openHistory(page);
 
-    // "With prologue" has a Chapter the current Book no longer has.
     await focusVersion(page, HISTORY.withPrologue);
     await page.keyboard.press("Enter");
     await expect(
@@ -280,7 +254,6 @@ test.describe("comparing to the current document @wf:versions-compare", () => {
       panel(page).getByText("This chapter only exists in the version being compared")
     ).toBeVisible();
 
-    // Back to the list, then "First draft": Storm was edited and Tide is gone.
     await page.keyboard.press("Escape");
     await focusVersion(page, HISTORY.firstDraft);
     await page.keyboard.press("Enter");
@@ -312,7 +285,6 @@ test.describe("restoring a Version @wf:versions-restore", () => {
     page,
   }) => {
     await openEditor(page);
-    // Typed and left unsaved: Restore must land it in the pre-restore Checkpoint.
     await page.keyboard.type(` ${HISTORY.unsaved}`);
     await openHistory(page);
     await focusVersion(page, HISTORY.firstDraft);
@@ -327,9 +299,6 @@ test.describe("restoring a Version @wf:versions-restore", () => {
 
     const preRestore = row(page, `Before restoring "${HISTORY.firstDraft}"`);
     await expect(preRestore).toBeVisible();
-    // The restored list refreshes with the pre-restore Checkpoint on top. Walk
-    // the roving focus onto that row and open its Preview (the row's own
-    // Preview button, not whichever control happened to keep focus).
     await pressUntilFocused(page, "ArrowUp", preRestore, { max: 20 });
     await pressUntilFocused(
       page,
@@ -343,7 +312,6 @@ test.describe("restoring a Version @wf:versions-restore", () => {
     await selectChapter(page, /^Storm/);
     await expect(panel(page).getByText(HISTORY.unsaved, { exact: false })).toBeVisible();
 
-    // Back out and read the editor: it shows the restored text.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(panel(page)).toBeHidden();
@@ -414,8 +382,6 @@ test.describe("renaming and deleting a Version @wf:versions-rename-delete", () =
   });
 });
 
-// Version Retention (ADR 0033) over a months-old Checkpoint backlog. The seed
-// names are mirrored here; specs never import the seed builder.
 const BACKLOG = {
   book: "The Tide Tables",
   namedVersion: "Spring draft",
@@ -424,7 +390,6 @@ const BACKLOG = {
 test.describe("Version Retention @wf:versions-retention", () => {
   test.use({ library: "checkpointBacklog" });
 
-  /** Enters the seeded backlog Book from the Gallery and leaves focus in the editor. */
   async function openBacklogEditor(page: Page) {
     await page.goto("/");
     await expect(bookCard(page)).toHaveCount(1);

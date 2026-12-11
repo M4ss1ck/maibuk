@@ -1,11 +1,3 @@
-// Phrase Recording (issue #270): a conflict-free recorded phrase is added with
-// Enter. The Chromium fake microphone plays
-// vendor/moonshine/e2e-voice/record-make-it-heavy.wav, which says "Make it
-// heavy." No Command owns that phrase, so the field holds "make it heavy", the
-// status says so, and Enter adds it to Bold's English Voice commands.
-//
-// The audio is generated once with `pnpm e2e:voice-audio`. Chromium only, one
-// spec file per WAV. Pattern: e2e/specs/shortcut-editor-voice.spec.ts.
 import { expect, test } from "../support/test";
 import {
   openVoiceCommands,
@@ -33,8 +25,6 @@ test.describe("@wf:dictation-record-phrase @sc:dictation.recordPhrase @chromium-
     await expect(field).toBeFocused();
     await expect(recordingStatus(dialog)).toHaveText("Heard: make it heavy");
 
-    // The draft is only a draft: Enter adds it through the same form path a
-    // typed phrase uses, and the field empties for the next one.
     await page.keyboard.press("Enter");
     await expect(phraseList(dialog)).toContainText("make it heavy");
     await expect(field).toHaveValue("");

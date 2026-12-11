@@ -10,8 +10,6 @@ import {
   test,
 } from "../../support/sync";
 
-// Sign in to a Sync Account on the run's PocketBase, by keyboard (issue #222).
-
 test.describe("Sign in to a Sync Account @wf:sync-sign-in", () => {
   test("Log In with server URL, email and password signs in; the dialog keeps focus inside", async ({
     page,

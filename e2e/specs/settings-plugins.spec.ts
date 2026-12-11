@@ -1,8 +1,3 @@
-// Settings → Plugins (issue #429): with no Plugin known the section shows its
-// empty state. Reached through the outline by keyboard alone; runtime
-// accordions are proven in Vitest (PluginsSettings.test.tsx) since the E2E
-// lane has no Plugin install path yet.
-
 import type { Page } from "@playwright/test";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { capture } from "../support/capture";
@@ -17,7 +12,6 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
-/** Opens a React Aria Select by keyboard and picks the named option. */
 async function chooseFromSelect(
   page: Page,
   trigger: ReturnType<Page["getByRole"]>,
@@ -39,12 +33,9 @@ const outlineEntry = (page: Page, navName: string, entryName: string) =>
 test.describe("Settings Plugins empty state @wf:settings-plugins", () => {
   test("shows the Plugins heading and its empty state", async ({ page }) => {
     await openSettings(page);
-    // Instant section jumps: the jump animates otherwise, and the capture
-    // would race it.
     await page.emulateMedia({ reducedMotion: "reduce" });
     const main = settingsMain(page);
 
-    // The outline comes last in the page: Shift+Tab from the top reaches it.
     await tabTo(page, outlineEntry(page, "Settings sections", "Appearance"), {
       backwards: true,
       max: 6,
@@ -69,7 +60,6 @@ test.describe("Settings Plugins empty state @wf:settings-plugins", () => {
     await chooseFromSelect(page, general.getByRole("button", { name: "Language" }), "Español");
 
     await expect(page.getByRole("heading", { name: "Configuración", level: 1 })).toBeVisible();
-    // Filter the outline to the one Plugins entry, then jump to it.
     const search = page
       .getByRole("navigation", { name: "Secciones de configuración" })
       .getByRole("searchbox", { name: "Buscar en la configuración" });
@@ -82,7 +72,6 @@ test.describe("Settings Plugins empty state @wf:settings-plugins", () => {
     await expect(pluginsEntry).toBeVisible();
     await tabTo(page, pluginsEntry, { max: 10 });
     await page.keyboard.press("Enter");
-    // The main landmark label localizes too.
     const mainEs = page.getByRole("main", { name: "Contenido principal" });
     await expect(mainEs.getByRole("heading", { name: "Plugins" })).toBeFocused();
     await expect(mainEs.getByText("Aún no hay Plugins")).toBeVisible();

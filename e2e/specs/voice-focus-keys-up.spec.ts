@@ -1,5 +1,3 @@
-// focus.up by voice (issue #318): the microphone says "Press Up".
-// Pattern: e2e/specs/voice-commands-app.spec.ts; setup: e2e/support/voice-focus.ts.
 import { expect, test } from "../support/test";
 import {
   downloadEnglishFast,
@@ -22,7 +20,6 @@ test.describe("@wf:voice-focus-keys @sc:focus.up @chromium-only", () => {
     test.setTimeout(180_000);
     await downloadEnglishFast(page);
     await openChapterWithDictation(page);
-    // The open Chapter is the last one (Storm); Up reaches The Lamp.
     await focusOpenChapter(page);
 
     await expect(row(page, "The Lamp")).toBeFocused({ timeout: 90_000 });

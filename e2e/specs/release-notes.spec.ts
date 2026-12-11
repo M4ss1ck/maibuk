@@ -1,8 +1,3 @@
-// What's new: the Release badge opens the Release Notes, from the sidebar,
-// from Settings → About, and from the Command Palette. Keyboard only. The web
-// build never checks for newer Releases, so the New chip and the Download
-// footer are covered by Vitest (ReleaseNotesDialog.test.tsx).
-
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
@@ -53,7 +48,6 @@ test.describe("Release Notes @wf:shell-release-notes", () => {
     const aboutBadge = page.locator('[data-settings-row="appVersion"]').getByRole("button", {
       name: `Maibuk ${RELEASE}, What's new`,
     });
-    // About is the last section; only the outline comes after it.
     await tabTo(page, aboutBadge, { backwards: true, max: 12 });
     await capture(page, "release-badge-about", { around: [aboutBadge] });
     await page.keyboard.press("Enter");

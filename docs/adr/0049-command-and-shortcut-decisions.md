@@ -319,3 +319,9 @@ Governs: `e2e/specs/plugins-echoes.spec.ts`
 In src/lib/keyboard.ts, isTypingTarget returns false for a button element, so the properties panel's Hidden IconButton does not swallow arrow keys. A bare ArrowRight on that toggle in e2e/specs/plugins-maps-editor.spec.ts runs the Maps move Command and leaves focus on the button. Treating a button as a typing target makes the move Command unreachable from the Hidden control.
 
 Governs: `src/lib/keyboard.ts`, `e2e/specs/plugins-maps-editor.spec.ts` symbol `isTypingTarget`
+
+### A new Voice Command phrase is inserted at the top of its language's list
+
+In src/components/shortcuts/VoiceCommandsDialog.tsx, adding a phrase stores the new phrase before the existing list, so it appears first. e2e/specs/shortcut-editor-voice.spec.ts relies on that order when it expects the second row to be the first default phrase after adding one. Appending instead moves every default down and the edit targets the wrong phrase.
+
+Governs: `src/components/shortcuts/VoiceCommandsDialog.ts`, `e2e/specs/shortcut-editor-voice.spec.ts`

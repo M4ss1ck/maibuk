@@ -12,8 +12,6 @@ import {
   test,
 } from "../../support/sync";
 
-// Sync Scope and Sync Direction (issue #222): what a run covers and which way
-// it moves changes, chosen in Settings > Sync before pressing Sync.
 test.use({ library: "notesWithLinksAndTags" });
 
 const pushedBook = `Pushed book ${SEED_BOOK.title}`;
@@ -25,7 +23,6 @@ test.describe("Choose a Sync Scope and Direction @wf:sync-scope-direction", () =
     await syncFromSettings(page, { passphrase: account.passphrase, until: pushedBook });
     await expect(logEntries(syncSection(page)).filter({ hasText: /note/i })).toHaveCount(0);
 
-    // Scope All then carries the Notes.
     await chooseSyncOption(page, "Scope", "All");
     await syncFromSettings(page, { until: `Pushed note ${SEED_NOTES.tideTables}` });
   });

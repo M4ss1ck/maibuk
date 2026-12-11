@@ -1,11 +1,3 @@
-// Maps, the Built-in Plugin where the author designs Maps of their world
-// (#737, #744): the Maps page lists Maps newest first with a preview, filters
-// by Book, and creates, renames, and deletes a Map by keyboard alone. The Book
-// Gallery card's Item Menu carries the Plugin's "Maps" entry, which opens the
-// page filtered to that Book; a Map with no Book shows only under All. Tagged
-// @sandbox because Maps runs in the Plugin sandbox: the lane runs it on
-// Chromium, WebKit, and Firefox.
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { expectTabContained, pressUntilFocused, tabTo } from "../support/keyboard";
@@ -16,10 +8,8 @@ const primaryNav = (page: Page) => page.getByRole("listbox", { name: "Primary na
 const navOption = (page: Page, name: string) =>
   primaryNav(page).getByRole("option", { name: new RegExp(`^${name}`) });
 
-/** The Map cards, by their preview's alt text (the Map's name). */
 const mapNames = (page: Page) => page.getByRole("list").getByRole("img");
 
-/** Opens Maps from the sidebar, waiting for the Plugin's launch scan. */
 async function openMaps(page: Page): Promise<void> {
   await expect(navOption(page, "Maps")).toBeVisible({ timeout: 60_000 });
   await tabTo(page, navOption(page, "Books"), { max: 60 });
@@ -29,7 +19,6 @@ async function openMaps(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Maps", level: 1 })).toBeVisible();
 }
 
-/** Opens a host select by keyboard and picks `option` with the arrows. */
 async function pick(page: Page, trigger: Locator, option: string): Promise<void> {
   await tabTo(page, trigger, { max: 30 });
   await page.keyboard.press("Enter");
@@ -42,7 +31,6 @@ async function pick(page: Page, trigger: Locator, option: string): Promise<void>
   await page.keyboard.press("Enter");
 }
 
-/** Creates a Map from the New Map dialog by keyboard. */
 async function createMap(page: Page, name: string, book: string | null): Promise<void> {
   const trigger = page.getByRole("button", { name: "New Map" });
   await tabTo(page, trigger, { max: 60 });
@@ -75,7 +63,6 @@ test.describe("Maps list @wf:plugins-maps-list @sc:plugin.maibuk-maps.openMaps @
     await openMaps(page);
     await expect(page.getByText("No Maps yet")).toBeVisible();
 
-    // The New Map dialog takes focus, keeps Tab inside, and Escape returns it.
     const newMap = page.getByRole("button", { name: "New Map" });
     await tabTo(page, newMap, { max: 60 });
     await page.keyboard.press("Enter");
@@ -86,7 +73,6 @@ test.describe("Maps list @wf:plugins-maps-list @sc:plugin.maibuk-maps.openMaps @
     await expect(dialog).toBeHidden();
     await expect(newMap).toBeFocused();
 
-    // Create: name, Book, and a double-page spread.
     await page.keyboard.press("Enter");
     await expect(dialog.getByRole("textbox", { name: "Name" })).toBeFocused();
     await page.keyboard.type("The Northern Reach");
@@ -102,7 +88,6 @@ test.describe("Maps list @wf:plugins-maps-list @sc:plugin.maibuk-maps.openMaps @
     await expect(page.getByText(`${SEED_BOOK.title} · Double-page spread`)).toBeVisible();
     await capture(page, "maps-list");
 
-    // Rename.
     await tabTo(page, page.getByRole("button", { name: "Rename The Northern Reach" }), { max: 60 });
     await page.keyboard.press("Enter");
     const rename = page.getByRole("dialog", { name: "Rename Map" });
@@ -115,14 +100,12 @@ test.describe("Maps list @wf:plugins-maps-list @sc:plugin.maibuk-maps.openMaps @
     await expect(rename).toBeHidden();
     await expect(mapNames(page).first()).toHaveAccessibleName("The Shattered Coast");
 
-    // A reload keeps it: the index is in Plugin storage.
     await page.reload();
     await expect(page.getByRole("heading", { name: "Maps", level: 1 })).toBeVisible();
     await expect(mapNames(page).first()).toHaveAccessibleName("The Shattered Coast", {
       timeout: 30_000,
     });
 
-    // Delete, after a confirmation.
     await tabTo(page, page.getByRole("button", { name: "Delete The Shattered Coast" }), {
       max: 60,
     });
@@ -142,7 +125,6 @@ test.describe("Maps list @wf:plugins-maps-list @sc:plugin.maibuk-maps.openMaps @
     await createMap(page, "Loose Sketch", null);
     await createMap(page, "Lighthouse Coast", SEED_BOOK.title);
 
-    // Back to the Book Gallery, then the Book's Item Menu by keyboard.
     await tabTo(page, navOption(page, "Maps"), { max: 60, backwards: true });
     await pressUntilFocused(page, "ArrowUp", navOption(page, "Books"), { max: 20 });
     await page.keyboard.press("Enter");
