@@ -20,6 +20,7 @@ type PostedMessage = Record<string, unknown>;
 interface Waiter {
   predicate: (message: PostedMessage) => boolean;
   resolve: (message: PostedMessage) => void;
+  reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -52,22 +53,24 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
   };
   function nextMessage(
     kind: string,
-    matches: (message: PostedMessage) => boolean = () => true
+    matches: (message: PostedMessage) => boolean = () => true,
+    expected: string = `a "${kind}" message`
   ): Promise<PostedMessage> {
-    return new Promise((resolve, reject) => {
+    const pending = new Promise<PostedMessage>((resolve, reject) => {
       const waiter: Waiter = {
         predicate: (message) => message.kind === kind && matches(message),
         resolve,
+        reject,
         timer: realSetTimeout(() => {
           const index = waiters.indexOf(waiter);
           if (index !== -1) waiters.splice(index, 1);
-          reject(
-            new Error(`Timed out after ${ASYNC_UTIL_TIMEOUT_MS}ms waiting for a "${kind}" message`)
-          );
+          reject(new Error(`Timed out after ${ASYNC_UTIL_TIMEOUT_MS}ms waiting for ${expected}`));
         }, ASYNC_UTIL_TIMEOUT_MS),
       };
       waiters.push(waiter);
     });
+    void pending.catch(() => {});
+    return pending;
   }
   const library = createShelfService(client);
   const session = createReaderSession({
@@ -106,13 +109,17 @@ function setup(storage = new Map<string, unknown>([[SHELF_KEY, [dune]]])) {
       const before = sessions();
       const written = nextMessage(
         "reading-stats",
-        (message) => ((message.stats as ReadingStats | undefined)?.sessions.length ?? 0) > before
+        (message) => ((message.stats as ReadingStats | undefined)?.sessions.length ?? 0) > before,
+        `a "reading-stats" message with a session count above ${before}`
       );
       await session.showShelf();
       await written;
     },
     async stop() {
-      for (const waiter of waiters.splice(0)) realClearTimeout(waiter.timer);
+      for (const waiter of waiters.splice(0)) {
+        realClearTimeout(waiter.timer);
+        waiter.reject(new Error("The session stopped before the awaited message arrived"));
+      }
       session.dispose();
       channel.port2.close();
       await host.stop();
