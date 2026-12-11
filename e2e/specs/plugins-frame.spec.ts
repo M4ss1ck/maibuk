@@ -1,7 +1,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import { expectNoAxeViolations } from "../support/axe";
 import { capture } from "../support/capture";
-import { frameOf } from "../support/frame";
+import { frameOf, SELF_NAVIGATION_SETTLED } from "../support/frame";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { loggedRequests } from "../support/request-log";
 import { runPaletteCommand } from "../support/palette";
@@ -50,15 +50,14 @@ async function expectNoLeak(before: number): Promise<void> {
   expect(after, "the request log must stay empty").toEqual([]);
 }
 
-const SELF_NAVIGATION_SETTLED = "data:text/html,self-navigation-settled";
-
 async function expectSelfNavigated(page: Page): Promise<void> {
+  const frame = await frameOf(iframeElement(page, "page"));
   await expect
-    .poll(() => page.frames().some((frame) => frame.url() === SELF_NAVIGATION_SETTLED), {
+    .poll(() => frame.url(), {
       message: "the self-navigated document must run and settle its leak attempt",
       timeout: 10_000,
     })
-    .toBe(true);
+    .toBe(SELF_NAVIGATION_SETTLED);
 }
 
 async function openFramePage(page: Page): Promise<void> {
