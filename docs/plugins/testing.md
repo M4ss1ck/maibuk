@@ -22,17 +22,17 @@ The deadline scheduler asks `wait` for a deadline in chunks of `MAX_TIMER_DELAY_
 
 ## Mounting a Frame
 
-A Plugin with custom UI receives its Frame through `client.onFrame(handler)`. `host.mountFrame(src)` mounts one the way the app does: it posts the host's frame handoff to the Plugin, so the SDK delivers a `PluginFrame` with a unique `id`, the `src` you asked for, and the port to the Frame. The returned handle collects what the Plugin sends to the Frame in `messages`, `send(message)` writes to the Plugin as the Frame would, and `close()` closes the Frame's port. `host.stop()` closes any Frame still mounted.
+A Plugin with custom UI receives its Frame through `client.onFrame(handler)`. `host.mountFrame(src)` mounts one the way the app does: it posts the host's frame handoff to the Plugin, so the SDK delivers a `PluginFrame` with a unique `id`, the `src` you asked for, and the port to the Frame. The returned handle collects what the Plugin sends to the Frame in `messages`, `send(message)` writes to the Plugin as the Frame would, and `close()` closes the Frame's port. `host.stop()` and `host.stopWorker()` close any Frame still mounted.
 
 ~~~ts
 const client = createPluginClient(host.port);
 const frames: PluginFrame[] = [];
 client.onFrame((frame) => frames.push(frame));
 
-const frame = host.mountFrame("ui/clock.html");
+const frame = host.mountFrame("ui/report.html");
 await vi.waitFor(() => expect(frames).toHaveLength(1));
-frame.send({ kind: "timer.start" });
-await vi.waitFor(() => expect(frame.messages).toContainEqual({ kind: "state" }));
+frame.send({ kind: "refresh" });
+await vi.waitFor(() => expect(frame.messages).toContainEqual({ kind: "refreshed" }));
 frame.close();
 ~~~
 

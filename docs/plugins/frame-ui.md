@@ -122,6 +122,8 @@ port.start();
 port.postMessage({ kind: "ping" });
 ```
 
+The test kit mounts a Frame for the same `client.onFrame` path, with a port a test drives from both sides: see [Mounting a Frame](testing.md#mounting-a-frame).
+
 ## Restrictions
 
 - The Frame is an iframe with `sandbox="allow-scripts"` only. Its origin is opaque, and it is never given `allow-same-origin`.
