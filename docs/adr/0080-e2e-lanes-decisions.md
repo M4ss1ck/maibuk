@@ -508,21 +508,21 @@ Governs: `e2e/plugins-bench/webkitgtk.ts`
 
 ### Adds the desktop platform so fixture surfaces register on Tauri
 
-e2e/plugins-bench/webkitgtk.ts adds the desktop host platform in withDesktopPlatform so a seeded fixture's surfaces register on Tauri. Without it the desktop host filters the fixture's Commands, pages, and sidebar entries out and the lane measures nothing.
+e2e/support/storage.ts adds the desktop host platform in withDesktopPlatform, applied by pluginFolderFiles and clonePluginVariants so a seeded fixture's surfaces register on Tauri. e2e/plugins-bench/webkitgtk.ts seeds every folder through those helpers. Without it the desktop host filters the fixture's Commands, pages, and sidebar entries out and the lane measures nothing.
 
-Governs: `e2e/plugins-bench/webkitgtk.ts`
+Governs: `e2e/support/storage.ts`
 
 ### Hashes WebKitGTK fixture folders over the exact bytes written
 
-e2e/plugins-bench/webkitgtk.ts computes folderFilesFor from the fixture bytes with a clone's rewritten manifest and the desktop host platform added, because E2E fixtures declare web only and the desktop host filters by platform in contributions.ts. Each folder's pinned hash is computed over exactly these bytes, so it matches what Rust hashes on read. Hashing the pre-rewrite bytes would pin a hash the desktop host never sees.
+e2e/support/storage.ts's pluginFolderFiles and clonePluginVariants build a folder's files from the fixture bytes with a clone's rewritten manifest and the desktop host platform added, because E2E fixtures declare web only and the desktop host filters by platform in contributions.ts. e2e/plugins-bench/webkitgtk.ts's seedFoldersFor pins each folder's hash over exactly these bytes, so it matches what Rust hashes on read. Hashing the pre-rewrite bytes would pin a hash the desktop host never sees.
 
-Governs: `e2e/plugins-bench/webkitgtk.ts`
+Governs: `e2e/support/storage.ts`
 
-### Derives WebKitGTK clone folders from the shared clone logic
+### Derives clone folders from one shared clone helper
 
-e2e/plugins-bench/webkitgtk.ts expands a scenario's folder plan in seedFoldersFor using clonePluginSeeds' own id and manifest logic through clonePluginId and clonePluginManifest, so ids and rewritten manifests match the E2E lane's. Each folder's pinned hash is computed over the exact bytes written, so it matches what Rust hashes on read. Hand-rolling clone ids or manifests here would drift from the E2E lane and pin wrong hashes.
+e2e/support/storage.ts's clonePluginManifests is the one derivation of a clone's id and rewritten manifest, clonePluginVariants adds the folder files on top, and both clonePluginSeeds and e2e/plugins-bench/webkitgtk.ts's seedFoldersFor consume that derivation, so ids and rewritten manifests match the E2E lane's and the count has one source. Each folder's pinned hash is computed over the exact bytes written, so it matches what Rust hashes on read. Hand-rolling clone ids or manifests in a caller would drift from the E2E lane and pin wrong hashes.
 
-Governs: `e2e/plugins-bench/webkitgtk.ts`
+Governs: `e2e/support/storage.ts`
 
 ### Stops stale bench launches before starting a new one
 
