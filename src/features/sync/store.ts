@@ -33,7 +33,7 @@ import { isTutorialLibraryActive } from "@/features/tutorial/library-switch";
 
 export type SessionRefreshResult = "refreshed" | "skipped" | "offline" | "expired" | "failed";
 
-const STORAGE_KEY = "maibuk-sync";
+export const SYNC_STORAGE_KEY = "maibuk-sync";
 const MAX_SYNC_LOG_ENTRIES = 100;
 
 let pendingSyncCount = 0;
@@ -374,7 +374,7 @@ export const useSyncStore = create<SyncStore>()(
       },
     }),
     {
-      name: STORAGE_KEY,
+      name: SYNC_STORAGE_KEY,
       partialize: (state) => ({
         authStatus: state.authStatus,
         userEmail: state.userEmail,

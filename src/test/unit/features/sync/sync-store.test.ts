@@ -64,7 +64,7 @@ vi.mock("../../../../features/sync/sync-state", () => ({
   clearAllSyncBases: mockClearAllSyncBases,
 }));
 
-const { useSyncStore } = await import("@/features/sync/store");
+const { useSyncStore, SYNC_STORAGE_KEY } = await import("@/features/sync/store");
 const librarySwitch = await import("@/features/tutorial/library-switch");
 
 function resetSyncStore() {
@@ -941,17 +941,9 @@ describe("useSyncStore", () => {
   describe("onRehydrateStorage", () => {
     function seedPersistedSyncState(passphrase: string | null) {
       localStorage.setItem(
-        "maibuk-sync",
+        SYNC_STORAGE_KEY,
         JSON.stringify({
-          state: {
-            authStatus: "logged-out",
-            userEmail: null,
-            authToken: null,
-            lastSyncedAt: null,
-            apiUrl: "",
-            passphrase,
-            bookSyncMeta: {},
-          },
+          state: { passphrase, lastSyncedAt: 1234 },
           version: 0,
         })
       );
@@ -962,6 +954,7 @@ describe("useSyncStore", () => {
 
       await useSyncStore.persist.rehydrate();
 
+      expect(useSyncStore.getState().lastSyncedAt).toBe(1234);
       expect(useSyncStore.getState().passphrase).toBe("restored-passphrase");
       expect(mockSetPassphrase).toHaveBeenCalledTimes(1);
       expect(mockSetPassphrase).toHaveBeenCalledWith("restored-passphrase");
@@ -972,6 +965,7 @@ describe("useSyncStore", () => {
 
       await useSyncStore.persist.rehydrate();
 
+      expect(useSyncStore.getState().lastSyncedAt).toBe(1234);
       expect(useSyncStore.getState().passphrase).toBeNull();
       expect(mockSetPassphrase).not.toHaveBeenCalled();
     });
