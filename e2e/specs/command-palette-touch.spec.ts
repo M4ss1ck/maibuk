@@ -1,7 +1,3 @@
-// Phone Command Palette (@touch): the palette opens from the navigation
-// drawer's footer button, and a Recent row is removed with its X. Runs only
-// in the `phone` project, driven by touch.
-
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/test";
 import { capture } from "../support/capture";
@@ -37,8 +33,6 @@ test.describe("phone Command Palette @touch @wf:command-palette", () => {
   }) => {
     await openDrawer(page);
     await openPaletteFromDrawer(page);
-    // Before any Command runs: Cycle theme pins the theme, and the capture
-    // shoots both schemes.
     await expect(
       paletteDialog(page).getByRole("group", { name: "Suggested" }).getByRole("option").first()
     ).toBeVisible();
@@ -54,7 +48,6 @@ test.describe("phone Command Palette @touch @wf:command-palette", () => {
     await expect(paletteDialog(page)).toBeHidden();
 
     await openPaletteFromDrawer(page);
-    // Cycle theme is also Suggested, so look in Recent only.
     const recent = paletteDialog(page)
       .getByRole("group", { name: "Recent" })
       .getByRole("option", { name: "Cycle theme", exact: true });

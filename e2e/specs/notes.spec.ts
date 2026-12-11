@@ -5,10 +5,6 @@ import { expectRowFieldKeepsArrows, pressUntilFocused, tabTo } from "../support/
 import { SEED_BOOK, SEED_NOTES, SEED_NOTE_TAGS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// The Notes Gallery and the Notes list (issue #208). Every flow starts from the
-// keyboard-reachable UI: the Gallery is `role=grid` named "Notes" (one row of
-// cards at this viewport), the Notes list is the sidebar on `/notes/:noteId`,
-// and each item's menu opens with Shift+F10 on its focused row.
 test.use({ library: "notesWithLinksAndTags" });
 
 const galleryGrid = (page: Page) => page.getByRole("grid", { name: "Notes" });
@@ -21,7 +17,6 @@ const notesListRow = (page: Page, title: string) =>
 const menu = (page: Page) => page.getByRole("menu");
 const deleteDialog = (page: Page) => page.getByRole("dialog", { name: "Delete this note?" });
 
-/** Opens a seeded Note from the Gallery the way an author reaches it. */
 async function openNote(page: Page, title: string) {
   await page.goto("/notes");
   await expect(galleryGrid(page).getByRole("row").first()).toBeVisible();
@@ -30,18 +25,14 @@ async function openNote(page: Page, title: string) {
   await pressUntilFocused(page, "ArrowRight", galleryCard(page, title), { max: 10 });
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes\/.+/);
-  // The route is lazy: the Gallery card, which shares the Notes list row's name,
-  // keeps focus until the Note mounts, after the URL changes.
   await expect(noteText(page)).toBeVisible();
 }
 
-/** Enters the open Note's editor body by keyboard. */
 async function focusNoteEditor(page: Page) {
   await tabTo(page, noteText(page), { max: 80 });
   await expect(noteText(page)).toBeFocused();
 }
 
-/** Opens the focused item's dialog with Shift+F10 and presses `item`. */
 async function chooseFromItemMenu(page: Page, item: string) {
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
@@ -108,12 +99,9 @@ test.describe("Notes Gallery browsing @wf:notes-gallery-browse", () => {
   });
 });
 
-test.describe("Notes Gallery columns @wf:notes-gallery-browse", () => {
+test.describe("Notes Gallery columns beside the nav sidebar @wf:notes-gallery-browse", () => {
   test.use({ library: "perfManyNotes" });
 
-  // The Gallery's container-query columns, captured for the PR that made the
-  // grid virtualized (#562): the nav sidebar leaves the Gallery narrower than
-  // the window, so each case leaves room for the column count it names.
   for (const [columns, viewport] of [
     ["2", { width: 900, height: 800 }],
     ["3", { width: 1280, height: 800 }],
@@ -131,10 +119,7 @@ test.describe("Notes Gallery columns @wf:notes-gallery-browse", () => {
   }
 });
 
-// The virtualized Gallery made its header a fixed block over a scrolling grid
-// (#562): these sizes check the header never presses the grid to nothing or
-// clips the open filters, light and dark.
-test.describe("Notes Gallery header @wf:notes-gallery-browse", () => {
+test.describe("Notes Gallery header never presses the scrolling grid to nothing or clips the open filters @wf:notes-gallery-browse", () => {
   test.use({ library: "perfManyNotes" });
 
   for (const [size, viewport] of [
@@ -184,7 +169,6 @@ test.describe("Notes creation @wf:notes-create", () => {
     const created = notesListRow(page, "Untitled note");
     await expect(created).toBeVisible();
 
-    // Give it a title through the row's Item Menu.
     await tabTo(page, created, { max: 60 });
     await chooseFromItemMenu(page, "Rename");
     await page.keyboard.press("ControlOrMeta+a");
@@ -192,12 +176,10 @@ test.describe("Notes creation @wf:notes-create", () => {
     await page.keyboard.press("Enter");
     await expect(notesListRow(page, "Fresh Thoughts")).toBeVisible();
 
-    // The editor already shows the new Note; type its body and let it save.
     await focusNoteEditor(page);
     await page.keyboard.type("Tide, wind and a new line.");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
-    // The Notes list reuses the route, so reach the new Note from the Gallery.
     await page.goto("/notes");
     await expect(galleryCard(page, "Fresh Thoughts")).toBeVisible();
     await openNote(page, "Fresh Thoughts");
@@ -227,7 +209,6 @@ test.describe("Notes search and filters @wf:notes-search-filter", () => {
   async function toggleTag(page: Page, inputName: string, tag: string) {
     const input = page.getByPlaceholder(inputName);
     await tabTo(page, input, { max: 30 });
-    // ArrowDown enters the field's own list; Tab never walks into it.
     await page.keyboard.press("ArrowDown");
     await pressUntilFocused(page, "ArrowDown", page.getByRole("checkbox", { name: tag }), {
       max: 8,
@@ -282,14 +263,12 @@ test.describe("Notes search and filters @wf:notes-search-filter", () => {
     await openFilters(page);
     await tabTo(page, page.getByRole("button", { name: "Updated from" }), { max: 30 });
     await page.keyboard.press("Enter");
-    // The popover follows the trigger: Previous month, Next month, then days.
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await tabTo(page, page.getByRole("button", { name: "1", exact: true }), { max: 45 });
     await page.keyboard.press("Enter");
 
-    // Every seeded Note predates next month's first day.
     await expect(countText(page)).toHaveText("0 of 3 notes");
     await expect(page.getByRole("heading", { name: "No notes match" })).toBeVisible();
   });
@@ -320,18 +299,12 @@ test.describe("Notes search and filters @wf:notes-search-filter", () => {
 test.describe("Notes list filter @wf:notes-list-filter", () => {
   const filtersButton = (page: Page) => page.getByRole("button", { name: "Filters", exact: true });
 
-  /** Opens the sidebar's Filters Popover by keyboard; it lands on "Any tag". */
   async function openSidebarFilters(page: Page) {
     await tabTo(page, filtersButton(page), { max: 60 });
     await page.keyboard.press("Enter");
     await expect(page.getByPlaceholder("Any tag")).toBeFocused();
   }
 
-  /**
-   * Excludes a Tag in the open sidebar Popover. The exclusion field keeps no
-   * placeholder once it holds a chip, so it stays the Popover's second
-   * combobox; ArrowDown walks its list, and Escape closes the list alone.
-   */
   async function excludeTag(page: Page, tag: string) {
     const fields = page.getByRole("dialog", { name: "Filters" });
     await tabTo(page, fields.getByRole("combobox").nth(1), { max: 40 });
@@ -360,8 +333,6 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
       around: [...header, page.getByRole("dialog", { name: "Filters" })],
     });
 
-    // The open Popover hides the page behind it from assistive technology, so
-    // the rows and the trigger are read by role once Escape closes it.
     await page.keyboard.press("Escape");
     await expect(page.getByPlaceholder("Any tag")).toBeHidden();
     await expect(notesListRow(page, SEED_NOTES.harborNotes)).toHaveCount(0);
@@ -409,7 +380,6 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
     await openNote(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
 
-    // research hides Keeper's Log and Tide Tables; harbor hides Harbor Notes.
     await excludeTag(page, SEED_NOTE_TAGS.research);
     await excludeTag(page, SEED_NOTE_TAGS.harbor);
     await page.keyboard.press("Escape");
@@ -445,16 +415,12 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
     await expect(fields).toBeVisible();
     await expect(tagFilter).toBeFocused();
 
-    // ArrowDown reopens it at the first option; Escape there returns to the
-    // field with the list closed.
     await page.keyboard.press("ArrowDown");
     await expect(fields.getByRole("checkbox").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(fields.getByRole("checkbox")).toHaveCount(0);
     await expect(tagFilter).toBeFocused();
 
-    // Tab leaves the field and takes the list with it. Shift+Tab out and Tab
-    // back in reopens it, since focus arriving on the field shows the list.
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
     await expect(tagFilter).toBeFocused();
@@ -491,8 +457,6 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
     await openNote(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
 
-    // Focus shows the Tooltip as hover does. React Aria gives the Popover an
-    // inline z-index; the Tooltip has to clear it.
     const help = page.getByRole("button", { name: "Hides notes that have any of these tags" });
     await tabTo(page, help, { max: 12 });
     const tip = page.getByRole("tooltip").filter({ hasText: "Hides notes" });
@@ -507,8 +471,6 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
     const trigger = page.getByRole("button", { name: "Filters, 1 active", exact: true });
     await expect(trigger).toBeFocused();
     await capture(page, "notes-list-filter-badge", { around: [trigger] });
-    // The badge rises past the row's top edge; whatever paints at its top
-    // must be the badge itself, not the header above the row.
     expect(await coveredTopEdge(trigger.getByText("1", { exact: true }))).toBeNull();
   });
 
@@ -563,7 +525,6 @@ test.describe("Notes list grouping, view and sort @wf:notes-list-group-sort", ()
     await page.keyboard.press("Enter");
     await expect(tree).toHaveAttribute("aria-pressed", "true");
 
-    // Group by tag, then by date, from the group toggles.
     await tabTo(page, page.getByRole("button", { name: "Tag", exact: true }), { max: 20 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Tag", exact: true })).toHaveAttribute(
@@ -594,8 +555,6 @@ test.describe("Notes list grouping, view and sort @wf:notes-list-group-sort", ()
     await tabTo(page, page.getByRole("button", { name: "Tree", exact: true }), { max: 60 });
     await page.keyboard.press("Enter");
 
-    // The virtualized section wrapper has no box of its own; its header is
-    // what proves the group is on screen.
     await expect(
       page
         .getByTestId(/^book-group-/)
@@ -604,9 +563,6 @@ test.describe("Notes list grouping, view and sort @wf:notes-list-group-sort", ()
     ).toBeVisible();
     await capture(page, "notes-tree-view");
 
-    // A group header is a focusable row now: from the open Note, ArrowUp
-    // reaches its Book's header and ArrowDown walks back through Notes and
-    // the next group's header (#562).
     const notesGrid = page.getByRole("grid", { name: "Notes" });
     await tabTo(page, notesGrid.getByRole("row", { name: SEED_NOTES.keeperLog }), { max: 60 });
     await page.keyboard.press("ArrowUp");
@@ -654,7 +610,6 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
 
     await expectRowFieldKeepsArrows(page, field, SEED_NOTES.keeperLog);
 
-    // The selection the arrows left (the whole title) is what typing replaces.
     await page.keyboard.type("Night Watch Log");
     await expect(field).toHaveValue("Night Watch Log");
     await page.keyboard.press("Escape");
@@ -676,7 +631,6 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
     await page.reload();
     await expect(notesListRow(page, "Night Watch Log")).toBeVisible();
 
-    // Only the selected row is a Tab stop; reach the other note with arrows.
     await tabTo(page, notesListRow(page, "Night Watch Log"), { max: 60 });
     await pressUntilFocused(page, "ArrowDown", notesListRow(page, SEED_NOTES.harborNotes));
     await chooseFromItemMenu(page, "Pin");
@@ -706,12 +660,10 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
     );
     await page.keyboard.press("Enter");
 
-    // Duplicating from the same menu path keeps it in the list.
     await tabTo(page, notesListRow(page, SEED_NOTES.tideTables), { max: 60 });
     await chooseFromItemMenu(page, "Duplicate note");
     await expect(notesListRow(page, `${SEED_NOTES.tideTables} (copy)`)).toBeVisible();
 
-    // A reload proves the move stuck: the Book tree group holds it.
     await page.reload();
     await tabTo(page, page.getByRole("button", { name: "Tree", exact: true }), { max: 60 });
     await page.keyboard.press("Enter");

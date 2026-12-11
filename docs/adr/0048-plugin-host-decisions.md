@@ -2781,3 +2781,9 @@ Governs: `src/pages/PluginPage.tsx`
 resolveMaibukCheckout in templates/plugin/scripts/maibuk.mjs is the single source the CLI launch and setup.mjs share for finding an external Plugin checkout. The flag wins over the env var, which wins over maibuk.local.json, and a relative path there resolves against the Plugin root. Every refusal names its source, the path tried, and what is missing, and the Fix line depends on the failure kind, so a wrong path names the source while a valid checkout missing dependencies asks for pnpm install. Collapsing the sources or resolving the local config path against the cwd breaks the template launch from another directory (#455).
 
 Governs: `templates/plugin/scripts/maibuk.mjs`
+
+### The fixture-bench Worker must be ready before the Chapter editor takes focus because editor.focusChanged is not replayed
+
+In e2e/specs/plugins-bench-fixtures.spec.ts, the editor highlights test opens the fixture-bench echo page and leaves it by keyboard before focusing the Chapter because the Plugin highlight subscription to editor.focusChanged carries no replay in src/features/plugins/api-table.ts. Opening the Chapter first leaves the Worker with no focus event to paint from and no highlight spans appear.
+
+Governs: `e2e/specs/plugins-bench-fixtures.spec.ts`

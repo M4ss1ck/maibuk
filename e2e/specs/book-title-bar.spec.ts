@@ -1,9 +1,3 @@
-// The Book title bar's width tiers: from 1152px Export, Design Cover, and Book
-// Settings show a two-line label beside their icon and drop the tooltip; below
-// that they are icon-only with a tooltip; below the `@4xl` container width they
-// live in the More menu, which sizes to its widest row. All by keyboard, over
-// the seeded `oneBookThreeChapters` Library.
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { tabTo } from "../support/keyboard";
@@ -26,12 +20,9 @@ async function openBookEditor(page: Page, width: number) {
   await expect(card).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: /^(Text of|Texto de) / })).toBeFocused();
-  // Escape hands focus to the Chapter list; the title bar sits above it, so
-  // Shift+Tab walks back into the header controls.
   await page.keyboard.press("Escape");
 }
 
-/** The two label lines, top to bottom, that a labelled action draws. */
 async function expectTwoLines(action: Locator, first: string, second: string) {
   const top = action.getByText(first, { exact: true });
   const bottom = action.getByText(second, { exact: true });
@@ -52,7 +43,6 @@ test.describe("Book title bar labels @wf:book-title-bar", () => {
     await expectTwoLines(settings, "Book", "Settings");
 
     await tabTo(page, settings, { max: 30, backwards: true });
-    // Tooltips of controls Shift+Tab passed may still be fading out.
     await expect(page.getByRole("tooltip").filter({ hasText: "Book Settings" })).toHaveCount(0);
     await capture(page, "book-title-bar-labels-en", { around: [titleBar(page)] });
 
@@ -93,10 +83,7 @@ test.describe("Book title bar labels @wf:book-title-bar", () => {
     const settings = page.getByRole("button", { name: "Configuración del Libro", exact: true });
     const exportBook = page.getByRole("button", { name: "Exportar Libro", exact: true });
     await expect(settings).toBeVisible();
-    // The menu grows to its widest row: no row wraps onto a second line.
     const [one, long] = [await exportBook.boundingBox(), await settings.boundingBox()];
-    // A wrapped row would be a whole line (20px) taller; the open animation
-    // can leave a fraction of a pixel between rows.
     expect(Math.abs((long?.height ?? 0) - (one?.height ?? 0))).toBeLessThan(4);
     await capture(page, "book-title-bar-more-es", { around: [titleBar(page), settings] });
 

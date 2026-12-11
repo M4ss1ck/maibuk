@@ -10,10 +10,6 @@ import { capture } from "../support/capture";
 import { SEED_BOOK } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// Chapters of the seeded Book: Arrival, The Lamp, Storm. The seed sets no Last
-// Opened Chapter, so the editor opens the last one (Storm) and the Chapter
-// grid's Tab stop starts there.
-
 const CHAPTERS = ["Arrival", "The Lamp", "Storm"] as const;
 const CURRENT = "Storm";
 
@@ -40,14 +36,12 @@ async function openBook(page: Page, { toEditor = false } = {}) {
   await expectFocusWithin(pane(page));
 }
 
-/** Tabs into the grid (it stops on the current Chapter) and arrows to `title`. */
 async function focusChapter(page: Page, title: string, key: "ArrowUp" | "ArrowDown" = "ArrowUp") {
   await expect(row(page, title)).toBeVisible();
   await tabTo(page, grid(page).getByRole("row", { selected: true }));
   await pressUntilFocused(page, key, row(page, title));
 }
 
-/** Focuses a row, then arrows Right to one of its actions (Reorder, Edit, Delete). */
 async function focusRowAction(page: Page, title: string, action: string) {
   await focusChapter(page, title);
   await pressUntilFocused(page, "ArrowRight", rowAction(page, title, action), { max: 6 });
@@ -124,7 +118,6 @@ test.describe("moving through Chapters @wf:chapters-navigate", () => {
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Text of The Lamp" })).toBeVisible();
 
-    // The Chapter list footer carries the Command Palette entry point.
     await capture(page, "palette-entry-chapter-footer");
   });
 });
@@ -174,7 +167,6 @@ test.describe("renaming and Chapter Type @wf:chapters-rename-type", () => {
 
     await expectRowFieldKeepsArrows(page, input, "The Lamp");
 
-    // The selection the arrows left (the whole title) is what typing replaces.
     await page.keyboard.type("The Beacon");
     await expect(input).toHaveValue("The Beacon");
     await page.keyboard.press("Escape");
@@ -240,8 +232,6 @@ test.describe("keyboard reorder @wf:chapters-reorder-keyboard", () => {
     await expect(handle).toBeFocused();
   });
 
-  // The drag parks the editor's selection and puts it back (#377); Tabbing
-  // back into the text must find the caret where the author left it.
   test("the editor keeps its caret through a reorder", async ({ page }) => {
     await openBook(page, { toEditor: true });
     await page.keyboard.press("ControlOrMeta+End");
@@ -374,7 +364,6 @@ test.describe("Set Chapter Status @wf:chapters-status-set", () => {
     await openBook(page);
     await focusChapter(page, "The Lamp");
 
-    // Shift+F10 opens the row's Item Menu with the keyboard.
     await page.keyboard.press("Shift+F10");
     const menu = page.getByRole("menu", { name: "More actions for The Lamp" });
     await expect(menu).toBeVisible();

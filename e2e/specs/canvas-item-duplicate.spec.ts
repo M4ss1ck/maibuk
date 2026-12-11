@@ -1,11 +1,3 @@
-// Canvas item duplicate: Mod+d on a focused, selected React Flow node, or
-// Duplicate in its Shift+F10 Item Menu, copies it with a new id 20 Canvas units
-// down and right, selects the copy and keeps the original and its connections
-// untouched. One Control+z removes the copy. Runs on the seeded
-// `canvasWithNodes` Library. The copy rules stay with the Vitest canvas-store
-// suite and the keyboard action paths with the Vitest
-// CanvasNodeCommands.keyboard and ImageNode.keyboard suites (issue #1090).
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
@@ -16,12 +8,9 @@ test.use({ library: "canvasWithNodes" });
 const NODE_ID = "text-second";
 const nodes = (page: Page) => page.locator(".react-flow__node");
 const edges = (page: Page) => page.locator(".react-flow__edge");
-// React Flow's node wrappers carry no accessible name, so the seeded ids on
-// `.react-flow__node` are the only stable way to pick this card.
 const item = (page: Page) => page.locator(`.react-flow__node[data-testid="rf__node-${NODE_ID}"]`);
 const menu = (page: Page) => page.getByRole("menu", { name: "Node actions" });
 
-/** Opens the Map Canvas from the gallery the way an author would: Tab, arrows, Enter. */
 async function openMap(page: Page, count = 4) {
   await page.goto("/canvas");
   const grid = page.getByRole("grid", { name: "Canvases" });
@@ -35,7 +24,6 @@ async function openMap(page: Page, count = 4) {
   await expect(nodes(page)).toHaveCount(count);
 }
 
-/** Tabs to a node and selects it with Space, unless it is selected already. */
 async function selectNode(page: Page, node: Locator) {
   await tabTo(page, node, { max: 60 });
   await expect(node).toBeFocused();
@@ -45,7 +33,6 @@ async function selectNode(page: Page, node: Locator) {
   await expect(node).toHaveClass(/selected/);
 }
 
-/** The wrappers already on the Canvas, read before the duplicate is made. */
 async function seededTestIds(page: Page): Promise<string[]> {
   const wrappers = nodes(page);
   const count = await wrappers.count();
@@ -57,7 +44,6 @@ async function seededTestIds(page: Page): Promise<string[]> {
   return ids;
 }
 
-/** The only node whose test id was not on the Canvas before the duplicate. */
 const copy = (page: Page, seeded: string[]) =>
   page.locator(`.react-flow__node${seeded.map((id) => `:not([data-testid="${id}"])`).join("")}`);
 
@@ -67,7 +53,6 @@ async function boxOf(locator: Locator, name: string) {
   return box;
 }
 
-/** Shift+F10 is the keyboard route to the focused node's Item Menu. */
 async function openItemMenu(page: Page) {
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();

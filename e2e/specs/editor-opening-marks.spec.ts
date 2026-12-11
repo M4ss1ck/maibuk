@@ -5,9 +5,6 @@ import { LANGUAGE_BOOKS } from "../support/seed/names";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Opening Marks: with the setting on, typing ? or ! in a Spanish Book adds the
-// matching ¿ or ¡ where the question or exclamation starts. An English Book
-// is never touched.
 test.use({ library: "spanishAndEnglishBooks" });
 
 const { spanish, english } = LANGUAGE_BOOKS;
@@ -16,13 +13,11 @@ const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of /
 const card = (page: Page, title: string) =>
   page.getByRole("grid", { name: "Books" }).getByRole("row", { name: title });
 
-/** Opens the Gallery with Opening Marks on, as the Settings switch leaves them. */
 async function openGalleryWithOpeningMarks(page: Page) {
   await seedSettings(page, { editorOpeningMarks: true }, { once: true });
   await page.goto("/");
 }
 
-/** From the Gallery, opens a Book's only Chapter with the caret at the end of its text. */
 async function openBook(page: Page, book: { title: string; text: string }) {
   await expect(card(page, book.title)).toBeVisible();
   await page.keyboard.press("1");
@@ -37,8 +32,6 @@ test.describe("Opening Marks @wf:editor-opening-marks", () => {
   test("Space turns the Settings switch on and it stays on after a reload", async ({ page }) => {
     await page.goto("/settings");
     const main = page.getByRole("main");
-    // The new row sits between Auto-close pairs and Paste cleanup; both exist
-    // before and after this feature, so the PR screenshots compare the same crop.
     const autoClose = main.getByRole("switch", { name: "Toggle auto-close pairs" });
     await tabTo(page, autoClose, { max: 90 });
     await capture(page, "settings-editor-opening-marks", {

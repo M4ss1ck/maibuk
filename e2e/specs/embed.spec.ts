@@ -2,10 +2,6 @@ import type { Page } from "@playwright/test";
 import { tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
-// The Embed route (issue #209): a bare editor whose theme comes from the query
-// string, with no Library, app shell, or persistence. It is keyboard-operable
-// and TipTap's formatting shortcuts work; nothing survives a reload.
-
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Toolbar" });
 const editor = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
 const html = (page: Page) => page.locator("html");

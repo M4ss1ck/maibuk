@@ -1,12 +1,3 @@
-// The bench fixtures (issue #448): the E2E seeding and the `fixture-bench`
-// Plugin the `bench:plugins` and `bench:frames` lanes measure. The first group
-// installs twenty clones of `fixture-everything-on-demand` under distinct Plugin
-// ids and proves Settings lists them all; the second opens `fixture-bench`'s
-// echo page, types into its host-owned field, and reads the echoed text and the
-// last of 1,000 rows; the third opens a Chapter and proves the Plugin's editor
-// highlights land as view-only decorations.
-// @sandbox: the lane runs it on Chromium, WebKit, and Firefox.
-
 import type { Locator, Page } from "@playwright/test";
 import { isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { clonePluginSeeds, seedSettings } from "../support/storage";
@@ -19,13 +10,11 @@ const navOption = (page: Page, name: string) =>
     .getByRole("listbox", { name: "Primary navigation" })
     .getByRole("option", { name: new RegExp(`^${name}`) });
 
-/** The Settings outline treegrid. */
 const outline = (page: Page) =>
   page
     .getByRole("navigation", { name: "Settings sections" })
     .getByRole("treegrid", { name: "Settings sections" });
 
-/** Opens Settings by URL and lands on the Plugins section, by keyboard. */
 async function openPluginsSection(page: Page): Promise<void> {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
@@ -43,12 +32,6 @@ async function openPluginsSection(page: Page): Promise<void> {
   await expect(main(page).getByRole("heading", { name: "Plugins" })).toBeFocused();
 }
 
-/**
- * Opens the Plugin's page and waits for its Worker to answer the handshake (its
- * Remote UI tree renders only then). `lastPath` is seeded null so a later return
- * to Home sticks; the caller leaves the page by keyboard, not a reload, so the
- * running Worker is kept.
- */
 async function openPluginPage(page: Page, pluginId: string, ready: Locator): Promise<void> {
   await seedSettings(page, { lastPath: null });
   await page.goto(`/plugin/${pluginId}/echo`);
@@ -58,8 +41,6 @@ async function openPluginPage(page: Page, pluginId: string, ready: Locator): Pro
 test.describe("bench fixtures: twenty cloned Plugins @sandbox", () => {
   test.use({
     library: "empty",
-    // Twenty copies of the on-demand fixture, each under its own id, manifest
-    // id and name rewritten and its default Shortcuts dropped (#448).
     plugins: clonePluginSeeds("fixture-everything-on-demand", 20),
   });
 
@@ -84,13 +65,10 @@ test.describe("bench fixture: the echo page @sandbox", () => {
     await page.goto("/plugin/fixture-bench/echo");
     await expect(field).toBeVisible({ timeout: 15_000 });
 
-    // Typing is host-owned; every keystroke round-trips through the Plugin and
-    // back into its Remote UI Text.
     await tabTo(page, field);
     await page.keyboard.type("abc");
     await expect(page.getByText("echo:abc")).toBeVisible();
 
-    // The table renders exactly 1,000 rows, "Row 1".."Row 1000".
     await expect(page.getByText("Row 1", { exact: true })).toBeVisible();
     await expect(page.getByText("Row 1000", { exact: true })).toBeVisible();
   });
@@ -104,14 +82,10 @@ test.describe("bench fixture: editor highlights @sandbox", () => {
   });
 
   test("paints highlight decorations on the focused Chapter", async ({ page }) => {
-    // The Plugin's highlight subscription is not replayed, so its Worker must be
-    // ready before the Chapter editor takes focus. Open its page first, then
-    // leave by keyboard (not a reload) so it keeps running.
     await openPluginPage(page, "fixture-bench", page.getByRole("textbox", { name: "Echo input" }));
     await tabTo(page, navOption(page, "Books"));
     await page.keyboard.press("Enter");
 
-    // Open the seeded Book: its last Chapter opens in the editor.
     const card = page.getByRole("grid", { name: "Books" }).getByRole("row");
     await expect(card).toHaveCount(1);
     await page.keyboard.press("1");
@@ -122,7 +96,6 @@ test.describe("bench fixture: editor highlights @sandbox", () => {
     const editor = page.getByRole("textbox", { name: `Text of ${SEED_CHAPTERS[2].title}` });
     await tabTo(page, editor, { max: 80 });
 
-    // The host renders each highlight as a `plugin-highlight` span.
     const highlights = page.locator(".plugin-highlight");
     await expect(highlights.first()).toBeVisible({ timeout: 15_000 });
     expect(await highlights.count()).toBeGreaterThan(0);

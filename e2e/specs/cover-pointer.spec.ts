@@ -1,13 +1,3 @@
-// The Cover Designer by mouse (#1113): every gesture the maintainer found
-// broken in real use, each asserted on what the browser laid out and painted.
-// The keyboard specs (cover-editing, cover-lifecycle, cover-svg) prove the same
-// actions by keys; this spec proves the stage itself: hit testing, pointer
-// capture, the drawn outline against the ink, and the tool after use. Its
-// reference is the Maps editor, which the Cover ports (ADR 0044).
-//
-// The spec enters the Cover by keyboard and picks tools with their keys; only
-// the stage gestures go through `support/pointer.ts`.
-
 import type { Page } from "@playwright/test";
 import { WIDE_PNG, IMAGE_FIXTURE_DIR } from "../support/fixtures/images";
 import { coverTextBoxMetrics, openCoverLayers } from "../support/cover";
@@ -34,12 +24,9 @@ import { expect, test } from "../support/test";
 
 test.use({ library: "oneBookSvgCover" });
 
-/** How far apart, in CSS pixels, two edges may sit and still be the same edge. */
 const EDGE_PX = 2;
-/** The share of a text box's height a browser may pad below the glyphs (see the outline test). */
 const FONT_BOX_SLACK = 0.2;
 
-/** The belt's tool button, by the tool's name. */
 const toolButton = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^${name}( tool)?$`) });
 
@@ -64,13 +51,11 @@ async function openCover(page: Page): Promise<void> {
   await openCoverLayers(page);
 }
 
-/** Picks a tool with its key and waits for its belt button to show pressed. */
 async function pickTool(page: Page, key: string, name: string): Promise<void> {
   await page.keyboard.press(key);
   await expect(toolButton(page, name)).toHaveAttribute("aria-pressed", "true");
 }
 
-/** Two boxes are the same box: each edge within EDGE_PX. */
 function expectSameBox(actual: ScreenBox, expected: ScreenBox, what: string): void {
   const edges = (box: ScreenBox) => [box.x, box.y, box.x + box.width, box.y + box.height];
   const a = edges(actual);
@@ -80,7 +65,6 @@ function expectSameBox(actual: ScreenBox, expected: ScreenBox, what: string): vo
   }
 }
 
-/** Inserts the wide picture through the Insert tool's file chooser. */
 async function insertWidePicture(page: Page): Promise<void> {
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("i");
@@ -91,17 +75,9 @@ async function insertWidePicture(page: Page): Promise<void> {
       .first()
   ).toBeVisible();
   await expect.poll(async () => (await pictureBox(page)).width).toBeGreaterThan(50);
-  // The page hands Insert's upload back to Select, and the stage redraws the
-  // transform box a frame later: wait for its grips before reading the outline.
   await expect(coverHandle(page, "se")).toBeVisible();
 }
 
-/**
- * The seeded title and author both sit centred on the middle of the page, and
- * the author is drawn on top, so the title's centre is the author's too. A
- * point a tenth of the way into the title's ink is the title's alone: the
- * author's line is less than half as wide.
- */
 function titleClearOfAuthor(ink: ScreenBox): ScreenBox {
   return { ...ink, width: ink.width / 5 };
 }
@@ -115,14 +91,9 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       layers(page).getByRole("button", { name: new RegExp(`^${SVG_COVER_LAYERS.title}`) })
     ).toHaveAttribute("aria-current", "true");
     const outline = await selectionBox(page);
-    // The outline is the Label's layout box: as wide as its text, and holding
-    // every line of it.
     expect(Math.abs(outline.x - ink.x)).toBeLessThanOrEqual(EDGE_PX);
     expect(Math.abs(outline.width - ink.width)).toBeLessThanOrEqual(2 * EDGE_PX);
     expect(outline.y).toBeLessThanOrEqual(ink.y + EDGE_PX);
-    // WebKit sizes an SVG <text> box from the font's whole line metrics, not
-    // its glyph ink, so with a fallback font (Noto Serif for Georgia) its box
-    // reaches past the descenders by a fraction of the line: allow that much.
     expect(outline.y + outline.height).toBeGreaterThanOrEqual(
       ink.y + ink.height - Math.max(EDGE_PX, FONT_BOX_SLACK * ink.height)
     );
@@ -140,7 +111,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     await page.keyboard.press("Escape");
     await expect(layers(page).getByRole("button", { name: /^Hello Cover/ })).toBeVisible();
     const ink = await labelInkBox(page, "Hello Cover");
-    // Typed letters wrote the Label; none of them picked a tool.
     await expect(toolButton(page, "Text")).toHaveAttribute("aria-pressed", "true");
     expect(ink.width).toBeGreaterThan(20);
   });
@@ -158,7 +128,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     const field = page.getByRole("textbox", { name: /Label text|Cover Label/ });
     await dblclickBox(page, titleClearOfAuthor(await labelInkBox(page, SVG_COVER_LAYERS.title)));
     await expect(field).toBeFocused();
-    // Escape commits the unchanged text and closes the box without posting.
     await page.keyboard.press("Escape");
     await expect(field).toHaveCount(0);
     await dblclickBox(page, titleClearOfAuthor(await labelInkBox(page, SVG_COVER_LAYERS.title)));
@@ -172,7 +141,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     await expect(field).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(field).toHaveCount(0);
-    // A scene the selection did not change must not carry the closed request.
     await tabTo(page, coverStage(page), { max: 80 });
     await page.keyboard.press("ArrowRight");
     await expect(field).toHaveCount(0);
@@ -186,9 +154,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     const drawn = await pictureBox(page);
     expectSameBox(await selectionBox(page), drawn, "outline on the inserted picture");
 
-    // A press in the middle of the picture moves it by the pointer's travel,
-    // and it keeps its size. Alt passes the snap guides freely, so the travel
-    // is exactly the pointer's.
     await dragBoxBy(page, drawn, 60, 40, undefined, { alt: true });
     const moved = await pictureBox(page);
     expectSameBox(
@@ -198,7 +163,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     );
     expectSameBox(await selectionBox(page), moved, "outline after the drag");
 
-    // The bottom-right grip grows it from the top-left corner, keeping its shape.
     await dragHandle(page, "se", 50, 50);
     const grown = await pictureBox(page);
     expect(Math.abs(grown.x - moved.x)).toBeLessThanOrEqual(EDGE_PX);
@@ -213,11 +177,7 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
   }) => {
     await openCover(page);
     await insertWidePicture(page);
-    // The picture lands on the page's centre already, so move it well off it
-    // first: the drag back is then a real drag, not a shaky press.
     await dragBoxBy(page, await pictureBox(page), 70, 50, undefined, { alt: true });
-    // A finished drag keeps its preview until the controller's scene lands:
-    // wait for it, so the next drag measures the Layer where it now sits.
     await expect(coverStage(page).locator("svg > g > g[data-layer-id][transform]")).toHaveCount(0);
 
     const drawn = await pictureBox(page);
@@ -227,8 +187,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       x: (pageBox as ScreenBox).x + (pageBox as ScreenBox).width / 2,
       y: (pageBox as ScreenBox).y + (pageBox as ScreenBox).height / 2,
     };
-    // Aim three pixels short of the page's centre on each axis: inside the
-    // snap reach, so the drag lands exactly on the centre lines.
     const dx = centre.x - (drawn.x + drawn.width / 2) + 3;
     const dy = centre.y - (drawn.y + drawn.height / 2) + 3;
 
@@ -237,7 +195,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       guides = await coverStage(page).getByTestId("cover-snap-guide").count();
     });
 
-    // Both axes met a line, so both guides drew, and neither outlives the drag.
     expect(guides).toBe(2);
     await expect(coverStage(page).getByTestId("cover-snap-guide")).toHaveCount(0);
     const moved = await pictureBox(page);
@@ -263,7 +220,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       )
     );
     expect(added).toBe(0);
-    // The live preview follows the pointer while the button is still down.
     expect(midDrag).not.toBeNull();
     expectSameBox(
       midDrag as unknown as ScreenBox,
@@ -286,14 +242,12 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     });
     const after = await labelInkBox(page, SVG_COVER_LAYERS.title);
     const boxes = `before ${JSON.stringify(before)} during ${JSON.stringify(during)} after ${JSON.stringify(after)}`;
-    // The nw corner is the anchor of a se drag: it must not move on release.
     expect(Math.abs(after.x - (during as unknown as ScreenBox).x), boxes).toBeLessThanOrEqual(
       EDGE_PX
     );
     expect(Math.abs(after.y - (during as unknown as ScreenBox).y), boxes).toBeLessThanOrEqual(
       EDGE_PX
     );
-    // The text really grew.
     expect(after.height, boxes).toBeGreaterThan(before.height * 1.2);
   });
 
@@ -313,13 +267,11 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       };
     });
 
-    // Only the Label follows the pointer while it moves.
     const boxes = `mid-drag ${JSON.stringify(during)} before ${JSON.stringify(before)}`;
     expect(during, boxes).toEqual({ selection: 0, bend: 0 });
     expect((await labelInkBox(page, SVG_COVER_LAYERS.title)).x, boxes).toBeGreaterThan(
       before.x + 20
     );
-    // Release brings the box and its bend handle back at the new place.
     await expect(coverStage(page).getByTestId("cover-selection")).toBeVisible();
     await expect(coverHandle(page, "bend")).toBeVisible();
   });
@@ -337,23 +289,19 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       return box!.y;
     };
 
-    // A labelled select starts on the same row as the number field beside it.
     const font = properties.getByRole("button", { name: /Font$/ });
     const size = properties.getByRole("spinbutton", { name: "Size", exact: true });
     expect(Math.abs((await top(font)) - (await top(size)))).toBeLessThanOrEqual(2);
-    // So does a labelled colour swatch against its neighbour.
     const fill = properties.getByRole("button", { name: "Fill", exact: true });
     const spacing = properties.getByRole("spinbutton", { name: "Spacing", exact: true });
     expect(Math.abs((await top(fill)) - (await top(spacing)))).toBeLessThanOrEqual(2);
 
-    // The shadow colour has no label of its own: it sits beside its switch.
     const shadowSwitch = properties.getByRole("switch", { name: "Shadow", exact: true });
     await tabTo(page, shadowSwitch, { max: 80 });
     await page.keyboard.press("Space");
     const shadowColor = properties.getByRole("button", { name: "Shadow color", exact: true });
     await expect(shadowColor).toBeVisible();
     await expect(properties.getByText("Shadow color")).toHaveCount(0);
-    // A switch's role sits on its clipped input; its visible track is the label above.
     const switchBox = await shadowSwitch.locator("xpath=../..").boundingBox();
     const colorBox = await shadowColor.boundingBox();
     expect(switchBox).not.toBeNull();
@@ -366,16 +314,11 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
     await openCover(page);
     await pickTool(page, "r", "Rectangle");
     await dragStage(page, [0.25, 0.55], [0.5, 0.75]);
-    // The drawing tool stays picked; Select shows the new figure's box.
     await pickTool(page, "v", "Select");
     await expect(coverHandle(page, "se")).toBeVisible();
     const drawn = await selectionBox(page);
 
-    // The box's top edge is the figure's own stroke, so a press there drags it.
-    // A quarter along avoids the top-middle grip, which would resize instead.
     const edge = { x: drawn.x + drawn.width / 4 - 2, y: drawn.y - 2, width: 4, height: 4 };
-    // Alt keeps the travel exact: the figure is checked against the pointer's
-    // own 60, 40, not against whichever line it happened to pass.
     await dragBoxBy(page, edge, 60, 40, undefined, { alt: true });
 
     const moved = await selectionBox(page);
@@ -401,8 +344,6 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
       Math.abs((twoWords as ScreenBox).height - (oneWord as ScreenBox).height),
       boxes
     ).toBeLessThanOrEqual(EDGE_PX);
-    // The box is fitted to the line it holds, not left at a huge measuring
-    // width: a second word makes it wider, and neither is page-wide.
     expect((oneWord as ScreenBox).width, boxes).toBeLessThan(1000);
     expect((twoWords as ScreenBox).width, boxes).toBeGreaterThan((oneWord as ScreenBox).width);
   });
@@ -445,11 +386,7 @@ test.describe("Cover Designer by mouse @pointer @wf:cover-pointer", () => {
   });
 });
 
-// A fixed Label whose box is exactly as wide as its text: the desktop engine
-// (WebKitGTK) shapes the text box's text differently unless the box keeps the
-// kerning the layout measured with, and a hairline difference wraps the last
-// word onto a second row (#800).
-test.describe("Cover Designer, a Label sized to its text @pointer @wf:cover-pointer", () => {
+test.describe("Cover Designer, a Label sized to its text: a hairline kerning difference wraps the last word onto a second row (#800) @pointer @wf:cover-pointer", () => {
   test.use({ library: "tightFixedCover" });
 
   test("a fixed Label exactly as wide as its text stays one row in its text box", async ({
@@ -463,11 +400,8 @@ test.describe("Cover Designer, a Label sized to its text @pointer @wf:cover-poin
     await expect(field).toHaveValue(TIGHT_FIXED_COVER.layer);
     const metrics = await coverTextBoxMetrics(field);
     const report = `text box ${JSON.stringify(metrics)} ink ${JSON.stringify(ink)}`;
-    // Two rows would be twice the line height; one row is one, both laid out
-    // inside the box and drawn by the box itself.
     expect(metrics.scrollHeight, report).toBeLessThanOrEqual(metrics.lineHeight * 1.5);
     expect(metrics.boxHeight, report).toBeLessThanOrEqual(metrics.lineHeight * 1.5);
-    // The drawn Label is one row too, so the box holds the same lines it shows.
     expect(ink.height, report).toBeLessThan(metrics.lineHeight * 1.5);
   });
 });

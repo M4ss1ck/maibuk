@@ -3,10 +3,6 @@ import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
-// Spoken Punctuation settings (issue #280, ADR 0014). Dictation needs a model
-// and a microphone, so this spec drives only the settings: what the author can
-// list, switch, teach, and reset, keyboard-only. Chromium only for the same
-// reason as the rest of the Dictation settings (WebKit has no Dictation).
 test.use({ library: "oneBookThreeChapters" });
 
 const languageTab = (page: Page, name: "English" | "Spanish") => page.getByRole("tab", { name });
@@ -14,22 +10,15 @@ const languageTab = (page: Page, name: "English" | "Spanish") => page.getByRole(
 const languageTrigger = (page: Page, name: "English" | "Spanish") =>
   page.getByRole("button", { name: `Spoken punctuation entries for ${name}` });
 
-/** Focuses the Dictation Language tab list from outside the section. */
 async function openTabs(page: Page) {
   await tabTo(page, languageTab(page, "English"), { max: 260 });
 }
 
-/** Expands a language's Spoken punctuation list; focus ends on its trigger. */
 async function expandList(page: Page, name: "English" | "Spanish") {
   await tabTo(page, languageTrigger(page, name), { max: 260 });
   await page.keyboard.press("Enter");
 }
 
-/**
- * Walks the Dictation Language tab list with the arrow keys. Selection follows
- * focus, so the wanted tab is focused and selected on arrival. Focus is inside
- * the section, so the tab list is reached by tabbing back.
- */
 async function chooseLanguage(
   page: Page,
   current: "English" | "Spanish",
@@ -112,13 +101,11 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     const comma = page.getByRole("group", { name: "comma", exact: true });
     const commaSwitch = comma.getByRole("switch", { name: "comma", exact: true });
 
-    // English models punctuate, so marks start off.
     await tabTo(page, commaSwitch, { max: 240 });
     await expect(commaSwitch).not.toBeChecked();
     await page.keyboard.press("Space");
     await expect(commaSwitch).toBeChecked();
 
-    // The master switch stops the whole layer and disables the entries.
     const master = page.getByRole("switch", { name: "Spoken punctuation for English" });
     await tabTo(page, master, { backwards: true, max: 20 });
     await page.keyboard.press("Space");
@@ -148,7 +135,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     await tabTo(page, remove, { backwards: true, max: 20 });
     await page.keyboard.press("Enter");
     await expect(comma.getByText("komma", { exact: true })).toHaveCount(0);
-    // The remove button unmounted; focus moved into the field, not to <body>.
     await expect(field).toBeFocused();
   });
 
@@ -161,7 +147,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     const field = comma.getByRole("textbox", { name: "Add a phrase to comma" });
 
     await tabTo(page, field, { max: 240 });
-    // A phrase the author already gave this entry is refused, naming the entry.
     await page.keyboard.type("komma");
     await page.keyboard.press("Enter");
     await expect(comma.getByText("komma", { exact: true })).toBeVisible();
@@ -169,22 +154,18 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toHaveText("komma is already used by comma.");
 
-    // A phrase the language already answers to is refused too.
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("period");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toHaveText("period is already used by period.");
-    // The refused text stays in the field for editing.
     await expect(field).toHaveValue("period");
 
-    // A phrase that starts with the escape word is refused too.
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("literal comma");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toHaveText(
       "literal comma starts with the escape word, literal."
     );
-    // Nothing more was stored: the phrase list holds the default and "komma".
     await expect(comma.getByText("literal comma", { exact: true })).toHaveCount(0);
   });
 
@@ -195,7 +176,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     const commaSwitch = comma.getByRole("switch", { name: "comma", exact: true });
     const field = comma.getByRole("textbox", { name: "Add a phrase to comma" });
 
-    // English marks start off; switch the entry on and teach it a phrase.
     await tabTo(page, commaSwitch, { max: 240 });
     await page.keyboard.press("Space");
     await expect(commaSwitch).toBeChecked();
@@ -211,7 +191,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     await page.keyboard.press("Enter");
     await expect(comma.getByText("komma", { exact: true })).toHaveCount(0);
     await expect(commaSwitch).not.toBeChecked();
-    // The Reset button unmounted; focus moved into the field, not to <body>.
     await expect(field).toBeFocused();
   });
 
@@ -221,7 +200,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     await chooseLanguage(page, "English", "Spanish");
     await expandList(page, "Spanish");
 
-    // Spanish models add no punctuation, so marks start on.
     const coma = page.getByRole("group", { name: "coma", exact: true });
     const comaSwitch = coma.getByRole("switch", { name: "coma", exact: true });
     await expect(comaSwitch).toBeChecked();
@@ -229,8 +207,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
     await page.keyboard.press("Space");
     await expect(comaSwitch).not.toBeChecked();
 
-    // English keeps its own list and its own defaults. Switching tabs
-    // re-collapses the list (the panel remounts), so it must be expanded again.
     await chooseLanguage(page, "Spanish", "English");
     await expect(page.getByRole("group", { name: "comma", exact: true })).toHaveCount(0);
     await expandList(page, "English");
@@ -240,7 +216,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
         .getByRole("switch", { name: "comma", exact: true })
     ).not.toBeChecked();
 
-    // Device-local: the switch survives a reload, and the list starts collapsed again.
     await page.reload();
     await openTabs(page);
     await chooseLanguage(page, "English", "Spanish");

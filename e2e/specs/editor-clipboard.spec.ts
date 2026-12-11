@@ -5,8 +5,6 @@ import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { seedSettings, seedPasteCleanupPreset } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Real clipboard paste and copy (issue #207). Chromium only: WebKit cannot
-// grant the clipboard permissions these rows need.
 test.use({
   library: "oneBookThreeChapters",
   permissions: ["clipboard-read", "clipboard-write"],
@@ -102,7 +100,6 @@ test.describe("markdown paste @wf:editor-markdown-paste @chromium-only", () => {
     await openEditor(page);
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Delete");
-    // Two distinct Markdown signals; the detector is deliberately conservative.
     await writeClipboard(page, { text: "# Heading one\n\nSome **bold** words" });
 
     await page.keyboard.press("ControlOrMeta+v");
@@ -120,7 +117,6 @@ test.describe("markdown paste @wf:editor-markdown-paste @chromium-only", () => {
 test.describe("copy @wf:editor-copy @chromium-only", () => {
   test("Mod+C puts the formatted selection on the clipboard", async ({ page }) => {
     await openEditor(page);
-    // Type the word, select all through the editor's keymap, bold, and copy.
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("storm");
     await page.keyboard.press("ControlOrMeta+a");
@@ -133,7 +129,6 @@ test.describe("copy @wf:editor-copy @chromium-only", () => {
   });
 });
 
-/** Opens the Symbols dialog, searches, and focuses the first result; returns it and its glyph. */
 async function focusFirstSymbol(page: Page, query: string) {
   await page.keyboard.press("Control+Shift+o");
   const dialog = page.getByRole("dialog", { name: "Insert symbol" });
@@ -212,7 +207,6 @@ test.describe("symbol copy @wf:editor-symbols-copy @chromium-only", () => {
 });
 
 test.describe("pasting an image into a chapter @wf:editor-image-paste @chromium-only", () => {
-  // A pasted picture has no alt text yet, so its <img> has no img role.
   const figures = (page: Page) => editorText(page).locator("figure.editor-image-figure");
 
   test("a small picture keeps its own width, left-aligned, and it persists", async ({ page }) => {
@@ -245,10 +239,8 @@ test.describe("pasting an image into a chapter @wf:editor-image-paste @chromium-
 
     const figure = figures(page);
     await expect(figure).toHaveCount(1);
-    // A paragraph spans the page's text width.
     const line = await editorText(page).locator("p").first().boundingBox();
     const picture = await figure.locator("img").boundingBox();
-    // Within sub-pixel layout of a 6px-tall picture.
     expect(Math.abs((picture?.width ?? 0) - (line?.width ?? 0))).toBeLessThan(2);
   });
 });

@@ -1,9 +1,3 @@
-// The SVG Cover Designer's editing workflows (issue #1113): Layer visibility,
-// lock and stacking, nudging, aligning, the registered Cover shortcuts, text
-// properties and the page background. Ported from the two deleted Cover specs
-// to the SVG designer the app now ships, over `oneBookSvgCover`. Every step is
-// driven by keyboard: the Layers card, its More actions menus and Properties.
-
 import type { Page } from "@playwright/test";
 import { openCoverLayers } from "../support/cover";
 import { pressUntilFocused, tabTo, tabToEither } from "../support/keyboard";
@@ -15,8 +9,6 @@ test.use({ library: "oneBookSvgCover" });
 const stage = (page: Page) => page.getByRole("application", { name: "Cover" });
 const layers = (page: Page) => page.getByRole("region", { name: "Layers" });
 const properties = (page: Page) => page.getByRole("region", { name: "Properties" });
-// Every row has three more buttons whose labels also contain the Layer name
-// (Hide, Lock, More actions), so the row button needs its full name and kind.
 const layerRow = (
   page: Page,
   name: string,
@@ -34,7 +26,6 @@ async function openSvgCover(page: Page): Promise<void> {
   await expect(card).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+$/);
-  // Escape hands focus to the Chapter list pane, above which the title bar sits.
   await page.keyboard.press("Escape");
   await tabTo(page, page.getByRole("button", { name: "Design Cover", exact: true }), {
     max: 40,
@@ -46,7 +37,6 @@ async function openSvgCover(page: Page): Promise<void> {
   await expect(page.getByText(SVG_COVER_LAYERS.picture).first()).toBeVisible();
 }
 
-/** A reload drops the chrome's open cards, so Layers is shown again. */
 async function reloadCover(page: Page): Promise<void> {
   await page.reload();
   await openCoverLayers(page);
@@ -65,8 +55,6 @@ async function openProperties(page: Page, name: string): Promise<void> {
   await pressUntilFocused(page, "ArrowDown", propertiesItem, { max: 10 });
   await page.keyboard.press("Enter");
   await expect(properties(page)).toBeVisible();
-  // React Aria returns focus to the menu trigger the re-render replaced; Tab
-  // into the stage so the next shortcut lands on the page, not a stale button.
   await tabTo(page, stage(page), { max: 60 });
 }
 
@@ -81,7 +69,6 @@ test.describe("Cover Layers", () => {
   }) => {
     await openSvgCover(page);
     const title = SVG_COVER_LAYERS.title;
-    // The toggles rename themselves: Hide becomes Show, Lock becomes Unlock.
     const hide = page.getByRole("button", { name: `Hide ${title}`, exact: true });
     const lock = page.getByRole("button", { name: `Lock ${title}`, exact: true });
     const show = page.getByRole("button", { name: `Show ${title}`, exact: true });
@@ -91,7 +78,6 @@ test.describe("Cover Layers", () => {
     const authorRow = layerRow(page, SVG_COVER_LAYERS.author, "Cover Label");
     const titleAboveAuthor = async () =>
       ((await titleRow.boundingBox())?.y ?? 0) < ((await authorRow.boundingBox())?.y ?? 0);
-    // The card reads top-to-bottom: the author sits above the title.
     expect(await titleAboveAuthor()).toBe(false);
 
     const menu = (name: string) =>
@@ -99,13 +85,11 @@ test.describe("Cover Layers", () => {
     const move = async (item: string) => {
       await tabTo(page, menu(title), { max: 8 });
       await page.keyboard.press("Enter");
-      // The item's name ends with its shortcut key ("Move up]"), so match the start.
       const menuitem = page.getByRole("menuitem", { name: new RegExp(`^${item}`) });
       await pressUntilFocused(page, "ArrowDown", menuitem, { max: 8 });
       await page.keyboard.press("Enter");
     };
 
-    // A hidden Layer cannot be selected, so select and restack before hiding it.
     await selectTitle(page);
     await expect(titleRow).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("]");

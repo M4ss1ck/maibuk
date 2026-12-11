@@ -5,9 +5,6 @@ import { expectFocusWithin, isFocusWithin, pressUntilFocused } from "../support/
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// Chapter Export from the editor toolbar (issue #207). Downloads are captured
-// and their contents checked: Markdown text, PDF header and page count, and
-// the PNG signature for the image.
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -21,14 +18,10 @@ async function openEditor(page: Page) {
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await expect(editorText(page)).toContainText("The storm came in from the west without warning.");
-  // Escape only hands focus to the Chapter list when it starts in the editor.
   await expect(editorText(page)).toBeFocused();
 }
 
 async function exportDownload(page: Page, buttonName: string): Promise<Download> {
-  // After the first export focus sits on the previous button, still inside the
-  // toolbar: no need to walk back. Only the first call (from the editor)
-  // normalizes through the Chapter list and Tabs into the toolbar.
   if (!(await isFocusWithin(toolbar(page)))) {
     for (let i = 0; i < 2 && !(await isFocusWithin(chapterList(page))); i++) {
       await page.keyboard.press("Escape");

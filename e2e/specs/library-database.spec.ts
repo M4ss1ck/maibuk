@@ -5,13 +5,6 @@ import { expectFocusWithin, expectTabContained, tabTo } from "../support/keyboar
 import { BACKUPS_BOOK, BACKUPS_CANVAS } from "../support/seed/backups-present";
 import { expect, test } from "../support/test";
 
-// Database File and Reset (issue #213): Export and Import the SQL Database
-// File, and Reset the Library, all from Settings > Advanced by keyboard. The
-// web build downloads the file and reads one back through a file chooser.
-//
-// Reset must still be empty after the reload it does, so the Library has to
-// persist across that reload: WebKit gets its persistent context, the one
-// place it has OPFS, and an in-memory fallback never pretends to keep a Reset.
 test.use({ library: "backupsPresent", persistentContext: true });
 
 const INVALID_SQL = resolve(import.meta.dirname, "../fixtures/not-a-database.sql");
@@ -22,23 +15,14 @@ async function openSettings(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
-/**
- * Opens the Books gallery by keyboard and settles on its screen. `/` would
- * re-open the last visited screen instead, so use the global "g b" sequence.
- * The screen heading, not the grid, is the signal: an empty Library has no grid.
- */
 async function openBooksGallery(page: Page): Promise<void> {
   await page.keyboard.press("g");
   await page.keyboard.press("b");
   await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 }
 
-/** Expands the Advanced section and returns it; its buttons are now visible. */
 async function openAdvanced(page: Page): Promise<Locator> {
-  // Exact: the Settings outline's chevron is "Expand Advanced". `last()` skips
-  // Paste Cleanup's own Advanced toggle, which comes first.
   const toggle = page.getByRole("button", { name: "Advanced", exact: true }).last();
-  // The way there passes the Dictation section's Spoken punctuation list.
   await tabTo(page, toggle, { max: 200 });
   await page.keyboard.press("Enter");
   const section = page
@@ -58,15 +42,12 @@ async function exportDatabaseFile(page: Page, section: Locator): Promise<string>
   return (await download.path()) as string;
 }
 
-/** Renames the seeded Book through Book Settings, so an import must overwrite it. */
 async function renameBook(page: Page, title: string): Promise<void> {
   await openBooksGallery(page);
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: /^Text of / })).toBeFocused();
   await page.keyboard.press("Escape");
-  // The title bar sits above the Chapter list in document order, so Shift+Tab
-  // walks back into the header to Book Settings.
   await tabTo(page, page.getByRole("button", { name: "Book Settings" }), {
     max: 40,
     backwards: true,
@@ -82,7 +63,6 @@ async function renameBook(page: Page, title: string): Promise<void> {
   await expect(dialog).toBeHidden();
 }
 
-/** Deletes the seeded Canvas, so an import must add it back. */
 async function deleteCanvas(page: Page): Promise<void> {
   await page.goto("/canvas");
   const card = page.getByRole("grid", { name: "Canvases" }).getByRole("row", {
@@ -109,7 +89,6 @@ test.describe("Export Database @wf:database-export", () => {
     expect(sql).toContain("-- Books");
     expect(sql).toContain('INSERT OR REPLACE INTO "books"');
     expect(sql).toContain("Keeper");
-    // The seeded Canvas is in the dump too.
     expect(sql).toContain("-- Canvases");
     expect(sql).toContain("Harbor Plan");
   });
@@ -117,15 +96,11 @@ test.describe("Export Database @wf:database-export", () => {
 
 test.describe("Import Database @wf:database-import", () => {
   test("Import adds and overwrites rows, after a pre-restore Backup", async ({ page }) => {
-    // Many keyboard-navigation steps (two Settings visits, the Books gallery,
-    // Canvas deletion, the file chooser); it runs close to the 30s default.
     test.slow();
     await openSettings(page);
     const section = await openAdvanced(page);
     const path = await exportDatabaseFile(page, section);
 
-    // Change the Library the export must overcome: a renamed Book (overwrite)
-    // and a missing Canvas (add).
     await renameBook(page, "Changed Atlas");
     await deleteCanvas(page);
 
@@ -139,7 +114,6 @@ test.describe("Import Database @wf:database-import", () => {
     ]);
     await chooser.setFiles(path);
 
-    // Import reloads the app; the Library is back and a safety Backup exists.
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "Pre-restore" })).toHaveCount(1);
 
@@ -183,7 +157,6 @@ test.describe("Reset Library @wf:library-reset", () => {
     page,
   }) => {
     await openSettings(page);
-    // A setting to prove the reset keeps settings: dark theme.
     const dark = page.getByRole("button", { name: "Dark", exact: true }).first();
     await tabTo(page, dark, { max: 12 });
     await page.keyboard.press("Enter");
@@ -194,18 +167,14 @@ test.describe("Reset Library @wf:library-reset", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Reset Library" });
     await expect(dialog).toBeVisible();
-    // The Modal focuses its dialog container (the app's convention, same as the
-    // Delete Note dialog), so assert focus is inside rather than on Cancel.
     await expectFocusWithin(dialog);
     await expectTabContained(page, dialog);
 
     await tabTo(page, dialog.getByRole("button", { name: "Yes, reset everything" }), { max: 4 });
-    // Reset reloads the app itself; wait for the fresh document before driving it.
     const reloaded = page.waitForEvent("load");
     await page.keyboard.press("Enter");
     await reloaded;
 
-    // The reloaded app keeps settings (dark); the Library is empty.
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(page.locator("html")).toHaveClass(/dark/);
 

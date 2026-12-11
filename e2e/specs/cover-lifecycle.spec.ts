@@ -1,9 +1,3 @@
-// The Cover Designer's opening path and unsaved-changes guard (issue #1113).
-// `oneBookThreeChapters` has no Cover data, so Design Cover opens the Template
-// picker; dismissing or applying it is part of the keyboard journey. Every step
-// is driven by keys, and the outcomes are the route, the Layers region and the
-// dialog the app raises before leaving unsaved work.
-
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { openCoverLayers } from "../support/cover";
@@ -25,10 +19,7 @@ async function openCover(page: Page): Promise<void> {
   await expect(card).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+$/);
-  // The Book opens with its first Chapter focused; Escape before that lands nowhere.
   await expect(page.getByRole("textbox", { name: /^Text of / })).toBeFocused();
-  // Escape hands focus to the Chapter list pane; the title bar sits above it
-  // in document order, so Shift+Tab walks back to Design Cover.
   await page.keyboard.press("Escape");
   await tabTo(page, designCover(page), { max: 40, backwards: true });
   await page.keyboard.press("Enter");
@@ -38,7 +29,6 @@ async function openCover(page: Page): Promise<void> {
 test.describe("Cover lifecycle", () => {
   test("Design Cover opens the designer by keyboard @wf:cover-open", async ({ page }) => {
     await openCover(page);
-    // No Cover data yet: the Template picker owns focus until it is dismissed.
     await expect(templatesDialog(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(templatesDialog(page)).toHaveCount(0);
@@ -82,7 +72,6 @@ test.describe("Cover lifecycle", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/book\/[\w-]+$/);
 
-    // Reopening shows the picker again: the applied Template was never saved.
     await expect(page.getByRole("textbox", { name: /^Text of / })).toBeFocused();
     await page.keyboard.press("Escape");
     await tabTo(page, designCover(page), { max: 40, backwards: true });

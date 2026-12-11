@@ -1,12 +1,3 @@
-// Canvas snapping (@wf:canvas-snapping): a focused, selected React Flow node
-// moves on ArrowRight and snaps forward when one of its x lines lands within
-// 8 screen px of another on-screen node's x line; holding Alt suspends the
-// snap. Keyboard nudges draw no guides. Runs on the seeded `canvasWithNodes`
-// Library. Pointer drag guides, resize snapping, the zoom-scaled threshold and
-// excluded kinds stay with the Vitest canvas-snap and
-// canvas-snap-guides.keyboard suites: pointer input cannot be expressed in a
-// spec (issue #1086).
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
@@ -16,15 +7,12 @@ test.use({ library: "canvasWithNodes" });
 
 const MOVING_ID = "ref-log";
 const nodes = (page: Page) => page.locator(".react-flow__node");
-// React Flow's node wrappers carry no accessible name, so the seeded ids on
-// `.react-flow__node` are the only stable way to pick this card.
 const moving = (page: Page) =>
   page.locator(`.react-flow__node[data-testid="rf__node-${MOVING_ID}"]`);
 const guides = (page: Page) => page.getByTestId("canvas-snap-guide");
 
 type Rect = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
 
-/** Opens the Map Canvas from the gallery the way an author would: Tab, arrows, Enter. */
 async function openMap(page: Page) {
   await page.goto("/canvas");
   const grid = page.getByRole("grid", { name: "Canvases" });
@@ -39,7 +27,6 @@ async function openMap(page: Page) {
   await expect(nodes(page)).toHaveCount(4);
 }
 
-/** Tabs to a node and selects it with Space, as the other Canvas specs do. */
 async function selectNode(page: Page, node: Locator) {
   await tabTo(page, node, { max: 60 });
   await expect(node).toBeFocused();
@@ -59,13 +46,8 @@ async function boxOf(locator: Locator): Promise<Rect> {
   return box;
 }
 
-/** Left edge, center and right edge of a node, in screen pixels. */
 const xLines = (box: Rect) => [box.x, box.x + box.width / 2, box.x + box.width];
 
-// The serial group keeps the second test in the same worker and after the
-// first, so it can press exactly the number of nudges that reached the snap.
-// The group is still tagged once for the matrix row. The chained call stays on
-// one line: the guard's tag scan reads a literal test.describe.serial title.
 // biome-ignore format: the guard's tag scan needs the chained call on one line
 test.describe.serial("Canvas snapping @wf:canvas-snapping", () => {
   let snapPressCount = 0;

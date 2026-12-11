@@ -1,8 +1,3 @@
-// The SVG Cover Designer (issue #1110), now the only Cover Designer. The seed
-// holds a v1 Cover with two Cover Labels and a Cover Picture; every step is
-// driven by keyboard, and the outcomes are the Layers and Properties cards and
-// the zoom percent beside the zoom buttons.
-
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { DOT_PNG, IMAGE_FIXTURE_DIR } from "../support/fixtures/images";
@@ -16,9 +11,6 @@ test.use({ library: "oneBookSvgCover" });
 
 const stage = (page: Page) => page.getByRole("application", { name: "Cover" });
 const layers = (page: Page) => page.getByRole("region", { name: "Layers" });
-// Every row has three more buttons whose labels also contain the Layer name
-// (Hide, Lock, More actions), so the row button needs its full name and kind.
-// A RegExp name matches the number nextLineName gives each new Line by kind.
 const layerRow = (
   page: Page,
   name: string | RegExp,
@@ -28,10 +20,7 @@ const layerRow = (
     name: typeof name === "string" ? `${name} ${kind}` : new RegExp(`^${name.source} ${kind}$`),
     exact: typeof name === "string",
   });
-// The percent is a dynamic span with no role or accessible name; the zoom
-// buttons beside it are the only labelled controls in that toolbar.
 const zoomPercent = (page: Page) => page.getByText(/^\d+%$/);
-// The page is drawn inside an aria-hidden svg, so it can have no accessible name.
 const coverPage = (page: Page) => page.getByTestId("cover-page");
 
 async function openSvgCover(page: Page): Promise<void> {
@@ -42,7 +31,6 @@ async function openSvgCover(page: Page): Promise<void> {
   await expect(card).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+$/);
-  // Escape hands focus to the Chapter list pane, above which the title bar sits.
   await page.keyboard.press("Escape");
   await tabTo(page, page.getByRole("button", { name: "Design Cover", exact: true }), {
     max: 40,
@@ -51,7 +39,6 @@ async function openSvgCover(page: Page): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/book\/[\w-]+\/cover$/);
   await openCoverLayers(page);
-  // The seeded Picture is drawn on the stage and named in the Layers card.
   await expect(page.getByText(SVG_COVER_LAYERS.picture).first()).toBeVisible();
   await capture(page, "cover-svg-designer");
 }
@@ -64,8 +51,6 @@ async function openProperties(page: Page, name: string): Promise<void> {
   await pressUntilFocused(page, "ArrowDown", propertiesItem, { max: 10 });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Properties" })).toBeVisible();
-  // React Aria returns focus to the menu trigger the re-render replaced; Tab
-  // into the stage so the next shortcut lands on the page, not a stale button.
   await tabTo(page, stage(page), { max: 60 });
 }
 
@@ -74,8 +59,6 @@ test.describe("SVG Cover Designer @pointer @wf:cover-svg-designer", () => {
     page,
   }) => {
     await openSvgCover(page);
-    // The route heading is visually hidden, so the Layers region is the
-    // landmark an author actually lands on; assert it instead of the h1.
     await expect(layers(page)).toBeVisible();
     await expect(layers(page).getByRole("heading", { name: "Layers" })).toBeVisible();
     for (const name of [SVG_COVER_LAYERS.title, SVG_COVER_LAYERS.author]) {
@@ -154,8 +137,6 @@ test.describe("SVG Cover Designer @pointer @wf:cover-svg-designer", () => {
       return { x: Math.round(rect.x), y: Math.round(rect.y) };
     };
     const start = await box();
-    // PAN_STEP_MM (CoverDesigner.tsx) is in page units; the page rect sits in
-    // the zoomed svg, so read one step's screen size from the first press.
     await page.keyboard.press("Alt+ArrowLeft");
     await expect.poll(box).not.toEqual(start);
     const left = await box();
@@ -172,11 +153,7 @@ test.describe("SVG Cover Designer @pointer @wf:cover-svg-designer", () => {
   });
 });
 
-// Drawing and erasing are pointer gestures by nature, so the stage drags and
-// the Bucket click go through the support helpers the Maps specs use
-// (e2e/support/frame-stroke.ts), keeping pointer APIs out of the spec itself.
 test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", () => {
-  // nextLineName numbers every Line by its kind: "Line 1", "Rectangle 1", ...
   const lineRow = (page: Page) => layerRow(page, /(?:Line|Rectangle|Ellipse|Polygon) \d+/, "Line");
   const toolButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -197,7 +174,6 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
     await capture(page, "cover-svg-label-typing");
     await page.keyboard.press("Escape");
     await expect(text).toHaveCount(0);
-    // A new Label is listed by its first line once it has text, as a Map Label is.
     await expect(layerRow(page, "Hello", "Cover Label")).toHaveCount(1);
   });
 
@@ -216,7 +192,6 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
       await expect(toolButton(page, tool)).toHaveAttribute("aria-pressed", "true");
       await dragShape(page, stage(page));
       count += 1;
-      // A Shape is a Line with its own kind in the name, one per drag.
       await expect(layerRow(page, name, "Line")).toHaveCount(1);
       await expect(lineRow(page)).toHaveCount(count);
     }
@@ -232,7 +207,6 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
     await expect(lineRow(page)).toHaveCount(1);
     await page.keyboard.press("b");
     await expect(toolButton(page, "Bucket tool")).toHaveAttribute("aria-pressed", "true");
-    // The pour happens on pointerdown, which is the helper's first point.
     await drawArea(page, stage(page));
     await expect(layerRow(page, "Fill", "Fill")).toHaveCount(1);
     await capture(page, "cover-svg-bucket-fill");
@@ -268,7 +242,6 @@ test.describe("SVG Cover Designer Map tools @pointer @wf:cover-svg-map-tools", (
     await page.keyboard.press("e");
     await expect(toolButton(page, "Eraser tool")).toHaveAttribute("aria-pressed", "true");
     await drawStroke(page, stage(page));
-    // The cut either removes or splits the stroke; its history entry is stable.
     expect(await lineRow(page).count()).toBeLessThanOrEqual(before);
     await expect(toolButton(page, "Undo")).toBeEnabled();
   });

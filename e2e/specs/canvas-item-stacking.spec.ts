@@ -1,11 +1,3 @@
-// Canvas item stacking: ], [, Mod+] and Mod+[ on a focused, selected React
-// Flow node, or Bring to front in its Shift+F10 Item Menu, move it in the
-// stacking order (the node list order); Control+z restores the order in one
-// undo step. Runs on the seeded `canvasWithNodes` Library. The store reorder
-// rules stay with the Vitest canvas-store suite and the keys, the Label's [ ]
-// scale yield and the Item Menu with the Vitest CanvasNodeCommands.keyboard
-// and LabelNode.keyboard suites (issue #1091).
-
 import type { Locator, Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
@@ -17,14 +9,10 @@ const FIRST_ID = "text-storm";
 const LAST_ID = "ref-missing";
 const nodes = (page: Page) => page.locator(".react-flow__node");
 const edges = (page: Page) => page.locator(".react-flow__edge");
-// React Flow's node wrappers carry no accessible name, so the seeded ids on
-// `.react-flow__node` are the only stable way to pick a card and read its
-// rendered order (which follows the node list order).
 const item = (page: Page, id: string) =>
   page.locator(`.react-flow__node[data-testid="rf__node-${id}"]`);
 const menu = (page: Page) => page.getByRole("menu", { name: "Node actions" });
 
-/** Opens the Map Canvas from the gallery the way an author would: Tab, arrows, Enter. */
 async function openMap(page: Page, count = 4) {
   await page.goto("/canvas");
   const grid = page.getByRole("grid", { name: "Canvases" });
@@ -38,7 +26,6 @@ async function openMap(page: Page, count = 4) {
   await expect(nodes(page)).toHaveCount(count);
 }
 
-/** Tabs to a node and selects it with Space, unless it is selected already. */
 async function selectNode(page: Page, node: Locator) {
   await tabTo(page, node, { max: 60 });
   await expect(node).toBeFocused();
@@ -48,7 +35,6 @@ async function selectNode(page: Page, node: Locator) {
   await expect(node).toHaveClass(/selected/);
 }
 
-/** The node ids in DOM order, with React Flow's `rf__node-` prefix removed. */
 async function nodeIds(page: Page): Promise<string[]> {
   const wrappers = nodes(page);
   const count = await wrappers.count();
@@ -60,7 +46,6 @@ async function nodeIds(page: Page): Promise<string[]> {
   return ids;
 }
 
-/** Asserts the full rendered order, retrying each position as React Flow repaints. */
 async function expectOrder(page: Page, expected: string[]) {
   await expect(nodes(page)).toHaveCount(expected.length);
   for (let i = 0; i < expected.length; i++) {
@@ -68,7 +53,6 @@ async function expectOrder(page: Page, expected: string[]) {
   }
 }
 
-/** Shift+F10 is the keyboard route to the focused node's Item Menu. */
 async function openItemMenu(page: Page) {
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();

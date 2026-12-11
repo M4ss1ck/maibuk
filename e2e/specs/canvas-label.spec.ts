@@ -1,8 +1,3 @@
-// Canvas Label (@wf:canvas-label): the Label tool, keyboard placement and text
-// entry, reopening with F2, the style card, and the phone tap path. Runs on the
-// seeded `canvasWithNodes` Library. Pointer gestures the keyboard cannot make
-// (a double click on the empty Canvas) stay with the Vitest Canvas page suite.
-
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
@@ -14,7 +9,6 @@ const labels = (page: Page) => page.locator(".react-flow__node-label");
 const labelTool = (page: Page) => page.getByRole("button", { name: "Label", exact: true });
 const labelText = (page: Page) => page.getByRole("textbox", { name: "Label text" });
 
-/** Opens the Map Canvas from the gallery the way an author would: Tab, arrows, Enter. */
 async function openMap(page: Page) {
   await page.goto("/canvas");
   const grid = page.getByRole("grid", { name: "Canvases" });
@@ -29,17 +23,14 @@ async function openMap(page: Page) {
   await expect(labels(page)).toHaveCount(0);
 }
 
-/** Arms Label with a keyboard activation, which leaves the button focused. */
 async function armLabel(page: Page) {
   await tabTo(page, page.getByRole("button", { name: "Select", exact: true }), { max: 60 });
-  // The tool column is a roving-focus toolbar, so arrows reach Label from Select.
   await pressUntilFocused(page, "ArrowDown", labelTool(page), { max: 12 });
   await expect(labelTool(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(labelTool(page)).toHaveAttribute("aria-pressed", "true");
 }
 
-/** Arms Label, places it at the view center, writes text and commits with Escape. */
 async function placeLabel(page: Page, text: string) {
   await armLabel(page);
   await page.keyboard.press("Enter");
@@ -100,7 +91,6 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
   }) => {
     await openMap(page);
     const label = await placeLabel(page, "Harbor");
-    // Escape commits the text and leaves focus on the React Flow node wrapper.
     await expect(label).toBeFocused();
     await expect(labelText(page)).toHaveCount(0);
 
@@ -135,7 +125,6 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await page.keyboard.press("ArrowRight");
     await expect(alignment.getByRole("radio", { name: "Center" })).toBeChecked();
 
-    // Size is committed last, so one undo reverts it and leaves the other two.
     const size = page.getByRole("spinbutton", { name: "Size" });
     await tabTo(page, size, { max: 20, backwards: true });
     await page.keyboard.press("ControlOrMeta+a");
@@ -148,7 +137,6 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await expect(drawn).toHaveCSS("text-align", "center");
     await capture(page, "canvas-label-card");
 
-    // Escape closes the card so the undo key reaches the Canvas, not the field.
     await page.keyboard.press("Escape");
     await expect(heading).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+z");
@@ -200,7 +188,6 @@ test.describe("Canvas Label @wf:canvas-label @sc:canvas.addLabel @sc:canvas.plac
     await expect(arc).toHaveText("Beacon");
     await capture(page, "canvas-label-bend");
 
-    // Escape closes the card so the undo key reaches the Canvas, not the field.
     await page.keyboard.press("Escape");
     await expect(heading).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+z");
@@ -215,7 +202,6 @@ test.describe("Canvas Label turn and scale @wf:canvas-label @sc:canvasNode.label
   }) => {
     await openMap(page);
     const label = await placeLabel(page, "Compass");
-    // Escape committed the text and left focus on the node, so keys reach its Commands.
     await expect(label).toBeFocused();
     const drawn = label.locator(":scope > div").first();
     const styledText = label.getByText("Compass", { exact: true }).locator("xpath=..");
@@ -244,7 +230,6 @@ test.describe("Canvas Label turn and scale @wf:canvas-label @sc:canvasNode.label
     await page.keyboard.press("[");
     await expect.poll(fontSize).toBeCloseTo(startSize);
 
-    // Scaling was the last step, so one undo restores it and keeps the turn.
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(fontSize).toBeCloseTo(startSize * 1.1);
     await expect(drawn).toHaveAttribute("style", /rotate\(345deg\)/);
@@ -262,12 +247,10 @@ test.describe("phone Label placement @touch @wf:canvas-label @sc:canvas.addLabel
 
     await labelTool(page).tap();
     await expect(labelTool(page)).toHaveAttribute("aria-pressed", "true");
-    // The placement overlay covers the pane only while a tool is armed.
     await page.getByTestId("canvas-placement-overlay").tap();
     await expect(labelText(page)).toBeFocused();
 
     await page.keyboard.type("Sign");
-    // A finger taps the Canvas away from the new Label, blurring its editor.
     await page.locator(".react-flow__pane").tap({ position: { x: 8, y: 8 } });
     await expect(labelText(page)).toHaveCount(0);
     await expect(labels(page)).toHaveCount(1);

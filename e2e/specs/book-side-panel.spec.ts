@@ -3,10 +3,6 @@ import { expectFocusWithin, tabTo } from "../support/keyboard";
 import { SEED_BOOK, SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// The Book side panel (Book side panel) and Quick Book Notes. The seeded Book
-// opens on its last Chapter (Storm), and the panel is opened from the header's
-// Book Notes button. The panel's contenteditable Quick Note keeps Tab for
-// indentation, so Escape is the way out to the Add note button.
 test.use({ library: "oneBookThreeChapters" });
 
 const panel = (page: Page) => page.getByRole("complementary", { name: "Book side panel" });
@@ -16,7 +12,6 @@ const quickNote = (page: Page) => page.getByRole("textbox", { name: "Book note" 
 const addNote = (page: Page) => page.getByRole("button", { name: "Add note" });
 const bookNotesTrigger = (page: Page) => page.getByRole("button", { name: "Book Notes" });
 
-/** Enters the seeded Book through the Gallery and leaves focus in the editor. */
 async function enterBook(page: Page) {
   await page.goto("/");
   const card = page.getByRole("grid", { name: "Books" }).getByRole("row");
@@ -31,19 +26,15 @@ async function enterBook(page: Page) {
   await expect(panelTab(page, "Notes")).toHaveCount(0);
 }
 
-/** Opens the Book side panel on its Notes tab from the header button. */
 async function openPanel(page: Page) {
   await enterBook(page);
   const trigger = bookNotesTrigger(page);
-  // The title bar now sits above the Chapter list in document order, so from
-  // the Chapter list Shift+Tab walks back into the header, not Tab forward.
   await tabTo(page, trigger, { max: 40, backwards: true });
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(panelTab(page, "Notes")).toBeFocused();
 }
 
-/** Types a Quick Note and adds it (Escape leaves the editor, Enter adds). */
 async function addQuickNote(page: Page, text: string) {
   await tabTo(page, quickNote(page), { max: 10 });
   await page.keyboard.type(text);
@@ -92,9 +83,6 @@ test.describe("Book side panel tabs @wf:sidepanel-open-tabs", () => {
     await page.keyboard.press("ArrowLeft");
     await expect(panelTab(page, "Footnotes")).toHaveAttribute("aria-selected", "true");
 
-    // Reloading remounts the app with the panel open; the persisted tab wins.
-    // (The Book Notes button deliberately forces the Notes tab, so it is not
-    // the way to reopen on the last tab.)
     await page.reload();
 
     await expect(panelTab(page, "Footnotes")).toBeFocused();
@@ -114,7 +102,6 @@ test.describe("Book side panel keyboard resize @wf:sidepanel-resize", () => {
     await expect(handle).toHaveAttribute("aria-valuenow", "256");
     await expect.poll(async () => (await panel(page).boundingBox())?.width).toBe(256);
 
-    // The panel sits on the right, so ArrowLeft widens it.
     await page.keyboard.press("ArrowLeft");
     await expect(handle).toHaveAttribute("aria-valuenow", "272");
     await expect.poll(async () => (await panel(page).boundingBox())?.width).toBe(272);
@@ -124,7 +111,6 @@ test.describe("Book side panel keyboard resize @wf:sidepanel-resize", () => {
     await expect(handle).toHaveAttribute("aria-valuenow", "240");
     await expect.poll(async () => (await panel(page).boundingBox())?.width).toBe(240);
 
-    // The first Escape leaves the separator for the panel; the panel stays open.
     await page.keyboard.press("Escape");
     await expect(handle).not.toBeFocused();
     await expectFocusWithin(panel(page));
@@ -153,8 +139,6 @@ test.describe("Quick Book Notes @wf:booknotes-add-quick", () => {
 
   test("adding an empty Quick Note leaves the panel unchanged", async ({ page }) => {
     await openPanel(page);
-    // The Quick Note keeps Tab for indentation, so Escape is the way to the
-    // Add note button that follows it.
     await tabTo(page, quickNote(page), { max: 10 });
     await page.keyboard.press("Escape");
     await expect(addNote(page)).toBeFocused();
@@ -196,7 +180,6 @@ test.describe("Book Note opens the Notes screen @wf:booknotes-open-full", () => 
 
     await expect(page).toHaveURL(/\/book\/[^/]+$/);
     await expect(page.getByRole("heading", { name: SEED_BOOK.title, level: 1 })).toBeVisible();
-    // The panel is still open and its active tab holds focus.
     await expect(panelTab(page, "Notes")).toBeFocused();
   });
 });

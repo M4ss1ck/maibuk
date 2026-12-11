@@ -5,9 +5,6 @@ import { capture } from "../support/capture";
 import { SEED_NOTES } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-// Editor rows that live in the Notes editor (issue #206): `[[` wikilink
-// suggestions and collapsible headings. Both extensions are Notes-only, so the
-// rows run on the seeded Notes Library.
 test.use({ library: "notesWithLinksAndTags" });
 
 const noteText = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
@@ -96,7 +93,6 @@ test.describe("wikilink suggestions @wf:editor-wikilink-suggest", () => {
     await openNote(page, SEED_NOTES.tideTables);
     await page.keyboard.press("End");
     const listbox = page.getByRole("listbox", { name: "Link suggestions" });
-    // Eight Notes plus "Create" is more than the list shows at once.
     for (let n = 1; n <= 8; n++) {
       await page.keyboard.type(` [[Buoy${n}`);
       await expect(listbox.getByRole("option").first()).toHaveText(new RegExp(`Buoy${n}`));
@@ -133,7 +129,6 @@ test.describe("collapsible headings @wf:editor-collapsible-heading @sc:editor.to
     await openNote(page, SEED_NOTES.keeperLog);
     await expect(noteText(page)).toContainText("The lamp holds through the gale.");
 
-    // One real edit persists the heading ids the collapse state refers to.
     await page.keyboard.press("End");
     await page.keyboard.type("x");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -165,8 +160,6 @@ test.describe("following a Link to a heading @wf:editor-follow-link @sc:editor.f
     const dawn = noteText(page).getByRole("heading", { name: /Dawn/ });
     await expect(dawn).toBeVisible();
 
-    // Link to Dawn from the end of the first paragraph. The seeded headings
-    // were stored without ids, as older Notes were.
     await page.keyboard.press("ControlOrMeta+Home");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("End");
@@ -184,7 +177,6 @@ test.describe("following a Link to a heading @wf:editor-follow-link @sc:editor.f
     await expect(noteText(page)).toBeFocused();
     await expect(noteText(page).getByRole("link", { name: "Dawn" })).toBeVisible();
 
-    // Push the heading out of view, then put the caret back inside the Link.
     for (let i = 0; i < 40; i++) await page.keyboard.press("Enter");
     await page.keyboard.press("ControlOrMeta+Home");
     await page.keyboard.press("ArrowDown");
@@ -202,13 +194,11 @@ test.describe("following a Link to a heading @wf:editor-follow-link @sc:editor.f
 test.describe("Link Preview @wf:editor-link-preview", () => {
   const preview = (page: Page) => page.getByRole("tooltip", { name: "Link preview" });
 
-  /** The type icon sits centered on the card's first line of text. */
   async function expectIconOnFirstLine(page: Page, firstLine: Locator) {
     const icon = await boxCenter(preview(page).locator("svg").first());
     expect(Math.abs(icon - (await firstLineCenter(firstLine)))).toBeLessThanOrEqual(0.5);
   }
 
-  /** Puts the caret inside the seeded Link to Keeper's Log. */
   async function caretInSeededLink(page: Page) {
     await openNote(page, SEED_NOTES.harborNotes);
     await page.keyboard.press("ControlOrMeta+Home");
@@ -225,7 +215,6 @@ test.describe("Link Preview @wf:editor-link-preview", () => {
     await expect(preview(page)).toContainText("The lamp holds through the gale.");
     await expect(noteText(page)).toBeFocused();
     await capture(page, "link-preview-note");
-    // A Note shows its own text; no type icon beside it.
     await expect(preview(page).locator("svg")).toHaveCount(0);
 
     await page.keyboard.press("End");
@@ -279,8 +268,6 @@ test.describe("F6 pane cycle in the Note editor @wf:shell-cycle-panes @sc:global
     const notesList = page.getByRole("region", { name: "Notes list" });
     const editor = page.getByRole("main", { name: "Note editor" });
 
-    // Focus starts in the editor text, so F6 wraps forward to the title bar
-    // and then walks the notes list and the editor in document order.
     await page.keyboard.press("F6");
     await expectFocusWithin(titleBar);
     await page.keyboard.press("F6");
@@ -290,11 +277,9 @@ test.describe("F6 pane cycle in the Note editor @wf:shell-cycle-panes @sc:global
     await page.keyboard.press("F6");
     await expectFocusWithin(titleBar);
 
-    // Shift+F6 steps back one pane.
     await page.keyboard.press("Shift+F6");
     await expectFocusWithin(editor);
 
-    // The Notes list footer carries the Command Palette entry point.
     await capture(page, "palette-entry-notes-footer");
   });
 });

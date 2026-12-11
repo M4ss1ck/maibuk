@@ -29,39 +29,23 @@ import {
   widgetStorageItem,
 } from "../support/widget-frame";
 
-// The Canvas editor (issue #210): tools, Text Boxes, Canvas References, Canvas
-// Images, moving and connecting nodes, node colors, delete/undo, zoom/lock,
-// Save Status, rename/back, and the missing/corrupt paths — all by keyboard
-// alone, over the seeded `canvasWithNodes` Library.
-
 test.use({ library: "canvasWithNodes" });
 
-// React Flow's node wrapper exposes a stable `data-testid` (`rf__node-<id>`)
-// but carries no accessible name, so a specific seeded node can only be
-// located by its id. The type class locates the node sets the same way.
 const flowNode = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`);
 const nodeBody = (page: Page, id: string) => flowNode(page, id).locator(":scope > div").first();
 const textBoxs = (page: Page) => page.locator(".react-flow__node-text");
 const references = (page: Page) => page.locator(".react-flow__node-reference");
 const imageNodes = (page: Page) => page.locator(".react-flow__node-image");
 
-/** Opens a Canvas from the gallery the way an author would: Tab in, arrows, Enter. */
-/**
- * The URL changes while the Canvas is still loading, and its shortcuts bind
- * only once it is ready; the tool toolbar renders at that same moment. A key
- * pressed before it was dropped (WebKit, 1 of 40 runs).
- */
 async function expectCanvasReady(page: Page) {
   await expect(page).toHaveURL(/\/canvas\/[\w-]+$/);
   await expect(page.getByRole("toolbar", { name: "Tools" })).toBeVisible();
 }
 
-// `ready: false` for a Canvas that never loads, which renders no toolbar.
 async function openCanvas(page: Page, name: RegExp, { ready = true } = {}) {
   await page.goto("/canvas");
   const grid = page.getByRole("grid", { name: "Canvases" });
   const row = grid.getByRole("row", { name });
-  // Tab presses sent before the gallery renders land on an empty body.
   await expect(row).toBeVisible();
   await tabTo(page, grid.getByRole("row").first(), { max: 40 });
   await page.keyboard.press("Home");
@@ -73,8 +57,6 @@ async function openCanvas(page: Page, name: RegExp, { ready = true } = {}) {
 
 const openMap = (page: Page) => openCanvas(page, /Map/);
 
-/** Tabs to a node and selects it with Space (React Flow's keyboard select). */
-/** A Book card is taller than the default viewport leaves below it, so the shot grows the page first. */
 async function captureTallCard(page: Page, name: string, card: Locator) {
   const viewport = page.viewportSize();
   if (viewport) await page.setViewportSize({ width: viewport.width, height: 1200 });
@@ -87,14 +69,8 @@ async function selectNode(page: Page, node: Locator) {
   await page.keyboard.press(" ");
 }
 
-/**
- * Tabs to an edge and selects it. React Flow replaces the focused edge wrapper
- * once on the focus render, so a second Tab (a no-op when focus held) lands on
- * the settled element the key press must reach.
- */
 async function selectEdge(page: Page, name: string | RegExp) {
   const edge = page.getByRole("group", { name });
-  // After a reload, Tab presses sent before the Canvas renders land on an empty body.
   await expect(edge).toBeVisible();
   await tabTo(page, edge, { max: 60 });
   await page.waitForTimeout(200);
@@ -122,7 +98,6 @@ test.describe("tools @wf:canvas-tools @sc:canvas.toolSelect @sc:canvas.toolPen @
     await page.keyboard.press("v");
     await expect(select).toHaveAttribute("aria-pressed", "true");
 
-    // The floating tool column ends with the Command Palette entry point.
     await capture(page, "palette-entry-canvas-tools");
   });
 
@@ -183,7 +158,6 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     const editor = page.locator(".react-flow__node-text .ProseMirror");
     await expect(editor).toBeFocused();
     await capture(page, "canvas-new-text-box");
-    // "pen" would switch tools anywhere else; inside the node it is text.
     await page.keyboard.type("pen");
     await expect(editor).toContainText("pen");
     await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute(
@@ -205,7 +179,6 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     const dialog = page.getByRole("dialog", { name: "Add reference" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByPlaceholder("Search…")).toBeFocused();
-    // The picker opens on its Notes tab, the only source the Canvas has today.
     await expect(dialog.getByRole("tab", { name: "Notes" })).toHaveAttribute(
       "aria-selected",
       "true"
@@ -245,11 +218,9 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
     const second = await textBoxs(page).filter({ hasText: "Quill" }).boundingBox();
     if (!surface || !first || !second) throw new Error("placed Text Boxes are not visible");
 
-    // Placed with its top-left at the center of the view, within 3px.
     expect(Math.abs(first.x - (surface.x + surface.width / 2))).toBeLessThanOrEqual(3);
     expect(Math.abs(first.y - (surface.y + surface.height / 2))).toBeLessThanOrEqual(3);
 
-    // The offset is 24 Canvas units, which is 24 * zoom on screen.
     const viewport = (await page.locator(".react-flow__viewport").getAttribute("style")) ?? "";
     const zoom = Number(/scale\(([\d.]+)\)/.exec(viewport)?.[1] ?? "NaN");
     expect(Number.isFinite(zoom)).toBe(true);
@@ -308,13 +279,9 @@ test.describe("adding nodes @wf:canvas-tools @sc:canvas.addTextNode @sc:canvas.a
 });
 
 test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.placeArmedTool", () => {
-  // A 96x64 opaque PNG, inline so the URL field needs no network: the dialog
-  // fetches it once and embeds the picture as a data URL, like any other URL.
-  // Both edges sit well over the 48-unit minimum, so the 10% size steps show.
   const IMAGE_PNG =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAaUlEQVR42u3QMQ0AAAgDsHnBDZJQjwNujiZV0FQPhygQJEiQIEGCBAlCkCBBggQJEiQIQYIECRIkSJAgBAkSJEiQIEGCBCFIkCBBggQJEoQgQYIECRIkSBCCBAkSJEiQIEGCECRIkKB/FvlmqTxsqxNeAAAAAElFTkSuQmCC";
 
-  /** Arms Image, Enter places it at the view's center, and the dialog adds a picture there. */
   async function insertImage(page: Page, alt: string) {
     await page.keyboard.press("i");
     await page.keyboard.press("Enter");
@@ -335,7 +302,6 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
     page,
   }) => {
     await openMap(page);
-    // The Canvas shortcuts bind only once the stored doc has loaded.
     await expect(textBoxs(page)).toHaveCount(2);
     await expect(imageNodes(page)).toHaveCount(0);
     await capture(page, "canvas-image-toolbar");
@@ -356,7 +322,6 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
     await tabTo(page, dialog.getByRole("button", { name: "Insert", exact: true }), { max: 10 });
     await page.keyboard.press("Enter");
 
-    // The URL is fetched once and stored embedded, never hotlinked.
     await expect(dialog).toBeHidden();
     await expect(imageNodes(page)).toHaveCount(1);
     const picture = page.getByRole("img", { name: "A lighthouse" });
@@ -409,9 +374,6 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
     await page.keyboard.press("-");
     await expect.poll(width).toBeLessThan(larger);
 
-    // Shift+F10 opens the focused node's Item Menu, the keyboard route to the
-    // actions no Shortcut reaches. A resize re-renders the node, so the node
-    // is tabbed to again first (a no-op while it still holds focus).
     await tabTo(page, node, { max: 60 });
     await page.keyboard.press("Shift+F10");
     const menu = page.getByRole("menu", { name: "Node actions" });
@@ -422,7 +384,6 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
     await pressUntilFocused(page, "ArrowDown", editAltText, { max: 8 });
     await page.keyboard.press("Enter");
 
-    // What a screen reader hears is the alt text the dialog saves.
     const altDialog = page.getByRole("dialog", { name: "Edit alt text" });
     await expect(altDialog).toBeVisible();
     const altField = altDialog.getByRole("textbox", { name: "Alt text" });
@@ -439,21 +400,13 @@ test.describe("Canvas Image @wf:canvas-image @sc:canvas.addImage @sc:canvas.plac
 
 const widgetNodes = (page: Page) => page.locator(".react-flow__node-widget");
 
-/**
- * Opens Map, arms Insert widget from the toolbar, picks a template at the view
- * center and closes the first-widget notice. `keepNotice` leaves it open for
- * the test that checks the "Don't show again" box; `template` is the picker
- * button's label (Blank, Calculator or Dice roller).
- */
 async function placeWidget(
   page: Page,
   { keepNotice = false, template = "Blank" }: { keepNotice?: boolean; template?: string } = {}
 ) {
   await openMap(page);
-  // The Canvas shortcuts bind only once the stored doc has loaded.
   await expect(textBoxs(page)).toHaveCount(2);
   const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
-  // The Canvas toolbar is one vertical Tab stop; arrows move inside it.
   const selectTool = page.getByRole("button", { name: "Select", exact: true });
   await tabTo(page, selectTool, { max: 30 });
   await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
@@ -462,7 +415,6 @@ async function placeWidget(
   await expect(addWidget).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Enter");
 
-  // Placing the armed tool opens the template picker; choose by keyboard.
   const picker = page.getByRole("dialog", { name: "Insert widget" });
   await expect(picker).toBeVisible();
   if (template === "Calculator") await capture(page, "canvas-widget-picker");
@@ -477,7 +429,6 @@ async function placeWidget(
     await expect(notice).toBeVisible();
     return { addWidget, selectTool, notice };
   }
-  // The notice is modal on first insert; "Don't show again" persists across loads.
   await notice.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
   if (await notice.isVisible()) {
     const ok = notice.getByRole("button", { name: "OK", exact: true });
@@ -518,8 +469,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     const iframe = widgetNodes(page).locator("iframe");
     await expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
 
-    // The opaque-origin srcdoc frame runs its own script but cannot reach the
-    // host document, Tauri's IPC globals, or the network.
     expect(await probeWidgetIsolation(iframe)).toEqual({
       parentDocument: "blocked",
       tauriInternals: "undefined",
@@ -533,8 +482,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.reload();
     await expect(textBoxs(page)).toHaveCount(2);
     await expect(widgetNodes(page)).toHaveCount(1);
-    // Every insert goes through the picker; "Don't show again" persists, so
-    // the second insert places without the notice.
     await tabTo(page, selectTool, { max: 30 });
     await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
     await page.keyboard.press("Enter");
@@ -558,7 +505,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     const iframe = node.locator("iframe");
     await installWidgetInput(iframe);
 
-    // A not-Live frame ignores the pointer: the first click cannot reach the input.
     await clickWidgetInput(iframe);
     expect(await widgetInputClicks(iframe)).toBe(0);
 
@@ -570,7 +516,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     expect(await widgetInputValue(iframe)).toBe("Ada");
     await capture(page, "canvas-widget-active");
 
-    // The frame's shim relays Escape over the port; focus returns to the wrapper.
     await page.keyboard.press("Escape");
     await expect(node).toBeFocused();
   });
@@ -599,8 +544,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
 
   test("the Calculator template computes and its tape survives a reload", async ({ page }) => {
     await placeWidget(page, { template: "Calculator" });
-    // The frame re-renders after insert, so the tape is found through a
-    // locator that resolves the frame anew on every check.
     const tape = () =>
       widgetNodes(page)
         .first()
@@ -608,15 +551,12 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
         .contentFrame()
         .getByRole("list", { name: "Tape" });
 
-    // A Live widget takes the first click: AC focuses the frame, and the
-    // Calculator's own keyboard support takes the digits, operator and "=".
     await clickWidgetButton(widgetNodes(page).first().locator("iframe"), "All clear");
     await page.keyboard.type("7+5=");
     await expect(tape()).toContainText("7 + 5 =");
     await expect(tape()).toContainText("12");
     await capture(page, "canvas-widget-calculator", { around: [widgetNodes(page).first()] });
 
-    // Storage flushes when the frame loses focus: Esc hands focus back to the node.
     await page.keyboard.press("Escape");
     await expect(widgetNodes(page).first()).toBeFocused();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -635,8 +575,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     const placed = await node.boundingBox();
     if (placed === null) throw new Error("the placed Widget has no box");
     await capture(page, "canvas-widget-drag-strip", { around: [node] });
-    // The strip overlays the card, so the frame fills the node box: snapping
-    // and the selection ring follow the visible card, not a hidden bar above it.
     const frameBox = await iframe.boundingBox();
     if (frameBox === null) throw new Error("the placed Widget frame has no box");
     expect(Math.abs(frameBox.y - placed.y)).toBeLessThanOrEqual(1);
@@ -644,8 +582,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await dragWidgetStrip(node, 80, 40);
     const moved = await node.boundingBox();
     if (moved === null) throw new Error("the dragged Widget has no box");
-    // React Flow spends the first move step crossing its drag threshold, so
-    // assert a clear move in both directions rather than the exact pixel delta.
     expect(moved.x).toBeGreaterThan(placed.x + 40);
     expect(moved.y).toBeGreaterThan(placed.y + 20);
 
@@ -654,8 +590,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await page.keyboard.press("Enter");
     await expect(iframe).toHaveClass(/pointer-events-auto/);
 
-    // Alt goes down inside the active frame: its shim relays it to the host.
-    // Alt makes the frame ignore the pointer, so the drag reaches the node.
     await page.keyboard.down("Alt");
     await expect(iframe).toHaveClass(/pointer-events-none/);
     await dragWidgetFrame(iframe, 60, 0);
@@ -676,8 +610,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
   test("a Live widget keeps up with a drag whose pointer gets ahead of its strip", async ({
     page,
   }) => {
-    // A Live frame takes the pointer. Mid-drag it must not: a pointer that runs
-    // onto the frame (a snap hold, a slow frame) would stop reaching the drag.
     await placeWidget(page, { template: "Calculator" });
     const node = widgetNodes(page).first();
     const placed = await node.boundingBox();
@@ -691,8 +623,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
   test("Network on lets fetch reach https:, Fit to content measures, Live toggles", async ({
     page,
   }) => {
-    // Answer the fetch from the test, so the only request that can fail is the
-    // one the Widget's CSP forbids while Network is off.
     await page.context().route("https://example.com/**", (route) =>
       route.fulfill({
         status: 200,
@@ -706,8 +636,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     const iframe = node.locator("iframe");
     expect((await probeWidgetIsolation(iframe)).network).toBe("failed");
 
-    // Open the code view the way the code-view tests do, then step back from
-    // HTML to the Settings tab (the first tab, before the four code tabs).
     await tabTo(page, node, { max: 60 });
     await expect(node).toBeFocused();
     await page.keyboard.press("Shift+F10");
@@ -730,8 +658,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await expect(network).toBeFocused();
     await page.keyboard.press("Space");
 
-    // The notice is modal, so the panel (and the switch) is hidden from the
-    // accessibility tree until it closes.
     const notice = page.getByRole("dialog", { name: "This widget can reach the internet" });
     await expect(notice).toBeVisible();
     await capture(page, "canvas-widget-network-notice");
@@ -745,8 +671,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await expect(notice).toBeHidden();
     await expect(network).toHaveAttribute("aria-checked", "true");
 
-    // The dismissal is remembered: toggling Network again never reopens it.
-    // Focus may land back on the switch, or walk from the restored focus.
     await tabTo(page, network);
     await expect(network).toBeFocused();
     await page.keyboard.press("Space");
@@ -755,13 +679,11 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await expect(network).toHaveAttribute("aria-checked", "true");
     await expect(notice).toHaveCount(0);
 
-    // Fit sits before Network in the Settings tab, so reach it backwards.
     const fit = panel.getByRole("button", { name: "Fit to content" });
     const iframes = await page.locator("iframe").count();
     await tabTo(page, fit, { max: 20, backwards: true });
     await expect(fit).toBeFocused();
     await page.keyboard.press("Enter");
-    // Enabled again means the hidden measure frame has been torn down.
     await expect(fit).toBeEnabled();
     expect(await page.locator("iframe").count()).toBe(iframes);
 
@@ -784,11 +706,9 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     const node = widgetNodes(page).first();
     const iframe = node.locator("iframe");
 
-    // On a coarse pointer the strip is visible without a hover or a selection.
     expect(await widgetDragStripOpacity(node)).toBe("1");
     await expect(iframe).toHaveClass(/pointer-events-none/);
 
-    // The frame ignores the pointer until a tap on its area activates the node.
     const box = await iframe.boundingBox();
     if (!box) throw new Error("the Widget frame has no box");
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -800,7 +720,6 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
 test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidgetCode @sc:common.save", () => {
   const TABS = ["HTML", "CSS", "JS", "Raw"] as const;
 
-  /** Opens the focused Widget's Item Menu and its code panel by keyboard, on one tab. */
   async function openCodePanel(page: Page, tab: (typeof TABS)[number] = "Raw") {
     await placeWidget(page);
     const node = widgetNodes(page).first();
@@ -836,14 +755,11 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await expect(iframe).toHaveAttribute("srcdoc", /E2E draft/);
     await capture(page, "widget-code-panel");
     const size = page.viewportSize();
-    // Below md the panel is the lower half, with the frame visible above it.
     await page.setViewportSize({ width: 420, height: 800 });
     await capture(page, "widget-code-panel-narrow");
     if (size) await page.setViewportSize(size);
 
     await page.keyboard.press("Control+s");
-    // The panel's header buttons precede the editor, so Shift+Tab from the
-    // editor lands on its last button.
     const close = panel.getByRole("button", { name: "Close" });
     await tabTo(page, close, { backwards: true, max: 10 });
     await expect(close).toBeFocused();
@@ -852,7 +768,6 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await expect(panel).toBeHidden();
     await expect(iframe).toHaveAttribute("srcdoc", /E2E draft/);
 
-    // One Undo on the Canvas drops the saved code in one history step.
     await tabTo(page, node, { max: 60 });
     await page.keyboard.press("Control+z");
     await expect(iframe).not.toHaveAttribute("srcdoc", /E2E draft/);
@@ -867,7 +782,6 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
 
     const js = panel.getByRole("tab", { name: "JS" });
     await tabTo(page, panel.getByRole("tab", { name: "HTML" }), { backwards: true, max: 20 });
-    // The selected tab is the one Tab reaches; arrows move the selection.
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await expect(js).toHaveAttribute("aria-selected", "true");
@@ -886,8 +800,6 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
   test("a throwing widget shows an error dot, and the console strip lists its errors and, when switched on, its logs", async ({
     page,
   }) => {
-    // The JS tab writes one <script> into the saved document, so the whole
-    // program can be typed as a single line without an HTML wrapper.
     const { node, panel, iframe } = await openCodePanel(page, "JS");
     await page.keyboard.press("Control+a");
     await page.keyboard.type(
@@ -900,8 +812,6 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await page.keyboard.press("Enter");
     await expect(panel).toBeHidden();
 
-    // While the code view is open the preview frame feeds the strip, so the
-    // error has to come from the Canvas frame after it closes to be unseen.
     await tabTo(page, node, { max: 60 });
     await expect(node).toBeFocused();
     await page.keyboard.press("Enter");
@@ -912,7 +822,6 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await expect(page.getByRole("img", { name: "Widget has errors" })).toBeVisible();
     await capture(page, "canvas-widget-error-dot", { around: [node] });
 
-    // Opening Edit code marks the error as seen and lists it in the strip.
     await page.keyboard.press("Shift+F10");
     const menu = page.getByRole("menu", { name: "Node actions" });
     await expect(menu).toBeVisible();
@@ -933,8 +842,6 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await page.keyboard.press("Space");
     await expect(showConsoleLog).toHaveAttribute("aria-checked", "true");
 
-    // Mod-Enter belongs to CodeMirror, so go back to the editor. A changed
-    // draft is what reloads the preview, where the shim now forwards logs.
     const editor = reopened.locator(".cm-content");
     await tabTo(page, editor, { backwards: true, max: 20 });
     await expect(editor).toBeFocused();
@@ -965,12 +872,10 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
       expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThan(24);
     };
 
-    // Inert: the frame ignores the pointer, so the node takes the right-click.
     await expectMenuAt(await rightClickWidgetFrame(iframe, 40, 50));
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
 
-    // Active: the frame has the pointer; its shim hands the right-click to the host.
     await tabTo(page, node, { max: 60 });
     await page.keyboard.press("Enter");
     await expect(iframe).toHaveClass(/pointer-events-auto/);
@@ -1002,22 +907,16 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
 });
 
 test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", () => {
-  // WebKit cannot grant the clipboard permission a real paste needs, so this
-  // row runs in Chromium only. The clipboard holds a solid 96x60 PNG, drawn in
-  // the page by the clipboard helper.
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
   test("Ctrl+V places a Canvas Image at the view center, and it persists", async ({ page }) => {
     await openMap(page);
-    // The Canvas paste listener binds only once the stored doc has loaded.
     await expect(textBoxs(page)).toHaveCount(2);
     await expect(imageNodes(page)).toHaveCount(0);
 
     await writeClipboard(page, { image: { width: 96, height: 60 } });
     await page.keyboard.press("ControlOrMeta+v");
 
-    // The picture is under the 320-unit fit box, so it keeps its own size, and
-    // the zoom-scaled node keeps its landscape shape.
     const pasted = imageNodes(page);
     await expect(pasted).toHaveCount(1);
     const picture = pasted.getByRole("img");
@@ -1049,8 +948,6 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
 
     const figure = editor.locator("figure.editor-image-figure");
     await expect(figure).toHaveCount(1);
-    // A stretched picture would span the node's text width; a 64px one stays
-    // well inside it, at any zoom, while editing and once the node rests.
     const node = textBoxs(page).last();
     const textWidth = async () => (await node.locator("p").first().boundingBox())?.width ?? 0;
     const pictureWidth = async () => (await node.locator("img").boundingBox())?.width ?? 0;
@@ -1066,22 +963,16 @@ test.describe("pasting a Canvas Image @wf:canvas-image-paste @chromium-only", ()
 });
 
 test.describe("pasting an HTML document onto the Canvas @wf:canvas-widget @chromium-only", () => {
-  // A full HTML document on the clipboard becomes a Widget through Canvas's
-  // paste handler, but only when no Text Box editor owns the paste. Chromium
-  // grants the clipboard permissions a real paste needs.
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
   test("Ctrl+V of a full HTML document on the bare pane places a Widget", async ({ page }) => {
     await openMap(page);
-    // The Canvas paste listener binds only once the stored doc has loaded.
     await expect(textBoxs(page)).toHaveCount(2);
     await expect(widgetNodes(page)).toHaveCount(0);
 
     await writeClipboard(page, {
       text: "<!doctype html><html><head><title>Pasted</title></head><body>Hi</body></html>",
     });
-    // Focus rests on the bare pane, not a Text Box editor, as in the image
-    // paste test: the Canvas paste handler owns this keystroke.
     await page.keyboard.press("ControlOrMeta+v");
 
     const notice = page.getByRole("dialog", { name: "Widgets run code" });
@@ -1101,7 +992,6 @@ test.describe("dropping Canvas Images @wf:canvas-image-drop", () => {
     page,
   }) => {
     await openMap(page);
-    // The drop listener binds only once the stored doc has loaded.
     await expect(textBoxs(page)).toHaveCount(2);
     await expect(imageNodes(page)).toHaveCount(0);
 
@@ -1118,13 +1008,8 @@ test.describe("dropping Canvas Images @wf:canvas-image-drop", () => {
     await expect(pictures.first()).toHaveAttribute("src", /^data:image\//);
     await expect(pictures.last()).toHaveAttribute("src", /^data:image\//);
 
-    // The one file that is no image is named in the toast, not dropped silently.
-    // A toast lives 2 s, so it is read before the slower box checks.
     await expect(page.getByRole("status").filter({ hasText: /1 file skipped/ })).toBeVisible();
 
-    // Each drop after the first sits one cascade step down and to the right, so
-    // a stack of drops stays readable: whichever node is the further right is
-    // also the lower one, whatever order the nodes are painted in.
     const boxes = await Promise.all(
       [dropped.nth(0), dropped.nth(1)].map((node) => node.boundingBox())
     );
@@ -1148,9 +1033,6 @@ test.describe("Text Box @wf:canvas-text-box @sc:canvas.editTextNode @sc:canvas.p
     page,
   }) => {
     await openMap(page);
-    // The Canvas shortcuts bind only once the stored doc has loaded; wait for
-    // the seeded nodes to render so T is not pressed during the loading state
-    // and silently dropped.
     await expect(textBoxs(page)).toHaveCount(2);
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
@@ -1161,12 +1043,10 @@ test.describe("Text Box @wf:canvas-text-box @sc:canvas.editTextNode @sc:canvas.p
     await page.keyboard.type("Fresh idea");
     await page.keyboard.press("Escape");
 
-    // Escape commits and leaves editing; the node stays selected.
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toHaveCount(0);
     await expect(textBoxs(page).last()).toContainText("Fresh idea");
     await expect(page.locator(".react-flow__node-text.selected")).toHaveCount(1);
 
-    // F2 re-edits the node that currently has focus.
     await tabTo(page, flowNode(page, "text-storm"), { max: 60 });
     await page.keyboard.press("F2");
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toBeFocused();
@@ -1203,7 +1083,6 @@ test.describe("Text Box @wf:canvas-text-box @sc:canvas.editTextNode @sc:canvas.p
     await page.keyboard.press("Escape");
     await expect(textBoxs(page)).toHaveCount(3);
 
-    // Tab to the new node (its id is random, so it is found by its text), then F2.
     await tabTo(page, textBoxs(page).filter({ hasText: "Draft" }), { max: 60 });
     await page.keyboard.press("F2");
     await expect(page.locator(".react-flow__node-text .ProseMirror")).toBeFocused();
@@ -1219,14 +1098,10 @@ test.describe("Text Box @wf:canvas-text-box @sc:canvas.editTextNode @sc:canvas.p
 test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:canvas.placeArmedTool", () => {
   test("N searches Notes and adds a Canvas Reference that opens its Note", async ({ page }) => {
     await openMap(page);
-    // Wait for the loaded Canvas (and its seeded Canvas References) before the
-    // N shortcut, which is unbound until then.
     await expect(references(page)).toHaveCount(2);
     await page.keyboard.press("n");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add reference" });
-    // Wait for the picker and its search input to be ready before typing, so
-    // the query lands in the input instead of the Canvas.
     await expect(dialog).toBeVisible();
     await expect(dialog.getByPlaceholder("Search…")).toBeFocused();
     await page.keyboard.type("Keeper");
@@ -1238,7 +1113,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(dialog).toBeHidden();
     await expect(references(page)).toHaveCount(3);
 
-    // Enter on the seeded reference opens its Note.
     const refLog = flowNode(page, "ref-log");
     await tabTo(page, refLog, { max: 60 });
     await tabTo(page, refLog.getByRole("button", { name: "Open Keeper's Log" }), { max: 5 });
@@ -1254,8 +1128,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await tabTo(page, refLog, { max: 60 });
     await tabTo(page, refLog.getByRole("button", { name: "Open Keeper's Log" }), { max: 5 });
 
-    // Frozen timers hold the read that follows the first paint, so the loading
-    // state stays on screen long enough to assert. React's scheduler is not a timer.
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 60_000);
     await page.keyboard.press("Enter");
@@ -1267,7 +1139,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(loading).toBeVisible();
     await expect(main.locator(".ProseMirror")).toHaveCount(0);
 
-    // On a phone the loading state takes the screen, as the Note will.
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(loading).toBeVisible();
@@ -1284,7 +1155,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await openMap(page);
     await expect(references(page)).toHaveCount(2);
 
-    // N, Enter, part of the seeded Note's title, then arrows and Enter: one more card.
     await page.keyboard.press("n");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add reference" });
@@ -1300,7 +1170,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(dialog).toBeHidden();
     await expect(references(page)).toHaveCount(3);
 
-    // A placed node's id is random, so the new card is the last one in the list.
     const placed = references(page).last();
     await tabTo(page, placed, { max: 60 });
     await tabTo(page, placed.getByRole("button", { name: "Open Keeper's Log" }), { max: 5 });
@@ -1308,13 +1177,11 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(page).toHaveURL(/\/notes\/[\w-]+$/);
     await expect(page.getByRole("heading", { name: "Keeper's Log", level: 1 })).toBeVisible();
 
-    // The Note's back control leads to the Canvas it was opened from.
     await tabTo(page, page.getByRole("button", { name: "Back to Map" }), { max: 40 });
     await page.keyboard.press("Enter");
     await expectCanvasReady(page);
     await expect(references(page)).toHaveCount(3);
 
-    // Space is React Flow's keyboard select, and Delete removes the selection.
     await selectNode(page, placed);
     await page.keyboard.press("Delete");
     await expect(references(page)).toHaveCount(2);
@@ -1326,7 +1193,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await openMap(page);
     await expect(references(page)).toHaveCount(2);
 
-    // The picker opens on its first tab; the tab list is one arrow away from Books.
     await page.keyboard.press("n");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add reference" });
@@ -1341,7 +1207,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     );
     await capture(page, "canvas-reference-picker-books", { around: [dialog] });
 
-    // The search field is the tab list's previous Tab stop, so Shift+Tab returns to it.
     await tabTo(page, search, { max: 5, backwards: true });
     await expect(search).toBeFocused();
     await page.keyboard.type("Lighthouse");
@@ -1353,7 +1218,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(dialog).toBeHidden();
     await expect(references(page)).toHaveCount(3);
 
-    // The placed card draws the Library Book card's face: title and author.
     const placed = references(page).last();
     await expect(placed).toBeVisible();
     await captureTallCard(page, "canvas-reference-book-card", placed);
@@ -1362,8 +1226,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     const placedId = ((await placed.getAttribute("data-testid")) ?? "").replace("rf__node-", "");
     expect(placedId).not.toBe("");
 
-    // The Connection ports sit just outside the card's edge; nothing may clip them.
-    // A tall viewport keeps the Book card's bottom port on screen, where hit-testing works.
     const viewport = page.viewportSize();
     if (viewport) await page.setViewportSize({ width: viewport.width, height: 1200 });
     for (const card of [placed, flowNode(page, "ref-log")]) {
@@ -1375,7 +1237,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     }
     if (viewport) await page.setViewportSize(viewport);
 
-    // Connect the placed card to the seeded Note Reference.
     await selectNode(page, placed);
     await expect(placed).toHaveClass(/selected/);
     const connect = page.getByRole("button", { name: "Connect to…" });
@@ -1394,7 +1255,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       page.getByRole("group", { name: new RegExp(`^Edge from ${placedId} `) })
     ).toHaveCount(1);
 
-    // Arrow keys move the selected card, as they do for any node.
     await selectNode(page, placed);
     const before = await placed.boundingBox();
     await page.keyboard.press("ArrowRight");
@@ -1403,7 +1263,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       .poll(async () => (await placed.boundingBox())?.x ?? 0)
       .toBeGreaterThan(before?.x ?? 0);
 
-    // Open reaches the Book itself; its back control returns to this Canvas.
     await tabTo(page, placed.getByRole("button", { name: "Open The Lighthouse Keeper" }), {
       max: 5,
     });
@@ -1415,7 +1274,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
 
     const back = page.getByRole("button", { name: "Back to Map" });
     await expect(back).toBeVisible();
-    // Tab inside the Chapter text indents; Escape leaves the text first.
     await page.keyboard.press("Escape");
     await tabTo(page, back, { max: 120, backwards: true });
     await page.keyboard.press("Enter");
@@ -1468,7 +1326,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
 
-    // The card stays where it was, with its stored label, and cannot open.
     await page.goto(mapUrl);
     await expectCanvasReady(page);
     await expect(references(page)).toHaveCount(3);
@@ -1487,7 +1344,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await openMap(page);
     await expect(references(page)).toHaveCount(2);
 
-    // The picker opens on Notes; Chapters is two tabs to its right.
     await page.keyboard.press("n");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add reference" });
@@ -1503,8 +1359,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     );
     await capture(page, "canvas-reference-picker-chapters", { around: [dialog] });
 
-    // The seeded Book's Chapters in order: Arrival, then The Lamp. Arrival is
-    // not the Chapter the Book opens on by default (the last), so landing on it proves the deep link.
     const options = dialog.getByRole("option");
     await expect(options).toHaveCount(2);
     await tabTo(page, options.first(), { max: 5 });
@@ -1512,7 +1366,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(dialog).toBeHidden();
     await expect(references(page)).toHaveCount(3);
 
-    // The placed card draws the Chapter: its title, its Book, its preview, its time.
     const placed = references(page).last();
     await expect(placed).toBeVisible();
     await capture(page, "canvas-reference-chapter-card", { around: [placed] });
@@ -1521,7 +1374,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     const placedId = ((await placed.getAttribute("data-testid")) ?? "").replace("rf__node-", "");
     expect(placedId).not.toBe("");
 
-    // Connect the placed card to the seeded Note Reference.
     await selectNode(page, placed);
     await expect(placed).toHaveClass(/selected/);
     const connect = page.getByRole("button", { name: "Connect to…" });
@@ -1538,7 +1390,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       page.getByRole("group", { name: new RegExp(`^Edge from ${placedId} `) })
     ).toHaveCount(1);
 
-    // Arrow keys move the selected card, as they do for any node.
     await selectNode(page, placed);
     const before = await placed.boundingBox();
     await page.keyboard.press("ArrowRight");
@@ -1547,7 +1398,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       .poll(async () => (await placed.boundingBox())?.x ?? 0)
       .toBeGreaterThan(before?.x ?? 0);
 
-    // Open reaches the Chapter at its Book, not the Book's first Chapter.
     await tabTo(page, placed.getByRole("button", { name: "Open Arrival" }), { max: 5 });
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/book\/[\w-]+$/);
@@ -1562,10 +1412,8 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       "false"
     );
 
-    // Its back control returns to this Canvas.
     const back = page.getByRole("button", { name: "Back to Map" });
     await expect(back).toBeVisible();
-    // Tab inside the Chapter text indents; Escape leaves the text first.
     await page.keyboard.press("Escape");
     await tabTo(page, back, { max: 120, backwards: true });
     await page.keyboard.press("Enter");
@@ -1603,7 +1451,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(page).toHaveURL(/\/book\/[\w-]+$/);
     await expect(page.getByRole("textbox", { name: "Text of The Lamp" })).toBeVisible();
 
-    // Leave the text for the Chapter list, then delete The Lamp from its row.
     await page.keyboard.press("Escape");
     await expectFocusWithin(page.getByRole("complementary", { name: "Chapter list" }));
     const chapterGrid = page.getByRole("grid", { name: "Chapters" });
@@ -1622,7 +1469,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await page.keyboard.press("Enter");
     await expect(lamp).toHaveCount(0);
 
-    // The card stays where it was, with its stored label, and cannot open.
     await page.goto(mapUrl);
     await expectCanvasReady(page);
     await expect(references(page)).toHaveCount(3);
@@ -1639,7 +1485,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await openMap(page);
     await expect(references(page)).toHaveCount(2);
 
-    // The picker opens on Notes; Canvases is the last tab, three to its right.
     await page.keyboard.press("n");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add reference" });
@@ -1656,7 +1501,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     );
     await capture(page, "canvas-reference-picker-canvases", { around: [dialog] });
 
-    // A Canvas is never its own target: Map is missing, the other two are listed.
     const options = dialog.getByRole("option");
     await expect(options).toHaveCount(2);
     await expect(dialog.getByRole("option", { name: "Map", exact: true })).toHaveCount(0);
@@ -1667,7 +1511,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await expect(dialog).toBeHidden();
     await expect(references(page)).toHaveCount(3);
 
-    // The placed card draws the Gallery Canvas card's face: title and counts.
     const placed = references(page).last();
     await expect(placed).toBeVisible();
     await expect(placed).toContainText("Ideas");
@@ -1677,7 +1520,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     const placedId = ((await placed.getAttribute("data-testid")) ?? "").replace("rf__node-", "");
     expect(placedId).not.toBe("");
 
-    // Connect the placed card to the seeded Note Reference.
     await selectNode(page, placed);
     await expect(placed).toHaveClass(/selected/);
     const connect = page.getByRole("button", { name: "Connect to…" });
@@ -1694,7 +1536,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       page.getByRole("group", { name: new RegExp(`^Edge from ${placedId} `) })
     ).toHaveCount(1);
 
-    // Arrow keys move the selected card, as they do for any node.
     await selectNode(page, placed);
     const before = await placed.boundingBox();
     await page.keyboard.press("ArrowRight");
@@ -1703,7 +1544,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
       .poll(async () => (await placed.boundingBox())?.x ?? 0)
       .toBeGreaterThan(before?.x ?? 0);
 
-    // Open reaches the referenced Canvas; its back control names this one.
     await tabTo(page, placed.getByRole("button", { name: "Open Ideas" }), { max: 5 });
     await page.keyboard.press("Enter");
     await expectCanvasReady(page);
@@ -1711,8 +1551,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
 
     const back = page.getByRole("button", { name: "Back to Map" });
     await expect(back).toBeVisible();
-    // The target Canvas opened with nothing focused, so its header sits either
-    // side of focus; the helper tries forward, then back.
     await tabToEither(page, back, { max: 60 });
     await page.keyboard.press("Enter");
     await expectCanvasReady(page);
@@ -1743,21 +1581,17 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await page.keyboard.press("Enter");
     await expect(references(page)).toHaveCount(3);
     await expect(references(page).last()).toContainText("Ideas");
-    // The placement is written before the page loads the Gallery afresh.
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
-    // Delete the Ideas Canvas from the Gallery, as its own card would.
     await page.goto("/canvas");
     const grid = page.getByRole("grid", { name: "Canvases" });
     const ideas = grid.getByRole("row", { name: /Ideas/ });
-    // Tab presses sent before the gallery renders land on an empty body.
     await expect(ideas).toBeVisible();
     await tabTo(page, grid.getByRole("row").first(), { max: 40 });
     await page.keyboard.press("Home");
     await pressUntilFocused(page, "ArrowRight", ideas, { max: 12 });
     await tabTo(page, ideas.getByRole("button", { name: "Delete canvas" }), { max: 6 });
     await page.keyboard.press("Enter");
-    // The card now holds its confirm buttons; Tab re-enters the grid on it.
     await tabTo(page, ideas, { max: 60 });
     await tabTo(page, ideas.getByRole("button", { name: "Delete canvas", exact: true }), {
       max: 6,
@@ -1765,7 +1599,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     await page.keyboard.press("Enter");
     await expect(ideas).toHaveCount(0);
 
-    // The card stays where it was, with its stored label, and cannot open.
     await page.goto(mapUrl);
     await expectCanvasReady(page);
     await expect(references(page)).toHaveCount(3);
@@ -1803,7 +1636,6 @@ test.describe("Canvas Reference @wf:canvas-note-ref @sc:canvas.addReference @sc:
     const present = flowNode(page, "ref-log");
     await expect(present).toContainText("Keeper's Log");
     await capture(page, "canvas-reference-cards", { around: [present, missing] });
-    // The card keeps the label it was stored with — none, so "Untitled".
     await expect(missing).toContainText("Untitled");
     await expect(missing).toContainText("This item no longer exists");
     await tabTo(page, missing, { max: 60 });
@@ -1851,8 +1683,6 @@ test.describe("selecting and moving @wf:canvas-node-select-move", () => {
       .poll(async () => (await storm.boundingBox())?.x ?? 0)
       .toBeGreaterThan(before?.x ?? 0);
 
-    // Tab moves focus to the next node in the collection. The storm node holds
-    // a Link, which is no Tab stop at rest, so one Tab passes it (#729).
     const second = flowNode(page, "text-second");
     await page.keyboard.press("Tab");
     await expect(second).toBeFocused();
@@ -1927,7 +1757,6 @@ test.describe("no connect targets @wf:canvas-connect", () => {
     await page.keyboard.press("Enter");
     await expectCanvasReady(page);
 
-    // One Text Box with text, so it stays and is the selected node to connect from.
     await page.keyboard.press("t");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Lone");
@@ -1976,8 +1805,6 @@ test.describe("Connection inspector @wf:canvas-edge-inspector", () => {
     await openMap(page);
     const edgeName = "Edge from text-storm to text-second";
     await selectEdge(page, edgeName);
-    // The drawn line has no role or name; React Flow's path class inside the
-    // named Connection is the only handle on the color, width, and dashes it shows.
     const edgePath = () =>
       page.getByRole("group", { name: edgeName }).locator(".react-flow__edge-path");
     const path = edgePath();
@@ -2092,8 +1919,6 @@ test.describe("Node colors @wf:canvas-node-colors", () => {
     await expect(dialog).toBeHidden();
     await expect(colors).toBeFocused();
 
-    // The color change is saved by the debounced Edit Session; reload only
-    // once it has landed, as the other persistence specs do.
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
     await expect(nodeBody(page, "text-storm")).toHaveAttribute("style", /18, 52, 86/);
@@ -2140,7 +1965,6 @@ test.describe("Zoom, fit, and lock @wf:canvas-zoom-fit-lock @sc:common.zoomIn @s
     await page.keyboard.press("Control+-");
     await page.keyboard.press("Shift+1");
 
-    // The lock button is renamed when it toggles, so assert each state's name.
     await page.keyboard.press("l");
     await expect(
       page.getByRole("button", { name: "Unlock interactivity", exact: true })
@@ -2155,14 +1979,6 @@ test.describe("Zoom, fit, and lock @wf:canvas-zoom-fit-lock @sc:common.zoomIn @s
     await expect(page.locator(".react-flow__viewport")).toHaveAttribute("style", zoomed);
   });
 
-  // PR evidence for the WebKit pan fix (issue #553): the watermark must look
-  // the same at rest and after the viewport moves. A pointer pan is not
-  // expressible in a spec (the keyboard contract forbids `page.mouse`), so the
-  // capture moves the viewport with the zoom shortcuts — which change both the
-  // zoom and the translation — while the pan frame path itself is measured by
-  // `pnpm bench:frames --scenario canvas` and pinned by
-  // CanvasBackground.test.tsx. `capture` is a no-op unless E2E_CAPTURE_DIR is
-  // set (scripts/pr-screenshots.sh).
   test("the watermark follows a viewport change unchanged", async ({ page }) => {
     await openMap(page);
     await capture(page, "canvas-watermark-default");
@@ -2179,8 +1995,6 @@ test.describe("Zoom, fit, and lock @wf:canvas-zoom-fit-lock @sc:common.zoomIn @s
 test.describe("Save Status @wf:canvas-save-status", () => {
   test("a canvas edit reads Unsaved changes and then Saved", async ({ page }) => {
     await openMap(page);
-    // The header's Save Status is the only role=status span; the sr-only
-    // canvas-title live region is also role=status.
     const status = page.locator("header span[role=status]");
     await expect(status).toHaveText("Saved");
 

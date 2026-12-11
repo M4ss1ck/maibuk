@@ -14,9 +14,6 @@ import { scrollTopAround } from "../support/layout";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-// The editor inserts slice (issue #206): dialogs and structure the author adds
-// from the keyboard — Link, image, Footnote, Scene Break, Outline, tables —
-// plus following a Link without a mouse.
 test.use({ library: "oneBookThreeChapters" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
@@ -34,18 +31,15 @@ async function openEditor(page: Page, settings: Record<string, unknown> = {}) {
     page.getByRole("heading", { name: "The Lighthouse Keeper", level: 1 })
   ).toBeVisible();
   await expect(editorText(page)).toBeFocused();
-  // Wait for the Chapter's stored text, so a late content load cannot replace it.
   await expect(editorText(page)).toContainText("The storm came in from the west without warning.");
 }
 
-/** Persists the latest typing before a reload, like an author's Mod+S. */
 async function saveNow(page: Page) {
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
 
-/** Tabs from the Chapter list into the toolbar, then arrows to a control. */
 async function focusToolbarControl(page: Page, target: Locator) {
   await page.keyboard.press("Escape");
   await expectFocusWithin(chapterList(page));
@@ -57,7 +51,6 @@ async function focusToolbarControl(page: Page, target: Locator) {
   await pressUntilFocused(page, "ArrowRight", target, { max: 120 });
 }
 
-/** Focuses a Chapter row in the grid (the grid is one Tab stop plus arrows). */
 async function focusChapterRow(page: Page, title: string): Promise<Locator> {
   const grid = page.getByRole("grid", { name: "Chapters" });
   const row = grid.getByRole("row", { name: title });
@@ -70,7 +63,6 @@ async function focusChapterRow(page: Page, title: string): Promise<Locator> {
   return row;
 }
 
-/** Opens the Link dialog and inserts one of the three seeded Chapters. */
 async function insertChapterLink(page: Page, chapterTitle: string) {
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Insert Link" });
@@ -82,7 +74,6 @@ async function insertChapterLink(page: Page, chapterTitle: string) {
   await expect(dialog).toBeHidden();
 }
 
-/** Shift+F10 opens the image menu for the inserted (selected) image. */
 async function openImageMenu(page: Page) {
   await page.keyboard.press("Shift+F10");
   const menu = page.getByRole("menu", { name: "Image options" });
@@ -90,7 +81,6 @@ async function openImageMenu(page: Page) {
   return menu;
 }
 
-/** Inserts an image from the URL field and leaves the caret after it. */
 async function insertImageByUrl(page: Page, alt: string) {
   const insertImage = page.getByRole("button", { name: "Insert Image" });
   await focusToolbarControl(page, insertImage);
@@ -172,9 +162,6 @@ test.describe("link dialog @wf:editor-link-dialog @sc:editor.insertLink", () => 
     await page.keyboard.press("ControlOrMeta+End");
     for (let i = 0; i < 30; i++) await page.keyboard.press("Enter");
     await page.keyboard.type("Charts");
-    // Select the line's word. A transaction landing late can put back the
-    // selection a press had just extended, so the key repeats until the page
-    // reports the word selected; Shift+Home selects the same word every time.
     await expect
       .poll(async () => {
         const selected = await selectedText(page);
@@ -189,13 +176,10 @@ test.describe("link dialog @wf:editor-link-dialog @sc:editor.insertLink", () => 
     await tabTo(page, insert.getByRole("button", { name: "Insert", exact: true }));
     await page.keyboard.press("Enter");
     await expect(insert).toBeHidden();
-    // Keys pressed before focus is back in the text land nowhere.
     await expect(editorText(page)).toBeFocused();
     await expect(editorText(page).getByRole("link", { name: "Charts" })).toBeVisible();
-    // Insert leaves the Link's text selected.
     await page.keyboard.press("End");
     for (let i = 0; i < 30; i++) await page.keyboard.press("Enter");
-    // Back up to the Link: the caret, and so the Link's line, ends at the top.
     for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowUp");
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowLeft");
@@ -276,7 +260,6 @@ test.describe("following a link @wf:editor-follow-link @sc:editor.followLink", (
 
   test("Mod+Enter on a Link whose Chapter was deleted returns to the Gallery", async ({ page }) => {
     await openEditor(page);
-    // Create a Chapter to link to.
     await page.keyboard.press("Escape");
     await tabTo(page, page.getByRole("button", { name: "Add Chapter" }), { max: 40 });
     await page.keyboard.press("Enter");
@@ -284,14 +267,12 @@ test.describe("following a link @wf:editor-follow-link @sc:editor.followLink", (
     await page.keyboard.press("Enter");
     await expect(page.getByRole("textbox", { name: "Text of Tidewatch" })).toBeFocused();
 
-    // Link to it from Storm.
     await page.keyboard.press("Escape");
     await focusChapterRow(page, "Storm");
     await page.keyboard.press("Enter");
     await tabTo(page, editorText(page), { max: 150 });
     await insertChapterLink(page, "Tidewatch");
 
-    // Delete the linked Chapter through its Item actions.
     await page.keyboard.press("Escape");
     const row = await focusChapterRow(page, "Tidewatch");
     await pressUntilFocused(
@@ -308,8 +289,6 @@ test.describe("following a link @wf:editor-follow-link @sc:editor.followLink", (
     await page.keyboard.press("Enter");
     await expect(row).toHaveCount(0);
 
-    // Back to Storm, where the Link now points at nothing. The Link sits at
-    // the start of the paragraph.
     await focusChapterRow(page, "Storm");
     await page.keyboard.press("Enter");
     await tabTo(page, editorText(page), { max: 150 });
@@ -446,7 +425,6 @@ test.describe("image menu @wf:editor-image-menu", () => {
     expect(image).not.toBeNull();
     await expect.poll(async () => (await menu.boundingBox())?.x).toBeGreaterThan(image!.x - 8);
     await expect.poll(async () => (await menu.boundingBox())?.x).toBeLessThan(image!.x + 8);
-    // A tall image may require the menu to flip above its bottom anchor.
     await expect.poll(async () => (await menu.boundingBox())?.y).toBeGreaterThan(image!.y);
     const menuBox = await menu.boundingBox();
     expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(1280);
@@ -527,7 +505,6 @@ test.describe("image menu @wf:editor-image-menu", () => {
   });
 });
 
-/** Inserts a Footnote at the caret from its shortcut and dialog. */
 async function insertFootnote(page: Page, text: string) {
   await page.keyboard.press("Control+Alt+n");
   const dialog = page.getByRole("dialog", { name: "Add Footnote" });
@@ -538,20 +515,16 @@ async function insertFootnote(page: Page, text: string) {
   await expect(dialog).toBeHidden();
 }
 
-/** The Footnotes list after the Chapter text (the side panel has its own). */
 const footnoteList = (page: Page) =>
   page.getByRole("main").getByRole("grid", { name: "Footnotes" });
 
-/** Tab stays in the text (it indents), so F6 moves on to the Footnotes after it. */
 async function focusFootnoteList(page: Page) {
   await expect(editorText(page)).toBeFocused();
-  // F6 lands inside the Footnotes Pane, on its list, so arrows move at once (ADR 0025).
   await page.keyboard.press("F6");
   await expectFocusWithin(page.getByRole("region", { name: "Footnotes" }));
   await expect(footnoteList(page).getByRole("row").first()).toBeFocused();
 }
 
-/** Opens the focused entry's Item Menu with Shift+F10 and runs one action. */
 async function chooseFootnoteAction(page: Page, footnote: string, action: string) {
   await page.keyboard.press("Shift+F10");
   const menu = page.getByRole("menu", { name: `More actions for ${footnote}` });
@@ -562,18 +535,13 @@ async function chooseFootnoteAction(page: Page, footnote: string, action: string
   return page.getByRole("dialog", { name: "Edit Footnote" });
 }
 
-/** The title bar's More menu (a narrow toolbar has its own More). */
 const titleBarMore = (page: Page) =>
   page
     .getByRole("banner", { name: "Book title bar" })
     .getByRole("button", { name: "More", exact: true });
 
-/** Opens the Book side panel from the title bar's Book Notes button and switches to Footnotes. */
 async function openFootnotesTab(page: Page) {
   await page.keyboard.press("Escape");
-  // The title bar sits above the Chapter list in document order, so Shift+Tab
-  // walks back into the header. On a wide screen Book Notes is its own button;
-  // the More overflow menu only shows on a narrow one.
   const bookNotes = page
     .getByRole("banner", { name: "Book title bar" })
     .getByRole("button", { name: "Book Notes" });
@@ -582,7 +550,6 @@ async function openFootnotesTab(page: Page) {
   return switchSidePanelToFootnotes(page);
 }
 
-/** From the focused More menu button (a narrow screen), opens the Book side panel on Footnotes. */
 async function openFootnotesTabFromMore(page: Page) {
   await expect(titleBarMore(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -597,9 +564,6 @@ async function openFootnotesTabFromMore(page: Page) {
 async function switchSidePanelToFootnotes(page: Page) {
   const panel = page.getByRole("complementary", { name: "Book side panel" });
   await expect(panel).toBeVisible();
-  // Focus lands inside the panel: on its active tab (Notes) on a wide screen,
-  // on its first control when it opens as a phone dialog. Its tabs are a React
-  // Aria tab list, so an arrow key moves between them and switches the panel.
   await expectFocusWithin(panel);
   await tabTo(page, panel.getByRole("tab", { name: "Notes", exact: true }), { max: 5 });
   await page.keyboard.press("ArrowLeft");
@@ -652,10 +616,8 @@ test.describe("footnotes @wf:editor-footnote", () => {
   test("edit and delete a Footnote from the Item Menu of the list after the text; it persists", async ({
     page,
   }) => {
-    // Tall enough that the list after the text is on screen for the capture.
     await page.setViewportSize({ width: 1280, height: 1100 });
     await openEditor(page);
-    // End before each insert: WebKit can leave the caret before a new Footnote.
     await page.keyboard.press("End");
     await insertFootnote(page, "The lamp was trimmed at midnight.");
     await page.keyboard.press("End");
@@ -698,7 +660,6 @@ test.describe("footnotes @wf:editor-footnote", () => {
     await expect(editorText(page).locator("sup.footnote-ref")).toHaveCount(1);
     const renumbered = list.getByRole("row", { name: /^1\. The log ends at dawn\.$/ });
     await expect(renumbered).toBeFocused();
-    // The reference in the text is renumbered too.
     await expect(editorText(page).locator("sup.footnote-ref")).toHaveText(["1"]);
 
     await saveNow(page);
@@ -732,7 +693,6 @@ test.describe("footnotes @wf:editor-footnote", () => {
     await focusFootnoteList(page);
     await chooseFootnoteAction(page, "Footnote 1", "Delete Footnote");
     await expect(editorText(page).locator("sup.footnote-ref")).toHaveCount(0);
-    // Deleting the last entry hands focus back to the text.
     await expect(editorText(page)).toBeFocused();
 
     await page.keyboard.press("ControlOrMeta+z");
@@ -762,7 +722,6 @@ test.describe("footnotes @wf:editor-footnote", () => {
     await expect(dialog).toBeHidden();
     const edited = grid.getByRole("row", { name: "1. The lamp burned until dawn." });
     await expect(edited).toBeFocused();
-    // The list after the text shows the change too: both read the same Footnote.
     await expect(
       footnoteList(page).getByRole("row", { name: "1. The lamp burned until dawn." })
     ).toBeVisible();
@@ -775,7 +734,6 @@ test.describe("footnotes @wf:editor-footnote", () => {
 });
 
 test.describe("footnotes on a phone @wf:editor-footnote", () => {
-  // A coarse pointer shows each entry's ⋯ button; the side panel opens as a dialog.
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   test("each entry shows its ⋯ Item Menu, and the side panel edits and deletes", async ({
@@ -794,8 +752,6 @@ test.describe("footnotes on a phone @wf:editor-footnote", () => {
     await focusFootnoteList(page);
     await page.keyboard.press("ArrowDown");
     await expect(inline.getByRole("row", { name: /^2\. The log/ })).toBeFocused();
-    // The last entry's ⋯ clears the floating Dictation controls, where the
-    // browser offers Dictation (WebKit here does not).
     const controls = page.getByRole("button", { name: "Dictation settings" });
     if ((await controls.count()) > 0) {
       const moreBox = await more.boundingBox();
@@ -806,7 +762,6 @@ test.describe("footnotes on a phone @wf:editor-footnote", () => {
       around: [page.getByRole("region", { name: "Footnotes" })],
     });
 
-    // On a phone Escape opens the Chapters dialog; F6 moves on to the title bar.
     await page.keyboard.press("F6");
     await expectFocusWithin(page.getByRole("banner", { name: "Book title bar" }));
     await tabTo(page, titleBarMore(page), { max: 10 });
@@ -822,7 +777,6 @@ test.describe("footnotes on a phone @wf:editor-footnote", () => {
     await capture(page, "footnotes-side-panel-phone-menu");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    // Escape hands focus back to the entry (or its ⋯ button), never to the page.
     await expectFocusWithin(entry);
 
     const dialog = await chooseFootnoteAction(page, "Footnote 1", "Edit Footnote");
@@ -836,8 +790,6 @@ test.describe("footnotes on a phone @wf:editor-footnote", () => {
 
     await chooseFootnoteAction(page, "Footnote 1", "Delete Footnote");
     await expect(grid.getByRole("row", { name: "1. The log ends here." })).toBeFocused();
-    // The side panel is a dialog here, which hides the text from assistive
-    // technology (aria-hidden), so the text is found with includeHidden.
     await expect(
       page
         .getByRole("textbox", { name: /^Text of /, includeHidden: true })
@@ -923,15 +875,12 @@ test.describe("outline @wf:editor-outline", () => {
     await focusToolbarControl(page, sceneBreak);
     await page.keyboard.press("Enter");
 
-    // The outline starts open; its toggle shows on the active Chapter.
     await page.keyboard.press("Escape");
     await expectFocusWithin(chapterList(page));
     const outline = chapterList(page).getByRole("button", { name: "Chapter One" });
     await expect(outline).toBeVisible();
     await expect(chapterList(page).getByRole("button", { name: "* * *" })).toBeVisible();
 
-    // The outline sits in the active Chapter's row: Right walks the row's
-    // buttons and then its headings.
     await pressUntilFocused(page, "ArrowRight", outline, { max: 8 });
     await page.keyboard.press("Enter");
 
@@ -1008,15 +957,11 @@ test.describe("tables @wf:editor-table", () => {
     await page.keyboard.press("Enter");
     await expect(editorText(page).getByRole("table")).toBeVisible();
 
-    // Put the caret in the first cell, then use the enabled row/column actions
-    // in toolbar order, so roving focus only ever moves forward.
     await expect(page.getByRole("button", { name: "Add Column After" })).toBeEnabled();
     await focusToolbarControl(page, page.getByRole("button", { name: "Add Column After" }));
     await page.keyboard.press("Enter");
     await expect(editorText(page).getByRole("columnheader")).toHaveCount(3);
 
-    // Each toolbar action hands focus back to the text; the next Escape only
-    // reaches the toolbar path once it has.
     await expect(editorText(page)).toBeFocused();
     await expect(page.getByRole("button", { name: "Add Row After" })).toBeEnabled();
     await focusToolbarControl(page, page.getByRole("button", { name: "Add Row After" }));
