@@ -269,6 +269,24 @@ Specs locate elements by role and accessible name and assert focus with
 chooser is the one allowed bypass: open it with a key, then
 `(await page.waitForEvent("filechooser")).setFiles(path)`.
 
+### Accessibility checks inside a Frame
+
+`e2e/support/frame.ts`'s `frameOf(iframe)` resolves an iframe's `Frame`, and
+`e2e/support/axe.ts`'s `expectNoAxeViolations(frame)` runs axe-core against it
+with the WCAG A/AA rules, failing with each violation's rule id, impact, target
+and help URL. The host cannot query a Plugin Frame (sandbox `allow-scripts`
+only, opaque origin, strict CSP), so axe is injected through the Frame's
+execution context rather than a script tag, which CSP would block.
+
+```ts
+const frame = await frameOf(page.locator('[data-plugin-frame="page"] iframe'));
+await expectNoAxeViolations(frame);
+```
+
+`axe-core` is a declared devDependency at the version already in the lockfile.
+The helper is support code, not a spec, so the keyboard-contract guard still
+forbids `evaluate` in `e2e/specs/**`.
+
 ### Driving the app by touch
 
 A `@touch` spec drives the phone the way a finger does and locates elements by

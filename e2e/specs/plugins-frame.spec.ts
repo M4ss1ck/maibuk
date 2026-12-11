@@ -1,5 +1,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
+import { expectNoAxeViolations } from "../support/axe";
 import { capture } from "../support/capture";
+import { frameOf } from "../support/frame";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { loggedRequests } from "../support/request-log";
 import { runPaletteCommand } from "../support/palette";
@@ -62,7 +64,11 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     await openFramePage(page);
     await expect(page.getByText(NOTICE)).toHaveCount(0);
     const frame = pageFrame(page);
-    await expect(frame.getByTestId("css-applied")).toHaveCSS("color", "rgb(12, 34, 56)");
+    await expect(frame.getByTestId("css-applied")).toHaveCSS("font-size", "20px");
+    await expect(frame.getByTestId("css-applied")).toHaveCSS(
+      "border-bottom-color",
+      "rgb(12, 34, 56)"
+    );
     await expect(frame.getByTestId("image")).toHaveText(/^[1-9]\d*$/);
     await capture(page, "plugin-frame-page");
     await expectNoLeak(before);
@@ -132,6 +138,33 @@ test.describe("Frame custom UI @wf:plugins-frame @sandbox", () => {
     const iframe = iframeElement(page, "page");
     await tabTo(page, iframe, { max: 80 });
     await expect(iframe).toBeFocused();
+  });
+
+  test("the Frame controls pass axe with no violations", async ({ page }) => {
+    await openFramePage(page);
+    const iframe = iframeElement(page, "page");
+    const frame = await frameOf(iframe);
+    await expect(frame.getByTestId("css-applied")).toHaveCSS("font-size", "20px");
+    await expect(frame.locator("html")).toHaveAttribute("lang", "en");
+    await expectNoAxeViolations(frame);
+
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
+    await expect(frame.getByTestId("scheme")).toHaveText("dark");
+
+    await tabTo(page, iframe, { max: 80 });
+    await expect(iframe).toBeFocused();
+    const toggle = frame.getByRole("switch", { name: "Notifications" });
+    await pressUntilFocused(page, "Tab", toggle, { max: 3 });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    const select = frame.getByRole("combobox", { name: "Reading speed" });
+    await pressUntilFocused(page, "Tab", select, { max: 3 });
+    await expect(select).toHaveValue("normal");
+    await page.keyboard.press("End");
+    await expect(select).toHaveValue("fast");
+    await expectNoAxeViolations(frame);
   });
 
   test("the Frame self-navigates to a data: document and logs nothing", async ({ page }) => {
