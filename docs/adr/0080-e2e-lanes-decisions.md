@@ -1072,13 +1072,19 @@ Governs: `e2e/run-steps.d.mts`
 
 ### buildWeb in e2e/run-steps.mjs fetches the dictation WASM first and builds to the caller chosen directory
 
-buildWeb in e2e/run-steps.mjs imports the vendored Moonshine WASM, so on a clean checkout it fetches that runtime first and caches it by digest, making later fetches no-ops. E2E_REUSE_BUILD=1 skips the whole build when iterating on specs only, and the frame-rate lane asks for sourcemaps to name the code behind a long animation frame. The outDir option lets a lane such as the Plugins bench build into its own directory so its VITE_PLUGIN_BENCH=1 flag never leaks into the E2E build, and env adds build time variables on top of the E2E only Built-in seed. Building before the fetch on a clean checkout or sharing the E2E output directory breaks the build or leaks lane flags into it.
+buildWeb in e2e/run-steps.mjs imports the vendored Moonshine WASM, so on a clean checkout it fetches that runtime first and caches it by digest, making later fetches no-ops. E2E_REUSE_BUILD=1 skips the whole build when iterating on specs only, and the frame-rate lane asks for sourcemaps to name the code behind a long animation frame. The outDir option lets a lane such as the Plugins bench build into its own directory so its VITE_PLUGIN_BENCH=1 flag never leaks into the E2E build, and env adds build time variables on top of the E2E only Built-in seed and Update seam flags. Building before the fetch on a clean checkout or sharing the E2E output directory breaks the build or leaks lane flags into it.
 
 Governs: `e2e/run-steps.mjs`
 
 ### buildWeb in e2e/run-steps.mjs compiles the E2E only Built-in seed in only for E2E builds
 
 buildWeb in e2e/run-steps.mjs sets VITE_BUILD_TARGET=web and VITE_E2E_BUILTIN_SEED=1 for the E2E web build. The E2E only Built-in seed in src/features/plugins/builtin.ts compiles in only there, and every other build drops it. Setting the seed in shared build paths ships test seed Plugins in builds that must not carry them.
+
+Governs: `e2e/run-steps.mjs`
+
+### buildWeb in e2e/run-steps.mjs compiles the E2E only Update seam in only for E2E builds
+
+buildWeb in e2e/run-steps.mjs sets VITE_E2E_UPDATE_SEAM=1 for the E2E web build. The E2E only Update seam in src/features/update/e2e-seam.ts, which exposes window.__maibukUpdateSeam for the Update specs, compiles in only there, and every other build drops it. Gating the seam on the Built-in seed flag tied two unrelated test seams together and hid which build actually installs the updater seam.
 
 Governs: `e2e/run-steps.mjs`
 
