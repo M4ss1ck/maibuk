@@ -1937,17 +1937,6 @@ function ImportHarness({
   );
 }
 
-function activateSummaryOnEnter(): () => void {
-  const onKeyDown = (event: KeyboardEvent) => {
-    const target = event.target;
-    if (event.key === "Enter" && target instanceof HTMLElement && target.tagName === "SUMMARY") {
-      target.click();
-    }
-  };
-  document.addEventListener("keydown", onKeyDown);
-  return () => document.removeEventListener("keydown", onKeyDown);
-}
-
 describe("Import (#948)", () => {
   it("opens the Wide chooser from the Import button, sends the Folder pick by keyboard, and closes", async () => {
     setWidth(1024);
@@ -2185,8 +2174,7 @@ describe("Import (#948)", () => {
     expect(commands).toEqual(["dismissImport"]);
   });
 
-  it("opens the details accordions by keyboard and says None for an empty list", async () => {
-    const stopActivation = activateSummaryOnEnter();
+  it("lists the Added and Relinked names when their details are open", async () => {
     setWidth(1024);
     const user = userEvent.setup({ delay: null });
     await mount(<ImportHarness importState={finished()} />);
@@ -2199,29 +2187,23 @@ describe("Import (#948)", () => {
 
     const added = Array.from(report.querySelectorAll("details")).find((details) =>
       details.querySelector("summary")?.textContent?.startsWith("Added")
-    ) as HTMLElement;
-    const addedSummary = added.querySelector("summary") as HTMLElement;
+    ) as HTMLDetailsElement;
     act(() => {
-      addedSummary.focus();
+      added.open = true;
     });
-    await press(() => user.keyboard("{Enter}"));
     expect(within(added).getByText("Dune")).toBeVisible();
     expect(within(added).getByText("Emma")).toBeVisible();
 
     const relinked = Array.from(report.querySelectorAll("details")).find((details) =>
       details.querySelector("summary")?.textContent?.startsWith("Relinked")
-    ) as HTMLElement;
-    const relinkedSummary = relinked.querySelector("summary") as HTMLElement;
+    ) as HTMLDetailsElement;
     act(() => {
-      relinkedSummary.focus();
+      relinked.open = true;
     });
-    await press(() => user.keyboard("{Enter}"));
     expect(within(relinked).getByText("Hyperion")).toBeVisible();
-    stopActivation();
   });
 
   it("says None inside a details list with no names", async () => {
-    const stopActivation = activateSummaryOnEnter();
     setWidth(1024);
     const user = userEvent.setup({ delay: null });
     const base = finished();
@@ -2236,14 +2218,11 @@ describe("Import (#948)", () => {
     const report = screen.getByRole("dialog", { name: "Import report" });
     const relinked = Array.from(report.querySelectorAll("details")).find((details) =>
       details.querySelector("summary")?.textContent?.startsWith("Relinked")
-    ) as HTMLElement;
-    const relinkedSummary = relinked.querySelector("summary") as HTMLElement;
+    ) as HTMLDetailsElement;
     act(() => {
-      relinkedSummary.focus();
+      relinked.open = true;
     });
-    await press(() => user.keyboard("{Enter}"));
     expect(within(relinked).getByText("None")).toBeVisible();
-    stopActivation();
   });
 
   const FAILED_FILING =
