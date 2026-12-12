@@ -65,6 +65,80 @@ describe("benchmarkEntries()", () => {
     ]);
   });
 
+  it("keeps the task name in the display name when one benchmark holds several tasks", () => {
+    const entries = benchmarkEntries({
+      testResults: [
+        {
+          assertionResults: [
+            {
+              benchmarks: [
+                {
+                  name: "compare parsers",
+                  tasks: [
+                    { name: "lib1", latency: { mean: 1, p99: 2, samplesCount: 10 } },
+                    { name: "lib2", latency: { mean: 3, p99: 4, samplesCount: 20 } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(entries.map((entry) => entry.displayName)).toEqual([
+      "compare parsers > lib1",
+      "compare parsers > lib2",
+    ]);
+  });
+
+  it("skips entries whose timing fields are missing instead of pushing undefined", () => {
+    expect(
+      benchmarkEntries({
+        files: [
+          {
+            groups: [
+              {
+                fullName: "x.bench.ts > group",
+                benchmarks: [
+                  { name: "broken", mean: 1, p99: 2, sampleCount: 3 },
+                  {
+                    name: "missing p99",
+                    mean: 1,
+                    p99: undefined as unknown as number,
+                    sampleCount: 3,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        testResults: [
+          {
+            assertionResults: [
+              {
+                benchmarks: [
+                  {
+                    name: "group > broken latency",
+                    tasks: [
+                      {
+                        name: "broken latency",
+                        latency: { mean: 1, p99: 2 } as unknown as {
+                          mean: number;
+                          p99: number;
+                          samplesCount: number;
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }).map((entry) => entry.name)
+    ).toEqual(["broken"]);
+  });
+
   it("returns no entries for an empty report", () => {
     expect(benchmarkEntries({})).toEqual([]);
     expect(benchmarkEntries({ files: [] })).toEqual([]);

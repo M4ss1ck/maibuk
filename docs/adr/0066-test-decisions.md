@@ -172,7 +172,7 @@ Governs: `src/test/integration/navigating-commands.suite.tsx`
 
 ### One test per screen and kind keeps the navigating sweep inside its time budget
 
-The exercised and seen sets in src/test/integration/navigating-commands.suite.tsx fill across one test per screen and Command kind because the whole sweep in one test took 3.5 minutes on CI. describe.sequential keeps the file order, and the last flagged test checks the union of exercised Commands. Merging the tests back together or reordering them breaks the time budget and empties the union check.
+The exercised and seen sets in src/test/integration/navigating-commands.suite.tsx fill across one test per screen and Command kind because the whole sweep in one test took 3.5 minutes on CI. `describe("navigating Commands (issue #319)", { concurrent: false }, ...)` keeps the file order (Vitest 5 removed the `describe.sequential` spelling), and the last flagged test checks the union of exercised Commands. Merging the tests back together or reordering them breaks the time budget and empties the union check.
 
 Governs: `src/test/integration/navigating-commands.suite.tsx`
 
