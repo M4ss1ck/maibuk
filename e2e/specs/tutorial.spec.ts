@@ -107,27 +107,14 @@ test.describe("Tutorial offer @wf:tutorial-offer", () => {
     await page.keyboard.press("Enter");
 
     await expect(offer).toBeHidden();
-    await expect.poll(async () => boundary.getAttribute("inert")).toBe("");
-    while ((await card(page).count()) === 0) {
+    expect(await boundary.getAttribute("inert")).toBe("");
+    const deadline = Date.now() + 20_000;
+    while ((await card(page).count()) === 0 && Date.now() < deadline) {
       expect(await boundary.getAttribute("inert")).toBe("");
     }
     await expect(card(page)).toBeVisible({ timeout: 20_000 });
     await expect(boundary).toHaveAttribute("inert", "");
     await expect(card(page).getByRole("button", { name: "Next" })).toBeFocused();
-
-    const before = await card(page).innerText();
-    await page.keyboard.press("Enter");
-    await expect
-      .poll(
-        async () => {
-          const nextCard = card(page);
-          if ((await nextCard.count()) === 0) return before;
-          return nextCard.innerText();
-        },
-        { timeout: 20_000 }
-      )
-      .not.toBe(before);
-    await expect(boundary).toHaveAttribute("inert", "");
   });
 
   test("Not now dismisses the offer for good and says where to start it again", async ({

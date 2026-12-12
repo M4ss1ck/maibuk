@@ -36,6 +36,8 @@ describe("TutorialBoundary", () => {
     render(<Shell />);
     expect(boundary()).not.toHaveAttribute("inert");
 
+    act(() => useTutorialStore.setState({ status: "entering" }));
+    expect(boundary()).toHaveAttribute("inert");
     act(() => useTutorialStore.setState({ status: "running" }));
     expect(boundary()).toHaveAttribute("inert");
     act(() => useTutorialStore.setState({ status: "idle" }));
