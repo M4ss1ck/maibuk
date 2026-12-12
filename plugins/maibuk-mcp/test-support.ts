@@ -90,13 +90,54 @@ export interface ConnectOptions {
   library?: TestLibrary;
 }
 
-async function waitForKey(storage: Map<string, unknown>, changedFrom?: string): Promise<string> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const value = storage.get("key");
-    if (typeof value === "string" && value !== "" && value !== changedFrom) return value;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+const KEY_WAIT_TIMEOUT_MS = 10_000;
+
+function storedKey(storage: Map<string, unknown>, changedFrom?: string): string | undefined {
+  const value = storage.get("key");
+  if (typeof value !== "string" || value === "" || value === changedFrom) return undefined;
+  return value;
+}
+
+type KeyListener = () => void;
+
+const keyListeners = new WeakMap<Map<string, unknown>, Set<KeyListener>>();
+
+function onKeySet(storage: Map<string, unknown>, listener: KeyListener): () => void {
+  let listeners = keyListeners.get(storage);
+  if (listeners === undefined) {
+    const set = storage.set;
+    const registered = new Set<KeyListener>();
+    keyListeners.set(storage, registered);
+    storage.set = (key, value) => {
+      const result = set.call(storage, key, value);
+      for (const notify of [...registered]) notify();
+      return result;
+    };
+    listeners = registered;
   }
-  throw new Error("The MCP Key was not stored");
+  const registered = listeners;
+  registered.add(listener);
+  return () => registered.delete(listener);
+}
+
+function waitForKey(storage: Map<string, unknown>, changedFrom?: string): Promise<string> {
+  const stored = storedKey(storage, changedFrom);
+  if (stored !== undefined) return Promise.resolve(stored);
+
+  return new Promise<string>((resolve, reject) => {
+    let stop = () => {};
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error("The MCP Key was not stored"));
+    }, KEY_WAIT_TIMEOUT_MS);
+    stop = onKeySet(storage, () => {
+      const value = storedKey(storage, changedFrom);
+      if (value === undefined) return;
+      stop();
+      clearTimeout(timer);
+      resolve(value);
+    });
+  });
 }
 
 export function waitForStoredKey(storage: Map<string, unknown>): Promise<string> {
