@@ -699,6 +699,19 @@ export async function waitForToggleEchoHighlightsRunnable(
   }
 }
 
+const ECHOES_HIGHLIGHTS_TIMEOUT_MS = 15_000;
+
+export async function waitForEchoesHighlights(
+  page: FramePage,
+  timeoutMs: number = ECHOES_HIGHLIGHTS_TIMEOUT_MS
+): Promise<void> {
+  try {
+    await waitVisible(pluginHighlight(page).first(), timeoutMs);
+  } catch {
+    throw new Error("Echoes' highlights never turned on after its toggle command became runnable");
+  }
+}
+
 const typingWithEchoes: FrameDriver = {
   async prepare(ctx) {
     const { page } = ctx;
@@ -707,14 +720,7 @@ const typingWithEchoes: FrameDriver = {
     await openBookInGallery(ctx, PERF_BOOK.title, editorText(page));
     await waitForToggleEchoHighlightsRunnable(page, editorText(page));
     await page.keyboard.press("Alt+F7");
-    const marks = pluginHighlight(page);
-    try {
-      await waitVisible(marks.first(), 15_000);
-    } catch {
-      throw new Error(
-        "Echoes' highlights never turned on after its toggle command became runnable"
-      );
-    }
+    await waitForEchoesHighlights(page);
     await page.keyboard.press("ControlOrMeta+End");
     for (let i = 0; i < 12; i++) await page.keyboard.press("PageUp");
     await page.keyboard.press("End");

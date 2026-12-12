@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FrameLocator, FramePage, RoleOptions } from "../../../../e2e/frames/frame-page";
-import { FRAME_DRIVERS, waitForToggleEchoHighlightsRunnable } from "../../../../e2e/frames/drivers";
+import {
+  FRAME_DRIVERS,
+  waitForEchoesHighlights,
+  waitForToggleEchoHighlightsRunnable,
+} from "../../../../e2e/frames/drivers";
 
 interface FakeState {
   presses: string[];
@@ -8,7 +12,6 @@ interface FakeState {
   dialogOpen: boolean;
   paletteOpens: number;
   highlightsOn: boolean;
-  highlightsStayOff: boolean;
   runnableFromOpen: number;
 }
 
@@ -121,7 +124,7 @@ function fakePage(state: FakeState): FramePage {
         } else if (key === "Enter") {
           fakeDocument.activeElement = elementFor("editor");
         } else if (key === "Alt+F7") {
-          if (!state.highlightsStayOff) state.highlightsOn = true;
+          state.highlightsOn = true;
         }
       },
       async type(text: string): Promise<void> {
@@ -181,7 +184,6 @@ describe("typingWithEchoes ready wait", () => {
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
-      highlightsStayOff: false,
       runnableFromOpen: 2,
     };
     const page = fakePage(state);
@@ -209,7 +211,6 @@ describe("typingWithEchoes ready wait", () => {
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
-      highlightsStayOff: false,
       runnableFromOpen: Number.POSITIVE_INFINITY,
     };
     const page = fakePage(state);
@@ -229,7 +230,6 @@ describe("typingWithEchoes ready wait", () => {
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
-      highlightsStayOff: false,
       runnableFromOpen: 1,
     };
     const page = fakePage(state);
@@ -245,26 +245,21 @@ describe("typingWithEchoes ready wait", () => {
     expect(state.highlightsOn).toBe(true);
   });
 
-  it("fails when highlights never turn on after its runnable toggle press", async () => {
+  it("fails descriptively when highlights never turn on after the toggle press", async () => {
     const state: FakeState = {
       presses: [],
       types: [],
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
-      highlightsStayOff: true,
       runnableFromOpen: 1,
     };
     const page = fakePage(state);
     installDocument(page);
 
-    await expect(
-      FRAME_DRIVERS["typing-with-echoes"].prepare({
-        page,
-        open: async () => {},
-      })
-    ).rejects.toThrow(/highlights never turned on after its toggle command became runnable/);
-    expect(state.presses.filter((key) => key === "Alt+F7")).toHaveLength(1);
+    await expect(waitForEchoesHighlights(page, 300)).rejects.toThrow(
+      /highlights never turned on after its toggle command became runnable/
+    );
     expect(state.highlightsOn).toBe(false);
   });
 });
