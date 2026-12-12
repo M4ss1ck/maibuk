@@ -5,11 +5,11 @@ import {
   getPluginItemMenuEntries,
   getPluginPage,
   getPluginPages,
+  getKnownCanvasReferenceSource,
   getPluginSidebarEntries,
   resetPluginContributionsForTests,
 } from "@/features/plugins/contributions-registry";
 import { registerPluginContributions } from "@/features/plugins/contributions";
-import { getKnownCanvasReferenceSource } from "@/features/plugins/contributions-registry";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginFolder, PluginManifest } from "@/features/plugins/types";
 import { getPluginSettingsOwners, getPluginSettingsRows } from "@/features/settings/rows";
