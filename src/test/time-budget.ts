@@ -24,6 +24,4 @@ export function allowedTimeouts(file: string): number[] {
   return exception ? [TEST_TIMEOUT_MS, exception.timeoutMs] : [TEST_TIMEOUT_MS];
 }
 
-export const FIXED_WAIT_BASELINE: Readonly<Record<string, number>> = {
-  "src/test/support/frames/probe.ts": 1,
-};
+export const FIXED_WAIT_BASELINE: Readonly<Record<string, number>> = {};
