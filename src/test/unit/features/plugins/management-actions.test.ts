@@ -299,6 +299,32 @@ describe("Plugin management actions: remove", () => {
     expect(clearPluginStorage).not.toHaveBeenCalled();
   });
 
+  it("removes an approval carrying a startup error, leaving no approval record", async () => {
+    const folder = pluginFolder({}, { id: "tracer", name: "Tracer" });
+    const dir = makeDirectory("web", [folder]);
+    savePluginApproval({
+      pluginId: folder.name,
+      pinnedHash: await hashPluginDirectory(folder.files),
+      granted: [],
+      enabled: true,
+      approvedVersion: "1.0.0",
+      approvedPermissions: { required: [], optional: [] },
+      approvedFiles: {},
+      startupError: "engine-init-failed",
+    });
+    const store = makeStore(dir.adapter);
+    await store.getState().refresh();
+    expect(getPluginApproval("tracer")?.startupError).toBe("engine-init-failed");
+
+    await store.getState().remove("tracer", { deleteData: false });
+
+    expect(getPluginApproval("tracer")).toBeNull();
+    expect(getKnownPlugin("tracer")?.removed).toBe(true);
+    const entry = store.getState().plugins.tracer;
+    expect(entry.removed).toBe(true);
+    expect(entry.approval).toBeNull();
+  });
+
   it("cancels the Plugin's pending System Notifications", async () => {
     const folder = pluginFolder({}, { id: "tracer", name: "Tracer" });
     const dir = makeDirectory("web", [folder]);
