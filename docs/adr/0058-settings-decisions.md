@@ -64,7 +64,7 @@ Governs: `src/components/settings/useOutlineMotion.ts`
 
 ### The Settings outline jump settles from its scroll events, never from a timer armed at the jump
 
-jumpTo in src/components/settings/useSettingsOutline.ts arms no settle timer. A jump settles when scrollend fires (#1158), or JUMP_SETTLE_MS after the last scroll event once the jump's first scroll event has arrived, or at once when the jump itself knows it cannot move the scroller (no card, or the clamped target is the current position). A timer armed at the jump held for a fixed start wait, and a row reveal or layout shift that started scrolling after it expired handed the selection to the spy mid-jump. Row jumps settle from the same scroll signals, because the reveal scrolls the row into view; a row jump that never moves the scroller keeps its pin through the author's first scroll and settles after a full quiet window of no scrolling. Starting a jump cancels any settle timer a previous jump armed, so a stale timer cannot settle the new jump.
+jumpTo in src/components/settings/useSettingsOutline.ts arms no settle timer. A jump settles on scrollend (#1158), or JUMP_SETTLE_MS after the last scroll event once its first scroll has arrived, or at once when it cannot move the scroller. A timer armed at the jump, held for a fixed start wait, could expire before a row reveal or layout shift began scrolling, and then hand the selection to the spy mid-jump. Row jumps settle from the same signals. A row jump that never moves the scroller keeps its pin through the author's first scroll, then settles after a quiet window. Starting a jump cancels any settle timer a previous jump armed.
 
 Governs: `src/components/settings/useSettingsOutline.ts`
 
@@ -421,15 +421,3 @@ Governs: `src/features/settings/types.ts`
 Settings.pluginDevelopmentMode in src/features/settings/types.ts names the Plugin development switch. The setting stays on this device and starts off, and a watched folder completed build reloads the Plugin automatically while the switch is on. Syncing the setting spreads development reload behavior to devices that never enable it.
 
 Governs: `src/features/settings/types.ts`
-
-### The Reset settings test mocks only the database handle
-
-mockGetDatabase in src/test/unit/features/settings/reset-all.test.ts replaces only getDatabase in the db module, spreading the real module for everything else. The real Plugin storage module therefore reads and writes the test database, so the test that Plugin Library data survives can prove a Reset settings run leaves that data intact. Mocking the storage module itself makes the survival assertion hollow.
-
-Governs: `src/test/unit/features/settings/reset-all.test.ts`
-
-### pluginEntry seeds only the fields Plugin cards read
-
-pluginEntry in src/test/unit/features/settings/settings-runtime.test.ts builds a PluginManagementEntry seeded with only the fields the Plugin cards read. Tests use it to name cards without supplying a full manifest. Adding fields no card reads lets a test pass on data the card never uses and hides a missing-field failure in the card.
-
-Governs: `src/test/unit/features/settings/settings-runtime.test.ts`

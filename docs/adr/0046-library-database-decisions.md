@@ -296,23 +296,6 @@ In src/features/books/write.ts, deleteBookRow and removeBookRow pass the bookDep
 
 Governs: `src/features/books/write.ts`
 
-### Tables with a book_id that survive a Book delete are listed in BOOK_ID_TABLES_THAT_SURVIVE
-
-In src/test/unit/features/books/delete-dependents-cover-schema.test.ts, BOOK_ID_TABLES_THAT_SURVIVE names each table that carries book_id but that bookDependentDeletes in src/features/books/write.ts must not delete, with the reason it survives. The guard holds the delete list to the created schema, so any other book_id table must be deleted with the Book. Dropping the exception list lets a surviving table be deleted with its Book or lets a new table orphan rows on the web.
-
-Governs: `src/test/unit/features/books/delete-dependents-cover-schema.test.ts`
-
-### book_version_chapters survives a Chapter delete because it belongs to a Version
-
-In src/test/unit/features/books/delete-dependents-cover-schema.test.ts, CHAPTER_ID_TABLES_THAT_SURVIVE lists book_version_chapters as the one table naming a Chapter that chapterDependentDeletes in src/features/chapters/write.ts does not delete. The manifest rows belong to a Version, and SWEEP_VERSION_CONTENT in src/features/versions/content-store.ts removes rows no Version references. Deleting them with the live Chapter destroys Version content the Version still owns.
-
-Governs: `src/test/unit/features/books/delete-dependents-cover-schema.test.ts`
-
-### Backup test entries take strictly increasing timestamps from a counter
-
-In src/test/unit/features/backup/backup-concurrency.test.ts and src/test/unit/features/backup/backup-service.test.ts, createMockAdapter stamps each saved entry with new Date(Date.now() + counter++ * 1000) from a local counter. The strictly increasing createdAt values keep Backup list ordering deterministic, so sort assertions never depend on two saves landing in the same millisecond. Stamping with plain Date.now() makes same-millisecond saves tie and flakes the ordering.
-
-Governs: `src/test/unit/features/backup/backup-concurrency.test.ts`, `src/test/unit/features/backup/backup-service.test.ts`
 ### Rejects stale book reads by ticket and epoch
 
 src/features/books/store.ts applyRead and readFreshBooks reject a read issued before a newer applied read or a store write, so fresher books state stays in place.

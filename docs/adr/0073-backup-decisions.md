@@ -50,7 +50,7 @@ restoreBackupInner in src/features/backup/backup-service.ts awaits flushPendingE
 
 Governs: `src/features/backup/backup-service.ts`
 
-### Restore reads the Backup through the adapter before any restore work begins
+### Restore reads the Backup through the adapter before it replaces any data
 
 restoreBackupInner in src/features/backup/backup-service.ts reads the file with adapter.readBackup inside a try that throws BACKUP_CORRUPT. Adapter reads enforce checksum verification before returning SQL content. Reading later or bypassing the adapter lets corrupted SQL reach statement extraction and replacement.
 

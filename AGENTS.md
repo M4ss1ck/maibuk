@@ -14,7 +14,8 @@ This file holds only what every task needs. The rest sits behind these pointers;
 
 | When                                                                                                                                       | Read                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Before naming anything (identifiers, UI copy, test names, commits) or proposing a restructure                                             | `GLOSSARY.md`, `docs/adr/`, then `CODING_STANDARDS.md` "Domain language"                 |
+| Before naming anything (identifiers, UI copy, test names, commits) or proposing a restructure                                             | `GLOSSARY.md`, then `CODING_STANDARDS.md` "Domain language"                              |
+| Before changing, moving, or restructuring a file                                                                                           | The ADRs in `docs/adr/` whose `Governs:` names it (grep for its path)                     |
 | Before writing a hook, utility, helper, component, store, or feature module, or when asking "is there already a helper for X?"            | `docs/agents/utilities-and-components.md`                                                |
 | Before UI, styling, or layout work                                                                                                         | `docs/agents/design.md`                                                                  |
 | Before building or changing interactive UI, an action, a shortcut, or a menu entry                                                         | `CODING_STANDARDS.md` "Keyboard and accessibility"                                       |

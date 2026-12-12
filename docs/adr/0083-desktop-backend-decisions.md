@@ -391,3 +391,9 @@ Governs: `src-tauri/src/window_restore.rs` symbol `show_main_window`
 In src-tauri/src/window_restore.rs, the unsafe `gdk_x11_get_server_time` call runs only for a realized X11 GDK window on the GTK main thread with property change events enabled above it. Those conditions are the safety basis for the FFI call in `show_main_window`. Moving the call to another thread, window type, or event setup breaks that safety basis.
 
 Governs: `src-tauri/src/window_restore.rs` symbol `gdk_x11_get_server_time`
+
+### Updater permissions stay limited to Linux and Windows capabilities
+
+`src-tauri/capabilities/updater.json` grants updater permissions only on linux and windows, and `src/test/unit/update-release-config.test.ts` requires `src-tauri/capabilities/desktop.json`, whose platforms include macOS, to carry no updater permission. tauri-build rejects a permission whose plugin is absent on the target, and the updater plugin is not built for macOS. Adding updater to the desktop capability breaks the macOS build at tauri-build.
+
+Governs: `src-tauri/capabilities/updater.json`

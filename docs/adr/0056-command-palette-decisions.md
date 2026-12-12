@@ -16,7 +16,7 @@ Governs: `src/components/command-palette/CommandPalette.tsx`
 
 ### A chosen Command Palette Command waits on the modal-closed and binding signals, not timers
 
-choose and openResult in src/components/command-palette/CommandPalette.tsx await waitForModalClosed(id) from src/components/ui/modal-store.ts for the palette's own Modal (the topmost registered id when the choice is made), instead of a setTimeout(0) and bounded retries: the Modal unmounts and unregisters there, which lifts the shortcuts gate, and waiting on that id rather than on zero Modals cannot hang on an unrelated dialog. openResult then flushes pending edits and navigates. choose restores the opener's focus and, only when restoreOpenerFocus actually landed focus on the opener, awaits waitForCommandBindingOrSettle(id) from src/lib/command-runner.ts: it resolves once the Command's live state is not hidden, or when bindings next change and settle with the Command still hidden, so a Command whose binding is gone falls through to runCommand's unavailable outcome instead of hanging. When focus could not be restored (the opener left the document, is disabled, or the palette reopened), the wait is skipped and runCommand decides on whatever binding lives then. A palette reopened during the waits also stops the choice before runCommand. useShortcuts in src/lib/shortcuts.ts and the editor command source in src/components/editor/editor-command-source.ts call notifyCommandBindingsChanged() after their effective bindings change (registering and unregistering a source notify too), which is the signal the wait listens to; a source that mutates its bindings without notifying leaves the wait pending, so the notify is the obligation that comes with registering a source.
+choose and openResult in src/components/command-palette/CommandPalette.tsx await `waitForModalClosed(id)` from src/components/ui/modal-store.ts for the palette's own Modal, instead of a setTimeout(0) and bounded retries. Unmounting that Modal lifts the shortcuts gate, and waiting on its id cannot hang on an unrelated dialog. When restoreOpenerFocus lands focus on the opener, choose then awaits `waitForCommandBindingOrSettle(id)` from src/lib/command-runner.ts. It resolves once the Command is not hidden, or when bindings next change and it is still hidden. A Command with no binding therefore reaches runCommand's unavailable outcome instead of hanging. useShortcuts and the editor command source call notifyCommandBindingsChanged() after their bindings change. A source that mutates bindings without notifying leaves the wait pending.
 
 Governs: `src/components/command-palette/CommandPalette.tsx`
 
@@ -86,23 +86,6 @@ PaletteRow in src/components/command-palette/CommandPalette.tsx sets aria-disabl
 
 Governs: `src/components/command-palette/CommandPalette.tsx`
 
-### Palette SELECT recording resets at each read and keeps issue order
-
-selects in src/test/unit/features/command-palette/load-entities.test.ts records the Command Palette own SELECTs since the last read in the order it issued them. The reset and order are what let readPalette attribute each SQL statement to one palette read. Keeping stale SELECTs or reordering them would make the issued SQL assertions describe the wrong read.
-
-Governs: `src/test/unit/features/command-palette/load-entities.test.ts`
-
-### List view snapshots are taken before the Command Palette is first opened
-
-viewBooks, viewNotes and viewCanvases in src/test/unit/features/command-palette/load-entities.test.ts hold what each list view holds before the palette is ever opened. That precondition is the baseline the palette read is compared against. Taking the snapshot after opening would let palette loading change the baseline and hide the SELECTs it issues.
-
-Governs: `src/test/unit/features/command-palette/load-entities.test.ts`
-
-### Declared settings rows are widened so platform filtering can read optional fields
-
-allRows in src/test/unit/features/command-palette/settings-items.test.ts returns every declared settings row widened so optional fields are readable. Platform filtering in the settings item tests reads those optional fields on rows from every section. Keeping the narrow declared row shape would make the off-platform rows unreadable to the test.
-
-Governs: `src/test/unit/features/command-palette/settings-items.test.ts`
 ### Command snapshot is frozen before opening
 
 src/features/command-palette/command-items.ts BuildCommandItemsOptions.snapshot carries bound Command state read before the palette opened, and buildCommandItems lists commands from that frozen map.
@@ -201,7 +184,7 @@ Governs: `src/features/command-palette/palette-index.ts`
 
 ### The ordered scan runs only when the folded query is longer than one UTF-16 code unit
 
-scoreEntry in src/features/command-palette/palette-index.ts runs isSubsequence over the folded label plus terms only when foldedQuery.length > 1. The length is counted in UTF-16 code units, so an astral character such as an emoji (length 2) runs the scan; that is harmless, just not the single-character fast path. A one-code-unit query skips the scan because fuzzysort's bitflags reject a single-character miss faster than walking the haystack would, and the scan can never reject a query fuzzysort would accept: a query that matches one label or term is already an ordered subsequence of their concatenation. The palette index tests pin the observable results: a single-character query still returns the entries whose label or terms contain it and none that do not (that holds with or without the scan), and a spy on fuzzysort.single proves a multi-character query rejected by the scan never reaches fuzzysort, so deleting the scan fails the test. The speed the skip buys is measured by the palette bench budget (pnpm bench:palette); widening the guard to single-character queries would trade that measured win for an unmeasured one until a benchmark says otherwise.
+scoreEntry in src/features/command-palette/palette-index.ts runs isSubsequence over the folded label plus terms only when foldedQuery.length > 1, in UTF-16 code units. A one-code-unit query skips the scan, because fuzzysort's bitflags reject a single-character miss faster than walking the haystack. The scan never rejects a query fuzzysort would accept, since a query matching one label or term is already an ordered subsequence of their concatenation. A spy on fuzzysort.single proves a multi-character query rejected by the scan never reaches fuzzysort, so deleting the scan fails the test. The gain is measured by pnpm bench:palette, and widening the guard would trade it for an unmeasured one.
 
 Governs: `src/features/command-palette/palette-index.ts`
 

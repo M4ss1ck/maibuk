@@ -212,43 +212,11 @@ In src-tauri/src/dictation/runner.rs, language_runs gives a single language mode
 
 Governs: `src-tauri/src/dictation/runner.rs` symbol `language_runs`
 
-### The Dictation protocol fixtures mirror the Rust protocol tests
-
-The events constant in src/test/unit/features/dictation/protocol-parity.test.ts holds typed literals for the same JSON read by the tests in src-tauri/src/dictation/protocol.rs. A TypeScript protocol change fails typecheck on those literals, and serde drift fails the Rust round-trip. Replacing the literals with values derived from one side removes the drift check between the two protocols.
-
-Governs: `src/test/unit/features/dictation/protocol-parity.test.ts`
-
 ### The Dictation Session notifies subscribers only when its snapshot changes
 
 In src/features/dictation/session.ts, set() notifies subscribers only when a snapshot patch changes a value. Editors re-register whenever TipTap recreates them, and notifying on every register re-renders editors into a loop that stalls route changes. Always notifying brings that loop back.
 
 Governs: `src/features/dictation/session.ts`
-
-### Voice Command vocabulary gates derive their languages from the model catalog
-
-In src/test/unit/features/dictation/voice-commands.test.ts, LANGUAGES derives every language from MODEL_CATALOG instead of listing languages by hand. The vocabulary tests iterate LANGUAGES and require a full VOICE_VOCABULARY for each one, so a language added to the catalog without a vocabulary fails the gate. Hardcoding the list would let a new catalog language ship without a vocabulary and leave the gate green.
-
-Governs: `src/test/unit/features/dictation/voice-commands.test.ts`
-
-### App-tier whole-line dictation phrases are checked against the production interpreter
-
-In src/test/unit/features/dictation/phrase-conformance.test.ts, the app-tier whole-line phrases (issue #324) are each recorded whole and scored whole, never inferred. Every line was checked against the production interpreter: each is a whole-line voice_command or a Click by Name the registry really derives (defaultWholeLinePhrases), including the Spanish labels. Adding a line the interpreter does not derive asserts coverage the production registry never had.
-
-Governs: `src/test/unit/features/dictation/phrase-conformance.test.ts`
-
-### bindCycleDictationShortcut in e2e/specs/dictation.spec.ts binds Alt+L through the Shortcut Editor because the Command has no Default Shortcut
-
-Cycle Dictation language has no Default Shortcut in the command registry. bindCycleDictationShortcut in e2e/specs/dictation.spec.ts therefore opens the real Shortcut Editor and records Alt+L there, which is the only way the Command receives a key. Pressing Alt+L without that binding cycles nothing.
-
-Governs: `e2e/specs/dictation.spec.ts`
-
-### Switching Dictation Language tabs in e2e/specs/dictation-spoken-punctuation.spec.ts remounts the panel and re-collapses the Spoken punctuation list
-
-Switching language tabs remounts the Dictation panel in the settings UI. The list therefore starts collapsed again after a switch, so the test in e2e/specs/dictation-spoken-punctuation.spec.ts expands the English list a second time before asserting its switch. Assuming the expanded list survives the switch fails on the remount.
-
-Governs: `e2e/specs/dictation-spoken-punctuation.spec.ts`
-
-Decisions recovered from src/features/dictation/ under issue 1193 follow.
 
 ### The Dictation Model catalog in catalog.ts is generated data with pinned sources
 

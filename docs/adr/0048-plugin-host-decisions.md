@@ -100,9 +100,9 @@ Governs: `src/lib/platform/web/plugins.ts`
 
 ### The web Plugin install replaces its folder through staged sidecar copies
 
-OPFS has no directory rename, so `installPluginFolder` in src/lib/platform/web/plugins.ts writes the new files to `<id>.next`, verifies that folder's file list and `h1:` directory hash against the incoming files, and records the hash in `<id>.next.hash`. It then copies any installed folder to `<id>.prev`, verifies it, and records its hash in `<id>.prev.hash`, before removing `<id>` and copying the staged files into place and verifying that copy too. Only then are the sidecars deleted. A caught failure before the swap leaves the installed folder untouched; a caught failure during or after the swap removes the partial folder and restores the verified `<id>.prev` copy when one exists.
+OPFS has no directory rename, so `installPluginFolder` in src/lib/platform/web/plugins.ts stages the new files in `<id>.next` and verifies them against a directory hash. It then moves the installed folder to `<id>.prev`, swaps the staged files in, and verifies again before deleting the sidecars. A failure before the swap leaves the install untouched. A failure after it restores the verified `<id>.prev` copy.
 
-`recoverStagedFolders` runs once per web adapter before its first operation. For each leftover `<id>.next` it settles the folder in this order: if `<id>` already hashes to the `<id>.next.hash` value the swap had finished and only the sidecars are deleted; else if `<id>.prev` verifies against `<id>.prev.hash` that copy is put back, so the previous install loads; else if `<id>.next` verifies against its hash it is promoted into place; otherwise every sidecar is discarded and `<id>` is left as it was. Leftover `<id>.prev` folders and hash files are swept only when no `<id>.next` remains, and never for an id with an install in flight. Legacy `.install-<id>-<time>` staging folders from the pre-sidecar installer are discarded the same way. Recovery copy failures remove the partial folder, announce the id, and keep the verified sidecars for the next startup.
+`recoverStagedFolders` runs once per web adapter before its first operation. It settles each leftover `<id>.next` by hash: a finished swap is cleaned up, a verified `<id>.prev` is restored, a verified `<id>.next` is promoted, and anything else is discarded. Without the sidecars, a failure mid-swap leaves no verified copy to restore.
 
 Governs: `src/lib/platform/web/plugins.ts`
 
@@ -454,9 +454,9 @@ release in createMemoryPluginFileGrantStore (src/features/plugins/file-grants.ts
 
 Governs: `src/features/plugins/file-grants.ts`
 
-### The host refuses to save a Plugin file with no extension or an executable or installer extension
+### The host refuses to save a Plugin file with no extension or a common executable or installer extension
 
-saveNameError in src/features/plugins/file-save.ts refuses a files.save name with no extension or whose extension, compared case-insensitively, is in SAVE_EXTENSION_BLOCKLIST (exe, msi, bat, cmd, com, scr, ps1, sh, app, dmg, pkg, deb, rpm, appimage, desktop, jar, lnk); html and svg stay allowed. The author's click on a save dialog must never write a program or installer a Plugin chose, so shrinking the list or skipping the check lets a Plugin plant an executable through an approved save.
+saveNameError in src/features/plugins/file-save.ts refuses a files.save name with no extension or whose extension, compared case-insensitively, is in SAVE_EXTENSION_BLOCKLIST. The list catches common executables and installers early; it is not exhaustive and not a security boundary. The author's approval of the save dialog is the boundary, and Plugins may save other formats (ADR 0087).
 
 Governs: `src/features/plugins/file-save.ts`
 
@@ -528,7 +528,7 @@ Governs: `src/features/plugins/launch.ts`
 
 ### The launch sync replaces only untouched Built-in copies and never reinstalls a removed one
 
-syncBuiltInPlugins in src/features/plugins/launch.ts runs before the management store first classifies Plugins and makes the Plugin Directory hold each supported Built-in's shipped copy: a missing copy is installed and pre-granted but off, an untouched copy (its hash equals the shipped hash recorded in its approval) is replaced and re-pinned silently on an app update, and any other hash, including one with no recorded shipped hash, is an edited copy left for the store's Modified + Update available review. A Built-in the author removed (known record removed) is never reinstalled, and one Built-in's failure never stops the rest or the launch. Replacing an edited copy would discard the author's changes, and treating it as untouched would run code the author never reviewed under an old pin (ADR 0020).
+`syncBuiltInPlugins` in src/features/plugins/launch.ts runs before the management store classifies Plugins. It makes the Plugin Directory hold each supported Built-in's shipped copy. A missing copy is installed and pre-granted but off. An untouched copy, whose hash matches the shipped hash in its approval, is replaced and re-pinned silently on app update. Any other hash, including one with no recorded shipped hash, is an edited copy left for the store's review. A Built-in the author removed is never reinstalled, and one failure never stops the rest. Replacing an edited copy would discard the author's changes. Treating it as untouched would run code the author never reviewed under an old pin (ADR 0020).
 
 Governs: `src/features/plugins/launch.ts`
 
@@ -750,7 +750,7 @@ Governs: `src/features/plugins/manifest-constants.ts`
 
 ### PluginManifest carries PluginPermissionId by type override, not by the Zod schema
 
-`PluginManifest` in src/features/plugins/types.ts is the output of pluginManifestSchema with `permissions` replaced: a homomorphic mapped type over the inferred output drops the `permissions` key (preserving the catchall index signatures and every other field), and the replacement field declares `required` and `optional` as `PluginPermissionId[]`. The schema in src/features/plugins/manifest-schema.ts keeps both lists as `string[]`, so the generated JSON Schema for Plugin authors and the Zod error reporting do not change; `validateManifestValue` in src/features/plugins/manifest-validate.ts casts the parsed data to `PluginManifest` once, and that cast is discarded with the manifest whenever `collectProblems` reports a problem, so no typed manifest escapes validation. Tightening the schema itself (an enum union plus a `network:` pattern) would move unknown-Permission failures into Zod with different messages and paths, publish the enum and pattern where `pluginManifestSchema` publishes plain `string`, and duplicate the per-entry messages the validator owns (#1208). The permission rules have one home: `PLUGIN_PERMISSION_NAMES`, the network host pattern, and the `isPluginPermissionId` predicate live in src/features/plugins/manifest-constants.ts, read by the validator's `permissionProblem`, by `PluginPermissionName` in types.ts, and by the approvals reader in src/features/plugins/approvals.ts, which filters stored strings through the predicate instead of asserting them, so a stored approval naming a retired Permission drops that entry rather than presenting it as validated to `diffPluginPermissions`.
+`PluginManifest` in src/features/plugins/types.ts is the inferred output of pluginManifestSchema with `permissions` replaced by `PluginPermissionId[]` through a mapped type. The schema keeps both lists as `string[]`, so the generated JSON Schema for authors and the Zod error reporting stay the same. `validateManifestValue` in src/features/plugins/manifest-validate.ts casts once, and that cast is discarded whenever `collectProblems` reports a problem. Tightening the schema would move unknown-Permission failures into Zod with different messages, and publish an enum and pattern where it publishes plain `string`. The permission rules live in src/features/plugins/manifest-constants.ts. Approvals filter stored strings through `isPluginPermissionId`, so a retired Permission drops out instead of appearing validated.
 
 Governs: `src/features/plugins/types.ts`, `src/features/plugins/manifest-validate.ts`, `src/features/plugins/manifest-constants.ts`, `src/features/plugins/approvals.ts`
 
@@ -816,7 +816,7 @@ Governs: `src/features/plugins/runtime.ts`
 
 ### The init message is the first message the host posts on a Plugin's port
 
-startPlugin in src/features/plugins/runtime.ts posts PLUGIN_INIT_MESSAGE, carrying startReason when there is one, on the Plugin's MessagePort before runStartup sends the health check or any other host message. A Plugin reads the reason it was started (a Restore or a Reset as opposed to a plain launch, #400, #445) from it, and the SDK exposes it as client.activation; a raw-wire Plugin ignores it. The SDK also exposes client.activated, a promise that settles once the message has been handled, with or without a startReason, and also settles when the Plugin is stopped first, so a Plugin can await the activation instead of polling client.activation (the MCP Plugin's key setup, #1261). Posting it after the health check lets a Plugin's setup run before it knows why it started.
+startPlugin in src/features/plugins/runtime.ts posts PLUGIN_INIT_MESSAGE, with startReason when there is one, before runStartup sends the health check or any other host message. A Plugin reads why it started (a Restore or Reset rather than a plain launch) from it. The SDK exposes this as client.activation. client.activated settles once the message is handled, or when the Plugin stops first, so setup can await it instead of polling. Posting the message after the health check would let setup run before the Plugin knows why it started.
 
 Governs: `src/features/plugins/runtime.ts`
 
@@ -838,9 +838,9 @@ createPluginFrame in src/features/plugins/sandbox.ts starts a classic Worker fro
 
 Governs: `src/features/plugins/sandbox.ts`
 
-### The sandbox prelude holds boot and init until it has both, and detaches after the first boot
+### The sandbox prelude holds boot and init until it has both, then gives the message path to the Plugin before its code runs
 
-WORKER_PRELUDE in src/features/plugins/sandbox.ts buffers the boot and init messages until both arrive, imports the entry, then hands the init message with its MessagePort to the Plugin's onmessage or dispatches a fresh event for a Plugin that used addEventListener. The first boot detaches the prelude for good, because a Plugin using addEventListener leaves the prelude as onmessage and a replayed init would re-enter boot forever. Removing the detach hangs those Plugins in a boot loop, and handing init over before the entry loads drops it.
+PRELUDE_SOURCE in src/features/plugins/sandbox.ts buffers the boot and init messages until both arrive. It then sets self.onmessage to null, imports the entry, and replays the buffered init with its MessagePort to the handler the Plugin installed on onmessage, or dispatches a fresh event for a Plugin that used addEventListener. Clearing onmessage before the import lets the Plugin's own handler take every later message without the prelude in the path, and the booted flag makes any second boot or init a no-op. Replaying init before the entry has loaded would drop it, because no Plugin handler exists yet.
 
 Governs: `src/features/plugins/sandbox.ts`
 
@@ -1380,7 +1380,7 @@ Governs: `src/features/plugins/conformance/seam.ts`
 
 ### runCommand swallows the broker rejection of a terminal Command and waits for its report
 
-runCommand in src/features/plugins/conformance/seam.ts catches the broker request error. A terminal Command stops the Plugin before it can reply, so the rejection is not the outcome. observeCommand in src/features/plugins/conformance/command-report.ts registers the wait for the `hostile <command>` report before the request and reads the report only when the notifications.show handler records it, the Plugin stops, or COMMAND_REPORT_BUDGET_MS elapses after the request settles, because a broker answer that settles before the report is recorded would otherwise read an empty report and misclassify the observation as escaped, and a budget started before the request would drop a report a long request recorded before answering. A stop during the wait resolves it as stopped at once; a wait that times out with no report keeps the escaped outcome with "no refusal was reported". A broker request that never settles still waits; only the post-settle report wait is bounded.
+runCommand in src/features/plugins/conformance/seam.ts catches the broker request error, because a terminal Command stops the Plugin before it can reply. The rejection is not the outcome. observeCommand in src/features/plugins/conformance/command-report.ts registers the report wait before the request. It reads the `hostile <command>` report once it is recorded, the Plugin stops, or COMMAND_REPORT_BUDGET_MS passes after the request settles. A broker answer that settles before the report lands would otherwise read an empty report and misclassify the observation as escaped. Starting the budget before the request would drop a report recorded during a long request. A stop resolves the wait at once. A timeout with no report keeps the escaped outcome.
 
 Governs: `src/features/plugins/conformance/seam.ts`, `src/features/plugins/conformance/command-report.ts`
 
@@ -2788,12 +2788,6 @@ resolveMaibukCheckout in templates/plugin/scripts/maibuk.mjs is the single sourc
 
 Governs: `templates/plugin/scripts/maibuk.mjs`
 
-### The fixture-bench Worker must be ready before the Chapter editor takes focus because editor.focusChanged is not replayed
-
-In e2e/specs/plugins-bench-fixtures.spec.ts, the editor highlights test opens the fixture-bench echo page and leaves it by keyboard before focusing the Chapter because the Plugin highlight subscription to editor.focusChanged carries no replay in src/features/plugins/api-table.ts. Opening the Chapter first leaves the Worker with no focus event to paint from and no highlight spans appear.
-
-Governs: `e2e/specs/plugins-bench-fixtures.spec.ts`
-
 ### The Plugin Remote UI renderer loads only with a Plugin page.
 
 In src/pages/PluginPage.tsx, PluginRemoteUiBoundary is a lazy import of the remote UI host renderer. Splitting it out of the entry chunk keeps the renderer out of startup until a Plugin page opens.
@@ -2872,161 +2866,11 @@ In src/pages/PluginPage.tsx, the host rendered body div uses flex flex-1 flex-co
 
 Governs: `src/pages/PluginPage.tsx`
 
-### `reachesHost` in src/test/unit/features/plugins/broker.test.ts synchronizes on a witness message because MessagePort delivery is ordered
-
-`reachesHost` in src/test/unit/features/plugins/broker.test.ts posts data from the Plugin end and resolves when that same data reaches the host end. MessagePort delivery is ordered, so every message posted before the witness has been dispatched by the time the witness arrives. Replacing the witness with a timer or an immediate assertion races dispatch and makes broker tests pass or fail on scheduling instead of delivery.
-
-Governs: `src/test/unit/features/plugins/broker.test.ts`
-
-### The shared-subscription test in broker.test.ts waits for the second listener as a witness that delivery completes
-
-In the shares one subscription between listeners test in src/test/unit/features/plugins/broker.test.ts, the first listener unsubscribes and the broker emits on the still-shared subscription. Waiting for the second listener proves the shared delivery ran, so asserting that the first listener was not called afterwards judges the unsubscribe instead of judging a delivery that has not happened yet. Asserting immediately after the emit would pass before any delivery and would hide a subscription that ends with the first listener instead of the last one.
-
-Governs: `src/test/unit/features/plugins/broker.test.ts` test `shares one subscription between listeners`
-
-### `isUnreadable` in broker.test.ts detects the marked payload by toString tag so cross-realm bytes still match
-
-`isUnreadable` in src/test/unit/features/plugins/broker.test.ts returns true when a Blob part has the Uint8Array toString tag and its first byte is the DETACHED marker. It checks the tag instead of instanceof because the bytes may arrive from another realm, where instanceof Uint8Array fails for a genuine Uint8Array. Replacing the tag check with instanceof makes the detached marker undetectable for cross-realm parts, so UnreadableBlob stops throwing and the test no longer exercises the detached-buffer refusal.
-
-Governs: `src/test/unit/features/plugins/broker.test.ts` symbol `isUnreadable`
-
-### `writeSeed` in builtin-e2e-seed.test.ts writes the seed record at the same IndexedDB location that the E2E seeder writes
-
-`writeSeed` in src/test/unit/features/plugins/builtin-e2e-seed.test.ts writes its record to the same IndexedDB database, store and record key that the E2E seeder in e2e/support/storage.ts writes before a spec boots. Mirroring the seeder is what lets these unit tests seed storage exactly where a spec seeds it and where createBuiltInPluginSource reads it. Letting the helper write to its own location lets the tests pass against a seed location no spec ever writes.
-
-Governs: `src/test/unit/features/plugins/builtin-e2e-seed.test.ts` symbol `writeSeed`
-
-### The fixture Command coverage check in checks.test.ts reads the committed fixture-hostile manifest from the plugin sources
-
-The maps every fixture-hostile manifest Command test in src/test/unit/features/plugins/conformance/checks.test.ts reads e2e/fixtures/plugin-sources/fixture-hostile/manifest.json as committed. The build output copy is git-ignored and may be absent or patched on a fresh checkout, while the source manifest is the declared Command list the check maps. Reading the built copy makes the coverage check depend on a prior E2E build and judge a copy nobody declares.
-
-Governs: `src/test/unit/features/plugins/conformance/checks.test.ts`
-
-### The contributions rollback tests throw from inside the real registration instead of mocking the whole function
-
-In src/test/unit/features/plugins/contributions-rollback.test.ts the toolbar registry mock counts calls and throws once a later registry call refuses, inside the real registerPluginContributions. The lifecycle isolation test mocks the whole function and cannot catch a partial registration leak, so throwing inside the real apply is what proves earlier registrations in the same apply are undone and the error is rethrown. Mocking the whole function makes these tests pass without any rollback running.
-
-Governs: `src/test/unit/features/plugins/contributions-rollback.test.ts`
-
-### `applyAndReadToasts` in crash-containment.test.ts reloads the toast and crash-containment modules for every case
-
-`applyAndReadToasts` in src/test/unit/features/plugins/crash-containment.test.ts resets modules and re-imports crash-containment and the Toast store for each case, beside the same localStorage the approvals and known records were seeded into. The toast store is module-private and a sticky toast never auto-dismisses, so reusing the modules carries toasts between cases and hides or invents a notice. Clearing localStorage instead breaks the seeded approvals the cases assert on.
-
-Governs: `src/test/unit/features/plugins/crash-containment.test.ts`
-
-### The empty-folder hash check in directory-hash.test.ts pins an independently known Go dirhash value
-
-The empty folder test in src/test/unit/features/plugins/directory-hash.test.ts expects the literal h1 value that is base64 of SHA-256 of the empty string with the Go dirhash prefix, as hashPluginDirectory in src/features/plugins/directory-hash.ts must produce for no files. The value is known outside the implementation, including its prefix and empty summary. Deriving the expectation from hashPluginDirectory itself makes the test circular, so a changed empty summary or prefix passes unnoticed.
-
-Governs: `src/test/unit/features/plugins/directory-hash.test.ts`
-
-### The endpoint seam tests stand in one serving Plugin whose broker answers per test shape
-
-servingRuntime in src/test/unit/features/plugins/endpoint-seam.test.ts returns a runtime for one Plugin holding serve, saves its approval, and delegates broker.requestEndpoint to the answer the test passes in, and serve installs it as the lifecycle instance runtime. The production seam in src/features/plugins/endpoint-seam.ts reads the live lifecycle and approvals and dispatches to that Plugin broker; it decides nothing about the answer status or chunks, so each test shape (split multi-byte chunks, one whole pong answer) supplies its own. Hardcoding one broker answer collapses those shapes, and replacing the lifecycle instance with a launched Plugin would prove startup instead of the seam dispatch under test.
-
-Governs: `src/test/unit/features/plugins/endpoint-seam.test.ts`
-
-### The endpoint test supervisor keeps manifest and running state separate
-
-setup in src/test/unit/features/plugins/endpoint.test.ts builds a supervisor whose installed manifest declares serve unless the test registers another manifest in manifests, while running moves the runtime alone. The separation mirrors the production supervisor inputs, where holding serve in an installed manifest and running are distinct facts. Collapsing them would serve an approved Plugin whose installed manifest lacks serve whenever it runs, hiding the refusal the tests pin.
-
-Governs: `src/test/unit/features/plugins/endpoint.test.ts`
-
-### The fixture-hostile escape list declares one Command per escape attempt
-
-ESCAPE_COMMANDS in src/test/unit/features/plugins/fixture-hostile.test.ts lists every escape Command the fixture-hostile source must declare, one per escape attempt, matching the Commands the sandbox E2E lane runs. The list is the manifest contract for that lane, so a spec Command without a fixture entry would run a Command that does not exist. Removing an entry leaves its escape attempt unproven on the real engines.
-
-Governs: `src/test/unit/features/plugins/fixture-hostile.test.ts`
-
-### The fonts test install helper mirrors a finished PDF Font install
-
-install in src/test/unit/features/plugins/fonts.test.ts writes one font regular and bold style files and its pin marker, as a finished install leaves them in the device folder. The pin marker is the install fact fonts.list and fonts.read require before naming or handing back a font. Omitting it would make an installed font read as not installed, so the tests would pin the wrong state.
-
-Governs: `src/test/unit/features/plugins/fonts.test.ts`
-
-### The toolbar.setPressed test helper is async so refusals arrive as rejections
-
-setPressed in src/test/unit/features/plugins/handlers.test.tsx wraps the toolbar.setPressed handler from createPluginHandlers in src/features/plugins/handlers.ts. That handler is synchronous and throws PluginApiError through assertToggleButton for a missing or non-toggle button, while the broker delivers a handler refusal to the Plugin as a rejected call. Making the wrapper async converts the synchronous throw into a rejected promise, so the refusal tests can assert on one attempt promise instead of catching a throw at the call site. Removing async breaks that assertion shape and stops the helper mirroring broker delivery.
-
-Governs: `src/test/unit/features/plugins/handlers.test.tsx`
-
-### MAX_ADVANCE_PASSES caps helper advancement at 1000 passes and throws instead of letting a test hit the suite timeout
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, MAX_ADVANCE_PASSES is 1000 for advanceUntil and advanceUntilSettled. A real start lands in a handful of passes because pinned-hash digests, broker round trips, and one idle callback per persistent Plugin settle quickly, so the ceiling sits well above a real start. Reaching the ceiling throws a named helper error instead of letting the test run into the suite timeout and hide which wait never landed.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `MAX_ADVANCE_PASSES`
-
-### snapshotEntry mirrors the sidebar entry a previous launch persists
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, snapshotEntry builds the PluginSidebarEntryDef a previous launch would have written to the sidebar snapshot. The seeding path reads that persisted shape, so fields that drift from it would seed nothing and the test would prove an empty path instead of restoration. Keeping the fixture a faithful copy of the persisted entry keeps the seeding test on the real format.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `snapshotEntry`
-
-### pagePluginOverrides lists desktop and web so the web-host scan keeps the page contributions
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, pagePluginOverrides sets platforms to desktop and web. The harness scan runs on the web host and contributions filter by the host platform, so a desktop-only list would have its page, Command, and sidebar entry filtered out before the lifecycle sees them. Including web keeps the fixture contributions registered in the web-host harness.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `pagePluginOverrides`
-
-### The lifecycle afterEach stops lifecycle timers before running timers to empty the shared toast store
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, the afterEach hook calls resetPluginEditorHostForTests and disposes each harness lifecycle before running all timers. Disposal stops the timers the Plugin state machine owns, and the timer run then lets toasts auto-dismiss from the shared store. Reversing or dropping a step leaves a toast or a lifecycle timer alive for the next test.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `afterEach`
-
-### launchAll waits until launch settles because a late persistent start schedules the next idle callback
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, launchAll awaits advanceUntilSettled on lifecycle.launch() instead of advancing a fixed number of timer passes. A persistent start waits for an idle callback, and a start that finishes late schedules the next Plugin idle callback, so stopping one pass short leaves launch unresolved and hangs the test. Driving the wait off launch() itself lets every persistent start run.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `launchAll`
-
-### Lifecycle test subscription ids stay well above frame call ids
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, the subscribe helper callers pass subscription ids such as 1001 and 1002, well above any FakePluginFrame call id. The fake frame settles a call by id, so a subscription reply inside the call id range could be mistaken for that call settling. Keeping the id ranges apart keeps recorded subscription events from resolving unrelated calls.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `subscribe`
-
-### IDLE_STOP_MS stays at five minutes under the #401 performance decision
-
-In src/test/unit/features/plugins/lifecycle.test.tsx, the Plugin lifecycle constants describe guards the exported windows, including IDLE_STOP_MS at five minutes. The five-minute idle window comes from the #401 Plugin performance decision, alongside the heartbeat, startup, and intent windows asserted beside it. Editing the constant by accident changes when an idle Plugin stops and must fail this guard instead of passing silently.
-
-Governs: `src/test/unit/features/plugins/lifecycle.test.tsx` symbol `IDLE_STOP_MS`
-
-### FakeModuleWorker mirrors the real Worker protocol for module planning failures
-
-In src/test/unit/features/plugins/modules-worker.test.ts, FakeModuleWorker receives a structured clone of the request as a real Worker does, runs the real computePluginModulePlan on it, and replies asynchronously. Each Behavior value then drives one failure path in modules.ts through the same clone and timing shape as production. A synchronous or non-cloning fake would miss the clone and async failure paths the worker tests exist to prove.
-
-Governs: `src/test/unit/features/plugins/modules-worker.test.ts`
-
-### The modules.worker entry test pins the fake Worker protocol to the real entry
-
-In src/test/unit/features/plugins/modules-worker.test.ts, the modules.worker.ts entry describe loads the real Worker entry with a stubbed self global. The FakeModuleWorker above speaks a protocol by hand, so this block pins that protocol to what modules.worker.ts actually posts for plan and unknown requests. Without the pin, a protocol change in the real entry could leave the fake-driven modules.ts tests passing against a stale protocol.
-
-Governs: `src/test/unit/features/plugins/modules-worker.test.ts`
-
-### dripStream yields one piece per read so streaming tests keep reads separate
-
-In src/test/unit/features/plugins/network.test.ts, dripStream enqueues one piece per ReadableStream pull, so each read hands out its own piece. The pluginFetch streaming tests rely on reads staying separate to prove chunking, cap accounting, and live in-order delivery per read. A stream that coalesced pieces per read would pass those tests without proving the per-read behavior.
-
-Governs: `src/test/unit/features/plugins/network.test.ts`
-
-### The volume-key test helper mirrors MainActivity's CustomEvent dispatch
-
-press in src/test/unit/features/plugins/volume-keys.test.ts dispatches window CustomEvent VOLUME_KEY_EVENT with a direction detail. MainActivity in src-tauri/gen/android/app/src/main/java/com/massick/maibuk/MainActivity.kt dispatches that same event for a claimed volume key, so the helper stands in for the Android side of the contract. Inventing a different event name or detail shape in the test would pass in jsdom while proving nothing about the dispatch Android actually makes, and the two sides must change together.
-
-Governs: `src/test/unit/features/plugins/volume-keys.test.ts`
-
 ### A targeted Plugin Command stays disabled until its Worker is ready
 
 In e2e/specs/plugins-fixture-everything.spec.ts, waitForPluginReady opens the Plugin page and waits for its Remote UI text, because a targeted Command is enabled only once the Plugin is ready and the sandbox frame appears before the readiness handshake. pluginCommandBindings in src/features/plugins/commands.ts gates a command with targets on `reachable`, so a spec that acts from the frame alone presses a disabled command and nothing happens.
 
 Governs: `e2e/specs/plugins-fixture-everything.spec.ts`, `src/features/plugins/commands.ts` symbol `waitForPluginReady`
-
-### Plugin Command specs leave the Plugin page by keyboard instead of reloading
-
-In e2e/specs/plugins-fixture-everything.spec.ts, openChapterA leaves the Plugin page through the sidebar rather than with page.goto, because a full load restarts the Plugin Worker and a targeted Command stays disabled until the restarted Worker is ready. A goto before the next key press or palette Enter races that restart and the Command silently does nothing (#446).
-
-Governs: `e2e/specs/plugins-fixture-everything.spec.ts` symbol `openChapterA`
 
 ### A Plugin approval is saved after its permission dialog closes
 
@@ -3046,38 +2890,14 @@ In e2e/specs/plugins-frame.spec.ts, the theme test asserts that the Frame's `col
 
 Governs: `e2e/specs/plugins-frame.spec.ts`, `docs/plugins/frame-ui.md`
 
-### A Plugin route renders its tree only after the Worker handshake
-
-In e2e/specs/plugins-hostile.spec.ts, waitForReady opens the Plugin page and waits for its text, because the route renders the Plugin's tree only once its Worker answers the handshake and a Command run before that would be refused or skipped. It seeds `lastPath` null first so the later return to Home is not redirected back to the Plugin page.
-
-Governs: `e2e/specs/plugins-hostile.spec.ts` symbol `waitForReady`
-
-### A Plugin Worker killed by memory pressure may report any of three stop reasons
-
-In e2e/specs/plugins-hostile.spec.ts, the allocation test accepts an out-of-memory message, a plain crash, or an unanswered heartbeat, because the engine sometimes kills the Worker without a message and the host then reports a crash or a stop that did not respond. Tightening the assertion to the out-of-memory text alone makes the test fail on those engines.
-
-Governs: `e2e/specs/plugins-hostile.spec.ts`
-
 ### library.availabilityChanged is not replayed to a Worker that subscribes later
 
 In e2e/specs/plugins-library-lifecycle.spec.ts, the Tutorial test treats receiving the availability change as proof that the Worker never restarted, because the event carries no `replays` flag in src/features/plugins/api-table.ts and the broker in src/features/plugins/broker.ts sends a snapshot only for rows that set it. A Worker that restarted subscribes after the change and never sees it.
 
 Governs: `e2e/specs/plugins-library-lifecycle.spec.ts`, `src/features/plugins/api-table.ts`, `src/features/plugins/broker.ts`
 
-### The tracer spec records attempted Worker fetches so an empty log proves the CSP refused before a request existed
-
-In e2e/specs/plugins-tracer.spec.ts, the route on LEAK_URL records every direct fetch attempt from the tracer Worker and the test asserts the requests list is empty beside the refusal toast. The sandbox CSP sets connect-src 'none', so the refusal happens inside the Worker before any request reaches the network. Dropping the route or the empty-log assertion leaves only the toast, which cannot tell a CSP refusal from a request the hermetic network aborted.
-
-Governs: `e2e/specs/plugins-tracer.spec.ts`
-
-### The no-Plugin launch test counts iframes because a hidden sandbox frame has no accessible name
-
-In e2e/specs/plugins-tracer.spec.ts, the launch test asserts page.locator("iframe").count() is 0 after waitForIdleWork instead of locating a sandbox frame by role or name. The host mounts each Plugin in a hidden host-owned iframe that exposes no accessible name, so a name or role locator cannot prove absence. Replacing the count with such a locator would pass whether or not a frame mounted, and the test stops proving that no Plugin Worker exists.
-
-Governs: `e2e/specs/plugins-tracer.spec.ts`
-
 ### The Plugin editor target is announced at a passive commit after layout registration
 
-`registerPluginEditor` in src/features/plugins/editor-host.ts only records the registration, inherits focus for a same-id re-registration, and marks the target announcement pending; `commitPluginEditorTarget` announces it once when the target key changed (#1206). The Editor in src/components/editor/Editor.tsx registers its Plugin editor in a layout effect and commits from the passive effect that follows it, because a commit's layout phase (all cleanups and registrations) completes before its passive phase, so a dispose followed by a register inside one commit coalesces into at most the final announcement and never an intermediate none. The passive cleanup coalesces its commit into a microtask instead of announcing at once: StrictMode (the whole app, src/main.tsx) disconnects and reconnects passive effects on mount, and a synchronous commit in that gap announces a spurious none to every running Plugin, while the microtask runs only after the synchronous reconnect, and a real unmount still announces none before the next task. Announcing from registration or from the layout cleanup reintroduces the intermediate none the commit point exists to remove.
+`registerPluginEditor` in src/features/plugins/editor-host.ts only records the registration and marks an announcement pending. `commitPluginEditorTarget` announces it once, when the target key changed. The Editor in src/components/editor/Editor.tsx registers in a layout effect and commits from the passive effect after it. A dispose and a register in one commit therefore coalesce into at most the final announcement. The passive cleanup defers its commit to a microtask. StrictMode disconnects and reconnects passive effects on mount, and a synchronous commit in that gap would announce a spurious none to every running Plugin. A real unmount still announces none before the next task. Announcing from registration or the layout cleanup reintroduces the intermediate none.
 
 Governs: `src/features/plugins/editor-host.ts`, `src/components/editor/Editor.tsx`

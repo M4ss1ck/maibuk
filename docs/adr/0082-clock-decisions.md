@@ -188,24 +188,6 @@ In plugins/maibuk-clock/index.tsx, the import of servePluginUi from @/plugin-sdk
 
 Governs: `plugins/maibuk-clock/index.tsx`
 
-### Clock plugin tests restore real timers before stopping test hosts
-
-In plugins/maibuk-clock/plugin.test.tsx the afterEach of the Clock runtime suite calls vi.useRealTimers before closing Frames and awaiting host.stop. The Plugin teardown waits on a real task, which a fake clock never runs. Restoring real timers after the stop would leave the suite hanging, so the order stays.
-
-Governs: `plugins/maibuk-clock/plugin.test.tsx`
-
-### Clock Alarm tests restore real timers before stopping test hosts
-
-In plugins/maibuk-clock/plugin.test.tsx the afterEach of the Clock Alarms suite calls vi.useRealTimers before closing Frames and awaiting host.stop. The Plugin teardown waits on a real task, which a fake clock never runs. Restoring real timers after the stop would leave the suite hanging, so the order stays.
-
-Governs: `plugins/maibuk-clock/plugin.test.tsx`
-
-### Clock Pomodoro tests restore real timers before stopping test hosts
-
-In plugins/maibuk-clock/pomodoro.test.ts the afterEach calls vi.useRealTimers before awaiting host.stop on every built host. The Plugin teardown waits on a real task, which a fake clock never runs. Restoring real timers after the stop would leave the suite hanging, so the order stays.
-
-Governs: `plugins/maibuk-clock/pomodoro.test.ts`
-
 ### The Clock Pomodoro holds only the phase end timeout while a phase runs
 
 In plugins/maibuk-clock/pomodoro.ts createPomodoro holds the Cycle in memory, persists every change under one Plugin storage key, and leaves the pure arithmetic to cycle.ts. Only the phase end setTimeout is held, and only while a phase runs, so stored state never reads running past its deadline while the Worker lives. There is no interval, because the mounted page owns its own per-second redraw.
@@ -250,7 +232,7 @@ Governs: `plugins/maibuk-clock/pomodoro.ts`
 
 ### Each Clock Pomodoro phase Alert gets its own id and is withdrawn after it fires
 
-In createPomodoro in plugins/maibuk-clock/pomodoro.ts every scheduled phase Alert takes an id built from its phase and endsAt, and the module tracks the ids of its live Alerts. A second send under the same id replaces the ended phase's Alert (ADR 0042), which is why the end timer used to run a grace delay past the deadline. The phase and endsAt id also lets a restarted Worker re-arm the same Alert the previous process left with the OS instead of adding a second one. With unique ids the end timer fires at the deadline, and when the platform reports exact timing the ended Alert's id is cancelled on the next tick so ids do not pile up toward the 20 pending limit; an inexact platform may deliver minutes late, so its id is left alone rather than withdrawn before delivery. Pause, reset and skip cancel every tracked live id, and the host cancels the rest when the Plugin is disabled.
+In createPomodoro in plugins/maibuk-clock/pomodoro.ts, each phase Alert takes an id built from its phase and endsAt. A second send under the same id replaces the ended phase's Alert (ADR 0042), which is why the end timer once ran a grace delay past the deadline. The same id lets a restarted Worker re-arm the OS Alert instead of adding a second. On a platform reporting exact timing, the ended Alert's id is cancelled on the next tick, so ids stay under the 20 pending limit. An inexact platform may deliver late, so its id stays until delivery. Pause, reset and skip cancel every tracked live id.
 
 Governs: `plugins/maibuk-clock/pomodoro.ts`
 
@@ -438,7 +420,7 @@ Governs: `plugins/maibuk-clock/assets/ui/clock.js`, `e2e/specs/plugins-clock.spe
 
 The Pomodoro settings Command is labelled Pomodoro settings in plugins/maibuk-clock/manifest.json, and the Clock Frame titles its settings dialog with the same words. settingsDialog in e2e/specs/plugins-clock.spec.ts locates the dialog by that label. Renaming the dialog title alone leaves the lookup matching no element.
 
-Governs: `plugins/maibuk-clock/manifest.js`, `e2e/specs/plugins-clock.spec.ts`
+Governs: `plugins/maibuk-clock/manifest.json`, `e2e/specs/plugins-clock.spec.ts`
 
 ### The Stopwatch elapsed time carries no hundredths while Lap rows do
 

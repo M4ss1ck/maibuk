@@ -8,24 +8,6 @@ Decisions in the Echoes Built-in Plugin (plugins/maibuk-echoes/), recovered from
 
 ## Decisions
 
-### Test literals pin the Echo color hash and Palette on purpose
-
-In plugins/maibuk-echoes/colors.test.ts the expected colors for echoColor are literals computed outside the module with FNV-1a 32-bit mod 8. A hash or Palette change fails the suite instead of quietly following the new values, so the literals stay external.
-
-Governs: `plugins/maibuk-echoes/colors.test.ts`
-
-### Editor background literals mirror the app theme tokens
-
-LIGHT_EDITOR_BACKGROUND and DARK_EDITOR_BACKGROUND in plugins/maibuk-echoes/colors.test.ts mirror --color-background from src/index.css in light and dark. The contrast gate only measures the real editor surfaces while these literals track that stylesheet.
-
-Governs: `plugins/maibuk-echoes/colors.test.ts`
-
-### CVD matrices use Machado severity-1 values on linear sRGB
-
-CVD_MATRICES in plugins/maibuk-echoes/colors.test.ts carries the Machado et al. 2009 severity-1 matrices applied to linear sRGB channels. Substituting screen-space or other severity matrices changes the simulated Labs and invalidates the dE 15 gate.
-
-Governs: `plugins/maibuk-echoes/colors.test.ts`
-
 ### Echo colors stay stable per match key across Chapters and sessions
 
 Plugins/maibuk-echoes/colors.ts maps an Echo match key through FNV-1a to a Palette slot, so the same Echo keeps its color across Chapters and sessions. Every Palette color reaches 3:1 on both editor backgrounds and pairs stay at least dE 15 apart under CVD simulation, gated in colors.test.ts.
@@ -43,12 +25,6 @@ Governs: `plugins/maibuk-echoes/colors.ts`
 ECHO_PALETTES in plugins/maibuk-echoes/colors.ts fixes eight colors per Palette in slot order, each reaching 3:1 on both editor backgrounds and pairwise at least dE 15 under normal, protan, deutan, and tritan vision. Vivid drops Tableau yellow because it cannot reach 3:1 on the light background and moves other hues within 25 degrees; Soft uses HLS saturation 0.15 to 0.45. Both come from a worst-case dE search over the 3:1 band, not from tuning by eye.
 
 Governs: `plugins/maibuk-echoes/colors.ts`
-
-### Editor controller tests use a fake SDK-shaped client
-
-The editor API and its events are not part of createTestHost, so editor.test.ts in plugins/maibuk-echoes drives createEchoEditor over a fake client shaped like the SDK. The fake records setHighlights, reveal, and show calls and gates getContent, which makes coalescing observable without a Worker, host, or live editor.
-
-Governs: `plugins/maibuk-echoes/editor.test.ts`
 
 ### One stored switch governs highlighting in every editor
 
@@ -194,18 +170,6 @@ PreviousEcho in plugins/maibuk-echoes/editor.ts catches step failures from refus
 
 Governs: `plugins/maibuk-echoes/editor.ts`
 
-### Perf measurement warms the stemmer cache before timing
-
-Measure in plugins/maibuk-echoes/find-echoes.perf.test.ts runs one untimed findEchoes pass because the stemmer cache is cold on the first call. Three timed runs follow and the median decides the budget.
-
-Governs: `plugins/maibuk-echoes/find-echoes.perf.test.ts`
-
-### Filler tokens stay below the eligibility floor
-
-FillerWords in plugins/maibuk-echoes/find-echoes.test.ts emits distinct three-letter tokens below the four-letter eligibility floor in findEchoes. They set token distance and Book totals without forming Echoes, so tests pin exact gaps and counts.
-
-Governs: `plugins/maibuk-echoes/find-echoes.test.ts`
-
 ### Echo occurrences stay in document order and never empty
 
 In plugins/maibuk-echoes/find-echoes.ts, Echo.occurrences is always in document order by Chapter then offset and is never empty. sortByFirstOccurrence compares occurrences[0] of every Echo, and highlight building reads the first occurrence Chapter, so an empty or unsorted list breaks ordering and can fail the comparison.
@@ -298,7 +262,7 @@ Governs: `plugins/maibuk-echoes/highlights.ts`
 
 ### Runtime strings live in Plugin-owned runtime catalogs outside the manifest locale files
 
-In plugins/maibuk-echoes/i18n.ts, runtime strings load from locales/runtime/ catalogs the Plugin owns, while the host only supplies the app language at startup and on every change and the page re-renders from it (#415). The sibling locales/<lang>.json files serve the host manifest override contract and refuse keys naming no manifest field, so putting runtime keys there fails validation. Counted strings ship _one and _other forms for the Intl.PluralRules categories en and es select, and a count-less lookup of a plural key reads _other. In translate in plugins/maibuk-echoes/i18n.ts a counted lookup whose selected form is missing falls back to _other, then the plain key, then the key itself, so a Spanish count selecting many (for millions) reads _other. catalogFor resolves a language by its base subtag through baseLanguage and falls back to the English catalog, so an unsupported language reads English instead of failing.
+In plugins/maibuk-echoes/i18n.ts, runtime strings load from the Plugin-owned catalogs in locales/runtime/. The host supplies only the app language. The sibling locales/<lang>.json files serve the host manifest override contract and refuse keys that name no manifest field, so runtime keys there fail validation. Counted strings ship _one and _other forms. translate falls back from a missing selected form to _other, then the plain key, then the key itself, so a Spanish count selecting many reads _other. catalogFor resolves a language by its base subtag and falls back to English, so an unsupported language reads English instead of failing.
 
 Governs: `plugins/maibuk-echoes/i18n.ts`
 
@@ -308,23 +272,11 @@ In plugins/maibuk-echoes/i18n.ts, compileTemplate finds the {{name}} placeholder
 
 Governs: `plugins/maibuk-echoes/i18n.ts`
 
-### The import boundary test limits Echoes imports to the Plugin SDK and its own folder
-
-In plugins/maibuk-echoes/import-boundary.test.ts, every non-test source file may import Maibuk only through @/plugin-sdk and its subpaths plus relative files inside the Plugin folder, so Echoes builds the way a third-party Plugin does (#450). The vendor folder is skipped only while none of its files carries an import, and once one does its TypeScript files are checked like any other so vendored code cannot quietly reach into Maibuk.
-
-Governs: `plugins/maibuk-echoes/import-boundary.test.ts`
-
 ### fold maps the typographic apostrophe to ASCII so contractions meet the stop lists
 
 In plugins/maibuk-echoes/language.ts, fold replaces the typographic apostrophe with ASCII before lowercased stop word checks, so a word spelled with a curly apostrophe still meets the stop lists. Leaving the curly form in place exempts those contractions from stop word filtering.
 
 Governs: `plugins/maibuk-echoes/language.ts`
-
-### The editor test replaces the client editor namespace with a recording fake
-
-In plugins/maibuk-echoes/plugin.test.tsx, the editor controller test spreads the real Plugin client and replaces only its editor namespace with a local fake recording each paint, because createTestHost provides no editor API. The Settings row still renders through the real Remote UI renderer and the Command still runs through the real broker, so the test proves a kind toggle repaints an open editor at once without faking the host surfaces around it.
-
-Governs: `plugins/maibuk-echoes/plugin.test.tsx`
 
 ### The report cache keeps reports in memory per runtime and marks them stale on Book change
 
@@ -337,72 +289,6 @@ Governs: `plugins/maibuk-echoes/report-cache.ts`
 In plugins/maibuk-echoes/report-cache.ts, reportCacheKey sorts object keys at every depth through sortKeys, so two settings objects built in different key orders share one cache entry while any value difference still splits it. Serializing insertion order makes the same settings miss the cache whenever a caller builds the object differently.
 
 Governs: `plugins/maibuk-echoes/report-cache.ts`
-
-### Plugin tests query report options by role attribute instead of by role
-
-ListOptions in plugins/maibuk-echoes/report-page.test.tsx finds options with a role attribute query because computing accessible names over a page of rows costs hundreds of milliseconds to seconds and waitFor polling on a hosted runner starves the repaint it waits for. React Aria sets the role attribute on every row, and the hidden native select options that a role query excludes carry none. Replacing this query with getAllByRole makes long list tests time out or starve the report page under test.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Plugin tests check one accessible name instead of one per row
-
-OptionNamed in plugins/maibuk-echoes/report-page.test.tsx finds an option by textContent and checks only that option's accessible name, because computing one accessible name per row on a long list costs seconds. The text lookup selects the candidate the accessible name check then verifies. Computing every row name in the poll makes long list tests time out.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Plugin tests find Show more by text instead of by accessible name
-
-ShowMoreButton in plugins/maibuk-echoes/report-page.test.tsx finds the tab Show more button by its text suffix for the same cost reason as listOptions, because accessible name queries over the page are slow on long lists. The button text ends with the left count in parentheses in the locales the test drives. A name query in this helper brings back the polling cost listOptions avoids.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Echo fixtures use consonant only code words
-
-CodeWord in plugins/maibuk-echoes/report-page.test.tsx generates four letter consonant only words because detection in plugins/maibuk-echoes/find-echoes.ts skips words under four letters and stemming in plugins/maibuk-echoes/language.ts can fold distinct ordinary words to one normalized key. Colliding or skipped fixture words collapse distinct nearby rows and stop the pagination fixture from exercising distinct rows.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Plugin tests wait for Remote UI occurrences before pressing ArrowDown
-
-The expanded row test in plugins/maibuk-echoes/report-page.test.tsx waits for occurrence rows to arrive over the Remote UI connection before ArrowDown, because the rows land a tick after Enter and an earlier Arrow press has nothing to move onto. Skipping the wait makes the keyboard walk race the host rendering and fail intermittently.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Plugin row descriptions fit chapter titles to the host description cap
-
-The many Chapters test in plugins/maibuk-echoes/report-page.test.tsx guards the rule that a CollectionRow description fits the host 1024 code unit cap in src/plugin-sdk/ui-table.ts, because the host refuses a longer prop and stops the Plugin with a remote ui limit. Listing every long title for a word across 60 Chapters past that cap stops Echoes before the row draws.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Plugin tests poll cheaply while the report page yields between chapters
-
-The 250 Chapter test in plugins/maibuk-echoes/report-page.test.tsx polls with listOptions text checks while computeReport in plugins/maibuk-echoes/report.ts yields between Chapters, because an expensive role query inside waitFor starves the yielding load loop. One role query after the cheap poll confirms the row name. Polling by role query here times out or stalls the load it awaits.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### The pagination test reaches Show more by Shift Tab instead of walking every row
-
-The pagination test in plugins/maibuk-echoes/report-page.test.tsx reaches Show more with shiftTabTo from test-support.ts, because each row Item Menu button is a Tab stop and a forward Tab walk from the list body passes the whole first page. Shift Tab from the body reaches Show more as a last stop in a few presses. Walking forward here spends hundreds of presses and can hit the helper tab limit.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### The reset test reaches Show more by Shift Tab instead of walking every row
-
-The reset test in plugins/maibuk-echoes/report-page.test.tsx reaches Show more with shiftTabTo from test-support.ts, because each row Item Menu button is a Tab stop and a forward Tab walk from the list body passes the whole first page. Shift Tab from the body reaches Show more as a last stop in a few presses. Walking forward here spends hundreds of presses and can hit the helper tab limit.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### The report picker test walks up to Atlas by hand because pickOption only walks down
-
-PickOption in plugins/maibuk-echoes/report-page.test.tsx only walks down with ArrowDown. The list opens on Emma below Atlas, so the test presses ArrowUp by hand to reach Atlas. Replacing the hand loop with pickOption never reaches an option above the opening focus.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
-
-### Plugin tests watch the DOM across a remount to assert the first drawn frame
-
-The first frame test in plugins/maibuk-echoes/report-page.test.tsx registers a MutationObserver before the second renderPage call, because the host draws asynchronously and only observing across the whole mount catches a transient loading screen or compute bar. The kept report rows must be present in the first frame the host draws. Checking only after the rows appear misses a loading flash on revisit.
-
-Governs: `plugins/maibuk-echoes/report-page.test.tsx`
 
 ### The report pipeline loads chapters one at a time and merges echoes by key
 

@@ -29,7 +29,7 @@ Governs: `plugins/maibuk-maps/assets/ui/fonts.css`
 
 ### The Map Frame in plugins/maibuk-maps/assets/ui/map.js runs as a classic script and exchanges page millimetres over window.maibuk.port
 
-plugins/maibuk-maps/assets/ui/map.js is a classic script, not a module, because a relative import cannot resolve in the Frame opaque origin and Preact and htm arrive as window.htmPreact from the vendored library beside it. Only the Frame document has a canvas and a DOM, so the Worker sends the scene and asset bytes over window.maibuk.port and asks the Frame to rasterize exports and ingest uploaded pictures. Points cross the port in page millimetres and the Frame converts pointer screen pixels through the svg getScreenCTM, using the surface pixel size so handles keep their screen size at every zoom. Turning the file into a module or crossing screen pixels breaks import resolution in the opaque origin and makes pointer positions drift with zoom and pan. The header note ties the surface to issues #745, #746, #748, #749, #750, #766, #751, #756, #777, and #795. Tests inject a point converter, a screen scale, and a cleanup seam through `globalThis.__mapTestHooks`; production never defines it. The wire shapes mirror frame-protocol.ts.
+plugins/maibuk-maps/assets/ui/map.js is a classic script, not a module, because a relative import cannot resolve in the Frame's opaque origin, and a module build would break that resolution. Preact and htm arrive as window.htmPreact from the vendored library. Only the Frame has a canvas and DOM, so the Worker sends scene and asset bytes over window.maibuk.port and asks the Frame to rasterize exports. Points cross the port in page millimetres. The Frame converts pointer screen pixels through the svg getScreenCTM, using the surface pixel size so handles keep their screen size at every zoom. Raw screen pixels would make pointer positions drift with zoom and pan.
 
 Governs: `plugins/maibuk-maps/assets/ui/map.js`
 
@@ -194,30 +194,6 @@ Governs: `plugins/maibuk-maps/autosave.ts`
 In plugins/maibuk-maps/autosave.ts, the drain function inside createAutosave restores a failed document only when no newer document is pending. A newer edit that arrived during the failed save stays pending. Restoring unconditionally overwrites that newer edit with stale content.
 
 Governs: `plugins/maibuk-maps/autosave.ts`
-
-### The editor chrome keyboard tests render Tooltip children directly instead of the real Tooltip
-
-In plugins/maibuk-maps/editor-chrome.test.tsx, the Tooltip mock renders only its children. A focused button opens its Tooltip and Floating UI then reads computed style up the whole ancestor chain, which in jsdom took 38% of a keyboard test's time (#850). No test in the file asserts a Tooltip, so restoring the real Tooltip brings back that cost and risks the keyboard tests timing out.
-
-Governs: `plugins/maibuk-maps/editor-chrome.test.tsx`
-
-### Each editor chrome keyboard path stays in its own test
-
-In plugins/maibuk-maps/editor-chrome.test.tsx, each keyboard path through the floating editor chrome runs in its own test, with the editor opened per test. Walking them in one test took most of its timeout on a loaded CI shard. Merging them back risks timeouts on loaded shards even where the assertions pass quickly on an idle machine.
-
-Governs: `plugins/maibuk-maps/editor-chrome.test.tsx`
-
-### The Maps editor export tests stub the global Blob with Node's Blob
-
-In plugins/maibuk-maps/editor-export.test.tsx, the Export panel and narrow editor suites stub the global Blob with Node's Blob from node:buffer in a beforeEach. jsdom's Blob is a stand-in class that the in-process MessageChannel turns into a plain object, while Node's Blob crosses the port the way a browser's does. Removing the stub breaks the host save flow under test, because the saved picture would arrive as a plain object instead of as Blob bytes.
-
-Governs: `plugins/maibuk-maps/editor-export.test.tsx`
-
-### The chrome keyboard paths stay one test each
-
-The chrome keyboard-path tests in plugins/maibuk-maps/editor-layers.test.tsx stay split one path per test. Walked in one test they took most of its timeout on a loaded CI shard, so merging them breaks the suite under load.
-
-Governs: `plugins/maibuk-maps/editor-layers.test.tsx`
 
 ### A refused Element drag in the Map editor still sends a Frame scene
 
@@ -881,7 +857,7 @@ Governs: `plugins/maibuk-maps/runtime.tsx`
 
 ### Scatter sampling uses page space and one seed for every Fill area
 
-scatterPoints in plugins/maibuk-maps/scatter.ts samples points in page space from the same seed for each area of a Fill. A spot covered by both the old and the new area therefore keeps the same page point when an author edits the area. Sampling in area-local space makes shared spots slide when the area changes. `scatterPoints` in `plugins/maibuk-maps/scatter.ts` samples `poisson-disk-sampling` over the whole page at the Fill spacing and keeps only points inside an odd number of the area rings, leaving face holes empty. Sampling in page space rather than over the area box keeps a point where it is when a Map Line moves the face under it, and the seeded PRNG makes one seed always give one set of points. Sampling over the moving area box reshuffles every Stamp whenever the face moves.
+`scatterPoints` in `plugins/maibuk-maps/scatter.ts` samples points in page space, using the same seed for every area of a Fill. A spot covered by both the old and new area keeps the same page point when an author edits the area. Sampling in area-local space would make shared spots slide. The function runs `poisson-disk-sampling` over the whole page at the Fill spacing and keeps points inside an odd number of area rings, so face holes stay empty. Sampling over the moving area box would reshuffle every Stamp whenever the face moves. Page space keeps a point in place when a Map Line moves the face under it.
 
 Governs: `plugins/maibuk-maps/scatter.test.ts`, `plugins/maibuk-maps/scatter.ts`
 
@@ -1209,12 +1185,6 @@ In plugins/maibuk-maps/textures.ts, texturePatternId returns texture-<id> for at
 
 Governs: `plugins/maibuk-maps/textures.ts`
 
-### Maps tests resolve font bytes from __dirname, not import.meta.url
-
-loadFont in plugins/maibuk-maps/ttf-metrics.test.ts resolves bundled face bytes with __dirname like the other Maps tests. Under this vitest environment new URL(rel, import.meta.url) resolves against http://localhost:3000, so the import.meta.url form finds no font file.
-
-Governs: `plugins/maibuk-maps/ttf-metrics.test.ts`
-
 ### Maps ttf-metrics reads advances in the Worker with no DOM and no kerning
 
 In plugins/maibuk-maps/ttf-metrics.ts, readFontMetrics reads only head, hhea, hmtx, and cmap formats 4 and 12, applying no kerning so each glyph advances by its own width. It runs in the Worker and touches no DOM. It builds its DataView at bytes.byteOffset, so a Uint8Array slice of a larger buffer reads the right bytes. Frame, SVG export, and Place share this layout, so a line breaks in the same place in each.
@@ -1239,26 +1209,8 @@ In e2e/specs/plugins-maps-labels.spec.ts, PAGE_CENTRE_MM holds the centre of the
 
 Governs: `e2e/specs/plugins-maps-labels.spec.ts`, `plugins/maibuk-maps/maps.ts` symbol `PAGE_CENTRE_MM`
 
-### Accept a glyph overhang past an auto-width label's baseline up to a fifth of the letters' height
-
-In e2e/specs/plugins-maps-labels.spec.ts, expectInkOnBaseline allows a glyph's overhang past the label baseline by up to 20 percent of the letters' height. An auto-width label's baseline is exactly its letters' advances, so the italic placeholder's slant reaches past the last advance even when the label is drawn correctly. Tightening the bound to the baseline makes every italic placeholder assertion fail.
-
-Governs: `e2e/specs/plugins-maps-labels.spec.ts` symbol `expectInkOnBaseline`
-
-### The 44px touch minimum follows a coarse pointer rather than a narrow width
-
-In e2e/specs/plugins-maps-layout.spec.ts, the narrow-chrome test expects a desktop pointer to keep the host's controls below 44px even when the editor shows the narrow layout. The 44px minimum is a pointer: coarse rule, so width alone does not enlarge a target. Treating narrow width as touch makes the test demand sizes the desktop chrome never takes.
-
-Governs: `e2e/specs/plugins-maps-layout.spec.ts`
-
-### A phone run reports a coarse pointer so the 44px target rule applies
-
-In e2e/specs/plugins-maps-layout.spec.ts, the narrowed-to-phone describe sets hasTouch so the run reports a coarse pointer. The 44px targets are a pointer rule, not a viewport rule, and a touch-less context keeps the fine-pointer sizes. Dropping hasTouch removes the condition whose 44px assertion the test exists to prove.
-
-Governs: `e2e/specs/plugins-maps-layout.spec.ts`
-
 ### The Maps editor tests stub Tooltip once, in test-support, with a render-time opt-out
 
-In plugins/maibuk-maps/test-support.tsx, `tooltipStub` replaces only the `Tooltip` export of `@/components/ui/Tooltip` (the module's other exports stay real) with a component that renders only its child, because a focused button opens its Tooltip and Floating UI then reads computed styles up the whole ancestor chain, which under jsdom took 38% of a keyboard test's time (#850). The twelve per-file mocks that carried this stub are gone; importing test-support installs it. A test that needs the real Tooltip sets `tooltipStub.useRealTooltip = true` before rendering; the stub component reads the flag per render, so the opt-out works even though the host's remote-ui components import Tooltip during test-support's own import chain. The opt-out is documented in CODING_STANDARDS.md "Testing" and proved in plugins/maibuk-maps/tooltip-stub.test.tsx. The Tooltip unit tests never import the Maps test-support and keep the real component. The rationale lives here, not in a source comment, per ADR 0045.
+`tooltipStub` in plugins/maibuk-maps/test-support.tsx replaces only the `Tooltip` export of `@/components/ui/Tooltip` with a component that renders its child. A focused button opens its Tooltip, and Floating UI then reads computed styles up the whole ancestor chain. Under jsdom that took 38% of a keyboard test's time (#850). Importing test-support installs the stub once, so the per-file mocks are gone. A test that needs the real Tooltip sets `tooltipStub.useRealTooltip = true` before rendering. The stub reads the flag per render, so the opt-out works even through the remote-ui import chain. The Tooltip unit tests never import test-support and keep the real component.
 
 Governs: `plugins/maibuk-maps/test-support.tsx` symbol `tooltipStub`, `plugins/maibuk-maps/tooltip-stub.test.tsx`

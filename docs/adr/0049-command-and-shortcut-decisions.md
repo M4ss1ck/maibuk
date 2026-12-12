@@ -308,12 +308,6 @@ ShortcutRecorder in src/components/shortcuts/ShortcutRecorder.tsx records key pr
 
 Governs: `src/components/shortcuts/ShortcutRecorder.tsx`
 
-### Go-to sequences do not fire while a listbox holds focus
-
-In e2e/specs/plugins-echoes.spec.ts backToBooks navigates through the sidebar instead of pressing g b because the report and sidebar listboxes keep bare letters for typeahead. A g b sequence pressed with focus in a listbox types into the list and never reaches global.gotoProjects. Replacing the sidebar walk with g b strands the test in typeahead.
-
-Governs: `e2e/specs/plugins-echoes.spec.ts`
-
 ### A toggle button is not a typing target, so a bare Arrow on it runs the page Command
 
 In src/lib/keyboard.ts, isTypingTarget returns false for a button element, so the properties panel's Hidden IconButton does not swallow arrow keys. A bare ArrowRight on that toggle in e2e/specs/plugins-maps-editor.spec.ts runs the Maps move Command and leaves focus on the button. Treating a button as a typing target makes the move Command unreachable from the Hidden control.
@@ -324,4 +318,4 @@ Governs: `src/lib/keyboard.ts`, `e2e/specs/plugins-maps-editor.spec.ts` symbol `
 
 In src/components/shortcuts/VoiceCommandsDialog.tsx, adding a phrase stores the new phrase before the existing list, so it appears first. e2e/specs/shortcut-editor-voice.spec.ts relies on that order when it expects the second row to be the first default phrase after adding one. Appending instead moves every default down and the edit targets the wrong phrase.
 
-Governs: `src/components/shortcuts/VoiceCommandsDialog.ts`, `e2e/specs/shortcut-editor-voice.spec.ts`
+Governs: `src/components/shortcuts/VoiceCommandsDialog.tsx`, `e2e/specs/shortcut-editor-voice.spec.ts`

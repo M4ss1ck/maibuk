@@ -52,7 +52,7 @@ Governs: `scripts/build-builtin-plugins.ts`
 
 ### Frame bundle baselines record each Plugin landing size and are not bumped by later overhaul work
 
-scripts/build-builtin-plugins.ts records FRAME_BUNDLE_BASELINE_BYTES per Built-in from the gzipped size its Frame bundle landed at after the TypeScript Frame migration on 2026-11-25, and checkFrameBundleSize adds FRAME_BUNDLE_HEADROOM_BYTES to it. Later overhaul tickets do not bump a baseline to absorb growth; a new Plugin records its landing baseline when it gains a Frame entry. Bumping baselines routinely would turn the headroom check into a ratchet that never fails.
+scripts/build-builtin-plugins.ts records FRAME_BUNDLE_BASELINE_BYTES per Built-in from the gzipped size its Frame bundle landed at, and checkFrameBundleSize adds FRAME_BUNDLE_HEADROOM_BYTES to it. Later overhaul tickets do not bump a baseline to absorb growth; a new Plugin records its landing baseline when it gains a Frame entry. Bumping baselines routinely would turn the headroom check into a ratchet that never fails.
 
 Governs: `scripts/build-builtin-plugins.ts`
 
@@ -64,7 +64,7 @@ Governs: `scripts/build-builtin-plugins.ts`
 
 ### One Frame bundle may grow by at most 150 KB gzip over its recorded baseline, fonts excluded
 
-scripts/build-builtin-plugins.ts sets FRAME_BUNDLE_HEADROOM_BYTES as the growth allowance checkFrameBundleSize adds to each per-Plugin baseline. The whole Reader overhaul may add at most this much to a Frame bundle. Fonts never bundle into a Frame entry because they stay vendored and are loaded by the HTML, so the measured number is font-free by construction and must not be adjusted for font weight.
+scripts/build-builtin-plugins.ts sets FRAME_BUNDLE_HEADROOM_BYTES as the growth allowance checkFrameBundleSize adds to each per-Plugin baseline. Fonts never bundle into a Frame entry because they stay vendored and are loaded by the HTML, so the measured number is font-free by construction and must not be adjusted for font weight.
 
 Governs: `scripts/build-builtin-plugins.ts`
 
@@ -76,19 +76,19 @@ Governs: `scripts/build-builtin-plugins.ts`
 
 ### The maibuk-maps bundle override covers its polygonize code and inlined Map Label fonts
 
-In scripts/build-builtin-plugins.ts, BUNDLE_SIZE_LIMIT_OVERRIDES sets maibuk-maps to 600 * 1024. The Plugin carries @turf/polygonize and base Stamp art from plugins/maibuk-maps/stamp-art.ts plus four Map Label fonts from plugins/maibuk-maps/font-bytes.ts imported as ?inline data URIs, because a Worker cannot fetch font files the way the Frame stylesheet does and SVG and PNG export must embed the letterforms. It measured 506.9 KB gzip with the SDK and export core, so the limit adds about ten percent headroom rounded up to the next 50 KB; removing the inline imports or the override breaks export embedding or the build.
+In scripts/build-builtin-plugins.ts, BUNDLE_SIZE_LIMIT_OVERRIDES sets maibuk-maps to 600 * 1024. The Plugin carries @turf/polygonize and base Stamp art from plugins/maibuk-maps/stamp-art.ts plus four Map Label fonts from plugins/maibuk-maps/font-bytes.ts imported as ?inline data URIs, because a Worker cannot fetch font files the way the Frame stylesheet does and SVG and PNG export must embed the letterforms. The limit is the measured size plus about ten percent, rounded up to the next 50 KB; removing the inline imports or the override breaks export embedding or the build.
 
 Governs: `scripts/build-builtin-plugins.ts`
 
 ### The maibuk-reader bundle override covers pdf.js and the foliate-js parsers carried as raw source strings
 
-In scripts/build-builtin-plugins.ts, BUNDLE_SIZE_LIMIT_OVERRIDES sets maibuk-reader to 750 * 1024 because plugins/maibuk-reader/loaders.ts carries pdf.js core worker and display sources and foliate-js parsers from plugins/maibuk-reader/vendor/ as raw source strings. They measured about 653 KB gzip alone and 722,924 bytes with the Plugin and SDK on 2026-11-21, after pdf.js 6.5.438 and its Chrome 138 polyfills added about 19 KB, rounded up to the next 50 KB. Cutting this override to the default would fail every Reader build on weight the Plugin cannot strip without losing its reading formats.
+In scripts/build-builtin-plugins.ts, BUNDLE_SIZE_LIMIT_OVERRIDES sets maibuk-reader to 750 * 1024 because plugins/maibuk-reader/loaders.ts carries pdf.js core worker and display sources and foliate-js parsers from plugins/maibuk-reader/vendor/ as raw source strings. The limit is the measured size of those sources plus the Plugin and SDK, rounded up to the next 50 KB. Cutting this override to the default would fail every Reader build on weight the Plugin cannot strip without losing its reading formats.
 
 Governs: `scripts/build-builtin-plugins.ts`
 
 ### The maibuk-reader Frame baseline is measured with gzipSync level 9 in scripts/build-builtin-plugins.ts
 
-scripts/build-builtin-plugins.ts records the maibuk-reader Frame baseline for a reading surface that draws the PDF, Flowing, and Page views and ships Preact with them, in FRAME_BUNDLE_BASELINE_BYTES. It was measured with this file's own gzipSync at level 9, where GNU gzip reads 93 bytes lower at the same level. Re-measuring the baseline with a different gzip tool shifts the recorded size and makes the headroom comparison inconsistent.
+scripts/build-builtin-plugins.ts records the maibuk-reader Frame baseline for a reading surface that draws the PDF, Flowing, and Page views and ships Preact with them, in FRAME_BUNDLE_BASELINE_BYTES. It was measured with this file's own gzipSync at level 9; GNU gzip reads a slightly different size at the same level. Re-measuring the baseline with a different gzip tool shifts the recorded size and makes the headroom comparison inconsistent.
 
 Governs: `scripts/build-builtin-plugins.ts`
 
@@ -1201,3 +1201,81 @@ Governs: `vite.config.ts`
 vite.config.ts defines the dom and node projects under test projects, with .test.tsx files in jsdom and .test.ts files in Node. A .test.ts file that needs the DOM opts in with a // @vitest-environment jsdom docblock, per CODING_STANDARDS.md Testing. Each project sets its own include because extends concatenates a root include instead of replacing it.
 
 Governs: `vite.config.ts`
+
+### waitForIdleWork awaits the Plugin launch marker, not a fixed settle
+
+waitForIdleWork in e2e/support/idle.ts polls `window.__maibukPluginLaunchSeam.completed` instead of queueing one requestIdleCallback and sleeping 50 ms. The fixed sleep can expire before earlier callbacks start on a slow machine, and then an assertion passes vacuously. src/features/plugins/launch-seam.ts installs the marker only under ENDPOINT_SEAM_ENABLED in src/main.tsx, so shipped builds carry none. It completes in a finally around the deferred launch Plugin load, errors included. The wait therefore ends on every engine, whether or not any Plugin is installed. A marker that never lands fails the helper after a bounded timeout instead of passing silently.
+
+Governs: `e2e/support/idle.ts`, `src/features/plugins/launch-seam.ts`, `src/main.tsx`
+
+### buildWeb in e2e/run-steps.mjs compiles the E2E only Plugin Endpoint seam in only for E2E builds
+
+buildWeb in e2e/run-steps.mjs sets VITE_E2E_ENDPOINT_SEAM=1 for the E2E web build. The E2E only Plugin Endpoint seam in src/features/plugins/endpoint-seam.ts and the Plugin launch seam in src/features/plugins/launch-seam.ts, gated by ENDPOINT_SEAM_ENABLED in src/main.tsx, compile in only there, and every other build drops them. Gating the seams on the Built-in seed flag tied unrelated test seams together and hid which build actually installs the Endpoint seam.
+
+Governs: `e2e/run-steps.mjs`, `src/main.tsx`
+
+### Merge only the newest attempt of each test shard report
+
+In `.github/workflows/ci.yml`, each `tests` job uploads its Vitest blob report under a name containing `github.run_attempt`, and the `coverage` job merges only the newest attempt of each shard. A re-run uploads a second report under the same base name, and download-artifact keeps the report with the higher ID, which can be the old failed attempt. Sharing one name across attempts can therefore merge a stale failed report instead of the re-run.
+
+Governs: `.github/workflows/ci.yml`
+
+### Report the time budget from the merged run even when a shard failed
+
+In `.github/workflows/ci.yml`, the `coverage` job runs the merge with the time budget reporter configured in `vite.config.ts` and does not pass a `--reporter` flag. A `--reporter` flag would replace the configured reporter, and a merge that runs only on success would lose the time budget whenever a shard failed. The merge therefore runs after a failed shard too, unless the run was cancelled or the full run was not requested.
+
+Governs: `.github/workflows/ci.yml`
+
+### Typecheck in the fast CI job apart from the test shards
+
+In `.github/workflows/ci.yml`, the `checks` job runs `pnpm typecheck` from `package.json`, which runs `tsc` over the root project and `tsc -p tsconfig.node.json --noEmit` for `vite.config.ts`. Vitest strips types without checking them, and plain `tsc` skips referenced projects, so a typecheck that runs only late in a test job or only on the root project lets test-file and Vite config type errors reach main. The `checks` job therefore needs only the gate job and runs the full typecheck apart from the test shards.
+
+Governs: `.github/workflows/ci.yml`
+
+### The Windows cross-build installs the NSIS header Ubuntu lacks
+
+The `build-windows` job in `.github/workflows/release.yml` installs `Win/RestartManager.nsh` from the NSIS 3.13 zip before the tauri-action step, and `src/test/unit/update-release-config.test.ts` holds it there. Ubuntu nsis 3.08 does not ship `Win/RestartManager.nsh`, which the Tauri 2.12 installer template includes. Removing the install step makes makensis abort the Windows cross-build on Ubuntu.
+
+Governs: `.github/workflows/release.yml`
+
+### clearBundleType accepts a lone bundle type marker when newer rustc inlines the comparison constants
+
+scripts/clear-bundle-type.mjs in clearBundleType accepts either six markers or one lone value marker. Newer rustc (1.99 in CI) inlines the five comparison constants, so a release binary may carry only the value marker. Reversing this and requiring six markers makes the release step throw on current compiler output instead of resetting the bundle type to UNK.
+
+Governs: `scripts/clear-bundle-type.mjs`
+
+### devWatchIgnored reads the filesystem because chokidar first asks without stats
+
+scripts/dev-server.mjs in devWatchIgnored checks the filesystem when chokidar calls the matcher without stats. Chokidar asks first without stats, so a folder created after startup otherwise reads as a file path and gets watched. Reversing the disk check makes new root folders such as coverage trigger rebuilds the dev server is meant to ignore.
+
+Governs: `scripts/dev-server.mjs`
+
+### pnpm lint reads the Biome JSON summary because biome check exits 0 on infos
+
+scripts/lint.mjs in lintFindings counts errors, warnings, and infos from the Biome JSON summary instead of trusting the exit code. biome check --error-on-warnings exits 0 on infos, so an exit code check passes info findings silently. Reversing this lets lint findings survive a green gate.
+
+Governs: `scripts/lint.mjs`
+
+### The release notes banned-words mode does not read stdin
+
+scripts/release-notes-check.mjs in its banned words mode prints banned words without reading stdin because release.sh calls it from a terminal whose stdin stays open with no data. Reading stdin there hung the release before any AI call. Reversing this hangs the release on an open terminal stdin.
+
+Governs: `scripts/release-notes-check.mjs`
+
+### Suite-wide guards run beside narrowed test runs
+
+`scripts/test-guards.mjs` selects `guardTests` tests that read repo files through `node:fs`, e2e guards, or repo scripts, and `pnpm test:guards` runs them beside narrowed runs. Vitest relates a test to a change only through imports, so a run narrowed to touched files skips tests that read files they never import, and those guards then fail in CI on the unread change. Removing the guard lane brings back suite-wide guard failures in CI after local narrowed runs pass.
+
+Governs: `scripts/test-guards.mjs`
+
+### buildWeb in e2e/run-steps.mjs compiles the E2E only Built-in seed in only for E2E builds
+
+buildWeb in e2e/run-steps.mjs sets VITE_BUILD_TARGET=web and VITE_E2E_BUILTIN_SEED=1 for the E2E web build. The E2E only Built-in seed in src/features/plugins/builtin.ts compiles in only there, and every other build drops it. Setting the seed in shared build paths ships test seed Plugins in builds that must not carry them.
+
+Governs: `e2e/run-steps.mjs`, `src/features/plugins/builtin.ts`
+
+### buildWeb in e2e/run-steps.mjs compiles the E2E only Update seam in only for E2E builds
+
+buildWeb in e2e/run-steps.mjs sets VITE_E2E_UPDATE_SEAM=1 for the E2E web build. The E2E only Update seam in src/features/update/e2e-seam.ts, which exposes window.__maibukUpdateSeam for the Update specs, compiles in only there, and every other build drops it. Gating the seam on the Built-in seed flag tied two unrelated test seams together and hid which build actually installs the updater seam.
+
+Governs: `e2e/run-steps.mjs`, `src/features/update/e2e-seam.ts`
