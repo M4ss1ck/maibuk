@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MODEL_CATALOG, modelsFor, validateCatalog } from "@/features/dictation/catalog";
+import catalogData from "@/features/dictation/catalog.json";
+import {
+  MODEL_CATALOG,
+  modelsFor,
+  parseModelCatalog,
+  validateCatalog,
+} from "@/features/dictation/catalog";
 import type { ModelSpec } from "@/features/dictation/types";
 
 const fixture: ModelSpec = {
@@ -71,6 +77,40 @@ describe("MODEL_CATALOG", () => {
     const nemotron = MODEL_CATALOG.find((m) => m.name === "Nemotron 3.5 Streaming");
     expect(canary?.capabilities.streaming).toBe(false);
     expect(nemotron?.capabilities.streaming).toBe(true);
+  });
+});
+
+describe("parseModelCatalog()", () => {
+  it("keeps every shipped entry in its order", () => {
+    expect(parseModelCatalog(catalogData)).toEqual(catalogData);
+    expect(MODEL_CATALOG).toEqual(catalogData);
+  });
+
+  it("returns ModelSpec[] without a cast", () => {
+    const specs: ModelSpec[] = parseModelCatalog(catalogData);
+    expect(specs).toHaveLength(MODEL_CATALOG.length);
+  });
+
+  it("rejects input that is not an array", () => {
+    expect(() => parseModelCatalog({})).toThrow("expected an array");
+  });
+
+  it.each([
+    ["unknown engine", { ...fixture, engine: "whisper" }, "engine"],
+    ["unknown tier", { ...fixture, tier: "best" }, "tier"],
+    ["missing capabilities", { ...fixture, capabilities: undefined }, "capabilities"],
+    [
+      "non-string engineOptions value",
+      { ...fixture, engineOptions: { arch: 1 } },
+      "engineOptions.arch",
+    ],
+    [
+      "wrong-typed bytes",
+      { ...fixture, files: [{ ...fixture.files[0], bytes: "9" }] },
+      "files[0].bytes",
+    ],
+  ])("rejects %s", (_name, entry, field) => {
+    expect(() => parseModelCatalog([entry])).toThrow(`${fixture.id}: ${field}`);
   });
 });
 
