@@ -294,6 +294,9 @@ describe("a Canvas Widget in a real React Flow", () => {
     await user.pointer({ keys: "[TouchA]", target: root });
 
     await waitFor(() => expect(frame).toHaveFocus());
+    // React Aria ends a touch press only on its click fallback, which unmount drops,
+    // so end it here or its long-press timer outlives the jsdom environment.
+    fireEvent.pointerCancel(root, { pointerType: "touch" });
   });
 
   it("deactivates when the Widget document relays Escape over the port", async () => {
