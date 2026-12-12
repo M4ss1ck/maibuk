@@ -10,7 +10,7 @@ Decisions in the test tree (src/test/), recovered from code comments under ADR 0
 
 ### The browser Dictation Interpreter bench samples calls itself and mirrors the Vitest bench output shape
 
-In src/test/bench/dictation-interpreter.browser.ts, sample and run measure the same worst-case inputs as src/test/bench/dictation-interpreter.bench.ts in Chrome on Android because Vitest bench runs only in Node. The page posts results in the shape of vitest bench --outputJson so scripts/dictation-bench-budget.mjs checks them against the ADR 0015 budget. Replacing this sampler with Vitest bench cannot run in the browser page and breaks the Android lane.
+In src/test/bench/dictation-interpreter.browser.ts, sample and run measure the same worst-case inputs as src/test/bench/dictation-interpreter.bench.ts in Chrome on Android because Vitest bench runs only in Node. The page posts results in the bench JSON shape the removed --outputJson flag wrote (files, groups, benchmarks) so scripts/dictation-bench-budget.mjs checks them against the ADR 0015 budget; scripts/bench-report.mjs normalizes that shape and the Vitest 5 json reporter shape into one entry list. Replacing this sampler with Vitest bench cannot run in the browser page and breaks the Android lane.
 
 Governs: `src/test/bench/dictation-interpreter.browser.ts`
 
@@ -172,7 +172,7 @@ Governs: `src/test/integration/navigating-commands.suite.tsx`
 
 ### One test per screen and kind keeps the navigating sweep inside its time budget
 
-The exercised and seen sets in src/test/integration/navigating-commands.suite.tsx fill across one test per screen and Command kind because the whole sweep in one test took 3.5 minutes on CI. describe.sequential keeps the file order, and the last flagged test checks the union of exercised Commands. Merging the tests back together or reordering them breaks the time budget and empties the union check.
+The exercised and seen sets in src/test/integration/navigating-commands.suite.tsx fill across one test per screen and Command kind because the whole sweep in one test took 3.5 minutes on CI. `describe("navigating Commands (issue #319)", { concurrent: false }, ...)` keeps the file order (Vitest 5 removed the `describe.sequential` spelling), and the last flagged test checks the union of exercised Commands. Merging the tests back together or reordering them breaks the time budget and empties the union check.
 
 Governs: `src/test/integration/navigating-commands.suite.tsx`
 

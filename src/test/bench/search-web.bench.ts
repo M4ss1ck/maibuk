@@ -1,4 +1,4 @@
-import { bench, describe, vi } from "vitest";
+import { describe, test, vi } from "vitest";
 import { registerSearchBenchmarks } from "@/test/bench/search-bench-case";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
@@ -17,12 +17,10 @@ await seedSearchBench(engine.db);
 describe("Library Search (web)", () => {
   registerSearchBenchmarks(engine.db);
 
-  bench(
-    "full rebuild: library",
-    async () => {
+  test("full rebuild: library", async ({ bench }) => {
+    await bench("full rebuild: library", async () => {
       mockGetDatabase.mockResolvedValue(engine.db);
       await requestSearchRebuild();
-    },
-    { iterations: 1, time: 1, warmupTime: 0, warmupIterations: 0 }
-  );
+    }).run({ iterations: 1, time: 1, warmupTime: 0, warmupIterations: 0 });
+  });
 });

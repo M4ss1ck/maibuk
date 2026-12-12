@@ -1,4 +1,4 @@
-import { bench, describe } from "vitest";
+import { describe, test } from "vitest";
 import { savePluginApproval } from "@/features/plugins/approvals";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { createPluginLifecycle } from "@/features/plugins/lifecycle";
@@ -45,8 +45,10 @@ const lifecycle = createPluginLifecycle({
 await lifecycle.launch();
 
 describe("plugin start", () => {
-  bench("host start: ready", async () => {
-    await lifecycle.start("bench", "enable");
-    lifecycle.stop("bench");
+  test("host start: ready", async ({ bench }) => {
+    await bench("host start: ready", async () => {
+      await lifecycle.start("bench", "enable");
+      lifecycle.stop("bench");
+    }).run();
   });
 });

@@ -55,5 +55,5 @@ plugins/maibuk-reader/assets/ui/reader.js
 .cache/
 
 # Vitest shard blob reports (CI)
-.vitest-reports
+.vitest
 .vitest-artifacts

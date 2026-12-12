@@ -1,11 +1,5 @@
-export interface BenchReport {
-  files?: {
-    groups?: {
-      fullName: string;
-      benchmarks?: { name: string; mean: number; p99: number; sampleCount: number }[];
-    }[];
-  }[];
-}
+import type { BenchReport } from "./bench-report.mjs";
+export type { BenchReport };
 
 export interface BudgetRow {
   name: string;

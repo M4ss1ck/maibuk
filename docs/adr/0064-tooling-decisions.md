@@ -988,7 +988,7 @@ Governs: `scripts/release-notes-check.mjs`
 
 ### The search bench check uses p99 in place of the spec p95 and never moves its budgets
 
-In scripts/search-bench-budget.mjs, checkBudgets reads the JSON that vitest bench outputJson wrote and exits non-zero when a benchmark misses its budget for its engine or an engine's benchmark did not run. Vitest bench reports no p95 field, so the check uses p99 instead, which is stricter than the spec's p95 on 100 or more samples and the single measured total on a one-sample rebuild. Budgets never move here, so a miss goes back to the maintainer rather than being absorbed by a raised limit.
+In scripts/search-bench-budget.mjs, checkBudgets reads the JSON the Vitest 5 json reporter wrote (through scripts/bench-report.mjs) and exits non-zero when a benchmark misses its budget for its engine or an engine's benchmark did not run. Vitest bench reports no p95 field, so the check uses p99 instead, which is stricter than the spec's p95 on 100 or more samples and the single measured total on a one-sample rebuild. Budgets never move here, so a miss goes back to the maintainer rather than being absorbed by a raised limit.
 
 Governs: `scripts/search-bench-budget.mjs`
 

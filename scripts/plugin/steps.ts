@@ -218,7 +218,6 @@ export async function testStep(context: PluginStepContext): Promise<StepResult> 
   process.env.NODE_ENV = "test";
   const { createVitest } = await import("vitest/node");
   const vitest = await createVitest(
-    "test",
     { root: pluginRoot, config: false, watch: false } as never,
     {
       logLevel: "warn",
