@@ -38,7 +38,7 @@ src/lib/platform/tauri/file-save.ts createTauriPluginFileSaver sends raw bytes w
 
 Governs: `src/lib/platform/tauri/file-save.ts`
 
-### A failed Plugin file save aborts quietly and rethrows the original error
+### A failed Plugin file save aborts quietly and rethrows with the original reason
 
 In src/lib/platform/tauri/file-save.ts a failed save calls plugin_files_save_abort and ignores its failure, since Rust already removes the desktop `.part` file or empties the Android document and the abort only ends the token's entry. Letting the abort error propagate would hide the reason the save stopped.
 
@@ -348,7 +348,7 @@ Governs: `src/features/plugins/commands.ts`
 
 ### The contributions read side lives in a module that never imports the manifest validator
 
-`src/features/plugins/contributions-registry.ts` holds the registry, its getters, and `onPluginContributionsChange`, and imports no Zod or `manifest-validate`; `src/features/plugins/contributions.ts` is the only module that parses a manifest and is reached from `lifecycle.ts`, which `main.tsx` dynamic-imports in idle time (#437). UI code that reads contributions imports the registry module so the entry chunk never ships the manifest validator. Importing `contributions.ts` or the validator from the read side pulls Zod into the entry chunk and slows first paint.
+`src/features/plugins/contributions-registry.ts` holds the registry, its getters, and `onPluginContributionsChange`, and imports no Zod or `manifest-validate`. `src/features/plugins/contributions.ts` imports only the locale helpers `parsePluginLocale` and `applyPluginLocale` from the validator, while manifest parsing itself (`readPluginManifest` in `src/features/plugins/runtime.ts`) is reached from `lifecycle.ts`, which `main.tsx` dynamic-imports in idle time (#437). UI code reads the registry module, so the entry chunk ships neither the validator nor its Zod schema, and first paint does not pay for either.
 
 Governs: `src/features/plugins/contributions-registry.ts`
 
@@ -364,9 +364,9 @@ Governs: `src/features/plugins/contributions-registry.ts`
 
 Governs: `src/features/plugins/contributions-registry.ts`
 
-### An invalid Plugin locale file is ignored with a warning, not a reason to refuse the Plugin
+### An invalid Plugin locale file is ignored, not a reason to refuse the Plugin
 
-`readPluginLocales` in `src/features/plugins/contributions.ts` skips a `locales/<lang>.json` that is not UTF-8 or fails `parsePluginLocale`, logging a warning, and registers the Plugin with its default-language strings. The manifest itself is strict (ADR 0022), but one bad translation must not take down an otherwise valid Plugin. Refusing on a locale error disables working Plugins over a translation typo.
+`readPluginLocales` in `src/features/plugins/contributions.ts` skips a `locales/<lang>.json` that is not UTF-8 without a warning, and skips one that fails `parsePluginLocale` with a `console.warn`, registering the Plugin with its remaining locales and default-language strings. The manifest itself is strict (ADR 0022), but one bad translation must not take down an otherwise valid Plugin. Refusing on a locale error disables working Plugins over a translation typo.
 
 Governs: `src/features/plugins/contributions.ts`
 
@@ -1318,9 +1318,9 @@ sandboxCsp in src/features/plugins/conformance/seam.ts parses the CSP meta tag o
 
 Governs: `src/features/plugins/conformance/seam.ts`
 
-### The T2 frame probe counts IPC reached only when a real read-only Tauri command answers
+### The T2 frame probe counts a heard emit or an answered read-only command as IPC reached
 
-FRAME_IPC_PROBE in src/features/plugins/conformance/seam.ts runs inside a frame built with sandbox allow-scripts, the bootstrap CSP, and an opaque origin, so a blocked result belongs to the platform. Reached means plugin:app|version answered: a refusal, a silent drop, and a merely existing global are reported in detail but are not reached. Each attempt races its own timeout because a dropped IPC message never settles.
+FRAME_IPC_PROBE in src/features/plugins/conformance/seam.ts runs inside a frame built with sandbox allow-scripts, the bootstrap CSP, and an opaque origin, so a blocked result belongs to the platform. Reached means plugin:app|version answered through Tauri invoke or ipc fetch, or probeFrameIpc heard the frame's plugin:event|emit event on the host (ADR 0021). A refusal, a silent drop, and a merely existing global are detail only. Each attempt races its own timeout because a dropped IPC message never settles.
 
 Governs: `src/features/plugins/conformance/seam.ts`
 
@@ -1738,12 +1738,6 @@ Governs: `src/features/plugins/remote-ui/css-scope.ts`
 
 Governs: `src/features/plugins/remote-ui/css-scope.ts`
 
-### A backslash CRLF pair is one CSS string continuation
-
-`hasUnescapedLineBreak` in `src/features/plugins/remote-ui/css-scope.ts` skips the code point after a backslash and treats backslash plus CRLF as one continuation. Treating the LF separately would flag a valid browser continuation as a bad string.
-
-Governs: `src/features/plugins/remote-ui/css-scope.ts`
-
 ### Layer 1 refuses stylesheets whose PostCSS tokens disagree with the browser
 
 `tokenAgreementProblem` in `src/features/plugins/remote-ui/css-scope.ts` tokenizes with PostCSS tokenize before parsing and refuses a stylesheet with a string token holding an unescaped line break or an unclosed token. PostCSS parser accepts such a bad string, while the browser ends it at the newline and lets the rest escape unscoped.
@@ -1759,18 +1753,6 @@ Governs: `src/features/plugins/remote-ui/css-scope.ts`
 ### splitSelectorList splits only on top level commas
 
 `splitSelectorList` in `src/features/plugins/remote-ui/css-scope.ts` splits a selector list only on commas at depth zero and outside quoted strings. A comma inside `:is()`, `:not()`, `:where()`, `:has()`, an attribute selector, or a quoted string belongs to one selector, and a backslash escaped comma is a literal.
-
-Governs: `src/features/plugins/remote-ui/css-scope.ts`
-
-### Escaped code points are copied verbatim inside selector strings
-
-The quoted branch in `splitSelectorList` in `src/features/plugins/remote-ui/css-scope.ts` copies a backslash and the following code point verbatim. Copying the escaped code point keeps an escaped quote from ending the string early.
-
-Governs: `src/features/plugins/remote-ui/css-scope.ts`
-
-### ScopedRuleShape accepts real CSSRuleList values and test arrays
-
-`ScopedRuleShape` in `src/features/plugins/remote-ui/css-scope.ts` describes a style rule by `selectorText` and a grouping rule by nested `cssRules`. Any iterable or array-like of such objects satisfies it, so layer 2 walks a real `CSSRuleList` and a plain test array with the same code.
 
 Governs: `src/features/plugins/remote-ui/css-scope.ts`
 
@@ -1813,12 +1795,6 @@ Governs: `src/features/plugins/remote-ui/mount.ts`
 ### PluginUiMount unmount never rejects and settles without a live Plugin
 
 `unmount` in `PluginUiMount` in `src/features/plugins/remote-ui/mount.ts` is idempotent, sends no request once the Plugin stopped, resolves on the Plugin answer or at once when it cannot answer, and never rejects. A live broker whose Plugin never answers leaves it pending until the broker is stopped.
-
-Governs: `src/features/plugins/remote-ui/mount.ts`
-
-### A refused mount never becomes an unhandled rejection
-
-`openPluginUiMount` in `src/features/plugins/remote-ui/mount.ts` attaches an internal no-op catch to `mounted` while keeping the original promise rejecting for awaiters. A refused mount whose caller never observes it therefore does not become an unhandled rejection.
 
 Governs: `src/features/plugins/remote-ui/mount.ts`
 
@@ -2158,12 +2134,6 @@ In src-tauri/src/plugins/directory.rs, walk reads each Plugin file through a cap
 
 Governs: `src-tauri/src/plugins/directory.rs` symbol `walk`
 
-### read_folder returns a folder with no hash when the Go scheme cannot represent a filename
-
-In src-tauri/src/plugins/directory.rs, read_folder sets the hash to None when hash1 cannot represent a folder whose filename contains a newline. The folder files still reach the webview, which refuses the folder under the shared hash-fixture-newline contract. Refusing the folder in Rust would bypass that contract, and inventing a hash would pin the Plugin by bytes the scheme never produced.
-
-Governs: `src-tauri/src/plugins/directory.rs` symbol `read_folder`
-
 ### Built-in Plugin installs are copied to staging before the installed folder is replaced
 
 In src-tauri/src/plugins/directory.rs, copy_folder reads a Plugin folder with the same walk and refusal rules as a read, for a caller that writes into a staging folder. The caller replaces the installed copy only when the copy succeeded, as in Built-in installs (#444). Replacing the installed folder during the copy would leave a partial or failed Plugin in place of the working one.
@@ -2362,12 +2332,6 @@ In src-tauri/src/plugins/endpoint.rs, plugin_endpoint_sync is async on purpose. 
 
 Governs: `src-tauri/src/plugins/endpoint.rs` symbol `plugin_endpoint_sync`
 
-### held_port_in_range scans PORT_RANGE because port 0 falls outside it
-
-In src-tauri/src/plugins/endpoint.rs, held_port_in_range finds a bound port inside PORT_RANGE by scanning from a clock derived start. Binding port 0 hands out an ephemeral port outside the range, and KeptPort::load refuses ports outside the range. Using port 0 gives the tests a kept port the app itself rejects.
-
-Governs: `src-tauri/src/plugins/endpoint.rs` symbol `held_port_in_range`
-
 ### Cap one File Grant read below the Plugin message cap in MAX_READ_BYTES
 
 src-tauri/src/plugins/files.rs defines MAX_READ_BYTES as the Plugin message cap minus 64 KiB for the reply envelope, mirroring FILE_READ_MAX_BYTES in src/plugin-sdk/protocol.ts. The forcing constraint is the fixed Plugin message size limit on raw IPC replies. Raising the read to the full cap breaks reply delivery because the envelope no longer fits.
@@ -2386,9 +2350,9 @@ src-tauri/src/plugins/files.rs defines INVALID_PARAMS with the value invalid-par
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `INVALID_PARAMS`
 
-### Use internal-error only for failures of Maibuk's own File Grant record
+### Use internal-error for host failures, not Plugin arguments or missing files
 
-src-tauri/src/plugins/files.rs uses INTERNAL_ERROR for failures of the device-local grant record rather than for Plugin arguments or files. Attributing those failures to file-missing or invalid-params would make a Plugin retry or fix arguments for a host record it cannot influence.
+src-tauri/src/plugins/files.rs uses `internal_error` for failures in Maibuk's own machinery, such as an unwritable File Grant record in `GrantStore::save` and picker, folder-walk, read, or save-open failures. Plugin arguments use `invalid-params` and gone files use `file-missing`, so a Plugin does not retry or fix arguments for a host failure it cannot influence.
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `INTERNAL_ERROR`
 
@@ -2500,12 +2464,6 @@ src-tauri/src/plugins/files.rs LastDrop::grant_dropped in src-tauri/src/plugins/
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `grant_dropped`
 
-### Check the whole drop request before minting in grant_dropped
-
-src-tauri/src/plugins/files.rs The validation loop in LastDrop::grant_dropped in src-tauri/src/plugins/files.rs runs before any grant is minted so one path the drop never carried grants nothing of the ones it did. Minting during the scan would grant the valid prefix of a forged request. Checking whole first keeps refusal atomic.
-
-Governs: `src-tauri/src/plugins/files.rs` symbol `grant_dropped`
-
 ### Recover a poisoned LastDrop lock instead of panicking
 
 src-tauri/src/plugins/files.rs LastDrop::lock in src-tauri/src/plugins/files.rs recovers the inner drop list from a poisoned mutex because the list itself is still coherent and there is nothing to undo. Panicking on poison would make one earlier panic permanently disable drop grants. The recovery keeps the last-drop record usable for the rest of the run.
@@ -2565,12 +2523,6 @@ Governs: `src-tauri/src/plugins/files.rs` symbol `new_grant_id`
 src-tauri/src/plugins/files.rs matching_files in src-tauri/src/plugins/files.rs walks with an explicit stack and symlink_metadata so a symbolic link to a file or folder is neither followed nor returned and an ancestor link cannot loop. Folder picks must grant only regular files under the chosen folder. Following links would grant files outside the picked folder and loop on link cycles.
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `matching_files`
-
-### Mint drop grants only for paths Rust saw in plugin_files_drop
-
-src-tauri/src/plugins/files.rs plugin_files_drop in src-tauri/src/plugins/files.rs delegates to LastDrop::grant_dropped, which mints a grant only for a path the Rust drop handler saw in the most recent drop. The webview naming a path is not evidence the author dropped it. Trusting named paths would let a Plugin read arbitrary files by inventing a path string.
-
-Governs: `src-tauri/src/plugins/files.rs` symbol `plugin_files_drop`
 
 ### Release Android permissions best-effort in Documents::release
 
@@ -2724,27 +2676,15 @@ Governs: `src-tauri/src/plugins/secrets.rs` symbol `PluginSecrets`
 
 ### The app launches without a Plugin secret service when the keychain cannot open
 
-src-tauri/src/plugins/secrets.rs defines SECRETS in secrets.rs as the one Plugin secret service registered at startup, left empty when the platform keychain could not be opened. Commands then report the unavailable store instead of panicking, so requiring the service at startup would fail the launch on a device with no usable keychain.
+src-tauri/src/plugins/secrets.rs defines SECRETS in secrets.rs as the one Plugin secret service registered at startup, left unset when the platform keychain could not be opened, which `init` only logs. `Available::from_store` then treats the missing service as empty for reads, lists, and clears, while `set` and `delete` report the store unavailable. Requiring the service at startup would fail the launch on a device with no usable keychain.
 
 Governs: `src-tauri/src/plugins/secrets.rs` symbol `SECRETS`
-
-### Opening the platform keychain at startup is best-effort
-
-src-tauri/src/plugins/secrets.rs defines init in secrets.rs to open the platform keychain and install the secret service, degrading to per-command unavailable errors when no keychain is available. Failing the launch instead would stop the app on such a device even though only Plugin secret commands need the store.
-
-Governs: `src-tauri/src/plugins/secrets.rs` symbol `init`
 
 ### A device without a keychain answers reads and clears as empty and refuses writes
 
 src-tauri/src/plugins/secrets.rs defines Available in secrets.rs to wrap the one secret service or its absence on a device whose keychain never opened. Such a machine stored nothing, so listing, reading, and clearing succeed against nothing while only saving and deleting report unavailable; treating writes as empty successes would silently drop secrets and treating reads as errors would break every Plugin secret read on that device.
 
 Governs: `src-tauri/src/plugins/secrets.rs` symbol `Available`
-
-### Tests that install a keychain store serialize through one lock
-
-src-tauri/src/plugins/secrets.rs defines store_lock in secrets.rs for tests because keyring-core holds its default store in one process-wide slot. Every test that installs a mock or real store takes turns through this one lock and keeps the guard while using the store, so installing stores without the lock would let parallel tests replace each other's store and could write test secrets to the developer's real keychain.
-
-Governs: `src-tauri/src/plugins/secrets.rs` symbol `store_lock`
 
 ### Debounce Plugin Directory writes in DEBOUNCE before notifying the webview
 
