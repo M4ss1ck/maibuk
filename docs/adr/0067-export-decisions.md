@@ -4,15 +4,15 @@ status: accepted
 
 # Export decisions
 
-Decisions in the export feature (src/features/export/): its PDF styles and standard-font text support. They were recovered from test comments under ADR 0045.
+Decisions in the export feature (src/features/export/): its PDF styles, standard-font text support, and EPUB cover chapter. Most were recovered from test comments under ADR 0045; the EPUB cover decision comes from issue #1270 and keeps its explanation here because the comment ratchet allows no source comment.
 
 ## Decisions
 
 ### The cover chapter keeps an empty title because the EPUB library has no per-chapter title-page switch
 
-In src/features/export/epub-generator.ts, the cover entry unshifted onto the EPUB chapter list has an empty title and excludeFromToc. epub-gen-memory renders a title heading for a chapter when chapter titles are prepended, and its per-chapter options are only title, author, content, excludeFromToc, beforeToc, filename and url: there is no per-chapter way to skip that heading. The empty title is what suppresses the cover's title page, so a non-empty title brings the page back. The cover entry stays in the body so the cover image is still part of the book.
+In src/features/export/epub-generator.ts, generateEpub unshifts the cover entry onto the EPUB chapter list with an empty title and excludeFromToc. epub-gen-memory renders a title heading for a chapter when chapter titles are prepended, and its per-chapter options are only title, author, content, excludeFromToc, beforeToc, filename and url: there is no per-chapter way to skip that heading. The empty title is what suppresses the cover's title page, so a non-empty title brings the page back. The cover entry stays in the body so the cover image is still part of the book.
 
-Governs: `src/features/export/epub-generator.ts`
+Governs: `src/features/export/epub-generator.ts` `generateEpub`
 
 ### Code styles keep Courier first so ASCII stays monospace
 

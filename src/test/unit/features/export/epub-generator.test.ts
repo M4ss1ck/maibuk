@@ -229,7 +229,7 @@ describe("generateEpub()", () => {
   });
 
   describe("cover handling", () => {
-    it("prepends a cover chapter whose empty title suppresses its title page", async () => {
+    it("prepends a cover chapter with an empty title, excluded from the TOC", async () => {
       const book = buildBook({ coverImagePath: "https://example.com/cover.jpg" });
       const chapters = [buildChapter()];
 
