@@ -199,6 +199,12 @@ src/features/command-palette/palette-index.ts searchPalette sorts each insertBou
 
 Governs: `src/features/command-palette/palette-index.ts`
 
+### The ordered scan runs only when the folded query is longer than one UTF-16 code unit
+
+scoreEntry in src/features/command-palette/palette-index.ts runs isSubsequence over the folded label plus terms only when foldedQuery.length > 1. The length is counted in UTF-16 code units, so an astral character such as an emoji (length 2) runs the scan; that is harmless, just not the single-character fast path. A one-code-unit query skips the scan because fuzzysort's bitflags reject a single-character miss faster than walking the haystack would, and the scan can never reject a query fuzzysort would accept: a query that matches one label or term is already an ordered subsequence of their concatenation. The palette index tests pin the observable results: a single-character query still returns the entries whose label or terms contain it and none that do not (that holds with or without the scan), and a spy on fuzzysort.single proves a multi-character query rejected by the scan never reaches fuzzysort, so deleting the scan fails the test. The speed the skip buys is measured by the palette bench budget (pnpm bench:palette); widening the guard to single-character queries would trade that measured win for an unmeasured one until a benchmark says otherwise.
+
+Governs: `src/features/command-palette/palette-index.ts`
+
 ### Recent keys stay most recent first capped at ten
 
 src/features/command-palette/recent-store.ts CommandPaletteRecentState.keys holds most recent keys first, and record plus normalizeKeys cap the list at MAX_RECENT_KEYS 10.

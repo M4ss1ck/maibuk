@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import fuzzysort from "fuzzysort";
+import { describe, expect, it, vi } from "vitest";
 import {
   PALETTE_EMPTY_ROOT_LIMIT,
   PALETTE_SECTION_CAP,
@@ -149,6 +150,41 @@ describe("palette-index ranking", () => {
     expect(sections).toHaveLength(1);
     expect(sections[0].id).toBe("chapters");
     expect(sections[0].results.map((r) => r.item.id)).toEqual(["open", "other"]);
+  });
+});
+
+describe("palette-index query prefilter", () => {
+  it("matches a single-character query against label or terms, and rejects entries with neither", () => {
+    const index = preparePaletteIndex([
+      item("book", "label", "Zebra"),
+      item("book", "term", "Plain", { terms: ["zebra detail"] }),
+      item("book", "none", "Plain"),
+    ]);
+    const keys = searchPalette(index, query("library", "z")).flatMap((section) =>
+      section.results.map((result) => result.item.key)
+    );
+    expect(keys).toContain("book:label");
+    expect(keys).toContain("book:term");
+    expect(keys).not.toContain("book:none");
+  });
+
+  it("rejects a multi-character query that is not an ordered subsequence of label plus terms before fuzzysort runs", () => {
+    const single = vi.spyOn(fuzzysort, "single");
+    try {
+      const index = preparePaletteIndex([
+        item("book", "hit", "Buzz"),
+        item("book", "gap", "Alpha", { terms: ["Zebra"] }),
+      ]);
+      single.mockClear();
+      const keys = searchPalette(index, query("library", "bz")).flatMap((section) =>
+        section.results.map((result) => result.item.key)
+      );
+      expect(keys).toContain("book:hit");
+      expect(keys).not.toContain("book:gap");
+      expect(single).toHaveBeenCalledTimes(1);
+    } finally {
+      single.mockRestore();
+    }
   });
 });
 
