@@ -75,9 +75,7 @@ async function storeFreshKey(client: PluginClient): Promise<string | null> {
 }
 
 async function ensureKey(client: PluginClient): Promise<string | null> {
-  for (let attempt = 0; attempt < 20 && client.activation === null; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  await client.activated;
   let stored: unknown;
   try {
     stored = await client.storage.get({ key: KEY_STORAGE_KEY });

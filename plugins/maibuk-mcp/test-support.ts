@@ -10,7 +10,7 @@ import type {
   TestEndpointAnswer,
   TestLibrary,
 } from "@/features/plugins/types";
-import { createPluginClient } from "@/plugin-sdk";
+import { createPluginClient, isPluginInitMessage, type PluginMessagePort } from "@/plugin-sdk";
 import { startMcp } from "./plugin";
 
 function fixtureBook(id: string, title: string) {
@@ -88,6 +88,29 @@ export interface ConnectOptions {
   libraryUnavailable?: boolean;
   checkpointError?: string;
   library?: TestLibrary;
+  initDelayMs?: number;
+}
+
+function delayedInitPort(port: PluginMessagePort, delayMs: number): PluginMessagePort {
+  let handler: ((event: MessageEvent) => void) | null = null;
+  return {
+    get onmessage() {
+      return handler;
+    },
+    set onmessage(next) {
+      handler = next;
+      port.onmessage = (event) => {
+        if (!isPluginInitMessage(event.data)) {
+          next?.(event);
+          return;
+        }
+        setTimeout(() => next?.(event), delayMs);
+      };
+    },
+    postMessage(message, transfer) {
+      port.postMessage(message, transfer);
+    },
+  };
 }
 
 async function waitForKey(storage: Map<string, unknown>, changedFrom?: string): Promise<string> {
@@ -116,7 +139,9 @@ export function startHost(options: ConnectOptions = {}): {
     ...(options.checkpointError ? { checkpointError: options.checkpointError } : {}),
   });
   if (options.libraryUnavailable === true) host.setLibraryAvailable(false);
-  startMcp(createPluginClient(host.port));
+  const port =
+    options.initDelayMs === undefined ? host.port : delayedInitPort(host.port, options.initDelayMs);
+  startMcp(createPluginClient(port));
   return { host, storage };
 }
 

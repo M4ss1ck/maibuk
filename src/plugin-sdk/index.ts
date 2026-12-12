@@ -104,6 +104,7 @@ export interface PluginActivation {
 export type PluginClient = PluginApi & {
   readonly stopped: boolean;
   readonly activation: PluginActivation | null;
+  readonly activated: Promise<void>;
   onHostRequest(handler: HostRequestHandler): void;
   onEndpointRequest(handler: EndpointRequestHandler): void;
   on<E extends PluginApiEventId>(
@@ -123,6 +124,10 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
   let hostRequestHandler: HostRequestHandler | null = null;
   let endpointRequestHandler: EndpointRequestHandler | null = null;
   let activationContext: PluginActivation | null = null;
+  let settleActivated: () => void = () => {};
+  const activated = new Promise<void>((resolve) => {
+    settleActivated = resolve;
+  });
   const pending: PendingReplies = new Map();
   const streams = new Map<number, PluginStreamListener<unknown>>();
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
@@ -378,6 +383,7 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
       if (message.startReason !== undefined) {
         activationContext = { startReason: message.startReason };
       }
+      settleActivated();
       return;
     }
     if ((message as { kind?: unknown }).kind === PLUGIN_FRAME_MESSAGE.kind) {
@@ -419,6 +425,7 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
         hostSubscriptions.clear();
         frameHandlers.clear();
         endpointRequestHandler = null;
+        settleActivated();
         return;
       }
     }
@@ -430,6 +437,9 @@ export function createPluginClient(port: PluginMessagePort): PluginClient {
     },
     get activation() {
       return activationContext;
+    },
+    get activated() {
+      return activated;
     },
     onHostRequest(handler: HostRequestHandler) {
       hostRequestHandler = handler;

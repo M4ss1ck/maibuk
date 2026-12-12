@@ -810,7 +810,7 @@ Governs: `src/features/plugins/runtime.ts`
 
 ### The init message is the first message the host posts on a Plugin's port
 
-startPlugin in src/features/plugins/runtime.ts posts PLUGIN_INIT_MESSAGE, carrying startReason when there is one, on the Plugin's MessagePort before runStartup sends the health check or any other host message. A Plugin reads the reason it was started (a Restore or a Reset as opposed to a plain launch, #400, #445) from it, and the SDK exposes it as client.activation; a raw-wire Plugin ignores it. Posting it after the health check lets a Plugin's setup run before it knows why it started.
+startPlugin in src/features/plugins/runtime.ts posts PLUGIN_INIT_MESSAGE, carrying startReason when there is one, on the Plugin's MessagePort before runStartup sends the health check or any other host message. A Plugin reads the reason it was started (a Restore or a Reset as opposed to a plain launch, #400, #445) from it, and the SDK exposes it as client.activation; a raw-wire Plugin ignores it. The SDK also exposes client.activated, a promise that settles once the message has been handled, with or without a startReason, and also settles when the Plugin is stopped first, so a Plugin can await the activation instead of polling client.activation (the MCP Plugin's key setup, #1261). Posting it after the health check lets a Plugin's setup run before it knows why it started.
 
 Governs: `src/features/plugins/runtime.ts`
 

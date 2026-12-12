@@ -44,10 +44,14 @@ as the first message it posts: `{ kind: "maibuk:plugin-init", startReason }`.
 a Restore or a Reset from a plain launch. A raw-wire Plugin reads
 `event.data.startReason` from that message; a Plugin on `@/plugin-sdk` reads
 `client.activation?.startReason`. The field is optional, so a Plugin that
-ignores the message keeps working.
+ignores the message keeps working. `client.activated` is a promise that
+resolves once the message has been handled, with or without a `startReason`,
+so a Plugin that must know the activation before reading anything else awaits
+it instead of polling `client.activation`.
 
 ```ts
 const client = createPluginClient(port);
+await client.activated;
 client.activation?.startReason; // "restore" after a Restore
 ```
 
