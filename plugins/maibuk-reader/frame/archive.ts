@@ -159,12 +159,20 @@ export function createArchive(deps: FrameArchiveDeps): FrameArchive {
   }
 
   function revoke(): void {
+    let hasFailure = false;
+    let failure: unknown;
     for (const url of objectUrls) {
       try {
         URL.revokeObjectURL(url);
-      } catch {}
+      } catch (error) {
+        if (!hasFailure) {
+          hasFailure = true;
+          failure = error;
+        }
+      }
     }
     objectUrls.clear();
+    if (hasFailure) throw failure;
   }
 
   function reset(): void {
