@@ -86,6 +86,7 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
     use std::sync::mpsc;
+    use std::time::Instant;
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
@@ -93,6 +94,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    fn start_ready_watcher(root: &Path) -> (PluginWatcher, mpsc::Receiver<String>) {
+        let probe = root.join("probe");
+        std::fs::create_dir_all(&probe).unwrap();
+        let probe_file = probe.join("index.js");
+        std::fs::write(&probe_file, "export const probe = 0;").unwrap();
+        let (sender, receiver) = mpsc::channel();
+        let watcher = PluginWatcher::default();
+        watcher
+            .watch(root, move |id| {
+                let _ = sender.send(id);
+            })
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut attempt = 0;
+        loop {
+            attempt += 1;
+            std::fs::write(&probe_file, format!("export const probe = {attempt};")).unwrap();
+            match receiver.recv_timeout(Duration::from_millis(50)) {
+                Ok(id) if id == "probe" => break,
+                Ok(_) => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    panic!("the watcher disconnected before it became ready after {attempt} probe writes");
+                }
+            }
+            if Instant::now() >= deadline {
+                panic!("the watcher never became ready after {attempt} probe writes");
+            }
+        }
+        while receiver.recv_timeout(DEBOUNCE + DEBOUNCE).is_ok() {}
+        (watcher, receiver)
     }
 
     #[test]
@@ -130,15 +164,8 @@ mod tests {
         let folder = root.join("tracer");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("index.js"), "export const a = 1;").unwrap();
-        let (sender, receiver) = mpsc::channel();
-        let watcher = PluginWatcher::default();
-        watcher
-            .watch(&root, move |id| {
-                let _ = sender.send(id);
-            })
-            .unwrap();
+        let (watcher, receiver) = start_ready_watcher(&root);
 
-        std::thread::sleep(Duration::from_millis(300));
         std::fs::remove_dir_all(&folder).unwrap();
 
         let id = receiver
@@ -158,15 +185,7 @@ mod tests {
         let target = root.join("tracer");
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(target.join("index.js"), "export const a = 1;").unwrap();
-        let (sender, receiver) = mpsc::channel();
-        let watcher = PluginWatcher::default();
-        watcher
-            .watch(&root, move |id| {
-                let _ = sender.send(id);
-            })
-            .unwrap();
-
-        std::thread::sleep(Duration::from_millis(300));
+        let (watcher, receiver) = start_ready_watcher(&root);
 
         let staging = root.join(".plugins.staging-1");
         std::fs::create_dir_all(&staging).unwrap();
@@ -190,15 +209,8 @@ mod tests {
         let folder = root.join("tracer");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("index.js"), "export const a = 1;").unwrap();
-        let (sender, receiver) = mpsc::channel();
-        let watcher = PluginWatcher::default();
-        watcher
-            .watch(&root, move |id| {
-                let _ = sender.send(id);
-            })
-            .unwrap();
+        let (watcher, receiver) = start_ready_watcher(&root);
 
-        std::thread::sleep(Duration::from_millis(300));
         for _ in 0..3 {
             std::fs::read(folder.join("index.js")).unwrap();
             std::fs::read_dir(&folder).unwrap().for_each(drop);
@@ -217,15 +229,8 @@ mod tests {
         let folder = root.join("tracer");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("index.js"), "export const a = 1;").unwrap();
-        let (sender, receiver) = mpsc::channel();
-        let watcher = PluginWatcher::default();
-        watcher
-            .watch(&root, move |id| {
-                let _ = sender.send(id);
-            })
-            .unwrap();
+        let (watcher, receiver) = start_ready_watcher(&root);
 
-        std::thread::sleep(Duration::from_millis(300));
         std::fs::write(folder.join("index.js"), "export const a = 2;").unwrap();
 
         let id = receiver
