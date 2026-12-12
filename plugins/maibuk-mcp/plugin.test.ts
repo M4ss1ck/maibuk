@@ -440,7 +440,7 @@ describe("MCP Server Key", () => {
       storage,
       startReason: "enable",
       changedFrom: oldKey,
-      initDelayMs: 150,
+      initDelayMs: 400,
     });
     try {
       expect(key).not.toBe(oldKey);
