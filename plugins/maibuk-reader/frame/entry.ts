@@ -609,6 +609,9 @@ const comic = createComic({
     bridge.setZoomLevel(t("zoomLevel", { percent: Math.round(scale * 100) }));
   },
   fail: (error) => failDocument(error),
+  reportPrefetchFailure: (error, index) => {
+    console.warn(`Comic prefetch failed for page ${index}`, error);
+  },
   maxCachedPages: MAX_CACHED_PAGES,
 });
 
