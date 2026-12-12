@@ -7,7 +7,8 @@ import { ANDROID_PACKAGE, type AndroidDevice, PrerequisiteMissing } from "../fra
 import { tauriAndroidTarget } from "@/test/support/plugin-conformance";
 import { parseResumedActivity } from "./android-activity";
 import {
-  isVanishedPidKillError,
+  errorMessage,
+  isRendererKillInfrastructureError,
   sandboxRendererPids,
   waitForRendererGone,
 } from "./android-renderer";
@@ -181,15 +182,26 @@ export async function backgroundAndKillRenderer(device: AndroidDevice): Promise<
       "no WebView renderer process (:sandbox) found after sending the app to the background"
     );
   }
+  let killError: unknown;
+  let killFailed = false;
   try {
     await device.shell(["su", "0", "kill", "-9", ...pids]);
   } catch (error) {
-    if (!isVanishedPidKillError(error)) throw error;
+    if (isRendererKillInfrastructureError(error)) throw error;
+    killError = error;
+    killFailed = true;
   }
-  await waitForRendererGone(pids, listRendererPids, {
-    attempts: RENDERER_RECHECK_ATTEMPTS,
-    delayMs: RENDERER_RECHECK_DELAY_MS,
-  });
+  try {
+    await waitForRendererGone(pids, listRendererPids, {
+      attempts: RENDERER_RECHECK_ATTEMPTS,
+      delayMs: RENDERER_RECHECK_DELAY_MS,
+    });
+  } catch (error) {
+    if (!killFailed) throw error;
+    throw new Error(`${errorMessage(error)}; the kill failed: ${errorMessage(killError)}`, {
+      cause: killError,
+    });
+  }
 }
 
 export async function relaunchAndroidApp(device: AndroidDevice): Promise<void> {

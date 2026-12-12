@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { backgroundAndKillRenderer } from "../../../e2e/conformance/android";
 import {
-  isVanishedPidKillError,
+  isRendererKillInfrastructureError,
   sandboxRendererPids,
   survivingRendererPids,
   waitForRendererGone,
 } from "../../../e2e/conformance/android-renderer";
+import type { AndroidDevice } from "../../../e2e/frames/android";
 
 const PS_OUTPUT = `  PID NAME
  1234 com.massick.maibuk
@@ -13,6 +15,34 @@ const PS_OUTPUT = `  PID NAME
  4567 com.android.chrome
    ab com.google.android.webview:sandboxed_process2
 `;
+
+const SANDBOX_PS = `  PID NAME
+ 2345 com.google.android.webview:sandboxed_process0
+`;
+
+const NO_SANDBOX_PS = `  PID NAME
+ 1234 com.massick.maibuk
+`;
+
+function fakeDevice(options: { ps: string[]; kill?: () => Promise<string> }): AndroidDevice {
+  let listings = 0;
+  return {
+    serial: "emulator-5554",
+    model: "test",
+    abi: "x86_64",
+    androidVersion: "14",
+    packageName: "com.massick.maibuk",
+    shell: vi.fn(async (args: string[]) => {
+      if (args[0] === "ps") {
+        const output = options.ps[Math.min(listings, options.ps.length - 1)] ?? "";
+        listings += 1;
+        return output;
+      }
+      if (args[0] === "su") return options.kill ? options.kill() : "";
+      return "";
+    }),
+  };
+}
 
 describe("sandboxRendererPids()", () => {
   it("returns only numeric pids whose process name is a :sandbox renderer", () => {
@@ -24,47 +54,41 @@ describe("sandboxRendererPids()", () => {
   });
 });
 
-describe("isVanishedPidKillError()", () => {
-  it("tolerates a kill that only failed on pids which no longer exist", () => {
+describe("isRendererKillInfrastructureError()", () => {
+  it("recognizes a missing su", () => {
     expect(
-      isVanishedPidKillError(
-        new Error("adb shell su 0 kill -9 2345 failed: kill: 2345: No such process")
+      isRendererKillInfrastructureError(
+        new Error("adb shell su 0 kill -9 2345 failed: /system/bin/sh: su: not found")
       )
     ).toBe(true);
   });
 
-  it("tolerates the shell builtin's no-such-process wording", () => {
-    expect(isVanishedPidKillError(new Error("kill: (2345) - No such process"))).toBe(true);
-  });
-
-  it("does not tolerate a missing su", () => {
+  it("recognizes an adb transport error", () => {
     expect(
-      isVanishedPidKillError(
-        new Error("adb shell su 0 kill -9 2345 failed: /system/bin/sh: su: not found")
+      isRendererKillInfrastructureError(
+        new Error("adb shell su 0 kill -9 2345 failed: error: device offline")
       )
-    ).toBe(false);
+    ).toBe(true);
   });
 
-  it("does not tolerate a denied permission", () => {
-    expect(isVanishedPidKillError(new Error("kill: 2345: Operation not permitted"))).toBe(false);
-  });
-
-  it("does not tolerate a mixed failure", () => {
+  it("leaves a toybox no-such-process failure to the outcome check", () => {
     expect(
-      isVanishedPidKillError(
-        new Error("kill: 2345: No such process\nkill: 3456: Operation not permitted")
-      )
+      isRendererKillInfrastructureError(new Error("kill: bad pid '2345': No such process"))
     ).toBe(false);
   });
 
-  it("does not tolerate an adb transport error", () => {
+  it("leaves toybox's ambiguous unknown-pid failure to the outcome check", () => {
+    expect(isRendererKillInfrastructureError(new Error("kill: unknown pid '2345'"))).toBe(false);
+  });
+
+  it("leaves a denied kill to the outcome check", () => {
     expect(
-      isVanishedPidKillError(new Error("adb shell su 0 kill -9 2345 failed: error: device offline"))
+      isRendererKillInfrastructureError(new Error("kill: 2345: Operation not permitted"))
     ).toBe(false);
   });
 
-  it("does not tolerate an empty failure message", () => {
-    expect(isVanishedPidKillError(new Error(""))).toBe(false);
+  it("does not treat an empty failure message as infrastructure", () => {
+    expect(isRendererKillInfrastructureError(new Error(""))).toBe(false);
   });
 });
 
@@ -98,5 +122,83 @@ describe("waitForRendererGone()", () => {
     await waitForRendererGone(["2345"], listRemaining, { attempts: 3, delayMs: 0 });
 
     expect(listRemaining).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("backgroundAndKillRenderer()", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("throws the existing error when no :sandbox process is found", async () => {
+    const device = fakeDevice({ ps: [NO_SANDBOX_PS] });
+
+    const promise = backgroundAndKillRenderer(device);
+    const rejection = expect(promise).rejects.toThrow(/no WebView renderer process/);
+    await vi.runAllTimersAsync();
+
+    await rejection;
+  });
+
+  it("tolerates a vanished-pid kill failure once the renderer is gone", async () => {
+    const device = fakeDevice({
+      ps: [SANDBOX_PS, NO_SANDBOX_PS],
+      kill: async () => {
+        throw new Error("kill: bad pid '2345': No such process");
+      },
+    });
+
+    const promise = backgroundAndKillRenderer(device);
+    await vi.runAllTimersAsync();
+
+    await expect(promise).resolves.toBeUndefined();
+  });
+
+  it("throws when the renderer survives toybox's ambiguous unknown-pid failure", async () => {
+    const device = fakeDevice({
+      ps: [SANDBOX_PS],
+      kill: async () => {
+        throw new Error("kill: unknown pid '2345'");
+      },
+    });
+
+    const promise = backgroundAndKillRenderer(device);
+    const rejection = expect(promise).rejects.toThrow(
+      /survived the kill \(pids 2345\); the kill failed: .*unknown pid '2345'/
+    );
+    await vi.runAllTimersAsync();
+
+    await rejection;
+  });
+
+  it("throws when the renderer survives a kill that reported success", async () => {
+    const device = fakeDevice({ ps: [SANDBOX_PS] });
+
+    const promise = backgroundAndKillRenderer(device);
+    const rejection = expect(promise).rejects.toThrow(/survived the kill \(pids 2345\)/);
+    await vi.runAllTimersAsync();
+
+    await rejection;
+  });
+
+  it("rethrows a missing su without re-listing the renderer", async () => {
+    const device = fakeDevice({
+      ps: [SANDBOX_PS],
+      kill: async () => {
+        throw new Error("/system/bin/sh: su: not found");
+      },
+    });
+
+    const promise = backgroundAndKillRenderer(device);
+    const rejection = expect(promise).rejects.toThrow(/su: not found/);
+    await vi.runAllTimersAsync();
+
+    await rejection;
+    const psCalls = vi.mocked(device.shell).mock.calls.filter(([args]) => args[0] === "ps").length;
+    expect(psCalls).toBe(1);
   });
 });

@@ -1,5 +1,8 @@
 const SANDBOX_PROCESS_MARKER = ":sandbox";
 
+const KILL_INFRASTRUCTURE_FAILURE =
+  /su: (?:not found|inaccessible|permission denied)|device (?:offline|not found|unauthorized)|no devices\/emulators found|adb: (?:error|device|failed)|cannot connect to daemon|connection (?:reset|refused)|protocol fault/i;
+
 export function sandboxRendererPids(psOutput: string): string[] {
   return psOutput
     .split("\n")
@@ -10,12 +13,12 @@ export function sandboxRendererPids(psOutput: string): string[] {
     .map(([pid]) => pid);
 }
 
-export function isVanishedPidKillError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  const failures = [...message.matchAll(/kill:\s*\(?(\d+)\)?\s*[:-]\s*([^\n]+)/g)];
-  return (
-    failures.length > 0 && failures.every(([, , reason]) => /no such process/i.test(reason ?? ""))
-  );
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function isRendererKillInfrastructureError(error: unknown): boolean {
+  return KILL_INFRASTRUCTURE_FAILURE.test(errorMessage(error));
 }
 
 export function survivingRendererPids(targeted: string[], remaining: string[]): string[] {
