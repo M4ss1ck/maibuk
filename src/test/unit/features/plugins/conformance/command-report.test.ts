@@ -190,6 +190,27 @@ describe("observeCommand()", () => {
     });
   });
 
+  it("ignores a second armTimeout once the budget is armed", async () => {
+    vi.useFakeTimers();
+    try {
+      const inbox = createCommandReportInbox();
+      const waiting = inbox.beginWait("escapeEval");
+      let settled = false;
+      void waiting.report.then(() => {
+        settled = true;
+      });
+      waiting.armTimeout(100);
+      waiting.armTimeout(1_000);
+      await vi.advanceTimersByTimeAsync(99);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toBe(true);
+      await expect(waiting.report).resolves.toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("bounds the wait at the default budget when none is given", async () => {
     vi.useFakeTimers();
     try {

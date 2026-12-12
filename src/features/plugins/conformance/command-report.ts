@@ -45,10 +45,6 @@ export function createCommandReportInbox(): CommandReportInbox {
       for (const waiter of [...waiters]) waiter.finish();
     },
     beginWait(command) {
-      const existing = findReport(command);
-      if (existing !== undefined) {
-        return { report: Promise.resolve(existing), armTimeout: () => undefined };
-      }
       let resolveWaiter: (report: string) => void = () => undefined;
       const report = new Promise<string>((resolve) => {
         resolveWaiter = resolve;
