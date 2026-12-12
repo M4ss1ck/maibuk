@@ -8,6 +8,7 @@ import { useSearchSwitchesStore } from "@/features/search/switches";
 import { useSettingsStore } from "@/features/settings/store";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -18,10 +19,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 describe("QuickNoteEditor", () => {
   beforeEach(() => {

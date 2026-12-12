@@ -7,11 +7,9 @@ import {
   selectionKeptPluginKey,
   setSelectionKept,
 } from "@/components/editor/extensions/SelectionKept";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
-vi.mock("@/components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 const editors: Editor[] = [];
 

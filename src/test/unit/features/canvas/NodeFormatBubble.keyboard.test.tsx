@@ -11,11 +11,9 @@ import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import { DEFAULT_TOOLBAR_CONFIG, type ToolbarConfig } from "@/features/settings/toolbar-config";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { deferAnimationFrames } from "@/test/support/animation-frame";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
-vi.mock("@/components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 vi.mock("@/components/editor", async () => {
   const { FormattingButtons } = await import("@/components/editor/FormattingButtons");

@@ -3,16 +3,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Editor, type Extensions } from "@tiptap/core";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { editorKeymapShortcutIds } from "@/components/editor/keymap-shortcuts";
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { CollapsibleHeading } from "@/components/editor/extensions/CollapsibleHeading";
 import { COMMAND_IDS, COMMANDS, type CommandDef } from "@/lib/shortcut-registry";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
-vi.mock("@/components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 const SRC = join(process.cwd(), "src");
 const ALL_IDS = COMMAND_IDS;

@@ -2,6 +2,7 @@ import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Editor } from "@/components/editor/Editor";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -9,8 +10,24 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("../../../../features/settings/store", () => ({
-  useSettingsStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({ spellCheckEnabled: false, language: "en" }),
+  useSettingsStore: Object.assign(
+    (selector: (state: Record<string, unknown>) => unknown) =>
+      selector({
+        spellCheckEnabled: false,
+        language: "en",
+        metrics: { enabled: { writing: false } },
+      }),
+    {
+      getState: () => ({
+        spellCheckEnabled: false,
+        language: "en",
+        metrics: { enabled: { writing: false } },
+        customDictionary: [] as string[],
+        addCustomWord: () => undefined,
+      }),
+      subscribe: () => () => undefined,
+    }
+  ),
 }));
 
 vi.mock("../../../../features/metrics/programmatic", () => ({
@@ -23,10 +40,7 @@ vi.mock("../../../../components/editor/LinkClickHandler", () => ({ LinkClickHand
 vi.mock("../../../../components/editor/LinkDialog", () => ({ LinkDialog: () => null }));
 vi.mock("../../../../components/editor/ImageContextMenu", () => ({ ImageContextMenu: () => null }));
 vi.mock("../../../../components/editor/FootnoteList", () => ({ FootnoteList: () => null }));
-vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 describe("Editor tasklist DOM", () => {
   it("renders task items with stable data attributes", async () => {

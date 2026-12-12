@@ -12,6 +12,7 @@ import { commandState, runCommand } from "@/lib/command-runner";
 import { COMMAND_IDS, COMMANDS, type CommandDef } from "@/lib/shortcut-registry";
 import { useModalStore } from "@/components/ui/modal-store";
 import { useTutorialStore } from "@/features/tutorial/store";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
 const { mockSetContentSilently } = vi.hoisted(() => ({
   mockSetContentSilently: vi.fn(),
@@ -66,7 +67,10 @@ vi.mock("../../../../features/settings/store", () => ({
         editorAutoClose: true,
         metrics: { enabled: { writing: false } },
         promptMarkdownOnPaste: true,
+        customDictionary: [] as string[],
+        addCustomWord: () => undefined,
       }),
+      subscribe: () => () => undefined,
     }
   ),
 }));
@@ -103,12 +107,7 @@ vi.mock("../../../../components/editor/MarkdownPasteDialog", () => ({
   MarkdownPasteDialog: () => null,
 }));
 
-vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return {
-    SpellCheck: Extension.create({ name: "mockSpellCheck" }),
-  };
-});
+withFakeSpellCheckWorker();
 
 const coreEditors: CoreEditor[] = [];
 
