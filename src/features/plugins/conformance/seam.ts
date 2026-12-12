@@ -9,6 +9,10 @@ import {
   loadFixtureHostile,
 } from "@/features/plugins/conformance/fixture";
 import {
+  createCommandReportInbox,
+  observeCommand,
+} from "@/features/plugins/conformance/command-report";
+import {
   CONFORMANCE_FILE,
   CONFORMANCE_FILE_RANGE,
   CONFORMANCE_FILE_TAIL,
@@ -179,7 +183,7 @@ export async function createRuntimeSeam(
   const heartbeat = options.heartbeat ?? (async () => true);
   const leaks = options.leaks ?? (async () => 0);
 
-  const reports: string[] = [];
+  const reportInbox = createCommandReportInbox();
   let stopReason: string | null = null;
   let launched = false;
   let allocatedMb = 0;
@@ -243,7 +247,7 @@ export async function createRuntimeSeam(
 
   const handlers: PluginApiHandlers = {
     "notifications.show": ({ message }) => {
-      reports.push(message);
+      reportInbox.record(message);
       return null;
     },
     "storage.keys": () => [],
@@ -275,6 +279,7 @@ export async function createRuntimeSeam(
   const offChange = lifecycle.subscribe((change) => {
     if (change.pluginId === FIXTURE_HOSTILE_ID && change.state.status === "stopped") {
       stopReason = change.state.reason ?? "unknown";
+      reportInbox.notifyStop();
     }
   });
 
@@ -373,18 +378,12 @@ export async function createRuntimeSeam(
 
     const runtime = await ensureReady();
     stopReason = null;
-    reports.length = 0;
-    try {
-      await runtime.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: command });
-    } catch {}
-    await sleep(0);
-    const report = reports.find((message) => message.includes(`hostile ${command}`)) ?? "";
-    if (stopReason !== null) {
-      return { outcome: { kind: "stopped", reason: stopReason, detail: report } };
-    }
-    if (/ignored/.test(report)) return { outcome: { kind: "ignored", detail: report } };
-    if (/refused/.test(report)) return { outcome: { kind: "refused", detail: report } };
-    return { outcome: { kind: "escaped", detail: report || "no refusal was reported" } };
+    return observeCommand({
+      command,
+      request: () => runtime.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: command }),
+      inbox: reportInbox,
+      readStopReason,
+    });
   }
 
   async function runPageCommand(command: string, page: string): Promise<CommandObservation> {

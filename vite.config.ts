@@ -424,6 +424,7 @@ export default defineConfig(() => ({
         "src/features/plugins/host-platform.ts",
         "src/features/plugins/windows-frame-record.ts",
         "src/features/plugins/conformance/checks.ts",
+        "src/features/plugins/conformance/command-report.ts",
         "src/features/plugins/conformance/commands.ts",
         "src/features/plugins/conformance/oom-grace.ts",
         "src/features/plugins/conformance/reporter.ts",
