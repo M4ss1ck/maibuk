@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
+  expectCaretWithin,
   expectFocusWithin,
   expectTabContained,
   isFocusWithin,
@@ -162,13 +163,11 @@ test.describe("link dialog @wf:editor-link-dialog @sc:editor.insertLink", () => 
     await page.keyboard.press("ControlOrMeta+End");
     for (let i = 0; i < 30; i++) await page.keyboard.press("Enter");
     await page.keyboard.type("Charts");
-    await expect
-      .poll(async () => {
-        const selected = await selectedText(page);
-        if (selected !== "Charts") await page.keyboard.press("Shift+Home");
-        return selected;
-      })
-      .toBe("Charts");
+    await expect(editorText(page)).toHaveText(/Charts$/);
+    await expectCaretWithin(editorText(page));
+    await page.keyboard.press("Shift+Home");
+    await expect.poll(() => selectedText(page)).toBe("Charts");
+    await expect(page.getByRole("toolbar", { name: "Selection formatting" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
     const insert = page.getByRole("dialog", { name: "Insert Link" });
     await expect(insert).toBeVisible();
