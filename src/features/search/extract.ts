@@ -10,13 +10,7 @@ function htmlBlocks(html: string | null | undefined): string[] {
   if (!html) return [];
   const fast = fastHtmlBlocks(html);
   if (fast) return fast;
-  let text: string;
-  try {
-    text = htmlToPlainText(html);
-  } catch {
-    text = html.replace(/<[^>]*>/g, " ");
-  }
-  return toBlocks(text);
+  return toBlocks(htmlToPlainText(html));
 }
 
 function toSearchBlocks(blocks: readonly string[], field: SearchField): SearchBlock[] {

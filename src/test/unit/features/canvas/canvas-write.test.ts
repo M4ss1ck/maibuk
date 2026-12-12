@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createDefaultCanvasDoc, CURRENT_CANVAS_SCHEMA_VERSION } from "@/features/canvas/types";
