@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 import { PLUGIN_APPROVALS_STORAGE_KEY, savePluginApproval } from "@/features/plugins/approvals";
-import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { createPluginLifecycle } from "@/features/plugins/lifecycle";
 import { setPluginLifecycleInstance } from "@/features/plugins/lifecycle-instance";

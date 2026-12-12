@@ -4,10 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 import { PluginPage } from "@/pages/PluginPage";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { PLUGIN_APPROVALS_STORAGE_KEY, savePluginApproval } from "@/features/plugins/approvals";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import {

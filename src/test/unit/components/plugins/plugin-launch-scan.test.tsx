@@ -6,7 +6,7 @@ import {
   resetPluginLifecycleForTests,
   setPluginLifecycleInstance,
 } from "@/features/plugins/lifecycle-instance";
-import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { PLUGIN_APPROVALS_STORAGE_KEY, savePluginApproval } from "@/features/plugins/approvals";
 import type { PluginLifecycle } from "@/features/plugins/types";

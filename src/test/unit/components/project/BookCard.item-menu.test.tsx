@@ -5,10 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BookCard } from "@/components/project/BookCard";
 import { useBookStore } from "@/features/books/store";
 import type { Book } from "@/features/books/types";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginLifecycle, PluginRuntime } from "@/features/plugins/types";
 import { mockItemMenuLayout } from "@/test/support/item-menu-layout";

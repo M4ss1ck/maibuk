@@ -2,10 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { Chapter } from "@/features/chapters/types";
 import { useChapterStore } from "@/features/chapters/store";

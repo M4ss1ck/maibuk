@@ -4,10 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { PluginCommands } from "@/components/plugins/PluginCommands";
 import { useBoundShortcuts } from "@/lib/bound-shortcuts";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginLifecycle } from "@/features/plugins/types";
 import { pluginFolder } from "@/test/support/plugin-fixtures";

@@ -6,7 +6,7 @@ import {
   getPluginApproval,
   savePluginApproval,
 } from "@/features/plugins/approvals";
-import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { createPluginLifecycle } from "@/features/plugins/lifecycle";
 import { createPluginManagementStore } from "@/features/plugins/management";

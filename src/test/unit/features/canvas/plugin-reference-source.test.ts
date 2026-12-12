@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pluginReferenceSource } from "@/features/canvas/pluginReferenceSource";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import type { PluginCanvasReferenceSourceDef } from "@/features/plugins/contributions-registry";
 import { openPluginPage, setPluginNavigator } from "@/features/plugins/navigation";
 import { readPluginManifest } from "@/features/plugins/runtime";

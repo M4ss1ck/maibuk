@@ -6,7 +6,7 @@ import {
   getPluginApproval,
   savePluginApproval,
 } from "@/features/plugins/approvals";
-import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory, pluginFileDigests } from "@/features/plugins/directory-hash";
 import { launchReads, scanApprovedPlugins, syncBuiltInPlugins } from "@/features/plugins/launch";
 import type {

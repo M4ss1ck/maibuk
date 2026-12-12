@@ -6,9 +6,9 @@ import {
   getPluginPage,
   getPluginPages,
   getPluginSidebarEntries,
-  registerPluginContributions,
   resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+} from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { getKnownCanvasReferenceSource } from "@/features/plugins/contributions-registry";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginFolder, PluginManifest } from "@/features/plugins/types";

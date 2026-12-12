@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getPluginPage,
   getPluginPages,
-  registerPluginContributions,
   resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+} from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import { getPluginSettingsOwners } from "@/features/settings/rows";
 import { registeredToolbarButtons } from "@/features/settings/toolbar-config";

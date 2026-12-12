@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PLUGIN_APPROVALS_STORAGE_KEY, getPluginApproval } from "@/features/plugins/approvals";
-import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { PLUGIN_KNOWN_STORAGE_KEY, saveKnownPlugin } from "@/features/plugins/known";
 import { syncBuiltInPlugins } from "@/features/plugins/launch";
