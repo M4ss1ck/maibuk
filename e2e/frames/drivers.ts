@@ -11,6 +11,7 @@ import {
   waitFocusWithin,
   waitFocused,
   waitHidden,
+  waitUntil,
   waitVisible,
 } from "./frame-page";
 import {
@@ -656,21 +657,64 @@ const typingWithHighlights: FrameDriver = {
   },
 };
 
+const ECHOES_COMMAND_READY_TIMEOUT_MS = 60_000;
+const ECHOES_COMMAND_ROW_SETTLE_MS = 1_000;
+
+export async function waitForToggleEchoHighlightsRunnable(
+  page: FramePage,
+  editor: FrameLocator,
+  timeoutMs: number = ECHOES_COMMAND_READY_TIMEOUT_MS
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    await page.keyboard.press("F1");
+    const dialog = page.getByRole("dialog");
+    await waitVisible(dialog, 10_000);
+    await waitFocused(paletteInput(page), 10_000);
+    await page.keyboard.type("Toggle echo highlights");
+    const row = dialog.getByRole("option", { name: "Toggle echo highlights", exact: true });
+    const settleMs = Math.min(ECHOES_COMMAND_ROW_SETTLE_MS, Math.max(0, deadline - Date.now()));
+    const runnable = await waitUntil(
+      async () =>
+        (await row.count().catch(() => 0)) > 0 &&
+        !(await row
+          .evaluate((el) => el.getAttribute("aria-disabled") === "true")
+          .catch(() => true)),
+      "the Toggle echo highlights row runnable",
+      settleMs
+    )
+      .then(() => true)
+      .catch(() => false);
+    await page.keyboard.press("Escape");
+    await waitHidden(dialog, 10_000);
+    await waitFocused(editor, 10_000);
+    if (runnable) return;
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `Echoes' Toggle echo highlights command never became runnable within ${timeoutMs} ms: ` +
+          `the Echoes Worker did not become ready and register its commands in time`
+      );
+    }
+    await sleep(250);
+  }
+}
+
 const typingWithEchoes: FrameDriver = {
   async prepare(ctx) {
     const { page } = ctx;
     await ctx.open("/");
     await waitVisible(navOption(page, "Echoes"), 60_000);
     await openBookInGallery(ctx, PERF_BOOK.title, editorText(page));
+    await waitForToggleEchoHighlightsRunnable(page, editorText(page));
+    await page.keyboard.press("Alt+F7");
     const marks = pluginHighlight(page);
-    let on = false;
-    for (let attempt = 0; attempt < 12 && !on; attempt++) {
-      await page.keyboard.press("Alt+F7");
-      on = await waitVisible(marks.first(), 5_000)
-        .then(() => true)
-        .catch(() => false);
+    try {
+      await waitVisible(marks.first(), 15_000);
+    } catch {
+      throw new Error(
+        "Echoes' highlights never turned on after its toggle command became runnable"
+      );
     }
-    if (!on) throw new Error("Echoes' highlights never turned on");
     await page.keyboard.press("ControlOrMeta+End");
     for (let i = 0; i < 12; i++) await page.keyboard.press("PageUp");
     await page.keyboard.press("End");
