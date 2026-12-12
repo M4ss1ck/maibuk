@@ -49,7 +49,7 @@ const installUpdateSeamForE2E = async () => {
 
 if (UPDATE_SEAM_ENABLED) void installUpdateSeamForE2E();
 
-const loadPlugins = async () => {
+const loadPluginsBody = async () => {
   const { createMemoryPluginSecretStore, registerPluginSecretStore } = await import(
     "@/features/plugins/secret-store"
   );
@@ -97,5 +97,18 @@ const loadPlugins = async () => {
     void runPluginsBenchDriver();
   }
 };
+
+const loadPlugins = async () => {
+  if (ENDPOINT_SEAM_ENABLED) {
+    const { installPluginLaunchSeam, trackPluginLaunch } = await import(
+      "@/features/plugins/launch-seam"
+    );
+    installPluginLaunchSeam();
+    await trackPluginLaunch(loadPluginsBody);
+  } else {
+    await loadPluginsBody();
+  }
+};
+
 if (typeof requestIdleCallback === "function") requestIdleCallback(loadPlugins);
 else setTimeout(loadPlugins, 0);

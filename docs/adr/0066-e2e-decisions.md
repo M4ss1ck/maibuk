@@ -1052,6 +1052,12 @@ delayIdleWork in e2e/support/idle.ts installs a delayed setTimeout stand in wher
 
 Governs: `e2e/support/idle.ts`
 
+### waitForIdleWork awaits the Plugin launch marker, not a fixed settle
+
+waitForIdleWork in e2e/support/idle.ts polls window.__maibukPluginLaunchSeam.completed instead of queueing one requestIdleCallback and sleeping 50 ms, which could expire before work earlier callbacks started on a slow machine and let an assertion pass vacuously. The marker is installed by src/features/plugins/launch-seam.ts only under ENDPOINT_SEAM_ENABLED in src/main.tsx, the same gate as the Endpoint seam, so shipped builds carry no marker. It completes in a finally around the deferred launch Plugin load, error paths included, so the wait ends when Plugin loading and lifecycle installation are done whether or not any Plugin is installed, on every engine, and still ends when delayIdleWork has parked the idle callback that schedules the load. A marker that never lands fails the helper after a bounded timeout instead of passing silently.
+
+Governs: `e2e/support/idle.ts`, `src/features/plugins/launch-seam.ts`, `src/main.tsx`
+
 ### Tab walks wait for attachment and report visited focus on failure
 
 tabTo in e2e/support/keyboard.ts waits until the target is attached before pressing Tab because Tab cannot reach an element that is not in the page yet. Right after page.goto the app may still boot and presses land on body under load, ending the walk before first render. Failures list visited elements so a broken tab order reads as one failure.

@@ -1,4 +1,11 @@
 import type { Page } from "@playwright/test";
+import type { PluginLaunchSeam } from "@/features/plugins/launch-seam";
+
+interface PluginLaunchSeamWindow {
+  __maibukPluginLaunchSeam?: Pick<PluginLaunchSeam, "completed">;
+}
+
+const PLUGIN_LAUNCH_TIMEOUT_MS = 10_000;
 
 export async function delayIdleWork(page: Page, ms: number): Promise<void> {
   await page.addInitScript((ms) => {
@@ -12,15 +19,21 @@ export async function delayIdleWork(page: Page, ms: number): Promise<void> {
 }
 
 export async function waitForIdleWork(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const settle = () => setTimeout(resolve, 50);
-        if (typeof window.requestIdleCallback === "function") {
-          window.requestIdleCallback(settle);
-        } else {
-          setTimeout(settle, 0);
-        }
-      })
-  );
+  try {
+    await page.waitForFunction(
+      () =>
+        (window as unknown as PluginLaunchSeamWindow).__maibukPluginLaunchSeam?.completed === true,
+      undefined,
+      { timeout: PLUGIN_LAUNCH_TIMEOUT_MS }
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new Error(
+        `waitForIdleWork timed out after ${PLUGIN_LAUNCH_TIMEOUT_MS} ms: ` +
+          "window.__maibukPluginLaunchSeam never completed, so the deferred Plugin launch load did not finish",
+        { cause: error }
+      );
+    }
+    throw error;
+  }
 }
