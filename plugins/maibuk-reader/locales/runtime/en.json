@@ -260,6 +260,7 @@
   "viewer.codeViewShownCaption": "What Reader draws after cleaning the section: scripts removed, styles scoped to the page.",
   "viewer.codeViewFileLabel": "{{source}}, as in file",
   "viewer.codeViewShownLabel": "{{source}}, as displayed",
+  "viewer.codeViewUnavailable": "This section's source could not be read.",
   "viewer.bookmarkAdd": "Add Bookmark",
   "viewer.bookmarkRemove": "Remove Bookmark",
   "viewer.bookmarkTitle": "Bookmark (B)",

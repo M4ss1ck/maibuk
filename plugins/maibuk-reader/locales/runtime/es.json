@@ -260,6 +260,7 @@
   "viewer.codeViewShownCaption": "Lo que Reader dibuja tras limpiar la sección: sin scripts y con los estilos limitados a la página.",
   "viewer.codeViewFileLabel": "{{source}}, como en el archivo",
   "viewer.codeViewShownLabel": "{{source}}, como se muestra",
+  "viewer.codeViewUnavailable": "No se pudo leer la fuente de esta sección.",
   "viewer.bookmarkAdd": "Añadir marcador",
   "viewer.bookmarkRemove": "Quitar marcador",
   "viewer.bookmarkTitle": "Marcador (B)",

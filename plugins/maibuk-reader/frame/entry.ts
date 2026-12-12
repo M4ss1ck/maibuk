@@ -30,6 +30,7 @@ import { highlightAt, offsetsOf, paintHighlights, rangeAt } from "./highlights";
 import { groupHighlights, highlightsHtml, highlightsMarkdown } from "./highlights-export";
 import type { HighlightEditorState, SelectionMenuState } from "./highlight-ui";
 import { cleanDefinition, type LookUpState, lookUpLanguage } from "./look-up";
+import { createCodeViewFollower } from "./code-view-follow";
 import { createFrameProtocol, errorCode, type FrameOpenMessage } from "./protocol";
 import type {
   Appearance,
@@ -37,7 +38,6 @@ import type {
   Highlight,
   HighlightColor,
   FrameEntry,
-  CodeViewSource,
   FrameFoliate,
   FrameLabels,
   FrameZoom,
@@ -214,6 +214,7 @@ const STRINGS: Record<string, Record<string, string>> = {
       "What Reader draws after cleaning the section: scripts removed, styles scoped to the page.",
     codeViewFileLabel: "{{source}}, as in file",
     codeViewShownLabel: "{{source}}, as displayed",
+    codeViewUnavailable: "This section's source could not be read.",
     bookmarkAdd: "Add Bookmark",
     bookmarkRemove: "Remove Bookmark",
     bookmarkTitle: "Bookmark (B)",
@@ -436,6 +437,7 @@ const STRINGS: Record<string, Record<string, string>> = {
       "Lo que Reader dibuja tras limpiar la sección: sin scripts y con los estilos limitados a la página.",
     codeViewFileLabel: "{{source}}, como en el archivo",
     codeViewShownLabel: "{{source}}, como se muestra",
+    codeViewUnavailable: "No se pudo leer la fuente de esta sección.",
     bookmarkAdd: "Añadir marcador",
     bookmarkRemove: "Quitar marcador",
     bookmarkTitle: "Marcador (B)",
@@ -729,7 +731,7 @@ let chrome: ChromeState = {
     fontPicker: false,
     customStyle: false,
     codeView: false,
-    codeViewSource: null,
+    codeViewState: null,
     customStyleReport: { css: "", rules: 0, removed: [] },
     fonts: [],
     fontImport: "idle",
@@ -1213,6 +1215,7 @@ function labelsFromStrings(): ChromeLabels {
     codeViewShownCaption: t("codeViewShownCaption"),
     codeViewFileLabel: t("codeViewFileLabel"),
     codeViewShownLabel: t("codeViewShownLabel"),
+    codeViewUnavailable: t("codeViewUnavailable"),
     bookmarkAdd: t("bookmarkAdd"),
     bookmarkRemove: t("bookmarkRemove"),
     bookmarkTitle: t("bookmarkTitle"),
@@ -2321,7 +2324,7 @@ function publishReading() {
     fontPicker: fontPicker && textSettings && hasDocument(),
     customStyle: customStyleOpen && hasDocument(),
     codeView: codeViewOpen && hasDocument(),
-    codeViewSource,
+    codeViewState: codeViewFollower.state(),
     customStyleReport:
       (customStyleOpen || textSettings) && sanitizer
         ? sanitizer.customStyle(textSettingsOf(scopeSettings()).customStyle)
@@ -2946,8 +2949,7 @@ function cancelSidePanelFocus() {
 }
 
 let codeViewOpen = false;
-let codeViewSource: CodeViewSource | null = null;
-let codeViewFor: unknown = null;
+const codeViewFollower = createCodeViewFollower();
 
 function setCodeViewOpen(open: boolean) {
   if (open && (!hasDocument() || mode !== "flow")) return;
@@ -2968,22 +2970,13 @@ function setCodeViewOpen(open: boolean) {
 
 function closeCodeView() {
   codeViewOpen = false;
-  codeViewSource = null;
-  codeViewFor = null;
+  codeViewFollower.reset();
 }
 
 function followCodeView() {
   const state = flowEngine.state();
-  if (!codeViewOpen || !state || state === codeViewFor) return;
-  codeViewFor = state;
-  void flowEngine.codeSource().then(
-    (source) => {
-      if (!codeViewOpen || codeViewFor !== state) return;
-      codeViewSource = source;
-      publishReading();
-    },
-    () => {}
-  );
+  if (!codeViewOpen || !state) return;
+  codeViewFollower.follow(state, () => flowEngine.codeSource(), publishReading);
 }
 
 let customStyleOpen = false;

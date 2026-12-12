@@ -6,7 +6,7 @@ import type { ChromeLabels } from "./app";
 import { CodeBlock } from "./code-block";
 import { Button, Icon, IconButton, Segmented, useLayer, useOverlayId } from "./kit";
 import { fill } from "./shelf-query";
-import type { CodeViewSource } from "./types";
+import type { CodeViewState } from "./types";
 import { useLayoutMode } from "./use-layout-mode";
 
 type Version = "file" | "shown";
@@ -16,14 +16,15 @@ const TABS: readonly Tab[] = ["markup", "styles"];
 
 interface CodeViewProps {
   open: boolean;
-  source: CodeViewSource | null;
+  state: CodeViewState | null;
   labels: ChromeLabels;
   onCopy: (text: string) => void;
   onClose: () => void;
 }
 
-export function codeText(source: CodeViewSource | null, version: Version, tab: Tab): string {
-  if (!source) return "";
+export function codeText(state: CodeViewState | null, version: Version, tab: Tab): string {
+  if (!state || state.kind !== "source") return "";
+  const source = state.source;
   if (tab === "markup") return version === "file" ? source.markupFile : source.markupShown;
   return version === "file" ? source.stylesFile : source.stylesShown;
 }
@@ -42,8 +43,10 @@ export function CodeView(props: CodeViewProps) {
     onEscape: props.onClose,
   });
   if (!props.open) return null;
-  const { labels, source } = props;
-  const text = codeText(source, version, tab);
+  const { labels } = props;
+  const unavailable = props.state?.kind === "unavailable";
+  const source = props.state?.kind === "source" ? props.state.source : null;
+  const text = codeText(props.state, version, tab);
   const sourceLabel = tab === "markup" ? labels.codeViewMarkup : labels.codeViewStyles;
   const fileName = source ? (tab === "markup" ? source.markupPath : source.stylesPath) : "";
 
@@ -96,64 +99,72 @@ export function CodeView(props: CodeViewProps) {
         </span>
         <IconButton label={labels.codeViewClose} icon="close" onClick={props.onClose} />
       </div>
-      <div class="code-view__controls">
-        <Segmented<Version>
-          label={labels.codeViewVersion}
-          value={version}
-          options={[
-            { value: "file", label: labels.codeViewFile },
-            { value: "shown", label: labels.codeViewShown },
-          ]}
-          onChange={setVersion}
-        />
-        <Button onClick={copy}>
-          <Icon name="copy" />
-          {labels.codeViewCopy}
-        </Button>
-      </div>
-      <div class="code-view__tabs" role="tablist" aria-label={labels.codeViewSource}>
-        {TABS.map((id, index) => (
-          <button
-            key={id}
-            ref={(element) => {
-              tabs.current[index] = element;
-            }}
-            type="button"
-            role="tab"
-            class="code-view__tab"
-            id={`${titleId}-${id}`}
-            aria-selected={tab === id ? "true" : "false"}
-            aria-controls={`${titleId}-panel`}
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
-            onKeyDown={onTabKey}
+      {unavailable ? (
+        <p class="code-view__unavailable" role="alert">
+          {labels.codeViewUnavailable}
+        </p>
+      ) : (
+        <>
+          <div class="code-view__controls">
+            <Segmented<Version>
+              label={labels.codeViewVersion}
+              value={version}
+              options={[
+                { value: "file", label: labels.codeViewFile },
+                { value: "shown", label: labels.codeViewShown },
+              ]}
+              onChange={setVersion}
+            />
+            <Button onClick={copy}>
+              <Icon name="copy" />
+              {labels.codeViewCopy}
+            </Button>
+          </div>
+          <div class="code-view__tabs" role="tablist" aria-label={labels.codeViewSource}>
+            {TABS.map((id, index) => (
+              <button
+                key={id}
+                ref={(element) => {
+                  tabs.current[index] = element;
+                }}
+                type="button"
+                role="tab"
+                class="code-view__tab"
+                id={`${titleId}-${id}`}
+                aria-selected={tab === id ? "true" : "false"}
+                aria-controls={`${titleId}-panel`}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)}
+                onKeyDown={onTabKey}
+              >
+                {id === "markup" ? labels.codeViewMarkup : labels.codeViewStyles}
+              </button>
+            ))}
+          </div>
+          <p class="code-view__caption">
+            {version === "file" ? labels.codeViewFileCaption : labels.codeViewShownCaption}
+          </p>
+          <div
+            class="code-view__panel"
+            role="tabpanel"
+            id={`${titleId}-panel`}
+            aria-labelledby={`${titleId}-${tab}`}
+            ref={block}
           >
-            {id === "markup" ? labels.codeViewMarkup : labels.codeViewStyles}
-          </button>
-        ))}
-      </div>
-      <p class="code-view__caption">
-        {version === "file" ? labels.codeViewFileCaption : labels.codeViewShownCaption}
-      </p>
-      <div
-        class="code-view__panel"
-        role="tabpanel"
-        id={`${titleId}-panel`}
-        aria-labelledby={`${titleId}-${tab}`}
-        ref={block}
-      >
-        <span id={codeId} class="code-view__label">
-          {fill(version === "file" ? labels.codeViewFileLabel : labels.codeViewShownLabel, {
-            source: sourceLabel,
-          })}
-        </span>
-        <CodeBlock
-          value={text}
-          language={tab === "markup" ? "html" : "css"}
-          labelledBy={codeId}
-          readOnly
-        />
-      </div>
+            <span id={codeId} class="code-view__label">
+              {fill(version === "file" ? labels.codeViewFileLabel : labels.codeViewShownLabel, {
+                source: sourceLabel,
+              })}
+            </span>
+            <CodeBlock
+              value={text}
+              language={tab === "markup" ? "html" : "css"}
+              labelledBy={codeId}
+              readOnly
+            />
+          </div>
+        </>
+      )}
     </div>,
     document.body
   );
