@@ -550,9 +550,9 @@ Governs: `src/features/sync/auto-sync.ts`, `src/test/unit/features/sync/auto-syn
 
 ### applyBookSnapshot removes a dropped Chapter's dependents in both foreign-key modes
 
-applyBookSnapshot in src/features/sync/serializer.ts deletes the links and EPUB metadata of chapters a pulled snapshot no longer has. The cleanup runs in both modes because the web build leaves foreign_keys off and links has no foreign key at all. Relying on foreign-key cascade leaves orphan dependents on web.
+applyBookSnapshot in src/features/sync/serializer.ts hands a pulled snapshot to applyBookSnapshotData in src/features/books/write.ts, whose applyChapters deletes the dependents (chapterDependentDeletes) of chapters the snapshot no longer has, then the chapters themselves. The cleanup runs in both modes because the web build leaves foreign_keys off and links has no foreign key at all. Relying on foreign-key cascade leaves orphan dependents on web.
 
-Governs: `src/features/sync/serializer.ts`, `src/test/unit/features/sync/serializer.test.ts`
+Governs: `src/features/books/write.ts`, `src/features/sync/serializer.ts`
 
 ### A queued note sync waits for the blocked book sync to be released, with the conflict release as the ordering witness
 
@@ -560,6 +560,6 @@ In src/test/unit/features/sync/sync-concurrency.test.ts, releaseConflict wraps r
 
 ### A pulled Version is inserted once it decrypts, without re-verifying the raw blob checksum
 
-In src/features/sync/sync-engine.ts, syncVersions inserts a pulled Version once AES-GCM decrypts, exercised in src/test/unit/features/sync/sync-engine.test.ts. Version checksums are a content hash of the snapshot, not of the raw serialized blob, so a re-hash of the decrypted bytes can never match. The test therefore mocks a naive blob hash that differs by construction; making it match would hide whether the engine still gates on the old re-hash check, which skipped every pulled Version.
+syncVersions in src/features/sync/version-sync.ts, which sync-engine.ts runs through syncVersionsWithRetention, inserts a pulled Version once AES-GCM decrypts. Version checksums are a content hash of the snapshot, not of the raw serialized blob, so a re-hash of the decrypted bytes can never match. The test therefore mocks a naive blob hash that differs by construction; making it match would hide whether the engine still gates on the old re-hash check, which skipped every pulled Version.
 
-Governs: `src/features/sync/sync-engine.ts`, `src/test/unit/features/sync/sync-engine.test.ts`
+Governs: `src/features/sync/version-sync.ts`, `src/features/sync/sync-engine.ts`

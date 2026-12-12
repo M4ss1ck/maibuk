@@ -454,9 +454,9 @@ release in createMemoryPluginFileGrantStore (src/features/plugins/file-grants.ts
 
 Governs: `src/features/plugins/file-grants.ts`
 
-### The host refuses to save a Plugin file with no extension or an executable or installer extension
+### The host refuses to save a Plugin file with no extension or a common executable or installer extension
 
-saveNameError in src/features/plugins/file-save.ts refuses a files.save name with no extension or whose extension, compared case-insensitively, is in SAVE_EXTENSION_BLOCKLIST (exe, msi, bat, cmd, com, scr, ps1, sh, app, dmg, pkg, deb, rpm, appimage, desktop, jar, lnk); html and svg stay allowed. The author's click on a save dialog must never write a program or installer a Plugin chose, so shrinking the list or skipping the check lets a Plugin plant an executable through an approved save.
+saveNameError in src/features/plugins/file-save.ts refuses a files.save name with no extension or whose extension, compared case-insensitively, is in SAVE_EXTENSION_BLOCKLIST. The list catches common executables and installers early; it is not exhaustive and not a security boundary. The author's approval of the save dialog is the boundary, and Plugins may save other formats (ADR 0087).
 
 Governs: `src/features/plugins/file-save.ts`
 
@@ -838,9 +838,9 @@ createPluginFrame in src/features/plugins/sandbox.ts starts a classic Worker fro
 
 Governs: `src/features/plugins/sandbox.ts`
 
-### The sandbox prelude holds boot and init until it has both, and detaches after the first boot
+### The sandbox prelude holds boot and init until it has both, then gives the message path to the Plugin before its code runs
 
-WORKER_PRELUDE in src/features/plugins/sandbox.ts buffers the boot and init messages until both arrive, imports the entry, then hands the init message with its MessagePort to the Plugin's onmessage or dispatches a fresh event for a Plugin that used addEventListener. The first boot detaches the prelude for good, because a Plugin using addEventListener leaves the prelude as onmessage and a replayed init would re-enter boot forever. Removing the detach hangs those Plugins in a boot loop, and handing init over before the entry loads drops it.
+PRELUDE_SOURCE in src/features/plugins/sandbox.ts buffers the boot and init messages until both arrive. It then sets self.onmessage to null, imports the entry, and replays the buffered init with its MessagePort to the handler the Plugin installed on onmessage, or dispatches a fresh event for a Plugin that used addEventListener. Clearing onmessage before the import lets the Plugin's own handler take every later message without the prelude in the path, and the booted flag makes any second boot or init a no-op. Replaying init before the entry has loaded would drop it, because no Plugin handler exists yet.
 
 Governs: `src/features/plugins/sandbox.ts`
 
