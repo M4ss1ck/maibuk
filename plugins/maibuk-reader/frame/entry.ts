@@ -2615,10 +2615,7 @@ function stretchOf(range: Range): Stretch | null {
   const raw = range.toString();
   const text = raw.replace(/\s+/g, " ").trim();
   if (!at || text === "") return null;
-  const box =
-    typeof range.getBoundingClientRect === "function"
-      ? range.getBoundingClientRect()
-      : { top: 0, bottom: 0, left: 0, right: 0 };
+  const box = range.getBoundingClientRect();
   return {
     section: page ? page.index : (flow?.index ?? 0),
     ...at,
