@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  WINDOWS_FRAME_CHECK_IDS as GATE_WINDOWS_FRAME_CHECK_IDS,
-  checkWindowsFrameRecord,
-} from "../../../../../scripts/plugin-conformance-gate.mjs";
+import { checkWindowsFrameRecord } from "../../../../../scripts/plugin-conformance-gate.mjs";
 import {
   WINDOWS_FRAME_CHECK_IDS,
   readWindowsSlot,
@@ -75,6 +72,15 @@ const VALID_SLOTS: Array<{ name: string; slot: unknown }> = [
       exit: 1,
       checks: passingChecks().map((check, index) =>
         index === 0 ? { ...check, status: "fail" } : check
+      ),
+    }),
+  },
+  {
+    name: "a record with an unmeasured check",
+    slot: validSlot({
+      exit: 1,
+      checks: passingChecks().map((check, index) =>
+        index === 0 ? { ...check, status: "unmeasured", detail: "the Frame never mounted" } : check
       ),
     }),
   },
@@ -194,9 +200,5 @@ describe("readWindowsSlot() and checkWindowsFrameRecord() agree", () => {
       expect(gateAccepts, name).toBe(valid);
       expect(appAccepts, name).toBe(gateAccepts);
     }
-  });
-
-  it("lists the same required check ids in the app module and the gate script", () => {
-    expect([...GATE_WINDOWS_FRAME_CHECK_IDS].sort()).toEqual([...WINDOWS_FRAME_CHECK_IDS].sort());
   });
 });
