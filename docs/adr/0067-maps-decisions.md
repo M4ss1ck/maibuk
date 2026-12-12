@@ -1256,3 +1256,9 @@ Governs: `e2e/specs/plugins-maps-layout.spec.ts`
 In e2e/specs/plugins-maps-layout.spec.ts, the narrowed-to-phone describe sets hasTouch so the run reports a coarse pointer. The 44px targets are a pointer rule, not a viewport rule, and a touch-less context keeps the fine-pointer sizes. Dropping hasTouch removes the condition whose 44px assertion the test exists to prove.
 
 Governs: `e2e/specs/plugins-maps-layout.spec.ts`
+
+### The Maps editor tests stub Tooltip once, in test-support, with a render-time opt-out
+
+In plugins/maibuk-maps/test-support.tsx, `tooltipStub` replaces only the `Tooltip` export of `@/components/ui/Tooltip` (the module's other exports stay real) with a component that renders only its child, because a focused button opens its Tooltip and Floating UI then reads computed styles up the whole ancestor chain, which under jsdom took 38% of a keyboard test's time (#850). The twelve per-file mocks that carried this stub are gone; importing test-support installs it. A test that needs the real Tooltip sets `tooltipStub.useRealTooltip = true` before rendering; the stub component reads the flag per render, so the opt-out works even though the host's remote-ui components import Tooltip during test-support's own import chain. The opt-out is documented in CODING_STANDARDS.md "Testing" and proved in plugins/maibuk-maps/tooltip-stub.test.tsx. The Tooltip unit tests never import the Maps test-support and keep the real component. The rationale lives here, not in a source comment, per ADR 0045.
+
+Governs: `plugins/maibuk-maps/test-support.tsx` symbol `tooltipStub`, `plugins/maibuk-maps/tooltip-stub.test.tsx`

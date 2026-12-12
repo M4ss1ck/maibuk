@@ -1,4 +1,3 @@
-import { type ReactElement } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -56,11 +55,6 @@ import {
   names,
   index,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Maps page", () => {
   it("creates a Map by keyboard alone: name, Book, and page size", async () => {

@@ -1,7 +1,6 @@
-import { type ReactElement } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
 import en from "./locales/runtime/en.json";
 import { MAP_LABEL_FONT_FAMILIES, mapKey, type MapLineElement } from "./maps";
@@ -26,11 +25,6 @@ import {
   placeShape,
   pickOption,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Map editor page", () => {
   it("shows Sides only for a polygon and Corner radius only for a rectangle", async () => {

@@ -1,7 +1,6 @@
-import { type ReactElement } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { PLUGIN_UI_LIMITS } from "@/plugin-sdk";
 import {
   ASSET_MAX_BYTES,
@@ -24,11 +23,6 @@ import {
   svgBytes,
   tabToUpload,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Map editor uploads (#756)", () => {
   it("fits the Insert Stamp grid to the host's cap, with a Library past 2,000 Custom Stamps", async () => {

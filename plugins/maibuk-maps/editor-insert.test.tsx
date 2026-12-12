@@ -1,7 +1,6 @@
-import { type ReactElement } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import en from "./locales/runtime/en.json";
 import { format } from "./i18n";
 import { type MapStampElement } from "./maps";
@@ -22,11 +21,6 @@ import {
   pickStamp,
   tilePicture,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Map editor page", () => {
   it("draws the Insert card as a grid of Stamp pictures, then the size, Place, and the upload controls", async () => {
