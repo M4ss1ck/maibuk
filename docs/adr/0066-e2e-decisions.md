@@ -628,7 +628,7 @@ Governs: `e2e/frames/drivers.ts`
 
 ### The typing-with-echoes scenario keeps the typing burst comparable with spell check and Echoes on
 
-In e2e/frames/drivers.ts, typingWithEchoes types the same 120 character burst as typing judged the same way, with spell check and Echoes nearby highlights both on. Echoes Default Shortcut Alt+F7 toggles its highlights on the focused editor. Its sidebar entry shows at the Plugin scan, before its Worker is ready, and a toggle press while its Commands are not yet live is a silent no-op, so the driver waits until Toggle echo highlights is runnable in the Command palette (its binding is enabled only once the Worker is ready) and presses Alt+F7 exactly once. Changing the burst or the judging path breaks comparison with the typing scenario.
+In e2e/frames/drivers.ts, typingWithEchoes types the same 120 character burst as typing judged the same way, with spell check and Echoes nearby highlights both on. Echoes Default Shortcut Alt+F7 toggles its highlights on the focused editor. Its sidebar entry shows at the Plugin scan, before its Worker is ready, and a toggle press while its Commands are not yet live is a silent no-op, so the driver waits in waitForToggleEchoHighlightsRunnable until Toggle echo highlights is runnable in the Command palette (its binding is enabled only once the Worker is ready) and presses Alt+F7 exactly once, assuming highlights start off, which holds on the fresh context each scenario run gets and would not hold on a persistent profile. Changing the burst or the judging path breaks comparison with the typing scenario.
 
 Governs: `e2e/frames/drivers.ts`
 

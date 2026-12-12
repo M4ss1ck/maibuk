@@ -8,6 +8,7 @@ interface FakeState {
   dialogOpen: boolean;
   paletteOpens: number;
   highlightsOn: boolean;
+  highlightsStayOff: boolean;
   runnableFromOpen: number;
 }
 
@@ -56,7 +57,12 @@ function fakePage(state: FakeState): FramePage {
   function kindOf(steps: string[]): string {
     const joined = steps.join(" ");
     if (joined.includes(".plugin-highlight")) return "marks";
-    if (joined.includes("Toggle echo highlights")) return "toggleRow";
+    if (
+      steps.some(
+        (step) => step.includes('getByRole("option"') && step.includes('"Toggle echo highlights"')
+      )
+    )
+      return "toggleRow";
     if (steps.some((step) => step.includes('"searchbox"'))) return "paletteInput";
     if (steps.some((step) => step.includes('"textbox"'))) return "editor";
     if (steps.some((step) => step.includes('"dialog"'))) return "dialog";
@@ -115,7 +121,7 @@ function fakePage(state: FakeState): FramePage {
         } else if (key === "Enter") {
           fakeDocument.activeElement = elementFor("editor");
         } else if (key === "Alt+F7") {
-          state.highlightsOn = true;
+          if (!state.highlightsStayOff) state.highlightsOn = true;
         }
       },
       async type(text: string): Promise<void> {
@@ -175,6 +181,7 @@ describe("typingWithEchoes ready wait", () => {
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
+      highlightsStayOff: false,
       runnableFromOpen: 2,
     };
     const page = fakePage(state);
@@ -187,6 +194,12 @@ describe("typingWithEchoes ready wait", () => {
     expect(state.presses.filter((key) => key === "F1")).toHaveLength(2);
     expect(state.presses).not.toContain("Alt+F7");
     expect(state.dialogOpen).toBe(false);
+    const editorFocused = await editor.evaluate(
+      (el) =>
+        el ===
+        (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement
+    );
+    expect(editorFocused).toBe(true);
   });
 
   it("fails with a descriptive error when the toggle command never becomes runnable", async () => {
@@ -196,6 +209,7 @@ describe("typingWithEchoes ready wait", () => {
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
+      highlightsStayOff: false,
       runnableFromOpen: Number.POSITIVE_INFINITY,
     };
     const page = fakePage(state);
@@ -215,6 +229,7 @@ describe("typingWithEchoes ready wait", () => {
       dialogOpen: false,
       paletteOpens: 0,
       highlightsOn: false,
+      highlightsStayOff: false,
       runnableFromOpen: 1,
     };
     const page = fakePage(state);
@@ -228,5 +243,28 @@ describe("typingWithEchoes ready wait", () => {
     expect(state.presses.filter((key) => key === "Alt+F7")).toHaveLength(1);
     expect(state.presses.indexOf("Alt+F7")).toBeGreaterThan(state.presses.lastIndexOf("F1"));
     expect(state.highlightsOn).toBe(true);
+  });
+
+  it("fails when highlights never turn on after its runnable toggle press", async () => {
+    const state: FakeState = {
+      presses: [],
+      types: [],
+      dialogOpen: false,
+      paletteOpens: 0,
+      highlightsOn: false,
+      highlightsStayOff: true,
+      runnableFromOpen: 1,
+    };
+    const page = fakePage(state);
+    installDocument(page);
+
+    await expect(
+      FRAME_DRIVERS["typing-with-echoes"].prepare({
+        page,
+        open: async () => {},
+      })
+    ).rejects.toThrow(/highlights never turned on after its toggle command became runnable/);
+    expect(state.presses.filter((key) => key === "Alt+F7")).toHaveLength(1);
+    expect(state.highlightsOn).toBe(false);
   });
 });
