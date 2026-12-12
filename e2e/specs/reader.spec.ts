@@ -1559,6 +1559,16 @@ test.describe("Reader Import: picked files or a whole folder land on the Shelf w
     await page.keyboard.press("Enter");
     await expect(added.getByText(PDF, { exact: true })).toBeHidden();
 
+    const already = report.locator("details").nth(1);
+    const alreadySummary = already.locator("summary");
+    await expect(alreadySummary).toHaveText(/^Already on the Shelf\s*0$/);
+    await tabTo(page, alreadySummary, { max: 20 });
+    await expect(already.getByText("None", { exact: true })).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(already.getByText("None", { exact: true })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(already.getByText("None", { exact: true })).toBeHidden();
+
     await page.keyboard.press("Escape");
     await expect(report).toBeHidden();
     await expect(card.getByRole("button", { name: "View report" })).toBeFocused();
