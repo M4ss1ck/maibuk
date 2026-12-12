@@ -242,11 +242,12 @@ In src/test/setup.ts, Range.prototype.getClientRects and getBoundingClientRect r
 
 Governs: `src/test/setup.ts`
 
-### The editor destroy timer runs before jsdom teardown
+### The shared teardown waits for TipTap's deferred destroy event, not a fixed delay
 
-In src/test/setup.ts, the afterEach hook waits 1 ms after cleanup when the test mounted a ProseMirror editor and timers are real. TipTap useEditor queues destroy with setTimeout(..., 1) on unmount (issue #1105), and the next test or file teardown drops jsdom. Under fake timers the destroy stays on the fake clock, so the test owns that timer and the hook flushes nothing.
+In src/test/support/tiptap-destroy.ts, mountedEditors reads the editor TipTap stores on its view element (the `.editor` property createView sets and unmount deletes) from each `.ProseMirror` element and subscribes to its destroy event before cleanup runs. In src/test/setup.ts, the afterEach hook snapshots the mounted editors, runs cleanup, then waitForMountedEditorsDestroyed awaits only the editors cleanup disconnected and has not destroyed, because TipTap useEditor queues destroy with setTimeout(..., 1) on unmount (issue #1105) and the next test or file teardown drops jsdom. An editor still connected after cleanup is a manual editor cleanup never unmounts, so its test owns it. The wait is bounded by ASYNC_UTIL_TIMEOUT_MS and fails by name instead of hanging. Under fake timers the destroy stays on the fake clock, so the test owns that timer and the hook waits for nothing. Waiting a fixed 1 ms passed while the timer was merely likely to have run; a destroy lost to a slow runner read `window` after jsdom teardown and failed the run unhandled.
 
 Governs: `src/test/setup.ts`
+Governs: `src/test/support/tiptap-destroy.ts`
 
 ### A leaked keyboard drag ends in teardown and fails its test
 

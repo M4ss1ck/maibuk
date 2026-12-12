@@ -1,6 +1,7 @@
 import type {} from "@testing-library/jest-dom/vitest";
 import { relative } from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
+import { mountedEditors, waitForMountedEditorsDestroyed } from "@/test/support/tiptap-destroy";
 import { ASYNC_UTIL_TIMEOUT_MS, allowedTimeouts, TEST_TIMEOUT_MS } from "@/test/time-budget";
 
 const viWaitFor = vi.waitFor;
@@ -88,10 +89,10 @@ if (typeof window !== "undefined") {
   }
 
   afterEach(async () => {
-    const hadEditor = document.querySelector(".ProseMirror") !== null;
+    const mounted = mountedEditors();
     cleanup();
-    if (hadEditor && !vi.isFakeTimers()) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
+    if (!vi.isFakeTimers()) {
+      await waitForMountedEditorsDestroyed(mounted, ASYNC_UTIL_TIMEOUT_MS);
     }
   });
 
