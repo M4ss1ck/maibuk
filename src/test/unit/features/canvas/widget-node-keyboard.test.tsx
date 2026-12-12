@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactFlow, ReactFlowProvider, type NodeChange } from "@xyflow/react";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nodeTypes } from "@/features/canvas/nodes";
 import { toFlowNodes } from "@/features/canvas/reactFlowAdapter";
 import { useCanvasStore } from "@/features/canvas/store";
@@ -14,6 +14,7 @@ import {
   WIDGET_INIT_MESSAGE,
   WIDGET_WHEEL_MESSAGE,
 } from "@/features/canvas/widgetShim";
+import "@/test/support/canvas-jsdom-polyfills";
 
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
@@ -42,42 +43,6 @@ const widget: WidgetCanvasNode = {
   },
   storage: {},
 };
-
-const originalTransform = typeof DOMMatrixReadOnly === "undefined" ? undefined : DOMMatrixReadOnly;
-const originalRect = Element.prototype.getBoundingClientRect;
-
-beforeAll(() => {
-  if (typeof DOMMatrixReadOnly === "undefined") {
-    vi.stubGlobal(
-      "DOMMatrixReadOnly",
-      class {
-        m22 = 1;
-      }
-    );
-  }
-  Element.prototype.getBoundingClientRect = () =>
-    ({
-      x: 0,
-      y: 0,
-      top: 0,
-      left: 0,
-      right: 800,
-      bottom: 600,
-      width: 800,
-      height: 600,
-      toJSON: () => ({}),
-    }) as DOMRect;
-});
-
-afterAll(() => {
-  vi.unstubAllGlobals();
-  Object.defineProperty(globalThis, "DOMMatrixReadOnly", {
-    configurable: true,
-    writable: true,
-    value: originalTransform,
-  });
-  Element.prototype.getBoundingClientRect = originalRect;
-});
 
 beforeEach(() => {
   useCanvasStore.setState({
