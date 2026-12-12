@@ -38,7 +38,7 @@ src/lib/platform/tauri/file-save.ts createTauriPluginFileSaver sends raw bytes w
 
 Governs: `src/lib/platform/tauri/file-save.ts`
 
-### A failed Plugin file save aborts quietly and rethrows the original error
+### A failed Plugin file save aborts quietly and rethrows with the original reason
 
 In src/lib/platform/tauri/file-save.ts a failed save calls plugin_files_save_abort and ignores its failure, since Rust already removes the desktop `.part` file or empties the Android document and the abort only ends the token's entry. Letting the abort error propagate would hide the reason the save stopped.
 
@@ -348,7 +348,7 @@ Governs: `src/features/plugins/commands.ts`
 
 ### The contributions read side lives in a module that never imports the manifest validator
 
-`src/features/plugins/contributions-registry.ts` holds the registry, its getters, and `onPluginContributionsChange`, and imports no Zod or `manifest-validate`; `src/features/plugins/contributions.ts` is the only module that parses a manifest and is reached from `lifecycle.ts`, which `main.tsx` dynamic-imports in idle time (#437). UI code that reads contributions imports the registry module so the entry chunk never ships the manifest validator. Importing `contributions.ts` or the validator from the read side pulls Zod into the entry chunk and slows first paint.
+`src/features/plugins/contributions-registry.ts` holds the registry, its getters, and `onPluginContributionsChange`, and imports no Zod or `manifest-validate`. `src/features/plugins/contributions.ts` imports only the locale helpers `parsePluginLocale` and `applyPluginLocale` from the validator, while manifest parsing itself (`readPluginManifest` in `src/features/plugins/runtime.ts`) is reached from `lifecycle.ts`, which `main.tsx` dynamic-imports in idle time (#437). UI code reads the registry module, so the entry chunk ships neither the validator nor its Zod schema, and first paint does not pay for either.
 
 Governs: `src/features/plugins/contributions-registry.ts`
 
@@ -364,9 +364,9 @@ Governs: `src/features/plugins/contributions-registry.ts`
 
 Governs: `src/features/plugins/contributions-registry.ts`
 
-### An invalid Plugin locale file is ignored with a warning, not a reason to refuse the Plugin
+### An invalid Plugin locale file is ignored, not a reason to refuse the Plugin
 
-`readPluginLocales` in `src/features/plugins/contributions.ts` skips a `locales/<lang>.json` that is not UTF-8 or fails `parsePluginLocale`, logging a warning, and registers the Plugin with its default-language strings. The manifest itself is strict (ADR 0022), but one bad translation must not take down an otherwise valid Plugin. Refusing on a locale error disables working Plugins over a translation typo.
+`readPluginLocales` in `src/features/plugins/contributions.ts` skips a `locales/<lang>.json` that is not UTF-8 without a warning, and skips one that fails `parsePluginLocale` with a `console.warn`, registering the Plugin with its remaining locales and default-language strings. The manifest itself is strict (ADR 0022), but one bad translation must not take down an otherwise valid Plugin. Refusing on a locale error disables working Plugins over a translation typo.
 
 Governs: `src/features/plugins/contributions.ts`
 
