@@ -28,7 +28,7 @@ Governs: `e2e/conformance/android.ts`
 
 ### The renderer kill waits for the Activity to stop being resumed first
 
-In e2e/conformance/android.ts, backgroundAndKillRenderer sends KEYCODE_HOME and then waits 1000 ms so the Activity stops being resumed before the renderer is torn down. Tearing the renderer down while the Activity is still resumed races the framework bringing it back, so the death phase could measure a restart instead of the death it meant to create. A fixed wait is a race, so issue #1282 tracks replacing it with a wait for the paused Activity.
+In e2e/conformance/android.ts, backgroundAndKillRenderer sends KEYCODE_HOME and then polls `dumpsys activity activities` every 100 ms until Maibuk's Activity is no longer the resumed one, up to 5000 ms. Tearing the renderer down while the Activity is still resumed races the framework bringing it back, so the death phase could measure a restart instead of the death it meant to create, and a fixed wait is a race in both directions: too short on a slow device, wasted on a fast one. On timeout it throws without killing the renderer, so a device that never left resumed is reported instead of measuring a restart.
 
 Governs: `e2e/conformance/android.ts`
 

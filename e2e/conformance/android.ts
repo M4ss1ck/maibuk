@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 
 import { ANDROID_PACKAGE, type AndroidDevice, PrerequisiteMissing } from "../frames/android";
 import { tauriAndroidTarget } from "@/test/support/plugin-conformance";
+import { parseResumedActivity } from "./android-activity";
 import { CONFORMANCE_COLLECTOR_PORT } from "./collector";
 import type { RunningApp, RunDir } from "./types";
 
@@ -144,9 +145,24 @@ export async function launchAndroidApp(options: {
   };
 }
 
+const ACTIVITY_POLL_INTERVAL_MS = 100;
+const ACTIVITY_NOT_RESUMED_TIMEOUT_MS = 5000;
+
+async function waitForActivityNotResumed(device: AndroidDevice): Promise<void> {
+  const deadline = Date.now() + ACTIVITY_NOT_RESUMED_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const resumed = parseResumedActivity(await device.shell(["dumpsys", "activity", "activities"]));
+    if (!resumed?.startsWith(`${ANDROID_PACKAGE}/`)) return;
+    await new Promise((done) => setTimeout(done, ACTIVITY_POLL_INTERVAL_MS));
+  }
+  throw new Error(
+    `${ANDROID_ACTIVITY} never left the resumed state within ${ACTIVITY_NOT_RESUMED_TIMEOUT_MS} ms`
+  );
+}
+
 export async function backgroundAndKillRenderer(device: AndroidDevice): Promise<void> {
   await device.shell(["input", "keyevent", "KEYCODE_HOME"]);
-  await new Promise((done) => setTimeout(done, 1000));
+  await waitForActivityNotResumed(device);
 
   const pids = (await device.shell(["ps", "-A", "-o", "PID,NAME"]))
     .split("\n")
