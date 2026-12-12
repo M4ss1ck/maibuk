@@ -2001,6 +2001,51 @@ describe("Bookmarks in a PDF (#958)", () => {
     expect(el("contents").hidden).toBe(true);
   });
 
+  it("a second request supersedes the first and lands focus for the second tab only", async () => {
+    const user = await openPdf({
+      bookmarks: [
+        {
+          id: "b1",
+          position: { kind: "page", page: 0, zoom: "width" },
+          createdAt: 1,
+          where: "p. 1",
+          text: "",
+        },
+      ],
+      highlights: [
+        {
+          id: "h1",
+          section: 0,
+          start: 0,
+          end: 5,
+          color: "yellow",
+          text: "spice",
+          note: "",
+          where: "p. 1",
+          createdAt: 1,
+        },
+      ],
+    });
+    const landed: string[] = [];
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.classList?.contains("bookmark__jump")) landed.push("bookmarks");
+      else if (target.classList?.contains("highlights__jump")) landed.push("highlights");
+    };
+    document.addEventListener("focusin", onFocusIn);
+    try {
+      await user.keyboard("{Shift>}B{/Shift}");
+      await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]));
+      await user.keyboard("{Shift>}H{/Shift}");
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(document.querySelector(".highlights__jump"))
+      );
+    } finally {
+      document.removeEventListener("focusin", onFocusIn);
+    }
+    expect(landed).toEqual(["bookmarks", "highlights"]);
+  });
+
   it("says the Bookmarks could not be loaded, and B adds none, when the Worker sends null", async () => {
     const user = await openPdf({ bookmarks: null });
     await user.keyboard("b");
@@ -2176,6 +2221,7 @@ describe("Highlights in a PDF with a text layer (#960)", () => {
           .getAttribute("aria-selected")
       ).toBe("true");
       expect(jumps().map((row) => row.textContent)).toEqual(["spicep. 1", "theOpening.p. 3"]);
+      await vi.waitFor(() => expect(document.activeElement).toBe(jumps()[0]));
       expect(
         within(panel()).getByText(fill(LABELS.highlightsCountOther, { count: 2, notes: 1 }))
       ).not.toBeNull();

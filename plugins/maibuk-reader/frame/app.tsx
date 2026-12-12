@@ -329,6 +329,11 @@ export interface SurfacesState {
   focus: { target: "contents" | "find"; token: number } | null;
 }
 
+export interface SidePanelFocusRequest {
+  tab: SidePanelTab;
+  token: number;
+}
+
 export type FrameView = "shelf" | "document";
 
 export interface ChromeState {
@@ -341,6 +346,7 @@ export interface ChromeState {
   message: MessageState;
   password: PasswordState;
   surfaces: SurfacesState;
+  sidePanelFocusRequest: SidePanelFocusRequest | null;
   shelf: FrameShelfState;
   shelfLabels: FrameShelfLabels | null;
   shelfNotice: ShelfNotice | null;
@@ -410,6 +416,7 @@ export interface ChromeActions {
   sendHighlightsToNote(): void;
   exportHighlights(): void;
   setSidePanel(tab: SidePanelTab): void;
+  sidePanelDrawn(request: SidePanelFocusRequest): void;
   copyText(text: string): void;
   closeCustomStyle(): void;
   setCustomStyle(css: string): void;
@@ -534,6 +541,12 @@ function SidePanel() {
     bookmarks: labels.bookmarks,
     highlights: labels.highlights,
   };
+  const focusRequest = state.sidePanelFocusRequest;
+  const contentsOpen = state.surfaces.contentsOpen;
+  useLayoutEffect(() => {
+    if (!focusRequest || !contentsOpen || tab !== focusRequest.tab) return;
+    actions.sidePanelDrawn(focusRequest);
+  }, [focusRequest, contentsOpen, tab, actions]);
   const onTabKey = (event: KeyboardEvent) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (step === 0) return;
