@@ -470,8 +470,10 @@ export function Editor({
   }, [editor, pluginEntityKind, pluginEntityId]);
   useEffect(() => {
     commitPluginEditorTarget();
-    return commitPluginEditorTarget;
-  });
+    return () => {
+      queueMicrotask(commitPluginEditorTarget);
+    };
+  }, [editor, pluginEntityKind, pluginEntityId]);
   useEffect(() => {
     if (pluginEditorIdRef.current) {
       setPluginEditorLanguage(pluginEditorIdRef.current, pluginReportedLanguage);

@@ -3069,3 +3069,9 @@ Governs: `e2e/specs/plugins-tracer.spec.ts`
 In e2e/specs/plugins-tracer.spec.ts, the launch test asserts page.locator("iframe").count() is 0 after waitForIdleWork instead of locating a sandbox frame by role or name. The host mounts each Plugin in a hidden host-owned iframe that exposes no accessible name, so a name or role locator cannot prove absence. Replacing the count with such a locator would pass whether or not a frame mounted, and the test stops proving that no Plugin Worker exists.
 
 Governs: `e2e/specs/plugins-tracer.spec.ts`
+
+### The Plugin editor target is announced at a passive commit after layout registration
+
+`registerPluginEditor` in src/features/plugins/editor-host.ts only records the registration, inherits focus for a same-id re-registration, and marks the target announcement pending; `commitPluginEditorTarget` announces it once when the target key changed (#1206). The Editor in src/components/editor/Editor.tsx registers its Plugin editor in a layout effect and commits from the passive effect that follows it, because a commit's layout phase (all cleanups and registrations) completes before its passive phase, so a dispose followed by a register inside one commit coalesces into at most the final announcement and never an intermediate none. The passive cleanup coalesces its commit into a microtask instead of announcing at once: StrictMode (the whole app, src/main.tsx) disconnects and reconnects passive effects on mount, and a synchronous commit in that gap announces a spurious none to every running Plugin, while the microtask runs only after the synchronous reconnect, and a real unmount still announces none before the next task. Announcing from registration or from the layout cleanup reintroduces the intermediate none the commit point exists to remove.
+
+Governs: `src/features/plugins/editor-host.ts`, `src/components/editor/Editor.tsx`

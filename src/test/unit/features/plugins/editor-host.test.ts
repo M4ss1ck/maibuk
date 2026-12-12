@@ -417,6 +417,40 @@ describe("committing the Plugin editor target", () => {
     off();
   });
 
+  it("announces the unfocused replacement when the focused editor is disposed in the same commit", () => {
+    const first = mountEditor("<p>First</p>");
+    const second = mountEditor("<p>Second</p>");
+    first.view.dom.focus();
+    const disposeFirst = registerPluginEditor({
+      id: "first-editor",
+      editor: first,
+      entity: { kind: "note", id: "n1" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+    const seen = vi.fn();
+    const off = onEditorFocusChanged(seen);
+
+    expect(second.isFocused).toBe(false);
+    disposeFirst();
+    registerPluginEditor({
+      id: "second-editor",
+      editor: second,
+      entity: { kind: "note", id: "n2" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+
+    expect(seen).not.toHaveBeenCalledWith(null);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenLastCalledWith({ kind: "note", id: "n2" });
+    expect(getPluginEditorContent()).toMatchObject({
+      status: "ok",
+      entity: { kind: "note", id: "n2" },
+    });
+    off();
+  });
+
   it("announces none on commit after the only editor unmounts, with no timer advance", () => {
     const editor = mountEditor("<p>one</p>");
     editor.view.dom.focus();

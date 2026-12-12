@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
 import userEvent from "@testing-library/user-event";
-import { createRef, useState } from "react";
+import { StrictMode, createRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Extension, type Editor as TiptapEditor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -676,6 +676,31 @@ describe("Editor", () => {
 
       unmount();
       await waitFor(() => expect(seen).toHaveBeenLastCalledWith(null));
+      off();
+    });
+
+    it("never announces none on a StrictMode mount", async () => {
+      const seen = vi.fn();
+      const off = onEditorFocusChanged(seen);
+      render(
+        <StrictMode>
+          <Editor
+            content={"<p>one</p>"}
+            onUpdate={vi.fn()}
+            pluginEntity={{ kind: "note", id: "n1" }}
+          />
+        </StrictMode>
+      );
+
+      await waitFor(() =>
+        expect(getPluginEditorContent()).toMatchObject({
+          status: "ok",
+          entity: { kind: "note", id: "n1" },
+        })
+      );
+      await waitFor(() => expect(seen).toHaveBeenCalledTimes(1));
+      expect(seen).not.toHaveBeenCalledWith(null);
+      expect(seen).toHaveBeenLastCalledWith({ kind: "note", id: "n1" });
       off();
     });
   });
