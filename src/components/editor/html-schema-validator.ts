@@ -3,6 +3,82 @@ import type { EditorView } from "@codemirror/view";
 
 type HtmlDiagnostic = Pick<Diagnostic, "from" | "to" | "severity" | "message">;
 
+type HtmlTag = {
+  fullMatch: string;
+  tagName: string;
+  pos: number;
+  isClosing: boolean;
+};
+
+function isAsciiLetter(char: string): boolean {
+  return (char >= "a" && char <= "z") || (char >= "A" && char <= "Z");
+}
+
+function isAsciiAlphaNumeric(char: string): boolean {
+  return isAsciiLetter(char) || (char >= "0" && char <= "9");
+}
+
+function scanHtmlTags(html: string): HtmlTag[] {
+  const tags: HtmlTag[] = [];
+  let index = 0;
+
+  while (index < html.length) {
+    if (html.startsWith("<!--", index)) {
+      const commentEnd = html.indexOf("-->", index + 4);
+      if (commentEnd === -1) break;
+      index = commentEnd + 3;
+      continue;
+    }
+
+    if (html[index] !== "<") {
+      index += 1;
+      continue;
+    }
+
+    let cursor = index + 1;
+    const isClosing = html[cursor] === "/";
+    if (isClosing) cursor += 1;
+
+    if (cursor >= html.length || !isAsciiLetter(html[cursor])) {
+      index += 1;
+      continue;
+    }
+
+    const nameStart = cursor;
+    while (cursor < html.length && isAsciiAlphaNumeric(html[cursor])) {
+      cursor += 1;
+    }
+    const tagName = html.slice(nameStart, cursor).toLowerCase();
+
+    let quote: string | null = null;
+    let tagEnd = -1;
+    while (cursor < html.length) {
+      const char = html[cursor];
+      if (quote !== null) {
+        if (char === quote) quote = null;
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === ">") {
+        tagEnd = cursor;
+        break;
+      }
+      cursor += 1;
+    }
+
+    if (tagEnd === -1) break;
+
+    tags.push({
+      fullMatch: html.slice(index, tagEnd + 1),
+      tagName,
+      pos: index,
+      isClosing,
+    });
+    index = tagEnd + 1;
+  }
+
+  return tags;
+}
+
 export function validateHtml(html: string): HtmlDiagnostic[] {
   if (!html.trim()) return [];
 
@@ -57,18 +133,12 @@ export function validateHtml(html: string): HtmlDiagnostic[] {
     "rp",
   ]);
 
-  const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9]*)[^>]*\/?>/g;
-
-  for (const match of html.matchAll(tagRegex)) {
-    const fullMatch = match[0];
-    const tagName = match[1].toLowerCase();
-    const pos = match.index;
-
+  for (const { fullMatch, tagName, pos, isClosing } of scanHtmlTags(html)) {
     if (selfClosing.has(tagName) || fullMatch.endsWith("/>")) {
       continue;
     }
 
-    if (fullMatch.startsWith("</")) {
+    if (isClosing) {
       const lastOpen = tagStack[tagStack.length - 1];
       if (lastOpen && lastOpen.tag === tagName) {
         tagStack.pop();
