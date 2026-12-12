@@ -3,9 +3,9 @@ import {
   getPluginItemMenuEntries,
   getPluginPages,
   getPluginSidebarEntries,
-  registerPluginContributions,
   resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+} from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import { getPluginSettingsOwners, getPluginSettingsRows } from "@/features/settings/rows";
 import { registeredToolbarButtons } from "@/features/settings/toolbar-config";

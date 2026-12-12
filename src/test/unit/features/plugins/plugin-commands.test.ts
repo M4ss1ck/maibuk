@@ -7,10 +7,8 @@ import {
   runPluginCommandWarm,
   type PluginItemTarget,
 } from "@/features/plugins/commands";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type {
   PluginLifecycle,

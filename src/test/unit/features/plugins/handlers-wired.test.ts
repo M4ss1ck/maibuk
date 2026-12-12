@@ -3,10 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import i18n from "@/i18n";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import {
   resetPluginEditorHostForTests,
   registerPluginEditor,

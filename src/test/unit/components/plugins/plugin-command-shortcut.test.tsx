@@ -6,10 +6,8 @@ import { GridList, GridListItem } from "react-aria-components/GridList";
 import { ChapterList } from "@/components/editor/ChapterList";
 import { NoteListItem } from "@/components/notes/NoteListItem";
 import { PluginCommands } from "@/components/plugins/PluginCommands";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginLifecycle, PluginRuntime } from "@/features/plugins/types";
 import type { Note } from "@/features/notes";

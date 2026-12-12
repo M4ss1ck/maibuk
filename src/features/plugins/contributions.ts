@@ -15,7 +15,6 @@ import {
   type PluginItemMenuEntryDef,
   type PluginPageDef,
   type PluginSidebarEntryDef,
-  type PluginTarget,
 } from "@/features/plugins/contributions-registry";
 import type {
   PluginContributionId,
@@ -41,28 +40,6 @@ import {
   type PluginCommandDeclaration,
   type PluginCommandId,
 } from "@/lib/shortcut-registry";
-
-export {
-  currentUILanguage,
-  getPluginCanvasReferenceSources,
-  getPluginCommand,
-  getPluginCommands,
-  getPluginItemMenuEntries,
-  getPluginPage,
-  getPluginPages,
-  getPluginSidebarEntries,
-  onPluginContributionsChange,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions-registry";
-export { pluginPageRoute };
-export type {
-  PluginCommandDef,
-  PluginCanvasReferenceSourceDef,
-  PluginItemMenuEntryDef,
-  PluginPageDef,
-  PluginSidebarEntryDef,
-  PluginTarget,
-};
 
 function deriveCommandContexts(
   pluginId: string,

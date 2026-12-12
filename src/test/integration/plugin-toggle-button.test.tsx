@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { PluginToolbarButton } from "@/components/plugins/PluginToolbarButton";
 import { PLUGIN_APPROVALS_STORAGE_KEY, savePluginApproval } from "@/features/plugins/approvals";
-import { resetPluginContributionsForTests } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { createPluginHandlers } from "@/features/plugins/handlers";
 import { createPluginLifecycle } from "@/features/plugins/lifecycle";

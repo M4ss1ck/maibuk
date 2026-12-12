@@ -150,9 +150,11 @@ export {
   getPluginSidebarEntries,
   onPluginContributionsChange,
   pluginPageRoute,
+  resetPluginContributionsForTests,
+} from "@/features/plugins/contributions-registry";
+export {
   readPluginLocales,
   registerPluginContributions,
-  resetPluginContributionsForTests,
 } from "@/features/plugins/contributions";
 export {
   pluginCommandBindings,
@@ -173,12 +175,12 @@ export {
 export type { PluginItemContext } from "@/features/plugins/target-context";
 export type {
   PluginCommandDef,
-  PluginContributionsSource,
   PluginItemMenuEntryDef,
   PluginPageDef,
   PluginSidebarEntryDef,
   PluginTarget,
-} from "@/features/plugins/contributions";
+} from "@/features/plugins/contributions-registry";
+export type { PluginContributionsSource } from "@/features/plugins/contributions";
 export { createPluginHandlers } from "@/features/plugins/handlers";
 export {
   createPluginNote,

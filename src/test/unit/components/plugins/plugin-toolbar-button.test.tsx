@@ -4,10 +4,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PluginToolbarButton } from "@/components/plugins/PluginToolbarButton";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { clearToolbarPressed, setToolbarPressed } from "@/features/plugins/toolbar-pressed";
 import {
   registerPluginEditor,

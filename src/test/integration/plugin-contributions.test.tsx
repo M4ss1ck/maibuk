@@ -6,7 +6,7 @@ import {
   getPluginPages,
   getPluginSidebarEntries,
   resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+} from "@/features/plugins/contributions-registry";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import { createPluginLifecycle } from "@/features/plugins/lifecycle";
 import type { PluginLifecycle } from "@/features/plugins/types";

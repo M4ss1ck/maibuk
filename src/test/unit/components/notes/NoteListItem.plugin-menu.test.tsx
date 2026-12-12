@@ -5,10 +5,8 @@ import { NoteListItem } from "@/components/notes/NoteListItem";
 import { mockItemMenuLayout } from "@/test/support/item-menu-layout";
 import { useNoteStore } from "@/features/notes/store";
 import type { Note } from "@/features/notes";
-import {
-  registerPluginContributions,
-  resetPluginContributionsForTests,
-} from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { PluginLifecycle, PluginRuntime } from "@/features/plugins/types";
 import { pluginFolder } from "@/test/support/plugin-fixtures";
