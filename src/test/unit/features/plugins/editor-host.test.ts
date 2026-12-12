@@ -13,6 +13,7 @@ import * as plainTextOffsets from "@/components/editor/plain-text-offsets";
 import type { PluginEditorEntity } from "@/features/plugins/types";
 import {
   EDITOR_CONTENT_EVENT_MS,
+  PLUGIN_EDITOR_READY_TIMEOUT_MS,
   pluginEditorTargetKey,
   setPluginEditorLanguage,
   PENDING_REVEAL_TTL_MS,
@@ -31,6 +32,7 @@ import {
   resetPluginEditorHostForTests,
   revealInFocusedEditor,
   setPluginEditorHighlights,
+  waitForPluginEditor,
 } from "@/features/plugins/editor-host";
 import { longChapterHtml, spreadHighlightRanges } from "@/test/support/long-chapter";
 import { PluginApiError } from "@/plugin-sdk/protocol";
@@ -1139,5 +1141,76 @@ describe("colored highlight ranges (#532)", () => {
     expect(parse("red")).toBe(false);
     expect(parse("#0072b2ff")).toBe(false);
     expect(parse("url(x)")).toBe(false);
+  });
+});
+
+describe("waitForPluginEditor()", () => {
+  it("resolves true when the matching editor registers after the wait starts", async () => {
+    const waiting = waitForPluginEditor({ kind: "note", id: "n1" });
+    register(mountEditor("<p>Note</p>"), { kind: "note", id: "n1" });
+
+    await expect(waiting).resolves.toBe(true);
+  });
+
+  it("resolves true at once when the matching editor is already mounted", async () => {
+    register(mountEditor("<p>Note</p>"), { kind: "note", id: "n1" });
+
+    await expect(waitForPluginEditor({ kind: "note", id: "n1" })).resolves.toBe(true);
+  });
+
+  it("is not settled by another entity's editor registering", async () => {
+    const waiting = waitForPluginEditor({ kind: "chapter", id: "c1" });
+    let settled = false;
+    void waiting.then(() => {
+      settled = true;
+    });
+
+    register(mountEditor("<p>Other</p>"), { kind: "chapter", id: "c2" });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    register(mountEditor("<p>One</p>"), { kind: "chapter", id: "c1" });
+    await expect(waiting).resolves.toBe(true);
+    expect(settled).toBe(true);
+  });
+
+  it("waits for the next Chapter registration for a Book, ignoring one already mounted", async () => {
+    register(mountEditor("<p>Mounted</p>"), { kind: "chapter", id: "c1" });
+    const waiting = waitForPluginEditor({ kind: "book", id: "b1" });
+    let settled = false;
+    void waiting.then(() => {
+      settled = true;
+    });
+
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    register(mountEditor("<p>Next</p>"), { kind: "chapter", id: "c2" });
+    await expect(waiting).resolves.toBe(true);
+  });
+
+  it("resolves false at once for a Canvas, which has no rich-text editor", async () => {
+    vi.useFakeTimers();
+    const waiting = waitForPluginEditor({ kind: "canvas", id: "cv1" });
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(waiting).resolves.toBe(false);
+  });
+
+  it("resolves false when PLUGIN_EDITOR_READY_TIMEOUT_MS passes with no matching editor", async () => {
+    vi.useFakeTimers();
+    const waiting = waitForPluginEditor({ kind: "note", id: "n1" });
+    let settled = false;
+    void waiting.then(() => {
+      settled = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(PLUGIN_EDITOR_READY_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(waiting).resolves.toBe(false);
+    expect(settled).toBe(true);
   });
 });

@@ -15,11 +15,8 @@ import {
   exportSvg,
   fitUnderCap,
   imageHtml,
-  insertWhenReady,
   maxDpiForPrint,
   placePixelSize,
-  PLACE_RETRY_DELAY_MS,
-  PLACE_RETRY_TIMEOUT_MS,
   printPixelSize,
   resolveAssetHrefs,
   svgAtPixelSize,
@@ -518,55 +515,5 @@ describe("imageHtml()", () => {
     expect(imageHtml('The Reach & "Tides" <1>', "data:image/png;base64,AA")).toBe(
       '<img src="data:image/png;base64,AA" alt="The Reach &amp; &quot;Tides&quot; &lt;1&gt;">'
     );
-  });
-});
-
-describe("insertWhenReady()", () => {
-  function answers(...outcomes: Array<"applied" | "no-target">) {
-    let calls = 0;
-    const insert = () => {
-      const status = outcomes[Math.min(calls, outcomes.length - 1)];
-      calls += 1;
-      return Promise.resolve({ status });
-    };
-    return { insert, calls: () => calls };
-  }
-
-  function recorder(): { sleep: (ms: number) => Promise<void>; waits: number[] } {
-    const waits: number[] = [];
-    return {
-      waits,
-      sleep: (ms) => {
-        waits.push(ms);
-        return Promise.resolve();
-      },
-    };
-  }
-
-  it("inserts once and waits not at all when the editor is already mounted", async () => {
-    const { insert, calls } = answers("applied");
-    const { sleep, waits } = recorder();
-
-    await expect(insertWhenReady(insert, sleep)).resolves.toEqual({ status: "applied" });
-    expect(calls()).toBe(1);
-    expect(waits).toEqual([]);
-  });
-
-  it("retries a no-target answer after the delay, then applies", async () => {
-    const { insert, calls } = answers("no-target", "applied");
-    const { sleep, waits } = recorder();
-
-    await expect(insertWhenReady(insert, sleep)).resolves.toEqual({ status: "applied" });
-    expect(calls()).toBe(2);
-    expect(waits).toEqual([PLACE_RETRY_DELAY_MS]);
-  });
-
-  it("gives up after the timeout with the last no-target answer", async () => {
-    const { insert, calls } = answers("no-target");
-    const { sleep, waits } = recorder();
-
-    await expect(insertWhenReady(insert, sleep)).resolves.toEqual({ status: "no-target" });
-    expect(waits).toHaveLength(Math.floor(PLACE_RETRY_TIMEOUT_MS / PLACE_RETRY_DELAY_MS));
-    expect(calls()).toBe(waits.length + 1);
   });
 });

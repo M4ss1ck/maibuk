@@ -557,7 +557,7 @@ export interface PluginApiMethods {
       status: "no-target";
     };
   };
-  /** Opens a Book, Chapter, Note, or Canvas, optionally revealing a range. */
+  /** Opens a Book, Chapter, Note, or Canvas, optionally revealing a range. Resolves after the target's rich-text editor has mounted, bounded by a host timeout; a Canvas resolves without one. */
   "navigation.openEntity": {
     input: {
       entity: {
@@ -1047,7 +1047,7 @@ export interface PluginApi {
     replace(params: PluginApiMethods["editor.replace"]["input"]): Promise<PluginApiMethods["editor.replace"]["output"]>;
   };
   navigation: {
-    /** Opens a Book, Chapter, Note, or Canvas, optionally revealing a range. */
+    /** Opens a Book, Chapter, Note, or Canvas, optionally revealing a range. Resolves after the target's rich-text editor has mounted, bounded by a host timeout; a Canvas resolves without one. */
     openEntity(params: PluginApiMethods["navigation.openEntity"]["input"]): Promise<PluginApiMethods["navigation.openEntity"]["output"]>;
     /** Opens a Plugin page by its page id, in this Plugin or another installed one. */
     openPage(params: PluginApiMethods["navigation.openPage"]["input"]): Promise<PluginApiMethods["navigation.openPage"]["output"]>;

@@ -92,6 +92,14 @@ describe("createPluginHandlers(): the wired rows", () => {
   });
 
   it("opens an entity through the registered navigator", async () => {
+    const editor = new Editor({ extensions: createRichTextExtensions(), content: "<p>Hello</p>" });
+    document.body.appendChild(editor.view.dom);
+    const unregisterEditor = registerPluginEditor({
+      id: "nav-handler-editor",
+      editor,
+      entity: { kind: "chapter", id: "c1" },
+      language: "en",
+    });
     const navigate = vi.fn();
     const unregister = setPluginNavigator(navigate);
     try {
@@ -103,6 +111,9 @@ describe("createPluginHandlers(): the wired rows", () => {
       });
     } finally {
       unregister();
+      unregisterEditor();
+      editor.view.dom.remove();
+      editor.destroy();
     }
   });
 

@@ -501,7 +501,8 @@ export const PLUGIN_API_TABLE = [
   }),
   defineApiRow({
     id: "navigation.openEntity",
-    description: "Opens a Book, Chapter, Note, or Canvas, optionally revealing a range.",
+    description:
+      "Opens a Book, Chapter, Note, or Canvas, optionally revealing a range. Resolves after the target's rich-text editor has mounted, bounded by a host timeout; a Canvas resolves without one.",
     input: z.strictObject({ entity: entityRef, reveal: range.optional() }),
     output: ok,
     permission: null,

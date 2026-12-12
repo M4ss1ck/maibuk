@@ -882,7 +882,7 @@ Output:
 
 ### `navigation.openEntity`
 
-Opens a Book, Chapter, Note, or Canvas, optionally revealing a range.
+Opens a Book, Chapter, Note, or Canvas, optionally revealing a range. Resolves after the target's rich-text editor has mounted, bounded by a host timeout; a Canvas resolves without one.
 
 - Plugin Permission: none (rate-limited instead)
 - Effect: write

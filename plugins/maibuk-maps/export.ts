@@ -26,10 +26,6 @@ export const INSERT_ENVELOPE_MARGIN_BYTES = 64 * 1024;
 
 export const INSERT_IMAGE_CAP_BYTES = PLUGIN_MESSAGE_MAX_BYTES - INSERT_ENVELOPE_MARGIN_BYTES;
 
-export const PLACE_RETRY_DELAY_MS = 150;
-
-export const PLACE_RETRY_TIMEOUT_MS = 5000;
-
 export const JPEG_QUALITIES = [0.92, 0.85, 0.75, 0.6, 0.45, 0.3] as const;
 
 export interface PixelSize {
@@ -44,10 +40,6 @@ export interface FittedImage {
 }
 
 export type EncodeImage = (format: "png" | { jpeg: number }) => Promise<Uint8Array>;
-
-export interface InsertOutcome {
-  status: "applied" | "no-target";
-}
 
 export interface ExportFont {
   family: string;
@@ -155,23 +147,6 @@ export function imageHtml(alt: string, src: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
   return `<img src="${src}" alt="${escaped}">`;
-}
-
-export async function insertWhenReady(
-  insert: () => Promise<InsertOutcome>,
-  sleep: (ms: number) => Promise<void>,
-  { delayMs = PLACE_RETRY_DELAY_MS, timeoutMs = PLACE_RETRY_TIMEOUT_MS } = {}
-): Promise<InsertOutcome> {
-  let outcome = await insert();
-  for (
-    let waited = 0;
-    outcome.status === "no-target" && waited + delayMs <= timeoutMs;
-    waited += delayMs
-  ) {
-    await sleep(delayMs);
-    outcome = await insert();
-  }
-  return outcome;
 }
 
 function fontFace(font: ExportFont): string {
