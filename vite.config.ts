@@ -145,6 +145,7 @@ export default defineConfig(() => ({
       provider: "v8" as const,
       reporter: ["text", "html", "lcov"] as ("text" | "html" | "lcov")[],
       include: [
+        "src/features/export/element-to-image.ts",
         "src/features/export/html-sanitizer.ts",
         "src/features/export/pdf-generator.ts",
         "src/features/export/pdf-styles.ts",
