@@ -49,3 +49,9 @@ Governs: `src/test/unit/features/export/pdf-text-support.test.ts`
 In src/features/export/pdf-content-renderer.tsx, renderHtmlContent runs sanitizePdfText on the HTML string before DOMParser parses it, then sanitizeTextNodes applies sanitizePdfText to every parsed text node. In src/features/export/pdf-text-support.ts, processPdfHtml sanitizes before processChapterHtml for the same reason, and chapterText sanitizes the extracted body text. The pre-parse call keeps the HTML parser from turning C0 controls and lone surrogates into replacement glyphs that sanitizing could no longer remove; the post-parse call catches characters that only appear after entity decoding. Either call alone leaves one of those paths unsanitized.
 
 Governs: `src/features/export/pdf-content-renderer.tsx`, `src/features/export/pdf-text-support.ts`
+
+### The render tests keep Node's Uint8Array under jsdom
+
+In src/test/unit/features/export/pdf-text-support.test.ts, nodeUint8Array restores Node's Uint8Array constructor before the real-render tests. jsdom installs its own realm's typed arrays as globals, so a Node Buffer fails `instanceof Uint8Array` inside pdfkit 0.21 and pdfkit stringifies it as UTF-8: every byte above 0x7F becomes U+FFFD and then 0xFD, corrupting the compressed streams. The Blob is not at fault, since its bytes equal the chunks pdfkit emits, and the tests stay in jsdom because that resolves the browser build of @react-pdf/renderer, the one the app ships. Upstream follow-up: drop the stub once pdfkit accepts any ArrayBuffer view (ArrayBuffer.isView) instead of `instanceof Uint8Array`, or once jsdom stops shadowing the typed arrays.
+
+Governs: `src/test/unit/features/export/pdf-text-support.test.ts`
