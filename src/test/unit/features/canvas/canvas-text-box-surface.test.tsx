@@ -11,10 +11,6 @@ import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
 import { forgetEditor, lastFocusedEditor } from "@/components/editor/editor-command-source";
 
-if (typeof document.elementFromPoint === "undefined") {
-  document.elementFromPoint = () => null;
-}
-
 vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
   const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
   return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };

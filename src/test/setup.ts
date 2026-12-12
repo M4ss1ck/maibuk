@@ -61,6 +61,10 @@ if (typeof window !== "undefined") {
       }) as DOMRect;
   }
 
+  if (typeof document.elementFromPoint !== "function") {
+    document.elementFromPoint = () => null;
+  }
+
   if (typeof globalThis.ResizeObserver === "undefined") {
     globalThis.ResizeObserver = class ResizeObserver {
       observe() {}

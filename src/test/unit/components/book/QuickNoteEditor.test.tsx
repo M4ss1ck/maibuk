@@ -9,10 +9,6 @@ import { useSettingsStore } from "@/features/settings/store";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
 
-if (typeof document.elementFromPoint === "undefined") {
-  document.elementFromPoint = () => null;
-}
-
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>

@@ -37,8 +37,6 @@ for (const prototype of [Range.prototype, Text.prototype, Comment.prototype]) {
   geometry.getBoundingClientRect ??= () => emptyRect;
 }
 
-document.elementFromPoint ??= () => null;
-
 function entry(index: number): SymbolEntry {
   return {
     glyph: String.fromCodePoint(0x1f600 + index),

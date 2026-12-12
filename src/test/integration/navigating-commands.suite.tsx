@@ -130,7 +130,6 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
 }));
 
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
-(document as Document & { elementFromPoint?: () => null }).elementFromPoint ??= () => null;
 
 const App = (await import("@/App")).default;
 const { closeDatabase } = await import("@/lib/db");
