@@ -836,7 +836,6 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
           for (const folder of folders) await directory.removeFolder(folder);
         }
         removePluginApproval(pluginId);
-        clearStartupError(pluginId);
         withdrawNotice(pluginId, ["changed", "available"]);
         markPluginRemoved(pluginId);
         await getPluginSecretStore()?.clearPlugin(pluginId);

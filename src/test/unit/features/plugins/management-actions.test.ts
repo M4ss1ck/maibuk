@@ -23,6 +23,7 @@ import {
   createMemoryPluginSecretStore,
   registerPluginSecretStore,
 } from "@/features/plugins/secret-store";
+import { readStoppedPlugin } from "@/features/plugins/stopped";
 import { clearPluginStorage, getPluginDataSize } from "@/features/plugins/storage";
 import type {
   BuiltInPlugin,
@@ -278,12 +279,26 @@ describe("Plugin management actions: remove", () => {
   it("stops the runtime, deletes the folder and approval, and keeps the row", async () => {
     const folder = pluginFolder({}, { id: "tracer", name: "Tracer" });
     const dir = makeDirectory("web", [folder]);
-    await approveFolder(folder);
+    savePluginApproval({
+      pluginId: folder.name,
+      pinnedHash: await hashPluginDirectory(folder.files),
+      granted: [],
+      enabled: true,
+      approvedVersion: "1.0.0",
+      approvedPermissions: { required: [], optional: [] },
+      approvedFiles: {},
+      startupError: "engine-init-failed",
+    });
     const fake = createFakeLifecycle();
-    fake.states.set("tracer", { status: "ready", startReason: "enable" });
+    fake.states.set("tracer", { status: "stopped", reason: null, refusal: null });
     const store = makeStore(dir.adapter, { lifecycle: fake.lifecycle });
     await store.getState().refresh();
     expect(store.getState().plugins.tracer.installed).toBe(true);
+    expect(getPluginApproval("tracer")?.startupError).toBe("engine-init-failed");
+    expect(readStoppedPlugin(fake.lifecycle, "tracer")).toEqual({
+      reason: { kind: "refusal", startupError: "engine-init-failed" },
+      action: "tryAgain",
+    });
 
     await store.getState().remove("tracer", { deleteData: false });
 
@@ -294,9 +309,11 @@ describe("Plugin management actions: remove", () => {
     const entry = store.getState().plugins.tracer;
     expect(entry.installed).toBe(false);
     expect(entry.removed).toBe(true);
+    expect(entry.running).toBe(false);
     expect(entry.approval).toBeNull();
     expect(fake.uninstalled).toContain("tracer");
     expect(clearPluginStorage).not.toHaveBeenCalled();
+    expect(readStoppedPlugin(fake.lifecycle, "tracer")).toBeNull();
   });
 
   it("cancels the Plugin's pending System Notifications", async () => {
