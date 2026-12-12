@@ -22,6 +22,7 @@ function mountExportClone(
 ): { host: HTMLElement; clone: HTMLElement } {
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
+  host.setAttribute("inert", "");
   host.style.position = "fixed";
   host.style.top = "0";
   host.style.left = OFFSCREEN_LEFT;

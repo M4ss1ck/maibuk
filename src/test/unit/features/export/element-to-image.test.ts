@@ -42,18 +42,25 @@ function captured(): { node: HTMLElement; options: ToBlobOptions; host: HTMLElem
   return { node: capturedNode, options: capturedOptions, host: capturedHost };
 }
 
-function buildEditor(): { surface: HTMLElement; zoom: HTMLElement; editor: HTMLElement } {
+function buildEditor(): {
+  surface: HTMLElement;
+  zoom: HTMLElement;
+  wrapper: HTMLElement;
+  editor: HTMLElement;
+} {
   const surface = document.createElement("div");
   surface.className = "editor-content-surface";
   const zoom = document.createElement("div");
   zoom.className = "editor-zoom-surface";
+  const wrapper = document.createElement("div");
   const editor = document.createElement("div");
   editor.className = "editor-content ProseMirror";
   editor.innerHTML = `<p>Chapter text</p><div class="image-floating-toolbar"></div>`;
-  zoom.appendChild(editor);
+  wrapper.appendChild(editor);
+  zoom.appendChild(wrapper);
   surface.appendChild(zoom);
   document.body.appendChild(surface);
-  return { surface, zoom, editor };
+  return { surface, zoom, wrapper, editor };
 }
 
 beforeEach(() => {
@@ -124,6 +131,7 @@ describe("elementToPngBytes()", () => {
     expect(host.style.left).toBe("-100000px");
     expect(host.style.pointerEvents).toBe("none");
     expect(host.getAttribute("aria-hidden")).toBe("true");
+    expect(host.hasAttribute("inert")).toBe(true);
   });
 
   it("applies the export box to the clone", async () => {
@@ -163,11 +171,11 @@ describe("elementToPngBytes()", () => {
   });
 
   it("mounts the clone inside the original element's ancestor styling context", async () => {
-    const { surface, zoom, editor } = buildEditor();
+    const { surface, zoom, wrapper, editor } = buildEditor();
 
     await elementToPngBytes(editor);
 
-    expect(capturedHostParent).toBe(zoom);
+    expect(capturedHostParent).toBe(wrapper);
     expect(capturedZoomSurface).toBe(zoom);
     expect(capturedContentSurface).toBe(surface);
   });
