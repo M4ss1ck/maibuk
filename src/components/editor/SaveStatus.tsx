@@ -4,16 +4,22 @@ import { Tooltip } from "@/components/ui";
 
 interface SaveStatusProps {
   status: "idle" | "saving" | "saved" | "error";
+  pending?: boolean;
   onSave: () => void;
   disabled?: boolean;
 }
 
-export function SaveStatus({ status, onSave, disabled }: SaveStatusProps) {
+export function SaveStatus({ status, pending = false, onSave, disabled }: SaveStatusProps) {
   const { t } = useTranslation();
+  const saveState =
+    status === "error" ? "error" : pending || status === "saving" ? "pending" : status;
 
   if (status === "error") {
     return (
-      <span className="flex items-center gap-1 text-sm text-destructive">
+      <span
+        className="flex items-center gap-1 text-sm text-destructive"
+        data-save-state={saveState}
+      >
         <span role="status">{t("editor.notSaved")}</span>
         <Tooltip content={t("editor.retrySave")} shortcut="common.save">
           <button
@@ -32,7 +38,10 @@ export function SaveStatus({ status, onSave, disabled }: SaveStatusProps) {
 
   if (status === "saving") {
     return (
-      <span className="flex items-center gap-1 text-sm text-muted-foreground">
+      <span
+        className="flex items-center gap-1 text-sm text-muted-foreground"
+        data-save-state={saveState}
+      >
         <SpinnerIcon className="w-5 h-5 shrink-0 animate-spin" />
         <span className="hidden sm:inline">{t("editor.saving")}</span>
       </span>
@@ -41,7 +50,7 @@ export function SaveStatus({ status, onSave, disabled }: SaveStatusProps) {
 
   if (status === "saved") {
     return (
-      <span className="flex items-center gap-1 text-sm text-success">
+      <span className="flex items-center gap-1 text-sm text-success" data-save-state={saveState}>
         <CheckIcon className="w-5 h-5 shrink-0" />
         <span className="hidden sm:inline">{t("editor.saved")}</span>
       </span>
@@ -54,6 +63,7 @@ export function SaveStatus({ status, onSave, disabled }: SaveStatusProps) {
         type="button"
         onClick={onSave}
         disabled={disabled}
+        data-save-state={saveState}
         aria-label={t("common.save")}
         className="p-2 rounded transition-colors text-muted-foreground hover:text-primary"
       >

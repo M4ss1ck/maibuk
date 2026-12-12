@@ -228,6 +228,76 @@ describe("installFrameProbe stop()", () => {
     expect(elapsedMs).toBeLessThan(2000);
   });
 
+  it("tracks the last input and settled transition when armed", () => {
+    const harness = stubProbeGlobals(false);
+    const host = { name: "save-status-host" };
+    const saveElement: {
+      state: string;
+      parentElement: unknown;
+      getAttribute: (name: string) => string | null;
+      matches: (selector: string) => boolean;
+    } = {
+      state: "idle",
+      parentElement: host,
+      getAttribute: (name) => (name === "data-save-state" ? saveElement.state : null),
+      matches: (selector) => selector === "[data-save-state]",
+    };
+    type SaveRecord = {
+      type: string;
+      target?: unknown;
+      addedNodes?: unknown[];
+    };
+    class StubMutationObserver {
+      static instances: StubMutationObserver[] = [];
+      target: unknown = null;
+      private readonly callback: (records: SaveRecord[]) => void;
+
+      constructor(callback: (records: SaveRecord[]) => void) {
+        this.callback = callback;
+        StubMutationObserver.instances.push(this);
+      }
+
+      observe(target: unknown): void {
+        this.target = target;
+      }
+
+      disconnect(): void {}
+
+      deliver(records: SaveRecord[]): void {
+        this.callback(records);
+      }
+    }
+    vi.stubGlobal("document", {
+      querySelector: (selector: string) => (selector === "[data-save-state]" ? saveElement : null),
+    });
+    vi.stubGlobal("MutationObserver", StubMutationObserver);
+    installFrameProbe();
+    const probe = installedProbe(harness);
+
+    probe.trackSaveSettled();
+    const armedAt = probe.lastSettledAt();
+    expect(armedAt).not.toBeNull();
+    expect(StubMutationObserver.instances[0]?.target).toBe(host);
+
+    harness.dispatchKeydown({ timeStamp: 42, key: "a" });
+    expect(probe.lastInputAt()).toBe(42);
+
+    saveElement.state = "pending";
+    StubMutationObserver.instances[0]?.deliver([{ type: "attributes", target: saveElement }]);
+    expect(probe.lastSettledAt()).toBe(armedAt);
+
+    saveElement.state = "saved";
+    StubMutationObserver.instances[0]?.deliver([{ type: "attributes", target: saveElement }]);
+    const savedAt = probe.lastSettledAt();
+    expect(savedAt).not.toBeNull();
+    expect(savedAt as number).toBeGreaterThanOrEqual(armedAt as number);
+
+    saveElement.state = "idle";
+    StubMutationObserver.instances[0]?.deliver([{ type: "childList", addedNodes: [saveElement] }]);
+    expect(probe.lastSettledAt()).not.toBeNull();
+    expect(probe.lastSettledAt() as number).toBeGreaterThanOrEqual(savedAt as number);
+  });
+
   it("runs from frameProbeScript() without references outside the probe body", async () => {
     const harness = stubProbeGlobals(true);
     runInThisContext(frameProbeScript());

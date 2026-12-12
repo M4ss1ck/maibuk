@@ -23,6 +23,9 @@ export interface FrameProbe {
   calibrate(durationMs: number): Promise<number[]>;
   start(options: { raf: boolean }): void;
   stop(): Promise<ProbeDump>;
+  trackSaveSettled(): void;
+  lastInputAt(): number | null;
+  lastSettledAt(): number | null;
 }
 
 declare global {
@@ -43,6 +46,43 @@ export function installFrameProbe(): void {
   let longAnimationFrames: Loaf[] = [];
   let pendingInputs = 0;
   let loafObserver: PerformanceObserver | null = null;
+  let lastInputAt: number | null = null;
+  let lastSettledAt: number | null = null;
+  let saveObserver: MutationObserver | null = null;
+
+  const noteSaveState = (value: string | null) => {
+    if (value === "idle" || value === "saved") lastSettledAt = performance.now();
+  };
+
+  const trackSaveSettled = () => {
+    if (typeof document === "undefined") return;
+    const saveElement = document.querySelector("[data-save-state]");
+    if (!saveElement) return;
+    noteSaveState(saveElement.getAttribute("data-save-state"));
+    if (saveObserver !== null || typeof MutationObserver === "undefined") return;
+    const host = saveElement.parentElement ?? saveElement;
+    saveObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") {
+          noteSaveState((record.target as Element).getAttribute("data-save-state"));
+          continue;
+        }
+        for (const node of record.addedNodes) {
+          const element = node as Element;
+          if (element.nodeType !== 1 || typeof element.matches !== "function") continue;
+          noteSaveState(
+            element.matches("[data-save-state]") ? element.getAttribute("data-save-state") : null
+          );
+        }
+      }
+    });
+    saveObserver.observe(host, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-save-state"],
+    });
+  };
 
   const evidenceMs = 50;
   const pollIntervalMs = 5;
@@ -79,6 +119,7 @@ export function installFrameProbe(): void {
   window.addEventListener(
     "keydown",
     (event) => {
+      lastInputAt = event.timeStamp;
       if (!recording) return;
       const atMs = event.timeStamp;
       const key = event.key;
@@ -105,6 +146,9 @@ export function installFrameProbe(): void {
     });
 
   window.__maibukFrameProbe = {
+    trackSaveSettled,
+    lastInputAt: () => lastInputAt,
+    lastSettledAt: () => lastSettledAt,
     async calibrate(durationMs) {
       const stamps: number[] = [];
       const end = performance.now() + durationMs;

@@ -455,6 +455,7 @@ export function BookEditor() {
   const {
     sessionRef,
     status: saveStatus,
+    hasUnsavedChanges: savePending,
     editorContent,
   } = useEditSession({
     sessionKey: currentChapter?.id ?? "",
@@ -1044,6 +1045,7 @@ export function BookEditor() {
               <span data-tutorial="book-editor.save-status" className="inline-flex">
                 <SaveStatus
                   status={saveStatus}
+                  pending={savePending}
                   onSave={() => {
                     handleSaveNow();
                   }}

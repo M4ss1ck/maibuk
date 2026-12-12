@@ -99,18 +99,69 @@ async function openBook(ctx: FrameDriverContext, title: string, text: FrameLocat
 const openPerfBook = (ctx: FrameDriverContext) =>
   openBook(ctx, PERF_BOOK.title, editorText(ctx.page));
 
+const TYPING_SAVE_SETTLE_TIMEOUT_MS = 30_000;
+
+interface EditorSaveSignal {
+  state: string | null;
+  lastInputAt: number | null;
+  lastSettledAt: number | null;
+  probeInstalled: boolean;
+}
+
+async function trackEditorSaveSettled(page: FramePage): Promise<void> {
+  await page.evaluate(() => {
+    window.__maibukFrameProbe?.trackSaveSettled();
+  });
+}
+
+export async function waitForEditorSaveToSettle(
+  page: FramePage,
+  timeoutMs = TYPING_SAVE_SETTLE_TIMEOUT_MS
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const signal: EditorSaveSignal = await page.evaluate(() => {
+      const probe = window.__maibukFrameProbe;
+      return {
+        state: document.querySelector("[data-save-state]")?.getAttribute("data-save-state") ?? null,
+        lastInputAt: probe?.lastInputAt() ?? null,
+        lastSettledAt: probe?.lastSettledAt() ?? null,
+        probeInstalled: probe !== undefined,
+      };
+    });
+    if (signal.state === "error") {
+      throw new Error("the editor save failed before typing was measured (data-save-state=error)");
+    }
+    const settledState = signal.state === "idle" || signal.state === "saved";
+    const settledAfterInput =
+      signal.lastInputAt === null ||
+      (signal.lastSettledAt !== null && signal.lastSettledAt > signal.lastInputAt);
+    if (settledState && signal.probeInstalled && settledAfterInput) return;
+    if (Date.now() > deadline) {
+      throw new Error(
+        `timed out after ${timeoutMs} ms: the editor to finish saving before typing is measured ` +
+          `(data-save-state=${signal.state}, last input at ${signal.lastInputAt}, ` +
+          `last settled at ${signal.lastSettledAt}, probe installed ${signal.probeInstalled})`
+      );
+    }
+    await sleep(50);
+  }
+}
+
 const typing: FrameDriver = {
   async prepare(ctx) {
     await openPerfBook(ctx);
     const { page } = ctx;
+    await trackEditorSaveSettled(page);
     await page.keyboard.press("ControlOrMeta+End");
     for (let i = 0; i < 12; i++) await page.keyboard.press("PageUp");
     await page.keyboard.press("End");
     await page.keyboard.type(TYPING_WARMUP, { delay: 60 });
-    await sleep(500);
+    await waitForEditorSaveToSettle(page);
   },
-  async arrange() {
-    await sleep(1500);
+  async arrange({ page }) {
+    await waitForEditorSaveToSettle(page);
+    await trackEditorSaveSettled(page);
   },
   async measure({ page }) {
     await page.keyboard.type(TYPING_TEXT, { delay: 1000 / 12 });

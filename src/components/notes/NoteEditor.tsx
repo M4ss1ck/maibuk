@@ -266,6 +266,7 @@ export function NoteEditor({
   const {
     sessionRef,
     status: saveStatus,
+    hasUnsavedChanges: savePending,
     editorContent,
   } = useEditSession({
     sessionKey: note.id,
@@ -644,7 +645,7 @@ export function NoteEditor({
       </div>
 
       <div className="shrink-0">
-        <SaveStatus status={saveStatus} onSave={saveNow} />
+        <SaveStatus status={saveStatus} pending={savePending} onSave={saveNow} />
       </div>
 
       <span className="hidden @2xl:inline shrink-0 text-xs text-muted-foreground">

@@ -6,7 +6,8 @@ import {
   parseFrameBenchArgs,
 } from "@/test/support/frames/cli";
 import { FRAME_SCENARIOS, scenariosFor } from "@/test/support/frames/scenarios";
-import { FRAME_DRIVERS } from "../../../../e2e/frames/drivers";
+import { FRAME_DRIVERS, waitForEditorSaveToSettle } from "../../../../e2e/frames/drivers";
+import type { FramePage } from "../../../../e2e/frames/frame-page";
 import { SEED_LIBRARIES } from "../../../../e2e/support/seed/libraries";
 
 const ids = FRAME_SCENARIOS.map((s) => s.id);
@@ -201,5 +202,81 @@ describe("parseFrameBenchArgs()", () => {
     expect(() =>
       parseFrameBenchArgs(["--source", "android", "--scenario", "sidebar-resize"])
     ).toThrow(/not measured on android: sidebar-resize: phones have no resizable sidebar/);
+  });
+});
+
+describe("typing driver arrange", () => {
+  interface SaveSignal {
+    state: string | null;
+    lastInputAt: number | null;
+    lastSettledAt: number | null;
+    probeInstalled: boolean;
+  }
+
+  function settled(state: string, lastInputAt: number, lastSettledAt: number): SaveSignal {
+    return { state, lastInputAt, lastSettledAt, probeInstalled: true };
+  }
+
+  function pageWithSaveSignals(signals: SaveSignal[]): {
+    page: FramePage;
+    polls: () => number;
+  } {
+    const remaining = [...signals];
+    let pollCount = 0;
+    const page = {
+      evaluate: async () => {
+        pollCount += 1;
+        return remaining.shift() ?? signals.at(-1) ?? null;
+      },
+    } as unknown as FramePage;
+    return { page, polls: () => pollCount };
+  }
+
+  it("returns promptly when the last input already settled", async () => {
+    const { page } = pageWithSaveSignals([settled("idle", 10, 20)]);
+    const started = Date.now();
+
+    await FRAME_DRIVERS.typing.arrange?.({ page, open: async () => {} });
+
+    expect(Date.now() - started).toBeLessThan(100);
+  });
+
+  it("does not trust a settled state that predates typing the editor has not emitted yet", async () => {
+    const { page, polls } = pageWithSaveSignals([
+      settled("idle", 100, 50),
+      settled("saved", 100, 150),
+    ]);
+
+    await FRAME_DRIVERS.typing.arrange?.({ page, open: async () => {} });
+
+    expect(polls()).toBe(3);
+  });
+
+  it("waits through pending until the save settles after the last input", async () => {
+    const { page } = pageWithSaveSignals([
+      settled("pending", 100, 50),
+      settled("pending", 100, 50),
+      settled("saved", 100, 150),
+    ]);
+
+    await FRAME_DRIVERS.typing.arrange?.({ page, open: async () => {} });
+  });
+
+  it("fails fast when the save has failed", async () => {
+    const { page } = pageWithSaveSignals([settled("error", 100, 50)]);
+    const started = Date.now();
+
+    await expect(FRAME_DRIVERS.typing.arrange?.({ page, open: async () => {} })).rejects.toThrow(
+      /save failed/
+    );
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it("fails loudly when the save never settles", async () => {
+    const { page } = pageWithSaveSignals([settled("pending", 100, 50)]);
+
+    await expect(waitForEditorSaveToSettle(page, 120)).rejects.toThrow(
+      /timed out after 120 ms: .*saving/
+    );
   });
 });

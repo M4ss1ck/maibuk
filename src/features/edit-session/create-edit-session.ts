@@ -30,6 +30,7 @@ export interface EditSession<T> {
   hasUnsavedChanges(): boolean;
   isDisposed(): boolean;
   subscribe(listener: (status: EditSessionStatus) => void): () => void;
+  subscribePending(listener: (pending: boolean) => void): () => void;
 }
 
 const SAVE_DELAY_MS = 1000;
@@ -49,6 +50,8 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
   const saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
   const savedStatusMs = options.savedStatusMs ?? SAVED_STATUS_MS;
   const listeners = new Set<(status: EditSessionStatus) => void>();
+  const pendingListeners = new Set<(pending: boolean) => void>();
+  let notifiedPending = false;
 
   let content = options.initial;
   let stored = options.initial;
@@ -79,6 +82,17 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
     }
   }
 
+  function hasPendingChanges() {
+    return edits !== savedEdits;
+  }
+
+  function notifyPending() {
+    const next = hasPendingChanges();
+    if (next === notifiedPending) return;
+    notifiedPending = next;
+    for (const listener of pendingListeners) listener(next);
+  }
+
   function cancelScheduledSave() {
     if (saveTimer !== null) {
       clock.clearTimeout(saveTimer);
@@ -102,6 +116,7 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
       stored = result;
       if (savedEdits < editsAtStart) savedEdits = editsAtStart;
       setStatus("saved");
+      notifyPending();
     });
     const settle = () => {
       savesInFlight -= 1;
@@ -133,6 +148,7 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
     cancelScheduledSave();
     content = incoming;
     savedEdits = edits;
+    notifyPending();
     options.onExternal?.(incoming);
   }
 
@@ -149,6 +165,7 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
     update(next) {
       content = next;
       edits += 1;
+      notifyPending();
       if (disposed) {
         void runSave().catch(ignore);
         return;
@@ -191,13 +208,20 @@ export function createEditSession<T>(options: EditSessionOptions<T>): EditSessio
 
     getContent: () => content,
     getStatus: () => status,
-    hasUnsavedChanges: () => edits !== savedEdits,
+    hasUnsavedChanges: hasPendingChanges,
     isDisposed: () => disposed,
 
     subscribe(listener) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+
+    subscribePending(listener) {
+      pendingListeners.add(listener);
+      return () => {
+        pendingListeners.delete(listener);
       };
     },
   };
