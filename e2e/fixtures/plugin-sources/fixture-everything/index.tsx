@@ -204,26 +204,12 @@ function errorLabel(error: unknown): string {
   return "unknown";
 }
 
-const WRITE_RELEASE_TIMEOUT_MS = 10_000;
+const WRITE_RELEASE_TIMEOUT_MS = 8_000;
 
-let writeReleased = false;
 let releaseWrite: (() => void) | null = null;
-
-function releaseWriteChapter(): void {
-  if (releaseWrite !== null) {
-    const release = releaseWrite;
-    releaseWrite = null;
-    release();
-    return;
-  }
-  writeReleased = true;
-}
+let writeChapterInFlight = false;
 
 async function waitForWriteRelease(): Promise<void> {
-  if (writeReleased) {
-    writeReleased = false;
-    return;
-  }
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       releaseWrite = null;
@@ -236,34 +222,59 @@ async function waitForWriteRelease(): Promise<void> {
   });
 }
 
+async function releaseWriteChapter(client: PluginClient): Promise<void> {
+  if (releaseWrite === null) {
+    await client.notifications.show({
+      variant: "error",
+      message: "Fixture release write chapter refused: no write is waiting",
+    });
+    return;
+  }
+  const release = releaseWrite;
+  releaseWrite = null;
+  release();
+}
+
 async function writeChapter(client: PluginClient): Promise<void> {
-  try {
-    await waitForWriteRelease();
-  } catch {
+  if (writeChapterInFlight) {
     await client.notifications.show({
       variant: "error",
-      message: "Fixture write chapter refused: write release timed out",
+      message: "Fixture write chapter refused: another write is already in progress",
     });
     return;
   }
-  const focused = await client.editor.getContent();
-  if (focused.status !== "ok" || focused.entity.kind !== "chapter") {
-    await client.notifications.show({
-      variant: "error",
-      message: "Fixture write chapter refused: no open Chapter",
-    });
-    return;
-  }
+  writeChapterInFlight = true;
   try {
-    await client.library.chapters.updateContent({
-      chapterId: focused.entity.id,
-      content: { html: `${focused.content.html}<p>Plugin wrote this.</p>` },
-    });
-  } catch (error) {
-    await client.notifications.show({
-      variant: "error",
-      message: `Fixture write chapter refused: ${errorLabel(error)}`,
-    });
+    try {
+      await waitForWriteRelease();
+    } catch {
+      await client.notifications.show({
+        variant: "error",
+        message: "Fixture write chapter refused: write release timed out",
+      });
+      return;
+    }
+    const focused = await client.editor.getContent();
+    if (focused.status !== "ok" || focused.entity.kind !== "chapter") {
+      await client.notifications.show({
+        variant: "error",
+        message: "Fixture write chapter refused: no open Chapter",
+      });
+      return;
+    }
+    try {
+      await client.library.chapters.updateContent({
+        chapterId: focused.entity.id,
+        content: { html: `${focused.content.html}<p>Plugin wrote this.</p>` },
+      });
+    } catch (error) {
+      await client.notifications.show({
+        variant: "error",
+        message: `Fixture write chapter refused: ${errorLabel(error)}`,
+      });
+    }
+  } finally {
+    writeChapterInFlight = false;
   }
 }
 
@@ -290,7 +301,7 @@ async function runCommand(client: PluginClient, params: unknown): Promise<null> 
     return null;
   }
   if (id === "releaseWriteChapter") {
-    releaseWriteChapter();
+    await releaseWriteChapter(client);
     return null;
   }
   if (id === "insertGreeting") {

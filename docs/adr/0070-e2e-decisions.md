@@ -846,7 +846,7 @@ Governs: `e2e/specs/plugins-maps-styles.spec.ts` symbol `reopenMap`
 
 In e2e/specs/plugins-network-secrets.spec.ts, SECRET_VALUE repeats the literal that saveSecret writes in e2e/fixtures/plugin-sources/fixture-everything/index.tsx, because a spec cannot read a stored secret back from the Plugin. Asserting the route header against that literal is the strict proof that the host injected the stored value, and the page Leak line then proves the value never crosses back. Replacing the mirror with a presence check would pass on the wrong value.
 
-Governs: `e2e/specs/plugins-network-secrets.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.ts` symbol `SECRET_VALUE`
+Governs: `e2e/specs/plugins-network-secrets.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.tsx` symbol `SECRET_VALUE`
 
 ### The streamed body clears the 64 KB chunk limit so the host returns it in more than one chunk
 
@@ -868,9 +868,9 @@ Governs: `e2e/specs/plugins-stopped.spec.ts`
 
 ### The Plugin Chapter write test keeps typing while the write runs instead of awaiting it
 
-In e2e/specs/plugins-writes.spec.ts, after runPaletteCommand for Write chapter the test types immediately and only then sends the Release write chapter Command, because writeChapter in e2e/fixtures/plugin-sources/fixture-everything/index.tsx waits for that release before it updates the Chapter. The explicit release, sent after the typing it must catch in flight and not a wait for the Plugin paragraph, is what makes the concurrent typing observable, and the test exists to prove the Plugin write reaches the live editor without blocking the author. Adding a wait for the Plugin paragraph before typing turns it into a sequential write and drops that proof.
+In e2e/specs/plugins-writes.spec.ts, after runPaletteCommand for Write chapter the test types immediately and only then sends the Release write chapter Command, because writeChapter in e2e/fixtures/plugin-sources/fixture-everything/index.tsx waits for that release before it updates the Chapter. The explicit release, sent when the line typed while the write was pending is already in the live editor and not a wait for the Plugin paragraph, is what makes the concurrent typing observable, and the test exists to prove the Plugin write reaches the live editor without blocking the author. Adding a wait for the Plugin paragraph before typing turns it into a sequential write and drops that proof.
 
-Governs: `e2e/specs/plugins-writes.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.ts`
+Governs: `e2e/specs/plugins-writes.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.tsx`
 
 ### The reader palette helper waits for the search field to take focus before typing a Command name
 
