@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { inflateSync } from "node:zlib";
 import { Document, Page, pdf, Text } from "@react-pdf/renderer";
+import { PDFArray, PDFDocument, PDFRawStream, PDFRef, decodePDFRawStream } from "pdf-lib";
 import { createElement } from "react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { generateDocumentPdf } from "@/features/export/document-pdf";
-import { PDF_BASE_FONT } from "@/features/export/types";
+import { generatePdf } from "@/features/export/pdf-generator";
+import { DEFAULT_PDF_OPTIONS, PDF_BASE_FONT } from "@/features/export/types";
 import {
   bookPdfText,
   builtInFontsCanRender,
@@ -143,6 +145,21 @@ async function renderAndReadBack(text: string): Promise<string> {
   );
   const blob = await pdf(element).toBlob();
   return readBackText(new Uint8Array(await blob.arrayBuffer()));
+}
+
+async function pageTexts(bytes: Uint8Array): Promise<string[]> {
+  const document = await PDFDocument.load(bytes);
+  return document.getPages().map((page) => {
+    const contents = page.node.Contents();
+    if (!contents) return "";
+    const objects = contents instanceof PDFArray ? contents.asArray() : [contents];
+    const chunks: Uint8Array[] = [];
+    for (const object of objects) {
+      const stream = object instanceof PDFRef ? document.context.lookup(object) : object;
+      if (stream instanceof PDFRawStream) chunks.push(decodePDFRawStream(stream).decode());
+    }
+    return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("latin1");
+  });
 }
 
 describe("builtInFontsCanRender()", () => {
@@ -292,5 +309,31 @@ describe("hyphenateWord()", () => {
   it("breaks a kana run after every character", () => {
     expect(hyphenateWord("かな")).toEqual(["か", "", "な", ""]);
     expect(hyphenateWord("カナ")).toEqual(["カ", "", "ナ", ""]);
+  });
+});
+
+describe("generatePdf() against a real render", () => {
+  const longChapter = (order: number) =>
+    buildChapter({
+      title: `Chapter ${order}`,
+      order,
+      content: `<p>${"Maibuk keeps the pages flowing with plain words. ".repeat(200)}</p>`,
+    });
+
+  it("paginates a book and numbers pages from the second one", async () => {
+    const book = buildBook({ title: "Book", authorName: "Author" });
+
+    const blob = await generatePdf(book, [longChapter(1), longChapter(2)], {
+      ...DEFAULT_PDF_OPTIONS,
+      includeTableOfContents: false,
+      includePageNumbers: true,
+    });
+
+    const pages = await pageTexts(new Uint8Array(await blob.arrayBuffer()));
+
+    expect(pages.length).toBeGreaterThan(2);
+    expect(pages[0]).not.toMatch(/<31> Tj/);
+    expect(pages[1]).toMatch(/<31> Tj/);
+    expect(pages[2]).toMatch(/<32> Tj/);
   });
 });
