@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 
-import { configure, getConfig, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentChild } from "preact";
 import { render } from "preact";
@@ -11,7 +11,6 @@ import { Button, Chip, Icon, ICON_NAMES, IconButton, Segmented, Slider, Switch }
 
 const containers: HTMLElement[] = [];
 const nativeWidth = window.innerWidth;
-const baseConfig = getConfig();
 
 function setWidth(width: number) {
   Object.defineProperty(window, "innerWidth", {
@@ -33,13 +32,29 @@ async function mount(node: ComponentChild): Promise<HTMLElement> {
 
 async function press(action: () => Promise<unknown>): Promise<void> {
   await act(async () => {
-    await action();
+    if (!vi.isFakeTimers()) {
+      await action();
+      return;
+    }
+    const pending = action();
+    let settled = false;
+    pending.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      }
+    );
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await pending;
   });
 }
 
 beforeEach(() => {
   setWidth(nativeWidth);
-  configure({ asyncWrapper: async (callback) => callback() });
 });
 
 afterEach(async () => {
@@ -50,7 +65,6 @@ afterEach(async () => {
     }
   });
   vi.useRealTimers();
-  configure({ asyncWrapper: baseConfig.asyncWrapper });
   setWidth(nativeWidth);
 });
 
