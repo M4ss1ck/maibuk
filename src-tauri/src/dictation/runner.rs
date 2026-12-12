@@ -928,21 +928,13 @@ mod tests {
             let cpu = cpu_seconds() - cpu_before;
             let cpu_pct = ((cpu / wall * 100.0) * 10.0).round() / 10.0;
 
-            let deadline = Instant::now() + Duration::from_secs(5);
-            loop {
-                if messages
-                    .lock()
-                    .unwrap()
-                    .iter()
-                    .any(|(_, m)| matches!(m, HostMessage::Stopped))
-                {
-                    break;
-                }
-                assert!(Instant::now() < deadline, "no Stopped within 5 s");
-                std::thread::sleep(Duration::from_millis(20));
-            }
-
             let captured = messages.lock().unwrap();
+            assert!(
+                captured
+                    .iter()
+                    .any(|(_, m)| matches!(m, HostMessage::Stopped)),
+                "Stopped must be present after runner.stop()"
+            );
             let mut doc = trace_document(
                 &run,
                 &language,
