@@ -332,6 +332,7 @@ export interface FrameLabels {
   codeViewShownCaption: string;
   codeViewFileLabel: string;
   codeViewShownLabel: string;
+  codeViewUnavailable: string;
   bookmarkAdd: string;
   bookmarkRemove: string;
   bookmarkTitle: string;
@@ -596,6 +597,8 @@ export interface CodeViewSource {
   stylesFile: string;
   stylesShown: string;
 }
+
+export type CodeViewState = { kind: "source"; source: CodeViewSource } | { kind: "unavailable" };
 
 export interface CustomStyleResult {
   css: string;

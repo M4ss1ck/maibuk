@@ -253,6 +253,7 @@ export interface FrameLabels {
   codeViewShownCaption: string;
   codeViewFileLabel: string;
   codeViewShownLabel: string;
+  codeViewUnavailable: string;
   bookmarkAdd: string;
   bookmarkRemove: string;
   bookmarkTitle: string;

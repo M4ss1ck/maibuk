@@ -24,7 +24,7 @@ import { LookUp, type LookUpState } from "./look-up";
 import { useLayoutMode } from "./use-layout-mode";
 import type {
   Bookmark,
-  CodeViewSource,
+  CodeViewState,
   CustomStyleResult,
   FrameFont,
   TextSettings as TextSettingsValue,
@@ -194,6 +194,7 @@ export interface ChromeLabels {
   codeViewShownCaption: string;
   codeViewFileLabel: string;
   codeViewShownLabel: string;
+  codeViewUnavailable: string;
   bookmarkAdd: string;
   bookmarkRemove: string;
   bookmarkTitle: string;
@@ -291,7 +292,7 @@ export interface ReadingState {
   text: TextSettingsValue;
   fontPicker: boolean;
   codeView: boolean;
-  codeViewSource: CodeViewSource | null;
+  codeViewState: CodeViewState | null;
   customStyle: boolean;
   customStyleReport: CustomStyleResult;
   fonts: FrameFont[];
@@ -876,7 +877,7 @@ function App({ appearance, subscribe, bridge }: AppProps) {
         />
         <CodeView
           open={chrome.view === "document" && chrome.reading.codeView}
-          source={chrome.reading.codeViewSource}
+          state={chrome.reading.codeViewState}
           labels={chrome.labels}
           onCopy={bridge.actions.copyText}
           onClose={bridge.actions.closeCodeView}

@@ -1232,6 +1232,13 @@ body[data-mode="flow"] #stage {
   white-space: nowrap;
 }
 
+.code-view__unavailable {
+  margin: 10px var(--space-6) var(--space-6);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mfg);
+}
+
 .custom-style {
   --chrome-bg: var(--card);
   --chrome-fg: var(--fg);

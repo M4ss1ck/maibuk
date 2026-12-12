@@ -396,6 +396,7 @@ export function frameLabels(language: string, returnLabel: string | null = null)
     codeViewShownCaption: translate(language, "viewer.codeViewShownCaption"),
     codeViewFileLabel: translate(language, "viewer.codeViewFileLabel"),
     codeViewShownLabel: translate(language, "viewer.codeViewShownLabel"),
+    codeViewUnavailable: translate(language, "viewer.codeViewUnavailable"),
     bookmarkAdd: translate(language, "viewer.bookmarkAdd"),
     bookmarkRemove: translate(language, "viewer.bookmarkRemove"),
     bookmarkTitle: translate(language, "viewer.bookmarkTitle"),
